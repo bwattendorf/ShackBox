@@ -1,0 +1,9 @@
+[package]
+name = "webptt"
+description = "no_std web page PTT gate for ShackBox: password challenge (HMAC-SHA256), signed commands with a counter, heartbeat and key-down limits"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
