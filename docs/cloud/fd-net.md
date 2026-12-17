@@ -1,5 +1,10 @@
 # cloud/fd-net: Field Day networked logging (library)
 
+**Superseded by `cloud/fd-net-clean`; do not merge this branch.** Its
+history carries C test binaries (about 13 MB each) committed by
+mistake; the clean branch has the same work as one commit on the
+current master, tested there.
+
 Built by a cloud session on 2026-12-17 with no radio, from the Ideas
 list's Field Day item ("networked logging over Wi-Fi so every station in
 the tent shares one log and one dupe list, and a running points tally").
