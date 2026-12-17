@@ -18,3 +18,4 @@ crates/shackbox-ffi/c/test_il2p
 crates/shackbox-ffi/c/test_olivia
 crates/shackbox-ffi/c/test_skim
 crates/shackbox-ffi/c/test_wefax
+crates/shackbox-ffi/c/test_kmem

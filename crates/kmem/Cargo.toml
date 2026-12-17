@@ -1,0 +1,10 @@
+[package]
+name = "kmem"
+description = "no_std CW keyer memories for ShackBox: message templates with contest fields ({CALL}, {NR}, cut numbers) expanded to text the keyer can send"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+cw = { path = "../cw" }
