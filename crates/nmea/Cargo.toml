@@ -1,0 +1,10 @@
+[package]
+name = "nmea"
+description = "GPS track logger input: NMEA 0183 RMC/GGA parsing with checksums, fixes assembled and filtered, track file splitting"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+libm = "0.2"

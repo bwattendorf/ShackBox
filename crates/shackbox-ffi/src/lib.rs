@@ -30,6 +30,7 @@ pub mod sstv_if;
 pub mod wefax_if;
 pub mod radar_if;
 pub mod sat_if;
+pub mod nmea_if;
 pub mod mapfile_if;
 pub mod webmap_if;
 pub mod detect_if;
@@ -551,6 +552,7 @@ mod abi_guard {
             include_str!("mapfile_if.rs"),
             include_str!("radar_if.rs"),
             include_str!("sat_if.rs"),
+            include_str!("nmea_if.rs"),
             include_str!("audio_if.rs"),
             include_str!("sstv_if.rs"),
             include_str!("wefax_if.rs"),
