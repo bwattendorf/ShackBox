@@ -9,7 +9,8 @@ const pause = () => new Promise((r) => setTimeout(r, 0));   // let the page draw
 /**
  * @name, @data: the user's package. @release: loadRelease's result.
  * @splash: optional [name, bytes] of the user's own picture.
- * @opts: japaneseUntested, noStockCopy, and known / untested / stockMd5 / mainSize / auxOmitted for tests.
+ * @opts: untestedOk (japaneseUntested, its old name), noStockCopy, and known / untested / stockMd5 /
+ * mainSize / auxOmitted for tests.
  * @log(text): progress lines, like shackbox-setup's.
  */
 export async function build({ name, data, release, splash = null, opts = {}, log = () => {} }) {
@@ -18,8 +19,8 @@ export async function build({ name, data, release, splash = null, opts = {}, log
   const info = await checkPackage(name, data, opts);
   if (info.tested) log(`   ${info.name}, version ${info.version} (${info.region}): known, SHA-256 ${info.sha256}`);
   else {
-    log(`   ${String(name).split(/[\\/]/).pop()}, version ${info.version} (${info.region}): Japanese package, ` +
-      `NOT TESTED with ShackBox (box ticked). SHA-256 ${info.sha256}`);
+    log(`   ${String(name).split(/[\\/]/).pop()}, version ${info.version} (${info.region}): NOT TESTED (box ticked): ` +
+      `checked on a computer, not yet installed on a radio with ShackBox. SHA-256 ${info.sha256}`);
   }
 
   log('2. Making FPGA.BIN');

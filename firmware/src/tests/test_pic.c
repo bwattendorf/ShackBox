@@ -594,7 +594,8 @@ static void test_view(void)
 /* FAT32: a card error after RAWnnnnn.BIN's entry is written at the
  * call's end (the FSInfo sector's: the empty file named first had no
  * clusters to give back): it is named, so kept with its sidecar, not
- * deleted as if it was not */
+ * deleted as if it was not; no space is left unfreed (the free count is
+ * only a hint), so no W line asks for a disk check */
 static void test_not_freed(void)
 {
     struct pic_status s;
@@ -622,7 +623,7 @@ static void test_not_freed(void)
     CHECK(!s.capturing);
     CHECK_EQ(s.error, 0);
     CHECK(has(s.note, "RAW00001.BIN kept"));
-    CHECK(host_text_has("old space not freed; run a disk check"));
+    CHECK(!host_text_has("disk check"));
     CHECK_EQ(load("RAW00001.BIN", &size), 0);
     CHECK(records_ok(size, &n, &lost));
     CHECK_EQ(n, 2 * 21);

@@ -3,7 +3,7 @@ OPEN705 ?= ../../../../Open705
 ROOT    := ../../..
 LIB     := $(ROOT)/target/release/libshackbox_modes.a
 
-test: test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_sstv test_contest test_emergency test_fx25 test_il2p test_olivia test_skim test_wefax test_bpsk1200
+test: test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_sstv test_contest test_emergency test_fx25 test_il2p test_olivia test_skim test_wefax test_jt65 test_jt9 test_bpsk1200
 	./test_host
 	./test_wspr
 	./test_ft8
@@ -23,6 +23,8 @@ test: test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx 
 	./test_olivia
 	./test_skim
 	./test_wefax
+	./test_jt65
+	./test_jt9
 	./test_bpsk1200
 
 $(LIB):
@@ -63,6 +65,14 @@ test_ardop: test_ardop.c ../include/shackbox_ardop.h $(LIB)
 test_acars: test_acars.c ../include/shackbox_acars.h $(LIB)
 	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
 		test_acars.c $(LIB) -lm -lpthread -ldl -o $@
+
+test_jt65: test_jt65.c ../include/shackbox_jt65.h ../include/shackbox_rxmode.h $(LIB)
+	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
+		test_jt65.c $(LIB) -lm -lpthread -ldl -o $@
+
+test_jt9: test_jt9.c ../include/shackbox_jt9.h ../include/shackbox_rxmode.h $(LIB)
+	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
+		test_jt9.c $(LIB) -lm -lpthread -ldl -o $@
 
 test_psk: test_psk.c ../include/shackbox_psk.h $(LIB)
 	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
@@ -109,6 +119,6 @@ test_bpsk1200: test_bpsk1200.c ../include/shackbox_bpsk1200.h $(LIB)
 		test_bpsk1200.c $(LIB) -lm -lpthread -ldl -o $@
 
 clean:
-	rm -f test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_sstv test_contest test_emergency test_fx25 test_il2p test_olivia test_skim test_wefax test_bpsk1200
+	rm -f test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_sstv test_contest test_emergency test_fx25 test_il2p test_olivia test_skim test_wefax test_jt65 test_jt9 test_bpsk1200
 
 .PHONY: test clean $(LIB)

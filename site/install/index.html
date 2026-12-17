@@ -36,7 +36,7 @@
 
 <section aria-labelledby="private-h">
   <h2 id="private-h">Your Icom file never leaves your computer</h2>
-  <p>Everything happens inside this browser tab. Your <code>705E140.dat</code> is read from your disk
+  <p>Everything happens inside this browser tab. Your Icom package (<code>705E141.dat</code> or <code>705E140.dat</code>) is read from your disk
   by the page's own code, and the two files made from it, <code>FPGA.BIN</code> and
   <code>705SDB40.dat</code>, are made right here. Nothing is uploaded: this site has no server
   program, no tracking and no analytics, and the page is not allowed to send anything anywhere
@@ -55,13 +55,28 @@
   <h2 id="step1-h"><span class="num">1</span> Your Icom firmware file</h2>
   <p>Download Icom's official IC-705 firmware from Icom's own website
   (<a href="https://www.icomjapan.com/support/firmware_driver/">Icom firmware and drivers</a>,
-  search for IC-705). Unzip the download. Inside is the package file
-  <strong><code>705E140.dat</code></strong> (version 1.40, export radios). Check your radio runs that
+  search for IC-705). Unzip the download. Inside is the package file, for export radios
+  <strong><code>705E141.dat</code></strong> (version 1.41, what Icom offers now) or
+  <strong><code>705E140.dat</code></strong> (version 1.40). Check your radio runs that
   version: MENU &gt; SET &gt; Others &gt; Information &gt; Version.</p>
-  <p class="label-row"><label for="pkg">Pick your <code>705E140.dat</code>:</label>
+  <p>Version 1.40 is the one ShackBox has been installed with. Version 1.41 is accepted as
+  <strong>untested</strong>: checked on a computer, not yet installed on a radio with ShackBox. This
+  page asks you to tick a box before it uses it.</p>
+  <p class="label-row"><label for="pkg">Pick your package (<code>705E141.dat</code> or <code>705E140.dat</code>):</label>
   <input type="file" id="pkg" accept=".dat"></p>
-  <div id="japanese" class="warn" hidden>
-    <h3>Japanese radios (705J140.dat): untested</h3>
+  <div id="untested" class="warn" hidden>
+    <h3>Untested package: <span class="untested-name"></span></h3>
+    <p>ShackBox accepts this package, but it has only been <strong>checked on a computer, not yet
+    installed on a radio with ShackBox</strong>. With the box ticked, this page makes the same files as
+    <code>shackbox-setup --untested</code>, byte for byte (checked on a computer). The hook package
+    keeps its name, <code>705SDB40.dat</code>.</p>
+    <div id="untested-e" hidden>
+    <p>Version 1.41 (<code>705E141.dat</code>): its bootstrap, where the hook goes, its FPGA bitstream
+    and its DSP part are the same as 1.40's; only Icom's main program differs. The hook package made
+    from it passes the same checks as 1.40's, but nobody has started ShackBox with it yet. Only this
+    1.41 package, known by its SHA-256, is accepted; any other version is refused.</p>
+    </div>
+    <div id="untested-j" hidden>
     <p>This is the Japanese package. ShackBox has <strong>never</strong> been tried on a Japanese radio
     or with this package. A comparison of the two packages found that the Japanese 1.40 bootstrap,
     loader and DSP/FPGA image are identical to the export 1.40 ones, so the same hook should apply,
@@ -69,11 +84,11 @@
     <p>The Japanese package has no "aux" part. The hook tool this page follows exactly
     (<code>make_dat.py</code>, as <code>shackbox-setup</code> runs it) accepts that only for
     <code>705J140.dat</code> version 1.40, which it knows by its SHA-256; any other Japanese version
-    is refused. With the box ticked, this page makes the same files as
-    <code>shackbox-setup --japanese-untested</code>, byte for byte (checked on a computer). None of
-    them has been installed on a radio.</p>
-    <p class="label-row"><input type="checkbox" id="japanese-ok">
-    <label for="japanese-ok">I understand this is untested on Japanese radios, and I have a full backup.</label></p>
+    is refused. None of its files has been installed on a radio.</p>
+    </div>
+    <p class="label-row"><input type="checkbox" id="untested-ok">
+    <label for="untested-ok">I understand <span class="untested-name"></span> is untested with ShackBox on a
+    radio, and I have a full backup.</label></p>
   </div>
   <p id="pkg-status" class="status" role="status" aria-live="polite"></p>
 </section>
@@ -147,7 +162,8 @@
   <p>If a short press starts the stock firmware: unplug the DC supply and the USB cable, take the
   battery off for 30 seconds, then try again (INSTALL.md, Troubleshooting).</p>
   <p>To go back to stock completely: MENU &gt; SET &gt; SD Card &gt; Firmware Update, choose your
-  <code>705E140.dat</code> (it is on the card in <code>\IC-705\Firmware\</code>).</p>
+  own package, <code>705E141.dat</code> or <code>705E140.dat</code> (it is on the card in
+  <code>\IC-705\Firmware\</code>).</p>
   <h3>Safety</h3>
   <ul>
     <li>Installing the hook (step 2 of the list above) is the one risky moment: if the power fails while the radio
@@ -167,8 +183,11 @@
       <code>705SDB40.dat</code>, <code>SHA256SUMS.txt</code> and the whole <code>\IC-705\</code> folder
       are byte-identical to <code>shackbox-setup</code>'s.</li>
     <li>Not tried on a radio: a card made by this page.</li>
+    <li>Version 1.41 (<code>705E141.dat</code>): untested, never installed on a radio with ShackBox. With
+      the box ticked, this page's files are byte-identical to <code>shackbox-setup --untested</code>'s
+      (checked on a computer); see step 1.</li>
     <li>Japanese radios: never tried on a radio. With <code>705J140.dat</code> 1.40 and the box ticked,
-      this page's files are byte-identical to <code>shackbox-setup --japanese-untested</code>'s (checked
+      this page's files are byte-identical to <code>shackbox-setup --untested</code>'s (checked
       on a computer); see step 1.</li>
     <li>Writing straight to the card: Chrome and Edge on a computer. Firefox and Safari, and phones:
       the zip only.</li>

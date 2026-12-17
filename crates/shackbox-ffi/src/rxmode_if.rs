@@ -2,9 +2,10 @@
 //!
 //! FT8, FT4 and WSPR receive each need hundreds of kB (the slot's audio
 //! and spectrogram, or WSPR's two minutes of spectrogram), the VARA monitor
-//! about 235 kB (its stored frames and seed search), and only one runs at
-//! a time. The mode detector (262 kB: six seconds of audio and its
-//! transforms) shares it too: it guesses the mode of what is heard while
+//! about 235 kB (its stored frames and seed search), JT65 and JT9 about
+//! 900 and 800 kB (a minute's spectrogram), and only one runs at a time. The mode
+//! detector (262 kB: six seconds of audio and its transforms) shares it
+//! too: it guesses the mode of what is heard while
 //! none of the big receivers runs, and its user lets go when one is
 //! wanted. So they share one static area, as large as the largest of
 //! them, not the sum: a user claims it, uses it, and releases it.
@@ -39,6 +40,10 @@ pub const SBX_RXMODE_FT4: c_int = 2;
 pub const SBX_RXMODE_WSPR: c_int = 3;
 pub const SBX_RXMODE_VARA: c_int = 4;
 pub const SBX_RXMODE_DETECT: c_int = 5;
+pub const SBX_RXMODE_JT65: c_int = 6;
+pub const SBX_RXMODE_JT9: c_int = 7;
+/// The last mode.
+const LAST: c_int = SBX_RXMODE_JT9;
 /// Returned by claim while another mode holds the area, and by release
 /// for a mode that does not hold it.
 pub const SBX_RXMODE_BUSY: c_int = -1;
@@ -50,6 +55,8 @@ pub(crate) type Ft4Rx = ft8::ft4::Receiver;
 pub(crate) type WsprRx = wspr::rx::Receiver;
 pub(crate) type VaraRx = vara::Receiver;
 pub(crate) type Det = detect::Detector;
+pub(crate) type Jt65Rx = jt65::rx::Receiver;
+pub(crate) type Jt9Rx = jt9::rx::Receiver;
 
 /// All of them at the same address; as large and as aligned as the largest.
 #[repr(C)]
@@ -59,6 +66,8 @@ union Area {
     wspr: ManuallyDrop<WsprRx>,
     vara: ManuallyDrop<VaraRx>,
     detect: ManuallyDrop<Det>,
+    jt65: ManuallyDrop<Jt65Rx>,
+    jt9: ManuallyDrop<Jt9Rx>,
 }
 
 struct Shared(UnsafeCell<MaybeUninit<Area>>);
@@ -120,12 +129,30 @@ pub(crate) fn detector() -> Option<&'static mut Det> {
     Some(unsafe { &mut (*area()).detect })
 }
 
-/// Make `mode` (FT8 1, FT4 2, WSPR 3, VARA 4, the mode detector 5) the work
+/// The JT65 receiver, while JT65 holds the area.
+pub(crate) fn jt65() -> Option<&'static mut Jt65Rx> {
+    if OWNER.load(Ordering::Acquire) != SBX_RXMODE_JT65 as u8 {
+        return None;
+    }
+    // SAFETY: as for `ft8`.
+    Some(unsafe { &mut (*area()).jt65 })
+}
+
+/// The JT9 receiver, while JT9 holds the area.
+pub(crate) fn jt9() -> Option<&'static mut Jt9Rx> {
+    if OWNER.load(Ordering::Acquire) != SBX_RXMODE_JT9 as u8 {
+        return None;
+    }
+    // SAFETY: as for `ft8`.
+    Some(unsafe { &mut (*area()).jt9 })
+}
+
+/// Make `mode` (FT8 1, FT4 2, WSPR 3, VARA 4, the mode detector 5, JT65 6, JT9 7) the work
 /// area's user, with a new receiver. 0; -1 another mode holds it (nothing changes); -2 not a mode.
 /// Claiming the mode that already holds it returns 0 and keeps its state.
 #[no_mangle]
 pub extern "C" fn sbx_rxmode_claim(mode: c_int) -> c_int {
-    if !(SBX_RXMODE_FT8..=SBX_RXMODE_DETECT).contains(&mode) {
+    if !(SBX_RXMODE_FT8..=LAST).contains(&mode) {
         return SBX_RXMODE_BAD;
     }
     let m = mode as u8;
@@ -148,7 +175,7 @@ pub extern "C" fn sbx_rxmode_claim(mode: c_int) -> c_int {
                 rx.start_as(&ft8::ft4::FT4);
             }
         }
-        _ => {} // WSPR's, VARA's and the detector's zeroed receivers are their new()
+        _ => {} // WSPR's, VARA's, the detector's, JT65's and JT9's zeroed receivers are their new()
     }
     0
 }
@@ -157,7 +184,7 @@ pub extern "C" fn sbx_rxmode_claim(mode: c_int) -> c_int {
 /// holds it; nothing changes), -2 not a mode.
 #[no_mangle]
 pub extern "C" fn sbx_rxmode_release(mode: c_int) -> c_int {
-    if !(SBX_RXMODE_FT8..=SBX_RXMODE_DETECT).contains(&mode) {
+    if !(SBX_RXMODE_FT8..=LAST).contains(&mode) {
         return SBX_RXMODE_BAD;
     }
     match OWNER.compare_exchange(mode as u8, SBX_RXMODE_NONE as u8, Ordering::AcqRel, Ordering::Acquire) {
@@ -191,7 +218,7 @@ mod tests {
     }
 
     fn free() {
-        for m in SBX_RXMODE_FT8..=SBX_RXMODE_DETECT {
+        for m in SBX_RXMODE_FT8..=LAST {
             sbx_rxmode_release(m);
         }
     }
@@ -204,6 +231,8 @@ mod tests {
             core::mem::size_of::<WsprRx>(),
             core::mem::size_of::<VaraRx>(),
             core::mem::size_of::<Det>(),
+            core::mem::size_of::<Jt65Rx>(),
+            core::mem::size_of::<Jt9Rx>(),
         ];
         let max = *sizes.iter().max().unwrap();
         let bytes = sbx_rxmode_bytes() as usize;
@@ -248,7 +277,7 @@ mod tests {
     fn anything_but_a_mode_is_refused() {
         let _g = lock();
         free();
-        for m in [-1, 0, 6, 99, c_int::MIN] {
+        for m in [-1, 0, 8, 99, c_int::MIN] {
             assert_eq!(sbx_rxmode_claim(m), SBX_RXMODE_BAD, "{m}");
             assert_eq!(sbx_rxmode_release(m), SBX_RXMODE_BAD, "{m}");
         }

@@ -35,8 +35,8 @@ const size = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : n >= 1e3 ? (n / 1
 const cardPath = (rel) => '\\' + rel.replace(/\//g, '\\');
 
 function updateMake() {
-  const jp = !$('japanese').hidden;
-  $('make').disabled = !(state.release && state.data && (!jp || $('japanese-ok').checked));
+  const untested = !$('untested').hidden;
+  $('make').disabled = !(state.release && state.data && (!untested || $('untested-ok').checked));
 }
 
 // ---------------------------------------------------------------- the release's own files
@@ -67,6 +67,15 @@ async function initRelease() {
 
 // ---------------------------------------------------------------- step 1
 
+/** The tick box for an untested package (setup's --untested), named for @info, unticked. */
+function showUntested(info) {
+  for (const el of document.querySelectorAll('.untested-name')) el.textContent = `${info.name} (version ${info.version})`;
+  $('untested-j').hidden = info.region !== 'J';
+  $('untested-e').hidden = info.region === 'J';
+  $('untested-ok').checked = false;
+  $('untested').hidden = false;
+}
+
 async function checkPicked() {
   state.result = null;
   $('results').hidden = true; $('results-wait').hidden = false;
@@ -77,18 +86,19 @@ async function checkPicked() {
   state.name = f.name;
   state.data = new Uint8Array(await f.arrayBuffer());
   try {
-    const info = await checkPackage(f.name, state.data, { japaneseUntested: true });
+    const info = await checkPackage(f.name, state.data, { untestedOk: true });
     if (info.tested) {
-      $('japanese').hidden = true;
+      $('untested').hidden = true;
       say($('pkg-status'), `${info.name}, version ${info.version} (export): known, SHA-256 ${info.sha256}. ` +
         'Go on to step 2.', 'ok');
     } else {
-      $('japanese').hidden = false;
-      say($('pkg-status'), `${info.name}: the Japanese package. Untested: read the box above.`, 'bad');
+      showUntested(info);
+      say($('pkg-status'), `${info.name}, version ${info.version}: UNTESTED (checked on a computer, not yet ` +
+        'installed on a radio with ShackBox). Read the box above.', 'bad');
     }
   } catch (e) {
     state.data = null;
-    $('japanese').hidden = true;
+    $('untested').hidden = true;
     say($('pkg-status'), e.message, 'bad');
   }
   updateMake();
@@ -116,7 +126,7 @@ async function make() {
   try {
     state.result = await build({
       name: state.name, data: state.data, release: state.release, splash: await splashChoice(),
-      opts: { japaneseUntested: !$('japanese').hidden && $('japanese-ok').checked }, log: logTo(log),
+      opts: { untestedOk: !$('untested').hidden && $('untested-ok').checked }, log: logTo(log),
     });
     logTo(log)('Done: the files are ready for the card (step 3).');
     showResults();
@@ -198,7 +208,7 @@ async function writeToCard() {
 // ---------------------------------------------------------------- start
 
 $('pkg').addEventListener('change', checkPicked);
-$('japanese-ok').addEventListener('change', updateMake);
+$('untested-ok').addEventListener('change', updateMake);
 $('make').addEventListener('click', make);
 $('download').addEventListener('click', download);
 $('write').addEventListener('click', writeToCard);

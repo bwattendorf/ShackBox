@@ -1,0 +1,11 @@
+[package]
+name = "jt9"
+description = "no_std JT9 for ShackBox: K=32 convolutional code, 9-FSK symbols, Fano decoder, modulators and a receiver"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+jt65 = { path = "../jt65" }
+libm = "0.2"

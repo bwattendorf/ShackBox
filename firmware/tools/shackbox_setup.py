@@ -10,9 +10,11 @@ What it does, on your own computer, with your own copy of Icom's official
 firmware package (705E140.dat, from Icom's website):
 
   1. checks the package: its header, its own MD5 checksums, and that it is
-     a version ShackBox knows (705E140.dat, by SHA-256). 705J140.dat 1.40
-     (Japanese radios, also by SHA-256) is accepted only with
-     --japanese-untested: it has never been tried on a radio with ShackBox;
+     a version ShackBox knows (705E140.dat, by SHA-256). 705E141.dat 1.41
+     and 705J140.dat 1.40 (Japanese radios), also by SHA-256, are accepted
+     only with --untested (its old name --japanese-untested works too):
+     they were checked on a computer, not yet installed on a radio with
+     ShackBox;
   2. makes FPGA.BIN from it (the FPGA bitstream, as tools/dsp_split.py
      does) and checks it;
   3. makes the hook package 705SDB40.dat from it with Open705's
@@ -62,11 +64,19 @@ KNOWN_PACKAGES = {
         fpga_sha256="723e9067ac935e7d73299377912a5f04b4f18525837e3b3cabea482c96cda240",
         fpga_size=348812),
 }
-# Icom packages setup can use but that have never been tried on a radio with
-# ShackBox: accepted only with --japanese-untested, and said to be untested.
+# Icom packages setup can use but that have never been installed on a radio
+# with ShackBox: accepted only with --untested (or its old name
+# --japanese-untested), and said to be untested.
 UNTESTED_PACKAGES = {
     "2522f62211ad5fdb313e793f94bb0574a22327660bdbde47ba9124f424114e45": dict(
         name="705J140.dat", region="J", version="1.40", size=12259086,
+        fpga_sha256="723e9067ac935e7d73299377912a5f04b4f18525837e3b3cabea482c96cda240",
+        fpga_size=348812),
+    # 705E141.dat: bootstrap MD5 the stock one, FPGA.BIN, aux1, aux2, DSP and
+    # WLAN parts byte-identical to 1.40's; only Icom's main program differs.
+    # Its 705SDB40.dat (this hook.bin) checked on a computer, 2026-12-17.
+    "707d40103806f15d757767c0859315200a58322b6f0e32a3e7c87d8467db74c6": dict(
+        name="705E141.dat", region="E", version="1.41", size=12279020,
         fpga_sha256="723e9067ac935e7d73299377912a5f04b4f18525837e3b3cabea482c96cda240",
         fpga_size=348812),
 }
@@ -157,9 +167,12 @@ def package_region(name, data):
     return m.group(1).upper() if m else None
 
 
-def check_package(path, tools, japanese_untested=False, known=None, untested=None):
-    """Check @path is an official IC-705 package ShackBox can use.
-    Returns (data, info); raises SetupError with the reason otherwise."""
+def check_package(path, tools, untested_ok=False, known=None, untested=None, japanese_untested=False):
+    """Check @path is an official IC-705 package ShackBox can use: one in
+    @known, or one in @untested if @untested_ok (--untested; @japanese_untested
+    is its old name). Returns (data, info); raises SetupError with the reason
+    otherwise."""
+    untested_ok = untested_ok or japanese_untested
     known = KNOWN_PACKAGES if known is None else known
     untested = UNTESTED_PACKAGES if untested is None else untested
     path = Path(path)
@@ -185,21 +198,31 @@ def check_package(path, tools, japanese_untested=False, known=None, untested=Non
     if info:
         return data, dict(info, sha256=digest, tested=True)
     info = untested.get(digest)
-    if info and info["region"] == "J" and region == "J" and u32(data, 0x38) == MAIN_SIZE \
+    if info and info["region"] == region and u32(data, 0x38) == MAIN_SIZE \
             and bootstrap_md5(data, tools) == STOCK_BOOTSTRAP_MD5:
-        if not japanese_untested:
-            raise SetupError(
-                "%s looks like the Japanese package (705J...). ShackBox has NEVER been tried on a Japanese "
-                "radio or with this package: band limits, menus and the boot hook are unchecked. Only if "
-                "you accept that, and have a full backup, run again with --japanese-untested" % path.name)
+        if not untested_ok:
+            raise SetupError("%s %s Only if you accept that, and have a full backup, run again with --untested%s"
+                             % (path.name, untested_why(info), " (or its old name --japanese-untested)"
+                                if region == "J" else ""))
         return data, dict(info, sha256=digest, tested=False)
     names = ", ".join(["%s (SHA-256 %s...)" % (v["name"], k[:16]) for k, v in known.items()]
                       + ["%s (SHA-256 %s..., untested)" % (v["name"], k[:16]) for k, v in untested.items()])
     raise SetupError(
         "%s: not a package version ShackBox setup knows (SHA-256 %s). It knows only: %s. A newer or older "
         "Icom version has not been checked with ShackBox's boot hook, and a wrong hook can leave a radio "
-        "that does not start. Use version 1.40 from Icom's site (705E140.dat for export radios, "
-        "705J140.dat for Japanese radios), or wait for a ShackBox release that lists your version" % (path.name, digest, names))
+        "that does not start. Use 705E140.dat (1.40, export radios) if you have it. 705E141.dat (1.41, "
+        "export radios) and 705J140.dat (1.40, Japanese radios) are accepted as UNTESTED packages with "
+        "--untested: checked on a computer, not yet installed on a radio with ShackBox. Or wait for a "
+        "ShackBox release that lists your version" % (path.name, digest, names))
+
+
+def untested_why(info):
+    """Why the untested package @info (from UNTESTED_PACKAGES) needs --untested."""
+    if info["region"] == "J":
+        return ("looks like the Japanese package (705J...). ShackBox has NEVER been tried on a Japanese radio "
+                "or with this package: band limits, menus and the boot hook are unchecked.")
+    return ("is Icom's version %s, UNTESTED: checked on a computer, not yet installed on a radio with "
+            "ShackBox." % info["version"])
 
 
 def bootstrap_md5(data, tools):
@@ -595,13 +618,15 @@ def run(a, ui, tools=None, known=None, runner=run_make_dat, detect=detect_fs, us
     if not package:
         raise SetupError("no package given (--package 705E140.dat)")
     log("\n1. Checking %s" % package)
-    data, info = check_package(package, tools, a.japanese_untested, known)
+    data, info = check_package(package, tools, getattr(a, "untested", False)
+                               or getattr(a, "japanese_untested", False), known)
     if info["tested"]:
         log("   %s, version %s (%s): known, SHA-256 %s" % (info["name"], info["version"], info["region"],
                                                            info["sha256"]))
     else:
-        log("   %s, version %s (%s): Japanese package, NOT TESTED with ShackBox (--japanese-untested). "
-            "SHA-256 %s" % (Path(package).name, info["version"], info["region"], info["sha256"]))
+        log("   %s, version %s (%s): NOT TESTED (--untested): checked on a computer, not yet installed on "
+            "a radio with ShackBox. SHA-256 %s" % (Path(package).name, info["version"], info["region"],
+                                                   info["sha256"]))
 
     log("\n2. Making FPGA.BIN")
     fpga, tag = make_fpga(data, info, tools)
@@ -654,7 +679,8 @@ def run(a, ui, tools=None, known=None, runner=run_make_dat, detect=detect_fs, us
     log("   every file read back and matches; \\IC-705\\SHA256SUMS.txt lists them")
     log(NEXT_STEPS.format(dat=dat_name, stock=stock_name if not a.no_stock_copy else "705E140.dat (copy it there)"))
     if not info["tested"]:
-        log("REMEMBER: the Japanese package has never been tried with ShackBox. Make the full backup first.")
+        log("REMEMBER: %s has never been tried on a radio with ShackBox. Make the full backup first."
+            % Path(package).name)
     return 0
 
 
@@ -668,8 +694,9 @@ def parse_args(argv):
     ap.add_argument("--splash", help="your own 480 x 272 BMP as SPLASH.BMP")
     ap.add_argument("--diag", action="store_true",
                     help="make the diagnostic hook package 705SDB4D.dat instead (blinks why on the POWER LED)")
-    ap.add_argument("--japanese-untested", action="store_true",
-                    help="accept 705J140.dat, which has never been tried with ShackBox")
+    ap.add_argument("--untested", "--japanese-untested", dest="untested", action="store_true",
+                    help="accept an untested package (705E141.dat 1.41, 705J140.dat 1.40): checked on a "
+                         "computer, not yet installed on a radio with ShackBox")
     ap.add_argument("--no-stock-copy", action="store_true",
                     help="do not copy your package to \\IC-705\\Firmware\\ (it is there to go back to stock)")
     ap.add_argument("--any-folder", action="store_true",

@@ -128,6 +128,9 @@ const untestedOf = (f) => ({ [sha(f.data)]: { name: '705J140.dat', region: 'J', 
   size: f.data.length, fpga_sha256: sha(f.fpga), fpga_size: f.fpga.length } });
 const J140 = '2522f62211ad5fdb313e793f94bb0574a22327660bdbde47ba9124f424114e45';   // 705J140.dat
 const E140 = '132383f8388641d02d0fadaccf9878d01a1960fa77a028328f0eb33dcfbc147b';   // 705E140.dat
+const E141 = '707d40103806f15d757767c0859315200a58322b6f0e32a3e7c87d8467db74c6';   // 705E141.dat
+const untested141Of = (f) => ({ [sha(f.data)]: { name: '705E141.dat', region: 'E', version: '1.41',
+  size: f.data.length, fpga_sha256: sha(f.fpga), fpga_size: f.fpga.length } });
 const known = knownOf(fake);
 const stockMd5 = Buffer.from(md5(fake.body.subarray(0, P.BOOT))).toString('hex');
 const opts = { known, stockMd5, mainSize: MAIN };
@@ -180,13 +183,22 @@ ok(P.packageRegion('x.dat', enc('D\0wU????????????')) === null, 'no region');
   await refuses(() => P.checkPackage('a.dat', big, opts), 'not an Icom IC-705 update package', 'not a package');
   await refuses(() => P.checkPackage('a.dat', damaged, opts), 'damaged', 'damaged');
   await refuses(() => P.checkPackage('a.dat', fake.data, { ...opts, known: {} }), 'not a package version ShackBox setup knows', 'unknown version');
-  await refuses(() => P.checkPackage('a.dat', fake.data, { ...opts, known: {} }), '705E140.dat for export radios, 705J140.dat for Japanese radios', 'unknown version: advice for both regions');
+  await refuses(() => P.checkPackage('a.dat', fake.data, { ...opts, known: {} }), '705E140.dat (1.40, export radios)', 'unknown version: advice for both regions');
+  await refuses(() => P.checkPackage('a.dat', fake.data, { ...opts, known: {} }),
+    '705E141.dat (1.41, export radios) and 705J140.dat (1.40, Japanese radios) are accepted as UNTESTED packages with the box ticked',
+    'unknown version: 1.41 and J 1.40 as untested');
   await refuses(() => P.checkPackage('a.dat', fake.data, { stockMd5, mainSize: MAIN }), 'It knows only: 705E140.dat',
     'unknown to the real list');
 
   // the real lists, as shackbox-setup's: 705J140.dat 1.40 untested, the one package without aux parts
-  ok(JSON.stringify(Object.keys(P.UNTESTED_PACKAGES)) === JSON.stringify([J140]) && P.UNTESTED_PACKAGES[J140].name === '705J140.dat'
-    && P.UNTESTED_PACKAGES[J140].region === 'J', 'untested: 705J140.dat 1.40 only, by SHA-256');
+  ok(J140 in P.UNTESTED_PACKAGES && P.UNTESTED_PACKAGES[J140].name === '705J140.dat'
+    && P.UNTESTED_PACKAGES[J140].region === 'J', 'untested: 705J140.dat 1.40, by SHA-256');
+  ok(JSON.stringify(Object.keys(P.UNTESTED_PACKAGES).sort()) === JSON.stringify([J140, E141].sort()),
+    'untested: 705J140.dat 1.40 and 705E141.dat 1.41 only');
+  const u141 = P.UNTESTED_PACKAGES[E141];
+  ok(u141 && u141.name === '705E141.dat' && u141.region === 'E' && u141.version === '1.41' && u141.size === 12279020
+    && u141.fpga_sha256 === P.KNOWN_PACKAGES[E140].fpga_sha256 && u141.fpga_size === 348812 && !P.AUX_OMITTED_PACKAGES.includes(E141),
+    'untested: 705E141.dat 1.41 by SHA-256, the same FPGA.BIN as 1.40, with aux parts');
   ok(JSON.stringify(P.AUX_OMITTED_PACKAGES) === JSON.stringify([J140]), 'without aux parts: 705J140.dat 1.40 only');
 
   // Japanese (made up, laid out as 705J140.dat: no aux parts): only with the
@@ -213,6 +225,33 @@ ok(P.packageRegion('x.dat', enc('D\0wU????????????')) === null, 'no region');
     'not a package version', 'J of another layout: refused even with the tick');
   await refuses(() => P.checkPackage('705J140.dat', j.data, { ...jopts, japaneseUntested: true, stockMd5: '0'.repeat(32) }),
     'not a package version', 'J without the stock bootstrap: refused even with the tick');
+
+  // export 1.41 (made up, aux parts as 1.40's): untested like J 1.40, only
+  // with the tick box (untestedOk; japaneseUntested is its old name)
+  const e41 = fakePackage({ region: 'E', seed: 6 });
+  const u41 = untested141Of(e41);
+  const eopts = { known, untested: u41, mainSize: MAIN, stockMd5: Buffer.from(md5(e41.body.subarray(0, P.BOOT))).toString('hex') };
+  const e1 = await refuses(() => P.checkPackage('705E141.dat', e41.data, eopts),
+    '705E141.dat is Icom\'s version 1.41, UNTESTED: checked on a computer, not yet installed on a radio with ShackBox.',
+    'E 1.41 without the tick: refused, says why');
+  ok(e1 && e1.untested && e1.untested.name === '705E141.dat' && e1.untested.version === '1.41' && e1.japanese === false
+    && /tick the box/.test(e1.message), 'E 1.41: the page is told to show the tick box, for this package');
+  ok(e && e.untested && e.untested.name === '705J140.dat', 'J: the page is told which package the tick box is for');
+  const einfo = await P.checkPackage('705E141.dat', e41.data, { ...eopts, untestedOk: true });
+  ok(einfo.name === '705E141.dat' && einfo.version === '1.41' && einfo.region === 'E' && einfo.tested === false
+    && einfo.fpga_sha256 === sha(e41.fpga), 'E 1.41 with the tick: accepted as untested');
+  const einfo2 = await P.checkPackage('705E141.dat', e41.data, { ...eopts, japaneseUntested: true });
+  ok(JSON.stringify(einfo2) === JSON.stringify(einfo), 'E 1.41 with the old option name: the same');
+  const other = fakePackage({ region: 'E', seed: 7 });
+  for (const o of [{ untestedOk: true }, { japaneseUntested: true }]) {
+    await refuses(() => P.checkPackage('705E141.dat', other.data, { ...eopts, ...o }), 'not a package version ShackBox setup knows',
+      `an unknown E package, even named 705E141.dat, with ${Object.keys(o)[0]}: refused`);
+  }
+  await refuses(() => P.checkPackage('705E141.dat', e41.data, { ...eopts, untestedOk: true, untested: undefined }),
+    '705E141.dat (SHA-256 707d40103806f15d..., untested)', 'a made-up E 1.41 not on the real list: refused, the list named');
+  await refuses(() => P.checkPackage('705E141.dat', e41.data, { ...eopts, untestedOk: true,
+    untested: { [sha(e41.data)]: { ...u41[sha(e41.data)], region: 'J' } } }),
+  'not a package version', 'an E package listed as another region: refused');
 }
 
 // ------------------------------------------------------------------ 2. FPGA.BIN
@@ -469,6 +508,20 @@ function site(files) {
     "'auxiliary': 'omitted_zero_placeholder'", 'build: a no-aux J not on the real no-aux list: refused at make_dat');
   await refuses(() => build({ name: '705J140.dat', data: jn.data, release, opts: { ...jno, auxOmitted: [sha(jn.data)], japaneseUntested: false } }),
     'NEVER', 'build: a no-aux J on the list, without the tick: refused');
+
+  // a made-up export 1.41: built with the tick, said to be untested; refused without
+  const e41 = fakePackage({ region: 'E', seed: 8 });
+  const eo = { known, untested: untested141Of(e41), mainSize: MAIN, stockMd5: Buffer.from(md5(e41.body.subarray(0, P.BOOT))).toString('hex') };
+  const elines = [];
+  const re = await build({ name: '705E141.dat', data: e41.data, release, opts: { ...eo, untestedOk: true }, log: (l) => elines.push(l) });
+  ok(same(re.dat, applyHook(e41, hook)) && re.datName === '705SDB40.dat' && re.stockName === '705E141.dat'
+    && re.files.some(([n]) => n === 'IC-705/Firmware/705E141.dat') && !re.info.tested,
+  'build: a made-up E 1.41 with the tick: 705SDB40.dat and 705E141.dat on the card');
+  ok(elines.some((l) => l.includes('705E141.dat, version 1.41 (E): NOT TESTED')
+    && l.includes('checked on a computer, not yet installed on a radio with ShackBox'))
+    && elines.some((l) => l.includes('SHA-256 as expected')), 'build: E 1.41 said to be untested, its FPGA.BIN hash checked');
+  await refuses(() => build({ name: '705E141.dat', data: e41.data, release, opts: eo }),
+    'not yet installed on a radio', 'build: E 1.41 without the tick: refused');
 }
 
 // ------------------------------------------------------------------ shackbox_setup.py's own checks, on the page's results

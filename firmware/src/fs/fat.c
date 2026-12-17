@@ -325,13 +325,16 @@ int fat_load(uint32_t cluster, uint32_t size, uint8_t *dest, uint32_t room)
  * Power lost before 2 leaves the old file and some lost clusters; after 2,
  * the new file and perhaps the old chain still marked in use. FAT sectors
  * go to every FAT copy. On FAT32 the FSInfo free count is set to "unknown".
- * A card error after 2 (in 3, or in the FSInfo write) is E_NOTFREED: the
- * new file is there, the old chain (some of it) lost clusters.
+ * A card error after 2, in 3, is E_NOTFREED: the new file is there, the
+ * old chain (some of it) lost clusters. One in the FSInfo write is none:
+ * the count is a hint (free_count_hint), nothing is left unfreed.
  *
  * A sector whose write fails (any FAT copy) stays changed in the cache:
  * it is not read over, and the next write-back writes it again, every
  * copy. Dropped instead, allocations other calls still count on (a
- * stream's chain between its parts) would be lost from the FAT.
+ * stream's chain between its parts) would be lost from the FAT. A
+ * directory sector, an entry's change, is the exception: its write
+ * failing is the call's error, the change dropped (see entry_written).
  */
 static uint32_t hint = 2;               /* where to look for a free cluster */
 
@@ -389,25 +392,10 @@ static int fat_set(uint32_t c, uint32_t val)
     return 0;
 }
 
-/* FAT32: the FSInfo free count set to "unknown", the FAT sector held
- * written first (its error returned, not lost to the FSInfo read) */
-static int free_count_unknown(void)
-{
-    int r;
-
-    if ((r = write_back()))
-        return r;
-    if (v.fsinfo_lba && !(r = read_sector(v.fsinfo_lba)) &&
-        le32(sec) == 0x41615252u && le32(sec + 484) == 0x61417272u) {
-        put32(sec + 488, 0xFFFFFFFFu);  /* free count: unknown */
-        dirty = 1;
-    }
-    return write_back();
-}
-
 /*
  * FAT32: the FSInfo free count set to "unknown" after a call that is done
- * (its entry written), no error returned if that cannot be. The count is
+ * (its entry written, an old chain given back and the FAT written), no
+ * error returned (not E_NOTFREED either) if that cannot be. The count is
  * a hint: the FAT is the truth, and the count may be wrong (a card taken
  * out between a write and its FSInfo update, a system that never updates
  * it), so whoever uses it must check it is in range and may count the
@@ -659,9 +647,10 @@ static int set_entry(uint32_t dir, const char *name, uint32_t first, uint32_t si
             return r;                   /* the chain is the file's own: kept */
         goto fail;
     }
-    if (!old || old == first)
-        return free_count_unknown() ? E_NOTFREED : 0;  /* FAT32: FSInfo */
-    return free_chain(old) || free_count_unknown() ? E_NOTFREED : 0;
+    if (old && old != first && (free_chain(old) || write_back()))
+        return E_NOTFREED;
+    free_count_hint();                  /* FAT32: FSInfo, a hint: not the call's error */
+    return 0;
 
 fail:
     fat_stream_cancel(&(struct fat_stream){ first, 0, 0 });
@@ -674,7 +663,8 @@ fail:
  * E_NOTFREED (the file is gone). The entry's write failing is the error,
  * the file kept: the change is dropped, not written later (which would
  * leave its clusters lost), so the sector is first written of any change
- * still waiting in it. */
+ * still waiting in it; unless the card has it after all (deleted, the
+ * clusters given back) or cannot say (the clusters kept, a W line). */
 int fat_delete(uint32_t dir, const char *name)
 {
     char n83[11];
@@ -695,17 +685,24 @@ int fat_delete(uint32_t dir, const char *name)
     for (int i = index - 1; i >= 0 && (sec[32 * i + 11] & 0x0F) == 0x0F; i--)
         sec[32 * i] = 0xE5;             /* its long name */
     dirty = 1;
-    if ((r = write_back())) {
-        dirty = cache_valid = 0;        /* not deleted: the sector as the card has it */
-        return r;
+    if ((r = write_back()) && (found = entry_written(lba)) <= 0) {
+        if (found < 0)                  /* not known: the clusters kept, perhaps the file's */
+            log_write(LOG_WARN, "card", "a deleted file's space not known; "
+                      "run a disk check (chkdsk /f, fsck.fat -a)");
+        return r;                       /* not deleted: the sector as the card has it */
     }
-    if (!first)
-        return free_count_unknown() ? E_NOTFREED : 0;  /* FAT32: FSInfo */
-    return free_chain(first) || free_count_unknown() ? E_NOTFREED : 0;
+    if (first && (free_chain(first) || write_back()))
+        return E_NOTFREED;
+    free_count_hint();                  /* FAT32: FSInfo, a hint: not the call's error */
+    return 0;
 }
 
 /* Rename: the entry's 8.3 name rewritten in place; a long name just
- * before it in the same sector is marked free (it would no longer match). */
+ * before it in the same sector is marked free (it would no longer match).
+ * The entry's write failing is the error, the old name: the change is
+ * dropped, not written later (see entry_written), so the sector is first
+ * written of any change still waiting in it; renamed (0) if the card has
+ * it after all. */
 int fat_rename(uint32_t dir, const char *from, const char *to)
 {
     char old83[11], new83[11];
@@ -723,14 +720,16 @@ int fat_rename(uint32_t dir, const char *from, const char *to)
         return r;
     if (!found)
         return E_NOFILE;
-    if ((r = read_sector(lba)))
+    if ((r = write_back()) || (r = read_sector(lba)))
         return r;
     e = sec + 32 * index;
     memcpy(e, new83, 11);
     for (int i = index - 1; i >= 0 && (sec[32 * i + 11] & 0x0F) == 0x0F; i--)
         sec[32 * i] = 0xE5;             /* its long name */
     dirty = 1;
-    return write_back();
+    if ((r = write_back()) && entry_written(lba) <= 0)
+        return r;                       /* not renamed (or not known which name the card has) */
+    return 0;
 }
 
 int fat_write(uint32_t dir, const char *name, const uint8_t *data, uint32_t size,
@@ -898,7 +897,10 @@ int fat_done(int r)
 
 /* A directory: one cluster, zeroed, with its "." and ".." entries, then
  * its entry in @dir. Power lost before that entry is written leaves a
- * lost cluster only. */
+ * lost cluster only. The entry's write failing is the error, the cluster
+ * given back, unless the card has the entry after all (made, 0) or
+ * cannot say (the cluster kept, a W line): never given back while an
+ * entry may point at it. */
 int fat_mkdir(uint32_t dir, const char *name, uint16_t date, uint16_t time, uint32_t *cluster)
 {
     static uint8_t blank[512] __attribute__((aligned(4)));
@@ -957,8 +959,14 @@ int fat_mkdir(uint32_t dir, const char *name, uint16_t date, uint16_t time, uint
     put16(e + 24, date);
     put16(e + 26, c);
     dirty = 1;
-    if ((r = write_back()))
-        goto fail;
+    if ((r = write_back()) && (found = entry_written(lba)) <= 0) {
+        if (found < 0) {                /* not known: the cluster kept, perhaps the folder's */
+            log_write(LOG_WARN, "card", "a new folder's space not freed; "
+                      "run a disk check (chkdsk /f, fsck.fat -a)");
+            return r;
+        }
+        goto fail;                      /* not made: the cluster given back */
+    }
     *cluster = c;
     free_count_hint();
     return 0;

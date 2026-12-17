@@ -4,8 +4,8 @@
  * again);
  * a name taken gets a letter; a repeat is counted, not kept; SAVE of one
  * saved says so; with no card nothing is tried again and again; on a
- * FAT32 card a card error after the file's entry is written (E_NOTFREED):
- * saved */
+ * FAT32 card a card error after the file's entry is written (the FSInfo
+ * sector's): saved, and no W line (nothing unfreed) */
 #include <stdio.h>
 #include <stdlib.h>
 #include "rtos.h"
@@ -208,7 +208,7 @@ int main(void)
     navtex_rx_status(&s);
     CHECK_EQ(s.error, 0);
     CHECK_STR(s.note, "Saved OA04.TXT");
-    CHECK(host_text_has("old space not freed; run a disk check"));
+    CHECK(!host_text_has("disk check"));     /* the free count, a hint: nothing unfreed */
     CHECK(file("OA04.TXT") > 0);
     CHECK(has("FOG"));
     host_card_fail_after(0, 0);

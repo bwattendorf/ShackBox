@@ -359,7 +359,9 @@ static void test_card(void)
 
 /* FAT32: STOP with a card error after the entry is written (the FSInfo
  * sector's: the empty file named first had no clusters to give back):
- * the recording is named, so it is kept, not deleted as if it was not */
+ * the recording is named, so it is kept, not deleted as if it was not;
+ * no space is left unfreed (the free count is only a hint), so no W
+ * line asks for a disk check */
 static void test_not_freed(void)
 {
     struct rec_status s;
@@ -390,7 +392,7 @@ static void test_not_freed(void)
     rec_status(&s);
     CHECK(!s.recording);
     CHECK_EQ(s.error, 0);
-    CHECK(host_text_has("old space not freed; run a disk check"));
+    CHECK(!host_text_has("disk check"));
     CHECK(holds("REC00001.WAV", 16000));
     CHECK_EQ(s.n, 1);
     host_card_fail_after(0, 0);

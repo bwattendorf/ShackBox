@@ -234,7 +234,10 @@ def main():
                 ("not a package", b"PK\x03\x04" + bytes(2 * 1024 * 1024), "not an Icom IC-705 update package"),
                 ("damaged", fake.data[:5000] + bytes([fake.data[5000] ^ 1]) + fake.data[5001:], "damaged"),
                 ("unknown version", fake.data, "not a package version ShackBox setup knows"),
-                ("unknown version: advice for both regions", fake.data, "705E140.dat for export radios, 705J140.dat for Japanese radios")]:
+                ("unknown version: advice for both regions", fake.data, "705E140.dat (1.40, export radios)"),
+                ("unknown version: 1.41 and J 1.40 as untested", fake.data,
+                 "705E141.dat (1.41, export radios) and 705J140.dat (1.40, Japanese radios) are accepted as "
+                 "UNTESTED packages with --untested")]:
             p = write(root / "bad" / (what.replace(" ", "_") + ".dat"), blob)
             try:
                 S.check_package(p, tools, known={} if what.startswith("unknown version") else known)
@@ -250,8 +253,8 @@ def main():
         # the real lists: 705E140.dat tested; 705J140.dat 1.40 untested, the one package without aux parts
         J140 = "2522f62211ad5fdb313e793f94bb0574a22327660bdbde47ba9124f424114e45"
         ok([v["name"] for v in S.KNOWN_PACKAGES.values()] == ["705E140.dat"], "tested: 705E140.dat only")
-        ok(list(S.UNTESTED_PACKAGES) == [J140] and S.UNTESTED_PACKAGES[J140]["name"] == "705J140.dat"
-           and S.UNTESTED_PACKAGES[J140]["region"] == "J", "untested: 705J140.dat 1.40 only, by SHA-256")
+        ok(J140 in S.UNTESTED_PACKAGES and S.UNTESTED_PACKAGES[J140]["name"] == "705J140.dat"
+           and S.UNTESTED_PACKAGES[J140]["region"] == "J", "untested: 705J140.dat 1.40, by SHA-256")
         ok(S.AUX_OMITTED_PACKAGES == {J140}, "without aux parts: 705J140.dat 1.40 only")
         spec = importlib.util.spec_from_file_location("make_dat", REPO / "hook" / "make_dat.py")
         make_dat = importlib.util.module_from_spec(spec)
@@ -354,6 +357,87 @@ def main():
             ok(False, "J of another layout: refused even with the flag")
         except S.SetupError as e:
             ok("not a package version" in str(e), "J of another layout: %s" % e)
+
+        # Export 1.41 (made up, laid out as 705E141.dat: aux parts as 1.40's): an
+        # untested package like 705J140.dat, only with --untested (or its old
+        # name --japanese-untested), only by its SHA-256, said to be untested
+        E141 = "707d40103806f15d757767c0859315200a58322b6f0e32a3e7c87d8467db74c6"
+        ok(E141 in S.UNTESTED_PACKAGES and S.UNTESTED_PACKAGES[E141]["name"] == "705E141.dat"
+           and S.UNTESTED_PACKAGES[E141]["region"] == "E" and S.UNTESTED_PACKAGES[E141]["version"] == "1.41"
+           and S.UNTESTED_PACKAGES[E141]["size"] == 12279020
+           and S.UNTESTED_PACKAGES[E141]["fpga_sha256"] == S.KNOWN_PACKAGES[
+               "132383f8388641d02d0fadaccf9878d01a1960fa77a028328f0eb33dcfbc147b"]["fpga_sha256"],
+           "the real untested list: 705E141.dat 1.41, by SHA-256, the same FPGA.BIN as 1.40")
+        ok(sorted(S.UNTESTED_PACKAGES) == sorted([J140, E141]), "untested: 705J140.dat 1.40 and 705E141.dat 1.41 only")
+        ok(E141 not in S.AUX_OMITTED_PACKAGES and E141 not in S.KNOWN_PACKAGES, "705E141.dat: has aux parts, not tested")
+        efake = fake_package(region="E", seed=3, fpga=fpga)
+        epkg = write(root / "pkgs/705E141.dat", efake.data)
+        esha = hashlib.sha256(efake.data).hexdigest()
+        euntested = {esha: dict(name="705E141.dat", region="E", version="1.41", size=len(efake.data),
+                                fpga_sha256=hashlib.sha256(fpga).hexdigest(), fpga_size=len(fpga))}
+        S.MAIN_SIZE = MAIN
+        S.STOCK_BOOTSTRAP_MD5 = hashlib.md5(bytes(efake.body[:S.BOOT])).hexdigest()
+        try:
+            S.check_package(epkg, tools, known=known, untested=euntested)
+            ok(False, "E 1.41 without --untested: refused")
+        except S.SetupError as e:
+            ok("--untested" in str(e) and "705E141.dat" in str(e) and "1.41" in str(e)
+               and "checked on a computer, not yet installed on a radio with ShackBox" in str(e),
+               "E 1.41 refused, names the package and the flag, says why: %s" % e)
+        _, einfo = S.check_package(epkg, tools, untested_ok=True, known=known, untested=euntested)
+        ok(einfo["name"] == "705E141.dat" and einfo["version"] == "1.41" and einfo["region"] == "E"
+           and einfo["tested"] is False, "E 1.41 with --untested: accepted as untested: %s" % einfo)
+        _, einfo2 = S.check_package(epkg, tools, japanese_untested=True, known=known, untested=euntested)
+        ok(einfo2 == einfo, "E 1.41 with the old name --japanese-untested: the same")
+        other = fake_package(region="E", seed=4, fpga=fpga)
+        opkg = write(root / "pkgs/other/705E141.dat", other.data)
+        for what, kw in [("--untested", dict(untested_ok=True)), ("--japanese-untested", dict(japanese_untested=True))]:
+            try:
+                S.check_package(opkg, tools, known=known, untested=euntested, **kw)
+                ok(False, "an unknown E package with %s: refused" % what)
+            except S.SetupError as e:
+                ok("not a package version ShackBox setup knows" in str(e),
+                   "an unknown E package, even named 705E141.dat, with %s: refused: %s" % (what, e))
+        try:
+            S.check_package(epkg, tools, untested_ok=True, known=known)
+            ok(False, "a made-up E 1.41 not on the real list: refused even with the flag")
+        except S.SetupError as e:
+            ok("not a package version" in str(e) and "705E141.dat (SHA-256 707d40103806f15d..., untested)" in str(e),
+               "a made-up E 1.41 not on the real list: refused, the list named: %s" % e)
+        try:
+            S.check_package(epkg, tools, untested_ok=True, known=known,
+                            untested={esha: dict(euntested[esha], region="J")})
+            ok(False, "an E package listed as another region: refused")
+        except S.SetupError as e:
+            ok("not a package version" in str(e), "an E package listed as another region: refused")
+
+        # a whole E 1.41 run, as --untested runs it
+        def erunner(package, hook_path, out, tools_):
+            write(out, apply_hook(efake, Path(hook_path).read_bytes()))
+            return "%s: hook %d bytes" % (out, Path(hook_path).stat().st_size)
+        saved_lists = S.UNTESTED_PACKAGES, S.AUX_OMITTED_PACKAGES
+        S.UNTESTED_PACKAGES = euntested
+        ecard = root / "ecard"
+        ecard.mkdir()
+        status, out, _ = go(args(package=str(epkg), card=str(ecard)), runner_=erunner)
+        ok(status == 2 and "--untested" in out and not any(ecard.iterdir()),
+           "an E 1.41 run without the flag: refused, nothing written")
+        status, out, _ = go(args(package=str(epkg), card=str(ecard), untested=True), runner_=erunner)
+        eic = ecard / "IC-705"
+        ok(status == 0 and (eic / "Firmware/705E141.dat").read_bytes() == efake.data
+           and (eic / "FPGA.BIN").read_bytes() == fpga
+           and S.check_hook_package(efake.data, (eic / "Firmware/705SDB40.dat").read_bytes(), hook, tools) == [],
+           "an E 1.41 run with the flag: done, 705E141.dat and 705SDB40.dat on the card (%s) %s" % (status, out[-300:]))
+        ok("705E141.dat, version 1.41 (E): NOT TESTED" in out
+           and "checked on a computer, not yet installed on a radio with ShackBox" in out
+           and "SHA-256 as expected" in out and "REMEMBER: 705E141.dat" in out,
+           "an E 1.41 run: said to be untested, FPGA.BIN hash checked: %s" % out)
+        S.UNTESTED_PACKAGES, S.AUX_OMITTED_PACKAGES = saved_lists
+        S.MAIN_SIZE = saved_main
+        S.STOCK_BOOTSTRAP_MD5 = stock
+        for argv in (["--untested"], ["--japanese-untested"]):
+            ok(S.parse_args(argv).untested is True, "%s: sets untested" % argv[0])
+        ok(S.parse_args([]).untested is False, "no flag: untested is off")
 
         # ---- FPGA.BIN
         f, tag = S.make_fpga(fake.data, info, tools)

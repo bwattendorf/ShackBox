@@ -18,6 +18,10 @@ section lists the same items.
 - [ ] **Japanese radios untested.** `705J140.dat`: hook, FPGA, SHARC
       load, band limits, menus and stock fallback, confirmed by a Japanese
       beta tester with a backup (CLAUDE.md, "Release must-pass").
+- [ ] **Version 1.41 untested.** `705E141.dat`: accepted only with
+      `--untested` (checked on a computer). Install its `705SDB40.dat` on a
+      radio, start ShackBox, check stock fallback; then move it to the
+      tested list (shackbox_setup.py KNOWN_PACKAGES, site/install/js/ic705.js).
 - [ ] **EEPROM backup must pass** on a real radio (tools/eeprom_backup,
       and the automatic backup at start once wired in).
 - [ ] **Bench transmit tests:** dummy-load transmit, the SWR trip and the

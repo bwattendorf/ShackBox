@@ -1,13 +1,15 @@
 // The web installer against shackbox-setup, on your own Icom packages:
 //
-//   node tools/site_test/test_site_real.mjs --zip ShackBox-X.Y.Z.zip PACKAGE.dat [705J140.dat ...]
+//   node tools/site_test/test_site_real.mjs --zip ShackBox-X.Y.Z.zip [--firmware DIR] PACKAGE.dat [705E141.dat ...]
 //
 // For each package: runs firmware/tools/shackbox_setup.py (this checkout's,
-// with the release zip's card files and hook.bin) into a temporary folder,
+// or the firmware tree at --firmware DIR; with the release zip's card files
+// and hook.bin) into a temporary folder,
 // runs the page's own modules (site/install/js/) on the same inputs, and compares
 // every file of \IC-705\ byte for byte. It also checks the page's zip
 // (python's zipfile reads it back) and its folder writer (into memory).
-// A Japanese package is run as shackbox-setup --japanese-untested runs it.
+// An untested package (705E141.dat, 705J140.dat: UNTESTED_PACKAGES, by
+// SHA-256) is run as shackbox-setup --untested runs it, the page's box ticked.
 //
 // The packages are read from where you keep them and never copied anywhere
 // but the temporary folder, which is deleted. Local only: not run by CI.
@@ -15,15 +17,16 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import crypto from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { build } from '../../site/install/js/pipeline.js';
 import { zipParts, concat, planCard, writeCard } from '../../site/install/js/card.js';
+import { UNTESTED_PACKAGES } from '../../site/install/js/ic705.js';
 import { MemoryDir } from './memfs.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TOP = path.resolve(HERE, '..', '..');
-const FW = path.join(TOP, 'firmware');
 
 function unzip(file) {
   const b = fs.readFileSync(file);
@@ -67,7 +70,10 @@ if (zi < 0 || args.length < 3) {
   process.exit(1);
 }
 const zipFile = args[zi + 1];
-const packages = args.filter((_, i) => i !== zi && i !== zi + 1);
+const fi = args.indexOf('--firmware');
+const FW = fi < 0 ? path.join(TOP, 'firmware') : path.resolve(args[fi + 1]);
+const packages = args.filter((_, i) => i !== zi && i !== zi + 1 && (fi < 0 || (i !== fi && i !== fi + 1)));
+console.log(`shackbox_setup.py from ${FW}`);
 const rel = unzip(zipFile);
 const release = { files: {}, hook: new Uint8Array(rel['tools/hook/hook.bin']), version: 'test' };
 for (const n of ['BOOT.BIN', 'APP.BIN', 'DSPPROG.BIN', 'WORLD.MAP']) {
@@ -94,13 +100,14 @@ try {
   for (const pkg of packages) {
     if (!fs.existsSync(pkg)) { console.log(`skip: ${pkg} is not here`); continue; }
     const name = path.basename(pkg);
-    const japanese = /^705J/i.test(name);
-    console.log(`\n== ${name}${japanese ? ' (as --japanese-untested)' : ''}`);
+    const digest = crypto.createHash('sha256').update(fs.readFileSync(pkg)).digest('hex');
+    const untested = digest in UNTESTED_PACKAGES;
+    console.log(`\n== ${name}${untested ? ' (untested: as --untested, the box ticked)' : ''}`);
     const card = path.join(tmp, 'card-' + name);
     fs.mkdirSync(card);
     const t0 = Date.now();
     const run = spawnSync('python3', [path.join(base, 'shackbox-setup.py'), '--package', pkg, '--card', card,
-      '--any-folder', '--yes', ...(japanese ? ['--japanese-untested'] : [])],
+      '--any-folder', '--yes', ...(untested ? ['--untested'] : [])],
     { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
     const py = run.stdout + run.stderr;
     const pyLine = py.split('\n').find((l) => l.includes('make_dat.py:') || l.includes('stopped:'));
@@ -111,7 +118,7 @@ try {
     const lines = [];
     let r, jsError = null;
     try {
-      r = await build({ name, data, release, opts: { japaneseUntested: japanese }, log: (l) => lines.push(l) });
+      r = await build({ name, data, release, opts: { untestedOk: untested }, log: (l) => lines.push(l) });
     } catch (e) {
       jsError = e;
     }
@@ -124,10 +131,10 @@ import sys; sys.path.insert(0, sys.argv[1]); sys.argv[0] = sys.argv[1] + "/shack
 import importlib.util
 spec = importlib.util.spec_from_file_location("S", sys.argv[1] + "/shackbox-setup.py"); S = importlib.util.module_from_spec(spec); spec.loader.exec_module(S)
 t = S.find_tools(S.Path(sys.argv[1]))
-data, info = S.check_package(sys.argv[2], t, japanese_untested=True)
+data, info = S.check_package(sys.argv[2], t, untested_ok=True)
 sys.stdout.buffer.write(S.make_fpga(data, info, t)[0])`, base, pkg], { maxBuffer: 1 << 24 });
     const { makeFpga, checkPackage } = await import('../../site/install/js/ic705.js');
-    const jsInfo = await checkPackage(name, data, { japaneseUntested: true });
+    const jsInfo = await checkPackage(name, data, { untestedOk: true });
     const jsFpga = (await makeFpga(data, jsInfo)).fpga;
     ok(Buffer.compare(pyFpga, Buffer.from(jsFpga)) === 0, `FPGA.BIN: byte-identical to shackbox_setup.make_fpga's (${jsFpga.length} bytes, tag ${(await makeFpga(data, jsInfo)).tag})`);
 
@@ -140,6 +147,13 @@ sys.stdout.buffer.write(S.make_fpga(data, info, t)[0])`, base, pkg], { maxBuffer
     }
     ok(jsError === null, 'shackbox-setup made the card; the web installer makes it too');
     if (jsError) continue;
+    if (untested) {
+      ok(py.includes('NOT TESTED (--untested): checked on a computer, not yet installed on a radio with ShackBox')
+        && lines.some((l) => l.includes('NOT TESTED (box ticked): checked on a computer, not yet installed on a radio with ShackBox')),
+      'both say the package is untested');
+    }
+    console.log(`${r.datName}: sha256 ${crypto.createHash('sha256').update(r.dat).digest('hex')}, ` +
+      `md5 ${crypto.createHash('md5').update(r.dat).digest('hex')}`);
 
     const pyFiles = walk(card).filter((f) => f.startsWith('IC-705/'));
     const jsFiles = r.files.map(([f]) => f).sort();

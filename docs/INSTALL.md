@@ -11,9 +11,12 @@ zip. You do not need to be a programmer. Read it all once before you start.
 > (step 3) is Open705's, and Open705 has installed it on real radios with
 > `705E140.dat`. The `shackbox-setup` tool in this release makes the same
 > files as Open705's build (checked byte for byte on a computer), but **a
-> card made by `shackbox-setup` has not yet been tried on a radio.** Nothing
-> has been tried on a Japanese radio: `shackbox-setup --japanese-untested`
-> now builds the card from `705J140.dat` (version 1.40), but that has
+> card made by `shackbox-setup` has not yet been tried on a radio.**
+> Version 1.41 (`705E141.dat`, what Icom offers now) is **untested**:
+> `shackbox-setup --untested` builds the card from it (checked on a
+> computer), but it has not yet been installed on a radio with ShackBox.
+> Nothing has been tried on a Japanese radio: `shackbox-setup --untested`
+> also builds the card from `705J140.dat` (version 1.40), but that has
 > never been installed on a radio. See
 > [What is tested](#what-is-tested-and-what-is-not) and
 > [Release blockers](#release-blockers) at the end.
@@ -56,9 +59,13 @@ zip. You do not need to be a programmer. Read it all once before you start.
   macOS: from python.org, or `python3` from the Xcode command line tools.
   Linux: it is usually there already (`python3 --version`).
 - **Icom's official IC-705 firmware**, downloaded from Icom's website (the
-  IC-705 firmware update page). Inside the download is the package file,
-  **`705E140.dat`** (version 1.40, export radios). Check that your radio
-  runs that version: MENU > SET > Others > Information > Version. This
+  IC-705 firmware update page). Inside the download is the package file:
+  **`705E141.dat`** (version 1.41, export radios, what Icom offers now) or
+  **`705E140.dat`** (version 1.40). Check that your radio runs that
+  version: MENU > SET > Others > Information > Version. 1.40 is the
+  version ShackBox has been installed with; 1.41 is accepted only as
+  **untested** (checked on a computer, not yet installed on a radio with
+  ShackBox), with `--untested` (step 2). This
   release contains **no Icom code**: the two files on the card that come
   from Icom's firmware are made on your own computer from your own copy.
 - **A way to get files onto the card**: a card reader for your computer
@@ -119,8 +126,9 @@ hold your radio's calibration and network settings.
    (this guide), an `IC-705` folder and a `tools` folder.
 3. Optional: `SHA256SUMS.txt` lists a checksum for every file; the setup
    tool checks the card files against it for you.
-4. Put Icom's `705E140.dat` somewhere you can find it (the same folder is
-   fine).
+4. Put Icom's `705E141.dat` or `705E140.dat` somewhere you can find it
+   (the same folder is fine). The examples below say `705E140.dat`: use
+   your file's name.
 
 ## 2. Make the card with shackbox-setup
 
@@ -136,12 +144,22 @@ Put the microSD card in your computer's card reader. Then:
   `python3 shackbox-setup.py --package 705E140.dat --card /media/$USER/CARD`
 - **With file pickers instead of typing:** add `--gui`.
 - **To see what it would do, without writing anything:** add `--dry-run`.
+- **With version 1.41 (`705E141.dat`):** add `--untested`, for example
+  `py -3 shackbox-setup.py --package 705E141.dat --card E:\ --untested`.
+  Without it the tool stops and says why: 1.41 has been checked on a
+  computer (its bootstrap, FPGA bitstream and DSP part are the same as
+  1.40's, only Icom's main program differs, and its `705SDB40.dat` passes
+  every check), but it has not yet been installed on a radio with
+  ShackBox. Use it only if you accept that and have a full backup (step 0).
+  The hook package keeps its name, `705SDB40.dat`. (`--japanese-untested`,
+  the old name, still works.)
 
 What it does (it prints each step):
 
 1. **Checks your package**: that it is an Icom IC-705 package, that its
    own checksums are right (a damaged download is refused), and that it is
-   a version ShackBox knows (`705E140.dat`). Any other version is refused
+   a version ShackBox knows (`705E140.dat`; `705E141.dat` and
+   `705J140.dat` only with `--untested`). Any other version is refused
    with a message, because a hook made for the wrong version could stop
    the radio from starting.
 2. **Makes `FPGA.BIN`** (the FPGA's configuration, Icom's) from your
@@ -264,7 +282,8 @@ A file reaches the card only if its checksum is right, and `BOOT.BIN` and
 
 - **For one session:** switch on holding POWER, or take the card out.
 - **To remove the hook:** with Icom's firmware running, MENU > SET > SD
-  Card > Firmware Update, and choose **`705E140.dat`** (your own copy,
+  Card > Firmware Update, and choose **`705E141.dat`** or
+  **`705E140.dat`** (your own copy,
   which `shackbox-setup` put in `\IC-705\Firmware\`), or any newer official
   package from Icom. It writes the stock bootstrap back and the hook is
   gone. Your radio's calibration and stock settings were never changed.
@@ -276,7 +295,7 @@ A file reaches the card only if its checksum is right, and `BOOT.BIN` and
 | A short press starts the stock firmware, though the card is in | Stock ran last and was switched off with DC or USB plugged in. **Cold start:** unplug the DC supply and the USB cable, take the battery off for 30 seconds, put it back, short press. |
 | Still only stock after a cold start | Check the card: `\IC-705\BOOT.BIN` at the top level of a FAT32 card (run `shackbox-setup` again; it checks the card and re-reads every file). Then try the **diagnostic hook**: run `shackbox-setup` with `--diag`, install `705SDB4D.dat` instead (step 3). At each short press it blinks a code on the POWER LED saying why it did not start the card (no card, card errors, no FAT, no `\IC-705`, no `BOOT.BIN`, bad header or CRC), then starts the stock firmware. The codes are listed in `firmware/hook/README.md` of the source repository (from Open705). Install `705SDB40.dat` again afterwards. |
 | `shackbox-setup` says the card is exFAT or NTFS | Format it FAT32, best in the radio: MENU > SET > SD Card > Format (stock firmware). Cards over 32 GB: use a 32 GB or smaller card. |
-| `shackbox-setup` refuses the package | Use `705E140.dat` straight from Icom's download (not renamed, not changed). A damaged download: download it again. Another version: wait for a ShackBox release that lists it. |
+| `shackbox-setup` refuses the package | Use `705E140.dat` or `705E141.dat` straight from Icom's download (not changed). For `705E141.dat` (1.41) add `--untested`: it is accepted as untested, not yet installed on a radio with ShackBox. A damaged download: download it again. Another version: wait for a ShackBox release that lists it. |
 | "read back differs" or card errors | The card may be failing or was pulled out. Format it, or use another card. |
 | ShackBox crashes or hangs | It goes back to its boot stage by itself and shows why on the screen. Switch on holding POWER for stock. Report it (below). |
 | ShackBox does not switch off | Hold POWER for 1 s; if that fails, take the battery off. |
@@ -318,7 +337,8 @@ numbers, EEPROM files) and never paste WIFI.TXT or a password.
 | `shackbox-setup`'s `FPGA.BIN` and `705SDB40.dat` | Byte-identical to the files Open705's build makes from the same `705E140.dat` (checked on a computer). |
 | A card made by `shackbox-setup`, on a radio | **Not tried yet.** |
 | `shackbox-setup` on Windows, macOS, Linux | Unit tests on Windows and Linux with made-up files; one real run on Linux into a folder. Not run against a real SD card or on macOS yet. |
-| `705J140.dat` 1.40 (Japanese radios) | **Never tried on a radio.** Refused unless you add `--japanese-untested`. With it, `shackbox-setup` builds the card on a computer (known by SHA-256; its `705SDB40.dat` differs from `705J140.dat` only at the hook's places, checked; its `FPGA.BIN` is the same as from `705E140.dat`). Other Japanese versions are refused. |
+| `705E141.dat` 1.41 (export radios) | **Untested: checked on a computer, not yet installed on a radio with ShackBox.** Refused unless you add `--untested`. Known by SHA-256 (`707d4010...74c6`); its bootstrap is the stock one and its `FPGA.BIN`, aux, DSP and WLAN parts are byte-identical to 1.40's, only Icom's main program differs; its `705SDB40.dat` passes the hook package check, and the web installer's files are byte-identical to `shackbox-setup`'s. Other 1.41 files are refused. |
+| `705J140.dat` 1.40 (Japanese radios) | **Never tried on a radio.** Refused unless you add `--untested` (or its old name `--japanese-untested`). With it, `shackbox-setup` builds the card on a computer (known by SHA-256; its `705SDB40.dat` differs from `705J140.dat` only at the hook's places, checked; its `FPGA.BIN` is the same as from `705E140.dat`). Other Japanese versions are refused. |
 | EEPROM backup tool | Tested against a simulated radio only. |
 | Transmit on ShackBox builds | **Not bench-checked.** Locked. |
 
@@ -335,7 +355,7 @@ solved.
    hobby release is allowed; a written word from VA3BPF for ShackBox would
    remove any doubt (firmware/docs/LICENSES.md).
 3. **Japanese radios are untested.** A card can now be built from
-   `705J140.dat` 1.40 (with `--japanese-untested`), but it has never been
+   `705J140.dat` 1.40 (with `--untested`), but it has never been
    installed on a radio: the hook, FPGA, band limits and menus need a
    Japanese beta tester with a backup.
 4. **The EEPROM backup must pass on a real radio** before release: the

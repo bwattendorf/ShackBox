@@ -266,9 +266,9 @@
 <section id="get" class="sec alt" aria-labelledby="get-h">
   <div class="wrap">
     <h2 id="get-h" class="reveal">Get it</h2>
-    <p class="lead reveal">Three ways to make the SD card. All of them need your own copy of Icom's
-    firmware, because two files on the card are made from it on your computer. ShackBox never
-    hosts or sends Icom's files.</p>
+    <p class="lead reveal">For now, make the SD card with the web installer. It needs your own copy
+    of Icom's firmware (705E140.dat, version 1.40), because two files on the card are made from it
+    on your computer. ShackBox never hosts or sends Icom's files.</p>
 
     <div class="get-grid">
       <div class="get big reveal">
@@ -280,21 +280,19 @@
         <a class="btn primary wide" href="install/">Open the web installer</a>
       </div>
       <div class="get reveal">
+        <span class="tag">Coming soon</span>
         <h3>The release zip</h3>
-        <p>The card files, the setup tool and the guide in one download from GitHub Releases.</p>
-        <p id="release-state"><strong>ShackBox 0.5.0-beta.1</strong> (beta, about 1 MB; runs on a real IC-705: it starts, loads the DSP and FPGA, and passes the nightly screen test). Includes
-        INSTALL.md with the step-by-step guide. No Icom files inside: you get those from Icom.</p>
-        <a class="btn ghost wide" href="https://github.com/bwattendorf/ShackBox/releases/download/v0.5.0-beta.1/ShackBox-0.5.0-beta.1.zip">Download the zip</a>
-        <p><a href="https://github.com/bwattendorf/ShackBox/releases/tag/v0.5.0-beta.1">Release notes and checksums</a>
-        &middot; <a href="https://github.com/bwattendorf/ShackBox/releases">All releases</a></p>
+        <p>The card files, the setup tool and the guide in one download from GitHub Releases.
+        Coming soon. Until then, use the web installer: it fetches ShackBox's own card files for
+        you and makes the rest from your Icom download.</p>
+        <span class="btn ghost wide" aria-disabled="true">Coming soon</span>
       </div>
       <div class="get reveal">
+        <span class="tag">Coming soon</span>
         <h3>The setup script</h3>
-        <p>From the unzipped release, <code>shackbox-setup</code> (Python 3.8 or newer) checks your
-        package, makes the files and writes the card, reading every file back.</p>
-        <pre><code>python3 shackbox-setup.py --package 705E140.dat --card E:\</code></pre>
-        <p class="small">Windows: double-click <code>shackbox-setup.bat</code>. Add
-        <code>--gui</code> for file pickers or <code>--dry-run</code> to only look.</p>
+        <p><code>shackbox-setup</code> (Python 3.8 or newer) does the same as the web installer
+        from a command line and writes the card, reading every file back. It comes with the
+        release zip.</p>
         <a class="btn ghost wide" href="https://github.com/bwattendorf/ShackBox/blob/master/docs/INSTALL.md">Step-by-step guide</a>
       </div>
     </div>
@@ -313,17 +311,20 @@
           page</a> (icomjapan.com, Support).</li>
           <li>Choose <strong>Search by Model name</strong>, type <strong>IC-705</strong> and search.</li>
           <li>Open the IC-705 firmware entry, read Icom's terms, and download it.</li>
-          <li>Unzip the download. The file you need is <strong><code>705E140.dat</code></strong>
-          (version 1.40). Leave it unchanged and keep its name.</li>
-          <li>ShackBox knows version 1.40 only. Any other version is refused, because a hook for the
-          wrong version could stop the radio from starting. If Icom offers only a newer one, wait for
-          a ShackBox release that lists it.</li>
+          <li>Unzip the download. The file you need is <strong><code>705E141.dat</code></strong>
+          (version 1.41, what Icom offers now) or <strong><code>705E140.dat</code></strong> (version 1.40).
+          Leave it unchanged and keep its name.</li>
+          <li>Version 1.40 is the one ShackBox has been installed with. Version 1.41 is accepted as
+          <strong>untested</strong>: checked on a computer, not yet installed on a radio with ShackBox.
+          The tools use it only when you say so (a tick box in the web installer, <code>--untested</code>
+          for the setup script). Any other version is refused, because a hook for the wrong version
+          could stop the radio from starting.</li>
         </ol>
       </div>
       <div role="tabpanel" id="panel-j" aria-labelledby="tab-j" tabindex="0" hidden>
         <p class="warnbox"><strong>Untested.</strong> ShackBox has never been installed on a Japanese
         radio. The tools build a card from <code>705J140.dat</code> 1.40 only when you say so
-        (a tick box in the web installer, <code>--japanese-untested</code> for the setup script).
+        (a tick box in the web installer, <code>--untested</code> for the setup script).
         Band limits, menus and the hook are unchecked on a J radio. Have a full backup.</p>
         <ol class="howto">
           <li>Open Icom Japan's <a href="https://www.icom.co.jp/support/personal/firmware_driver/" hreflang="ja">firmware
@@ -376,9 +377,10 @@
         and "IC-705" are Icom's trademarks, used only to say which radio this runs on.</p>
       </div>
       <div class="sbox reveal">
-        <h3>Japanese radios: untested</h3>
-        <p>The tools can build a card from <code>705J140.dat</code> 1.40, but none has been
-        installed on a Japanese radio. A J beta tester with a backup is wanted.</p>
+        <h3>Version 1.41 and Japanese radios: untested</h3>
+        <p>The tools can build a card from <code>705E141.dat</code> 1.41 and from
+        <code>705J140.dat</code> 1.40 (checked on a computer), but neither has been installed on a
+        radio with ShackBox yet. Beta testers with a backup are wanted.</p>
       </div>
     </div>
   </div>

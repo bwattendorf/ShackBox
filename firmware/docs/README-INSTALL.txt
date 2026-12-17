@@ -34,6 +34,9 @@ You need
   file in it, for example 705E140.dat. E is the export version, J the
   Japanese one; it must be the version your radio runs (SET > Others >
   Information > Version). Only 705E140.dat has been installed this way.
+  705E141.dat (1.41) is UNTESTED: checked on a computer, not yet
+  installed on a radio with ShackBox; shackbox-setup takes it only with
+  --untested. The hook package is still called 705SDB40.dat.
 - Python 3 on Linux, macOS or Windows.
 - A FAT32 SD card.
 - A backup of the radio first (docs/install.md, "1. Back up the radio").

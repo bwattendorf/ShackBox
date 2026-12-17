@@ -17,11 +17,19 @@ export const KNOWN_PACKAGES = {
     fpga_size: 348812,
   },
 };
-// Icom packages setup can use but that have never been tried on a radio with
-// ShackBox (shackbox_setup.py UNTESTED_PACKAGES): only with the tick box.
+// Icom packages setup can use but that have never been installed on a radio
+// with ShackBox (shackbox_setup.py UNTESTED_PACKAGES): only with the tick box
+// (setup's --untested).
 export const UNTESTED_PACKAGES = {
   '2522f62211ad5fdb313e793f94bb0574a22327660bdbde47ba9124f424114e45': {
     name: '705J140.dat', region: 'J', version: '1.40', size: 12259086,
+    fpga_sha256: '723e9067ac935e7d73299377912a5f04b4f18525837e3b3cabea482c96cda240',
+    fpga_size: 348812,
+  },
+  // 705E141.dat: bootstrap, FPGA.BIN, aux, DSP and WLAN parts as 1.40's; only
+  // Icom's main program differs. Checked on a computer, not on a radio.
+  '707d40103806f15d757767c0859315200a58322b6f0e32a3e7c87d8467db74c6': {
+    name: '705E141.dat', region: 'E', version: '1.41', size: 12279020,
     fpga_sha256: '723e9067ac935e7d73299377912a5f04b4f18525837e3b3cabea482c96cda240',
     fpga_size: 348812,
   },
@@ -176,9 +184,10 @@ export function bootstrapMd5(data) {
 
 /**
  * Check @data (the file the user picked, called @name) is an official IC-705
- * package ShackBox can use. Returns info; throws SetupError otherwise. A
- * Japanese package is refused with err.japanese = true unless
- * opts.japaneseUntested (the page's tick box, setup's --japanese-untested).
+ * package ShackBox can use. Returns info; throws SetupError otherwise. An
+ * untested package (UNTESTED_PACKAGES) is refused with err.untested = its
+ * { name, version, region } (and err.japanese for J) unless opts.untestedOk
+ * (the page's tick box, setup's --untested; opts.japaneseUntested is its old name).
  */
 export async function checkPackage(name, data, opts = {}) {
   const known = opts.known || KNOWN_PACKAGES;
@@ -205,11 +214,11 @@ export async function checkPackage(name, data, opts = {}) {
   const info = known[digest];
   if (info) return { ...info, sha256: digest, tested: true };
   const u = untested[digest];
-  if (u && u.region === 'J' && region === 'J' && u32(data, 0x38) === mainSize && bootstrapMd5(data) === stockMd5) {
-    if (!opts.japaneseUntested) {
-      throw new SetupError(`${name} looks like the Japanese package (705J...). ShackBox has NEVER been tried on a ` +
-        `Japanese radio or with this package: band limits, menus and the boot hook are unchecked. Only if you ` +
-        `accept that, and have a full backup, tick the box to go on`, { japanese: true, sha256: digest });
+  if (u && u.region === region && u32(data, 0x38) === mainSize && bootstrapMd5(data) === stockMd5) {
+    if (!(opts.untestedOk || opts.japaneseUntested)) {
+      throw new SetupError(`${name} ${untestedWhy(u)} Only if you accept that, and have a full backup, tick the box ` +
+        'to go on', { untested: { name: u.name, version: u.version, region: u.region }, japanese: u.region === 'J',
+        sha256: digest });
     }
     return { ...u, sha256: digest, tested: false };
   }
@@ -217,8 +226,19 @@ export async function checkPackage(name, data, opts = {}) {
     ...Object.entries(untested).map(([k, v]) => `${v.name} (SHA-256 ${k.slice(0, 16)}..., untested)`)].join(', ');
   throw new SetupError(`${name}: not a package version ShackBox setup knows (SHA-256 ${digest}). It knows only: ` +
     `${names}. A newer or older Icom version has not been checked with ShackBox's boot hook, and a wrong hook ` +
-    `can leave a radio that does not start. Use version 1.40 from Icom's site (705E140.dat for export radios, 705J140.dat for Japanese radios), or wait for a ShackBox release ` +
-    `that lists your version`);
+    `can leave a radio that does not start. Use 705E140.dat (1.40, export radios) if you have it. 705E141.dat (1.41, ` +
+    'export radios) and 705J140.dat (1.40, Japanese radios) are accepted as UNTESTED packages with the box ticked: ' +
+    'checked on a computer, not yet installed on a radio with ShackBox. Or wait for a ShackBox release that lists ' +
+    'your version');
+}
+
+/** Why the untested package @u (from UNTESTED_PACKAGES) needs the tick box (shackbox_setup.py untested_why). */
+export function untestedWhy(u) {
+  if (u.region === 'J') {
+    return 'looks like the Japanese package (705J...). ShackBox has NEVER been tried on a Japanese radio or with ' +
+      'this package: band limits, menus and the boot hook are unchecked.';
+  }
+  return `is Icom's version ${u.version}, UNTESTED: checked on a computer, not yet installed on a radio with ShackBox.`;
 }
 
 // ------------------------------------------------------------------ 2. FPGA.BIN

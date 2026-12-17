@@ -7,7 +7,8 @@
  * put: a valid APP.BIN (the old or the new) is on the card after every
  * one. Then a card write error at each write after the new entry's,
  * as the old file's clusters are given back: the new file is whole and
- * the put says so, and says the old space was not freed; rm the same. */
+ * the put says so, and says the old space was not freed (FAT32's FSInfo
+ * write, the free count only a hint, not: nothing is); rm the same. */
 #include <stdio.h>
 #include <stdlib.h>
 #include "host.h"
@@ -358,11 +359,13 @@ static void test_volume(const char *file, const char *mkfs, int kbytes)
     /* a card write error at each write after the new entry's (the old
      * file's chain given back, FAT32's free count marked unknown), that
      * write alone: the new APP.BIN is on the card and the put says it was
-     * written, and that the old one's space was not freed; then rm */
+     * written, and that the old one's space was not freed (not when the
+     * write is FAT32's FSInfo: nothing is then); then rm */
     {
         static const char *const warn = "warning: card error freeing the old APP.BIN's space";
         uint8_t *base = malloc(image_size);
-        long last_dir, n, tried = 0, told = 0;
+        uint32_t *seq = malloc(LOGGED * sizeof *seq);
+        long last_dir, n, tried = 0, told = 0, hints = 0;
         uint32_t dir_lba;
 
         make_prog(file_a, BIG, 0x20100000, 9);
@@ -393,7 +396,12 @@ static void test_volume(const char *file, const char *mkfs, int kbytes)
                     last_dir = i;
             CHECK(last_dir >= 0);
             CHECK(n - last_dir >= 2);           /* the old chain freed after it */
+            memcpy(seq, wrote, n * sizeof *seq); /* these writes' sectors, kept from the runs' */
             for (long i = last_dir + 1; i < n; i++) {
+                /* FAT32's FSInfo write (the free count, a hint): nothing
+                 * left unfreed, so done with no warning */
+                int hint = v.fsinfo_lba && seq[i] == v.fsinfo_lba;
+
                 memcpy(image, base, image_size);
                 restart();
                 CHECK_EQ(card_open(), 0);
@@ -402,11 +410,13 @@ static void test_volume(const char *file, const char *mkfs, int kbytes)
                 if (rm) {
                     host_text_clear();
                     cmd_rm(1, argv);
-                    told += host_text_has("ok APP.BIN deleted") && host_text_has(warn);
+                    told += host_text_has("ok APP.BIN deleted") && host_text_has(warn) != hint;
                 } else {
                     put("APP.BIN", file_a, BIG, 0);
-                    told += host_text_has("ok APP.BIN 1698496 bytes written") && host_text_has(warn);
+                    told += host_text_has("ok APP.BIN 1698496 bytes written") &&
+                            host_text_has(warn) != hint;
                 }
+                hints += hint;
                 CHECK(!host_text_has(rm ? "error:" : "writing APP.BIN"));  /* not as failed */
                 fail_one = -1;
                 tried++;
@@ -419,11 +429,13 @@ static void test_volume(const char *file, const char *mkfs, int kbytes)
             }
         }
         printf("test_transfer: %s: a write error at each of %ld writes after the entry: "
-               "told %ld\n", file, tried, told);
+               "told %ld (FSInfo, no warning: %ld)\n", file, tried, told, hints);
         CHECK(tried > 0);
         CHECK_EQ(told, tried);
+        CHECK_EQ(hints > 0, v.fat32 != 0);  /* FAT32: its FSInfo write among them */
         memcpy(image, base, image_size);
         restart();
+        free(seq);
         free(base);
     }
 }

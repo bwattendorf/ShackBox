@@ -117,7 +117,7 @@ What this means for a release:
 
 | Item | What it is | In the repository? | In a release? |
 |---|---|---|---|
-| `FPGA.BIN` | Icom's FPGA bitstream, cut out of the official package's DSP/FPGA flash image by `tools/dsp_split.py` (tag `30001010`, 348,812 bytes for 705E140) | no; `build.py` makes it in `build/card/` only when the user has put their own `705E140.dat` in `firmware/` (git-ignored) | **no**. The user makes it from their own package; `README-INSTALL.txt` says how |
+| `FPGA.BIN` | Icom's FPGA bitstream, cut out of the official package's DSP/FPGA flash image by `tools/dsp_split.py` (tag `30001010`, 348,812 bytes for 705E140; byte-identical from 705E141 and 705J140) | no; `build.py` makes it in `build/card/` only when the user has put their own `705E140.dat` in `firmware/` (git-ignored) | **no**. The user makes it from their own package; `README-INSTALL.txt` says how |
 | Icom's `DSPPROG.BIN` | Icom's SHARC program, the other half of `dsp_split.py`'s output | no | **no**. ShackBox's `DSPPROG.BIN` is our own (`src/dsp`) |
 | `705E140.dat` | Icom's official update package | no (`firmware/` is git-ignored) | **no** |
 | `705SDB40.dat` | Icom's package with the hook added to its bootstrap: still almost all Icom code | no (`hook/*.dat` ignored) | **no**. The user makes it with `make_dat.py` from their own package |

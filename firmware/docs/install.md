@@ -96,7 +96,8 @@ standard library.
    705SDB40.dat: hook 8476 bytes, md5 45b0eccb..., sha256 f656f60a...
    ```
 
-   (`SDB` for "SD boot", `40` for the firmware it was made from, 1.40.)
+   (`SDB` for "SD boot", `40` for the firmware it was made from, 1.40.
+   Made from `705E141.dat`, version 1.41, it has the same name.)
 
 What `hook/make_dat.py`, which `build.sh` runs, does with your package:
 
@@ -112,6 +113,12 @@ What `hook/make_dat.py`, which `build.sh` runs, does with your package:
 
 If it stops with an error, no package was written: do not install
 anything. Only `705E140.dat` has been installed on a real radio this way.
+`705E141.dat` (version 1.41, what Icom's site offers now) is **untested**:
+checked on a computer, not yet installed on a radio with the hook. Its
+bootstrap is the stock one, its FPGA bitstream, DSP and WLAN parts are
+the same as 1.40's (only Icom's main program differs), and `make_dat.py`
+makes and checks its `705SDB40.dat`. `shackbox-setup` accepts it only
+with `--untested`.
 
 ## 3. Build the card's programs
 
