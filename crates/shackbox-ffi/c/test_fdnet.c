@@ -45,32 +45,32 @@ int main(void)
     uint8_t m[SBX_FDNET_MSG_MAX];
     if (sbx_fdnet_init(0) != -2) return 1;
     if (sbx_fdnet_init(3)) return 2;
-    int n1 = sbx_fdnet_log(1000, 14030, SBX_FDNET_CW, "w1aw", "2a", "ct", m, sizeof m);
-    int n2 = sbx_fdnet_log(1100, 7040, SBX_FDNET_CW, "W1AW", "2A", "CT", m, sizeof m);
+    int n1 = sbx_fdnet_log(1000, 14030, SBX_FDNET_CW, "k2xyz", "2a", "ct", m, sizeof m);
+    int n2 = sbx_fdnet_log(1100, 7040, SBX_FDNET_CW, "K2XYZ", "2A", "CT", m, sizeof m);
     int n3 = sbx_fdnet_log(1200, 14250, SBX_FDNET_PHONE, "K1ABC", "1D", "RI", m, sizeof m);
     if (n1 <= 0 || n2 <= 0 || n3 <= 0 || n3 > SBX_FDNET_MSG_MAX) return 3;
-    if (sbx_fdnet_log(1300, 5000, SBX_FDNET_CW, "W1AW", "2A", "CT", m, sizeof m) != -2) return 4;
-    if (sbx_fdnet_is_dupe(14060, SBX_FDNET_CW, "W1AW") != 1 || sbx_fdnet_is_dupe(21030, SBX_FDNET_CW, "W1AW") != 0) return 5;
+    if (sbx_fdnet_log(1300, 5000, SBX_FDNET_CW, "K2XYZ", "2A", "CT", m, sizeof m) != -2) return 4;
+    if (sbx_fdnet_is_dupe(14060, SBX_FDNET_CW, "K2XYZ") != 1 || sbx_fdnet_is_dupe(21030, SBX_FDNET_CW, "K2XYZ") != 0) return 5;
 
-    /* Node 7 logged W1AW on 20 m CW before us (time 900): an ENTRY. */
+    /* Node 7 logged K2XYZ on 20 m CW before us (time 900): an ENTRY. */
     uint8_t e[64];
     int n = 0;
     e[n++] = 'F'; e[n++] = 'D'; e[n++] = 1; e[n++] = 3; e[n++] = 7;
     e[n++] = 7; n = put32(e, n, 1); e[n++] = 0;
     n = put32(e, n, 900); n = put32(e, n, 14010); e[n++] = 0;
-    n = put_text(e, n, "W1AW"); n = put_text(e, n, "5A"); n = put_text(e, n, "EMA");
+    n = put_text(e, n, "K2XYZ"); n = put_text(e, n, "5A"); n = put_text(e, n, "EMA");
     uint16_t c = crc16(e, n);
     e[n++] = (uint8_t)c; e[n++] = (uint8_t)(c >> 8);
     sbx_fdnet_receive(e, n, send_cb, 0);
     struct sbx_fdnet_tally t;
     sbx_fdnet_tally(&t);
-    /* Node 7's W1AW counts; ours on 20 m is now the dupe. */
+    /* Node 7's K2XYZ counts; ours on 20 m is now the dupe. */
     if (t.contacts != 3 || t.dupes != 1 || t.points != 5 || t.entries != 4) {
         printf("FAIL fdnet: %u contacts %u dupes %u points\n", t.contacts, t.dupes, t.points);
         return 6;
     }
     struct sbx_fdnet_entry en;
-    if (!sbx_fdnet_entry(0, &en) || en.state != 0 || strcmp(en.call, "W1AW") != 0) return 7;
+    if (!sbx_fdnet_entry(0, &en) || en.state != 0 || strcmp(en.call, "K2XYZ") != 0) return 7;
     if (!sbx_fdnet_entry(3, &en) || en.node != 7 || en.state != 1 || sbx_fdnet_entry(4, &en)) return 8;
 
     /* A damaged copy changes nothing. */

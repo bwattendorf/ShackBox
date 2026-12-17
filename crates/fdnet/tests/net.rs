@@ -182,13 +182,13 @@ fn voids_and_the_same_contact_logged_twice() {
         class: Text::new(b"1D").unwrap(),
         section: Text::new(b"CT").unwrap(),
     };
-    // Two stations log W1AW on 20 m CW, the second a minute later: one
+    // Two stations log K2XYZ on 20 m CW, the second a minute later: one
     // counts, one is a dupe, on every node.
-    net.log(0, c(b"W1AW", 14030, Mode::Cw, 1000));
-    net.log(1, c(b"w1aw", 14060, Mode::Cw, 1060));
+    net.log(0, c(b"K2XYZ", 14030, Mode::Cw, 1000));
+    net.log(1, c(b"k2xyz", 14060, Mode::Cw, 1060));
     // Same call on 40 m and on 20 m phone: both count.
-    net.log(2, c(b"W1AW", 7030, Mode::Cw, 1100));
-    net.log(2, c(b"W1AW", 14250, Mode::Phone, 1200));
+    net.log(2, c(b"K2XYZ", 7030, Mode::Cw, 1100));
+    net.log(2, c(b"K2XYZ", 14250, Mode::Phone, 1200));
     net.settle();
     let t = net.same();
     assert_eq!((t.contacts, t.dupes, t.points), (3, 1, 5));
@@ -198,8 +198,8 @@ fn voids_and_the_same_contact_logged_twice() {
     net.settle();
     let t = net.same();
     assert_eq!((t.contacts, t.dupes, t.voided, t.points), (3, 0, 1, 5));
-    assert!(net.logs[0].is_dupe(&c(b"W1AW", 14070, Mode::Cw, 2000)));
-    assert!(!net.logs[0].is_dupe(&c(b"W1AW", 21030, Mode::Cw, 2000)));
+    assert!(net.logs[0].is_dupe(&c(b"K2XYZ", 14070, Mode::Cw, 2000)));
+    assert!(!net.logs[0].is_dupe(&c(b"K2XYZ", 21030, Mode::Cw, 2000)));
 }
 
 #[test]
