@@ -1,0 +1,11 @@
+[package]
+name = "il2p"
+description = "no_std IL2P for ShackBox: Improved Layer 2 Protocol packet framing (header translation, scrambling, Reed-Solomon blocks, trailing CRC)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+aprs = { path = "../aprs" }
+fx25 = { path = "../fx25" }

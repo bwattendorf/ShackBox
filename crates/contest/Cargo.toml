@@ -1,0 +1,10 @@
+[package]
+name = "contest"
+description = "no_std contest logging for ShackBox: exchanges, dupes, points, multipliers, rates, ARRL Field Day scoring, Cabrillo 3.0 export, merging logs of several stations"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+logbook = { path = "../logbook" }

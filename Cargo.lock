@@ -50,6 +50,13 @@ name = "civ"
 version = "0.1.0"
 
 [[package]]
+name = "contest"
+version = "0.1.0"
+dependencies = [
+ "logbook",
+]
+
+[[package]]
 name = "cw"
 version = "0.1.0"
 dependencies = [
@@ -70,6 +77,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "emergency"
+version = "0.1.0"
+dependencies = [
+ "logbook",
+]
+
+[[package]]
 name = "ft8"
 version = "0.1.0"
 dependencies = [
@@ -77,10 +91,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "fx25"
+version = "0.1.0"
+dependencies = [
+ "aprs",
+]
+
+[[package]]
 name = "hell"
 version = "0.1.0"
 dependencies = [
  "libm",
+]
+
+[[package]]
+name = "il2p"
+version = "0.1.0"
+dependencies = [
+ "aprs",
+ "fx25",
 ]
 
 [[package]]
@@ -124,6 +153,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "olivia"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "psk"
 version = "0.1.0"
 dependencies = [
@@ -156,21 +192,36 @@ dependencies = [
  "ax25link",
  "bbs",
  "civ",
+ "contest",
  "cw",
  "detect",
+ "emergency",
  "ft8",
+ "fx25",
  "hell",
+ "il2p",
  "libm",
  "logbook",
  "mapfile",
  "marschat",
  "navtex",
+ "olivia",
  "psk",
  "rtty",
  "sat",
+ "skimmer",
  "sstv",
  "vara",
+ "wefax",
  "wspr",
+]
+
+[[package]]
+name = "skimmer"
+version = "0.1.0"
+dependencies = [
+ "cw",
+ "libm",
 ]
 
 [[package]]
@@ -182,6 +233,13 @@ dependencies = [
 
 [[package]]
 name = "vara"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "wefax"
 version = "0.1.0"
 dependencies = [
  "libm",

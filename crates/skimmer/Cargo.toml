@@ -1,0 +1,11 @@
+[package]
+name = "skimmer"
+description = "no_std CW skimmer for ShackBox: many CW signals in the receive passband decoded at once, with callsign spots"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+cw = { path = "../cw" }
+libm = "0.2"
