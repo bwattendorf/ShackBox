@@ -159,6 +159,12 @@ class FakeConsole:
         got, self.out = bytes(self.out[:n]), self.out[n:]
         return got
 
+    @property
+    def in_waiting(self):
+        # pyserial's: what has come and not been read (upstream's sync
+        # reads all of it at once, ee4b374)
+        return len(self.out)
+
     def flush(self):
         pass
 
