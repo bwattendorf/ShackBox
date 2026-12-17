@@ -277,7 +277,7 @@ static void draw_reader(void)
     struct acars_entry m;
     char t[120], p[32];
     const char *b;
-    int lines = 0, k;
+    int k;
 
     for (k = 0; !acars_rx_get(k, &m, 0, 0); k++)
         if (!u.picked_id || m.id == u.picked_id)
@@ -314,26 +314,9 @@ static void draw_reader(void)
         t[0] = 0;
     }
     lv_label_set_text(u.r_pos, t);
-    /* control characters as the screen cannot show them: spaces, a line
-     * end kept */
-    for (char *c = body; *c; c++)
-        if (*c == '\r')
-            *c = ' ';
-        else if (*c != '\n' && ((unsigned char)*c < 0x20 || (unsigned char)*c >= 0x7F))
-            *c = '.';
-    b = body;
-    /* lines: each line end, and a line for every 60 characters of a long
-     * one (about the reader's width); a line end just after such a wrap
-     * ends nothing more */
-    for (const char *c = body; *c && lines < u.scroll; c++)
-        if (*c == '\n') {
-            lines += c > b;
-            b = c + 1;
-        } else if (c - b >= 60) {
-            lines++;
-            b = c;
-        }
-    if (lines < u.scroll) {
+    acars_reader_text(body);
+    b = acars_reader_row(body, u.scroll);
+    if (!b) {                           /* past the end: back to the top */
         u.scroll = 0;
         b = body;
     }

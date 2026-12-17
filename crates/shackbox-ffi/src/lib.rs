@@ -19,6 +19,7 @@ pub mod ardop_if;
 pub mod ax25_if;
 pub mod axsw_if;
 pub mod bbs_if;
+pub mod contest_if;
 pub mod cw_if;
 /// Tests that use the shared station table or the map window take this.
 #[cfg(test)]
@@ -26,6 +27,7 @@ pub(crate) static SHARED: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 pub mod audio_if;
 pub mod sstv_if;
+pub mod wefax_if;
 pub mod radar_if;
 pub mod sat_if;
 pub mod mapfile_if;
@@ -33,6 +35,7 @@ pub mod webmap_if;
 pub mod detect_if;
 pub mod digi_if;
 pub mod log_if;
+pub mod emergency_if;
 pub mod map_if;
 pub mod rxmode_if;
 pub mod wsprrx_if;
@@ -48,9 +51,13 @@ pub mod rtty_if;
 pub mod psk_if;
 pub mod ais_if;
 pub mod g3ruh_if;
+pub mod olivia_if;
 pub mod navtex_if;
 pub mod acars_if;
+pub mod fx25_if;
+pub mod il2p_if;
 pub mod sb_if;
+pub mod skim_if;
 pub mod wspr_if;
 
 use aprs::ax25::{self, Addr, SliceWriter};
@@ -510,12 +517,15 @@ mod abi_guard {
         let srcs = [
             include_str!("lib.rs"),
             include_str!("cw_if.rs"),
+            include_str!("skim_if.rs"),
             include_str!("ax25_if.rs"),
             include_str!("axsw_if.rs"),
             include_str!("ant_if.rs"),
             include_str!("sb_if.rs"),
             include_str!("digi_if.rs"),
             include_str!("log_if.rs"),
+            include_str!("contest_if.rs"),
+            include_str!("emergency_if.rs"),
             include_str!("map_if.rs"),
             include_str!("rxmode_if.rs"),
             include_str!("wsprrx_if.rs"),
@@ -528,8 +538,11 @@ mod abi_guard {
             include_str!("psk_if.rs"),
             include_str!("ais_if.rs"),
             include_str!("g3ruh_if.rs"),
+            include_str!("olivia_if.rs"),
             include_str!("navtex_if.rs"),
             include_str!("acars_if.rs"),
+            include_str!("fx25_if.rs"),
+            include_str!("il2p_if.rs"),
             include_str!("hell_if.rs"),
             include_str!("hellt_if.rs"),
             include_str!("fmhell_if.rs"),
@@ -540,6 +553,7 @@ mod abi_guard {
             include_str!("sat_if.rs"),
             include_str!("audio_if.rs"),
             include_str!("sstv_if.rs"),
+            include_str!("wefax_if.rs"),
             include_str!("bbs_if.rs"),
             include_str!("wspr_if.rs"),
             include_str!("ardop_if.rs"),
@@ -565,12 +579,15 @@ mod abi_guard {
         let hs = [
             include_str!("../include/shackbox_aprs.h"),
             include_str!("../include/shackbox_cw.h"),
+            include_str!("../include/shackbox_skim.h"),
             include_str!("../include/shackbox_ax25.h"),
             include_str!("../include/shackbox_axsw.h"),
             include_str!("../include/shackbox_antenna.h"),
             include_str!("../include/shackbox_smartbeacon.h"),
             include_str!("../include/shackbox_digi.h"),
             include_str!("../include/shackbox_log.h"),
+            include_str!("../include/shackbox_contest.h"),
+            include_str!("../include/shackbox_emergency.h"),
             include_str!("../include/shackbox_map.h"),
             include_str!("../include/shackbox_rxmode.h"),
             include_str!("../include/shackbox_wsprrx.h"),
@@ -583,8 +600,11 @@ mod abi_guard {
             include_str!("../include/shackbox_psk.h"),
             include_str!("../include/shackbox_ais.h"),
             include_str!("../include/shackbox_g3ruh.h"),
+            include_str!("../include/shackbox_olivia.h"),
             include_str!("../include/shackbox_navtex.h"),
             include_str!("../include/shackbox_acars.h"),
+            include_str!("../include/shackbox_fx25.h"),
+            include_str!("../include/shackbox_il2p.h"),
             include_str!("../include/shackbox_hell.h"),
             include_str!("../include/shackbox_hellt.h"),
             include_str!("../include/shackbox_fmhell.h"),
@@ -595,6 +615,7 @@ mod abi_guard {
             include_str!("../include/shackbox_sat.h"),
             include_str!("../include/shackbox_audio.h"),
             include_str!("../include/shackbox_sstv.h"),
+            include_str!("../include/shackbox_wefax.h"),
             include_str!("../include/shackbox_bbs.h"),
             include_str!("../include/shackbox_wspr.h"),
             include_str!("../include/shackbox_ardop.h"),

@@ -144,6 +144,42 @@ static void put_text(char *out, int cap, int keep, int *at, const char *s, int n
     }
 }
 
+/* CR LF as LF: the CR, made a space, was one character more on its line,
+ * so a line of ACARS_ROW characters took a row and its line end another,
+ * empty (a page starting there began with a blank line) */
+void acars_reader_text(char *s)
+{
+    char *o = s;
+
+    for (const char *c = s; *c; c++) {
+        unsigned char x = (unsigned char)*c;
+
+        if (x == '\r' && c[1] == '\n')
+            continue;
+        *o++ = x == '\r' ? ' ' : x == '\n' || (x >= 0x20 && x < 0x7F) ? (char)x : '.';
+    }
+    *o = 0;
+}
+
+/* a line end ends a row; a row ACARS_ROW long ends before the next
+ * character (a line end just after it then ends the same row: no empty
+ * row) */
+const char *acars_reader_row(const char *s, int row)
+{
+    const char *b = s;
+    int rows = 0;
+
+    for (const char *c = s; *c && rows < row; c++)
+        if (*c == '\n') {
+            rows++;
+            b = c + 1;
+        } else if (c - b >= ACARS_ROW) {
+            rows++;
+            b = c;
+        }
+    return rows < row || (row && !*b) ? 0 : b;
+}
+
 #define HEAD 200                        /* the head and the tail lines at most */
 
 int acars_file_text(char *out, int cap, const struct acars_entry *e, const char *text)

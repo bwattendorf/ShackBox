@@ -42,7 +42,9 @@ rules differ by country; the user docs must say so.
 
 ## Tests that ran (all pass)
 
-- `cargo test --workspace --release`: 110 test binaries, 598 tests, 0 failed.
+- `cargo test --workspace --release`: 110 test binaries, 598 tests, 0 failed
+  (on master a92f399); after merging master f85936d (through
+  cloud/g3ruh9600): 132 binaries, 785 passed, 0 failed, 21 ignored.
 - `cargo clippy --workspace --all-targets`: no warnings.
 - `cargo build --release -p shackbox-ffi --target armv7a-none-eabihf`:
   builds (`sbx_ais_*` and `sbx_g3ruh_*` in the library).
@@ -90,6 +92,16 @@ written from the decoder):
 
   Real FM noise is not white (see docs/cloud/g3ruh9600.md); these numbers
   compare versions, they do not predict range.
+
+## Test vectors naming real ships
+
+`tests/msg.rs` and `c/test_ais.c` use two published example sentences
+that name two real commercial ships (MMSI, name, callsign, IMO number):
+public broadcast data, printed as examples in public documentation, and
+the only check of the field layouts that does not come from this
+session's own reading. If Bruce would rather keep real third-party
+identifiers out (as with cloud/jt65), drop those two tests and the C
+test's sentence; the round-trip tests with made-up ships remain.
 
 ## The shared slicer (tried, not used)
 

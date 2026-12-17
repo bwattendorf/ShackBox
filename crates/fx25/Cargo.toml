@@ -1,0 +1,10 @@
+[package]
+name = "fx25"
+description = "no_std FX.25 for ShackBox: Reed-Solomon forward error correction around AX.25 frames (correlation tags, encode, decode)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+aprs = { path = "../aprs" }
