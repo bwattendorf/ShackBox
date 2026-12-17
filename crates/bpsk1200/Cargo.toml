@@ -1,0 +1,11 @@
+[package]
+name = "bpsk1200"
+description = "no_std 1200 bit/s BPSK satellite telemetry receiver for ShackBox: Costas loop with Doppler tracking, symbol timing, G3RUH descrambler, NRZI, AX.25 frames"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+libm = "0.2"
+aprs = { path = "../aprs" }

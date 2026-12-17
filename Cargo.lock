@@ -46,6 +46,14 @@ name = "bbs"
 version = "0.1.0"
 
 [[package]]
+name = "bpsk1200"
+version = "0.1.0"
+dependencies = [
+ "aprs",
+ "libm",
+]
+
+[[package]]
 name = "cw"
 version = "0.1.0"
 dependencies = [
@@ -151,6 +159,7 @@ dependencies = [
  "audio",
  "ax25link",
  "bbs",
+ "bpsk1200",
  "cw",
  "detect",
  "ft8",
