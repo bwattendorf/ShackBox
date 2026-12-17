@@ -1,0 +1,9 @@
+[package]
+name = "civ"
+description = "no_std Icom CI-V framing, command table and a radio-side responder for ShackBox"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]

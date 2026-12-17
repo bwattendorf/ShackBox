@@ -46,6 +46,10 @@ name = "bbs"
 version = "0.1.0"
 
 [[package]]
+name = "civ"
+version = "0.1.0"
+
+[[package]]
 name = "cw"
 version = "0.1.0"
 dependencies = [
@@ -151,6 +155,7 @@ dependencies = [
  "audio",
  "ax25link",
  "bbs",
+ "civ",
  "cw",
  "detect",
  "ft8",

@@ -11,3 +11,4 @@ crates/shackbox-ffi/c/test_acars
 crates/shackbox-ffi/c/test_psk
 crates/shackbox-ffi/c/test_sat
 crates/shackbox-ffi/c/test_sstv
+crates/shackbox-ffi/c/test_civ
