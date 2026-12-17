@@ -1,0 +1,11 @@
+[package]
+name = "g3ruh"
+description = "no_std 9600 baud G3RUH FSK packet receive for ShackBox: data slicer and clock recovery on a discriminator, G3RUH descrambler, NRZI, AX.25 frames"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+libm = "0.2"
+aprs = { path = "../aprs" }
