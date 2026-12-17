@@ -1,5 +1,10 @@
 # cloud/web-ptt: web page PTT gate (library and page script)
 
+**Superseded by `cloud/web-ptt-clean`; do not merge this branch.** Its
+history carries C test binaries (about 13 MB each) committed by
+mistake; the clean branch has the same work as one commit on the
+current master, tested there.
+
 Built by a cloud session on 2026-12-17 with no radio, from the Ideas
 list's "Web page audio and PTT" item: "a transmit/PTT button on the page
 later must sit behind a password, drop transmit when the connection or
