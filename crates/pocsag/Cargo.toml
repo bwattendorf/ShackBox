@@ -1,0 +1,9 @@
+[package]
+name = "pocsag"
+description = "no_std POCSAG paging receive for ShackBox: 512/1200/2400 baud FSK from the FM discriminator, BCH(31,21) correction, numeric and alphanumeric messages"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
