@@ -2,7 +2,7 @@
 //! protected settings (transmit switch, power cap, TX band limits) so the
 //! tests can check that no CI-V command changes them.
 
-use crate::command::{Mode, Vfo};
+use crate::command::{Mode, Vfo, VfoOp};
 use crate::mem::MemRec;
 use crate::responder::{MemRead, Radio};
 
@@ -27,7 +27,11 @@ pub struct Protected {
 
 #[derive(Clone, Debug)]
 pub struct RadioModel {
+    /// VFO A and B.
     pub vfo: [(u64, Mode, bool, u8); 2],
+    /// Index of the selected VFO (0 = A).
+    pub active: usize,
+    pub split: bool,
     pub transmitting: bool,
     pub rf_power: u16,
     pub s_meter: u16,
@@ -45,6 +49,8 @@ impl RadioModel {
     pub fn new() -> Self {
         RadioModel {
             vfo: [(14_074_000, Mode::Usb, true, 1), (7_074_000, Mode::Usb, false, 2)],
+            active: 0,
+            split: false,
             transmitting: false,
             rf_power: 2,
             s_meter: 120,
@@ -70,9 +76,16 @@ impl RadioModel {
         self.mem.get_mut(usize::from(group))?.get_mut(usize::from(channel))
     }
 
+    /// Index into `vfo` of the selected or unselected VFO.
+    fn idx(&self, vfo: Vfo) -> usize {
+        match vfo {
+            Vfo::Selected => self.active & 1,
+            Vfo::Unselected => (self.active & 1) ^ 1,
+        }
+    }
+
     fn v(&self, vfo: Vfo) -> (u64, Mode, bool, u8) {
-        let i = usize::from(vfo.byte());
-        self.vfo.get(i).copied().unwrap_or(self.vfo[0])
+        self.vfo.get(self.idx(vfo)).copied().unwrap_or(self.vfo[0])
     }
 }
 
@@ -84,7 +97,8 @@ impl Radio for RadioModel {
         if !in_rx_range(hz) || self.transmitting {
             return false;
         }
-        match self.vfo.get_mut(usize::from(vfo.byte())) {
+        let i = self.idx(vfo);
+        match self.vfo.get_mut(i) {
             Some(v) => {
                 v.0 = hz;
                 true
@@ -100,7 +114,8 @@ impl Radio for RadioModel {
         if self.transmitting {
             return false;
         }
-        let Some(v) = self.vfo.get_mut(usize::from(vfo.byte())) else { return false };
+        let i = self.idx(vfo);
+        let Some(v) = self.vfo.get_mut(i) else { return false };
         // Data mode only for SSB, AM and FM.
         let d = data.unwrap_or(v.2) && matches!(mode, Mode::Lsb | Mode::Usb | Mode::Am | Mode::Fm);
         if data == Some(true) && !d {
@@ -123,6 +138,34 @@ impl Radio for RadioModel {
     }
     fn s_meter(&self) -> Option<u16> {
         Some(self.s_meter)
+    }
+    fn vfo_op(&mut self, op: VfoOp) -> bool {
+        if self.transmitting {
+            return false;
+        }
+        match op {
+            VfoOp::A => self.active = 0,
+            VfoOp::B => self.active = 1,
+            VfoOp::Equalize => {
+                let a = self.v(Vfo::Selected);
+                let i = self.idx(Vfo::Unselected);
+                if let Some(v) = self.vfo.get_mut(i) {
+                    *v = a;
+                }
+            }
+            VfoOp::Exchange => self.vfo.swap(0, 1),
+        }
+        true
+    }
+    fn split(&self) -> Option<bool> {
+        Some(self.split)
+    }
+    fn set_split(&mut self, on: bool) -> bool {
+        if self.transmitting {
+            return false;
+        }
+        self.split = on;
+        true
     }
     fn mem_read(&self, group: u16, channel: u16) -> MemRead {
         match self.slot(group, channel) {

@@ -19,7 +19,9 @@ Not merged into master; Bruce's local session reviews and merges.
     and every refused command. Handled: 03/04 read frequency/mode, 05/06
     set, 19 00 ID, 1C 00 TX/RX status (read only), 25/26 selected and
     unselected VFO frequency and mode/data/filter, 1A 06 data mode,
-    14 0A RF POWER, 15 02 S-meter, 1A 00 memory read/write/clear.
+    14 0A RF POWER, 15 02 S-meter, 1A 00 memory read/write/clear, and
+    (added later the same day) 07 00/01/A0/B0 VFO A, B, A=B, exchange
+    and 0F split read and set (00/01; the duplex codes are answered NG).
   - `mem`: the IC-705 `1A 00` 68-byte memory record; frequency, mode,
     filter, data and name interpreted, tone/DTCS/offset/D-STAR bytes kept
     as received so a read-modify-write keeps them.
@@ -44,8 +46,9 @@ Not merged into master; Bruce's local session reviews and merges.
 
 ## Tests that ran (all pass)
 
-- `cargo test --workspace --release`: 106 test binaries, 599 tests, 0
-  failed (26 in `crates/civ/tests/civ.rs`).
+- `cargo test --workspace --release` (after merging tonight's master):
+  128 test binaries, 787 passed, 0 failed, 21 ignored (other crates'
+  real-recording tests); 27 in `crates/civ/tests/civ.rs`.
 - `cargo clippy --workspace --all-targets`: no warnings.
 - `cargo build --release -p shackbox-ffi --target armv7a-none-eabihf`: ok.
 - `make -C crates/shackbox-ffi/c test` (with a clone of Open705 for
@@ -87,13 +90,13 @@ Not merged into master; Bruce's local session reviews and merges.
 
 - **Never tried against a real program (CHIRP, wfview, WSJT-X, hamlib)
   or a real radio.** CHIRP has no IC-705 driver at all; WSJT-X and
-  wfview use more commands than this (VFO select 07, split 0F, 1A 05
-  reads, scope 27, power on/off 18, transceive 00/01 from the PC); these
-  are answered NG today. Testing against those programs as black boxes
+  wfview may use more commands than this (1A 05 reads, scope 27, power
+  on/off 18, transceive 00/01 from the PC, duplex 0F 10-12, meters other
+  than S); these are answered NG today. Testing against those programs as black boxes
   is the next step.
 - The memory record positions and the 25/26 layouts are from a garbled
   text copy of Icom's guide and memory: check against the PDF.
-- Band edges (02, 1E 00/01), VFO/memory select (07, 08), split, levels
+- Band edges (02, 1E 00/01), memory mode select (08), duplex, levels
   other than RF POWER, meters other than S, transceive from the PC.
 - No firmware wiring: needs the USB port to show a CI-V serial port next
   to the console (the firmware's job; not touched here). The firmware's

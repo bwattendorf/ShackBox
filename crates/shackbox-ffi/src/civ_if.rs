@@ -9,7 +9,7 @@
 //! every `1A 05` setting write) are answered NG without calling anything.
 //! Integers and pointers only; one task.
 
-use civ::command::{Mode, Vfo};
+use civ::command::{Mode, Vfo, VfoOp};
 use civ::mem::MemRec;
 use civ::responder::{MemRead, Radio, Station};
 use core::cell::UnsafeCell;
@@ -66,6 +66,12 @@ pub struct SbxCivOps {
     /// 1 done, 0 refused.
     pub mem_write: Option<unsafe extern "C" fn(ctx: *mut c_void, m: *const SbxCivMem) -> c_int>,
     pub mem_clear: Option<unsafe extern "C" fn(ctx: *mut c_void, group: c_int, ch: c_int) -> c_int>,
+    /// 0 VFO A, 1 VFO B, 2 A=B, 3 exchange. 1 done, 0 refused.
+    pub vfo_op: Option<unsafe extern "C" fn(ctx: *mut c_void, op: c_int) -> c_int>,
+    /// 1 split on, 0 off, -1 unknown.
+    pub get_split: Option<unsafe extern "C" fn(ctx: *mut c_void) -> c_int>,
+    /// 1 done, 0 refused.
+    pub set_split: Option<unsafe extern "C" fn(ctx: *mut c_void, on: c_int) -> c_int>,
 }
 
 /// Counts (C: `struct sbx_civ_counts`).
@@ -202,6 +208,31 @@ impl Radio for CRadio {
         // SAFETY: as above.
         u16::try_from(unsafe { f(self.0.ctx) }).ok()
     }
+    fn vfo_op(&mut self, op: VfoOp) -> bool {
+        let Some(f) = self.0.vfo_op else { return false };
+        let code = match op {
+            VfoOp::A => 0,
+            VfoOp::B => 1,
+            VfoOp::Equalize => 2,
+            VfoOp::Exchange => 3,
+        };
+        // SAFETY: as above.
+        unsafe { f(self.0.ctx, code) == 1 }
+    }
+    fn split(&self) -> Option<bool> {
+        let f = self.0.get_split?;
+        // SAFETY: as above.
+        match unsafe { f(self.0.ctx) } {
+            0 => Some(false),
+            1 => Some(true),
+            _ => None,
+        }
+    }
+    fn set_split(&mut self, on: bool) -> bool {
+        let Some(f) = self.0.set_split else { return false };
+        // SAFETY: as above.
+        unsafe { f(self.0.ctx, c_int::from(on)) == 1 }
+    }
     fn mem_read(&self, group: u16, channel: u16) -> MemRead {
         let Some(f) = self.0.mem_read else { return MemRead::NoSuch };
         let mut c = SbxCivMem::default();
@@ -265,6 +296,9 @@ const NO_OPS: SbxCivOps = SbxCivOps {
     mem_read: None,
     mem_write: None,
     mem_clear: None,
+    vfo_op: None,
+    get_split: None,
+    set_split: None,
 };
 
 /// Bytes received on the CI-V port.

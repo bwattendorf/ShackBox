@@ -440,7 +440,7 @@ fn frames_not_for_us_and_our_echo_are_ignored() {
 #[test]
 fn unknown_commands_get_ng() {
     let (mut st, mut m) = (Station::new(RIG), RadioModel::new());
-    for (cmd, p) in [(0x07u8, &[0x00u8][..]), (0x18, &[0x00]), (0x02, &[]), (0x1A, &[0x05, 0x03, 0x65]), (0x00, &[0, 0, 0, 0, 0])] {
+    for (cmd, p) in [(0x07u8, &[0xD0u8][..]), (0x18, &[0x00]), (0x02, &[]), (0x1A, &[0x05, 0x03, 0x65]), (0x00, &[0, 0, 0, 0, 0])] {
         assert_eq!(ask(&mut st, &mut m, cmd, p), NGF, "{cmd:02X}");
     }
     assert_eq!(st.responder.counts.unsupported, 5);
@@ -521,6 +521,8 @@ fn table_rows_decode_as_listed() {
             (0x1A, [0x00], _) => vec![0x00, 0x00, 0x00, 0x01],
             (0x1A, [0x06], _) => vec![],
             (0x25 | 0x26, _, _) => vec![0x00],
+            (0x07, _, _) => vec![0xB0],
+            (0x0F, _, _) => vec![],
             _ => panic!("no sample for {:02X}", e.cmd),
         };
         p.extend(sample);
@@ -537,4 +539,55 @@ fn station_is_small() {
     let n = core::mem::size_of::<Station>();
     println!("Station: {n} bytes");
     assert!(n < 1024, "{n}");
+}
+
+#[test]
+fn vfo_select_exchange_and_split() {
+    let (mut st, mut m) = (Station::new(RIG), RadioModel::new());
+    // A is 14.074, B 7.074; select B.
+    assert_eq!(ask(&mut st, &mut m, 0x07, &[0x01]), OKF);
+    assert_eq!(m.freq(Vfo::Selected), Some(7_074_000));
+    assert_eq!(m.freq(Vfo::Unselected), Some(14_074_000));
+    // 03 now reads B.
+    let r = ask(&mut st, &mut m, 0x03, &[]);
+    assert_eq!(bcd_to_freq(&r[5..10]), Some(7_074_000));
+    // Exchange, then A = B.
+    assert_eq!(ask(&mut st, &mut m, 0x07, &[0xB0]), OKF);
+    assert_eq!(m.freq(Vfo::Selected), Some(14_074_000));
+    assert_eq!(ask(&mut st, &mut m, 0x07, &[0xA0]), OKF);
+    assert_eq!(m.freq(Vfo::Unselected), Some(14_074_000));
+    assert_eq!(ask(&mut st, &mut m, 0x07, &[0x00]), OKF);
+    assert_eq!(m.active, 0);
+    // Split read, set, read.
+    assert_eq!(ask(&mut st, &mut m, 0x0F, &[]), vec![0xFE, 0xFE, PC, RIG, 0x0F, 0x00, 0xFD]);
+    assert_eq!(ask(&mut st, &mut m, 0x0F, &[0x01]), OKF);
+    assert!(m.split);
+    assert_eq!(ask(&mut st, &mut m, 0x0F, &[]), vec![0xFE, 0xFE, PC, RIG, 0x0F, 0x01, 0xFD]);
+    // Duplex codes are not handled.
+    assert_eq!(ask(&mut st, &mut m, 0x0F, &[0x11]), NGF);
+    // A radio without VFO or split support answers NG (trait defaults).
+    struct Bare(RadioModel);
+    impl Radio for Bare {
+        fn freq(&self, v: Vfo) -> Option<u64> { self.0.freq(v) }
+        fn set_freq(&mut self, v: Vfo, hz: u64) -> bool { self.0.set_freq(v, hz) }
+        fn mode(&self, v: Vfo) -> Option<(Mode, bool, u8)> { self.0.mode(v) }
+        fn set_mode(&mut self, v: Vfo, m: Mode, d: Option<bool>, f: Option<u8>) -> bool { self.0.set_mode(v, m, d, f) }
+        fn transmitting(&self) -> Option<bool> { self.0.transmitting() }
+        fn rf_power(&self) -> Option<u16> { self.0.rf_power() }
+        fn set_rf_power(&mut self, l: u16) -> bool { self.0.set_rf_power(l) }
+        fn s_meter(&self) -> Option<u16> { self.0.s_meter() }
+        fn mem_read(&self, g: u16, c: u16) -> civ::responder::MemRead { self.0.mem_read(g, c) }
+        fn mem_write(&mut self, r: &MemRec) -> bool { self.0.mem_write(r) }
+        fn mem_clear(&mut self, g: u16, c: u16) -> bool { self.0.mem_clear(g, c) }
+    }
+    let mut b = Bare(RadioModel::new());
+    let mut st = Station::new(RIG);
+    for (cmd, p) in [(0x07u8, &[0x01u8][..]), (0x0F, &[]), (0x0F, &[0x01])] {
+        st.push(&enc(&Frame::new(RIG, PC, cmd, p).unwrap()), &mut b);
+        let mut out = [0u8; 64];
+        let n = st.read(&mut out);
+        assert_eq!(&out[..n], &NGF[..]);
+    }
+    // Split and VFO changes never touch the protected settings.
+    assert_eq!(m.protected, RadioModel::new().protected);
 }

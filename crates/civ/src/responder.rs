@@ -1,7 +1,7 @@
 //! The radio side: answer a PC program's frames from a [`Radio`].
 
 use crate::bcd;
-use crate::command::{self, Command, Mode, Vfo};
+use crate::command::{self, Command, Mode, Vfo, VfoOp};
 use crate::frame::{Event, Frame, Parser, BROADCAST, MAX_FRAME, MAX_PAYLOAD};
 use crate::mem::{MemRec, BLANK, RECORD_LEN};
 
@@ -35,6 +35,17 @@ pub trait Radio {
     fn set_rf_power(&mut self, level: u16) -> bool;
     /// S-meter 0..=255.
     fn s_meter(&self) -> Option<u16>;
+    /// VFO A/B select, A=B or exchange. Default: not supported.
+    fn vfo_op(&mut self, _op: VfoOp) -> bool {
+        false
+    }
+    /// Split on or off. Default: not supported.
+    fn split(&self) -> Option<bool> {
+        None
+    }
+    fn set_split(&mut self, _on: bool) -> bool {
+        false
+    }
     fn mem_read(&self, group: u16, channel: u16) -> MemRead;
     fn mem_write(&mut self, rec: &MemRec) -> bool;
     fn mem_clear(&mut self, group: u16, channel: u16) -> bool;
@@ -148,6 +159,9 @@ impl Responder {
                 },
                 MemRead::NoSuch => None,
             },
+            Command::Vfo(op) => radio.vfo_op(op).then_some(ok),
+            Command::ReadSplit => radio.split().and_then(|on| data(0x0F, &[u8::from(on)])),
+            Command::SetSplit(on) => radio.set_split(on).then_some(ok),
             Command::MemClear { group, channel } => radio.mem_clear(group, channel).then_some(ok),
             Command::MemWrite(rec) => radio.mem_write(&rec).then_some(ok),
         };

@@ -5,7 +5,7 @@
  *
  * Frames: FE FE <to> <from> <cmd> [sub] [data] FD; OK FB, NG FA; FC is
  * the collision (jammer) code. Answered: 03/04 read frequency/mode,
- * 05/06 set them, 19 00 ID, 1C 00 TX/RX status (READ ONLY), 25/26
+ * 05/06 set them, 07 VFO A/B/A=B/exchange, 0F split read/set, 19 00 ID, 1C 00 TX/RX status (READ ONLY), 25/26
  * selected/unselected VFO frequency and mode, 1A 06 data mode, 14 0A RF
  * POWER (writes go to set_rf_power, which MUST clamp to Max transmit
  * power like the knob), 15 02 S-meter, 1A 00 memory read/write/clear.
@@ -68,6 +68,9 @@ struct sbx_civ_ops {
     int (*mem_read)(void *ctx, int group, int ch, struct sbx_civ_mem *out); /* 1 found, 0 blank, -1 none */
     int (*mem_write)(void *ctx, const struct sbx_civ_mem *m);               /* 1 done */
     int (*mem_clear)(void *ctx, int group, int ch);                         /* 1 done */
+    int (*vfo_op)(void *ctx, int op);       /* 0 VFO A, 1 VFO B, 2 A=B, 3 exchange; 1 done */
+    int (*get_split)(void *ctx);            /* 1 on, 0 off, -1 unknown */
+    int (*set_split)(void *ctx, int on);    /* 1 done */
 };
 
 struct sbx_civ_counts {

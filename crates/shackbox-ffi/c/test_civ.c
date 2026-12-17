@@ -16,6 +16,11 @@ struct model {
     int used[10];
 };
 
+static int split_on, vfo_last = -1;
+static int vfo_op(void *c, int op) { (void)c; vfo_last = op; return op >= 0 && op <= 3; }
+static int get_split(void *c) { (void)c; return split_on; }
+static int set_split(void *c, int on) { (void)c; split_on = on; return 1; }
+
 static uint32_t get_freq(void *c, int v) { return ((struct model *)c)->freq[v & 1]; }
 static int set_freq(void *c, int v, uint32_t hz) {
     struct model *m = c;
@@ -75,7 +80,7 @@ static const uint8_t NGF[] = {0xFE, 0xFE, 0xE0, 0xA4, 0xFA, 0xFD};
 int main(void) {
     struct model m = {{14074000, 7074000}, {1, 1}, {1, 0}, {1, 2}, 0, 2, 2, 0, 0, {{0}}, {0}};
     struct sbx_civ_ops ops = {&m, get_freq, set_freq, get_mode, set_mode, transmitting, get_rf, set_rf, get_s,
-                              mem_read, mem_write, mem_clear};
+                              mem_read, mem_write, mem_clear, vfo_op, get_split, set_split};
     uint8_t r[600];
     int n;
 
@@ -148,6 +153,15 @@ int main(void) {
     }
     { uint8_t q[] = {0xFE, 0xFE, 0xA4, 0xE0, 0x1A, 0x00, 0x00, 0x00, 0x00, 0x03, 0xFF, 0xFD};
       n = xfer(q, sizeof q, r); CHECK(n == 6 && !memcmp(r, OKF, 6)); CHECK(!m.used[3]); }
+
+    /* VFO B, split on, split read. */
+    { uint8_t q[] = {0xFE, 0xFE, 0xA4, 0xE0, 0x07, 0x01, 0xFD};
+      n = xfer(q, sizeof q, r); CHECK(n == 6 && !memcmp(r, OKF, 6)); CHECK(vfo_last == 1); }
+    { uint8_t q[] = {0xFE, 0xFE, 0xA4, 0xE0, 0x0F, 0x01, 0xFD};
+      n = xfer(q, sizeof q, r); CHECK(n == 6 && !memcmp(r, OKF, 6)); CHECK(split_on == 1); }
+    { uint8_t q[] = {0xFE, 0xFE, 0xA4, 0xE0, 0x0F, 0xFD};
+      uint8_t want[] = {0xFE, 0xFE, 0xE0, 0xA4, 0x0F, 0x01, 0xFD};
+      n = xfer(q, sizeof q, r); CHECK(n == 7 && !memcmp(r, want, 7)); }
 
     /* Collision mid-frame: nothing answered, counted. */
     { uint8_t q[] = {0xFE, 0xFE, 0xA4, 0xE0, 0x05, 0xFC, 0xFC, 0xFC};

@@ -67,6 +67,17 @@ impl Vfo {
     }
 }
 
+/// VFO operations (command 07).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VfoOp {
+    A,
+    B,
+    /// A = B: copy the selected VFO to the other.
+    Equalize,
+    /// Swap the two.
+    Exchange,
+}
+
 /// Why a command was refused (always answered NG, never passed on).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refused {
@@ -111,6 +122,10 @@ pub enum Command {
     /// 0..=255 (the radio clamps it to its power cap).
     SetRfPower(u16),
     ReadSMeter,
+    /// `07 00` / `07 01` / `07 A0` / `07 B0`.
+    Vfo(VfoOp),
+    ReadSplit,
+    SetSplit(bool),
     MemRead { group: u16, channel: u16 },
     MemClear { group: u16, channel: u16 },
     MemWrite(MemRec),
@@ -175,6 +190,13 @@ fn decode_inner(cmd: u8, p: &[u8]) -> Option<Command> {
         (0x14, [0x0A]) => C::ReadRfPower,
         (0x14, [0x0A, l @ ..]) => C::SetRfPower(level(l)?),
         (0x15, [0x02]) => C::ReadSMeter,
+        (0x07, [0x00]) => C::Vfo(VfoOp::A),
+        (0x07, [0x01]) => C::Vfo(VfoOp::B),
+        (0x07, [0xA0]) => C::Vfo(VfoOp::Equalize),
+        (0x07, [0xB0]) => C::Vfo(VfoOp::Exchange),
+        (0x0F, []) => C::ReadSplit,
+        (0x0F, [0x00]) => C::SetSplit(false),
+        (0x0F, [0x01]) => C::SetSplit(true),
         (0x1A, [0x00, g0, g1, c0, c1]) => C::MemRead {
             group: bcd::bcd2_to_u16(&[*g0, *g1])?,
             channel: bcd::bcd2_to_u16(&[*c0, *c1])?,
@@ -222,6 +244,8 @@ pub const TABLE: &[Entry] = &[
     Entry { cmd: 0x06, sub: &[], access: Access::Write, what: "set operating mode (and filter)" },
     Entry { cmd: 0x14, sub: &[0x0A], access: Access::Write, what: "RF POWER level 0000-0255 (read; write clamped to the cap)" },
     Entry { cmd: 0x15, sub: &[0x02], access: Access::Read, what: "S-meter level" },
+    Entry { cmd: 0x07, sub: &[], access: Access::Write, what: "VFO A / B / A=B / exchange" },
+    Entry { cmd: 0x0F, sub: &[], access: Access::Write, what: "split off / on (read and set; duplex not handled)" },
     Entry { cmd: 0x19, sub: &[0x00], access: Access::Read, what: "transceiver ID" },
     Entry { cmd: 0x1A, sub: &[0x00], access: Access::Write, what: "memory contents read / write / clear" },
     Entry { cmd: 0x1A, sub: &[0x06], access: Access::Write, what: "data mode and filter" },
