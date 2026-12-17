@@ -210,6 +210,20 @@ struct settings {
     uint8_t replay_len;
     /* byte 351: padding, named so files saved from now hold 0 there */
     uint8_t pad351;
+    /* SCAN > SCANNER (app/scanner.h, struct scanner_saved): the groups
+     * turned off and the lockouts, put back at the next start only on the
+     * list they were made on. scan_lock_sig: the signature of the list
+     * scan_lock[] is of (bit i, scan_lock[i / 8] & 1 << i % 8: channel i
+     * locked out); scan_group_sig: of the group names scan_groups_off
+     * (bit g: group g off) is of; 0 nothing saved. Every file before them
+     * is 352 bytes or shorter, so they read 0: the scanner as its file
+     * says, as before */
+    uint16_t scan_lock_sig;
+    uint16_t scan_group_sig;
+    uint8_t scan_groups_off;
+    uint8_t scan_lock[25];
+    /* bytes 382..383: padding, named so files saved from now hold 0 there */
+    uint8_t pad382[2];
 };
 
 /* the chip's watchdog asked for: byte 349 exactly 1, like Transmit (byte

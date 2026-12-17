@@ -3,6 +3,7 @@
 #include "lib.h"
 #include "memory.h"
 #include "radio.h"
+#include "settings.h"
 
 /* ------------------------------------------------------------ the list */
 
@@ -305,6 +306,125 @@ int scanner_list_from_mem(struct scanner_list *l, int (*get)(int ch, struct mem_
     return l->n;
 }
 
+/* ------------------------------------------------------------ kept between starts */
+
+/* FNV-1a, 32 bits */
+static uint32_t fnv(uint32_t h, const void *p, int n)
+{
+    const uint8_t *b = p;
+
+    while (n-- > 0)
+        h = (h ^ *b++) * 16777619u;
+    return h;
+}
+
+static uint16_t fold(uint32_t h)
+{
+    uint16_t v = (uint16_t)(h ^ h >> 16);
+
+    return v ? v : 1;                   /* 0 is nothing saved */
+}
+
+uint16_t scanner_list_sig(const struct scanner_list *l)
+{
+    uint32_t h = 2166136261u;
+    int n = l->n < 0 ? 0 : l->n > SCNR_MAX_CH ? SCNR_MAX_CH : l->n;
+    uint8_t b[8];
+
+    b[0] = (uint8_t)n;
+    b[1] = (uint8_t)(n >> 8);
+    h = fnv(h, b, 2);
+    for (int i = 0; i < n; i++) {
+        const struct scanner_ch *c = &l->ch[i];
+
+        for (int k = 0; k < 4; k++)
+            b[k] = (uint8_t)(c->hz >> 8 * k);
+        b[4] = (uint8_t)c->mode;
+        b[5] = c->group;
+        b[6] = c->flags & (SCNR_PRI | SCNR_LOCK);
+        h = fnv(h, b, 7);
+    }
+    return fold(h);
+}
+
+/* a group name's length, never past its room */
+static int name_len(const char *s)
+{
+    int n = 0;
+
+    while (n < SCNR_GNAME && s[n])
+        n++;
+    return n;
+}
+
+uint16_t scanner_group_sig(const struct scanner_list *l)
+{
+    uint32_t h = 2166136261u;
+    int n = l->n_groups < 0 ? 0 : l->n_groups > SCNR_GROUPS ? SCNR_GROUPS : l->n_groups;
+    uint8_t b = (uint8_t)n;
+
+    h = fnv(h, &b, 1);
+    for (int g = 0; g < n; g++)
+        h = fnv(h, l->group[g], name_len(l->group[g]) + 1);
+    return fold(h);
+}
+
+void scanner_saved_get(const struct scanner *s, struct scanner_saved *out)
+{
+    const struct scanner_list *l = s->l;
+
+    memset(out, 0, sizeof *out);
+    out->lock_sig = s->list_sig;
+    out->group_sig = s->group_sig;
+    for (int g = 0; g < l->n_groups && g < SCNR_GROUPS; g++)
+        if (!s->on[g])
+            out->groups_off |= (uint8_t)(1u << g);
+    for (int i = 0; i < l->n && i < SCNR_MAX_CH; i++)
+        if (l->ch[i].flags & SCNR_LOCK)
+            out->lock[i / 8] |= (uint8_t)(1u << i % 8);
+}
+
+int scanner_saved_apply(struct scanner *s, const struct scanner_saved *in)
+{
+    struct scanner_list *l = s->l;
+    int took = 0;
+
+    if (in->group_sig && in->group_sig == s->group_sig) {
+        for (int g = 0; g < l->n_groups && g < SCNR_GROUPS; g++)
+            s->on[g] = !(in->groups_off >> g & 1);
+        took |= SCNR_SAVED_GROUPS;
+    }
+    if (in->lock_sig && in->lock_sig == s->list_sig) {
+        for (int i = 0; i < l->n && i < SCNR_MAX_CH; i++) {
+            if (in->lock[i / 8] >> i % 8 & 1)
+                l->ch[i].flags |= SCNR_LOCK;
+            else
+                l->ch[i].flags &= (uint8_t)~SCNR_LOCK;
+        }
+        took |= SCNR_SAVED_LOCKS;
+    }
+    return took;
+}
+
+_Static_assert(sizeof ((struct settings *)0)->scan_lock == SCNR_LOCK_BYTES, "a lockout bit for every channel");
+
+void scanner_saved_load(struct scanner_saved *sv, const struct settings *set)
+{
+    memset(sv, 0, sizeof *sv);
+    sv->lock_sig = set->scan_lock_sig;
+    sv->group_sig = set->scan_group_sig;
+    sv->groups_off = set->scan_groups_off;
+    memcpy(sv->lock, set->scan_lock, sizeof sv->lock);
+}
+
+void scanner_saved_store(struct settings *set, const struct scanner_saved *sv)
+{
+    set->scan_lock_sig = sv->lock_sig;
+    set->scan_group_sig = sv->group_sig;
+    set->scan_groups_off = sv->groups_off;
+    memcpy(set->scan_lock, sv->lock, sizeof set->scan_lock);
+}
+
 /* ------------------------------------------------------------ the scan */
 
 void scanner_cfg_default(struct scanner_cfg *c)
@@ -460,6 +580,8 @@ void scanner_init(struct scanner *s, struct scanner_list *l, const struct scanne
     memset(s, 0, sizeof *s);
     s->l = l;
     s->cfg = *cfg;
+    s->list_sig = scanner_list_sig(l);
+    s->group_sig = scanner_group_sig(l);
     s->state = SCNR_OFF;
     s->cur = -1;
     s->ret = -1;

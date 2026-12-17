@@ -374,7 +374,13 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, hw_wdt), 349);
     CHECK_EQ((int)offsetof(struct settings, replay_len), 350);
     CHECK_EQ((int)offsetof(struct settings, pad351), 351);
-    CHECK_EQ((int)sizeof(struct settings), 352);
+    CHECK_EQ((int)offsetof(struct settings, scan_lock_sig), 352);
+    CHECK_EQ((int)offsetof(struct settings, scan_group_sig), 354);
+    CHECK_EQ((int)offsetof(struct settings, scan_groups_off), 356);
+    CHECK_EQ((int)offsetof(struct settings, scan_lock), 357);
+    CHECK_EQ((int)sizeof(((struct settings *)0)->scan_lock), 25);
+    CHECK_EQ((int)offsetof(struct settings, pad382), 382);
+    CHECK_EQ((int)sizeof(struct settings), 384);
     {
         uint8_t old[280];
         struct settings s;
@@ -972,6 +978,53 @@ static void test_replay_len(void)
     CHECK_EQ(s.hw_wdt | s.fpga_choice | s.pad351, 0);
 }
 
+/* SCAN > SCANNER's groups and lockouts (bytes 352..381, after the 352 of
+ * every file before them): an older file, even one full of 0xFF, reads
+ * them 0, nothing saved (the scanner as its file says); saved and read
+ * back; nothing round them moved */
+static void test_scanner_saved(void)
+{
+    static const int sizes[] = { 0, 116, 316, 344, 348, 350, 352 };
+    struct settings s;
+    uint8_t old[352];
+
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        memset(old, 0xFF, sizeof old);
+        put_file("SETTINGS.BIN", 600 + i, old, sizes[i], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.scan_lock_sig | s.scan_group_sig | s.scan_groups_off, 0);
+        for (int k = 0; k < (int)sizeof s.scan_lock; k++)
+            CHECK_EQ(s.scan_lock[k], 0);
+        CHECK_EQ(s.pad382[0] | s.pad382[1], 0);
+        if (sizes[i] == 352)
+            CHECK_EQ(s.replay_len, 0xFF);   /* the file's own, read */
+    }
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    s.scan_lock_sig = 0xBEEF;
+    s.scan_group_sig = 0x1234;
+    s.scan_groups_off = 0x05;
+    s.scan_lock[0] = 0x02;
+    s.scan_lock[24] = 0x80;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.scan_lock_sig, 0xBEEF);
+    CHECK_EQ(s.scan_group_sig, 0x1234);
+    CHECK_EQ(s.scan_groups_off, 0x05);
+    CHECK_EQ(s.scan_lock[0], 0x02);
+    CHECK_EQ(s.scan_lock[24], 0x80);
+    CHECK_EQ(s.scan_lock[1] | s.scan_lock[23], 0);
+    CHECK_EQ(s.replay_len | s.hw_wdt | s.fpga_choice | s.pad351, 0);
+}
+
 int main(void)
 {
     make_card();
@@ -992,5 +1045,7 @@ int main(void)
     test_hw_wdt_off();
     make_card();
     test_replay_len();
+    make_card();
+    test_scanner_saved();
     return check_done("test_settings");
 }

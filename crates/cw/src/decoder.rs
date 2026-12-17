@@ -82,9 +82,25 @@ impl Decoder {
         // them would lose up to 3.9 dB.
         let w = 2.0 * core::f32::consts::PI * pitch_hz / sample_rate as f32;
         let block_s = block as f32 / sample_rate as f32;
+        Self::with_filter(block, 2.0 * libm::cosf(w), block_s)
+    }
+
+    /// A decoder fed tone levels instead of audio: one level (the tone's
+    /// amplitude after the caller's own filter, in the units [`push`]
+    /// would give: half the tone's peak amplitude) every `block_s` seconds,
+    /// through [`push_level`]. For a front end that filters many signals at
+    /// once (a skimmer); about 4 ms blocks suit the timing constants.
+    ///
+    /// [`push`]: Decoder::push
+    /// [`push_level`]: Decoder::push_level
+    pub fn from_levels(block_s: f32) -> Self {
+        Self::with_filter(0, 0.0, block_s.max(1e-4))
+    }
+
+    fn with_filter(block: usize, coeff: f32, block_s: f32) -> Self {
         Decoder {
             block,
-            coeff: 2.0 * libm::cosf(w),
+            coeff,
             s1: 0.0,
             s2: 0.0,
             n: 0,
@@ -134,6 +150,19 @@ impl Decoder {
                 self.level(mag, out);
             }
         }
+    }
+
+    /// Feed one tone level (see [`Decoder::from_levels`]); decoded text
+    /// goes to `out` as with [`Decoder::push`].
+    pub fn push_level(&mut self, level: f32, out: &mut dyn FnMut(&str)) {
+        let level = if level.is_finite() { level.max(0.0) } else { 0.0 };
+        self.level(level, out);
+    }
+
+    /// The tracked tone level and noise floor (amplitude units), and
+    /// whether the squelch is open (a keyed signal is present).
+    pub fn levels(&self) -> (f32, f32, bool) {
+        (self.hi, self.lo, self.open)
     }
 
     fn level(&mut self, raw: f32, out: &mut dyn FnMut(&str)) {

@@ -15,7 +15,9 @@
  * Leaving the page leaves it running: a chip in the status bar shows it
  * ("SCANNER", or the channel's name on a signal); a touch on it, or any
  * key on the main screen, stops it. Stopped, its heap block is given back
- * (the log written first); lockouts and groups turned off last until then.
+ * (the log written first). The groups turned off and the lockouts are
+ * kept in the settings (scanner.h scanner_saved) and put back at the next
+ * start, on the same list.
  * A call the decoder flags encrypted is not decoded: "ENCRYPTED" and on. */
 #ifndef SCANNER_UI_H
 #define SCANNER_UI_H
