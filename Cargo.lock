@@ -10,6 +10,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "ais"
+version = "0.1.0"
+dependencies = [
+ "aprs",
+ "libm",
+]
+
+[[package]]
 name = "antenna"
 version = "0.1.0"
 
@@ -204,6 +212,7 @@ name = "shackbox-ffi"
 version = "0.1.0"
 dependencies = [
  "acars",
+ "ais",
  "antenna",
  "aprs",
  "ardop",

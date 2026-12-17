@@ -21,3 +21,4 @@ crates/shackbox-ffi/c/test_olivia
 crates/shackbox-ffi/c/test_skim
 crates/shackbox-ffi/c/test_wefax
 crates/shackbox-ffi/c/test_g3ruh
+crates/shackbox-ffi/c/test_ais

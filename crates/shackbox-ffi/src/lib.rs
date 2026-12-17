@@ -49,6 +49,7 @@ pub mod hellt_if;
 pub mod fmhell_if;
 pub mod rtty_if;
 pub mod psk_if;
+pub mod ais_if;
 pub mod g3ruh_if;
 pub mod olivia_if;
 pub mod navtex_if;
@@ -537,6 +538,7 @@ mod abi_guard {
             include_str!("ft8q_if.rs"),
             include_str!("rtty_if.rs"),
             include_str!("psk_if.rs"),
+            include_str!("ais_if.rs"),
             include_str!("g3ruh_if.rs"),
             include_str!("olivia_if.rs"),
             include_str!("navtex_if.rs"),
@@ -600,6 +602,7 @@ mod abi_guard {
             include_str!("../include/shackbox_ft8q.h"),
             include_str!("../include/shackbox_rtty.h"),
             include_str!("../include/shackbox_psk.h"),
+            include_str!("../include/shackbox_ais.h"),
             include_str!("../include/shackbox_g3ruh.h"),
             include_str!("../include/shackbox_olivia.h"),
             include_str!("../include/shackbox_navtex.h"),
