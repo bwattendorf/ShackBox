@@ -52,11 +52,11 @@ Not merged into master; Bruce's local session reviews and merges.
 - `cargo clippy --workspace --all-targets`: no warnings.
 - `cargo build --release -p shackbox-ffi --target armv7a-none-eabihf`: ok.
 - `make -C crates/shackbox-ffi/c test` (with a clone of Open705 for
-  `modes.h`): every C test passes, `test_civ` included (16 frames: read
+  `modes.h`): every C test passes, `test_civ` included (19 frames: read
   and set frequency and mode, PTT read and refused set, setting write and
   band-edge write refused, RF POWER 255 clamped by the callback to the
   cap, S-meter, memory blank/write/read back byte for byte/clear,
-  collision, own echo, transceive).
+  VFO B, split on and read back, collision, own echo, transceive).
 
 `crates/civ/tests/civ.rs`:
 - BCD: known values (14.074, 145.5, 470 MHz; 0255), bad digits and
@@ -81,6 +81,9 @@ Not merged into master; Bruce's local session reviews and merges.
   frames and 2 000 000 random raw bytes: the transmit switch, power cap
   and band limits never change, the model never transmits, RF POWER
   never exceeds the cap.
+- VFO and split: select B (03 then reads B), exchange, A=B, back to A;
+  split read/set/read; duplex codes NG; a radio without VFO/split
+  support answers NG; the protected settings unchanged.
 - Streaming: the same replies whatever the chunk size (200 random
   splits); a full output queue drops whole frames (46 of 100 replies
   kept, 54 counted dropped); transceive frames; each `TABLE` row decodes
