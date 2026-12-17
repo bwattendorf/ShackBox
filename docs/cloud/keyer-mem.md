@@ -1,5 +1,10 @@
 # cloud/keyer-mem: CW keyer memories with contest fields
 
+**Superseded by `cloud/keyer-mem-clean`; do not merge this branch.** Its
+history carries C test binaries (about 13 MB each) committed by
+mistake; the clean branch has the same work as one commit on the
+current master, tested there.
+
 Built by a cloud session on 2026-12-17 with no radio, from the Ideas
 list's contest mode item ("CW and voice keyer memories"; the CW part:
 voice memories are another session's cloud/voicemem). PC-tested only.
