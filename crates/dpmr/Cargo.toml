@@ -1,0 +1,10 @@
+[package]
+name = "dpmr"
+description = "no_std dPMR receive (ETSI TS 102 658 / TS 102 490) for ShackBox: 4FSK from the FM discriminator, sync, channel code, header, CCH and END decoding; voice handed out as raw frames"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+libm = "0.2"
