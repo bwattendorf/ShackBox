@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/aprs", "crates/g3ruh", "crates/cw", "crates/rtty", "crates/psk", "crates/navtex", "crates/acars",
+members = ["crates/aprs", "crates/ais", "crates/g3ruh", "crates/cw", "crates/rtty", "crates/psk", "crates/navtex", "crates/acars",
     "crates/hell",
     "crates/detect", "crates/audio", "crates/sstv", "crates/ardop", "crates/mapfile", "tools/mapbake", "crates/wspr", "crates/marschat", "crates/ft8", "crates/antenna", "crates/ax25link", "crates/bbs", "crates/logbook", "crates/sat", "crates/vara", "crates/shackbox-ffi"]
 

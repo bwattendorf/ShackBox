@@ -1,0 +1,11 @@
+[package]
+name = "ais"
+description = "no_std AIS receive for ShackBox: GMSK 9600 bit/s on a discriminator (four fixed timings), NRZI, HDLC, messages 1/2/3/5/18/24 decoded, NMEA !AIVDM out"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+libm = "0.2"
+aprs = { path = "../aprs" }
