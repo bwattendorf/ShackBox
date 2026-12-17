@@ -1,5 +1,10 @@
 # cloud/ais: AIS receive
 
+**Superseded by `cloud/ais-clean`; do not merge this branch.** Its
+history carries C test binaries (about 13 MB each) committed by
+mistake; the clean branch has the same work as one commit on the
+current master, tested there.
+
 Built by a cloud session on 2026-12-17 with no radio. PC-tested only:
 synthetic air signals and published NMEA example sentences. Nothing here
 has run on a radio, on a ShackBox build, or on a real AIS recording.
