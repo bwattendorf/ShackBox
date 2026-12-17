@@ -1,0 +1,10 @@
+[package]
+name = "fdnet"
+description = "no_std Field Day networked logging for ShackBox: one shared log, dupe list and score across the stations in the tent, over lossy datagrams"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+logbook = { path = "../logbook" }
