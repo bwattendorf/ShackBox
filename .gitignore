@@ -11,4 +11,11 @@ crates/shackbox-ffi/c/test_acars
 crates/shackbox-ffi/c/test_psk
 crates/shackbox-ffi/c/test_sat
 crates/shackbox-ffi/c/test_sstv
+crates/shackbox-ffi/c/test_contest
+crates/shackbox-ffi/c/test_emergency
+crates/shackbox-ffi/c/test_fx25
+crates/shackbox-ffi/c/test_il2p
+crates/shackbox-ffi/c/test_olivia
+crates/shackbox-ffi/c/test_skim
+crates/shackbox-ffi/c/test_wefax
 crates/shackbox-ffi/c/test_dpmr

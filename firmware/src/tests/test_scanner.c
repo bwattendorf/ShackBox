@@ -10,6 +10,7 @@
 #include "host.h"
 #include "lib.h"
 #include "radio.h"
+#include "settings.h"
 #include "../fs/fat.c"
 #include "../app/scanner.c"
 #include "../app/scanner_log.c"
@@ -652,6 +653,214 @@ static void test_log_card(void)
     CHECK(!strncmp(text, SCNR_LOG_HEAD, head));
 }
 
+/* ------------------------------------------------------------ kept between starts */
+
+static const char *five_more =                                       /* five, a channel added */
+    "155.10,FM,A,FIRE\n"
+    "155.20,FM,B,FIRE\n"
+    "460.10,P25,C,POLICE\n"
+    "460.20,FM,D,POLICE,0,1\n"
+    "162.55,FM,W,WEATHER\n"
+    "155.30,FM,E,FIRE\n";
+
+static const char *five_unlocked =                                   /* five, D's LOCKOUT taken off */
+    "155.10,FM,A,FIRE\n"
+    "155.20,FM,B,FIRE\n"
+    "460.10,P25,C,POLICE\n"
+    "460.20,FM,D,POLICE,0,0\n"
+    "162.55,FM,W,WEATHER\n";
+
+static const char *five_renamed =                                    /* five, POLICE now PD */
+    "155.10,FM,A,FIRE\n"
+    "155.20,FM,B,FIRE\n"
+    "460.10,P25,C,PD\n"
+    "460.20,FM,D,PD,0,1\n"
+    "162.55,FM,W,WEATHER\n";
+
+/* @text read again, as at the next start, and @sv (the settings') put on
+ * it before the scan begins: scanner_saved_apply's answer */
+static int again(const char *text, const struct scanner_saved *sv)
+{
+    struct scanner_cfg cfg;
+    int took;
+
+    load(text);
+    scanner_cfg_default(&cfg);
+    scanner_init(&sc, &list, &cfg);
+    took = scanner_saved_apply(&sc, sv);
+    radio_reset();
+    scanner_start(&sc, r.now);
+    return took;
+}
+
+/* the groups turned off and the lockouts made on the radio, kept in the
+ * settings (scanner_saved) and put back at the next start, but only on
+ * the list they were made on: a changed list drops the lockouts (the
+ * file's own stand), changed group names the groups */
+static void test_saved(void)
+{
+    struct scanner_saved zero, sv, sv1;
+    uint16_t sig, gsig;
+
+    /* the signatures: never 0 (0 is "nothing saved"); the same list the
+     * same; a channel added, or a LOCKOUT column changed, another; the
+     * group names alone in the groups' */
+    load(five);
+    sig = scanner_list_sig(&list);
+    gsig = scanner_group_sig(&list);
+    CHECK(sig != 0);
+    CHECK(gsig != 0);
+    load(five);
+    CHECK_EQ(scanner_list_sig(&list), sig);
+    load(five_more);
+    CHECK(scanner_list_sig(&list) != sig);
+    CHECK_EQ(scanner_group_sig(&list), gsig);
+    load(five_unlocked);
+    CHECK(scanner_list_sig(&list) != sig);
+    CHECK_EQ(scanner_group_sig(&list), gsig);
+    load(five_renamed);
+    CHECK(scanner_group_sig(&list) != gsig);
+    load("");
+    CHECK(scanner_list_sig(&list) != 0);
+    CHECK(scanner_group_sig(&list) != 0);
+
+    /* nothing saved (settings from before, a reset): as the file says */
+    memset(&zero, 0, sizeof zero);
+    CHECK_EQ(again(five, &zero), 0);
+    CHECK_EQ(scanner_locked(&sc), 1);
+    for (int g = 0; g < SCNR_GROUPS; g++)
+        CHECK_EQ(sc.on[g], 1);
+
+    /* POLICE off and B locked out on the radio: back at the next start,
+     * with D's (the file's) lockout */
+    begin(five);
+    scanner_group_set(&sc, list.ch[2].group, 0, r.now);
+    set_open(155200000u, 0);
+    run(1000);
+    CHECK(scanner_cur(&sc) && scanner_cur(&sc)->hz == 155200000u);
+    scanner_lockout(&sc, r.now);
+    scanner_saved_get(&sc, &sv);
+    CHECK_EQ(sv.lock_sig, sig);
+    CHECK_EQ(sv.group_sig, gsig);
+    sv1 = sv;
+    CHECK_EQ(again(five, &sv), SCNR_SAVED_GROUPS | SCNR_SAVED_LOCKS);
+    CHECK_EQ(sc.on[list.ch[0].group], 1);
+    CHECK_EQ(sc.on[list.ch[2].group], 0);
+    CHECK_EQ(sc.on[list.ch[4].group], 1);
+    CHECK_EQ(scanner_locked(&sc), 2);
+    CHECK(list.ch[1].flags & SCNR_LOCK);
+    CHECK(list.ch[3].flags & SCNR_LOCK);
+    CHECK(!(list.ch[0].flags & SCNR_LOCK));
+    set_open(0, 0);
+    run(5000);
+    CHECK_EQ(visits(155200000u), 0);
+    CHECK_EQ(visits(460100000u), 0);
+    CHECK(visits(155100000u) >= 2);
+    CHECK(visits(162550000u) >= 2);
+
+    /* UNLOCK kept too: the file's lockout stays cleared on this list */
+    scanner_unlock_all(&sc);
+    scanner_group_set(&sc, list.ch[2].group, 1, r.now);
+    scanner_saved_get(&sc, &sv);
+    CHECK_EQ(again(five, &sv), SCNR_SAVED_GROUPS | SCNR_SAVED_LOCKS);
+    CHECK_EQ(scanner_locked(&sc), 0);
+    for (int g = 0; g < SCNR_GROUPS; g++)
+        CHECK_EQ(sc.on[g], 1);
+
+    /* a channel added to the file: the radio's lockouts dropped (the
+     * file's own stand), the groups (the same names) kept */
+    CHECK_EQ(again(five_more, &sv1), SCNR_SAVED_GROUPS);
+    CHECK_EQ(scanner_locked(&sc), 1);
+    CHECK(list.ch[3].flags & SCNR_LOCK);
+    CHECK_EQ(sc.on[list.ch[2].group], 0);
+    /* D's LOCKOUT taken off in the file: as the file now says */
+    CHECK_EQ(again(five_unlocked, &sv1), SCNR_SAVED_GROUPS);
+    CHECK_EQ(scanner_locked(&sc), 0);
+    /* a group renamed: every group on (the list the same: its lockouts) */
+    CHECK_EQ(again(five_renamed, &sv1), SCNR_SAVED_LOCKS);
+    for (int g = 0; g < SCNR_GROUPS; g++)
+        CHECK_EQ(sc.on[g], 1);
+    CHECK_EQ(scanner_locked(&sc), 2);
+
+    /* bits past the list (damaged, or another list's) are not used */
+    sv = sv1;
+    memset(sv.lock, 0xFF, sizeof sv.lock);
+    sv.groups_off = 0xFF;
+    CHECK_EQ(again(five, &sv), SCNR_SAVED_GROUPS | SCNR_SAVED_LOCKS);
+    CHECK_EQ(scanner_locked(&sc), 5);
+    for (int g = 0; g < SCNR_GROUPS; g++)
+        CHECK_EQ(sc.on[g], g >= list.n_groups);
+    CHECK(scanner_cur(&sc) == 0);
+    scanner_saved_get(&sc, &sv);
+    CHECK_EQ(sv.groups_off, (1 << list.n_groups) - 1);
+    for (int i = 0; i < SCNR_LOCK_BYTES; i++)
+        CHECK_EQ(sv.lock[i], i ? 0 : 0x1F);
+    /* an empty list: nothing to put back, nothing broken */
+    load("");
+    sv.lock_sig = scanner_list_sig(&list);
+    sv.group_sig = scanner_group_sig(&list);
+    CHECK_EQ(again("", &sv), SCNR_SAVED_GROUPS | SCNR_SAVED_LOCKS);
+    CHECK_EQ(scanner_locked(&sc), 0);
+    CHECK(!scanner_running(&sc));
+
+    /* the memory channels (no file) as a list: the same */
+    memset(mems, 0, sizeof mems);
+    mems[1] = (struct mem_ch){ 146520000u, RADIO_FM, "Calling" };
+    mems[4] = (struct mem_ch){ 446000000u, RADIO_DMR, "DMR simplex" };
+    scanner_list_from_mem(&list, get_mem, 10);
+    {
+        struct scanner_cfg cfg;
+
+        scanner_cfg_default(&cfg);
+        scanner_init(&sc, &list, &cfg);
+        radio_reset();
+        scanner_start(&sc, r.now);
+        run(100);
+        scanner_lockout(&sc, r.now);
+        CHECK_EQ(scanner_locked(&sc), 1);
+        scanner_saved_get(&sc, &sv);
+        scanner_list_from_mem(&list, get_mem, 10);
+        scanner_init(&sc, &list, &cfg);
+        CHECK_EQ(scanner_saved_apply(&sc, &sv), SCNR_SAVED_GROUPS | SCNR_SAVED_LOCKS);
+        CHECK_EQ(scanner_locked(&sc), 1);
+    }
+}
+
+/* the settings' bytes (settings.h scan_*) and scanner_saved, both ways:
+ * the scanner's groups and lockouts through SETTINGS.BIN and back */
+static void test_saved_settings(void)
+{
+    struct settings set;
+    struct scanner_saved sv, back;
+
+    CHECK_EQ((int)sizeof set.scan_lock, SCNR_LOCK_BYTES);
+    begin(five);
+    scanner_group_set(&sc, list.ch[4].group, 0, r.now);
+    set_open(155100000u, 0);
+    run(1000);
+    scanner_lockout(&sc, r.now);
+    scanner_saved_get(&sc, &sv);
+    memset(&set, 0xA5, sizeof set);
+    scanner_saved_store(&set, &sv);
+    CHECK_EQ(set.scan_lock_sig, sv.lock_sig);
+    CHECK_EQ(set.scan_group_sig, sv.group_sig);
+    CHECK_EQ(set.scan_groups_off, sv.groups_off);
+    CHECK_EQ(set.scan_lock[0], 0x09);   /* A, D */
+    CHECK_EQ(set.replay_len, 0xA5);     /* nothing else touched */
+    CHECK_EQ(set.pad382[0], 0xA5);
+    memset(&back, 0x5A, sizeof back);
+    scanner_saved_load(&back, &set);
+    CHECK(!memcmp(&back, &sv, sizeof sv));
+    CHECK_EQ(again(five, &back), SCNR_SAVED_GROUPS | SCNR_SAVED_LOCKS);
+    CHECK_EQ(scanner_locked(&sc), 2);
+    CHECK_EQ(sc.on[list.ch[4].group], 0);
+    /* the settings of a reset (all 0): nothing put back */
+    memset(&set, 0, sizeof set);
+    scanner_saved_load(&back, &set);
+    CHECK_EQ(again(five, &back), 0);
+    CHECK_EQ(scanner_locked(&sc), 1);
+}
+
 int main(void)
 {
     test_parse();
@@ -665,5 +874,7 @@ int main(void)
     test_priority();
     test_log_line();
     test_log_card();
+    test_saved();
+    test_saved_settings();
     return check_done("test_scanner");
 }

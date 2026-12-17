@@ -197,6 +197,57 @@ static void test_channels(void)
     }
 }
 
+/* The reader's rows: a page (BODY_LINES - 1 rows on, in acars_ui.c)
+ * starts where a row of the text does, never on a blank row the text has
+ * not got. The decoder's lines end CR LF; one of exactly ACARS_ROW
+ * characters, its CR made a space, was taken as a full row and its line
+ * end as another, empty: a page starting there showed a blank first line. */
+static void test_reader(void)
+{
+    static char s[ACARS_TEXT + 1];
+    const char *b;
+    int at = 0, k;
+
+    for (int i = 0; i < 12; i++) {      /* 12 lines of ACARS_ROW characters, CR LF */
+        for (k = 0; k < ACARS_ROW; k++)
+            s[at++] = (char)('A' + i);
+        s[at++] = '\r';
+        s[at++] = '\n';
+    }
+    s[at] = 0;
+    acars_reader_text(s);
+    for (int row = 0; row < 12; row++) {
+        b = acars_reader_row(s, row);
+        CHECK(b && *b == 'A' + row);
+    }
+    for (int row = 0; row < 12; row += 5) {     /* as the page goes through it */
+        b = acars_reader_row(s, row);
+        CHECK(b && *b != '\n' && *b != ' ');
+    }
+    CHECK(acars_reader_row(s, 12) == 0);
+    CHECK(acars_reader_row(s, 99) == 0);
+
+    /* a long line: a row every ACARS_ROW characters */
+    memset(s, 'x', 130);
+    s[130] = 0;
+    acars_reader_text(s);
+    CHECK(acars_reader_row(s, 0) == s);
+    CHECK(acars_reader_row(s, 1) == s + ACARS_ROW);
+    CHECK(acars_reader_row(s, 2) == s + 2 * ACARS_ROW);
+    CHECK(acars_reader_row(s, 3) == 0);
+
+    /* a blank line is a row; a CR alone a space, control characters dots */
+    strcpy(s, "AB\r\n\r\nC\rD\x01\x7F\n");
+    acars_reader_text(s);
+    CHECK_STR(acars_reader_row(s, 0), "AB\n\nC D..\n");
+    CHECK_STR(acars_reader_row(s, 1), "\nC D..\n");
+    CHECK_STR(acars_reader_row(s, 2), "C D..\n");
+    CHECK(acars_reader_row(s, 3) == 0);
+    s[0] = 0;
+    CHECK(acars_reader_row(s, 0) == s);
+    CHECK(acars_reader_row(s, 1) == 0);
+}
+
 int main(void)
 {
     test_list();
@@ -204,5 +255,6 @@ int main(void)
     test_file();
     test_rotate();
     test_channels();
+    test_reader();
     return check_done("acars_msg");
 }

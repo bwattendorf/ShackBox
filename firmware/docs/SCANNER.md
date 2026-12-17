@@ -6,9 +6,9 @@ any name you like), scanned with a priority channel, hold, lockout, skip
 of a carrier that stays on too long, and a log of what was heard.
 
 **Receive only.** The scanner never transmits. Its code names no transmit
-entry point, changes no setting and touches neither SET > Function >
-Transmit nor the power cap; it only tunes the receiver
-(`tools/test_tx_paths.py` checks this in the code).
+entry point, changes no setting but its own groups and lockouts (below)
+and touches neither SET > Function > Transmit nor the power cap; it only
+tunes the receiver (`tools/test_tx_paths.py` checks this in the code).
 
 **The law.** Scanner laws vary. Listening is legal in most of the US, but
 some states restrict scanners in vehicles (often with an exemption for
@@ -44,14 +44,17 @@ MEMORY SCAN. It opens the scanner's page and starts the scan:
 - One key per group: touch it to turn the group off (grey) or on again.
 - The last three receptions, newest first, and where the list came from.
 - **STOP** / **START**, **HOLD** (stay on the channel now), **SKIP** (leave
-  it for a minute), **LOCKOUT** (never stop on it again while the scanner
-  runs), **UNLOCK n** (clear every lockout, the file's included).
+  it for a minute), **LOCKOUT** (never stop on it again), **UNLOCK n**
+  (clear every lockout, the file's included).
 
 Leaving the page leaves the scanner running: a chip at the top of the main
 screen says SCANNER, or the channel's name on a signal. A touch on the chip,
-or any key on the main screen, stops it. When it stops, groups turned off
-and lockouts made on the radio are forgotten (the file is not changed), and
-its memory is given back.
+or any key on the main screen, stops it, and its memory is given back.
+
+Groups turned off, lockouts and UNLOCK are kept (in SETTINGS.BIN, below)
+and come back the next time the scanner starts, after STOP / START or a
+restart, as long as SCANNER.CSV is the same. SCANNER.CSV itself is never
+changed.
 
 The squelch decides what is a signal: turn SQL up until the noise is quiet
 first (as for SCAN).
@@ -107,6 +110,43 @@ a line longer than 160 characters is skipped. A line that is not right
 and counted: the page says how many (`8 ch, 5 groups, 1 bad`), and the
 radio's log names the first ones.
 
+### Groups and lockouts kept
+
+What you turn off or lock out on the radio is kept in the program's
+settings (`\IC-705\SETTINGS.BIN`, bytes 352..381), not in SCANNER.CSV:
+
+| | |
+|---|---|
+| groups | a bit for each of the 8 groups (on or off), with a check of the group names |
+| lockouts | a bit for each of the 200 channels (locked out or not, the file's own included, so UNLOCK is kept too), with a check of the whole list |
+
+At the next start each part is put back only if its check matches the
+list just read:
+
+- the same file: groups and lockouts as you left them;
+- a channel added, taken out or moved, or its frequency, mode, group,
+  PRIORITY or LOCKOUT changed: the lockouts made on the radio are
+  dropped and the file's LOCKOUT column stands; the groups stay as you
+  left them if their names are the same (a new NAME alone changes
+  nothing);
+- a group added, taken out or renamed: every group on again;
+- the memory channels (no file) work the same way.
+
+For a lockout that should last whatever you change, set LOCKOUT in the
+file.
+
+Why the settings and not the file: SCANNER.CSV is yours, written in an
+editor or spreadsheet with comments, quotes and your own layout; writing
+it back from the radio could lose some of that, or the whole file if the
+card is pulled in the middle. The settings are already written safely
+(two files in turn, each with a CRC, a few seconds after the last change)
+and need no new file. 30 bytes hold a bit for every channel and group;
+the checks (16 bits each) keep them from landing on a different list: an
+edit is taken as a new list, never as the old lockouts on the wrong
+channels. Settings files from before read these bytes as 0: nothing
+kept, the scanner as its file says. SET > SD Card's settings copy
+carries them too.
+
 ## The heard log
 
 Each reception is a line in `\IC-705\SCANLOG.CSV`, written a few seconds
@@ -134,7 +174,7 @@ bytes stay in RAM (the page's labels and the reception being logged).
 
 | file | |
 |---|---|
-| `src/app/scanner.c` | the list file, the scan, the log line (no card, no radio: host tests `src/tests/test_scanner.c`) |
+| `src/app/scanner.c` | the list file, the scan, the log line, the groups and lockouts kept (no card, no radio: host tests `src/tests/test_scanner.c`) |
 | `src/app/scanner_log.c` | the log appended and turned over (tested on a FAT16 image) |
 | `src/app/scanner_file.c` | the remote task: SCANNER.CSV read, the log written, the heap block |
 | `src/app/scanner_ui.c` | the page, the chip, the scan driven from the GUI task |

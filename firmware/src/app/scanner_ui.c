@@ -16,6 +16,7 @@
 #include "scanner.h"
 #include "scanner_file.h"
 #include "scanner_ui.h"
+#include "settings.h"
 #include "theme.h"
 
 #define CRYPT_SHOW_MS 3000              /* "ENCRYPTED" shown that long after a skip */
@@ -185,6 +186,32 @@ static void begin(void)
         menu_ui_note(wait ? tr(STR_SCANNER_WAIT) : HEAP_NO_ROOM);
 }
 
+/* the groups turned off and the lockouts now into the settings (on the
+ * card SETTINGS_SAVE_DELAY_MS later), for the next start */
+static void keep(void)
+{
+    struct settings set;
+    struct scanner_saved sv;
+
+    if (!s.m || !s.started)
+        return;
+    scanner_saved_get(&s.m->sc, &sv);
+    settings_get(&set);
+    scanner_saved_store(&set, &sv);
+    settings_set(&set);                 /* not changed: nothing to save */
+}
+
+/* the last start's groups and lockouts on @sc, if they are of its list */
+static void restore(struct scanner *sc)
+{
+    struct settings set;
+    struct scanner_saved sv;
+
+    settings_get(&set);
+    scanner_saved_load(&sv, &set);
+    scanner_saved_apply(sc, &sv);
+}
+
 /* the file read: the scan begins (on the memories without a file) */
 static void loaded(uint32_t now)
 {
@@ -200,6 +227,7 @@ static void loaded(uint32_t now)
     }
     scanner_cfg_default(&cfg);
     scanner_init(&m->sc, &m->list, &cfg);
+    restore(&m->sc);
     scanner_start(&m->sc, now);
     s.started = 1;
 }
@@ -257,23 +285,29 @@ static void on_skip(lv_event_t *e)
 static void on_lockout(lv_event_t *e)
 {
     (void)e;
-    if (s.m && s.started)
+    if (s.m && s.started) {
         scanner_lockout(&s.m->sc, now_ms());
+        keep();
+    }
 }
 
 static void on_unlock(lv_event_t *e)
 {
     (void)e;
-    if (s.m && s.started)
+    if (s.m && s.started) {
         scanner_unlock_all(&s.m->sc);
+        keep();
+    }
 }
 
 static void on_group(lv_event_t *e)
 {
     int g = (int)(intptr_t)lv_event_get_user_data(e);
 
-    if (s.m && s.started && g < s.m->list.n_groups)
+    if (s.m && s.started && g < s.m->list.n_groups) {
         scanner_group_set(&s.m->sc, g, !s.m->sc.on[g], now_ms());
+        keep();
+    }
 }
 
 static void on_return(lv_event_t *e)
