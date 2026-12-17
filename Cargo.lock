@@ -28,6 +28,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "ascope"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "audio"
 version = "0.1.0"
 dependencies = [
@@ -184,6 +191,7 @@ dependencies = [
  "antenna",
  "aprs",
  "ardop",
+ "ascope",
  "audio",
  "ax25link",
  "bbs",
