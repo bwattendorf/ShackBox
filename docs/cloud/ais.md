@@ -1,7 +1,7 @@
 # cloud/ais: AIS receive
 
 **Use branch `cloud/ais-clean`.** It holds this work as one commit on
-master 9ad373e, without the C test binaries that were committed by
+cloud/g3ruh9600-clean (9ad373e, itself one commit on master), without the C test binaries that were committed by
 mistake on `cloud/ais` (about 13 MB each, in that branch's
 history: merge the clean branch, not the old one). On it: 140 binaries, 841 passed, 0 failed, 26 ignored;
 clippy clean; ARM build; all C host tests pass.
