@@ -1,5 +1,10 @@
 # cloud/tz: automatic UTC offset (time zone from the GPS position)
 
+**Superseded by `cloud/tz-clean`; do not merge this branch.** Its
+history carries C test binaries (about 13 MB each) committed by
+mistake; the clean branch has the same work as one commit on the
+current master, tested there.
+
 Built by a cloud session on 2026-12-17 with no radio. The branch was
 claimed this morning and still empty after more than two hours, so this
 session took it over (as CLAUDE.md allows). PC-tested only. Not merged
