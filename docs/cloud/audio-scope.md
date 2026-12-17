@@ -1,5 +1,10 @@
 # cloud/audio-scope: audio scope (spectrum and waterfall lines)
 
+**Superseded by `cloud/audio-scope-clean`; do not merge this branch.** Its
+history carries C test binaries (about 13 MB each) committed by
+mistake; the clean branch has the same work as one commit on the
+current master, tested there.
+
 Built by a cloud session on 2026-12-17 with no radio, from the Ideas
 list's stock-parity item "audio peak filter and audio scope" (the scope
 part only: an audio peak filter has to act on the speaker audio, which
