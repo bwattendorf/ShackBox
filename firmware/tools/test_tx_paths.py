@@ -32,7 +32,10 @@ the code that keys asks it, and that nothing else keys:
     an imported channel is only memory_put();
   - SCAN > SCANNER (app/scanner*.c, docs/SCANNER.md) is receive only: its
     sources name no transmit entry point and no setting, and tune only
-    by radio_request() in scanner_ui_poll();
+    by radio_request() in scanner_ui_poll(); the one setting it changes
+    is its own groups and lockouts (settings.h scan_*): settings_set()
+    once, in scanner_ui.c keep(), on a settings_get() copy changed only
+    by scanner.c scanner_saved_store(), which writes scan_* alone;
   - Open705's test FPGA (TXG_TEST_FPGA) refuses every keying after
     Transmit OFF, until allowed on the screen only: not at power-on, not
     kept over tx_guard_init or a new start on it, not while keyed, and
@@ -271,7 +274,10 @@ def main():
         s = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s)        # not the texts it shows
         bad = sorted({n for n in re.findall(r"\b[A-Za-z_]\w*\b", s) if re.search(r"tx|ptt", n, flags=re.I)})
         ok(not bad, "%s (receive only) names transmit: %s" % (name, ", ".join(bad)))
-        ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on|settings_\w+|power_\w+|eeprom\w*|sub_\w+)\s*\(", s),
+        # the settings: only scanner_ui.c, only settings_get() and
+        # settings_set() (its groups and lockouts, checked below)
+        calls = s if name != "app/scanner_ui.c" else re.sub(r"\bsettings_(get|set)\s*\(", "(", s)
+        ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on|settings_\w+|power_\w+|eeprom\w*|sub_\w+)\s*\(", calls),
            "%s keys, drives the transmitter or changes a setting" % name)
         ok(not re.search(r"\bradio_want_(hz|mode)\b", s), "%s tunes behind radio_request()" % name)
         tunes = len(re.findall(r"\bradio_request\s*\(", s))
@@ -283,6 +289,27 @@ def main():
     if sui.exists():
         ok(re.search(r"\bradio_request\(hz, mode\)", body(strip_comments(sui.read_text()), "scanner_ui_poll"))
            is not None, "scanner_ui_poll(): tunes by radio_request() where the scan says")
+    # its own groups and lockouts are the one setting it changes: one
+    # settings_set(), in keep(), of a settings_get() copy that only
+    # scanner_saved_store() changes; that writes settings.h's scan_* alone
+    sui_s = strip_comments(sui.read_text()) if sui.exists() else ""
+    keep = body(sui_s, "keep")
+    ok(len(re.findall(r"\bsettings_set\s*\(", sui_s)) == 1 and "settings_set(" in keep,
+       "scanner_ui.c: settings_set() once, in keep()")
+    ok(re.search(r"settings_get\(&set\);\s*scanner_saved_store\(&set, &sv\);\s*settings_set\(&set\);", keep)
+       is not None, "scanner_ui.c keep(): the settings changed by scanner_saved_store() alone")
+    ok(not re.search(r"\bset\s*(\.|->)\s*\w+\s*(\[[^]]*\]\s*)*[-+*/|&^]?=(?!=)", sui_s),
+       "scanner_ui.c writes no settings field itself")
+    sc_c = root / "app/scanner.c"
+    store = body(strip_comments(sc_c.read_text()), "scanner_saved_store") if sc_c.exists() else ""
+    fields = re.findall(r"\bset->(\w+)", store)
+    ok(fields and all(f.startswith("scan_") for f in fields),
+       "scanner.c scanner_saved_store(): writes settings.h's scan_* only (got %s)" % ", ".join(sorted(set(fields))))
+    for name in scanner_names:
+        p = root / name
+        if p.exists() and name != "app/scanner.c":
+            ok(not re.search(r"->\s*scan_\w+\s*=|\.\s*scan_\w+\s*=(?!=)", strip_comments(p.read_text())),
+               "%s writes no scan_* setting (scanner_saved_store() does)" % name)
 
     # -- MENU > DIGITAL > ACARS tunes the airband by radio_request() only
     # (receive tuning), never radio_set() or a raw write

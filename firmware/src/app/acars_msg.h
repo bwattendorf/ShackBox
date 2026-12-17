@@ -72,6 +72,15 @@ void acars_row(char *out, int cap, const struct acars_entry *e, const char *text
 /* the position as text, "43.312N 123.174W"; "" if none */
 void acars_pos_text(char *out, int cap, const struct acars_entry *e);
 
+/* The reader: the text made fit for the screen, in place (a CR LF line
+ * end as LF, a CR alone as a space, other control characters as dots);
+ * then where its row @row starts, a row being a line (an empty one too),
+ * or ACARS_ROW characters of a long one (about the reader's width); 0 if
+ * the text has no row @row. */
+#define ACARS_ROW 60
+void acars_reader_text(char *s);
+const char *acars_reader_row(const char *s, int row);
+
 /* the card's record into @out (@cap bytes): a head line (when, where,
  * registration, flight, label, block, the BCS), the text with CR LF line
  * ends, the position (marked unconfirmed, with its raw text) if any, and

@@ -136,6 +136,7 @@ struct scanner_cfg {
 struct scanner {
     struct scanner_list *l;
     struct scanner_cfg cfg;
+    uint16_t list_sig, group_sig;       /* the list's, as read (scanner_init) */
     enum scanner_state state;
     uint8_t on[SCNR_GROUPS];            /* a group scanned */
     int cur;                            /* the channel tuned (or going to be) */
@@ -179,6 +180,44 @@ void scanner_skip(struct scanner *s, uint32_t now, uint32_t ms);
 void scanner_group_set(struct scanner *s, int g, int on, uint32_t now);
 /* the priority channel: its index, or -1 */
 int scanner_pri(const struct scanner *s, uint32_t now);
+
+/* ---- kept between starts ----
+ *
+ * The groups turned off and the lockouts (the file's and the radio's, as
+ * they are now: UNLOCK's too) in a few bytes the settings keep (settings.h
+ * scan_*), put back on the list at the next start, but only on the list
+ * they were made on: each part carries a signature of what it applies to,
+ * the lockouts the whole list as read (every channel's frequency, mode,
+ * group and the file's flags), the groups their names. A file changed
+ * since: the lockouts dropped (the file's LOCKOUT column stands), the
+ * groups kept if their names are the same. A signature is never 0: 0 is
+ * nothing saved (settings from before, a reset). */
+#define SCNR_LOCK_BYTES ((SCNR_MAX_CH + 7) / 8)
+
+struct scanner_saved {
+    uint16_t lock_sig;                  /* the list lock[] is of; 0 none */
+    uint16_t group_sig;                 /* the groups groups_off is of; 0 none */
+    uint8_t groups_off;                 /* bit g: group g off */
+    uint8_t lock[SCNR_LOCK_BYTES];      /* bit i (lock[i / 8], 1 << i % 8): channel i locked out */
+};
+
+/* scanner_saved_apply's answer, bits */
+#define SCNR_SAVED_GROUPS 1             /* the groups were put back */
+#define SCNR_SAVED_LOCKS  2             /* the lockouts were */
+
+uint16_t scanner_list_sig(const struct scanner_list *l);
+uint16_t scanner_group_sig(const struct scanner_list *l);
+/* the scanner's groups and lockouts now, for the settings */
+void scanner_saved_get(const struct scanner *s, struct scanner_saved *out);
+/* @in put back on a scanner just made (scanner_init, before
+ * scanner_start), each part only if its signature is the list's; bits
+ * for channels or groups the list has not are not used: SCNR_SAVED_* */
+int scanner_saved_apply(struct scanner *s, const struct scanner_saved *in);
+/* where the settings keep it (settings.h scan_*): out of them, into them
+ * (nothing else in @set changed) */
+struct settings;
+void scanner_saved_load(struct scanner_saved *sv, const struct settings *set);
+void scanner_saved_store(struct settings *set, const struct scanner_saved *sv);
 
 /* ---- the heard log ---- */
 struct scanner_heard {
