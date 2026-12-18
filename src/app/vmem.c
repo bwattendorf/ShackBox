@@ -23,6 +23,8 @@ static volatile int want, want_slot, release;
 static int state;                       /* VM_*; VM_NONE without vmem_m */
 static int slot;
 static int posted;                      /* the card job asked (CJ_*) */
+static int loading_send;                /* the clip read for SEND, not to play */
+static int32_t send_gain;               /* SEND's gain, Q8 */
 
 /* shared: under a critical section */
 static struct vmem_status vs;
@@ -262,6 +264,103 @@ static void play_feed(struct vmem_mem *m)
     }
 }
 
+/* ------------------------------------------------------------ SEND */
+
+/* why a clip may not be readied for SEND now, 0 if it may */
+static const char *send_refusal(void)
+{
+    if (radio_tx.on)
+        return "Not while transmitting";
+    if (RADIO_MODE_DV(radio.mode))
+        return "Not in a DV mode";
+    if (replay_playing())
+        return "Not while instant replay plays";
+    return 0;
+}
+
+/* the clip read for SEND: decoded once to prove its check and find its
+ * peak (nothing keyed yet), then ready from its start (VM_SEND) */
+static void send_begin(struct vmem_mem *m)
+{
+    uint32_t pos = SBX_VM_HEADER;
+    int peak = 0, n, taken;
+
+    if (sbx_vm_play_begin(m->clip)) {
+        note("Memory %d is not a voice memory", slot + 1);
+        set_state(VM_IDLE);
+        return;
+    }
+    do {
+        taken = 0;
+        n = sbx_vm_play_push(m->clip + pos, (int)(m->clip_n - pos), &taken, m->pcm, VMEM_CHUNK);
+        pos += (uint32_t)(taken > 0 ? taken : 0);
+        for (int i = 0; i < n; i++) {
+            int a = m->pcm[i] < 0 ? -m->pcm[i] : m->pcm[i];
+
+            if (a > peak)
+                peak = a;
+        }
+    } while (n > 0 && pos <= m->clip_n);
+    if (sbx_vm_play_finish()) {
+        note("Not sent: memory %d is damaged (its check failed)", slot + 1);
+        set_state(VM_IDLE);
+        return;
+    }
+    if (peak <= VMEM_SEND_QUIET) {
+        note("Not sent: memory %d is silent", slot + 1);
+        set_state(VM_IDLE);
+        return;
+    }
+    send_gain = (int32_t)VMEM_SEND_PEAK * 256 / peak;
+    if (send_gain > VMEM_SEND_GAIN_MAX * 256)
+        send_gain = VMEM_SEND_GAIN_MAX * 256;
+    sbx_vm_play_begin(m->clip);         /* from the start again */
+    m->pos = SBX_VM_HEADER;
+    taskENTER_CRITICAL();
+    vs.play_ms = 0;
+    vs.play_total_ms = sbx_vm_play_samples() / (VMEM_RATE / 1000);
+    taskEXIT_CRITICAL();
+    set_state(VM_SEND);
+    note("Sending %d", slot + 1);
+}
+
+static void send_end(const char *why)
+{
+    set_state(VM_IDLE);
+    taskENTER_CRITICAL();
+    vs.play_ms = vs.play_total_ms = 0;
+    taskEXIT_CRITICAL();
+    if (why)
+        note("%s", why);
+}
+
+int vmem_send_pcm(int16_t *out, int n)
+{
+    struct vmem_mem *m = vmem_m;
+    int done = 0;
+
+    if (!m || state != VM_SEND || n <= 0)
+        return 0;
+    while (done < n && m->pos < m->clip_n) {
+        int taken = 0, want = n - done > VMEM_CHUNK ? VMEM_CHUNK : n - done,
+            k = sbx_vm_play_push(m->clip + m->pos, (int)(m->clip_n - m->pos), &taken, out + done, want);
+
+        if (k <= 0)
+            break;
+        m->pos += (uint32_t)(taken > 0 ? taken : 0);
+        for (int i = done; i < done + k; i++) {
+            int32_t v = ((int32_t)out[i] * send_gain) >> 8;
+
+            out[i] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
+        }
+        done += k;
+    }
+    taskENTER_CRITICAL();
+    vs.play_ms += (uint32_t)done / (VMEM_RATE / 1000);
+    taskEXIT_CRITICAL();
+    return done;
+}
+
 /* ------------------------------------------------------------ the poll */
 
 static void publish_slots(struct vmem_mem *m)
@@ -298,9 +397,14 @@ static void card_done(struct vmem_mem *m, int job)
         publish_slots(m);
         set_state(VM_IDLE);
     } else if (job == CJ_LOAD) {
+        int for_send = loading_send;
+
+        loading_send = 0;
         if (r) {
             note("Memory %d could not be read (%d)", s + 1, r);
             set_state(VM_IDLE);
+        } else if (for_send) {
+            send_begin(m);
         } else {
             play_begin(m);
         }
@@ -334,11 +438,14 @@ void vmem_poll(void)
             rec_end(m, 0);
         if (state == VM_PLAY)
             play_end(0);
+        if (state == VM_SEND)
+            send_end(0);
         if (vmem_card_job != CJ_NONE && vmem_card_job != CJ_DONE)
             return;                     /* the card's job first */
         vmem_card_job = CJ_NONE;
         vmem_m = 0;
         state = VM_NONE;
+        loading_send = 0;
         release = 0;
         vPortFree(m);
         taskENTER_CRITICAL();
@@ -357,6 +464,8 @@ void vmem_poll(void)
             rec_end(m, 1);
         else if (state == VM_PLAY)
             play_end("Stopped");
+        else if (state == VM_SEND)
+            send_end(vs.play_ms + 50 >= vs.play_total_ms ? "Sent" : "Stopped");
     } else if (w != VMW_NONE && state == VM_IDLE && vmem_card_job == CJ_NONE) {
         slot = want_slot;
         if (w == VMW_REC) {
@@ -369,6 +478,18 @@ void vmem_poll(void)
             } else if (!sbx_vm_slot_ms(slot) && !m->have[slot]) {
                 note("Memory %d is empty", slot + 1);
             } else {
+                post(CJ_LOAD);
+                set_state(VM_LOADING);
+            }
+        } else if (w == VMW_SEND) {
+            const char *why = send_refusal();
+
+            if (why) {
+                note("%s", why);
+            } else if (!sbx_vm_slot_ms(slot) && !m->have[slot]) {
+                note("Memory %d is empty", slot + 1);
+            } else {
+                loading_send = 1;
                 post(CJ_LOAD);
                 set_state(VM_LOADING);
             }
