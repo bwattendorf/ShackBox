@@ -44,9 +44,9 @@ path whose spectrum depends on unchecked linearity.
 | Feld Hell | DIGITAL > HELL | receive; library `sbx_hell_tx_*` (audio, on-off keyed) | page key; AUDIO carrier | AUDIO | med |
 | FSK Hell (the library's "FM Hell") | DIGITAL > HELL, TX key | library `sbx_fmhell_tx_*` (FREQ); TXG_SRC_HELL (31 s, 5, 30/h, 3 s) | **built here**: the HELL page's TX key opens a line (48 at most, ~19 s); OK sends it as IZ8BLY FSK-Hell on the page's pair (FSK: ink on the tone, blank 245 Hz above; FSK-R: blank 245 Hz below), USB or LSB, HF; Feld refused (AUDIO). Bench check left. Lock: `GEN_TX_BENCH_FSKHELL` 0 | FREQ (USB, LSB) via gen_tx | low |
 | SSTV send (Robot 36/72, Martin M1/M2, Scottie S1/S2, PD90) | DIGITAL > SSTV, SEND | receive; library encoder with frequency output (`sbx_sstv_tx_read_freq`, shackbox-modes c3d72402) | **built here (branch tx3b)**: SEND sends the page's picture (received, or a saved one from the card's SSTV folder shown by VIEW): the first press picks the mode (MULTI), the second sends one picture in USB at dial + 1100..2300 Hz; a press while sending, or closing the page, stops it. The picture is lent by the receiver (not written, cleared or freed while sent). Modes up to 2 minutes only (Martin M1 115 s the longest; PD120 and longer are over automatic transmit's 2-minute cap). Own lock `GEN_TX_BENCH_SSTV` 0 (`gen_tx unlock sstv`), own limits TXG_SRC_SSTV (120 s, 5 tries, 8/h, 240 s gap; asks 118 s, radio.c's cap lifted for it as for WSPR). Bench check left (the PA's duty cycle at 1 %: B10) | FREQ (USB) via gen_tx | med |
-| WEFAX transmit | none | library `sbx_wefax_tx_*` (audio only at c3d72402) | page; FREQ fits (FM fax is frequency) once the library gives frequency; long key-down (over automatic transmit's 2 minutes: an operator-attended rule first) | FREQ | med |
-| Olivia | none | library `sbx_olivia_tx_*` (audio only at c3d72402) | page; MFSK is one tone at a time: library frequency output for FREQ, else AUDIO | FREQ/AUDIO | low |
-| JT65 / JT9 | none | library transmitters with frequency samples (`sbx_jt65_tx_*`, `sbx_jt9_tx_start/next`, c3d72402; headers not yet in src/include) | a page (no JT65/JT9 receive page either), the 60 s slot timing, a 47.7 s / 49 s ask (over radio.c's 30 s: a tx_guard_ask_max entry and a source each) | FREQ | low |
+| WEFAX transmit | none | library `sbx_wefax_tx_*` | **not planned (Bruce, 2026-12-18): WEFAX stays receive only** | — | — |
+| Olivia | none (no Olivia page, receive or send) | library `sbx_olivia_tx_*` with frequency output `sbx_olivia_tx_freq` (24 kHz, band top at most 3900 Hz; our own constant-envelope waveform, read by our receiver only); header in src/include (branch tx3c) | **blocked by RAM (branch tx3c)**: the library keeps the transmitter and the 74 kB receiver in one static (`olivia_if` ST, 74,128 bytes), so any `sbx_olivia_tx_*` call links the receiver too; a link with only the transmit calls overflowed RAM by 18 kB (ld: region RAM overflowed; free was 59,240). Needs the transmitter in a static of its own in shackbox-modes first; then a page (send line, mode, centre), its own lock and limits | FREQ (USB) | low |
+| JT65 / JT9 | none (no receive either) | library receivers and transmitters with frequency samples (`sbx_jt65_*`, `sbx_jt9_*`); headers in src/include (branch tx3c) | **held for RAM (branch tx3c)**: answering needs receive, and the code is in the 6 MB with the rest. Measured by link (free RAM at b96e909: 59,240 bytes): both transmitters 50,408 left; with JT65's receiver 38,144; with JT9's 39,584; with both receivers 27,352, under the 32,768 floor before any page code. One of the two fits (about 36 kB left once wired, an estimate), both do not. Then: the FT8 page's mode key (FT8, FT4, JT65, JT9), 60 s cycles keyed 0.9 s in, a 47-51 s ask (tx_guard_ask_max) and a source each | FREQ | low |
 | APRS beacon (one per press) | DIGITAL > APRS, BEACON key | library AFSK modulator (`sbx_aprs_*`: Bell 202 as FM deviation, AX.25 UI frame); TXG_SRC_BEACON (5 s, 10, 30/h, 60 s gap) | **built here**: BEACON sends one position beacon (call from `ft8 call`, SSID -7 unless given, path WIDE1-1,WIDE2-1, GPS position, symbol `/[`, comment ShackBox), FM only, 3 kHz deviation, 4 s at most (~1 s); never again by itself. test_tx_paths' receive-only check of the page changed on purpose (BEACON only). Bench check left. Lock: `GEN_TX_BENCH_APRS` 0 | FREQ (FM) via gen_tx | med |
 | APRS timed beacon, SmartBeaconing | none | library smartbeacon | a timer started by the operator (a press), tx_guard's beacon limits, stopped by Transmit OFF and the page; a second bench check (a run of beacons) | FREQ (FM) via gen_tx | med-high (automatic) |
 | APRS digipeater | none | library `digi` (off, band-locked) | everything in the firmware; unattended (97.221) | FREQ (FM) | high |
@@ -313,22 +313,26 @@ click.
 - **FT4**: done (`sbx_ft4_tx_*`, shackbox-modes c3d72402); wired on
   branch tx3b.
 - **SSTV**: done (`sbx_sstv_tx_read_freq`, c3d72402); wired on branch
-  tx3b. **WEFAX, Olivia**: transmit audio only in c3d72402
-  (`sbx_wefax_tx_*`, `sbx_olivia_tx_*`); frequency output (FREQ samples)
-  would let them ride the FREQ carrier without TX_AUDIO's checks.
+  tx3b. **WEFAX**: receive only (Bruce, 2026-12-18); no transmit.
+  **Olivia**: frequency output done (`sbx_olivia_tx_freq`, c062563a), but
+  the transmitter shares one static with the 74 kB receiver
+  (`crates/shackbox-ffi/src/olivia_if.rs` ST): give the transmitter a
+  static of its own so a send-only firmware does not link the receiver.
 - **MarsChat**: done (beacon frames as WSPR symbols, c3d72402); the
   firmware side is left (see its row).
-- **JT65/JT9**: done (frequency samples, c3d72402); the firmware side is
-  left: pages, a 47-49 s ask (tx_guard_ask_max) and their slot timing.
+- **JT65/JT9**: done (frequency samples, c3d72402). The firmware side waits
+  for RAM: both receivers and transmitters cost about 32 kB of code
+  (measured, branch tx3c); smaller receivers, or room made elsewhere, or
+  one mode only.
 - **Packet/BBS**: the connected-mode AX.25 link sized for the firmware's
   RAM (see the BBS row).
 
 ## Later phases (separate tasks)
 
-WEFAX (library frequency output first), Feld Hell (AUDIO),
-the APRS timed beacon, packet/BBS transmit, DTMF, voice memory SEND,
-ARDOP, JT65/JT9, Olivia, the DV-mode items, the satellite uplink, the
-antenna sweep.
+Feld Hell (AUDIO), the APRS timed beacon, packet/BBS transmit, DTMF,
+voice memory SEND, ARDOP, JT65/JT9 and Olivia (RAM first, see their
+rows), the DV-mode items, the satellite uplink, the antenna sweep.
+WEFAX transmit is not planned.
 
 Where the library runs (branch `tx3b`): shackbox-modes is built
 hard-float, so its code may use the VFP and NEON registers anywhere, and
