@@ -57,7 +57,7 @@ DRIVERS := drivers/sd.c drivers/usb.c drivers/usb_desc.c drivers/lcd.c drivers/p
            drivers/eeprom.c drivers/i2c.c drivers/charger.c drivers/input.c drivers/dsp.c drivers/rf.c drivers/radio.c drivers/fpga_link.c \
            drivers/scope_rx.c drivers/call_rx.c drivers/bt.c drivers/gps.c \
            drivers/play_tx.c drivers/passband.c drivers/filpreset.c drivers/codec_info.c drivers/tx_guard.c drivers/ssb_rx.c \
-           drivers/fpga_test.c drivers/wdt.c drivers/cw_key.c
+           drivers/fpga_test.c drivers/wdt.c drivers/cw_key.c drivers/alc_peak.c
 FS      := fs/fat.c fs/pack.c fs/sd_paths.c
 REMOTE  := remote/console.c remote/transfer.c remote/debug.c remote/card.c \
            remote/restart.c remote/dsp_cmd.c remote/tramp.S
