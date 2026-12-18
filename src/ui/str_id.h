@@ -1787,6 +1787,11 @@ enum str_id {
     STR_VMEM_SEND_BENCH,
     STR_VMEM_SEND_BUSY,
     STR_VMEM_SEND_MODE,
+    STR_VMEM_MIC,
+    STR_VMEM_SRC_MIC,
+    STR_VMEM_SRC_RX,
+    STR_VMEM_RECORDING_MIC,
+    STR_VMEM_SEND_RX_CLIP,
     STR_DR_CQ,
     STR_DR_GW_CQ,
     STR_DR_CALL,
@@ -2181,7 +2186,7 @@ enum str_id {
 #define STR_NAV_DIGI_RPTDIR_EN "RPT DIR"
 #define STR_NAV_DIGI_RPTDIR_NEARBY_FROM_YOUR_LIST_EN "nearby repeaters from your list; RX only"
 #define STR_NAV_DIGI_VMEM_EN "VOICE MEM"
-#define STR_NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD_EN "receive audio clips on the card"
+#define STR_NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD_EN "receive and mic audio clips on the card"
 #define STR_NAV_DIGI_FIELD_DAY_EN "FIELD DAY"
 #define STR_NAV_DIGI_FIELD_DAY_SHARED_LOG_EN "Field Day log shared over Wi-Fi"
 #define STR_NAV_DIGI_ARDOP_EN "ARDOP"
@@ -3676,11 +3681,16 @@ enum str_id {
 #define STR_VMEM_RECORDING_EN "Recording %d: %s (%d s at most)"
 #define STR_VMEM_PLAYING_EN "Playing %d: %s of %s"
 #define STR_VMEM_CARD_BUSY_EN "The card..."
-#define STR_VMEM_IDLE_EN "Pick a memory: REC records what you hear"
+#define STR_VMEM_IDLE_EN "Pick a memory: REC records what you hear, MIC your microphone"
 #define STR_VMEM_SENDING_EN "Sending %d: %s of %s"
 #define STR_VMEM_SEND_BENCH_EN "SEND: locked (bench check first)"
 #define STR_VMEM_SEND_BUSY_EN "SEND: not now (something else is on the air, or the page's memory is not there)"
 #define STR_VMEM_SEND_MODE_EN "SEND: USB, LSB, AM or FM only"
+#define STR_VMEM_MIC_EN "MIC"
+#define STR_VMEM_SRC_MIC_EN "MIC"
+#define STR_VMEM_SRC_RX_EN "RX"
+#define STR_VMEM_RECORDING_MIC_EN "Recording the mic to %d: %s (%d s at most)"
+#define STR_VMEM_SEND_RX_CLIP_EN "SEND: received audio is not sent (97.113); only your MIC recordings go on the air"
 #define STR_DR_CQ_EN "CQ"
 #define STR_DR_GW_CQ_EN "GW CQ"
 #define STR_DR_CALL_EN "CALL"
@@ -5575,6 +5585,11 @@ static const char *const lang_key_names[STR_N] = {
     "VMEM_SEND_BENCH",
     "VMEM_SEND_BUSY",
     "VMEM_SEND_MODE",
+    "VMEM_MIC",
+    "VMEM_SRC_MIC",
+    "VMEM_SRC_RX",
+    "VMEM_RECORDING_MIC",
+    "VMEM_SEND_RX_CLIP",
     "DR_CQ",
     "DR_GW_CQ",
     "DR_CALL",

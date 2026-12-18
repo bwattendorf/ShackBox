@@ -11,10 +11,11 @@
  * is still locked by GEN_TX_BENCH_VMEM (gen_tx.h) until its own bench
  * check (docs/TX_STATUS.md: level, splatter, deviation in FM).
  *
- * The clips are recorded from the RECEIVE audio (vmem.h): there is no
- * microphone recording yet. Sending another station's signal again is
- * not the operator's own transmission (47 CFR 97.113(e) and (f) limit retransmission);
- * docs/VMEM.md says so and the bench check uses a test clip.
+ * Only clips recorded from the radio's microphone (REC MIC, vmem.h
+ * VMEM_SRC_MIC) are sent; a clip of the RECEIVE audio is refused, at the
+ * key (vmem_send_rx_clip) and again when it is read (vmem.c send_begin):
+ * sending another station's signal again is not the operator's own
+ * transmission (47 CFR 97.113(e) and (f) limit retransmission).
  *
  * How it sends: SEND (the operator's touch) arms the voice memory
  * (gen_tx_arm) and asks vmem.c for the clip (VMW_SEND): read from the
@@ -52,6 +53,9 @@ int vmem_send_poll(void);
 void vmem_send_stop(void);              /* STOP, or the page closed */
 int vmem_send_busy(void);               /* asked or on the air, until gen_tx has let go */
 int vmem_send_locked(void);             /* its bench switch (or the console) still locks it */
+/* the gui task: 1 if slot @slot holds received audio (not the
+ * microphone's): SEND refuses it, TXG_LOCKED (47 CFR 97.113) */
+int vmem_send_rx_clip(int slot);
 
 /* the 8 to 12 kHz resampler (the radio task; also the tests) */
 struct vmem_up32 {

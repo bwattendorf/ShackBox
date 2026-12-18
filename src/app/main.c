@@ -715,6 +715,7 @@ int main(void)
         remote_add_link(&web_links[i]); /* and on the web page */
     web_set_input(ui_remote_input);
     scope_audio_sample = audio_sample;  /* the receive audio: the web page, FT8, APRS */
+    scope_probe_sample = vmem_mic_sample;       /* the DSP's probe: a voice memory from the microphone */
     rds_start();                        /* WFM's RDS (modes/rds.c) */
     scope_rds_sample = rds_sample;
     remote_task_start(APP_NAME, info);

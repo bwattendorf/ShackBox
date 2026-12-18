@@ -25,7 +25,7 @@ static int picked;                      /* kept while the radio is on */
 
 static struct {
     lv_obj_t *root, *info, *row[SBX_VM_SLOTS], *row_l[SBX_VM_SLOTS], *status;
-    lv_obj_t *rec_l, *play_l, *del_l, *send_l;
+    lv_obj_t *rec_l, *play_l, *del_l, *send_l, *mic_l;
     void (*exit)(void);
     int built, open, dirty;
     int waiting;                        /* the last page's memory not yet back: opened when it is */
@@ -51,6 +51,14 @@ static void on_rec(lv_event_t *e)
     (void)e;
     if (u.open)
         vmem_ask(u.shown.state == VM_REC ? VMW_STOP : VMW_REC, picked);
+}
+
+/* MIC: record the radio's microphone (the clips SEND may send) */
+static void on_mic(lv_event_t *e)
+{
+    (void)e;
+    if (u.open)
+        vmem_ask(u.shown.state == VM_REC ? VMW_STOP : VMW_REC_MIC, picked);
 }
 
 static void on_play(lv_event_t *e)
@@ -92,7 +100,8 @@ static void on_send(lv_event_t *e)
     }
     why = vmem_send_key(picked);
     if (why != TXG_OK)
-        menu_ui_note(why == TXG_LOCKED && vmem_send_locked() ? tr(STR_VMEM_SEND_BENCH)
+        menu_ui_note(why == TXG_LOCKED && vmem_send_rx_clip(picked) ? tr(STR_VMEM_SEND_RX_CLIP)
+                     : why == TXG_LOCKED && vmem_send_locked() ? tr(STR_VMEM_SEND_BENCH)
                      : why == TXG_LOCKED ? tr(STR_VMEM_SEND_BUSY) : tx_guard_why_text(why));
     u.dirty = 1;
 }
@@ -154,6 +163,7 @@ void vmem_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     key(top + 42, 34, on_play, tr(STR_VMEM_PLAY), &u.play_l);
     key(top + 80, 34, on_delete, tr(STR_VMEM_DELETE), &u.del_l);
     key(top + 118, 34, on_send, tr(STR_VMEM_SEND), &u.send_l);
+    key(top + 156, 34, on_mic, tr(STR_VMEM_MIC), &u.mic_l);
     ui_return_icon(key(LV_VER_RES - 6 - UI_POPUP_RETURN_H, UI_POPUP_RETURN_H, on_return, 0, 0));
     if (picked < 0 || picked >= SBX_VM_SLOTS)
         picked = 0;
@@ -178,7 +188,8 @@ static void draw(const struct vmem_status *s)
     for (int i = 0; i < SBX_VM_SLOTS; i++) {
         if (s->ms[i]) {
             time_text(a, sizeof a, s->ms[i]);
-            lv_snprintf(t, sizeof t, "%d   %s   %s", i + 1, a, s->what[i]);
+            lv_snprintf(t, sizeof t, "%d   %s   %s  %s", i + 1, a, s->mic[i] ? tr(STR_VMEM_SRC_MIC) : tr(STR_VMEM_SRC_RX),
+                        s->what[i]);
         } else {
             lv_snprintf(t, sizeof t, "%d   %s", i + 1, tr(STR_VMEM_EMPTY));
         }
@@ -190,7 +201,8 @@ static void draw(const struct vmem_status *s)
         lv_snprintf(t, sizeof t, "%s", HEAP_NO_ROOM);
     } else if (s->state == VM_REC) {
         time_text(a, sizeof a, s->rec_ms);
-        lv_snprintf(t, sizeof t, tr(STR_VMEM_RECORDING), s->slot + 1, a, VMEM_SECONDS);
+        lv_snprintf(t, sizeof t, s->rec_mic ? tr(STR_VMEM_RECORDING_MIC) : tr(STR_VMEM_RECORDING), s->slot + 1, a,
+                    VMEM_SECONDS);
     } else if (s->state == VM_PLAY) {
         time_text(a, sizeof a, s->play_ms);
         time_text(b, sizeof b, s->play_total_ms);
@@ -207,7 +219,8 @@ static void draw(const struct vmem_status *s)
     lv_label_set_text(u.info, t);
     lv_obj_set_style_text_color(u.info, ui_c(s->state == VM_REC || s->state == VM_SEND ? UI_RED
                                              : !u.open ? UI_AMBER : UI_FG), 0);
-    lv_label_set_text(u.rec_l, s->state == VM_REC ? tr(STR_VMEM_STOP) : tr(STR_VMEM_REC));
+    lv_label_set_text(u.rec_l, s->state == VM_REC && !s->rec_mic ? tr(STR_VMEM_STOP) : tr(STR_VMEM_REC));
+    lv_label_set_text(u.mic_l, s->state == VM_REC && s->rec_mic ? tr(STR_VMEM_STOP) : tr(STR_VMEM_MIC));
     lv_label_set_text(u.play_l, s->state == VM_PLAY ? tr(STR_VMEM_STOP) : tr(STR_VMEM_PLAY));
     lv_label_set_text(u.send_l, vmem_send_busy() ? tr(STR_VMEM_STOP) : tr(STR_VMEM_SEND));
     lv_obj_set_style_text_color(u.del_l, ui_c(u.delete_at ? UI_AMBER : UI_FG), 0);

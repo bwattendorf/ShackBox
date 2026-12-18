@@ -4,6 +4,11 @@
  * speaker. The record format and the IMA ADPCM coding are the library's
  * (shackbox_voicemem.h: 8 kHz, 4000 bytes a second, a CRC).
  *
+ * REC MIC records the radio's microphone instead (radio_src_stream: the
+ * DSP's probe, 48 kHz to 8 kHz here), and marks the clip as the
+ * microphone's (VMEM_SRC_MIC). Only such clips are sent: received audio
+ * is never put on the air again (47 CFR 97.113).
+ *
  * Nothing here keys the transmitter. SEND (vmem_send.h) asks for a clip
  * with VMW_SEND: it is read, its check proved and its peak found before
  * anything is keyed (VM_SEND), and gen_tx then pulls it by
@@ -38,7 +43,18 @@
 #define VMEM_CLIP     ((SBX_VM_HEADER + VMEM_DATA + 511) / 512 * 512)
 
 /* what the page asks (vmem_ask) */
-enum { VMW_NONE, VMW_REC, VMW_STOP, VMW_PLAY, VMW_DELETE, VMW_SEND };
+enum { VMW_NONE, VMW_REC, VMW_STOP, VMW_PLAY, VMW_DELETE, VMW_SEND, VMW_REC_MIC };
+
+/* Where a clip came from: the header's byte 7 (reserved, 0, in the
+ * library's layout; covered by the record's CRC as stored, which is
+ * rewritten when it is set). VMEM_SRC_MIC: recorded from the radio's
+ * microphone (VMW_REC_MIC), the only clips SEND puts on the air; anything
+ * else (0: the receive audio, and every clip made before) is received
+ * audio, played back only (47 CFR 97.113: not retransmitted). */
+#define VMEM_SRC_BYTE 7
+#define VMEM_SRC_MIC  'M'
+/* no probe sample this long after REC MIC: the DSP is not sending them */
+#define VMEM_MIC_WAIT_MS 1000
 
 /* where it is */
 enum {
@@ -57,6 +73,8 @@ struct vmem_status {
     int slot;                           /* recorded, saved, loaded or played */
     uint32_t ms[SBX_VM_SLOTS];          /* each slot's length; 0 free */
     char what[SBX_VM_SLOTS][13];        /* each slot's name (the frequency and mode recorded) */
+    uint8_t mic[SBX_VM_SLOTS];          /* 1: recorded from the microphone (SEND may send it) */
+    int rec_mic;                        /* VM_REC: from the microphone, not the receive audio */
     uint32_t rec_ms, play_ms, play_total_ms;
     char note[64];                      /* what the last action came to */
     unsigned note_seq;                  /* moves on with each note */
@@ -74,6 +92,12 @@ void vmem_status(struct vmem_status *out);      /* any task */
 
 /* the radio task */
 void vmem_sample(int16_t s);            /* a 16 kHz sample of the receive audio */
+void vmem_mic_sample(int16_t s);        /* a 48 kHz sample of the microphone (the DSP's probe) */
+/* any task: the header @hdr's clip is from the microphone */
+int vmem_clip_mic(const uint8_t *hdr);
+/* the record @clip (@n bytes: header, data) marked as the microphone's,
+ * its CRC made again over the header as stored and the data */
+void vmem_mark_mic(uint8_t *clip, uint32_t n);
 void vmem_poll(void);                   /* every 10 ms */
 /* SEND's clip (VM_SEND): up to @n samples at 8 kHz into @out, raised to
  * VMEM_SEND_PEAK at its loudest (VMEM_SEND_GAIN_MAX times at most);
