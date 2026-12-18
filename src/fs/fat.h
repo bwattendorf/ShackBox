@@ -54,6 +54,20 @@ int fat_done(int r);
  * Byte @o of the file is then in sector lba[o / (512 * spc)] + o / 512 % spc,
  * for sd_read(). */
 int fat_map(uint32_t cluster, uint32_t size, uint32_t *lba, int max, uint32_t *spc);
+/* A file read a part at a time from any place in it, never loaded whole
+ * (the console's "get"): fat_reader_open() with its first cluster and
+ * size, then fat_read_at() whole sectors from @offset (a multiple of
+ * 512): @n bytes, rounded up to whole sectors in @dest (so @dest has room
+ * for that), the last part's tail what the card holds past the end. Parts
+ * in order cost one FAT look a cluster; going back starts the chain again.
+ * 0, E_TOOBIG if @offset or @n go past the end or @offset is not a sector's
+ * start, E_CHAIN if the chain ends before the size, or the card's error. */
+struct fat_reader {
+    uint32_t first, size;               /* the file */
+    uint32_t cluster, index;            /* where it is: the file's index'th cluster */
+};
+void fat_reader_open(struct fat_reader *r, uint32_t cluster, uint32_t size);
+int fat_read_at(struct fat_reader *r, uint32_t offset, uint8_t *dest, uint32_t n);
 /* @fn for each entry of @dir */
 int fat_dir(uint32_t dir, void (*fn)(const char *name, uint32_t size, int is_dir, void *ctx),
             void *ctx);

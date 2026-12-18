@@ -313,6 +313,50 @@ int fat_load(uint32_t cluster, uint32_t size, uint8_t *dest, uint32_t room)
     return 0;
 }
 
+void fat_reader_open(struct fat_reader *r, uint32_t cluster, uint32_t size)
+{
+    r->first = r->cluster = cluster;
+    r->size = size;
+    r->index = 0;
+}
+
+int fat_read_at(struct fat_reader *r, uint32_t offset, uint8_t *dest, uint32_t n)
+{
+    uint32_t bytes = v.spc * 512, sectors = (n + 511) / 512;
+    int e;
+
+    if (offset & 511 || offset > r->size || n > r->size - offset)
+        return E_TOOBIG;
+    while (sectors) {
+        uint32_t want = offset / bytes, in = offset % bytes / 512, k = v.spc - in;
+
+        if (want < r->index) {          /* back: the chain from its start */
+            r->cluster = r->first;
+            r->index = 0;
+        }
+        while (r->index < want) {
+            uint32_t nx;
+
+            if (r->cluster < 2)
+                return E_CHAIN;
+            if ((e = next(r->cluster, &nx)))
+                return e;               /* where it was: a retry may work */
+            r->cluster = nx;
+            r->index++;
+        }
+        if (r->cluster < 2)
+            return E_CHAIN;             /* the chain ended before the size */
+        if (k > sectors)
+            k = sectors;
+        if ((e = sd_read(cluster_lba(r->cluster) + in, k, dest)))
+            return e;
+        dest += k * 512;
+        offset += k * 512;
+        sectors -= k;
+    }
+    return 0;
+}
+
 /*
  * Writing. fat_write() replaces
  * or creates a file in a directory, in an order that keeps the old file
