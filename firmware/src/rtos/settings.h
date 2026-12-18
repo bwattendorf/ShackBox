@@ -277,7 +277,7 @@ struct settings {
      * docs/SETTINGS_VOICE.md) and named so files saved from now hold 0
      * there. Files before them are 400 bytes and read 0: as before */
     uint8_t pad400[200];
-    /* bytes 600..679: the data-mode pages' own choices (app/dig_cfg.h,
+    /* bytes 600..687: the data-mode pages' own choices (app/dig_cfg.h,
      * docs/SETTINGS_DIGITAL.md), read and written only through dig_cfg.c.
      * 0 in every field: the page's default, as every older file (400 bytes
      * or shorter) and a reset read. Small numbers are an index + 1 or
@@ -314,6 +314,13 @@ struct settings {
     char pota_park[17];                 /* 642 .. our park, POTA_REF_MAX + 1, NUL-ended; "" none */
     char pota_summit[17];               /* 659 .. our summit, the same */
     uint8_t pad676[4];                  /* 676..679: padding, saved as 0 */
+    uint8_t rptdir_range;               /* 680 RPT DIR: RANGE index + 1; 0 50 km */
+    uint8_t rptdir_band;                /* 681 .. BAND index + 1; 0 all */
+    uint8_t rptdir_ahead;               /* 682 .. AHEAD, tri-state; 0 OFF */
+    uint8_t scout_slots;                /* 683 SCOUT: slots a band, 1..4; 0 its default */
+    uint16_t scout_off;                 /* 684 .. the bands not ticked (bit i: band i); 0 all ticked */
+    uint8_t kmem_cut;                   /* 686 KEYER: cut numbers + 1 (none, T/N, all); 0 none */
+    uint8_t pad687;                     /* 687: padding, saved as 0 */
 };
 
 /* the chip's watchdog asked for: byte 349 exactly 1, like Transmit (byte

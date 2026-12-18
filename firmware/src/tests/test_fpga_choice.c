@@ -39,11 +39,11 @@ static void decode(void)
     CHECK_STR(fpga_choice_name(FPGA_STOCK), "Stock");
     CHECK_STR(fpga_choice_name(FPGA_OURS), "Open705 (test)");
     CHECK_STR(fpga_choice_name(-1), "Stock");
-    /* where it is in SETTINGS.BIN: byte 348, the struct 680 (the scanner's bytes, CI-V's, the theme's, the GPS Logger's, Web PTT and the data pages' 600..679 after it) */
+    /* where it is in SETTINGS.BIN: byte 348, the struct 688 (the scanner's bytes, CI-V's, the theme's, the GPS Logger's, Web PTT and the data pages' 600..687 after it) */
     CHECK_EQ((int)offsetof(struct settings, tx_enable), 344);
     CHECK_EQ((int)offsetof(struct settings, fpga_choice), 348);
     CHECK_EQ((int)offsetof(struct settings, hw_wdt), 349);
-    CHECK_EQ((int)sizeof(struct settings), 680);
+    CHECK_EQ((int)sizeof(struct settings), 688);
     /* the defaults (all 0): stock's */
     {
         struct settings s;

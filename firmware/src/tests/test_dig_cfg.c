@@ -1,7 +1,7 @@
-/* app/dig_cfg.c: the data-mode pages' settings in bytes 600..679 of the
+/* app/dig_cfg.c: the data-mode pages' settings in bytes 600..687 of the
  * settings file (docs/SETTINGS_DIGITAL.md). Each page's choices read back
  * as written; an older file (zeros) and any damaged byte give the page's
- * own default, in range; writing touches nothing outside 600..679, so
+ * own default, in range; writing touches nothing outside 600..687, so
  * never Transmit, Max TX Power or Web PTT. */
 #include <stddef.h>
 #include <stdio.h>
@@ -55,6 +55,11 @@ static void check_in_range(const struct dig_cfg *c)
     CHECK(c->pocsag.ric <= POCSAG_RIC_MAX);
     CHECK(c->pota.prog == POTA_PROG_POTA || c->pota.prog == POTA_PROG_SOTA);
     CHECK(c->pota.hunter == 0 || c->pota.hunter == 1);
+    CHECK(c->rptdir.range_i >= 0 && c->rptdir.range_i < DIG_CFG_RPT_RANGES);
+    CHECK(c->rptdir.band_i >= 0 && c->rptdir.band_i < DIG_CFG_RPT_BANDS);
+    CHECK(c->rptdir.ahead == 0 || c->rptdir.ahead == 1);
+    CHECK(c->scout.slots >= 0 && c->scout.slots <= DIG_CFG_SCOUT_SLOTS);
+    CHECK(c->kmem.cut >= 0 && c->kmem.cut < DIG_CFG_KMEM_CUTS);
     for (int i = 0; i < 2; i++) {
         char t[POTA_REF_MAX + 1];
         int n = 0;
@@ -95,8 +100,14 @@ static void test_layout(void)
     CHECK_EQ((int)offsetof(struct settings, pota_park), 642);
     CHECK_EQ((int)offsetof(struct settings, pota_summit), 659);
     CHECK_EQ((int)offsetof(struct settings, pad676), 676);
+    CHECK_EQ((int)offsetof(struct settings, rptdir_range), 680);
+    CHECK_EQ((int)offsetof(struct settings, rptdir_ahead), 682);
+    CHECK_EQ((int)offsetof(struct settings, scout_slots), 683);
+    CHECK_EQ((int)offsetof(struct settings, scout_off), 684);
+    CHECK_EQ((int)offsetof(struct settings, kmem_cut), 686);
+    CHECK_EQ((int)offsetof(struct settings, pad687), 687);
     CHECK_EQ((int)sizeof(struct settings), DIG_CFG_END);
-    CHECK_EQ(DIG_CFG_END, 680);
+    CHECK_EQ(DIG_CFG_END, 688);
     /* nothing of ours before 600: the voice modes' room and older fields */
     CHECK(offsetof(struct settings, web_ptt) < DIG_CFG_FIRST);
     CHECK(offsetof(struct settings, tx_enable) < DIG_CFG_FIRST);
@@ -142,6 +153,12 @@ static void test_defaults(void)
     CHECK_EQ(c.pota.hunter, 0);
     CHECK_STR(c.pota.ref[0], "");
     CHECK_STR(c.pota.ref[1], "");
+    CHECK_EQ(c.rptdir.range_i, 1);      /* 50 km */
+    CHECK_EQ(c.rptdir.band_i, 0);       /* all */
+    CHECK_EQ(c.rptdir.ahead, 0);
+    CHECK_EQ(c.scout.slots, 0);         /* scout_init's own */
+    CHECK_EQ((int)c.scout.off, 0);      /* every band ticked */
+    CHECK_EQ(c.kmem.cut, 0);            /* SBX_KMEM_CUT_NONE */
 
     /* the decoder starts on SET's CW pitch (MULTI) when it has none of its own */
     s.cw_pitch = 750;
@@ -207,6 +224,8 @@ static void test_round_trip(void)
         CHECK(!memcmp(&c.cw, &d.cw, sizeof c.cw));
     }
     for (int sv = -1; sv <= 1; sv++) {
+        memset(&c, 0, sizeof c);        /* the structs' padding the same in both */
+        memset(&d, 0, sizeof d);
         dig_cfg_read(&s, &c);
         c.navtex.stations = NAVTEX_ALL & ~(1u << (sv + 3));
         c.navtex.subjects = sv ? NAVTEX_ALL : NAVTEX_ALL & ~(1u << 25);
@@ -270,7 +289,39 @@ static void test_pota(void)
     CHECK_STR(s.pota_park, "K-0002");
 }
 
-/* any byte value in 600..679: each field in range (a damaged or newer
+/* RPT DIR, SCOUT and KEYER: every choice each page can make */
+static void test_more_pages(void)
+{
+    struct settings s;
+    struct dig_cfg c, d;
+
+    memset(&s, 0, sizeof s);
+    for (int r = 0; r < DIG_CFG_RPT_RANGES; r++)
+        for (int b = 0; b < DIG_CFG_RPT_BANDS; b++)
+            for (int a = 0; a < 2; a++) {
+                dig_cfg_read(&s, &c);
+                c.rptdir.range_i = r;
+                c.rptdir.band_i = b;
+                c.rptdir.ahead = a;
+                c.scout.slots = 1 + (r + b) % DIG_CFG_SCOUT_SLOTS;
+                c.scout.off = 0x5A5u >> a;
+                c.kmem.cut = (r + a) % DIG_CFG_KMEM_CUTS;
+                dig_cfg_write(&s, &c);
+                dig_cfg_read(&s, &d);
+                CHECK(!memcmp(&c.rptdir, &d.rptdir, sizeof c.rptdir));
+                CHECK(!memcmp(&c.scout, &d.scout, sizeof c.scout));
+                CHECK(!memcmp(&c.kmem, &d.kmem, sizeof c.kmem));
+            }
+    /* SCOUT's slots out of range: its own default (0), never 5 */
+    s.scout_slots = 5;
+    dig_cfg_read(&s, &c);
+    CHECK_EQ(c.scout.slots, 0);
+    c.scout.slots = 9;
+    dig_cfg_write(&s, &c);
+    CHECK_EQ(s.scout_slots, 0);
+}
+
+/* any byte value in 600..687: each field in range (a damaged or newer
  * file never gives a page a setting it cannot take) */
 static void test_damaged(void)
 {
@@ -313,7 +364,7 @@ static void test_damaged(void)
     check_in_range(&c);
 }
 
-/* writing changes bytes 600..679 only: Transmit stays OFF (and every other
+/* writing changes bytes 600..687 only: Transmit stays OFF (and every other
  * byte as it was), whatever the pages choose */
 static void test_only_ours(void)
 {
@@ -371,6 +422,7 @@ int main(void)
     test_defaults();
     test_round_trip();
     test_pota();
+    test_more_pages();
     test_damaged();
     test_only_ours();
     test_load_store();

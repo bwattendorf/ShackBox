@@ -3,7 +3,7 @@
  * PSK's mode, the NAVTEX filter, ACARS's channel ...), which until now was
  * "kept while the radio is on (not saved)" and so lost at every start.
  *
- * Bytes 600..679 of struct settings (the voice settings take 450..599).
+ * Bytes 600..687 of struct settings (the voice settings take 450..599).
  * Every byte reads 0 in a file saved before them, and 0 means "the page's
  * own default" for every field here, so an older file (or a reset) gives
  * each page exactly what it had before. A value out of range reads as the
@@ -11,7 +11,7 @@
  * take.
  *
  * Nothing here transmits or touches the transmit settings: dig_cfg_write
- * changes bytes 600..679 only (tests/test_dig_cfg.c checks every other
+ * changes bytes 600..687 only (tests/test_dig_cfg.c checks every other
  * byte, Transmit, Max TX Power and Web PTT among them, is left as it was).
  * RTTY's TX line still goes through rtty_tx.h and tx_guard.
  *
@@ -25,7 +25,7 @@
 #include "settings.h"
 
 #define DIG_CFG_FIRST 600               /* the first byte of struct settings used here */
-#define DIG_CFG_END   680               /* one past the last */
+#define DIG_CFG_END   688               /* one past the last */
 
 /* a page's choices; -1 in a *save / *autosave field: the receiver's own
  * default, left as it is (nothing saved yet) */
@@ -43,6 +43,9 @@ struct dig_cfg {
         int prog, hunter;               /* POTA_PROG_POTA or _SOTA; 1 the hunter's side */
         char ref[2][POTA_REF_MAX + 1];  /* our park [0] and summit [1]: valid, or "" */
     } pota;
+    struct { int range_i, band_i, ahead; } rptdir;           /* RPTDIR_RANGES, the bands */
+    struct { int slots; unsigned off; } scout;               /* slots 0: as scout_init; off: bands not ticked (16 bits) */
+    struct { int cut; } kmem;                                /* SBX_KMEM_CUT_* */
 };
 
 /* the defaults: what each page had before any of this was saved */
@@ -54,10 +57,15 @@ struct dig_cfg {
 #define DIG_CFG_PSK_LO      200
 #define DIG_CFG_PSK_HI      3000
 #define DIG_CFG_HELL_TONE   980
+#define DIG_CFG_RPT_RANGES  5           /* rptdir.h RPTDIR_N_RANGES */
+#define DIG_CFG_RPT_RANGE   1           /* .. 50 km, the page's first */
+#define DIG_CFG_RPT_BANDS   5           /* rptdir.h RPTDIR_N_BANDS */
+#define DIG_CFG_SCOUT_SLOTS 4           /* scout.h SCOUT_SLOTS_MAX */
+#define DIG_CFG_KMEM_CUTS   3           /* SBX_KMEM_CUT_NONE .. _ALL */
 
-/* @s's bytes 600..679 as each page's choices, every one in range */
+/* @s's bytes 600..687 as each page's choices, every one in range */
 void dig_cfg_read(const struct settings *s, struct dig_cfg *c);
-/* @c into @s's bytes 600..679; nothing else in @s changes. A value out of
+/* @c into @s's bytes 600..687; nothing else in @s changes. A value out of
  * range is kept as the default (0) */
 void dig_cfg_write(struct settings *s, const struct dig_cfg *c);
 /* the settings now, read; and @c into them (saved SETTINGS_SAVE_DELAY_MS

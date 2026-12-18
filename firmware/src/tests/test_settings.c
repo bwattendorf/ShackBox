@@ -398,7 +398,8 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, rtty_mark), 600);  /* the data pages' (app/dig_cfg.h) */
     CHECK_EQ((int)offsetof(struct settings, pocsag_ric), 636);
     CHECK_EQ((int)offsetof(struct settings, pota_summit), 659);
-    CHECK_EQ((int)sizeof(struct settings), 680);
+    CHECK_EQ((int)offsetof(struct settings, kmem_cut), 686);
+    CHECK_EQ((int)sizeof(struct settings), 688);
     {
         uint8_t old[280];
         struct settings s;
@@ -1294,9 +1295,9 @@ static void test_web_ptt(void)
     CHECK_EQ(s.usb_audio | s.civ_usb | s.tx_enable | s.tx_max_pct, 0);
 }
 
-/* the data pages' bytes 600..679 (app/dig_cfg.h): every older file (400
+/* the data pages' bytes 600..687 (app/dig_cfg.h): every older file (400
  * bytes or shorter, whatever it holds) reads them 0, each page's default,
- * and Transmit stays OFF; a full 680-byte layout (700 with the header,
+ * and Transmit stays OFF; a full 688-byte layout (708 with the header,
  * more than the 512 the file buffer held before) saves and reads back */
 static void test_dig_bytes(void)
 {
@@ -1327,7 +1328,8 @@ static void test_dig_bytes(void)
     s.psk_hz = 1500;
     s.navtex_su_off = 1u << 4;
     s.pocsag_ric = 1234567;
-    memcpy(s.pota_summit, "W1/AA-001", 10);     /* the last field */
+    memcpy(s.pota_summit, "W1/AA-001", 10);
+    s.kmem_cut = 3;                     /* the last field */
     settings_set(&s);
     CHECK_EQ(settings_save(), 0);
     CHECK_EQ(settings_save(), 0);       /* both files of the full size */
@@ -1341,6 +1343,7 @@ static void test_dig_bytes(void)
     CHECK_EQ((int)s.navtex_su_off, 1 << 4);
     CHECK_EQ((int)s.pocsag_ric, 1234567);
     CHECK_STR(s.pota_summit, "W1/AA-001");
+    CHECK_EQ(s.kmem_cut, 3);
     CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
 }
 
