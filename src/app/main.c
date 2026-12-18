@@ -61,6 +61,8 @@
 #include "dtmf.h"
 #include "sdcard.h"
 #include "splash.h"
+#include "start_why.h"
+#include "wdt.h"
 #include "lang_card.h"
 #include "audio_ui.h"
 #include "rec.h"
@@ -701,6 +703,12 @@ int main(void)
     ticks_start();
     log_init(0);                        /* first: BOOT.BIN's log goes on */
     LOGI("%s", APP_NAME);
+    {   /* why it started, in words (start_why.h): read only, nothing cleared */
+        char why[256];
+
+        start_why_text(why, sizeof why, power_wake_factor(), power_wake_sources(), wdt_flags());
+        LOGI("%s", why);
+    }
     power_init();
     power_led(1);
     irq_init();

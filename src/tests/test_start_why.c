@@ -1,0 +1,115 @@
+/* start_why.c: the start's reason from DSFR, DSSSR and WRCSR, in words */
+#include <stdio.h>
+#include "host.h"
+#include "../app/start_why.c"
+
+static int has(const char *s, const char *part)
+{
+    int n = (int)strlen(part);
+
+    for (; *s; s++)
+        if (!strncmp(s, part, n))
+            return 1;
+    return 0;
+}
+
+static void power_on(void)
+{
+    char t[300];
+    int n = start_why_text(t, sizeof t, 0x0400, 0x0400, 0);
+
+    printf("%s\n", t);
+    CHECK_EQ(n, (int)strlen(t));
+    CHECK(has(t, "switched on with POWER"));
+    CHECK(has(t, "armed at the last switch-off: POWER;"));
+    CHECK(has(t, "no chip watchdog reset flagged"));
+    CHECK(has(t, "DSFR 0400 DSSSR 0400 WRCSR 00"));
+    CHECK(!has(t, "bit "));
+}
+
+static void other_sources(void)
+{
+    char t[300];
+
+    /* POWER with another factor too */
+    start_why_text(t, sizeof t, 0x0404, 0x0404, 0);
+    printf("%s\n", t);
+    CHECK(has(t, "switched on with POWER (a wake from deep standby, with bit 2 too)"));
+    CHECK(has(t, "armed at the last switch-off: POWER, bit 2;"));
+    /* not POWER at all */
+    start_why_text(t, sizeof t, 0x0009, 0x0409, 0);
+    printf("%s\n", t);
+    CHECK(has(t, "woken from deep standby, not by POWER (by bit 0, bit 3)"));
+    CHECK(has(t, "POWER, bit 0, bit 3;"));
+    CHECK(!has(t, "switched on with POWER"));
+}
+
+static void no_wake(void)
+{
+    char t[300];
+
+    start_why_text(t, sizeof t, 0, 0, 0);
+    printf("%s\n", t);
+    CHECK(has(t, "no deep-standby wake recorded"));
+    CHECK(has(t, "armed at the last switch-off: none;"));
+    CHECK(has(t, "DSFR 0000 DSSSR 0000 WRCSR 00"));
+}
+
+static void watchdog(void)
+{
+    char t[300];
+
+    start_why_text(t, sizeof t, 0x0400, 0x0400, 0x80 | 0x40);
+    printf("%s\n", t);
+    CHECK(has(t, "the chip's watchdog reset it before (WRCSR.WOVF)"));
+    CHECK(has(t, "WRCSR C0"));
+    start_why_text(t, sizeof t, 0x0400, 0x0400, 0x40);    /* RSTE alone: no reset */
+    CHECK(has(t, "no chip watchdog reset flagged"));
+}
+
+static void short_buffers(void)
+{
+    /* every size: always ended, never past it, the length returned right */
+    static const uint16_t v[][2] = { { 0x0400, 0x0400 }, { 0xFFFF, 0xFFFF }, { 0, 0 }, { 0x0009, 0x0409 } };
+
+    for (int k = 0; k < 4; k++)
+        for (int size = 1; size < 260; size++) {
+            char t[300];
+            int n;
+
+            memset(t, 'x', sizeof t);
+            n = start_why_text(t, size, v[k][0], v[k][1], 0x80);
+            CHECK(n >= 0 && n < size);
+            CHECK_EQ(n, (int)strlen(t));
+            CHECK(t[size] == 'x' || size == (int)sizeof t);
+        }
+    CHECK_EQ(start_why_text(0, 10, 0x400, 0x400, 0), 0);
+    {
+        char c = 'x';
+
+        CHECK_EQ(start_why_text(&c, 0, 0x400, 0x400, 0), 0);
+        CHECK_EQ(c, 'x');
+    }
+}
+
+static void all_bits(void)
+{
+    char t[300];
+
+    start_why_text(t, sizeof t, 0xFFFF, 0xFFFF, 0xFF);
+    printf("%s\n", t);
+    CHECK(has(t, "switched on with POWER"));
+    CHECK(has(t, "bit 15"));
+    CHECK(!has(t, "bit 10"));                  /* POWER by name, not by number */
+}
+
+int main(void)
+{
+    power_on();
+    other_sources();
+    no_wake();
+    watchdog();
+    short_buffers();
+    all_bits();
+    return check_done("test_start_why");
+}
