@@ -1174,6 +1174,65 @@ def main():
        re.search(r"asked_src == TXG_SRC_CW && !by_ptt &&\s*\(!cw_want \|\| \(radio\.mode != RADIO_CW && radio\.mode != RADIO_CWR\)\)",
                  tx_poll) is not None,
        "tx_poll(): CW's request without its text, or outside CW, refused")
+    # -- the antenna sweep (app/sweep_tx.c, docs/ANTENNA_SWEEP.md; Bruce,
+    #    2026-12-18): its steps ask only radio_tx_ask(SWEEP_ASK_S,
+    #    TXG_SRC_SWEEP), its ID only cw_key_send_id(); radio_want_tx only
+    #    stopped; no hardware of its own; tunes by radio_request() only (a
+    #    step, and the radio put back); Transmit OFF first and armed by a
+    #    touch (gen_tx_arm) before anything; the sweep's 5 % only through
+    #    tx_drive_of() under tx_guard_sweep_keyed(), and its sources named
+    #    nowhere else; its latch cleared only by tx_guard_sweep_clear_swr()
+    swp = root / "app/sweep_tx.c"
+    ok(swp.exists(), "app/sweep_tx.c is there")
+    sw = strip_comments(swp.read_text()) if swp.exists() else ""
+    ok(re.findall(r"\bradio_tx_ask\(([^;]*)\)\s*;", sw) == ["SWEEP_ASK_S, TXG_SRC_SWEEP"],
+       "sweep_tx.c asks only radio_tx_ask(SWEEP_ASK_S, TXG_SRC_SWEEP)")
+    ok(len(re.findall(r"\bcw_key_send_id\s*\(", sw)) == 1 and not re.search(r"\bcw_key_send\s*\(", sw),
+       "sweep_tx.c sends CW by cw_key_send_id() once, never cw_key_send()")
+    ok(set(re.findall(r"\bradio_want_tx\s*=\s*([^;]*);", sw)) == {"0"}, "sweep_tx.c: radio_want_tx only stopped")
+    ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on|cmd|dsp_word|tx_guard_may_key|tx_guard_keyed|tx_guard_clear|"
+                     r"tx_guard_set_\w+|radio_set|radio_tune|radio_want_hz|radio_want_mode|play_audio_put|play_tx_put|"
+                     r"sbx_cw_\w+|tx_guard_sweep_drive|tx_guard_drive_target)\s*\(", sw),
+       "sweep_tx.c touches no hardware, no keying and no power of its own")
+    ok(len(re.findall(r"\bradio_request\s*\(", sw)) == 3,
+       "sweep_tx.c: radio_request() three times (a step, the ID's step, the radio back)")
+    sst = body(sw, "sweep_start")
+    ok(0 <= sst.find("TXG_TX_OFF") < sst.find("gen_tx_arm(GEN_TX_SWEEP)") < sst.find("station_call(")
+       < sst.find("sweep_plan(") < sst.find("state = SWEEP_STARTING"),
+       "sweep_start(): Transmit OFF, the lock and a touch, a callsign, the band plan, then asked")
+    ok(sw.find("tx_guard_freq(radio.hz") >= 0 and
+       sw.find("tx_guard_freq(radio.hz") < sw.find("radio_tx_ask(SWEEP_ASK_S"),
+       "sweep_tx.c: every step checked against the band plan before it is asked")
+    ok("tx_guard_sweep_begin()" in body(sw, "begin") and "tx_guard_sweep_end()" in sw,
+       "sweep_tx.c: each sweep opened and closed in tx_guard")
+    drv = body(radio, "tx_drive_of")
+    ok(re.search(r"if\s*\(tx_guard_sweep_keyed\(\)\)\s*return tx_guard_sweep_drive\(", drv) is not None,
+       "tx_drive_of(): the sweep's drive only while tx_guard_sweep_keyed()")
+    sdrv = body(guard, "tx_guard_sweep_drive")
+    ok(re.search(r"if\s*\(!tx_guard_sweep_keyed\(\)[^)]*\)\s*return t\[0\];", sdrv) is not None and
+       "tx_guard_drive_of(t, tx_guard_sweep_ceiling())" in sdrv,
+       "tx_guard_sweep_drive(): MIN unless the sweep's own keying, else the sweep's ceiling")
+    ok(re.search(r"TX_GUARD_SWEEP_MAX_PCT\s*<\s*TX_GUARD_POWER_MAX_PCT", body(guard, "tx_guard_sweep_ceiling")) is not None,
+       "tx_guard_sweep_ceiling(): never above the build's ceiling")
+    ok("sw.open" in body(guard, "tx_guard_sweep_keyed") and "st.keyed" in body(guard, "tx_guard_sweep_keyed"),
+       "tx_guard_sweep_keyed(): keyed, inside an open sweep")
+    for p, s2 in files.items():
+        rel = p.relative_to(root).as_posix()
+        if "sim" in p.parts:
+            continue
+        if rel not in ("drivers/radio.c", "drivers/tx_guard.c"):
+            ok(not re.search(r"\btx_guard_sweep_(drive|keyed)\b", s2), "%s uses the sweep's power (radio.c alone may)" % rel)
+        if rel not in ("app/sweep_tx.c", "drivers/tx_guard.c"):
+            ok(not re.search(r"\btx_guard_sweep_(begin|end|clear_swr)\b", s2), "%s opens or clears a sweep (sweep_tx.c alone may)" % rel)
+            ok(not re.search(r"\bcw_key_send_id\b", s2) or rel == "drivers/cw_key.c",
+               "%s sends the sweep's CW ID (sweep_tx.c alone may)" % rel)
+        if rel not in ("app/sweep_tx.c", "drivers/tx_guard.c", "drivers/radio.c"):
+            ok(not re.search(r"\bTXG_SRC_SWEEP\b", s2), "%s names TXG_SRC_SWEEP" % rel)
+        if rel not in ("drivers/cw_key.c", "drivers/tx_guard.c", "drivers/radio.c"):
+            ok(not re.search(r"\bTXG_SRC_SWEEP_ID\b", s2), "%s names TXG_SRC_SWEEP_ID" % rel)
+    mainc = strip_comments((root / "app/main.c").read_text())
+    ok(re.search(r"gen_tx_poll\(\);.*?sweep_poll\(\);", mainc, flags=re.S) is not None,
+       "main.c: the sweep polled from the radio loop")
     txc_p = root / "dsp/tx.c"
     txc = strip_comments(txc_p.read_text()) if txc_p.exists() else ""
     ok(re.search(r"key\s*=\s*on;\s*if\s*\(on && cwkey_gate\(\)", txc) is not None,
