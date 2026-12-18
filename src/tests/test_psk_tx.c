@@ -370,6 +370,27 @@ static void page_closed(void)
     CHECK(!psk_tx_on_air());
     CHECK_EQ(asks, 1);
 
+    /* the page closed and the transmission over before psk_tx_poll ran
+     * again (the page polls it, and it is gone): not still "sending", and
+     * the next OK (the page open again) is taken */
+    reset();
+    unlock_psk();
+    audio_enabled = 1;
+    CHECK_EQ(psk_tx_send("CQ CQ CQ", SBX_PSK31, 1000, HZ_20, RADIO_USB), TXG_OK);
+    radio_takes(1);
+    host_rtos_ticks += 10;
+    gen_tx_poll();
+    psk_tx_stop();                      /* the page closed: no psk_tx_poll after this */
+    gen_tx_poll();
+    radio_takes(0);
+    gen_tx_poll();
+    CHECK(gen_tx_now() == 0);
+    CHECK(!psk_tx_on_air());
+    tx_guard_clock(10000);              /* past TXG_SRC_PSK's gap */
+    tx_guard_operator();
+    CHECK_EQ(psk_tx_send("TEST", SBX_PSK31, 1000, HZ_20, RADIO_USB), TXG_OK);
+    CHECK_EQ(asks, 2);
+
     /* Transmit OFF while it sends: stopped too */
     reset();
     unlock_psk();
