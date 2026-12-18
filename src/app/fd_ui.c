@@ -268,7 +268,7 @@ void fd_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     key(top + 48, 34, K_CHECK, tr(STR_FD_CHECK), 0);
     key(top + 86, 34, K_LOG, tr(STR_FD_LOG), 0);
     key(top + 124, 34, K_STRIKE, tr(STR_FD_STRIKE), 0);
-    ui_return_icon(key(LV_VER_RES - 6 - UI_POPUP_RETURN_H, UI_POPUP_RETURN_H, -1, 0, 0));
+    ui_return_icon(key(UI_PAGE_RETURN_Y, UI_POPUP_RETURN_H, -1, 0, 0));
     u.built = 1;
     u.dirty = 1;
     udp_bcast_open(FD_NET_PORT);        /* the network while the page is open */

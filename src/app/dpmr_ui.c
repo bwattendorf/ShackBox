@@ -152,7 +152,7 @@ void dpmr_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     key(top + 42, 36, on_voice, tr(STR_DPMR_VOICE), &u.voice_val);
     key(top + 80, 36, on_inv, tr(STR_DPMR_POLARITY), &u.inv_val);
     key(top + 118, 30, on_clear, tr(STR_DPMR_CLEAR), 0);
-    ui_return_icon(key(LV_VER_RES - 6 - UI_POPUP_RETURN_H, UI_POPUP_RETURN_H, on_return, 0, 0));
+    ui_return_icon(key(UI_PAGE_RETURN_Y, UI_POPUP_RETURN_H, on_return, 0, 0));
     u.seq_shown = 0xFFFFFFFFu;
     u.samples_at = lv_tick_get();
     u.built = 1;

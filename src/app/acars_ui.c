@@ -226,7 +226,7 @@ void acars_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     key(top + 4, 40, on_chan, tr(STR_ACARS_CHAN), 0, &u.chan_val);
     key(top + 48, 40, on_save, tr(STR_ACARS_SAVE), 0, &u.save_val);
     key(top + 92, 34, on_read, tr(STR_ACARS_READ), &u.read_lbl, 0);
-    ui_return_icon(key(LV_VER_RES - 6 - UI_POPUP_RETURN_H, UI_POPUP_RETURN_H, on_return, 0, 0, 0));
+    ui_return_icon(key(UI_PAGE_RETURN_Y, UI_POPUP_RETURN_H, on_return, 0, 0, 0));
     build_reader(top);
     u.save_shown = u.chan_shown = -2;
     u.seq_shown = 0xFFFFFFFFu;

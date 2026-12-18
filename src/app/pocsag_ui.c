@@ -250,12 +250,13 @@ void pocsag_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_label_set_long_mode(u.note, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(u.note, LIST_W - 8);
     lv_obj_set_pos(u.note, LIST_X + 4, top + LIST_Y + ROWS * ROW_H + 20);
-    key(top + 4, 36, on_chan, tr(STR_POCSAG_CHAN), 0, &u.chan_val);
-    key(top + 42, 36, on_baud, tr(STR_POCSAG_BAUD), 0, &u.baud_val);
-    key(top + 80, 36, on_ric, tr(STR_POCSAG_RIC), 0, &u.ric_val);
-    key(top + 118, 36, on_save, tr(STR_POCSAG_SAVE), 0, &u.save_val);
-    key(top + 156, 30, on_read, tr(STR_POCSAG_READ), &u.read_lbl, 0);
-    ui_return_icon(key(LV_VER_RES - 6 - UI_POPUP_RETURN_H, UI_POPUP_RETURN_H, on_return, 0, 0, 0));
+    /* 34 high, so that READ ends above the return key */
+    key(top + 4, 34, on_chan, tr(STR_POCSAG_CHAN), 0, &u.chan_val);
+    key(top + 40, 34, on_baud, tr(STR_POCSAG_BAUD), 0, &u.baud_val);
+    key(top + 76, 34, on_ric, tr(STR_POCSAG_RIC), 0, &u.ric_val);
+    key(top + 112, 34, on_save, tr(STR_POCSAG_SAVE), 0, &u.save_val);
+    key(top + 148, 30, on_read, tr(STR_POCSAG_READ), &u.read_lbl, 0);
+    ui_return_icon(key(UI_PAGE_RETURN_Y, UI_POPUP_RETURN_H, on_return, 0, 0, 0));
     build_reader(top);
     u.save_shown = u.baud_shown = -2;
     u.chan_shown = u.ric_shown = 0xFFFFFFFFu;

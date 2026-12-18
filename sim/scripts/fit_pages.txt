@@ -6,7 +6,34 @@ pos 45.000 -75.000
 radio 145500000 FM
 wait 1500
 
-# MENU > DIGITAL > RPT DIR (row 22): its return key (2026-12-18: cut off)
+# MENU > DIGITAL > EMERGENCY (its confirm held twice): the same
+ui key MENU
+wait 300
+ui touch 287 247
+wait 300
+ui touch 331 180
+wait 300
+ui dial MAIN 76
+wait 300
+ui key MULTI_push
+wait 400
+ui touch 348 228
+wait 1200
+ui touch 348 228
+wait 1500
+echo page emergency
+fit
+shot fit_emergency.png
+ui key EXIT
+wait 500
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 800
+
+# MENU > DIGITAL > RPT DIR: its return key (2026-12-18: cut off)
 ui key MENU
 wait 300
 ui touch 287 247
@@ -23,3 +50,171 @@ shot fit_rptdir.png
 ui key EXIT
 wait 500
 ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 800
+
+# MENU > DIGITAL > FOX: the same return key
+ui key MENU
+wait 300
+ui touch 287 247
+wait 300
+ui touch 331 180
+wait 300
+ui dial MAIN 64
+wait 300
+ui key MULTI_push
+wait 1500
+echo page fox
+fit
+shot fit_fox.png
+ui key EXIT
+wait 500
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 800
+
+# MENU > DIGITAL > ACARS: the same
+ui key MENU
+wait 300
+ui touch 287 247
+wait 300
+ui touch 331 180
+wait 300
+ui dial MAIN 68
+wait 300
+ui key MULTI_push
+wait 1500
+echo page acars
+fit
+shot fit_acars.png
+ui key EXIT
+wait 500
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 800
+
+# MENU > DIGITAL > POCSAG: the same
+ui key MENU
+wait 300
+ui touch 287 247
+wait 300
+ui touch 331 180
+wait 300
+ui dial MAIN 80
+wait 300
+ui key MULTI_push
+wait 1500
+echo page pocsag
+fit
+shot fit_pocsag.png
+ui key EXIT
+wait 500
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 800
+
+# MENU > DIGITAL > AIS: the same
+ui key MENU
+wait 300
+ui touch 287 247
+wait 300
+ui touch 331 180
+wait 300
+ui dial MAIN 84
+wait 300
+ui key MULTI_push
+wait 1500
+echo page ais
+fit
+shot fit_ais.png
+ui key EXIT
+wait 500
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 800
+
+# MENU > DIGITAL > VOICE MEM: the same
+ui key MENU
+wait 300
+ui touch 287 247
+wait 300
+ui touch 331 180
+wait 300
+ui dial MAIN 92
+wait 300
+ui key MULTI_push
+wait 1500
+echo page voicemem
+fit
+shot fit_voicemem.png
+ui key EXIT
+wait 500
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 800
+
+# MENU > DIGITAL > FIELD DAY: the same
+ui key MENU
+wait 300
+ui touch 287 247
+wait 300
+ui touch 331 180
+wait 300
+ui dial MAIN 104
+wait 300
+ui key MULTI_push
+wait 1500
+echo page fieldday
+fit
+shot fit_fieldday.png
+ui key EXIT
+wait 500
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 800
+
+# SET > DV Modes > dPMR: the same
+ui key MENU
+wait 300
+ui touch 425 180
+wait 300
+ui dial MAIN 56
+wait 300
+ui key MULTI_push
+wait 500
+ui dial MAIN 20
+wait 300
+ui key MULTI_push
+wait 1000
+echo page dpmr
+fit
+shot fit_dpmr.png
+ui key EXIT
+wait 500
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 800

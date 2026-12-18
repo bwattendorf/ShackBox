@@ -278,7 +278,7 @@ void ais_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     key(top + 74, 30, on_in, tr(STR_AIS_IN), 0, 0);
     key(top + 106, 30, on_out, tr(STR_AIS_OUT), 0, 0);
     key(top + 138, 36, on_save, tr(STR_AIS_SAVE), 0, &u.save_val);
-    ui_return_icon(key(LV_VER_RES - 6 - UI_POPUP_RETURN_H, UI_POPUP_RETURN_H, on_return, 0, 0, 0));
+    ui_return_icon(key(UI_PAGE_RETURN_Y, UI_POPUP_RETURN_H, on_return, 0, 0, 0));
     build_views(top);
     show_view();
     u.save_shown = u.chan_shown = -1;
