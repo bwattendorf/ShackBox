@@ -1732,6 +1732,8 @@ static void icon_states(struct ui_status *st)
     static struct wifi_status w;        /* static: it holds the scan list */
     enum usb_state u = usb_state();
 
+    st->phones = radio_phones() != 0;
+    st->stereo = radio.rx && radio.mode == RADIO_WFM && radio.stereo;
     st->gps = !gps.on ? UI_GPS_OFF : gps.fix ? UI_GPS_FIX : UI_GPS_NO_FIX;
     st->bt = !bt.on ? UI_BT_OFF : bt.connected ? UI_BT_CONNECTED : UI_BT_ON;
     wifi_status(&w);
@@ -1760,6 +1762,7 @@ static void get(int bind, struct ui_value *v)
         status = (struct ui_status){
             .tx = radio_tx.on != 0,
             .fpga_test = radio_fpga_ours != 0,     /* SET > Function > FPGA (fpga_choice.h) */
+            .fpga_tx_refused = radio_fpga_ours != 0 && tx_guard_test_fpga_state() == TXG_FPGA_REFUSED,
             .tx_ok = radio_tx_possible() != 0,
             .minutes = local_minutes(),
         };

@@ -23,7 +23,7 @@ switch-on, the radio starts the stock firmware as usual.
 | Feature | |
 |---|---|
 | WFM RDS | The station name (PS) and radio text (RT); can be turned off at SET > Function ¹ |
-| WFM stereo | Decoded whenever the stereo pilot is there: left and right apart in the headphones, stereo on the web page with a STEREO mark; without headphones the speaker plays both channels summed ¹ |
+| WFM stereo | Decoded whenever the stereo pilot is there: left and right apart in the headphones, stereo on the web page with a STEREO mark; without headphones the speaker plays both channels summed; the status bar shows headphones and stereo ¹ |
 | 0–32 MHz band scope | All of HF on one screen, any width; stock's widest is ±500 kHz ¹ |
 | 200–400 MHz receive | A range stock does not open; receive only |
 | More digital voice | DMR, YSF, P25, NXDN (4800/9600) and M17, receive and transmit; stock has D-STAR only |
