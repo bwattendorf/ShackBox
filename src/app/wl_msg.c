@@ -230,6 +230,19 @@ int wl_unix_split(uint32_t secs, int *y, int *mo, int *d, int *hh, int *mm)
     return 0;
 }
 
+uint32_t wl_unix_from(int y, int mo, int d, int hh, int mm)
+{
+    int32_t yy = y - (mo <= 2), era, yoe, doy, doe;
+
+    if (y < 1970 || y > 2105 || mo < 1 || mo > 12 || d < 1 || d > 31 || hh < 0 || hh > 23 || mm < 0 || mm > 59)
+        return 0;
+    era = yy / 400;
+    yoe = yy - era * 400;
+    doy = (153 * (mo > 2 ? mo - 3 : mo + 9) + 2) / 5 + d - 1;
+    doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return (uint32_t)(era * 146097 + doe - 719468) * 86400u + (uint32_t)(hh * 3600 + mm * 60);
+}
+
 void wl_date_text(char *out, int size, uint32_t secs)
 {
     int y, mo, d, hh, mm;

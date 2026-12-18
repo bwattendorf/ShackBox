@@ -79,5 +79,7 @@ void wl_row_text(char *out, int size, const struct wl_head *h);
 void wl_date_text(char *out, int size, uint32_t secs);
 /* Unix seconds into the date Winlink's header wants: 0, or -1 for 0 */
 int wl_unix_split(uint32_t secs, int *y, int *mo, int *d, int *hh, int *mm);
+/* the other way: 0 for a date out of range (before 1970, past 2105) */
+uint32_t wl_unix_from(int y, int mo, int d, int hh, int mm);
 
 #endif

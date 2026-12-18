@@ -19,6 +19,7 @@
 #include "sim.h"
 #include "sublink.h"
 #include "tcp_client.h"
+#include "tcp_stream.h"
 #include "udp_peer.h"
 #include "usb.h"
 #include "watchdog.h"
@@ -536,6 +537,32 @@ void tcp_client_cancel(uint32_t ticket)
 const char *tcp_client_name(enum tcp_client_state s)
 {
     return s == TCPC_NO_NET ? "no network (simulator)" : "-";
+}
+
+/* tcp_stream (Winlink): never a network in the simulator */
+static enum tcp_stream_state stream_st;
+
+int tcp_stream_open(const char *host, uint16_t port, int secure, uint32_t utc)
+{
+    stream_st = TCPS_NO_NET;
+    return 0;
+}
+
+enum tcp_stream_state tcp_stream_state(int *err)
+{
+    if (err)
+        *err = 0;
+    return stream_st;
+}
+
+int tcp_stream_write(const uint8_t *data, int n) { return 0; }
+int tcp_stream_read(uint8_t *out, int cap) { return 0; }
+int tcp_stream_unsent(void) { return 0; }
+void tcp_stream_close(void) { stream_st = TCPS_IDLE; }
+
+const char *tcp_stream_name(enum tcp_stream_state s)
+{
+    return s == TCPS_NO_NET ? "no network (simulator)" : "-";
 }
 
 int web_listening(void)

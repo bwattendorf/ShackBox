@@ -110,6 +110,9 @@ APP_SRC += app/feld_tx.c app/dtmf_tx.c app/vmem_send.c
 # ARDOP (app/ardop.h): the session task, its frames and its CW ID; the
 # library's session in .highram (rtos/app.ld, ardop_mem.c)
 APP_SRC += app/ardop.c app/ardop_tx.c app/ardop_id.c app/ardop_mem.c app/ardop_ui.c
+# Winlink (app/wl_run.h): the mail on the card, the sessions (CMS over
+# Wi-Fi, a gateway over ARDOP), the gateway list
+APP_SRC += app/wl_msg.c app/wl_run.c
 # the PC's sound on the air (app/usb_tx.h): the PC carrier, its page
 APP_SRC += app/usb_tx.c app/usb_tx_ui.c
 $(OUT)/obj/app/dtmf_tx.o: CFLAGS += -Imodes
@@ -182,7 +185,7 @@ $(OUT)/obj/%.o: %.S
 # names kept apart from the C library's; no format checks, as uint32_t is
 # unsigned long on ARM (%lu) and unsigned int here
 HOSTCC ?= gcc
-TESTS := lib log log_card nwp wdt sd divsi3 fat settings touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec others display meters sd_text dig_text dig_half dig_tune aprs_view station mpad passband conn apo timeset af_scope recfile dv_filter dv_cs rpt dv_set dtmf picfile pic dextra dvstream hotspot_json bbs_msg bbs_mon bbs_json hell_strip sstv_pic sstv_pd sstv_modes ft8_view maiden dtmf_det home_cfg home_seq http_req mqtt_pkt ssb_tx codec_detect tx_guard tx_guard_jp tx_enable radio_region wspr_slot dsp_files wspr_rx dig_rx hell_rx sstv_rx aprs_rx scope_view sun world_map prefix world_st ft8_bg fpga_choice dv_area eebackup menu_nav dmm_line dmm_stat console transfer navtex_msg navtex_rx tz autoid psk_dec dprs dstar_pos rx_filt filpreset sat_sgp4 sat_list sat_sky page_mem log_all pack sd_layout lang lang_card pota pota_spot pota_card scout replay fox_log fox_card chirp_csv scanner acars_msg acars_rx dpmr_rx ais_msg ais_rx pocsag_msg pocsag_rx lang_font civ usb_desc uac_rate usb_audio fpga_link dsb_isb ssb_rx web_ptt kmem dr aprs_note vmem rptdir track themes theme_card contest contest_card rtty_tx gen_tx wspr_tx psk_tx ssb_comp cw_key emg rptdir_sim rptdir_lib meter_draw fd_net fd_net_sim sdcard refcal wl_text tcp_stream
+TESTS := lib log log_card nwp wdt sd divsi3 fat settings touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec others display meters sd_text dig_text dig_half dig_tune aprs_view station mpad passband conn apo timeset af_scope recfile dv_filter dv_cs rpt dv_set dtmf picfile pic dextra dvstream hotspot_json bbs_msg bbs_mon bbs_json hell_strip sstv_pic sstv_pd sstv_modes ft8_view maiden dtmf_det home_cfg home_seq http_req mqtt_pkt ssb_tx codec_detect tx_guard tx_guard_jp tx_enable radio_region wspr_slot dsp_files wspr_rx dig_rx hell_rx sstv_rx aprs_rx scope_view sun world_map prefix world_st ft8_bg fpga_choice dv_area eebackup menu_nav dmm_line dmm_stat console transfer navtex_msg navtex_rx tz autoid psk_dec dprs dstar_pos rx_filt filpreset sat_sgp4 sat_list sat_sky page_mem log_all pack sd_layout lang lang_card pota pota_spot pota_card scout replay fox_log fox_card chirp_csv scanner acars_msg acars_rx dpmr_rx ais_msg ais_rx pocsag_msg pocsag_rx lang_font civ usb_desc uac_rate usb_audio fpga_link dsb_isb ssb_rx web_ptt kmem dr aprs_note vmem rptdir track themes theme_card contest contest_card rtty_tx gen_tx wspr_tx psk_tx ssb_comp cw_key emg rptdir_sim rptdir_lib meter_draw fd_net fd_net_sim sdcard refcal wl_text tcp_stream wl_run
 # a test's sources besides its own, lib.c and the stubs: TEST_SRC_name
 export TEST_SRC_psk_dec := app/psk_dec.c vocoder/vmath.c tests/host/psk_gen.c
 export TEST_SRC_dig_rx := app/psk_dec.c vocoder/vmath.c
@@ -190,6 +193,10 @@ export TEST_SRC_dig_rx := app/psk_dec.c vocoder/vmath.c
 export TEST_SRC_nwp := -Iwifi -Iwifi/port -I$(SIMPLELINK)
 # test_tcp_stream: the same headers, the module stood in for by the test
 export TEST_SRC_tcp_stream := -Iwifi -Iwifi/port -I$(SIMPLELINK)
+# test_wl_run: Winlink's mail and sessions (app/wl_run.c) on a card image,
+# with the library's PC build (a made-up CMS in a second process), else
+# the simulator's stand-in (sessions not tried)
+export TEST_SRC_wl_run := -Iwifi app/wl_msg.c $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,sim/fake_winlink.c -DWL_FAKE_LIB)
 export TEST_SRC_dv_area := $(filter-out modes/rds.c,$(MODES)) app/dr.c tests/host/dstar_lib_host.c \
                            $(addprefix vocoder/,ambe_enc.c ambe_frame.c ambe_parms.c ambe_tables.c \
                                ambe_dstar_tables.c vmath.c imbe_ana.c imbe_ana_tables.c imbe_enc.c \

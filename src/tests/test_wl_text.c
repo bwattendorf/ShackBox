@@ -142,6 +142,19 @@ static void dates(void)
     CHECK_EQ(d, 29);
     CHECK_EQ(hh, 1);
     CHECK_EQ(mm, 2);
+    /* and back, round trips over the years */
+    CHECK_EQ(wl_unix_from(2000, 2, 29, 1, 2), 951782400u + 3600 + 120);
+    CHECK_EQ(wl_unix_from(2026, 12, 25, 0, 0), 1798156800u);
+    CHECK_EQ(wl_unix_from(1970, 1, 1, 0, 0), 0u);
+    CHECK_EQ(wl_unix_from(1969, 12, 31, 23, 59), 0u);
+    CHECK_EQ(wl_unix_from(2026, 13, 1, 0, 0), 0u);
+    CHECK_EQ(wl_unix_from(2026, 1, 1, 24, 0), 0u);
+    for (uint32_t s = 86400u; s < 4000000000u; s += 7777777u) {
+        uint32_t m0 = s - s % 60;
+
+        wl_unix_split(m0, &y, &mo, &d, &hh, &mm);
+        CHECK_EQ(wl_unix_from(y, mo, d, hh, mm), m0);
+    }
     wl_date_text(t, sizeof t, 1798156800u);                     /* 2026-12-25 00:00 */
     CHECK_STR(t, "2026-12-25 00:00 UTC");
     wl_date_text(t, sizeof t, 0);
