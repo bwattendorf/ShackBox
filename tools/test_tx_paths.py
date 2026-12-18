@@ -93,7 +93,7 @@ the code that keys asks it, and that nothing else keys:
     set before the radio runs on it;
   - instant replay (app/replay.c, docs/REPLAY.md) plays through the
     receive path only: it names no transmit entry point, is refused and
-    ended while transmitting, and its 6F word is sent by radio.c alone
+    ended while transmitting, and its 69 word is sent by radio.c alone
     (voice memories, app/vmem.c, play the same way under the same rules);
     the SHARC never plays it while transmitting;
   - DSB and ISB (drivers/ssb_rx.c, docs/DSB_ISB.md) are receive only:
@@ -632,7 +632,7 @@ def main():
     # -- USB audio (app/usb_audio.c, app/uac_rate.c, docs/USB_AUDIO.md): the
     # receive audio to the PC, never the other way. Its sources name no
     # transmit entry point, no modulator or playback path (play_tx, the
-    # replay's 6F word), tune nothing and write no setting; the USB driver
+    # replay's 69 word), tune nothing and write no setting; the USB driver
     # gives it an isochronous IN pipe only and reads nothing from it; the
     # descriptors have one audio endpoint, IN, and the PC's stream is only
     # ever an output terminal (to the PC). Its files must be there, so the
@@ -826,12 +826,12 @@ def main():
        "replay_poll(): a replay playing ends once it may not go on (transmitting)")
     ok(re.search(r"refusal\(\)", body(rp, "play_begin")) is not None, "replay.c play_begin(): asks refusal() first")
     rra = body(radio, "radio_replay_audio")
-    ok(re.fullmatch(r"\{\s*cmd\(0x6F000000u \| \(on \? 1u : 0u\)\);\s*\}", rra) is not None,
-       "radio.c radio_replay_audio(): the 6F word and nothing else")
+    ok(re.fullmatch(r"\{\s*cmd\(0x69000000u \| \(on \? 1u : 0u\)\);\s*\}", rra) is not None,
+       "radio.c radio_replay_audio(): the 69 word and nothing else")
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
         if rel not in ("app/replay.c", "app/vmem.c", "drivers/radio.c") and "sim" not in p.parts:
-            ok(not re.search(r"\bradio_replay_audio\(", s), "%s sends the replay's 6F word" % rel)
+            ok(not re.search(r"\bradio_replay_audio\(", s), "%s sends the replay's 69 word" % rel)
     # voice memories play through the same line (app/vmem.c): the same
     # rules as replay.c's, refused and ended while transmitting
     vm = strip_comments((root / "app/vmem.c").read_text())
@@ -1149,46 +1149,63 @@ def main():
     txc = strip_comments(txc_p.read_text()) if txc_p.exists() else ""
     ok(re.search(r"key\s*=\s*on;\s*if\s*\(on && cwkey_gate\(\)", txc) is not None,
        "dsp/tx.c: the CW key is down only while the transmit bit is on")
-    # -- SSB's COMP and the ALC's trim (dsp/txcomp.c, docs/HF_TX_SSB.md):
-    #    shaping only, never keying. COMP on the microphone's speech before
-    #    the TBW's filter and the peak limiter, the trim (at most 1) after
-    #    it, so neither raises the peak, and the power is the drive's (the
-    #    ceiling's); the 6A word from radio.c's mic_word alone, to our
-    #    SHARC program alone; the software ALC loop not run (TX_ALC_LOOP 0)
+    # -- SSB's COMP and the ALC (upstream's, va3bpf/Open705 bf75c78; dsp/tx.c,
+    #    docs/HF_TX_SSB.md): shaping only, never keying. COMP on the
+    #    microphone's speech only, before the TBW's filter and the peak
+    #    limiter, so it does not raise the peak; its gain never under 1;
+    #    the limiter's ceiling the ALC's peak (6F), SSB's and AM's; the 6A
+    #    and 6F words from radio.c alone (comp_word, alc_word), to our
+    #    SHARC program alone (dsp_from_sd), at key-up and when they change
     ssb = re.search(r"case RX_USB:\s*case RX_LSB:(.*?)break;", dsp_tx, re.S)
     ssb = ssb.group(1) if ssb else ""
-    i_comp, i_lim, i_alc = ssb.find("txcomp_run("), ssb.find("lim_run("), ssb.find("txcomp_alc()")
-    ok(0 <= i_comp < ssb.find("lp_run(") and i_comp < i_lim < i_alc,
-       "dsp/tx.c SSB: COMP before the TBW's filter and the limiter, the ALC's trim after the limiter")
-    ok(re.search(r"if\s*\(from_mic\)\s*a\s*=\s*txcomp_run\(a\)", ssb) is not None,
+    i_comp, i_lim = ssb.find("compress("), ssb.find("lim_run(")
+    ok(0 <= i_comp < ssb.find("lp_run(") and i_comp < i_lim,
+       "dsp/tx.c SSB: COMP before the TBW's filter and the limiter")
+    ok(re.search(r"if\s*\(comp_on && from_mic\)\s*a\s*=\s*compress\(a\)", ssb) is not None,
        "dsp/tx.c SSB: COMP on the microphone's audio only")
+    ok(re.search(r"2\.0f \* peak \*", ssb) is not None, "dsp/tx.c SSB: scaled to the ALC's peak")
+    am = re.search(r"case RX_AM:(.*?)break;", dsp_tx, re.S)
+    am = am.group(1) if am else ""
+    ok(re.search(r"0\.5f \* peak \* lp_run\(&lp_a, a\);\s*zq = 0\.0f;\s*lim_run\(&zi, &zq\);", am) is not None,
+       "dsp/tx.c AM: the audio through the limiter (never past 100 %)")
+    cs = body(dsp_tx, "ceiling_set")
+    ok(re.search(r"lim_ceiling\(mode_now == RX_AM \? 0\.5f \* peak : peak\)", cs) is not None,
+       "dsp/tx.c ceiling_set(): the limiter's ceiling the peak (AM's audio half of it)")
+    ok("ceiling_set();" in body(dsp_tx, "tx_reset") and "ceiling_set();" in body(dsp_tx, "tx_peak"),
+       "dsp/tx.c: the ceiling set at each key-up and each 6F word")
     aud = body(dsp_tx, "audio")
     ok(re.search(r"from_mic\s*=\s*0\s*;", aud) is not None and aud.find("from_mic = 0") < aud.find("test == 1") and
        re.search(r"from_mic\s*=\s*!data_src\s*;", aud) is not None,
        "dsp/tx.c audio(): from_mic only for the microphone (not the test signals, not the ARM's sound)")
-    ok(len(re.findall(r"\btxcomp_(run|alc)\(", dsp_tx)) == 3, "dsp/tx.c: COMP and the trim in SSB alone")
-    txc = strip_comments((root / "dsp/txcomp.c").read_text())
-    ok(re.search(r"if\s*\(g < 1\.0f\)\s*g\s*=\s*1\.0f;", txc) is not None and
-       re.search(r"v > 0 && v <= 32768 \? \(float\)v / 32768\.0f : 1\.0f", txc) is not None,
-       "dsp/txcomp.c: COMP's gain never under 1 (not a gate), the trim never over 1")
-    ok(re.search(r"top == 0x6A\)\s*txcomp_word\(w\)", strip_comments((root / "dsp/main.c").read_text())) is not None,
-       "dsp/main.c: the 6A word to txcomp_word")
-    mw = body(radio, "mic_word")
-    ok(re.search(r"if\s*\(dsp_from_sd\)\s*\{[^}]*cmd\(0x6A000000", mw) is not None,
-       "radio.c mic_word(): the 6A word to our SHARC program only (dsp_from_sd)")
+    ok(len(re.findall(r"\bcompress\(", dsp_tx)) == 2, "dsp/tx.c: COMP in SSB alone")
+    ok(re.search(r"if\s*\(g < 1\.0f\)\s*g\s*=\s*1\.0f;", body(dsp_tx, "compress")) is not None,
+       "dsp/tx.c compress(): COMP's gain never under 1 (not a gate)")
+    dmain = strip_comments((root / "dsp/main.c").read_text())
+    ok(re.search(r"top == 0x6A\)\s*tx_comp\(w\)", dmain) is not None, "dsp/main.c: the 6A word to tx_comp")
+    ok(re.search(r"top == 0x6F\)\s*tx_peak\(w\)", dmain) is not None, "dsp/main.c: the 6F word to tx_peak")
+    ok("0x6A" not in body(radio, "mic_word"), "radio.c mic_word(): no 6A word (comp_word's)")
+    ok(re.search(r"cmd\(0x6A000000 \| \(uint32_t\)comp_sent\)", body(radio, "comp_word")) is not None,
+       "radio.c comp_word(): the 6A word")
+    ok(re.search(r"cmd\(0x6F000000 \| \(uint32_t\)alc_sent\)", body(radio, "alc_word")) is not None,
+       "radio.c alc_word(): the 6F word")
+    # the ALC's peak under Max TX Power: radio.c asks alc_peak() (the
+    # capped RF POWER, drivers/alc_peak.c), never alc_level() directly
+    ok(not re.search(r"\balc_level\(", radio), "radio.c: alc_level() direct, past the power cap (alc_peak only)")
+    ok(re.search(r"alc_sent\s*=\s*alc_peak\(radio\.band, radio_tx_power\)", body(radio, "alc_word")) is not None,
+       "radio.c alc_word(): the peak from alc_peak (the capped RF POWER)")
+    apk = strip_comments((root / "drivers/alc_peak.c").read_text())
+    ok(re.search(r"return alc_level\(band, tx_guard_power\(pct\)\);", body(apk, "alc_peak")) is not None,
+       "drivers/alc_peak.c alc_peak(): RF POWER through tx_guard_power (Max TX Power) first")
+    ton = body(radio, "tx_on")
+    ok(re.search(r"if\s*\(dsp_from_sd\)\s*\{\s*alc_word\(\);\s*comp_word\(\);\s*\}", ton) is not None,
+       "radio.c tx_on(): the 6F and 6A words to our SHARC program only, at key-up")
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
         if rel != "drivers/radio.c" and "sim" not in p.parts:
-            ok(not re.search(r"0x6A0[01]", s), "%s sends a 6A word (radio.c mic_word only)" % rel)
-        if rel not in ("drivers/radio.c", "app/radio_ui.c", "app/main.c") and "sim" not in p.parts:
-            ok(not re.search(r"\bradio_comp\s*=(?!=)", s), "%s sets COMP (MULTI and the start only)" % rel)
-        if rel != "drivers/tx_alc.c":
-            ok(not re.search(r"\btx_alc_step\(", s), "%s runs the software ALC (OFF until measured)" % rel)
-    alc_h = strip_comments((root / "drivers/tx_alc.h").read_text())
-    ok(re.search(r"#define TX_ALC_LOOP 0\b", alc_h) is not None, "drivers/tx_alc.h: TX_ALC_LOOP 0")
-    alc_c = strip_comments((root / "drivers/tx_alc.c").read_text())
-    ok(not re.search(tx_words, alc_c) and not re.search(r"\bcmd\(", alc_c),
-       "drivers/tx_alc.c touches no transmit path (a step only)")
+            ok(not re.search(r"0x6[AF]0[01]", s), "%s sends a 6A or 6F word (radio.c only)" % rel)
+        if rel not in ("drivers/radio.c", "app/radio_ui.c", "app/main.c", "remote/dsp_cmd.c") and "sim" not in p.parts:
+            ok(not re.search(r"\bradio_comp_(on|level)\s*=(?!=)", s),
+               "%s sets COMP (FUNCTION, MULTI, the start and the console only)" % rel)
     # -- RTTY's TX line (app/rtty_tx.c, docs/HF_TX_RTTY.md): Transmit OFF
     #    checked first, before anything is queued or asked; asked by
     #    radio_tx_ask(RTTY_TX_ASK_S, TXG_SRC_RTTY) alone, so the ceiling,

@@ -394,7 +394,9 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, fd_node), 400);
     CHECK_EQ((int)offsetof(struct settings, pad401), 401);
     CHECK_EQ((int)offsetof(struct settings, fd_last), 404);
-    CHECK_EQ((int)sizeof(struct settings), 408);
+    CHECK_EQ((int)offsetof(struct settings, comp_on), 408);
+    CHECK_EQ((int)offsetof(struct settings, pad409), 409);
+    CHECK_EQ((int)sizeof(struct settings), 412);
     {
         uint8_t old[280];
         struct settings s;
@@ -1330,6 +1332,49 @@ static void test_fd_last(void)
     CHECK_EQ(s.web_ptt | s.track_on | s.theme | s.tx_enable | s.tx_max_pct, 0);
 }
 
+/* FUNCTION > COMP (byte 408, upstream's COMP switch, past Field Day's):
+ * every older file, even one full of 0xFF, reads it 0: OFF; so does a
+ * reset; saved and read back; nothing round it moved */
+static void test_comp_on(void)
+{
+    static const int sizes[] = { 0, 116, 344, 399, 400, 404, 408 };
+    struct settings s;
+    uint8_t old[408];
+
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        memset(old, 0xFF, sizeof old);
+        put_file("SETTINGS.BIN", 1300 + i, old, sizes[i], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.comp_on, 0);
+        if (sizes[i] == 408) {
+            CHECK_EQ(s.web_ptt, 0xFF);      /* the file's own, read */
+            CHECK_EQ(s.fd_node, 0xFF);
+            CHECK_EQ(s.fd_last, 0xFFFFFFFFu);
+        }
+    }
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.comp_on, 0);
+    s.comp_on = 1;
+    s.comp = 7;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.comp_on, 1);
+    CHECK_EQ(s.comp, 7);
+    CHECK_EQ(s.web_ptt | s.pad409[0] | s.pad409[1] | s.pad409[2], 0);
+    CHECK_EQ(s.fd_node, 0);
+    CHECK_EQ(s.fd_last, 0u);
+    CHECK_EQ(s.tx_enable | s.tx_max_pct, 0);
+}
+
 int main(void)
 {
     make_card();
@@ -1364,5 +1409,7 @@ int main(void)
     make_card();
     test_web_ptt();
     test_fd_last();
+    make_card();
+    test_comp_on();
     return check_done("test_settings");
 }

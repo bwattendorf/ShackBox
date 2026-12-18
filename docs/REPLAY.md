@@ -95,7 +95,7 @@ Why this form:
   same sound line the vocoders use), the save (through RECORD's
   `rec_save`, in `rec.c`, so the folder and the names stay RECORD's one
   place: `REC_DIR` in `recfile.h`).
-- `src/dsp/replay.c`: the SHARC's side. The word `6F 00 00 0r` (r = 1
+- `src/dsp/replay.c`: the SHARC's side. The word `69 00 00 0r` (r = 1
   on): the ARM's sound from DCR_PLAY in place of the receive audio, after
   the feed to the ARM is taken, never while transmitting, not squelched
   (what was kept was squelched as it came). Off at every start of the
@@ -109,7 +109,7 @@ Why this form:
   the coder and a sine through the whole store (level within 0.5 dB, SNR
   over 20 dB); the filters against their designs and on sines; the ring's
   size, its order across the wrap, blocks gone or being written refused, a
-  playback-paced reader never overtaken; the SHARC's 6F word; with the
+  playback-paced reader never overtaken; the SHARC's 69 word; with the
   radio stood in for: OFF takes nothing, ON takes exactly the store, a heap
   refusal is a note (never the malloc-failed hook) and not retried every
   poll; playing tells the DSP, plays it all at its level in its own time,
@@ -122,13 +122,13 @@ Why this form:
   while recording, nothing left on the card when there is nothing to save,
   the card gone, switching off in the middle.
 - `tools/test_tx_paths.py`: replay.c names no transmit entry point and is
-  refused and ended while transmitting; only radio.c sends the 6F word,
+  refused and ended while transmitting; only radio.c sends the 69 word,
   and it sends nothing else; the SHARC's replay_out never plays while
   transmitting.
 - The simulator: `sim/scripts/replay.txt` (the FUNCTION row, the notes).
 
 **Not tested (needs the radio):** how it sounds (the level against the
 live audio, the coding noise on real signals), the timing on the radio
-(the 40 ms lead, gaps or clicks at the start and end), the SHARC's 6F word
+(the 40 ms lead, gaps or clicks at the start and end), the SHARC's 69 word
 and the DSP program built with it on real hardware, the heap's real room
 with other pages open, and the save's speed on real cards.

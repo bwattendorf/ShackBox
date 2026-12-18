@@ -354,7 +354,7 @@ void radio_init(void)
 /* the request kept as the bare write was; no transmitter here. Asked to
  * transmit, tx_guard answers as in radio.c tx_poll (its note goes on the
  * screen: "transmit is off" while SET > Function > Transmit is OFF) */
-volatile int radio_comp;                /* SSB's COMP (radio.h): MULTI sets it; no SHARC here */
+volatile int radio_comp_on, radio_comp_level = 5;   /* COMP (radio.h): FUNCTION and MULTI set them; no SHARC here */
 
 void radio_tx_ask(int seconds, int src)
 {
@@ -870,7 +870,7 @@ int play_ahead_ms(void)
     return (int32_t)(play_until - sim_ms) > 0 ? (int)(play_until - sim_ms) : 0;
 }
 
-int sim_replay_audio;                   /* the 6F word: the DSP plays the ARM's sound */
+int sim_replay_audio;                   /* the 69 word: the DSP plays the ARM's sound */
 
 void radio_replay_audio(int on)
 {

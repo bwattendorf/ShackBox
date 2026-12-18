@@ -280,6 +280,13 @@ struct settings {
     uint8_t fd_node;
     uint8_t pad401[3];
     uint32_t fd_last;
+    /* FUNCTION > COMP (SSB's speech compressor, upstream's; its level is
+     * MULTI's comp): exactly 1 ON; anything else OFF, the default. Byte 408,
+     * past Field Day's bytes 400..407 (the upstream-alc branch alone had it
+     * at 400). Every file before it is 408 bytes or shorter, so
+     * the byte is not there and reads 0: OFF; so does a reset */
+    uint8_t comp_on;
+    uint8_t pad409[3];                  /* to the struct's 4-byte end: saved as 0 */
 };
 
 /* the chip's watchdog asked for: byte 349 exactly 1, like Transmit (byte

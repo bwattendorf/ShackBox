@@ -22,7 +22,10 @@ seen in the emulator, [host] measured by `src/tests/test_ssb_tx.c`,
 ```
 
 `fa = (lo + hi) / 2`, lo and hi from the TBW. A full-scale audio tone gives
-`|z| = PEAK = 0.03` of full scale.
+`|z| = peak`: `PEAK = 0.03` of full scale until the ARM sends the ALC's
+peak for the band and RF POWER (the `6F` word, upstream's ALC, va3bpf/Open705
+bf75c78; `drivers/alc_peak.c`, under Max TX Power), which is then also the
+limiter's ceiling. docs/HF_TX_SSB.md has the ALC and COMP.
 
 ## The words
 
@@ -30,7 +33,8 @@ seen in the emulator, [host] measured by `src/tests/test_ssb_tx.c`,
 |---|---|---|
 | `22 aa aa tt` | ARM, with every mode change | `tt` = TBW for the next transmission (below) |
 | `7B 00 00 ss` | ARM (`bt_audio_words`) | transmit source: 0 microphone, 2 USB codec slot 0 (Bluetooth headset), 3 slot 1 (PC USB sound card [inferred]), **4 the ARM's sound on DCR_PLAY** (new); 1, 5-7 microphone |
-| `7E 10 LLLL` | by hand only | limiter ceiling = `LLLL / 32768` of full scale, at most `0.0625`; `7E100000` back to `LIM_CEIL` (0.03). For the bench two-tone test |
+| `6F 00 LLLL` | ARM at key-up and when RF POWER changes (`alc_word`); by hand for the bench | the ALC's peak = the limiter's ceiling, `LLLL / 32768`, at most `0.5`; `6F000000` back to `PEAK` (0.03). (Was `7E 10 LLLL` before upstream's ALC) |
+| `6A 00 0E LL` | ARM at key-up and when it changes (`comp_word`) | COMP on (E 1) at level LL 0..10 (upstream's) |
 | `7E 01/02/03 LLLL`, `7D` | by hand | test tone, two tones (700 + 1900 Hz), IF tone (unchanged) |
 | `75 00 00 01` | by hand | loopback: the transmitter into our own receiver, nothing to the FPGA (unchanged) |
 | `7C 01 0001` | by hand | stream the selected source to the ARM (`scope dv`); for source 4 the faded sample |
@@ -43,10 +47,10 @@ DCR_PLAY's sound word (unchanged, `drivers/play_tx.c`): bits 31..16 a
 
 ## Levels
 
-* **Ceiling** `LIM_CEIL = 0.03` of full scale (`txlim.h`). Provenance: the RF
-  output follows `|z|` linearly up to about 0.03; above it the radio's
-  analog ALC holds the power near RF POWER [HW, 2026-12-11, 145.5 and
-  438.5 MHz, RF POWER 10 % only]. **TODO(bench)**: set it from step B6.
+* **Ceiling**: the ALC's peak from the ARM (the `6F` word), `LIM_CEIL = 0.03`
+  of full scale (`txlim.h`) until one comes. Provenance: upstream's
+  measured gains per band (va3bpf, into a dummy load, 2026-12-18; see
+  docs/HF_TX_SSB.md).
 * **Microphone, sources 0/2/3**: as before: MIC GAIN (`58`), `76` for the
   headset, then `MIC_GAIN` 10 (a guess). Speech now drives the limiter
   instead of the radio's ALC.
@@ -157,9 +161,10 @@ then 6 m, 2 m and 70 cm:
   each TBW (expect WIDE's 100-200 Hz to be the worst). Passband: the -6 dB
   edges per TBW match the table above, flat to 0.5 dB.
 * **B6** Two tones (`7E02LLLL`): step the level from well below to above the
-  point where ALCL starts to rise, with `7E10LLLL` raising the ceiling as
-  needed. Note PEP, IM3 and IM5 at each step; find the `|z|` where IM3 is
-  about -30 dBc. **That sets `LIM_CEIL`**. Repeat at 10, 50 and 100 % RF
+  point where ALCL starts to rise, with `6F00LLLL` by hand raising the
+  ceiling as needed. Note PEP, IM3 and IM5 at each step; find the `|z|`
+  where IM3 is about -30 dBc, and compare it with the ALC's peak for that
+  band (`alc_level`). Repeat at 10, 50 and 100 % RF
   POWER and on HF (only 10 % UHF is measured). Compare stock's two-tone
   from the PC at the same power.
 * **B7** ALC: source 4 playing speech, then a VARA-like signal (noise or

@@ -1,23 +1,25 @@
-/* ssb_comp: SSB's speech compressor (COMP) and the ALC's trim
- * (src/dsp/txcomp.c) in the SHARC's SSB transmitter, on the PC: tx.c with
- * its Weaver stage and the peak limiter (txlim.c), fed with tones, its
- * complex baseband measured. The SHARC's other parts stay out, as in
- * test_ssb_tx.
+/* ssb_comp: SSB's speech compressor (COMP, upstream's: src/dsp/tx.c
+ * compress(), the 6A word 6A 00 0E LL) in the SHARC's SSB transmitter, on
+ * the PC: tx.c with its Weaver stage and the peak limiter (txlim.c), fed
+ * with tones, its complex baseband measured. The SHARC's other parts stay
+ * out, as in test_ssb_tx.
  *
- * What must hold: level 0 changes nothing; a quiet voice is brought up
- * by at most the level's gain, towards COMP_TARGET; the peak never goes
- * over the limiter's ceiling (COMP raises the average, not the peak), so
- * the power ceiling (the drive DAC, tx_guard) is all that sets the power;
- * nothing new outside the TX bandwidth; the ARM's sound and the bench's
- * test tones are not compressed; the ALC's trim only ever lowers. */
+ * What must hold (ShackBox's guarantees, kept from its own COMP): off
+ * changes nothing; a quiet voice is brought up by at most the level's gain
+ * (2 dB a level), towards full scale; the peak never goes over the
+ * limiter's ceiling, the ALC's peak (COMP raises the average, not the
+ * peak), so the power ceiling (the drive DAC, tx_guard) is all that sets
+ * the power; nothing new outside the TX bandwidth; the ARM's sound and the
+ * bench's test tones are not compressed (the microphone only); USB and
+ * LSB only: AM and FM as without it; its meter only while it works. */
 #include "host.h"
 #include <math.h>
 #include <stdio.h>
 #include "../dsp/filt.c"
+#include "../dsp/fmath.c"
 #include "../dsp/txlim.c"
 #include "../dsp/txsrc.c"
 #include "../dsp/cwkey.c"
-#include "../dsp/txcomp.c"
 #include "../dsp/tx.c"
 
 void link_tx_start(void) {}
@@ -65,25 +67,32 @@ static double db(double x)
     return 20.0 * log10(x + 1e-30);
 }
 
+/* the 6A word: COMP off (@level < 0), or on at @level */
+static void comp(int level)
+{
+    tx_comp(0x6A000000 | (level < 0 ? 0 : 0x100 | level));
+}
+
 /* the microphone's sample that comes out at |a| after tx.c's high-pass and
- * MIC_GAIN: a tone of @a at @f1 (and @a at @f2, if not 0); USB, COMP
- * @level; the transmit IF into zr, zj (the transmitter's conjugate undone);
- * the highest |z| returned */
-static double run(int level, double a, double f1, double f2)
+ * MIC_GAIN: a tone of @a at @f1 (and @a at @f2, if not 0); @mode, COMP
+ * @level (-1 off; -2 as last sent); the transmit IF into zr, zj (the transmitter's conjugate
+ * undone); the highest |z| returned */
+static double run_mode(int mode, int level, double a, double f1, double f2)
 {
     double peak = 0.0;
     int n;
     float i0, q0;
 
-    txcomp_word(0x6A000000 | level);
+    if (level >= -1)
+        comp(level);                    /* -2 and lower: the word as it was */
     for (n = 0; n < 2 * RAMP_N; n++)    /* the transmit bit off: the next on a fresh start */
-        tx_frame(0, RX_USB, 0.0f, &i0, &q0);
+        tx_frame(0, mode, 0.0f, &i0, &q0);
     for (n = 0; n < N_RUN; n++) {
         double t = n / 48000.0, m;
         float x = (float)(a / MIC_GAIN * (sin(2 * M_PI * f1 * t) + (f2 > 0.0 ? sin(2 * M_PI * f2 * t) : 0.0)));
         float i, q;
 
-        tx_frame(1, RX_USB, x, &i, &q);
+        tx_frame(1, mode, x, &i, &q);
         zr[n] = i;
         zj[n] = -q;
         m = sqrt((double)i * i + (double)q * q);
@@ -93,26 +102,35 @@ static double run(int level, double a, double f1, double f2)
     return peak;
 }
 
-/* level 0: as before COMP existed; the word's levels */
+static double run(int level, double a, double f1, double f2)
+{
+    return run_mode(RX_USB, level, a, f1, f2);
+}
+
+/* off (bit 8 clear, whatever the level): as before COMP existed; level 0
+ * on: no gain; a level over 10 taken as 10; the meter -1 while off */
 static void level_zero(void)
 {
-    double a;
+    double a, a10;
 
-    txcomp_word(0x6A000000);
-    CHECK_EQ(txcomp_level(), 0);
-    CHECK(txcomp_run(0.123f) == 0.123f);
-    CHECK(txcomp_run(-0.9f) == -0.9f);
-    txcomp_word(0x6A00000B);
-    CHECK_EQ(txcomp_level(), COMP_LEVELS);
-    txcomp_word(0x6A0000FF);
-    CHECK_EQ(txcomp_level(), COMP_LEVELS);
-    run(0, 0.1, 1000.0, 0.0);
+    run(-1, 0.1, 1000.0, 0.0);
     a = amp(1000.0);
     printf("COMP off: a 1 kHz tone at -20 dB comes out at %.2f dB on PEAK\n", db(a / PEAK));
     CHECK(fabs(db(a / PEAK) + 20.0) < 0.6);
+    CHECK_EQ(tx_comp_meter(), -1);
+    tx_comp(0x6A00000A);                /* level 10, but off */
+    run_mode(RX_USB, -2, 0.1, 1000.0, 0.0);
+    CHECK(fabs(db(amp(1000.0) / PEAK) + 20.0) < 0.6);
+    run(0, 0.1, 1000.0, 0.0);
+    CHECK(fabs(db(amp(1000.0) / PEAK) + 20.0) < 0.6);
+    run(10, 0.01, 1000.0, 0.0);
+    a10 = amp(1000.0);
+    run(0xFF, 0.01, 1000.0, 0.0);       /* 6A 00 01 FF: 10 */
+    a = amp(1000.0);
+    CHECK(fabs(db(a / a10)) < 0.05);
 }
 
-/* A quiet tone brought up: by the level's gain at most, to COMP_TARGET
+/* A quiet tone brought up: by the level's gain at most, to full scale
  * at most; a loud one left alone (the limiter's ceiling as before) */
 static void gain(void)
 {
@@ -122,14 +140,15 @@ static void gain(void)
 
     for (k = 0; k < 3; k++) {
         int l = levels[k];
-        double want = -20.0 + 1.5 * l;
+        double want = -20.0 + 2.0 * l;
 
-        if (want > db(COMP_TARGET))
-            want = db(COMP_TARGET);
+        if (want > 0.0)
+            want = 0.0;                 /* full scale at most */
         run(l, 0.1, 1000.0, 0.0);
         a = amp(1000.0);
         printf("COMP %2d: the -20 dB tone at %.2f dB (expected %.2f)\n", l, db(a / PEAK), want);
         CHECK(fabs(db(a / PEAK) - want) < 0.6);
+        CHECK(tx_comp_meter() >= 0 && tx_comp_meter() <= 200);   /* working: its meter */
     }
     peak = run(10, 1.0, 1000.0, 0.0);
     a = amp(1000.0);
@@ -148,7 +167,7 @@ static void never_over(void)
     int n, burst = 0;
     float i, q, x = 0.0f, f = 500.0f, lvl = 0.0f;
 
-    txcomp_word(0x6A00000A);
+    comp(10);
     tx_frame(0, RX_USB, 0.0f, &i, &q);
     for (n = 0; n < 10 * 48000; n++) {
         double m;
@@ -197,7 +216,7 @@ static void not_compressed(void)
 {
     double a;
 
-    txcomp_word(0x6A00000A);
+    comp(10);
     tx_test(0x7E010000 | (int)(0.1 * 32768));      /* a 1 kHz test tone at -20 dB */
     nco_set(&tone_a, 1000.0f);
     run(10, 0.0, 1000.0, 0.0);
@@ -213,27 +232,27 @@ static void not_compressed(void)
     tx_source(0);
 }
 
-/* The ALC's trim: 6A 01 SSSS scales z by SSSS / 32768, never above 1 */
-static void trim_word(void)
+/* USB and LSB only: AM and FM come out as without COMP, and its meter
+ * says nothing there; LSB is compressed as USB */
+static void ssb_only(void)
 {
-    double a0, a;
+    static const int modes[] = { RX_AM, RX_FM };
+    double off, on;
+    int k;
 
-    txcomp_word(0x6A010000);
-    CHECK(txcomp_alc() == 1.0f);
-    txcomp_word(0x6A01FFFF);
-    CHECK(txcomp_alc() == 1.0f);
-    txcomp_word(0x6A018000);
-    CHECK(txcomp_alc() == 1.0f);
-    run(0, 0.1, 1000.0, 0.0);
-    a0 = amp(1000.0);
-    txcomp_word(0x6A014000);
-    CHECK(txcomp_alc() == 0.5f);
-    run(0, 0.1, 1000.0, 0.0);
-    a = amp(1000.0);
-    printf("ALC trim 0.5: %.2f dB\n", db(a / a0));
-    CHECK(fabs(db(a / a0) + 6.02) < 0.05);
-    txcomp_word(0x6A010000);
-    CHECK_EQ(txcomp_level(), 0);        /* the trim word leaves COMP's level */
+    for (k = 0; k < 2; k++) {
+        run_mode(modes[k], -1, 0.05, 1000.0, 0.0);
+        off = amp(1000.0) + amp(0.0);
+        run_mode(modes[k], 10, 0.05, 1000.0, 0.0);
+        on = amp(1000.0) + amp(0.0);
+        printf("COMP 10 in %s: %.3f dB from off; meter %d\n", k ? "FM" : "AM", db(on / off), tx_comp_meter());
+        CHECK(fabs(db(on / off)) < 0.01);
+        CHECK_EQ(tx_comp_meter(), -1);
+    }
+    run_mode(RX_LSB, 10, 0.1, 1000.0, 0.0);
+    on = amp(-1000.0);
+    printf("COMP 10 in LSB: the -20 dB tone at %.2f dB\n", db(on / PEAK));
+    CHECK(fabs(db(on / PEAK)) < 0.6);
 }
 
 int main(void)
@@ -244,6 +263,7 @@ int main(void)
     never_over();
     bandwidth();
     not_compressed();
-    trim_word();
+    ssb_only();
+    comp(-1);
     return check_done("test_ssb_comp");
 }

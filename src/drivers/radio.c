@@ -34,6 +34,7 @@
 #include "call_rx.h"
 #include "codec_info.h"
 #include "tx_guard.h"
+#include "alc_peak.h"
 #include "cw_key.h"
 #include "ssb_rx.h"
 
@@ -266,7 +267,7 @@ int radio_tx_audio_feed(const int16_t *s, int n)
 
 void radio_replay_audio(int on)
 {
-    cmd(0x6F000000u | (on ? 1u : 0u));
+    cmd(0x69000000u | (on ? 1u : 0u));
 }
 
 static void bt_audio_words(void)
@@ -1322,7 +1323,9 @@ static void file_word(uint32_t w)
     unsigned type = w >> 28;
 
     radio_words[radio_words_n++ % RADIO_WORDS] = w;
-    if (type == 1 || type == 9) {
+    if (type == 1 && (w >> 26 & 3) == 1 && dsp_from_sd) {
+        radio_tx.comp_db10 = (int)(w >> 16 & 0x3FF);  /* ours: COMP's meter (dsp/status.c) */
+    } else if (type == 1 || type == 9) {
         radio.smeter = (int)(w >> 16 & 0x3FF);
         radio.ovf = type == 9;
     }
@@ -1735,25 +1738,35 @@ int radio_tx_drive = -1;
 int radio_tx_power = 10;
 int radio_tx_level = 0x64;
 volatile int radio_mic_gain = 50;
-volatile int radio_comp;
-static int comp_sent = -1;
+volatile int radio_comp_on, radio_comp_level = 5;
+static int comp_sent = -1;              /* the 6A word last sent (comp_word); -1 none */
+
+/* Our DSP's 6A word: COMP on (bit 8) and its level (dsp/tx.c) */
+static void comp_word(void)
+{
+    int level = radio_comp_level < 0 ? 0 : radio_comp_level > 10 ? 10 : radio_comp_level;
+
+    comp_sent = (radio_comp_on ? 0x100 : 0) | level;
+    cmd(0x6A000000 | (uint32_t)comp_sent);
+}
+
+static int comp_now(void)
+{
+    int level = radio_comp_level < 0 ? 0 : radio_comp_level > 10 ? 10 : radio_comp_level;
+
+    return (radio_comp_on ? 0x100 : 0) | level;
+}
 
 /* The 58 word: MIC GAIN in byte 0, 0..100 % as 0..255 (stock's rounding:
  * 30 % 4D, 50 % 80), radio_tx_level in byte 2. Stock sends it in FM, and
  * 58000000 after; ours (dsp_from_sd) takes its MIC GAIN in every mode, and
- * while receiving too. Ours takes SSB's COMP with it: the 6A word,
- * 6A 00 00 LL, LL radio_comp 0 (off) ..10 (dsp/txcomp.h). */
+ * while receiving too. */
 static void mic_word(void)
 {
     int pct = radio_mic_gain < 0 ? 0 : radio_mic_gain > 100 ? 100 : radio_mic_gain;
-    int comp = radio_comp < 0 ? 0 : radio_comp > 10 ? 10 : radio_comp;
 
     mic_sent = pct;
     cmd(0x58000000 | (uint32_t)radio_tx_level << 16 | (uint32_t)((pct * 255 + 50) / 100));
-    if (dsp_from_sd) {
-        comp_sent = comp;
-        cmd(0x6A000000 | (uint32_t)comp);
-    }
 }
 /* The PA's bias while transmitting [SM p76: PA-A unit, BIAS IC916]: DAC 2
  * channel 0 FIDV (the final, Q945) and channel 1 DIDV (the driver, Q931),
@@ -1868,6 +1881,14 @@ static uint8_t tx_drive_of(int band, int pct)
     int g = bias_group(band);
 
     return tx_guard_drive_target(g < 0 ? 0 : cal_power[g], pct, radio_tx_drive);
+}
+
+static int alc_sent = -1;               /* the 6F word's last level; -1 none */
+
+static void alc_word(void)
+{
+    alc_sent = alc_peak(radio.band, radio_tx_power);
+    cmd(0x6F000000 | (uint32_t)alc_sent);
 }
 
 /* Po in mW from a FORL reading on @band: the Po table's points, straight
@@ -2106,6 +2127,10 @@ static void tx_on(void)
     }
     if (fm || dsp_from_sd)
         mic_word();
+    if (dsp_from_sd) {
+        alc_word();                     /* SSB's and AM's peak (the ALC) */
+        comp_word();                    /* and COMP */
+    }
     {   /* the drive from the MIN point up, a step a poll (tx_poll) */
         int g = bias_group(band);
         uint8_t to = tx_drive_of(band, radio_tx_power), min = g < 0 ? 0 : cal_power[g][0];
@@ -2498,6 +2523,7 @@ static int tx_poll(void)
             for (int i = 0; i < 3; i++)
                 radio_tx.max[i] = 0;
             radio_tx.alcl_max = 0, radio_tx.alcl_min = 0x3FFF;
+            radio_tx.comp_db10 = -1;
             for (int i = 0; i < 3; i++)
                 radio_tx.idle[i] = (int)adc_read(i == 2 ? 1 : 2 + i);
             for (int i = 0; i < 8; i++)
@@ -2633,9 +2659,12 @@ static int tx_poll(void)
             radio_tx.drive = d;
         }
     }
-    if ((radio_mic_gain != mic_sent || (dsp_from_sd && radio_comp != comp_sent)) &&
-        (radio.mode == RADIO_FM || dsp_from_sd))
-        mic_word();                     /* MIC GAIN or COMP turned while transmitting */
+    if (radio_mic_gain != mic_sent && (radio.mode == RADIO_FM || dsp_from_sd))
+        mic_word();                     /* MIC GAIN turned while transmitting */
+    if (dsp_from_sd && alc_peak(radio.band, radio_tx_power) != alc_sent)
+        alc_word();                     /* RF POWER (or Max TX Power) turned meanwhile */
+    if (dsp_from_sd && comp_now() != comp_sent)
+        comp_word();                    /* COMP switched or turned meanwhile */
     if (radio_status_on)
         status_words();                 /* what the DSP says meanwhile (radio_words) */
     if (radio_tx_end && !radio_tx_hold)
@@ -2708,8 +2737,8 @@ void radio_poll(void)
         radio_volume(v);
     if ((v = radio_want_bt_volume) >= 0 && v != radio.bt_volume)
         radio_bt_volume(v);
-    if (dsp_from_sd && (radio_mic_gain != mic_sent || radio_comp != comp_sent))
-        mic_word();                     /* ours: MIC GAIN, COMP while receiving too (loopback) */
+    if (dsp_from_sd && radio_mic_gain != mic_sent)
+        mic_word();                     /* ours: MIC GAIN while receiving too (loopback) */
     bt_audio_words();
     if (rf >= 0 && rf != radio.rf_gain)
         radio_rf_gain(rf);

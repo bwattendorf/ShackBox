@@ -11,6 +11,7 @@
 #include "lib.h"
 #include "../drivers/tx_guard.c"
 #include "../app/tx_enable.c"
+#include "../drivers/alc_peak.c"
 
 #define MHZ(x) ((uint32_t)((x) * 1000000.0 + 0.5))
 
@@ -339,6 +340,48 @@ static void menu_rows(void)
     CHECK_EQ(tx_guard_keyed_now(), 0);
 }
 
+/* The ALC's peak (upstream's alc_level, the SHARC's 6F word) under Max
+ * TX Power: alc_peak() takes RF POWER through the ceiling. At the 1 %
+ * default no band and no RF POWER gets a peak above 1 %'s on that band,
+ * and RF POWER raised above the ceiling gives the ceiling's peak, never
+ * more; at every ceiling the peak only rises with it (and the measured
+ * gain table: the peak's RF, p31 (L / 1024)^2 mW, is at most ALC_INTO^2
+ * over the ceiling's power, 100 mW a percent). */
+static void alc_peak_capped(void)
+{
+    fresh(1);                           /* Max TX Power 1 %, the default */
+    CHECK_EQ(tx_guard_ceiling(), 1);
+    for (int band = -2; band <= 30; band++) {
+        int one = alc_level(band, 1);
+
+        for (int pct = -10; pct <= 300; pct++)
+            if (alc_peak(band, pct) > one)
+                CHECK(!"the ALC's peak above 1 %'s");
+        CHECK_EQ(alc_peak(band, 100), one);     /* RF POWER 100 %, clamped to 1 % */
+        CHECK_EQ(alc_peak(band, 1), one);
+        if (band >= 0 && band < 29) {
+            double mw = tx_p31[band] * (one / 1024.0) * (one / 1024.0);
+
+            if (mw > 100.0 * 1.44 * 1.0001 && one > 256)  /* (ALC_INTO 1.2)^2 over 1 %'s 100 mW */
+                CHECK(!"the 1 % peak's RF above 1 %'s, by the measured table");
+        }
+    }
+    CHECK(alc_level(10, 100) > alc_peak(10, 100));      /* the cap did something */
+    for (int m = 1; m <= 100; m++) {
+        tx_guard_set_max_power(m);
+        for (int band = 0; band < 29; band++) {
+            int cap = alc_level(band, tx_guard_ceiling());
+
+            for (int pct = -10; pct <= 300; pct += 7)
+                if (alc_peak(band, pct) > cap)
+                    CHECK(!"the ALC's peak above the ceiling's");
+            if (alc_peak(band, 300) != cap)
+                CHECK(!"RF POWER above the ceiling not clamped to it");
+        }
+    }
+    fresh(1);
+}
+
 int main(void)
 {
     power_on();
@@ -348,6 +391,7 @@ int main(void)
     switch_values();
     ceiling_values();
     power_never_above();
+    alc_peak_capped();
     load_bytes();
     menu_rows();
     return check_done("test_tx_enable");
