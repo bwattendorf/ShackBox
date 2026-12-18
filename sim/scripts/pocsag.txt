@@ -11,14 +11,14 @@ utc 2026-12-17 15:04:00
 radio 439987500 FM
 wait 1500
 
-# MENU, page 2, DIGITAL, its last row (POCSAG, the 19th: four MAIN clicks a row)
+# MENU, page 2, DIGITAL, POCSAG (row 20 counting from 0: four MAIN clicks a row)
 ui key MENU
 wait 300
 ui touch 287 247
 wait 300
 ui touch 331 180
 wait 300
-ui dial MAIN 72
+ui dial MAIN 80
 wait 300
 shot pocsag_0_digital.png
 ui key MULTI_push
