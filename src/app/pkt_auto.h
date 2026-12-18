@@ -34,6 +34,7 @@
 #define PKT_AUTO_H
 
 #include <stdint.h>
+#include "pkt_cfg.h"
 
 #define PKT_AUTO_PER_HOUR 4             /* connections answered an hour */
 #define PKT_AUTO_REST_S   60            /* after one, before the next is answered */
@@ -43,6 +44,10 @@
 #define PKT_PACLEN        128           /* bytes of text in a frame */
 #define PKT_WINDOW        2             /* frames sent before an acknowledgement */
 #define PKT_ID_S          600           /* the longest between IDs (97.119(a)) */
+
+/* The defaults above; the operator may set each inside its range
+ * (pkt_cfg.h: BBS\BBS.CFG, the SET view, "bbs set"). The struct's cfg
+ * holds what is in force. */
 
 /* why not; PKT_AUTO_BAND + a TXG_AUTO_* for the segments */
 enum {
@@ -60,14 +65,18 @@ enum {
 struct pkt_auto {
     uint8_t on;
     uint8_t n_conn;
-    uint32_t conn_at[PKT_AUTO_PER_HOUR];    /* uptime s of the hour's answered connections */
+    struct pkt_cfg cfg;                 /* the limits in force (pkt_cfg_defaults at init) */
+    uint32_t conn_at[PKT_CFG_CONNS_MAX];    /* uptime s of the hour's answered connections */
     uint32_t rest_until;                /* uptime s; 0 none */
     uint32_t start_s, heard_s;          /* the connection: began, its last frame heard */
     uint32_t air_min[60];               /* keyed ms in each minute of the last hour */
     uint32_t air_stamp[60];             /* the minute (uptime s / 60) + 1 each holds; 0 none */
 };
 
-void pkt_auto_init(struct pkt_auto *a);     /* every start: AUTO OFF */
+void pkt_auto_init(struct pkt_auto *a);     /* every start: AUTO OFF, the default limits */
+/* the limits from now on (the counts stay): 0, or -1 a value out of its
+ * range, nothing changed */
+int pkt_auto_config(struct pkt_auto *a, const struct pkt_cfg *c);
 void pkt_auto_set(struct pkt_auto *a, int on);
 int pkt_auto_on(const struct pkt_auto *a);
 /* A connect heard at @now_s (uptime s), the dial @hz in @mode,

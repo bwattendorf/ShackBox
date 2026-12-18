@@ -78,6 +78,8 @@ struct pkt_snap {
     char call[10];                      /* the link's call now ("" before the first poll) */
     char peer[10];
     uint8_t conns;                      /* answered this hour */
+    uint8_t conns_max;                  /* the limits in force (pkt_cfg.h) */
+    uint16_t air_max_s;
     uint32_t air_ms;                    /* AUTO's keyed time this hour */
     uint32_t sent;                      /* transmissions made */
     int n_term;
@@ -94,6 +96,17 @@ int pkt_link_connect(const char *peer);
 int pkt_link_send(const char *line);    /* a line to the far end: 0, or -1 (none, one waiting) */
 void pkt_link_bye(void);                /* the operator's connection ended */
 void pkt_link_snap(struct pkt_snap *out);
+/* AUTO's limits (pkt_cfg.h), any task but the aprs task's: item @i to @v,
+ * 0, or -1 refused (out of its range, nothing changed); in force at the
+ * next poll (frame and window when the link is next down), and kept on
+ * the card at the card task's next turn */
+int pkt_link_cfg_set(int i, long v);
+void pkt_link_cfg_get(struct pkt_cfg *out);     /* in force or about to be */
+/* the card task: the file read at start (pkt_cfg_decode's, the defaults
+ * if bad), taken unless a change made since waits to be written; and a
+ * change to write: 1 and @out (then it is not dirty), 0 none */
+void pkt_link_cfg_loaded(const struct pkt_cfg *c);
+int pkt_link_cfg_dirty(struct pkt_cfg *out);
 uint32_t pkt_link_seq(void);
 
 /* -- the aprs task */

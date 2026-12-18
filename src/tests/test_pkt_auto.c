@@ -9,6 +9,7 @@
 #include "host.h"
 #include "lib.h"
 #include "../drivers/tx_guard.c"
+#include "../app/pkt_cfg.c"
 #include "../app/pkt_auto.c"
 
 #define MHZ(x) ((uint32_t)((x) * 1000000.0 + 0.5))
@@ -143,6 +144,74 @@ static void limits(void)
     CHECK(PKT_ID_S <= 600);                         /* 97.119(a): every 10 minutes */
 }
 
+/* the limits the operator set (pkt_cfg.h) are the ones held, each way;
+ * a set out of range changes nothing; the band and Transmit still first */
+static void configured(void)
+{
+    struct pkt_auto a;
+    struct pkt_cfg c;
+    uint32_t t = 5000;
+
+    tx_guard_init();
+    pkt_auto_init(&a);
+    CHECK_EQ(a.cfg.v[PKT_CFG_CONNS], PKT_AUTO_PER_HOUR);       /* the defaults at every start */
+    pkt_cfg_defaults(&c);
+    pkt_cfg_set(&c, PKT_CFG_CONNS, 1);
+    pkt_cfg_set(&c, PKT_CFG_CONN_MIN, 2);
+    pkt_cfg_set(&c, PKT_CFG_IDLE_MIN, 1);
+    pkt_cfg_set(&c, PKT_CFG_AIR_S, 10);
+    pkt_cfg_set(&c, PKT_CFG_REST_S, 600);
+    CHECK_EQ(pkt_auto_config(&a, &c), 0);
+    pkt_auto_set(&a, 1);
+    /* one connection an hour */
+    CHECK_EQ(pkt_auto_may_answer(&a, t, PKT, RADIO_FM, 1), PKT_AUTO_YES);
+    pkt_auto_connected(&a, t);
+    CHECK_EQ(pkt_auto_check(&a, t + 59, PKT, RADIO_FM, 1), PKT_AUTO_YES);
+    CHECK_EQ(pkt_auto_check(&a, t + 60, PKT, RADIO_FM, 1), PKT_AUTO_IDLE);   /* 1 minute idle */
+    pkt_auto_heard(&a, t + 100);
+    CHECK_EQ(pkt_auto_check(&a, t + 119, PKT, RADIO_FM, 1), PKT_AUTO_YES);
+    CHECK_EQ(pkt_auto_check(&a, t + 120, PKT, RADIO_FM, 1), PKT_AUTO_TOO_LONG);  /* 2 minutes */
+    pkt_auto_ended(&a, t + 120);
+    CHECK_EQ(pkt_auto_may_answer(&a, t + 120 + 599, PKT, RADIO_FM, 1), PKT_AUTO_REST);   /* 600 s */
+    CHECK_EQ(pkt_auto_may_answer(&a, t + 720, PKT, RADIO_FM, 1), PKT_AUTO_HOUR_CONNS);  /* 1 an hour */
+    CHECK_EQ(pkt_auto_may_answer(&a, t + 3600, PKT, RADIO_FM, 1), PKT_AUTO_YES);
+    /* 10 s keyed an hour */
+    pkt_auto_air(&a, t + 3600, 9999);
+    CHECK_EQ(pkt_auto_may_key(&a, t + 3600), 1);
+    pkt_auto_air(&a, t + 3600, 1);
+    CHECK_EQ(pkt_auto_may_key(&a, t + 3600), 0);
+    CHECK_EQ(pkt_auto_may_answer(&a, t + 3600, PKT, RADIO_FM, 1), PKT_AUTO_HOUR_AIR);
+    /* looser: 10 an hour, 300 s keyed, still inside the band and Transmit */
+    pkt_auto_init(&a);
+    pkt_cfg_defaults(&c);
+    pkt_cfg_set(&c, PKT_CFG_CONNS, 10);
+    pkt_cfg_set(&c, PKT_CFG_REST_S, 10);
+    pkt_cfg_set(&c, PKT_CFG_AIR_S, 300);
+    CHECK_EQ(pkt_auto_config(&a, &c), 0);
+    pkt_auto_set(&a, 1);
+    t = 20000;
+    for (int k = 0; k < 10; k++, t += 20) {
+        CHECK_EQ(pkt_auto_may_answer(&a, t, PKT, RADIO_FM, 1), PKT_AUTO_YES);
+        pkt_auto_connected(&a, t);
+        pkt_auto_ended(&a, t + 5);
+    }
+    CHECK_EQ(pkt_auto_may_answer(&a, t, PKT, RADIO_FM, 1), PKT_AUTO_HOUR_CONNS);
+    pkt_auto_air(&a, t, 299000);
+    CHECK_EQ(pkt_auto_may_key(&a, t), 1);
+    CHECK_EQ(pkt_auto_may_answer(&a, t + 3600, MHZ(28.150), RADIO_FM, 1), PKT_AUTO_BAND + TXG_AUTO_BELOW_6M);
+    CHECK_EQ(pkt_auto_may_answer(&a, t + 3600, MHZ(144.390), RADIO_FM, 1), PKT_AUTO_BAND + TXG_AUTO_KEEPOUT);
+    CHECK_EQ(pkt_auto_may_answer(&a, t + 3600, PKT, RADIO_FM, 0), PKT_AUTO_TX_OFF);
+    /* out of range: refused, the limits as they were */
+    c.v[PKT_CFG_WINDOW] = 8;
+    CHECK_EQ(pkt_auto_config(&a, &c), -1);
+    CHECK_EQ(a.cfg.v[PKT_CFG_WINDOW], PKT_WINDOW);
+    CHECK_EQ(a.cfg.v[PKT_CFG_CONNS], 10);
+    CHECK_EQ(pkt_auto_config(&a, 0), -1);
+    /* AUTO OFF at every start whatever the limits */
+    pkt_auto_init(&a);
+    CHECK_EQ(pkt_auto_on(&a), 0);
+}
+
 int main(void)
 {
     start_off();
@@ -151,5 +220,6 @@ int main(void)
     connection();
     air();
     limits();
+    configured();
     return check_done("test_pkt_auto");
 }

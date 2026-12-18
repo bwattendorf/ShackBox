@@ -6,6 +6,15 @@
 void pkt_auto_init(struct pkt_auto *a)
 {
     memset(a, 0, sizeof *a);            /* AUTO OFF, nothing counted */
+    pkt_cfg_defaults(&a->cfg);
+}
+
+int pkt_auto_config(struct pkt_auto *a, const struct pkt_cfg *c)
+{
+    if (!c || !pkt_cfg_valid(c))
+        return -1;
+    a->cfg = *c;
+    return 0;
 }
 
 void pkt_auto_set(struct pkt_auto *a, int on)
@@ -22,7 +31,7 @@ static int hour_conns(const struct pkt_auto *a, uint32_t now_s)
 {
     int n = 0;
 
-    for (int i = 0; i < a->n_conn && i < PKT_AUTO_PER_HOUR; i++)
+    for (int i = 0; i < a->n_conn && i < PKT_CFG_CONNS_MAX; i++)
         n += now_s - a->conn_at[i] < 3600u;
     return n;
 }
@@ -51,7 +60,7 @@ void pkt_auto_air(struct pkt_auto *a, uint32_t now_s, uint32_t ms)
 
 int pkt_auto_may_key(const struct pkt_auto *a, uint32_t now_s)
 {
-    return pkt_auto_air_ms(a, now_s) < PKT_AUTO_AIR_S * 1000u;
+    return pkt_auto_air_ms(a, now_s) < a->cfg.v[PKT_CFG_AIR_S] * 1000u;
 }
 
 /* what holds both before and during a connection */
@@ -79,7 +88,7 @@ int pkt_auto_may_answer(struct pkt_auto *a, uint32_t now_s, uint32_t hz, int mod
         return why;
     if (a->rest_until && (int32_t)(now_s - a->rest_until) < 0)
         return PKT_AUTO_REST;
-    if (hour_conns(a, now_s) >= PKT_AUTO_PER_HOUR)
+    if (hour_conns(a, now_s) >= a->cfg.v[PKT_CFG_CONNS])
         return PKT_AUTO_HOUR_CONNS;
     return PKT_AUTO_YES;
 }
@@ -88,10 +97,10 @@ void pkt_auto_connected(struct pkt_auto *a, uint32_t now_s)
 {
     int oldest = 0;
 
-    if (a->n_conn < PKT_AUTO_PER_HOUR) {
+    if (a->n_conn < PKT_CFG_CONNS_MAX) {
         oldest = a->n_conn++;
     } else {
-        for (int i = 1; i < PKT_AUTO_PER_HOUR; i++)
+        for (int i = 1; i < PKT_CFG_CONNS_MAX; i++)
             if (now_s - a->conn_at[i] > now_s - a->conn_at[oldest])
                 oldest = i;
     }
@@ -110,16 +119,16 @@ int pkt_auto_check(struct pkt_auto *a, uint32_t now_s, uint32_t hz, int mode, in
 
     if (why != PKT_AUTO_YES)
         return why;
-    if (now_s - a->start_s >= PKT_AUTO_CONN_S)
+    if (now_s - a->start_s >= a->cfg.v[PKT_CFG_CONN_MIN] * 60u)
         return PKT_AUTO_TOO_LONG;
-    if (now_s - a->heard_s >= PKT_AUTO_IDLE_S)
+    if (now_s - a->heard_s >= a->cfg.v[PKT_CFG_IDLE_MIN] * 60u)
         return PKT_AUTO_IDLE;
     return PKT_AUTO_YES;
 }
 
 void pkt_auto_ended(struct pkt_auto *a, uint32_t now_s)
 {
-    a->rest_until = now_s + PKT_AUTO_REST_S;
+    a->rest_until = now_s + a->cfg.v[PKT_CFG_REST_S];
     if (!a->rest_until)
         a->rest_until = 1;              /* 0 is none */
 }

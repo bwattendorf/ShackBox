@@ -560,7 +560,7 @@ static void draw_status(void)
         static const uint16_t st[] = { STR_BBS_LINK_DOWN, STR_BBS_LINK_CONNECTING, STR_BBS_LINK_UP, STR_BBS_LINK_CLOSING };
 
         format(t, sizeof t, tr(STR_BBS_LINK_STATUS), p->call[0] ? p->call : "-", tr_id(st[p->state & 3]), p->peer,
-               (unsigned long)p->sent, (unsigned long)(p->air_ms / 1000), PKT_AUTO_AIR_S, p->conns, PKT_AUTO_PER_HOUR);
+               (unsigned long)p->sent, (unsigned long)(p->air_ms / 1000), p->air_max_s, p->conns, p->conns_max);
     } else if (view == V_MAIL || view == V_READ)
         format(t, sizeof t, tr(STR_BBS_MESSAGES), s->n_msgs, card);
     else

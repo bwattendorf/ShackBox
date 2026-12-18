@@ -107,6 +107,7 @@ int sbx_ax25_has_tx(void) { return 0; }
 #endif
 #include "../app/gen_tx.c"
 #include "../app/pkt_csma.c"
+#include "../app/pkt_cfg.c"
 #include "../app/pkt_auto.c"
 #include "../app/bbs_cmd.c"
 #include "../app/pkt_link.c"
@@ -744,6 +745,58 @@ static void by_hand(void)
 }
 #endif
 
+/* the limits set by the gui or the console: refused out of range; in
+ * force at the next poll (shown); kept for the card (dirty once); the
+ * card's file taken at start unless a change waits */
+static void settings(void)
+{
+    struct pkt_cfg c, d;
+    struct pkt_snap s;
+
+    reset_world();
+    pkt_link_poll();
+    pkt_link_snap(&s);
+    CHECK_EQ(s.conns_max, PKT_AUTO_PER_HOUR);
+    CHECK_EQ(s.air_max_s, PKT_AUTO_AIR_S);
+    CHECK_EQ(pkt_link_cfg_dirty(&d), 0);
+    CHECK_EQ(pkt_link_cfg_set(PKT_CFG_CONNS, 11), -1);
+    CHECK_EQ(pkt_link_cfg_set(PKT_CFG_AIR_S, 9), -1);
+    CHECK_EQ(pkt_link_cfg_set(PKT_CFG_WINDOW, 0), -1);
+    CHECK_EQ(pkt_link_cfg_dirty(&d), 0);                /* nothing changed: nothing to write */
+    CHECK_EQ(pkt_link_cfg_set(PKT_CFG_CONNS, 2), 0);
+    CHECK_EQ(pkt_link_cfg_set(PKT_CFG_AIR_S, 120), 0);
+    pkt_link_poll();
+    pkt_link_snap(&s);
+    CHECK_EQ(s.conns_max, 2);
+    CHECK_EQ(s.air_max_s, 120);
+    CHECK_EQ(P.au.cfg.v[PKT_CFG_CONNS], 2);
+    /* the card's file read after that change: the change wins */
+    pkt_cfg_defaults(&c);
+    pkt_link_cfg_loaded(&c);
+    pkt_link_poll();
+    CHECK_EQ(P.au.cfg.v[PKT_CFG_CONNS], 2);
+    CHECK_EQ(pkt_link_cfg_dirty(&d), 1);
+    CHECK_EQ(d.v[PKT_CFG_CONNS], 2);
+    CHECK_EQ(d.v[PKT_CFG_AIR_S], 120);
+    CHECK_EQ(pkt_link_cfg_dirty(&d), 0);                /* written once */
+    /* a file read with nothing waiting: in force */
+    pkt_cfg_set(&c, PKT_CFG_CONNS, 7);
+    pkt_link_cfg_loaded(&c);
+    pkt_link_poll();
+    CHECK_EQ(P.au.cfg.v[PKT_CFG_CONNS], 7);
+    pkt_link_cfg_get(&d);
+    CHECK_EQ(d.v[PKT_CFG_CONNS], 7);
+    CHECK_EQ(pkt_link_cfg_dirty(&d), 0);
+    c.v[PKT_CFG_PACLEN] = 999;                          /* a bad one: ignored */
+    pkt_link_cfg_loaded(&c);
+    pkt_link_poll();
+    CHECK_EQ(P.au.cfg.v[PKT_CFG_PACLEN], PKT_PACLEN);
+    /* back to the defaults for what follows */
+    pkt_cfg_defaults(&c);
+    pkt_link_cfg_loaded(&c);
+    pkt_link_poll();
+}
+
 int main(void)
 {
 #ifdef PKT_FAKE_LIB
@@ -760,5 +813,6 @@ int main(void)
     per_hour();
     by_hand();
 #endif
+    settings();
     return check_done("test_pkt_link");
 }

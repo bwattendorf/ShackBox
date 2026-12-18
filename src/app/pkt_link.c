@@ -32,6 +32,7 @@ static struct {
     int16_t why;
     uint32_t last_ms, frame_ms, key_ms, hold_until, close_at, call_at;
     uint32_t sent;
+    uint8_t params_due;                 /* frame and window for the link, when it is down */
     char bbs_call[BBS_CALL];            /* My Call with the BBS's SSID; "" none */
     char owner[BBS_CALL];
     char link_call[BBS_CALL];           /* what the link has */
@@ -51,6 +52,11 @@ static volatile uint8_t req_connect, req_line, req_bye;
 static char req_peer[BBS_CALL];
 static char req_text[PKT_LINE + 1];
 static volatile uint8_t heard_peer;     /* pkt_link_frame: a frame from the peer */
+/* AUTO's limits: set by the gui or the console, read by the aprs task
+ * (req_cfg) and the card task (cfg_dirty), under taskENTER_CRITICAL */
+static struct pkt_cfg cfg_want;
+static uint8_t cfg_init, cfg_dirty;
+static volatile uint8_t req_cfg;
 
 /* the copy the gui reads (taskENTER_CRITICAL round the copies) */
 static struct pkt_snap shown;
@@ -289,7 +295,7 @@ void pkt_link_poll(void)
         pkt_auto_init(&P.au);           /* AUTO OFF at every start */
         pkt_csma_init(&P.csma, PKT_PERSIST, PKT_SLOT_MS, now ^ 0x5EED);
         sbx_ax25_set_extended(0);
-        sbx_ax25_set_params(PKT_WINDOW, PKT_PACLEN, PKT_N2, PKT_T1_MS, PKT_T3_MS);
+        P.params_due = 1;
         sbx_ax25_listen(0);
         set_call(PKT_DEAF_CALL);
     }
@@ -299,6 +305,20 @@ void pkt_link_poll(void)
     calls(now);
 
     /* the gui's requests */
+    if (req_cfg) {                      /* AUTO's limits from now on */
+        struct pkt_cfg c;
+
+        taskENTER_CRITICAL();
+        c = cfg_want;
+        req_cfg = 0;
+        taskEXIT_CRITICAL();
+        if (!pkt_auto_config(&P.au, &c))
+            P.params_due = 1;
+    }
+    if (P.params_due && sbx_ax25_state() == 0) {
+        sbx_ax25_set_params(P.au.cfg.v[PKT_CFG_WINDOW], P.au.cfg.v[PKT_CFG_PACLEN], PKT_N2, PKT_T1_MS, PKT_T3_MS);
+        P.params_due = 0;
+    }
     if (req_auto >= 0) {
         pkt_auto_set(&P.au, req_auto && P.bbs_call[0]);
         LOGI("AUTO %s", pkt_auto_on(&P.au) ? "ON" : "OFF");
@@ -458,9 +478,11 @@ void pkt_link_poll(void)
     {
         int n = 0;
 
-        for (int i = 0; i < P.au.n_conn && i < PKT_AUTO_PER_HOUR; i++)
+        for (int i = 0; i < P.au.n_conn && i < PKT_CFG_CONNS_MAX; i++)
             n += now_s - P.au.conn_at[i] < 3600u;
         shown.conns = (uint8_t)n;
+        shown.conns_max = (uint8_t)P.au.cfg.v[PKT_CFG_CONNS];
+        shown.air_max_s = P.au.cfg.v[PKT_CFG_AIR_S];
     }
     shown.seq++;
     shown_seq = shown.seq;
@@ -468,6 +490,67 @@ void pkt_link_poll(void)
 }
 
 /* ------------------------------------------------------------ the gui task */
+
+static void cfg_first(void)            /* under the critical section */
+{
+    if (!cfg_init) {
+        pkt_cfg_defaults(&cfg_want);
+        cfg_init = 1;
+    }
+}
+
+int pkt_link_cfg_set(int i, long v)
+{
+    int r;
+
+    taskENTER_CRITICAL();
+    cfg_first();
+    r = pkt_cfg_set(&cfg_want, i, v);
+    if (!r) {
+        cfg_dirty = 1;
+        req_cfg = 1;
+    }
+    taskEXIT_CRITICAL();
+    if (!r)
+        LOGI("AUTO limit %s %ld", pkt_cfg_items[i].name, v);
+    return r;
+}
+
+void pkt_link_cfg_get(struct pkt_cfg *out)
+{
+    taskENTER_CRITICAL();
+    cfg_first();
+    *out = cfg_want;
+    taskEXIT_CRITICAL();
+}
+
+void pkt_link_cfg_loaded(const struct pkt_cfg *c)
+{
+    if (!c || !pkt_cfg_valid(c))
+        return;
+    taskENTER_CRITICAL();
+    cfg_first();
+    if (!cfg_dirty) {                   /* a change made before the card was read wins */
+        cfg_want = *c;
+        req_cfg = 1;
+    }
+    taskEXIT_CRITICAL();
+}
+
+int pkt_link_cfg_dirty(struct pkt_cfg *out)
+{
+    int r;
+
+    taskENTER_CRITICAL();
+    cfg_first();
+    r = cfg_dirty;
+    if (r) {
+        *out = cfg_want;
+        cfg_dirty = 0;
+    }
+    taskEXIT_CRITICAL();
+    return r;
+}
 
 int pkt_link_auto(int on)
 {
