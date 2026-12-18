@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 1866 strings, 31933 bytes (the same text kept once) */
+/* 1872 strings, 32125 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -1550,7 +1550,13 @@ const char lang_en_pool[] =
     "Saved; sent once this mode's bench lock is off" "\0"
     "%s: not taken (%s)" "\0"
     "%s TX %s (%s)" "\0"
-    "ALL or a call sign" "\0";
+    "ALL or a call sign" "\0"
+    "AUTO REPLY ON" "\0"
+    "REPLY TX" "\0"
+    "ON: answers calls to us heard direct; OFF after %lu min without a touch" "\0"
+    "Not ON: %s" "\0"
+    "OFF by itself: %s" "\0"
+    "OFF. ON for this session only (Transmit ON, Auto Reply ON, a touch)" "\0";
 
 const uint16_t lang_en_at[STR_N] = {
     0, 1, 9, 14, 18, 22, 28, 37, 42, 48, 53, 59,
@@ -1708,7 +1714,8 @@ const uint16_t lang_en_at[STR_N] = {
     30973, 30979, 31019, 31024, 17347, 31030, 31037, 31065, 31081, 31103, 31131, 31192,
     31208, 31214, 31225, 31292, 31326, 31345, 31405, 31412, 31442, 31469, 31502, 31518,
     31564, 31615, 31643, 12449, 31687, 12443, 12425, 13935, 12431, 31695, 12435, 12439,
-    31701, 31745, 31803, 31834, 31881, 31900, 31914,
+    31701, 31745, 31803, 31834, 31881, 31900, 31914, 31933, 31947, 31956, 32028, 32039,
+    32057,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -1946,5 +1953,5 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0xc15ae7b8, 0x5751b326, 0x1db27c17, 0xa7ba5f24, 0xb090ec66, 0x135bfe4d, 0xfd7eecb5, 0xfa6a0024,
     0x88175e4e, 0x35ce2698, 0xbf8f6a56, 0x32cadfb5, 0xdb573dd9, 0x05395f9b, 0xc78f76ee, 0x7c032773,
     0x8980d11a, 0xf9618e58, 0x2151dc47, 0xfde3fdb2, 0x289208b9, 0xaca76fa7, 0x7cc063fe, 0x15ba5144,
-    0xba8cfc90, 0x7a9351e1,
+    0xba8cfc90, 0x7a9351e1, 0xdd013fd4, 0xa0e6adcb, 0xde2c90e7, 0x5f391b64, 0xd8486bf8, 0xcda39601,
 };

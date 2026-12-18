@@ -1872,6 +1872,12 @@ enum str_id {
     STR_DVTX_REFUSED,
     STR_DVTX_ENTRY,
     STR_DVTX_RANGE_ALL,
+    STR_DVS_BADGE,
+    STR_DVS_REPLY_KEY,
+    STR_DVS_REPLY_ARMED,
+    STR_DVS_REPLY_REFUSED,
+    STR_DVS_REPLY_WENT_OFF,
+    STR_DVS_REPLY_OFF,
     STR_N
 };
 
@@ -3743,6 +3749,12 @@ enum str_id {
 #define STR_DVTX_REFUSED_EN "%s: not taken (%s)"
 #define STR_DVTX_ENTRY_EN "%s TX %s (%s)"
 #define STR_DVTX_RANGE_ALL_EN "ALL or a call sign"
+#define STR_DVS_BADGE_EN "AUTO REPLY ON"
+#define STR_DVS_REPLY_KEY_EN "REPLY TX"
+#define STR_DVS_REPLY_ARMED_EN "ON: answers calls to us heard direct; OFF after %lu min without a touch"
+#define STR_DVS_REPLY_REFUSED_EN "Not ON: %s"
+#define STR_DVS_REPLY_WENT_OFF_EN "OFF by itself: %s"
+#define STR_DVS_REPLY_OFF_EN "OFF. ON for this session only (Transmit ON, Auto Reply ON, a touch)"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -5614,6 +5626,12 @@ static const char *const lang_key_names[STR_N] = {
     "DVTX_REFUSED",
     "DVTX_ENTRY",
     "DVTX_RANGE_ALL",
+    "DVS_BADGE",
+    "DVS_REPLY_KEY",
+    "DVS_REPLY_ARMED",
+    "DVS_REPLY_REFUSED",
+    "DVS_REPLY_WENT_OFF",
+    "DVS_REPLY_OFF",
 };
 #endif
 

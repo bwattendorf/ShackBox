@@ -3,6 +3,7 @@
  * not saved, NOT bench-tested). modes/dv_tx.h has the rest. */
 #define LOG_TAG "dvtx"
 #include "dv_tx_cmd.h"
+#include "dv_send.h"
 #include "../modes/dv_tx.h"     /* (no -Imodes here: not the VFP's) */
 #include "lib.h"
 #include "log.h"
@@ -48,7 +49,14 @@ int dv_tx_cmd(int argc, char **argv)
 
     if (argc >= 2 && (same_text(argv[0], "unlock") || same_text(argv[0], "lock"))) {
         int m = dv_tx_mode_of(argv[1]), on = same_text(argv[0], "unlock");
+        int k = dv_send_kind_of(argv[1]);
 
+        if (k >= 0) {                   /* D-STAR's memory send, auto reply (dv_send.h) */
+            if (dv_send_unlock(k, on, on && tx_guard_console_ok("unlock", remote_local())))
+                say("dvtx unlock: refused; the USB console only (not Wi-Fi or Bluetooth)\n");
+            dv_send_say();
+            return CMD_OK;
+        }
         if (m < 0)
             return CMD_USAGE;
         if (dv_tx_unlock(m, on, on && tx_guard_console_ok("unlock", remote_local()))) {
@@ -68,5 +76,6 @@ int dv_tx_cmd(int argc, char **argv)
         dv_tx_line(&c, m, t, sizeof t);
         say("%-4s %-8s sends %s\n", dv_tx_mode_name(m), dv_tx_locked(m) ? "locked" : "UNLOCKED", t);
     }
+    dv_send_say();
     return CMD_OK;
 }
