@@ -197,7 +197,8 @@ static void give_up(uint32_t now_ms, int why)
     a.close_req = 0;
     if (a.frames)
         a.id_state = ARDOP_ID_NOT_SENT;
-    disarm();
+    gen_tx_disarm(GEN_TX_ARDOP);
+    tx_guard_ardop_session(0);
 }
 
 void ardop_tx_close(void)
@@ -211,32 +212,47 @@ void ardop_tx_close(void)
     }
 }
 
-/* the ID alone, at the session's end */
-static void closing_id(uint32_t now_ms)
+/* the ID alone, at the session's end, staged: 1, else 0 (none to send) */
+static int closing_id(void)
 {
-    int why, n;
+    int n;
 
-    (void)now_ms;
     a.close_req = 0;
     n = ardop_id_begin(&a.id, a.call);
     if (n <= 0) {
         a.id_state = ARDOP_ID_NOT_SENT;
         disarm();
-        return;
+        return 0;
     }
     stage((uint32_t)n, 0);
     fill();
-    why = gen_tx_start(&ardop_mode, radio.hz, radio.mode);
-    if (why != TXG_OK) {
-        a.why = why;
-        a.id_state = ARDOP_ID_NOT_SENT;
-        LOGW("closing ID refused: %s", tx_guard_why_text(why));
-        disarm();
-        return;
-    }
-    a.sending = 1;
     a.closing = 1;
-    a.id_state = ARDOP_ID_SENDING;
+    return 1;
+}
+
+/* the next frame (the ID in front when wanted and it fits), staged: 1,
+ * else 0 (none ready) */
+static int next_frame(uint32_t now_ms)
+{
+    uint32_t frame_n, id_n = 0;
+
+    if (sbx_ardop_tx_poll(now_ms) != 1)
+        return 0;
+    frame_n = (uint32_t)(sbx_ardop_tx_samples() > 0 ? sbx_ardop_tx_samples() : 0);
+    a.with_id = 0;
+    if (id_wanted(now_ms)) {
+        int k = ardop_id_begin(&a.id, a.call);
+
+        if (k > 0 && (uint32_t)k + frame_n <= (uint32_t)ARDOP_TX_FIT_MS * (ARDOP_ID_RATE / 1000)) {
+            id_n = (uint32_t)k;
+            a.with_id = 1;
+        } else if (now_ms - a.id_ms >= ARDOP_ID_LATE_MS) {
+            a.id_late = 1;              /* ardop.c ends the session: its closing ID */
+        }
+    }
+    stage(id_n, frame_n);
+    fill();
+    return 1;
 }
 
 /* ------------------------------------------------------------ the poll */
@@ -244,7 +260,6 @@ static void closing_id(uint32_t now_ms)
 void ardop_tx_poll(uint32_t now_ms)
 {
     int n = sbx_ardop_rx_frames(), why;
-    uint32_t frame_n, id_n = 0;
 
     if (n != a.frames_heard) {          /* the far station heard: its tries start again */
         a.frames_heard = n;
@@ -282,32 +297,25 @@ void ardop_tx_poll(uint32_t now_ms)
     }
     if (!gen_tx_armed(GEN_TX_ARDOP) || gen_tx_now() || radio_tx.on)
         return;                         /* not armed, or the transmitter someone else's */
-    if (a.close_req) {
-        closing_id(now_ms);
+    if (a.close_req ? !closing_id() : !next_frame(now_ms))
         return;
-    }
-    if (sbx_ardop_tx_poll(now_ms) != 1)
-        return;
-    frame_n = (uint32_t)(sbx_ardop_tx_samples() > 0 ? sbx_ardop_tx_samples() : 0);
-    a.with_id = 0;
-    if (id_wanted(now_ms)) {
-        int k = ardop_id_begin(&a.id, a.call);
-
-        if (k > 0 && (uint32_t)k + frame_n <= (uint32_t)ARDOP_TX_FIT_MS * (ARDOP_ID_RATE / 1000)) {
-            id_n = (uint32_t)k;
-            a.with_id = 1;
-        } else if (now_ms - a.id_ms >= ARDOP_ID_LATE_MS) {
-            a.id_late = 1;              /* ardop.c ends the session: its closing ID */
-        }
-    }
-    stage(id_n, frame_n);
-    fill();
     why = gen_tx_start(&ardop_mode, radio.hz, radio.mode);
+    if (why != TXG_OK && a.closing) {
+        a.closing = 0;
+        a.why = why;
+        a.id_state = ARDOP_ID_NOT_SENT;
+        LOGW("closing ID refused: %s", tx_guard_why_text(why));
+        disarm();
+        return;
+    }
     if (why != TXG_OK) {
         give_up(now_ms, why);
         return;
     }
-    a.frames++;                         /* asked: it may key, so the session needs its ID */
+    if (a.closing)
+        a.id_state = ARDOP_ID_SENDING;
+    else
+        a.frames++;                     /* asked: it may key, so the session needs its ID */
     a.sending = 1;
 }
 
