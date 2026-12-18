@@ -177,13 +177,14 @@ enum tx_guard_src {
     TXG_SRC_ASKED,                      /* the console's "tx on" (radio_tx_ask) */
     TXG_SRC_AUTO,                       /* automatic, its kind not said: the strictest */
     TXG_SRC_FT8,                        /* FT8 (app/ft8_tx.c) */
-    TXG_SRC_WSPR,                       /* WSPR beacon (not in the firmware yet) */
+    TXG_SRC_WSPR,                       /* WSPR (app/wspr_tx.c, on gen_tx) */
     TXG_SRC_BEACON,                     /* APRS beacon, SmartBeaconing (not yet) */
     TXG_SRC_DIGI,                       /* APRS digipeater (not yet) */
     TXG_SRC_BBS,                        /* the packet BBS (BBS_TX_LOCKED) */
     TXG_SRC_CW,                         /* CW sent by the program: memory, beacon (not yet) */
     TXG_SRC_WEB,                        /* the web page's PTT (app/web_ptt.c): remote, so held as automatic */
     TXG_SRC_RTTY,                       /* RTTY's TX line (app/rtty_tx.c) */
+    TXG_SRC_PSK,                        /* PSK31/63's TX line (app/psk_tx.c) */
     TXG_SRC_N
 };
 /* anything not the operator's own, an unknown number included */

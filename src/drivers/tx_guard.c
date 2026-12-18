@@ -377,6 +377,7 @@ const struct tx_guard_rule tx_guard_rules[TXG_SRC_N] = {
     [TXG_SRC_CW]     = {  60,  5, 12,  60 },
     [TXG_SRC_WEB]    = {  31, 10, 60,   0 },    /* web PTT: web_ptt.c asks 30 at most; a person, so no gap */
     [TXG_SRC_RTTY]   = {  31,  5, 30,   3 },    /* a line of 63 at most; radio.c asks 30 at most */
+    [TXG_SRC_PSK]    = {  31,  5, 30,   3 },    /* a line of 48 at most (PSK31 ~25 s); radio.c asks 30 at most */
 };
 
 static int rule_of(int src)

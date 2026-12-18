@@ -1642,6 +1642,20 @@ static void touched_within(void)
 /* tx_guard_ask_max (radio.c's cap on a request): 30 s for every source
  * but WSPR, whose 162 symbols (110.6 s) need the room its key-down limit
  * already gives; never past that limit, and unknown sources 30 s */
+/* PSK (app/psk_tx.c): its own limits, automatic (held as the program
+ * keying), a line at a time like RTTY */
+static void psk_source(void)
+{
+    const struct tx_guard_rule *r = &tx_guard_rules[TXG_SRC_PSK];
+
+    CHECK(TXG_SRC_PSK > TXG_SRC_RTTY && TXG_SRC_PSK < TXG_SRC_N);
+    CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_PSK));
+    CHECK_EQ(r->key_s, 31);             /* radio.c asks 30 at most */
+    CHECK(r->tries > 0 && r->tries <= 5);
+    CHECK(r->per_hour > 0 && r->per_hour <= 30);
+    CHECK_EQ(tx_guard_ask_max(TXG_SRC_PSK), 30);
+}
+
 static void ask_caps(void)
 {
     for (int s = -2; s <= TXG_SRC_N + 1; s++) {
@@ -1658,6 +1672,7 @@ static void ask_caps(void)
 
 int main(void)
 {
+    psk_source();
     ask_caps();
     touched_within();
     rx_only_modes();
