@@ -68,7 +68,8 @@ int sstv_pd_tenths(int vis) { return 0; }
 void sstv_rs_reset(struct sstv_rs *r) {}
 int sstv_rs_put(struct sstv_rs *r, int16_t s, int16_t *out) { return 0; }
 void sstv_line_565(const uint8_t *rgb, uint16_t *out, int n) {}
-void sstv_bmp_blank(uint8_t *file) {}
+static int blanks;
+void sstv_bmp_blank(uint8_t *file) { blanks++; }
 void sstv_rd_init(struct sstv_rd *r) {}
 int sstv_rd_feed(struct sstv_rd *r, const uint8_t *p, uint32_t n, uint8_t *file) { return SSTV_RD_BAD; }
 void sstv_name(char *out, int n) { format(out, 13, "SSTV%04d.BMP", n); }
@@ -274,6 +275,83 @@ static void test_after_background(void)
     CHECK_EQ(host_heap_used, used);
 }
 
+static void make_card(void);
+
+/* lent to SSTV send (sstv_tx.c): nothing written, CLEAR and VIEW wait,
+ * the picture kept past the page's close until given back and 100 ms on;
+ * none to lend with nothing in it, a picture coming in, or lent already */
+static void test_lend(void)
+{
+    struct sstv_status s;
+    size_t used = host_heap_used;
+    const uint8_t *p;
+    uint8_t rgb[SSTV_W * 3] = { 0 };
+    int b;
+
+    sstv_rx_on(1);
+    CHECK_EQ(host_tasks_run(2), 1);
+    CHECK(sstv_rx_lend() == 0);         /* nothing in it yet */
+    taskENTER_CRITICAL();
+    st.has = 1;
+    st.state = SSTV_S_RX;               /* one coming in */
+    taskEXIT_CRITICAL();
+    CHECK(sstv_rx_lend() == 0);
+    taskENTER_CRITICAL();
+    st.state = SSTV_S_DONE;
+    taskEXIT_CRITICAL();
+    sstv_rx_ask(SSTV_J_VIEW, "SSTV0001.BMP");    /* the card about to read one in */
+    CHECK(sstv_rx_lend() == 0);
+    sstv_rx_poll();                     /* (no card: said so) */
+    p = sstv_rx_lend();
+    CHECK(p != 0 && p == sstv_rx_pixels());
+    CHECK(sstv_rx_lend() == 0);         /* once */
+    /* a line coming: not kept, counted */
+    on_line(3, rgb);
+    sstv_rx_status(&s);
+    CHECK_EQ(s.missed, 1);
+    /* CLEAR: waits */
+    b = blanks;
+    sstv_rx_clear();
+    CHECK_EQ(host_tasks_run(3), 1);
+    CHECK_EQ(blanks, b);
+    /* VIEW: refused, said so */
+    make_card();
+    sstv_rx_ask(SSTV_J_VIEW, "SSTV0001.BMP");
+    sstv_rx_poll();
+    sstv_rx_status(&s);
+    CHECK_STR(s.note, "Sending the picture: VIEW after it");
+    /* the page closed while sending: the picture stays */
+    sstv_rx_on(0);
+    CHECK_EQ(host_tasks_run(5), 1);
+    CHECK(pic != 0);
+    sstv_rx_unlend();
+    CHECK_EQ(host_tasks_run(1), 1);     /* not at once: the voc task may finish a line */
+    CHECK(pic != 0);
+    CHECK_EQ(host_tasks_run(20), 0);    /* then it goes */
+    CHECK(!pic);
+    CHECK_EQ(host_heap_used, used);
+    sstv_rx_unlend();                   /* again: nothing */
+    /* lent, given back, and open: CLEAR done then */
+    sstv_rx_on(1);
+    CHECK_EQ(host_tasks_run(2), 1);
+    taskENTER_CRITICAL();
+    st.has = 1;
+    st.state = SSTV_S_DONE;
+    taskEXIT_CRITICAL();
+    CHECK(sstv_rx_lend() != 0);
+    b = blanks;
+    sstv_rx_clear();
+    CHECK_EQ(host_tasks_run(3), 1);
+    CHECK_EQ(blanks, b);
+    sstv_rx_unlend();
+    CHECK_EQ(host_tasks_run(20), 1);
+    CHECK(blanks > b);
+    sstv_rx_on(0);
+    CHECK_EQ(host_tasks_run(20), 0);
+    CHECK(!pic);
+    ic705_dir = 0;
+}
+
 static uint8_t image[16 << 20];
 
 /* a FAT16 card with \IC-705, as card_open leaves it */
@@ -362,5 +440,6 @@ int main(void)
     test_mrx_refused();
     test_after_background();
     test_folders();
+    test_lend();
     return check_done("sstv_rx");
 }
