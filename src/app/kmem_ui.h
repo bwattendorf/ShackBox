@@ -1,9 +1,10 @@
 /* MENU > DIGITAL > KEYER (kmem_ui.c): the CW keyer's eight memories.
  *
- *   > M1  CQ TEST N0CALL TEST                 (each filled in from the
- *     M2  K1ABC 599 001                        fields below; a memory
- *     ...                                      that cannot be made says why)
- *   [CALL K1ABC] [NR 001] [RST 599] [CUT 0=T] [SEND]   [LOAD] [SAVE]
+ *   > M1  CQ TEST N0CALL TEST                        [SEND]  (each filled
+ *     M2  K1ABC 599 001                              [LOAD]  in from the
+ *     ...                                            [SAVE]  fields below; a
+ *                                                            memory that cannot
+ *   [CALL K1ABC] [NR 001] [RST 599] [CUT 0=T]                be made says why)
  *   TX: Transmit OFF (SET > Function > Transmit)
  *   KEYER.TXT: 8 memories read
  *
@@ -16,7 +17,7 @@
  * SEND goes through kmem_send() only (kmem.h): refused while Transmit is
  * OFF, and refused (locked) with it ON too, since this firmware has no CW
  * keying path yet; the note says which. The file's buffer is lent from
- * the heap while the page is open. */
+ * the heap while the page is open. Where each key goes: kmem_layout.h. */
 #ifndef KMEM_UI_H
 #define KMEM_UI_H
 

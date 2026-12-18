@@ -13,6 +13,7 @@
 #include "../drivers/tx_guard.c"
 #include "../drivers/cw_key.c"
 #include "../app/kmem.c"
+#include "kmem_layout.h"
 
 /* radio.c's request, recorded */
 static int asked_s, asked_src = -1, asks;
@@ -205,10 +206,42 @@ static void test_send(void)
     CHECK_EQ(cw_sends, 1);
 }
 
+/* the page's keys (kmem_layout.h): each on the 480x272 screen under the
+ * status bar and the menu frame's title (22 high, menu_ui.c BAR_H), the
+ * keys' touch size, none over another, none over the memory rows */
+static int overlap(struct kmem_box a, struct kmem_box b)
+{
+    return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+static void test_layout(void)
+{
+    const int top = 22;
+    struct kmem_box rows = { KMEM_LBL_X, kmem_rows_y(top), KMEM_ROWS_W, KMEM_N * KMEM_ROW_H };
+
+    CHECK(rows.x >= 0 && rows.x + rows.w <= LCD_W);
+    for (int k = 0; k < KMEM_K_N; k++) {
+        struct kmem_box b = kmem_key_box(top, k);
+
+        CHECK(b.x >= 0);
+        CHECK(b.x + b.w <= LCD_W);
+        CHECK(b.y >= top);
+        CHECK(b.y + b.h <= KMEM_PAGE_H);
+        if (k != KMEM_K_RETURN) {
+            CHECK_EQ(b.h, KMEM_KEY_H);
+            CHECK(b.w >= KMEM_KEY_W);
+        }
+        CHECK(!overlap(b, rows));
+        for (int j = 0; j < k; j++)
+            CHECK(!overlap(b, kmem_key_box(top, j)));
+    }
+}
+
 int main(void)
 {
     test_parse();
     test_format();
     test_send();
+    test_layout();
     return check_done("test_kmem");
 }

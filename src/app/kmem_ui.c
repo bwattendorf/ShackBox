@@ -5,6 +5,7 @@
 #include "entry.h"
 #include "kmem.h"
 #include "kmem_file.h"
+#include "kmem_layout.h"
 #include "kmem_ui.h"
 #include "lib.h"
 #include "menu_ui.h"
@@ -16,8 +17,10 @@
 #include "tx_guard.h"
 #include "lang.h"
 
-#define LBL_X  10
-#define ROW_H  17
+#include "status_bar.h"
+
+_Static_assert(KMEM_RET_W == UI_POPUP_RETURN_W && KMEM_RET_H == UI_POPUP_RETURN_H, "kmem_layout.h: the return key");
+_Static_assert(KMEM_STATUS_H == UI_STATUS_HEIGHT, "kmem_layout.h: the status bar");
 
 static const char *const rsts[] = { "599", "579", "559", "339" };
 #define RST_N 4
@@ -42,9 +45,10 @@ static void on_return(lv_event_t *e)
         d.exit();
 }
 
-static lv_obj_t *key(int x, int y, int w, lv_event_cb_t cb, const char *name)
+static lv_obj_t *key(int top, int which, lv_event_cb_t cb, const char *name)
 {
-    lv_obj_t *k = ui_box(d.root, x, y, w, 26);
+    struct kmem_box b = kmem_key_box(top, which);
+    lv_obj_t *k = ui_box(d.root, b.x, b.y, b.w, b.h);
     lv_obj_t *l;
 
     ui_tile_style(k, UI_TILE_NORMAL);
@@ -202,7 +206,7 @@ static void on_save(lv_event_t *e)
 
 void kmem_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
-    int y = top + 4;
+    int y = kmem_rows_y(top);
 
     memset(&d, 0, sizeof d);
     d.root = root;
@@ -213,32 +217,33 @@ void kmem_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         sbx_kmem_defaults();
         loaded = 1;
     }
-    for (int i = 0; i < KMEM_N; i++, y += ROW_H) {
-        lv_obj_t *r = ui_box(d.root, LBL_X, y, LV_HOR_RES - 2 * LBL_X, ROW_H - 1);
+    for (int i = 0; i < KMEM_N; i++, y += KMEM_ROW_H) {
+        lv_obj_t *r = ui_box(d.root, KMEM_LBL_X, y, KMEM_ROWS_W, KMEM_ROW_H - 1);
 
         lv_obj_set_style_bg_opa(r, LV_OPA_TRANSP, 0);
         lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(r, on_row, LV_EVENT_CLICKED, (void *)(intptr_t)i);
         d.row[i] = ui_text(r, &ui_font_semi_12, UI_FG, "");
         lv_obj_set_pos(d.row[i], 4, 1);
+        lv_obj_set_width(d.row[i], KMEM_ROWS_W - 8);
+        lv_label_set_long_mode(d.row[i], LV_LABEL_LONG_CLIP);
     }
-    y += 4;
-    d.call_k = key(LBL_X, y, 110, on_call, 0);
-    d.nr_k = key(LBL_X + 116, y, 64, on_nr, 0);
-    d.rst_k = key(LBL_X + 186, y, 64, on_rst, 0);
-    d.cut_k = key(LBL_X + 256, y, 64, on_cut, 0);
-    key(LBL_X + 326, y, 60, on_send, tr(STR_KMEM_SEND));
-    key(LBL_X + 400, y, 56, on_load, tr(STR_KMEM_LOAD));
-    key(LBL_X + 462, y, 56, on_save, tr(STR_KMEM_SAVE));
-    y += 30;
+    d.call_k = key(top, KMEM_K_CALL, on_call, 0);
+    d.nr_k = key(top, KMEM_K_NR, on_nr, 0);
+    d.rst_k = key(top, KMEM_K_RST, on_rst, 0);
+    d.cut_k = key(top, KMEM_K_CUT, on_cut, 0);
+    key(top, KMEM_K_SEND, on_send, tr(STR_KMEM_SEND));
+    key(top, KMEM_K_LOAD, on_load, tr(STR_KMEM_LOAD));
+    key(top, KMEM_K_SAVE, on_save, tr(STR_KMEM_SAVE));
+    y = kmem_key_box(top, KMEM_K_CALL).y + KMEM_KEY_H + 4;
     d.tx = ui_text(d.root, &ui_font_semi_12, UI_AMBER, "");
-    lv_obj_set_pos(d.tx, LBL_X, y);
+    lv_obj_set_pos(d.tx, KMEM_LBL_X, y);
     d.info = ui_text(d.root, &ui_font_semi_12, UI_DIM, "");
-    lv_obj_set_pos(d.info, LBL_X, y + 16);
+    lv_obj_set_pos(d.info, KMEM_LBL_X, y + 16);
 
     {
-        lv_obj_t *k = ui_box(d.root, LV_HOR_RES - 10 - UI_POPUP_RETURN_W, LV_VER_RES - 23 - UI_POPUP_RETURN_H - 6,
-                             UI_POPUP_RETURN_W, UI_POPUP_RETURN_H);
+        struct kmem_box b = kmem_key_box(top, KMEM_K_RETURN);
+        lv_obj_t *k = ui_box(d.root, b.x, b.y, b.w, b.h);
 
         ui_tile_style(k, UI_TILE_NORMAL);
         lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
