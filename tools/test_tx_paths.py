@@ -422,7 +422,9 @@ def main():
         s = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s)
         bad = sorted({n for n in re.findall(r"\b[A-Za-z_]\w*\b", s) if re.search(r"tx|ptt", n, flags=re.I)})
         if name == "app/aprs_ui.c":
-            bad = sorted(set(bad) - {"aprs_tx_beacon", "aprs_tx_poll", "aprs_tx_stop", "aprs_tx_status"})
+            bad = sorted(set(bad) - {"aprs_tx_beacon", "aprs_tx_poll", "aprs_tx_stop", "aprs_tx_status",
+                                     "aprs_tx_timer_start", "aprs_tx_timer_stop", "aprs_tx_timer_on",
+                                     "aprs_tx_timer_minutes"})
         ok(not bad, "%s (APRS, receive only) names transmit: %s" % (name, ", ".join(bad)))
         ok(not re.search(r"\bradio_want_(hz|mode)\s*=", s), "%s tunes behind radio_request()" % name)
     an = strip_comments((root / "app/aprs_note.c").read_text(errors="replace"))
@@ -1416,10 +1418,26 @@ def main():
     ok(ap.exists(), "app/aprs_tx.c is there")
     asx = strip_comments(ap.read_text()) if ap.exists() else ""
     bcn = body(asx, "aprs_tx_beacon")
-    ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", asx) == ["&aprs_mode, radio.hz, radio.mode"]
-       and "gen_tx_start(" in bcn, "aprs_tx.c starts only by gen_tx_start(&aprs_mode, ...) in aprs_tx_beacon")
-    ok(re.findall(r"\bgen_tx_arm\(([^)]*)\)", asx) == ["GEN_TX_APRS"] and "gen_tx_arm(" in bcn,
-       "aprs_tx.c arms APRS only in aprs_tx_beacon() (the BEACON key)")
+    # (the timed beacon, Bruce 2026-12-18: aprs_timer.h; its own mode,
+    #  lock and source; started only by the TIMER key's minutes typed)
+    tsend = body(asx, "timer_send")
+    tstart = body(asx, "aprs_tx_timer_start")
+    ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", asx) == ["&aprs_mode, radio.hz, radio.mode",
+                                                            "&timer_mode, radio.hz, radio.mode"]
+       and "gen_tx_start(&aprs_mode" in bcn and "gen_tx_start(&timer_mode" in tsend,
+       "aprs_tx.c starts only by gen_tx_start(&aprs_mode, ...) in aprs_tx_beacon and (&timer_mode, ...) in timer_send")
+    ok(re.findall(r"\bgen_tx_arm\(([^)]*)\)", asx) == ["GEN_TX_APRS", "GEN_TX_TBEACON"] and "gen_tx_arm(GEN_TX_APRS)" in bcn
+       and "gen_tx_arm(GEN_TX_TBEACON)" in tstart,
+       "aprs_tx.c arms APRS only in aprs_tx_beacon() (BEACON) and the timer only in aprs_tx_timer_start() (TIMER)")
+    ok(0 <= tstart.find("tx_guard_enabled()") < tstart.find("TXG_TX_OFF") < tstart.find("gen_tx_arm("),
+       "aprs_tx_timer_start(): Transmit OFF refused first")
+    ok(re.search(r"timer_mode = \{[^}]*\.kind\s*=\s*GEN_TX_TBEACON,[^}]*\.src\s*=\s*TXG_SRC_TBEACON,[^}]*"
+                 r"\.carrier\s*=\s*GEN_TX_FREQ,[^}]*\.modes\s*=\s*1u << RADIO_FM,", asx) is not None,
+       "aprs_tx.c: the timer's mode: its own lock and limits, FREQ, FM only")
+    ok(re.findall(r"\btimer_send\(\)", asx) == ["timer_send()"] and "timer_send()" in body(asx, "timer_poll")
+       and re.findall(r"\baprs_timer_start\(", asx) == ["aprs_timer_start("] and "aprs_timer_start(" in tstart,
+       "aprs_tx.c: a timed beacon only when the clock says (timer_poll), the clock started only by TIMER")
+    ok("aprs_tx_timer_stop()" in body(asx, "aprs_tx_stop"), "aprs_tx_stop() (the page closed): the timer stopped")
     ok(0 <= bcn.find("tx_guard_enabled()") < bcn.find("TXG_TX_OFF") < bcn.find("gen_tx_arm("),
        "aprs_tx_beacon(): Transmit OFF refused first")
     ok(not re.search(r"\bradio_tx_ask\(|\bradio_tx_digital\b|\bradio_want_tx\s*=|\bradio_tx_audio_\w+\(", asx),
@@ -1446,6 +1464,15 @@ def main():
     ok("aprs_tx_beacon()" in body(au2, "on_beacon") and
        all("aprs_tx_beacon(" not in body(au2, f) for f in ("aprs_ui_update", "notices", "draw_status", "aprs_ui_build")),
        "aprs_ui.c: a beacon only on a touch (on_beacon), never by itself")
+    ok(re.findall(r"\baprs_tx_timer_start\(", au2) == ["aprs_tx_timer_start("]
+       and "aprs_tx_timer_start(" in body(au2, "minutes_typed") and "minutes_typed" in body(au2, "on_timer"),
+       "aprs_ui.c: the timer started only by TIMER's minutes typed (a touch), never by itself")
+    for p, s2 in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/aprs_tx.c", "app/aprs_ui.c", "app/aprs_timer.c", "app/aprs_timer.h", "app/aprs_tx.h") \
+                and "sim" not in p.parts:
+            ok(not re.search(r"\baprs_tx_timer_start\(|\baprs_timer_start\(", s2),
+               "%s starts the timed beacon (the APRS page's TIMER only)" % rel)
 
     # -- the packet link and BBS (app/pkt_link.c, docs/BBS.md; Bruce
     #    2026-12-18: automatic control under 97.221): on gen_tx's FREQ

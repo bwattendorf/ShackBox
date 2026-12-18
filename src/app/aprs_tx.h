@@ -24,9 +24,17 @@
  * keyed (it has the VFP; the gui task has not): APRS_TX_DELAY_FLAGS of
  * flags, the UI frame to APRS_TX_DEST via APRS_TX_PATH with "=" position,
  * symbol APRS_TX_SYMBOL and comment APRS_TX_COMMENT, then the transmitter
- * is let go. One press, one beacon: APRS is disarmed after it. There is
- * no timed or smart beaconing, no message and no digipeating here: nothing
- * sends again by itself. */
+ * is let go. One press, one beacon: APRS is disarmed after it.
+ *
+ * The timed beacon (aprs_timer.h; Bruce, 2026-12-18): the page's TIMER
+ * key and N minutes typed (5..60) start it, a touch arming GEN_TX_TBEACON
+ * (its own lock, GEN_TX_BENCH_TBEACON, and its own limits,
+ * TXG_SRC_TBEACON). The same beacon at once, then every N minutes, until
+ * TIMER again, the page closed, Transmit OFF, the dial or the mode moved,
+ * another mode armed, a beacon refused or cut by tx_guard (its limits,
+ * the automatic-transmit watchdog: no touch for Auto TX minutes), or the
+ * radio busy too long. Never again by itself after it stops. There is no
+ * smart beaconing, no message and no digipeating here. */
 #ifndef APRS_TX_H
 #define APRS_TX_H
 
@@ -63,5 +71,14 @@ int aprs_tx_on_air(void);               /* started, until gen_tx has let go */
 /* a line for the page while sending, or for 15 s after the last thing
  * that happened: 1 and @out; 0 nothing to say */
 int aprs_tx_status(char *out, int size);
+
+/* The TIMER key (the gui task), with the minutes typed: TXG_OK started
+ * (the first beacon at once) or why not, as aprs_tx_beacon (also
+ * TXG_LOCKED: a beacon on now). Stopped by aprs_tx_timer_stop (TIMER
+ * again), aprs_tx_stop (the page closed) and the rest (aprs_timer.h) */
+int aprs_tx_timer_start(int minutes);
+void aprs_tx_timer_stop(void);
+int aprs_tx_timer_on(void);             /* running */
+int aprs_tx_timer_minutes(void);        /* the last minutes started with (10 at first) */
 
 #endif
