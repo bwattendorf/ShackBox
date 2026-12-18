@@ -462,9 +462,9 @@ Use the **Beta bug report** form:
 <https://github.com/bwattendorf/ShackBox/issues/new?template=beta-bug.yml>.
 Say which build, what you were doing and what you saw, and add the photo.
 **Read the log before you attach it, and remove anything private:** the
-log can hold your Wi-Fi network name and IP addresses, and may hold call
-signs, grid squares or places you would rather not publish. Remove serial
-numbers too. **Never attach `WIFI.TXT`, the EEPROM files (`EEPR705.BIN`,
+log can hold IP addresses (never the Wi-Fi network's name: only its
+first letter and length), and may hold call signs, grid squares or places
+you would rather not publish. Remove serial numbers too. **Never attach `WIFI.TXT`, the EEPROM files (`EEPR705.BIN`,
 `EEPR706.BIN` and their dated copies) or a settings backup.**
 
 **Last resort: back to stock for good**

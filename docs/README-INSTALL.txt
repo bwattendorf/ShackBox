@@ -197,9 +197,9 @@ If it crashes or hangs
    second to check the radio under the stock firmware, then reseat the
    card and check its files against SHA256SUMS.txt.
 4. Report it with the Beta bug report form (link above). Read the log
-   first and remove anything private: it can hold your Wi-Fi network
-   name and IP addresses. Never attach WIFI.TXT, EEPROM files or a
-   settings backup.
+   first and remove anything private: it can hold IP addresses (the
+   Wi-Fi network's name only as its first letter and length). Never
+   attach WIFI.TXT, EEPROM files or a settings backup.
 
 The full steps, with settings recovery: docs/install.md, "Recovering
 from a crash or hang".
