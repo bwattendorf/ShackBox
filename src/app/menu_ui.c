@@ -68,6 +68,7 @@
 #include "rptdir_ui.h"
 #include "vmem_ui.h"
 #include "ardop_ui.h"
+#include "usb_tx_ui.h"
 #include "dr_ui.h"
 #include "kmem_ui.h"
 #include "fd_ui.h"
@@ -695,6 +696,14 @@ static void build_ardop(void)
 {
     pg.root = frame(0, tr(STR_MENU_ARDOP));
     ardop_ui_build(pg.root, BAR_H, go_back);    /* back to the DIGITAL list */
+}
+
+/* MENU > DIGITAL > PC TX: the PC's USB sound on the air (keys only
+ * through usb_tx.c: the operator's touch, locked until its bench check) */
+static void build_pctx(void)
+{
+    pg.root = frame(0, tr(STR_MENU_PCTX));
+    usb_tx_ui_build(pg.root, BAR_H, go_back);   /* back to the DIGITAL list */
 }
 
 /* MENU > DIGITAL > FIELD DAY: the log shared over Wi-Fi (never keys or tunes) */
@@ -2121,6 +2130,8 @@ void menu_ui_update(int dv)
             vmem_ui_closed();           /* stopped, the memory back */
         if (pg.at == P_ARDOP)
             ardop_ui_closed();          /* the session ended in order, then the task */
+        if (pg.at == P_PCTX)
+            usb_tx_ui_closed();         /* stopped */
         if (pg.at == P_ACARS)
             acars_ui_closed();          /* the decoder stopped, the radio back */
         if (pg.at == P_CONTEST)
@@ -2254,6 +2265,8 @@ void menu_ui_update(int dv)
                 build_vmem();
             else if (pg.at == P_ARDOP)
                 build_ardop();
+            else if (pg.at == P_PCTX)
+                build_pctx();
             else if (pg.at == P_DR)
                 build_dr();
             else if (pg.at == P_KEYER)
@@ -2376,6 +2389,8 @@ void menu_ui_update(int dv)
         vmem_ui_update();
     if (pg.at == P_ARDOP)
         ardop_ui_update();
+    if (pg.at == P_PCTX)
+        usb_tx_ui_update();
     if (pg.at == P_DR)
         dr_ui_update();
     if (pg.at == P_KEYER)

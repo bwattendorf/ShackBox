@@ -140,9 +140,11 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back(P_KEYER), P_DIGI);
     CHECK_EQ(menu_nav_back_row(P_FD), 26);      /* and FIELD DAY's */
     CHECK_EQ(menu_nav_back(P_FD), P_DIGI);
-    CHECK_EQ(menu_nav_back_row(P_ARDOP), 27);   /* and ARDOP's, the last */
+    CHECK_EQ(menu_nav_back_row(P_ARDOP), 27);   /* and ARDOP's */
     CHECK_EQ(menu_nav_back(P_ARDOP), P_DIGI);
-    CHECK_EQ(MENU_DIGI_N, 28);
+    CHECK_EQ(menu_nav_back_row(P_PCTX), 28);    /* and PC TX's, the last */
+    CHECK_EQ(menu_nav_back(P_PCTX), P_DIGI);
+    CHECK_EQ(MENU_DIGI_N, 29);
     CHECK_EQ(menu_nav_back(P_DPMR), P_DVM);         /* dPMR: SET > DV MODES's last row */
     CHECK_EQ(menu_nav_back(P_DVM), P_SET);
     CHECK_EQ(menu_nav_back_row(P_WORLD), -1);       /* to the radio: no list */
@@ -203,6 +205,8 @@ static void names(void)
     CHECK_STR(menu_nav_name(P_KEYER), "KEYER");
     CHECK_STR(tr_id(menu_digi_modes[27].name), "ARDOP");
     CHECK_STR(menu_nav_name(P_ARDOP), "ARDOP");
+    CHECK_STR(tr_id(menu_digi_modes[28].name), "PC TX");
+    CHECK_STR(menu_nav_name(P_PCTX), "PC TX");
 }
 
 /* SET > Function > TX Band Plan: narrowing to Japan's plan from the

@@ -110,6 +110,8 @@ APP_SRC += app/feld_tx.c app/dtmf_tx.c app/vmem_send.c
 # ARDOP (app/ardop.h): the session task, its frames and its CW ID; the
 # library's session in .highram (rtos/app.ld, ardop_mem.c)
 APP_SRC += app/ardop.c app/ardop_tx.c app/ardop_id.c app/ardop_mem.c app/ardop_ui.c
+# the PC's sound on the air (app/usb_tx.h): the PC carrier, its page
+APP_SRC += app/usb_tx.c app/usb_tx_ui.c
 $(OUT)/obj/app/dtmf_tx.o: CFLAGS += -Imodes
 # shackbox-modes (MIT; docs/INTEGRATION.md there): FT8 and APRS receive, built
 # hard-float with integers and pointers only across, so the softfp
@@ -353,4 +355,7 @@ export TEST_SRC_ardop_tx := drivers/tx_guard.c
 TESTS += ardop_id
 # test_ardop: ARDOP's session task (app/ardop.c), the library stood in for
 TESTS += ardop
+# test_usb_tx: the PC's sound on the PC carrier, its level watched
+TESTS += usb_tx
+export TEST_SRC_usb_tx := drivers/tx_guard.c
 export TEST_SRC_ardop := drivers/tx_guard.c app/sstv_pic.c

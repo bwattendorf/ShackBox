@@ -390,6 +390,7 @@ const struct tx_guard_rule tx_guard_rules[TXG_SRC_N] = {
     [TXG_SRC_VMEM]   = {  23,  5, 60,   3 },    /* a clip of 20 s at most, lead and tail; asks 22 */
     [TXG_SRC_ARDOP]  = {   9, 10, 60,   1 },    /* a frame: a 2 s leader and ~4 s at most; asks 8. 60/h as every automatic source,
                                                    240 in the operator's ARQ session (tx_guard_ardop_session) */
+    [TXG_SRC_USBAUDIO] = { 31, 5, 60, 1 },  /* the PC's sound: one touch, one; asks 30 at most */
 };
 
 static int rule_of(int src)

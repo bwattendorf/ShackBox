@@ -101,6 +101,7 @@ enum str_id {
     STR_MENU_VMEM,
     STR_MENU_FIELD_DAY,
     STR_MENU_ARDOP,
+    STR_MENU_PCTX,
     STR_MENU_CLOCK,
     STR_MENU_AUDIO,
     STR_MENU_RECORD,
@@ -292,6 +293,8 @@ enum str_id {
     STR_NAV_DIGI_FIELD_DAY_SHARED_LOG,
     STR_NAV_DIGI_ARDOP,
     STR_NAV_DIGI_ARDOP_ARQ_SESSION,
+    STR_NAV_DIGI_PCTX,
+    STR_NAV_DIGI_PCTX_PC_SOUND,
     STR_NAV_REGION_JAPAN_LOCKED,
     STR_NAV_REGION_TX_BAND_PLAN_LOCKED,
     STR_NAV_REGION_US,
@@ -1900,6 +1903,18 @@ enum str_id {
     STR_ARDOP_LIMIT_SESSION,
     STR_ARDOP_LIMIT_HOUR,
     STR_ARDOP_ID_BY_HAND,
+    STR_PCTX_TRANSMIT,
+    STR_PCTX_STOP,
+    STR_PCTX_IDLE,
+    STR_PCTX_ON_AIR,
+    STR_PCTX_LEVEL,
+    STR_PCTX_HOW,
+    STR_PCTX_LOCKED,
+    STR_PCTX_NOT_NOW,
+    STR_PCTX_MODE,
+    STR_PCTX_END_QUIET,
+    STR_PCTX_END_LOUD,
+    STR_PCTX_END_NO_PROBE,
     STR_N
 };
 
@@ -2000,6 +2015,7 @@ enum str_id {
 #define STR_MENU_VMEM_EN "VOICE MEM"
 #define STR_MENU_FIELD_DAY_EN "FIELD DAY"
 #define STR_MENU_ARDOP_EN "ARDOP"
+#define STR_MENU_PCTX_EN "PC TX"
 #define STR_MENU_CLOCK_EN "CLOCK"
 #define STR_MENU_AUDIO_EN "AUDIO"
 #define STR_MENU_RECORD_EN "RECORD"
@@ -2191,6 +2207,8 @@ enum str_id {
 #define STR_NAV_DIGI_FIELD_DAY_SHARED_LOG_EN "Field Day log shared over Wi-Fi"
 #define STR_NAV_DIGI_ARDOP_EN "ARDOP"
 #define STR_NAV_DIGI_ARDOP_ARQ_SESSION_EN "ARQ data session (locked)"
+#define STR_NAV_DIGI_PCTX_EN "PC TX"
+#define STR_NAV_DIGI_PCTX_PC_SOUND_EN "the PC's USB sound on the air (locked)"
 #define STR_NAV_REGION_JAPAN_LOCKED_EN "Japan (locked)"
 #define STR_NAV_REGION_TX_BAND_PLAN_LOCKED_EN "TX Band Plan: locked\na J radio keeps Japan's"
 #define STR_NAV_REGION_US_EN "US"
@@ -3799,6 +3817,18 @@ enum str_id {
 #define STR_ARDOP_LIMIT_SESSION_EN "Your session: up to 240 frames an hour"
 #define STR_ARDOP_LIMIT_HOUR_EN "Up to 60 frames an hour (240 in your own session)"
 #define STR_ARDOP_ID_BY_HAND_EN "Stopped without the station ID: identify by hand"
+#define STR_PCTX_TRANSMIT_EN "TX"
+#define STR_PCTX_STOP_EN "STOP"
+#define STR_PCTX_IDLE_EN "PC TX: receiving"
+#define STR_PCTX_ON_AIR_EN "PC TX: ON THE AIR (the PC's sound)"
+#define STR_PCTX_LEVEL_EN "The PC's level: %d %% of full scale"
+#define STR_PCTX_HOW_EN "Start the PC's sound, then touch TX: one touch, one transmission (USB or LSB, 30 s at most). It ends when the PC stops."
+#define STR_PCTX_LOCKED_EN "PC TX: locked (bench check first)"
+#define STR_PCTX_NOT_NOW_EN "PC TX: not now (the transmit source is off in this build, or something else is on the air)"
+#define STR_PCTX_MODE_EN "PC TX: USB or LSB only"
+#define STR_PCTX_END_QUIET_EN "PC TX: the PC stopped, transmission over"
+#define STR_PCTX_END_LOUD_EN "PC TX: ended, the PC's sound at full scale: turn its level down"
+#define STR_PCTX_END_NO_PROBE_EN "PC TX: ended, the PC's level could not be watched"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -3899,6 +3929,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_VMEM",
     "MENU_FIELD_DAY",
     "MENU_ARDOP",
+    "MENU_PCTX",
     "MENU_CLOCK",
     "MENU_AUDIO",
     "MENU_RECORD",
@@ -4090,6 +4121,8 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_FIELD_DAY_SHARED_LOG",
     "NAV_DIGI_ARDOP",
     "NAV_DIGI_ARDOP_ARQ_SESSION",
+    "NAV_DIGI_PCTX",
+    "NAV_DIGI_PCTX_PC_SOUND",
     "NAV_REGION_JAPAN_LOCKED",
     "NAV_REGION_TX_BAND_PLAN_LOCKED",
     "NAV_REGION_US",
@@ -5698,6 +5731,18 @@ static const char *const lang_key_names[STR_N] = {
     "ARDOP_LIMIT_SESSION",
     "ARDOP_LIMIT_HOUR",
     "ARDOP_ID_BY_HAND",
+    "PCTX_TRANSMIT",
+    "PCTX_STOP",
+    "PCTX_IDLE",
+    "PCTX_ON_AIR",
+    "PCTX_LEVEL",
+    "PCTX_HOW",
+    "PCTX_LOCKED",
+    "PCTX_NOT_NOW",
+    "PCTX_MODE",
+    "PCTX_END_QUIET",
+    "PCTX_END_LOUD",
+    "PCTX_END_NO_PROBE",
 };
 #endif
 

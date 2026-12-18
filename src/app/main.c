@@ -67,6 +67,7 @@
 #include "replay.h"
 #include "vmem.h"
 #include "ardop.h"
+#include "usb_tx.h"
 #include "gen_tx.h"
 #include "pic.h"
 #include "sstv_rx.h"
@@ -379,6 +380,14 @@ static void audio_sample(int16_t s)
     usb_audio_sample(s);                /* SET > Function > USB Audio, while ON (usb_audio.h) */
     vmem_sample(s);                     /* MENU > DIGITAL > VOICE MEM, recording */
     ardop_rx_sample(s);                 /* MENU > DIGITAL > ARDOP, while open */
+}
+
+/* the DSP's probe (radio_src_stream), 48 kHz, the radio task: a voice
+ * memory from the microphone; the PC's level while its sound is on the air */
+static void probe_sample(int16_t s)
+{
+    vmem_mic_sample(s);
+    usb_tx_probe_sample(s);
 }
 
 static void info(void)
@@ -715,7 +724,7 @@ int main(void)
         remote_add_link(&web_links[i]); /* and on the web page */
     web_set_input(ui_remote_input);
     scope_audio_sample = audio_sample;  /* the receive audio: the web page, FT8, APRS */
-    scope_probe_sample = vmem_mic_sample;       /* the DSP's probe: a voice memory from the microphone */
+    scope_probe_sample = probe_sample;  /* the DSP's probe: the microphone, the PC's level */
     rds_start();                        /* WFM's RDS (modes/rds.c) */
     scope_rds_sample = rds_sample;
     remote_task_start(APP_NAME, info);

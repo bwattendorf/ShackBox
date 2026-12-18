@@ -1387,6 +1387,18 @@ def main():
     tx3_mode(root, files, "ardop", "ARDOP", "ardop_tx_arm", ["&ardop_mode, radio.hz, radio.mode"], "ardop_tx_poll",
              "give_up", "AUDIO", "TXG_SRC_ARDOP", r"1u << RADIO_USB \| 1u << RADIO_LSB", ("app/ardop.c",),
              r"sbx_ardop_(?:tx_\w+|abort)")
+    tx3_mode(root, files, "usb", "USBAUDIO", "usb_tx_key", ["&usb_mode, radio.hz, radio.mode"], "usb_tx_key",
+             "usb_tx_poll", "PC", "TXG_SRC_USBAUDIO", r"1u << RADIO_USB \| 1u << RADIO_LSB", ("app/usb_tx_ui.c",), "")
+    # the PC carrier: the USB sound chosen only in gen_tx_start, only for
+    # GEN_TX_PC, after the ARM's (the same compile switch); given back in
+    # finish(); its end only by the mode's live()
+    ok(re.findall(r"radio_tx_audio_source\((RADIO_TX_AUDIO_\w+)\)", body(gt, "gen_tx_start")) == ["RADIO_TX_AUDIO_ARM", "RADIO_TX_AUDIO_USB"]
+       and "m->carrier == GEN_TX_PC && radio_tx_audio_source(RADIO_TX_AUDIO_USB)" in body(gt, "gen_tx_start"),
+       "gen_tx_start(): the PC's USB sound only for GEN_TX_PC")
+    ok(not any(re.search(r"\bRADIO_TX_AUDIO_USB\b", s) for p, s in files.items()
+               if p.relative_to(root).as_posix() not in ("app/gen_tx.c", "drivers/radio.c", "drivers/radio.h") and "sim" not in p.parts),
+       "the PC's USB sound chosen by gen_tx.c only")
+    ok("m->live()" in body(gt, "gen_tx_poll"), "gen_tx_poll(): the PC carrier ends by its mode's live()")
     # ARDOP in the firmware (app/ardop.h): its session task the only
     # caller of the library and of its transmit; never answering calls;
     # the operator's session (240 frames an hour, tx_guard's one
