@@ -116,7 +116,7 @@ static void refusal(void)
 {
     static const int srcs[] = { TXG_SRC_MIC, TXG_SRC_BT, TXG_SRC_ASKED, TXG_SRC_AUTO, TXG_SRC_FT8,
                                 TXG_SRC_WSPR, TXG_SRC_BEACON, TXG_SRC_DIGI, TXG_SRC_BBS, TXG_SRC_CW,
-                                TXG_SRC_WEB, TXG_SRC_RTTY, TXG_SRC_PSK, TXG_SRC_HELL, TXG_SRC_FELD };
+                                TXG_SRC_WEB, TXG_SRC_RTTY, TXG_SRC_PSK, TXG_SRC_HELL, TXG_SRC_FELD, TXG_SRC_DTMF };
     uint32_t hz = MHZ(14.200);
 
     for (int how = SSBRX_DSB; how <= SSBRX_ISB; how++) {
