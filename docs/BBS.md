@@ -65,11 +65,12 @@ through a connection (a connection is ended when one stops holding):
    answers: Japan's rules for unattended stations are not modelled.
    Read 2026-12-18 from the eCFR text (law.cornell.edu's copy). A
    programmer's reading, not legal advice.
-2. **Its own limits** (`src/app/pkt_auto.h`): 4 connections answered an
-   hour (from the first), 60 s rest after each, 10 minutes a connection,
-   2 minutes with nothing from the caller, 60 s keyed in a rolling hour;
-   frames of at most 128 bytes of text, 2 frames before an
-   acknowledgement, at most 4 frames and 5 s a transmission.
+2. **Its own limits** (`src/app/pkt_auto.h`, settable: below): by
+   default 4 connections answered an hour (from the first), 60 s rest
+   after each, 10 minutes a connection, 2 minutes with nothing from the
+   caller, 60 s keyed in a rolling hour; frames of at most 128 bytes of
+   text, 2 frames before an acknowledgement; at most 4 frames and 5 s a
+   transmission (fixed).
 3. **tx_guard's** (every keying): Transmit ON, Max TX Power (1 % by
    default), the band plan, the region hold, the SWR trip, the time-out
    timer, TXG_SRC_BBS's rule (10 s key-down, 5 key-ups without a reply,
@@ -83,6 +84,40 @@ through a connection (a connection is ended when one stops holding):
    p-persistence (64/256 a slot) on 100 ms slots, as a KISS TNC's PERSIST
    and SLOTTIME. Set the squelch so it closes on a quiet channel: with it
    open the BBS never sends.
+
+### Setting AUTO's limits (Bruce, 2026-12-18)
+
+The BBS page's AUTO LIMITS view (VIEW until it shows; a touch on a limit
+types a new value) and the USB console's `bbs` (list) and
+`bbs set NAME VALUE` (the USB console only, not Wi-Fi or Bluetooth) set
+them. Each has a hard range in the code (`src/app/pkt_cfg.c`); a value
+outside it is refused and nothing changes (never clamped):
+
+| Name (console) | What | Range | Default |
+|---|---|---|---|
+| `conns` | connections answered an hour | 1-10 | 4 |
+| `conn` | minutes a connection at most | 1-30 | 10 |
+| `idle` | minutes with nothing from the caller | 1-10 | 2 |
+| `keyed` | seconds keyed in a rolling hour | 10-300 | 60 |
+| `rest` | seconds after a connection before the next | 10-600 | 60 |
+| `frame` | bytes of text a frame | 32-256 | 128 |
+| `window` | frames before an acknowledgement | 1-7 | 2 |
+
+They take effect at once (frame and window when the link is next down)
+and are kept on the card in `\SHACKBOX\BBS\BBS.CFG` (24 bytes: "PKTC", a
+version, the values, a CRC-16/X.25), read when the BBS page first opens;
+a file that is missing, damaged, of another version or with a value out
+of range gives the defaults (the log says so). Not in the radio's
+settings. A change made with `bbs set` before the page was opened is
+written when it is.
+
+They only move AUTO's own limits inside these ranges. Nothing else
+changes: TXG_SRC_BBS's rule (10 s, 5 tries, 30 an hour, 3 s), the 97.221
+segments and keep-outs, Transmit OFF, AUTO OFF at every start, the
+automatic-transmit watchdog and 5 s / 4 frames a transmission are as
+above. With a connection over 10 minutes the call still goes out at
+least every 10 minutes (97.119(a)): it is in every frame the BBS sends,
+and the link polls the caller every 2 minutes when nothing else is sent.
 
 Outside the segments (or with AUTO OFF) the link's call is changed to
 `Q0DEAF`, a call no station has, so the link does not even answer a
@@ -151,5 +186,10 @@ On the bench, never on an antenna:
    SEND a line; it shows on the second TNC; BYE.
 10. The log (`log get`, tag `pkt`) shows AUTO ON/OFF, each connection
     and its end, and any transmission tx_guard refused ("not sent: ...").
+
+11. **The limits**: `bbs set conns 1` on the USB console; the second
+    connect within the hour gets nothing; the page's AUTO LIMITS shows 1
+    (amber). `bbs set conns 11`: refused, still 1. Power off and on: still
+    1 (the card), AUTO OFF. `bbs set conns 4` back.
 
 Then set `GEN_TX_BENCH_BBS 1` (one line, `src/app/gen_tx.h`).
