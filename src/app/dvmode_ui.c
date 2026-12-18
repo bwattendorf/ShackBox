@@ -43,19 +43,19 @@ static const uint16_t field_short[DVF_F_N] = {
 static const struct {
     const char *name;
     int nf, field[MAX_F];
-    const char *tx;                     /* transmit's settings: greyed */
+    const char *tx;                     /* what PTT sends (the mode's TX_* in modes/): fixed for now */
     const char *not_yet;                /* what the receiver does not do yet */
 } modes[DVMODE_N] = {
     [DVMODE_DMR] = { "DMR", 3, { DVF_F_DMR_CC, DVF_F_DMR_TS, DVF_F_DMR_TG },
-                     "TX Talkgroup, TX Contact, Radio ID", "Private call filter, data, SMS: not yet" },
+                     "TG 91, CC 1 (fixed), DMR ID", "Private call filter, data, SMS: not yet" },
     [DVMODE_YSF] = { "YSF (C4FM)", 1, { DVF_F_YSF_DGID },
-                     "TX DG-ID, Callsign", "VW (full rate) voice: not played yet; DN played" },
+                     "to ALL (fixed), call sign", "VW (full rate) voice: not played yet; DN played" },
     [DVMODE_P25] = { "P25", 1, { DVF_F_P25_NAC },
-                     "TX NAC, TX Talkgroup, Unit ID", "Talk group filter: not yet; encrypted calls muted" },
+                     "NAC 293, TG 1 (fixed), P25 ID", "Talk group filter: not yet; encrypted calls muted" },
     [DVMODE_NXDN] = { "NXDN", 1, { DVF_F_NXDN_RAN },
-                      "TX RAN, TX Group, Unit ID", "NXDN48 / NXDN96: the radio's mode; unit filter: not yet" },
+                      "RAN 1, group 1 (fixed), NXDN ID", "NXDN48 / NXDN96: the radio's mode; unit filter: not yet" },
     [DVMODE_M17] = { "M17", 1, { DVF_F_M17_CAN },
-                     "TX CAN, Destination, Callsign", "Destination filter: not yet; packets not shown" },
+                     "CAN 0, to ALL (fixed), call sign", "Destination filter: not yet; packets not shown" },
 };
 
 static struct {
@@ -217,7 +217,7 @@ void dvmode_ui_build(lv_obj_t *root, int top, int mode, void (*exit)(void))
     y += 2;
     l = line(y, UI_FAINT);
     lv_obj_set_width(l, LV_HOR_RES - 2 * LBL_X);
-    format(t, sizeof t, tr(STR_DVM_TX_LOCKED_BENCH_CHECK), modes[d.mode].tx);
+    format(t, sizeof t, tr(STR_DVM_TX_SENDS), modes[d.mode].tx);
     lv_label_set_text(l, t);
     y += LINE_H;
     l = line(y, UI_FAINT);

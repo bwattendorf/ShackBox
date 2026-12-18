@@ -909,7 +909,7 @@ enum str_id {
     STR_DVM_ALL,
     STR_DVM_ANY,
     STR_DVM_USE_HEARD,
-    STR_DVM_TX_LOCKED_BENCH_CHECK,
+    STR_DVM_TX_SENDS,
     STR_DVM_ID,
     STR_DVM_NOW_CALLS_PLAYED_HELD,
     STR_DVM_RECEIVING_NXDN96,
@@ -2760,7 +2760,7 @@ enum str_id {
 #define STR_DVM_ALL_EN "ALL"
 #define STR_DVM_ANY_EN "ANY"
 #define STR_DVM_USE_HEARD_EN "USE HEARD"
-#define STR_DVM_TX_LOCKED_BENCH_CHECK_EN "%s: TX locked (bench check first)"
+#define STR_DVM_TX_SENDS_EN "TX: %s (set in DV My Station)"
 #define STR_DVM_ID_EN "ID"
 #define STR_DVM_NOW_CALLS_PLAYED_HELD_EN "Now: %s; %lu calls played, %lu held back"
 #define STR_DVM_RECEIVING_NXDN96_EN "receiving NXDN96"
@@ -4611,7 +4611,7 @@ static const char *const lang_key_names[STR_N] = {
     "DVM_ALL",
     "DVM_ANY",
     "DVM_USE_HEARD",
-    "DVM_TX_LOCKED_BENCH_CHECK",
+    "DVM_TX_SENDS",
     "DVM_ID",
     "DVM_NOW_CALLS_PLAYED_HELD",
     "DVM_RECEIVING_NXDN96",
