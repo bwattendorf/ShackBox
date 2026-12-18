@@ -6,7 +6,7 @@
  * A second link (remote_add_link: the network in APP.BIN) is served the
  * same way: each link has its own line, and its own log following, and
  * the output of a command goes back on the link it came from ("cur").
- * A transfer (put, load, shot) belongs to its link: while it runs, the
+ * A transfer (put, load, shot, get) belongs to its link: while it runs, the
  * other link waits.
  *
  * The commands are two tables: the common ones below, then the program's
@@ -48,6 +48,8 @@ static const struct remote_command common[] = {
     { "rm",   "NAME",                      1, "delete a file from " SDP_OLD_PATH,  cmd_rm },
     { "boot", "",                          0, "start BOOT.BIN, in remote mode",    cmd_boot },
     { "shot", "",                          0, "the screen: \"shot 480 272 RGB565 N\", N bytes", cmd_shot },
+    { "get",  "NAME [OFFSET [LEN]]",       1, "a file of " SDP_OLD_PATH " or FOLDER\\NAME (LOGS, POTA, ...): \"get NAME SIZE OFFSET N\","
+      " N bytes, \"crc C\"; over the network only the log; never " WIFI_FILE, cmd_get },
     { "load", "ADDR SIZE CRC",             3, "into RAM: SIZE bytes after \"ready\"", cmd_load },
     { "go",   "ADDR",                      1, "call the code at ADDR",             cmd_go },
     { "md",   "ADDR [COUNT] [8|16|32]",    1, "show memory or registers",          cmd_md },
@@ -282,6 +284,7 @@ static int cmd_info(int argc, char **argv)
     say("put: big BOOT.BIN, APP.BIN streamed (checked as they arrive)\n");  /* for ic705_update.py */
     say("put: " SDP_SAT_DIR "\\" SDP_SAT_TLE " and " SDP_SAT_DIR "\\" SDP_SAT_SATS
         " to their folder\n");          /* for ic705_update.py too */
+    say("get: a file in parts, its CRC-32 at the end\n");   /* for ic705_update.py --get */
     if (cfg && cfg->info)
         cfg->info();
     return CMD_OK;

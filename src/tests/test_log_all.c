@@ -88,7 +88,7 @@ int transfer_busy(void) { return 0; }
 void transfer_poll(void) {}
 void transfer_cancel(void) {}
 #define UNUSED_CMD(name) int name(int argc, char **argv) { return CMD_OK; }
-UNUSED_CMD(cmd_put) UNUSED_CMD(cmd_rm) UNUSED_CMD(cmd_load) UNUSED_CMD(cmd_shot)
+UNUSED_CMD(cmd_put) UNUSED_CMD(cmd_rm) UNUSED_CMD(cmd_load) UNUSED_CMD(cmd_shot) UNUSED_CMD(cmd_get)
 UNUSED_CMD(cmd_md) UNUSED_CMD(cmd_mw) UNUSED_CMD(cmd_go) UNUSED_CMD(cmd_dsp)
 UNUSED_CMD(cmd_fpga) UNUSED_CMD(cmd_fm) UNUSED_CMD(cmd_tx) UNUSED_CMD(cmd_bt)
 UNUSED_CMD(cmd_gps) UNUSED_CMD(cmd_scope)

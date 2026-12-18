@@ -116,6 +116,7 @@ int cmd_put(int argc, char **argv);
 int cmd_rm(int argc, char **argv);
 int cmd_load(int argc, char **argv);
 int cmd_shot(int argc, char **argv);
+int cmd_get(int argc, char **argv);
 int cmd_md(int argc, char **argv);
 int cmd_mw(int argc, char **argv);
 int cmd_go(int argc, char **argv);

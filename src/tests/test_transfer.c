@@ -23,6 +23,7 @@ static uint8_t stage[STAGE_MAX] __attribute__((aligned(4)));
 #define STAGE stage
 
 #include "../fs/fat.c"
+#include "../fs/sd_paths.c"
 #include "../remote/card.c"
 /* its RAM addresses as 32-bit numbers: not pointers on a 64-bit PC, and
  * not used here (load, shot) */
@@ -55,8 +56,18 @@ int sd_is_sdhc(void)
     return 1;
 }
 
+static long reads;                      /* sd_read calls so far */
+static uint32_t most_read;              /* the most sectors one of them read */
+static long fail_read = -1;             /* this read, and every one after, fails */
+
 int sd_read(uint32_t sector, uint32_t count, void *buffer)
 {
+    long r = reads++;
+
+    if (count > most_read)
+        most_read = count;
+    if (fail_read >= 0 && r >= fail_read)
+        return E_CARD;
     if (!image || (sector + count) * 512 > (uint32_t)image_size)
         return E_CARD;
     memcpy(buffer, image + sector * 512, count * 512);
@@ -94,13 +105,43 @@ int remote_read(void *p, int n)
     return (int)k;
 }
 
+/* the host on the port: there, the cable (USB) or the network; what it
+ * took of the bytes sent (a get's, a shot's), at most @send_cap a call
+ * (0: all) */
+static int host_there = 1, host_local = 1, send_cap;
+static uint8_t *took;
+static uint32_t took_n, took_room;
+static uint32_t tx_from = 0xFFFFFFFFu;  /* a transmission begins once this many were taken */
+static long reads_at_tx;                /* sd_read calls when it began */
+static uint32_t gone_from = 0xFFFFFFFFu;    /* the host goes once this many were taken */
+
+struct radio_tx_state radio_tx;
+
 int remote_open(void)
 {
-    return 1;
+    return host_there;
+}
+
+int remote_local(void)
+{
+    return host_local;
 }
 
 int remote_send(const void *p, int n)
 {
+    if (!host_there)
+        return 0;
+    if (send_cap && n > send_cap)
+        n = send_cap;
+    if (took && took_n + n <= took_room)
+        memcpy(took + took_n, p, n);
+    took_n += n;
+    if (took_n >= tx_from && !radio_tx.on) {
+        radio_tx.on = 1;
+        reads_at_tx = reads;
+    }
+    if (took_n >= gone_from)
+        host_there = 0;                 /* the cable pulled, the client gone */
     return n;
 }
 
@@ -647,8 +688,262 @@ static void test_sat(const char *file, const char *mkfs, int kbytes)
     restart();
 }
 
+/* ------------------------------------------- get: files off the card */
+
+#define LOGN 300000u                    /* LOG.TXT here: more than a part, not a whole number of them */
+static uint8_t took_buf[LOGN + 4096];
+
+/* "get" with the words of @line, polled to the end as the console does;
+ * its return. The host's bytes in took_buf/took_n; the card's reads
+ * counted from 0. */
+static int get_cmd(const char *line)
+{
+    char buf[100], *argv[8], *s = buf;
+    int argc = 0, r;
+
+    format(buf, sizeof buf, "%s", line);
+    while (*s && argc < 8) {
+        while (*s == ' ')
+            *s++ = 0;
+        if (!*s)
+            break;
+        argv[argc++] = s;
+        while (*s && *s != ' ')
+            s++;
+    }
+    host_text_clear();
+    took = took_buf;
+    took_n = 0;
+    took_room = sizeof took_buf;
+    reads = 0;
+    most_read = 0;
+    r = cmd_get(argc, argv);
+    for (long i = 0; transfer_busy() && i < 10000000L; i++)
+        transfer_poll();
+    return r;
+}
+
+/* the last get sent @shown (as the header names it), @size bytes long,
+ * from @off: @want's @n bytes, their CRC, the prompt; and is over */
+static int sent(const char *shown, uint32_t size, uint32_t off, const uint8_t *want, uint32_t n)
+{
+    char head[80], crc[24];
+
+    format(head, sizeof head, "get %s %u %u %u\n", shown, (unsigned)size, (unsigned)off, (unsigned)n);
+    format(crc, sizeof crc, "crc %08x\n", (unsigned)crc32(want, n));
+    return host_text_has(head) && host_text_has(crc) && host_text_has(PROMPT) &&
+           !host_text_has("error") && took_n == n && !memcmp(took_buf, want, n) && !transfer_busy();
+}
+
+/* a get refused before any card read: @usage (CMD_USAGE) or an error
+ * said, nothing sent, nothing left running */
+static void get_refused_ok(const char *line, int usage)
+{
+    int r = get_cmd(line);
+
+    if (usage)
+        CHECK_EQ(r, CMD_USAGE);
+    else
+        CHECK(r == CMD_OK && host_text_has("error: "));
+    CHECK_EQ(took_n, 0);
+    CHECK_EQ(reads, 0);
+    CHECK(!transfer_busy());
+    if (r != (usage ? CMD_USAGE : CMD_OK) || took_n || reads)
+        printf("  refused? get %s\n", line);
+}
+
+/* a file @name in @dir, @n bytes of @d */
+static void card_file(uint32_t dir, const char *name, const uint8_t *d, uint32_t n)
+{
+    CHECK_EQ(fat_write(dir, name, d, n, 0x5B87, 0), 0);
+}
+
+static void test_get(const char *file, const char *mkfs, int kbytes)
+{
+    static const char *const bad_names[] = {
+        "..\\LOG.TXT", "LOGS\\..\\WIFI.TXT", "IC-705\\LOG.TXT", "\\IC-705\\LOG.TXT",
+        "LOGS\\POTA\\A261217.ADI", "NOPE\\X.TXT", "REC\\X.WAV", "LOG.TXT.", "TOOLONGNAME.TXT",
+        "LOGS\\", "\\LOG.TXT", "C:\\LOG.TXT", "LOG.TXT x", "LOG.TXT 1 y", "LOG.TXT 1 2 3",
+        "SHACKBOX\\LOGS\\SCANLOG.CSV", "LOGS\\\\SCANLOG.CSV", "LOG*.TXT",
+    };
+    static const char *const not_on_network[] = {
+        "WIFI.TXT", "SETTINGS.BIN", "EEPR705.BIN", "APP.BIN", "MEMORY.CSV", "LOGS\\SCANLOG.CSV",
+        "LOGS\\LOG.TXT", "POTA\\A261217.ADI", "SAT\\TLE.TXT", "CONFIG\\MEMORY.CSV",
+        "CONFIG\\WIFI.TXT", "LOG4.TXT", "LOG.BAK", "NOPE.TXT",
+    };
+    static const char *const wifi_names[] = {
+        "WIFI.TXT", "wifi.txt", "Wifi.Txt", "CONFIG\\WIFI.TXT", "logs/wifi.txt", "SAT\\WIFI.TXT",
+        "WIFI.TXT 0 10",
+    };
+    uint32_t d, sat, logs, pota;
+
+    restart();
+    memset(&get, 0, sizeof get);
+    memset(&tx, 0, sizeof tx);
+    if (!make_image(file, mkfs, kbytes)) {
+        CHECK(!"mkfs.vfat made an image");
+        return;
+    }
+    CHECK_EQ(fat_mount(), 0);
+    CHECK_EQ(fat_mkdir(0, "IC-705", 0x5B87, 0, &d), 0);
+    CHECK_EQ(card_open(), 0);
+    CHECK_EQ(sdp_start(), 0);           /* \SHACKBOX and its folders */
+    make_text(file_a, LOGN, 11);
+    make_text(file_b, 64 * 1024, 12);
+    card_file(ic705_dir, "LOG.TXT", file_a, LOGN);
+    card_file(ic705_dir, "LOG1.TXT", file_b, 5000);
+    card_file(ic705_dir, "LOG2.TXT", file_b, 0);
+    card_file(ic705_dir, "WIFI.TXT", (const uint8_t *)"SSID=x\r\nPASSWORD=y\r\n", 20);
+    card_file(ic705_dir, "SETTINGS.BIN", file_b + 1, 1000);
+    card_file(ic705_dir, "MEMORY.CSV", file_b + 2, 700);
+    CHECK_EQ(fat_mkdir(ic705_dir, "SAT", 0x5B87, 0, &sat), 0);
+    card_file(sat, "TLE.TXT", file_b + 3, 20000);
+    CHECK_EQ(sdp_new_dir(SDP_LOGS, &logs), 0);
+    card_file(logs, "SCANLOG.CSV", file_b + 4, 9000);
+    CHECK_EQ(sdp_new_dir(SDP_POTA, &pota), 0);
+    card_file(pota, "A261217.ADI", file_b + 5, 4097);
+
+    /* the log, whole, over the cable: its size, the bytes, their CRC; read
+     * a part at a time (never the whole file in RAM) */
+    get_cmd("LOG.TXT");
+    CHECK(sent("LOG.TXT", LOGN, 0, file_a, LOGN));
+    CHECK(most_read <= GET_PART / 512);
+    CHECK(reads >= LOGN / GET_PART);
+    /* a part: from an odd byte, to the end, nothing at the end */
+    get_cmd("log.txt 1000 5000");
+    CHECK(sent("LOG.TXT", LOGN, 1000, file_a + 1000, 5000));
+    get_cmd("LOG.TXT 299990");
+    CHECK(sent("LOG.TXT", LOGN, 299990, file_a + 299990, 10));
+    get_cmd("LOG.TXT 4095 99999999");
+    CHECK(sent("LOG.TXT", LOGN, 4095, file_a + 4095, LOGN - 4095));
+    get_cmd("LOG.TXT 300000");
+    CHECK(sent("LOG.TXT", LOGN, LOGN, file_a, 0));
+    get_cmd("LOG2.TXT");                /* empty */
+    CHECK(sent("LOG2.TXT", 0, 0, file_b, 0));
+    get_cmd("LOG.TXT 300001");
+    CHECK(host_text_has("error: LOG.TXT is 300000 bytes: no byte 300001"));
+    CHECK_EQ(took_n, 0);
+    CHECK(!transfer_busy());
+    /* a host that takes a little at a time: all of it, right */
+    send_cap = 100;
+    get_cmd("LOG1.TXT");
+    CHECK(sent("LOG1.TXT", 5000, 0, file_b, 5000));
+    send_cap = 0;
+
+    /* the card layout's folders, by name (\SHACKBOX's, then the old place) */
+    get_cmd("LOGS\\SCANLOG.CSV");
+    CHECK(sent("LOGS\\SCANLOG.CSV", 9000, 0, file_b + 4, 9000));
+    get_cmd("pota/a261217.adi");
+    CHECK(sent("POTA\\A261217.ADI", 4097, 0, file_b + 5, 4097));
+    get_cmd("SAT\\TLE.TXT");
+    CHECK(sent("SAT\\TLE.TXT", 20000, 0, file_b + 3, 20000));
+    get_cmd("CONFIG\\MEMORY.CSV");      /* not moved yet: \IC-705's */
+    CHECK(sent("CONFIG\\MEMORY.CSV", 700, 0, file_b + 2, 700));
+    get_cmd("SETTINGS.BIN");
+    CHECK(sent("SETTINGS.BIN", 1000, 0, file_b + 1, 1000));
+
+    /* not there, or a folder: an error, nothing sent */
+    get_cmd("NOPE.TXT");
+    CHECK(host_text_has("error: NOPE.TXT: "));
+    CHECK_EQ(took_n, 0);
+    get_cmd("SAT");
+    CHECK(host_text_has("error: SAT: "));
+    CHECK_EQ(took_n, 0);
+    get_cmd("LOGS\\NOPE.CSV");
+    CHECK(host_text_has("error: LOGS\\NOPE.CSV: "));
+    CHECK(!transfer_busy());
+
+    /* WIFI.TXT: never, over the cable either, in any folder or case (the
+     * CONFIG one would be \IC-705's) */
+    for (unsigned i = 0; i < sizeof wifi_names / sizeof wifi_names[0]; i++) {
+        get_refused_ok(wifi_names[i], 0);
+        CHECK(host_text_has("passwords"));
+    }
+    /* not a name of the layout: usage, nothing read */
+    for (unsigned i = 0; i < sizeof bad_names / sizeof bad_names[0]; i++)
+        get_refused_ok(bad_names[i], 1);
+
+    /* over the network: the log only */
+    host_local = 0;
+    get_cmd("LOG.TXT");
+    CHECK(sent("LOG.TXT", LOGN, 0, file_a, LOGN));
+    get_cmd("log1.txt 10 20");
+    CHECK(sent("LOG1.TXT", 5000, 10, file_b + 10, 20));
+    get_cmd("LOG3.TXT");                /* allowed, not there */
+    CHECK(host_text_has("error: LOG3.TXT: "));
+    CHECK(!host_text_has("network"));
+    for (unsigned i = 0; i < sizeof not_on_network / sizeof not_on_network[0]; i++)
+        get_refused_ok(not_on_network[i], 0);
+    get_cmd("SETTINGS.BIN");
+    CHECK(host_text_has("over the network only the log"));
+    host_local = 1;
+
+    /* transmitting: refused before the card is read */
+    radio_tx.on = 1;
+    get_refused_ok("LOG.TXT", 0);
+    CHECK(host_text_has("not while transmitting"));
+    host_local = 0;
+    get_refused_ok("LOG.TXT", 0);
+    host_local = 1;
+    radio_tx.on = 0;
+
+    /* a transmission begins part way: no card read after it, the rest
+     * zeros (the stream whole for the host), then the error, no CRC */
+    tx_from = 10000;
+    get_cmd("LOG.TXT");
+    CHECK_EQ(took_n, LOGN);
+    CHECK(!memcmp(took_buf, file_a, 3 * GET_PART));
+    {
+        int zeros = 1;
+
+        for (uint32_t i = 3 * GET_PART; i < LOGN; i++)
+            zeros &= took_buf[i] == 0;
+        CHECK(zeros);
+    }
+    CHECK_EQ(reads, reads_at_tx);
+    CHECK(host_text_has("error: transmitting at byte 12288"));
+    CHECK(!host_text_has("crc "));
+    CHECK(host_text_has(PROMPT));
+    CHECK(!transfer_busy());
+    tx_from = 0xFFFFFFFFu;
+    radio_tx.on = 0;
+
+    /* a card error part way: the same; then again, right */
+    {
+        get_cmd("LOG.TXT");
+        fail_read = reads / 2;
+        get_cmd("LOG.TXT");
+        fail_read = -1;
+        CHECK_EQ(took_n, LOGN);
+        CHECK(host_text_has("error: "));
+        CHECK(host_text_has(" at byte "));
+        CHECK(!host_text_has("crc "));
+        CHECK(!transfer_busy());
+        get_cmd("LOG.TXT");
+        CHECK(sent("LOG.TXT", LOGN, 0, file_a, LOGN));
+    }
+
+    /* the host gone part way: it stops, nothing left running */
+    gone_from = 50000;
+    get_cmd("LOG.TXT");
+    CHECK(took_n < LOGN);
+    CHECK(!host_text_has("crc "));
+    CHECK(!transfer_busy());
+    gone_from = 0xFFFFFFFFu;
+    host_there = 1;
+    get_cmd("LOG.TXT");
+    CHECK(sent("LOG.TXT", LOGN, 0, file_a, LOGN));
+
+    /* nothing on the card changed */
+    CHECK(fsck(file));
+    took = 0;
+    restart();
+}
+
 int main(void)
 {
+    test_get("xget16.img", "mkfs.vfat -C -F 16", 32768);
+    test_get("xget32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     test_volume("xfer16.img", "mkfs.vfat -C -F 16", 32768);
     test_volume("xfer32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     test_sat("xsat16.img", "mkfs.vfat -C -F 16", 32768);
