@@ -444,6 +444,7 @@ const struct tx_guard_rule tx_guard_rules[TXG_SRC_N] = {
     [TXG_SRC_RTTY]   = {  31,  5, 30,   3 },    /* a line of 63 at most; radio.c asks 30 at most */
     [TXG_SRC_PSK]    = {  31,  5, 30,   3 },    /* a line of 48 at most (PSK31 ~25 s); radio.c asks 30 at most */
     [TXG_SRC_HELL]   = {  31,  5, 30,   3 },    /* a line of 48 at most (~19 s at 2.5 a second); radio.c asks 30 */
+    [TXG_SRC_TBEACON] = {  5, 10, 12, 290 },    /* the timed beacon: every 5 min at most, 12 an hour, 10 without a touch */
 };
 
 static int rule_of(int src)

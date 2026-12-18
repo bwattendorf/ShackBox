@@ -47,6 +47,7 @@ enum gen_tx_kind {
     GEN_TX_FSKHELL,
     GEN_TX_APRS,
     GEN_TX_BBS,                         /* the packet link and BBS (pkt_link.h) */
+    GEN_TX_TBEACON,                     /* the timed APRS beacon (aprs_timer.h, aprs_tx.c) */
     GEN_TX_KINDS
 };
 
@@ -78,6 +79,10 @@ enum gen_tx_kind {
  * connections; bench check: docs/TX_STATUS.md, a second TNC */
 #ifndef GEN_TX_BENCH_BBS
 #define GEN_TX_BENCH_BBS 0
+#endif
+/* the timed APRS beacon (aprs_timer.h): bench check docs/TX_STATUS.md */
+#ifndef GEN_TX_BENCH_TBEACON
+#define GEN_TX_BENCH_TBEACON 0
 #endif
 
 enum gen_tx_carrier { GEN_TX_FREQ, GEN_TX_AUDIO };
