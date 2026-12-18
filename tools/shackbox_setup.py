@@ -597,14 +597,20 @@ Next steps (INSTALL.md has them in full, with pictures):
        MENU > SET > SD Card > Firmware Update, choose {dat}, confirm.
      Do not touch the radio or its power while it updates. It restarts
      into Icom's stock firmware when done.
-  3. Switch off. Switch on with a SHORT press of POWER: ShackBox starts.
-  4. Switch off. Switch on HOLDING POWER: Icom's stock firmware starts.
-     Check this once now, so you know your way back works.
-  5. Back up the radio's EEPROMs (INSTALL.md, step 0 and step 4).
+  3. POWER DOWN FULLY: switch off, and unplug the USB cable and the DC
+     supply. Icom's firmware never fully switches off while either is
+     plugged in.
+  4. Tap POWER (a SHORT press): ShackBox starts. If Icom's firmware starts
+     instead: battery off for about 30 seconds, then tap POWER again.
+  5. Check your way back once: switch off, switch on HOLDING POWER (about
+     half a second): Icom's stock firmware starts. Then power down fully
+     and tap POWER again.
+  6. Copy the EEPROM backup ShackBox made at its first start
+     (\IC-705\EEPR705.BIN, EEPR706.BIN) off the card (INSTALL.md, step 4).
 
-If a short press starts the stock firmware: unplug the DC supply and the USB
-cable, take the battery off for 30 seconds, then try again (INSTALL.md,
-Troubleshooting). Transmit is locked in this beta (INSTALL.md, Safety).
+After every update by card reader: power down fully and tap POWER again.
+Transmit starts OFF, Max TX Power 1 % (INSTALL.md, step 9, before you
+turn it on).
 
 To go back to stock completely: MENU > SET > SD Card > Firmware Update,
 choose {stock} (it is on the card in \IC-705\Firmware\).

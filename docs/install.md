@@ -180,12 +180,37 @@ On a FAT32 card:
 
 1. Use a full battery or a steady DC supply. Do not touch the radio while
    it updates.
-2. SET > SD Card > Firmware Update, choose `705SDB40.dat`, confirm. The
-   radio writes the package and restarts into the stock firmware.
-3. Switch off. Switch on with a short press of POWER: Open705 starts from
-   the card.
-4. Switch off. Switch on and keep holding POWER: the stock firmware
-   starts. Check this once now, so you know your way back works.
+2. MENU > SET > SD Card > Firmware Update, choose `705SDB40.dat`,
+   confirm. The radio writes the package and restarts into the stock
+   firmware. That restart does not start the card: the hook starts it
+   only after a switch-on with POWER.
+3. Power down fully and tap POWER (below): ShackBox starts from the card.
+4. Check your way back once: switch off, then switch on holding POWER for
+   about half a second: the stock firmware starts. Then power down fully
+   and tap POWER again.
+5. Copy the EEPROM backup that ShackBox made at this first start
+   (`\IC-705\EEPR705.BIN`, `EEPR706.BIN`) off the card.
+
+### Power down fully, then power up into ShackBox
+
+Do this after installing the hook, after every update by card reader, and
+whenever a tap of POWER starts the stock firmware.
+
+1. **Switch the radio off.**
+2. **Unplug the USB cable and the DC supply.** The stock firmware never
+   fully switches off while either is plugged in, and then the next
+   switch-on does not go through the hook.
+3. **Tap POWER** (a short press; do not hold it). ShackBox starts: its
+   start screen, then the radio.
+4. **If the stock firmware starts instead, do a cold start:** switch off,
+   take the battery off for about 30 seconds (USB and DC still unplugged),
+   put it back, and tap POWER again.
+
+**Holding POWER for about half a second at switch-on starts the stock
+firmware instead.** That is your way back; the stock firmware is never
+removed. The normal hook shows nothing on the POWER LED; the
+[diagnostic hook](#the-diagnostic-hook-and-its-led-codes) blinks why it
+did not start the card.
 
 From now on:
 
@@ -236,17 +261,28 @@ or attenuated, that its front end is not overloaded.
 Through the beta (the first weeks after a release) Transmit stays OFF by
 default.
 
-## 6. Updating Open705
+## 6. Updating ShackBox
 
-New versions only change files on the card. Copy them to `\IC-705`, or
-send them over USB without taking the card out:
+New versions only change files on the card; the hook and `FPGA.BIN`
+stay, and the radio's flash is not touched again. Copy the card's
+`\IC-705` and `\SHACKBOX` folders to your computer first.
+
+- **With a card reader:** switch off, take the card out, copy `BOOT.BIN`,
+  `APP.BIN` and `DSPPROG.BIN` (and `WORLD.MAP` from a release) to
+  `\IC-705`, put the card back, then
+  [power down fully and tap POWER](#power-down-fully-then-power-up-into-shackbox).
+- **Over USB**, card in the radio, with ShackBox running and the USB
+  cable in: the tool sends the files, then restarts ShackBox with them.
 
 ```sh
-python3 tools/ic705_update.py src/build/app/APP.BIN --boot
-python3 tools/ic705_update.py --run
+python3 tools/ic705_update.py BOOT.BIN APP.BIN DSPPROG.BIN --restart
 ```
 
-(`docs/card.md`, remote mode.) The radio's flash is not touched again.
+(Or start the tool with `--run` first, then switch the radio on with the
+USB cable in: `BOOT.BIN`'s remote mode, `docs/card.md`.) After a USB or
+Wi-Fi update the radio restarts by itself. If it then shows the stock
+firmware, or nothing,
+[power down fully and tap POWER](#power-down-fully-then-power-up-into-shackbox).
 
 Once the radio is on Wi-Fi (MENU > SET > WLAN Set, or `wifi join SSID
 PASSWORD` on the USB console), the same goes over the network, with no
@@ -279,7 +315,7 @@ and the hook is gone. Installing any later official update does the same.
 |---|---|
 | Open705 crashes or hangs | It goes back to `BOOT.BIN` in remote mode by itself and shows why. Send a fixed `APP.BIN` with `--run`, or switch on holding POWER for the stock firmware |
 | Open705 does not switch off | Hold POWER for 1 s; if that does not work either, take the battery off |
-| A short press starts the stock firmware, though the card is in | The stock firmware ran last and was switched off with DC or USB plugged in. Unplug both, then switch on with a short press (step 5) |
+| A short press starts the stock firmware, though the card is in | The stock firmware ran last and was switched off with DC or USB plugged in, or the radio restarted by itself (after an update, say). [Power down fully and tap POWER](#power-down-fully-then-power-up-into-shackbox); if the stock firmware still starts, the cold start there (battery off for about 30 seconds) |
 | Open705 starts but you want stock now | Switch on holding POWER, or take the card out |
 | The stock firmware behaves oddly | Install the official package again |
 | Settings or calibration are wrong | Open705 does not write the EEPROM. Try SET > SD Card > Load Setting with your saved settings first. For the calibration, the only way back is to write `IC705_EEPROM.bin` and `IC706_EEPROM.bin` to the two EEPROM chips with a programmer (not tried yet) |
@@ -301,7 +337,22 @@ before it can start anything. No firmware runs, so no updater either.
 JTAG, or the RZ/A1H's boot mode pins, are other ways in. None of these
 has been needed or tried on a radio so far.
 
-To see why the hook does not start the card, build the diagnostic hook
-(`DIAG=1 sh hook/build.sh firmware/705E140.dat`, `705SDB4D.dat`): it
-blinks the reason on the POWER LED, then starts the stock firmware
-(`hook/README.md`).
+### The diagnostic hook and its LED codes
+
+The normal hook (`705SDB40.dat`) shows nothing on the POWER LED. To see
+why a tap of POWER does not start the card, build the diagnostic hook
+(`DIAG=1 sh hook/build.sh firmware/705E140.dat`, or `shackbox-setup
+--diag`) and install `705SDB4D.dat` the same way. Then, at each switch-on:
+
+- **A tap of POWER:** the POWER LED stays on for about 3 seconds, then the
+  card's program starts. If it cannot start one, it blinks a code instead
+  (a group of flashes for each number, the code shown twice), then starts
+  the stock firmware.
+- **Two short flashes:** a restart that was not a POWER switch-on (right
+  after an update, say). The stock firmware starts:
+  [power down fully and tap POWER](#power-down-fully-then-power-up-into-shackbox).
+- **POWER held for half a second:** the stock firmware at once, no
+  flashes.
+
+The codes are in `hook/README.md`. Install `705SDB40.dat` again
+afterwards.
