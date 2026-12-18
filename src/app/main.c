@@ -85,6 +85,8 @@
 #include "display_ui.h"
 #include "dv_set_ui.h"
 #include "apo.h"
+#include "batt_low.h"
+#include "lang.h"
 #include "dvmode_ui.h"
 #include "filpreset.h"
 #include "passband.h"
@@ -151,6 +153,9 @@ static lv_obj_t *label(lv_obj_t *parent, int x, int y, const lv_font_t *font, ui
  * gui task); 1 asks power_task for the POWER key's power-off */
 static uint32_t apo_last;
 static volatile int apo_off;
+/* the battery nearly empty (batt_low.h): 1 asks power_task for the same
+ * power-off, before the chip browns out */
+static volatile int batt_off;
 /* what the FPGA's start says to the operator (fpga_choice.h), for the gui
  * task to show once; 0 none */
 static const char *volatile fpga_start_note;
@@ -307,6 +312,28 @@ static void gui_task(void *arg)
                 settings_get(&set);     /* charging while on, as SET (or "charger") says */
                 charger.enabled = !set.charge_off;
                 charger_poll();         /* the source, the charger's limits, the CHARGE LED */
+                {   /* the battery (batt_low.h): said when low, switched off before it browns out */
+                    static struct batt_low batt;
+                    int mv = radio_vd_mv;
+
+                    switch (batt_low_step(&batt, mv, radio_tx.on)) {
+                    case BATT_WARN:
+                        LOGW("battery low: %d.%02d V", mv / 1000, mv % 1000 / 10);
+                        radio_ui_toast(tr(STR_LOWBATT_WARN));
+                        break;
+                    case BATT_CLEAR:
+                        LOGI("battery no longer low: %d.%02d V", mv / 1000, mv % 1000 / 10);
+                        break;
+                    case BATT_OFF:
+                        LOGE("battery %d.%02d V: switching off before it is too low to run",
+                             mv / 1000, mv % 1000 / 10);
+                        radio_ui_toast(tr(STR_LOWBATT_OFF));
+                        batt_off = 1;   /* power_task: the POWER key's power-off */
+                        break;
+                    default:
+                        break;
+                    }
+                }
                 dv_set_ui_apply(&set);  /* SET > DV Set's squelch and our call, to the D-STAR receiver */
                 world_feed_poll();      /* the stations heard, for the world map (world_feed.h) */
 
@@ -480,6 +507,8 @@ static void power_task(void *arg)
         else if (xTaskGetTickCount() - held >= pdMS_TO_TICKS(1000))
             app_switch_off();
         if (apo_off)                    /* SET > Function > Auto Power OFF: as the key */
+            app_switch_off();
+        if (batt_off)                   /* the battery nearly empty (batt_low.h): the same */
             app_switch_off();
     }
 }

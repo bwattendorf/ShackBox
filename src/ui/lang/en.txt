@@ -8,6 +8,10 @@ LANG_NAME=English
 # src/ui/band_popup.c
 BANDPOP_BAND=BAND
 
+# src/app/main.c: the low battery (app/batt_low.h)
+LOWBATT_WARN=Battery low: charge it or connect external power soon.
+LOWBATT_OFF=Battery nearly empty: saving the settings and the log, switching off.
+
 # src/ui/entry.c
 ENTRY_DEL=DEL
 ENTRY_ENT=ENT
