@@ -48,7 +48,8 @@ path whose spectrum depends on unchecked linearity.
 | Olivia | none | library `sbx_olivia_tx_*` (audio) | page; MFSK is one tone at a time: library frequency output for FREQ, else AUDIO | FREQ/AUDIO | low |
 | JT65 / JT9 | none | library encoders (`sbx_jt65_tx_*`, `sbx_jt9_tx_*`: symbols) | page, a symbol-to-frequency modulator (FREQ), slot timing; 47.7 s / 49 s key-down | FREQ | low |
 | APRS beacon (one per press) | DIGITAL > APRS, BEACON key | library AFSK modulator (`sbx_aprs_*`: Bell 202 as FM deviation, AX.25 UI frame); TXG_SRC_BEACON (5 s, 10, 30/h, 60 s gap) | **built here**: BEACON sends one position beacon (call from `ft8 call`, SSID -7 unless given, path WIDE1-1,WIDE2-1, GPS position, symbol `/[`, comment ShackBox), FM only, 3 kHz deviation, 4 s at most (~1 s); never again by itself. test_tx_paths' receive-only check of the page changed on purpose (BEACON only). Bench check left. Lock: `GEN_TX_BENCH_APRS` 0 | FREQ (FM) via gen_tx | med |
-| APRS timed beacon, SmartBeaconing | none | library smartbeacon | a timer started by the operator (a press), tx_guard's beacon limits, stopped by Transmit OFF and the page; a second bench check (a run of beacons) | FREQ (FM) via gen_tx | med-high (automatic) |
+| APRS timed beacon | DIGITAL > APRS, TIMER key (STOP while it runs) | the one-press beacon's frame and modulator; app/aprs_timer.c (the clock); TXG_SRC_TBEACON (5 s, 10 without a touch, 12/h, 290 s gap) | **built here** (tx-bbs): N minutes typed (5..60) start it with a touch; the beacon at once, then every N minutes; stopped for good by TIMER, the page closed, Transmit OFF, the dial or mode moved, another mode armed, a beacon refused or cut (its limits, or the automatic-transmit watchdog: no touch for Auto TX minutes, 10 by default, 60 at most), or no beacon possible for 30 s. Bench check left. Lock: `GEN_TX_BENCH_TBEACON` 0 | FREQ (FM) via gen_tx | med-high (automatic) |
+| APRS SmartBeaconing | none | library smartbeacon | speed/turn-driven beacons; its own source and bench check | FREQ (FM) via gen_tx | med-high (automatic) |
 | APRS digipeater | none | library `digi` (off, band-locked) | everything in the firmware; unattended (97.221) | FREQ (FM) | high |
 | Packet terminal / BBS | DIGITAL > BBS: AUTO switch, TERM view (CONN, SEND, BYE) | **built here** (tx-bbs): the library's AX.25 link (`sbx_ax25_*`, already linked with the APRS modem) run in the aprs task (app/pkt_link.c), frames out on gen_tx's FREQ carrier in FM (the beacon's AFSK, 3 kHz), in from the BBS's monitor; channel access (app/pkt_csma.c: squelch/frame DCD, p 64/256, 100 ms slots, TXDELAY 300 ms); AUTO answers by itself only 6 m and up inside tx_guard's 97.221 segments (tx_guard_auto_digital), OFF at every start, its own limits (app/pkt_auto.c: 4 connections/h, 60 s rest, 10 min a connection, 2 min idle, 60 s keyed/h, 128-byte frames, window 2); the commands L/R/S/K/B/H on the card's mailbox (app/bbs_cmd.c); the operator's own (attended) connection anywhere the band plan allows. TXG_SRC_BBS (10 s, 5, 30/h, 3 s) and the watchdog hold both. Bench check left (docs/BBS.md). Lock: `GEN_TX_BENCH_BBS` 0 | FREQ (FM) via gen_tx | high |
 | DTMF send | DIGITAL > DTMF ("SEND: TX locked") | detector | two tones at once: AUDIO in FM (a tone generator), or the SHARC's own | AUDIO (FM) | low-med |
@@ -235,6 +236,27 @@ local APRS frequency elsewhere), 50-ohm dummy load:
       log says why), "APRS TX: refused (the log says why)"; nothing keys.
 - [ ] Transmit OFF during the beacon: off at once.
 
+APRS timed beacon (`GEN_TX_BENCH_TBEACON`), the same set-up (dummy load,
+1 % power, the SDR, the second receiver with an APRS decoder), after the
+one-press beacon's check:
+
+- [ ] Still locked: TIMER, minutes, ENT: "APRS TX: timer locked (bench
+      check first)"; nothing keys. `gen_tx unlock tbeacon`.
+- [ ] SET > Function > Auto TX 60 (the watchdog's longest; the default 10
+      stops the timer after about 10 minutes without a touch, by design).
+- [ ] TIMER, 5, ENT: a beacon at once; the key shows STOP (amber); the
+      status line "APRS timer: every 5 min, next 4:5x, 1 sent". The next
+      beacons 5 minutes apart (watch 3), each decoded, deviation 2.5-3.5
+      kHz as above.
+- [ ] TIMER, 2, ENT: held to 5 minutes. TIMER, 99: 60.
+- [ ] Each stops it for good (TIMER shows TIMER again, nothing keys for
+      the next 10 minutes): STOP; closing the page; Transmit OFF; one
+      step of the dial; the mode to USB; BEACON pressed (another arming);
+      no touch for Auto TX minutes (the log says "no operator", the
+      status line "stopped: a transmit limit").
+- [ ] Transmit OFF during a beacon: off at once, the timer stopped.
+- [ ] Restart: the timer is not running (it is never saved).
+
 For every FREQ mode above, watch the SDR for the end: the last samples
 out, the modulator idles at 0 Hz (the carrier at the dial in USB/LSB,
 unmodulated carrier in FM) until gen_tx lets go of the transmitter (at
@@ -256,7 +278,7 @@ click.
 ## Later phases (separate tasks)
 
 SSTV and WEFAX (library frequency output first), Feld Hell (AUDIO),
-the APRS timed beacon, DTMF, voice memory SEND,
+APRS SmartBeaconing, DTMF, voice memory SEND,
 ARDOP, JT65/JT9, Olivia, the DV-mode items, the satellite uplink, the
 antenna sweep. FT4 needs its library modulator first.
 
