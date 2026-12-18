@@ -18,13 +18,27 @@ through the speaker: a net's opening, a contest exchange heard, a beacon.
   digital voice modes and while instant replay plays; it stops if the
   radio transmits.
 - **DELETE**, touched twice within 3 s, removes the memory's file.
-- **SEND** is locked (dimmed). Sending a clip on the air needs the ARM's
-  transmit audio (`radio.h` `radio_tx_audio_source`), which is off at
-  compile time (`TX_AUDIO_ARM_ENABLED 0`) until `src/dsp/TX_AUDIO.md`'s
-  bench checks pass. When it is turned on, SEND must key through the
-  transmit guard (Transmit OFF blocks it, the power cap, SWR trip and the
-  watchdog apply) and be added to `tools/test_tx_paths.py`; until then
-  these files name no keying entry point (checked there).
+- **SEND** sends the picked memory on the air, once, in USB, LSB, AM or
+  FM (`app/vmem_send.c`, on the shared transmit path `gen_tx`): the clip
+  is read and its check proved first (a damaged or silent clip is
+  refused, nothing keyed), then keyed with 100 ms of silence, the clip
+  raised to a fixed peak, 50 ms of silence, and let go. SEND again (it
+  shows STOP) or closing the page ends it. It keys through the transmit
+  guard (Transmit OFF first, its own limits `TXG_SRC_VMEM`: 23 s, 5 clips
+  with no touch, 60 an hour; the power cap, SWR trip and watchdog apply).
+  **It cannot transmit in this build**: it needs the ARM's transmit audio
+  (`TX_AUDIO_ARM_ENABLED 0` until `src/dsp/TX_AUDIO.md`'s bench checks
+  pass), and then `GEN_TX_BENCH_VMEM` 0 locks it until its own bench check
+  (docs/TX_STATUS.md). The page says which.
+- **The law (for the operator, before it is unlocked):** the clips are
+  recorded from the *receive* audio. Sending another station's
+  transmission again is retransmission, which the FCC's rules limit
+  (47 CFR 97.113(e) for non-amateur stations' signals, (f) for automatic
+  retransmission of amateur ones; other administrations have their own:
+  check the rules where you operate). Until the radio can record from
+  the microphone, every clip is received audio, so SEND's plain lawful
+  use is a test clip into a dummy load on the bench. The firmware cannot
+  tell whose voice a clip holds; the operator must.
 - Recording from the microphone is not offered: the DSP sends the ARM the
   receive audio only.
 
@@ -63,8 +77,13 @@ with a card job pending), the slots read at open, a clip recorded and
 saved once at its end, played in place of the receive audio and the
 receive audio back, the refusals, recording and playback ended by the
 radio keying, the 20 s limit, delete, a damaged file, a file that is no
-voice memory, no card, no heap. `tools/test_tx_paths.py`: no keying entry
-point in `app/vmem*`.
+voice memory, no card, no heap; SEND's part (readied, pulled at its level,
+stopped, refused damaged, silent or transmitting, the page closed while it
+is read). `src/tests/test_vmem_send.c`: the 8 to 12 kHz resampler (flat,
+images 60 dB down), SEND's refusals, a clip and the longest clip sent,
+refused at the start, stopped. `tools/test_tx_paths.py`: vmem.c and
+vmem_card.c name no transmit at all; the page only SEND's refusals; the
+keying only through `vmem_send.c` on gen_tx.
 
 ## Not yet tried on a radio
 
@@ -73,4 +92,5 @@ with the heap back where it was; REC then PLAY sounds right (level, speed,
 no clicks at the ends); PLAY and instant replay do not fight over the
 sound line; the radio keyed during REC or PLAY stops it; a clip survives
 a restart; the files appear in the RECORD folder and the RECORD page still
-lists only its own recordings.
+lists only its own recordings. SEND's own bench check is in
+docs/TX_STATUS.md (transmit phase 3).

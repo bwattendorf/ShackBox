@@ -682,6 +682,21 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
 - No program's source was read.
 - **Licence:** MIT, as ShackBox.
 
+## Voice memory SEND (`src/app/vmem_send.c`, `src/app/vmem.c`, `src/tests/test_vmem_send.c`)
+
+- **The 8 to 12 kHz resampler:** our own: a 3/2 polyphase interpolator
+  over a 60-tap Kaiser-windowed sinc (beta 6, cut-off 3700 Hz at 24 kHz),
+  the textbook design (e.g. Smith, "The Scientist and Engineer's Guide to
+  Digital Signal Processing", ch. 16; Kaiser's window as in Oppenheim and
+  Schafer, "Discrete-Time Signal Processing", 7.6). The taps were computed
+  for this file; tests/test_vmem_send.c measures them (flat to 0.2 dB from
+  300 to 2700 Hz, images 60 dB down).
+- **The level:** our own: the clip's loudest sample raised (at most 8x) or
+  lowered to 26000 of 32767, so the SHARC's data level and ALC see the same
+  peak whatever the clip; silence under 256 is refused.
+- No program's source was read.
+- **Licence:** MIT, as ShackBox.
+
 ## SSB and AM's ALC, SSB's COMP (`src/drivers/alc_peak.c`, `src/dsp/tx.c`, docs/HF_TX_SSB.md)
 
 - **Source:** va3bpf's Open705, develop commit bf75c78 ("TX: an ALC for

@@ -1780,6 +1780,10 @@ enum str_id {
     STR_VMEM_PLAYING,
     STR_VMEM_CARD_BUSY,
     STR_VMEM_IDLE,
+    STR_VMEM_SENDING,
+    STR_VMEM_SEND_BENCH,
+    STR_VMEM_SEND_BUSY,
+    STR_VMEM_SEND_MODE,
     STR_DR_CQ,
     STR_DR_GW_CQ,
     STR_DR_CALL,
@@ -3645,6 +3649,10 @@ enum str_id {
 #define STR_VMEM_PLAYING_EN "Playing %d: %s of %s"
 #define STR_VMEM_CARD_BUSY_EN "The card..."
 #define STR_VMEM_IDLE_EN "Pick a memory: REC records what you hear"
+#define STR_VMEM_SENDING_EN "Sending %d: %s of %s"
+#define STR_VMEM_SEND_BENCH_EN "SEND: locked (bench check first)"
+#define STR_VMEM_SEND_BUSY_EN "SEND: not now (something else is on the air, or the page's memory is not there)"
+#define STR_VMEM_SEND_MODE_EN "SEND: USB, LSB, AM or FM only"
 #define STR_DR_CQ_EN "CQ"
 #define STR_DR_GW_CQ_EN "GW CQ"
 #define STR_DR_CALL_EN "CALL"
@@ -5510,6 +5518,10 @@ static const char *const lang_key_names[STR_N] = {
     "VMEM_PLAYING",
     "VMEM_CARD_BUSY",
     "VMEM_IDLE",
+    "VMEM_SENDING",
+    "VMEM_SEND_BENCH",
+    "VMEM_SEND_BUSY",
+    "VMEM_SEND_MODE",
     "DR_CQ",
     "DR_GW_CQ",
     "DR_CALL",

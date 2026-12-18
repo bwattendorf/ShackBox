@@ -1924,6 +1924,10 @@ VMEM_RECORDING=録音中 %d: %s (最大 %d 秒)
 VMEM_PLAYING=再生中 %d: %s / %s
 VMEM_CARD_BUSY=カード処理中...
 VMEM_IDLE=メモリーを選択: 録音 で受信音を録音
+VMEM_SENDING=送信中 %d: %s / %s
+VMEM_SEND_BENCH=送信: ロック中 (要ベンチ確認)
+VMEM_SEND_BUSY=送信: 今はできません (他の送信中、またはページのメモリがありません)
+VMEM_SEND_MODE=送信: USB、LSB、AM、FMのみ
 # MENU > DIGITAL > DR (app/dr_ui.c)
 DR_CQ=CQ
 DR_GW_CQ=GW CQ

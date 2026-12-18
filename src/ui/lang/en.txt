@@ -1918,6 +1918,10 @@ VMEM_RECORDING=Recording %d: %s (%d s at most)
 VMEM_PLAYING=Playing %d: %s of %s
 VMEM_CARD_BUSY=The card...
 VMEM_IDLE=Pick a memory: REC records what you hear
+VMEM_SENDING=Sending %d: %s of %s
+VMEM_SEND_BENCH=SEND: locked (bench check first)
+VMEM_SEND_BUSY=SEND: not now (something else is on the air, or the page's memory is not there)
+VMEM_SEND_MODE=SEND: USB, LSB, AM or FM only
 # MENU > DIGITAL > DR (app/dr_ui.c)
 DR_CQ=CQ
 DR_GW_CQ=GW CQ

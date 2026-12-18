@@ -396,7 +396,12 @@ def main():
         s = strip_comments(p.read_text(errors="replace"))
         s = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s)
         names = set(re.findall(r"\b[A-Za-z_]\w*\b", s))
-        bad = sorted(n for n in names if re.search(r"tx|ptt", n, flags=re.I) and n != "radio_tx")
+        # the page's SEND key reaches the transmitter only through
+        # vmem_send.h (checked below as a phase 3 mode): its refusals'
+        # numbers and their text are the only transmit names it may use
+        bad = sorted(n for n in names if re.search(r"tx|ptt", n, flags=re.I) and n != "radio_tx"
+                     and not (name == "app/vmem_ui.c" and (re.fullmatch(r"TXG_[A-Z_]+", n) or
+                                                           n == "tx_guard_why_text")))
         ok(not bad, "%s (voice memories: speaker only) names transmit: %s" % (name, ", ".join(bad)))
         ok(not re.search(r"\bradio_tx\s*\.\s*(?!on\b)\w+", s), "%s reads more of radio_tx than .on" % name)
         ok(not re.search(r"\bradio_tx\s*\.\s*on\s*=[^=]", s), "%s writes radio_tx.on" % name)
@@ -1376,6 +1381,9 @@ def main():
              r"sbx_hell_tx_\w+")
     tx3_mode(root, files, "dtmf", "DTMF", "dtmf_tx_send", ["&dtmf_mode, hz, radio_mode"], "dtmf_tx_send",
              "dtmf_tx_poll", "FREQ", "TXG_SRC_DTMF", r"1u << RADIO_FM", ("app/dtmf_ui.c",), "")
+    tx3_mode(root, files, "vmem_send", "VMEM", "vmem_send_key", ["&vmem_mode, radio.hz, radio.mode"], "vmem_send_poll",
+             "over", "AUDIO", "TXG_SRC_VMEM",
+             r"1u << RADIO_USB \| 1u << RADIO_LSB \| 1u << RADIO_AM \| 1u << RADIO_FM", ("app/vmem_ui.c",), "")
 
     print("test_tx_paths: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0
@@ -1388,7 +1396,7 @@ def tx3_mode(root, files, name, kind, send, starts, start_in, poll, carrier, src
     own; @carrier, @src, @modes; disarmed in @poll; GEN_TX_BENCH_@kind 0;
     @send called only from @pages, the library's transmitter (@lib) only
     here"""
-    rel = "app/%s_tx.c" % name
+    rel = "app/%s.c" % (name if name.endswith("_send") else name + "_tx")
     p = root / rel
     ok(p.exists(), "%s is there" % rel)
     s = strip_comments(p.read_text()) if p.exists() else ""
