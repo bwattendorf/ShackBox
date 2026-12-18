@@ -1528,6 +1528,16 @@ def main():
     ok("pkt_link_auto(" in body(bu, "on_on") and all("pkt_link_auto(" not in body(bu, f)
        for f in ("bbs_ui_update", "bbs_ui_build", "draw_top", "draw_status")),
        "bbs_ui.c: AUTO only on a touch (on_on), never by itself")
+    # AUTO's limits (pkt_cfg.h): set only by the page's typed value and the
+    # USB console's "bbs set"; nothing else changes them
+    ok("pkt_link_cfg_set(" in body(bu, "limit_typed") and len(re.findall(r"\bpkt_link_cfg_set\(", bu)) == 1
+       and "pkt_link_cfg_set(" in body(pk, "pkt_link_cmd") and "remote_local()" in body(pk, "pkt_link_cmd"),
+       "AUTO's limits set only by the BBS page's typed value and the USB console's bbs set")
+    for p, s2 in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/bbs_ui.c", "app/pkt_link.c", "app/pkt_link.h") and "sim" not in p.parts:
+            ok(not re.search(r"\bpkt_link_cfg_set\(|\bpkt_auto_config\(", s2) or rel == "app/pkt_auto.c"
+               or rel == "app/pkt_auto.h", "%s changes AUTO's limits" % rel)
 
     print("test_tx_paths: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0

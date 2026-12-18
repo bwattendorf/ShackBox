@@ -26,8 +26,11 @@
 #define ARM_MS  3000                    /* DEL's second press within this */
 #define DRAW_MS 1000                    /* the ages move on */
 
-enum view { V_HEARD, V_CONN, V_MAIL, V_TERM, V_READ };
-static const uint16_t view_name[] = { STR_BBS_HEARD, STR_BBS_CONNECTS, STR_BBS_MAIL, STR_BBS_TERM, STR_BBS_READ };
+enum view { V_HEARD, V_CONN, V_MAIL, V_TERM, V_SET, V_READ };
+static const uint16_t view_name[] = { STR_BBS_HEARD, STR_BBS_CONNECTS, STR_BBS_MAIL, STR_BBS_TERM, STR_BBS_LIMITS, STR_BBS_READ };
+/* the AUTO LIMITS view's rows, as pkt_cfg.h's items */
+static const uint16_t lim_name[PKT_CFG_N] = { STR_BBS_LIM_CONNS, STR_BBS_LIM_CONN, STR_BBS_LIM_IDLE, STR_BBS_LIM_KEYED,
+                                               STR_BBS_LIM_REST, STR_BBS_LIM_FRAME, STR_BBS_LIM_WINDOW };
 
 /* the page's copies: from the heap while the page is open (the BBS's own
  * memory, bbs.c, stays: it runs with its page closed) */
@@ -51,6 +54,7 @@ static struct {
     int dirty, first, armed;
     uint16_t sel;                       /* MAIL: the message picked (its number), 0 none */
     int scroll;                         /* READ: the body's first line shown */
+    int lim;                            /* AUTO LIMITS: the item being typed */
 } a;
 
 /* ------------------------------------------------------------ helpers */
@@ -101,7 +105,7 @@ static void when(char *t, int size, int utc_min, uint32_t at_s)
 static int n_rows(void)                 /* the current list's length */
 {
     return view == V_HEARD ? M->snap.mon.n_heard : view == V_CONN ? M->snap.mon.n_tries
-           : view == V_MAIL ? M->snap.n_msgs : view == V_TERM ? M->pkt.n_term : 0;
+           : view == V_MAIL ? M->snap.n_msgs : view == V_TERM ? M->pkt.n_term : view == V_SET ? PKT_CFG_N : 0;
 }
 
 /* MAIL's row r (newest first) as an index of head[] */
@@ -175,7 +179,7 @@ static void open_msg(void)
 static void on_view(lv_event_t *e)
 {
     (void)e;
-    set_view(view == V_HEARD ? V_CONN : view == V_CONN ? V_MAIL : view == V_MAIL ? V_TERM : V_HEARD);
+    set_view(view == V_HEARD ? V_CONN : view == V_CONN ? V_MAIL : view == V_MAIL ? V_TERM : view == V_TERM ? V_SET : V_HEARD);
 }
 
 /* a refusal said */
@@ -209,9 +213,50 @@ static void line_typed(const char *text)
     a.dirty = 1;
 }
 
+/* AUTO LIMITS: a value typed for item a.lim; outside its range refused
+ * (pkt_cfg.h: never clamped), said */
+static void limit_typed(const char *text)
+{
+    const struct pkt_cfg_item *it = &pkt_cfg_items[a.lim];
+    long v = 0;
+    char t[80];
+
+    if (!text || !text[0])
+        return;
+    for (int i = 0; text[i]; i++) {
+        if (text[i] < '0' || text[i] > '9' || v > 100000)
+            return;
+        v = v * 10 + (text[i] - '0');
+    }
+    if (pkt_link_cfg_set(a.lim, v)) {
+        format(t, sizeof t, tr(STR_BBS_LIM_REFUSED), (unsigned)it->lo, (unsigned)it->hi);
+        menu_ui_note(t);
+    }
+    a.dirty = 1;
+}
+
+static void open_limit(int i)
+{
+    struct pkt_cfg c;
+    char title[64], now[8];
+
+    if (i < 0 || i >= PKT_CFG_N)
+        return;
+    a.lim = i;
+    pkt_link_cfg_get(&c);
+    format(title, sizeof title, "%s (%u-%u)", tr_id(lim_name[i]), (unsigned)pkt_cfg_items[i].lo,
+           (unsigned)pkt_cfg_items[i].hi);
+    format(now, sizeof now, "%u", (unsigned)c.v[i]);
+    ui_entry_open(title, UI_ENTRY_DIGITS, now, 3, limit_typed);
+}
+
 static void on_read(lv_event_t *e)
 {
     (void)e;
+    if (view == V_SET) {
+        menu_ui_note(tr(STR_BBS_LIM_TOUCH));
+        return;
+    }
     if (view == V_TERM) {               /* CONN, or BYE while connected */
         if (M->pkt.kind == PKT_HAND)
             pkt_link_bye();
@@ -236,6 +281,10 @@ static void on_del(lv_event_t *e)
     char t[48];
 
     (void)e;
+    if (view == V_SET) {
+        menu_ui_note(tr(STR_BBS_LIM_TOUCH));
+        return;
+    }
     if (view == V_TERM) {               /* SEND: a line to the far end */
         if (M->pkt.kind != PKT_HAND || M->pkt.state != 2)
             menu_ui_note(tr(STR_BBS_NOT_CONNECTED));
@@ -308,6 +357,10 @@ static void on_row(lv_event_t *e)
     int r = a.first + (int)(intptr_t)lv_event_get_user_data(e);
     const struct bbs_head *h;
 
+    if (view == V_SET) {
+        open_limit(r);                  /* a touch on a limit: its value typed */
+        return;
+    }
     if (view != V_MAIL) {
         menu_ui_note(tr(STR_BBS_ROWS_OPEN_IN_THE));
         return;
@@ -461,6 +514,27 @@ static void draw_conn(void)
     }
 }
 
+static void draw_set(void)
+{
+    struct pkt_cfg c, def;
+    char line[96];
+
+    pkt_link_cfg_get(&c);
+    pkt_cfg_defaults(&def);
+    for (int r = 0; r < ROWS; r++) {
+        int i = r;
+        const struct pkt_cfg_item *it = &pkt_cfg_items[i];
+
+        if (i >= PKT_CFG_N) {
+            row_set(r, "", "", UI_DIM, 0);
+            continue;
+        }
+        format(line, sizeof line, "%s: %u %s  (%u-%u)", tr_id(lim_name[i]), (unsigned)c.v[i], it->unit,
+               (unsigned)it->lo, (unsigned)it->hi);
+        row_set(r, "", line, c.v[i] == def.v[i] ? UI_FG : UI_AMBER, 0);   /* amber: not the default */
+    }
+}
+
 static void draw_term(void)
 {
     const struct pkt_snap *p = &M->pkt;
@@ -555,7 +629,9 @@ static void draw_status(void)
         break;
     }
     }
-    if (view == V_TERM) {
+    if (view == V_SET) {
+        format(t, sizeof t, "%s", tr(STR_BBS_LIM_STATUS));
+    } else if (view == V_TERM) {
         const struct pkt_snap *p = &M->pkt;
         static const uint16_t st[] = { STR_BBS_LINK_DOWN, STR_BBS_LINK_CONNECTING, STR_BBS_LINK_UP, STR_BBS_LINK_CLOSING };
 
@@ -661,6 +737,8 @@ void bbs_ui_update(void)
         draw_mail();
     else if (view == V_TERM)
         draw_term();
+    else if (view == V_SET)
+        draw_set();
     else
         draw_read();
 }

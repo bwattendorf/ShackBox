@@ -1156,6 +1156,17 @@ enum str_id {
     STR_BBS_LINK_UP,
     STR_BBS_LINK_CLOSING,
     STR_BBS_LINK_STATUS,
+    STR_BBS_LIMITS,
+    STR_BBS_LIM_CONNS,
+    STR_BBS_LIM_CONN,
+    STR_BBS_LIM_IDLE,
+    STR_BBS_LIM_KEYED,
+    STR_BBS_LIM_REST,
+    STR_BBS_LIM_FRAME,
+    STR_BBS_LIM_WINDOW,
+    STR_BBS_LIM_REFUSED,
+    STR_BBS_LIM_TOUCH,
+    STR_BBS_LIM_STATUS,
     STR_BBS_TX_LOCKED_BENCH_CHECK,
     STR_BBS_VIEW,
     STR_BBS_DEL,
@@ -3036,6 +3047,17 @@ enum str_id {
 #define STR_BBS_LINK_UP_EN "connected"
 #define STR_BBS_LINK_CLOSING_EN "closing"
 #define STR_BBS_LINK_STATUS_EN "%s %s %s  sent %lu  AUTO %lus/%ds  %d/%d an hour"
+#define STR_BBS_LIMITS_EN "AUTO LIMITS"
+#define STR_BBS_LIM_CONNS_EN "Connections an hour"
+#define STR_BBS_LIM_CONN_EN "Minutes a connection"
+#define STR_BBS_LIM_IDLE_EN "Idle minutes"
+#define STR_BBS_LIM_KEYED_EN "Seconds keyed an hour"
+#define STR_BBS_LIM_REST_EN "Rest seconds after one"
+#define STR_BBS_LIM_FRAME_EN "Frame length"
+#define STR_BBS_LIM_WINDOW_EN "Window (frames)"
+#define STR_BBS_LIM_REFUSED_EN "Refused: %u-%u only (nothing changed)"
+#define STR_BBS_LIM_TOUCH_EN "Touch a limit to change it"
+#define STR_BBS_LIM_STATUS_EN "Kept on the card (BBS.CFG); amber: not the default"
 #define STR_BBS_TX_LOCKED_BENCH_CHECK_EN "TX locked (bench check first)"
 #define STR_BBS_VIEW_EN "VIEW"
 #define STR_BBS_DEL_EN "DEL"
@@ -4916,6 +4938,17 @@ static const char *const lang_key_names[STR_N] = {
     "BBS_LINK_UP",
     "BBS_LINK_CLOSING",
     "BBS_LINK_STATUS",
+    "BBS_LIMITS",
+    "BBS_LIM_CONNS",
+    "BBS_LIM_CONN",
+    "BBS_LIM_IDLE",
+    "BBS_LIM_KEYED",
+    "BBS_LIM_REST",
+    "BBS_LIM_FRAME",
+    "BBS_LIM_WINDOW",
+    "BBS_LIM_REFUSED",
+    "BBS_LIM_TOUCH",
+    "BBS_LIM_STATUS",
     "BBS_TX_LOCKED_BENCH_CHECK",
     "BBS_VIEW",
     "BBS_DEL",
