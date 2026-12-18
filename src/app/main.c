@@ -66,6 +66,7 @@
 #include "rec.h"
 #include "replay.h"
 #include "vmem.h"
+#include "ardop.h"
 #include "gen_tx.h"
 #include "pic.h"
 #include "sstv_rx.h"
@@ -377,6 +378,7 @@ static void audio_sample(int16_t s)
     acars_rx_sample(s);                 /* MENU > DIGITAL > ACARS (nothing until opened) */
     usb_audio_sample(s);                /* SET > Function > USB Audio, while ON (usb_audio.h) */
     vmem_sample(s);                     /* MENU > DIGITAL > VOICE MEM, recording */
+    ardop_rx_sample(s);                 /* MENU > DIGITAL > ARDOP, while open */
 }
 
 static void info(void)

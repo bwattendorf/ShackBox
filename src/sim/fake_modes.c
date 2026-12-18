@@ -22,6 +22,8 @@
 #include "shackbox_ais.h"
 #include "shackbox_dpmr.h"
 #include "shackbox_aprs.h"
+#include "shackbox_ardop.h"
+#include "ardop.h"
 #include "shackbox_pocsag.h"
 #include "shackbox_aprsfreq.h"
 #include "shackbox_audio.h"
@@ -862,6 +864,50 @@ int sbx_hell_rx_lost(void)
 {
     return 0;
 }
+
+/* ARDOP (ardop.c): a library that never hears a frame and whose calls are
+ * never answered (the simulator never transmits) */
+static int ardop_st = -1;
+
+void ardop_mem_clear(void)
+{
+}
+
+int sbx_ardop_init(const char *mycall, int bandwidth_hz, int forced)
+{
+    (void)forced;
+    ardop_st = mycall && *mycall && bandwidth_hz > 0 ? 0 : -1;
+    return ardop_st;
+}
+void sbx_ardop_listen(int on) {}
+void sbx_ardop_timeout(int seconds) {}
+void sbx_ardop_leader(int ms) {}
+int sbx_ardop_connect(const char *target, uint32_t now_ms) { return -1; }
+void sbx_ardop_disconnect(uint32_t now_ms) {}
+void sbx_ardop_abort(void) {}
+int sbx_ardop_send(const uint8_t *data, int n) { return 0; }
+int sbx_ardop_read(uint8_t *out, int max) { return 0; }
+int sbx_ardop_tx_pending(void) { return 0; }
+int sbx_ardop_state(void) { return ardop_st; }
+int sbx_ardop_event(void) { return 0; }
+int sbx_ardop_remote(char *out, int max)
+{
+    if (max > 0)
+        out[0] = 0;
+    return 0;
+}
+int sbx_ardop_bandwidth(void) { return 500; }
+int sbx_ardop_mode(void) { return 0; }
+void sbx_ardop_rx_push(const int16_t *x, int n, uint32_t now_ms) {}
+int sbx_ardop_rx_frames(void) { return 0; }
+void sbx_ardop_rx_last(int *frame_type, int *quality, int *snr_db, int *offset_dhz)
+{
+    *frame_type = *quality = *snr_db = *offset_dhz = 0;
+}
+int sbx_ardop_tx_poll(uint32_t now_ms) { return 0; }
+int sbx_ardop_tx_audio(int16_t *out, int n) { return 0; }
+int sbx_ardop_tx_samples(void) { return 0; }
+void sbx_ardop_tx_done(uint32_t now_ms) {}
 
 /* Feld Hell transmit (feld_tx.c): nothing to send in the simulator */
 int sbx_hell_tx_config(int tone_hz)

@@ -1385,18 +1385,37 @@ def main():
              "over", "AUDIO", "TXG_SRC_VMEM",
              r"1u << RADIO_USB \| 1u << RADIO_LSB \| 1u << RADIO_AM \| 1u << RADIO_FM", ("app/vmem_ui.c",), "")
     tx3_mode(root, files, "ardop", "ARDOP", "ardop_tx_arm", ["&ardop_mode, radio.hz, radio.mode"], "ardop_tx_poll",
-             "give_up", "AUDIO", "TXG_SRC_ARDOP", r"1u << RADIO_USB \| 1u << RADIO_LSB", (),
+             "give_up", "AUDIO", "TXG_SRC_ARDOP", r"1u << RADIO_USB \| 1u << RADIO_LSB", ("app/ardop.c",),
              r"sbx_ardop_(?:tx_\w+|abort)")
-    # ARDOP is not in the firmware yet: nothing calls its transmit, and it
-    # is not linked; whoever builds the session changes this on purpose
+    # ARDOP in the firmware (app/ardop.h): its session task the only
+    # caller of the library and of its transmit; never answering calls;
+    # the operator's session (240 frames an hour, tx_guard's one
+    # exception) started only by CONNECT, after the operator's touch
     mk = (root / "Makefile").read_text()
-    ok(not re.search(r"^APP_SRC\b.*\bapp/ardop_tx\.c", mk, flags=re.M), "Makefile: ardop_tx.c not in the firmware yet")
+    ok(all(re.search(r"^APP_SRC\b.*\bapp/%s\.c" % f, mk, flags=re.M) for f in ("ardop", "ardop_tx", "ardop_id", "ardop_mem")),
+       "Makefile: ARDOP's session, frames, ID and memory in the firmware")
+    for p, s in files.items():
+        r = p.relative_to(root).as_posix()
+        if "sim" in p.parts:
+            continue
+        if r not in ("app/ardop.c", "app/ardop_tx.c"):
+            ok(not re.search(r"\bsbx_ardop_\w+\(", s), "%s calls the ARDOP library (ardop.c's task only)" % r)
+            ok(not re.search(r"\bardop_tx_\w+\(", s), "%s calls ardop_tx_* (ardop.c only)" % r)
+        if r not in ("app/ardop.c", "app/ardop_tx.c", "drivers/tx_guard.c"):
+            ok(not re.search(r"\btx_guard_ardop_session\(", s), "%s starts or ends the ARDOP session limit" % r)
+    a = files.get(root / "app/ardop.c", "")
+    ok(re.findall(r"\bsbx_ardop_listen\(([^)]*)\)", a) == ["0"], "ardop.c: listen off only, never answering calls")
+    ok(re.findall(r"\btx_guard_ardop_session\(([^)]*)\)", body(a, "ardop_connect")) == ["1"]
+       and len(re.findall(r"\btx_guard_ardop_session\(\s*1\s*\)", a)) == 1,
+       "ardop.c: the 240-an-hour session started only in ardop_connect()")
+    c = body(a, "ardop_connect")
+    ok(0 <= c.find("tx_guard_enabled()") < c.find("ardop_tx_arm()") < c.find("tx_guard_ardop_session(1)"),
+       "ardop_connect(): Transmit OFF first, then the arming (bench lock, touch), then the session")
+    tx = files.get(root / "app/ardop_tx.c", "")
+    ok(not re.search(r"\btx_guard_ardop_session\(\s*1", tx), "ardop_tx.c only ends the session limit")
     sim = (root / "sim/sim.mk").read_text()
-    ok(re.search(r"^SIM_NOT\s*\+?=.*\bapp/ardop_tx\.c", sim, flags=re.M) is not None,
-       "sim.mk: ardop_tx.c left out of the simulator too (it has no library session to link)")
-    ok(not any(re.search(r"\bardop_tx_\w+\(", s) for p, s in files.items()
-               if p.relative_to(root).as_posix() not in ("app/ardop_tx.c",) and "sim" not in p.parts),
-       "nothing calls ardop_tx_* yet")
+    ok(re.search(r"^SIM_NOT\s*\+?=.*\bapp/ardop_mem\.c", sim, flags=re.M) is not None,
+       "sim.mk: ardop_mem.c (the linker's symbols) left out of the simulator")
 
     print("test_tx_paths: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0
