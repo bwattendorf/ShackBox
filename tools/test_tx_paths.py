@@ -1497,6 +1497,11 @@ def main():
     ok(0 <= ad.find("50000000u") < ad.find("RADIO_FM") < ad.find("TXG_REGION_JP") < ad.find("tx_guard_freq(")
        < ad.find("tx_guard_auto_segs") < ad.find("tx_guard_auto_keepout"),
        "tx_guard_auto_digital(): below 6 m, FM, Japan, the band plan, the segments, the keep-outs")
+    bu = strip_comments((root / "app/bbs_ui.c").read_text(errors="replace"))
+    ok("pkt_link_auto(" in body(bu, "on_on") and all("pkt_link_auto(" not in body(bu, f)
+       for f in ("bbs_ui_update", "bbs_ui_build", "draw_top", "draw_status")),
+       "bbs_ui.c: AUTO only on a touch (on_on), never by itself")
+
     print("test_tx_paths: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0
 

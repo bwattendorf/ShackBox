@@ -1136,6 +1136,23 @@ enum str_id {
     STR_BBS_BBS_TX_LOCKED_BENCH,
     STR_BBS_ROWS_OPEN_IN_THE,
     STR_BBS_BBS_OFF,
+    STR_BBS_AUTO_ON,
+    STR_BBS_AUTO_WITH,
+    STR_BBS_TERM,
+    STR_BBS_CONN,
+    STR_BBS_BYE,
+    STR_BBS_SEND,
+    STR_BBS_CONNECT_TO,
+    STR_BBS_SEND_LINE,
+    STR_BBS_LINE_NOT_SENT,
+    STR_BBS_LINK_IN_USE,
+    STR_BBS_NOT_CONNECTED,
+    STR_BBS_TERM_EMPTY,
+    STR_BBS_LINK_DOWN,
+    STR_BBS_LINK_CONNECTING,
+    STR_BBS_LINK_UP,
+    STR_BBS_LINK_CLOSING,
+    STR_BBS_LINK_STATUS,
     STR_BBS_TX_LOCKED_BENCH_CHECK,
     STR_BBS_VIEW,
     STR_BBS_DEL,
@@ -2995,7 +3012,24 @@ enum str_id {
 #define STR_BBS_BBS_MESSAGE_DELETED_EN "BBS: message %u deleted"
 #define STR_BBS_BBS_TX_LOCKED_BENCH_EN "BBS: TX locked (bench check first)"
 #define STR_BBS_ROWS_OPEN_IN_THE_EN "Rows open in the MAIL view"
-#define STR_BBS_BBS_OFF_EN "BBS OFF"
+#define STR_BBS_BBS_OFF_EN "AUTO OFF"
+#define STR_BBS_AUTO_ON_EN "AUTO ON"
+#define STR_BBS_AUTO_WITH_EN "AUTO: %s connected"
+#define STR_BBS_TERM_EN "TERM"
+#define STR_BBS_CONN_EN "CONN"
+#define STR_BBS_BYE_EN "BYE"
+#define STR_BBS_SEND_EN "SEND"
+#define STR_BBS_CONNECT_TO_EN "CONNECT TO (attended)"
+#define STR_BBS_SEND_LINE_EN "SEND A LINE"
+#define STR_BBS_LINE_NOT_SENT_EN "BBS: a line is still waiting"
+#define STR_BBS_LINK_IN_USE_EN "BBS: the link is in use (AUTO)"
+#define STR_BBS_NOT_CONNECTED_EN "BBS: not connected (CONN first)"
+#define STR_BBS_TERM_EMPTY_EN "CONN: connect to a station yourself (attended)"
+#define STR_BBS_LINK_DOWN_EN "down"
+#define STR_BBS_LINK_CONNECTING_EN "connecting"
+#define STR_BBS_LINK_UP_EN "connected"
+#define STR_BBS_LINK_CLOSING_EN "closing"
+#define STR_BBS_LINK_STATUS_EN "%s %s %s  sent %lu  AUTO %lus/%ds  %d/%d an hour"
 #define STR_BBS_TX_LOCKED_BENCH_CHECK_EN "TX locked (bench check first)"
 #define STR_BBS_VIEW_EN "VIEW"
 #define STR_BBS_DEL_EN "DEL"
@@ -4856,6 +4890,23 @@ static const char *const lang_key_names[STR_N] = {
     "BBS_BBS_TX_LOCKED_BENCH",
     "BBS_ROWS_OPEN_IN_THE",
     "BBS_BBS_OFF",
+    "BBS_AUTO_ON",
+    "BBS_AUTO_WITH",
+    "BBS_TERM",
+    "BBS_CONN",
+    "BBS_BYE",
+    "BBS_SEND",
+    "BBS_CONNECT_TO",
+    "BBS_SEND_LINE",
+    "BBS_LINE_NOT_SENT",
+    "BBS_LINK_IN_USE",
+    "BBS_NOT_CONNECTED",
+    "BBS_TERM_EMPTY",
+    "BBS_LINK_DOWN",
+    "BBS_LINK_CONNECTING",
+    "BBS_LINK_UP",
+    "BBS_LINK_CLOSING",
+    "BBS_LINK_STATUS",
     "BBS_TX_LOCKED_BENCH_CHECK",
     "BBS_VIEW",
     "BBS_DEL",

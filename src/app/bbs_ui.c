@@ -3,6 +3,11 @@
 #include "task.h"
 #include "bbs.h"
 #include "bbs_ui.h"
+#include "entry.h"
+#include "gen_tx.h"
+#include "pkt_auto.h"
+#include "pkt_link.h"
+#include "tx_guard.h"
 #include "heap_room.h"
 #include "lib.h"
 #include "menu_ui.h"
@@ -21,13 +26,14 @@
 #define ARM_MS  3000                    /* DEL's second press within this */
 #define DRAW_MS 1000                    /* the ages move on */
 
-enum view { V_HEARD, V_CONN, V_MAIL, V_READ };
-static const uint16_t view_name[] = { STR_BBS_HEARD, STR_BBS_CONNECTS, STR_BBS_MAIL, STR_BBS_READ };
+enum view { V_HEARD, V_CONN, V_MAIL, V_TERM, V_READ };
+static const uint16_t view_name[] = { STR_BBS_HEARD, STR_BBS_CONNECTS, STR_BBS_MAIL, STR_BBS_TERM, STR_BBS_READ };
 
 /* the page's copies: from the heap while the page is open (the BBS's own
  * memory, bbs.c, stays: it runs with its page closed) */
 struct mem {
     struct bbs_snap snap;
+    struct pkt_snap pkt;                /* the packet link (pkt_link.h) */
     sbx_bbs_msg msg;                   /* the one being read */
     char body[sizeof ((sbx_bbs_msg *)0)->body + 1];
 };
@@ -35,12 +41,12 @@ static struct mem *M;
 static enum view view = V_HEARD;        /* kept from one opening to the next */
 
 static struct {
-    lv_obj_t *root, *title, *on_key, *mon_key, *mon_l, *who, *band, *status;
+    lv_obj_t *root, *title, *on_key, *on_l, *lock_l, *mon_key, *mon_l, *who, *band, *status;
     lv_obj_t *row[ROWS], *time[ROWS], *text[ROWS];
     lv_obj_t *reader, *r_head, *r_subj, *r_body;
     lv_obj_t *read_l, *del_l;
     void (*exit)(void);
-    uint32_t seq_shown;
+    uint32_t seq_shown, pkt_shown;
     TickType_t drawn_at, armed_at;
     int dirty, first, armed;
     uint16_t sel;                       /* MAIL: the message picked (its number), 0 none */
@@ -95,7 +101,7 @@ static void when(char *t, int size, int utc_min, uint32_t at_s)
 static int n_rows(void)                 /* the current list's length */
 {
     return view == V_HEARD ? M->snap.mon.n_heard : view == V_CONN ? M->snap.mon.n_tries
-           : view == V_MAIL ? M->snap.n_msgs : 0;
+           : view == V_MAIL ? M->snap.n_msgs : view == V_TERM ? M->pkt.n_term : 0;
 }
 
 /* MAIL's row r (newest first) as an index of head[] */
@@ -149,7 +155,8 @@ static void set_view(enum view v)
         for (int r = 0; r < ROWS; r++)
             lv_obj_clear_flag(a.row[r], LV_OBJ_FLAG_HIDDEN);
     }
-    lv_label_set_text(a.read_l, v == V_READ ? tr(STR_BBS_BACK) : tr(STR_BBS_READ));
+    lv_label_set_text(a.read_l, v == V_READ ? tr(STR_BBS_BACK) : v == V_TERM ? tr(STR_BBS_CONN) : tr(STR_BBS_READ));
+    lv_label_set_text(a.del_l, v == V_TERM ? tr(STR_BBS_SEND) : tr(STR_BBS_DEL));
     a.dirty = 1;
 }
 
@@ -168,12 +175,53 @@ static void open_msg(void)
 static void on_view(lv_event_t *e)
 {
     (void)e;
-    set_view(view == V_HEARD ? V_CONN : view == V_CONN ? V_MAIL : V_HEARD);
+    set_view(view == V_HEARD ? V_CONN : view == V_CONN ? V_MAIL : view == V_MAIL ? V_TERM : V_HEARD);
+}
+
+/* a refusal said */
+static void refused(int why)
+{
+    char t[64];
+
+    if (why == TXG_LOCKED)
+        format(t, sizeof t, "%s", tr(STR_BBS_BBS_TX_LOCKED_BENCH));
+    else
+        format(t, sizeof t, "BBS: %s", tx_guard_why_text(why));
+    menu_ui_note(t);
+}
+
+static void connect_typed(const char *text)
+{
+    int why;
+
+    if (!text || !text[0])
+        return;
+    why = pkt_link_connect(text);       /* the ENT key was the touch */
+    if (why != TXG_OK)
+        refused(why);
+    a.dirty = 1;
+}
+
+static void line_typed(const char *text)
+{
+    if (text && text[0] && pkt_link_send(text))
+        menu_ui_note(tr(STR_BBS_LINE_NOT_SENT));
+    a.dirty = 1;
 }
 
 static void on_read(lv_event_t *e)
 {
     (void)e;
+    if (view == V_TERM) {               /* CONN, or BYE while connected */
+        if (M->pkt.kind == PKT_HAND)
+            pkt_link_bye();
+        else if (M->pkt.kind == PKT_AUTO)
+            menu_ui_note(tr(STR_BBS_LINK_IN_USE));
+        else
+            ui_entry_open(tr(STR_BBS_CONNECT_TO), UI_ENTRY_CALL, "", 9, connect_typed);
+        a.dirty = 1;
+        return;
+    }
     if (view == V_READ)
         set_view(V_MAIL);
     else if (view == V_MAIL)
@@ -188,6 +236,13 @@ static void on_del(lv_event_t *e)
     char t[48];
 
     (void)e;
+    if (view == V_TERM) {               /* SEND: a line to the far end */
+        if (M->pkt.kind != PKT_HAND || M->pkt.state != 2)
+            menu_ui_note(tr(STR_BBS_NOT_CONNECTED));
+        else
+            ui_entry_open(tr(STR_BBS_SEND_LINE), UI_ENTRY_CALL, "", UI_ENTRY_MAX, line_typed);
+        return;
+    }
     if (!n || (view == V_MAIL && sel_row() < 0)) {
         menu_ui_note(tr(STR_BBS_BBS_PICK_A_MESSAGE_2));
         return;
@@ -222,10 +277,16 @@ static void on_ssid(lv_event_t *e)
     a.dirty = 1;                        /* the call follows within half a second */
 }
 
+/* AUTO: the BBS answering by itself (pkt_link.h); OFF at every start */
 static void on_on(lv_event_t *e)
 {
+    int why;
+
     (void)e;
-    menu_ui_note(tr(STR_BBS_BBS_TX_LOCKED_BENCH));
+    why = pkt_link_auto(!M->pkt.auto_on);
+    if (why != TXG_OK)
+        refused(why);
+    a.dirty = 1;
 }
 
 static void on_mon(lv_event_t *e)
@@ -281,15 +342,16 @@ void bbs_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     }
     a.title = ui_text(root, &ui_font_bold_16, UI_CYAN, "");
     lv_obj_set_pos(a.title, 8, 2);
-    /* the ON switch, greyed: transmit is locked */
+    /* AUTO: OFF at every start (pkt_link.h); greyed while locked */
     y = top + 2;
     a.on_key = ui_box(root, 6, y, 74, 20);
     ui_tile_style(a.on_key, UI_TILE_OFF);
     lv_obj_add_flag(a.on_key, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(a.on_key, on_on, LV_EVENT_CLICKED, 0);
-    lv_obj_center(ui_text(a.on_key, &ui_font_semi_14, UI_FAINT, tr(STR_BBS_BBS_OFF)));
-    l = ui_text(root, &ui_font_semi_14, UI_DIM, tr(STR_BBS_TX_LOCKED_BENCH_CHECK));
-    lv_obj_set_pos(l, 88, y + 1);
+    a.on_l = ui_text(a.on_key, &ui_font_semi_14, UI_FAINT, tr(STR_BBS_BBS_OFF));
+    lv_obj_center(a.on_l);
+    a.lock_l = clipped(root, &ui_font_semi_14, UI_DIM, LIST_W - 72 - 92);
+    lv_obj_set_pos(a.lock_l, 88, y + 1);
     a.mon_key = ui_box(root, LIST_W - 72, y, 72, 20);
     ui_tile_style(a.mon_key, UI_TILE_NORMAL);
     lv_obj_add_flag(a.mon_key, LV_OBJ_FLAG_CLICKABLE);
@@ -338,6 +400,7 @@ void bbs_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     key(top + 122, 36, on_ssid, tr(STR_BBS_SSID), 0);
     ui_return_icon(key(top + 172, UI_POPUP_RETURN_H, on_return, 0, 0));
     a.seq_shown = bbs_seq() - 1;        /* draw at once */
+    a.pkt_shown = pkt_link_seq() - 1;
     set_view(view == V_READ ? V_MAIL : view);
 }
 
@@ -395,6 +458,22 @@ static void draw_conn(void)
         format(line, sizeof line, tr(STR_BBS_X), c->from, (unsigned)c->count,
                c->answer ? tr(STR_BBS_WOULD_HAVE_ANSWERED) : tr(STR_BBS_BAND_LOCKED_WOULD_NOT));
         row_set(r, t, line, c->answer ? UI_AMBER : UI_FG, 0);
+    }
+}
+
+static void draw_term(void)
+{
+    const struct pkt_snap *p = &M->pkt;
+    int first = p->n_term > ROWS ? p->n_term - ROWS : 0;
+
+    for (int r = 0; r < ROWS; r++) {
+        int i = first + r;
+
+        if (i >= p->n_term) {
+            row_set(r, "", r == 0 && !p->n_term ? tr(STR_BBS_TERM_EMPTY) : "", UI_DIM, 0);
+            continue;
+        }
+        row_set(r, "", p->term[i], p->term[i][0] == '*' ? UI_AMBER : p->term[i][0] == '>' ? UI_CYAN : UI_FG, 0);
     }
 }
 
@@ -476,7 +555,13 @@ static void draw_status(void)
         break;
     }
     }
-    if (view == V_MAIL || view == V_READ)
+    if (view == V_TERM) {
+        const struct pkt_snap *p = &M->pkt;
+        static const uint16_t st[] = { STR_BBS_LINK_DOWN, STR_BBS_LINK_CONNECTING, STR_BBS_LINK_UP, STR_BBS_LINK_CLOSING };
+
+        format(t, sizeof t, tr(STR_BBS_LINK_STATUS), p->call[0] ? p->call : "-", tr_id(st[p->state & 3]), p->peer,
+               (unsigned long)p->sent, (unsigned long)(p->air_ms / 1000), PKT_AUTO_AIR_S, p->conns, PKT_AUTO_PER_HOUR);
+    } else if (view == V_MAIL || view == V_READ)
         format(t, sizeof t, tr(STR_BBS_MESSAGES), s->n_msgs, card);
     else
         format(t, sizeof t, tr(STR_BBS_FRAMES_HEARD_CONNECT_REQUE), (unsigned long)s->mon.frames,
@@ -518,8 +603,28 @@ static void draw_top(void)
         format(t, sizeof t, "%s", bbs_band_text(s->band));
     lv_label_set_text(a.band, t);
     lv_obj_set_style_text_color(a.band, ui_c(s->call_state ? UI_AMBER : s->allowed ? UI_GREEN : UI_FG), 0);
-    lv_label_set_text(a.del_l, a.armed ? tr(STR_BBS_SURE) : tr(STR_BBS_DEL));
+    lv_label_set_text(a.del_l, view == V_TERM ? tr(STR_BBS_SEND) : a.armed ? tr(STR_BBS_SURE) : tr(STR_BBS_DEL));
     lv_obj_set_style_text_color(a.del_l, ui_c(a.armed ? UI_AMBER : UI_FG), 0);
+    if (view == V_TERM)
+        lv_label_set_text(a.read_l, M->pkt.kind == PKT_HAND ? tr(STR_BBS_BYE) : tr(STR_BBS_CONN));
+    /* AUTO: ON amber (the BBS may answer by itself), OFF; why beside it */
+    {
+        const struct pkt_snap *p = &M->pkt;
+
+        ui_tile_style(a.on_key, p->auto_on ? UI_TILE_AMBER : p->locked ? UI_TILE_OFF : UI_TILE_NORMAL);
+        lv_label_set_text(a.on_l, p->auto_on ? tr(STR_BBS_AUTO_ON) : tr(STR_BBS_BBS_OFF));
+        lv_obj_set_style_text_color(a.on_l, ui_c(p->locked && !p->auto_on ? UI_FAINT : UI_FG), 0);
+        if (p->locked)
+            format(t, sizeof t, "%s", tr(STR_BBS_TX_LOCKED_BENCH_CHECK));
+        else if (p->kind == PKT_AUTO)
+            format(t, sizeof t, tr(STR_BBS_AUTO_WITH), p->peer);
+        else if (p->auto_on)
+            format(t, sizeof t, "%s", pkt_auto_text(p->why));
+        else
+            t[0] = 0;
+        lv_label_set_text(a.lock_l, t);
+        lv_obj_set_style_text_color(a.lock_l, ui_c(p->auto_on && p->why == PKT_AUTO_YES ? UI_AMBER : UI_DIM), 0);
+    }
 }
 
 void bbs_ui_update(void)
@@ -533,9 +638,12 @@ void bbs_ui_update(void)
         a.dirty = 1;
     }
     seq = bbs_seq();
-    if (seq == a.seq_shown && !a.dirty && xTaskGetTickCount() - a.drawn_at < pdMS_TO_TICKS(DRAW_MS))
+    if (seq == a.seq_shown && pkt_link_seq() == a.pkt_shown && !a.dirty &&
+        xTaskGetTickCount() - a.drawn_at < pdMS_TO_TICKS(DRAW_MS))
         return;
     a.seq_shown = seq;
+    a.pkt_shown = pkt_link_seq();
+    pkt_link_snap(&M->pkt);
     a.dirty = 0;
     a.drawn_at = xTaskGetTickCount();
     bbs_snap(&M->snap);
@@ -551,6 +659,8 @@ void bbs_ui_update(void)
         draw_conn();
     else if (view == V_MAIL)
         draw_mail();
+    else if (view == V_TERM)
+        draw_term();
     else
         draw_read();
 }
