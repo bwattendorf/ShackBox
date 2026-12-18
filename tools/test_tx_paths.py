@@ -1368,8 +1368,54 @@ def main():
         if rel != "app/psk_tx.c" and "sim" not in p.parts:
             ok(not re.search(r"\bsbx_psk_tx_\w+\(", s2), "%s runs PSK's modulator (psk_tx.c only)" % rel)
 
+    # -- transmit phase 3 (docs/TX_STATUS.md): each mode on gen_tx only,
+    #    armed and started only by its own key, its own limits and modes,
+    #    locked by its bench switch (0); only its page sends
+    tx3_mode(root, files, "feld", "FELD", "feld_tx_send", ["&feld_mode, hz, radio_mode"], "feld_tx_send", "feld_tx_poll",
+             "AUDIO", "TXG_SRC_FELD", r"1u << RADIO_USB \| 1u << RADIO_LSB", ("app/hell_ui.c",),
+             r"sbx_hell_tx_\w+")
+
     print("test_tx_paths: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0
+
+
+def tx3_mode(root, files, name, kind, send, starts, start_in, poll, carrier, src, modes, pages, lib):
+    """a phase 3 mode in app/@name_tx.c on gen_tx: started only by
+    gen_tx_start(@starts) in @start_in, armed only by GEN_TX_@kind's
+    gen_tx_arm in @send, after Transmit OFF; no ask, stop or switch of its
+    own; @carrier, @src, @modes; disarmed in @poll; GEN_TX_BENCH_@kind 0;
+    @send called only from @pages, the library's transmitter (@lib) only
+    here"""
+    rel = "app/%s_tx.c" % name
+    p = root / rel
+    ok(p.exists(), "%s is there" % rel)
+    s = strip_comments(p.read_text()) if p.exists() else ""
+    gh = (root / "app/gen_tx.h").read_text()
+    ok(re.search(r"#define GEN_TX_BENCH_%s\s+0\b" % kind, gh) is not None,
+       "gen_tx.h: GEN_TX_BENCH_%s 0 (locked until its bench check)" % kind)
+    ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", s) == starts and "gen_tx_start(" in body(s, start_in),
+       "%s starts only by gen_tx_start(%s) in %s()" % (rel, starts, start_in))
+    ok(re.findall(r"\bgen_tx_arm\(([^)]*)\)", s) == ["GEN_TX_%s" % kind] and "gen_tx_arm(" in body(s, send),
+       "%s arms only in %s() (the operator's key)" % (rel, send))
+    ok(0 <= body(s, send).find("tx_guard_enabled()") < body(s, send).find("gen_tx_arm("),
+       "%s(): Transmit OFF refused first" % send)
+    ok(not re.search(r"\bradio_tx_ask\(|\bradio_tx_digital\b|\bradio_want_tx\s*=|\bradio_tx_audio_\w+\(|"
+                     r"\btx_guard_may_key\(|\bplay_audio_put\(|\bplay_tx_put\(", s),
+       "%s asks, stops, switches and feeds only through gen_tx" % rel)
+    ok(re.search(r"\.carrier\s*=\s*GEN_TX_%s," % carrier, s) is not None
+       and re.search(r"\.src\s*=\s*%s," % src, s) is not None
+       and re.search(r"\.modes\s*=\s*%s," % modes, s) is not None
+       and re.search(r"\.kind\s*=\s*GEN_TX_%s," % kind, s) is not None,
+       "%s: %s, %s, its modes" % (rel, carrier, src))
+    ok("gen_tx_disarm(GEN_TX_%s)" % kind in body(s, poll), "%s(): disarmed after each" % poll)
+    for q, s2 in files.items():
+        r2 = q.relative_to(root).as_posix()
+        if "sim" in q.parts:
+            continue
+        if r2 != rel and r2 not in pages:
+            ok(not re.search(r"\b%s\(" % send, s2), "%s sends %s (its page only)" % (r2, name))
+        if r2 != rel and lib:
+            ok(not re.search(r"\b%s\(" % lib, s2), "%s runs %s's transmitter (%s only)" % (r2, name, rel))
 
 
 if __name__ == "__main__":

@@ -1278,6 +1278,11 @@ enum str_id {
     STR_HELL_SIGNAL_AUTO_STANDS_THE,
     STR_HELL_SIGNAL_SLIP_UNTIL_THE,
     STR_HELL_LISTENING_TOUCH_THE_SIGNAL,
+    STR_HELL_FELD_TX,
+    STR_HELL_FELD_TX_LINE,
+    STR_HELL_FELD_TX_LOCKED,
+    STR_HELL_FELD_TX_NO_AUDIO,
+    STR_HELL_FELD_TX_FELD_ONLY,
     STR_SSTV_WAITING,
     STR_SSTV_RECEIVING,
     STR_SSTV_DONE,
@@ -3133,6 +3138,11 @@ enum str_id {
 #define STR_HELL_SIGNAL_AUTO_STANDS_THE_EN "Signal: AUTO stands the letters up after a few seconds of text"
 #define STR_HELL_SIGNAL_SLIP_UNTIL_THE_EN "Signal: SLIP until the letters stand upright, or AUTO"
 #define STR_HELL_LISTENING_TOUCH_THE_SIGNAL_EN "Listening: touch the signal on the waterfall, or MULTI"
+#define STR_HELL_FELD_TX_EN "TX"
+#define STR_HELL_FELD_TX_LINE_EN "Feld Hell TX: the line to send (OK sends, 48 at most)"
+#define STR_HELL_FELD_TX_LOCKED_EN "Feld Hell TX: locked (bench check first)"
+#define STR_HELL_FELD_TX_NO_AUDIO_EN "Feld Hell TX: refused (the radio's own transmit audio is not enabled yet, or busy)"
+#define STR_HELL_FELD_TX_FELD_ONLY_EN "HELL TX: Feld Hell only here (MODE to FELD)"
 #define STR_SSTV_WAITING_EN "WAITING"
 #define STR_SSTV_RECEIVING_EN "RECEIVING"
 #define STR_SSTV_DONE_EN "DONE"
@@ -4988,6 +4998,11 @@ static const char *const lang_key_names[STR_N] = {
     "HELL_SIGNAL_AUTO_STANDS_THE",
     "HELL_SIGNAL_SLIP_UNTIL_THE",
     "HELL_LISTENING_TOUCH_THE_SIGNAL",
+    "HELL_FELD_TX",
+    "HELL_FELD_TX_LINE",
+    "HELL_FELD_TX_LOCKED",
+    "HELL_FELD_TX_NO_AUDIO",
+    "HELL_FELD_TX_FELD_ONLY",
     "SSTV_WAITING",
     "SSTV_RECEIVING",
     "SSTV_DONE",

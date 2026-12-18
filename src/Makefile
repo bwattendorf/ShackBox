@@ -105,6 +105,8 @@ $(OUT)/$(1): $(2) $(3)
 	$(MKBOOT) $$(basename $$@).raw $$@ --load $(4)
 endef
 $(eval $(call image,BOOT.BIN,$(call objs,$(BOOT_SRC)),boot/link.ld,0x20700000))
+# transmit phase 3 (docs/TX_STATUS.md), on the shared path (app/gen_tx.c)
+APP_SRC += app/feld_tx.c
 # shackbox-modes (MIT; docs/INTEGRATION.md there): FT8 and APRS receive, built
 # hard-float with integers and pointers only across, so the softfp
 # objects here link with it once ld is told not to mind the tag
@@ -325,3 +327,11 @@ $(OUT)/obj/ui/layout_default.o: ui/layout/main.jsonc
 $(OUT)/obj/wifi/web_page.o: wifi/web_page.html wifi/hotspot_page.html
 $(OUT)/obj/wifi/bbs_page.o: wifi/bbs_page.html
 -include $(shell find $(OUT) -path $(OUT)/sim -prune -o -name '*.d' -print 2>/dev/null)
+
+# transmit phase 3's host tests (docs/TX_STATUS.md), each on the shared
+# path with tx_guard's own decisions and, when its PC build is there,
+# shackbox-modes' own transmitter (as test_psk_tx), else a stand-in.
+# test_feld_tx: Feld Hell on the AUDIO carrier
+TESTS += feld_tx
+export TEST_SRC_feld_tx := drivers/tx_guard.c \
+    $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DFELD_FAKE_LIB)

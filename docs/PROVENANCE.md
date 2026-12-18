@@ -649,6 +649,17 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
   `src/wifi/udp_bcast.c`) is ours, written from the library's header and
   TI's SimpleLink socket calls already used in `src/wifi/udp_peer.c`.
 
+## Feld Hell transmit (`src/app/feld_tx.c`, `src/tests/test_feld_tx.c`)
+
+- **The signal:** ShackBox's library's Feld Hell transmitter
+  (`sbx_hell_tx_*`, shackbox-modes crates/hell, MIT; its own provenance
+  there: ZL1BPU's description of Feld Hell). feld_tx.c only takes its
+  24 kHz audio to 12 kHz (each pair of samples averaged: our own, the
+  simplest two-tap filter, measured by the test: nothing 2 kHz or more
+  from the tone above -79 dB) and to the transmit level.
+- No program's source (fldigi and the other GPL programs included) was read.
+- **Licence:** MIT, as ShackBox.
+
 ## SSB and AM's ALC, SSB's COMP (`src/drivers/alc_peak.c`, `src/dsp/tx.c`, docs/HF_TX_SSB.md)
 
 - **Source:** va3bpf's Open705, develop commit bf75c78 ("TX: an ALC for

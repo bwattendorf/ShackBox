@@ -1395,6 +1395,11 @@ HELL_AUTO_IS_FOLLOWING_THE=AUTOで文字に追従中 (欠落 %lu)
 HELL_SIGNAL_AUTO_STANDS_THE=信号: 数秒でAUTOが文字をまっすぐにします
 HELL_SIGNAL_SLIP_UNTIL_THE=信号: 文字がまっすぐになるまでスリップ、またはAUTO
 HELL_LISTENING_TOUCH_THE_SIGNAL=受信待ち: ウォーターフォールの信号をタッチかMULTI
+HELL_FELD_TX=送信
+HELL_FELD_TX_LINE=Feld Hell送信: 送信文字 (OKで送信 最大48文字)
+HELL_FELD_TX_LOCKED=Feld Hell送信: 送信ロック中 (要ベンチ確認)
+HELL_FELD_TX_NO_AUDIO=Feld Hell送信: 拒否 (本体の送信音声はまだ無効、または使用中)
+HELL_FELD_TX_FELD_ONLY=HELL送信: ここではFeld Hellのみ (MODEをFELDに)
 
 # src/app/sstv_ui.c
 SSTV_WAITING=待機中
