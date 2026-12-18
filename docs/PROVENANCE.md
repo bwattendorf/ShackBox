@@ -498,3 +498,12 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
 - **The rate adapter** (packet sizes from the averaged ring fill, a
   phase accumulator) is ours, written for this.
 - **Licence:** ours, MIT.
+
+## Field Day log (MENU > DIGITAL > FIELD DAY)
+
+- **No data shipped.** The ARRL/RAC section list is not built in: a
+  section is checked only as 2 to 4 letters (or DX). The log's rules and
+  its network messages are shackbox-modes' `crates/fdnet` (MIT, ShackBox's
+  own code); the firmware's side (`src/app/fd_net.c`, `src/app/fd_ui.c`,
+  `src/wifi/udp_bcast.c`) is ours, written from the library's header and
+  TI's SimpleLink socket calls already used in `src/wifi/udp_peer.c`.
