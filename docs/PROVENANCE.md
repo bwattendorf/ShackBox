@@ -668,7 +668,7 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
   instant replay's word moved from 6F to 69 so upstream's numbers win.
 - **Licence:** MIT (Open705), as ShackBox.
 
-## The shared transmit path (`src/app/gen_tx.c`, `wspr_tx.c`, `psk_tx.c`, docs/TX_STATUS.md)
+## The shared transmit path (`src/app/gen_tx.c`, `wspr_tx.c`, `psk_tx.c`, `rtty_tx.c`, `hell_tx.c`, docs/TX_STATUS.md)
 
 - **gen_tx.c:** our own. Its 12-to-48 kHz interpolator is a 48-tap
   windowed-sinc low-pass (Blackman window, cut-off 6 kHz, gain 4: the
@@ -682,6 +682,11 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
   levels are WSPR's legal dBm values (0, 3, 7 and 10 a decade), from the
   WSPR protocol's public description (K1JT, "WSPR 2.0 User's Guide");
   the even-minute start is the same description's.
+- **FSK Hell (hell_tx.c):** the modulator is the library's (`sbx_fmhell_tx_*`,
+  `src/include/shackbox_fmhell.h` copied from shackbox-modes, MIT). The
+  pair (ink on the tone, blank 245 Hz above: 980 and 1225 Hz) is
+  IZ8BLY's FSK-Hell as public descriptions of the mode give it (the
+  library's header says the same), the HELL page's receive settings.
 - No program's source (WSJT-X, fldigi and the other GPL programs included)
   was read.
 - **Licence:** MIT, as ShackBox.

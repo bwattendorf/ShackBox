@@ -32,6 +32,7 @@
 #include "shackbox_ft8q.h"
 #include "shackbox_wspr.h"
 #include "shackbox_psk.h"
+#include "shackbox_fmhell.h"
 #include "shackbox_hell.h"
 #include "shackbox_hellt.h"
 #include "shackbox_marschat.h"
@@ -1788,6 +1789,39 @@ int sbx_cw_tick(void)
 int sbx_cw_ptt(void)
 {
     return 0;
+}
+
+/* ---- FSK Hell's modulator (shackbox_fmhell.h sbx_fmhell_tx_*): the
+ * simulator has no transmitter, so the line is taken and nothing is sent */
+int sbx_fmhell_tx_config(int shift_hz, int centre_hz)
+{
+    (void)shift_hz, (void)centre_hz;
+    return 0;
+}
+
+int sbx_fmhell_tx_polarity(int ink_low)
+{
+    (void)ink_low;
+    return 0;
+}
+
+int sbx_fmhell_tx_send(const char *text)
+{
+    return text ? (int)strlen(text) : 0;
+}
+
+void sbx_fmhell_tx_start(void)
+{
+}
+
+int sbx_fmhell_tx_sample(int16_t mic, int16_t *out3)
+{
+    (void)mic, (void)out3;
+    return 0;
+}
+
+void sbx_fmhell_tx_stop(void)
+{
 }
 
 /* ---- RTTY's transmitter (shackbox_rtty.h sbx_rtty_tx_*): the simulator

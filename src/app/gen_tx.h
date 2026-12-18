@@ -10,7 +10,7 @@
  *                 frequency, LINK_TX_PER samples at 24 kHz per call (Q15
  *                 of 4000 Hz), as a struct dv_mode's tx_sample; the voc
  *                 task runs it (gen_tx_voc_mode). One tone at a time:
- *                 FT8, WSPR, RTTY's FSK.
+ *                 FT8, WSPR, RTTY's FSK, FSK Hell.
  *   GEN_TX_AUDIO  the ARM's sound (the SHARC's transmit source 4,
  *                 radio_tx_audio_source/feed) in place of the microphone:
  *                 the mode gives 12 kHz audio; gen_tx interpolates it to
@@ -43,6 +43,7 @@ enum gen_tx_kind {
     GEN_TX_WSPR,
     GEN_TX_PSK,
     GEN_TX_RTTY,
+    GEN_TX_FSKHELL,
     GEN_TX_KINDS
 };
 
@@ -63,6 +64,9 @@ enum gen_tx_kind {
 #endif
 #ifndef GEN_TX_BENCH_RTTY
 #define GEN_TX_BENCH_RTTY 0
+#endif
+#ifndef GEN_TX_BENCH_FSKHELL
+#define GEN_TX_BENCH_FSKHELL 0
 #endif
 
 enum gen_tx_carrier { GEN_TX_FREQ, GEN_TX_AUDIO };

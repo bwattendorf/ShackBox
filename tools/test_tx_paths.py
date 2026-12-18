@@ -1270,7 +1270,7 @@ def main():
     ok(gp.exists(), "app/gen_tx.c is there")
     gt = strip_comments(gp.read_text()) if gp.exists() else ""
     gh = (root / "app/gen_tx.h").read_text() if (root / "app/gen_tx.h").exists() else ""
-    for k in ("FT8", "WSPR", "PSK", "RTTY"):
+    for k in ("FT8", "WSPR", "PSK", "RTTY", "FSKHELL"):
         ok(re.search(r"#define GEN_TX_BENCH_%s\s+0\b" % k, gh) is not None,
            "gen_tx.h: GEN_TX_BENCH_%s 0 (locked until its bench check)" % k)
     arm = body(gt, "gen_tx_arm")
@@ -1367,6 +1367,37 @@ def main():
             ok(not re.search(r"\bpsk_tx_send\(", s2), "%s sends PSK (the PSK page only)" % rel)
         if rel != "app/psk_tx.c" and "sim" not in p.parts:
             ok(not re.search(r"\bsbx_psk_tx_\w+\(", s2), "%s runs PSK's modulator (psk_tx.c only)" % rel)
+
+    # -- FSK Hell (app/hell_tx.c): on gen_tx's FREQ carrier only; armed and
+    #    started only in hell_tx_send (the HELL page's TX line, its OK),
+    #    Transmit OFF first, USB or LSB, HF, FSK Hell's limits; disarmed
+    #    after each line; the modulator loaded in the voc task's start; only
+    #    the HELL page sends
+    hp = root / "app/hell_tx.c"
+    ok(hp.exists(), "app/hell_tx.c is there")
+    hs = strip_comments(hp.read_text()) if hp.exists() else ""
+    hsend = body(hs, "hell_tx_send")
+    ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", hs) == ["&hell_mode, hz, radio_mode"]
+       and "gen_tx_start(" in hsend, "hell_tx.c starts only by gen_tx_start(&hell_mode, ...) in hell_tx_send")
+    ok(re.findall(r"\bgen_tx_arm\(([^)]*)\)", hs) == ["GEN_TX_FSKHELL"] and "gen_tx_arm(" in hsend,
+       "hell_tx.c arms FSK Hell only in hell_tx_send() (the line's OK)")
+    ok(0 <= hsend.find("tx_guard_enabled()") < hsend.find("TXG_TX_OFF") < hsend.find("gen_tx_arm("),
+       "hell_tx_send(): Transmit OFF refused first")
+    ok(not re.search(r"\bradio_tx_ask\(|\bradio_tx_digital\b|\bradio_want_tx\s*=|\bradio_tx_audio_\w+\(", hs),
+       "hell_tx.c asks, stops and switches the modulator only through gen_tx")
+    ok(re.search(r"\.carrier\s*=\s*GEN_TX_FREQ,", hs) is not None and re.search(r"\.src\s*=\s*TXG_SRC_HELL,", hs)
+       is not None and re.search(r"\.modes\s*=\s*1u << RADIO_USB \| 1u << RADIO_LSB,", hs) is not None,
+       "hell_tx.c: FREQ, FSK Hell's limits, USB or LSB")
+    ok(re.search(r"hz >= HELL_TX_HF_TOP\)\s*return TXG_OUT_OF_BAND;", hsend) is not None, "hell_tx_send(): HF only")
+    ok("gen_tx_disarm(GEN_TX_FSKHELL)" in body(hs, "hell_tx_poll"), "hell_tx_poll(): disarmed after each line")
+    ok(not re.search(r"\bsbx_fmhell_\w+\(", hsend) and "sbx_fmhell_tx_config(" in body(hs, "start"),
+       "hell_tx.c: the modulator loaded by the voc task (the mode's start), not the gui task")
+    for p, s2 in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/hell_tx.c", "app/hell_ui.c") and "sim" not in p.parts:
+            ok(not re.search(r"\bhell_tx_send\(", s2), "%s sends FSK Hell (the HELL page only)" % rel)
+        if rel != "app/hell_tx.c" and "sim" not in p.parts:
+            ok(not re.search(r"\bsbx_fmhell_tx_\w+\(", s2), "%s runs FSK Hell's modulator (hell_tx.c only)" % rel)
 
     print("test_tx_paths: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0

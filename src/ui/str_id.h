@@ -1263,6 +1263,10 @@ enum str_id {
     STR_HELL_CLEAR,
     STR_HELL_FSK,
     STR_HELL_FSK_R,
+    STR_HELL_TX,
+    STR_HELL_TX_LINE,
+    STR_HELL_TX_LOCKED,
+    STR_HELL_TX_FSK_ONLY,
     STR_HELL_FELD,
     STR_HELL_ON,
     STR_HELL_OFF,
@@ -3118,6 +3122,10 @@ enum str_id {
 #define STR_HELL_CLEAR_EN "CLEAR"
 #define STR_HELL_FSK_EN "FSK"
 #define STR_HELL_FSK_R_EN "FSK-R"
+#define STR_HELL_TX_EN "TX"
+#define STR_HELL_TX_LINE_EN "FSK Hell TX: the line to send (OK sends, 48 at most)"
+#define STR_HELL_TX_LOCKED_EN "FSK Hell TX: locked (bench check first)"
+#define STR_HELL_TX_FSK_ONLY_EN "HELL TX: FSK or FSK-R only (Feld Hell needs the ARM's transmit audio)"
 #define STR_HELL_FELD_EN "FELD"
 #define STR_HELL_ON_EN "ON"
 #define STR_HELL_OFF_EN "OFF"
@@ -4973,6 +4981,10 @@ static const char *const lang_key_names[STR_N] = {
     "HELL_CLEAR",
     "HELL_FSK",
     "HELL_FSK_R",
+    "HELL_TX",
+    "HELL_TX_LINE",
+    "HELL_TX_LOCKED",
+    "HELL_TX_FSK_ONLY",
     "HELL_FELD",
     "HELL_ON",
     "HELL_OFF",
