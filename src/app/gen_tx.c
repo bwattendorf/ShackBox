@@ -24,6 +24,7 @@ static const uint8_t bench[GEN_TX_KINDS] = {
     [GEN_TX_RTTY] = GEN_TX_BENCH_RTTY,
     [GEN_TX_FSKHELL] = GEN_TX_BENCH_FSKHELL,
     [GEN_TX_APRS] = GEN_TX_BENCH_APRS,
+    [GEN_TX_BBS] = GEN_TX_BENCH_BBS,
 };
 static const char *const names[GEN_TX_KINDS] = {
     [GEN_TX_FT8] = "ft8",
@@ -32,6 +33,7 @@ static const char *const names[GEN_TX_KINDS] = {
     [GEN_TX_RTTY] = "rtty",
     [GEN_TX_FSKHELL] = "fskhell",
     [GEN_TX_APRS] = "aprs",
+    [GEN_TX_BBS] = "bbs",
 };
 
 static volatile uint8_t unlocked[GEN_TX_KINDS];  /* the console's, for the bench; not saved */

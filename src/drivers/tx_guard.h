@@ -227,7 +227,7 @@ enum tx_guard_src {
     TXG_SRC_WSPR,                       /* WSPR (app/wspr_tx.c, on gen_tx) */
     TXG_SRC_BEACON,                     /* APRS beacon, SmartBeaconing (not yet) */
     TXG_SRC_DIGI,                       /* APRS digipeater (not yet) */
-    TXG_SRC_BBS,                        /* the packet BBS (BBS_TX_LOCKED) */
+    TXG_SRC_BBS,                        /* the packet link and BBS (app/pkt_link.c, on gen_tx) */
     TXG_SRC_CW,                         /* CW sent by the program: memory, beacon (not yet) */
     TXG_SRC_WEB,                        /* the web page's PTT (app/web_ptt.c): remote, so held as automatic */
     TXG_SRC_RTTY,                       /* RTTY's TX line (app/rtty_tx.c) */

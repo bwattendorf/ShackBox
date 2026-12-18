@@ -1276,7 +1276,7 @@ def main():
     ok(gp.exists(), "app/gen_tx.c is there")
     gt = strip_comments(gp.read_text()) if gp.exists() else ""
     gh = (root / "app/gen_tx.h").read_text() if (root / "app/gen_tx.h").exists() else ""
-    for k in ("FT8", "WSPR", "PSK", "RTTY", "FSKHELL", "APRS"):
+    for k in ("FT8", "WSPR", "PSK", "RTTY", "FSKHELL", "APRS", "BBS"):
         ok(re.search(r"#define GEN_TX_BENCH_%s\s+0\b" % k, gh) is not None,
            "gen_tx.h: GEN_TX_BENCH_%s 0 (locked until its bench check)" % k)
     arm = body(gt, "gen_tx_arm")
@@ -1436,14 +1436,67 @@ def main():
         rel = p.relative_to(root).as_posix()
         if rel not in ("app/aprs_tx.c", "app/aprs_ui.c") and "sim" not in p.parts:
             ok(not re.search(r"\baprs_tx_beacon\(", s2), "%s sends an APRS beacon (the APRS page's BEACON only)" % rel)
-        if rel != "app/aprs_tx.c" and "sim" not in p.parts:
+        if rel not in ("app/aprs_tx.c", "app/pkt_link.c") and "sim" not in p.parts:
             ok(not re.search(r"\bsbx_aprs_(tx_\w+|send_\w+|set_call|set_path|set_deviation|set_txdelay)\(", s2),
-               "%s runs or loads APRS's modulator (aprs_tx.c only)" % rel)
+               "%s runs or loads APRS's modulator (aprs_tx.c, pkt_link.c only)" % rel)
+        if rel != "app/pkt_link.c" and "sim" not in p.parts:
+            ok(not re.search(r"\bsbx_ax25_(set_call|listen|connect|send|tick)\(|\bsbx_axsw_\w+\(|\bsbx_bbs_(enable|poll)\(", s2),
+               "%s runs the AX.25 link (pkt_link.c only)" % rel)
     au2 = strip_comments((root / "app/aprs_ui.c").read_text(errors="replace"))
     ok("aprs_tx_beacon()" in body(au2, "on_beacon") and
        all("aprs_tx_beacon(" not in body(au2, f) for f in ("aprs_ui_update", "notices", "draw_status", "aprs_ui_build")),
        "aprs_ui.c: a beacon only on a touch (on_beacon), never by itself")
 
+    # -- the packet link and BBS (app/pkt_link.c, docs/BBS.md; Bruce
+    #    2026-12-18: automatic control under 97.221): on gen_tx's FREQ
+    #    carrier in FM, TXG_SRC_BBS's limits; armed only by the BBS page's
+    #    AUTO and CONN (a touch), Transmit OFF refused first; started only
+    #    in pkt_link_poll after the channel access (pkt_csma_poll) said so;
+    #    the modulator loaded only in pkt_link_fast (the aprs task, while
+    #    our mode waits) and run only in the voc task's voc_freq; AUTO's
+    #    segments from tx_guard (97.221) and its own limits (pkt_auto.c);
+    #    no APRS beacon, message or digipeater from it
+    pl = root / "app/pkt_link.c"
+    ok(pl.exists(), "app/pkt_link.c is there")
+    pk = strip_comments(pl.read_text()) if pl.exists() else ""
+    ppoll = body(pk, "pkt_link_poll")
+    ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", pk) == ["&pkt_mode, radio.hz, radio.mode"]
+       and "gen_tx_start(" in ppoll, "pkt_link.c starts only by gen_tx_start(&pkt_mode, ...) in pkt_link_poll")
+    ok(0 <= ppoll.find("pkt_csma_poll(") < ppoll.find("gen_tx_start("),
+       "pkt_link_poll(): the channel access before a start")
+    ok(sorted(re.findall(r"\bgen_tx_arm\(([^)]*)\)", pk)) == ["GEN_TX_BBS", "GEN_TX_BBS"]
+       and "gen_tx_arm(" in body(pk, "pkt_link_auto") and "gen_tx_arm(" in body(pk, "pkt_link_connect"),
+       "pkt_link.c arms the BBS only in pkt_link_auto() and pkt_link_connect() (the page's AUTO and CONN)")
+    for f in ("pkt_link_auto", "pkt_link_connect"):
+        b = body(pk, f)
+        ok(0 <= b.find("tx_guard_enabled()") < b.find("TXG_TX_OFF") < b.find("gen_tx_arm("),
+           "%s(): Transmit OFF refused first" % f)
+    ok(not re.search(r"\bradio_tx_ask\(|\bradio_tx_digital\b|\bradio_want_tx\s*=|\bradio_tx_audio_\w+\(", pk),
+       "pkt_link.c asks, stops and switches the modulator only through gen_tx")
+    ok(re.search(r"\.carrier\s*=\s*GEN_TX_FREQ,", pk) is not None and re.search(r"\.src\s*=\s*TXG_SRC_BBS,", pk)
+       is not None and re.search(r"\.modes\s*=\s*1u << RADIO_FM,", pk) is not None
+       and re.search(r"\.kind\s*=\s*GEN_TX_BBS,", pk) is not None,
+       "pkt_link.c: FREQ, the BBS's limits and lock, FM only")
+    ok([m.start() for m in re.finditer(r"\bsbx_aprs_tx_pending\(", pk)] != []
+       and all("sbx_aprs_tx_pending(" not in body(pk, f) for f in ("pkt_link_poll", "voc_freq", "voc_start")),
+       "pkt_link.c: frames to the modulator only in pkt_link_fast (the aprs task)")
+    ok("sbx_aprs_tx_pending(" in body(pk, "pkt_link_fast") and "P.may_tx" in body(pk, "pkt_link_fast"),
+       "pkt_link_fast(): a frame loaded only while frames may go")
+    ok(all(re.search(r"\bsbx_aprs_tx_(sample|start)\(", body(pk, f)) is None
+           for f in ("pkt_link_poll", "pkt_link_fast", "pkt_link_frame")),
+       "pkt_link.c: the modulator run only in the voc task's mode")
+    ok(not re.search(r"\bsbx_aprs_(send_\w+|set_call|set_path)\(|\bsbx_digi_\w+\(|\baprs_tx_beacon\(", pk),
+       "pkt_link.c sends no APRS beacon, message or digipeated frame")
+    ok("pkt_auto_may_answer(" in ppoll and "pkt_auto_check(" in ppoll and "PKT_DEAF_CALL" in ppoll,
+       "pkt_link_poll(): AUTO's checks, the link deaf when it may not answer")
+    pa = strip_comments((root / "app/pkt_auto.c").read_text()) if (root / "app/pkt_auto.c").exists() else ""
+    ok("tx_guard_auto_digital(" in body(pa, "common") and "!tx_on" in body(pa, "common") and "!a->on" in body(pa, "common"),
+       "pkt_auto.c: AUTO, Transmit and the 97.221 segments checked for every answer")
+    tg = strip_comments((root / "drivers/tx_guard.c").read_text())
+    ad = body(tg, "tx_guard_auto_digital")
+    ok(0 <= ad.find("50000000u") < ad.find("RADIO_FM") < ad.find("TXG_REGION_JP") < ad.find("tx_guard_freq(")
+       < ad.find("tx_guard_auto_segs") < ad.find("tx_guard_auto_keepout"),
+       "tx_guard_auto_digital(): below 6 m, FM, Japan, the band plan, the segments, the keep-outs")
     print("test_tx_paths: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0
 

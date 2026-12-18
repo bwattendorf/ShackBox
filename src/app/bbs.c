@@ -12,15 +12,13 @@
 #include "heap_room.h"
 #include "lib.h"
 #include "log.h"
+#include "pkt_link.h"
 #include "shackbox_bbs.h"
 #include "radio.h"
 #include "remote.h"
 #include "settings.h"
 #include "sd_paths.h"
 
-#if !BBS_TX_LOCKED
-#error "the BBS transmits only after the bench check: nothing here can switch it on yet"
-#endif
 
 #define BAND_MS 500                     /* the band lock asked again */
 
@@ -64,11 +62,10 @@ static uint32_t now_s(void)
 
 /* ------------------------------------------------------------ the library's store */
 
-/* The library's message store, the mailbox in RAM (the card behind it),
- * for sbx_bbs_set_store() when the BBS is switched on one day: called
- * in the aprs task, by the library. Not given to it yet: the BBS is never
- * on (BBS_TX_LOCKED), and linking the library's BBS does not fit in RAM
- * now (bbs_mon.h, bbs_band_allowed). Indexes are oldest first. */
+/* The mailbox in RAM (the card behind it) as a store: the BBS's commands
+ * over the packet link (bbs_cmd.h, pkt_link.c) use it, in the aprs task.
+ * (The library's own BBS, sbx_bbs_set_store, is still not linked: it
+ * does not fit in RAM, bbs_mon.h.) Indexes are oldest first. */
 static int st_count(void *ctx)
 {
     int n;
@@ -137,6 +134,7 @@ static void on_frame(const char *tnc2, int len)
 {
     if (!L || !listening)
         return;
+    pkt_link_frame(tnc2, len);          /* the link's channel and peer (no library call) */
     take();
     bbs_mon_frame(&L->mon, tnc2, len, L->call, L->allowed, now_s(), gps_utc_minutes());
     give(1);
@@ -152,7 +150,10 @@ static void on_poll(void)
     int state, allowed;
     uint32_t hz;
 
-    if (!L || ticks++ % (BAND_MS / 100))
+    if (!L)
+        return;
+    pkt_link_poll();                    /* the packet link and the BBS's answers (pkt_link.h) */
+    if (ticks++ % (BAND_MS / 100))
         return;
     settings_get(&s);
     s.ft8_call[sizeof s.ft8_call - 1] = 0;
@@ -172,7 +173,13 @@ static void on_poll(void)
     }
 }
 
-static const struct aprs_rx_hook hook = { on_frame, on_poll };
+static void on_fast(void)
+{
+    if (L)
+        pkt_link_fast();                /* the link's next frame to the modulator, while keyed */
+}
+
+static const struct aprs_rx_hook hook = { on_frame, on_poll, on_fast };
 
 /* ------------------------------------------------------------ the rest */
 

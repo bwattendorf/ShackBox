@@ -332,6 +332,8 @@ static void aprs_task(void *arg)
     sbx_aprs_on_frame(frame_in);
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(POLL_MS));
+        if (hook && hook->fast)
+            hook->fast();
         if (hook && hook->poll && xTaskGetTickCount() - hook_at >= pdMS_TO_TICKS(HOOK_MS)) {
             hook_at = xTaskGetTickCount();
             hook->poll();
