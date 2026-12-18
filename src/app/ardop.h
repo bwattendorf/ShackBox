@@ -1,0 +1,95 @@
+/* ARDOP on the radio (ardop.c, docs/ARDOP.md): one ARQ session of
+ * shackbox-modes' ARDOP (shackbox_ardop.h) in a task of its own, "ardop",
+ * with the VFP (the library is hard-float), made when MENU > DIGITAL >
+ * ARDOP opens and ended when it closes (its stack back to the heap).
+ *
+ * The task is the library's only caller. It takes the receive audio (the
+ * DSP's 16 kHz feed, radio_audio_use RADIO_AUDIO_ARDOP, from main.c's
+ * audio_sample) to 12 kHz (sstv_pic.c's resampler) for the demodulator,
+ * reads the session's events, and keys each frame on the shared transmit
+ * path through ardop_tx.c (gen_tx, AUDIO; the CW station ID there too).
+ *
+ * Only the operator's own sessions: CONNECT (a touch) calls another
+ * station; this build never answers calls by itself (the library's
+ * "listen" is off), so there is no automatically controlled operation
+ * (47 CFR 97.221) to police. A session started so is what tx_guard's one
+ * exception covers: ARDOP frames up to 240 an hour while it runs
+ * (tx_guard_ardop_session), 60 otherwise.
+ *
+ * NOT BENCH-TESTED, AND LOCKED: CONNECT is refused while
+ * GEN_TX_BENCH_ARDOP is 0 (the USB console's "gen_tx unlock ardop" for
+ * the bench), and every frame while TX_AUDIO_ARM_ENABLED is 0 (the ARM's
+ * transmit audio, src/dsp/TX_AUDIO.md). Receiving needs neither.
+ *
+ * Memory: the library's session (about 38 KB) and the two rings (16 KB of
+ * receive audio, 24 KB of transmit audio) are in .highram (rtos/app.ld),
+ * outside the 6 MB's margin; the task's stack (12 KB) from the heap while
+ * the page is open. */
+#ifndef ARDOP_H
+#define ARDOP_H
+
+#include <stdint.h>
+
+#define ARDOP_BW_DEFAULT 500            /* Hz: 200, 500, 1000 or 2000 */
+#define ARDOP_TARGET_MAX 10             /* "CALL" or "CALL-SSID", as the library takes */
+#define ARDOP_CLOSE_MS   20000          /* the page closed: the DISC and the ID at most this long */
+
+/* where the session is, as the page shows it */
+enum { ARDOP_OFF, ARDOP_IDLE, ARDOP_CALLING, ARDOP_CONNECTED, ARDOP_ENDING };
+
+struct ardop_status {
+    int task;                           /* the task runs */
+    int no_mem;                         /* the task not made: no room in the heap */
+    int no_call;                        /* no usable call of our own (console: ft8 call) */
+    int state;                          /* ARDOP_* */
+    int lib_state;                      /* SBX_ARDOP_ST_*, -1 none */
+    int bandwidth;                      /* Hz: negotiated while connected, else as asked */
+    char target[ARDOP_TARGET_MAX + 1];  /* who we called */
+    char remote[ARDOP_TARGET_MAX + 1];  /* who answered */
+    int frames_heard;                   /* frames the demodulator decoded */
+    int quality, snr_db;                /* the last one's */
+    int frames_sent;                    /* asked for in this session */
+    int on_air;                         /* a frame or the ID on the air */
+    int in_session;                     /* tx_guard's 240-an-hour session limit on */
+    int why;                            /* the last transmit refusal (TXG_*), TXG_OK none */
+    int id_state;                       /* the closing ID (ardop_tx.h ARDOP_ID_*) */
+    int last_event;                     /* SBX_ARDOP_EV_* */
+    uint32_t rx_bytes;                  /* data received in this session */
+    uint32_t lost;                      /* receive samples dropped (the task behind) */
+    uint32_t stack_free;                /* bytes of the task's stack never used */
+};
+
+/* the gui task: the page opened, the task made (receiving starts). 0, or
+ * -1 (no room in the heap, or the last one not ended yet) */
+int ardop_open(void);
+/* the gui task: the page closed. A session is ended in order (its DISC
+ * and the closing ID, ARDOP_CLOSE_MS at most, then aborted), then the
+ * task ends. */
+void ardop_close(void);
+/* the gui task, the operator's CONNECT (a touch on the panel): call
+ * @target at @bw_hz. TXG_OK asked; else why not, nothing asked:
+ *   TXG_TX_OFF       Transmit OFF
+ *   TXG_LOCKED       the bench lock (GEN_TX_BENCH_ARDOP 0, not unlocked),
+ *                    no task, no call of our own or one too long to ID,
+ *                    a session already running, a bad @target or @bw_hz
+ *   TXG_NO_OPERATOR  no touch on the panel just now */
+int ardop_connect(const char *target, int bw_hz);
+/* the gui task: DISCONNECT, an orderly end (DISC, then the closing ID) */
+void ardop_disconnect(void);
+/* the gui task: STOP, at once: no more frames, no ID (the page asks the
+ * operator to identify) */
+void ardop_abort(void);
+void ardop_status(struct ardop_status *out);    /* any task */
+
+/* the radio task: a 16 kHz sample of the receive audio */
+void ardop_rx_sample(int16_t s);
+
+/* the console: "ardop" (its state) */
+int ardop_cmd(int argc, char **argv);
+
+/* app/ardop_mem.c (the firmware; a test stands in): the library's
+ * session in .highram set to its starting value, all zero, before the
+ * library's first call */
+void ardop_mem_clear(void);
+
+#endif

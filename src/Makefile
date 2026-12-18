@@ -346,6 +346,9 @@ export TEST_SRC_vmem_send := drivers/tx_guard.c
 # stood in for. app/ardop_tx.c is not in APP_SRC: nothing in the firmware
 # runs an ARDOP session yet (docs/TX_STATUS.md)
 TESTS += ardop_tx
+export TEST_SRC_ardop_tx := drivers/tx_guard.c
 # test_ardop_id: ARDOP's CW station ID (97.119) read back from its audio
 TESTS += ardop_id
-export TEST_SRC_ardop_tx := drivers/tx_guard.c
+# test_ardop: ARDOP's session task (app/ardop.c), the library stood in for
+TESTS += ardop
+export TEST_SRC_ardop := drivers/tx_guard.c app/sstv_pic.c
