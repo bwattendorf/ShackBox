@@ -80,6 +80,8 @@ void ardop_disconnect(void);
  * operator to identify) */
 void ardop_abort(void);
 void ardop_status(struct ardop_status *out);    /* any task */
+/* any task: CONNECT still locked by GEN_TX_BENCH_ARDOP (not unlocked from the console) */
+int ardop_locked(void);
 
 /* the radio task: a 16 kHz sample of the receive audio */
 void ardop_rx_sample(int16_t s);

@@ -100,6 +100,7 @@ enum str_id {
     STR_MENU_RPTDIR,
     STR_MENU_VMEM,
     STR_MENU_FIELD_DAY,
+    STR_MENU_ARDOP,
     STR_MENU_CLOCK,
     STR_MENU_AUDIO,
     STR_MENU_RECORD,
@@ -289,6 +290,8 @@ enum str_id {
     STR_NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD,
     STR_NAV_DIGI_FIELD_DAY,
     STR_NAV_DIGI_FIELD_DAY_SHARED_LOG,
+    STR_NAV_DIGI_ARDOP,
+    STR_NAV_DIGI_ARDOP_ARQ_SESSION,
     STR_NAV_REGION_JAPAN_LOCKED,
     STR_NAV_REGION_TX_BAND_PLAN_LOCKED,
     STR_NAV_REGION_US,
@@ -1870,6 +1873,28 @@ enum str_id {
     STR_FD_NOT_VALID,
     STR_FD_EXCH_BAD,
     STR_FD_MODE_NOT_LOGGED,
+    STR_ARDOP_CALL,
+    STR_ARDOP_CONNECT,
+    STR_ARDOP_DISCONNECT,
+    STR_ARDOP_STOP,
+    STR_ARDOP_CALL_LINE,
+    STR_ARDOP_NO_TARGET,
+    STR_ARDOP_LOCKED,
+    STR_ARDOP_NO_CALL,
+    STR_ARDOP_NOT_NOW,
+    STR_ARDOP_ST_OFF,
+    STR_ARDOP_ST_IDLE,
+    STR_ARDOP_ST_CALLING,
+    STR_ARDOP_ST_CONNECTED,
+    STR_ARDOP_ST_ENDING,
+    STR_ARDOP_TARGET,
+    STR_ARDOP_BANDWIDTH,
+    STR_ARDOP_FRAMES,
+    STR_ARDOP_ON_AIR,
+    STR_ARDOP_RECEIVING,
+    STR_ARDOP_LIMIT_SESSION,
+    STR_ARDOP_LIMIT_HOUR,
+    STR_ARDOP_ID_BY_HAND,
     STR_N
 };
 
@@ -1969,6 +1994,7 @@ enum str_id {
 #define STR_MENU_RPTDIR_EN "RPT DIR"
 #define STR_MENU_VMEM_EN "VOICE MEM"
 #define STR_MENU_FIELD_DAY_EN "FIELD DAY"
+#define STR_MENU_ARDOP_EN "ARDOP"
 #define STR_MENU_CLOCK_EN "CLOCK"
 #define STR_MENU_AUDIO_EN "AUDIO"
 #define STR_MENU_RECORD_EN "RECORD"
@@ -2158,6 +2184,8 @@ enum str_id {
 #define STR_NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD_EN "receive audio clips on the card"
 #define STR_NAV_DIGI_FIELD_DAY_EN "FIELD DAY"
 #define STR_NAV_DIGI_FIELD_DAY_SHARED_LOG_EN "Field Day log shared over Wi-Fi"
+#define STR_NAV_DIGI_ARDOP_EN "ARDOP"
+#define STR_NAV_DIGI_ARDOP_ARQ_SESSION_EN "ARQ data session (locked)"
 #define STR_NAV_REGION_JAPAN_LOCKED_EN "Japan (locked)"
 #define STR_NAV_REGION_TX_BAND_PLAN_LOCKED_EN "TX Band Plan: locked\na J radio keeps Japan's"
 #define STR_NAV_REGION_US_EN "US"
@@ -3739,6 +3767,28 @@ enum str_id {
 #define STR_FD_NOT_VALID_EN "Not logged: the call sign, band or mode is not one"
 #define STR_FD_EXCH_BAD_EN "Class and section, as 2A CT"
 #define STR_FD_MODE_NOT_LOGGED_EN "Not logged in this mode (CW, phone or RTTY)"
+#define STR_ARDOP_CALL_EN "CALL"
+#define STR_ARDOP_CONNECT_EN "CONNECT"
+#define STR_ARDOP_DISCONNECT_EN "DISC"
+#define STR_ARDOP_STOP_EN "STOP"
+#define STR_ARDOP_CALL_LINE_EN "The station to call (CALL or CALL-SSID)"
+#define STR_ARDOP_NO_TARGET_EN "CALL first: the station to call"
+#define STR_ARDOP_LOCKED_EN "CONNECT: locked (bench check first)"
+#define STR_ARDOP_NO_CALL_EN "No call of your own set (console: ft8 call): receive only"
+#define STR_ARDOP_NOT_NOW_EN "CONNECT: not now (a session running, or a bad call or bandwidth)"
+#define STR_ARDOP_ST_OFF_EN "ARDOP: off"
+#define STR_ARDOP_ST_IDLE_EN "ARDOP: idle, receiving (never answers calls)"
+#define STR_ARDOP_ST_CALLING_EN "ARDOP: calling"
+#define STR_ARDOP_ST_CONNECTED_EN "ARDOP: connected"
+#define STR_ARDOP_ST_ENDING_EN "ARDOP: ending (DISC, then the ID)"
+#define STR_ARDOP_TARGET_EN "Called %s, answered by %s"
+#define STR_ARDOP_BANDWIDTH_EN "Bandwidth %d Hz"
+#define STR_ARDOP_FRAMES_EN "Heard %d frames (quality %d, SNR %d dB), sent %d"
+#define STR_ARDOP_ON_AIR_EN "ON THE AIR"
+#define STR_ARDOP_RECEIVING_EN "Receiving"
+#define STR_ARDOP_LIMIT_SESSION_EN "Your session: up to 240 frames an hour"
+#define STR_ARDOP_LIMIT_HOUR_EN "Up to 60 frames an hour (240 in your own session)"
+#define STR_ARDOP_ID_BY_HAND_EN "Stopped without the station ID: identify by hand"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -3838,6 +3888,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_RPTDIR",
     "MENU_VMEM",
     "MENU_FIELD_DAY",
+    "MENU_ARDOP",
     "MENU_CLOCK",
     "MENU_AUDIO",
     "MENU_RECORD",
@@ -4027,6 +4078,8 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD",
     "NAV_DIGI_FIELD_DAY",
     "NAV_DIGI_FIELD_DAY_SHARED_LOG",
+    "NAV_DIGI_ARDOP",
+    "NAV_DIGI_ARDOP_ARQ_SESSION",
     "NAV_REGION_JAPAN_LOCKED",
     "NAV_REGION_TX_BAND_PLAN_LOCKED",
     "NAV_REGION_US",
@@ -5608,6 +5661,28 @@ static const char *const lang_key_names[STR_N] = {
     "FD_NOT_VALID",
     "FD_EXCH_BAD",
     "FD_MODE_NOT_LOGGED",
+    "ARDOP_CALL",
+    "ARDOP_CONNECT",
+    "ARDOP_DISCONNECT",
+    "ARDOP_STOP",
+    "ARDOP_CALL_LINE",
+    "ARDOP_NO_TARGET",
+    "ARDOP_LOCKED",
+    "ARDOP_NO_CALL",
+    "ARDOP_NOT_NOW",
+    "ARDOP_ST_OFF",
+    "ARDOP_ST_IDLE",
+    "ARDOP_ST_CALLING",
+    "ARDOP_ST_CONNECTED",
+    "ARDOP_ST_ENDING",
+    "ARDOP_TARGET",
+    "ARDOP_BANDWIDTH",
+    "ARDOP_FRAMES",
+    "ARDOP_ON_AIR",
+    "ARDOP_RECEIVING",
+    "ARDOP_LIMIT_SESSION",
+    "ARDOP_LIMIT_HOUR",
+    "ARDOP_ID_BY_HAND",
 };
 #endif
 

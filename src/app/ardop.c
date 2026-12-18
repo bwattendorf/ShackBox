@@ -532,3 +532,8 @@ int ardop_cmd(int argc, char **argv)
         ardop_tx_locked() ? "TX locked (bench check first)" : "TX unlocked from the console (NOT bench-checked)");
     return CMD_OK;
 }
+
+int ardop_locked(void)
+{
+    return ardop_tx_locked();
+}
