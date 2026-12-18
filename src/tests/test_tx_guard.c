@@ -1684,6 +1684,46 @@ static void hell_source(void)
     CHECK_EQ(tx_guard_ask_max(TXG_SRC_HELL), 30);
 }
 
+/* D-STAR's DV memory send and automatic reply (app/dv_send.c): their own
+ * limits, automatic (the watchdog's operator clock holds them) */
+static void dv_sources(void)
+{
+    const struct tx_guard_rule *m = &tx_guard_rules[TXG_SRC_DVMEM], *r = &tx_guard_rules[TXG_SRC_DVREPLY];
+
+    CHECK(TXG_SRC_DVMEM > TXG_SRC_HELL && TXG_SRC_DVREPLY > TXG_SRC_DVMEM && TXG_SRC_DVREPLY < TXG_SRC_N);
+    CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_DVMEM));
+    CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_DVREPLY));
+    CHECK(m->key_s > 20 && m->key_s <= 30);     /* a 20 s memory and its frames, no more */
+    CHECK(m->tries > 0 && m->per_hour > 0 && m->gap_s > 0);
+    CHECK(r->key_s > 0 && r->key_s <= 5);       /* a reply is short */
+    CHECK(r->tries > 0 && r->tries <= 3);
+    CHECK(r->per_hour > 0 && r->per_hour <= 10);
+    CHECK(r->gap_s >= 30);
+    CHECK_EQ(tx_guard_ask_max(TXG_SRC_DVMEM), 30);
+    CHECK_EQ(tx_guard_ask_max(TXG_SRC_DVREPLY), 30);
+}
+
+/* whose transmission is keyed: as granted, -1 while not keyed */
+static void keyed_src(void)
+{
+    tx_guard_init();
+    tx_guard_set_enabled(1);
+    CHECK_EQ(tx_guard_keyed_src(), -1);
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_DVREPLY, 145500000u, RADIO_DV, 0), TXG_OK);
+    CHECK_EQ(tx_guard_keyed_src(), -1);         /* granted, not keyed yet */
+    tx_guard_keyed(1);
+    CHECK_EQ(tx_guard_keyed_src(), TXG_SRC_DVREPLY);
+    tx_guard_keyed(0);
+    CHECK_EQ(tx_guard_keyed_src(), -1);
+    tx_guard_set_ptt_lock(0);                   /* on at every start */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, 145500000u, RADIO_DV, 0), TXG_OK);
+    tx_guard_keyed(1);
+    CHECK_EQ(tx_guard_keyed_src(), TXG_SRC_MIC);
+    tx_guard_keyed(0);
+    tx_guard_init();
+}
+
 static void ask_caps(void)
 {
     for (int s = -2; s <= TXG_SRC_N + 1; s++) {
@@ -1702,6 +1742,8 @@ int main(void)
 {
     psk_source();
     hell_source();
+    dv_sources();
+    keyed_src();
     ask_caps();
     touched_within();
     rx_only_modes();

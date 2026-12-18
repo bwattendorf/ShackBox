@@ -167,6 +167,8 @@ console's `tx on`, unknown numbers included).
 | RTTY TX line | 31 s | 5 | 30 | 3 s |
 | PSK TX line | 31 s | 5 | 30 | 3 s |
 | FSK Hell TX line | 31 s | 5 | 30 | 3 s |
+| D-STAR DV memory send | 22 s | 3 | 20 | 5 s |
+| D-STAR automatic reply | 4 s | 3 | 10 | 30 s |
 
 - **Tries**: every key-up granted counts one. `tx_guard_auto_reply(src)`
   (the far station answered: FT8's sequencer moved on, a BBS ack) or any

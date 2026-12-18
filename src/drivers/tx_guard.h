@@ -187,6 +187,8 @@ enum tx_guard_src {
     TXG_SRC_RTTY,                       /* RTTY's TX line (app/rtty_tx.c) */
     TXG_SRC_PSK,                        /* PSK31/63's TX line (app/psk_tx.c) */
     TXG_SRC_HELL,                       /* FSK Hell's TX line (app/hell_tx.c) */
+    TXG_SRC_DVMEM,                      /* D-STAR DV memory sent by the operator's key (app/dv_send.c) */
+    TXG_SRC_DVREPLY,                    /* D-STAR automatic reply, only while the operator armed it (app/dv_send.c) */
     TXG_SRC_N
 };
 /* anything not the operator's own, an unknown number included */
@@ -226,6 +228,10 @@ void tx_guard_auto_reply(int src);
  * screen's note). TXG_OK also makes @src the next key-up's
  * (tx_guard_keyed), for its key-down limit. */
 int tx_guard_may_key(int src, uint32_t hz, int mode, int digital);
+/* the source of the transmission keyed now (as tx_guard_may_key granted
+ * it); -1 while not keyed. Any task (the voc task: whose audio a DV
+ * transmission carries, app/dv_send.c) */
+int tx_guard_keyed_src(void);
 /* The radio task: @on 1 at key-up, 0 once the transmitter is off again.
  * Each transmission starts unfolded, its counts at 0. */
 void tx_guard_keyed(int on);

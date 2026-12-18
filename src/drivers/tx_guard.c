@@ -380,6 +380,8 @@ const struct tx_guard_rule tx_guard_rules[TXG_SRC_N] = {
     [TXG_SRC_RTTY]   = {  31,  5, 30,   3 },    /* a line of 63 at most; radio.c asks 30 at most */
     [TXG_SRC_PSK]    = {  31,  5, 30,   3 },    /* a line of 48 at most (PSK31 ~25 s); radio.c asks 30 at most */
     [TXG_SRC_HELL]   = {  31,  5, 30,   3 },    /* a line of 48 at most (~19 s at 2.5 a second); radio.c asks 30 */
+    [TXG_SRC_DVMEM]  = {  22,  3, 20,   5 },    /* a 20 s memory at most + the header and end; a press each */
+    [TXG_SRC_DVREPLY] = {  4,  3, 10,  30 },    /* a header and ~1 s; armed only with the operator there */
 };
 
 static int rule_of(int src)
@@ -648,6 +650,11 @@ int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
             auto_count(src);
     }
     return why;
+}
+
+int tx_guard_keyed_src(void)
+{
+    return st.keyed ? au.keyed_src : -1;
 }
 
 void tx_guard_keyed(int on)
