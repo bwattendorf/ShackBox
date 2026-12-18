@@ -222,7 +222,7 @@ export TEST_SRC_contest := app/contest.c app/contest_lib.c app/pota.c $(LANG_SRC
     $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,sim/fake_contest.c -DCONTEST_FAKE_LIB)
 # test_cw_key: the keyer's timing through shackbox-modes' host build when
 # it is there (as test_acars_rx), else the test's stand-in, and says so
-export TEST_SRC_cw_key := drivers/tx_guard.c \
+export TEST_SRC_cw_key := drivers/tx_guard.c dsp/keyer.c \
     $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DCW_FAKE_LIB)
 export TEST_SRC_contest_card := app/contest.c app/pota.c $(LANG_SRC)
 # test_emg: emergency mode's logic on shackbox-modes' own emergency
@@ -244,6 +244,10 @@ export TEST_SRC_ais_rx := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOS
 # checks on the library's PC build (as test_acars_rx), else the stand-in
 export TEST_SRC_rptdir_sim := sim/fake_rptdir.c
 export TEST_SRC_rptdir_lib := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,sim/fake_rptdir.c -DRPTDIR_NO_LIB)
+# test_ssb_tx, test_ssb_comp: the SHARC's transmitter (dsp/tx.c) takes
+# CW's envelope from upstream's keyer (dsp/keyer.c), its own unit here
+export TEST_SRC_ssb_tx := dsp/keyer.c
+export TEST_SRC_ssb_comp := dsp/keyer.c
 export TEST_SRC_rtty_tx := drivers/tx_guard.c \
     $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DRTTY_FAKE_LIB)
 TEST_CFLAGS := -O1 -g -Wall -Wextra -Wno-unused-parameter -Wno-format -fno-builtin \

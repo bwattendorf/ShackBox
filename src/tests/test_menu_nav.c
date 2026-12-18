@@ -73,7 +73,8 @@ static void every_page_opens(void)
     static const enum page tiles[] = { P_MENU1, P_MENU2, P_SET, P_QUICK, P_DIGI, P_GPS, P_MEM, P_SCAN,
                                        P_METER, P_SWR, P_MPAD, P_AUDIO, P_REC, P_CS, P_DVMEM, P_REPLY,
                                        P_DTMF, P_PIC, P_HOTSPOT, P_REF, P_DVMODE,
-                                       P_DPMR };        /* DV MODES's last row (menu_ui.c) */
+                                       P_DPMR,          /* DV MODES's last row (menu_ui.c) */
+                                       P_KEYSET };      /* MENU 1's VOICE tile in CW (upstream's KEYER) */
 
     for (int p = P_NONE + 1; p < P_N; p++) {
         int found = 0;
@@ -199,6 +200,9 @@ static void names(void)
     CHECK_STR(menu_nav_name(P_DR), "DR");
     CHECK_STR(tr_id(menu_digi_modes[25].name), "KEYER");
     CHECK_STR(menu_nav_name(P_KEYER), "KEYER");
+    CHECK_STR(menu_nav_name(P_KEYSET), "KEYER SET");
+    CHECK_EQ(menu_nav_back(P_KEYSET), P_MENU1);         /* upstream's: back to MENU */
+    CHECK_EQ(menu_nav_back_row(P_KEYSET), -1);
 }
 
 /* SET > Function > TX Band Plan: narrowing to Japan's plan from the

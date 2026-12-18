@@ -50,11 +50,12 @@
      The meter's reading is how far under its most the gain is (0..20
      dB), as stock's COMP meter. ShackBox: on the microphone's speech
      only, never the ARM's sound (the data modes) or the test signals.
-   - CW, CW-R, RTTY, RTTY-R: a carrier (key down for as long as the
-     transmit bit is on; RTTY's mark), level FM_LEVEL. In CW and CW-R
-     with the ARM keyer's gate on (cwkey.h, the 71 words), the carrier
-     only while its key is down, each element ramped on and off as
-     below.
+   - CW, CW-R: a carrier at level FM_LEVEL keyed by the keyer's envelope
+     (keyer.c, upstream's: the paddle, its rise time) while the ARM has it
+     on (CW), or while a keyer memory's runs play through it (cwkey.h,
+     the 64 words, ShackBox's); else for as long as the transmit bit is
+     on.
+   - RTTY, RTTY-R: a carrier (RTTY's mark), level FM_LEVEL.
    - The digital voice modes: the ARM's frequency (armlink.c link_tx()),
      Hz, a sample; its phase at level FM_LEVEL.
    Every mode ramps on and off over RAMP_N samples (raised cosine), so no
@@ -81,6 +82,7 @@
 #include "fmath.h"
 #include "txlim.h"
 #include "cwkey.h"
+#include "keyer.h"
 
 #define PI 3.14159265f
 #define FM_LEVEL 0.25f
@@ -320,11 +322,9 @@ void tx_frame(int on, int mode, float mic, float *si, float *sq)
   if (on && !was_on)
     tx_reset(mode);
   was_on = on;
-  /* the key: the transmit bit, and in CW with the keyer's gate on, the
-     keyer's key as well (cwkey.c: up with nothing queued) */
+  /* the key: the transmit bit. CW's elements are the keyer's envelope
+     (keyer.c), below, the keyer memories' runs included (cwkey.c) */
   key = on;
-  if (on && cwkey_gate() && (mode_now == RX_CW || mode_now == RX_CWR))
-    key = cwkey_step();
   /* the envelope: a raised cosine over RAMP_N samples, up while keyed */
   if (key ? ramp < RAMP_N : ramp > 0) {
     ramp += key ? 1 : -1;
@@ -374,6 +374,8 @@ void tx_frame(int on, int mode, float mic, float *si, float *sq)
     break;
   case RX_CW:
   case RX_CWR:
+    zi = keyer_on() || cwkey_gate() ? FM_LEVEL * keyer_env() : FM_LEVEL;
+    break;
   case RX_RTTY:
   case RX_RTTYR:
     zi = FM_LEVEL;

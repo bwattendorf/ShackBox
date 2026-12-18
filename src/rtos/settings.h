@@ -287,6 +287,27 @@ struct settings {
      * the byte is not there and reads 0: OFF; so does a reset */
     uint8_t comp_on;
     uint8_t pad409[3];                  /* to the struct's 4-byte end: saved as 0 */
+    /* Upstream's (va3bpf/Open705 9bd89ef) CW keyer and status-bar battery
+     * bytes. Upstream appends them to its own struct right after its
+     * comp_on, where ShackBox has other fields: here they are renumbered
+     * to bytes 412..421, past ShackBox's. Every file before them is 412
+     * bytes or shorter, so they are not there and read 0: keyer_saved 0,
+     * the keyer's defaults (radio_key's), and the battery as a
+     * percentage; so does a reset.
+     * the CW keyer (MENU > KEYER SET, FUNCTION BK-IN, MULTI BK-IN DELAY;
+     * drivers/radio.c radio_key): used once keyer_saved is 1, else the
+     * defaults (radio_key's) */
+    uint8_t keyer_saved;                /* byte 412 */
+    uint8_t key_type;                   /* 0 ELEC-KEY, 1 BUG-KEY, 2 STRAIGHT */
+    uint8_t key_reverse;                /* 1: the paddle reversed */
+    uint8_t key_iambic_a;               /* 1: Iambic A, 0 B */
+    uint8_t key_ratio;                  /* the dash, dots x 10: 28..45 */
+    uint8_t key_rise;                   /* the rise time, ms: 2, 4, 6, 8 */
+    uint8_t key_side;                   /* the side tone's level, 0..100 % */
+    uint8_t key_bkin;                   /* 1: BK-IN (semi break-in) */
+    uint8_t key_delay;                  /* BK-IN's delay, dots x 10: 20..130 */
+    uint8_t batt_bars;                  /* byte 421: the status bar's battery: 1 four bars, 0 the percentage */
+    uint8_t pad422[2];                  /* to the struct's 4-byte end: saved as 0 */
 };
 
 /* the chip's watchdog asked for: byte 349 exactly 1, like Transmit (byte

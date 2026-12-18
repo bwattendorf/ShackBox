@@ -86,6 +86,7 @@ enum page menu_nav_back(enum page p)
     switch (p) {
     case P_SET:
     case P_MEM: case P_SCAN: case P_METER: case P_SWR: case P_MPAD: case P_AUDIO: case P_REC:
+    case P_KEYSET:                      /* KEYER SET: MENU 1's VOICE tile in CW (upstream's) */
         return P_MENU1;
     case P_DIGI:
     case P_GPS: case P_CS: case P_DVMEM: case P_REPLY: case P_DTMF: case P_PIC: case P_HOTSPOT:
@@ -154,7 +155,7 @@ const char *menu_nav_name(enum page p)
         [P_FOX] = "FOX", [P_ACARS] = "ACARS", [P_CONTEST] = "CONTEST", [P_EMG] = "EMERGENCY",
         [P_POCSAG] = "POCSAG", [P_AIS] = "AIS", [P_DPMR] = "dPMR", [P_RPTDIR] = "RPT DIR",
         [P_VMEM] = "VOICE MEM", [P_DR] = "DR", [P_KEYER] = "KEYER",
-        [P_FD] = "FIELD DAY",
+        [P_FD] = "FIELD DAY", [P_KEYSET] = "KEYER SET",
     };
 
     return (unsigned)p < P_N && names[p] ? names[p] : "?";

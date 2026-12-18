@@ -1,8 +1,9 @@
 /* cw_key: CW keyed per element. The ARM's side (drivers/cw_key.c: the
  * keyer's runs, the hold, the stuck key, the refusals) feeding the
- * SHARC's (dsp/cwkey.c, the 71 words; dsp/tx.c, the carrier and its
- * 5 ms raised-cosine ramp), as radio.c and dsp/main.c join them, run
- * here sample by sample on the PC.
+ * SHARC's (dsp/cwkey.c, the 64 words, the key of upstream's keyer,
+ * dsp/keyer.c, whose envelope, its rise time set to 5 ms here, keys the
+ * carrier in dsp/tx.c), as radio.c and dsp/main.c join them, run here
+ * sample by sample on the PC.
  *
  * The keyer is shackbox-modes' own (sbx_cw_*, its host build, as
  * test_acars_rx) when it is there; without it a stand-in below with the
@@ -23,6 +24,9 @@
 #include "../dsp/cwkey.c"
 #include "../dsp/fmath.c"
 #include "../dsp/tx.c"
+#include "../dsp/keyer.h"                /* upstream's keyer, its own unit (Makefile) */
+/* the first sample a key may go down after the transmit bit (keyer.c settle) */
+#define K0 (KEYER_SETTLE_N - 1)
 
 void link_tx_start(void) {}
 float link_tx(float mic) { return 0.0f; }
@@ -165,6 +169,7 @@ static void air(int on, int n, float *env)
         float i, q;
         double m;
 
+        keyer_frame(on);                /* as dsp/main.c: the keyer, then the transmitter */
         tx_frame(on, RX_CW, 0.0f, &i, &q);
         m = sqrt((double)i * i + (double)q * q);
         if (m > peak_z)
@@ -205,8 +210,8 @@ static void ramp_shape(void)
 
     air_off();
     cwkey_word(CW_KEY_GATE_ON & 0xFFFFFF);
-    air(1, 480, envl);                  /* nothing queued: no carrier */
-    CHECK(envl[479] == 0.0f);
+    air(1, KEYER_SETTLE_N + 480, envl); /* settled, nothing queued: no carrier */
+    CHECK(envl[KEYER_SETTLE_N + 479] == 0.0f);
     cwkey_word(CW_KEY_WORD(1, 100) & 0xFFFFFF);
     cwkey_word(CW_KEY_WORD(0, 20) & 0xFFFFFF);
     air(1, 4800 + 2 * RAMP_N, envl);
@@ -241,15 +246,17 @@ static void sharc_guards(void)
     cwkey_counts();
     cwkey_word(CW_KEY_GATE_ON & 0xFFFFFF);
     cwkey_word(CW_KEY_WORD(1, 20) & 0xFFFFFF);
-    air(1, 48 * 40, envl);              /* the ARM stopped: key up after the run */
-    CHECK(envl[48 * 20 + RAMP_N] == 0.0f);
+    air(1, KEYER_SETTLE_N + 48 * 40, envl);     /* the ARM stopped: key up after the run */
+    CHECK(envl[K0 - 1] == 0.0f);     /* nothing before the transmitter settled */
+    CHECK(envl[K0 + 48 * 10] == 1.0f);
+    CHECK(envl[K0 + 48 * 20 + RAMP_N] == 0.0f);
     CHECK_EQ(cwkey_counts(), 1);
     air_off();
     cwkey_word(CW_KEY_GATE_ON & 0xFFFFFF);
     for (k = 0; k <= CWKEY_N; k++)      /* one too many */
         cwkey_word(CW_KEY_WORD(1, 10) & 0xFFFFFF);
-    air(1, 48 * 20, envl);
-    CHECK(envl[48 * 10] == 0.0f);       /* emptied: no carrier */
+    air(1, KEYER_SETTLE_N + 48 * 20, envl);
+    CHECK(envl[K0 + 48 * 10] == 0.0f);      /* emptied: no carrier */
     CHECK_EQ(cwkey_counts(), 1 << 8);
     air_off();
     /* held down 3 s in two runs: cut at CWKEY_MAX_DOWN_MS, and later
@@ -257,10 +264,10 @@ static void sharc_guards(void)
     cwkey_word(CW_KEY_GATE_ON & 0xFFFFFF);
     cwkey_word(CW_KEY_WORD(1, 1000) & 0xFFFFFF);
     cwkey_word(CW_KEY_WORD(1, 2000) & 0xFFFFFF);
-    air(1, 48 * 2000, envl);
-    CHECK(envl[48 * CWKEY_MAX_DOWN_MS - 1] == 1.0f);
-    CHECK(envl[48 * CWKEY_MAX_DOWN_MS + RAMP_N] == 0.0f);
-    CHECK(envl[48 * 1999] == 0.0f);
+    air(1, KEYER_SETTLE_N + 48 * 2000, envl);
+    CHECK(envl[K0 + 48 * CWKEY_MAX_DOWN_MS - 1] == 1.0f);
+    CHECK(envl[K0 + 48 * CWKEY_MAX_DOWN_MS + RAMP_N] == 0.0f);
+    CHECK(envl[K0 + 48 * 1999] == 0.0f);
     cwkey_word(CW_KEY_WORD(1, 50) & 0xFFFFFF);
     air(1, 48 * 60, envl);
     CHECK(envl[48 * 30] == 0.0f);       /* still cut */
@@ -474,6 +481,7 @@ static void ceiling(void)
 
 int main(void)
 {
+    keyer_config(0x68040005);           /* the keyer's rise time 5 ms (upstream's default 4) */
 #ifdef CW_FAKE_LIB
     printf("keyer: the test's stand-in (no host build of shackbox-modes)\n");
 #else

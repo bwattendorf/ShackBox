@@ -46,6 +46,7 @@ enum tx_guard_why {
     TXG_TEST_FPGA,                      /* on Open705's test FPGA, not allowed: tx_guard_test_fpga */
     TXG_RX_ONLY,                        /* a receive-only mode chosen (DSB, ISB): tx_guard_set_rx_only */
     TXG_RX_PAGE,                        /* a receive-only page has the receiver: tx_guard_set_rx_page */
+    TXG_BATTERY,                        /* the battery empty and no DC (upstream's rule, radio.c battery_empty) */
     TXG_WHY_N
 };
 /* "outside the amateur band" and so on, for the log and the screen */
@@ -168,13 +169,15 @@ int tx_guard_band_of(uint32_t lo, uint32_t hi);
 int tx_guard_freq(uint32_t hz, int mode, int digital);
 
 /* -- keying */
-/* Who keys. The first three are the operator's own; from TXG_SRC_AUTO on
+/* Who keys. The first four are the operator's own; from TXG_SRC_AUTO on
  * the transmitter is keyed with no one at the PTT (docs/TX_WATCHDOG.md):
  * those are held by the automatic-transmit watchdog below as well. */
 enum tx_guard_src {
     TXG_SRC_MIC,                        /* the microphone's PTT */
     TXG_SRC_BT,                         /* a Bluetooth headset's PTT */
     TXG_SRC_ASKED,                      /* the console's "tx on" (radio_tx_ask) */
+    TXG_SRC_KEY,                        /* the KEY jack's paddle or key, BK-IN (upstream's keyer, radio.c
+                                           radio_key_poll): the operator's own, as the PTTs */
     TXG_SRC_AUTO,                       /* automatic, its kind not said: the strictest */
     TXG_SRC_FT8,                        /* FT8 (app/ft8_tx.c) */
     TXG_SRC_WSPR,                       /* WSPR beacon (not in the firmware yet) */
@@ -187,7 +190,7 @@ enum tx_guard_src {
     TXG_SRC_N
 };
 /* anything not the operator's own, an unknown number included */
-#define TXG_SRC_AUTOMATIC(s) ((s) < TXG_SRC_MIC || (s) > TXG_SRC_ASKED)
+#define TXG_SRC_AUTOMATIC(s) ((s) < TXG_SRC_MIC || (s) > TXG_SRC_KEY)
 /* Each source's limits (docs/TX_WATCHDOG.md has the table and why):
  * key_s, the longest key-down of one transmission, seconds; 0: the
  * time-out timer alone. A transmission is cut at the lower of this and
@@ -230,7 +233,8 @@ int tx_guard_clear(void);
 int tx_guard_latched(void);
 
 /* PTT Lock: on at every power-on (never saved), so the microphone's and a
- * Bluetooth headset's PTT key nothing until the operator turns it off on
+ * Bluetooth headset's PTT, and the KEY jack's paddle with BK-IN on
+ * (TXG_SRC_KEY, upstream's keyer), key nothing until the operator turns it off on
  * the screen (SET > Function > PTT Lock). The console may turn it on, not
  * off. Console "tx on" and FT8 are not PTTs and are not held by it. */
 int tx_guard_ptt_lock(void);

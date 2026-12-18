@@ -49,6 +49,7 @@
 #include "scope.h"
 #include "rf.h"
 #include "tx.h"
+#include "keyer.h"
 #include "status.h"
 #include "armlink.h"
 #include "fcal.h"
@@ -369,6 +370,10 @@ static void command(int w)
     tx_comp(w);                 /* ours: COMP (tx.c) */
   else if (top == 0x6F)
     tx_peak(w);                 /* ours: SSB's and AM's peak, the ALC (tx.c) */
+  else if (top == 0x68)
+    keyer_config(w);            /* ours: the CW keyer's settings (keyer.c) */
+  else if (top == 0x69)
+    keyer_paddle(w);            /* ours: the paddle (keyer.c) */
   else if (top == 0x6E)
     rf_adc(w);                  /* ours, debugging: an ADC register (rf.h) */
   else if (top == 0x6D)
@@ -377,10 +382,10 @@ static void command(int w)
     rf_dac3(w);                 /* ours, debugging: three bytes to the DAC (rf.h) */
   else if (top == 0x6B)
     rf_read(w);                 /* ours, debugging: a register read back (rf.h) */
-  else if (top == 0x69)
-    replay_word(w);             /* ours: instant replay (replay.h) */
-  else if (top == 0x71)
-    cwkey_word(w);              /* ours: CW keying (cwkey.h) */
+  else if (top == 0x65)
+    replay_word(w);             /* ShackBox: instant replay (replay.h; 69 until upstream's keyer took it) */
+  else if (top == 0x64)
+    cwkey_word(w);              /* ShackBox: the keyer memories' runs, into keyer.c (cwkey.h; was 71) */
   else if (top == 0x00) {
     transmitting = (w >> 23) & 1;
     rf_txrx(w);
@@ -518,7 +523,7 @@ int main(void)
 
   for (;;) {
     struct rx_frame f;
-    float a;
+    float a, side;
     int t;
 
     while (arm_word(frames, &w))
@@ -585,16 +590,19 @@ int main(void)
     /* instant replay: the ARM's sound to the speaker instead (replay.h);
        after link_audio, so the receive audio is still kept meanwhile */
     a = replay_out(a, transmitting, play_dbg[1]);
+    keyer_frame(transmitting);  /* the CW key (keyer.c): tx.c's envelope, the side tone */
+    side = keyer_side();
 
     /* both slots the same (mono): the USB codec plays the right one, the
        speaker codec the left */
     /* the headset at its own AF gain (bt_af), or the AF gain with the
        speaker on too: at the USB codec's fixed level it was too quiet
        [HW, the user] */
-    buf_o[wr] = to_word(audio_out & 2 ? clamp(a * (audio_out & 1 ? speaker_gain : bt_af_gain))
+    /* the side tone into both, not the PC's */
+    buf_o[wr] = to_word(audio_out & 2 ? clamp(a * (audio_out & 1 ? speaker_gain : bt_af_gain) + side)
                         : 0.0f);
     buf_o[wr + 1] = to_word(a);
-    buf_s[wr] = buf_s[wr + 1] = to_word(audio_out & 1 ? clamp(a * speaker_gain) : 0.0f);
+    buf_s[wr] = buf_s[wr + 1] = to_word(audio_out & 1 ? clamp(a * speaker_gain + side) : 0.0f);
     {
       float xi, xq;
 
