@@ -341,6 +341,10 @@ void tx_guard_operator(void);
 void tx_guard_clock(uint32_t ms);
 /* ms since the last touch, as last taken (for the console) */
 uint32_t tx_guard_idle_ms(void);
+/* 1: the panel was touched in the last @ms, a touch not yet taken by the
+ * radio task's clock included (gen_tx.c: a mode armed only by a hand on
+ * the radio, just now). Any task. */
+int tx_guard_touched_within(uint32_t ms);
 
 /* -- power. Nothing here measures watts well enough to control them (Po
  * is a meter made from FORL with the radio's own calibration), so the

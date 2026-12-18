@@ -450,6 +450,11 @@ uint32_t tx_guard_idle_ms(void)
     return au.idle_ms;
 }
 
+int tx_guard_touched_within(uint32_t ms)
+{
+    return au.touch != au.touch_seen || au.idle_ms <= ms;
+}
+
 /* TXG_OK, or why the automatic source @src may not key now */
 static int auto_check(int src)
 {

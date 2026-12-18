@@ -1618,8 +1618,30 @@ static void rx_page_hold(void)
     CHECK(!tx_guard_rx_page());
 }
 
+/* tx_guard_touched_within (gen_tx.c's arming): a touch counts at once,
+ * before the radio task's clock has taken it, and for @ms after; input
+ * that never calls tx_guard_operator (the console's) never counts */
+static void touched_within(void)
+{
+    tx_guard_init();
+    tx_guard_clock(0);
+    tx_guard_clock(5000);               /* power-on's touch, 5 s ago */
+    CHECK(!tx_guard_touched_within(3000));
+    CHECK(tx_guard_touched_within(5000));
+    tx_guard_operator();                /* a key: the clock has not taken it yet */
+    CHECK(tx_guard_touched_within(0));
+    tx_guard_clock(2999);
+    CHECK(tx_guard_touched_within(3000));
+    tx_guard_clock(2);
+    CHECK(!tx_guard_touched_within(3000));
+    tx_guard_clock(0xFFFFFFF0u);        /* saturates, never wraps to "just now" */
+    tx_guard_clock(0x100u);
+    CHECK(!tx_guard_touched_within(3000));
+}
+
 int main(void)
 {
+    touched_within();
     rx_only_modes();
     rx_page_hold();
     console_words();
