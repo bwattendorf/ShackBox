@@ -241,6 +241,17 @@ static void gui_task(void *arg)
     fm = label(scr, 24, 236, &lv_font_montserrat_28, C_GREY, "");
     radio_ui_create();
     radio_ui_show();                    /* the first frame is the radio's screen */
+    {   /* dark until the start screen is read, or known not to be there
+         * (splash.h): the picture is then the first thing lit, never
+         * after the main screen; SPLASH_WAIT_MS at most */
+        TickType_t from = xTaskGetTickCount();
+
+        while (splash_hold(splash_settled(), (uint32_t)(xTaskGetTickCount() - from) * portTICK_PERIOD_MS))
+            vTaskDelay(pdMS_TO_TICKS(20));
+        if (!splash_settled())
+            LOGW("the start screen not read within %d ms: the screen lit without it", SPLASH_WAIT_MS);
+        splash_poll();                  /* the picture, if read, over the first frame */
+    }
 
     {
         uint32_t t = ticks();
