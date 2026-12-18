@@ -1391,6 +1391,9 @@ def main():
     # is not linked; whoever builds the session changes this on purpose
     mk = (root / "Makefile").read_text()
     ok(not re.search(r"^APP_SRC\b.*\bapp/ardop_tx\.c", mk, flags=re.M), "Makefile: ardop_tx.c not in the firmware yet")
+    sim = (root / "sim/sim.mk").read_text()
+    ok(re.search(r"^SIM_NOT\s*\+?=.*\bapp/ardop_tx\.c", sim, flags=re.M) is not None,
+       "sim.mk: ardop_tx.c left out of the simulator too (it has no library session to link)")
     ok(not any(re.search(r"\bardop_tx_\w+\(", s) for p, s in files.items()
                if p.relative_to(root).as_posix() not in ("app/ardop_tx.c",) and "sim" not in p.parts),
        "nothing calls ardop_tx_* yet")
