@@ -35,7 +35,12 @@ static struct settings now = {
 static int loaded;                      /* the card was read: saving is possible */
 static int from = -1;                   /* names[] it came from; -1 the defaults */
 static uint32_t counts[2];              /* each file's count, 0 if none or bad */
-static uint8_t buf[512] __attribute__((aligned(4)));   /* one file */
+/* one file. A newer layout may be longer than ours (its fields after ours
+ * are left out when read), so room for more than our own; a file bigger
+ * than this is refused. 512 until the layout reached 680 bytes (with the
+ * header 700): an older program refuses a file this one saves */
+static uint8_t buf[1024] __attribute__((aligned(4)));
+_Static_assert(HEADER + sizeof(struct settings) <= sizeof buf, "a settings file fits buf");
 static int held;                        /* the copy loaded: no change taken until the next start */
 static int dirty;                       /* changed since the last save */
 static TickType_t changed;              /* when, the last time */

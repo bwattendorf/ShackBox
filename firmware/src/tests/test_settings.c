@@ -14,8 +14,10 @@
 #include "../app/tx_enable.c"
 #include "../app/fpga_choice.c"
 
+#define DIG_FIRST 600                   /* app/dig_cfg.h DIG_CFG_FIRST */
+
 static uint8_t image[16 << 20];         /* mkfs.vfat writes it, 16 MB */
-static uint8_t file[512] __attribute__((aligned(4)));
+static uint8_t file[1024] __attribute__((aligned(4)));
 static uint8_t zeros[64 * 512] __attribute__((aligned(4)));
 
 static void make_card(void)
@@ -391,7 +393,12 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, track_iv), 397);
     CHECK_EQ((int)offsetof(struct settings, track_fmt), 398);
     CHECK_EQ((int)offsetof(struct settings, web_ptt), 399);
-    CHECK_EQ((int)sizeof(struct settings), 400);
+    CHECK_EQ((int)offsetof(struct settings, pad400), 400);
+    CHECK_EQ((int)sizeof(((struct settings *)0)->pad400), 200);
+    CHECK_EQ((int)offsetof(struct settings, rtty_mark), 600);  /* the data pages' (app/dig_cfg.h) */
+    CHECK_EQ((int)offsetof(struct settings, pocsag_ric), 636);
+    CHECK_EQ((int)offsetof(struct settings, pota_summit), 659);
+    CHECK_EQ((int)sizeof(struct settings), 680);
     {
         uint8_t old[280];
         struct settings s;
@@ -1287,6 +1294,56 @@ static void test_web_ptt(void)
     CHECK_EQ(s.usb_audio | s.civ_usb | s.tx_enable | s.tx_max_pct, 0);
 }
 
+/* the data pages' bytes 600..679 (app/dig_cfg.h): every older file (400
+ * bytes or shorter, whatever it holds) reads them 0, each page's default,
+ * and Transmit stays OFF; a full 680-byte layout (700 with the header,
+ * more than the 512 the file buffer held before) saves and reads back */
+static void test_dig_bytes(void)
+{
+    static const int sizes[] = { 0, 344, 399, 400 };
+    struct settings s;
+    uint8_t old[400];
+
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        memset(old, 0xFF, sizeof old);
+        old[344] = 0;                   /* Transmit as an older file saved it: OFF */
+        put_file("SETTINGS.BIN", 1200 + i, old, sizes[i], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        for (int b = DIG_FIRST; b < (int)sizeof s; b++)
+            CHECK_EQ(((uint8_t *)&s)[b], 0);
+        CHECK_EQ(s.tx_enable, 0);
+        if (sizes[i] == 400)
+            CHECK_EQ(s.web_ptt, 0xFF);  /* the file's own, read */
+    }
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    s.rtty_mark = 1275;
+    s.rtty_shift = 3;
+    s.psk_hz = 1500;
+    s.navtex_su_off = 1u << 4;
+    s.pocsag_ric = 1234567;
+    memcpy(s.pota_summit, "W1/AA-001", 10);     /* the last field */
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    CHECK_EQ(settings_save(), 0);       /* both files of the full size */
+    restart();
+    settings_load();
+    CHECK(from >= 0);                   /* read from the card, not the defaults */
+    settings_get(&s);
+    CHECK_EQ(s.rtty_mark, 1275);
+    CHECK_EQ(s.rtty_shift, 3);
+    CHECK_EQ(s.psk_hz, 1500);
+    CHECK_EQ((int)s.navtex_su_off, 1 << 4);
+    CHECK_EQ((int)s.pocsag_ric, 1234567);
+    CHECK_STR(s.pota_summit, "W1/AA-001");
+    CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
+}
+
 int main(void)
 {
     make_card();
@@ -1320,5 +1377,7 @@ int main(void)
     test_track();
     make_card();
     test_web_ptt();
+    make_card();
+    test_dig_bytes();
     return check_done("test_settings");
 }
