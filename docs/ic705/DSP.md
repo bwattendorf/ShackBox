@@ -1572,7 +1572,11 @@ ever matters.
   play_audio on (the default) / off. `DB000066`: SPORT5B's index less
   SPORT4A's, + 0x10000 (must stay steady). `DB000067`: core cycles over
   128 input frames >> 4 (0xA000 at 245.76 MHz). `DB000068`: PMCTL and
-  the PLL's retries (below).
+  the PLL's retries (below). `DB000026` / `DB000027`: how busy the loop
+  is, the busy cycles a frame on average over the last 1600 frames
+  (0x46xxxxxx) and the most one frame took since `DB0001F0` (0x47xxxxxx),
+  of the 5120 a frame has; the console's `dsp load [clear]` asks for both
+  and says them in words (drivers/dsp_load.c).
 - A debug answer is the value at the time of the request; read it in
   the `fm` command's status words a second later.
 
