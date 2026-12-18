@@ -342,3 +342,8 @@ export TEST_SRC_dtmf_tx := drivers/tx_guard.c
 # test_vmem_send: voice memory SEND on the AUDIO carrier, vmem.c stood in for
 TESTS += vmem_send
 export TEST_SRC_vmem_send := drivers/tx_guard.c
+# test_ardop_tx: ARDOP's frames on the AUDIO carrier, the library's session
+# stood in for. app/ardop_tx.c is not in APP_SRC: nothing in the firmware
+# runs an ARDOP session yet (docs/TX_STATUS.md)
+TESTS += ardop_tx
+export TEST_SRC_ardop_tx := drivers/tx_guard.c

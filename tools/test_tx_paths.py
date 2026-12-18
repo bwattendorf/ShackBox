@@ -1384,6 +1384,16 @@ def main():
     tx3_mode(root, files, "vmem_send", "VMEM", "vmem_send_key", ["&vmem_mode, radio.hz, radio.mode"], "vmem_send_poll",
              "over", "AUDIO", "TXG_SRC_VMEM",
              r"1u << RADIO_USB \| 1u << RADIO_LSB \| 1u << RADIO_AM \| 1u << RADIO_FM", ("app/vmem_ui.c",), "")
+    tx3_mode(root, files, "ardop", "ARDOP", "ardop_tx_arm", ["&ardop_mode, radio.hz, radio.mode"], "ardop_tx_poll",
+             "give_up", "AUDIO", "TXG_SRC_ARDOP", r"1u << RADIO_USB \| 1u << RADIO_LSB", (),
+             r"sbx_ardop_(?:tx_\w+|abort)")
+    # ARDOP is not in the firmware yet: nothing calls its transmit, and it
+    # is not linked; whoever builds the session changes this on purpose
+    mk = (root / "Makefile").read_text()
+    ok(not re.search(r"^APP_SRC\b.*\bapp/ardop_tx\.c", mk, flags=re.M), "Makefile: ardop_tx.c not in the firmware yet")
+    ok(not any(re.search(r"\bardop_tx_\w+\(", s) for p, s in files.items()
+               if p.relative_to(root).as_posix() not in ("app/ardop_tx.c",) and "sim" not in p.parts),
+       "nothing calls ardop_tx_* yet")
 
     print("test_tx_paths: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0

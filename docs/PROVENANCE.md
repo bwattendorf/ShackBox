@@ -697,6 +697,19 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
 - No program's source was read.
 - **Licence:** MIT, as ShackBox.
 
+## ARDOP transmit (`src/app/ardop_tx.c`, `src/tests/test_ardop_tx.c`, `src/include/shackbox_ardop.h`)
+
+- **The signal and the session:** ShackBox's library's ARDOP ARQ
+  (`sbx_ardop_*`, shackbox-modes crates/ardop, MIT; its own provenance
+  there). `shackbox_ardop.h` is that library's header, copied unchanged as
+  the others in src/include are. ardop_tx.c only keys each frame the
+  session has ready on gen_tx; its limits (8 s a frame: the library's
+  longest leader, 2 s, and its longest frame, about 4 s) are from the
+  library's header and its frame tables.
+- No program's source (ardopc, ardopcf and the other ARDOP programs
+  included) was read for these files.
+- **Licence:** MIT, as ShackBox.
+
 ## SSB and AM's ALC, SSB's COMP (`src/drivers/alc_peak.c`, `src/dsp/tx.c`, docs/HF_TX_SSB.md)
 
 - **Source:** va3bpf's Open705, develop commit bf75c78 ("TX: an ALC for
