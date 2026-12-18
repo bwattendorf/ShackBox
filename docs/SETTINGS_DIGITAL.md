@@ -13,7 +13,7 @@ Status words used below:
 - **run**: kept while the radio is on, lost at a restart;
 - **file**: kept in the page's own file on the card;
 - **read**: the code uses the value (a saved value nothing reads is a bug);
-- **NEW**: made saved on this branch (bytes 600..679, `app/dig_cfg.c`).
+- **NEW**: made saved on this branch (bytes 600..687, `app/dig_cfg.c`).
 
 ## How the data pages' settings work
 
@@ -36,9 +36,9 @@ module, `firmware/src/app/dig_cfg.c` (`dig_cfg.h`):
   behaviour;
 - any value out of range (a damaged byte) reads as the default, so a page
   can never be given a setting it cannot take;
-- writing changes bytes 600..679 only. Transmit (byte 344), Max TX Power
+- writing changes bytes 600..687 only. Transmit (byte 344), Max TX Power
   (345) and Web PTT (399) cannot be touched by it; a test checks every
-  byte outside 600..679 after 200 random writes.
+  byte outside 600..687 after 200 random writes.
 
 Nothing on this branch keys the radio or changes any transmit setting.
 RTTY's TX line still goes through `rtty_tx.c` and `tx_guard`.
@@ -83,8 +83,15 @@ branch adds:
 | 642..658 | `pota_park` | our park, NUL-ended, kept only if `pota_ref_valid` |
 | 659..675 | `pota_summit` | our summit, same |
 | 676..679 | `pad676` | padding, saved as 0 |
+| 680 | `rptdir_range` | RPT DIR RANGE index + 1 (25/50/100/250 km/any); 0 = 50 km |
+| 681 | `rptdir_band` | RPT DIR BAND index + 1 (all/2 m/70 cm/6 m/10 m); 0 = all |
+| 682 | `rptdir_ahead` | RPT DIR AHEAD, tri-state, default OFF |
+| 683 | `scout_slots` | SCOUT slots a band, 1..4; 0 = its default (2) |
+| 684..685 | `scout_off` | SCOUT bands not ticked (bit i = band i); 0 = all ticked |
+| 686 | `kmem_cut` | KEYER cut numbers + 1 (none, T/N, all); 0 = none |
+| 687 | `pad687` | padding, saved as 0 |
 
-The struct is now 680 bytes. **Merge notes:**
+The struct is now 688 bytes. **Merge notes:**
 
 1. `rtos/settings.c` read and wrote the file through a 512-byte buffer, so
    a struct over 492 bytes could not be saved at all (the test
@@ -96,14 +103,14 @@ The struct is now 680 bytes. **Merge notes:**
    build to the defaults (Transmit OFF, so safe), and if it then saves, the
    newer fields are lost at the next upgrade. Say so in the beta notes, or
    keep a copy (SET > SD Card) before going back.
-3. Stack: every `struct settings s;` on a task's stack grows by 280 bytes.
+3. Stack: every `struct settings s;` on a task's stack grows by 288 bytes.
    The gui task (8192 words) and the remote task (2048 words) have room;
    the dsp task (1024 words) and refcal (1024 words) take one copy each.
    Not measured on the radio.
 4. If the voice branch also adds `pad400`-style padding, keep one layout:
    its fields at 450..599 replace the matching bytes of `pad400`; the
    offsets checked in `tests/test_dig_cfg.c` and `tests/test_settings.c`
-   must stay 600..679 (or change together with this table).
+   must stay 600..687 (or change together with this table).
 
 ## The table: every data mode and page
 
@@ -249,11 +256,37 @@ Preset (contest), my exchange: **file** (the contest journal on the card,
 | Net frequencies | `EMNETS.CSV` | file | yes |
 | Battery profile | `EMBATT.CSV` | file | yes |
 
-### Other pages checked
+## Audit of every other non-voice page and system screen
 
-- SCOUT: bands ticked and slots a band are **run** only (missing: saved).
-- FOX: map scale and bearing mark are run only (view state).
-- KEYER: memories in their file; speed from `key_wpm`.
+Bruce (16:00): every page gets an area for the settings it needs. For each:
+what it needs set, where that is, saved, read. "Laptop" marks what this
+branch could not finish (firmware that needs the radio, or a page that
+does not exist yet).
+
+| Page | What it needs set | Where today | Saved / read | Missing (who) |
+|---|---|---|---|---|
+| CLOCK / HamClock | our place, UTC offset, grey line on | GPS or `ft8_grid`; SET > Time Set (`utc_offset_q`, `utc_auto`) | saved, read | layer choices (DX spots, sun, grid lines), the HamClock web page and its feed: laptop / later |
+| SCOUT | bands, slots a band | page keys | **NEW** (683..685), read once a start before the first scan | the bands and slots are applied when the page first opens after a start; a scan started another way before that uses the defaults |
+| SAT | elements file, our place, minimum elevation, which satellites | `\IC-705\SAT\TLE.TXT`, `SATS.TXT`; GPS/`ft8_grid` | file, read | minimum elevation for the pass list, Doppler step: not settable (laptop) |
+| FOX | ATT, RF gain, map scale, bearing | page keys | run | ATT/RF are the radio's own; scale/bearing are view state; nothing missing |
+| Instant replay | length | SET > Function > Instant Replay | saved (`replay_len`), read | - |
+| CHIRP import/export | file name | `\IC-705\CHIRP.CSV` | file | - |
+| RPT DIR | range, band, ahead | page keys | **NEW** (680..682), read | the repeater list file (`REPEATER.CSV`) is the user's |
+| GPS logger | on, interval, format | SET > Function | saved (396..398), read | - |
+| Voice memories | (none beyond the clips) | page | file | recording from the microphone is on the Ideas list (laptop) |
+| KEYER | memories, cut numbers, speed | KEYER page; MULTI KEY SPEED | file; cut **NEW** (686); `key_wpm` saved | keyer type, weight (laptop) |
+| DV GW / hotspot | reflector, module, host | MENU > DV GW | saved (`hs_ref`, `hs_mod`, `hs_host`), read | see MMDVM |
+| MMDVM / hotspot (full) | per DV mode on/off, RX/TX frequencies and offset, colour code, DMR ID, YSF/P25/NXDN/M17 network IDs and rooms, talkgroups and static groups, network server, port, password (masked, never logged), callsign and location, timeouts, RF relay (receive-only) on/off, Wi-Fi network | only the D-STAR DExtra fields above; DMR ID, P25 ID, NXDN ID, `my_call` in SET > My Station | partly | **all the rest missing: laptop** (no MMDVM modem or multi-mode hotspot in the firmware yet; the settings need that code to read them, else they would be settings nothing reads). Bytes: take them from 688 up, in one block, with the password kept out of `SETTINGS.BIN` (a separate masked file, as `WIFI.TXT`) |
+| CI-V / USB audio | CI-V on, address; USB audio on | SET > Function | saved (384..386), read | baud/echo not applicable over USB |
+| Wi-Fi / web page | network, password, console password | `WIFI.TXT` on the card | file, read | a Wi-Fi network choice on the radio (laptop) |
+| Themes and display | theme, card theme, backlight, saver, start screen | SET > Display | saved (`theme`, `theme_card`, `lcd_light`, `saver_min`, `splash_off`), read | - |
+| SD layout / logs | none (folders fixed) | `sd_paths.c` | - | log rotation size is fixed; fine |
+| FPGA choice | Stock / Open705 (test); TX on test FPGA | SET > Function | `fpga_choice` saved; TX-on-test-FPGA reset at every start by design | - |
+| Transmit switch, power cap | ON/OFF, Max TX Power %, time-out timer | SET > Function | saved (344, 345, `tx_tot_min`), read by `tx_guard` | not touched here; test checks this branch never writes them |
+| Antenna sweep | ranges, 5 % sweep cap | SWR page | - | sweep transmit work is on the laptop's branches (tx-sweep) |
+| D-STAR DR | UR/R1/R2, MY | MENU > CS / DR page | saved (`dv_ur`, `dv_r1`, `dv_r2`, `dv_my`), read | voice side: cloud/settings-voice |
+| Awards / log sync | services, keys, sync on/off, paired PC | - | - | no firmware page yet (laptop / later); keys never in `SETTINGS.BIN` or logs |
+| Winlink | call, grid, gateway, password (masked), route order | - | - | library merged (`crates/winlink`, gateway list); no firmware page yet (laptop) |
 
 ### Start-up Morse (SET > Display > Start-up Morse)
 
@@ -261,7 +294,7 @@ Preset (contest), my exchange: **file** (the contest journal on the card,
 (`cloud/xmas-morse`, `sbx_cw_sidetone_*`) but nothing in the firmware plays
 it at start-up, so no setting was added here (a setting nothing reads
 would be a bug). When the start-up code is wired, it needs an OFF/ON byte
-and a text field: take them from 680 up.
+and a text field: take them from 688 up.
 
 ## Bugs found (settings nothing reads, or not saved)
 
@@ -270,7 +303,8 @@ and a text field: take them from 680 up.
    CW decoder starts on it; the SHARC's CW receive pitch/sidetone still
    ignores it (a DSP change, not done here).
 3. Every data page above marked NEW: its choices were lost at each start.
-4. FT8/FT4 choice and SCOUT's bands and slots: still lost at each start.
+4. FT8/FT4 choice: still lost at each start. (SCOUT's bands and slots,
+   RPT DIR's filters and KEYER's cut numbers: fixed here, NEW.)
 5. `settings.c`'s 512-byte buffer would have made any struct over 492
    bytes unsavable (fixed here; see the merge notes).
 
@@ -278,18 +312,19 @@ and a text field: take them from 680 up.
 
 - `firmware/src/tests/test_dig_cfg.c` (new): the byte layout; defaults
   from a zeroed (older) file; every page's every choice round-trips; every
-  single byte value 0..255 in 600..679 and 2000 random fills read in range;
+  single byte value 0..255 in 600..687 and 2000 random fills read in range;
   out-of-range writes stored as the default; 200 random structs written
-  with no byte outside 600..679 changed (Transmit stays OFF); load/store
+  with no byte outside 600..687 changed (Transmit stays OFF); load/store
   through `settings_get`/`settings_set`; POTA references (wrong form, no
-  NUL, lower case).
+  NUL, lower case); RPT DIR, SCOUT and KEYER choices.
 - `firmware/src/tests/test_settings.c`: new layout offsets; old files of
-  0, 344, 399 and 400 bytes read 0 in 600..679 with Transmit OFF; a full
-  680-byte file saves to both files and reads back (fails without the
+  0, 344, 399 and 400 bytes read 0 in 600..687 with Transmit OFF; a full
+  688-byte file saves to both files and reads back (fails without the
   buffer fix).
-- `firmware/src/tests/test_fpga_choice.c`: struct size updated (680).
+- `firmware/src/tests/test_fpga_choice.c`: struct size updated (688).
 - Simulator: `sim/scripts/dig_settings.txt` with a card from
   `firmware/tools/mk_dig_settings.py` opens CW, RTTY, PSK, HELL, NAVTEX,
-  POTA, ACARS, POCSAG and AIS and each shows the saved choices; the same
+  POTA, SCOUT, ACARS, POCSAG, AIS, RPT DIR and KEYER and each shows the
+  saved choices; the same
   script with the plain `sim/card` shows the old defaults; EXIT returns to
   the DIGITAL list from each.
