@@ -190,6 +190,7 @@ enum tx_guard_src {
     TXG_SRC_FELD,                       /* Feld Hell's TX line (app/feld_tx.c, on gen_tx) */
     TXG_SRC_DTMF,                       /* DTMF send (app/dtmf_tx.c, on gen_tx) */
     TXG_SRC_VMEM,                       /* voice memory SEND (app/vmem_send.c, on gen_tx) */
+    TXG_SRC_ARDOP,                      /* ARDOP's ARQ frames (app/ardop_tx.c, on gen_tx; not built in yet) */
     TXG_SRC_N
 };
 /* anything not the operator's own, an unknown number included */

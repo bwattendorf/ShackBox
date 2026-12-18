@@ -1732,6 +1732,22 @@ static void vmem_source(void)
     CHECK_EQ(tx_guard_ask_max(TXG_SRC_VMEM), 30);
 }
 
+/* ARDOP (app/ardop_tx.c): its own limits, automatic (the session keys
+ * each frame), many short frames: a key-down just over the longest frame,
+ * a few tries with nothing heard back (ARQ's repeats), a busy hour */
+static void ardop_source(void)
+{
+    const struct tx_guard_rule *r = &tx_guard_rules[TXG_SRC_ARDOP];
+
+    CHECK(TXG_SRC_ARDOP > TXG_SRC_VMEM && TXG_SRC_ARDOP < TXG_SRC_N);
+    CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_ARDOP));
+    CHECK(r->key_s >= 7 && r->key_s <= 10);     /* the longest frame, 6 s, and its edges */
+    CHECK(r->tries > 0 && r->tries <= 10);
+    CHECK(r->per_hour > 0 && r->per_hour <= 60);  /* as every automatic source: an ARQ session is short */
+    CHECK(r->gap_s > 0);
+    CHECK_EQ(tx_guard_ask_max(TXG_SRC_ARDOP), 30);
+}
+
 static void ask_caps(void)
 {
     for (int s = -2; s <= TXG_SRC_N + 1; s++) {
@@ -1753,6 +1769,7 @@ int main(void)
     feld_source();
     dtmf_source();
     vmem_source();
+    ardop_source();
     ask_caps();
     touched_within();
     rx_only_modes();

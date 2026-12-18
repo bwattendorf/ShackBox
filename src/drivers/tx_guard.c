@@ -383,6 +383,7 @@ const struct tx_guard_rule tx_guard_rules[TXG_SRC_N] = {
     [TXG_SRC_FELD]   = {  31,  5, 30,   3 },    /* a line of 48 at most (~20 s at 2.5 a second); radio.c asks 30 */
     [TXG_SRC_DTMF]   = {  27,  5, 30,   3 },    /* 24 digits at 500 ms and 500 ms, lead and tail: 24.4 s; asks 26 */
     [TXG_SRC_VMEM]   = {  23,  5, 60,   3 },    /* a clip of 20 s at most, lead and tail; asks 22 */
+    [TXG_SRC_ARDOP]  = {   9, 10, 60,   1 },    /* a frame: a 2 s leader and ~4 s at most; asks 8. 60/h as every automatic source */
 };
 
 static int rule_of(int src)

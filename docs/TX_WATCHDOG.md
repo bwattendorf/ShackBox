@@ -173,6 +173,7 @@ console's `tx on`, unknown numbers included).
 | Feld Hell TX line | 31 s | 5 | 30 | 3 s |
 | DTMF send | 27 s | 5 | 30 | 3 s |
 | Voice memory SEND | 23 s | 5 | 60 | 3 s |
+| ARDOP frames | 9 s | 10 | 60 | 1 s |
 
 - **Tries**: every key-up granted counts one. `tx_guard_auto_reply(src)`
   (the far station answered: FT8's sequencer moved on, a BBS ack) or any
