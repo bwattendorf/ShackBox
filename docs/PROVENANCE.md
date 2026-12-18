@@ -700,3 +700,36 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
 - No program's source (WSJT-X, fldigi and the other GPL programs included)
   was read.
 - **Licence:** MIT, as ShackBox.
+
+## Packet link, BBS commands, automatic control (`src/app/pkt_*.c`, `src/app/bbs_cmd.c`, `src/drivers/tx_guard.c` `tx_guard_auto_*`, docs/BBS.md)
+
+Written here from public specifications and rules only; no GPL, LGPL or
+AGPL packet code (Dire Wolf, LinBPQ, JNOS, the Linux AX.25 stack and the
+like) was read or copied.
+
+- The link itself is shackbox-modes' (`sbx_ax25_*`, MIT). The host test's
+  far station (`src/tests/test_pkt_link.c`) builds frames from the AX.25
+  Link Access Protocol for Amateur Packet Radio, version 2.2 (TAPR/ARRL,
+  1998): the address field (shifted ASCII, SSID byte, the extension bit),
+  the U/S/I control fields (SABM, UA, DISC, DM, RR, I), bit stuffing, the
+  0x7E flag and the FCS (CRC-16/X.25, ISO/IEC 13239 / ITU-T X.25, sent
+  low byte first).
+- The tones: Bell 202 (1200 Hz mark, 2200 Hz space, 1200 baud), NRZI as
+  AX.25 2.2 section 3.
+- Channel access (`pkt_csma.c`): p-persistence and slot time as the KISS
+  TNC parameters PERSIST and SLOTTIME (Chepponis and Karn, "The KISS TNC",
+  ARRL 6th Computer Networking Conference, 1987); TXDELAY likewise.
+- Automatic control: 47 CFR 97.221(b) (automatically controlled digital
+  station: the 6 m and shorter bands, and the listed HF segments), as
+  amended 72 FR 3082 (2007) and 77 FR 5412 (2012); the RTTY/data segments
+  of 97.305(c) (6 m 50.1-54.0, 2 m 144.1-148.0 MHz, 70 cm whole band);
+  97.303(m) for 420-430 MHz (Line A); station identification 97.119(a),
+  (b)(3). Read 2026-12-18 from the eCFR text as copied by Cornell's LII
+  (law.cornell.edu/cfr/text/47/97.221, .305, .119). The keep-outs inside
+  those segments (50.0-50.3, 144.0-144.3, 144.39 APRS, 145.8-146.0,
+  432-433, 435-438 MHz) follow the ARRL band plans (arrl.org/band-plan),
+  not the rule.
+- The BBS's commands (L, R, S, K, B) follow the long-standing W0RLI/
+  MBL-style single-letter mailbox convention, as described in public
+  operating guides; the text and code are ShackBox's own.
+

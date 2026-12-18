@@ -50,7 +50,7 @@ path whose spectrum depends on unchecked linearity.
 | APRS beacon (one per press) | DIGITAL > APRS, BEACON key | library AFSK modulator (`sbx_aprs_*`: Bell 202 as FM deviation, AX.25 UI frame); TXG_SRC_BEACON (5 s, 10, 30/h, 60 s gap) | **built here**: BEACON sends one position beacon (call from `ft8 call`, SSID -7 unless given, path WIDE1-1,WIDE2-1, GPS position, symbol `/[`, comment ShackBox), FM only, 3 kHz deviation, 4 s at most (~1 s); never again by itself. test_tx_paths' receive-only check of the page changed on purpose (BEACON only). Bench check left. Lock: `GEN_TX_BENCH_APRS` 0 | FREQ (FM) via gen_tx | med |
 | APRS timed beacon, SmartBeaconing | none | library smartbeacon | a timer started by the operator (a press), tx_guard's beacon limits, stopped by Transmit OFF and the page; a second bench check (a run of beacons) | FREQ (FM) via gen_tx | med-high (automatic) |
 | APRS digipeater | none | library `digi` (off, band-locked) | everything in the firmware; unattended (97.221) | FREQ (FM) | high |
-| Packet terminal / BBS | DIGITAL > BBS ("TX locked (bench check first)") | receive, store, mail; `BBS_TX_LOCKED` 1 with an `#error`. The AFSK-on-FM carrier now exists (the APRS beacon's, FREQ via gen_tx, with FM's band plan fixed in tx_guard) | not wired here: a BBS answers stations by itself, automatic control (FCC 97.221: only in the automatic-control sub-bands, i.e. not 2 m simplex at 144.390), so it needs a tx_guard source of its own with the sub-band check; the library's connected-mode AX.25 link (frames, acks, retries, T1/T3 timers) running in the firmware, with its RAM (several frames' buffers per link); the turn-around timing (TXDELAY, persist/slottime channel access) on gen_tx; and a bench check of the link with a second TNC. The BBS page keeps "TX locked (bench check first)" | FREQ (FM) | high |
+| Packet terminal / BBS | DIGITAL > BBS: AUTO switch, TERM view (CONN, SEND, BYE) | **built here** (tx-bbs): the library's AX.25 link (`sbx_ax25_*`, already linked with the APRS modem) run in the aprs task (app/pkt_link.c), frames out on gen_tx's FREQ carrier in FM (the beacon's AFSK, 3 kHz), in from the BBS's monitor; channel access (app/pkt_csma.c: squelch/frame DCD, p 64/256, 100 ms slots, TXDELAY 300 ms); AUTO answers by itself only 6 m and up inside tx_guard's 97.221 segments (tx_guard_auto_digital), OFF at every start, its own limits (app/pkt_auto.c: 4 connections/h, 60 s rest, 10 min a connection, 2 min idle, 60 s keyed/h, 128-byte frames, window 2); the commands L/R/S/K/B/H on the card's mailbox (app/bbs_cmd.c); the operator's own (attended) connection anywhere the band plan allows. TXG_SRC_BBS (10 s, 5, 30/h, 3 s) and the watchdog hold both. Bench check left (docs/BBS.md). Lock: `GEN_TX_BENCH_BBS` 0 | FREQ (FM) via gen_tx | high |
 | DTMF send | DIGITAL > DTMF ("SEND: TX locked") | detector | two tones at once: AUDIO in FM (a tone generator), or the SHARC's own | AUDIO (FM) | low-med |
 | Voice memory SEND | DIGITAL > VMEM | record, play to the speaker | AUDIO carrier (speech, through COMP-free data level) | AUDIO | med |
 | ARDOP | none | library modem and ARQ (`sbx_ardop_*`, audio) | page, PTT turn-around timing, AUDIO; 4/8PSK, 16QAM need linearity | AUDIO | high |
@@ -250,13 +250,13 @@ click.
 - **MarsChat**: its frames as WSPR symbols for `sbx_wspr_*`.
 - **JT65/JT9**: a symbol-to-frequency modulator (or done in the firmware);
   then a 47-49 s ask (tx_guard_ask_max) and their slot timing.
-- **Packet/BBS**: the connected-mode AX.25 link sized for the firmware's
-  RAM (see the BBS row).
+- **Packet/BBS**: built (tx-bbs); the bench check against a second TNC
+  (docs/BBS.md) is left.
 
 ## Later phases (separate tasks)
 
 SSTV and WEFAX (library frequency output first), Feld Hell (AUDIO),
-the APRS timed beacon, packet/BBS transmit, DTMF, voice memory SEND,
+the APRS timed beacon, DTMF, voice memory SEND,
 ARDOP, JT65/JT9, Olivia, the DV-mode items, the satellite uplink, the
 antenna sweep. FT4 needs its library modulator first.
 
