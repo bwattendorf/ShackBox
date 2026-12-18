@@ -204,8 +204,8 @@ static void limiter_random(void)
         CHECK_EQ(lim_guard_hits, 1);
         CHECK(zi == 0.0f && zq == 0.0f);
     }
-    /* the ALC's peak, the 6F word (upstream's; the bench's ceiling by hand
-     * since 7E 10 went): L / 32768, clamped to LIM_CEIL_MAX; 0 the default */
+    /* the ALC's peak, the 6F word (upstream's; also the bench's ceiling
+     * by hand, where 7E 10 was): L / 32768, clamped to LIM_CEIL_MAX; 0 the default */
     tx_peak(0x6F000000 | 1966);         /* 0.06 */
     CHECK(fabs(alc_peak() - 0.06) < 1e-4);
     tx_peak(0x6F00FFFF);
