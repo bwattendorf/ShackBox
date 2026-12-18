@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A SETTINGS.BIN for the simulator with the data pages' bytes 600..679 set
+"""A SETTINGS.BIN for the simulator with the data pages' bytes 600..687 set
 (src/app/dig_cfg.h, docs/SETTINGS_DIGITAL.md), the rest 0 (the defaults,
 Transmit OFF): to see each page open with saved choices.
 
@@ -8,7 +8,7 @@ Transmit OFF): to see each page open with saved choices.
 
 CARD_DIR gets a copy of sim/card with IC-705/SETTINGS.BIN added. The file's
 layout is src/rtos/settings.c's: "IC705SET", u16 version 1, u16 size,
-u32 count, u32 zlib CRC-32 of the data, the data (struct settings, 680
+u32 count, u32 zlib CRC-32 of the data, the data (struct settings, 688
 bytes). Values made up for the picture; nothing here transmits.
 """
 import os
@@ -17,9 +17,9 @@ import struct
 import sys
 import zlib
 
-SIZE = 680                              # sizeof(struct settings)
+SIZE = 688                              # sizeof(struct settings)
 
-# byte: (format, value), struct settings' fields 600..679
+# byte: (format, value), struct settings' fields 600..687
 DIG = {
     600: ("<H", 1275),                  # rtty_mark
     602: ("B", 3),                      # rtty_shift: 425 Hz (index 2 + 1)
@@ -51,6 +51,12 @@ DIG = {
     641: ("B", 1),                      # pota_side: the activator's
     642: ("8s", b"K-0001"),             # pota_park (made up)
     659: ("10s", b"W1/AA-001"),         # pota_summit (made up)
+    680: ("B", 4),                      # rptdir_range: 250 km (index 3 + 1)
+    681: ("B", 2),                      # rptdir_band: 2 m (index 1 + 1)
+    682: ("B", 2),                      # rptdir_ahead: ON
+    683: ("B", 3),                      # scout_slots: 3
+    684: ("<H", 0b11),                  # scout_off: the first two bands not ticked
+    686: ("B", 3),                      # kmem_cut: all (SBX_KMEM_CUT_ALL + 1)
 }
 
 
