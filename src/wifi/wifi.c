@@ -85,6 +85,20 @@ static void say_msg(const char *fmt, ...)
     LOGI("%s", st.msg);
 }
 
+/* the same with a network's name in it, between @before and @after: on
+ * the screen as it is, in the log only its first character and length
+ * (log_mask_name): the log goes off the radio (LOG.TXT, "get") */
+static void say_net(const char *before, const char *ssid, const char *after)
+{
+    char masked[LOG_MASKED_MAX];
+
+    taskENTER_CRITICAL();
+    format(st.msg, sizeof st.msg, "%s%s%s", before, ssid, after);
+    changed();
+    taskEXIT_CRITICAL();
+    LOGI("%s%s%s", before, log_mask_name(masked, sizeof masked, ssid), after);
+}
+
 static void set_state(enum wifi_state s)
 {
     taskENTER_CRITICAL();
@@ -118,7 +132,7 @@ void wifi_wlan_event(SlWlanEvent_t *e)
         taskEXIT_CRITICAL();
         set_state(WIFI_NO_IP);
         lost_at = 0;
-        say_msg("joined %s", st.ssid);
+        say_net("joined ", st.ssid, "");
         break;
     case SL_WLAN_EVENT_DISCONNECT:
         if (st.state == WIFI_OFF)
@@ -231,10 +245,13 @@ static void join(void)
     set_state(WIFI_CONNECTING);
     r = sl_WlanConnect((const _i8 *)ssid, (_i16)strlen(ssid), 0, pass[0] ? &sp : 0, 0);
     if (r < 0) {
-        say_msg("could not ask to join %s (%d), again in 10 s", ssid, r);
+        char tail[40];
+
+        format(tail, sizeof tail, " (%d), again in 10 s", r);
+        say_net("could not ask to join ", ssid, tail);
         lost_at = now_ms();
     } else {
-        say_msg("joining %s", ssid);
+        say_net("joining ", ssid, "");
     }
 }
 
@@ -418,15 +435,16 @@ static void scan(void)
         if (!e[i].SsidLen || !e[i].Ssid[0])
             continue;                   /* a hidden network */
         {
-            char name[WIFI_SSID_MAX + 1];
+            char ssid[WIFI_SSID_MAX + 1], masked[LOG_MASKED_MAX];
             unsigned sec = (uint16_t)e[i].SecurityInfo;
 
-            copy_ssid(name, e[i].Ssid, e[i].SsidLen);
+            copy_ssid(ssid, e[i].Ssid, e[i].SsidLen);
             /* wlan.h's SL_WLAN_SCAN_RESULT_*: type 0 open, 1 WEP, 2 WPA,
              * 4 WPA2, 5 WPA3, 6 WPA/WPA2; keys 0 PSK256, 1 802.1X, 2 PSK,
-             * 3 SAE; ciphers 4 TKIP, 8 CCMP */
+             * 3 SAE; ciphers 4 TKIP, 8 CCMP. The neighbours' names masked
+             * too: together they say where the radio is. */
             LOGD("scan: %s ch %d %d dBm: type %u, keys %u, group %u, pairwise %u, PMF %u/%u",
-                 name, e[i].Channel, e[i].Rssi, sec >> 8 & 7, sec >> 11 & 3, sec & 15,
+                 log_mask_name(masked, sizeof masked, ssid), e[i].Channel, e[i].Rssi, sec >> 8 & 7, sec >> 11 & 3, sec & 15,
                  sec >> 4 & 15, sec >> 14 & 1, sec >> 15 & 1);
         }
         copy_ssid(w.ssid, e[i].Ssid, e[i].SsidLen);
@@ -576,6 +594,7 @@ void wifi_set_network(const char *ssid, const char *pass)
     format(cfg.ssid, sizeof cfg.ssid, "%s", ssid ? ssid : "");
     format(cfg.pass, sizeof cfg.pass, "%s", pass ? pass : "");
     log_secret(0, cfg.pass);            /* never into the log (log.h) */
+    log_secret(LOG_SECRET_SSID, cfg.ssid);
     file_dirty = 1;
     connect_asked = 1;
     changed();
@@ -704,9 +723,11 @@ void wifi_file_load(void)
             else if ((v = value_of(line, "NAME")) && good_name(v))
                 format(name, sizeof name, "%s", v);
         }
-        LOGI("%s: WLAN %s, SSID \"%s\"%s; console %s%s", WIFI_FILE, on ? "ON" : "OFF", ssid,
-             pass[0] ? ", with a password" : "", console ? "ON" : "OFF",
-             cpass[0] ? ", with a password" : "");
+        char masked[LOG_MASKED_MAX];
+
+        LOGI("%s: WLAN %s, SSID %s%s; console %s%s", WIFI_FILE, on ? "ON" : "OFF",
+             log_mask_name(masked, sizeof masked, ssid), pass[0] ? ", with a password" : "",
+             console ? "ON" : "OFF", cpass[0] ? ", with a password" : "");
     } else {
         LOGI("no %s: Wi-Fi off", WIFI_FILE);
     }
@@ -718,6 +739,7 @@ void wifi_file_load(void)
     memcpy(cfg.console_pass, cpass, sizeof cpass);
     log_secret(0, cfg.pass);            /* never into the log (log.h) */
     log_secret(1, cfg.console_pass);
+    log_secret(LOG_SECRET_SSID, cfg.ssid);
     memcpy(cfg.name, name, sizeof name);
     cfg.power_save = power_save;
     st.have_pass = pass[0] != 0;
