@@ -35,6 +35,7 @@
 #include "imbe.h"
 #include "settings.h"
 #include "dv_area.h"
+#include "dv_tx.h"
 
 #define RATE LINK_RATE
 #define CALL_TIMEOUT (360 * (RATE / 1000))     /* samples: 2 LDUs */
@@ -200,8 +201,11 @@ static void p25_rx_samples(const int16_t *x, int n)
 
 /* ---- transmitting ---- */
 
-#define TX_NAC    0x293
-#define TX_TGID   1
+/* the NAC and talk group, at each start: SET > DV Modes' TX settings
+   once P25's bench lock is off, else 0x293 and 1, as always (dv_tx.h) */
+static uint16_t tx_nac, tx_tgid;
+#define TX_NAC    tx_nac
+#define TX_TGID   tx_tgid
 static uint32_t tx_src;          /* our ID (SET > My Station), at each start */
 #define TX_SRC  tx_src
 #define TX_STATUS 2
@@ -287,8 +291,13 @@ static void p25_tx_start(void)
 {
     struct settings s;
 
+    struct dv_tx_cfg t;
+
     settings_get(&s);
     tx_src = s.p25_id;
+    dv_tx_effective(DVTX_P25, &s, &t);
+    tx_nac = t.p25_nac;
+    tx_tgid = t.p25_tg;
     uint8_t u[88];
     int16_t zero[IMBE_N];
 
