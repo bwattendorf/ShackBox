@@ -181,6 +181,13 @@ The digital voice modes' protocols and vocoders run on the ARM
 SHARC is only their modem's front end (`src/dsp/armlink.c`), the same
 for every mode, so a mode change needs no load.
 
+**Its command words** are taken by their first byte in `src/dsp/main.c`
+(`command()`, then `receiver_word()`), one meaning a number:
+`tools/test_dsp_words.py` checks that no number is taken twice. ShackBox's
+own: `69 00 00 0r` instant replay (it was `6F` until upstream's ALC took
+that number, va3bpf/Open705 bf75c78), `71` CW keying. Upstream's numbers
+win: when Open705 takes a number ShackBox used, ShackBox's word moves.
+
 The stream after the kernel goes by RSPI3 at 16.7 MHz, set up before the
 SHARC leaves reset [HW: set up after, SPIB counted RSPI3's first clock
 edge as a bit, and every word came one bit late].

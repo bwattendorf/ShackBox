@@ -590,7 +590,7 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
   (shackbox-modes `crates/voicemem`; its PROVENANCE covers IMA ADPCM).
 - **16 to 8 kHz and 8 to 48 kHz** are instant replay's filters
   (`replay_buf.c`, already in PROVENANCE); playing in place of the receive
-  audio is instant replay's way (`replay.c`, the 6F word), followed here.
+  audio is instant replay's way (`replay.c`, the 69 word), followed here.
 - **The rest** (the tasks' hand-over, the card jobs, the page) is ours.
 - **Fixtures**: a made-up frequency (145.500 FM) and a stand-in for the
   library that counts samples instead of coding them.

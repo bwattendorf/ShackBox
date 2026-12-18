@@ -870,7 +870,7 @@ int play_ahead_ms(void)
     return (int32_t)(play_until - sim_ms) > 0 ? (int)(play_until - sim_ms) : 0;
 }
 
-int sim_replay_audio;                   /* the 6F word: the DSP plays the ARM's sound */
+int sim_replay_audio;                   /* the 69 word: the DSP plays the ARM's sound */
 
 void radio_replay_audio(int on)
 {

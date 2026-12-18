@@ -263,6 +263,8 @@ test:
 	[ $$s -le 1 ] || echo "mktz: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_tx_paths.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_tx_paths: stopped (status $$s), 1 checks, 1 failed"; \
+	python3 ../tools/test_dsp_words.py; s=$$?; \
+	[ $$s -le 1 ] || echo "test_dsp_words: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_sd_paths.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_sd_paths: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_fpga_link.py; s=$$?; \

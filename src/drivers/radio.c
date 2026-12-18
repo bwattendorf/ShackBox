@@ -266,7 +266,7 @@ int radio_tx_audio_feed(const int16_t *s, int n)
 
 void radio_replay_audio(int on)
 {
-    cmd(0x6F000000u | (on ? 1u : 0u));
+    cmd(0x69000000u | (on ? 1u : 0u));
 }
 
 static void bt_audio_words(void)

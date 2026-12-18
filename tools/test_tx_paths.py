@@ -90,7 +90,7 @@ the code that keys asks it, and that nothing else keys:
     set before the radio runs on it;
   - instant replay (app/replay.c, docs/REPLAY.md) plays through the
     receive path only: it names no transmit entry point, is refused and
-    ended while transmitting, and its 6F word is sent by radio.c alone
+    ended while transmitting, and its 69 word is sent by radio.c alone
     (voice memories, app/vmem.c, play the same way under the same rules);
     the SHARC never plays it while transmitting;
   - DSB and ISB (drivers/ssb_rx.c, docs/DSB_ISB.md) are receive only:
@@ -620,7 +620,7 @@ def main():
     # -- USB audio (app/usb_audio.c, app/uac_rate.c, docs/USB_AUDIO.md): the
     # receive audio to the PC, never the other way. Its sources name no
     # transmit entry point, no modulator or playback path (play_tx, the
-    # replay's 6F word), tune nothing and write no setting; the USB driver
+    # replay's 69 word), tune nothing and write no setting; the USB driver
     # gives it an isochronous IN pipe only and reads nothing from it; the
     # descriptors have one audio endpoint, IN, and the PC's stream is only
     # ever an output terminal (to the PC). Its files must be there, so the
@@ -814,12 +814,12 @@ def main():
        "replay_poll(): a replay playing ends once it may not go on (transmitting)")
     ok(re.search(r"refusal\(\)", body(rp, "play_begin")) is not None, "replay.c play_begin(): asks refusal() first")
     rra = body(radio, "radio_replay_audio")
-    ok(re.fullmatch(r"\{\s*cmd\(0x6F000000u \| \(on \? 1u : 0u\)\);\s*\}", rra) is not None,
-       "radio.c radio_replay_audio(): the 6F word and nothing else")
+    ok(re.fullmatch(r"\{\s*cmd\(0x69000000u \| \(on \? 1u : 0u\)\);\s*\}", rra) is not None,
+       "radio.c radio_replay_audio(): the 69 word and nothing else")
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
         if rel not in ("app/replay.c", "app/vmem.c", "drivers/radio.c") and "sim" not in p.parts:
-            ok(not re.search(r"\bradio_replay_audio\(", s), "%s sends the replay's 6F word" % rel)
+            ok(not re.search(r"\bradio_replay_audio\(", s), "%s sends the replay's 69 word" % rel)
     # voice memories play through the same line (app/vmem.c): the same
     # rules as replay.c's, refused and ended while transmitting
     vm = strip_comments((root / "app/vmem.c").read_text())

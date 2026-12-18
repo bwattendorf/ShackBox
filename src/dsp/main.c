@@ -39,7 +39,7 @@
        fcal.c   the carrier's IQ for the ARM's reference calibration
        rds.c    WFM's RDS subcarrier to baseband for the ARM (src/modes/rds.c)
        replay.c instant replay: the ARM's sound in place of the receive
-                audio (the 6F word)
+                audio (the 69 word)
 
    g21k's C: int and float are 32 bits, C89 (declarations first). */
 
@@ -376,7 +376,7 @@ static void command(int w)
     rf_dac3(w);                 /* ours, debugging: three bytes to the DAC (rf.h) */
   else if (top == 0x6B)
     rf_read(w);                 /* ours, debugging: a register read back (rf.h) */
-  else if (top == 0x6F)
+  else if (top == 0x69)
     replay_word(w);             /* ours: instant replay (replay.h) */
   else if (top == 0x71)
     cwkey_word(w);              /* ours: CW keying (cwkey.h) */

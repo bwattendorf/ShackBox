@@ -139,7 +139,7 @@ void radio_audio_use(int who, int on);
 /* Instant replay (app/replay.h): 1 has the DSP play the ARM's sound
  * (drivers/play_tx.h) in place of the receive audio, on the speaker or
  * the headset at the AF gain; 0 the receive audio again (as at the start).
- * Never while transmitting (the DSP checks too). The 6F word
+ * Never while transmitting (the DSP checks too). The 69 word
  * (src/dsp/replay.h). The radio task (radio_poll's). */
 void radio_replay_audio(int on);
 /* every 10 ms or so: the requests above, the DSP's status words (the
