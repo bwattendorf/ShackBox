@@ -174,10 +174,21 @@ int gen_tx_start(const struct gen_tx_mode *m, uint32_t hz, int mode)
         return why;
     if (m->carrier == GEN_TX_FREQ ? !m->freq : !m->audio)
         return TXG_LOCKED;
-    if (m->carrier == GEN_TX_AUDIO && radio_tx_audio_source(RADIO_TX_AUDIO_ARM))
-        return TXG_LOCKED;              /* the ARM's sound compiled off (TX_AUDIO_ARM_ENABLED 0) */
+    /* the claim: tested and taken in one critical section, so two tasks
+       starting at once (the gui task's pages, ARDOP's own task) cannot
+       both pass busy(); the poll does nothing until g.m is set below */
+    taskENTER_CRITICAL();
+    if (!armed[m->kind] || busy()) {
+        taskEXIT_CRITICAL();
+        return TXG_LOCKED;
+    }
     memset(&g, 0, sizeof g);
     g.state = GEN_TX_ASKED;
+    taskEXIT_CRITICAL();
+    if (m->carrier == GEN_TX_AUDIO && radio_tx_audio_source(RADIO_TX_AUDIO_ARM)) {
+        g.state = GEN_TX_IDLE;          /* the claim let go, nothing asked */
+        return TXG_LOCKED;              /* the ARM's sound compiled off (TX_AUDIO_ARM_ENABLED 0) */
+    }
     g.at = xTaskGetTickCount();
     if (m->carrier == GEN_TX_FREQ) {
         radio_tx_digital = 1;           /* the voc task runs m->freq once keyed */

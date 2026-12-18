@@ -27,8 +27,9 @@
  * trip, the time-out timer, the source's own limits (tx_guard_rules) and
  * the automatic-transmit watchdog all hold, as for every other path.
  *
- * Who calls what: the gui task arms and starts (a page's key, a mode's
- * slot timer) and asks to stop; main.c's radio loop polls every 10 ms
+ * Who calls what: the gui task arms; the gui task or a mode's own task
+ * starts (a page's key, a mode's slot timer, ARDOP's task: gen_tx_start
+ * claims the path in a critical section) and asks to stop; main.c's radio loop polls every 10 ms
  * (gen_tx_poll), the one place a transmission moves on or ends; the voc
  * task asks for the FREQ mode (gen_tx_voc_mode); the console locks and
  * unlocks. */
@@ -130,7 +131,8 @@ int gen_tx_arm(int kind);
 void gen_tx_disarm(int kind);
 int gen_tx_armed(int kind);
 
-/* -- one transmission: the gui task. TXG_OK: asked for (radio.c may
+/* -- one transmission: the gui task, or a mode's own task (the claim is
+ * taken in a critical section). TXG_OK: asked for (radio.c may
  * still refuse; gen_tx_result then says GEN_TX_REFUSED); else why not,
  * nothing asked and nothing changed:
  *   TXG_TX_OFF       Transmit OFF (first)
