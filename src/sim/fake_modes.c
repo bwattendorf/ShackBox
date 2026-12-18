@@ -273,6 +273,26 @@ int sbx_jt65_decode(int i, struct sbx_jt65_decode *out)
 }
 
 /* transmitting: never (the simulator has no transmitter) */
+int sbx_jt65_check(const char *text, char *out, int cap)
+{
+    snprintf(out, (size_t)cap, "%s", text);
+    return 1;
+}
+
+int sbx_jt65_tx_start(const char *text, int submode, int offset_hz)
+{
+    return -1;
+}
+
+int sbx_jt65_tx_next(int16_t *out, int n)
+{
+    return 0;
+}
+
+void sbx_jt65_tx_abort(void)
+{
+}
+
 int sbx_ft8_encode(const char *text, uint8_t *symbols79)
 {
     return text && text[0] ? 0 : -1;     /* ft8_tx.c checks a message with it */
