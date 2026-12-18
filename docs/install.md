@@ -261,6 +261,78 @@ or attenuated, that its front end is not overloaded.
 Through the beta (the first weeks after a release) Transmit stays OFF by
 default.
 
+### Turning transmit on (at your own risk)
+
+> **Read this first.** ShackBox is beta test firmware. It is provided as
+> is, with no warranty (MIT licence). **You transmit at your own risk.**
+> You need an amateur licence, and you must keep to your country's bands
+> and power limits. You are the control operator and responsible for your
+> signal. Power control above RF POWER 10 % has not been verified
+> (Open705's own note), so this build holds every transmission to 10 %
+> whatever the settings say. On Open705's test FPGA, harmonics and spurs
+> have not yet been checked against stock's.
+
+**Before you go on the air**
+
+- Transmit first into a **dummy load**, at the lowest power (Max TX Power
+  1 %).
+- Watch the signal with an SDR or a spectrum analyser: deviation,
+  bandwidth and spurs. Keep it attenuated, or far enough away, that its
+  front end is not overloaded.
+- Never leave the radio transmitting unattended.
+
+**How to turn it on**
+
+1. MENU > SET > Function > **Transmit**: touch the row so it reads ON.
+2. SET > Function > **PTT Lock** is ON at every power-up. Touch it to OFF
+   to use the microphone's or a Bluetooth headset's PTT.
+3. SET > Function > **Max TX Power** starts at 1 %. It is a ceiling for
+   every feature and for the RF POWER knob. Touch the row to step it: 1,
+   2, 5, 10, 25, 50, 100 %, then round to 1 % again. Above 10 % is
+   untested: the build holds it to 10 %, and the row then shows, for
+   example, "50% (10% max)".
+4. On Open705's test FPGA (SET > Function > FPGA: Open705 (test)), every
+   keying is refused until you allow it at SET > Function > **TX on Test
+   FPGA** (with a confirm). It is refused again at every start.
+
+Transmit goes back to OFF after a fresh install or a settings reset (no
+`SETTINGS.BIN` on the card, or one from an older version). Some transmit
+features stay locked in this build whatever the switch says
+(`docs/TX_WATCHDOG.md` lists every path).
+
+**What still protects you while it is ON**
+
+- **Band plan:** keying is refused outside an amateur band the IC-705 can
+  use (SET > Function > TX Band Plan).
+- **SWR trip:** over 3:1 the drive folds back to minimum for the rest of
+  the transmission; over 5:1 the transmitter is cut and stays off until
+  you let go of the PTT and clear it at SET > Function > TX Protection.
+- **PA protection** (Open705's): reflected power over 1 W folds the drive
+  back (over 2 W it is halved at once); PA current over 2.6 A folds it
+  back, over 3.2 A ends the transmission.
+- **Time-out timer:** 3 minutes by default (1 to 30 minutes at SET >
+  Function > Time-Out Timer).
+- **Heartbeat:** if the radio's task stops while keyed, the transmitter
+  is off within about 0.4 s.
+- **Automatic sources** (FT8, the CW keyer, RTTY, the web page's PTT)
+  have their own limits on key-down time, tries and key-ups an hour, and
+  stop after 10 minutes with no touch on the radio
+  (`docs/TX_WATCHDOG.md`).
+- When a keying is refused, the screen says why: for example "transmit is
+  off (SET > Function)", "PTT Lock is on", "high SWR (latched)", "outside
+  the amateur band" or "test FPGA, not allowed yet".
+
+**Turning it off again**
+
+SET > Function > Transmit: touch the row so it reads OFF. Turning it off
+during a transmission ends the transmission. Step Max TX Power round to
+1 % again.
+
+If anything looks wrong (the power, spurs, a refusal you did not expect,
+a transmission that did not stop), turn Transmit OFF and report it with
+the **Beta bug report** form:
+<https://github.com/bwattendorf/ShackBox/issues/new?template=beta-bug.yml>.
+
 ## 6. Updating ShackBox
 
 New versions only change files on the card; the hook and `FPGA.BIN`

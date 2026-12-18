@@ -137,6 +137,34 @@ overloaded.
 
 Through the beta, Transmit stays OFF by default.
 
+Turning transmit on (at your own risk)
+--------------------------------------
+
+ShackBox is beta test firmware, provided as is with no warranty (MIT
+licence). You transmit at your own risk. You need an amateur licence and
+must keep to your country's bands and power limits; you are responsible
+for your signal. Power control above RF POWER 10 % has not been
+verified, and Open705's test FPGA has not yet been checked for harmonics
+and spurs against stock's.
+
+1. Test first into a dummy load at 1 %, with an SDR or spectrum analyser
+   (attenuated) watching. Never leave it transmitting unattended.
+2. SET > Function > Transmit: touch the row so it reads ON.
+3. SET > Function > PTT Lock is ON at every power-up: touch it to OFF to
+   use the microphone's PTT.
+4. SET > Function > Max TX Power starts at 1 % (see above). On the test
+   FPGA, also allow SET > Function > TX on Test FPGA (asked again at
+   every start).
+5. To stop: SET > Function > Transmit back to OFF.
+
+While it is ON the band plan, the SWR trip (fold-back over 3:1, latched
+off over 5:1; clear it at SET > Function > TX Protection), the PA
+protection, the 3-minute time-out timer and the watchdogs still hold.
+When a keying is refused the screen says why. Report anything odd with
+the Beta bug report form:
+https://github.com/bwattendorf/ShackBox/issues/new?template=beta-bug.yml
+The full steps: docs/install.md, "Turning transmit on".
+
 Going back to stock
 -------------------
 
