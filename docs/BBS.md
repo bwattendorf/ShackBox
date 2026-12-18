@@ -74,11 +74,17 @@ through a connection (a connection is ended when one stops holding):
 3. **tx_guard's** (every keying): Transmit ON, Max TX Power (1 % by
    default), the band plan, the region hold, the SWR trip, the time-out
    timer, TXG_SRC_BBS's rule (10 s key-down, 5 key-ups without a reply,
-   30 key-ups an hour, 3 s apart) and the automatic-transmit watchdog:
-   **no touch on the panel for SET > Function > Auto TX minutes (10 by
-   default, 60 at most) and every automatic keying is refused until
-   one**. So the BBS answers only within that time of the last touch:
-   it is not an unattended all-night BBS.
+   30 key-ups an hour, 3 s apart). **The automatic-transmit watchdog
+   (no touch for SET > Function > Auto TX minutes: every automatic
+   keying refused) does not hold the BBS while AUTO is ON**: Bruce,
+   2026-12-18, its one named exception (`tx_guard_bbs_auto`,
+   `src/drivers/tx_guard.h`). It covers only TXG_SRC_BBS answering under
+   AUTO, and only on a dial inside the 97.221 segments on 6 m and up in
+   FM; outside them the watchdog holds the BBS as before. Every other
+   automatic source, the timed APRS beacon included, and the operator's
+   own connection (TERM) still stop after Auto TX minutes without a
+   touch. A cut (SWR, TOT, key-down) still stops the BBS until a touch,
+   and AUTO is still OFF at every start and goes OFF with Transmit OFF.
 4. **The channel is clear** (`src/app/pkt_csma.h`): never keyed while
    the squelch is open or a frame was heard in the last 300 ms; then
    p-persistence (64/256 a slot) on 100 ms slots, as a KISS TNC's PERSIST
@@ -114,8 +120,8 @@ written when it is.
 They only move AUTO's own limits inside these ranges. Nothing else
 changes: TXG_SRC_BBS's rule (10 s, 5 tries, 30 an hour, 3 s), the 97.221
 segments and keep-outs, Transmit OFF, AUTO OFF at every start, the
-automatic-transmit watchdog and 5 s / 4 frames a transmission are as
-above. With a connection over 10 minutes the call still goes out at
+watchdog (and its one exception for AUTO) and 5 s / 4 frames a
+transmission are as above. With a connection over 10 minutes the call still goes out at
 least every 10 minutes (97.119(a)): it is in every frame the BBS sends,
 and the link polls the caller every 2 minutes when nothing else is sent.
 
@@ -187,7 +193,12 @@ On the bench, never on an antenna:
 10. The log (`log get`, tag `pkt`) shows AUTO ON/OFF, each connection
     and its end, and any transmission tx_guard refused ("not sent: ...").
 
-11. **The limits**: `bbs set conns 1` on the USB console; the second
+11. **No touch needed under AUTO**: SET > Function > Auto TX 1; AUTO ON
+    at 145.010; leave the panel alone 2 minutes; a connect from the
+    second TNC is answered. The same at 144.390 (outside the segments):
+    nothing. The timed APRS beacon (if unlocked) still stops after the
+    minute. Auto TX back to 10.
+12. **The limits**: `bbs set conns 1` on the USB console; the second
     connect within the hour gets nothing; the page's AUTO LIMITS shows 1
     (amber). `bbs set conns 11`: refused, still 1. Power off and on: still
     1 (the card), AUTO OFF. `bbs set conns 4` back.
