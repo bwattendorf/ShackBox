@@ -1669,6 +1669,21 @@ static void psk_source(void)
     CHECK_EQ(tx_guard_ask_max(TXG_SRC_PSK), 30);
 }
 
+/* FSK Hell (app/hell_tx.c): its own limits, automatic, a line at a time
+ * like RTTY and PSK */
+static void hell_source(void)
+{
+    const struct tx_guard_rule *r = &tx_guard_rules[TXG_SRC_HELL];
+
+    CHECK(TXG_SRC_HELL > TXG_SRC_PSK && TXG_SRC_HELL < TXG_SRC_N);
+    CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_HELL));
+    CHECK_EQ(r->key_s, 31);             /* radio.c asks 30 at most */
+    CHECK(r->tries > 0 && r->tries <= 5);
+    CHECK(r->per_hour > 0 && r->per_hour <= 30);
+    CHECK(r->gap_s > 0);
+    CHECK_EQ(tx_guard_ask_max(TXG_SRC_HELL), 30);
+}
+
 static void ask_caps(void)
 {
     for (int s = -2; s <= TXG_SRC_N + 1; s++) {
@@ -1686,6 +1701,7 @@ static void ask_caps(void)
 int main(void)
 {
     psk_source();
+    hell_source();
     ask_caps();
     touched_within();
     rx_only_modes();

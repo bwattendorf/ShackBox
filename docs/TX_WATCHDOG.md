@@ -166,6 +166,7 @@ console's `tx on`, unknown numbers included).
 | Web page PTT | 31 s | 10 | 60 | 0 |
 | RTTY TX line | 31 s | 5 | 30 | 3 s |
 | PSK TX line | 31 s | 5 | 30 | 3 s |
+| FSK Hell TX line | 31 s | 5 | 30 | 3 s |
 
 - **Tries**: every key-up granted counts one. `tx_guard_auto_reply(src)`
   (the far station answered: FT8's sequencer moved on, a BBS ack) or any
