@@ -296,6 +296,9 @@ def main():
             ok(v.strip() == "0", "%s: radio_want_tx = %s (only radio_tx_ask may ask)" % (p.relative_to(root), v.strip()))
     ask = body(radio, "radio_tx_ask")
     ok("radio_want_tx = seconds" in ask and "want_src = src" in ask, "radio_tx_ask() only records the request")
+    ok(re.search(r"if \(!by_ptt && want > tx_guard_ask_max\(asked_src\)\)\s*want = tx_guard_ask_max\(asked_src\);",
+                 tx_poll) is not None and not re.search(r"want > 30", tx_poll),
+       "tx_poll(): a request held to tx_guard_ask_max() of its source (30 s; WSPR its own)")
     take = body(radio, "take_ask")
     ok(take != "" and "take_ask(&asked_src)" in tx_poll, "the request is taken in tx_poll()")
 

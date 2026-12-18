@@ -1639,8 +1639,26 @@ static void touched_within(void)
     CHECK(!tx_guard_touched_within(3000));
 }
 
+/* tx_guard_ask_max (radio.c's cap on a request): 30 s for every source
+ * but WSPR, whose 162 symbols (110.6 s) need the room its key-down limit
+ * already gives; never past that limit, and unknown sources 30 s */
+static void ask_caps(void)
+{
+    for (int s = -2; s <= TXG_SRC_N + 1; s++) {
+        int c = tx_guard_ask_max(s);
+
+        if (s == TXG_SRC_WSPR) {
+            CHECK(c * 1000 > 110600 + 1000);
+            CHECK(c <= tx_guard_rules[TXG_SRC_WSPR].key_s);
+        } else {
+            CHECK_EQ(c, 30);
+        }
+    }
+}
+
 int main(void)
 {
+    ask_caps();
     touched_within();
     rx_only_modes();
     rx_page_hold();

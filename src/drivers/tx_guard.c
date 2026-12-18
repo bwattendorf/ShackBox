@@ -450,6 +450,11 @@ uint32_t tx_guard_idle_ms(void)
     return au.idle_ms;
 }
 
+int tx_guard_ask_max(int src)
+{
+    return src == TXG_SRC_WSPR ? tx_guard_rules[TXG_SRC_WSPR].key_s : TX_GUARD_ASK_MAX_S;
+}
+
 int tx_guard_touched_within(uint32_t ms)
 {
     return au.touch != au.touch_seen || au.idle_ms <= ms;

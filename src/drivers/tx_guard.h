@@ -210,6 +210,12 @@ struct tx_guard_rule {
     uint16_t gap_s;
 };
 extern const struct tx_guard_rule tx_guard_rules[TXG_SRC_N];
+/* The longest a request may ask (radio.c tx_poll holds radio_tx_ask()'s
+ * seconds to it): TX_GUARD_ASK_MAX_S for every source, but WSPR, whose
+ * 162 symbols take 110.6 s, gets its own key-down limit (its rule, 120 s).
+ * An unknown source: TX_GUARD_ASK_MAX_S. */
+#define TX_GUARD_ASK_MAX_S 30
+int tx_guard_ask_max(int src);
 /* the far station answered automatic source @src (FT8's sequencer moved
  * on, a BBS's acknowledgement): its tries start again. Any task. */
 void tx_guard_auto_reply(int src);

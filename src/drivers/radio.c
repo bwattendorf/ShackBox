@@ -2515,8 +2515,8 @@ static int tx_poll(void)
                      !by_ptt ? "asked by source" : ptt_src == 2 ? "BT PTT" : "mic PTT", !by_ptt ? asked_src : 0);
         }
         if (want > 0 && !radio_tx.on && radio.rx && why == TXG_OK) {
-            if (want > 30 && !by_ptt)
-                want = 30;
+            if (!by_ptt && want > tx_guard_ask_max(asked_src))
+                want = tx_guard_ask_max(asked_src);     /* 30 s; WSPR its 120 */
             tx_digital = radio_tx_digital;
             tx_cut = 0;
             tx_open = by_ptt;           /* until let go; the TOT (tx_guard_elapse) ends it */
