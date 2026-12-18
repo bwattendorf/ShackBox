@@ -558,6 +558,7 @@ static void auto_session(void)
     CHECK_EQ(s.auto_on, 1);
     CHECK_EQ(s.why, PKT_AUTO_YES);
     CHECK(host_same(s.call, "N0CALL-1"));
+    CHECK_EQ(tx_guard_bbs_auto_on(), 1);            /* AUTO ON: the watchdog's exception */
     /* a caller: UA, then the welcome */
     asks = 0;
     far_connect();
@@ -745,6 +746,7 @@ static void by_hand(void)
     pkt_link_snap(&s);
     CHECK_EQ(s.kind, PKT_HAND);
     CHECK_EQ(s.auto_on, 0);
+    CHECK_EQ(tx_guard_bbs_auto_on(), 0);            /* the operator's own: no exception */
     pkt_link_bye();
     for (int k = 0; k < 40 && sbx_ax25_state(); k++)
         run(1000);
@@ -837,6 +839,25 @@ static void settings(void)
         is_local = 1;
         pkt_link_cfg_dirty(&d);
     }
+    /* the watchdog's exception follows AUTO, off at every start; Transmit
+       OFF ends both, and they stay off until a touch turns AUTO ON */
+    CHECK_EQ(tx_guard_bbs_auto_on(), 0);
+    CHECK_EQ(gen_tx_unlock(GEN_TX_BBS, 1, 1), 0);
+    tx_guard_operator();
+    CHECK_EQ(pkt_link_auto(1), TXG_OK);
+    pkt_link_poll();
+    CHECK_EQ(tx_guard_bbs_auto_on(), 1);
+    tx_guard_set_enabled(0);
+    pkt_link_poll();
+    CHECK_EQ(tx_guard_bbs_auto_on(), 0);
+    pkt_link_snap(&s);
+    CHECK_EQ(s.auto_on, 0);
+    tx_guard_set_enabled(1);
+    pkt_link_poll();
+    CHECK_EQ(tx_guard_bbs_auto_on(), 0);
+    CHECK_EQ(pkt_link_auto(0), TXG_OK);
+    pkt_link_poll();
+    gen_tx_unlock(GEN_TX_BBS, 0, 1);
     /* back to the defaults for what follows */
     pkt_cfg_defaults(&c);
     pkt_link_cfg_loaded(&c);

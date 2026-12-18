@@ -450,6 +450,9 @@ void pkt_link_poll(void)
     /* channel access, then a start */
     busy = pkt_dcd(radio.squelch_open, 0, now - P.frame_ms) || radio_tx.on || gen_tx_now() ||
            (P.hold_until && (int32_t)(now - P.hold_until) < 0);
+    /* the watchdog's one exception (tx_guard.h): AUTO ON, not the
+       operator's own connection; said before each start */
+    tx_guard_bbs_auto(pkt_auto_on(&P.au) && P.kind != PKT_HAND);
     if (!P.keyed && pkt_csma_poll(&P.csma, busy, P.may_tx && sbx_ax25_has_tx(), dt)) {
         int r = gen_tx_start(&pkt_mode, radio.hz, radio.mode);
 

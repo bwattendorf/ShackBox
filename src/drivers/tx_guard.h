@@ -391,6 +391,17 @@ int tx_guard_feature(const char *what);
 #define TX_GUARD_AUTO_MIN_MAX     60
 int tx_guard_auto_min(void);
 void tx_guard_set_auto_min(int min);    /* 1..60; 0 or less: the default */
+/* Its ONE exception (Bruce, 2026-12-18): while the packet BBS's AUTO is ON
+ * (pkt_link.c says so each poll; off at tx_guard_init, so at every start),
+ * TXG_SRC_BBS answering under AUTO is not refused for want of a touch,
+ * and only on a dial inside the 97.221 segments on 6 m and up in FM
+ * (tx_guard_auto_digital). Everything else still holds it: Transmit OFF,
+ * the region hold, a cut (TXG_NO_OPERATOR until a touch), TXG_SRC_BBS's
+ * tries, hour and gap, the band plan, the TOT. No other source, the
+ * timed APRS beacon included, and not the operator's own BBS connection
+ * (AUTO's flag is off then), is excepted. */
+void tx_guard_bbs_auto(int on);
+int tx_guard_bbs_auto_on(void);
 /* a touch, from any task */
 void tx_guard_operator(void);
 /* The radio task, every poll: @ms since its last call (keyed or not) */

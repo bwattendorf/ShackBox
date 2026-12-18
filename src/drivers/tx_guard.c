@@ -452,6 +452,7 @@ static int rule_of(int src)
     return src >= 0 && src < TXG_SRC_N ? src : TXG_SRC_AUTO;
 }
 static volatile int auto_min = TX_GUARD_AUTO_MIN_DEFAULT;
+static volatile int bbs_auto;           /* the BBS's AUTO ON: its answers need no touch (tx_guard.h) */
 
 static uint32_t add_sat(uint32_t a, uint32_t b)
 {
@@ -528,14 +529,31 @@ int tx_guard_touched_within(uint32_t ms)
     return au.touch != au.touch_seen || au.idle_ms <= ms;
 }
 
-/* TXG_OK, or why the automatic source @src may not key now */
-static int auto_check(int src)
+void tx_guard_bbs_auto(int on)
+{
+    bbs_auto = on != 0;
+}
+
+int tx_guard_bbs_auto_on(void)
+{
+    return bbs_auto;
+}
+
+/* the watchdog's one exception (tx_guard.h): the BBS answering under
+ * AUTO, inside the 97.221 segments, 6 m and up, FM */
+static int bbs_auto_excepted(int src, uint32_t hz, int mode)
+{
+    return src == TXG_SRC_BBS && bbs_auto && tx_guard_auto_digital(hz, mode) == TXG_AUTO_OK;
+}
+
+/* TXG_OK, or why the automatic source @src may not key now on @hz in @mode */
+static int auto_check(int src, uint32_t hz, int mode)
 {
     int k = rule_of(src);
     const struct tx_guard_rule *r = &tx_guard_rules[k];
 
     take_touch();
-    if (au.stopped || au.idle_ms >= (uint32_t)auto_min * 60000u)
+    if (au.stopped || (au.idle_ms >= (uint32_t)auto_min * 60000u && !bbs_auto_excepted(src, hz, mode)))
         return TXG_NO_OPERATOR;
     if (r->tries && au.tries[k] >= r->tries)
         return TXG_NO_REPLY;
@@ -702,7 +720,7 @@ int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
               : (src == TXG_SRC_MIC || src == TXG_SRC_BT) && ptt_lock ? TXG_PTT_LOCK : tx_guard_latched();
 
     if (why == TXG_OK && TXG_SRC_AUTOMATIC(src))
-        why = auto_check(src);
+        why = auto_check(src, hz, mode);
     if (why == TXG_OK)
         why = tx_guard_freq(hz, mode, digital);
     if (why != TXG_OK) {
@@ -967,6 +985,7 @@ void tx_guard_init(void)
     tot_min = TX_GUARD_TOT_DEFAULT;
     st.seen = st.beats;
     ptt_lock = 1;
+    bbs_auto = 0;                       /* the BBS's AUTO OFF at every start */
     au.touch_seen = au.touch;           /* power-on: a press of POWER, a touch */
     au.idle_ms = 0;
     au.stopped = 0;
