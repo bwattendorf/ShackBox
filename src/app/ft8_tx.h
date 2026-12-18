@@ -44,7 +44,7 @@ void ft8_tx_set_offset(int hz);         /* 300..2600 */
  * 41:15", "sending R-07") */
 void ft8_tx_status(char *out, int size);
 int ft8_tx_on_air(void);                /* transmitting now */
-int ft8_tx_ft4(void);                   /* the contact's mode (the last's): 1 FT4, 0 FT8 */
+int ft8_tx_mode(void);                  /* the contact's mode (the last's): FT8_M_* */
 
 /* the ft8 task */
 void ft8_tx_work(void);                 /* the gui's requests to the sequencer */

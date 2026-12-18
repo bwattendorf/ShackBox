@@ -52,6 +52,8 @@ static int32_t utc = -1;
 static int page_ft4;
 int32_t ft8_rx_utc_ms(void) { return utc; }
 int ft8_rx_ft4(void) { return page_ft4; }
+static int page_jt65;
+int ft8_rx_mode(void) { return page_jt65 ? FT8_M_JT65 : page_ft4 ? FT8_M_FT4 : FT8_M_FT8; }
 void gps_grid(char *out) { out[0] = 0; }
 static struct settings set;
 void settings_get(struct settings *s) { *s = set; }
@@ -134,6 +136,7 @@ static void reset(void)
     asked_src = -1;
     utc = 10000;
     page_ft4 = 0;
+    page_jt65 = 0;
     last_note[0] = 0;
     memset(&set, 0, sizeof set);
     memcpy(set.ft8_call, "K1ABC", 6);
@@ -418,6 +421,28 @@ static void answer(void)
     CHECK_EQ(asks, 0);
 }
 
+/* JT65 (the page's third mode) receives only here: CQ and answer refused,
+   nothing armed or asked */
+static void jt65_receive_only(void)
+{
+    struct ft8_line l;
+
+    reset();
+    page_jt65 = 1;
+    CHECK_EQ(ft8_tx_cq(), -1);
+    CHECK(has(last_note, "JT65"));
+    memset(&l, 0, sizeof l);
+    memcpy(l.text, "CQ K1ABC FN42", 14);
+    l.mode = FT8_M_JT65;
+    CHECK_EQ(ft8_tx_answer(&l), -1);
+    page_jt65 = 0;
+    CHECK_EQ(ft8_tx_answer(&l), -1);    /* a JT65 line, the page back in FT8 */
+    ft8_tx_work();
+    CHECK(!t.active);
+    CHECK(!gen_tx_armed(GEN_TX_FT8) && !gen_tx_armed(GEN_TX_FT4));
+    CHECK_EQ(asks, 0);
+}
+
 int main(void)
 {
 #ifdef FT8TX_FAKE_LIB
@@ -430,5 +455,6 @@ int main(void)
     cq_ft4();
     cq_ft8();
     answer();
+    jt65_receive_only();
     return check_done("test_ft8_tx");
 }

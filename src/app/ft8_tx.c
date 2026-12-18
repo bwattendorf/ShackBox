@@ -217,6 +217,10 @@ int ft8_tx_cq(void)
 {
     int ft4 = ft8_rx_ft4();             /* the page's mode */
 
+    if (ft8_rx_mode() == FT8_M_JT65) {
+        menu_ui_note("JT65: receive only (transmit not built)");
+        return -1;
+    }
     if (can_ask(ft4))
         return -1;
     lock();
@@ -230,6 +234,10 @@ int ft8_tx_answer(const struct ft8_line *l)
 {
     char call[FT8_CALL_MAX + 1];
 
+    if (l->mode == FT8_M_JT65 || ft8_rx_mode() == FT8_M_JT65) {
+        menu_ui_note("JT65: receive only (transmit not built)");
+        return -1;
+    }
     if (ft8_sender(l->text, call, sizeof call)) {
         menu_ui_note("FT8: no call to answer in that");
         return -1;
@@ -265,9 +273,9 @@ int ft8_tx_locked(void)
     return gen_tx_locked(kind_of(ft8_rx_ft4()));     /* the page's mode */
 }
 
-int ft8_tx_ft4(void)
+int ft8_tx_mode(void)
 {
-    return t.ft4;
+    return t.ft4 ? FT8_M_FT4 : FT8_M_FT8;
 }
 
 int ft8_tx_offset(void)

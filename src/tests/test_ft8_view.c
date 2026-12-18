@@ -106,6 +106,27 @@ static void test_dials(void)
     CHECK(!ft8_is_dial(0, 0));
 }
 
+/* JT65's dials: its own table (HF and 6 m), none of them FT8's or FT4's */
+static void test_dials_jt65(void)
+{
+    int n, n8, n4;
+    const uint32_t *t = ft8_dials(FT8_M_JT65, &n), *t8 = ft8_dials(FT8_M_FT8, &n8), *t4 = ft8_dials(FT8_M_FT4, &n4);
+
+    CHECK_EQ(n, 10);
+    CHECK(ft8_is_dial(14076000, FT8_M_JT65));
+    CHECK(ft8_is_dial(7076000, FT8_M_JT65));
+    CHECK(!ft8_is_dial(14074000, FT8_M_JT65));
+    CHECK(!ft8_is_dial(14076000, FT8_M_FT8));
+    for (int i = 0; i < n; i++) {
+        CHECK(t[i] >= 1800000u && t[i] <= 54000000u);
+        CHECK(i == 0 || t[i] > t[i - 1]);       /* one a band, low to high */
+        for (int k = 0; k < n8; k++)
+            CHECK(t[i] != t8[k]);
+        for (int k = 0; k < n4; k++)
+            CHECK(t[i] != t4[k]);
+    }
+}
+
 static void test_rows(void)
 {
     char g[5];
@@ -335,6 +356,8 @@ static void test_recent(void)
     CHECK(!ft8_recent(86385, 0, 30000, 2));
     CHECK(!ft8_recent(43215, 0, t, 2));                 /* a slot not begun: a day old */
     CHECK(!ft8_recent(90000, 0, t, 2));                 /* not a time of day */
+    CHECK(ft8_recent(43200, FT8_M_JT65, t + 179999, 2));   /* JT65: its minutes */
+    CHECK(!ft8_recent(43200, FT8_M_JT65, t + 180000, 2));
 }
 
 static struct ft8_line line(const char *text, int hz, uint32_t slot_s, uint32_t dial, int ft4)
@@ -406,6 +429,7 @@ int main(void)
     test_bar();
     test_bar_ft4();
     test_dials();
+    test_dials_jt65();
     test_rows();
     test_marks();
     test_labels();

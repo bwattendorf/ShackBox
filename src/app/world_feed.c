@@ -105,8 +105,6 @@ static void trim_call(char *to, const char *from, int size)
 static void ft8_poll(uint32_t now)
 {
     uint32_t seq = ft8_rx_seq();
-    int src = ft8_rx_ft4() ? WST_FT4 : WST_FT8;
-
     if (seq - ft8_seen > FT8_LINES)
         ft8_seen = seq - FT8_LINES;
     for (; ft8_seen != seq; ft8_seen++) {
@@ -116,8 +114,8 @@ static void ft8_poll(uint32_t now)
 
         if (ft8_rx_line(ft8_seen, &l) || ft8_msg_grid(l.text, grid) || ft8_sender(l.text, call, sizeof call))
             continue;
-        if (!maiden_pos(grid, &lat, &lon))
-            (void)wst_put(&list, call, lat, lon, src, 0, 0, now);
+        if (!maiden_pos(grid, &lat, &lon))      /* JT65's with FT8's (the map has no JT65 of its own) */
+            (void)wst_put(&list, call, lat, lon, l.mode == FT8_M_FT4 ? WST_FT4 : WST_FT8, 0, 0, now);
     }
 }
 

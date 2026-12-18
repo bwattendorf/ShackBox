@@ -43,6 +43,7 @@
 #define LAB_H   13                      /* a row of calls; two of them */
 #define LAB_SLOP 2                      /* a touch this far beside a call is on it (rows 3 apart) */
 #define LAB_OLD 45                      /* s: older than the slot before last, gone */
+#define LAB_OLD_JT65 125                /* JT65: decoded 52 s in, kept until the next minute's are */
 /* the slot bar, under the rows: E/O, the 15 s, the countdown, the decodes, GPS */
 #define SB_PAR_X   6
 #define SB_TRACK_X 26
@@ -72,7 +73,7 @@ static struct {
     int sel_shown, mark_shown;
     uint32_t lab_slot;                  /* the calls' slot (UTC s of the day); 0xFFFFFFFF none */
     uint32_t hz_shown;
-    int mode_shown, ft4_shown;
+    int mode_shown, page_mode_shown;
     TickType_t wf_at;
     int32_t floor10;                    /* the noise's level, tenths of a dB, 0 not yet */
     char status_shown[64], tx_shown[64], info_shown[24];
@@ -107,11 +108,18 @@ static uint32_t row_seq(int r)
     return seq > (uint32_t)r ? seq - (uint32_t)r : 0;
 }
 
+/* the page's mode's name */
+static const char *mode_name(int m)
+{
+    return m == FT8_M_FT4 ? tr(STR_FT8_FT4) : m == FT8_M_JT65 ? tr(STR_FT8_JT65) : tr(STR_FT8_FT8);
+}
+
 static void on_tune(lv_event_t *e)
 {
-    int ft4 = ft8_rx_ft4(), n;
-    const uint32_t *tab = ft8_dials(ft4, &n);
-    uint32_t lo, hi, hz = ft4 ? 7047500 : 7074000;     /* outside the bands: 40 m, the busiest at night */
+    int m = ft8_rx_mode(), n;
+    const uint32_t *tab = ft8_dials(m, &n);
+    /* outside the bands: 40 m, the busiest at night */
+    uint32_t lo, hi, hz = m == FT8_M_FT4 ? 7047500 : m == FT8_M_JT65 ? 7076000 : 7074000;
     char t[40];
 
     (void)e;
@@ -120,29 +128,33 @@ static void on_tune(lv_event_t *e)
             if (tab[i] >= lo && tab[i] <= hi)
                 hz = tab[i];
     if (!radio_can_tune(hz) || !radio_mode_ok(RADIO_USB, hz)) {
-        menu_ui_note(ft4 ? tr(STR_FT8_FT4_CAN_T_TUNE) : tr(STR_FT8_FT8_CAN_T_TUNE));
+        menu_ui_note(m == FT8_M_FT4 ? tr(STR_FT8_FT4_CAN_T_TUNE) : m == FT8_M_JT65 ? tr(STR_FT8_JT65_CAN_T_TUNE)
+                     : tr(STR_FT8_FT8_CAN_T_TUNE));
         return;
     }
     radio_request(hz, RADIO_USB);
-    lv_snprintf(t, sizeof t, tr(STR_FT8_MHZ_USB), ft4 ? tr(STR_FT8_FT4) : tr(STR_FT8_FT8), (unsigned long)(hz / 1000000),
+    lv_snprintf(t, sizeof t, tr(STR_FT8_MHZ_USB), mode_name(m), (unsigned long)(hz / 1000000),
                 (unsigned long)(hz / 100 % 10000));
     menu_ui_note(t);
 }
 
-/* the key: FT8 or FT4, from the next slot. A contact (either) stops: its
-   timing is not the other mode's */
+/* the key: FT8, FT4, JT65 in turn, from the next period. A contact stops:
+   its timing is not the next mode's */
 static void on_mode(lv_event_t *e)
 {
+    int m = ft8_rx_mode();
+
     (void)e;
     ft8_tx_stop();
-    ft8_rx_set_ft4(!ft8_rx_ft4());
-    menu_ui_note(ft8_rx_ft4() ? tr(STR_FT8_FT4_7_5_S) : tr(STR_FT8_FT8));
+    m = m == FT8_M_FT8 ? FT8_M_FT4 : m == FT8_M_FT4 ? FT8_M_JT65 : FT8_M_FT8;
+    ft8_rx_set_mode(m);
+    menu_ui_note(m == FT8_M_FT4 ? tr(STR_FT8_FT4_7_5_S) : m == FT8_M_JT65 ? tr(STR_FT8_JT65_60_S) : tr(STR_FT8_FT8));
 }
 
 static void on_cq(lv_event_t *e)
 {
     (void)e;
-    ft8_tx_cq();                        /* in the page's mode, FT8 or FT4 */
+    ft8_tx_cq();                        /* in the page's mode */
 }
 
 static void reply(void)
@@ -391,7 +403,8 @@ static void labels_age(void)
 
     if (f.lab_slot == 0xFFFFFFFFu)
         return;
-    if (utc >= 0 && ((uint32_t)utc / 1000u + 86400u - f.lab_slot) % 86400u <= LAB_OLD)
+    if (utc >= 0 && ((uint32_t)utc / 1000u + 86400u - f.lab_slot) % 86400u <=
+                        (ft8_rx_mode() == FT8_M_JT65 ? LAB_OLD_JT65 : LAB_OLD))
         return;
     for (int i = 0; i < LABELS; i++)
         lv_obj_add_flag(f.lab[i], LV_OBJ_FLAG_HIDDEN);
@@ -486,7 +499,7 @@ void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     f.exit = exit;
     f.seq_shown = ft8_rx_seq() + 1;     /* draw at once */
     f.mode_shown = -1;
-    f.ft4_shown = -1;
+    f.page_mode_shown = -1;
     f.sel_shown = -1;
     f.mark_shown = -1;
     f.lab_slot = 0xFFFFFFFFu;
@@ -598,7 +611,7 @@ void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     key(top + 82, 36, on_stop, tr(STR_FT8_STOP), UI_RED);
     key(top + 122, 36, on_tune, tr(STR_FT8_TUNE), UI_FG);
     ui_return_icon(key(top + 172, UI_POPUP_RETURN_H, on_return, 0, 0));
-    f.mode_key = ui_text(key(top + 212, 36, on_mode, 0, 0), &ui_font_bold_16, UI_CYAN, "");    /* FT8 / FT4 */
+    f.mode_key = ui_text(key(top + 212, 36, on_mode, 0, 0), &ui_font_bold_16, UI_CYAN, "");    /* FT8 / FT4 / JT65 */
     lv_obj_center(f.mode_key);
     ft8_rx_on(1);
 }
@@ -615,7 +628,7 @@ static void set_if(lv_obj_t *o, char *shown, const char *t)
 static int problem_text(char *t, int size, int32_t utc, int rx_state)
 {
     if (radio.mode != RADIO_USB && radio.mode != RADIO_LSB)
-        lv_snprintf(t, size, tr(STR_FT8_IS_USB_PRESS_TUNE), ft8_rx_ft4() ? tr(STR_FT8_FT4) : tr(STR_FT8_FT8));
+        lv_snprintf(t, size, tr(STR_FT8_IS_USB_PRESS_TUNE), mode_name(ft8_rx_mode()));
     else if (!radio.squelch_open && !ft8_tx_on_air())
         lv_snprintf(t, size, tr(STR_FT8_THE_SQUELCH_IS_CLOSED));
     else if (rx_state == FT8_RX_BUSY)
@@ -659,7 +672,7 @@ static void slot_bar(void)
         set_if(f.status, f.status_shown, t);
         return;
     }
-    ft8_bar_ms(utc, ft8_rx_ft4() ? FT4_SLOT_MS : FT8_SLOT_MS, s.state, ft8_tx_on_air(), SB_TRACK_W, &b);
+    ft8_bar_ms(utc, ft8_mode_slot_ms(ft8_rx_mode()), s.state, ft8_tx_on_air(), SB_TRACK_W, &b);
     if (b.parity != f.par_shown) {
         f.par_shown = b.parity;
         lv_label_set_text(f.sb_par_t, b.parity < 0 ? "-" : b.parity ? "O" : "E");
@@ -696,13 +709,18 @@ void ft8_ui_update(void)
                     (unsigned long)(hz / 1000 % 1000), (unsigned long)(hz % 1000 / 10));
         lv_label_set_text(f.freq, t);
     }
-    if (radio.mode != f.mode_shown || ft8_rx_ft4() != f.ft4_shown) {
+    if (radio.mode != f.mode_shown || ft8_rx_mode() != f.page_mode_shown) {
+        const char *sb = radio.mode == RADIO_USB ? "USB" : radio.mode == RADIO_LSB ? "LSB" : "";
+        int m;
+
         f.mode_shown = radio.mode;
-        f.ft4_shown = ft8_rx_ft4();
-        lv_label_set_text(f.mode, radio.mode == RADIO_USB ? (f.ft4_shown ? "USB  FT4" : "USB")
-                                  : radio.mode == RADIO_LSB ? (f.ft4_shown ? "LSB  FT4" : "LSB")
-                                  : (f.ft4_shown ? tr(STR_FT8_FT4) : ""));
-        lv_label_set_text(f.mode_key, f.ft4_shown ? tr(STR_FT8_FT4) : tr(STR_FT8_FT8));
+        m = f.page_mode_shown = ft8_rx_mode();
+        if (m == FT8_M_FT8)             /* FT8: the sideband alone, as before */
+            lv_snprintf(t, sizeof t, "%s", sb);
+        else
+            lv_snprintf(t, sizeof t, sb[0] ? "%s  %s" : "%s%s", sb, mode_name(m));
+        lv_label_set_text(f.mode, t);
+        lv_label_set_text(f.mode_key, mode_name(m));
     }
     if (xTaskGetTickCount() - f.wf_at >= pdMS_TO_TICKS(WF_MS)) {
         f.wf_at = xTaskGetTickCount();

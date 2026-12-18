@@ -41,16 +41,27 @@ static const uint32_t ft4_hz[] = {
     24919000, 28180000, 50318000, 144170000,
 };
 
-const uint32_t *ft8_dials(int ft4, int *n)
+/* JT65A's (HF and 6 m): the usual WSJT-X dials, from memory, NOT checked
+ * against a published table (WSJT-X's guide has none) */
+static const uint32_t jt65_hz[] = {
+    1838000, 3570000, 7076000, 10138000, 14076000, 18102000, 21076000,
+    24917000, 28076000, 50310000,
+};
+
+const uint32_t *ft8_dials(int mode, int *n)
 {
-    *n = ft4 ? (int)(sizeof ft4_hz / sizeof ft4_hz[0]) : (int)(sizeof ft8_hz / sizeof ft8_hz[0]);
-    return ft4 ? ft4_hz : ft8_hz;
+    if (mode == FT8_M_JT65) {
+        *n = (int)(sizeof jt65_hz / sizeof jt65_hz[0]);
+        return jt65_hz;
+    }
+    *n = mode == FT8_M_FT4 ? (int)(sizeof ft4_hz / sizeof ft4_hz[0]) : (int)(sizeof ft8_hz / sizeof ft8_hz[0]);
+    return mode == FT8_M_FT4 ? ft4_hz : ft8_hz;
 }
 
-int ft8_is_dial(uint32_t hz, int ft4)
+int ft8_is_dial(uint32_t hz, int mode)
 {
     int n;
-    const uint32_t *t = ft8_dials(ft4, &n);
+    const uint32_t *t = ft8_dials(mode, &n);
 
     for (int i = 0; i < n; i++)
         if (t[i] == hz)
@@ -172,9 +183,9 @@ int ft8_label_at(int n, const int *x, const int *w, const int *lane, int lane_h,
     return best;
 }
 
-int ft8_recent(uint32_t slot_s, int ft4, int32_t utc_ms, int slots)
+int ft8_recent(uint32_t slot_s, int mode, int32_t utc_ms, int slots)
 {
-    uint32_t day = 86400000u, slot = ft4 ? FT4_SLOT_MS : FT8_SLOT_MS, age;
+    uint32_t day = 86400000u, slot = (uint32_t)ft8_mode_slot_ms(mode), age;
 
     if (utc_ms < 0 || slot_s >= 86400u)
         return 0;
@@ -193,8 +204,8 @@ int ft8_marks(const struct ft8_line *l, int n, int usb, uint32_t dial_hz, int32_
         struct ft8_mark *m = &out[k];
         int dup = 0;
 
-        if (l[i].dial_hz != dial_hz || !ft8_is_dial(dial_hz, l[i].mode == FT8_M_FT4) ||
-            !ft8_recent(l[i].slot_s, l[i].mode == FT8_M_FT4, utc_ms, FT8_MARK_SLOTS) ||
+        if (l[i].dial_hz != dial_hz || !ft8_is_dial(dial_hz, l[i].mode) ||
+            !ft8_recent(l[i].slot_s, l[i].mode, utc_ms, FT8_MARK_SLOTS) ||
             ft8_sender(l[i].text, m->call, sizeof m->call))
             continue;
         for (int j = 0; j < k && !dup; j++)

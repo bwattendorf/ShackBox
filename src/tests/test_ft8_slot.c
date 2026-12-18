@@ -33,6 +33,19 @@ int main(void)
     CHECK_EQ(ft8_slot_late_in(15000 * 7 + 7500 + 1001, FT4_SLOT_MS), -1);
     CHECK_EQ(ft8_slot_late_in(7499, FT4_SLOT_MS), -1);
     CHECK_EQ(ft8_slot_late_in(7500 + 400, FT8_SLOT_MS), -1);   /* not an FT8 slot */
+
+    /* each of the page's modes its period; JT65's the UTC minute, joined
+     * in its first second only (an FT8 slot inside it is not one) */
+    CHECK_EQ(ft8_mode_slot_ms(FT8_M_FT8), FT8_SLOT_MS);
+    CHECK_EQ(ft8_mode_slot_ms(FT8_M_FT4), FT4_SLOT_MS);
+    CHECK_EQ(ft8_mode_slot_ms(FT8_M_JT65), 60000);
+    CHECK_EQ(ft8_mode_slot_ms(FT8_MODES), FT8_SLOT_MS);
+    CHECK_EQ(ft8_mode_slot_ms(-1), FT8_SLOT_MS);
+    CHECK_EQ(ft8_slot_late_in(60000 * 7 + 900, JT65_SLOT_MS), 900);
+    CHECK_EQ(ft8_slot_late_in(60000 * 7 + 15000, JT65_SLOT_MS), -1);
+    CHECK_EQ(ft8_slot_next(86340000, JT65_SLOT_MS), 0u);       /* 23:59 to 00:00 */
+    CHECK_EQ(JT65_SLOT_OF(86399u), 1439u);
+    CHECK_EQ(JT65_SLOT_OF(120u), 2u);
     CHECK_EQ(ft8_slot_late_in(-1, FT4_SLOT_MS), -1);
     CHECK_EQ(ft8_slot_late_in(0, 0), -1);                       /* no such slot */
     for (int32_t t = 0; t < 120000; t += 250)                   /* the same as FT8's at 15 s */
