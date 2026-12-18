@@ -114,6 +114,11 @@ The struct is now 688 bytes. **Merge notes:**
    ours still start at 600; the offsets checked in `tests/test_dig_cfg.c`
    and `tests/test_settings.c` then pass unchanged. Its 512-byte buffer is
    fine for 472 bytes but not for 688: keep this branch's buffer change.
+   A trial merge of 45c58ec (not pushed) conflicts in four files, all
+   expected: `firmware/src/Makefile` (both add a test and a source),
+   `rtos/settings.h` (the padding above), `tests/test_settings.c` and
+   `tests/test_fpga_choice.c` (both change the struct-size checks: the
+   merged size is 688).
 
 ## The table: every data mode and page
 
