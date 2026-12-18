@@ -1069,6 +1069,11 @@ static volatile int sub_tx, sub_tx_sent;   /* transmit, to the sub-CPU: asked, d
  * the frequency with it: sent again by the next radio_sub_apply(). */
 #define LMX_SETTLE_MS 100
 
+int radio_pll_unlk(void)
+{
+    return PPR(0) >> 4 & 1;
+}
+
 static void sub_lmx_init(void)
 {
     delay_ms(LMX_SETTLE_MS);
