@@ -187,6 +187,8 @@ enum tx_guard_src {
     TXG_SRC_RTTY,                       /* RTTY's TX line (app/rtty_tx.c) */
     TXG_SRC_PSK,                        /* PSK31/63's TX line (app/psk_tx.c) */
     TXG_SRC_HELL,                       /* FSK Hell's TX line (app/hell_tx.c) */
+    TXG_SRC_SWEEP,                      /* the antenna sweep's steps (app/sweep_tx.c): inside a sweep only */
+    TXG_SRC_SWEEP_ID,                   /* ... its CW ID at the end, once a sweep */
     TXG_SRC_N
 };
 /* anything not the operator's own, an unknown number included */
@@ -471,6 +473,58 @@ int tx_guard_swr_fast(int gamma, int forl);
 /* keyed (between tx_guard_keyed(1) and (0)): for the interrupt, before it
  * reads the ADC */
 int tx_guard_keyed_now(void);
+
+/* -- the antenna sweep (app/sweep_tx.c, docs/ANTENNA_SWEEP.md; Bruce,
+ * 2026-12-18). A short carrier on each step of a band, read from the
+ * bridge, then the callsign in CW. Its keying has two sources of its own,
+ * TXG_SRC_SWEEP (the steps) and TXG_SRC_SWEEP_ID (the ID), both
+ * automatic, both refused (TXG_LOCKED) unless a sweep is open:
+ *   tx_guard_sweep_begin  opens one: TXG_OK, or why not (nothing opened):
+ *                         Transmit OFF first; TXG_LOCKED one open or the
+ *                         transmitter keyed; then TXG_SRC_SWEEP's rule as
+ *                         for any automatic source, a SWEEP counted as
+ *                         one key-up: no operator for the watchdog's
+ *                         minutes (TXG_NO_OPERATOR), its sweeps an hour
+ *                         (per_hour, TXG_BUDGET), the rest between
+ *                         (gap_s from the last one's END, TXG_TOO_SOON)
+ *   tx_guard_sweep_end    closes it (the rest starts now)
+ * Inside it, each step is a key-up of TXG_SRC_SWEEP: still refused with
+ * no operator (the watchdog), and once the sweep has been on the air
+ * TX_GUARD_SWEEP_AIR_MS (TXG_BUDGET); each held to the rule's key_s (1 s)
+ * by tx_guard_elapse. The steps are not counted one by one against the
+ * tries, the hour or the gap: the sweep is. The ID (TXG_SRC_SWEEP_ID)
+ * once a sweep, after the air time too (the ID must go out), its key_s
+ * long enough for a callsign at 20 WPM.
+ *
+ * The sweep's power (Bruce: "the sweep alone may use up to 5 %"): while
+ * the transmitter is keyed by one of the two sources inside an open sweep
+ * (tx_guard_sweep_keyed), radio.c's drive is tx_guard_sweep_drive: the
+ * table's point at tx_guard_sweep_ceiling() (the lower of
+ * TX_GUARD_SWEEP_MAX_PCT and the build's TX_GUARD_POWER_MAX_PCT), MIN
+ * while folded back (SWR) or powered down (temperature); RF POWER, Max TX
+ * Power and a drive set by hand play no part. Any other keying is
+ * tx_guard_drive_target's, held to Max TX Power as always: nothing here
+ * raises it. Asked when it is not the sweep's: MIN.
+ *
+ * A step over 5:1 trips as any transmission does (latched, off at once);
+ * tx_guard_sweep_clear_swr clears that latch, and only that one, when
+ * the sweep's own keying set it, the transmitter is off, the PTT let go
+ * and the sweep still open, so the sweep goes on to its next step
+ * (Bruce's decision). 0 cleared or nothing latched, -1 not (a trip of
+ * anyone else's, the watchdog's fault latched, keyed, PTT, no sweep).
+ * The radio task only (as tx_guard_may_key). */
+#ifndef TX_GUARD_SWEEP_MAX_PCT
+#define TX_GUARD_SWEEP_MAX_PCT 5
+#endif
+#define TX_GUARD_SWEEP_AIR_MS 20000     /* a sweep's steps on the air at most */
+int tx_guard_sweep_begin(void);
+void tx_guard_sweep_end(void);
+int tx_guard_sweep_open(void);
+uint32_t tx_guard_sweep_air_ms(void);   /* the open (or last) sweep's so far */
+int tx_guard_sweep_ceiling(void);
+int tx_guard_sweep_keyed(void);
+uint8_t tx_guard_sweep_drive(const uint8_t *t);
+int tx_guard_sweep_clear_swr(void);
 
 /* -- the PA's temperature: stock's two-step protection (TX_SAFETY.md 1.3),
  * its levels in the thermistor's 10-bit counts (higher is hotter):
