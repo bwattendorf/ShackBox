@@ -6,7 +6,8 @@
  * sbx_marschat_heard with the slot's start, then call sbx_marschat_slot_end.
  * Messages are put together across slots, per station (a station is a
  * frequency and a half of the slots: frames carry no callsign).
- * Receive only. Not tested on a radio or against an mcHF. One task; the
+ * Receive, and beacon frames to send (below). Not tested on a radio or
+ * against an mcHF. One task; the
  * caller keeps the screen's reads apart from the decoder's writes.
  * Integers and pointers only. */
 #ifndef SHACKBOX_MARSCHAT_H
@@ -81,6 +82,17 @@ uint32_t sbx_marschat_changes(void);           /* goes up when anything shown ch
 int      sbx_marschat_count(void);
 int      sbx_marschat_msg(int i, struct sbx_marschat_msg *out);          /* newest first: 0, or -1 */
 int      sbx_marschat_station(int i, struct sbx_marschat_station *out);  /* place 0..7: 0, or -1 empty */
+
+/* ---- beacon transmit: text (A-Z, 0-9, space; up to 40) to frames, one a
+ * two-minute WSPR slot, each as WSPR's 162 channel symbols for the WSPR
+ * transmitter (shackbox_wspr.h sbx_wspr_set_symbols, then its dv_mode
+ * transmit side). Never encrypted. Frames carry no callsign: the station
+ * keys its call in CW after them. Symbols only: nothing here keys; the
+ * firmware's transmit check decides whether they go out. Not tried
+ * against mcHF or on the air. */
+int      sbx_marschat_beacon_start(const char *text, int seq);  /* frames, or -1 (none held) */
+int      sbx_marschat_beacon_next(uint8_t out[162]);            /* 1 with the next frame's symbols, 0 done */
+int      sbx_marschat_beacon_next_seq(void);                    /* where the next beacon starts; -1 none */
 
 #ifdef __cplusplus
 }
