@@ -640,3 +640,22 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
   constants are the standard's), HMAC from RFC 2104, and the gate's key,
   login and command formats from shackbox-modes `crates/webptt`.
 - **Licence:** MIT (ShackBox). No other project's code.
+
+## SSB and AM's ALC, SSB's COMP (`src/drivers/alc_peak.c`, `src/dsp/tx.c`, docs/HF_TX_SSB.md)
+
+- **Source:** va3bpf's Open705, develop commit bf75c78 ("TX: an ALC for
+  SSB and AM, and COMP for SSB", va3bpf, 2026-12-17), brought in as that
+  commit, its authorship kept. Thanks to va3bpf for the work and for the
+  measurements behind it.
+- **What is upstream's:** the table of measured RF per band at an IF of
+  1024 and `alc_level` (now in `drivers/alc_peak.c`, unchanged), the 6F
+  peak word and its design (a peak per band and RF POWER just into the
+  radio's ALC, held by a look-ahead limiter), the COMP compressor and its
+  6A word and meter, the FUNCTION second row, MULTI's COMP and the console's
+  `tx comp`. The measurements [HW, va3bpf, 2026-12-18, dummy load] are
+  upstream's and are quoted as such in docs/HF_TX_SSB.md.
+- **What ShackBox changed:** one limiter (ShackBox's txlim.c, with
+  upstream's peak as its ceiling); the peak from RF POWER under Max TX
+  Power (`alc_peak`); COMP on the microphone only and OFF by default;
+  instant replay's word moved from 6F to 69 so upstream's numbers win.
+- **Licence:** MIT (Open705), as ShackBox.
