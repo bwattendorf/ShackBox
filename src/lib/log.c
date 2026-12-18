@@ -171,6 +171,28 @@ void log_secret(int slot, const char *text)
     irq_restore(cpsr);
 }
 
+const char *log_mask_name(char *out, int size, const char *name)
+{
+    int n = 0;
+
+    if (size < 1)
+        return out;
+    if (!name || !name[0]) {
+        format(out, size, "(none)");
+        return out;
+    }
+    while (name[n])
+        n++;
+    /* not printable (an SSID is any bytes): '?', never a control
+     * character into the ring */
+    out[0] = name[0] >= 32 && name[0] < 127 ? name[0] : '?';
+    if (size > 1)
+        format(out + 1, size - 1, "... (%d characters)", n);
+    else
+        out[0] = 0;
+    return out;
+}
+
 /* every secret's every occurrence in @s (@n bytes) to stars */
 static void mask_secrets(char *s, int n)
 {

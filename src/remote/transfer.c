@@ -5,6 +5,19 @@
  *                                   (or a file of in_dir[], below: SAT\TLE.TXT)
  *   load ADDR SIZE CRC              SIZE bytes after "ready" into RAM at ADDR
  *   shot                            "shot 480 272 RGB565 N", then N bytes
+ *   get NAME [OFFSET [LEN]]         "get NAME SIZE OFFSET N", then N bytes of
+ *                                   the file from OFFSET, then "crc C" (their
+ *                                   CRC-32) or "error: ..." (the rest zeros)
+ *
+ * get sends a file of \IC-705, or FOLDER\NAME of a folder the card layout
+ * names (sd_paths.h: LOGS\SCANLOG.CSV, POTA\A261217.ADI; SAT\TLE.TXT), read
+ * from the card a part at a time into the staging area as it goes out:
+ * never the whole file in RAM, and the remote task's other work waits only
+ * as for a put. Never WIFI.TXT (the Wi-Fi and console passwords); over the
+ * network (Wi-Fi console, web page) only the log, LOG.TXT and LOG1..3.TXT:
+ * the rest needs the cable. Not while transmitting: refused, and a
+ * transmission that starts part way stops the card reads (the rest sent as
+ * zeros, then the error, so the stream stays whole for the host).
  *
  * Received data wait in the staging area (put) or go straight to RAM (load)
  * and are checked against their CRC-32 at the end; a file reaches the card
@@ -20,10 +33,12 @@
 #include "errors.h"
 #include "fat.h"
 #include "lib.h"
+#include "radio.h"
 #include "remote.h"
 #include "sd_paths.h"
 
 #define GIVE_UP  (5 * TICKS_PER_SEC)    /* no data for this long: the host left */
+#define GET_PART 4096u                  /* get: read from the card this much at a time */
 #define DEFAULT_DATE 0x5B87             /* 2025-12-07, for a put without one */
 #define GR2_BASE REG32(0xFCFF770C)      /* VDC5: the frame buffer on show */
 #define PIECE    0x100000u              /* a big put: written a MB at a time */
@@ -50,15 +65,27 @@ static struct {
     uint32_t left, last;
 } tx;
 
+enum { GET_TX = 1 };                    /* get.err: a transmission began; else an E_ code */
+
+static struct {
+    int active;                         /* its parts go out through tx */
+    struct fat_reader file;
+    uint32_t at, end;                   /* the next byte to send, the end */
+    uint32_t crc;                       /* of what was sent */
+    int err;                            /* 0, or why the rest are zeros */
+    uint32_t err_at;                    /* the first byte not read */
+} get;
+
 int transfer_busy(void)
 {
-    return rx.active || tx.left;
+    return rx.active || tx.left || get.active;
 }
 
 void transfer_cancel(void)
 {
     rx.active = 0;
     tx.left = 0;
+    get.active = 0;
 }
 
 static void receive_start(uint8_t *dest)
@@ -384,18 +411,171 @@ int cmd_shot(int argc, char **argv)
     return CMD_OK;
 }
 
+/* ------------------------------------------------------------ get */
+
+enum { GET_HOME = -1, GET_SAT = -2 };   /* a get's folder: \IC-705, \IC-705\SAT; else a kind */
+
+/* @s, NAME or FOLDER\NAME (or FOLDER/NAME), FOLDER one the card layout
+ * names: the folder into *@kind, NAME in upper case into @name (13
+ * bytes), and what was asked, tidied, into @shown (24 bytes); 0 if @s is
+ * none of these (a second folder, "..", a name not 8.3) */
+static int get_name(const char *s, int *kind, char *name, char *shown)
+{
+    char folder[13];
+    int n, i;
+
+    for (i = 0; s[i] && s[i] != '\\' && s[i] != '/'; i++) {
+        if (i >= (int)sizeof folder - 1)
+            return 0;                   /* longer than any folder's name */
+        folder[i] = s[i] >= 'a' && s[i] <= 'z' ? s[i] - 32 : s[i];
+    }
+    folder[i] = 0;
+    if (s[i]) {                         /* FOLDER\NAME */
+        s += i + 1;
+        *kind = same_text(folder, SDP_SAT_DIR) ? GET_SAT : sdp_kind_named(folder);
+        if (*kind == -1)
+            return 0;
+    } else {
+        *kind = GET_HOME;
+    }
+    if (!good_name(s))                  /* 8.3, no second folder, no ".." */
+        return 0;
+    for (n = 0; s[n]; n++)
+        name[n] = s[n] >= 'a' && s[n] <= 'z' ? s[n] - 32 : s[n];
+    name[n] = 0;
+    if (*kind == GET_HOME)
+        format(shown, 24, "%s", name);
+    else
+        format(shown, 24, "%s\\%s", folder, name);
+    return 1;
+}
+
+/* why file @name (upper case) of folder @kind may not be sent on this
+ * link (@local: the USB cable); 0 if it may */
+static const char *get_refused(int kind, const char *name, int local)
+{
+    static const char *const logs[] = { SDP_LOG0, SDP_LOG1, SDP_LOG2, SDP_LOG3 };
+
+    if (same_text(name, WIFI_FILE))     /* in any folder: CONFIG\ falls back to \IC-705 */
+        return "it holds the Wi-Fi and console passwords: never sent (read it with a card reader)";
+    if (local)
+        return 0;
+    for (int i = 0; kind == GET_HOME && i < (int)(sizeof logs / sizeof logs[0]); i++)
+        if (same_text(name, logs[i]))
+            return 0;
+    return "over the network only the log is sent (" SDP_LOG0 ", " SDP_LOG1 ".." SDP_LOG3
+           "); other files over the USB cable";
+}
+
+int cmd_get(int argc, char **argv)
+{
+    char name[13], shown[24];
+    uint32_t dir, cluster, size, off = 0, len = 0xFFFFFFFFu;
+    int kind, ok1 = 1, ok2 = 1, r;
+    const char *why;
+
+    if (argc > 3 || !get_name(argv[0], &kind, name, shown))
+        return CMD_USAGE;
+    if (argc > 1)
+        off = parse_number(argv[1], 10, &ok1);
+    if (argc > 2)
+        len = parse_number(argv[2], 10, &ok2);
+    if (!ok1 || !ok2)
+        return CMD_USAGE;
+    if ((why = get_refused(kind, name, remote_local()))) {
+        say("error: %s: %s\n", shown, why);
+        return CMD_OK;
+    }
+    if (radio_tx.on) {
+        say("error: not while transmitting\n");
+        return CMD_OK;
+    }
+    if (!ic705_dir && card_open()) {
+        say("error: card: %s\n", card_info);
+        return CMD_OK;
+    }
+    if (kind == GET_HOME) {
+        r = fat_find_in(ic705_dir, name, 0, &cluster, &size);
+    } else if (kind == GET_SAT) {
+        r = fat_find_in(ic705_dir, SDP_SAT_DIR, 1, &dir, &size);
+        if (!r)
+            r = fat_find_in(dir, name, 0, &cluster, &size);
+    } else {
+        r = sdp_find(kind, name, &dir, &cluster, &size);
+    }
+    if (r) {
+        say("error: %s: %s\n", shown, error_name(r));
+        return CMD_OK;
+    }
+    if (off > size) {
+        say("error: %s is %lu bytes: no byte %lu\n", shown, size, off);
+        return CMD_OK;
+    }
+    if (len > size - off)
+        len = size - off;
+    fat_reader_open(&get.file, cluster, size);
+    get.at = off;
+    get.end = off + len;
+    get.crc = 0;
+    get.err = 0;
+    get.active = 1;
+    tx.left = 0;
+    tx.last = ticks();
+    say("get %s %lu %lu %lu\n", shown, size, off, len);
+    return CMD_OK;
+}
+
+/* the next part of a get into the staging area, for send(); 0 once all
+ * of it went (its last line and the prompt said) */
+static int get_part(void)
+{
+    uint32_t start = get.at & ~511u, skip = get.at - start, n = get.end - get.at;
+    int r;
+
+    if (!n) {
+        get.active = 0;
+        if (get.err)
+            say("error: %s at byte %lu; the rest were zeros\n",
+                get.err == GET_TX ? "transmitting" : error_name(get.err), get.err_at);
+        else
+            say("crc %08lx\n", get.crc);
+        say(PROMPT);
+        return 0;
+    }
+    if (n > GET_PART - skip)
+        n = GET_PART - skip;
+    if (!get.err) {
+        if (radio_tx.on)
+            get.err = GET_TX;           /* no card reads while transmitting */
+        else if ((r = fat_read_at(&get.file, start, STAGE, skip + n)))
+            get.err = r;
+        get.err_at = get.at;
+    }
+    if (get.err)
+        memset(STAGE + skip, 0, n);
+    get.crc = crc32_more(get.crc, STAGE + skip, n);
+    get.at += n;
+    tx.p = STAGE + skip;
+    tx.left = n;
+    return 1;
+}
+
 static void send(void)
 {
-    int k = remote_send(tx.p, tx.left > 4096 ? 4096 : tx.left);
+    int k;
 
+    if (!tx.left && get.active && !get_part())
+        return;
+    k = remote_send(tx.p, tx.left > 4096 ? 4096 : tx.left);
     if (k) {
         tx.p += k;
         tx.left -= k;
         tx.last = ticks();
     } else if (!remote_open() || ticks() - tx.last > GIVE_UP) {
-        tx.left = 0;
+        tx.left = 0;                    /* the host left: nothing more */
+        get.active = 0;
     }
-    if (!tx.left)
+    if (!tx.left && !get.active)
         say(PROMPT);
 }
 
@@ -403,6 +583,6 @@ void transfer_poll(void)
 {
     if (rx.active)
         receive();
-    else if (tx.left)
+    else if (tx.left || get.active)
         send();
 }

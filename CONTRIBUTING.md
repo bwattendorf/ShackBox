@@ -12,7 +12,9 @@ request. We would rather have a good issue than an AI-generated pull request: we
 and reviewing code nobody ran costs more than writing it. If you do send code, sections 2 to 7 apply.
 
 - For a bug: the radio's version (E, J, ...) and stock firmware version, the Open705 release, what you did, what
-  you expected, what happened. A screenshot (`tools/ic705_update.py --shot`) or a photo of the screen helps.
+  you expected, what happened. A screenshot (`tools/ic705_update.py --shot`) or a photo of the screen helps, and
+  so does the log: `tools/ic705_update.py --get LOG.TXT` copies `\IC-705\LOG.TXT` off the card over USB (`--host`
+  over Wi-Fi; docs/card.md, *The log for a bug report*). It holds no password or network name.
 - For a fix you found (yourself or with an AI assistant): open a **Proposed fix** issue with the cause and a sample
   diff. We build it in, test it on our radios and credit you; no pull request needed.
 - For a feature: what you want to do on the radio, not only how it should be built. A new feature is agreed in an
