@@ -1240,8 +1240,8 @@ def main():
     ok(re.search(r"\[TXG_SRC_RTTY\]\s*=\s*\{\s*31,", guard) is not None, "tx_guard.c: TXG_SRC_RTTY's key-down limit 31 s")
     voc = strip_comments((root / "app/voc_cmd.c").read_text())
     mo = body(voc, "mode_of")
-    ok(0 <= mo.find("rtty_tx_mode()") < mo.find("ft8_tx_mode()"),
-       "voc_cmd.c mode_of(): RTTY's transmitter while keyed for it (before FT8's, which takes any digital keying)")
+    ok(0 <= mo.find("rtty_tx_mode()") < mo.find("gen_tx_voc_mode()"),
+       "voc_cmd.c mode_of(): RTTY's transmitter while keyed for it (before gen_tx's, FT8's included)")
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
         if rel != "app/rtty_tx.c" and "sim" not in p.parts:
@@ -1288,8 +1288,21 @@ def main():
     ok("gen_tx_poll();" in main_c2, "main.c: the radio loop polls gen_tx")
     voc2 = strip_comments((root / "app/voc_cmd.c").read_text())
     mo2 = body(voc2, "mode_of")
-    ok(0 <= mo2.find("gen_tx_voc_mode()") < mo2.find("ft8_tx_mode()"),
-       "voc_cmd.c mode_of(): gen_tx's FREQ mode before FT8's (which takes any digital keying)")
+    ok(mo2.find("gen_tx_voc_mode()") >= 0 and "ft8_tx_mode" not in mo2,
+       "voc_cmd.c mode_of(): gen_tx's FREQ mode (FT8's own is gone: FT8 is on gen_tx)")
+    # FT8 (app/ft8_tx.c) keys only through gen_tx: gen_tx_start(&ft8_mode,
+    # ...) once, in ft8_tx_poll; no ask, no modulator switch of its own;
+    # armed by its CQ and answer (the operator's touch) only
+    f8 = strip_comments((root / "app/ft8_tx.c").read_text())
+    ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", f8) == ["&ft8_mode, radio.hz, radio.mode"]
+       and "gen_tx_start(" in body(f8, "ft8_tx_poll"), "ft8_tx.c keys only by gen_tx_start(&ft8_mode, ...) in ft8_tx_poll")
+    ok(not re.search(r"\bradio_tx_ask\(|\bradio_tx_digital\b|\bradio_want_tx\s*=", f8),
+       "ft8_tx.c asks, stops and switches the modulator only through gen_tx")
+    ok(re.findall(r"\bgen_tx_arm\(([^)]*)\)", f8) == ["GEN_TX_FT8"] and "gen_tx_arm(" in body(f8, "can_ask"),
+       "ft8_tx.c arms FT8 only in can_ask() (CQ, answer: the operator's touch)")
+    ok(re.search(r"\.modes\s*=\s*1u << RADIO_USB,", f8) is not None and re.search(r"\.src\s*=\s*TXG_SRC_FT8,", f8)
+       is not None and re.search(r"\.ask_s\s*=\s*TX_MAX_S,", f8) is not None,
+       "ft8_tx.c: FT8 in USB only, with FT8's limits and TX_MAX_S")
     for p, s2 in files.items():
         rel = p.relative_to(root).as_posix()
         if rel not in ("app/gen_tx.c", "app/voc_cmd.c") and "sim" not in p.parts:

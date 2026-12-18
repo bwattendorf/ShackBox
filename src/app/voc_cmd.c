@@ -168,8 +168,6 @@ static const struct dv_mode *mode_of(int m)
         return rtty_tx_mode();          /* keyed for RTTY (rtty_tx.c), in USB or LSB */
     if (gen_tx_voc_mode() && !RADIO_MODE_DV(m))
         return gen_tx_voc_mode();       /* keyed for a mode on the shared path (gen_tx.c, FREQ) */
-    if (ft8_tx_mode() && !RADIO_MODE_DV(m))
-        return ft8_tx_mode();           /* keyed for FT8 (ft8_tx.c), in USB */
     switch (m) {
     case RADIO_M17: return &dv_m17;
     case RADIO_DMR: return &dv_dmr;
