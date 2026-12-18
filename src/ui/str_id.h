@@ -1098,6 +1098,7 @@ enum str_id {
     STR_WSPR_MARSCHAT,
     STR_WSPR_NOT_ENOUGH_MEMORY_FOR,
     STR_WSPR_TUNE,
+    STR_WSPR_TX,
     STR_WSPR_LAST_MARSCHAT_IN_S,
     STR_WSPR_LAST_IN_S,
     STR_WSPR_FT8_IN_BACKGROUND_GIVING,
@@ -2949,6 +2950,7 @@ enum str_id {
 #define STR_WSPR_MARSCHAT_EN "MarsChat"
 #define STR_WSPR_NOT_ENOUGH_MEMORY_FOR_EN "Not enough memory for the waterfall"
 #define STR_WSPR_TUNE_EN "TUNE"
+#define STR_WSPR_TX_EN "TX"
 #define STR_WSPR_LAST_MARSCHAT_IN_S_EN "; last %d + %d MarsChat in %lu.%lu s"
 #define STR_WSPR_LAST_IN_S_EN "; last %d in %lu.%lu s"
 #define STR_WSPR_FT8_IN_BACKGROUND_GIVING_EN "FT8 in background giving way..."
@@ -4800,6 +4802,7 @@ static const char *const lang_key_names[STR_N] = {
     "WSPR_MARSCHAT",
     "WSPR_NOT_ENOUGH_MEMORY_FOR",
     "WSPR_TUNE",
+    "WSPR_TX",
     "WSPR_LAST_MARSCHAT_IN_S",
     "WSPR_LAST_IN_S",
     "WSPR_FT8_IN_BACKGROUND_GIVING",

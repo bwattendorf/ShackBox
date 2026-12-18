@@ -1297,6 +1297,29 @@ def main():
         if rel not in ("app/gen_tx.c", "app/main.c") and "sim" not in p.parts:
             ok(not re.search(r"\bgen_tx_poll\(", s2), "%s polls gen_tx (main.c's radio loop only)" % rel)
 
+    # -- WSPR (app/wspr_tx.c): on gen_tx only; armed only by the page's TX
+    #    key (wspr_tx_request), started only by gen_tx_start(&wspr_mode,
+    #    ...) in wspr_tx_poll, USB only, WSPR's limits; disarmed after each
+    wp2 = root / "app/wspr_tx.c"
+    ok(wp2.exists(), "app/wspr_tx.c is there")
+    ws = strip_comments(wp2.read_text()) if wp2.exists() else ""
+    ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", ws) == ["&wspr_mode, radio.hz, radio.mode"]
+       and "gen_tx_start(" in body(ws, "wspr_tx_poll"), "wspr_tx.c starts only by gen_tx_start(&wspr_mode, ...) in wspr_tx_poll")
+    ok(re.findall(r"\bgen_tx_arm\(([^)]*)\)", ws) == ["GEN_TX_WSPR"] and "gen_tx_arm(" in body(ws, "wspr_tx_request"),
+       "wspr_tx.c arms WSPR only in wspr_tx_request() (the TX key)")
+    ok(not re.search(r"\bradio_tx_ask\(|\bradio_tx_digital\b|\bradio_want_tx\s*=", ws),
+       "wspr_tx.c asks, stops and switches the modulator only through gen_tx")
+    ok(re.search(r"\.modes\s*=\s*1u << RADIO_USB,", ws) is not None and re.search(r"\.src\s*=\s*TXG_SRC_WSPR,", ws)
+       is not None, "wspr_tx.c: WSPR in USB only, with WSPR's limits")
+    ok("gen_tx_disarm(GEN_TX_WSPR)" in body(ws, "wspr_tx_poll"), "wspr_tx_poll(): disarmed after each transmission")
+    for p, s2 in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/wspr_tx.c", "app/wspr_ui.c") and "sim" not in p.parts:
+            ok(not re.search(r"\bwspr_tx_request\(", s2), "%s sends WSPR (the WSPR page only)" % rel)
+        if rel != "app/wspr_tx.c" and "sim" not in p.parts:
+            ok(not re.search(r"\bsbx_wspr_(tx_\w+|set_message|set_offset_hz)\(", s2),
+               "%s runs WSPR's transmitter (wspr_tx.c only)" % rel)
+
     print("test_tx_paths: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0
 

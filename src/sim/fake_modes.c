@@ -30,6 +30,7 @@
 #include "shackbox_ft4.h"
 #include "shackbox_ft8.h"
 #include "shackbox_ft8q.h"
+#include "shackbox_wspr.h"
 #include "shackbox_hell.h"
 #include "shackbox_hellt.h"
 #include "shackbox_marschat.h"
@@ -260,6 +261,30 @@ int sbx_ft8_tx_sample(int16_t mic, int16_t *out3)
 }
 
 void sbx_ft8_tx_stop(void)
+{
+}
+
+/* WSPR transmit (wspr_tx.c): nothing to send in the simulator */
+int sbx_wspr_set_message(const char *call, const char *grid, int dbm)
+{
+    return call && call[0] && grid && grid[0] && dbm >= 0 ? 0 : -1;
+}
+
+void sbx_wspr_set_offset_hz(int hz)
+{
+}
+
+void sbx_wspr_tx_start(void)
+{
+}
+
+int sbx_wspr_tx_sample(int16_t mic, int16_t out[3])
+{
+    out[0] = out[1] = out[2] = 0;
+    return 0;
+}
+
+void sbx_wspr_tx_stop(void)
 {
 }
 

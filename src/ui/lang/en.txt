@@ -1195,6 +1195,7 @@ WSPR_MARS=MARS
 WSPR_MARSCHAT=MarsChat
 WSPR_NOT_ENOUGH_MEMORY_FOR=Not enough memory for the waterfall
 WSPR_TUNE=TUNE
+WSPR_TX=TX
 WSPR_LAST_MARSCHAT_IN_S=; last %d + %d MarsChat in %lu.%lu s
 WSPR_LAST_IN_S=; last %d in %lu.%lu s
 WSPR_FT8_IN_BACKGROUND_GIVING=FT8 in background giving way...

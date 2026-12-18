@@ -1203,6 +1203,7 @@ WSPR_MARS=MARS
 WSPR_MARSCHAT=MarsChat
 WSPR_NOT_ENOUGH_MEMORY_FOR=ウォーターフォール用のメモリー不足
 WSPR_TUNE=同調
+WSPR_TX=送信
 WSPR_LAST_MARSCHAT_IN_S=; 前回 %d + MarsChat %d、%lu.%lu 秒
 WSPR_LAST_IN_S=; 前回 %d、%lu.%lu 秒
 WSPR_FT8_IN_BACKGROUND_GIVING=FT8バックグラウンドを停止中...
