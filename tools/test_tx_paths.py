@@ -1333,6 +1333,31 @@ def main():
             ok(not re.search(r"\bsbx_wspr_(tx_\w+|set_message|set_offset_hz)\(", s2),
                "%s runs WSPR's transmitter (wspr_tx.c only)" % rel)
 
+    # -- PSK (app/psk_tx.c): on gen_tx's AUDIO carrier only; armed and
+    #    started only in psk_tx_send (the TX line's OK), USB or LSB, PSK's
+    #    limits; disarmed after each line; only the PSK page sends
+    pp = root / "app/psk_tx.c"
+    ok(pp.exists(), "app/psk_tx.c is there")
+    ps = strip_comments(pp.read_text()) if pp.exists() else ""
+    ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", ps) == ["&psk_mode, hz, radio_mode"]
+       and "gen_tx_start(" in body(ps, "psk_tx_send"), "psk_tx.c starts only by gen_tx_start(&psk_mode, ...) in psk_tx_send")
+    ok(re.findall(r"\bgen_tx_arm\(([^)]*)\)", ps) == ["GEN_TX_PSK"] and "gen_tx_arm(" in body(ps, "psk_tx_send"),
+       "psk_tx.c arms PSK only in psk_tx_send() (the line's OK)")
+    ok(not re.search(r"\bradio_tx_ask\(|\bradio_tx_digital\b|\bradio_want_tx\s*=|\bradio_tx_audio_\w+\(", ps),
+       "psk_tx.c asks, stops and feeds only through gen_tx")
+    ok(re.search(r"\.carrier\s*=\s*GEN_TX_AUDIO,", ps) is not None and re.search(r"\.src\s*=\s*TXG_SRC_PSK,", ps)
+       is not None and re.search(r"\.modes\s*=\s*1u << RADIO_USB \| 1u << RADIO_LSB,", ps) is not None,
+       "psk_tx.c: AUDIO, PSK's limits, USB or LSB")
+    ok(body(ps, "psk_tx_send").find("tx_guard_enabled()") < body(ps, "psk_tx_send").find("gen_tx_arm("),
+       "psk_tx_send(): Transmit OFF refused first")
+    ok("gen_tx_disarm(GEN_TX_PSK)" in body(ps, "psk_tx_poll"), "psk_tx_poll(): disarmed after each line")
+    for p, s2 in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/psk_tx.c", "app/psk_ui.c") and "sim" not in p.parts:
+            ok(not re.search(r"\bpsk_tx_send\(", s2), "%s sends PSK (the PSK page only)" % rel)
+        if rel != "app/psk_tx.c" and "sim" not in p.parts:
+            ok(not re.search(r"\bsbx_psk_tx_\w+\(", s2), "%s runs PSK's modulator (psk_tx.c only)" % rel)
+
     print("test_tx_paths: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0
 

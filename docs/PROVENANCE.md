@@ -667,3 +667,21 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
   Power (`alc_peak`); COMP on the microphone only and OFF by default;
   instant replay's word moved from 6F to 69 so upstream's numbers win.
 - **Licence:** MIT (Open705), as ShackBox.
+
+## The shared transmit path (`src/app/gen_tx.c`, `wspr_tx.c`, `psk_tx.c`, docs/TX_STATUS.md)
+
+- **gen_tx.c:** our own. Its 12-to-48 kHz interpolator is a 48-tap
+  windowed-sinc low-pass (Blackman window, cut-off 6 kHz, gain 4: the
+  textbook design, e.g. Smith, "The Scientist and Engineer's Guide to
+  Digital Signal Processing", ch. 16), split into four phases; the taps
+  were computed for this file and are checked by tests/test_gen_tx.c
+  (flat to 0.2 dB at 1 and 3 kHz, images over 70 dB down).
+- **The signals:** WSPR's tones (`sbx_wspr_*`), FT8's (`sbx_ft8_tx_*`)
+  and PSK31/63's audio (`sbx_psk_tx_*`) are ShackBox's library's
+  (shackbox-modes, MIT; its own provenance there). wspr_tx.c's power
+  levels are WSPR's legal dBm values (0, 3, 7 and 10 a decade), from the
+  WSPR protocol's public description (K1JT, "WSPR 2.0 User's Guide");
+  the even-minute start is the same description's.
+- No program's source (WSJT-X, fldigi and the other GPL programs included)
+  was read.
+- **Licence:** MIT, as ShackBox.

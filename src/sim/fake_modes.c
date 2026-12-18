@@ -31,6 +31,7 @@
 #include "shackbox_ft8.h"
 #include "shackbox_ft8q.h"
 #include "shackbox_wspr.h"
+#include "shackbox_psk.h"
 #include "shackbox_hell.h"
 #include "shackbox_hellt.h"
 #include "shackbox_marschat.h"
@@ -262,6 +263,34 @@ int sbx_ft8_tx_sample(int16_t mic, int16_t *out3)
 
 void sbx_ft8_tx_stop(void)
 {
+}
+
+/* PSK transmit (psk_tx.c): nothing to send in the simulator */
+int sbx_psk_tx_config(int mode, int rate_hz, int freq_hz, int level)
+{
+    return 0;
+}
+
+int sbx_psk_tx_send(const char *text)
+{
+    return (int)strlen(text);
+}
+
+void sbx_psk_tx_start(void)
+{
+}
+
+void sbx_psk_tx_finish(void)
+{
+}
+
+void sbx_psk_tx_stop(void)
+{
+}
+
+int sbx_psk_tx_audio(int16_t *out, int n)
+{
+    return 0;
 }
 
 /* WSPR transmit (wspr_tx.c): nothing to send in the simulator */

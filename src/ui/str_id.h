@@ -1060,6 +1060,8 @@ enum str_id {
     STR_PSK_AFC,
     STR_PSK_SQL,
     STR_PSK_CLEAR,
+    STR_PSK_TX,
+    STR_PSK_TX_LINE,
     STR_PSK_PSK63,
     STR_PSK_PSK31,
     STR_PSK_ON,
@@ -2912,6 +2914,8 @@ enum str_id {
 #define STR_PSK_AFC_EN "AFC"
 #define STR_PSK_SQL_EN "SQL"
 #define STR_PSK_CLEAR_EN "CLEAR"
+#define STR_PSK_TX_EN "TX"
+#define STR_PSK_TX_LINE_EN "PSK TX: the line to send (OK sends, 48 at most)"
 #define STR_PSK_PSK63_EN "PSK63"
 #define STR_PSK_PSK31_EN "PSK31"
 #define STR_PSK_ON_EN "ON"
@@ -4764,6 +4768,8 @@ static const char *const lang_key_names[STR_N] = {
     "PSK_AFC",
     "PSK_SQL",
     "PSK_CLEAR",
+    "PSK_TX",
+    "PSK_TX_LINE",
     "PSK_PSK63",
     "PSK_PSK31",
     "PSK_ON",
