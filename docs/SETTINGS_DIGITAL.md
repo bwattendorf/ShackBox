@@ -107,10 +107,13 @@ The struct is now 688 bytes. **Merge notes:**
    The gui task (8192 words) and the remote task (2048 words) have room;
    the dsp task (1024 words) and refcal (1024 words) take one copy each.
    Not measured on the radio.
-4. If the voice branch also adds `pad400`-style padding, keep one layout:
-   its fields at 450..599 replace the matching bytes of `pad400`; the
-   offsets checked in `tests/test_dig_cfg.c` and `tests/test_settings.c`
-   must stay 600..687 (or change together with this table).
+4. The voice branch (as pushed at 16:5x ET, 45c58ec) ends its struct at
+   byte 472: `pad400[50]`, its fields 450..468, `pad469[3]`. On merge keep
+   its fields and replace this branch's `pad400[200]` with its
+   `pad400[50]` ... `pad469[3]` plus `uint8_t pad472[128]` (472..599), so
+   ours still start at 600; the offsets checked in `tests/test_dig_cfg.c`
+   and `tests/test_settings.c` then pass unchanged. Its 512-byte buffer is
+   fine for 472 bytes but not for 688: keep this branch's buffer change.
 
 ## The table: every data mode and page
 
