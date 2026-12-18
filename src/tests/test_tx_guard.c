@@ -1716,6 +1716,22 @@ static void dtmf_source(void)
     CHECK_EQ(tx_guard_ask_max(TXG_SRC_DTMF), 30);
 }
 
+/* voice memory SEND (app/vmem_send.c): its own limits, automatic (the
+ * program keys it), one clip a SEND: its key-down just over the longest
+ * clip, and no more */
+static void vmem_source(void)
+{
+    const struct tx_guard_rule *r = &tx_guard_rules[TXG_SRC_VMEM];
+
+    CHECK(TXG_SRC_VMEM > TXG_SRC_DTMF && TXG_SRC_VMEM < TXG_SRC_N);
+    CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_VMEM));
+    CHECK(r->key_s >= 21 && r->key_s < TX_GUARD_ASK_MAX_S);    /* VMEM_SECONDS 20 and its edges */
+    CHECK(r->tries > 0 && r->tries <= 5);
+    CHECK(r->per_hour > 0 && r->per_hour <= 60);
+    CHECK(r->gap_s > 0);
+    CHECK_EQ(tx_guard_ask_max(TXG_SRC_VMEM), 30);
+}
+
 static void ask_caps(void)
 {
     for (int s = -2; s <= TXG_SRC_N + 1; s++) {
@@ -1736,6 +1752,7 @@ int main(void)
     hell_source();
     feld_source();
     dtmf_source();
+    vmem_source();
     ask_caps();
     touched_within();
     rx_only_modes();
