@@ -132,8 +132,8 @@ int aprs_tx_beacon(void)
     }
     aprs_tx_poll();                     /* the last one over (the page may have been closed) */
     if (b.sending || gen_tx_now() || radio_tx.on) {
-        note("not now (sending)");      /* arming now would stop another mode's transmission */
-        return TXG_LOCKED;
+        note(gen_tx_why_text(GEN_TX_BUSY));     /* arming now would stop another mode's transmission */
+        return GEN_TX_BUSY;
     }
     why = gen_tx_arm(GEN_TX_APRS);
     if (why != TXG_OK) {
@@ -155,7 +155,7 @@ int aprs_tx_beacon(void)
     why = gen_tx_start(&aprs_mode, radio.hz, radio.mode);
     if (why != TXG_OK) {
         gen_tx_disarm(GEN_TX_APRS);
-        note(why == TXG_NO_MODE ? "FM only" : why == TXG_LOCKED ? "not now (the radio busy)" : tx_guard_why_text(why));
+        note(why == TXG_NO_MODE ? "FM only" : gen_tx_why_text(why));
         return why;
     }
     b.sending = 1;

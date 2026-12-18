@@ -2007,3 +2007,11 @@ FD_NONE_TO_STRIKE=取り消せるこの局の交信はありません
 FD_NOT_VALID=記録しません: コールサイン、バンドまたはモードが不正です
 FD_EXCH_BAD=クラスとセクションを 2A CT のように
 FD_MODE_NOT_LOGGED=このモードでは記録しません (CW、電話、RTTY)
+
+# src/app/gen_tx_text.h: why a mode on the shared transmit path did not send
+GEN_TX_WHY_NOT_ARMED=送信: 未準備 (モードの送信キーを押してください)
+GEN_TX_WHY_NOT_READY=送信: 無線機の準備ができていません (起動中、またはDSPプログラム読込中)
+GEN_TX_WHY_BUSY=送信: 他の送信が行われています
+GEN_TX_WHY_NO_SOUND=送信: このビルドではARMの送信音声がありません
+GEN_TX_WHY_LOCKED=送信: ロック中 (要ベンチ確認)
+GEN_TX_WHY_TX_OFF=送信: Transmit OFF (SET > Function > Transmit)

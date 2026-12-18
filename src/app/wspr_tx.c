@@ -216,8 +216,7 @@ void wspr_tx_poll(void)
     why = gen_tx_start(&wspr_mode, radio.hz, radio.mode);
     if (why != TXG_OK) {
         gen_tx_disarm(GEN_TX_WSPR);
-        note(why == TXG_NO_MODE ? "USB only" : why == TXG_LOCKED ? "not now (the radio busy or locked)"
-                                                                : tx_guard_why_text(why));
+        note(why == TXG_NO_MODE ? "USB only" : gen_tx_why_text(why));
         return;
     }
     w.sending = 1;

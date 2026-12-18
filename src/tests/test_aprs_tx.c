@@ -198,10 +198,10 @@ static void refusals(void)
     CHECK_EQ(aprs_tx_beacon(), TXG_OUT_OF_BAND);
     radio.hz = HZ_APRS;
     dsp_from_sd = 0;                    /* stock's DSP program */
-    CHECK_EQ(aprs_tx_beacon(), TXG_LOCKED);
+    CHECK_EQ(aprs_tx_beacon(), GEN_TX_NOT_READY);
     dsp_from_sd = 1;
     radio_tx.on = 1;                    /* the PTT, say */
-    CHECK_EQ(aprs_tx_beacon(), TXG_LOCKED);
+    CHECK_EQ(aprs_tx_beacon(), GEN_TX_BUSY);
     radio_tx.on = 0;
     CHECK_EQ(asks, 0);
     CHECK_EQ(radio_tx_digital, 0);
@@ -251,7 +251,7 @@ static void one_press(void)
     CHECK_EQ(asked_src, TXG_SRC_BEACON);
     CHECK_EQ(radio_tx_digital, 1);
     CHECK(aprs_tx_status(t, sizeof t) && has(t, "K1ABC-7, sending"));
-    CHECK_EQ(aprs_tx_beacon(), TXG_LOCKED);     /* not twice */
+    CHECK_EQ(aprs_tx_beacon(), GEN_TX_BUSY);     /* not twice */
     CHECK_EQ(asks, 1);
     radio_takes(1);
     gen_tx_poll();

@@ -230,34 +230,34 @@ static void refusals(void)
     CHECK_EQ(gen_tx_start(&fm, HZ_14, RADIO_USB), TXG_LOCKED);     /* locked */
     CHECK_EQ(gen_tx_start(0, HZ_14, RADIO_USB), TXG_LOCKED);
     CHECK_EQ(gen_tx_unlock(GEN_TX_WSPR, 1, 1), 0);
-    CHECK_EQ(gen_tx_start(&fm, HZ_14, RADIO_USB), TXG_LOCKED);     /* not armed: no press */
+    CHECK_EQ(gen_tx_start(&fm, HZ_14, RADIO_USB), GEN_TX_NOT_ARMED);     /* not armed: no press */
     tx_guard_operator();
     CHECK_EQ(gen_tx_arm(GEN_TX_WSPR), TXG_OK);
     /* not ready: starting, loading, held, stock's DSP */
     radio.rx = 0;
-    CHECK_EQ(gen_tx_start(&fm, HZ_14, RADIO_USB), TXG_LOCKED);
+    CHECK_EQ(gen_tx_start(&fm, HZ_14, RADIO_USB), GEN_TX_NOT_READY);
     radio.rx = 1;
     dsp_from_sd = 0;
-    CHECK_EQ(gen_tx_start(&fm, HZ_14, RADIO_USB), TXG_LOCKED);
+    CHECK_EQ(gen_tx_start(&fm, HZ_14, RADIO_USB), GEN_TX_NOT_READY);
     dsp_from_sd = 1;
     radio_hold = 1;
-    CHECK_EQ(gen_tx_start(&fm, HZ_14, RADIO_USB), TXG_LOCKED);
+    CHECK_EQ(gen_tx_start(&fm, HZ_14, RADIO_USB), GEN_TX_NOT_READY);
     radio_hold = 0;
     radio_held = 1;
-    CHECK_EQ(gen_tx_start(&fm, HZ_14, RADIO_USB), TXG_LOCKED);
+    CHECK_EQ(gen_tx_start(&fm, HZ_14, RADIO_USB), GEN_TX_NOT_READY);
     radio_held = 0;
     radio_want_dsp_flash = 1;
-    CHECK_EQ(gen_tx_start(&fm, HZ_14, RADIO_USB), TXG_LOCKED);
+    CHECK_EQ(gen_tx_start(&fm, HZ_14, RADIO_USB), GEN_TX_NOT_READY);
     radio_want_dsp_flash = 0;
     /* busy: anything on or asked */
     radio_tx.on = 1;
-    CHECK_EQ(gen_tx_start(&fm, HZ_14, RADIO_USB), TXG_LOCKED);
+    CHECK_EQ(gen_tx_start(&fm, HZ_14, RADIO_USB), GEN_TX_BUSY);
     radio_tx.on = 0;
     radio_tx_digital = 1;               /* FT8's or RTTY's own */
-    CHECK_EQ(gen_tx_start(&fm, HZ_14, RADIO_USB), TXG_LOCKED);
+    CHECK_EQ(gen_tx_start(&fm, HZ_14, RADIO_USB), GEN_TX_BUSY);
     radio_tx_digital = 0;
     radio_want_tx = 5;                  /* the console's "tx on 5", not taken yet */
-    CHECK_EQ(gen_tx_start(&fm, HZ_14, RADIO_USB), TXG_LOCKED);
+    CHECK_EQ(gen_tx_start(&fm, HZ_14, RADIO_USB), GEN_TX_BUSY);
     radio_want_tx = -1;
     /* the radio's mode, then the band plan */
     CHECK_EQ(gen_tx_start(&fm, HZ_14, RADIO_LSB), TXG_NO_MODE);
@@ -274,7 +274,7 @@ static void refusals(void)
     CHECK_EQ(gen_tx_unlock(GEN_TX_PSK, 1, 1), 0);
     tx_guard_operator();
     CHECK_EQ(gen_tx_arm(GEN_TX_PSK), TXG_OK);
-    CHECK_EQ(gen_tx_start(&am, 14070000u, RADIO_USB), TXG_LOCKED);
+    CHECK_EQ(gen_tx_start(&am, 14070000u, RADIO_USB), GEN_TX_NO_SOUND);
     CHECK_EQ(src_calls, 1);
     CHECK_EQ(audio_src, RADIO_TX_AUDIO_AUTO);
     CHECK_EQ(a_starts, 0);
@@ -298,7 +298,7 @@ static void freq_run(void)
     CHECK_EQ(radio_tx_digital, 1);
     CHECK_EQ(src_calls, 0);             /* FREQ leaves the audio source alone */
     CHECK_EQ(gen_tx_state(), GEN_TX_ASKED);
-    CHECK_EQ(gen_tx_start(&fm, HZ_14, RADIO_USB), TXG_LOCKED);     /* not twice */
+    CHECK_EQ(gen_tx_start(&fm, HZ_14, RADIO_USB), GEN_TX_BUSY);     /* not twice */
     CHECK_EQ(asks, 1);
     d = gen_tx_voc_mode();
     CHECK(d != 0);
@@ -562,8 +562,23 @@ static void interpolator(void)
     }
 }
 
+/* every refusal has its own reason and its own words: a radio merely not
+ * ready is not "locked until bench-checked" */
+static void why_texts(void)
+{
+    for (int a = TXG_OK + 1; a < GEN_TX_WHY_END; a++) {
+        CHECK(gen_tx_why_text(a) != 0 && strlen(gen_tx_why_text(a)) > 3);
+        for (int b = a + 1; b < GEN_TX_WHY_END; b++)
+            CHECK(strcmp(gen_tx_why_text(a), gen_tx_why_text(b)) != 0);
+    }
+    CHECK(host_same(gen_tx_why_text(TXG_LOCKED), tx_guard_why_text(TXG_LOCKED)));
+    CHECK(host_same(gen_tx_why_text(-1), "?"));
+    CHECK(host_same(gen_tx_why_text(GEN_TX_WHY_END), "?"));
+}
+
 int main(void)
 {
+    why_texts();
     locks();
     arming();
     refusals();

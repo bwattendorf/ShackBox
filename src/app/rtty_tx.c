@@ -69,8 +69,10 @@ int rtty_tx_send(const char *text, int baud, int mark, int shift, int reverse, u
     /* the library's own limits (sbx_rtty_tx_config), checked here: the
        voc task loads it */
     if (n == 0 || n >= RTTY_TX_TEXT || baud < 0 || baud > 3 || mark < 0 || mark > 3900 || shift < 20 ||
-        shift > 1000 || t.sending || gen_tx_now() || radio_tx.on)
-        return TXG_LOCKED;              /* arming now would stop another mode's transmission */
+        shift > 1000)
+        return TXG_LOCKED;
+    if (t.sending || gen_tx_now() || radio_tx.on)
+        return GEN_TX_BUSY;             /* arming now would stop another mode's transmission */
     why = gen_tx_arm(GEN_TX_RTTY);
     if (why != TXG_OK)
         return why;

@@ -1861,6 +1861,12 @@ enum str_id {
     STR_FD_NOT_VALID,
     STR_FD_EXCH_BAD,
     STR_FD_MODE_NOT_LOGGED,
+    STR_GEN_TX_WHY_NOT_ARMED,
+    STR_GEN_TX_WHY_NOT_READY,
+    STR_GEN_TX_WHY_BUSY,
+    STR_GEN_TX_WHY_NO_SOUND,
+    STR_GEN_TX_WHY_LOCKED,
+    STR_GEN_TX_WHY_TX_OFF,
     STR_N
 };
 
@@ -3721,6 +3727,12 @@ enum str_id {
 #define STR_FD_NOT_VALID_EN "Not logged: the call sign, band or mode is not one"
 #define STR_FD_EXCH_BAD_EN "Class and section, as 2A CT"
 #define STR_FD_MODE_NOT_LOGGED_EN "Not logged in this mode (CW, phone or RTTY)"
+#define STR_GEN_TX_WHY_NOT_ARMED_EN "TX: not armed (press the mode's TX key)"
+#define STR_GEN_TX_WHY_NOT_READY_EN "TX: the radio is not ready (starting, or the DSP program loading)"
+#define STR_GEN_TX_WHY_BUSY_EN "TX: another transmission is on"
+#define STR_GEN_TX_WHY_NO_SOUND_EN "TX: no transmit audio from the ARM in this build"
+#define STR_GEN_TX_WHY_LOCKED_EN "TX: locked (bench check first)"
+#define STR_GEN_TX_WHY_TX_OFF_EN "TX: transmit is off (SET > Function > Transmit)"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -5581,6 +5593,12 @@ static const char *const lang_key_names[STR_N] = {
     "FD_NOT_VALID",
     "FD_EXCH_BAD",
     "FD_MODE_NOT_LOGGED",
+    "GEN_TX_WHY_NOT_ARMED",
+    "GEN_TX_WHY_NOT_READY",
+    "GEN_TX_WHY_BUSY",
+    "GEN_TX_WHY_NO_SOUND",
+    "GEN_TX_WHY_LOCKED",
+    "GEN_TX_WHY_TX_OFF",
 };
 #endif
 

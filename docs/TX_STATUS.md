@@ -77,11 +77,15 @@ One way for any program-made signal to reach the transmitter:
    one press = one WSPR transmission, or one FT8 contact (whose further
    slots tx_guard's FT8 watchdog holds).
 2. **The start** (`gen_tx_start(m, hz, mode)`): refused, nothing asked,
-   in this order: Transmit OFF; the mode locked; not armed; the radio not
-   ready (booting, the DSP being loaded or held, stock's DSP program from
-   flash); the radio mode not one the signal may use; outside the band
-   plan (tx_guard_freq); anything else transmitting or asked; AUDIO with
-   the ARM's sound compiled off (`radio_tx_audio_source` refuses). Then
+   in this order, each with its own reason (gen_tx.h; the pages' words
+   in app/gen_tx_text.h, English and Japanese): Transmit OFF
+   (`TXG_TX_OFF`); the mode locked (`TXG_LOCKED`, its bench switch
+   only); not armed (`GEN_TX_NOT_ARMED`); the radio not ready, booting,
+   the DSP being loaded or held, stock's DSP program from flash
+   (`GEN_TX_NOT_READY`); anything else transmitting or asked
+   (`GEN_TX_BUSY`); the radio mode not one the signal may use; outside
+   the band plan (tx_guard_freq); AUDIO with the ARM's sound compiled
+   off (`GEN_TX_NO_SOUND`). Then
    it asks `radio_tx_ask(m->ask_s, m->src)` once, so radio.c's checks
    (tx_guard_may_key: the switch, the region hold, latches, the band
    plan again, the source's limits and the watchdog) decide.
@@ -134,8 +138,9 @@ General, for the gen_tx path (once, before any mode):
       the page ends it; `gen_tx` on the console shows each mode's lock,
       arming and state.
 - [ ] While the radio starts (power on, the DSP program loading) the
-      start is refused (WSPR: "WSPR TX: not now ..."; FT8: "transmit
-      refused ..."); nothing keys.
+      start is refused with its own reason, not "locked" (WSPR: "WSPR
+      TX: the radio is not ready ..."; FT8: "transmit refused: the radio
+      is not ready ..."); nothing keys.
 
 WSPR (`GEN_TX_BENCH_WSPR`), 20 m (14.0956 MHz USB) and 2 m (144.489 USB):
 
@@ -188,9 +193,9 @@ RTTY (`GEN_TX_BENCH_RTTY`): docs/HF_TX_RTTY.md's bench checklist
 - [ ] Still locked (no `unlock`): the line's OK says "RTTY TX: locked
       (bench check first)"; nothing keys.
 - [ ] Stock's DSP program running (the RTTY page open after a boot from
-      flash, before the SD card's DSP is loaded): OK refused ("locked
-      until bench-checked", gen_tx's answer for a radio not ready);
-      nothing keys, and nothing keys later either.
+      flash, before the SD card's DSP is loaded): OK refused ("TX: the
+      radio is not ready ...", gen_tx's GEN_TX_NOT_READY); nothing keys,
+      and nothing keys later either.
 - [ ] Two lines: each needs its own OK; the second is not sent by itself.
 
 FSK Hell (`GEN_TX_BENCH_FSKHELL`), 20 m (14.063 MHz USB):

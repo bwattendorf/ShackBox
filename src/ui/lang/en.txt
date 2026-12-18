@@ -2001,3 +2001,11 @@ FD_NONE_TO_STRIKE=None of this station's contacts to strike out
 FD_NOT_VALID=Not logged: the call sign, band or mode is not one
 FD_EXCH_BAD=Class and section, as 2A CT
 FD_MODE_NOT_LOGGED=Not logged in this mode (CW, phone or RTTY)
+
+# src/app/gen_tx_text.h: why a mode on the shared transmit path did not send
+GEN_TX_WHY_NOT_ARMED=TX: not armed (press the mode's TX key)
+GEN_TX_WHY_NOT_READY=TX: the radio is not ready (starting, or the DSP program loading)
+GEN_TX_WHY_BUSY=TX: another transmission is on
+GEN_TX_WHY_NO_SOUND=TX: no transmit audio from the ARM in this build
+GEN_TX_WHY_LOCKED=TX: locked (bench check first)
+GEN_TX_WHY_TX_OFF=TX: transmit is off (SET > Function > Transmit)

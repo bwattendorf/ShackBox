@@ -124,6 +124,20 @@ int gen_tx_armed(int kind)
 
 /* ------------------------------------------------------------ one transmission */
 
+const char *gen_tx_why_text(int why)
+{
+    static const char *const own[GEN_TX_WHY_END - TXG_WHY_N] = {
+        [GEN_TX_NOT_ARMED - TXG_WHY_N] = "not armed: press the mode's TX key",
+        [GEN_TX_NOT_READY - TXG_WHY_N] = "the radio is not ready (starting, or the DSP program loading)",
+        [GEN_TX_BUSY - TXG_WHY_N] = "another transmission is on",
+        [GEN_TX_NO_SOUND - TXG_WHY_N] = "no transmit audio from the ARM in this build",
+    };
+
+    if (why >= TXG_WHY_N && why < GEN_TX_WHY_END)
+        return own[why - TXG_WHY_N];
+    return tx_guard_why_text(why);
+}
+
 /* the radio started, our SHARC program running, nothing loading */
 static int ready(void)
 {
@@ -160,10 +174,14 @@ int gen_tx_start(const struct gen_tx_mode *m, uint32_t hz, int mode)
 
     if (!tx_guard_enabled())
         return TXG_TX_OFF;              /* the master switch first */
-    if (!m || gen_tx_locked(m->kind) || !armed[m->kind])
+    if (!m || gen_tx_locked(m->kind))
         return TXG_LOCKED;
-    if (!ready() || busy())
-        return TXG_LOCKED;
+    if (!armed[m->kind])
+        return GEN_TX_NOT_ARMED;
+    if (!ready())
+        return GEN_TX_NOT_READY;
+    if (busy())
+        return GEN_TX_BUSY;
     if (mode < 0 || mode > 15 || !(m->modes & (1u << mode)))
         return TXG_NO_MODE;
     why = tx_guard_freq(hz, mode, m->carrier == GEN_TX_FREQ);
@@ -172,7 +190,7 @@ int gen_tx_start(const struct gen_tx_mode *m, uint32_t hz, int mode)
     if (m->carrier == GEN_TX_FREQ ? !m->freq : !m->audio)
         return TXG_LOCKED;
     if (m->carrier == GEN_TX_AUDIO && radio_tx_audio_source(RADIO_TX_AUDIO_ARM))
-        return TXG_LOCKED;              /* the ARM's sound compiled off (TX_AUDIO_ARM_ENABLED 0) */
+        return GEN_TX_NO_SOUND;         /* the ARM's sound compiled off (TX_AUDIO_ARM_ENABLED 0) */
     memset(&g, 0, sizeof g);
     g.state = GEN_TX_ASKED;
     g.at = xTaskGetTickCount();

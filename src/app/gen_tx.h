@@ -39,6 +39,7 @@
 #define GEN_TX_H
 
 #include <stdint.h>
+#include "tx_guard.h"
 
 /* The modes on this path; each has its own lock and arming */
 enum gen_tx_kind {
@@ -129,16 +130,32 @@ int gen_tx_arm(int kind);
 void gen_tx_disarm(int kind);
 int gen_tx_armed(int kind);
 
+/* gen_tx's own refusals, numbered on from tx_guard's (TXG_WHY_N) */
+enum gen_tx_why {
+    GEN_TX_NOT_ARMED = TXG_WHY_N,       /* no press on the mode's key for this */
+    GEN_TX_NOT_READY,                   /* the radio starting, the DSP loading or held, stock's DSP program */
+    GEN_TX_BUSY,                        /* another transmission on or asked for */
+    GEN_TX_NO_SOUND,                    /* AUDIO: the ARM's transmit sound compiled off */
+    GEN_TX_WHY_END
+};
+/* @why in English (the log, the console, English-only notes): tx_guard's
+ * (tx_guard_why_text), or gen_tx's own; "?" for anything else. The pages
+ * show the screen's words: app/gen_tx_text.h gen_tx_why_tr */
+const char *gen_tx_why_text(int why);
+
 /* -- one transmission: the gui task. TXG_OK: asked for (radio.c may
  * still refuse; gen_tx_result then says GEN_TX_REFUSED); else why not,
- * nothing asked and nothing changed:
- *   TXG_TX_OFF       Transmit OFF (first)
- *   TXG_LOCKED       the mode locked, or not armed, or the radio not
- *                    ready (starting, the DSP loading or held, stock's
- *                    DSP program), or another transmission on or asked
- *                    for, or AUDIO with the ARM's sound compiled off
+ * nothing asked and nothing changed, in this order:
+ *   TXG_TX_OFF       Transmit OFF
+ *   TXG_LOCKED       the mode locked (its bench switch)
+ *   GEN_TX_NOT_ARMED not armed (no press on its key)
+ *   GEN_TX_NOT_READY the radio not ready (starting, the DSP loading or
+ *                    held, stock's DSP program)
+ *   GEN_TX_BUSY      another transmission on or asked for
  *   TXG_NO_MODE      @mode is not one of m->modes
- *   TXG_OUT_OF_BAND  tx_guard_freq refuses @hz in @mode */
+ *   TXG_OUT_OF_BAND  tx_guard_freq refuses @hz in @mode
+ *   TXG_LOCKED       the mode has no signal for its carrier
+ *   GEN_TX_NO_SOUND  AUDIO with the ARM's sound compiled off */
 int gen_tx_start(const struct gen_tx_mode *m, uint32_t hz, int mode);
 /* main.c's radio loop, every 10 ms (AUDIO needs one at least every 20 ms) */
 void gen_tx_poll(void);

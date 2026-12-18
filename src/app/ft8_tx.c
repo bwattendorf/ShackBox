@@ -369,7 +369,7 @@ void ft8_tx_poll(void)
     if (why != TXG_OK) {
         char n[48];
 
-        lv_snprintf(n, sizeof n, "transmit refused: %s", why == TXG_NO_MODE ? "USB only" : tx_guard_why_text(why));
+        lv_snprintf(n, sizeof n, "transmit refused: %s", why == TXG_NO_MODE ? "USB only" : gen_tx_why_text(why));
         give_up(n);
         return;
     }

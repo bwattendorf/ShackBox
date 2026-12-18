@@ -214,7 +214,7 @@ static void refusals(void)
     /* as the firmware is built: the ARM's sound compiled off */
     reset();
     unlock_psk();
-    CHECK_EQ(psk_tx_send("CQ CQ", SBX_PSK31, 1000, HZ_20, RADIO_USB), TXG_LOCKED);
+    CHECK_EQ(psk_tx_send("CQ CQ", SBX_PSK31, 1000, HZ_20, RADIO_USB), GEN_TX_NO_SOUND);
     nothing_left();
     CHECK_EQ(audio_src, RADIO_TX_AUDIO_AUTO);
 }
@@ -235,7 +235,7 @@ static long run_line(const char *text, int m, int hz, int radio_mode, long *on_m
     CHECK(psk_tx_on_air());
     CHECK_EQ(audio_src, RADIO_TX_AUDIO_ARM);
     /* a second OK while it sends: refused, the first goes on */
-    CHECK_EQ(psk_tx_send("NO", m, hz, HZ_20, radio_mode), TXG_LOCKED);
+    CHECK_EQ(psk_tx_send("NO", m, hz, HZ_20, radio_mode), GEN_TX_BUSY);
     CHECK_EQ(asks, 1);
     radio_takes(1);
     for (i = 0; i < 4000 && gen_tx_state() != GEN_TX_ENDING; i++) {

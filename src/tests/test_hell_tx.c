@@ -178,13 +178,13 @@ static void refusals(void)
         CHECK_EQ(hell_tx_send(longer, HELL_FSK, 980, HZ_14, RADIO_USB), TXG_LOCKED);
     }
     radio_tx.on = 1;
-    CHECK_EQ(hell_tx_send("CQ", HELL_FSK, 980, HZ_14, RADIO_USB), TXG_LOCKED);
+    CHECK_EQ(hell_tx_send("CQ", HELL_FSK, 980, HZ_14, RADIO_USB), GEN_TX_BUSY);
     radio_tx.on = 0;
     dsp_from_sd = 0;                    /* stock's DSP program: no digital modulator */
-    CHECK_EQ(hell_tx_send("CQ", HELL_FSK, 980, HZ_14, RADIO_USB), TXG_LOCKED);
+    CHECK_EQ(hell_tx_send("CQ", HELL_FSK, 980, HZ_14, RADIO_USB), GEN_TX_NOT_READY);
     dsp_from_sd = 1;
     radio_want_dsp_flash = 1;
-    CHECK_EQ(hell_tx_send("CQ", HELL_FSK, 980, HZ_14, RADIO_USB), TXG_LOCKED);
+    CHECK_EQ(hell_tx_send("CQ", HELL_FSK, 980, HZ_14, RADIO_USB), GEN_TX_NOT_READY);
     radio_want_dsp_flash = 0;
     CHECK_EQ(asks, 0);
     CHECK_EQ(radio_tx_digital, 0);
@@ -196,7 +196,7 @@ static void refusals(void)
     CHECK_EQ(asked_src, TXG_SRC_HELL);
     CHECK_EQ(asked_s, HELL_TX_ASK_S);
     CHECK_EQ(radio_tx_digital, 1);
-    CHECK_EQ(hell_tx_send("CQ", HELL_FSK, 980, HZ_14, RADIO_USB), TXG_LOCKED);
+    CHECK_EQ(hell_tx_send("CQ", HELL_FSK, 980, HZ_14, RADIO_USB), GEN_TX_BUSY);
     CHECK_EQ(asks, 1);
     sbx_fmhell_tx_stop();
 }

@@ -61,9 +61,11 @@ int psk_tx_send(const char *text, int mode, int audio_hz, uint32_t hz, int radio
     if (!tx_guard_enabled())
         return TXG_TX_OFF;              /* the master switch first */
     psk_tx_poll();                      /* the last line over (the page may have been closed) */
-    if (n == 0 || n >= PSK_TX_TEXT || sending || (mode != SBX_PSK31 && mode != SBX_PSK63) ||
-        audio_hz < 200 || audio_hz > 3000)
+    if (n == 0 || n >= PSK_TX_TEXT || (mode != SBX_PSK31 && mode != SBX_PSK63) || audio_hz < 200 ||
+        audio_hz > 3000)
         return TXG_LOCKED;
+    if (sending)
+        return GEN_TX_BUSY;
     why = gen_tx_arm(GEN_TX_PSK);
     if (why != TXG_OK)
         return why;
