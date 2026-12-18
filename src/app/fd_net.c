@@ -1,16 +1,19 @@
 /* MENU > DIGITAL > FIELD DAY's shared log: see fd_net.h */
 #define LOG_TAG "fdnet"
+#include "FreeRTOS.h"
 #include "lib.h"
 #include "log.h"
+#include "page_mem.h"
 #include "radio.h"
 #include "shackbox_fdnet.h"
 #include "fd_net.h"
 
 static struct {
-    int node;                           /* 0 not started */
+    int node;                           /* 0 never set */
     struct fd_net_io io;
-    uint32_t status_at, settle_from;
-    uint32_t own_seen;                  /* this node's entries held, as last counted */
+    void *work;                         /* the log, lent from the heap while on; 0 off */
+    uint32_t status_at;
+    uint32_t saved;                     /* the last own number given to io.save_last */
 } n;
 
 int fd_net_mode(int m)
@@ -96,28 +99,40 @@ static void send_cb(void *arg, const uint8_t *msg, int len)
         n.io.send(msg, len);
 }
 
-/* this node's own entries held (the library numbers them 1, 2, ...) */
-static uint32_t own_held(void)
+/* this node's highest own number to the card, when it moved */
+static void keep_last(void)
 {
-    struct sbx_fdnet_entry e;
-    uint32_t most = 0;
+    uint32_t last = sbx_fdnet_last_own_in(n.work);
 
-    for (int i = 0; sbx_fdnet_entry(i, &e); i++)
-        if (e.node == n.node && e.seq > most)
-            most = e.seq;
-    return most;
+    if (last != n.saved && n.io.save_last) {
+        n.io.save_last(n.node, last);
+        n.saved = last;
+    }
 }
 
 int fd_net_start(int node, const struct fd_net_io *io, uint32_t now)
 {
-    if (node < 1 || node > 255 || sbx_fdnet_init(node))
+    uint32_t size = sbx_fdnet_work_size(), last;
+
+    if (node < 1 || node > 255)
         return -2;
+    if (n.work) {                       /* on already: the log for the new node from empty */
+        sbx_fdnet_work_done(n.work);
+    } else if (!(n.work = page_mem_take(size, "field day log"))) {
+        return -6;
+    }
+    if (sbx_fdnet_work_init(n.work, size) || sbx_fdnet_init_in(n.work, node)) {
+        fd_net_stop();
+        return -2;
+    }
     n.node = node;
     n.io = *io;
+    last = n.io.load_last ? n.io.load_last(node) : 0;
+    if (last)
+        sbx_fdnet_resume_in(n.work, last);
+    n.saved = last;
     n.status_at = now;                  /* a STATUS at once: the others answer */
-    n.settle_from = now;
-    n.own_seen = 0;
-    LOGI("node %d started", node);
+    LOGI("node %d on, numbered on from %lu", node, (unsigned long)last);
     return 0;
 }
 
@@ -126,19 +141,31 @@ int fd_net_node(void)
     return n.node;
 }
 
+int fd_net_on(void)
+{
+    return n.work != 0;
+}
+
 void fd_net_stop(void)
 {
     n.io.send = 0;
     n.io.recv = 0;
+    if (n.work) {
+        sbx_fdnet_work_done(n.work);
+        vPortFree(n.work);
+        n.work = 0;
+        LOGI("off, the log's memory given back");
+    }
 }
 
 int fd_net_resume(const struct fd_net_io *io, uint32_t now)
 {
-    if (n.node) {
-        n.io = *io;
-        n.status_at = now;
-    }
-    return n.node;
+    int r;
+
+    if (!n.node)
+        return 0;
+    r = fd_net_start(n.node, io, now);
+    return r ? r : n.node;
 }
 
 void fd_net_poll(uint32_t now)
@@ -146,84 +173,80 @@ void fd_net_poll(uint32_t now)
     uint8_t msg[SBX_FDNET_MSG_MAX + 8];
     int len, heard = 0;
 
-    if (!n.node || !n.io.recv)
+    if (!n.work || !n.io.recv)
         return;
     for (int i = 0; i < 16 && (len = n.io.recv(msg, sizeof msg)) > 0; i++) {
-        sbx_fdnet_receive(msg, len, send_cb, 0);
+        sbx_fdnet_receive_in(n.work, msg, len, send_cb, 0);
         heard = 1;
     }
-    if (heard) {
-        uint32_t own = own_held();
-
-        if (own > n.own_seen) {         /* ours, back from the others: wait */
-            n.own_seen = own;
-            n.settle_from = now;
-        }
-    }
+    if (heard)
+        keep_last();                    /* ours, back from the others */
     if ((int32_t)(now - n.status_at) >= 0) {
-        len = sbx_fdnet_status(msg, sizeof msg);
+        len = sbx_fdnet_status_in(n.work, msg, sizeof msg);
         if (len > 0)
             send_cb(0, msg, len);
         n.status_at = now + FD_NET_STATUS_MS;
     }
 }
 
-int fd_net_settling(uint32_t now)
+int fd_net_is_dupe(uint32_t khz, int mode, const char *call)
 {
-    return n.node && now - n.settle_from < FD_NET_SETTLE_MS;
+    return n.work ? sbx_fdnet_is_dupe_in(n.work, khz, mode, call) : -3;
 }
 
-int fd_net_log(uint32_t now, uint32_t utc, uint32_t khz, int mode, const char *call, const char *cls,
-               const char *sec)
+void fd_net_tally(struct sbx_fdnet_tally *t)
+{
+    memset(t, 0, sizeof *t);
+    if (n.work)
+        sbx_fdnet_tally_in(n.work, t);
+}
+
+int fd_net_log(uint32_t utc, uint32_t khz, int mode, const char *call, const char *cls, const char *sec)
 {
     uint8_t msg[SBX_FDNET_MSG_MAX];
     int dupe, len;
 
-    if (!n.node)
+    if (!n.work)
         return -3;
-    if (fd_net_settling(now))
-        return -5;
     if (mode < SBX_FDNET_CW || mode > SBX_FDNET_DIGITAL)
         return -2;
-    dupe = sbx_fdnet_is_dupe(khz, mode, call);
+    dupe = sbx_fdnet_is_dupe_in(n.work, khz, mode, call);
     if (dupe < 0)
         return -2;
-    len = sbx_fdnet_log(utc, khz, mode, call, cls, sec, msg, sizeof msg);
+    len = sbx_fdnet_log_in(n.work, utc, khz, mode, call, cls, sec, msg, sizeof msg);
     if (len == -1)
         return -1;
     if (len <= 0)
         return -2;
     send_cb(0, msg, len);
-    n.own_seen = own_held();
+    keep_last();
     LOGI("logged %s %s %s %lu kHz %s%s", call, cls, sec, (unsigned long)khz, fd_net_mode_name(mode),
          dupe ? " (dupe)" : "");
     return dupe ? 1 : 0;
 }
 
-int fd_net_strike_last(uint32_t now)
+int fd_net_strike_last(void)
 {
     struct sbx_fdnet_entry e, last;
     uint8_t msg[SBX_FDNET_MSG_MAX];
     int len, found = 0;
 
-    if (!n.node)
+    if (!n.work)
         return -3;
-    if (fd_net_settling(now))
-        return -5;
-    for (int i = 0; sbx_fdnet_entry(i, &e); i++)
+    for (int i = 0; sbx_fdnet_entry_in(n.work, i, &e); i++)
         if (e.node == n.node && e.kind == 0 && e.state >= 0 && (!found || e.seq > last.seq)) {
             last = e;
             found = 1;
         }
     if (!found)
         return -4;
-    len = sbx_fdnet_void(n.node, last.seq, msg, sizeof msg);
+    len = sbx_fdnet_void_in(n.work, n.node, last.seq, msg, sizeof msg);
     if (len == -1)
         return -1;
     if (len <= 0)
         return -2;
     send_cb(0, msg, len);
-    n.own_seen = own_held();
+    keep_last();
     LOGI("struck out %d-%lu %s", n.node, (unsigned long)last.seq, last.call);
     return 0;
 }
@@ -234,11 +257,11 @@ int fd_net_row(int k, char *t, int size, int *state)
     struct sbx_fdnet_entry e;
     int i;
 
-    if (!n.node || k < 0)
+    if (!n.work || k < 0)
         return 0;
-    sbx_fdnet_tally(&s);
+    sbx_fdnet_tally_in(n.work, &s);
     i = (int)s.entries - 1 - k;
-    if (i < 0 || !sbx_fdnet_entry(i, &e))
+    if (i < 0 || !sbx_fdnet_entry_in(n.work, i, &e))
         return 0;
     if (e.kind == 1) {
         *state = 2;

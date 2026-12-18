@@ -13,7 +13,8 @@ log, and never keys the radio, tunes it or changes a transmit setting.
    console does not need to be on).
 2. Open MENU > DIGITAL > FIELD DAY and touch **NODE**. Give each radio its
    own number, 1 to 255 (up to 16 radios in one network). The others then
-   send this radio the log they hold.
+   send this radio the log they hold. The node is kept in the settings:
+   next time the page opens with it already set.
 3. **LOG**: type their call sign, then their class and section as
    `2A CT`. It is logged with the radio's frequency (band) and mode, and
    GPS time when the GPS has a fix. A dupe is said, and logged but scores
@@ -42,16 +43,17 @@ network's broadcast address).
 The network runs only while the page is open. Closed, nothing is sent or
 heard; opened again, the others send what was missed.
 
-**Waiting for the others.** After NODE is set, and whenever one of this
-radio's own entries comes back from the others, LOG and STRIKE wait 12
-seconds ("waiting for the others"). That stops a radio that restarted from
-numbering a new contact with a number the others already hold.
+**Numbering after a restart.** This radio's highest own entry number is
+written to the card (SETTINGS.BIN, with the node) after each contact,
+strike-out, and own entry heard back from the others. When the page opens
+the library is told it, so the next contact is numbered after the ones the
+others already hold, at once: LOG and STRIKE never wait for the others.
 
 ## Limits, said plainly
 
-- **The log is in RAM only.** Nothing is written to the card yet. A radio
-  that restarts gets the log back from the others, but if every radio is
-  turned off, the log is gone. Keep a paper log or export from a PC logger
+- **The log itself is in RAM only.** Only the node and this radio's last
+  entry number go to the card. A radio that restarts gets the log back from
+  the others, but if every radio is turned off, the log is gone. Keep a paper log or export from a PC logger
   as a backup until a card copy is added.
 - **Setting NODE again starts this radio's log over** (the others send it
   back). Do not give two radios the same node number: their entries would
@@ -60,9 +62,11 @@ numbering a new contact with a number the others already hold.
   letters (or DX) are taken.
 - **Power multiplier and bonuses** are not counted here (the score is
   points before them).
-- **RAM**: shackbox-modes' fdnet keeps up to 1024 entries in about 42 KB of
-  static memory, all the time, page open or not. That does not fit the
-  current integration branch; see the branch report.
+- **RAM**: the log (up to 1024 entries, about 42 KB) is lent from the heap
+  only while the page is open (the network on), and given back when it
+  closes; the library's own static log is not linked. If the heap has no
+  room the page says so and the network stays off. Closed and opened
+  again, the log starts empty and the others send it back.
 - **Not tested on radios yet.** The firmware's side is host tested
   (`src/tests/test_fd_net.c`) and the library on the PC with simulated
   lossy networks of up to four nodes. Whether the Wi-Fi module passes
@@ -76,6 +80,7 @@ numbering a new contact with a number the others already hold.
    shows DUPE on both.
 3. Close the page on one, log on the other, open it again: the missed
    contacts arrive.
-4. Restart one radio, set the same node: its earlier contacts come back,
-   LOG waits until they have, and the next contact is numbered after them.
+4. Restart one radio and open the page (the node is kept): log a contact
+   at once; it is numbered after its earlier ones on the others too, and
+   its earlier contacts come back.
 5. A third radio with no GPS: contacts log with time 0 and still sync.

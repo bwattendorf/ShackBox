@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 1848 strings, 31677 bytes (the same text kept once) */
+/* 1846 strings, 31603 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -1526,7 +1526,6 @@ const char lang_en_pool[] =
     "QSOs %u  CW %u  PH %u  DG %u  dupes %u  struck %u  points %u" "\0"
     "No contacts yet" "\0"
     "ready" "\0"
-    "waiting for the others" "\0"
     "no network" "\0"
     "Set this station's NODE first: a number each station has to itself" "\0"
     "Node set: the others send the log" "\0"
@@ -1538,7 +1537,6 @@ const char lang_en_pool[] =
     "Not worked on this band and mode" "\0"
     "The log is full" "\0"
     "None of this station's contacts to strike out" "\0"
-    "Waiting for the others' copy of this station's log" "\0"
     "Not logged: the call sign, band or mode is not one" "\0"
     "Class and section, as 2A CT" "\0"
     "Not logged in this mode (CW, phone or RTTY)" "\0";
@@ -1696,9 +1694,8 @@ const uint16_t lang_en_at[STR_N] = {
     30132, 30172, 30215, 30262, 30285, 30304, 30344, 30359, 30388, 30388, 30391, 30426,
     30480, 30507, 30539, 30547, 4166, 21203, 30555, 30033, 30569, 30639, 13157, 30662,
     5501, 30667, 30708, 30754, 30770, 30820, 30855, 30889, 30889, 30895, 30935, 30940,
-    17263, 30946, 30953, 30981, 30997, 31019, 31047, 31108, 31124, 31130, 31153, 31164,
-    31231, 31265, 31284, 31344, 31351, 31381, 31408, 31441, 31457, 31503, 31554, 31605,
-    31633,
+    17263, 30946, 30953, 30981, 30997, 31019, 31047, 31108, 31124, 31130, 31141, 31208,
+    31242, 31261, 31321, 31328, 31358, 31385, 31418, 31434, 31480, 31531, 31559,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -1932,6 +1929,6 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0xc64b375a, 0xee760556, 0x1fe1d334, 0x7d194455, 0x1f85ca2e, 0x8435214c, 0xffc626c3, 0x8955b04e,
     0x88ad421d, 0x927b66b6, 0x41c87d11, 0x511a0aff, 0x084b17dc, 0xd0b12474, 0xcec42290, 0x36a0f9da,
     0x70fc09c2, 0x6a06dcfd, 0xbd2d4c59, 0x6a20880b, 0x2d04bb74, 0xd53eaac2, 0x51d379c3, 0xa938963f,
-    0x89df5dc7, 0x638ce38e, 0xbbf609fd, 0x66909597, 0x22d6da9e, 0xc15ae7b8, 0x5751b326, 0x1db27c17,
-    0xa7ba5f24, 0xb090ec66, 0x135bfe4d, 0xfd7eecb5, 0x6c27f0e0, 0xfa6a0024, 0x88175e4e, 0x35ce2698,
+    0x638ce38e, 0xbbf609fd, 0x66909597, 0x22d6da9e, 0xc15ae7b8, 0x5751b326, 0x1db27c17, 0xa7ba5f24,
+    0xb090ec66, 0x135bfe4d, 0xfd7eecb5, 0xfa6a0024, 0x88175e4e, 0x35ce2698,
 };

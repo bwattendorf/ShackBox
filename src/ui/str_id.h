@@ -1838,7 +1838,6 @@ enum str_id {
     STR_FD_TALLY,
     STR_FD_NONE_YET,
     STR_FD_READY,
-    STR_FD_WAITING,
     STR_FD_NO_NETWORK,
     STR_FD_SET_NODE,
     STR_FD_NODE_SET,
@@ -1850,7 +1849,6 @@ enum str_id {
     STR_FD_NEW,
     STR_FD_FULL,
     STR_FD_NONE_TO_STRIKE,
-    STR_FD_SETTLING,
     STR_FD_NOT_VALID,
     STR_FD_EXCH_BAD,
     STR_FD_MODE_NOT_LOGGED,
@@ -3691,7 +3689,6 @@ enum str_id {
 #define STR_FD_TALLY_EN "QSOs %u  CW %u  PH %u  DG %u  dupes %u  struck %u  points %u"
 #define STR_FD_NONE_YET_EN "No contacts yet"
 #define STR_FD_READY_EN "ready"
-#define STR_FD_WAITING_EN "waiting for the others"
 #define STR_FD_NO_NETWORK_EN "no network"
 #define STR_FD_SET_NODE_EN "Set this station's NODE first: a number each station has to itself"
 #define STR_FD_NODE_SET_EN "Node set: the others send the log"
@@ -3703,7 +3700,6 @@ enum str_id {
 #define STR_FD_NEW_EN "Not worked on this band and mode"
 #define STR_FD_FULL_EN "The log is full"
 #define STR_FD_NONE_TO_STRIKE_EN "None of this station's contacts to strike out"
-#define STR_FD_SETTLING_EN "Waiting for the others' copy of this station's log"
 #define STR_FD_NOT_VALID_EN "Not logged: the call sign, band or mode is not one"
 #define STR_FD_EXCH_BAD_EN "Class and section, as 2A CT"
 #define STR_FD_MODE_NOT_LOGGED_EN "Not logged in this mode (CW, phone or RTTY)"
@@ -5544,7 +5540,6 @@ static const char *const lang_key_names[STR_N] = {
     "FD_TALLY",
     "FD_NONE_YET",
     "FD_READY",
-    "FD_WAITING",
     "FD_NO_NETWORK",
     "FD_SET_NODE",
     "FD_NODE_SET",
@@ -5556,7 +5551,6 @@ static const char *const lang_key_names[STR_N] = {
     "FD_NEW",
     "FD_FULL",
     "FD_NONE_TO_STRIKE",
-    "FD_SETTLING",
     "FD_NOT_VALID",
     "FD_EXCH_BAD",
     "FD_MODE_NOT_LOGGED",

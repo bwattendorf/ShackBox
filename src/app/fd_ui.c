@@ -7,10 +7,12 @@
 #include "fd_net.h"
 #include "fd_ui.h"
 #include "gps.h"
+#include "heap_room.h"
 #include "lang.h"
 #include "menu_ui.h"
 #include "popup.h"
 #include "radio.h"
+#include "settings.h"
 #include "shackbox_fdnet.h"
 #include "theme.h"
 #include "timeset.h"
@@ -24,7 +26,38 @@
 
 enum { K_NODE, K_CHECK, K_LOG, K_STRIKE, K_N };
 
-static const struct fd_net_io io = { udp_bcast_send, udp_bcast_recv };
+/* this node's last entry number, kept in the settings (bytes 400..407,
+ * written to the card within SETTINGS_SAVE_DELAY_MS) */
+static void save_last(int node, uint32_t last)
+{
+    static struct settings s;           /* the GUI task's: off its stack */
+
+    settings_get(&s);
+    if (s.fd_node == node && s.fd_last == last)
+        return;
+    s.fd_node = (uint8_t)node;
+    s.fd_last = last;
+    settings_set(&s);
+}
+
+static uint32_t load_last(int node)
+{
+    static struct settings s;
+
+    settings_get(&s);
+    return s.fd_node == node ? s.fd_last : 0;
+}
+
+/* the node kept in the settings, 0 none */
+static int saved_node(void)
+{
+    static struct settings s;
+
+    settings_get(&s);
+    return s.fd_node;
+}
+
+static const struct fd_net_io io = { udp_bcast_send, udp_bcast_recv, save_last, load_last };
 
 static struct {
     lv_obj_t *root, *info, *tally, *row[ROWS], *note, *node_val;
@@ -76,7 +109,6 @@ static void said(int r)
     case -1: say(tr(STR_FD_FULL)); break;
     case -3: say(tr(STR_FD_SET_NODE)); break;
     case -4: say(tr(STR_FD_NONE_TO_STRIKE)); break;
-    case -5: say(tr(STR_FD_SETTLING)); break;
     default: say(tr(STR_FD_NOT_VALID)); break;
     }
     u.dirty = 1;
@@ -92,10 +124,14 @@ static void node_done(const char *text)
         return;
     for (const char *p = text; *p >= '0' && *p <= '9' && node < 1000; p++)
         node = node * 10 + (*p - '0');
-    if (fd_net_start(node, &io, now_ms()))
-        say(tr(STR_FD_NODE_RANGE));
-    else
+    switch (fd_net_start(node, &io, now_ms())) {
+    case 0:                             /* kept for next time (its number, if it is the same node) */
+        save_last(node, load_last(node));
         say(tr(STR_FD_NODE_SET));
+        break;
+    case -6: say(HEAP_NO_ROOM); break;
+    default: say(tr(STR_FD_NODE_RANGE)); break;
+    }
     u.dirty = 1;
 }
 
@@ -109,8 +145,8 @@ static void check_done(const char *text)
         say(tr(STR_FD_MODE_NOT_LOGGED));
         return;
     }
-    r = sbx_fdnet_is_dupe(khz_now(), m, text);
-    if (!fd_net_node())
+    r = fd_net_is_dupe(khz_now(), m, text);
+    if (!fd_net_on())
         say(tr(STR_FD_SET_NODE));
     else if (r < 0)
         say(tr(STR_FD_NOT_VALID));
@@ -133,7 +169,7 @@ static void exch_done(const char *text)
         say(tr(STR_FD_MODE_NOT_LOGGED));
         return;
     }
-    said(fd_net_log(now_ms(), utc_now(), khz_now(), m, u.call, cls, sec));
+    said(fd_net_log(utc_now(), khz_now(), m, u.call, cls, sec));
 }
 
 static void call_done(const char *text)
@@ -143,7 +179,7 @@ static void call_done(const char *text)
     if (!text || !text[0])
         return;
     lv_snprintf(u.call, sizeof u.call, "%s", text);
-    if (m >= 0 && sbx_fdnet_is_dupe(khz_now(), m, u.call) == 1)
+    if (m >= 0 && fd_net_is_dupe(khz_now(), m, u.call) == 1)
         say(tr(STR_FD_DUPE));
     u.want_exch = 1;                    /* the next entry, once this one has closed */
 }
@@ -162,18 +198,14 @@ static void on_key(lv_event_t *e)
         ui_entry_open(tr(STR_FD_CALL_TITLE), UI_ENTRY_CALL, "", FD_NET_CALL_MAX, check_done);
         break;
     case K_LOG:
-        if (!fd_net_node()) {
+        if (!fd_net_on()) {
             say(tr(STR_FD_SET_NODE));
-            break;
-        }
-        if (fd_net_settling(now_ms())) {
-            say(tr(STR_FD_SETTLING));
             break;
         }
         ui_entry_open(tr(STR_FD_CALL_TITLE), UI_ENTRY_CALL, "", FD_NET_CALL_MAX, call_done);
         break;
     case K_STRIKE:
-        said(fd_net_strike_last(now_ms()));
+        said(fd_net_strike_last());
         break;
     default:
         break;
@@ -240,10 +272,18 @@ void fd_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     u.built = 1;
     u.dirty = 1;
     udp_bcast_open(FD_NET_PORT);        /* the network while the page is open */
-    if (!fd_net_resume(&io, now_ms()))
-        say(tr(STR_FD_SET_NODE));
-    else
-        say(tr(STR_FD_RECEIVE_ONLY));
+    {   /* the log's memory taken: for the node set before, or kept in the settings */
+        int r = fd_net_resume(&io, now_ms());
+
+        if (!r && saved_node())
+            r = fd_net_start(saved_node(), &io, now_ms()) ? -6 : saved_node();
+        if (r == -6)
+            say(HEAP_NO_ROOM);
+        else if (!r)
+            say(tr(STR_FD_SET_NODE));
+        else
+            say(tr(STR_FD_RECEIVE_ONLY));
+    }
     fd_ui_update();
 }
 
@@ -281,13 +321,13 @@ void fd_ui_update(void)
     udp_bcast_info(&bi);
     lv_snprintf(t, sizeof t, tr(STR_FD_INFO), fd_net_node(), (unsigned long)(khz / 1000),
                 (unsigned long)(khz % 1000), m < 0 ? "--" : fd_net_mode_name(m),
-                !bi.open ? tr(STR_FD_NO_NETWORK) : fd_net_settling(now) ? tr(STR_FD_WAITING) : tr(STR_FD_READY));
+                !bi.open ? tr(STR_FD_NO_NETWORK) : tr(STR_FD_READY));
     lv_label_set_text(u.info, t);
     lv_snprintf(t, sizeof t, "%d", fd_net_node());
     lv_label_set_text(u.node_val, fd_net_node() ? t : "-");
-    if (!fd_net_node())
+    if (!fd_net_on())
         return;
-    sbx_fdnet_tally(&s);
+    fd_net_tally(&s);
     if (u.dirty || s.entries != u.entries_shown) {
         u.dirty = 0;
         u.entries_shown = s.entries;
@@ -304,6 +344,6 @@ void fd_ui_closed(void)
         return;
     u.built = 0;
     u.root = 0;
-    fd_net_stop();
+    fd_net_stop();                      /* the log's memory given back */
     udp_bcast_close();
 }

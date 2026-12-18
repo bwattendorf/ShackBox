@@ -231,6 +231,11 @@ export TEST_SRC_contest_card := app/contest.c app/pota.c $(LANG_SRC)
 # test says which
 EMG_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_emg_init' && echo $(SBX_MODES_HOST_LIB)))
 export TEST_SRC_emg := $(LANG_SRC) $(if $(EMG_HOST_LIB),$(EMG_HOST_LIB) -lpthread -ldl -DEMG_REAL_LIB,sim/fake_emg.c)
+# test_fd_net: MENU > DIGITAL > FIELD DAY on shackbox-modes' own fdnet with
+# its log in lent memory (sbx_fdnet_work_*), its PC build, when that build
+# has them; else on the test's stand-in (it says so)
+FDNET_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_fdnet_work_size' && echo $(SBX_MODES_HOST_LIB)))
+export TEST_SRC_fd_net := $(if $(FDNET_HOST_LIB),$(FDNET_HOST_LIB) -lpthread -ldl -DFDNET_REAL_LIB)
 export TEST_SRC_pocsag_rx := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DPOCSAG_NO_LIB)
 export TEST_SRC_ais_rx := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DAIS_NO_LIB)
 # test_rptdir_sim: the simulator's stand-in for the repeater directory

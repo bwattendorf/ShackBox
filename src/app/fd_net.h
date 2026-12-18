@@ -9,10 +9,19 @@
  * answers are broadcast. All of it runs in the gui task while the page is
  * open (fd_net_poll); the Wi-Fi task only moves the bytes.
  *
- * After it starts, and after an entry of this node's own comes back from
- * the others (the radio restarted: the others hold what it logged before),
- * logging waits FD_NET_SETTLE_MS, so that this node does not number a new
- * contact as one the others already hold.
+ * The log lives in memory lent from the heap (page_mem_take,
+ * sbx_fdnet_work_size(), about 42 kB) only while the network is on: taken
+ * by fd_net_start, given back by fd_net_stop (the page closed). The
+ * library's own static log is never used, so it is not linked. Opened
+ * again, the log starts empty and the others send it back.
+ *
+ * Numbering after a restart: this node's highest own entry number
+ * (sbx_fdnet_last_own) goes to the card after each contact, strike-out and
+ * entry of ours heard back (io->save_last: the settings, written within
+ * SETTINGS_SAVE_DELAY_MS), and is given to the library at the start
+ * (io->load_last, sbx_fdnet_resume), so a new contact is numbered after
+ * the ones the others already hold and is never dropped by them as a
+ * repeat. Logging does not wait for the others.
  *
  * Nothing here keys the radio or tunes it: the page reads the radio's
  * frequency and mode to log them. */
@@ -23,14 +32,16 @@
 
 #define FD_NET_PORT       52705         /* UDP, every node the same */
 #define FD_NET_STATUS_MS  5000
-#define FD_NET_SETTLE_MS  12000
 #define FD_NET_CALL_MAX   12
 #define FD_NET_EXCH_MAX   4             /* class, section: characters each */
 
-/* how the bytes go: udp_bcast_send / udp_bcast_recv on the radio */
+/* how the bytes go (udp_bcast_send / udp_bcast_recv on the radio), and
+ * where this node's last entry number is kept (the settings on the radio) */
 struct fd_net_io {
     int (*send)(const void *p, int n);  /* 1 queued, 0 not */
     int (*recv)(void *p, int cap);      /* its length, 0 none */
+    void (*save_last)(int node, uint32_t last);
+    uint32_t (*load_last)(int node);    /* 0 none kept for @node */
 };
 
 /* the radio's mode (RADIO_*) as the log's (SBX_FDNET_*): CW, phone (voice,
@@ -48,28 +59,34 @@ int fd_net_exch(const char *text, char cls[FD_NET_EXCH_MAX + 1], char sec[FD_NET
  * time; 0 for a date before 2000 */
 uint32_t fd_net_unix(int y, int mo, int d, int hh, int mm, int ss);
 
-/* the library started for node @node (it forgets the log: the others send
- * it again); 0, or -2 for a node out of 1..255 */
+/* the network on for node @node: the log's memory taken (if not held), an
+ * empty log, numbered on from io->load_last(@node), a STATUS at once (the
+ * others send the log back); 0, -2 for a node out of 1..255, -6 no room in
+ * the heap (nothing held then) */
 int fd_net_start(int node, const struct fd_net_io *io, uint32_t now);
-int fd_net_node(void);                  /* 0 not started */
-void fd_net_stop(void);                 /* the page closed: nothing more sent */
-/* the page open again, the log kept: @io again, a STATUS at once (the
- * others send what was missed); the node, or 0 if never started */
+int fd_net_node(void);                  /* 0 never set */
+int fd_net_on(void);                    /* 1 while the log's memory is held */
+/* the network off (the page closed): nothing more sent, the log's memory
+ * given back; the node kept for fd_net_resume */
+void fd_net_stop(void);
+/* the page open again: fd_net_start for the node set before; the node, 0
+ * if none was set, -6 no room */
 int fd_net_resume(const struct fd_net_io *io, uint32_t now);
 
 /* heard messages to the library, its answers out, STATUS when due */
 void fd_net_poll(uint32_t now);
 
-/* 1 while logging waits for the others (see above) */
-int fd_net_settling(uint32_t now);
-
 /* a contact: 0 logged (and broadcast), 1 logged but a dupe, -1 the log
- * full, -2 not valid (call, band, mode), -3 not started, -5 settling */
-int fd_net_log(uint32_t now, uint32_t utc, uint32_t khz, int mode, const char *call, const char *cls,
-               const char *sec);
+ * full, -2 not valid (call, band, mode), -3 not on */
+int fd_net_log(uint32_t utc, uint32_t khz, int mode, const char *call, const char *cls, const char *sec);
+/* 1 a dupe, 0 not, -2 not valid, -3 not on */
+int fd_net_is_dupe(uint32_t khz, int mode, const char *call);
 /* the newest contact this node logged that is not struck out, struck out:
  * 0, -4 none, else as fd_net_log */
-int fd_net_strike_last(uint32_t now);
+int fd_net_strike_last(void);
+/* the score so far (all zero while not on) */
+struct sbx_fdnet_tally;
+void fd_net_tally(struct sbx_fdnet_tally *t);
 
 /* entry @k, the newest first, as a row ("3-12  14.025 CW  N0CALL 2A CT",
  * "DUPE", "VOID"); 1 filled, 0 none. @state: 1 counts, 0 dupe, -1 struck
