@@ -222,6 +222,8 @@ python3 tools/ic705_update.py --shot screen.png                  # what the LCD 
 python3 tools/ic705_update.py --load t.bin@20600000 --go 20600000
 python3 tools/ic705_update.py --cmd "md fcff770c 1" --cmd info   # any command
 python3 tools/ic705_update.py amateur.txt=SAT/TLE.TXT            # the SAT page's elements (docs/SAT.md)
+python3 tools/ic705_update.py --get LOG.TXT                      # the log, off the card (below)
+python3 tools/ic705_update.py --get LOGS/SCANLOG.CSV --out scan.csv   # a file of the card layout
 ```
 
 A file reaches the card only if its CRC-32 is right, and `BOOT.BIN` and
@@ -234,6 +236,32 @@ On the radio an 8 KB file takes 0.2 s, the screen 0.7 s, and the port is
 back 4 s after `boot`. With `--port socket://127.0.0.1:4520` the tool
 talks to the emulator (`ic705_emu.py --usb 4520`).
 
+### The log for a bug report
+
+The log (`\IC-705\LOG.TXT`, the older part in `LOG1.TXT` .. `LOG3.TXT`)
+says what the radio did before a problem, a hang or a restart. To send it
+with a bug report, with the radio on and the USB cable in:
+
+```sh
+python3 tools/ic705_update.py --get LOG.TXT          # saved as LOG.TXT in this folder
+python3 tools/ic705_update.py --get LOG1.TXT         # the part before, if there is one
+python3 tools/ic705_update.py --host ic705.local --get LOG.TXT    # over Wi-Fi instead
+```
+
+The tool writes the file only if its size and CRC-32 match what the radio
+sent (a file there already is kept until then), and says why if not. The
+log never holds the Wi-Fi password, the console password or the network's
+name (its first letter and length only). `get` works in BOOT.BIN's remote
+mode too, so the log of a run that crashed can be fetched before
+`APP.BIN` starts again. Without the tool: switch off, take the card out and
+copy `\IC-705\LOG.TXT` with a card reader.
+
+What `get` sends: over the USB cable any file of `\IC-705` or of a folder
+the card layout names (`LOGS\SCANLOG.CSV`, `POTA\...`, `CONFIG\...`,
+`SAT\TLE.TXT`; [SD_LAYOUT.md](SD_LAYOUT.md)), but never `WIFI.TXT`; over
+the network (Wi-Fi console, the web page) only the log. Nothing while the
+radio transmits.
+
 ## Commands
 
 Any terminal program works too; `help` lists them:
@@ -241,7 +269,7 @@ Any terminal program works too; `help` lists them:
 | Command | |
 |---|---|
 | `help` | this list |
-| `info` | version, USB counters, when the host came, the card, `put: big BOOT.BIN, APP.BIN streamed` and `put: SAT\TLE.TXT and SAT\SATS.TXT to their folder` (what `ic705_update.py` asks) |
+| `info` | version, USB counters, when the host came, the card, `put: big BOOT.BIN, APP.BIN streamed`, `put: SAT\TLE.TXT and SAT\SATS.TXT to their folder` and `get: a file in parts` (what `ic705_update.py` asks) |
 | `echo TEXT` | print `TEXT` |
 | `ls` | the files in `\IC-705` |
 | `put NAME SIZE CRC [DATE TIME]` | `SIZE` bytes after `ready` to `\IC-705\NAME`, CRC-32 in hex; over 1.5 MB (the staging area) the file goes to the card a megabyte at a time as it arrives, to clusters that become the file only if the CRC is right (`fat_stream_*`); a big `BOOT.BIN` or `APP.BIN` is checked as it arrives (its header in the first megabyte, its image CRC piece by piece) and replaces the old one, in one directory-sector write, only if all is right; a card error freeing the old file after that is `ok` plus a `warning:` line (the new file is whole; the old clusters are lost until a disk check). `NAME` is an 8.3 name, or one of exactly two names with a folder, `SAT\TLE.TXT` (at most 48 KB) and `SAT\SATS.TXT` (8 KB) (`/` for `\`, any case), which go to `\IC-705\SAT` (made if missing, once the CRC is right) for MENU > DIGITAL > SAT, which reads them when it next opens; any other folder, `..` or a second level is refused as a bad name, a SAT file over its limit before `ready` |
@@ -250,6 +278,7 @@ Any terminal program works too; `help` lists them:
 | `boot` | start `BOOT.BIN` again from the card; it stays in remote mode |
 | `off` | switch off (so does POWER held for 1 s) |
 | `shot` | the screen: `shot 480 272 RGB565 N`, then `N` raw bytes |
+| `get NAME [OFFSET [LEN]]` | a file off the card: `get NAME SIZE OFFSET N`, then `N` raw bytes of it from byte `OFFSET` (default all), then `crc C` (their CRC-32 in hex, zlib's) and the prompt. `NAME` is a file of `\IC-705` or `FOLDER\NAME` (`/` too, any case) with `FOLDER` one of the card layout's (`src/fs/sd_paths.h`: `LOGS`, `POTA`, `CONFIG`, `SSTV`, ...; the `\SHACKBOX` folder first, then the old place) or `SAT`; never a raw path. Read from the card 4 KB at a time as it goes out (`fat_read_at`), never whole in RAM. Refused before the card is read: `WIFI.TXT` in any folder (over the cable too: the passwords), over the network anything but `LOG.TXT` .. `LOG3.TXT`, and while transmitting. If a transmission or a card error comes part way, the card is not read again: the rest go as zeros and the last line is `error: ... at byte N` instead of the CRC |
 | `load ADDR SIZE CRC` | `SIZE` bytes after `ready` into RAM at `ADDR` |
 | `go ADDR` | call the code at `ADDR`; print what it returns |
 | `md ADDR [COUNT] [8\|16\|32]` | memory or registers, read at that width |
@@ -338,7 +367,7 @@ card's are moved there once, at the first start, the old ones left as
 | `IDS.BIN` | the DMR ID database: OpenDMR's ODID format, made with [OpenDMR](https://github.com/va3bpf/OpenDMR)'s `tools/ids/id_db.py build -o IDS.BIN` (RadioID's user list, about 3.2 MB). Read a few sectors at a time, never loaded whole (`src/app/ids.c`). DMR and P25 calls show the caller's callsign, name and place from it; `ids [ID]` on the console looks one up |
 | `CALLLOG.BIN` | the RX HISTORY, the last 100 digital voice calls (`src/app/call_log.c`): `"IC705LOG"`, u16 version, u16 entries, u32 CRC-32, then the entries newest first. Written 10 s after a change |
 | `RPT.CSV` | the repeater list of MENU > DV MEMORY (`src/app/rpt.h`), written by you on a PC; Open705 only reads it, when the page opens, and none comes with it. A text file, one repeater a line: `NAME,CALL,GATEWAY,FREQUENCY,DUPLEX,OFFSET,MODE,GROUP,LAT,LON`, e.g. `Example,N0CALL B,N0CALL G,145.500000,-,0.600000,DV,Club,45.0,-75.0`. CALL is R1 with its module letter (`N0CALL B`), GATEWAY R2 (empty: CALL's call with G), FREQUENCY the repeater's output in MHz, DUPLEX `-`, `+` or empty, OFFSET MHz, MODE `DV` or `FM`, GROUP up to 12 characters, LAT and LON decimal degrees (optional, both or neither: for NEAR). `#` lines, blank lines and the header line are skipped; no quotes, no commas inside a field; up to 100 repeaters and 16 KB. USE sets R1/R2 (and UR CQCQCQ) and tunes the receiver: nothing transmits |
-| `LOG.TXT`, `LOG1.TXT` .. `LOG3.TXT` | the log (`src/lib/log_card.h`), the lines the console's `log` shows, written as the radio runs: in batches every 10 s, an E or W line at once, and by BOOT.BIN at its start what the run before (a hang, the watchdog, a crash) left only in RAM. Past 256 KiB `LOG.TXT` becomes `LOG1.TXT` (the oldest, `LOG3.TXT`, goes): 1 MiB at most. A card error or a slow write stops it for the run (`info` says so); the radio goes on. Never holds the Wi-Fi or console password. Private: never packed or overwritten by the tools |
+| `LOG.TXT`, `LOG1.TXT` .. `LOG3.TXT` | the log (`src/lib/log_card.h`), the lines the console's `log` shows, written as the radio runs: in batches every 10 s, an E or W line at once, and by BOOT.BIN at its start what the run before (a hang, the watchdog, a crash) left only in RAM. Past 256 KiB `LOG.TXT` becomes `LOG1.TXT` (the oldest, `LOG3.TXT`, goes): 1 MiB at most. A card error or a slow write stops it for the run (`info` says so); the radio goes on. Never holds the Wi-Fi or console password, nor the network's name (`wifi.c` logs only its first letter and length; any line that would hold the configured name gets stars). `ic705_update.py --get LOG.TXT` copies it off over USB or Wi-Fi (*The log for a bug report*). Private: never packed or overwritten by the tools |
 | `WIFI.TXT` | the Wi-Fi switch and network (`src/wifi/wifi.c`): text lines `WLAN=ON` or `OFF`, `SSID=`, `PASSWORD=` (WPA/WPA2; empty for an open network), `CONSOLE=ON` or `OFF` (the command line on TCP port 7050, `src/wifi/netcon.c`, and the web page on port 80, `src/wifi/web.c`: the console, the screen as it changes, touch, keys and dials; ON if missing), `CONSOLE_PASSWORD=` (asked for first; empty: none), `NAME=` (the radio's name on the network, found as NAME.local by mDNS; IC705 if missing), `POWER_SAVE=ON` or `OFF` (802.11 power save: less current, but slower and NAME.local is not found; OFF if missing); `#` lines are comments. Edit it on a PC, or on the radio (MENU > SET > WLAN Set), which writes it again after a change. The password is stored in plain text. Nothing is written to the Wi-Fi module's own flash |
 | `EEPR705.BIN`, `EEPR706.BIN`, `EEPROM.TXT`, `EECHECK.TXT`, `A`/`B<YYMMDD>.BIN` | the backup of the radio's two EEPROMs, made by `APP.BIN` and never written back (below, *The EEPROM backup*). Private: keep them off the internet |
 
