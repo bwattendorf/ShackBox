@@ -19,6 +19,7 @@
 #define PKT_CFG_H
 
 #include <stdint.h>
+#include "sd_paths.h"
 
 enum {
     PKT_CFG_CONNS,                      /* connections answered an hour */
@@ -33,7 +34,7 @@ enum {
 
 #define PKT_CFG_CONNS_MAX  10
 #define PKT_CFG_PACLEN_MAX 256
-#define PKT_CFG_FILE       "BBS.CFG"
+#define PKT_CFG_FILE       BBS_CFG_FILE    /* sd_paths.h */
 #define PKT_CFG_BYTES      24           /* the file's size */
 #define PKT_CFG_VERSION    1
 
