@@ -9,7 +9,11 @@ loading beta.2 (APP.BIN 1698496 bytes): DSPPROG.BIN, WORLD.MAP and
 BOOT.BIN were written, then APP.BIN was refused. The SAT page's files go
 as FILE=SAT\\TLE.TXT and FILE=SAT\\SATS.TXT, size-checked first; any other
 name with a folder is refused before anything is sent, as is a SAT file to
-a radio whose "info" does not list them.
+a radio whose "info" does not list them. --get NAME takes a file off the
+card (src/remote/transfer.c cmd_get) and writes it only if its size and
+CRC are right: a byte changed on the way, the radio's error part way
+(transmitting), a refusal (WIFI.TXT; anything but the log over the
+network) or an older radio without get leave nothing written and say why.
 
     python3 tools/test_ic705_update.py
 
@@ -66,10 +70,41 @@ class FakeConsole:
         self.taking = None              # put under way: [name, bytes left, data]
         self.card = {}                  # what was written: name -> bytes
         self.dtr = False
+        # get (src/remote/transfer.c cmd_get): the files it has, the cable
+        # (else the network), a console without get (an older radio), a
+        # byte changed on the way, a transmission beginning at a byte
+        self.files = {}
+        self.local = True
+        self.has_get = True
+        self.flip = None
+        self.tx_at = None
+
+    def get(self, name):
+        name = name.replace("/", "\\").upper()
+        if name.rsplit("\\", 1)[-1] == "WIFI.TXT":
+            return b"error: %s: it holds the Wi-Fi and console passwords: never sent\r\n" % name.encode()
+        if not self.local and name not in ("LOG.TXT", "LOG1.TXT", "LOG2.TXT", "LOG3.TXT"):
+            return (b"error: %s: over the network only the log is sent (LOG.TXT, LOG1.TXT..LOG3.TXT);"
+                    b" other files over the USB cable\r\n" % name.encode())
+        if name not in self.files:
+            return b"error: %s: no such file\r\n" % name.encode()
+        data = bytearray(self.files[name])
+        if self.tx_at is not None:
+            data[self.tx_at:] = bytes(len(data) - self.tx_at)
+            tail = b"error: transmitting at byte %d; the rest were zeros\r\n" % self.tx_at
+        else:
+            tail = b"crc %08x\r\n" % (zlib.crc32(data) & 0xFFFFFFFF)
+        if self.flip is not None:
+            data[self.flip] ^= 1        # after its CRC: changed on the way
+        return b"get %s %d 0 %d\r\n" % (name.encode(), len(data), len(data)) + bytes(data) + tail
 
     def answer(self, words):
         if words[:2] == ["log", "off"]:
             return b""
+        if words and words[0] == "get":
+            if not self.has_get:
+                return b"unknown command: get (try help)\r\n"
+            return self.get(words[1])
         if words and words[0] == "echo":
             return " ".join(words[1:]).encode() + b"\r\n"
         if words == ["info"]:
@@ -145,13 +180,16 @@ def program(path, size, load=0x20100000, damage=None):
     Path(path).write_bytes(data)
 
 
-def send(streams, specs, sat=False):
-    """The tool run with @specs on a fake radio, as from the command line:
-    (what it wrote, the exit or None, what it printed)"""
+def send(streams, specs, sat=False, get=(), out=None, setup=None):
+    """The tool run with @specs (and --get each of @get, --out @out) on a
+    fake radio, as from the command line; @setup(console) first: (what it
+    wrote, the exit or None, what it printed)"""
     r = radio(streams, sat)
+    if setup:
+        setup(r.s)
     a = types.SimpleNamespace(port="socket://fake", password=None, files=specs, load=[], ls=False,
                               cmd=[], go=None, shot=None, restart=False, run=False, boot=False,
-                              timeout=10, wait=1)
+                              timeout=1, wait=1, get=list(get), out=out)
     out = io.TextIOWrapper(io.BytesIO())
     err = io.StringIO()
     stop = None
@@ -196,7 +234,79 @@ def find_console():
        "the CI-V port by its name alone")
 
 
+def gets(d):
+    """--get: the file written only when its size and CRC are right (a
+    byte changed on the way, an error part way, a refusal: nothing
+    written, and a file there already kept); the radio's reasons shown;
+    an older radio without get named as such."""
+    log = bytes((i * 7 + 3) % 251 for i in range(300000))
+    scan = b"FREQUENCY,MODE\r\n146.520,FM\r\n" * 50
+    files = {"LOG.TXT": log, "LOG1.TXT": b"older\n" * 999, "LOGS\\SCANLOG.CSV": scan,
+             "WIFI.TXT": b"SSID=x\r\nPASSWORD=y\r\n", "SETTINGS.BIN": bytes(1000)}
+
+    def card(local=True, **kw):
+        def setup(c):
+            c.files = dict(files)
+            c.local = local
+            for k, v in kw.items():
+                setattr(c, k, v)
+        return setup
+
+    here = os.getcwd()
+    os.chdir(d)
+    try:
+        # the log, saved as LOG.TXT here, byte for byte
+        _, stop, out = send(True, [], get=["LOG.TXT"], setup=card())
+        ok(stop is None, "get LOG.TXT: no stop (%r %r)" % (stop, out))
+        ok(Path("LOG.TXT").read_bytes() == log, "LOG.TXT byte for byte")
+        ok("300000 bytes" in out and "CRC %08x" % zlib.crc32(log) in out, "what it says: %r" % out)
+        # two at once, any case, a folder of the layout as FOLDER/NAME
+        _, stop, out = send(True, [], get=["log1.txt", "logs/scanlog.csv"], setup=card())
+        ok(stop is None and Path("LOG1.TXT").read_bytes() == files["LOG1.TXT"]
+           and Path("SCANLOG.CSV").read_bytes() == scan, "LOG1.TXT and LOGS/SCANLOG.CSV (%r)" % out)
+        # --out
+        _, stop, out = send(True, [], get=["LOG.TXT"], out=os.path.join(d, "bug-report.txt"),
+                            setup=card())
+        ok(stop is None and Path("bug-report.txt").read_bytes() == log, "--out (%r)" % out)
+        # over Wi-Fi: the log, as over the cable
+        Path("LOG.TXT").unlink()
+        _, stop, out = send(True, [], get=["LOG.TXT"], setup=card(local=False))
+        ok(stop is None and Path("LOG.TXT").read_bytes() == log, "the log over the network (%r)" % out)
+
+        # a byte changed on the way: nothing written, the old file kept
+        Path("LOG.TXT").write_bytes(b"the old one")
+        _, stop, out = send(True, [], get=["LOG.TXT"], setup=card(flip=123456))
+        ok(stop is not None and "CRC differs" in str(stop), "a changed byte: stopped (%r)" % stop)
+        ok(Path("LOG.TXT").read_bytes() == b"the old one", "a changed byte: the old LOG.TXT kept")
+        ok(not Path("LOG.TXT.part").exists(), "no part file left")
+        # the radio began transmitting part way: its error, nothing written
+        _, stop, out = send(True, [], get=["LOG.TXT"], setup=card(tx_at=8192))
+        ok(stop is not None and "transmitting at byte 8192" in str(stop) and "nothing written" in str(stop),
+           "transmitting part way: stopped, why (%r)" % stop)
+        ok(Path("LOG.TXT").read_bytes() == b"the old one", "transmitting part way: the old LOG.TXT kept")
+        # refused: WIFI.TXT (over the cable too), other files over the
+        # network, a missing file; the radio's reason shown, nothing written
+        for name, local, why in (("WIFI.TXT", True, "passwords"), ("CONFIG/WIFI.TXT", True, "passwords"),
+                                 ("SETTINGS.BIN", False, "only the log"),
+                                 ("LOGS/SCANLOG.CSV", False, "only the log"),
+                                 ("NOPE.TXT", True, "no such file")):
+            leaf = name.split("/")[-1]
+            if Path(leaf).exists():
+                Path(leaf).unlink()     # (from a get above)
+            _, stop, out = send(True, [], get=[name], setup=card(local=local))
+            ok(stop is not None and why in str(stop) and not Path(leaf).exists(),
+               "get %s refused (%r)" % (name, stop))
+        # an older radio: no get
+        _, stop, out = send(True, [], get=["LOG.TXT"], setup=card(has_get=False))
+        ok(stop is not None and "has no get" in str(stop) and Path("LOG.TXT").read_bytes() == b"the old one",
+           "an older radio: why (%r)" % stop)
+    finally:
+        os.chdir(here)
+
+
 def main():
+    with tempfile.TemporaryDirectory() as d:
+        gets(d)
     with tempfile.TemporaryDirectory() as d:
         dsp = os.path.join(d, "DSPPROG.BIN")
         Path(dsp).write_bytes(bytes(53700))

@@ -18,6 +18,16 @@ when it is. Without a computer it starts APP.BIN.
     python3 tools/ic705_update.py --load t.bin@20600000 --go 20600000
                                                           code into RAM, call it
     python3 tools/ic705_update.py --cmd "md fcff770c 4"   any command, its answer
+    python3 tools/ic705_update.py --get LOG.TXT           a file off the card: the log
+                                                          (LOG1.TXT..LOG3.TXT the older
+                                                          parts), saved as LOG.TXT here
+    python3 tools/ic705_update.py --get LOGS/SCANLOG.CSV --out scan.csv
+                                                          FOLDER/NAME of the card layout
+
+--get checks the size and the CRC-32 the radio sends and writes the file
+only if both are right (never a part of one). The radio never sends
+WIFI.TXT, and over Wi-Fi only the log (LOG.TXT, LOG1.TXT..LOG3.TXT): other
+files over the USB cable. Not while transmitting.
 
 Over Wi-Fi, to APP.BIN's command line on TCP port 7050 (the radio's
 address is on its WLAN Set page):
@@ -307,6 +317,52 @@ def shot(r, path):
     print("%s: %dx%d (%.1f s)" % (path, w, h, time.time() - start))
 
 
+def get(r, name, out=None, timeout=10.0):
+    """\\IC-705\\NAME, or FOLDER\\NAME of the card layout (LOGS\\SCANLOG.CSV),
+    from the radio (src/remote/transfer.c cmd_get: "get NAME SIZE OFFSET
+    N", N bytes, "crc C") into @out (NAME's last part here if None),
+    written only if its size and CRC-32 are right: a file there already is
+    kept until then. @timeout: seconds with nothing coming. Exits with the
+    radio's reason if it refuses."""
+    name = card_name(name)
+    out = out or name.rsplit("\\", 1)[-1]
+    r.s.write(b"get %s\r" % name.encode())
+    r.until(b"\r\n")                    # the echo
+    line = r.until(b"\r\n", PROMPT, timeout=timeout).decode(errors="replace")
+    f = line.split()
+    if len(f) != 5 or f[0] != "get" or not all(x.isdigit() for x in f[2:]):
+        line = line.replace(PROMPT.decode(), "").strip()     # "error: ...", "usage: ..."
+        if line.startswith("unknown command"):
+            sys.exit("get: this radio's BOOT.BIN/APP.BIN has no get: update it first, "
+                     "or copy %s with a card reader" % name)
+        sys.exit("get %s: %s" % (name, line))
+    size, off, n = int(f[2]), int(f[3]), int(f[4])
+    start = last = time.time()
+    while len(r.buf) < n:
+        got = r.s.read(min(65536, n - len(r.buf)))
+        if got:
+            r.buf += got
+            last = time.time()
+        elif time.time() - last > timeout:
+            sys.exit("get %s: only %d of %d bytes, then nothing" % (name, len(r.buf), n))
+    data, r.buf = r.buf[:n], r.buf[n:]
+    end = r.until(PROMPT, timeout=timeout).decode(errors="replace").replace("\r", "")
+    end = end[:-len(PROMPT)].strip()
+    crc = zlib.crc32(data) & 0xFFFFFFFF
+    if end.startswith("error"):
+        sys.exit("get %s: %s; nothing written" % (name, end))
+    if end != "crc %08x" % crc:
+        sys.exit("get %s: the CRC differs (radio: %r, here: %08x); nothing written" % (name, end, crc))
+    if off != 0 or n != size:
+        sys.exit("get %s: %d bytes of %d from %d, not the whole file; nothing written"
+                 % (name, n, size, off))
+    part = out + ".part"
+    with open(part, "wb") as fp:
+        fp.write(data)
+    os.replace(part, out)
+    print("%s: %d bytes, CRC %08x, as %s (%.1f s)" % (name, n, crc, out, time.time() - start))
+
+
 def load(r, spec):
     path, _, addr = spec.rpartition("@")
     if not path:
@@ -408,8 +464,15 @@ def args():
     ap.add_argument("--go", metavar="ADDR", help="call the code at ADDR (hex) and show what it returns")
     ap.add_argument("--cmd", metavar="LINE", action="append", default=[],
                     help="any command (md, mw, info, ...); its answer is printed")
-    ap.add_argument("--timeout", type=float, default=10, help="seconds to wait for --go and --cmd")
+    ap.add_argument("--timeout", type=float, default=10,
+                    help="seconds to wait for --go and --cmd, and for --get's next bytes")
+    ap.add_argument("--get", metavar="NAME", action="append", default=[],
+                    help="copy NAME off the card (\\IC-705\\NAME, or FOLDER/NAME: LOGS, POTA, ...), "
+                    "its size and CRC checked: --get LOG.TXT for the log")
+    ap.add_argument("--out", metavar="FILE", help="where --get saves (one --get); else NAME here")
     a = ap.parse_args()
+    if a.out and len(a.get) != 1:
+        ap.error("--out goes with one --get")
     if a.host:
         host = a.host if ":" in a.host else "%s:%d" % (a.host, NET_PORT)
         a.port = "socket://" + host
@@ -449,6 +512,8 @@ def run(a):
         load(r, spec)
     if a.ls:
         print(r.command("ls"), end="")
+    for name in a.get:
+        get(r, name, a.out, a.timeout)
     for line in a.cmd:
         print(r.command(line, timeout=a.timeout), end="")
     if a.go:
