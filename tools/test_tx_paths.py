@@ -1176,6 +1176,14 @@ def main():
        "radio.c comp_word(): the 6A word")
     ok(re.search(r"cmd\(0x6F000000 \| \(uint32_t\)alc_sent\)", body(radio, "alc_word")) is not None,
        "radio.c alc_word(): the 6F word")
+    # the ALC's peak under Max TX Power: radio.c asks alc_peak() (the
+    # capped RF POWER, drivers/alc_peak.c), never alc_level() directly
+    ok(not re.search(r"\balc_level\(", radio), "radio.c: alc_level() direct, past the power cap (alc_peak only)")
+    ok(re.search(r"alc_sent\s*=\s*alc_peak\(radio\.band, radio_tx_power\)", body(radio, "alc_word")) is not None,
+       "radio.c alc_word(): the peak from alc_peak (the capped RF POWER)")
+    apk = strip_comments((root / "drivers/alc_peak.c").read_text())
+    ok(re.search(r"return alc_level\(band, tx_guard_power\(pct\)\);", body(apk, "alc_peak")) is not None,
+       "drivers/alc_peak.c alc_peak(): RF POWER through tx_guard_power (Max TX Power) first")
     ton = body(radio, "tx_on")
     ok(re.search(r"if\s*\(dsp_from_sd\)\s*\{\s*alc_word\(\);\s*comp_word\(\);\s*\}", ton) is not None,
        "radio.c tx_on(): the 6F and 6A words to our SHARC program only, at key-up")

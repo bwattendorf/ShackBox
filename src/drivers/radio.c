@@ -1887,7 +1887,7 @@ static int alc_sent = -1;               /* the 6F word's last level; -1 none */
 
 static void alc_word(void)
 {
-    alc_sent = alc_level(radio.band, radio_tx_power);
+    alc_sent = alc_peak(radio.band, radio_tx_power);
     cmd(0x6F000000 | (uint32_t)alc_sent);
 }
 
@@ -2661,8 +2661,8 @@ static int tx_poll(void)
     }
     if (radio_mic_gain != mic_sent && (radio.mode == RADIO_FM || dsp_from_sd))
         mic_word();                     /* MIC GAIN turned while transmitting */
-    if (dsp_from_sd && alc_level(radio.band, radio_tx_power) != alc_sent)
-        alc_word();                     /* RF POWER turned meanwhile */
+    if (dsp_from_sd && alc_peak(radio.band, radio_tx_power) != alc_sent)
+        alc_word();                     /* RF POWER (or Max TX Power) turned meanwhile */
     if (dsp_from_sd && comp_now() != comp_sent)
         comp_word();                    /* COMP switched or turned meanwhile */
     if (radio_status_on)

@@ -3,6 +3,7 @@
  * so the host tests can reach it. */
 #include <stdint.h>
 #include "alc_peak.h"
+#include "tx_guard.h"
 
 /* The ALC: SSB's and AM's peak in the transmit IF (our DSP's 6F word,
  * dsp/tx.c). Below the radio's ALC the RF follows the IF linearly, and
@@ -53,3 +54,10 @@ int alc_level(int band, int pct)
     return l < 256 ? 256 : l > 16384 ? 16384 : (int)l;
 }
 
+
+/* ShackBox: RF POWER under Max TX Power first (tx_guard_power), as the
+ * drive DAC is, so no RF POWER asks for a peak above the ceiling's */
+int alc_peak(int band, int pct)
+{
+    return alc_level(band, tx_guard_power(pct));
+}

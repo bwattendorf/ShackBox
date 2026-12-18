@@ -7,5 +7,8 @@
 /* the peak, of 32768, for band record @band (0..28; others a middle
  * value) at RF POWER @pct %; within 256 .. 16384 */
 int alc_level(int band, int pct);
+/* the same for RF POWER @pct held at SET > Function > Max TX Power
+ * (tx_guard_power): what radio.c sends (alc_word) */
+int alc_peak(int band, int pct);
 
 #endif
