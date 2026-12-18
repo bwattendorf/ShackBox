@@ -456,6 +456,56 @@ static void refusals(void)
     tx_guard_set_enabled(1);
 }
 
+/* The antenna sweep's CW ID (cw_key_send_id, app/sweep_tx.c): the same
+ * refusals in the same order, asked as TXG_SRC_SWEEP_ID; its text goes
+ * out with its own request only, and CW's with CW's only; keyed inside
+ * an open sweep it gets the sweep's 5 %, outside one tx_guard refuses it */
+static void sweep_id(void)
+{
+    static const uint8_t table[8] = { 0x10, 0x20, 0x40, 0x60, 0x90, 0xB0, 0xE0, 0xF0 };
+
+    tx_guard_init();
+    asks = 0;
+    CHECK_EQ(cw_key_send_id("N0CALL", 20, RADIO_CW), TXG_TX_OFF);
+    CHECK_EQ(cw_key_send_id("N0CALL", 20, RADIO_USB), TXG_TX_OFF);
+    CHECK_EQ(asks, 0);
+    tx_guard_set_enabled(1);
+    CHECK_EQ(cw_key_send_id("N0CALL", 20, RADIO_USB), TXG_NO_MODE);
+    CHECK_EQ(cw_key_send_id("", 20, RADIO_CW), TXG_LOCKED);
+    CHECK_EQ(cw_key_send_id(0, 20, RADIO_CW), TXG_LOCKED);
+    CHECK_EQ(cw_key_send_id("N0CALL", 41, RADIO_CW), TXG_LOCKED);
+    CHECK_EQ(asks, 0);
+    CHECK_EQ(cw_key_send_id("N0CALL", 20, RADIO_CW), TXG_OK);
+    CHECK_EQ(asks, 1);
+    CHECK_EQ(asked_src, TXG_SRC_SWEEP_ID);
+    CHECK_EQ(asked_s, CW_KEY_ASK_S);
+    CHECK_EQ(cw_key_send("CQ", 20, RADIO_CW), TXG_LOCKED);    /* one waiting */
+    CHECK_EQ(cw_key_take(TXG_SRC_SWEEP_ID), 1);
+    cw_key_stop();
+    /* the ID's text with CW's request (or anyone else's): dropped */
+    CHECK_EQ(cw_key_send_id("N0CALL", 20, RADIO_CW), TXG_OK);
+    CHECK_EQ(cw_key_take(TXG_SRC_CW), 0);
+    CHECK_EQ(cw_key_take(TXG_SRC_SWEEP_ID), 0);
+    CHECK_EQ(cw_key_send_id("N0CALL", 20, RADIO_CW), TXG_OK);
+    CHECK_EQ(cw_key_take(TXG_SRC_SWEEP), 0);
+    /* CW's text with the sweep ID's request: dropped */
+    CHECK_EQ(cw_key_send("CQ", 20, RADIO_CW), TXG_OK);
+    CHECK_EQ(cw_key_take(TXG_SRC_SWEEP_ID), 0);
+    CHECK_EQ(cw_key_take(TXG_SRC_CW), 0);
+    /* the ID's power: the sweep's, inside an open sweep only */
+    tx_guard_set_ptt_lock(0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_SWEEP_ID, 14150000u, RADIO_CW, 0), TXG_LOCKED);
+    CHECK_EQ(tx_guard_sweep_begin(), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_SWEEP_ID, 14150000u, RADIO_CW, 0), TXG_OK);
+    tx_guard_keyed(1);
+    CHECK(tx_guard_sweep_keyed());
+    CHECK_EQ(tx_guard_sweep_drive(table), tx_guard_drive_of(table, 5));
+    CHECK(tx_guard_drive_target(table, 100, -1) <= tx_guard_drive_of(table, 1));
+    tx_guard_keyed(0);
+    tx_guard_sweep_end();
+    tx_guard_init();
+}
+
 /* The power ceiling holds for keyed CW as for every mode: its drive is
  * tx_drive_of()'s (radio.c, tools/test_tx_paths.py), which never goes
  * above the ceiling's point, at any RF POWER; the SHARC's level is CW's
@@ -483,6 +533,7 @@ int main(void)
     ramp_shape();
     sharc_guards();
     refusals();
+    sweep_id();
     ceiling();
     tx_guard_init();
     tx_guard_set_enabled(1);

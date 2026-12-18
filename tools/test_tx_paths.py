@@ -1119,8 +1119,19 @@ def main():
     ok(first is not None and "!tx_guard_enabled()" in first.group(1) and
        send.find("TXG_TX_OFF") < send.find("sbx_cw_send(") < send.find("radio_tx_ask("),
        "cw_key_send(): Transmit OFF checked first, before the text is queued or transmit asked")
-    ok(re.findall(r"\bradio_tx_ask\(([^)]*)\)", cwk) == ["CW_KEY_ASK_S, TXG_SRC_CW"],
-       "cw_key.c asks only radio_tx_ask(CW_KEY_ASK_S, TXG_SRC_CW)")
+    ok(re.findall(r"\bradio_tx_ask\(([^)]*)\)", cwk) == ["CW_KEY_ASK_S, TXG_SRC_CW", "CW_KEY_ASK_S, TXG_SRC_SWEEP_ID"],
+       "cw_key.c asks only radio_tx_ask(CW_KEY_ASK_S, TXG_SRC_CW), and the sweep's ID's")
+    ok(re.findall(r"\bradio_tx_ask\(([^)]*)\)", send) == ["CW_KEY_ASK_S, TXG_SRC_CW"],
+       "cw_key_send() asks only radio_tx_ask(CW_KEY_ASK_S, TXG_SRC_CW)")
+    send_id = body(cwk, "cw_key_send_id")
+    ok(re.findall(r"\bradio_tx_ask\(([^)]*)\)", send_id) == ["CW_KEY_ASK_S, TXG_SRC_SWEEP_ID"],
+       "cw_key_send_id() asks only radio_tx_ask(CW_KEY_ASK_S, TXG_SRC_SWEEP_ID)")
+    first = re.search(r"if\s*\(([^)]*\))\s*\)?", send_id)
+    ok(first is not None and "!tx_guard_enabled()" in first.group(1) and
+       send_id.find("TXG_TX_OFF") < send_id.find("sbx_cw_send(") < send_id.find("radio_tx_ask("),
+       "cw_key_send_id(): Transmit OFF checked first, before the text is queued or transmit asked")
+    ok(send.find("ready_src = TXG_SRC_CW") >= 0 and send_id.find("ready_src = TXG_SRC_SWEEP_ID") >= 0,
+       "cw_key.c: each text keeps whose request it came with")
     ok(not re.search(r"\b(radio_want_tx|rf_dac|rf_frame|pin_set|tx_on|cmd|dsp_word)\b", cwk),
        "cw_key.c keys or writes the hardware itself")
     for p, s in files.items():
@@ -1140,6 +1151,15 @@ def main():
     take = body(cwk, "cw_key_take")
     ok(re.search(r"if\s*\(src == TXG_SRC_CW\)\s*return 1;\s*cw_key_stop\(\);", take) is not None,
        "cw_key_take(): the text kept for TXG_SRC_CW's request only, else dropped")
+    ok(re.search(r"if\s*\(src != ready_src\)\s*\{\s*cw_key_stop\(\);\s*return 0;\s*\}", take) is not None and
+       take.find("src != ready_src") < take.find("TXG_SRC_SWEEP_ID") < take.find("src == TXG_SRC_CW"),
+       "cw_key_take(): a text only with the request it came with (CW's, or the sweep ID's)")
+    ok(re.search(r"asked_src == TXG_SRC_SWEEP_ID && !by_ptt &&\s*\(!cw_want \|\| \(radio\.mode != RADIO_CW && radio\.mode != RADIO_CWR\)\)",
+                 tx_poll) is not None,
+       "tx_poll(): the sweep ID's request without its text, or outside CW, refused")
+    ok(re.search(r"asked_src == TXG_SRC_SWEEP && !by_ptt &&\s*radio\.mode != RADIO_CW && radio\.mode != RADIO_CWR\)\s*\{\s*why = TXG_NO_MODE;",
+                 tx_poll) is not None,
+       "tx_poll(): the sweep's steps refused outside CW")
     gate_on = tx_poll.find("cmd(CW_KEY_GATE_ON)")
     keyb = tx_poll.rfind("why == TXG_OK", 0, gate_on)
     ok(gate_on > 0 and keyb > 0 and tx_poll.find("tx_on();", gate_on) > gate_on and

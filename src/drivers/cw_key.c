@@ -12,6 +12,7 @@
 /* 1 from cw_key_send() until the radio task starts or drops it: while
  * it is, or the keyer runs, nobody else touches the keyer */
 static volatile uint8_t ready;
+static volatile uint8_t ready_src;      /* whose request the text came with */
 
 /* the radio task's */
 static struct {
@@ -38,9 +39,31 @@ int cw_key_send(const char *t, int wpm, int mode)
     sbx_cw_abort();                     /* the keyer is idle: ours to load */
     sbx_cw_set_speed(wpm, wpm, 50);    /* the hang time the library's, CW_KEY_HANG_MS */
     sbx_cw_send(t);
+    ready_src = TXG_SRC_CW;
     __asm__ volatile("" ::: "memory"); /* the keyer loaded before the flag */
     ready = 1;
     radio_tx_ask(CW_KEY_ASK_S, TXG_SRC_CW);
+    return TXG_OK;
+}
+
+int cw_key_send_id(const char *t, int wpm, int mode)
+{
+    int n;
+
+    if (!tx_guard_enabled())
+        return TXG_TX_OFF;              /* the master switch first */
+    if (mode != RADIO_CW && mode != RADIO_CWR)
+        return TXG_NO_MODE;
+    n = t ? (int)strlen(t) : 0;
+    if (n == 0 || n >= CW_KEY_TEXT || wpm < CW_KEY_WPM_MIN || wpm > CW_KEY_WPM_MAX || ready || k.active)
+        return TXG_LOCKED;
+    sbx_cw_abort();                     /* the keyer is idle: ours to load */
+    sbx_cw_set_speed(wpm, wpm, 50);
+    sbx_cw_send(t);
+    ready_src = TXG_SRC_SWEEP_ID;
+    __asm__ volatile("" ::: "memory"); /* the keyer loaded before the flag */
+    ready = 1;
+    radio_tx_ask(CW_KEY_ASK_S, TXG_SRC_SWEEP_ID);
     return TXG_OK;
 }
 
@@ -49,6 +72,12 @@ int cw_key_take(int src)
     if (!ready)
         return 0;
     __asm__ volatile("" ::: "memory");
+    if (src != ready_src) {             /* not the request its text came with */
+        cw_key_stop();
+        return 0;
+    }
+    if (src == TXG_SRC_SWEEP_ID)
+        return 1;                       /* the antenna sweep's ID */
     if (src == TXG_SRC_CW)
         return 1;                       /* ready stays 1 until cw_key_start or cw_key_stop */
     cw_key_stop();
