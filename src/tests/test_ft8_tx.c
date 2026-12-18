@@ -368,13 +368,13 @@ static void answer(void)
     memset(&l, 0, sizeof l);
     strcpy(l.text, "CQ N0CALL FN31");
     l.snr_db = -5;
-    l.ft4 = 0;                          /* heard in FT8 */
+    l.mode = FT8_M_FT8;                  /* heard in FT8 */
     l.slot_s = 15;
     page_ft4 = 1;                       /* the page now in FT4 */
     CHECK_EQ(ft8_tx_answer(&l), -1);
     CHECK(has(last_note, "heard in FT8"));
     CHECK_EQ(gen_tx_armed(GEN_TX_FT4) | gen_tx_armed(GEN_TX_FT8), 0);
-    l.ft4 = 1;
+    l.mode = FT8_M_FT4;
     l.slot_s = 22;                      /* their cycle 3, odd: ours even */
     utc = 30000 - 2000;
     CHECK_EQ(ft8_tx_answer(&l), 0);
@@ -408,7 +408,7 @@ static void answer(void)
     CHECK_EQ(ft8_tx_cq(), -1);
     CHECK(has(last_note, "an FT4 contact is on"));
     CHECK_EQ(gen_tx_armed(GEN_TX_FT8), 0);
-    l.ft4 = 0;
+    l.mode = FT8_M_FT8;
     CHECK_EQ(ft8_tx_answer(&l), -1);
     CHECK_EQ(gen_tx_armed(GEN_TX_FT8), 0);
     page_ft4 = 1;

@@ -29,11 +29,14 @@ uint32_t ft8_slot_next(uint32_t start_ms, int slot_ms);
  * into the slot */
 uint32_t ft8_slot_first(uint32_t w, int late_ms, uint32_t rate);
 
+/* the FT8 page's modes (its key under RETURN) */
+enum ft8_mode { FT8_M_FT8, FT8_M_FT4, FT8_MODES };
+
 struct ft8_line {
     char text[FT8_TEXT];
     int16_t snr_db;
     uint16_t hz;                        /* audio Hz of the lowest tone */
-    uint8_t ft4;                        /* 1: an FT4 decode (7.5 s cycles), 0 FT8 */
+    uint8_t mode;                       /* the mode it was heard in: FT8_M_* */
     uint32_t slot_s;                    /* the slot's start, UTC seconds of the day */
     /* the dial (USB) all through the slot, Hz: the signal is at RF dial +
      * hz; 0 the dial moved during the slot (not known) */

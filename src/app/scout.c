@@ -332,7 +332,7 @@ int scout_heard(struct scout *s, const struct ft8_line *l, int have_me, int32_t 
     char grid[5], call[SCOUT_CALL];
     struct scout_band *b;
 
-    if (l->ft4 || (band = scout_band_at(s, l->slot_s)) < 0)
+    if (l->mode != FT8_M_FT8 || (band = scout_band_at(s, l->slot_s)) < 0)
         return -1;
     b = &s->b[band];
     if (b->decodes < 0xFFFF)

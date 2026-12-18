@@ -193,8 +193,8 @@ int ft8_marks(const struct ft8_line *l, int n, int usb, uint32_t dial_hz, int32_
         struct ft8_mark *m = &out[k];
         int dup = 0;
 
-        if (l[i].dial_hz != dial_hz || !ft8_is_dial(dial_hz, l[i].ft4) ||
-            !ft8_recent(l[i].slot_s, l[i].ft4, utc_ms, FT8_MARK_SLOTS) ||
+        if (l[i].dial_hz != dial_hz || !ft8_is_dial(dial_hz, l[i].mode == FT8_M_FT4) ||
+            !ft8_recent(l[i].slot_s, l[i].mode == FT8_M_FT4, utc_ms, FT8_MARK_SLOTS) ||
             ft8_sender(l[i].text, m->call, sizeof m->call))
             continue;
         for (int j = 0; j < k && !dup; j++)

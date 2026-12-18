@@ -156,7 +156,7 @@ static void publish(int n, uint32_t slot_s)
         l.snr_db = sp.snr_db;
         l.hz = (uint16_t)(sp.freq_dhz / 10);
         l.slot_s = slot_s;
-        l.ft4 = (uint8_t)ft4;
+        l.mode = (uint8_t)(ft4 ? FT8_M_FT4 : FT8_M_FT8);
         l.dial_hz = dial;
         taskENTER_CRITICAL();
         ft8_lines_put(&lines, &l);

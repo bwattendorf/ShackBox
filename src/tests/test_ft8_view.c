@@ -339,7 +339,7 @@ static void test_recent(void)
 
 static struct ft8_line line(const char *text, int hz, uint32_t slot_s, uint32_t dial, int ft4)
 {
-    struct ft8_line l = { .snr_db = -10, .hz = (uint16_t)hz, .ft4 = (uint8_t)ft4, .slot_s = slot_s,
+    struct ft8_line l = { .snr_db = -10, .hz = (uint16_t)hz, .mode = (uint8_t)(ft4 ? FT8_M_FT4 : FT8_M_FT8), .slot_s = slot_s,
                           .dial_hz = dial };
     int i = 0;
 

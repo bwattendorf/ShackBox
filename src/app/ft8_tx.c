@@ -234,14 +234,14 @@ int ft8_tx_answer(const struct ft8_line *l)
         menu_ui_note("FT8: no call to answer in that");
         return -1;
     }
-    if (!!l->ft4 != !!ft8_rx_ft4()) {   /* heard in the other mode: its timing is not the page's */
-        menu_ui_note(l->ft4 ? "FT8: that line was heard in FT4" : "FT4: that line was heard in FT8");
+    if ((l->mode == FT8_M_FT4) != !!ft8_rx_ft4()) {   /* heard in the other mode: its timing is not the page's */
+        menu_ui_note(l->mode == FT8_M_FT4 ? "FT8: that line was heard in FT4" : "FT4: that line was heard in FT8");
         return -1;
     }
-    if (can_ask(!!l->ft4))
+    if (can_ask(l->mode == FT8_M_FT4))
         return -1;
     lock();
-    t.req_ft4 = !!l->ft4;
+    t.req_ft4 = l->mode == FT8_M_FT4;
     strcpy(t.req_call, call);
     t.req_snr = l->snr_db;
     t.req_slot_s = l->slot_s;
