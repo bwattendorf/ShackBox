@@ -28,9 +28,11 @@ the code that keys asks it, and that nothing else keys:
     and tunes by radio_request() only (no shift, no tone);
   - voice memories (app/vmem*) play to the speaker only: no keying
     entry point, no transmit audio (radio_tx.on read only);
-  - the APRS page and its notices (app/aprs_*) name no transmit entry
-    point; a frequency heard is tuned by radio_request() only on a touch
-    (QSY), and a message to my call is never answered;
+  - the APRS receiver and notices (app/aprs_rx.*, app/aprs_note.*) name
+    no transmit entry point, and the APRS page (app/aprs_ui.*) only the
+    beacon's (aprs_tx.h: one beacon per BEACON press, on gen_tx); a
+    frequency heard is tuned by radio_request() only on a touch (QSY), and
+    a message to my call is never answered;
   - the receive-only ACARS page (app/acars_*: the airband, where nothing
     may transmit) names no transmit entry point, and tunes by
     radio_request() only;
@@ -402,12 +404,14 @@ def main():
         ok(not re.search(r"\bradio_tx\s*\.\s*on\s*=[^=]", s), "%s writes radio_tx.on" % name)
         ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on)\s*\(", s), "%s keys or drives the transmitter" % name)
 
-    # -- the APRS page and its notices (app/aprs_rx.*, app/aprs_ui.*,
-    # app/aprs_note.*) are receive only: a message to my call is shown,
-    # never acknowledged or answered; a frequency heard is offered (QSY),
-    # tuned by radio_request() only when touched. No identifier with tx or
-    # ptt in it (the library's transmit queue, sbx_aprs_tx_*, included),
-    # and the notices tune nothing at all.
+    # -- the APRS receiver and its notices (app/aprs_rx.*, app/aprs_note.*)
+    # are receive only, and the APRS page (app/aprs_ui.*) too but for the
+    # BEACON key (aprs_tx.h, 2026-12-18: changed on purpose): a message to
+    # my call is shown, never acknowledged or answered; a frequency heard
+    # is offered (QSY), tuned by radio_request() only when touched. No
+    # identifier with tx or ptt in it (the library's transmit queue,
+    # sbx_aprs_tx_*, included) but, in the page, the beacon's own
+    # aprs_tx_beacon/poll/stop/status; the notices tune nothing at all.
     for name in ("app/aprs_rx.c", "app/aprs_rx.h", "app/aprs_ui.c", "app/aprs_ui.h",
                  "app/aprs_note.c", "app/aprs_note.h"):
         p = root / name
@@ -417,6 +421,8 @@ def main():
         s = strip_comments(p.read_text(errors="replace"))
         s = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s)
         bad = sorted({n for n in re.findall(r"\b[A-Za-z_]\w*\b", s) if re.search(r"tx|ptt", n, flags=re.I)})
+        if name == "app/aprs_ui.c":
+            bad = sorted(set(bad) - {"aprs_tx_beacon", "aprs_tx_poll", "aprs_tx_stop", "aprs_tx_status"})
         ok(not bad, "%s (APRS, receive only) names transmit: %s" % (name, ", ".join(bad)))
         ok(not re.search(r"\bradio_want_(hz|mode)\s*=", s), "%s tunes behind radio_request()" % name)
     an = strip_comments((root / "app/aprs_note.c").read_text(errors="replace"))
@@ -1270,7 +1276,7 @@ def main():
     ok(gp.exists(), "app/gen_tx.c is there")
     gt = strip_comments(gp.read_text()) if gp.exists() else ""
     gh = (root / "app/gen_tx.h").read_text() if (root / "app/gen_tx.h").exists() else ""
-    for k in ("FT8", "WSPR", "PSK", "RTTY", "FSKHELL"):
+    for k in ("FT8", "WSPR", "PSK", "RTTY", "FSKHELL", "APRS"):
         ok(re.search(r"#define GEN_TX_BENCH_%s\s+0\b" % k, gh) is not None,
            "gen_tx.h: GEN_TX_BENCH_%s 0 (locked until its bench check)" % k)
     arm = body(gt, "gen_tx_arm")
@@ -1398,6 +1404,45 @@ def main():
             ok(not re.search(r"\bhell_tx_send\(", s2), "%s sends FSK Hell (the HELL page only)" % rel)
         if rel != "app/hell_tx.c" and "sim" not in p.parts:
             ok(not re.search(r"\bsbx_fmhell_tx_\w+\(", s2), "%s runs FSK Hell's modulator (hell_tx.c only)" % rel)
+
+    # -- the APRS beacon (app/aprs_tx.c): on gen_tx's FREQ carrier in FM
+    #    only; armed and started only in aprs_tx_beacon (the BEACON key),
+    #    Transmit OFF first, TXG_SRC_BEACON's limits; disarmed after each
+    #    beacon; the frame queued in the voc task's start; nothing else in
+    #    the firmware queues or sends APRS (no messages, no digipeater, no
+    #    timer: sbx_aprs_tx_pending, the library's other way to the
+    #    modulator, called nowhere); only the APRS page's BEACON key sends
+    ap = root / "app/aprs_tx.c"
+    ok(ap.exists(), "app/aprs_tx.c is there")
+    asx = strip_comments(ap.read_text()) if ap.exists() else ""
+    bcn = body(asx, "aprs_tx_beacon")
+    ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", asx) == ["&aprs_mode, radio.hz, radio.mode"]
+       and "gen_tx_start(" in bcn, "aprs_tx.c starts only by gen_tx_start(&aprs_mode, ...) in aprs_tx_beacon")
+    ok(re.findall(r"\bgen_tx_arm\(([^)]*)\)", asx) == ["GEN_TX_APRS"] and "gen_tx_arm(" in bcn,
+       "aprs_tx.c arms APRS only in aprs_tx_beacon() (the BEACON key)")
+    ok(0 <= bcn.find("tx_guard_enabled()") < bcn.find("TXG_TX_OFF") < bcn.find("gen_tx_arm("),
+       "aprs_tx_beacon(): Transmit OFF refused first")
+    ok(not re.search(r"\bradio_tx_ask\(|\bradio_tx_digital\b|\bradio_want_tx\s*=|\bradio_tx_audio_\w+\(", asx),
+       "aprs_tx.c asks, stops and switches the modulator only through gen_tx")
+    ok(re.search(r"\.carrier\s*=\s*GEN_TX_FREQ,", asx) is not None and re.search(r"\.src\s*=\s*TXG_SRC_BEACON,", asx)
+       is not None and re.search(r"\.modes\s*=\s*1u << RADIO_FM,", asx) is not None,
+       "aprs_tx.c: FREQ, the beacon's limits, FM only")
+    ok("gen_tx_disarm(GEN_TX_APRS)" in body(asx, "aprs_tx_poll"), "aprs_tx_poll(): disarmed after each beacon")
+    ok(not re.search(r"\bsbx_aprs_\w+\(", bcn) and "sbx_aprs_send_position(" in body(asx, "start"),
+       "aprs_tx.c: the frame queued by the voc task (the mode's start), not the gui task")
+    ok(not re.search(r"\bsbx_aprs_(send_message|tx_pending)\(|\bsbx_digi_\w+\(|\bsbx_ax25_\w+\(", asx),
+       "aprs_tx.c sends a position beacon only (no message, digipeater or connected mode)")
+    for p, s2 in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/aprs_tx.c", "app/aprs_ui.c") and "sim" not in p.parts:
+            ok(not re.search(r"\baprs_tx_beacon\(", s2), "%s sends an APRS beacon (the APRS page's BEACON only)" % rel)
+        if rel != "app/aprs_tx.c" and "sim" not in p.parts:
+            ok(not re.search(r"\bsbx_aprs_(tx_\w+|send_\w+|set_call|set_path|set_deviation|set_txdelay)\(", s2),
+               "%s runs or loads APRS's modulator (aprs_tx.c only)" % rel)
+    au2 = strip_comments((root / "app/aprs_ui.c").read_text(errors="replace"))
+    ok("aprs_tx_beacon()" in body(au2, "on_beacon") and
+       all("aprs_tx_beacon(" not in body(au2, f) for f in ("aprs_ui_update", "notices", "draw_status", "aprs_ui_build")),
+       "aprs_ui.c: a beacon only on a touch (on_beacon), never by itself")
 
     print("test_tx_paths: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0

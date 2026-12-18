@@ -668,7 +668,7 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
   instant replay's word moved from 6F to 69 so upstream's numbers win.
 - **Licence:** MIT (Open705), as ShackBox.
 
-## The shared transmit path (`src/app/gen_tx.c`, `wspr_tx.c`, `psk_tx.c`, `rtty_tx.c`, `hell_tx.c`, docs/TX_STATUS.md)
+## The shared transmit path (`src/app/gen_tx.c`, `wspr_tx.c`, `psk_tx.c`, `rtty_tx.c`, `hell_tx.c`, `aprs_tx.c`, docs/TX_STATUS.md)
 
 - **gen_tx.c:** our own. Its 12-to-48 kHz interpolator is a 48-tap
   windowed-sinc low-pass (Blackman window, cut-off 6 kHz, gain 4: the
@@ -687,6 +687,16 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
   pair (ink on the tone, blank 245 Hz above: 980 and 1225 Hz) is
   IZ8BLY's FSK-Hell as public descriptions of the mode give it (the
   library's header says the same), the HELL page's receive settings.
+- **The APRS beacon (aprs_tx.c):** the AFSK modulator and the AX.25 UI
+  frame are the library's (`sbx_aprs_*`, shackbox-modes, MIT). What
+  aprs_tx.c chooses comes from public specifications only: Bell 202
+  (1200/2200 Hz, 1200 Bd), AX.25 2.2 (callsign of 1-6 characters, SSID
+  0-15), and the APRS Protocol Reference 1.0.1 (the "=" position report,
+  the "/[" symbol from its symbol table, the WIDE1-1,WIDE2-1 path and
+  the -7 handheld SSID as the usual conventions it describes). The 3 kHz
+  peak deviation is the usual narrow-FM data level. No TNC or decoder
+  source (Dire Wolf, multimon-ng and the other GPL programs included)
+  was read.
 - No program's source (WSJT-X, fldigi and the other GPL programs included)
   was read.
 - **Licence:** MIT, as ShackBox.

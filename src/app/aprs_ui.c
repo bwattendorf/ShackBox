@@ -2,6 +2,7 @@
 #include <string.h>
 #include "aprs_note.h"
 #include "aprs_rx.h"
+#include "aprs_tx.h"
 #include "FreeRTOS.h"
 #include "task.h"
 #include "aprs_ui.h"
@@ -30,6 +31,7 @@ static int radar_on;                    /* the view: kept too */
 
 static struct {
     lv_obj_t *root, *freq, *mode, *status, *view_key, *tune_key;
+    char bcn_shown[64];                 /* the beacon's line as last drawn */
     lv_obj_t *list, *row[ROWS], *call[ROWS], *sym[ROWS], *dist[ROWS], *brg[ROWS], *age[ROWS];
     lv_obj_t *cmt[ROWS], *path[ROWS];
     lv_obj_t *radar, *none, *north, *ring[APRS_RINGS], *ring_l[APRS_RINGS];
@@ -168,6 +170,16 @@ static void on_out(lv_event_t *e)
     zoom(1);
 }
 
+/* BEACON: one position beacon now (aprs_tx.h: locked until its bench
+ * check; Transmit OFF and the rest refuse, the status line says why).
+ * Never again by itself */
+static void on_beacon(lv_event_t *e)
+{
+    (void)e;
+    aprs_tx_beacon();
+    a.dirty = 1;
+}
+
 static void on_return(lv_event_t *e)
 {
     (void)e;
@@ -285,10 +297,11 @@ void aprs_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     build_radar(top);
     a.status = clipped(root, &ui_font_semi_12, UI_DIM, LIST_W - 8);
     lv_obj_set_pos(a.status, 8, top + 2 + RADAR_H + 3);
-    a.view_key = key(top + 2, 36, on_view, tr(STR_APRS_RADAR));
-    key(top + 42, 36, on_in, tr(STR_APRS_IN));
-    key(top + 82, 36, on_out, tr(STR_APRS_OUT));
-    a.tune_key = key(top + 122, 36, on_tune, tr(STR_APRS_TUNE));
+    a.view_key = key(top + 2, 30, on_view, tr(STR_APRS_RADAR));
+    key(top + 36, 30, on_in, tr(STR_APRS_IN));
+    key(top + 70, 30, on_out, tr(STR_APRS_OUT));
+    a.tune_key = key(top + 104, 30, on_tune, tr(STR_APRS_TUNE));
+    key(top + 138, 30, on_beacon, tr(STR_APRS_BEACON));
     {
         struct aprs_notice n;
 
@@ -393,6 +406,11 @@ static void draw_status(void)
 {
     char t[96], lost[24] = "";
 
+    if (aprs_tx_status(t, sizeof t)) {  /* the beacon: sending, or what became of it */
+        lv_label_set_text(a.status, t);
+        return;
+    }
+
     if (snap.lost)
         lv_snprintf(lost, sizeof lost, tr(STR_APRS_AUDIO_LOST), (unsigned long)snap.lost);
     if (a.no_mem)
@@ -443,9 +461,19 @@ void aprs_ui_update(void)
     char t[24];
     uint32_t seq;
 
+    aprs_tx_poll();                     /* what became of a beacon */
     if (!a.root)
         return;
     notices();
+    {
+        char bcn[64] = "";
+
+        aprs_tx_status(bcn, sizeof bcn);
+        if (strcmp(bcn, a.bcn_shown)) {  /* the beacon's line changed (or its note ran out) */
+            memcpy(a.bcn_shown, bcn, sizeof bcn);
+            a.dirty = 1;
+        }
+    }
     if (tuned_hz() != a.hz_shown) {
         uint32_t hz = a.hz_shown = tuned_hz();
 
@@ -498,6 +526,7 @@ void aprs_ui_dial(int steps)
 
 void aprs_ui_closed(void)
 {
+    aprs_tx_stop();                     /* nobody left to see it: stopped */
     a.root = 0;
     aprs_rx_on(0);
 }

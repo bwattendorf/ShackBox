@@ -1,0 +1,387 @@
+/* aprs_tx: the APRS beacon (app/aprs_tx.c) on the shared path
+ * (app/gen_tx.c) on the PC: our call from the FT8 setting, the refusals
+ * (Transmit OFF first, the bench lock, no touch, no call, no GPS
+ * position, not FM, the band plan with FM's width, the radio not ready),
+ * one press = one beacon (asked once, TXG_SRC_BEACON, FM only; disarmed
+ * after, nothing again by itself), and how it ends. With the host build of
+ * shackbox-modes (SBX_MODES_HOST_LIB) its own modulator, the frame sent
+ * taken back through the library's own AFSK receiver (the frequency as the
+ * discriminator), its deviation and length; without, a stand-in
+ * (APRS_FAKE_LIB) for the rest. */
+#include <stdio.h>
+#include <stdlib.h>
+#include "host.h"
+#include "lib.h"
+#include "FreeRTOS.h"
+#include "gps.h"
+#include "radio.h"
+#include "settings.h"
+#include "tx_guard.h"
+#include "modes.h"
+#include "shackbox_aprs.h"
+
+struct radio_state radio;
+struct radio_tx_state radio_tx;
+volatile int radio_want_tx = -1, radio_tx_hold, radio_tx_end, radio_tx_digital;
+volatile int radio_hold, radio_held, radio_want_dsp_flash;
+int dsp_from_sd = 1;
+struct gps_state gps;
+int remote_local(void) { return 1; }
+int same_text(const char *a, const char *b)
+{
+    for (; *a && *b; a++, b++)
+        if ((*a | 0x20) != (*b | 0x20))
+            return 0;
+    return *a == *b;
+}
+static int asks, asked_s, asked_src = -1;
+
+void radio_tx_ask(int seconds, int src)
+{
+    asks++;
+    asked_s = seconds;
+    asked_src = src;
+    radio_want_tx = seconds;
+}
+
+int radio_tx_audio_source(int src) { (void)src; return -1; }       /* compiled off */
+int radio_tx_audio_feed(const int16_t *s, int n) { (void)s; (void)n; return -1; }
+int play_ahead_ms(void) { return 0; }
+static struct settings set;
+void settings_get(struct settings *s) { *s = set; }
+
+/* @n in @s */
+static int has(const char *s, const char *n)
+{
+    for (; *s; s++) {
+        int k = 0;
+
+        while (n[k] && s[k] == n[k])
+            k++;
+        if (!n[k])
+            return 1;
+    }
+    return 0;
+}
+
+#ifdef APRS_FAKE_LIB
+static long fk_left;
+static int fk_queued;
+int sbx_aprs_set_call(const char *call) { return call && call[0] ? 0 : -1; }
+int sbx_aprs_set_path(const char *path) { return path ? 0 : -1; }
+void sbx_aprs_set_deviation(int hz) { (void)hz; }
+void sbx_aprs_set_txdelay(int flags) { (void)flags; }
+int sbx_aprs_send_position(int32_t lat, int32_t lon, char table, char code, const char *comment)
+{
+    (void)lat, (void)lon, (void)table, (void)code, (void)comment;
+    fk_queued = 1;
+    return 0;
+}
+void sbx_aprs_tx_start(void) { fk_left = fk_queued ? 24000L * 7 / 10 : 0; fk_queued = 0; }
+int sbx_aprs_tx_sample(int16_t mic, int16_t out[3])
+{
+    (void)mic;
+    out[0] = out[1] = out[2] = 0;
+    if (fk_left <= 0)
+        return 0;
+    fk_left -= 3;
+    return 1;
+}
+void sbx_aprs_tx_stop(void) {}
+#endif
+
+#include "../app/gen_tx.c"
+#include "../app/aprs_tx.c"
+
+#define HZ_APRS 144390000u
+
+static void reset(void)
+{
+    memset(&g, 0, sizeof g);
+    memset(&b, 0, sizeof b);
+    memset(&radio_tx, 0, sizeof radio_tx);
+    memset((void *)unlocked, 0, sizeof unlocked);
+    memset((void *)armed, 0, sizeof armed);
+    radio_want_tx = -1;
+    radio_tx_hold = radio_tx_end = radio_tx_digital = 0;
+    radio_hold = radio_held = radio_want_dsp_flash = 0;
+    radio.rx = 1;
+    radio.hz = HZ_APRS;
+    radio.mode = RADIO_FM;
+    dsp_from_sd = 1;
+    asks = 0;
+    asked_src = -1;
+    memset(&set, 0, sizeof set);
+    memcpy(set.ft8_call, "K1ABC", 6);
+    memset(&gps, 0, sizeof gps);
+    gps.on = gps.fix = 1;
+    gps.lat_e6 = 42350000;              /* 42.35 N, 71.0667 W: Boston, made up */
+    gps.lon_e6 = -71066667;
+    tx_guard_init();
+    tx_guard_set_enabled(1);
+    tx_guard_operator();
+    tx_guard_clock(0);
+    CHECK_EQ(gen_tx_unlock(GEN_TX_APRS, 1, 1), 0);
+}
+
+static void radio_takes(int keys)
+{
+    if (radio_want_tx > 0 && keys)
+        radio_tx.on = 1;
+    if (radio_want_tx == 0)
+        radio_tx.on = 0;
+    radio_want_tx = -1;
+}
+
+static void calls(void)
+{
+    char c[APRS_TX_CALL];
+
+    CHECK_EQ(aprs_tx_call("K1ABC", c), 0);
+    CHECK(host_same(c, "K1ABC-7"));
+    CHECK_EQ(aprs_tx_call("n0call", c), 0);
+    CHECK(host_same(c, "N0CALL-7"));
+    CHECK_EQ(aprs_tx_call("K1ABC-9", c), 0);    /* its own SSID kept */
+    CHECK(host_same(c, "K1ABC-9"));
+    CHECK_EQ(aprs_tx_call("K1ABC-15", c), 0);
+    CHECK(host_same(c, "K1ABC-15"));
+    CHECK_EQ(aprs_tx_call("K1ABC-0", c), 0);    /* -0: none */
+    CHECK(host_same(c, "K1ABC"));
+    CHECK_EQ(aprs_tx_call("", c), -1);
+    CHECK_EQ(aprs_tx_call(0, c), -1);
+    CHECK_EQ(aprs_tx_call("N0CALLX", c), -1);   /* 7 characters */
+    CHECK_EQ(aprs_tx_call("K1ABC-16", c), -1);
+    CHECK_EQ(aprs_tx_call("K1ABC-", c), -1);
+    CHECK_EQ(aprs_tx_call("K1ABC-07", c), -1);
+    CHECK_EQ(aprs_tx_call("K1ABC-123", c), -1);
+    CHECK_EQ(aprs_tx_call("K1/ABC", c), -1);
+    CHECK_EQ(aprs_tx_call("-7", c), -1);
+}
+
+static void refusals(void)
+{
+    char t[80];
+
+    reset();
+    tx_guard_set_enabled(0);
+    CHECK_EQ(aprs_tx_beacon(), TXG_TX_OFF);
+    CHECK(aprs_tx_status(t, sizeof t) && has(t, "off"));
+    radio.mode = RADIO_USB;
+    gen_tx_unlock(GEN_TX_APRS, 0, 1);
+    CHECK_EQ(aprs_tx_beacon(), TXG_TX_OFF);     /* OFF first, though locked and in USB */
+    radio.mode = RADIO_FM;
+    tx_guard_set_enabled(1);
+    CHECK_EQ(GEN_TX_BENCH_APRS, 0);
+    CHECK_EQ(aprs_tx_beacon(), TXG_LOCKED);
+    CHECK(aprs_tx_status(t, sizeof t) && has(t, "locked (bench check first)"));
+    CHECK_EQ(gen_tx_unlock(GEN_TX_APRS, 1, 1), 0);
+    tx_guard_clock(GEN_TX_PRESS_MS + 1);
+    CHECK_EQ(aprs_tx_beacon(), TXG_NO_OPERATOR);
+    tx_guard_operator();
+    set.ft8_call[0] = 0;
+    CHECK_EQ(aprs_tx_beacon(), TXG_LOCKED);     /* no call */
+    CHECK(aprs_tx_status(t, sizeof t) && has(t, "no call"));
+    memcpy(set.ft8_call, "K1ABC", 6);
+    gps.fix = 0;
+    CHECK_EQ(aprs_tx_beacon(), TXG_LOCKED);     /* no position */
+    CHECK(aprs_tx_status(t, sizeof t) && has(t, "no GPS position"));
+    gps.fix = 1;
+    gps.lat_e6 = gps.lon_e6 = 0;
+    CHECK_EQ(aprs_tx_beacon(), TXG_LOCKED);     /* 0, 0: no fix really */
+    gps.lat_e6 = 42350000;
+    gps.lon_e6 = -71066667;
+    radio.mode = RADIO_USB;
+    CHECK_EQ(aprs_tx_beacon(), TXG_NO_MODE);
+    CHECK(aprs_tx_status(t, sizeof t) && has(t, "FM only"));
+    radio.mode = RADIO_FM;
+    radio.hz = 147995000u;              /* FM's width over 148 MHz */
+    CHECK_EQ(aprs_tx_beacon(), TXG_OUT_OF_BAND);
+    radio.hz = HZ_APRS;
+    dsp_from_sd = 0;                    /* stock's DSP program */
+    CHECK_EQ(aprs_tx_beacon(), TXG_LOCKED);
+    dsp_from_sd = 1;
+    radio_tx.on = 1;                    /* the PTT, say */
+    CHECK_EQ(aprs_tx_beacon(), TXG_LOCKED);
+    radio_tx.on = 0;
+    CHECK_EQ(asks, 0);
+    CHECK_EQ(radio_tx_digital, 0);
+    CHECK_EQ(gen_tx_armed(GEN_TX_APRS), 0);
+    CHECK_EQ(aprs_tx_on_air(), 0);
+}
+
+static void rules(void)
+{
+    const struct tx_guard_rule *r = &tx_guard_rules[TXG_SRC_BEACON];
+
+    CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_BEACON));
+    CHECK(APRS_TX_ASK_S < r->key_s);
+    CHECK(APRS_TX_ASK_S <= tx_guard_ask_max(TXG_SRC_BEACON));
+    CHECK(r->tries > 0 && r->per_hour > 0 && r->gap_s >= 60);
+}
+
+#ifndef APRS_FAKE_LIB
+static char heard[400];
+static int n_heard;
+
+static void on_frame(const char *tnc2, int len)
+{
+    if (len > 0 && len < (int)sizeof heard) {
+        memcpy(heard, tnc2, (size_t)len);
+        heard[len] = 0;
+    }
+    n_heard++;
+}
+#endif
+
+static int16_t sent_f[24000 * 4];
+
+/* one press, one beacon: asked once; the frame, its deviation, its length */
+static void one_press(void)
+{
+    const struct dv_mode *d;
+    int16_t out[LINK_TX_PER];
+    long n = 0;
+    int lo = 0, hi = 0;
+    char t[80];
+
+    reset();
+    CHECK_EQ(aprs_tx_beacon(), TXG_OK);
+    CHECK_EQ(asks, 1);
+    CHECK_EQ(asked_s, APRS_TX_ASK_S);
+    CHECK_EQ(asked_src, TXG_SRC_BEACON);
+    CHECK_EQ(radio_tx_digital, 1);
+    CHECK(aprs_tx_status(t, sizeof t) && has(t, "K1ABC-7, sending"));
+    CHECK_EQ(aprs_tx_beacon(), TXG_LOCKED);     /* not twice */
+    CHECK_EQ(asks, 1);
+    radio_takes(1);
+    gen_tx_poll();
+    CHECK_EQ(gen_tx_state(), GEN_TX_ON);
+    d = gen_tx_voc_mode();
+    CHECK(d != 0);
+    if (!d)
+        return;
+    d->tx_start();
+    radio_tx_hold = 1;
+    gen_tx_poll();
+    while (n + LINK_TX_PER <= (long)(sizeof sent_f / sizeof sent_f[0])) {
+        int r = d->tx_sample(0, out);
+
+        for (int k = 0; k < LINK_TX_PER; k++) {
+            int hz = (int)((long)out[k] * 4000 / 32768);
+
+            sent_f[n + k] = out[k];
+            lo = hz < lo ? hz : lo;
+            hi = hz > hi ? hz : hi;
+        }
+        n += LINK_TX_PER;
+        if (!r)
+            break;
+    }
+    printf("APRS beacon: %.2f s, deviation %d..%d Hz", n / 24000.0, lo, hi);
+    CHECK(n / 24000.0 < APRS_TX_ASK_S - 1);
+#ifndef APRS_FAKE_LIB
+    CHECK(n / 24000.0 > 0.4);
+    CHECK(hi > APRS_TX_DEV_HZ * 95 / 100 && hi <= APRS_TX_DEV_HZ + 20);
+    CHECK(-lo > APRS_TX_DEV_HZ * 95 / 100 && -lo <= APRS_TX_DEV_HZ + 20);
+    {
+        /* the frequency is what an FM receiver's discriminator gives: the
+           library's own receiver takes it at 5 units a Hz */
+        static int16_t disc[sizeof sent_f / sizeof sent_f[0] + 4800];
+        long m = 0;
+
+        for (long i = 0; i < 2400; i++)
+            disc[m++] = 0;
+        for (long i = 0; i < n; i++)
+            disc[m++] = (int16_t)((long)sent_f[i] * 4000 / 32768 * 5);
+        for (long i = 0; i < 2400; i++)
+            disc[m++] = 0;
+        sbx_aprs_on_frame(on_frame);
+        sbx_aprs_rx_start();
+        for (long i = 0; i < m; i += 240)
+            sbx_aprs_rx_samples(disc + i, (int)(m - i < 240 ? m - i : 240));
+        printf("; heard back: %s\n", n_heard ? heard : "nothing");
+        CHECK_EQ(n_heard, 1);
+        CHECK(has(heard, "K1ABC-7>APZ705,WIDE1-1,WIDE2-1:=4221.00N/07104.00W[ShackBox"));
+        sbx_aprs_on_frame(0);
+    }
+#else
+    printf("\n");
+#endif
+    radio_tx_hold = 0;                  /* the voc task: all out */
+    gen_tx_poll();
+    CHECK_EQ(radio_want_tx, 0);
+    radio_takes(0);
+    gen_tx_poll();
+    aprs_tx_poll();
+    CHECK_EQ(gen_tx_result(), GEN_TX_DONE);
+    CHECK_EQ(aprs_tx_on_air(), 0);
+    CHECK_EQ(gen_tx_armed(GEN_TX_APRS), 0);     /* one press, one beacon */
+    CHECK(aprs_tx_status(t, sizeof t) && has(t, "sent"));
+    for (int k = 0; k < 100; k++) {     /* nothing again by itself */
+        host_rtos_ticks += 1000;
+        gen_tx_poll();
+        aprs_tx_poll();
+    }
+    CHECK_EQ(asks, 1);
+    CHECK_EQ(radio_want_tx, -1);
+}
+
+static void ending(void)
+{
+    char t[80];
+
+    /* Transmit OFF while sending */
+    reset();
+    CHECK_EQ(aprs_tx_beacon(), TXG_OK);
+    radio_takes(1);
+    gen_tx_poll();
+    tx_guard_set_enabled(0);
+    gen_tx_poll();
+    CHECK_EQ(radio_want_tx, 0);
+    radio_takes(0);
+    gen_tx_poll();
+    aprs_tx_poll();
+    CHECK_EQ(gen_tx_result(), GEN_TX_STOPPED);
+    CHECK(aprs_tx_status(t, sizeof t) && has(t, "stopped"));
+    tx_guard_set_enabled(1);
+    /* the page closed while sending */
+    reset();
+    CHECK_EQ(aprs_tx_beacon(), TXG_OK);
+    radio_takes(1);
+    gen_tx_poll();
+    aprs_tx_stop();
+    gen_tx_poll();
+    CHECK_EQ(radio_want_tx, 0);
+    radio_takes(0);
+    gen_tx_poll();
+    CHECK_EQ(gen_tx_result(), GEN_TX_STOPPED);
+    CHECK_EQ(radio_tx_digital, 0);
+    tx_guard_operator();
+    CHECK_EQ(aprs_tx_beacon(), TXG_OK);         /* the next press still goes */
+    CHECK_EQ(asks, 2);
+    /* refused by radio.c (tx_guard: its gap, say): given up, withdrawn */
+    reset();
+    CHECK_EQ(aprs_tx_beacon(), TXG_OK);
+    host_rtos_ticks += GEN_TX_REFUSED_MS + 1;
+    gen_tx_poll();
+    aprs_tx_poll();
+    CHECK_EQ(gen_tx_result(), GEN_TX_REFUSED);
+    CHECK(radio_want_tx <= 0);
+    CHECK(aprs_tx_status(t, sizeof t) && has(t, "refused"));
+    CHECK_EQ(gen_tx_armed(GEN_TX_APRS), 0);
+}
+
+int main(void)
+{
+#ifdef APRS_FAKE_LIB
+    printf("modulator: the test's stand-in (no host build of shackbox-modes)\n");
+#else
+    printf("modulator: shackbox-modes' own (its host build)\n");
+#endif
+    calls();
+    refusals();
+    rules();
+    one_press();
+    ending();
+    return check_done("test_aprs_tx");
+}

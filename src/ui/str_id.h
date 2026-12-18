@@ -1082,6 +1082,7 @@ enum str_id {
     STR_APRS_IN,
     STR_APRS_OUT,
     STR_APRS_TUNE,
+    STR_APRS_BEACON,
     STR_APRS_DIRECT,
     STR_APRS_AUDIO_LOST,
     STR_APRS_APRS_IS_FM_ON,
@@ -2941,6 +2942,7 @@ enum str_id {
 #define STR_APRS_IN_EN "IN"
 #define STR_APRS_OUT_EN "OUT"
 #define STR_APRS_TUNE_EN "TUNE"
+#define STR_APRS_BEACON_EN "BEACON"
 #define STR_APRS_DIRECT_EN "direct"
 #define STR_APRS_AUDIO_LOST_EN ", audio lost %lu"
 #define STR_APRS_APRS_IS_FM_ON_EN "APRS is FM on 144.390: press TUNE"
@@ -4800,6 +4802,7 @@ static const char *const lang_key_names[STR_N] = {
     "APRS_IN",
     "APRS_OUT",
     "APRS_TUNE",
+    "APRS_BEACON",
     "APRS_DIRECT",
     "APRS_AUDIO_LOST",
     "APRS_APRS_IS_FM_ON",

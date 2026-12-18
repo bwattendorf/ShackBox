@@ -1791,6 +1791,49 @@ int sbx_cw_ptt(void)
     return 0;
 }
 
+/* ---- the APRS beacon (aprs_tx.c): the simulator has no transmitter, so
+ * the frame is taken and nothing is sent */
+int sbx_aprs_set_call(const char *call)
+{
+    return call && call[0] ? 0 : -1;
+}
+
+int sbx_aprs_set_path(const char *path)
+{
+    return path ? 0 : -1;
+}
+
+void sbx_aprs_set_deviation(int hz)
+{
+    (void)hz;
+}
+
+void sbx_aprs_set_txdelay(int flags)
+{
+    (void)flags;
+}
+
+int sbx_aprs_send_position(int32_t lat_udeg, int32_t lon_udeg, char table, char code, const char *comment)
+{
+    (void)lat_udeg, (void)lon_udeg, (void)table, (void)code, (void)comment;
+    return 0;
+}
+
+void sbx_aprs_tx_start(void)
+{
+}
+
+int sbx_aprs_tx_sample(int16_t mic, int16_t out[3])
+{
+    (void)mic;
+    out[0] = out[1] = out[2] = 0;
+    return 0;
+}
+
+void sbx_aprs_tx_stop(void)
+{
+}
+
 /* ---- FSK Hell's modulator (shackbox_fmhell.h sbx_fmhell_tx_*): the
  * simulator has no transmitter, so the line is taken and nothing is sent */
 int sbx_fmhell_tx_config(int shift_hz, int centre_hz)
