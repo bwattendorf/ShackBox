@@ -218,3 +218,28 @@ ui key EXIT
 wait 300
 ui key EXIT
 wait 800
+
+# MENU > DIGITAL > FIELD DAY, NODE: the entry's title (2026-12-18: clipped)
+ui key MENU
+wait 300
+ui touch 287 247
+wait 300
+ui touch 331 180
+wait 300
+ui dial MAIN 104
+wait 300
+ui key MULTI_push
+wait 1500
+ui touch 442 66
+wait 800
+echo page fieldday_node
+fit
+shot fit_fieldday_node.png
+ui key EXIT
+wait 500
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 800
