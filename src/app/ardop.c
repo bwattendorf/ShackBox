@@ -4,6 +4,7 @@
 #include "ardop.h"
 #include "ardop_id.h"
 #include "ardop_tx.h"
+#include "bring.h"
 #include "gen_tx.h"
 #include "heap_room.h"
 #include "lib.h"
@@ -61,6 +62,7 @@ static struct {
     uint32_t close_at;
     int late_disc;                      /* the ID was late: DISC asked once */
     int connected_seen;
+    unsigned ends;                      /* sessions over (their events) */
     char call[ARDOP_ID_CALL_MAX + 1];
     char target[ARDOP_TARGET_MAX + 1];
 } t;
@@ -241,24 +243,141 @@ static void events(void)
         case SBX_ARDOP_EV_DISCONNECTED:
         case SBX_ARDOP_EV_TIMED_OUT:
             LOGI("session over (event %d)", ev);
+            t.ends++;                   /* a data stream on it ends too */
             ardop_tx_close();           /* the closing ID if we keyed, then disarmed */
             break;
         }
     }
 }
 
+/* ------------------------------------------------------------ the data */
+
+/* the byte stream another module takes over the session (ardop_data_*):
+ * from the heap while attached */
+struct pipe {
+    struct bring rx, tx;
+    uint8_t rx_buf[ARDOP_DATA_RING], tx_buf[ARDOP_DATA_RING];
+    volatile int link;                  /* ARDOP_LINK_* */
+    volatile int idle;                  /* nothing of ours waiting or unacknowledged */
+    int ends0;                          /* the task's t.ends when it first saw it; -1 not yet */
+};
+static struct pipe *pipe;               /* under a critical section */
+static int pipe_using, pipe_free_later;
+
+int ardop_data_attach(void)
+{
+    struct pipe *p;
+    int busy;
+
+    taskENTER_CRITICAL();
+    busy = pipe != 0;
+    taskEXIT_CRITICAL();
+    if (busy || !heap_room(sizeof *p) || !(p = pvPortMalloc(sizeof *p)))
+        return -1;
+    bring_init(&p->rx, p->rx_buf, ARDOP_DATA_RING);
+    bring_init(&p->tx, p->tx_buf, ARDOP_DATA_RING);
+    p->link = ARDOP_LINK_WAIT;
+    p->idle = 1;
+    p->ends0 = -1;
+    taskENTER_CRITICAL();
+    pipe = p;
+    taskEXIT_CRITICAL();
+    return 0;
+}
+
+void ardop_data_detach(void)
+{
+    struct pipe *p = 0;
+
+    taskENTER_CRITICAL();
+    if (!pipe_using)
+        p = pipe;
+    else
+        pipe_free_later = 1;
+    pipe = pipe_using ? pipe : 0;
+    taskEXIT_CRITICAL();
+    if (p)
+        vPortFree(p);
+}
+
+int ardop_data_read(uint8_t *out, int cap)
+{
+    return pipe ? bring_get(&pipe->rx, out, cap) : 0;
+}
+
+int ardop_data_write(const uint8_t *d, int n)
+{
+    return pipe && pipe->link == ARDOP_LINK_UP ? bring_put(&pipe->tx, d, n) : 0;
+}
+
+int ardop_data_link(int *idle)
+{
+    struct pipe *p = pipe;
+
+    if (idle)
+        *idle = p ? p->idle : 1;
+    if (!task)
+        return ARDOP_LINK_ENDED;        /* the page (and its task) gone */
+    return p ? p->link : ARDOP_LINK_ENDED;
+}
+
+/* the task: the session's data to and from the pipe (or counted and
+ * dropped without one) */
+static void data_move(int ls)
+{
+    struct pipe *p, *give = 0;
+    uint8_t data[64];
+    int k;
+
+    taskENTER_CRITICAL();
+    p = pipe;
+    pipe_using = p != 0;
+    taskEXIT_CRITICAL();
+    while (t.inited && (k = p ? (int)bring_room(&p->rx) : (int)sizeof data) > 0) {
+        if (k > (int)sizeof data)
+            k = sizeof data;
+        if ((k = sbx_ardop_read(data, k)) <= 0)
+            break;
+        if (p)
+            bring_put(&p->rx, data, k);
+        taskENTER_CRITICAL();
+        st.rx_bytes += (uint32_t)k;
+        taskEXIT_CRITICAL();
+    }
+    if (p) {
+        int up = t.inited && session_on(ls) && t.connected_seen && ls != SBX_ARDOP_ST_DISCONNECTING;
+
+        if (up && (k = bring_peek(&p->tx, data, sizeof data)) > 0 && (k = sbx_ardop_send(data, k)) > 0)
+            bring_drop(&p->tx, k);
+        if (p->ends0 < 0)
+            p->ends0 = (int)t.ends;     /* sessions over before it was attached: not its */
+        if (p->link == ARDOP_LINK_ENDED)
+            ;                           /* stays ended */
+        else if (up)
+            p->link = ARDOP_LINK_UP;
+        else if (p->link == ARDOP_LINK_UP || t.closing || (int)t.ends != p->ends0)
+            p->link = ARDOP_LINK_ENDED; /* the session over (or it never came): the stream with it */
+        p->idle = !bring_used(&p->tx) && (!t.inited || !sbx_ardop_tx_pending());
+    }
+    taskENTER_CRITICAL();
+    pipe_using = 0;
+    if (pipe_free_later) {
+        pipe_free_later = 0;
+        give = pipe;
+        pipe = 0;
+    }
+    taskEXIT_CRITICAL();
+    if (give)
+        vPortFree(give);
+}
+
 static void status(void)
 {
     struct ardop_status s;
     int type = 0, q = 0, snr = 0, off = 0, ls = t.inited ? sbx_ardop_state() : -1;
-    uint8_t data[64];
     int k;
 
-    while (t.inited && (k = sbx_ardop_read(data, sizeof data)) > 0) {
-        taskENTER_CRITICAL();
-        st.rx_bytes += (uint32_t)k;     /* the data: counted (no use for it on the page yet) */
-        taskEXIT_CRITICAL();
-    }
+    data_move(ls);
     taskENTER_CRITICAL();
     s = st;
     taskEXIT_CRITICAL();
