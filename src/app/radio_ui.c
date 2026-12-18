@@ -565,7 +565,7 @@ static void multi_settings(struct settings *s)
 {
     settings_get(s);
     if (!s->multi_saved) {
-        s->rf_power = 100, s->mic_gain = 50, s->comp = 0, s->monitor = 50;    /* COMP off */
+        s->rf_power = 100, s->mic_gain = 50, s->comp = 5, s->monitor = 50;    /* COMP's level; on/off in FUNCTION, OFF */
         s->key_wpm = 20, s->tpf = 0, s->cw_pitch = 600;
     }
 }
@@ -609,7 +609,7 @@ static void multi_values(void)
             break;
         case M_COMP:
             it->name = tr(STR_RADIO_COMP);
-            format(it->left, sizeof it->left, s.comp ? "" : tr(STR_RADIO_OFF));    /* 0: off */
+            format(it->left, sizeof it->left, "%s", s.comp_on == 1 ? "" : tr(STR_RADIO_OFF));    /* FUNCTION's */
             format(it->value, sizeof it->value, "%d", s.comp);
             it->level = s.comp * 10;
             break;
@@ -662,7 +662,7 @@ static void multi_adjust(int k, int steps)
     s.multi_saved = 1;
     settings_set(&s);
     radio_mic_gain = s.mic_gain;        /* to the DSP (radio.c, mic_word) */
-    radio_comp = s.comp;                /* and COMP with it */
+    radio_comp_level = s.comp;          /* and COMP's level (comp_word) */
     radio_tx_power = s.rf_power;        /* the drive (radio.c tx_drive_of, issue #14) */
     multi_values();
 }
@@ -877,17 +877,19 @@ static void open_filter_popup(void)
 
 /* ------------------------------------------------------------ FUNC popup */
 
-/* the tiles: the first four in the analog modes; in the digital voice
- * modes P.AMP, CALL and HISTORY (NB, NR and NOTCH are not theirs) */
-enum { F_PREAMP, F_NB, F_NR, F_NOTCH, F_CALL, F_HISTORY, F_COUNT };
+/* the tiles: in the analog modes P.AMP, NB, NR, NOTCH, then COMP on the
+ * second row; in the digital voice modes P.AMP, CALL and HISTORY (NB, NR,
+ * NOTCH and COMP are not theirs) */
+enum { F_PREAMP, F_NB, F_NR, F_NOTCH, F_COMP, F_CALL, F_HISTORY, F_COUNT };
 static const uint16_t preamp_names[RADIO_PREAMPS] = { STR_RADIO_P_AMP1, STR_RADIO_P_AMP2, STR_RADIO_OFF, STR_RADIO_ATT };
 static int func_state[F_COUNT];         /* what the popup shows */
-static int func_tiles[4], func_n;       /* the popup's tiles: F_* */
+static int func_tiles[UI_FUNC_MAX], func_n;     /* the popup's tiles: F_* */
 
 static void func_item(int i, struct ui_func_item *it)
 {
-    static const uint16_t names[F_COUNT] = { STR_RADIO_P_AMP, STR_RADIO_NB, STR_RADIO_NR, STR_RADIO_NOTCH, STR_RADIO_CALL,
-                                             STR_RADIO_HISTORY };
+    static const uint16_t names[F_COUNT] = { STR_RADIO_P_AMP, STR_RADIO_NB, STR_RADIO_NR, STR_RADIO_NOTCH, STR_RADIO_COMP,
+                                             STR_RADIO_CALL, STR_RADIO_HISTORY };
+    static char comp[24];
     static const int func[F_NOTCH + 1] = { RADIO_FUNC_PREAMP, RADIO_FUNC_NB, RADIO_FUNC_NR,
                                            RADIO_FUNC_NOTCH };
     static char count[8];
@@ -898,6 +900,17 @@ static void func_item(int i, struct ui_func_item *it)
         it->enabled = true;
         it->value = call_ui_show_name(v);
         it->on = v != CALL_SHOW_OFF;
+        return;
+    }
+    if (i == F_COMP) {                  /* SSB's, with our DSP (as stock's: SSB only) */
+        struct settings s;
+
+        settings_get(&s);
+        it->enabled = radio.rx && dsp_from_sd && (radio.mode == RADIO_LSB || radio.mode == RADIO_USB);
+        if (v)
+            format(comp, sizeof comp, "%s %d", tr(STR_RADIO_ON), s.comp);
+        it->value = v ? comp : tr(STR_RADIO_OFF);
+        it->on = v;
         return;
     }
     if (i == F_HISTORY) {
@@ -939,8 +952,16 @@ static void func_tapped(int tile)
             radio_want_nb = func_state[i];
         else if (i == F_NR)
             radio_want_nr = func_state[i];
-        else
+        else if (i == F_NOTCH)
             radio_want_notch = func_state[i];
+        else if (i == F_COMP) {
+            struct settings s;
+
+            settings_get(&s);
+            s.comp_on = (uint8_t)func_state[i];
+            settings_set(&s);
+            radio_comp_on = func_state[i];      /* to the DSP (radio.c comp_word) */
+        }
     }
     func_item(i, &it);
     ui_func_popup_set(tile, &it);
@@ -948,12 +969,13 @@ static void func_tapped(int tile)
 
 static void open_func_popup(void)
 {
-    struct ui_func_item items[4];
+    struct ui_func_item items[UI_FUNC_MAX];
 
     func_state[F_PREAMP] = radio.preamp;
     func_state[F_NB] = radio.nb;
     func_state[F_NR] = radio.nr;
     func_state[F_NOTCH] = radio.notch;
+    func_state[F_COMP] = radio_comp_on;
     func_state[F_CALL] = call_ui_show();
     func_n = 0;
     if (RADIO_MODE_DV(tuned_mode())) {
@@ -961,7 +983,7 @@ static void open_func_popup(void)
         func_tiles[func_n++] = F_CALL;
         func_tiles[func_n++] = F_HISTORY;
     } else {
-        for (int i = F_PREAMP; i <= F_NOTCH; i++)
+        for (int i = F_PREAMP; i <= F_COMP; i++)
             func_tiles[func_n++] = i;
     }
     for (int t = 0; t < func_n; t++)
@@ -1578,6 +1600,8 @@ static struct ui_meter meter_now(void)
         m.swr_g = radio_tx_gamma(radio.band, radio_tx.now[0], radio_tx.now[1]);
         m.swr_x10 = radio_tx_swr_x10(m.swr_g);
         m.alc = radio_tx_alc_pct(radio.band, radio_tx.alcl);
+        if (radio_tx.comp_db10 >= 0)    /* our DSP's, with COMP on in SSB */
+            m.comp_db = (radio_tx.comp_db10 + 5) / 10;
     } else if (radio.rx && radio.smeter >= 0) {
         m.s_db = radio_smeter_db(radio.smeter);
     }

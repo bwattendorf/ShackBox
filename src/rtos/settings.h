@@ -272,6 +272,12 @@ struct settings {
      * it is 399 bytes or shorter or holds 0 there, so it reads 0: OFF; so
      * does a reset */
     uint8_t web_ptt;
+    /* FUNCTION > COMP (SSB's speech compressor, upstream's; its level is
+     * MULTI's comp): exactly 1 ON; anything else OFF, the default. Every
+     * file before it is 400 bytes or shorter, so the byte is not there and
+     * reads 0: OFF; so does a reset */
+    uint8_t comp_on;
+    uint8_t pad401[3];                  /* to the struct's 4-byte end: saved as 0 */
 };
 
 /* the chip's watchdog asked for: byte 349 exactly 1, like Transmit (byte

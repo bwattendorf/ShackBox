@@ -49,7 +49,6 @@
 #include "scope.h"
 #include "rf.h"
 #include "tx.h"
-#include "txcomp.h"
 #include "status.h"
 #include "armlink.h"
 #include "fcal.h"
@@ -360,14 +359,16 @@ static void command(int w)
   else if (top == 0x7C) {       /* stream the microphone to the ARM */
     probe = w & 0xFFFF;
     probe_slot = (w >> 16) & (PROBE_WFM ? 3 : 1);
-  } else if (top == 0x6A)
-    txcomp_word(w);             /* ours: SSB's COMP (txcomp.h) */
-  else if (top == 0x7E)
+  } else if (top == 0x7E)
     tx_test(w);                 /* ours: the transmit test signal (tx.c) */
   else if (top == 0x7D)
     tx_tone(w);                 /* and its tone */
   else if (top == 0x7F)
     link_audio_word(w);         /* ours: the remote audio (armlink.h) */
+  else if (top == 0x6A)
+    tx_comp(w);                 /* ours: COMP (tx.c) */
+  else if (top == 0x6F)
+    tx_peak(w);                 /* ours: SSB's and AM's peak, the ALC (tx.c) */
   else if (top == 0x6E)
     rf_adc(w);                  /* ours, debugging: an ADC register (rf.h) */
   else if (top == 0x6D)
