@@ -174,7 +174,7 @@ $(OUT)/obj/%.o: %.S
 # names kept apart from the C library's; no format checks, as uint32_t is
 # unsigned long on ARM (%lu) and unsigned int here
 HOSTCC ?= gcc
-TESTS := lib log log_card nwp wdt sd divsi3 fat settings touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec others display meters sd_text dig_text dig_half dig_tune aprs_view station mpad passband conn apo timeset af_scope recfile dv_filter dv_cs rpt dv_set dtmf picfile pic dextra dvstream hotspot_json bbs_msg bbs_mon bbs_json hell_strip sstv_pic sstv_pd sstv_modes ft8_view maiden dtmf_det home_cfg home_seq http_req mqtt_pkt ssb_tx codec_detect tx_guard tx_guard_jp tx_enable radio_region wspr_slot dsp_files wspr_rx dig_rx hell_rx sstv_rx aprs_rx scope_view sun world_map prefix world_st ft8_bg fpga_choice dv_area eebackup menu_nav dmm_line dmm_stat console transfer navtex_msg navtex_rx tz autoid psk_dec dprs dstar_pos rx_filt filpreset sat_sgp4 sat_list sat_sky page_mem log_all pack sd_layout lang lang_card pota pota_spot pota_card scout replay fox_log fox_card chirp_csv scanner acars_msg acars_rx dpmr_rx ais_msg ais_rx pocsag_msg pocsag_rx lang_font civ usb_desc uac_rate usb_audio fpga_link dsb_isb ssb_rx web_ptt kmem dr aprs_note vmem rptdir track themes theme_card contest contest_card rtty_tx hell_tx aprs_tx gen_tx wspr_tx psk_tx ssb_comp cw_key emg rptdir_sim rptdir_lib meter_draw fd_net fd_net_sim
+TESTS := lib log log_card nwp wdt sd divsi3 fat settings touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec others display meters sd_text dig_text dig_half dig_tune aprs_view station mpad passband conn apo timeset af_scope recfile dv_filter dv_cs rpt dv_set dtmf picfile pic dextra dvstream hotspot_json bbs_msg bbs_mon bbs_json hell_strip sstv_pic sstv_pd sstv_modes ft8_view maiden dtmf_det home_cfg home_seq http_req mqtt_pkt ssb_tx codec_detect tx_guard tx_guard_jp tx_enable radio_region wspr_slot dsp_files wspr_rx dig_rx hell_rx sstv_rx aprs_rx scope_view sun world_map prefix world_st ft8_bg fpga_choice dv_area eebackup menu_nav dmm_line dmm_stat console transfer navtex_msg navtex_rx tz autoid psk_dec dprs dstar_pos rx_filt filpreset sat_sgp4 sat_list sat_sky page_mem log_all pack sd_layout lang lang_card pota pota_spot pota_card scout replay fox_log fox_card chirp_csv scanner acars_msg acars_rx dpmr_rx ais_msg ais_rx pocsag_msg pocsag_rx lang_font civ usb_desc uac_rate usb_audio fpga_link dsb_isb ssb_rx web_ptt kmem dr aprs_note vmem rptdir track themes theme_card contest contest_card rtty_tx hell_tx aprs_tx gen_tx wspr_tx ft8_tx psk_tx ssb_comp cw_key emg rptdir_sim rptdir_lib meter_draw fd_net fd_net_sim
 # a test's sources besides its own, lib.c and the stubs: TEST_SRC_name
 export TEST_SRC_psk_dec := app/psk_dec.c vocoder/vmath.c tests/host/psk_gen.c
 export TEST_SRC_dig_rx := app/psk_dec.c vocoder/vmath.c
@@ -252,6 +252,10 @@ export TEST_SRC_gen_tx := drivers/tx_guard.c
 # modulator when its PC build is there, else a stand-in
 export TEST_SRC_psk_tx := drivers/tx_guard.c \
     $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DPSK_FAKE_LIB)
+# test_ft8_tx: the FT8 page's contacts in FT8 and FT4, with the library's
+# sequencer and transmitters when its PC build is there, else a stand-in
+export TEST_SRC_ft8_tx := drivers/tx_guard.c app/ft8_slot.c \
+    $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DFT8TX_FAKE_LIB)
 export TEST_SRC_wspr_tx := drivers/tx_guard.c \
     $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DWSPR_FAKE_LIB)
 # test_aprs_tx: the APRS beacon on the shared path, with the library's AFSK

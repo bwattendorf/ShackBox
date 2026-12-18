@@ -24,6 +24,7 @@
  * one in one round (finish_fast) */
 #define FAST_MS(slot_ms) ((uint32_t)(slot_ms) * 2 / 3)
 #define HURRY_N    (RATE * 13200 / 1000)  /* a contact on: the slot decoded this far in */
+#define HURRY4_N   (RATE * 5800 / 1000)   /* FT4: 0.5 s + 105 x 48 ms = 5.54 s, the last tone's end */
 #define STACK      (40 * 1024)          /* words: 160 kB; the decode took 64-96 kB on a PC */
 #define POLL_MS    20
 
@@ -39,6 +40,13 @@ static uint32_t slot_dial;              /* the dial (USB) at the slot's start, 0
 static int for_page;                    /* the task's: 1 run for the page, 0 FT8 in background */
 static int for_scout;                   /* the task's: 1 run for Scout (for_page 0) */
 static volatile int bg_on;              /* FT8 in background running (ft8_rx_background) */
+
+/* the page's decodes, in the contact's mode (the last contact's): the
+   sequencer's to hear, its turns ours */
+static int contact(void)
+{
+    return for_page && ft8_tx_ft4() == ft4;
+}
 
 /* the dial now in USB (the one asked for, else the radio's), 0 in any other mode */
 static uint32_t usb_dial(void)
@@ -153,7 +161,7 @@ static void publish(int n, uint32_t slot_s)
         taskENTER_CRITICAL();
         ft8_lines_put(&lines, &l);
         taskEXIT_CRITICAL();
-        if (!ft4 && for_page)       /* the contact's sequencer hears it too (FT8, the page's) */
+        if (contact())              /* the contact's sequencer hears it too (its mode, the page's) */
             ft8_tx_heard(l.text, l.snr_db);
     }
 }
@@ -174,13 +182,14 @@ static void slot_begin(uint32_t first, uint32_t slot_t, int *ours, uint32_t *end
 {
     uint32_t slot_s = slot_t / 1000u;
 
-    /* our own transmission: nothing to hear. FT4 is receive only, and
-     * so is FT8 in background. */
-    *ours = !ft4 && for_page && ft8_tx_ours(slot_s);
+    /* our own transmission: nothing to hear. Background and scout are
+     * receive only. */
+    *ours = contact() && ft8_tx_ours(slot_s);
     slot_dial = usb_dial();
-    /* a contact on: decoded at 13.2 s (the last tones end by 13.14 s), in
-     * one round, so the answer is ready for the next slot's start */
-    *end = first + (!ft4 && for_page && ft8_tx_hurry() ? HURRY_N : slot_n());
+    /* a contact on: decoded at 13.2 s (the last tones end by 13.14 s;
+     * FT4 5.8 s, 5.54 s), in one round, so the answer is ready for the
+     * next slot's start */
+    *end = first + (contact() && ft8_tx_hurry() ? (ft4 ? HURRY4_N : HURRY_N) : slot_n());
     if (ft4)
         sbx_ft4_start();
     else
@@ -283,7 +292,7 @@ static void ft8_task(void *arg)
          * its first sample (the audio meanwhile kept in the ring) */
         {
             uint32_t t0 = now_ms(), took, slot_s = slot_t / 1000u;
-            int n, fast = st.last_ms > FAST_MS(slot_ms()) || (!ft4 && for_page && ft8_tx_hurry());
+            int n, fast = st.last_ms > FAST_MS(slot_ms()) || (contact() && ft8_tx_hurry());
 
             set_state(FT8_RX_DECODING);
             /* All rounds took 14 s a slot on the radio at the idle task's
@@ -307,7 +316,7 @@ static void ft8_task(void *arg)
                  (unsigned long)(slot_s / 60 % 60), (unsigned long)(slot_s % 60), n, (unsigned long)took, fast ? "one round" : "all rounds",
                  (unsigned long)st.stack_free);
             ft8_tx_work();
-            if (!ft4 && for_page)
+            if (contact())
                 ft8_tx_heard_done(slot_s);
             first = r = first + slot_n();
             slot_t = ft8_slot_next(slot_t, slot_ms());

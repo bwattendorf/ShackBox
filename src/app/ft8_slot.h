@@ -50,6 +50,9 @@ struct ft8_lines {
  * take turns, one in the even slots (:00 :30), the other in the odd */
 #define FT8_SLOT_OF(s)   ((s) / 15u)
 #define FT8_PARITY(s)    (FT8_SLOT_OF(s) & 1u)
+/* FT4's 7.5 s cycle (0..11519) starting at UTC second @s (whole: a cycle
+   starting on the half second has the second before) */
+#define FT4_SLOT_OF(s)   (((s) * 2u + 1u) / 15u)
 
 /* Who sent @text into @call (at most @size - 1 characters): "CQ [DX|POTA|NA..]
  * CALL GRID" its CALL; "TO FROM ..." FROM. 0, or -1 (none: free text, a

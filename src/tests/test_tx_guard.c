@@ -1684,6 +1684,22 @@ static void hell_source(void)
     CHECK_EQ(tx_guard_ask_max(TXG_SRC_HELL), 30);
 }
 
+/* FT4 (app/ft8_tx.c): its own limits, automatic; 105 symbols of 48 ms
+ * (5.04 s) in a 7.5 s cycle, in every other cycle at most */
+static void ft4_source(void)
+{
+    const struct tx_guard_rule *r = &tx_guard_rules[TXG_SRC_FT4];
+
+    CHECK(TXG_SRC_FT4 > TXG_SRC_HELL && TXG_SRC_FT4 < TXG_SRC_N);
+    CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_FT4));
+    CHECK(r->key_s * 1000 > 5040 + 800);        /* the symbols and radio.c's tail */
+    CHECK(r->key_s * 1000 < 2 * 7500);          /* never into our next turn */
+    CHECK(r->tries > 0 && r->tries <= 5);
+    CHECK(r->per_hour > 0 && r->per_hour <= tx_guard_rules[TXG_SRC_FT8].per_hour);
+    CHECK(r->gap_s >= 7 && r->gap_s < 15);      /* a cycle free between, and the next turn still ours */
+    CHECK_EQ(tx_guard_ask_max(TXG_SRC_FT4), 30);
+}
+
 static void ask_caps(void)
 {
     for (int s = -2; s <= TXG_SRC_N + 1; s++) {
@@ -1702,6 +1718,7 @@ int main(void)
 {
     psk_source();
     hell_source();
+    ft4_source();
     ask_caps();
     touched_within();
     rx_only_modes();

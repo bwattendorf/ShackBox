@@ -1,5 +1,4 @@
 /* FT8 transmit: see ft8_tx.h */
-#include <string.h>
 #include "FreeRTOS.h"
 #include "task.h"
 #include "ft8_rx.h"
@@ -9,8 +8,8 @@
 #include "lib.h"
 #include "log.h"
 #include "modes.h"
-#include "lvgl.h"
 #include "menu_ui.h"
+#include "shackbox_ft4.h"
 #include "shackbox_ft8.h"
 #include "shackbox_ft8q.h"
 #include "radio.h"
@@ -25,6 +24,10 @@
 #define KEY_AT_MS    400                /* into our slot: the symbols start about 0.5 s in */
 #define KEY_LATE_MS  2000               /* later than this: this slot is skipped */
 #define TX_MAX_S     14                 /* 79 x 0.16 s = 12.64 s, and the margin */
+/* FT4: 7.5 s cycles, 11520 a day; 105 symbols x 48 ms = 5.04 s from about
+   0.5 s in, so a cycle joined at most 1 s late still ends by 6.6 s */
+#define FT4_KEY_LATE_MS 1000
+#define FT4_TX_MAX_S 7
 #define CQ_TIMES     5                  /* CQ this often unanswered, then stop (tx_guard's FT8 tries) */
 #define TEXT_N       40
 
@@ -37,7 +40,9 @@ static struct {
     char req_call[FT8_CALL_MAX + 1];
     int req_snr;
     uint32_t req_slot_s;
+    int req_ft4;                        /* the request's mode: FT4 (the page's), else FT8 */
     /* the contact */
+    int ft4;                            /* FT4 (7.5 s cycles), else FT8 (15 s) */
     int active;
     unsigned parity;                    /* the slots we send in */
     int cq_left;
@@ -75,6 +80,27 @@ static int freq(int16_t mic, int16_t *out)
     return sbx_ft8_tx_sample(mic, out);
 }
 
+/* the same for FT4: FT8's 77-bit texts, its own 4-tone symbols (20.833 Hz
+   apart, 48 ms) */
+static void start4(void)
+{
+    t.bad = sbx_ft4_set_message(t.sent) != 0;
+    if (t.bad)
+        return;
+    sbx_ft4_set_offset_hz(t.sent_hz);
+    sbx_ft4_tx_start();
+}
+
+static int freq4(int16_t mic, int16_t *out)
+{
+    if (t.bad) {
+        for (int k = 0; k < LINK_TX_PER; k++)
+            out[k] = 0;
+        return 0;
+    }
+    return sbx_ft4_tx_sample(mic, out);
+}
+
 /* FT8 on the shared path (gen_tx.h): the library's transmitter as its
    FREQ carrier, USB only, FT8's limits (tx_guard.h TXG_SRC_FT8) */
 static const struct gen_tx_mode ft8_mode = {
@@ -88,6 +114,48 @@ static const struct gen_tx_mode ft8_mode = {
     .stop    = sbx_ft8_tx_stop,
     .freq    = freq,
 };
+
+/* FT4 on the same path: its own lock (GEN_TX_BENCH_FT4) and limits
+   (TXG_SRC_FT4), USB only */
+static const struct gen_tx_mode ft4_mode = {
+    .name    = "FT4",
+    .kind    = GEN_TX_FT4,
+    .src     = TXG_SRC_FT4,
+    .carrier = GEN_TX_FREQ,
+    .modes   = 1u << RADIO_USB,
+    .ask_s   = FT4_TX_MAX_S,
+    .start   = start4,
+    .stop    = sbx_ft4_tx_stop,
+    .freq    = freq4,
+};
+
+/* the contact's: FT4 or FT8 */
+static const struct gen_tx_mode *mode_of(int ft4)
+{
+    return ft4 ? &ft4_mode : &ft8_mode;
+}
+
+static int kind_of(int ft4)
+{
+    return ft4 ? GEN_TX_FT4 : GEN_TX_FT8;
+}
+
+static int cycle_ms(int ft4)
+{
+    return ft4 ? FT4_SLOT_MS : FT8_SLOT_MS;
+}
+
+static int32_t cycles_a_day(int ft4)
+{
+    return 86400000 / cycle_ms(ft4);
+}
+
+/* the cycle starting at UTC second @slot_s (whole: FT4's start on the
+   half second), its number in the day */
+static int32_t cycle_of(int ft4, uint32_t slot_s)
+{
+    return (int32_t)(ft4 ? FT4_SLOT_OF(slot_s) : FT8_SLOT_OF(slot_s));
+}
 
 static void lock(void)
 {
@@ -122,18 +190,22 @@ static int me(char *call, char *grid)
 /* the gui task, the operator's touch: a request may go. FT8 is armed
    (gen_tx_arm: Transmit ON, unlocked, a touch on the panel just now) for
    this contact; it is disarmed when the contact ends */
-static int can_ask(void)
+static int can_ask(int ft4)
 {
     char call[16], grid[8];
     int why;
 
     if (me(call, grid)) {
-        menu_ui_note("FT8: no call or grid (console: ft8 call)");
+        menu_ui_note(ft4 ? "FT4: no call or grid (console: ft8 call)" : "FT8: no call or grid (console: ft8 call)");
         return -1;
     }
-    why = gen_tx_arm(GEN_TX_FT8);
+    if (t.active && t.ft4 != ft4) {     /* the other mode's contact: stopped first (the page does) */
+        menu_ui_note(ft4 ? "FT4: an FT8 contact is on" : "FT8: an FT4 contact is on");
+        return -1;
+    }
+    why = gen_tx_arm(kind_of(ft4));
     if (why != TXG_OK) {
-        menu_ui_note(why == TXG_LOCKED ? "FT8 TX locked: bench check first" :
+        menu_ui_note(why == TXG_LOCKED ? (ft4 ? "FT4 TX locked: bench check first" : "FT8 TX locked: bench check first") :
                      why == TXG_NO_OPERATOR ? "FT8: touch the screen to transmit" :
                      "FT8: transmit is off (SET > Function)");
         return -1;
@@ -143,10 +215,13 @@ static int can_ask(void)
 
 int ft8_tx_cq(void)
 {
-    if (can_ask())
+    int ft4 = ft8_rx_ft4();             /* the page's mode */
+
+    if (can_ask(ft4))
         return -1;
     lock();
     t.req = REQ_CQ;
+    t.req_ft4 = ft4;
     unlock();
     return 0;
 }
@@ -159,9 +234,14 @@ int ft8_tx_answer(const struct ft8_line *l)
         menu_ui_note("FT8: no call to answer in that");
         return -1;
     }
-    if (can_ask())
+    if (!!l->ft4 != !!ft8_rx_ft4()) {   /* heard in the other mode: its timing is not the page's */
+        menu_ui_note(l->ft4 ? "FT8: that line was heard in FT4" : "FT4: that line was heard in FT8");
+        return -1;
+    }
+    if (can_ask(!!l->ft4))
         return -1;
     lock();
+    t.req_ft4 = !!l->ft4;
     strcpy(t.req_call, call);
     t.req_snr = l->snr_db;
     t.req_slot_s = l->slot_s;
@@ -177,11 +257,17 @@ void ft8_tx_stop(void)
     t.slot = -1;
     unlock();
     gen_tx_disarm(GEN_TX_FT8);          /* a transmission: gen_tx lets go at its next poll */
+    gen_tx_disarm(GEN_TX_FT4);
 }
 
 int ft8_tx_locked(void)
 {
-    return gen_tx_locked(GEN_TX_FT8);
+    return gen_tx_locked(kind_of(ft8_rx_ft4()));     /* the page's mode */
+}
+
+int ft8_tx_ft4(void)
+{
+    return t.ft4;
 }
 
 int ft8_tx_offset(void)
@@ -203,15 +289,15 @@ int ft8_tx_on_air(void)
  * @parity, as a number in the day */
 static int32_t next_slot(unsigned parity)
 {
-    int32_t utc = ft8_rx_utc_ms();
+    int32_t utc = ft8_rx_utc_ms(), ms = cycle_ms(t.ft4);
     int32_t n;
 
     if (utc < 0)
         return -1;
-    n = utc / 15000 + (utc % 15000 > KEY_AT_MS - 100);
+    n = utc / ms + (utc % ms > KEY_AT_MS - 100);
     if ((unsigned)(n & 1) != parity)
         n++;
-    return n % 5760;
+    return n % cycles_a_day(t.ft4);
 }
 
 /* the sequencer's next message, for slot @n */
@@ -223,7 +309,7 @@ static void schedule(int32_t n)
     if (len > 0) {
         buf[len] = 0;
         if (sbx_ft8_encode((const char *)buf, sym)) {   /* the modulator would refuse it: here, not keyed */
-            lv_snprintf(t.note, sizeof t.note, "can't send \"%s\"", (const char *)buf);
+            format(t.note, sizeof t.note, "can't send \"%s\"", (const char *)buf);
             sbx_ft8q_abort();
             len = 0;
         }
@@ -233,7 +319,7 @@ static void schedule(int32_t n)
         t.active = 0;
         t.slot = -1;
         unlock();
-        gen_tx_disarm(GEN_TX_FT8);
+        gen_tx_disarm(kind_of(t.ft4));
         return;
     }
     lock();
@@ -247,21 +333,22 @@ static void begin(enum req r)
 {
     char call[16], grid[8];
 
+    t.ft4 = t.req_ft4;
     if (me(call, grid) || sbx_ft8q_init(call, grid)) {
-        lv_snprintf(t.note, sizeof t.note, "bad call or grid: %s %s", call, grid);
-        gen_tx_disarm(GEN_TX_FT8);
+        format(t.note, sizeof t.note, "bad call or grid: %s %s", call, grid);
+        gen_tx_disarm(kind_of(t.ft4));
         return;
     }
     if (r == REQ_CQ) {
-        int32_t utc = ft8_rx_utc_ms();
+        int32_t utc = ft8_rx_utc_ms(), ms = cycle_ms(t.ft4);
 
         sbx_ft8q_call_cq();
         /* the next slot to come, whichever its turn */
-        t.parity = (unsigned)(utc / 15000 + (utc % 15000 > KEY_AT_MS - 100)) & 1u;
+        t.parity = (unsigned)(utc / ms + (utc % ms > KEY_AT_MS - 100)) & 1u;
         t.cq_left = CQ_TIMES;
     } else {
         sbx_ft8q_answer(t.req_call, t.req_snr);
-        t.parity = FT8_PARITY(t.req_slot_s) ^ 1u;  /* the other turn to theirs */
+        t.parity = ((unsigned)cycle_of(t.ft4, t.req_slot_s) & 1u) ^ 1u;  /* the other turn to theirs */
         t.cq_left = 0;
     }
     t.active = 1;
@@ -281,6 +368,7 @@ void ft8_tx_work(void)
         sbx_ft8q_abort();
         t.active = 0;
         gen_tx_disarm(GEN_TX_FT8);
+        gen_tx_disarm(GEN_TX_FT4);
     } else if (r == REQ_CQ || r == REQ_ANSWER) {
         begin(r);
     }
@@ -293,26 +381,26 @@ int ft8_tx_hurry(void)
 
 int ft8_tx_ours(uint32_t slot_s)
 {
-    return t.active && FT8_PARITY(slot_s) == t.parity;
+    return t.active && ((unsigned)cycle_of(t.ft4, slot_s) & 1u) == t.parity;
 }
 
 void ft8_tx_heard(const char *text, int snr_db)
 {
     if (t.active && sbx_ft8q_hear(text, snr_db) == 1)
-        tx_guard_auto_reply(TXG_SRC_FT8);       /* they answered: the tries start again */
+        tx_guard_auto_reply(t.ft4 ? TXG_SRC_FT4 : TXG_SRC_FT8);       /* they answered: the tries start again */
 }
 
 void ft8_tx_heard_done(uint32_t slot_s)
 {
-    int32_t n = (int32_t)(FT8_SLOT_OF(slot_s) + 1) % 5760;
+    int32_t n = (cycle_of(t.ft4, slot_s) + 1) % cycles_a_day(t.ft4);
 
     if (!t.active || (unsigned)(n & 1) != t.parity)
         return;
     if (sbx_ft8q_state() == 1 && --t.cq_left <= 0) {   /* CQ: nobody came */
         sbx_ft8q_abort();
         t.active = 0;
-        gen_tx_disarm(GEN_TX_FT8);
-        lv_snprintf(t.note, sizeof t.note, "CQ %d times, no answer", CQ_TIMES);
+        gen_tx_disarm(kind_of(t.ft4));
+        format(t.note, sizeof t.note, "CQ %d times, no answer", CQ_TIMES);
         return;
     }
     schedule(n);
@@ -325,17 +413,17 @@ static void give_up(const char *why)
     t.req = REQ_STOP;
     t.slot = -1;
     unlock();
-    gen_tx_disarm(GEN_TX_FT8);
-    lv_snprintf(t.note, sizeof t.note, "%s", why);
+    gen_tx_disarm(kind_of(t.ft4));
+    format(t.note, sizeof t.note, "%s", why);
 }
 
 void ft8_tx_poll(void)
 {
-    int32_t utc = ft8_rx_utc_ms(), cur, into;
+    int32_t utc = ft8_rx_utc_ms(), cur, into, ms = cycle_ms(t.ft4);
     int why;
 
     if (t.keyed) {                      /* gen_tx lets go once the symbols are out (TX_MAX_S + 1 at most) */
-        if (gen_tx_now() == &ft8_mode)
+        if (gen_tx_now() == mode_of(t.ft4))
             return;
         t.keyed = 0;
         if (gen_tx_result() == GEN_TX_REFUSED)  /* tx_guard's note says why */
@@ -346,17 +434,17 @@ void ft8_tx_poll(void)
     }
     if (utc < 0 || t.slot < 0)
         return;
-    cur = utc / 15000;
-    into = utc % 15000;
+    cur = utc / ms;
+    into = utc % ms;
     if (t.slot != cur)
         return;
     if (into < KEY_AT_MS)
         return;
-    if (into > KEY_LATE_MS || !gen_tx_armed(GEN_TX_FT8)) {
+    if (into > (t.ft4 ? FT4_KEY_LATE_MS : KEY_LATE_MS) || !gen_tx_armed(kind_of(t.ft4))) {
         lock();
         t.slot = -1;
         unlock();
-        lv_snprintf(t.note, sizeof t.note, "too late for the slot: skipped");
+        format(t.note, sizeof t.note, "too late for the slot: skipped");
         return;
     }
     strcpy(t.sent, t.text);             /* the voc task loads it (start) */
@@ -365,33 +453,39 @@ void ft8_tx_poll(void)
     lock();
     t.slot = -1;
     unlock();
-    why = gen_tx_start(&ft8_mode, radio.hz, radio.mode);   /* asks with FT8's limits (tx_guard.h) */
+    why = gen_tx_start(mode_of(t.ft4), radio.hz, radio.mode);  /* asks with FT8's or FT4's limits (tx_guard.h) */
     if (why != TXG_OK) {
         char n[48];
 
-        lv_snprintf(n, sizeof n, "transmit refused: %s", why == TXG_NO_MODE ? "USB only" : gen_tx_why_text(why));
+        format(n, sizeof n, "transmit refused: %s", why == TXG_NO_MODE ? "USB only" : gen_tx_why_text(why));
         give_up(n);
         return;
     }
     t.keyed = 1;
-    LOGI("TX %s at %d Hz, %ld ms into the slot", t.sent, t.offset_hz, (long)into);
+    LOGI("TX %s %s at %d Hz, %ld ms into the slot", t.ft4 ? "FT4" : "FT8", t.sent, t.offset_hz, (long)into);
 }
 
 void ft8_tx_status(char *out, int size)
 {
     if (ft8_tx_locked())
-        lv_snprintf(out, size, "TX locked (bench check first)");
+        format(out, size, "TX locked (bench check first)");
     else if (t.keyed)
-        lv_snprintf(out, size, "TX %s", t.sent);
+        format(out, size, "TX %s", t.sent);
     else if (t.note[0] && !t.active)
-        lv_snprintf(out, size, "TX: %s", t.note);
-    else if (t.active && t.slot >= 0)
-        lv_snprintf(out, size, "next %02ld:%02ld %s", (long)(t.slot * 15 / 60 % 60), (long)(t.slot * 15 % 60),
-                    t.text);
+        format(out, size, "TX: %s", t.note);
+    else if (t.active && t.slot >= 0) {
+        int32_t s10 = t.slot * (cycle_ms(t.ft4) / 100);     /* tenths of a second into the day */
+
+        if (t.ft4)
+            format(out, size, "next %02ld:%02ld.%ld %s", (long)(s10 / 600 % 60), (long)(s10 / 10 % 60),
+                        (long)(s10 % 10), t.text);
+        else
+            format(out, size, "next %02ld:%02ld %s", (long)(s10 / 600 % 60), (long)(s10 / 10 % 60), t.text);
+    }
     else if (t.active)
-        lv_snprintf(out, size, "TX waiting for an answer");
+        format(out, size, "TX waiting for an answer");
     else
-        lv_snprintf(out, size, "TX ready at %d Hz", t.offset_hz);
+        format(out, size, "TX ready at %d Hz", t.offset_hz);
 }
 
 int ft8_cmd(int argc, char **argv)

@@ -187,6 +187,7 @@ enum tx_guard_src {
     TXG_SRC_RTTY,                       /* RTTY's TX line (app/rtty_tx.c) */
     TXG_SRC_PSK,                        /* PSK31/63's TX line (app/psk_tx.c) */
     TXG_SRC_HELL,                       /* FSK Hell's TX line (app/hell_tx.c) */
+    TXG_SRC_FT4,                        /* FT4 (app/ft8_tx.c, the FT8 page's FT4) */
     TXG_SRC_N
 };
 /* anything not the operator's own, an unknown number included */

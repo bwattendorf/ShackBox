@@ -1310,12 +1310,23 @@ def main():
     # ...) once, in ft8_tx_poll; no ask, no modulator switch of its own;
     # armed by its CQ and answer (the operator's touch) only
     f8 = strip_comments((root / "app/ft8_tx.c").read_text())
-    ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", f8) == ["&ft8_mode, radio.hz, radio.mode"]
-       and "gen_tx_start(" in body(f8, "ft8_tx_poll"), "ft8_tx.c keys only by gen_tx_start(&ft8_mode, ...) in ft8_tx_poll")
+    # (FT4 too, the page's other mode: mode_of() is &ft8_mode or &ft4_mode
+    # and nothing else, kind_of() GEN_TX_FT8 or GEN_TX_FT4)
+    ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", f8) == ["mode_of(t.ft4), radio.hz, radio.mode"]
+       and "gen_tx_start(" in body(f8, "ft8_tx_poll"), "ft8_tx.c keys only by gen_tx_start(mode_of(t.ft4), ...) in ft8_tx_poll")
+    ok(re.sub(r"\s+", " ", body(f8, "mode_of")).strip() == "{ return ft4 ? &ft4_mode : &ft8_mode; }",
+       "ft8_tx.c mode_of(): &ft4_mode or &ft8_mode, nothing else")
+    ok(re.sub(r"\s+", " ", body(f8, "kind_of")).strip() == "{ return ft4 ? GEN_TX_FT4 : GEN_TX_FT8; }",
+       "ft8_tx.c kind_of(): GEN_TX_FT4 or GEN_TX_FT8, nothing else")
     ok(not re.search(r"\bradio_tx_ask\(|\bradio_tx_digital\b|\bradio_want_tx\s*=", f8),
        "ft8_tx.c asks, stops and switches the modulator only through gen_tx")
-    ok(re.findall(r"\bgen_tx_arm\(([^)]*)\)", f8) == ["GEN_TX_FT8"] and "gen_tx_arm(" in body(f8, "can_ask"),
-       "ft8_tx.c arms FT8 only in can_ask() (CQ, answer: the operator's touch)")
+    ok(re.findall(r"\bgen_tx_arm\(([^;]*)\)\s*;", f8) == ["kind_of(ft4)"] and "gen_tx_arm(" in body(f8, "can_ask"),
+       "ft8_tx.c arms FT8 or FT4 only in can_ask() (CQ, answer: the operator's touch)")
+    ok(re.search(r"ft4_mode = \{[^}]*\.modes\s*=\s*1u << RADIO_USB,[^}]*\}", f8) is not None
+       and re.search(r"ft4_mode = \{[^}]*\.src\s*=\s*TXG_SRC_FT4,[^}]*\}", f8) is not None
+       and re.search(r"ft4_mode = \{[^}]*\.kind\s*=\s*GEN_TX_FT4,[^}]*\}", f8) is not None
+       and re.search(r"ft4_mode = \{[^}]*\.ask_s\s*=\s*FT4_TX_MAX_S,[^}]*\}", f8) is not None,
+       "ft8_tx.c: FT4 in USB only, with FT4's lock, limits and FT4_TX_MAX_S")
     ok(re.search(r"\.modes\s*=\s*1u << RADIO_USB,", f8) is not None and re.search(r"\.src\s*=\s*TXG_SRC_FT8,", f8)
        is not None and re.search(r"\.ask_s\s*=\s*TX_MAX_S,", f8) is not None,
        "ft8_tx.c: FT8 in USB only, with FT8's limits and TX_MAX_S")

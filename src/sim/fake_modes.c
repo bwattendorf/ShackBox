@@ -299,6 +299,31 @@ int sbx_psk_tx_audio(int16_t *out, int n)
     return 0;
 }
 
+/* FT4 transmit (ft8_tx.c, the FT8 page in FT4): nothing to send in the
+   simulator */
+int sbx_ft4_set_message(const char *text)
+{
+    return text && text[0] ? 0 : -1;
+}
+
+void sbx_ft4_set_offset_hz(int hz)
+{
+}
+
+void sbx_ft4_tx_start(void)
+{
+}
+
+int sbx_ft4_tx_sample(int16_t mic, int16_t out[3])
+{
+    out[0] = out[1] = out[2] = 0;
+    return 0;
+}
+
+void sbx_ft4_tx_stop(void)
+{
+}
+
 /* WSPR transmit (wspr_tx.c): nothing to send in the simulator */
 int sbx_wspr_set_message(const char *call, const char *grid, int dbm)
 {

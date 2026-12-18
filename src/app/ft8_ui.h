@@ -26,7 +26,8 @@
  * the GPS); in its place, amber, why nothing can be decoded (not USB, the
  * squelch closed, no UTC time).
  * The key under RETURN switches between FT8 and FT4 (7.5 s cycles,
- * receive only: CQ and REPLY refuse; TUNE goes to the band's FT4
+ * CQ and REPLY as in FT8, in 7.5 s turns (ft8_tx.h; a switch stops the
+ * contact, a line of the other mode is not answered); TUNE goes to the band's FT4
  * frequency); the title line shows FT4 while it is on. */
 #ifndef FT8_UI_H
 #define FT8_UI_H

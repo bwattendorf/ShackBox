@@ -49,6 +49,7 @@ enum gen_tx_kind {
     GEN_TX_RTTY,
     GEN_TX_FSKHELL,
     GEN_TX_APRS,
+    GEN_TX_FT4,
     GEN_TX_KINDS
 };
 
@@ -75,6 +76,9 @@ enum gen_tx_kind {
 #endif
 #ifndef GEN_TX_BENCH_APRS
 #define GEN_TX_BENCH_APRS 0
+#endif
+#ifndef GEN_TX_BENCH_FT4
+#define GEN_TX_BENCH_FT4  0
 #endif
 
 enum gen_tx_carrier { GEN_TX_FREQ, GEN_TX_AUDIO };

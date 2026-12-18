@@ -1014,7 +1014,6 @@ enum str_id {
     STR_FT8_MHZ_USB,
     STR_FT8_FT4,
     STR_FT8_FT8,
-    STR_FT8_FT4_RECEIVE_ONLY,
     STR_FT8_FT4_7_5_S,
     STR_FT8_FT8_PICK_A_CALL,
     STR_FT8_FT8_IS_OFF_THE,
@@ -2895,7 +2894,6 @@ enum str_id {
 #define STR_FT8_MHZ_USB_EN "%s: %lu.%04lu MHz USB"
 #define STR_FT8_FT4_EN "FT4"
 #define STR_FT8_FT8_EN "FT8"
-#define STR_FT8_FT4_RECEIVE_ONLY_EN "FT4: receive only"
 #define STR_FT8_FT4_7_5_S_EN "FT4: 7.5 s cycles, receive only"
 #define STR_FT8_FT8_PICK_A_CALL_EN "FT8: pick a call first (MULTI)"
 #define STR_FT8_FT8_IS_OFF_THE_EN "FT8: %s is off the list"
@@ -4776,7 +4774,6 @@ static const char *const lang_key_names[STR_N] = {
     "FT8_MHZ_USB",
     "FT8_FT4",
     "FT8_FT8",
-    "FT8_FT4_RECEIVE_ONLY",
     "FT8_FT4_7_5_S",
     "FT8_FT8_PICK_A_CALL",
     "FT8_FT8_IS_OFF_THE",
