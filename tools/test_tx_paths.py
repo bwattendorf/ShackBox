@@ -1249,6 +1249,54 @@ def main():
         if rel not in ("app/rtty_ui.c", "app/rtty_tx.c"):
             ok(not re.search(r"\brtty_tx_send\(", s), "%s sends RTTY (the RTTY page only)" % rel)
 
+    # -- the shared generated-transmit path (app/gen_tx.c, docs/TX_STATUS.md):
+    #    Transmit OFF first in arming and starting; armed only by a touch on
+    #    the panel; every mode locked by its bench switch (0); asks only by
+    #    radio_tx_ask(m->ask_s, m->src) in gen_tx_start, after every check;
+    #    radio_want_tx only stopped; no hardware of its own; the AUDIO
+    #    carrier only through radio_tx_audio_source/feed (compiled off);
+    #    polled from main.c's radio loop; its voc mode before FT8's
+    gp = root / "app/gen_tx.c"
+    ok(gp.exists(), "app/gen_tx.c is there")
+    gt = strip_comments(gp.read_text()) if gp.exists() else ""
+    gh = (root / "app/gen_tx.h").read_text() if (root / "app/gen_tx.h").exists() else ""
+    for k in ("FT8", "WSPR", "PSK"):
+        ok(re.search(r"#define GEN_TX_BENCH_%s\s+0\b" % k, gh) is not None,
+           "gen_tx.h: GEN_TX_BENCH_%s 0 (locked until its bench check)" % k)
+    arm = body(gt, "gen_tx_arm")
+    ok(0 <= arm.find("TXG_TX_OFF") < arm.find("gen_tx_locked(") < arm.find("tx_guard_touched_within(GEN_TX_PRESS_MS)")
+       < arm.find("armed[kind] = 1"), "gen_tx_arm(): Transmit OFF, the lock, a touch just now, then armed")
+    st = body(gt, "gen_tx_start")
+    order = [st.find(x) for x in ("TXG_TX_OFF", "gen_tx_locked(", "!armed[m->kind]", "!ready()", "busy()",
+                                  "TXG_NO_MODE", "tx_guard_freq(", "radio_tx_audio_source(RADIO_TX_AUDIO_ARM)",
+                                  "radio_tx_digital = 1", "radio_tx_ask(")]
+    ok(all(x >= 0 for x in order) and order == sorted(order),
+       "gen_tx_start(): OFF, lock, armed, ready, busy, mode, band plan, audio source, then asks: %s" % order)
+    ok(re.findall(r"\bradio_tx_ask\(([^;]*)\)\s*;", gt) == ["m->ask_s, m->src"],
+       "gen_tx.c asks only radio_tx_ask(m->ask_s, m->src)")
+    ok(set(re.findall(r"\bradio_want_tx\s*=\s*([^;]*);", gt)) == {"0"}, "gen_tx.c: radio_want_tx only stopped")
+    ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on|cmd|dsp_word|tx_guard_may_key|tx_guard_keyed|"
+                     r"tx_guard_set_\w+|tx_guard_clear|play_audio_put|play_tx_put)\s*\(", gt),
+       "gen_tx.c touches no hardware and no keying of its own")
+    rd = body(gt, "ready")
+    ok(all(x in rd for x in ("radio.rx", "dsp_from_sd", "!radio_hold", "!radio_held", "!radio_want_dsp_flash")),
+       "gen_tx.c ready(): the radio up, our DSP program, nothing loading or held")
+    poll = body(gt, "gen_tx_poll")
+    ok(re.search(r"g\.stop_req \|\| !tx_guard_enabled\(\) \|\| !gen_tx_armed\(m->kind\)", poll) is not None,
+       "gen_tx_poll(): stops on the operator's stop, Transmit OFF, the lock or disarming")
+    main_c2 = strip_comments((root / "app/main.c").read_text())
+    ok("gen_tx_poll();" in main_c2, "main.c: the radio loop polls gen_tx")
+    voc2 = strip_comments((root / "app/voc_cmd.c").read_text())
+    mo2 = body(voc2, "mode_of")
+    ok(0 <= mo2.find("gen_tx_voc_mode()") < mo2.find("ft8_tx_mode()"),
+       "voc_cmd.c mode_of(): gen_tx's FREQ mode before FT8's (which takes any digital keying)")
+    for p, s2 in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/gen_tx.c", "app/voc_cmd.c") and "sim" not in p.parts:
+            ok(not re.search(r"\bgen_tx_voc_mode\(", s2), "%s runs gen_tx's transmitter" % rel)
+        if rel not in ("app/gen_tx.c", "app/main.c") and "sim" not in p.parts:
+            ok(not re.search(r"\bgen_tx_poll\(", s2), "%s polls gen_tx (main.c's radio loop only)" % rel)
+
     print("test_tx_paths: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0
 

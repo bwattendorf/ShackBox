@@ -1,0 +1,416 @@
+/* The shared path for program-made transmissions: see gen_tx.h */
+#include "FreeRTOS.h"
+#include "task.h"
+#include "dsp.h"
+#include "gen_tx.h"
+#include "lib.h"
+#include "log.h"
+#include "modes.h"
+#include "play_tx.h"
+#include "radio.h"
+#include "remote.h"
+#include "tx_guard.h"
+
+#undef LOG_TAG
+#define LOG_TAG "gen_tx"
+
+#define CHUNK    60                     /* AUDIO: 5 ms at 12 kHz a feed */
+#define FEED_MAX 8                      /* chunks a poll at most */
+
+static const uint8_t bench[GEN_TX_KINDS] = {
+    [GEN_TX_FT8] = GEN_TX_BENCH_FT8,
+    [GEN_TX_WSPR] = GEN_TX_BENCH_WSPR,
+    [GEN_TX_PSK] = GEN_TX_BENCH_PSK,
+};
+static const char *const names[GEN_TX_KINDS] = {
+    [GEN_TX_FT8] = "ft8",
+    [GEN_TX_WSPR] = "wspr",
+    [GEN_TX_PSK] = "psk",
+};
+
+static volatile uint8_t unlocked[GEN_TX_KINDS];  /* the console's, for the bench; not saved */
+static volatile uint8_t armed[GEN_TX_KINDS];
+
+static struct {
+    const struct gen_tx_mode *volatile m;   /* asked, on or ending; 0 idle */
+    volatile uint8_t state;             /* enum gen_tx_state */
+    uint8_t result;                     /* enum gen_tx_result */
+    uint8_t held;
+    volatile uint8_t stop_req;          /* gen_tx_stop(): for the poll */
+    TickType_t at;                      /* asked */
+    /* AUDIO */
+    struct gen_tx_up up;
+    uint32_t lead_left, tail_left;      /* samples at 12 kHz */
+    uint8_t audio_done, draining;
+    int16_t pcm[CHUNK];
+    int16_t s48[CHUNK * GEN_TX_UP];
+} g;
+
+/* ------------------------------------------------------------ the locks */
+
+static int kind_ok(int kind)
+{
+    return kind >= 0 && kind < GEN_TX_KINDS;
+}
+
+int gen_tx_locked(int kind)
+{
+    return !kind_ok(kind) || (!bench[kind] && !unlocked[kind]);
+}
+
+const char *gen_tx_kind_name(int kind)
+{
+    return kind_ok(kind) ? names[kind] : "?";
+}
+
+int gen_tx_kind_of(const char *name)
+{
+    for (int k = 0; k < GEN_TX_KINDS; k++)
+        if (name && same_text(name, names[k]))
+            return k;
+    return -1;
+}
+
+int gen_tx_unlock(int kind, int on, int local)
+{
+    if (!kind_ok(kind))
+        return -1;
+    if (!on) {                          /* locking: from anywhere, at once */
+        unlocked[kind] = 0;
+        gen_tx_disarm(kind);
+        return 0;
+    }
+    if (!tx_guard_console_ok("unlock", local))
+        return -1;
+    unlocked[kind] = 1;
+    LOGW("%s TX unlocked from the console (NOT bench-checked)", names[kind]);
+    return 0;
+}
+
+/* ------------------------------------------------------------ arming */
+
+int gen_tx_arm(int kind)
+{
+    if (!tx_guard_enabled())
+        return TXG_TX_OFF;              /* the master switch first */
+    if (gen_tx_locked(kind))
+        return TXG_LOCKED;
+    if (!tx_guard_touched_within(GEN_TX_PRESS_MS))
+        return TXG_NO_OPERATOR;         /* a hand on the panel, just now */
+    for (int k = 0; k < GEN_TX_KINDS; k++)
+        if (k != kind)
+            gen_tx_disarm(k);
+    armed[kind] = 1;
+    return TXG_OK;
+}
+
+void gen_tx_disarm(int kind)
+{
+    if (kind_ok(kind))
+        armed[kind] = 0;                /* transmitting: the poll ends it */
+}
+
+int gen_tx_armed(int kind)
+{
+    return kind_ok(kind) && armed[kind] && !gen_tx_locked(kind);
+}
+
+/* ------------------------------------------------------------ one transmission */
+
+/* the radio started, our SHARC program running, nothing loading */
+static int ready(void)
+{
+    return radio.rx && dsp_from_sd && !radio_hold && !radio_held && !radio_want_dsp_flash;
+}
+
+static int busy(void)
+{
+    return g.m || g.state != GEN_TX_IDLE || radio_tx.on || radio_want_tx > 0 || radio_tx_digital;
+}
+
+/* back to idle: the carrier's settings as they were, the mode told */
+static void finish(int result)
+{
+    const struct gen_tx_mode *m = g.m;
+
+    if (m && m->carrier == GEN_TX_FREQ)
+        radio_tx_digital = 0;
+    if (m && m->carrier == GEN_TX_AUDIO)
+        radio_tx_audio_source(RADIO_TX_AUDIO_AUTO);
+    g.m = 0;
+    g.state = GEN_TX_IDLE;
+    g.result = (uint8_t)result;
+    if (m && m->stop)
+        m->stop();
+    if (m)
+        LOGI("%s: %s", m->name, result == GEN_TX_DONE ? "sent" : result == GEN_TX_REFUSED ? "refused" :
+                                result == GEN_TX_CUT ? "cut" : "stopped");
+}
+
+int gen_tx_start(const struct gen_tx_mode *m, uint32_t hz, int mode)
+{
+    int why;
+
+    if (!tx_guard_enabled())
+        return TXG_TX_OFF;              /* the master switch first */
+    if (!m || gen_tx_locked(m->kind) || !armed[m->kind])
+        return TXG_LOCKED;
+    if (!ready() || busy())
+        return TXG_LOCKED;
+    if (mode < 0 || mode > 15 || !(m->modes & (1u << mode)))
+        return TXG_NO_MODE;
+    why = tx_guard_freq(hz, mode, m->carrier == GEN_TX_FREQ);
+    if (why != TXG_OK)
+        return why;
+    if (m->carrier == GEN_TX_FREQ ? !m->freq : !m->audio)
+        return TXG_LOCKED;
+    if (m->carrier == GEN_TX_AUDIO && radio_tx_audio_source(RADIO_TX_AUDIO_ARM))
+        return TXG_LOCKED;              /* the ARM's sound compiled off (TX_AUDIO_ARM_ENABLED 0) */
+    memset(&g, 0, sizeof g);
+    g.state = GEN_TX_ASKED;
+    g.at = xTaskGetTickCount();
+    if (m->carrier == GEN_TX_FREQ) {
+        radio_tx_digital = 1;           /* the voc task runs m->freq once keyed */
+    } else {
+        gen_tx_up_init(&g.up);
+        g.lead_left = (uint32_t)m->lead_ms * (GEN_TX_RATE / 1000);
+        if (m->start)
+            m->start();
+    }
+    __asm__ volatile("" ::: "memory");  /* all set before the poll and the voc task see it */
+    g.m = m;
+    radio_tx_ask(m->ask_s, m->src);     /* tx_guard.h: the source's limits */
+    LOGI("%s: asked, %d s at most", m->name, m->ask_s);
+    return TXG_OK;
+}
+
+void gen_tx_stop(void)
+{
+    if (g.m)
+        g.stop_req = 1;                 /* the poll ends it */
+}
+
+/* the poll: end it now, whatever it was doing */
+static void stop_now(void)
+{
+    radio_want_tx = 0;                  /* a bare write: to stop only (an ask not yet taken too) */
+    g.state = GEN_TX_ENDING;
+    g.result = GEN_TX_STOPPED;
+}
+
+/* AUDIO: keep the SHARC's sound GEN_TX_AHEAD_MS ahead: the lead's
+ * silence, the mode's audio, the tail's silence; then drained, done.
+ * 1 while there is more, 0 done, -1 the sound line refused it */
+static int pump(const struct gen_tx_mode *m)
+{
+    for (int k = 0; k < FEED_MAX && play_ahead_ms() < GEN_TX_AHEAD_MS; k++) {
+        int n = 0;
+
+        if (g.draining)
+            break;
+        if (g.lead_left) {
+            n = 0;
+            g.lead_left = g.lead_left > CHUNK ? g.lead_left - CHUNK : 0;
+        } else if (!g.audio_done) {
+            n = m->audio(g.pcm, CHUNK);
+            if (n < 0)
+                n = 0;
+            if (n < CHUNK) {
+                g.audio_done = 1;
+                g.tail_left = (uint32_t)m->tail_ms * (GEN_TX_RATE / 1000);
+            }
+        } else if (g.tail_left) {
+            g.tail_left = g.tail_left > CHUNK ? g.tail_left - CHUNK : 0;
+        } else {
+            g.draining = 1;
+            break;
+        }
+        if (n < CHUNK)
+            memset(g.pcm + n, 0, (size_t)(CHUNK - n) * sizeof g.pcm[0]);
+        gen_tx_up4(&g.up, g.pcm, CHUNK, g.s48);
+        if (radio_tx_audio_feed(g.s48, CHUNK * GEN_TX_UP) <= 0)
+            return -1;
+    }
+    if (g.draining && play_ahead_ms() <= 0)
+        return 0;
+    return 1;
+}
+
+void gen_tx_poll(void)
+{
+    const struct gen_tx_mode *m = g.m;
+    TickType_t on;
+
+    if (!m)
+        return;
+    on = xTaskGetTickCount() - g.at;
+    if (g.state != GEN_TX_ENDING &&
+        (g.stop_req || !tx_guard_enabled() || !gen_tx_armed(m->kind) ||
+         on > pdMS_TO_TICKS((uint32_t)(m->ask_s + 1) * 1000u)))
+        stop_now();                     /* the operator, Transmit OFF, the lock, too long */
+    if (g.state == GEN_TX_ENDING) {
+        /* off, and our stop taken by radio.c (no request left that could
+           key it again); or long past anything it could still be doing */
+        if ((!radio_tx.on && radio_want_tx < 0) || on > pdMS_TO_TICKS((uint32_t)(m->ask_s + 3) * 1000u))
+            finish(g.result == GEN_TX_NONE ? GEN_TX_DONE : g.result);
+        return;
+    }
+    if (g.state == GEN_TX_ASKED) {
+        if (radio_tx.on) {
+            g.state = GEN_TX_ON;
+        } else if (on > pdMS_TO_TICKS(GEN_TX_REFUSED_MS)) {
+            radio_want_tx = 0;          /* an ask never taken can not key later */
+            finish(GEN_TX_REFUSED);     /* tx_guard's note says why */
+            return;
+        } else {
+            return;
+        }
+    }
+    /* GEN_TX_ON */
+    if (!radio_tx.on) {                 /* radio.c ended it: SWR, TOT, its limit */
+        finish(GEN_TX_CUT);
+        return;
+    }
+    if (m->carrier == GEN_TX_FREQ) {
+        if (radio_tx_hold)
+            g.held = 1;
+        if (g.held && !radio_tx_hold) { /* all out (the voc task let go) */
+            radio_want_tx = 0;          /* a bare write: to stop only */
+            g.state = GEN_TX_ENDING;
+            g.result = GEN_TX_DONE;
+        }
+        return;
+    }
+    switch (pump(m)) {
+    case 0:
+        radio_want_tx = 0;
+        g.state = GEN_TX_ENDING;
+        g.result = GEN_TX_DONE;
+        break;
+    case -1:
+        LOGW("%s: no sound line to the DSP", m->name);
+        stop_now();
+        break;
+    }
+}
+
+int gen_tx_state(void)
+{
+    return g.state;
+}
+
+int gen_tx_result(void)
+{
+    return g.result;
+}
+
+const struct gen_tx_mode *gen_tx_now(void)
+{
+    return g.m;
+}
+
+/* ------------------------------------------------------------ the voc task */
+
+static void voc_rx_start(void) {}
+static void voc_rx_samples(const int16_t *x, int n) { (void)x; (void)n; }
+
+static void voc_tx_start(void)
+{
+    const struct gen_tx_mode *m = g.m;
+
+    if (m && m->start)
+        m->start();
+}
+
+static int voc_tx_sample(int16_t mic, int16_t *out)
+{
+    const struct gen_tx_mode *m = g.m;
+
+    if (!m || !m->freq) {               /* gone: the carrier at the dial's offset 0, done */
+        for (int k = 0; k < LINK_TX_PER; k++)
+            out[k] = 0;
+        return 0;
+    }
+    return m->freq(mic, out);
+}
+
+static void voc_tx_stop(void)
+{
+    const struct gen_tx_mode *m = g.m;
+
+    if (m && m->stop)
+        m->stop();
+}
+
+static const struct dv_mode dv_gen = {
+    .name       = "gen_tx",
+    .rx_start   = voc_rx_start,
+    .rx_samples = voc_rx_samples,
+    .tx_start   = voc_tx_start,
+    .tx_sample  = voc_tx_sample,
+    .tx_stop    = voc_tx_stop,
+};
+
+const struct dv_mode *gen_tx_voc_mode(void)
+{
+    const struct gen_tx_mode *m = g.m;
+
+    return m && m->carrier == GEN_TX_FREQ && radio_tx_digital ? &dv_gen : 0;
+}
+
+/* ------------------------------------------------------------ 12 to 48 kHz */
+
+/* Blackman-windowed sinc, 48 taps at 48 kHz, cut-off 6 kHz, gain 4 (each
+ * phase sums to 1.0), Q14: h[n] = 4 w[n] sinc(2 fc (n - 23.5)) / sum,
+ * fc = 6000 / 48000, w the Blackman window over 48 points, rounded.
+ * Flat to 0.1 dB up to 4 kHz, -38 dB at 8 kHz, -77 dB or less from 9 kHz
+ * (the first image of 3 kHz audio). */
+static const int16_t fir[GEN_TX_FIR_N] = {
+    0, -1, -6, -6, 12, 48, 77, 48, -70, -240, -332, -186,
+    248, 785, 1019, 544, -697, -2163, -2799, -1527, 2084, 7362, 12637, 15935,
+    15935, 12637, 7362, 2084, -1527, -2799, -2163, -697, 544, 1019, 785, 248,
+    -186, -332, -240, -70, 48, 77, 48, 12, -6, -6, -1, 0,
+};
+
+void gen_tx_up_init(struct gen_tx_up *u)
+{
+    memset(u, 0, sizeof *u);
+}
+
+void gen_tx_up4(struct gen_tx_up *u, const int16_t *in, int n, int16_t *out)
+{
+    enum { H = GEN_TX_FIR_N / GEN_TX_UP };
+
+    for (int i = 0; i < n; i++) {
+        memmove(u->hist + 1, u->hist, (H - 1) * sizeof u->hist[0]);
+        u->hist[0] = in[i];
+        for (int p = 0; p < GEN_TX_UP; p++) {
+            int32_t acc = 0;
+
+            for (int k = 0; k < H; k++)
+                acc += (int32_t)fir[k * GEN_TX_UP + p] * u->hist[k];
+            acc = (acc + (1 << 13)) >> 14;
+            out[i * GEN_TX_UP + p] = (int16_t)(acc > 32767 ? 32767 : acc < -32768 ? -32768 : acc);
+        }
+    }
+}
+
+/* ------------------------------------------------------------ the console */
+
+int gen_tx_cmd(int argc, char **argv)
+{
+    if (argc >= 2 && (same_text(argv[0], "unlock") || same_text(argv[0], "lock"))) {
+        int k = gen_tx_kind_of(argv[1]), on = same_text(argv[0], "unlock");
+
+        if (k < 0)
+            return CMD_USAGE;
+        if (gen_tx_unlock(k, on, remote_local()))
+            say("gen_tx unlock: refused; the USB console only (not Wi-Fi or Bluetooth)\n");
+    } else if (argc) {
+        return CMD_USAGE;
+    }
+    for (int k = 0; k < GEN_TX_KINDS; k++)
+        say("%-5s %s%s%s\n", names[k], bench[k] ? "bench-verified" : unlocked[k] ? "UNLOCKED (console)" : "locked",
+            armed[k] ? ", armed" : "", g.m && g.m->kind == k ? ", transmitting" : "");
+    return CMD_OK;
+}
