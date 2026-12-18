@@ -536,7 +536,7 @@ const struct remote_command ui_commands[] = {
       "FT8 transmit: our call and grid, the TX offset; unlock (not saved, NOT bench-tested) (ft8_tx.c)", ft8_cmd },
     { "gen_tx", "[unlock|lock ft8|wspr|psk]", 0,
       "the shared transmit path: each mode locked, armed, transmitting; unlock for the bench (USB only, not saved, NOT bench-tested) (gen_tx.c)", gen_tx_cmd },
-    { "dvtx", "[unlock|lock dmr|ysf|p25|nxdn|m17]", 0,
+    { "dvtx", "[unlock|lock dmr|ysf|p25|nxdn|m17|mem|reply]", 0,
       "the DV modes' TX settings: what a PTT sends now (the fixed values while locked); unlock for the bench (USB only, not saved, NOT bench-tested) (dv_tx_cmd.c)", dv_tx_cmd },
     { "replay", "[play|stop|save]", 0, "instant replay (SET > Function, the SPEECH key): play, stop or save the last seconds heard; its state (replay.c)", cmd_replay },
     { "hotspot", "", 0, "the receive-only D-STAR hotspot (MENU > DV GW): the link, the calls, its stack and the heap (hotspot.c)", cmd_hotspot },
