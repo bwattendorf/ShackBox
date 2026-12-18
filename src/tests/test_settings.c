@@ -396,7 +396,20 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, fd_last), 404);
     CHECK_EQ((int)offsetof(struct settings, comp_on), 408);
     CHECK_EQ((int)offsetof(struct settings, pad409), 409);
-    CHECK_EQ((int)sizeof(struct settings), 412);
+    CHECK_EQ((int)offsetof(struct settings, dvtx_dmr_tg), 412);
+    CHECK_EQ((int)offsetof(struct settings, dvtx_dmr_contact), 416);
+    CHECK_EQ((int)offsetof(struct settings, dvtx_p25_nac), 420);
+    CHECK_EQ((int)offsetof(struct settings, dvtx_p25_tg), 422);
+    CHECK_EQ((int)offsetof(struct settings, dvtx_nxdn_grp), 424);
+    CHECK_EQ((int)offsetof(struct settings, dvtx_dmr_cc), 426);
+    CHECK_EQ((int)offsetof(struct settings, dvtx_ysf_dgid), 427);
+    CHECK_EQ((int)offsetof(struct settings, dvtx_nxdn_ran), 428);
+    CHECK_EQ((int)offsetof(struct settings, dvtx_m17_can), 429);
+    CHECK_EQ((int)offsetof(struct settings, pad430), 430);
+    CHECK_EQ((int)offsetof(struct settings, dvtx_ysf_dst), 432);
+    CHECK_EQ((int)offsetof(struct settings, dvtx_m17_dst), 442);
+    CHECK_EQ((int)offsetof(struct settings, pad451), 451);
+    CHECK_EQ((int)sizeof(struct settings), 452);
     {
         uint8_t old[280];
         struct settings s;
@@ -1375,6 +1388,75 @@ static void test_comp_on(void)
     CHECK_EQ(s.tx_enable | s.tx_max_pct, 0);
 }
 
+/* SET > DV Modes' transmit settings (bytes 412..451, modes/dv_tx.h):
+ * every older file, even one full of 0xFF, reads them all 0, "not
+ * saved" (the values upstream always sent); so does a reset; saved and
+ * read back; nothing before them moved */
+static int dvtx_zero(const struct settings *s)
+{
+    const uint8_t *p = (const uint8_t *)s;
+    int z = 1;
+
+    for (int i = (int)offsetof(struct settings, dvtx_dmr_tg); i < (int)sizeof *s; i++)
+        z &= p[i] == 0;
+    return z;
+}
+
+static void test_dvtx(void)
+{
+    static const int sizes[] = { 0, 116, 344, 408, 409, 412 };
+    struct settings s;
+    uint8_t old[412];
+
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        memset(old, 0xFF, sizeof old);
+        put_file("SETTINGS.BIN", 1400 + i, old, sizes[i], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(dvtx_zero(&s), 1);
+        if (sizes[i] == 412)
+            CHECK_EQ(s.comp_on, 0xFF);      /* the file's own, read */
+    }
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(dvtx_zero(&s), 1);
+    s.dvtx_dmr_tg = 3100;
+    s.dvtx_dmr_contact = 1234567;
+    s.dvtx_p25_nac = 0x123 + 1;
+    s.dvtx_p25_tg = 10100;
+    s.dvtx_nxdn_grp = 65519;
+    s.dvtx_dmr_cc = 7 + 1;
+    s.dvtx_ysf_dgid = 99 + 1;
+    s.dvtx_nxdn_ran = 63 + 1;
+    s.dvtx_m17_can = 15 + 1;
+    memcpy(s.dvtx_ysf_dst, "K1ABC", 5);
+    memcpy(s.dvtx_m17_dst, "N0CALL", 6);
+    s.comp_on = 1;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.dvtx_dmr_tg, 3100u);
+    CHECK_EQ(s.dvtx_dmr_contact, 1234567u);
+    CHECK_EQ(s.dvtx_p25_nac, 0x124);
+    CHECK_EQ(s.dvtx_p25_tg, 10100);
+    CHECK_EQ(s.dvtx_nxdn_grp, 65519);
+    CHECK_EQ(s.dvtx_dmr_cc, 8);
+    CHECK_EQ(s.dvtx_ysf_dgid, 100);
+    CHECK_EQ(s.dvtx_nxdn_ran, 64);
+    CHECK_EQ(s.dvtx_m17_can, 16);
+    CHECK_STR(s.dvtx_ysf_dst, "K1ABC");
+    CHECK_STR(s.dvtx_m17_dst, "N0CALL");
+    CHECK_EQ(s.pad430[0] | s.pad430[1] | s.pad451, 0);
+    CHECK_EQ(s.comp_on, 1);
+    CHECK_EQ(s.tx_enable | s.tx_max_pct, 0);
+}
+
 int main(void)
 {
     make_card();
@@ -1411,5 +1493,7 @@ int main(void)
     test_fd_last();
     make_card();
     test_comp_on();
+    make_card();
+    test_dvtx();
     return check_done("test_settings");
 }
