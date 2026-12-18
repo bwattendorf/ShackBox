@@ -11,9 +11,8 @@ came to use 0x6F (va3bpf/Open705 bf75c78). This checks:
     all (the two together are one table);
   - none of them is a word the status code takes first (status.c:
     E0000000 versions, DB debugging);
-  - the words with a fixed owner go where they should: 6A COMP,
-    REPLAY_WORD instant replay (ours); upstream's numbers (6F, the ALC's
-    peak) are free or go to upstream's handler;
+  - the words with a fixed owner go where they should: 6A COMP and 6F
+    the ALC's peak (upstream's numbers), REPLAY_WORD instant replay (ours);
   - the ARM sends each of them from the one place that owns it (radio.c),
     with the number the SHARC takes it by;
   - REPLAY_WORD is none of the words the stock firmware sends at start
@@ -30,13 +29,12 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent / "src"
 
 # word number -> the SHARC handler that must take it (dsp/main.c)
 OWNERS = {
-    0x6A: "txcomp_word",        # COMP
+    0x6A: "tx_comp",            # COMP (upstream's, bf75c78)
+    0x6F: "tx_peak",            # the ALC's peak (upstream's, bf75c78)
     0x69: "replay_word",        # instant replay (ours; moved off 0x6F)
 }
 # upstream's numbers (va3bpf/Open705): free here, or taken by its handler
-UPSTREAM = {
-    0x6F: "tx_peak",            # the ALC's peak (bf75c78)
-}
+UPSTREAM = {}
 REPLAY_WORD = 0x69
 
 checks = failed = 0

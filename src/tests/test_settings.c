@@ -391,7 +391,9 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, track_iv), 397);
     CHECK_EQ((int)offsetof(struct settings, track_fmt), 398);
     CHECK_EQ((int)offsetof(struct settings, web_ptt), 399);
-    CHECK_EQ((int)sizeof(struct settings), 400);
+    CHECK_EQ((int)offsetof(struct settings, comp_on), 400);
+    CHECK_EQ((int)offsetof(struct settings, pad401), 401);
+    CHECK_EQ((int)sizeof(struct settings), 404);
     {
         uint8_t old[280];
         struct settings s;
@@ -1287,6 +1289,44 @@ static void test_web_ptt(void)
     CHECK_EQ(s.usb_audio | s.civ_usb | s.tx_enable | s.tx_max_pct, 0);
 }
 
+/* FUNCTION > COMP (byte 400, upstream's COMP switch): every older file,
+ * even one full of 0xFF, reads it 0: OFF; so does a reset; saved and read
+ * back; nothing round it moved */
+static void test_comp_on(void)
+{
+    static const int sizes[] = { 0, 116, 344, 399, 400 };
+    struct settings s;
+    uint8_t old[400];
+
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        memset(old, 0xFF, sizeof old);
+        put_file("SETTINGS.BIN", 1200 + i, old, sizes[i], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.comp_on, 0);
+        if (sizes[i] == 400)
+            CHECK_EQ(s.web_ptt, 0xFF);      /* the file's own, read */
+    }
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.comp_on, 0);
+    s.comp_on = 1;
+    s.comp = 7;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.comp_on, 1);
+    CHECK_EQ(s.comp, 7);
+    CHECK_EQ(s.web_ptt | s.pad401[0] | s.pad401[1] | s.pad401[2], 0);
+    CHECK_EQ(s.tx_enable | s.tx_max_pct, 0);
+}
+
 int main(void)
 {
     make_card();
@@ -1320,5 +1360,7 @@ int main(void)
     test_track();
     make_card();
     test_web_ptt();
+    make_card();
+    test_comp_on();
     return check_done("test_settings");
 }

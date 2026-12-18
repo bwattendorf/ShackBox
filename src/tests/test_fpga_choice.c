@@ -43,7 +43,7 @@ static void decode(void)
     CHECK_EQ((int)offsetof(struct settings, tx_enable), 344);
     CHECK_EQ((int)offsetof(struct settings, fpga_choice), 348);
     CHECK_EQ((int)offsetof(struct settings, hw_wdt), 349);
-    CHECK_EQ((int)sizeof(struct settings), 400);
+    CHECK_EQ((int)sizeof(struct settings), 404);  /* COMP's byte 400 (test_settings) */
     /* the defaults (all 0): stock's */
     {
         struct settings s;
