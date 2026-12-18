@@ -29,10 +29,12 @@
  * the automatic-transmit watchdog all hold, as for every other path.
  *
  * Who calls what: the gui task arms and starts (a page's key, a mode's
- * slot timer) and asks to stop; main.c's radio loop polls every 10 ms
- * (gen_tx_poll), the one place a transmission moves on or ends; the voc
- * task asks for the FREQ mode (gen_tx_voc_mode); the console locks and
- * unlocks. */
+ * slot timer) and asks to stop; main.c's radio loop (the dsp task, which
+ * has the VFP) polls every 10 ms (gen_tx_poll), the one place a
+ * transmission moves on or ends; the voc task asks for the FREQ mode
+ * (gen_tx_voc_mode); the console locks and unlocks. The gui task never
+ * runs a mode's callbacks: it has no VFP context, and the library's code
+ * may use the VFP and NEON registers anywhere. */
 #ifndef GEN_TX_H
 #define GEN_TX_H
 
@@ -90,8 +92,12 @@ struct gen_tx_mode {
     uint16_t modes;                     /* the radio modes it may use: bit (1 << RADIO_x) */
     uint16_t ask_s;                     /* radio_tx_ask()'s seconds: the most one may last */
     uint16_t lead_ms, tail_ms;          /* AUDIO: silence before and after the signal */
-    /* both carriers: the signal from its start (gui task for AUDIO, the
-       voc task for FREQ), and dropped (any task, after it is off) */
+    /* both carriers: the signal from its start (AUDIO: main.c's radio
+       loop, at the first gen_tx_poll after gen_tx_start; FREQ: the voc
+       task, once keyed), and dropped (the radio loop or the voc task,
+       after it is off). Only these callbacks may call the library
+       (shackbox-modes is built hard-float): those tasks have the VFP, the
+       gui task has not (tools/test_tx_fp.py) */
     void (*start)(void);
     void (*stop)(void);
     /* FREQ: as struct dv_mode's tx_sample (LINK_TX_PER out); 0 once all

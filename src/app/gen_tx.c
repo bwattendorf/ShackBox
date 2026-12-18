@@ -48,6 +48,7 @@ static struct {
     struct gen_tx_up up;
     uint32_t lead_left, tail_left;      /* samples at 12 kHz */
     uint8_t audio_done, draining;
+    uint8_t audio_start;                /* the mode's start, for the poll (a VFP task) */
     int16_t pcm[CHUNK];
     int16_t s48[CHUNK * GEN_TX_UP];
 } g;
@@ -180,8 +181,7 @@ int gen_tx_start(const struct gen_tx_mode *m, uint32_t hz, int mode)
     } else {
         gen_tx_up_init(&g.up);
         g.lead_left = (uint32_t)m->lead_ms * (GEN_TX_RATE / 1000);
-        if (m->start)
-            m->start();
+        g.audio_start = 1;              /* the poll starts it: the library has the VFP there, not here */
     }
     __asm__ volatile("" ::: "memory");  /* all set before the poll and the voc task see it */
     g.m = m;
@@ -254,6 +254,11 @@ void gen_tx_poll(void)
         (g.stop_req || !tx_guard_enabled() || !gen_tx_armed(m->kind) ||
          on > pdMS_TO_TICKS((uint32_t)(m->ask_s + 1) * 1000u)))
         stop_now();                     /* the operator, Transmit OFF, the lock, too long */
+    if (g.audio_start) {                /* AUDIO: the mode's signal from its start, before anything is fed */
+        g.audio_start = 0;
+        if (g.state != GEN_TX_ENDING && m->start)
+            m->start();
+    }
     if (g.state == GEN_TX_ENDING) {
         /* off, and our stop taken by radio.c (no request left that could
            key it again); or long past anything it could still be doing */

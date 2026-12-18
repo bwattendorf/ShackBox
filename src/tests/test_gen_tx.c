@@ -440,11 +440,14 @@ static void audio_run(void)
     CHECK_EQ(audio_src, RADIO_TX_AUDIO_ARM);
     CHECK_EQ(radio_tx_digital, 0);      /* not the FREQ modulator */
     CHECK(gen_tx_voc_mode() == 0);
-    CHECK_EQ(a_starts, 1);
+    CHECK_EQ(a_starts, 0);              /* not in the caller's (gui) task: no VFP there */
     CHECK_EQ(asks, 1);
     CHECK_EQ(asked_s, 30);
     gen_tx_poll();
+    CHECK_EQ(a_starts, 1);              /* the poll's (the radio loop's, with the VFP) */
     CHECK_EQ(fed, 0);                   /* nothing fed before the transmitter is on */
+    gen_tx_poll();
+    CHECK_EQ(a_starts, 1);              /* once */
     radio_takes(1);
     for (i = 0; i < 2000 && gen_tx_state() != GEN_TX_ENDING; i++) {
         tick(10);
@@ -486,6 +489,19 @@ static void audio_run(void)
     radio_takes(0);
     gen_tx_poll();
     CHECK_EQ(gen_tx_result(), GEN_TX_STOPPED);
+
+    /* stopped before the first poll: the mode never started, only stopped */
+    reset();
+    audio_enabled = 1;
+    ready_to_go(GEN_TX_PSK);
+    CHECK_EQ(gen_tx_start(&am, 14070000u, RADIO_USB), TXG_OK);
+    gen_tx_stop();
+    gen_tx_poll();
+    radio_takes(0);
+    gen_tx_poll();
+    CHECK_EQ(gen_tx_result(), GEN_TX_STOPPED);
+    CHECK_EQ(a_starts, 0);
+    CHECK_EQ(a_stops, 1);
 }
 
 /* 12 to 48 kHz: DC gain 1, a 1 kHz tone at its level, images of 1 and

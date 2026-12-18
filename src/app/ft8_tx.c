@@ -8,6 +8,7 @@
 #include "gps.h"
 #include "lib.h"
 #include "log.h"
+#include "modes.h"
 #include "lvgl.h"
 #include "menu_ui.h"
 #include "shackbox_ft8.h"
@@ -27,20 +28,6 @@
 #define CQ_TIMES     5                  /* CQ this often unanswered, then stop (tx_guard's FT8 tries) */
 #define TEXT_N       40
 
-/* FT8 on the shared path (gen_tx.h): the library's transmitter as its
-   FREQ carrier, USB only, FT8's limits (tx_guard.h TXG_SRC_FT8) */
-static const struct gen_tx_mode ft8_mode = {
-    .name    = "FT8",
-    .kind    = GEN_TX_FT8,
-    .src     = TXG_SRC_FT8,
-    .carrier = GEN_TX_FREQ,
-    .modes   = 1u << RADIO_USB,
-    .ask_s   = TX_MAX_S,
-    .start   = sbx_ft8_tx_start,
-    .stop    = sbx_ft8_tx_stop,
-    .freq    = sbx_ft8_tx_sample,
-};
-
 enum req { REQ_NONE, REQ_CQ, REQ_ANSWER, REQ_STOP };
 
 static struct {
@@ -59,9 +46,48 @@ static struct {
     int32_t slot;
     /* the transmitter */
     int keyed;                          /* gen_tx has our transmission (asked, on or ending) */
-    char sent[TEXT_N];                  /* the last sent, for the status */
+    char sent[TEXT_N];                  /* the last sent (the voc task loads it), for the status */
+    int sent_hz;                        /* ... at this offset */
+    volatile int bad;                   /* the voc task: the modulator refused it */
     char note[48];                      /* the last thing gone wrong */
 } t = { .offset_hz = FT8_TX_HZ_DEF, .slot = -1 };
+
+/* the voc task, once keyed: the message (checked by the ft8 task when it
+   was scheduled) and the offset loaded, the symbols started. The library
+   is built hard-float: the gui task, which has no VFP, never calls it. A
+   message it refuses leaves nothing to send: it ends at once */
+static void start(void)
+{
+    t.bad = sbx_ft8_set_message(t.sent) != 0;
+    if (t.bad)
+        return;
+    sbx_ft8_set_offset_hz(t.sent_hz);
+    sbx_ft8_tx_start();
+}
+
+static int freq(int16_t mic, int16_t *out)
+{
+    if (t.bad) {
+        for (int k = 0; k < LINK_TX_PER; k++)
+            out[k] = 0;
+        return 0;
+    }
+    return sbx_ft8_tx_sample(mic, out);
+}
+
+/* FT8 on the shared path (gen_tx.h): the library's transmitter as its
+   FREQ carrier, USB only, FT8's limits (tx_guard.h TXG_SRC_FT8) */
+static const struct gen_tx_mode ft8_mode = {
+    .name    = "FT8",
+    .kind    = GEN_TX_FT8,
+    .src     = TXG_SRC_FT8,
+    .carrier = GEN_TX_FREQ,
+    .modes   = 1u << RADIO_USB,
+    .ask_s   = TX_MAX_S,
+    .start   = start,
+    .stop    = sbx_ft8_tx_stop,
+    .freq    = freq,
+};
 
 static void lock(void)
 {
@@ -191,9 +217,17 @@ static int32_t next_slot(unsigned parity)
 /* the sequencer's next message, for slot @n */
 static void schedule(int32_t n)
 {
-    uint8_t buf[TEXT_N];
+    uint8_t buf[TEXT_N], sym[79];
     int len = sbx_ft8q_next_tx(buf, sizeof buf - 1);
 
+    if (len > 0) {
+        buf[len] = 0;
+        if (sbx_ft8_encode((const char *)buf, sym)) {   /* the modulator would refuse it: here, not keyed */
+            lv_snprintf(t.note, sizeof t.note, "can't send \"%s\"", (const char *)buf);
+            sbx_ft8q_abort();
+            len = 0;
+        }
+    }
     if (len <= 0) {                     /* nothing more: the contact is over */
         lock();
         t.active = 0;
@@ -202,7 +236,6 @@ static void schedule(int32_t n)
         gen_tx_disarm(GEN_TX_FT8);
         return;
     }
-    buf[len] = 0;
     lock();
     memcpy(t.text, buf, (size_t)len + 1);
     t.slot = n;
@@ -326,15 +359,9 @@ void ft8_tx_poll(void)
         lv_snprintf(t.note, sizeof t.note, "too late for the slot: skipped");
         return;
     }
-    if (sbx_ft8_set_message(t.text)) {
-        lv_snprintf(t.note, sizeof t.note, "can't send \"%s\"", t.text);
-        lock();
-        t.slot = -1;
-        unlock();
-        return;
-    }
-    sbx_ft8_set_offset_hz(t.offset_hz);
-    strcpy(t.sent, t.text);
+    strcpy(t.sent, t.text);             /* the voc task loads it (start) */
+    t.sent_hz = t.offset_hz;
+    t.bad = 0;
     lock();
     t.slot = -1;
     unlock();

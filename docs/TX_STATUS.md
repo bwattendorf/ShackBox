@@ -260,8 +260,14 @@ the APRS timed beacon, packet/BBS transmit, DTMF, voice memory SEND,
 ARDOP, JT65/JT9, Olivia, the DV-mode items, the satellite uplink, the
 antenna sweep. FT4 needs its library modulator first.
 
-Noted, not changed here: wspr_tx and psk_tx load their library
-transmitters (`sbx_wspr_set_message`, `sbx_psk_tx_config`/`send`) in the
-gui task, which has no FPU context; RTTY, FSK Hell and APRS load theirs
-in the mode's start (the voc task). psk_tx's "sending" flag stays set if
-the page closes before psk_tx_poll runs.
+Where the library runs (branch `tx3b`): shackbox-modes is built
+hard-float, so its code may use the VFP and NEON registers anywhere, and
+the gui task has no VFP context. Every library call of a mode on gen_tx
+is now in a task that has one: FREQ modes load and start their
+transmitter in the mode's start (the voc task); AUDIO modes in the
+mode's start, which gen_tx now runs from its poll (main.c's radio loop,
+the dsp task, which now says `portTASK_USES_FLOATING_POINT()`), not from
+`gen_tx_start` in the gui task; FT8 checks a scheduled message in the
+ft8 task (`sbx_ft8_encode`) and WSPR checks its call and grid in C
+(`wspr_tx_message_ok`, compared with the library's answer by
+test_wspr_tx). `tools/test_tx_fp.py` checks the sources for it.
