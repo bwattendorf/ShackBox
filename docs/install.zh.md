@@ -1,6 +1,13 @@
-# 在电台上安装 Open705
+# 在电台上安装 ShackBox
 
 [English](install.md)
+
+> 本页是英文版 [install.md](install.md) 的中文译文。**以英文版为准**：两者
+> 不一致时，请按英文版操作。
+
+ShackBox 是 va3bpf 的 [Open705](https://github.com/va3bpf/Open705)（MIT 许可）
+的分支：从 SD 卡启动、钩子、DSP 程序和驱动都是 Open705 的成果。本页的
+“Open705”指这个上游项目（它的测试 FPGA、它的说明）；你安装的固件是 ShackBox。
 
 动手之前请先通读全文。安装的风险由你自己承担。
 
@@ -12,9 +19,9 @@
 
 - 原厂固件仍留在 flash 里，开机时按住 POWER，或者卡槽里没有带 `BOOT.BIN`
   的卡，就照常启动原厂固件；
-- Open705 的程序（`BOOT.BIN`、`APP.BIN`、`DSPPROG.BIN`、`FPGA.BIN`）
+- ShackBox 的程序（`BOOT.BIN`、`APP.BIN`、`DSPPROG.BIN`、`FPGA.BIN`）
   只放在 SD 卡上；
-- Open705 从不写电台的 flash 和 EEPROM。它只读 EEPROM，自己的设置存在卡上的
+- ShackBox 从不写电台的 flash 和 EEPROM。它只读 EEPROM，自己的设置存在卡上的
   `\IC-705\SETTINGS.BIN`。
 
 真正有风险的是安装这一步。升级程序要重写 bootstrap，而 bootstrap 一旦损坏，
@@ -42,14 +49,18 @@
 
 另外再用原厂方式存一份设置：SET > SD Card > Save Setting。
 
+ShackBox 运行以后，`APP.BIN` 还会自动把两颗 EEPROM 复制到卡上（`EEPR705.BIN`、
+`EEPR706.BIN`；见 `docs/card.md` 的 The EEPROM backup）。这是第二份副本，不能
+代替上面的备份。
+
 备份不要只留在卡上，至少存两个地方。备份属于隐私：EEPROM 里是这台电台的
 校准数据，WLAN flash 里可能有网络设置。不要公开。
 
 ## 2. 制作打过补丁的固件包 705SDB40.dat
 
 **省事的做法：** 把 `705E140.dat` 放进 `firmware/`（见下面第 2 点），运行
-`python3 build.py`（见 `README.md` 的“编译”）。它会完成这一步和下一步，编译器也自动下载，
-卡上要用的文件全部放在 `build/card/IC-705/`。下面是它具体做了什么。
+`python3 build.py`（见 `README.md` 的“编译”）。它会完成这一步和下一步，编译器也
+自动下载，卡上要用的文件全部放在 `build/card/IC-705/`。下面是它具体做了什么。
 
 本仓库不含任何 Icom 固件。电台要安装的固件包，由你在自己的电脑上，用 Icom 的
 官方固件包自己做出来。
@@ -80,7 +91,8 @@
    705SDB40.dat: hook 8476 bytes, md5 45b0eccb..., sha256 f656f60a...
    ```
 
-   （`SDB` 取 “SD boot”，`40` 表示它是从 1.40 固件做出来的。）
+   （`SDB` 取 “SD boot”，`40` 表示它是从 1.40 固件做出来的。用
+   `705E141.dat`（1.41 版）做出来的包也叫这个名字。）
 
 `build.sh` 调用的 `hook/make_dat.py` 会对你的固件包做这些事：
 
@@ -94,9 +106,9 @@
 
 如果它报错停下，就不会写出任何固件包：这时什么都不要装。目前只用
 `705E140.dat` 在真机上这样装过。`705E141.dat`（1.41，Icom 官网现在提供的版本）
-**尚未测试**：只在电脑上检查过，还没有在电台上装过 hook。它的 bootstrap 是原厂的，
-FPGA、DSP 和 WLAN 部分与 1.40 相同（只有 Icom 的主程序不同）；`shackbox-setup`
-只有加 `--untested` 才接受它。
+**尚未测试**：只在电脑上检查过，还没有在电台上装过钩子。它的 bootstrap 是原厂的，
+FPGA、DSP 和 WLAN 部分与 1.40 相同（只有 Icom 的主程序不同），`make_dat.py`
+也能做出并核对它的 `705SDB40.dat`。`shackbox-setup` 只有加 `--untested` 才接受它。
 
 ## 3. 编译卡上的程序
 
@@ -111,7 +123,7 @@ FPGA、DSP 和 WLAN 部分与 1.40 相同（只有 Icom 的主程序不同）；
 
 ### FPGA.BIN
 
-FPGA 的 bitstream 是 Icom 的，Open705 原样使用。它不在本仓库里，要从同一个
+FPGA 的 bitstream 是 Icom 的，ShackBox 原样使用。它不在本仓库里，要从同一个
 官方固件包里取出来：
 
 ```sh
@@ -131,7 +143,7 @@ python3 tools/dsp_split.py /tmp/dec/dsp.image.bin /tmp/card
    （这是 `705E140.dat` 的数字。）
 
 只把 `/tmp/card/FPGA.BIN` 拷到卡上。旁边那个 `DSPPROG.BIN` 是 Icom 自己的
-SHARC 程序，不是 Open705 的：卡上要用 `src/build/dsp/DSPPROG.BIN`。
+SHARC 程序，不是 ShackBox 的：卡上要用 `src/build/dsp/DSPPROG.BIN`。
 
 第 1 步备份出来的 `IC553_DSP_FPGA.bin` 是从电台上直接读出的同一个 2 MiB 映像，
 `dsp_split.py` 也能用它。
@@ -155,37 +167,150 @@ SHARC 程序，不是 Open705 的：卡上要用 `src/build/dsp/DSPPROG.BIN`。
 ## 5. 安装钩子
 
 1. 电池充满，或者接稳定的直流电源。升级过程中不要碰电台。
-2. SET > SD Card > Firmware Update，选 `705SDB40.dat`，确认。电台写入固件包，
-   然后重启进入原厂固件。
-3. 关机。短按 POWER 开机：Open705 从卡上启动。
-4. 关机。按住 POWER 开机不放：原厂固件启动。现在就试一次，确认退路是通的。
+2. MENU > SET > SD Card > Firmware Update，选 `705SDB40.dat`，确认。电台写入
+   固件包，然后重启进入原厂固件。这次重启不会启动卡上的程序：钩子只在用
+   POWER 开机时才启动它。
+3. 彻底断电，再轻按 POWER（见下文）：ShackBox 从卡上启动。
+4. 确认一次退路：关机，然后按住 POWER 约半秒开机：原厂固件启动。之后再彻底
+   断电，轻按 POWER。
+5. 把 ShackBox 第一次启动时做的 EEPROM 备份（`\IC-705\EEPR705.BIN`、
+   `EEPR706.BIN`）从卡上拷出来。
+
+### 彻底断电后开机进入 ShackBox
+
+装好钩子之后、每次用读卡器更新之后，以及每当轻按 POWER 却进了原厂固件时，
+都按这个做。
+
+1. **关机。**
+2. **拔掉 USB 线和直流电源。** 只要插着其中任何一根，原厂固件就不会彻底关机，
+   下次开机就不经过钩子。
+3. **轻按 POWER**（短按，不要按住）。ShackBox 启动：先是它的启动画面，然后是
+   电台界面。
+4. **如果进的还是原厂固件，就做一次冷启动：** 关机，取下电池约 30 秒（USB 和
+   直流电源仍然拔掉），装回电池，再轻按 POWER。
+
+**开机时按住 POWER 约半秒，启动的是原厂固件。** 这就是你的退路；原厂固件
+从不会被删除。普通钩子不会让 POWER 灯显示任何东西；
+[诊断版钩子](#诊断版钩子和它的灯码)会用闪灯告诉你为什么没有启动卡上的程序。
 
 此后：
 
 | 开机时 | 启动的是 |
 |---|---|
-| 短按，卡上有有效的 `BOOT.BIN` | Open705 |
+| 短按，卡上有有效的 `BOOT.BIN` | ShackBox |
 | 按住 POWER 0.5 秒 | 原厂固件 |
 | 没有卡，或没有有效的 `BOOT.BIN` | 原厂固件 |
 
 **用过原厂固件之后，注意线缆。** 如果上一次运行的是原厂固件，关机时插着
 外接直流电源或 USB 线，那么下次开机即使短按，进的也还是原厂固件。原因是
-有外部供电时原厂固件不会彻底关机，下次开机就不经过钩子。要进 Open705，
+有外部供电时原厂固件不会彻底关机，下次开机就不经过钩子。要进 ShackBox，
 先拔掉直流电源和 USB 线这两根线，再关机、短按开机。
 
-如果上一次运行的是 Open705，就不用管这些：它不管插没插线都会彻底关机，
-下次短按照样进 Open705。
+如果上一次运行的是 ShackBox，就不用管这些：它不管插没插线都会彻底关机，
+下次短按照样进 ShackBox。
 
-## 6. 更新 Open705
+### 发射默认关闭
 
-新版本只改卡上的文件。拷到 `\IC-705` 即可，或者不拔卡，直接通过 USB 发过去：
+ShackBox 启动时发射是**关闭**的：全新安装之后如此，每次设置被重置之后（卡上
+没有 `SETTINGS.BIN`，或者是旧版本存的）也是如此。关闭时，没有任何东西能让电台
+发射：话筒或蓝牙耳机的 PTT、控制台的 `tx on`、FT8 和其他功能（WSPR、CW、RTTY、
+APRS、BBS 和数字中继，以后加入的也一样）都不行。屏幕会显示 “transmit is off”，
+控制台直接写寄存器和 DAC 的命令（`mw`、`dsp w`、`dsp dac`、`dsp f40`/`f24`、
+`tx sub`、`tx subcmd`）也会被拒绝。
+
+要发射，在电台上打开：**SET > Function > Transmit**，点一下这一行，让它显示 ON。
+它会保存在设置里，直到你在这里再把它关掉。SWR 保护、心跳看门狗、频段规划、
+发射超时定时器，以及 docs/TX_WATCHDOG.md 里的其余保护照样有效。
+
+旁边的 **SET > Function > Max TX Power** 是输出功率的上限，任何功能、控制台
+命令和旋钮（包括 RF POWER）都不能超过它。它从 **1 %** 起，刚好够台架上的 SDR
+收到信号、检查频偏和频谱。点一下这一行提高一档（1、2、5、10、25、50、100 %）。
+RF POWER 10 % 以上的输出没有测试过（功率控制和 ALC 还没做完，也没用功率计
+校验过），所以这个版本还会把每次发射限制在 10 %（`TX_GUARD_POWER_MAX_PCT`）；
+这时这一行会显示，例如 “50% (10% max)”。先接假负载测试，SDR 要离远一点或者
+加衰减，以免前端过载。
+
+测试期间（发布后的头几周）Transmit 默认保持关闭。
+
+### 打开发射（风险自负）
+
+> **请先读这一段。** ShackBox 是测试版固件，按原样提供，不附带任何担保
+> （MIT 许可）。**发射的风险由你自己承担。** 你需要业余无线电执照，并遵守
+> 你所在国家的频段和功率规定。你是控制操作员，要对自己的信号负责。RF POWER
+> 10 % 以上的功率控制尚未验证（Open705 自己的说明），所以不论设置如何，这个
+> 版本都把每次发射限制在 10 %。在 Open705 的测试 FPGA 上，谐波和杂散还没有
+> 与原厂对比过。
+
+**上天线之前**
+
+- 先接**假负载**，用最低功率（Max TX Power 1 %）发射。
+- 用 SDR 或频谱仪看信号：频偏、带宽和杂散。SDR 要加衰减或离远一点，以免前端
+  过载。
+- 电台发射时，人不要离开。
+
+**怎么打开**
+
+1. MENU > SET > Function > **Transmit**：点一下这一行，让它显示 ON。
+2. SET > Function > **PTT Lock** 每次开机都是 ON。要用话筒或蓝牙耳机的 PTT，
+   点一下把它改成 OFF。
+3. SET > Function > **Max TX Power** 从 1 % 起。它是每个功能和 RF POWER 旋钮的
+   上限。点一下这一行换一档：1、2、5、10、25、50、100 %，然后回到 1 %。10 % 以上
+   没有测试过：这个版本把它限制在 10 %，这一行会显示，例如 “50% (10% max)”。
+4. 在 Open705 的测试 FPGA 上（SET > Function > FPGA: Open705 (test)），每次发射
+   都会被拒绝，直到你在 SET > Function > **TX on Test FPGA** 允许（要确认一次）。
+   每次开机都会重新拒绝。
+
+全新安装或设置被重置之后（卡上没有 `SETTINGS.BIN`，或者是旧版本存的），
+Transmit 会回到 OFF。这个版本里有些发射功能不管开关怎样都仍然锁着
+（`docs/TX_WATCHDOG.md` 列出了每一条发射路径）。
+
+**打开以后仍然在保护你的**
+
+- **频段规划：** 在 IC-705 能用的业余频段以外，发射会被拒绝（SET > Function >
+  TX Band Plan）。
+- **SWR 保护：** 超过 3:1，本次发射剩下的时间里激励降到最低；超过 5:1，立即
+  停止发射，并保持关闭，直到你松开 PTT，并在 SET > Function > TX Protection
+  里清除。
+- **功放保护**（Open705 的）：反射功率超过 1 W 时减小激励（超过 2 W 立即减半）；
+  功放电流超过 2.6 A 时减小激励，超过 3.2 A 停止发射。
+- **发射超时定时器：** 默认 3 分钟（SET > Function > Time-Out Timer 可设 1 到 30
+  分钟）。
+- **心跳：** 发射中如果电台的任务停住，约 0.4 秒内停止发射。
+- **自动发射的功能**（FT8、CW 自动键、RTTY、网页上的 PTT）各有自己的限制：
+  一次发射的时长、重试次数、每小时发射次数；电台 10 分钟没人操作就停下
+  （`docs/TX_WATCHDOG.md`）。
+- 发射被拒绝时，屏幕会说明原因，例如 “transmit is off (SET > Function)”、
+  “PTT Lock is on”、“high SWR (latched)”、“outside the amateur band” 或
+  “test FPGA, not allowed yet”。
+
+**再关掉**
+
+SET > Function > Transmit：点一下这一行，让它显示 OFF。发射中关掉，发射会
+立即结束。再把 Max TX Power 换回 1 %。
+
+如果发现任何不对（功率、杂散、意外的拒绝、停不下来的发射），先把 Transmit
+关掉，再用 **Beta bug report** 表单报告：
+<https://github.com/bwattendorf/ShackBox/issues/new?template=beta-bug.yml>。
+
+## 6. 更新 ShackBox
+
+新版本只改卡上的文件；钩子和 `FPGA.BIN` 不变，电台的 flash 也不会再被改动。
+先把卡上的 `\IC-705` 和 `\SHACKBOX` 两个文件夹拷到电脑上备份。
+
+- **用读卡器：** 关机，取出卡，把 `BOOT.BIN`、`APP.BIN` 和 `DSPPROG.BIN`（还有
+  发布包里的 `WORLD.MAP`）拷到 `\IC-705`，把卡插回去，然后
+  [彻底断电后轻按 POWER](#彻底断电后开机进入-shackbox)。
+- **通过 USB**，卡留在电台里，ShackBox 正在运行并插着 USB 线：工具把文件发过去，
+  然后用新文件重启 ShackBox。
 
 ```sh
-python3 tools/ic705_update.py src/build/app/APP.BIN --boot
-python3 tools/ic705_update.py --run
+python3 tools/ic705_update.py BOOT.BIN APP.BIN DSPPROG.BIN --restart
 ```
 
-（见 `docs/card.md` 的 remote mode。）电台的 flash 不会再被改动。
+（也可以先用 `--run` 启动工具，再插着 USB 线开机：这是 `BOOT.BIN` 的 remote
+mode，见 `docs/card.md`。）通过 USB 或 Wi-Fi 更新后，电台会自己重启。如果之后
+显示的是原厂固件，或者什么都没有，就
+[彻底断电后轻按 POWER](#彻底断电后开机进入-shackbox)。
 
 电台连上 Wi-Fi 之后（MENU > SET > WLAN Set，或在 USB 控制台输入 `wifi join
 SSID 密码`），也可以不接线，通过网络更新：`--host` 填电台的名字 `ic705.local`
@@ -198,9 +323,10 @@ python3 tools/ic705_update.py --host ic705.local src/build/app/APP.BIN --restart
 
 如果 `WIFI.TXT` 里设了 `CONSOLE_PASSWORD`，再加上 `--password`。
 
-用浏览器打开 `http://ic705.local/`，就是电台自己的网页：按 IC-705 前面板排布，有实时更新的
-屏幕（用鼠标点击、拖动即触摸，滚轮转主旋钮）、按键和旋钮（拖动或滚轮旋转，单击按下）、
-接收音频（喇叭格栅里的 AUDIO），下方是控制台（先显示日志，之后可像 USB 一样输入命令）。
+用浏览器打开 `http://ic705.local/`，就是电台自己的网页：按 IC-705 前面板排布，
+有实时更新的屏幕（用鼠标点击、拖动即触摸，滚轮转主旋钮）、按键和旋钮（拖动或
+滚轮旋转，单击按下）、接收音频（喇叭格栅里的 AUDIO），下方是控制台（先显示
+日志，之后可像 USB 一样输入命令）。
 
 ## 恢复原厂
 
@@ -211,13 +337,80 @@ python3 tools/ic705_update.py --host ic705.local src/build/app/APP.BIN --restart
 
 | 现象 | 处理 |
 |---|---|
-| Open705 崩溃或卡死 | 它会自己回到 `BOOT.BIN` 的 remote mode，并显示原因。用 `--run` 发一个修好的 `APP.BIN`，或者按住 POWER 开机进原厂固件 |
-| Open705 关不了机 | 按住 POWER 1 秒；还不行就拔电池 |
-| 卡插着，短按开机却进了原厂固件 | 上次运行的是原厂固件，关机时插着直流电源或 USB 线。拔掉这两根线，再短按开机（见第 5 步） |
-| Open705 启动了，但现在想用原厂 | 按住 POWER 开机，或者把卡拔掉 |
+| ShackBox 崩溃或卡死 | 它会自己回到 `BOOT.BIN` 的 remote mode，并显示原因。用 `--run` 发一个修好的 `APP.BIN`，或者按住 POWER 开机进原厂固件。见[从崩溃或卡死中恢复](#从崩溃或卡死中恢复) |
+| ShackBox 关不了机 | 按住 POWER 1 秒；还不行就取下电池 |
+| 卡插着，短按开机却进了原厂固件 | 上次运行的是原厂固件，关机时插着直流电源或 USB 线；或者电台自己重启过（比如更新之后）。[彻底断电后轻按 POWER](#彻底断电后开机进入-shackbox)；如果还是进原厂固件，就按那里的冷启动做（取下电池约 30 秒） |
+| ShackBox 启动了，但现在想用原厂 | 按住 POWER 开机，或者把卡拔掉 |
 | 原厂固件工作不正常 | 重新安装官方固件包 |
-| 设置或校准不对 | Open705 不写 EEPROM。先用 SET > SD Card > Load Setting 载入你存的设置。校准数据只能用编程器把 `IC705_EEPROM.bin` 和 `IC706_EEPROM.bin` 写回两颗 EEPROM 芯片（尚未实际做过） |
+| 设置或校准不对 | ShackBox 不写 EEPROM。先用 SET > SD Card > Load Setting 载入你存的设置。校准数据只能用编程器把 `IC705_EEPROM.bin` 和 `IC706_EEPROM.bin` 写回两颗 EEPROM 芯片（尚未实际做过） |
 | 电台完全开不了机：有卡没卡、按不按 POWER 都一样 | 见下文 |
+
+### 从崩溃或卡死中恢复
+
+**你可能看到的**
+
+- 屏幕不动了，按键和 POWER 都没反应。
+- ShackBox 的启动画面，上面写着停下的原因。大多数崩溃之后，ShackBox 会自己
+  回到启动阶段（`BOOT.BIN`）并显示原因。把这个画面拍下来。
+- Icom 自己的画面自己出现了。芯片重启（比如硬件看门狗，除非你打开过，否则它
+  是关的）会启动 Icom 的固件，因为钩子只在用 POWER 开机时才启动 ShackBox。
+- 卡死之后 ShackBox 起不来了：轻按 POWER 启动的是 Icom 的固件，或者什么都没有。
+- 装了诊断版钩子时：一个灯码（[灯码](#诊断版钩子和它的灯码)）。
+
+**怎么做**
+
+1. **断开所有电源。** 拔掉 USB 线和直流电源，取下电池，等约 30 秒。（只有这样
+   才能清掉电台“关机”时仍然通电的那部分。）
+2. **装回电池，轻按 POWER。** ShackBox 启动。
+3. **先保存证据，再做别的。** 插着 USB 线，把日志从卡上拷出来：
+
+   ```sh
+   python3 tools/ic705_update.py --get LOG.TXT
+   python3 tools/ic705_update.py --get LOG1.TXT     # 还有 LOG2.TXT、LOG3.TXT（更早的部分），如果有的话
+   ```
+
+   ShackBox 运行时会把日志写到卡上；崩溃之后，它的启动阶段会先把内存里还没
+   写出的部分存下来，所以日志里留着出事之前的经过。拔电池只会丢掉最后几秒。
+   `get` 在 BOOT.BIN 的 remote mode 下也能用（[card.md](card.md) 的
+   *The log for a bug report*）。如果工具连不上电台，就关机，取出卡，用读卡器
+   拷出 `\IC-705\LOG.TXT`（以及 `LOG1.TXT` 到 `LOG3.TXT`）。
+4. **如果 ShackBox 还是起不来：**
+   - 开机时按住 POWER 约半秒：Icom 的固件启动。确认电台本身是好的。
+   - 再彻底断电一次，然后取出卡，再用力插回去。
+   - 把 `\IC-705\` 里的 `BOOT.BIN`、`APP.BIN` 和 `DSPPROG.BIN` 与发布包核对
+     （`SHA256SUMS.txt`，或者再运行一次 `shackbox-setup`，它会重新读每个文件），
+     或者从发布包重新拷一遍。
+   - 装上诊断版钩子，读它的灯码（[灯码](#诊断版钩子和它的灯码)）。
+
+**设置看起来被重置或不对**
+
+ShackBox 在卡上存两份设置，`SETTINGS.BIN` 和 `SETTINGS.BAK`，轮流写入。启动时
+两份都读，用较新的那份好的；两份都坏，就用默认值启动（Transmit 关闭，Max TX
+Power 1 %）。它只在正常关机时保存设置，所以崩溃或拔电池丢掉的是上次关机以后
+改的设置，不会丢掉文件。要恢复：
+
+- **SET > SD Card > Load copy**，如果你用 **Save copy** 存过一份
+  （`\IC-705\SETBAK.BIN`）。然后关机再开机。
+- 或者在关机状态下，从你自己备份的卡里把 `SETTINGS.BIN` 和 `SETTINGS.BAK` 拷回
+  `\IC-705\`。
+
+**报告问题**
+
+用 **Beta bug report** 表单：
+<https://github.com/bwattendorf/ShackBox/issues/new?template=beta-bug.yml>。
+写清楚是哪个版本、你在做什么、看到了什么，再附上照片。**附上日志之前先看一遍，
+删掉不想公开的内容：** 日志里可能有 IP 地址（Wi-Fi 网络名从不写进去：只有它的
+第一个字母和长度），也可能有呼号、网格坐标或你不想公开的地点。序列号也要删掉。
+**不要附上 `WIFI.TXT`、EEPROM 文件（`EEPR705.BIN`、`EEPR706.BIN` 及其带日期的
+副本）或设置备份。**
+
+**最后的办法：彻底回到原厂**
+
+在 Icom 的固件下：MENU > SET > SD Card > Firmware Update，选你自己的 Icom 固件包
+（`705E140.dat` 或 `705E141.dat`；`shackbox-setup` 在 `\IC-705\Firmware\` 放了一份）
+或更新的官方版本。它会把原厂 bootstrap 写回去，钩子随之消失。ShackBox 从没改过
+你的校准数据和 Icom 的设置。第一次启动时做的 EEPROM 备份（`EEPR705.BIN`、
+`EEPR706.BIN` 及带日期的副本）要妥善保管、不要公开：那是你这台电台自己的校准数据。
 
 ### 电台完全开不了机
 
@@ -232,6 +425,17 @@ bootstrap 坏了：安装被中断，或者钩子在启动任何东西之前就�
 JTAG，或者 RZ/A1H 的启动模式引脚，也是可行的途径。以上这些方法目前都还没有
 在电台上用到或试过。
 
-想知道钩子为什么没有启动卡上的程序，可以编译诊断版钩子
-（`DIAG=1 sh hook/build.sh firmware/705E140.dat`，得到 `705SDB4D.dat`）：
-它会用 POWER 灯闪出原因，然后启动原厂固件（见 `hook/README.md`）。
+### 诊断版钩子和它的灯码
+
+普通钩子（`705SDB40.dat`）不会让 POWER 灯显示任何东西。想知道为什么轻按 POWER
+没有启动卡上的程序，就编译诊断版钩子（`DIAG=1 sh hook/build.sh
+firmware/705E140.dat`，或 `shackbox-setup --diag`），用同样的方法安装
+`705SDB4D.dat`。之后每次开机：
+
+- **轻按 POWER：** POWER 灯亮约 3 秒，然后启动卡上的程序。如果启动不了，就改为
+  闪出一个灯码（每个数字闪一组，整个灯码闪两遍），然后启动原厂固件。
+- **两下短闪：** 这次重启不是用 POWER 开机（比如刚更新完）。启动的是原厂固件：
+  [彻底断电后轻按 POWER](#彻底断电后开机进入-shackbox)。
+- **按住 POWER 半秒：** 立即启动原厂固件，不闪灯。
+
+灯码的含义见 `hook/README.md`。看完之后再装回 `705SDB40.dat`。
