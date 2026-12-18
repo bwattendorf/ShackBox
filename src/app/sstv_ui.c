@@ -6,7 +6,9 @@
 #include "menu_ui.h"
 #include "popup.h"
 #include "radio.h"
+#include "gen_tx_text.h"
 #include "sstv_rx.h"
+#include "sstv_tx.h"
 #include "sstv_ui.h"
 #include "theme.h"
 #include "lang.h"
@@ -27,7 +29,7 @@ static const char *const mode_name[] = { "LSB", "USB", "CW", "CW-R", "RTTY", "AM
 
 static struct {
     lv_obj_t *root, *freq, *mode, *image, *empty, *state, *vis, *line, *level, *bar, *bar_fill;
-    lv_obj_t *name, *note, *status, *save_text, *auto_text, *view_text;
+    lv_obj_t *name, *note, *status, *save_text, *auto_text, *view_text, *send_text;
     void (*exit)(void);
     lv_image_dsc_t dsc;
     const uint8_t *px;                  /* the picture shown, 0 none yet */
@@ -36,6 +38,10 @@ static struct {
     int mode_shown, fill_shown;
     int viewing, sel;                   /* the saved pictures shown; which (0 the newest) */
     TickType_t drop_at;                 /* VIEW pressed once on an unsaved picture */
+    /* SEND (sstv_tx.h): pressed once, the mode picked by MULTI; pressed
+       again, the picture sent; while sending, STOP */
+    int picking, choice, send_shown;
+    TickType_t sent_at;
 } v;
 
 static void set_text(lv_obj_t *o, const char *t)
@@ -137,6 +143,64 @@ static void on_picture(lv_event_t *e)
         menu_ui_note(tr(STR_SSTV_VIEW_THE_SAVED_PICTURES));
 }
 
+/* SEND: pick the mode, then send; while sending, stop */
+static void on_send(lv_event_t *e)
+{
+    int why;
+
+    (void)e;
+    if (sstv_tx_on_air()) {
+        sstv_tx_stop();
+        return;
+    }
+    if (sstv_tx_locked()) {
+        menu_ui_note(tr(STR_SSTV_TX_LOCKED));
+        return;
+    }
+    if (!v.picking) {
+        if (!v.s.has || v.s.state == SSTV_S_RX) {
+            menu_ui_note(tr(STR_SSTV_TX_NO_PICTURE));
+            return;
+        }
+        v.picking = 1;
+        v.choice = sstv_tx_choice();
+        return;
+    }
+    v.picking = 0;
+    why = sstv_tx_send(v.choice, radio.hz, radio.mode);
+    if (why == TXG_OK) {
+        v.sent_at = xTaskGetTickCount();
+        return;
+    }
+    menu_ui_note(why == SSTV_TX_NO_PICTURE ? tr(STR_SSTV_TX_NO_PICTURE) : why == TXG_NO_MODE ? tr(STR_SSTV_TX_USB_ONLY)
+                 : why == TXG_LOCKED ? tr(STR_SSTV_TX_LOCKED) : gen_tx_why_tr(why));
+}
+
+/* what became of a picture sent */
+static void sent(void)
+{
+    int r;
+
+    if (!sstv_tx_poll(&r))
+        return;
+    menu_ui_note(r == GEN_TX_DONE ? tr(STR_SSTV_TX_SENT) : r == GEN_TX_REFUSED ? tr(STR_SSTV_TX_REFUSED)
+                 : r == GEN_TX_CUT ? tr(STR_SSTV_TX_CUT) : tr(STR_SSTV_TX_STOPPED));
+}
+
+/* the SEND key's words: locked, SEND, SEND again, STOP */
+static void send_key(void)
+{
+    int k = sstv_tx_on_air() ? 3 : v.picking ? 2 : sstv_tx_locked() ? 0 : 1;
+
+    if (k == v.send_shown)
+        return;
+    v.send_shown = k;
+    lv_obj_set_style_text_font(v.send_text, k == 1 || k == 3 ? &ui_font_bold_16 : &ui_font_semi_12, 0);
+    set_colour(v.send_text, k == 0 ? UI_FAINT : k == 3 ? UI_RED : k == 2 ? UI_AMBER : UI_FG);
+    set_text(v.send_text, k == 0 ? tr(STR_SSTV_TX_LOCKED_BENCH_FIRST) : k == 1 ? tr(STR_SSTV_SEND)
+                          : k == 2 ? tr(STR_SSTV_SEND_NOW) : tr(STR_SSTV_STOP));
+}
+
 static void on_return(lv_event_t *e)
 {
     (void)e;
@@ -227,10 +291,11 @@ void sstv_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     k = key(134, 32, on_view);
     v.view_text = ui_text(k, &ui_font_bold_16, UI_FG, tr(STR_SSTV_VIEW));
     lv_obj_center(v.view_text);
-    k = key(172, 32, 0);                /* no sending: greyed, not a key */
-    l = ui_text(k, &ui_font_semi_12, UI_FAINT, tr(STR_SSTV_TX_LOCKED_BENCH_FIRST));
-    lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_center(l);
+    k = key(172, 32, on_send);          /* SEND (locked until the bench check: it says so) */
+    v.send_text = ui_text(k, &ui_font_semi_12, UI_FAINT, "");
+    lv_obj_set_style_text_align(v.send_text, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_center(v.send_text);
+    v.send_shown = -1;
     ui_return_icon(key(208, UI_POPUP_RETURN_H, on_return));
 
     sstv_rx_on(1);                      /* the task the first time; decoding while open */
@@ -324,6 +389,10 @@ void sstv_ui_update(void)
         v.sel = v.s.n ? v.s.n - 1 : 0;
     title();
     picture();
+    sent();
+    send_key();
+    if (v.picking && (v.s.state == SSTV_S_RX || !v.s.has))
+        v.picking = 0;                  /* a picture began, or it was cleared: nothing picked to send */
     st = v.s.state >= 0 && v.s.state <= SSTV_S_FILE ? v.s.state : SSTV_S_WAIT;
     set_text(v.state, v.s.on ? tr_id(state_name[st]) : tr(STR_SSTV_STARTING));
     set_colour(v.state, state_colour[st]);
@@ -370,7 +439,16 @@ void sstv_ui_update(void)
     set_colour(v.view_text, v.viewing || (v.s.open && v.s.n && st != SSTV_S_RX) ? UI_FG : UI_FAINT);
 
     problem = radio_problem();
-    if (confirming()) {
+    if (sstv_tx_on_air()) {
+        const struct sstv_tx_mode *m = &sstv_tx_modes[sstv_tx_choice()];
+        int left = m->seconds - (int)((xTaskGetTickCount() - v.sent_at) / pdMS_TO_TICKS(1000));
+
+        lv_snprintf(t, sizeof t, tr(STR_SSTV_TX_SENDING), m->name, left > 0 ? left : 0);
+        set_colour(v.status, UI_RED);
+    } else if (v.picking) {
+        lv_snprintf(t, sizeof t, tr(STR_SSTV_TX_PICK), sstv_tx_modes[v.choice].name, sstv_tx_modes[v.choice].seconds);
+        set_colour(v.status, UI_AMBER);
+    } else if (confirming()) {
         lv_snprintf(t, sizeof t, tr(STR_SSTV_THE_PICTURE_IS_NOT));
         set_colour(v.status, UI_AMBER);
     } else {
@@ -399,6 +477,10 @@ void sstv_ui_dial(int steps)
 {
     int i;
 
+    if (v.root && v.picking) {          /* SEND pressed once: the mode */
+        v.choice = ((v.choice + steps) % SSTV_TX_MODES + SSTV_TX_MODES) % SSTV_TX_MODES;
+        return;
+    }
     if (!v.root || !v.viewing || !v.s.n)
         return;                         /* receiving: no slant or tuning knob in the decoder */
     i = v.sel + steps;
@@ -409,6 +491,10 @@ void sstv_ui_dial(int steps)
 
 int sstv_ui_back(void)
 {
+    if (v.root && v.picking) {
+        v.picking = 0;                  /* nothing sent */
+        return 1;
+    }
     if (!v.root || !v.viewing)
         return 0;
     leave_view();
@@ -417,6 +503,8 @@ int sstv_ui_back(void)
 
 void sstv_ui_closed(void)
 {
+    sstv_tx_stop();                     /* no sending with the page gone */
+    v.picking = 0;
     v.root = 0;
     v.px = 0;
     lv_image_cache_drop(&v.dsc);

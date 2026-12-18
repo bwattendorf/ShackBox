@@ -381,6 +381,7 @@ const struct tx_guard_rule tx_guard_rules[TXG_SRC_N] = {
     [TXG_SRC_PSK]    = {  31,  5, 30,   3 },    /* a line of 48 at most (PSK31 ~25 s); radio.c asks 30 at most */
     [TXG_SRC_HELL]   = {  31,  5, 30,   3 },    /* a line of 48 at most (~19 s at 2.5 a second); radio.c asks 30 */
     [TXG_SRC_FT4]    = {   8,  5, 60,   7 },    /* 5.04 s of symbols; asks 7 s; every other 7.5 s cycle */
+    [TXG_SRC_SSTV]   = { 120,  5,  8, 240 },    /* Martin M1 115.2 s at most; asks 118; 4 min apart, 8 an hour */
 };
 
 static int rule_of(int src)
@@ -456,7 +457,7 @@ uint32_t tx_guard_idle_ms(void)
 
 int tx_guard_ask_max(int src)
 {
-    return src == TXG_SRC_WSPR ? tx_guard_rules[TXG_SRC_WSPR].key_s : TX_GUARD_ASK_MAX_S;
+    return src == TXG_SRC_WSPR || src == TXG_SRC_SSTV ? tx_guard_rules[src].key_s : TX_GUARD_ASK_MAX_S;
 }
 
 int tx_guard_touched_within(uint32_t ms)

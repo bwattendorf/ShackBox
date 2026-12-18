@@ -1881,6 +1881,18 @@ enum str_id {
     STR_APRS_TX_NO_GPS,
     STR_APRS_TX_FM_ONLY,
     STR_APRS_TX_WHY,
+    STR_SSTV_SEND,
+    STR_SSTV_SEND_NOW,
+    STR_SSTV_STOP,
+    STR_SSTV_TX_PICK,
+    STR_SSTV_TX_SENDING,
+    STR_SSTV_TX_SENT,
+    STR_SSTV_TX_STOPPED,
+    STR_SSTV_TX_REFUSED,
+    STR_SSTV_TX_CUT,
+    STR_SSTV_TX_LOCKED,
+    STR_SSTV_TX_NO_PICTURE,
+    STR_SSTV_TX_USB_ONLY,
     STR_N
 };
 
@@ -3761,6 +3773,18 @@ enum str_id {
 #define STR_APRS_TX_NO_GPS_EN "APRS TX: no GPS position"
 #define STR_APRS_TX_FM_ONLY_EN "APRS TX: FM only"
 #define STR_APRS_TX_WHY_EN "APRS TX: %s"
+#define STR_SSTV_SEND_EN "SEND"
+#define STR_SSTV_SEND_NOW_EN "SEND\nagain: go"
+#define STR_SSTV_STOP_EN "STOP"
+#define STR_SSTV_TX_PICK_EN "SEND: %s, %d s. MULTI: the mode; SEND again sends; EXIT: no"
+#define STR_SSTV_TX_SENDING_EN "SSTV TX: %s, sending, about %d s left (SEND: stop)"
+#define STR_SSTV_TX_SENT_EN "SSTV TX: sent"
+#define STR_SSTV_TX_STOPPED_EN "SSTV TX: stopped"
+#define STR_SSTV_TX_REFUSED_EN "SSTV TX: refused (the log says why)"
+#define STR_SSTV_TX_CUT_EN "SSTV TX: cut (SWR, TOT or its time)"
+#define STR_SSTV_TX_LOCKED_EN "SSTV TX: locked (bench check first)"
+#define STR_SSTV_TX_NO_PICTURE_EN "SSTV TX: no picture to send (receive one, or VIEW a saved one)"
+#define STR_SSTV_TX_USB_ONLY_EN "SSTV TX: USB only"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -5641,6 +5665,18 @@ static const char *const lang_key_names[STR_N] = {
     "APRS_TX_NO_GPS",
     "APRS_TX_FM_ONLY",
     "APRS_TX_WHY",
+    "SSTV_SEND",
+    "SSTV_SEND_NOW",
+    "SSTV_STOP",
+    "SSTV_TX_PICK",
+    "SSTV_TX_SENDING",
+    "SSTV_TX_SENT",
+    "SSTV_TX_STOPPED",
+    "SSTV_TX_REFUSED",
+    "SSTV_TX_CUT",
+    "SSTV_TX_LOCKED",
+    "SSTV_TX_NO_PICTURE",
+    "SSTV_TX_USB_ONLY",
 };
 #endif
 

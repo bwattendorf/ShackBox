@@ -704,6 +704,14 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
   gives them (Franke, Somerville and Taylor, "The FT4 and FT8
   Communication Protocols", QEX July/August 2020). tests/test_ft8_tx.c's
   fixtures: made-up calls (K1ABC, N0CALL) and grids (FN42, FN31).
+- **SSTV send (sstv_tx.c, branch tx3b):** the encoder is the library's
+  (`sbx_sstv_tx_*`, `src/include/shackbox_sstv.h` copied from
+  shackbox-modes c3d72402, MIT); its seconds a picture are the library's
+  (`sbx_sstv_seconds`, checked by tests/test_sstv_tx.c). The firmware
+  scales the page's 320 x 256 picture to the mode's by the nearest pixel
+  (ours). tests/test_sstv_tx.c's picture is eight colour bars made by the
+  test. No SSTV program's source (QSSTV, slowrx, MMSSTV and the others)
+  was read.
 - No program's source (WSJT-X, fldigi and the other GPL programs included)
   was read.
 - **Licence:** MIT, as ShackBox.

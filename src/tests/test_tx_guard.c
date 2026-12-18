@@ -1700,6 +1700,21 @@ static void ft4_source(void)
     CHECK_EQ(tx_guard_ask_max(TXG_SRC_FT4), 30);
 }
 
+/* SSTV send (app/sstv_tx.c): one picture a press, up to Martin M1's 115.2 s:
+ * its own ask cap above radio.c's 30 s, as WSPR's, and few an hour */
+static void sstv_source(void)
+{
+    const struct tx_guard_rule *r = &tx_guard_rules[TXG_SRC_SSTV];
+
+    CHECK(TXG_SRC_SSTV > TXG_SRC_FT4 && TXG_SRC_SSTV < TXG_SRC_N);
+    CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_SSTV));
+    CHECK(r->key_s * 1000 > 115200 + 800 && r->key_s <= 120);  /* Martin M1 whole, radio.c's tail; 2 min at most */
+    CHECK(r->tries > 0 && r->tries <= 5);
+    CHECK(r->per_hour > 0 && r->per_hour <= 10);
+    CHECK(r->gap_s >= 2 * 60);
+    CHECK(r->per_hour * r->key_s <= 3600 / 3);  /* a third of the hour at most */
+}
+
 static void ask_caps(void)
 {
     for (int s = -2; s <= TXG_SRC_N + 1; s++) {
@@ -1708,6 +1723,9 @@ static void ask_caps(void)
         if (s == TXG_SRC_WSPR) {
             CHECK(c * 1000 > 110600 + 1000);
             CHECK(c <= tx_guard_rules[TXG_SRC_WSPR].key_s);
+        } else if (s == TXG_SRC_SSTV) {
+            CHECK(c * 1000 > 115200 + 800);
+            CHECK(c <= tx_guard_rules[TXG_SRC_SSTV].key_s);
         } else {
             CHECK_EQ(c, 30);
         }
@@ -1719,6 +1737,7 @@ int main(void)
     psk_source();
     hell_source();
     ft4_source();
+    sstv_source();
     ask_caps();
     touched_within();
     rx_only_modes();

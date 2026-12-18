@@ -2031,3 +2031,17 @@ APRS_TX_NO_CALL=APRS送信: コールサインなし (コンソール: ft8 call)
 APRS_TX_NO_GPS=APRS送信: GPS位置なし
 APRS_TX_FM_ONLY=APRS送信: FMのみ
 APRS_TX_WHY=APRS送信: %s
+
+# src/app/sstv_ui.c: SEND, the picture sent as SSTV (sstv_tx.h)
+SSTV_SEND=送信
+SSTV_SEND_NOW=もう一度\nで送信
+SSTV_STOP=停止
+SSTV_TX_PICK=送信: %s、%d秒。MULTI: モード選択、もう一度SENDで送信、EXIT: 中止
+SSTV_TX_SENDING=SSTV送信: %s 送信中、残り約%d秒 (SEND: 停止)
+SSTV_TX_SENT=SSTV送信: 送信完了
+SSTV_TX_STOPPED=SSTV送信: 停止
+SSTV_TX_REFUSED=SSTV送信: 拒否されました (理由はログに)
+SSTV_TX_CUT=SSTV送信: 中断 (SWR、TOTまたは時間制限)
+SSTV_TX_LOCKED=SSTV送信: ロック中 (要ベンチ確認)
+SSTV_TX_NO_PICTURE=SSTV送信: 送る画像がありません (受信するか、保存画像をVIEW)
+SSTV_TX_USB_ONLY=SSTV送信: USBのみ

@@ -2025,3 +2025,17 @@ APRS_TX_NO_CALL=APRS TX: no call (console: ft8 call)
 APRS_TX_NO_GPS=APRS TX: no GPS position
 APRS_TX_FM_ONLY=APRS TX: FM only
 APRS_TX_WHY=APRS TX: %s
+
+# src/app/sstv_ui.c: SEND, the picture sent as SSTV (sstv_tx.h)
+SSTV_SEND=SEND
+SSTV_SEND_NOW=SEND\nagain: go
+SSTV_STOP=STOP
+SSTV_TX_PICK=SEND: %s, %d s. MULTI: the mode; SEND again sends; EXIT: no
+SSTV_TX_SENDING=SSTV TX: %s, sending, about %d s left (SEND: stop)
+SSTV_TX_SENT=SSTV TX: sent
+SSTV_TX_STOPPED=SSTV TX: stopped
+SSTV_TX_REFUSED=SSTV TX: refused (the log says why)
+SSTV_TX_CUT=SSTV TX: cut (SWR, TOT or its time)
+SSTV_TX_LOCKED=SSTV TX: locked (bench check first)
+SSTV_TX_NO_PICTURE=SSTV TX: no picture to send (receive one, or VIEW a saved one)
+SSTV_TX_USB_ONLY=SSTV TX: USB only

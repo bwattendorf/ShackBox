@@ -213,7 +213,7 @@ Each of these goes back to DIGITAL, landing on its own row, except CLOCK.
 | APRS | 5 | right column | DIGITAL | receive only; TUNE becomes QSY for 2 minutes when a frequency is heard (docs/APRS_NOTICES.md); messages to my call shown, never answered |
 | BBS | 6 | right column | DIGITAL | "BBS OFF" TX-locked |
 | HELL | 7 | right column | DIGITAL | TX-locked text |
-| SSTV | 8 | right column | DIGITAL; saved pictures first | "TX locked" tile |
+| SSTV | 8 | right column | DIGITAL; saved pictures first (EXIT also drops a SEND being picked) | SEND key: "TX locked" until its bench check (GEN_TX_BENCH_SSTV) |
 | HOME | 9 | bottom right | DIGITAL | |
 | CLOCK | 10 | bottom right | the radio (straight back, by design) | |
 | DMM | 11 | bottom right | DIGITAL; a picked alarm limit let go first | |

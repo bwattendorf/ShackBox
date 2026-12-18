@@ -1416,6 +1416,38 @@ def main():
         if rel != "app/hell_tx.c" and "sim" not in p.parts:
             ok(not re.search(r"\bsbx_fmhell_tx_\w+\(", s2), "%s runs FSK Hell's modulator (hell_tx.c only)" % rel)
 
+    # -- SSTV send (app/sstv_tx.c, branch tx3b): on gen_tx's FREQ carrier,
+    #    USB only; armed and started only in sstv_tx_send (the SSTV page's
+    #    SEND, pressed twice), Transmit OFF first, TXG_SRC_SSTV's limits;
+    #    disarmed after each picture; the encoder started in the voc task;
+    #    only the SSTV page sends
+    sp = root / "app/sstv_tx.c"
+    ok(sp.exists(), "app/sstv_tx.c is there")
+    ss = strip_comments(sp.read_text()) if sp.exists() else ""
+    ssend = body(ss, "sstv_tx_send")
+    ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", ss) == ["&sstv_mode, hz, radio_mode"]
+       and "gen_tx_start(" in ssend, "sstv_tx.c starts only by gen_tx_start(&sstv_mode, ...) in sstv_tx_send")
+    ok(re.findall(r"\bgen_tx_arm\(([^)]*)\)", ss) == ["GEN_TX_SSTV"] and "gen_tx_arm(" in ssend,
+       "sstv_tx.c arms SSTV only in sstv_tx_send() (SEND)")
+    ok(0 <= ssend.find("tx_guard_enabled()") < ssend.find("TXG_TX_OFF") < ssend.find("gen_tx_arm("),
+       "sstv_tx_send(): Transmit OFF refused first")
+    ok(not re.search(r"\bradio_tx_ask\(|\bradio_tx_digital\b|\bradio_want_tx\s*=|\bradio_tx_audio_\w+\(", ss),
+       "sstv_tx.c asks, stops and switches the modulator only through gen_tx")
+    ok(re.search(r"\.carrier\s*=\s*GEN_TX_FREQ,", ss) is not None and re.search(r"\.src\s*=\s*TXG_SRC_SSTV,", ss)
+       is not None and re.search(r"\.modes\s*=\s*1u << RADIO_USB,", ss) is not None
+       and re.search(r"\.ask_s\s*=\s*SSTV_TX_ASK_S,", ss) is not None,
+       "sstv_tx.c: FREQ, SSTV's limits, USB only")
+    ok("gen_tx_disarm(GEN_TX_SSTV)" in body(ss, "sstv_tx_poll"), "sstv_tx_poll(): disarmed after each picture")
+    ok(not re.search(r"\bsbx_sstv_\w+\(", ssend) and "sbx_sstv_tx_start(" in body(ss, "start"),
+       "sstv_tx.c: the encoder started by the voc task (the mode's start), not the gui task")
+    ok("sstv_rx_unlend()" in body(ss, "stop"), "sstv_tx.c: the picture given back when gen_tx lets go (the mode's stop)")
+    for p, s2 in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/sstv_tx.c", "app/sstv_ui.c") and "sim" not in p.parts:
+            ok(not re.search(r"\bsstv_tx_send\(", s2), "%s sends SSTV (the SSTV page's SEND only)" % rel)
+        if rel != "app/sstv_tx.c" and "sim" not in p.parts:
+            ok(not re.search(r"\bsbx_sstv_tx_\w+\(", s2), "%s runs SSTV's encoder (sstv_tx.c only)" % rel)
+
     # -- the APRS beacon (app/aprs_tx.c): on gen_tx's FREQ carrier in FM
     #    only; armed and started only in aprs_tx_beacon (the BEACON key),
     #    Transmit OFF first, TXG_SRC_BEACON's limits; disarmed after each
