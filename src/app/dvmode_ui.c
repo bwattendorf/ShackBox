@@ -15,6 +15,9 @@
 #include "settings.h"
 #include "theme.h"
 #include "lang.h"
+#include "entry.h"
+#include "dv_tx.h"
+#include "dv_tx_cmd.h"
 
 #define LBL_X   10
 #define ANY_X   104
@@ -28,6 +31,8 @@
 #define INFO_W  368                     /* the lines clear of the return key */
 #define MAX_F   3                       /* filter rows a page */
 #define UPDATE_MS 250
+#define TX_KEYS   3                     /* transmit fields a page, at most */
+#define TX_KEY_W  118
 
 static const uint16_t field_name[DVF_F_N] = {
     [DVF_F_DMR_CC] = STR_DVM_COLOUR_CODE, [DVF_F_DMR_TS] = STR_DVM_TIME_SLOT, [DVF_F_DMR_TG] = STR_DVM_TALK_GROUP,
@@ -66,7 +71,23 @@ static struct {
     void (*exit)(void);
     TickType_t note_until, info_at;     /* a note on the Now line until; the lines' last time */
     int shown[MAX_F];
+    /* the transmit settings (modes/dv_tx.h): a key each, and the lock's line */
+    int tx_n, tx_field[TX_KEYS], tx_editing;
+    lv_obj_t *tx_val[TX_KEYS], *tx_line;
 } d;
+
+static const uint16_t tx_name[DVTX_F_N] = {
+    [DVTX_F_DMR_TG] = STR_DVTX_F_TG, [DVTX_F_DMR_CONTACT] = STR_DVTX_F_CONTACT, [DVTX_F_DMR_CC] = STR_DVTX_F_CC,
+    [DVTX_F_YSF_DGID] = STR_DVTX_F_DGID, [DVTX_F_YSF_DST] = STR_DVTX_F_TO,
+    [DVTX_F_P25_NAC] = STR_DVTX_F_NAC, [DVTX_F_P25_TG] = STR_DVTX_F_TG,
+    [DVTX_F_NXDN_RAN] = STR_DVTX_F_RAN, [DVTX_F_NXDN_GRP] = STR_DVTX_F_GROUP,
+    [DVTX_F_M17_CAN] = STR_DVTX_F_CAN, [DVTX_F_M17_DST] = STR_DVTX_F_TO,
+};
+/* this page's dv_tx mode (the pages' order is dv_tx's) */
+static int tx_mode(void)
+{
+    return d.mode;
+}
 
 const char *dvmode_ui_name(int mode)
 {
@@ -124,13 +145,85 @@ static void on_return(lv_event_t *e)
         d.exit();
 }
 
-enum { K_ANY, K_DOWN, K_UP, K_USE, K_VAL };
+enum { K_ANY, K_DOWN, K_UP, K_USE, K_VAL, K_TX0 };
+
+static void show_tx(void);
+
+/* the entry's ENT for the transmit field being edited: kept if it may be */
+static void tx_done(const char *text)
+{
+    struct settings s;
+    struct dv_tx_cfg c;
+    int f = d.tx_editing, bad;
+    uint32_t v = 0;
+    char t[96];
+
+    if (!d.root || dv_tx_field_mode(f) != tx_mode())
+        return;
+    settings_get(&s);
+    dv_tx_load(&c, &s);
+    if (dv_tx_field_text(f))
+        bad = dv_tx_set_text(&c, f, text);
+    else if (f == DVTX_F_DMR_CONTACT && !text[0])
+        bad = dv_tx_set(&c, f, 0);      /* none: the group call */
+    else
+        bad = dv_tx_parse(f, text, &v) || dv_tx_set(&c, f, v);
+    if (bad) {
+        format(t, sizeof t, tr(STR_DVTX_REFUSED), tr_id(tx_name[f]), text);
+    } else {
+        dv_tx_store(&c, &s);
+        settings_set(&s);
+        format(t, sizeof t, "%s", dv_tx_locked(tx_mode()) ? tr(STR_DVTX_SAVED_LOCKED) : tr(STR_DVTX_SAVED));
+    }
+    lv_label_set_text(d.now, t);
+    d.note_until = xTaskGetTickCount() + pdMS_TO_TICKS(3000);
+    show_tx();
+}
+
+/* a transmit field's key: its entry, the value now in it */
+static void tx_open(int i)
+{
+    struct settings s;
+    struct dv_tx_cfg c;
+    char t[16], title[64], range[32];
+    int f;
+
+    if (i < 0 || i >= d.tx_n)
+        return;
+    f = d.tx_field[i];
+    d.tx_editing = f;
+    settings_get(&s);
+    dv_tx_load(&c, &s);
+    dv_tx_text(&c, f, t, sizeof t);
+    if (f == DVTX_F_DMR_CONTACT && !c.dmr_contact)
+        t[0] = 0;
+    switch (f) {
+    case DVTX_F_DMR_TG:      format(range, sizeof range, "1..%lu", (unsigned long)DV_TX_DMR_ID_MAX); break;
+    case DVTX_F_DMR_CONTACT: format(range, sizeof range, "-, 1..%lu", (unsigned long)DV_TX_DMR_ID_MAX); break;
+    case DVTX_F_DMR_CC:      format(range, sizeof range, "0..%d", DV_TX_DMR_CC_MAX); break;
+    case DVTX_F_YSF_DGID:    format(range, sizeof range, "0..%d", DV_TX_YSF_DGID_MAX); break;
+    case DVTX_F_P25_NAC:     format(range, sizeof range, "000..FFF"); break;
+    case DVTX_F_P25_TG:      format(range, sizeof range, "1..%d", DV_TX_P25_TG_MAX); break;
+    case DVTX_F_NXDN_RAN:    format(range, sizeof range, "0..%d", DV_TX_NXDN_RAN_MAX); break;
+    case DVTX_F_NXDN_GRP:    format(range, sizeof range, "1..%d", DV_TX_NXDN_GRP_MAX); break;
+    case DVTX_F_M17_CAN:     format(range, sizeof range, "0..%d", DV_TX_M17_CAN_MAX); break;
+    default:                 format(range, sizeof range, "%s", tr(STR_DVTX_RANGE_ALL)); break;
+    }
+    format(title, sizeof title, tr(STR_DVTX_ENTRY), modes[d.mode].name, tr_id(tx_name[f]), range);
+    ui_entry_open(title, dv_tx_field_text(f) || f == DVTX_F_P25_NAC ? UI_ENTRY_CALL : UI_ENTRY_DIGITS, t,
+                  f == DVTX_F_YSF_DST ? DV_TX_YSF_DST_LEN : f == DVTX_F_M17_DST ? DV_TX_M17_DST_LEN
+                  : f == DVTX_F_P25_NAC ? 3 : 8, tx_done);
+}
 
 /* a row's key: the row in the user data's high bits, the key in the low */
 static void on_key(lv_event_t *e)
 {
     int id = (int)(intptr_t)lv_event_get_user_data(e), row = id >> 4, k = id & 15, f;
 
+    if (d.root && id >= K_TX0 && id < K_TX0 + TX_KEYS) {
+        tx_open(id - K_TX0);            /* a transmit setting */
+        return;
+    }
     if (!d.root || row < 0 || row >= modes[d.mode].nf)
         return;
     f = field_of(row);
@@ -215,10 +308,22 @@ void dvmode_ui_build(lv_obj_t *root, int top, int mode, void (*exit)(void))
         key(USE_X, y, 96, r << 4 | K_USE, tr(STR_DVM_USE_HEARD));
     }
     y += 2;
-    l = line(y, UI_FAINT);
-    lv_obj_set_width(l, LV_HOR_RES - 2 * LBL_X);
-    format(t, sizeof t, tr(STR_DVM_TX_LOCKED_BENCH_CHECK), modes[d.mode].tx);
-    lv_label_set_text(l, t);
+    d.tx_n = 0;
+    d.tx_line = 0;
+    for (int f = 0; f < DVTX_F_N && d.tx_n < TX_KEYS; f++) {    /* the transmit settings: a key each */
+        lv_obj_t *k;
+
+        if (dv_tx_field_mode(f) != tx_mode())
+            continue;
+        k = key(LBL_X + d.tx_n * (TX_KEY_W + 6), y, TX_KEY_W, K_TX0 + d.tx_n, 0);
+        d.tx_val[d.tx_n] = ui_text(k, &ui_font_semi_14, UI_FG, "");
+        lv_obj_center(d.tx_val[d.tx_n]);
+        d.tx_field[d.tx_n++] = f;
+    }
+    y += KEY_H + 2;
+    d.tx_line = line(y, UI_FAINT);
+    lv_obj_set_width(d.tx_line, LV_HOR_RES - 2 * LBL_X);
+    (void)t;
     y += LINE_H;
     l = line(y, UI_FAINT);
     lv_obj_set_width(l, LV_HOR_RES - 2 * LBL_X);
@@ -281,6 +386,30 @@ static void ids_text(const struct dv_heard *h, char *t, int size)
                (unsigned long)h->dst);
     else
         format(t, size, ", > %s %lu", h->group ? tr(STR_DVM_TG) : tr(STR_DVM_ID), (unsigned long)h->dst);
+}
+
+/* the transmit keys' values (the saved choice) and the lock's line (what a
+   PTT sends now) */
+static void show_tx(void)
+{
+    struct settings s;
+    struct dv_tx_cfg saved, now;
+    char t[112], v[16], sends[80];
+
+    if (!d.root || !d.tx_line)
+        return;
+    settings_get(&s);
+    dv_tx_load(&saved, &s);
+    for (int i = 0; i < d.tx_n; i++) {
+        dv_tx_text(&saved, d.tx_field[i], v, sizeof v);
+        format(t, sizeof t, "%s %s", tr_id(tx_name[d.tx_field[i]]), v);
+        lv_label_set_text(d.tx_val[i], t);
+    }
+    dv_tx_effective(tx_mode(), &s, &now);
+    dv_tx_line(&now, tx_mode(), sends, sizeof sends);
+    format(t, sizeof t, dv_tx_locked(tx_mode()) ? tr(STR_DVTX_LOCKED) : tr(STR_DVTX_UNLOCKED), sends);
+    lv_label_set_text(d.tx_line, t);
+    lv_obj_set_style_text_color(d.tx_line, ui_c(dv_tx_locked(tx_mode()) ? UI_FAINT : UI_AMBER), 0);
 }
 
 static void show_info(void)
@@ -361,6 +490,7 @@ static void show_info(void)
         break;
     }
     lv_label_set_text(d.stats, t);
+    show_tx();
 }
 
 void dvmode_ui_update(void)

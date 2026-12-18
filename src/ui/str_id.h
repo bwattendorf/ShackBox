@@ -1856,6 +1856,22 @@ enum str_id {
     STR_FD_NOT_VALID,
     STR_FD_EXCH_BAD,
     STR_FD_MODE_NOT_LOGGED,
+    STR_DVTX_F_TG,
+    STR_DVTX_F_CONTACT,
+    STR_DVTX_F_CC,
+    STR_DVTX_F_DGID,
+    STR_DVTX_F_TO,
+    STR_DVTX_F_NAC,
+    STR_DVTX_F_GROUP,
+    STR_DVTX_F_RAN,
+    STR_DVTX_F_CAN,
+    STR_DVTX_LOCKED,
+    STR_DVTX_UNLOCKED,
+    STR_DVTX_SAVED,
+    STR_DVTX_SAVED_LOCKED,
+    STR_DVTX_REFUSED,
+    STR_DVTX_ENTRY,
+    STR_DVTX_RANGE_ALL,
     STR_N
 };
 
@@ -3711,6 +3727,22 @@ enum str_id {
 #define STR_FD_NOT_VALID_EN "Not logged: the call sign, band or mode is not one"
 #define STR_FD_EXCH_BAD_EN "Class and section, as 2A CT"
 #define STR_FD_MODE_NOT_LOGGED_EN "Not logged in this mode (CW, phone or RTTY)"
+#define STR_DVTX_F_TG_EN "TG"
+#define STR_DVTX_F_CONTACT_EN "Contact"
+#define STR_DVTX_F_CC_EN "CC"
+#define STR_DVTX_F_DGID_EN "DG-ID"
+#define STR_DVTX_F_TO_EN "To"
+#define STR_DVTX_F_NAC_EN "NAC"
+#define STR_DVTX_F_GROUP_EN "Group"
+#define STR_DVTX_F_RAN_EN "RAN"
+#define STR_DVTX_F_CAN_EN "CAN"
+#define STR_DVTX_LOCKED_EN "TX: bench lock on; a PTT sends the fixed %s"
+#define STR_DVTX_UNLOCKED_EN "TX: UNLOCKED (console, not bench-checked); a PTT sends %s"
+#define STR_DVTX_SAVED_EN "Saved; a PTT sends it from now"
+#define STR_DVTX_SAVED_LOCKED_EN "Saved; sent once this mode's bench lock is off"
+#define STR_DVTX_REFUSED_EN "%s: not taken (%s)"
+#define STR_DVTX_ENTRY_EN "%s TX %s (%s)"
+#define STR_DVTX_RANGE_ALL_EN "ALL or a call sign"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -5566,6 +5598,22 @@ static const char *const lang_key_names[STR_N] = {
     "FD_NOT_VALID",
     "FD_EXCH_BAD",
     "FD_MODE_NOT_LOGGED",
+    "DVTX_F_TG",
+    "DVTX_F_CONTACT",
+    "DVTX_F_CC",
+    "DVTX_F_DGID",
+    "DVTX_F_TO",
+    "DVTX_F_NAC",
+    "DVTX_F_GROUP",
+    "DVTX_F_RAN",
+    "DVTX_F_CAN",
+    "DVTX_LOCKED",
+    "DVTX_UNLOCKED",
+    "DVTX_SAVED",
+    "DVTX_SAVED_LOCKED",
+    "DVTX_REFUSED",
+    "DVTX_ENTRY",
+    "DVTX_RANGE_ALL",
 };
 #endif
 

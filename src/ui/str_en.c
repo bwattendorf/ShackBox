@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 1850 strings, 31687 bytes (the same text kept once) */
+/* 1866 strings, 31933 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -1541,7 +1541,16 @@ const char lang_en_pool[] =
     "None of this station's contacts to strike out" "\0"
     "Not logged: the call sign, band or mode is not one" "\0"
     "Class and section, as 2A CT" "\0"
-    "Not logged in this mode (CW, phone or RTTY)" "\0";
+    "Not logged in this mode (CW, phone or RTTY)" "\0"
+    "Contact" "\0"
+    "Group" "\0"
+    "TX: bench lock on; a PTT sends the fixed %s" "\0"
+    "TX: UNLOCKED (console, not bench-checked); a PTT sends %s" "\0"
+    "Saved; a PTT sends it from now" "\0"
+    "Saved; sent once this mode's bench lock is off" "\0"
+    "%s: not taken (%s)" "\0"
+    "%s TX %s (%s)" "\0"
+    "ALL or a call sign" "\0";
 
 const uint16_t lang_en_at[STR_N] = {
     0, 1, 9, 14, 18, 22, 28, 37, 42, 48, 53, 59,
@@ -1698,7 +1707,8 @@ const uint16_t lang_en_at[STR_N] = {
     30653, 30723, 13157, 30746, 5501, 30751, 30792, 30838, 30854, 30904, 30939, 30973,
     30973, 30979, 31019, 31024, 17347, 31030, 31037, 31065, 31081, 31103, 31131, 31192,
     31208, 31214, 31225, 31292, 31326, 31345, 31405, 31412, 31442, 31469, 31502, 31518,
-    31564, 31615, 31643,
+    31564, 31615, 31643, 12449, 31687, 12443, 12425, 13935, 12431, 31695, 12435, 12439,
+    31701, 31745, 31803, 31834, 31881, 31900, 31914,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -1934,5 +1944,7 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0x084b17dc, 0xd0b12474, 0xcec42290, 0x36a0f9da, 0x70fc09c2, 0x6a06dcfd, 0xbd2d4c59, 0x6a20880b,
     0x2d04bb74, 0xd53eaac2, 0x51d379c3, 0xa938963f, 0x638ce38e, 0xbbf609fd, 0x66909597, 0x22d6da9e,
     0xc15ae7b8, 0x5751b326, 0x1db27c17, 0xa7ba5f24, 0xb090ec66, 0x135bfe4d, 0xfd7eecb5, 0xfa6a0024,
-    0x88175e4e, 0x35ce2698,
+    0x88175e4e, 0x35ce2698, 0xbf8f6a56, 0x32cadfb5, 0xdb573dd9, 0x05395f9b, 0xc78f76ee, 0x7c032773,
+    0x8980d11a, 0xf9618e58, 0x2151dc47, 0xfde3fdb2, 0x289208b9, 0xaca76fa7, 0x7cc063fe, 0x15ba5144,
+    0xba8cfc90, 0x7a9351e1,
 };
