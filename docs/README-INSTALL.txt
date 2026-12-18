@@ -183,6 +183,24 @@ Over USB, with ShackBox running and the USB cable in:
 If the radio then shows the stock firmware, power down fully and tap
 POWER.
 
+If it crashes or hangs
+----------------------
+
+1. Remove all power: USB, DC and the battery, for about 30 seconds.
+2. Save the evidence first: copy \IC-705\LOG.TXT (and LOG1.TXT to
+   LOG3.TXT) off the card. They keep what led up to the crash.
+3. Put everything back and tap POWER. If ShackBox still will not start,
+   hold POWER for half a second to check the radio under the stock
+   firmware, then reseat the card and check its files against
+   SHA256SUMS.txt.
+4. Report it with the Beta bug report form (link above). Read the log
+   first and remove anything private: it can hold your Wi-Fi network
+   name and IP addresses. Never attach WIFI.TXT, EEPROM files or a
+   settings backup.
+
+The full steps, with settings recovery: docs/install.md, "Recovering
+from a crash or hang".
+
 Licences
 --------
 
