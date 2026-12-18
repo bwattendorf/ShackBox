@@ -40,6 +40,7 @@
 static void cmd(uint32_t w);            /* below, with the status words */
 static void status_words(void);
 static void scope_window(uint32_t hz);  /* below, with the scope */
+static void sub_lmx_init(void);         /* below, with the sub-CPU */
 
 static int scope_force;                 /* the next window goes out anyway */
 
@@ -320,6 +321,7 @@ void radio_init(void)
     ref_start();
     tx_calibration();
     rx_calibration();
+    sub_lmx_init();                     /* the V/UHF LO, now that all of the above is up */
     radio.rf_gain = 255;                /* as 2300FF03 above */
     radio.bt_volume = 0x33;             /* as 52808033 above */
     radio.smeter = -1;                  /* no status word yet */
@@ -1058,6 +1060,21 @@ static void mode_words(int mode, int band)
 
 static volatile uint32_t sub_hz, sub_sent = 0xFFFFFFFF;
 static volatile int sub_tx, sub_tx_sent;   /* transmit, to the sub-CPU: asked, done */
+
+/* The V/UHF LO (the sub-CPU's LMX2571, used from 25 MHz up) set up again
+ * once the radio is: sublink_radio_init() says why. From radio_init(),
+ * after the stock GPIO and REFV, before the first radio_set(). The wait is
+ * for REFV's low-pass (P8_14 to the TCXO's VCONT, SM p77), whose parts are
+ * not known: a margin, in a start that takes seconds. The sub-CPU forgets
+ * the frequency with it: sent again by the next radio_sub_apply(). */
+#define LMX_SETTLE_MS 100
+
+static void sub_lmx_init(void)
+{
+    delay_ms(LMX_SETTLE_MS);
+    sublink_radio_init();
+    sub_sent = 0xFFFFFFFF;
+}
 
 /* Sub-CPU register 2: TEMP_PWS always, TDS (the TX LED, bit 1) while
  * transmitting, RDS (the RX LED, bit 0) while something is received

@@ -262,6 +262,23 @@ void sublink_start(void)
     sublink_write(0, block, sizeof block);
 }
 
+/* The sub-CPU's radio init again: register 13 bit 0 (docs/ic705/SUBCPU.md
+ * 2.7, 5.1): the LMX2571 reset (R0 RESET), its whole register table, the
+ * frequency cache "unknown". sublink_start() asks for it too (13 = 03), but
+ * that is right after PWRS, before the FPGA, the SHARC, the stock GPIO and
+ * the reference's trim (REFV) are set up; after a power-off the LMX's set-up
+ * then did not hold, and a retune writes only the registers that changed
+ * (SUBCPU.md 5.5), so the V/UHF LO stayed wrong until a warm restart [HW,
+ * 2026-12-18: every V/UHF signal gone after a cold start, back after a
+ * warm one; 28 and 50 MHz, also on the LO, noisier]. */
+void sublink_radio_init(void)
+{
+    static const uint8_t init = 0x01;
+
+    sublink_write(13, &init, 1);
+    stats.radio_inits++;
+}
+
 /* "fc <first> <values> fe" into regs[] */
 static int take_frame(const uint8_t *b, int n)
 {
