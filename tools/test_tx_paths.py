@@ -1209,39 +1209,49 @@ def main():
         if rel not in ("drivers/radio.c", "app/radio_ui.c", "app/main.c", "remote/dsp_cmd.c") and "sim" not in p.parts:
             ok(not re.search(r"\bradio_comp_(on|level)\s*=(?!=)", s),
                "%s sets COMP (FUNCTION, MULTI, the start and the console only)" % rel)
-    # -- RTTY's TX line (app/rtty_tx.c, docs/HF_TX_RTTY.md): Transmit OFF
-    #    checked first, before anything is queued or asked; asked by
-    #    radio_tx_ask(RTTY_TX_ASK_S, TXG_SRC_RTTY) alone, so the ceiling,
-    #    the SWR trip, the TOT and the watchdog hold as for every path;
-    #    HF and USB/LSB only; ended by a bare stop only; the library's
-    #    transmitter run by rtty_tx.c alone, sent from the RTTY page alone
+    # -- RTTY's TX line (app/rtty_tx.c, docs/HF_TX_RTTY.md): on gen_tx's
+    #    FREQ carrier only. Transmit OFF checked first, before anything is
+    #    kept, armed or asked; HF and USB/LSB only; armed only by the line's
+    #    OK (rtty_tx_send) and started only by gen_tx_start(&rtty_mode, ...)
+    #    there, so the ask is gen_tx's radio_tx_ask(m->ask_s, m->src) with
+    #    RTTY_TX_ASK_S and TXG_SRC_RTTY: the ceiling, the SWR trip, the TOT
+    #    and the watchdog hold as for every path; no ask, stop or modulator
+    #    switch of its own; disarmed after each line; the library's
+    #    transmitter run by rtty_tx.c alone (loaded in the voc task's start),
+    #    sent from the RTTY page alone
     rt_path = root / "app/rtty_tx.c"
     ok(rt_path.exists(), "app/rtty_tx.c is there")
     rt = strip_comments(rt_path.read_text()) if rt_path.exists() else ""
     send = body(rt, "rtty_tx_send")
-    first = re.search(r"\{\s*int n;\s*if\s*\(([^)]*\))\)\s*return TXG_TX_OFF;", send)
+    first = re.search(r"\{\s*int n, why;\s*if\s*\(([^)]*\))\)\s*return TXG_TX_OFF;", send)
     ok(first is not None and "!tx_guard_enabled()" in first.group(1) and
-       0 <= send.find("TXG_TX_OFF") < send.find("sbx_rtty_tx_send(") < send.find("radio_tx_ask("),
-       "rtty_tx_send(): Transmit OFF checked first, before the text is queued or transmit asked")
+       0 <= send.find("TXG_TX_OFF") < send.find("gen_tx_arm(") < send.find("memcpy(t.text") < send.find("gen_tx_start("),
+       "rtty_tx_send(): Transmit OFF checked first, before RTTY is armed, the text kept or transmit asked")
     ok(re.search(r"mode != RADIO_USB && mode != RADIO_LSB\)\s*return TXG_NO_MODE;", send) is not None and
        re.search(r"hz >= RTTY_TX_HF_TOP\)\s*return TXG_OUT_OF_BAND;", send) is not None,
        "rtty_tx_send(): USB or LSB, HF only")
-    asks = re.findall(r"\bradio_tx_ask\(([^)]*)\)", rt)
-    ok(asks == ["RTTY_TX_ASK_S, TXG_SRC_RTTY"], "rtty_tx.c asks only radio_tx_ask(RTTY_TX_ASK_S, TXG_SRC_RTTY): %s" % asks)
+    ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", rt) == ["&rtty_mode, hz, mode"],
+       "rtty_tx.c starts only by gen_tx_start(&rtty_mode, hz, mode), in rtty_tx_send")
+    ok(re.findall(r"\bgen_tx_arm\(([^)]*)\)", rt) == ["GEN_TX_RTTY"] and "gen_tx_arm(" in send,
+       "rtty_tx.c arms RTTY only in rtty_tx_send() (the line's OK)")
+    ok(re.search(r"\.carrier\s*=\s*GEN_TX_FREQ,", rt) is not None and re.search(r"\.src\s*=\s*TXG_SRC_RTTY,", rt)
+       is not None and re.search(r"\.ask_s\s*=\s*RTTY_TX_ASK_S,", rt) is not None and
+       re.search(r"\.modes\s*=\s*1u << RADIO_USB \| 1u << RADIO_LSB,", rt) is not None,
+       "rtty_tx.c: FREQ, RTTY's limits and RTTY_TX_ASK_S, USB or LSB")
     ok(re.search(r"#define RTTY_TX_ASK_S\s+30\b", (root / "app/rtty_tx.h").read_text()) is not None,
        "rtty_tx.h: RTTY_TX_ASK_S 30")
     ok(not re.search(r"\brf_dac\b|\brf_frame\b|\bpin_set\b|\btx_on\b|\bcmd\(|\bdsp_word\b|\btx_guard_may_key\b", rt),
        "rtty_tx.c touches no hardware and no keying of its own")
-    ok(set(re.findall(r"\bradio_want_tx\s*=\s*([^;]*);", rt)) == {"0"}, "rtty_tx.c: radio_want_tx only stopped")
-    poll = body(rt, "rtty_tx_poll")
-    ok(re.search(r"t\.held && !radio_tx_hold\)\s*\|\|\s*on > pdMS_TO_TICKS\(\(RTTY_TX_ASK_S \+ 1\) \* 1000\)\s*\|\|\s*"
-                 r"!tx_guard_enabled\(\)\)\s*radio_want_tx = 0;", poll) is not None,
-       "rtty_tx_poll(): ended when the text is out, at RTTY_TX_ASK_S + 1, or with Transmit OFF")
+    ok(not re.search(r"\bradio_tx_ask\(|\bradio_tx_digital\b|\bradio_want_tx\s*=", rt),
+       "rtty_tx.c asks, stops and switches the modulator only through gen_tx")
+    ok("gen_tx_disarm(GEN_TX_RTTY)" in body(rt, "rtty_tx_poll"), "rtty_tx_poll(): disarmed after each line")
+    ok(re.search(r"\bsbx_rtty_tx_(config|send)\(", send) is None and "sbx_rtty_tx_config(" in body(rt, "start"),
+       "rtty_tx.c: the library loaded by the voc task (the mode's start), not the gui task")
     ok(re.search(r"\[TXG_SRC_RTTY\]\s*=\s*\{\s*31,", guard) is not None, "tx_guard.c: TXG_SRC_RTTY's key-down limit 31 s")
     voc = strip_comments((root / "app/voc_cmd.c").read_text())
     mo = body(voc, "mode_of")
-    ok(0 <= mo.find("rtty_tx_mode()") < mo.find("gen_tx_voc_mode()"),
-       "voc_cmd.c mode_of(): RTTY's transmitter while keyed for it (before gen_tx's, FT8's included)")
+    ok("rtty_tx_mode" not in voc and mo.find("gen_tx_voc_mode()") >= 0,
+       "voc_cmd.c mode_of(): RTTY's transmitter is gen_tx's (its own is gone)")
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
         if rel != "app/rtty_tx.c" and "sim" not in p.parts:
@@ -1260,7 +1270,7 @@ def main():
     ok(gp.exists(), "app/gen_tx.c is there")
     gt = strip_comments(gp.read_text()) if gp.exists() else ""
     gh = (root / "app/gen_tx.h").read_text() if (root / "app/gen_tx.h").exists() else ""
-    for k in ("FT8", "WSPR", "PSK"):
+    for k in ("FT8", "WSPR", "PSK", "RTTY"):
         ok(re.search(r"#define GEN_TX_BENCH_%s\s+0\b" % k, gh) is not None,
            "gen_tx.h: GEN_TX_BENCH_%s 0 (locked until its bench check)" % k)
     arm = body(gt, "gen_tx_arm")

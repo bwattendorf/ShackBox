@@ -1139,6 +1139,7 @@ RTTY_UOS=UOS
 RTTY_CLEAR=CLEAR
 RTTY_TX=TX
 RTTY_TX_LINE=RTTY TX: the line to send (OK sends, 63 at most)
+RTTY_TX_LOCKED=RTTY TX: locked (bench check first)
 RTTY_ON=ON
 RTTY_OFF=OFF
 RTTY_BD_MARK_HZ_SPACE=%s Bd    mark %d Hz    space %d Hz    %s

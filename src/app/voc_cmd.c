@@ -72,7 +72,6 @@
 #include "dstar.h"
 #include "ft8_tx.h"
 #include "tx_guard.h"
-#include "rtty_tx.h"
 #include "gen_tx.h"
 
 #define VOC_STACK   8192                /* words: 32 KB */
@@ -164,8 +163,6 @@ static void link_sample(int tag, int16_t s)
 /* the mode for the radio's */
 static const struct dv_mode *mode_of(int m)
 {
-    if (rtty_tx_mode() && !RADIO_MODE_DV(m))
-        return rtty_tx_mode();          /* keyed for RTTY (rtty_tx.c), in USB or LSB */
     if (gen_tx_voc_mode() && !RADIO_MODE_DV(m))
         return gen_tx_voc_mode();       /* keyed for a mode on the shared path (gen_tx.c, FREQ) */
     switch (m) {
