@@ -239,6 +239,11 @@ int sbx_ft4_spot(int i, struct sbx_ft8_spot *out)
 }
 
 /* transmitting: never (the simulator has no transmitter) */
+int sbx_ft8_encode(const char *text, uint8_t *symbols79)
+{
+    return text && text[0] ? 0 : -1;     /* ft8_tx.c checks a message with it */
+}
+
 int sbx_ft8_set_message(const char *text)
 {
     return 0;
