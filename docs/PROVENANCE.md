@@ -668,6 +668,20 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
   instant replay's word moved from 6F to 69 so upstream's numbers win.
 - **Licence:** MIT (Open705), as ShackBox.
 
+## The antenna sweep (`src/app/sweep_tx.c`, `src/tests/test_sweep_tx.c`, docs/ANTENNA_SWEEP.md)
+
+- **Our own**: the step plan, the steadiness test, the lowest SWR and the
+  2:1 bandwidth, the stops and the limits. SWR from |G| is the textbook
+  (1 + |G|) / (1 - |G|); |G| is the radio's own reading through stock's
+  SWR calibration (tx_guard_gamma, as before). The band edges are
+  tx_guard's plans, unchanged (Japan's as above).
+- **The CW ID** after each sweep follows 47 CFR 97.119(a) (the call at
+  the end of a communication, in CW or phone); the keying is ShackBox's
+  library keyer (`sbx_cw_*`, MIT) through drivers/cw_key.c.
+- **Not read**: no antenna analyser's source (NanoVNA's firmware and the
+  other GPL/LGPL programs included); shackbox-modes' `antenna` crate
+  (MIT, ShackBox's own) only as its header and docs, and not used.
+
 ## The shared transmit path (`src/app/gen_tx.c`, `wspr_tx.c`, `psk_tx.c`, `rtty_tx.c`, `hell_tx.c`, `aprs_tx.c`, docs/TX_STATUS.md)
 
 - **gen_tx.c:** our own. Its 12-to-48 kHz interpolator is a 48-tap

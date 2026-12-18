@@ -60,7 +60,7 @@ path whose spectrum depends on unchecked linearity.
 | D-STAR reply, DV set, DV memory | DV pages ("TX locked (bench check first)") | the choices are kept | automatic reply transmit (stock answers a call); DV memory sends | DV | med-high (automatic) |
 | Hotspot | DIGITAL > HOTSPOT | reflector to the speaker, receive only | relaying reflector traffic on the air: unattended (97.201/97.205 rules) | DV | high |
 | Satellite | DIGITAL > SAT | receive, Doppler-tuned downlink | uplink with Doppler; half duplex only on this radio | MIC/FREQ | med |
-| Antenna sweep | SWR page ("locked: bench check first") | library `antenna` | a low-power carrier per point, ranges, scope plot | CW/carrier | med |
+| Antenna sweep | SWR page, START | tx_guard's band plan, the SWR bridge readings radio.c keeps, the CW keyer | **built here** (app/sweep_tx.c; docs/ANTENNA_SWEEP.md): 25 short CW carrier steps across the amateur band the dial is in, read from the radio's own bridge, at up to 5 % (the sweep alone: `tx_guard_sweep_ceiling`, Bruce 2026-12-18); a step over 5:1 unkeyed at once, marked and passed; the callsign in CW after the last step; the plot, the lowest SWR, the 2:1 bandwidth. Its own sources TXG_SRC_SWEEP / TXG_SRC_SWEEP_ID (1 s a step, 20 s a sweep, 6 an hour, 60 s apart). Not the library's `antenna` crate (it stops at a trip; change suggested). Bench check left. Lock: `GEN_TX_BENCH_SWEEP` 0 | CW carrier (radio.c), CW keyer for the ID | med |
 | AUTO TUNE, XFC, VOX | radio screen | always refused (`tx_guard_feature`) | not built | — | — |
 | Emergency, HOME, FOX, POTA, Scout, Contest, AIS, POCSAG, ACARS, dPMR, NAVTEX | various | receive only by design | nothing planned here | — | — |
 
@@ -106,10 +106,14 @@ Each mode's lock is one line in app/gen_tx.h:
 #define GEN_TX_BENCH_RTTY    0
 #define GEN_TX_BENCH_FSKHELL 0
 #define GEN_TX_BENCH_APRS    0
+#define GEN_TX_BENCH_SWEEP   0   /* the antenna sweep (app/sweep_tx.c): gen_tx's lock and arming only */
 ```
 
 The console names for `gen_tx unlock` are `ft8`, `wspr`, `psk`, `rtty`,
-`fskhell` and `aprs`.
+`fskhell`, `aprs` and `sweep`. The antenna sweep's bench checks are in
+docs/ANTENNA_SWEEP.md (a dummy load, a known mismatch, then an antenna in
+a ham band); it is the one path allowed above Max TX Power (5 % at most),
+so its first check is the wattmeter.
 
 ## Bench checks before any of these switches is set to 1
 
@@ -252,13 +256,19 @@ click.
   then a 47-49 s ask (tx_guard_ask_max) and their slot timing.
 - **Packet/BBS**: the connected-mode AX.25 link sized for the firmware's
   RAM (see the BBS row).
+- **Antenna sweep**: the `antenna` crate's sweep stops at its trip;
+  Bruce's rule is "over 5:1: unkey, mark the step, go on". A
+  mark-and-continue mode, or a summary of readings given to it, would let
+  the firmware use the crate instead of its own plan and summary
+  (docs/ANTENNA_SWEEP.md, "Open").
 
 ## Later phases (separate tasks)
 
 SSTV and WEFAX (library frequency output first), Feld Hell (AUDIO),
 the APRS timed beacon, packet/BBS transmit, DTMF, voice memory SEND,
-ARDOP, JT65/JT9, Olivia, the DV-mode items, the satellite uplink, the
-antenna sweep. FT4 needs its library modulator first.
+ARDOP, JT65/JT9, Olivia, the DV-mode items, the satellite uplink. FT4
+needs its library modulator first. (The antenna sweep is built: branch
+`tx-sweep`, docs/ANTENNA_SWEEP.md.)
 
 Noted, not changed here: wspr_tx and psk_tx load their library
 transmitters (`sbx_wspr_set_message`, `sbx_psk_tx_config`/`send`) in the
