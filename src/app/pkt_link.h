@@ -107,6 +107,10 @@ void pkt_link_cfg_get(struct pkt_cfg *out);     /* in force or about to be */
  * change to write: 1 and @out (then it is not dirty), 0 none */
 void pkt_link_cfg_loaded(const struct pkt_cfg *c);
 int pkt_link_cfg_dirty(struct pkt_cfg *out);
+/* the console's "bbs": AUTO's state and limits (each with its range);
+ * "bbs set NAME VALUE" sets one (the USB console only, as "gen_tx
+ * unlock"; out of range: refused, said) */
+int pkt_link_cmd(int argc, char **argv);
 uint32_t pkt_link_seq(void);
 
 /* -- the aprs task */

@@ -3,6 +3,7 @@
 #include "errors.h"
 #include "lib.h"
 #include "fat.h"
+#include "pkt_cfg.h"
 #include "sd_paths.h"
 
 #define DATE 0x5B87                     /* 2025-12-07: no clock (as memory.c, mpad.c) */
@@ -111,4 +112,36 @@ int bbs_card_delete(uint32_t ic705, uint16_t number)
             return r == E_NOFILE ? 0 : r;
     }
     return 0;
+}
+
+int bbs_card_cfg_read(uint32_t ic705, uint8_t *buf, uint32_t room)
+{
+    uint32_t dir, cluster, size;
+    int r;
+
+    if (!ic705)
+        return E_NOCARD;
+    if ((r = sdp_find(SDP_BBS, PKT_CFG_FILE, &dir, &cluster, &size)))
+        return r;
+    if (!size || size > 512)
+        return E_TOOBIG;
+    if ((r = fat_load(cluster, size, buf, room)))
+        return r;
+    return (int)size;
+}
+
+int bbs_card_cfg_write(uint32_t ic705, const uint8_t *data, int n, uint8_t *buf)
+{
+    uint32_t dir, cluster, size;
+    int r;
+
+    if (!ic705)
+        return E_NOCARD;
+    if (n <= 0 || n > BBS_FILE_MAX)
+        return E_TOOBIG;
+    memcpy(buf, data, (unsigned)n);
+    if (sdp_find(SDP_BBS, PKT_CFG_FILE, &dir, &cluster, &size) &&
+        (r = sdp_write_dir(SDP_BBS, DATE, 0, &dir)))
+        return r;
+    return fat_done(fat_write(dir, PKT_CFG_FILE, buf, (uint32_t)n, DATE, 0));
 }

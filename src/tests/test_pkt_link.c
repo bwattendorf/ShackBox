@@ -19,6 +19,7 @@
  *   - the operator's own connection: SABM from the BBS's call; AUTO OFF.
  * With no host build of shackbox-modes the test says so and checks only
  * the locks. */
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
@@ -37,7 +38,18 @@ struct radio_tx_state radio_tx;
 volatile int radio_want_tx = -1, radio_tx_hold, radio_tx_end, radio_tx_digital;
 volatile int radio_hold, radio_held, radio_want_dsp_flash;
 int dsp_from_sd = 1;
-int remote_local(void) { return 1; }
+static int is_local = 1;
+int remote_local(void) { return is_local; }
+static char said[2048];
+void say(const char *fmt, ...)
+{
+    va_list ap;
+    int n = (int)strlen(said);
+
+    va_start(ap, fmt);
+    vformat(said + n, (int)sizeof said - n, fmt, ap);
+    va_end(ap);
+}
 int same_text(const char *a, const char *b)
 {
     for (; *a && *b; a++, b++)
@@ -791,6 +803,40 @@ static void settings(void)
     pkt_link_cfg_loaded(&c);
     pkt_link_poll();
     CHECK_EQ(P.au.cfg.v[PKT_CFG_PACLEN], PKT_PACLEN);
+    /* the console: shown with the ranges; set; refused out of range or
+       not from USB, nothing changed */
+    {
+        char a0[] = "set", a1[] = "keyed", a2[] = "90", b2[] = "301", c1[] = "nope", d2[] = "9x";
+        char *ok[] = { a0, a1, a2 }, *high[] = { a0, a1, b2 }, *bad[] = { a0, c1, a2 }, *junk[] = { a0, a1, d2 };
+
+        said[0] = 0;
+        CHECK_EQ(pkt_link_cmd(0, 0), CMD_OK);
+        if (getenv("PKT_DEBUG"))
+            printf("%s", said);
+        CHECK(has(said, "AUTO OFF") && has(said, "keyed") && has(said, "(10..300, default 60)"));
+        CHECK(has(said, "window") && has(said, "(1..7, default 2)") && has(said, "conns") && has(said, "(1..10, default 4)"));
+        said[0] = 0;
+        CHECK_EQ(pkt_link_cmd(3, ok), CMD_OK);
+        pkt_link_poll();
+        CHECK_EQ(P.au.cfg.v[PKT_CFG_AIR_S], 90);
+        said[0] = 0;
+        CHECK_EQ(pkt_link_cmd(3, high), CMD_OK);
+        CHECK(has(said, "refused, outside 10..300"));
+        pkt_link_poll();
+        CHECK_EQ(P.au.cfg.v[PKT_CFG_AIR_S], 90);
+        CHECK_EQ(pkt_link_cmd(3, bad), CMD_USAGE);
+        CHECK_EQ(pkt_link_cmd(3, junk), CMD_USAGE);
+        CHECK_EQ(pkt_link_cmd(2, ok), CMD_USAGE);
+        is_local = 0;
+        said[0] = 0;
+        a2[0] = '7';                    /* "70" */
+        CHECK_EQ(pkt_link_cmd(3, ok), CMD_OK);
+        CHECK(has(said, "USB console only"));
+        pkt_link_poll();
+        CHECK_EQ(P.au.cfg.v[PKT_CFG_AIR_S], 90);
+        is_local = 1;
+        pkt_link_cfg_dirty(&d);
+    }
     /* back to the defaults for what follows */
     pkt_cfg_defaults(&c);
     pkt_link_cfg_loaded(&c);

@@ -348,6 +348,16 @@ static void card_load(void)
     L->bad_files = (uint16_t)bad;
     L->box.ready = 1;                   /* adding allowed: to RAM only without a card */
     give(1);
+    {                                   /* AUTO's limits (pkt_cfg.h): the file, else the defaults */
+        struct pkt_cfg c;
+        int n = ic705_dir ? bbs_card_cfg_read(ic705_dir, (uint8_t *)L->file, sizeof L->file) : E_NOCARD;
+
+        if (n > 0 && pkt_cfg_decode((const uint8_t *)L->file, n, &c))
+            LOGW("%s: not this version or damaged: AUTO's default limits", PKT_CFG_FILE);
+        else if (n <= 0)
+            pkt_cfg_defaults(&c);
+        pkt_link_cfg_loaded(&c);
+    }
     {
         char where[24];
 
@@ -374,6 +384,17 @@ void bbs_card_poll(void)
     if (L->card != BBS_CARD_OK || !ic705_dir || (L->retry_at && (int32_t)(xTaskGetTickCount() - L->retry_at) < 0))
         return;
     L->retry_at = 0;
+    {                                   /* AUTO's limits changed: kept */
+        struct pkt_cfg c;
+        uint8_t b[PKT_CFG_BYTES];
+
+        if (pkt_link_cfg_dirty(&c)) {
+            pkt_cfg_encode(&c, b);
+            if ((r = bbs_card_cfg_write(ic705_dir, b, PKT_CFG_BYTES, (uint8_t *)L->file)))
+                LOGW("%s: not written: %s (in force until a restart)", PKT_CFG_FILE, error_name(r));
+            return;
+        }
+    }
     take();
     got = bbs_box_take_write(&L->box, &L->msg);
     give(0);

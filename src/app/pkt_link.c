@@ -10,6 +10,7 @@
 #include "pkt_csma.h"
 #include "pkt_link.h"
 #include "radio.h"
+#include "remote.h"
 #include "settings.h"
 #include "shackbox_aprs.h"
 #include "shackbox_ax25.h"
@@ -636,4 +637,43 @@ void pkt_link_snap(struct pkt_snap *out)
 uint32_t pkt_link_seq(void)
 {
     return shown_seq;
+}
+
+/* ------------------------------------------------------------ the console */
+
+int pkt_link_cmd(int argc, char **argv)
+{
+    struct pkt_cfg c;
+
+    if (argc >= 1 && same_text(argv[0], "set")) {
+        int i;
+        long v = 0;
+        const char *d;
+
+        if (argc != 3 || (i = pkt_cfg_find(argv[1])) < 0)
+            return CMD_USAGE;
+        d = argv[2];
+        if (!*d)
+            return CMD_USAGE;
+        for (; *d; d++) {
+            if (*d < '0' || *d > '9' || v > 100000)
+                return CMD_USAGE;
+            v = v * 10 + (*d - '0');
+        }
+        if (!remote_local()) {
+            say("bbs set: refused; the USB console only (not Wi-Fi or Bluetooth)\n");
+        } else if (pkt_link_cfg_set(i, v)) {
+            say("bbs set %s %ld: refused, outside %u..%u %s (nothing changed)\n", pkt_cfg_items[i].name, v,
+                (unsigned)pkt_cfg_items[i].lo, (unsigned)pkt_cfg_items[i].hi, pkt_cfg_items[i].unit);
+        }
+    } else if (argc) {
+        return CMD_USAGE;
+    }
+    pkt_link_cfg_get(&c);
+    say("AUTO %s (OFF at every start; the BBS page's switch)\n", shown.auto_on ? "ON" : "OFF");
+    for (int i = 0; i < PKT_CFG_N; i++)
+        say("  %6s %4u %5s (%u..%u, default %u)\n", pkt_cfg_items[i].name, (unsigned)c.v[i],
+            pkt_cfg_items[i].unit, (unsigned)pkt_cfg_items[i].lo, (unsigned)pkt_cfg_items[i].hi,
+            (unsigned)pkt_cfg_items[i].def);
+    return CMD_OK;
 }
