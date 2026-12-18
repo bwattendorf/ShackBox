@@ -45,6 +45,7 @@
 #include "remote.h"
 #include "remote_task.h"
 #include "scope_rx.h"
+#include "audio_pair.h"
 #include "play_tx.h"
 #include "voc_cmd.h"
 #include "ui_cmd.h"
@@ -359,10 +360,13 @@ static void gui_task(void *arg)
 }
 
 /* the receive audio (scope_rx.h), every 16 kHz sample, the radio task:
- * to the web page, to FT8 and to APRS */
-static void audio_sample(int16_t s)
+ * to the web page as it comes (left and right in WFM stereo, web.c), and
+ * one mono sample per 1A word to FT8, APRS and the rest (audio_pair.h:
+ * in stereo (L + R) / 2, the right channel never a sample of its own) */
+static struct audio_pair audio_lr;
+
+static void audio_mono(int16_t s)
 {
-    web_audio_sample(s);
     ft8_rx_sample(s);                   /* FT8's ring: WSPR reads it too (ft8_rx.h) */
     dig_rx_sample(s);
     aprs_rx_sample(s);
@@ -376,6 +380,24 @@ static void audio_sample(int16_t s)
     acars_rx_sample(s);                 /* MENU > DIGITAL > ACARS (nothing until opened) */
     usb_audio_sample(s);                /* SET > Function > USB Audio, while ON (usb_audio.h) */
     vmem_sample(s);                     /* MENU > DIGITAL > VOICE MEM, recording */
+}
+
+static void audio_sample(int16_t s)     /* a 1A word: mono, or stereo's left */
+{
+    int16_t m;
+
+    web_audio_sample(s);
+    if (audio_pair_left(&audio_lr, s, &m))
+        audio_mono(m);
+}
+
+static void audio_right(int16_t s)      /* a 17 word: stereo's right */
+{
+    int16_t m;
+
+    web_audio_right(s);
+    if (audio_pair_right(&audio_lr, s, &m))
+        audio_mono(m);
 }
 
 static void info(void)
@@ -733,6 +755,7 @@ int main(void)
         remote_add_link(&web_links[i]); /* and on the web page */
     web_set_input(ui_remote_input);
     scope_audio_sample = audio_sample;  /* the receive audio: the web page, FT8, APRS */
+    scope_audio_right = audio_right;    /* WFM stereo's right channel (upstream's 17 word) */
     rds_start();                        /* WFM's RDS (modes/rds.c) */
     scope_rds_sample = rds_sample;
     remote_task_start(APP_NAME, info);

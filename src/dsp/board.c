@@ -8,7 +8,9 @@
    - The USB codec (IC301 on the service manual's p81) feeds the radio's
      USB sound card from its right slot [HW: left-only audio gave silence
      on USB]. Reset: FLAG12.
-   - The speaker codec (IC251) plays its left slot. Reset: FLAG11. Its
+   - The speaker codec (IC251) plays its left slot on the speaker and the
+     headphones' left channel, its right slot on their right channel
+     (ours; stock leaves the right one silent). Reset: FLAG11. Its
      outputs must be set up for the speaker as the stock program does it
      when bits 9..8 of the ARM's 02 word are 1 (020001A6, as our ARM sends
      it), and FLAG13, the speaker amplifier's enable, must be high. Without
@@ -214,6 +216,15 @@ static const int init_board[] = {
      gain on the audio (main.c), as stock. */
   T_CODEC, 0x25A0, T_CODEC, 0x3306, T_CODEC, 0x3A6F, T_CODEC, 0x4106,
   T_CODEC, 0x486F,
+  /* ours: the headphones' right channel. Stock leaves it silent: the
+     right DAC off (25 A0) and muted (2C 80), HPROUT muted and fed from the
+     left DAC. Tried with the 67 test word [HW, 2026-12-18]: the left slot
+     plays in the left ear and the speaker (HPLCOM), the right slot only in
+     the right ear (HPROUT); the speaker stays on the left. So: the right
+     DAC on at 0 dB, HPROUT from it, on and not muted at +6 dB, as stock
+     sets HPLCOM (3A 6F), so both ears are as loud. */
+  T_CODEC, 0x25E0, T_CODEC, 0x2C00, T_CODEC, 0x3D00, T_CODEC, 0x4080,
+  T_CODEC, 0x416F,
   /* an AK4951: stock's set-up for it (its function 0x1276DB: power
      management 1 = C3, the ADCs (the microphone) without the DAC), then
      the speaker's writes of 0x127AA8 for it: the DAC on (C7), the line

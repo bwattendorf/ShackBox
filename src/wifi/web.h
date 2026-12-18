@@ -29,5 +29,8 @@ int web_listening(void);                /* any task: the server is up (CONSOLE o
 /* the receive audio, a 16 kHz sample (scope_rx.h scope_audio_sample: the
  * radio task) */
 void web_audio_sample(int16_t s);
+/* in stereo, after each sample, its right channel's (the sample was the
+ * left) */
+void web_audio_right(int16_t s);
 
 #endif

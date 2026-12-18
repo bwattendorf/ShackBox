@@ -504,6 +504,7 @@ static uint8_t line[SCOPE_BINS];
 void (*scope_rx_sample)(int tag, int16_t s);
 void (*scope_fcal_sample)(int tag, int16_t s);
 void (*scope_audio_sample)(int16_t s);
+void (*scope_audio_right)(int16_t s);
 void (*scope_rds_sample)(int tag, int16_t s);
 
 const uint8_t *scope_line(void)
