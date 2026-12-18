@@ -158,7 +158,8 @@ int tx_guard_raw_ok(int local);
 
 /* Where the emission of @mode (radio.h RADIO_*) at @hz lies, Hz from @hz:
  * *lo <= 0 <= *hi. @digital: the digital modes' modulator in a non-DV
- * mode (radio_tx_digital: FT8). 0, or -1 for a mode with no transmit. */
+ * mode (radio_tx_digital: FT8 as SSB; in FM, FM's width). 0, or -1 for a
+ * mode with no transmit. */
 int tx_guard_emission(int mode, int digital, uint32_t hz, int32_t *lo, int32_t *hi);
 /* the allocation holding all of @lo..@hi Hz in the region's plan: its
  * index there (tx_guard_bands or tx_guard_bands_jp), -1 none */

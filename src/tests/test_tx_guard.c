@@ -112,6 +112,19 @@ static void modes(void)
     CHECK_EQ(tx_guard_freq(MHZ(147.998), RADIO_USB, 1), TXG_OUT_OF_BAND);
     CHECK_EQ(tx_guard_freq(MHZ(147.998), RADIO_FM, 1), TXG_OUT_OF_BAND);
     CHECK_EQ(tx_guard_freq(MHZ(14.074), RADIO_WFM, 1), TXG_NO_MODE);
+    /* the digital modulator in FM (APRS's AFSK as deviation): FM's
+     * emission, both sides of the carrier, not SSB's */
+    {
+        int32_t lo = 0, hi = 0;
+
+        CHECK_EQ(tx_guard_emission(RADIO_FM, 1, MHZ(144.390), &lo, &hi), 0);
+        CHECK_EQ(lo, -8000);
+        CHECK_EQ(hi, 8000);
+    }
+    CHECK_EQ(tx_guard_freq(MHZ(144.390), RADIO_FM, 1), TXG_OK);
+    CHECK_EQ(tx_guard_freq(MHZ(147.995), RADIO_FM, 1), TXG_OUT_OF_BAND);
+    CHECK_EQ(tx_guard_freq(MHZ(144.005), RADIO_FM, 1), TXG_OUT_OF_BAND);
+    CHECK_EQ(tx_guard_freq(MHZ(29.697), RADIO_FM, 1), TXG_OUT_OF_BAND);
 }
 
 static void not_amateur(void)
