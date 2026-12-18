@@ -1022,6 +1022,11 @@ DTMF_EDIT=EDIT
 DTMF_SEND=SEND
 DTMF_SEND_TX_LOCKED_BENCH=SEND: TX locked (bench check first)
 DTMF_SPEED_MS=SPEED\n%d ms
+DTMF_TX_EMPTY=DTMF: the channel is empty
+DTMF_TX_FM_ONLY=DTMF: FM only (the radio in FM)
+DTMF_TX_FM_NOTE=SEND: FM only. NOT bench-checked (unlocked from the console)
+DTMF_TX_SENDING=SEND: sending (SEND again stops)
+DTMF_TX_STOP=STOP
 
 # src/app/hotspot_ui.c
 HOTSPOT_REFLECTOR_XRF_AND_THREE=Reflector: XRF and three digits (XRF012)

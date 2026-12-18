@@ -941,6 +941,11 @@ enum str_id {
     STR_DTMF_SEND,
     STR_DTMF_SEND_TX_LOCKED_BENCH,
     STR_DTMF_SPEED_MS,
+    STR_DTMF_TX_EMPTY,
+    STR_DTMF_TX_FM_ONLY,
+    STR_DTMF_TX_FM_NOTE,
+    STR_DTMF_TX_SENDING,
+    STR_DTMF_TX_STOP,
     STR_HOTSPOT_REFLECTOR_XRF_AND_THREE,
     STR_HOTSPOT_HOST_A_NAME_OR,
     STR_HOTSPOT_LINK,
@@ -2801,6 +2806,11 @@ enum str_id {
 #define STR_DTMF_SEND_EN "SEND"
 #define STR_DTMF_SEND_TX_LOCKED_BENCH_EN "SEND: TX locked (bench check first)"
 #define STR_DTMF_SPEED_MS_EN "SPEED\n%d ms"
+#define STR_DTMF_TX_EMPTY_EN "DTMF: the channel is empty"
+#define STR_DTMF_TX_FM_ONLY_EN "DTMF: FM only (the radio in FM)"
+#define STR_DTMF_TX_FM_NOTE_EN "SEND: FM only. NOT bench-checked (unlocked from the console)"
+#define STR_DTMF_TX_SENDING_EN "SEND: sending (SEND again stops)"
+#define STR_DTMF_TX_STOP_EN "STOP"
 #define STR_HOTSPOT_REFLECTOR_XRF_AND_THREE_EN "Reflector: XRF and three digits (XRF012)"
 #define STR_HOTSPOT_HOST_A_NAME_OR_EN "Host: a name or IPv4; empty: XRFnnn.xreflector.net"
 #define STR_HOTSPOT_LINK_EN "LINK"
@@ -4661,6 +4671,11 @@ static const char *const lang_key_names[STR_N] = {
     "DTMF_SEND",
     "DTMF_SEND_TX_LOCKED_BENCH",
     "DTMF_SPEED_MS",
+    "DTMF_TX_EMPTY",
+    "DTMF_TX_FM_ONLY",
+    "DTMF_TX_FM_NOTE",
+    "DTMF_TX_SENDING",
+    "DTMF_TX_STOP",
     "HOTSPOT_REFLECTOR_XRF_AND_THREE",
     "HOTSPOT_HOST_A_NAME_OR",
     "HOTSPOT_LINK",

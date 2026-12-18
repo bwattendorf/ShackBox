@@ -11,8 +11,8 @@
  * that is not right is skipped (and said in the log); a channel given
  * twice keeps the last. Lower-case a-d are taken as A-D.
  *
- * Nothing is sent: sending DTMF transmits (TX locked, bench check
- * first). Open705 has no DTMF decoder for receive either.
+ * Sending is the DTMF page's SEND (dtmf_tx.h: FM only, locked until its
+ * bench check). Open705 has no DTMF decoder for receive either.
  *
  * The GUI task reads and changes the channels; the remote task, the
  * card's owner, loads the file at start-up and writes it a while after a

@@ -1030,6 +1030,11 @@ DTMF_EDIT=編集
 DTMF_SEND=送出
 DTMF_SEND_TX_LOCKED_BENCH=送出: 送信ロック中 (要ベンチ確認)
 DTMF_SPEED_MS=速度\n%d ms
+DTMF_TX_EMPTY=DTMF: チャンネルが空です
+DTMF_TX_FM_ONLY=DTMF: FMのみ (無線機をFMに)
+DTMF_TX_FM_NOTE=送信: FMのみ。ベンチ未確認 (コンソールでロック解除)
+DTMF_TX_SENDING=送信: 送信中 (もう一度SENDで停止)
+DTMF_TX_STOP=停止
 
 # src/app/hotspot_ui.c
 HOTSPOT_REFLECTOR_XRF_AND_THREE=リフレクター: XRFと3桁 (XRF012)

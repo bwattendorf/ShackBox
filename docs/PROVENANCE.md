@@ -660,6 +660,28 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
 - No program's source (fldigi and the other GPL programs included) was read.
 - **Licence:** MIT, as ShackBox.
 
+## DTMF send (`src/app/dtmf_tx.c`, `src/tests/test_dtmf_tx.c`)
+
+- **The tones:** the 4 x 4 frequencies (rows 697, 770, 852, 941 Hz;
+  columns 1209, 1336, 1477, 1633 Hz) and their keypad layout, from ITU-T
+  Recommendation Q.23, "Technical features of push-button telephone sets"
+  (public, free from itu.int). **Timing:** ITU-T Q.24, "Multifrequency
+  push-button signal reception", tabulates the shortest tone and pause
+  each administration's receivers accept; 40 ms each is the figure most
+  of them give and the one dtmf_tx.c refuses to go under (check it
+  against the document before using speeds that short). The page's
+  speeds (100 to 500 ms) are the IC-705's own DTMF speed choices, well
+  over it.
+- **Levels:** our own design: each tone's FM deviation in proportion to
+  its frequency (what a 6 dB an octave pre-emphasis does to equal tones,
+  so a receiver's de-emphasis gives them back equal), the column tone a
+  further 2 dB up (the usual "high group louder" twist, inside Q.24's
+  limits), 3 kHz peak for the pair and 0.5 kHz for a CTCSS tone under it
+  (common amateur FM practice, to be measured on the bench). The 256-point
+  sine table was computed for this file.
+- No program's source was read.
+- **Licence:** MIT, as ShackBox.
+
 ## SSB and AM's ALC, SSB's COMP (`src/drivers/alc_peak.c`, `src/dsp/tx.c`, docs/HF_TX_SSB.md)
 
 - **Source:** va3bpf's Open705, develop commit bf75c78 ("TX: an ALC for

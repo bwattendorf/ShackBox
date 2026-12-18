@@ -106,7 +106,8 @@ $(OUT)/$(1): $(2) $(3)
 endef
 $(eval $(call image,BOOT.BIN,$(call objs,$(BOOT_SRC)),boot/link.ld,0x20700000))
 # transmit phase 3 (docs/TX_STATUS.md), on the shared path (app/gen_tx.c)
-APP_SRC += app/feld_tx.c
+APP_SRC += app/feld_tx.c app/dtmf_tx.c
+$(OUT)/obj/app/dtmf_tx.o: CFLAGS += -Imodes
 # shackbox-modes (MIT; docs/INTEGRATION.md there): FT8 and APRS receive, built
 # hard-float with integers and pointers only across, so the softfp
 # objects here link with it once ld is told not to mind the tag
@@ -335,3 +336,6 @@ $(OUT)/obj/wifi/bbs_page.o: wifi/bbs_page.html
 TESTS += feld_tx
 export TEST_SRC_feld_tx := drivers/tx_guard.c \
     $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DFELD_FAKE_LIB)
+# test_dtmf_tx: DTMF send on the FREQ carrier (FM), the tones made here
+TESTS += dtmf_tx
+export TEST_SRC_dtmf_tx := drivers/tx_guard.c

@@ -1374,6 +1374,8 @@ def main():
     tx3_mode(root, files, "feld", "FELD", "feld_tx_send", ["&feld_mode, hz, radio_mode"], "feld_tx_send", "feld_tx_poll",
              "AUDIO", "TXG_SRC_FELD", r"1u << RADIO_USB \| 1u << RADIO_LSB", ("app/hell_ui.c",),
              r"sbx_hell_tx_\w+")
+    tx3_mode(root, files, "dtmf", "DTMF", "dtmf_tx_send", ["&dtmf_mode, hz, radio_mode"], "dtmf_tx_send",
+             "dtmf_tx_poll", "FREQ", "TXG_SRC_DTMF", r"1u << RADIO_FM", ("app/dtmf_ui.c",), "")
 
     print("test_tx_paths: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0
