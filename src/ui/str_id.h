@@ -635,6 +635,30 @@ enum str_id {
     STR_SWR_AT_ITS_END,
     STR_SWR_GENE_NO_BAND_HERE,
     STR_SWR_NOT_ON_THIS_BAND,
+    STR_SWR_STOP,
+    STR_SWR_SWEEP_LOCKED,
+    STR_SWR_SWEEP_READY,
+    STR_SWR_SWEEPING,
+    STR_SWR_SWEEP_DONE,
+    STR_SWR_END_STOPPED,
+    STR_SWR_END_TX_OFF,
+    STR_SWR_END_LOCKED,
+    STR_SWR_END_REFUSED,
+    STR_SWR_END_CUT,
+    STR_SWR_END_FAULT,
+    STR_SWR_END_NO_CAL,
+    STR_SWR_END_LOW,
+    STR_SWR_END_TUNE,
+    STR_SWR_END_BUSY,
+    STR_SWR_END_ID,
+    STR_SWR_END_NO_ID,
+    STR_SWR_SWEEP_MIN,
+    STR_SWR_SWEEP_BW2,
+    STR_SWR_SWEEP_BW2_NONE,
+    STR_SWR_SWEEP_OVER5,
+    STR_SWR_SWEEP_NO_CALL,
+    STR_SWR_SWEEP_NOT_BAND,
+    STR_SWR_SWEEP_LOCKED_NOTE,
     STR_SCAN_SCAN_NO_RANGE_HERE,
     STR_SCAN_SCAN_NO_MEMORY_CHANNELS,
     STR_SCAN_SQL_OPEN_SCAN_STOPS,
@@ -2495,6 +2519,30 @@ enum str_id {
 #define STR_SWR_AT_ITS_END_EN "at its end"
 #define STR_SWR_GENE_NO_BAND_HERE_EN "GENE: no band here"
 #define STR_SWR_NOT_ON_THIS_BAND_EN "not on this band"
+#define STR_SWR_STOP_EN "STOP"
+#define STR_SWR_SWEEP_LOCKED_EN "Sweep transmits: locked, bench check first"
+#define STR_SWR_SWEEP_READY_EN "Sweep: a low-power carrier step by step, then the CW ID"
+#define STR_SWR_SWEEPING_EN "Sweeping: step %d of %d"
+#define STR_SWR_SWEEP_DONE_EN "Sweep done"
+#define STR_SWR_END_STOPPED_EN "Sweep stopped"
+#define STR_SWR_END_TX_OFF_EN "Sweep stopped: Transmit is OFF"
+#define STR_SWR_END_LOCKED_EN "Sweep stopped: locked"
+#define STR_SWR_END_REFUSED_EN "Sweep refused: %s"
+#define STR_SWR_END_CUT_EN "Sweep stopped: cut by a safeguard"
+#define STR_SWR_END_FAULT_EN "Sweep stopped: watchdog"
+#define STR_SWR_END_NO_CAL_EN "Sweep stopped: no SWR calibration on this band"
+#define STR_SWR_END_LOW_EN "Sweep stopped: too little power to read"
+#define STR_SWR_END_TUNE_EN "Sweep stopped: the radio did not tune"
+#define STR_SWR_END_BUSY_EN "Sweep stopped: another transmission"
+#define STR_SWR_END_ID_EN "Sweep: the CW ID was refused or cut"
+#define STR_SWR_END_NO_ID_EN "Sweep done: every step over 5:1, so no CW ID"
+#define STR_SWR_SWEEP_MIN_EN "min %s at %s MHz"
+#define STR_SWR_SWEEP_BW2_EN "2:1 %s%d kHz"
+#define STR_SWR_SWEEP_BW2_NONE_EN "2:1 none"
+#define STR_SWR_SWEEP_OVER5_EN "over 5:1: %d"
+#define STR_SWR_SWEEP_NO_CALL_EN "Sweep: set MY CALL first (SET > My Station)"
+#define STR_SWR_SWEEP_NOT_BAND_EN "Sweep: the radio is not in an amateur band"
+#define STR_SWR_SWEEP_LOCKED_NOTE_EN "Sweep locked: bench check first"
 #define STR_SCAN_SCAN_NO_RANGE_HERE_EN "SCAN: no range here"
 #define STR_SCAN_SCAN_NO_MEMORY_CHANNELS_EN "SCAN: no memory channels"
 #define STR_SCAN_SQL_OPEN_SCAN_STOPS_EN "SQL open: SCAN stops at once"
@@ -4355,6 +4403,30 @@ static const char *const lang_key_names[STR_N] = {
     "SWR_AT_ITS_END",
     "SWR_GENE_NO_BAND_HERE",
     "SWR_NOT_ON_THIS_BAND",
+    "SWR_STOP",
+    "SWR_SWEEP_LOCKED",
+    "SWR_SWEEP_READY",
+    "SWR_SWEEPING",
+    "SWR_SWEEP_DONE",
+    "SWR_END_STOPPED",
+    "SWR_END_TX_OFF",
+    "SWR_END_LOCKED",
+    "SWR_END_REFUSED",
+    "SWR_END_CUT",
+    "SWR_END_FAULT",
+    "SWR_END_NO_CAL",
+    "SWR_END_LOW",
+    "SWR_END_TUNE",
+    "SWR_END_BUSY",
+    "SWR_END_ID",
+    "SWR_END_NO_ID",
+    "SWR_SWEEP_MIN",
+    "SWR_SWEEP_BW2",
+    "SWR_SWEEP_BW2_NONE",
+    "SWR_SWEEP_OVER5",
+    "SWR_SWEEP_NO_CALL",
+    "SWR_SWEEP_NOT_BAND",
+    "SWR_SWEEP_LOCKED_NOTE",
     "SCAN_SCAN_NO_RANGE_HERE",
     "SCAN_SCAN_NO_MEMORY_CHANNELS",
     "SCAN_SQL_OPEN_SCAN_STOPS",
