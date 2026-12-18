@@ -278,8 +278,6 @@ void tx_frame(int on, int mode, float mic, float *si, float *sq)
     zq = 2.0f * PEAK * (zi * up.s + zq * up.c);
     zi = 2.0f * PEAK * p;
     lim_run(&zi, &zq);          /* |z| at most the ceiling (txlim.c) */
-    zi *= txcomp_alc();         /* the ALC's trim: at most 1, so under it still */
-    zq *= txcomp_alc();
     if (mode_now == RX_LSB)
       zq = -zq;                 /* LSB: USB's conjugate */
     break;

@@ -17,8 +17,6 @@ stack:
 | MIC GAIN | MULTI | `58 LL 00 vv`, `(vv/128)^2` on the microphone (dsp/main.c) | was already there, in every mode |
 | TBW | the 22 word's low byte | WIDE 13, MID 19, NAR 1C (dsp/tx.c `tx_tbw`) | was already there |
 | COMP | MULTI, 0 (OFF) .. 10 | `6A 00 00 LL` (dsp/txcomp.c) | **new** |
-| ALC trim | the 6A 01 word | `6A 01 SSSS`, a gain of SSSS/32768, never over 1 | **new, nothing sends it** |
-| software ALC loop | drivers/tx_alc.c | the trim from the ALC meter | **built, OFF** (`TX_ALC_LOOP 0`) |
 
 ### COMP
 
@@ -51,34 +49,11 @@ stack:
 
 ### The ALC
 
-The task's rule was to build the loop only if its feedback is documented.
-It is not documented for HF, so the loop is built but disabled:
-
-- What is known:
-  - the sub-CPU's ALCL reading is 142 at rest and 1023 inside the ALC,
-    read every ~100 ms (radio.c);
-  - `radio_tx_alc_pct` scales it by the radio's EEPROM calibration;
-  - the analog ALC holds power once |z| is above about 0.03, but this was
-    measured on V/UHF at 10 % only (docs/ic705/DSP.md).
-- Our limiter keeps SSB at 0.03, so speech should not reach the analog
-  ALC at all.
-- `tx_alc_step()` (tests/test_tx_alc.c):
-  - lowers the trim by 1 dB per reading while the meter is above 60 %;
-  - raises it by 0.1 dB per reading while the meter is below 30 %;
-  - stays between -12 dB and 1, and starts again from 1.
-- Nothing calls `tx_alc_step()`. test_tx_paths checks that, and checks
-  that `TX_ALC_LOOP` is 0.
-
-These must be measured before `TX_ALC_LOOP` may become 1:
-
-1. ALCL against the IF level on 7 and 14 MHz, at RF POWER 1, 10 and 50 %.
-   Step the 7E 01 test tone through 0.01..0.06 and note where ALCL leaves
-   142, and the meter % at that point.
-2. How far ALCL lags a step in level (the reading comes every 100 ms), so
-   the step sizes do not oscillate.
-3. That the HF group's ALC calibration is present on this radio
-   (`radio_tx_alc_pct` gives -1 without it, and the loop then does
-   nothing).
+The software ALC loop that was built here but compiled out (`TX_ALC_LOOP
+0`, drivers/tx_alc.c, the SHARC's `6A 01` trim word) was never run and has
+been removed: va3bpf's Open705 now has an ALC measured on the radio
+(develop bf75c78), which ShackBox takes instead. Our limiter keeps SSB's
+|z| at 0.03 until then.
 
 ## Bench checklist (with Bruce)
 
@@ -106,14 +81,10 @@ Checks:
 - [ ] FT8 at COMP 10: the FT8 tone's level is the same as at COMP OFF
       (COMP does not touch the ARM's sound).
 - [ ] The ALC meter while speaking at COMP 10: it should stay low,
-      because our limiter is below the analog ALC. Note its reading: that
-      is measurement 1 above.
-- [ ] Bring the measurements in "The ALC" above, for the software loop.
+      because our limiter is below the analog ALC. Note its reading.
 
 ## Left out, and why
 
-- The software ALC loop is disabled: its HF feedback has not been measured
-  (see above). The SHARC trim word and the step logic are ready for it.
 - No COMP meter: the backend has no compressor reading. The COMP meter
   stays "not read", as before.
 - No new screen text: OFF already exists (STR_RADIO_OFF, with Japanese).

@@ -1,5 +1,5 @@
-/* ssb_comp: SSB's speech compressor (COMP) and the ALC's trim
- * (src/dsp/txcomp.c) in the SHARC's SSB transmitter, on the PC: tx.c with
+/* ssb_comp: SSB's speech compressor (COMP, src/dsp/txcomp.c) in the
+ * SHARC's SSB transmitter, on the PC: tx.c with
  * its Weaver stage and the peak limiter (txlim.c), fed with tones, its
  * complex baseband measured. The SHARC's other parts stay out, as in
  * test_ssb_tx.
@@ -9,7 +9,7 @@
  * over the limiter's ceiling (COMP raises the average, not the peak), so
  * the power ceiling (the drive DAC, tx_guard) is all that sets the power;
  * nothing new outside the TX bandwidth; the ARM's sound and the bench's
- * test tones are not compressed; the ALC's trim only ever lowers. */
+ * test tones are not compressed. */
 #include "host.h"
 #include <math.h>
 #include <stdio.h>
@@ -213,29 +213,6 @@ static void not_compressed(void)
     tx_source(0);
 }
 
-/* The ALC's trim: 6A 01 SSSS scales z by SSSS / 32768, never above 1 */
-static void trim_word(void)
-{
-    double a0, a;
-
-    txcomp_word(0x6A010000);
-    CHECK(txcomp_alc() == 1.0f);
-    txcomp_word(0x6A01FFFF);
-    CHECK(txcomp_alc() == 1.0f);
-    txcomp_word(0x6A018000);
-    CHECK(txcomp_alc() == 1.0f);
-    run(0, 0.1, 1000.0, 0.0);
-    a0 = amp(1000.0);
-    txcomp_word(0x6A014000);
-    CHECK(txcomp_alc() == 0.5f);
-    run(0, 0.1, 1000.0, 0.0);
-    a = amp(1000.0);
-    printf("ALC trim 0.5: %.2f dB\n", db(a / a0));
-    CHECK(fabs(db(a / a0) + 6.02) < 0.05);
-    txcomp_word(0x6A010000);
-    CHECK_EQ(txcomp_level(), 0);        /* the trim word leaves COMP's level */
-}
-
 int main(void)
 {
     window_make();
@@ -244,6 +221,5 @@ int main(void)
     never_over();
     bandwidth();
     not_compressed();
-    trim_word();
     return check_done("test_ssb_comp");
 }

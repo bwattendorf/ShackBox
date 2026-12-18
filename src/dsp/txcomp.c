@@ -1,4 +1,4 @@
-/* SSB's speech compressor and the ALC's trim: see txcomp.h */
+/* SSB's speech compressor: see txcomp.h */
 
 #include "txcomp.h"
 
@@ -12,18 +12,11 @@ static const float comp_most[COMP_LEVELS + 1] = {
 
 static int comp_lvl;
 static float comp_env;
-static float alc_trim = 1.0f;
 
 void txcomp_word(int w)
 {
-  int v;
+  int v = w & 0xFF;
 
-  if (((w >> 16) & 0xFF) == 1) {
-    v = w & 0xFFFF;
-    alc_trim = v > 0 && v <= 32768 ? (float)v / 32768.0f : 1.0f;
-    return;
-  }
-  v = w & 0xFF;
   comp_lvl = v > COMP_LEVELS ? COMP_LEVELS : v;
 }
 
@@ -49,9 +42,4 @@ float txcomp_run(float a)
 int txcomp_level(void)
 {
   return comp_lvl;
-}
-
-float txcomp_alc(void)
-{
-  return alc_trim;
 }

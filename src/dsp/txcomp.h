@@ -1,4 +1,4 @@
-/* SSB's speech compressor, COMP (txcomp.c), and the ALC's trim.
+/* SSB's speech compressor, COMP (txcomp.c).
 
    COMP: the microphone's audio (not the ARM's sound, not the test
    signals) brought up towards COMP_TARGET of full scale by a gain that
@@ -7,12 +7,7 @@
    the Weaver stage, so its products are filtered to the TBW like the
    speech; the peak limiter after it (txlim.c) still holds |z| at its
    ceiling, so COMP raises the average power, never the peak.
-   The word 6A 00 00 LL, LL the level (radio.c, from MULTI's COMP).
-
-   The ALC's trim: a gain of at most 1 on z after the limiter, the word
-   6A 01 SSSS (SSSS / 32768; 0 or more than 32768: 1). The ARM's loop
-   that would send it (drivers/tx_alc.c) is OFF in this build
-   (TX_ALC_LOOP 0): nothing sends it but the console's "dsp w". */
+   The word 6A 00 00 LL, LL the level (radio.c, from MULTI's COMP). */
 
 #ifndef TXCOMP_H
 #define TXCOMP_H
@@ -25,6 +20,5 @@ void txcomp_reset(void);        /* at each transmission's start */
 /* one sample of the microphone's audio: compressed (level 0: as it is) */
 float txcomp_run(float a);
 int txcomp_level(void);
-float txcomp_alc(void);         /* the trim now, 0..1 */
 
 #endif

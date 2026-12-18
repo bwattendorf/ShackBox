@@ -361,7 +361,7 @@ static void command(int w)
     probe = w & 0xFFFF;
     probe_slot = (w >> 16) & (PROBE_WFM ? 3 : 1);
   } else if (top == 0x6A)
-    txcomp_word(w);             /* ours: SSB's COMP, the ALC's trim (txcomp.h) */
+    txcomp_word(w);             /* ours: SSB's COMP (txcomp.h) */
   else if (top == 0x7E)
     tx_test(w);                 /* ours: the transmit test signal (tx.c) */
   else if (top == 0x7D)
