@@ -201,6 +201,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "p25trunk"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "psk"
 version = "0.1.0"
 dependencies = [
@@ -260,6 +267,7 @@ dependencies = [
  "marschat",
  "navtex",
  "olivia",
+ "p25trunk",
  "psk",
  "repeaters",
  "rtty",

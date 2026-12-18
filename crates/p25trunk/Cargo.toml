@@ -1,0 +1,10 @@
+[package]
+name = "p25trunk"
+description = "P25 Phase 1 control channel receive (C4FM, NID, TSBK) and a receive-only trunk follower"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+libm = "0.2"

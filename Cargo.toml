@@ -2,7 +2,7 @@
 resolver = "2"
 members = ["crates/aprs", "crates/g3ruh", "crates/bpsk1200", "crates/ascope", "crates/cw", "crates/rtty", "crates/psk", "crates/navtex", "crates/acars", "crates/fx25", "crates/il2p", "crates/olivia", "crates/skimmer", "crates/jt65", "crates/jt9",
     "crates/hell",
-    "crates/detect", "crates/audio", "crates/sstv", "crates/ardop", "crates/mapfile", "tools/mapbake", "crates/wspr", "crates/marschat", "crates/ft8", "crates/antenna", "crates/ax25link", "crates/bbs", "crates/logbook", "crates/sat", "crates/vara", "crates/contest", "crates/emergency", "crates/wefax", "crates/sideband", "crates/dstar-dr", "crates/voicemem", "crates/repeaters", "crates/shackbox-ffi"]
+    "crates/detect", "crates/audio", "crates/sstv", "crates/ardop", "crates/mapfile", "tools/mapbake", "crates/wspr", "crates/marschat", "crates/ft8", "crates/antenna", "crates/ax25link", "crates/bbs", "crates/logbook", "crates/sat", "crates/vara", "crates/contest", "crates/emergency", "crates/wefax", "crates/sideband", "crates/dstar-dr", "crates/voicemem", "crates/repeaters", "crates/p25trunk", "crates/shackbox-ffi"]
 
 [workspace.package]
 version = "0.1.0"
