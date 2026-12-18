@@ -1,0 +1,25 @@
+# The layout check (tools/test_sim_fit.py): pages found with a key off the
+# screen or a covered title, each shot and checked with "fit" (sim/fit.c).
+#   src/build/sim/shackbox-sim -o OUT sim/scripts/fit_pages.txt
+utc 2026-12-17 15:04:00
+pos 45.000 -75.000
+radio 145500000 FM
+wait 1500
+
+# MENU > DIGITAL > RPT DIR (row 22): its return key (2026-12-18: cut off)
+ui key MENU
+wait 300
+ui touch 287 247
+wait 300
+ui touch 331 180
+wait 300
+ui dial MAIN 88
+wait 300
+ui key MULTI_push
+wait 3000
+echo page rptdir
+fit
+shot fit_rptdir.png
+ui key EXIT
+wait 500
+ui key EXIT
