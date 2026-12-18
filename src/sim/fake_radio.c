@@ -872,6 +872,11 @@ int play_ahead_ms(void)
 
 int sim_replay_audio;                   /* the 69 word: the DSP plays the ARM's sound */
 
+void radio_src_stream(int on)
+{
+    (void)on;                           /* the simulator has no microphone: nothing comes */
+}
+
 void radio_replay_audio(int on)
 {
     sim_replay_audio = on;
