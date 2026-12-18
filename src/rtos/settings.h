@@ -272,6 +272,14 @@ struct settings {
      * it is 399 bytes or shorter or holds 0 there, so it reads 0: OFF; so
      * does a reset */
     uint8_t web_ptt;
+    /* MENU > DIGITAL > FIELD DAY (app/fd_net.h, docs/FIELDDAY.md): the
+     * node last set (1..255; 0 none) and its highest own entry number, so
+     * a restarted radio numbers its next contact after those the others
+     * hold (sbx_fdnet_resume). Every file before them is 400 bytes or
+     * shorter, so they are not there and read 0: none; so does a reset */
+    uint8_t fd_node;
+    uint8_t pad401[3];
+    uint32_t fd_last;
 };
 
 /* the chip's watchdog asked for: byte 349 exactly 1, like Transmit (byte
