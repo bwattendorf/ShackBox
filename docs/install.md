@@ -415,13 +415,22 @@ and the hook is gone. Installing any later official update does the same.
 1. **Remove all power.** Unplug the USB cable and the DC supply, take the
    battery off, and wait about 30 seconds. (Only this clears a part that
    stays powered while the radio is "off".)
-2. **Save the evidence before anything else.** Take the card out and copy
-   `\IC-705\LOG.TXT` (and `LOG1.TXT` to `LOG3.TXT`, the older ones) to your
-   computer. ShackBox writes its log to the card as it runs, and after a
-   crash its boot stage saves what was still in memory first, so the log
-   keeps what led up to it. A battery pull loses only the last few
-   seconds.
-3. **Put the card and the battery back, and tap POWER.** ShackBox starts.
+2. **Put the battery back and tap POWER.** ShackBox starts.
+3. **Save the evidence before anything else.** With the USB cable in,
+   copy the log off the card:
+
+   ```sh
+   python3 tools/ic705_update.py --get LOG.TXT
+   python3 tools/ic705_update.py --get LOG1.TXT     # and LOG2.TXT, LOG3.TXT, the older ones, if there
+   ```
+
+   ShackBox writes its log to the card as it runs, and after a crash its
+   boot stage saves what was still in memory first, so the log keeps what
+   led up to it. A battery pull loses only the last few seconds. `get`
+   works in BOOT.BIN's remote mode too ([card.md](card.md), *The log for a
+   bug report*). If the tool cannot reach the radio, switch off, take the
+   card out and copy `\IC-705\LOG.TXT` (and `LOG1.TXT` to `LOG3.TXT`) with
+   a card reader.
 4. **If ShackBox still will not start:**
    - Hold POWER for about half a second at switch-on: Icom's firmware
      starts. Check that the radio itself works.
