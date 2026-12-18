@@ -58,6 +58,7 @@
 #include "rpt_file.h"
 #include "rptdir_file.h"
 #include "wl_run.h"
+#include "wlgw_run.h"
 #include "kmem_file.h"
 #include "dtmf.h"
 #include "sdcard.h"
@@ -673,6 +674,7 @@ static void card_poll(void)
     rpt_file_poll();                    /* MENU > DV MEMORY: RPT.CSV, when asked */
     rptdir_file_poll();                 /* MENU > DIGITAL > RPT DIR: REPEATER.CSV, when asked */
     wl_poll();                          /* MENU > DIGITAL > WINLINK: its mail and sessions (nothing until opened) */
+    wlgw_poll();                        /* MENU > DIGITAL > WL GATEWAYS: the list (nothing until opened) */
     vmem_card_poll();                   /* MENU > DIGITAL > VOICE MEM: its files, when asked */
     kmem_file_poll();                   /* MENU > DIGITAL > KEYER: KEYER.TXT, when asked */
     dtmf_poll();
