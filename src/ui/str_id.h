@@ -8,6 +8,10 @@ enum str_id {
     STR_NONE,
     STR_LANG_NAME,
     STR_BANDPOP_BAND,
+    STR_BANDPOP_F_INP,
+    STR_BANDPOP_MHZ,
+    STR_BANDPOP_KHZ,
+    STR_BANDPOP_CLR,
     STR_ENTRY_DEL,
     STR_ENTRY_ENT,
     STR_ENTRY_SPACE,
@@ -1897,6 +1901,10 @@ enum str_id {
 #define STR_NONE_EN ""
 #define STR_LANG_NAME_EN "English"
 #define STR_BANDPOP_BAND_EN "BAND"
+#define STR_BANDPOP_F_INP_EN "F-INP"
+#define STR_BANDPOP_MHZ_EN "MHz"
+#define STR_BANDPOP_KHZ_EN "kHz"
+#define STR_BANDPOP_CLR_EN "CLR"
 #define STR_ENTRY_DEL_EN "DEL"
 #define STR_ENTRY_ENT_EN "ENT"
 #define STR_ENTRY_SPACE_EN "SPACE"
@@ -3786,6 +3794,10 @@ static const char *const lang_key_names[STR_N] = {
     "",
     "LANG_NAME",
     "BANDPOP_BAND",
+    "BANDPOP_F_INP",
+    "BANDPOP_MHZ",
+    "BANDPOP_KHZ",
+    "BANDPOP_CLR",
     "ENTRY_DEL",
     "ENTRY_ENT",
     "ENTRY_SPACE",

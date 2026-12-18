@@ -15,6 +15,10 @@ LANG_NAME=日本語
 
 # src/ui/band_popup.c
 BANDPOP_BAND=バンド
+BANDPOP_F_INP=周波数入力
+BANDPOP_MHZ=MHz
+BANDPOP_KHZ=kHz
+BANDPOP_CLR=クリア
 
 # src/ui/entry.c
 ENTRY_DEL=削除
