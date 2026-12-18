@@ -791,6 +791,26 @@ int main(void)
     }
     file_in_the_way();
     logs_old();
+    /* a folder by its name, as the console's get takes it: each kind's, in
+     * any case; none other, and no old folder's name (\IC-705\REC) */
+    for (int k = 0; k < SDP_KINDS; k++) {
+        char t[40], *name = t;
+
+        sdp_path(k, SDP_AT_NEW, t, sizeof t);
+        for (char *c = t; *c; c++)      /* after the last backslash */
+            if (*c == '\\')
+                name = c + 1;
+        CHECK_EQ(sdp_kind_named(name), k);
+        for (char *c = name; *c; c++)
+            *c = (char)(*c >= 'A' && *c <= 'Z' ? *c + 32 : *c);
+        CHECK_EQ(sdp_kind_named(name), k);
+    }
+    CHECK_EQ(sdp_kind_named("REC"), -1);
+    CHECK_EQ(sdp_kind_named("IC-705"), -1);
+    CHECK_EQ(sdp_kind_named(SDP_NEW_HOME), -1);
+    CHECK_EQ(sdp_kind_named(""), -1);
+    CHECK_EQ(sdp_kind_named("LOGSX"), -1);
+    CHECK_EQ(sdp_kind_named(0), -1);
     move_too_big();
     free(image);
     free(snap);

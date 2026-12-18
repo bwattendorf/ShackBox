@@ -197,6 +197,23 @@ int sdp_path(int k, int at, char *out, int size)
     return format(out, size, "%s", SDP_OLD_PATH);
 }
 
+/* @a is @b (upper case), @a in any case */
+static int same_upper(const char *a, const char *b)
+{
+    for (; *a && *b; a++, b++)
+        if ((*a >= 'a' && *a <= 'z' ? *a - 32 : *a) != *b)
+            return 0;
+    return *a == *b;
+}
+
+int sdp_kind_named(const char *name)
+{
+    for (int k = 0; name && k < SDP_KINDS; k++)
+        if (same_upper(name, kinds[k].name))
+            return k;
+    return -1;
+}
+
 /* ---- single files (CONFIG, LOGS) */
 
 static int bad_file(int f)

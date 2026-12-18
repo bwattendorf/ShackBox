@@ -197,6 +197,9 @@ int sdp_each(int k, void (*fn)(const char *name, uint32_t size, int is_dir, void
 /* "\SHACKBOX\RECORD" (SDP_AT_NEW), "\IC-705\REC" (SDP_AT_OLD), or where
  * new files go as sdp_start left it (SDP_AT_WRITE), into @out; any task */
 int sdp_path(int k, int at, char *out, int size);
+/* the kind whose folder (in \SHACKBOX, or its LOGS) is called @name, in
+ * any case ("LOGS", "pota"); -1 if none (any task) */
+int sdp_kind_named(const char *name);
 
 /* file @f's name ("MEMORY.CSV"); "?" if no such file (any task) */
 const char *sdp_file_name(int f);
