@@ -151,8 +151,8 @@ static void figures(lv_layer_t *layer, const lv_area_t *a, int fy, const struct 
     for (int i = 0; i < s->n; i++) {
         int x = bar_x(a, s->marks[i].pos);
 
-        if (!s->marks[i].text[0] || (i == 0 && tag && s->tag[2]))
-            continue;                   /* a three-letter tag covers the first figure */
+        if (!s->marks[i].text[0] || (i == 0 && tag && s->tag[0] && s->tag[1] && s->tag[2]))
+            continue;                   /* a three-letter tag covers the first figure ("S" is one) */
         label.text = s->marks[i].text;
         label.color = ui_c(s->marks[i].text[0] == '+' ? UI_RED : UI_FG);
         box = (lv_area_t){ x - 16, fy, x + 16, fy + ROW_H };
