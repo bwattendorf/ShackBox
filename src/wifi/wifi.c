@@ -24,6 +24,7 @@
 #include "netcon.h"
 #include "web.h"
 #include "udp_peer.h"
+#include "udp_bcast.h"
 #include "tcp_client.h"
 #include "nwp.h"
 #include "wifi.h"
@@ -196,6 +197,7 @@ static void stop(int keep_power)
     }
     netcon_lost();
     udp_peer_lost();
+    udp_bcast_lost();
     tcp_client_lost();
     if (!keep_power)
         nwp_power(0);
@@ -504,6 +506,7 @@ static void wifi_task(void *arg)
         /* serving the network console: its sl_Select is the wait */
         busy = netcon_poll(st.state == WIFI_CONNECTED);
         busy |= udp_peer_poll(st.state == WIFI_CONNECTED);      /* the hotspot (udp_peer.h) */
+        busy |= udp_bcast_poll(st.state == WIFI_CONNECTED);     /* MENU > DIGITAL > FIELD DAY (udp_bcast.h) */
         busy |= tcp_client_poll(st.state == WIFI_CONNECTED);    /* MENU > DIGITAL > HOME (tcp_client.h) */
         if (netcon_listening() != con_listening || netcon_client() != con_client) {
             con_listening = netcon_listening();     /* for the WLAN page */
