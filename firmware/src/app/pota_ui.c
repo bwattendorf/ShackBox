@@ -2,6 +2,7 @@
 #include <string.h>
 #include "FreeRTOS.h"
 #include "task.h"
+#include "dig_cfg.h"
 #include "dig_ui.h"
 #include "entry.h"
 #include "gps.h"
@@ -27,7 +28,9 @@
 
 enum { K_PROG, K_SIDE, K_LOG, K_SPOT, K_MORE, K_N };
 
-/* kept while the page is closed (until the radio restarts) */
+/* kept while the page is closed, and in the settings file (app/dig_cfg.h,
+ * bytes 640..675): read again when the page opens, so a restart keeps the
+ * program, the side and our park and summit */
 static struct {
     int prog;                           /* POTA_PROG_POTA, _SOTA */
     int hunter;                         /* 0 the activator's side */
@@ -48,6 +51,29 @@ static struct {
     char card_note[64];                 /* the card's last note shown */
     int dupe;                           /* the contact being written is a dupe */
 } u;
+
+static void st_load(void)
+{
+    struct dig_cfg d;
+
+    dig_cfg_load(&d);
+    st.prog = d.pota.prog;
+    st.hunter = d.pota.hunter;
+    memcpy(st.ref, d.pota.ref, sizeof st.ref);
+}
+
+/* the program, the side and the references into the settings (saved a
+ * few seconds later) */
+static void st_save(void)
+{
+    struct dig_cfg d;
+
+    dig_cfg_load(&d);
+    d.pota.prog = st.prog;
+    d.pota.hunter = st.hunter;
+    memcpy(d.pota.ref, st.ref, sizeof d.pota.ref);
+    dig_cfg_store(&d);
+}
 
 static int prog_i(void)
 {
@@ -206,6 +232,7 @@ static void ref_done(const char *text)
     } else {
         say(st.prog == POTA_PROG_SOTA ? tr(STR_POTA_NOT_A_SUMMIT_REF) : tr(STR_POTA_NOT_A_PARK_REF));
     }
+    st_save();
     u.seq_shown = 0;
 }
 
@@ -255,6 +282,7 @@ static void on_key(lv_event_t *e)
             u.spots_state = POTA_SPOTS_READING;
         }
         say("");
+        st_save();
         break;
     case K_SIDE:
         st.hunter = !st.hunter;
@@ -265,6 +293,7 @@ static void on_key(lv_event_t *e)
             u.spots_state = POTA_SPOTS_READING;
         }
         say("");
+        st_save();
         break;
     case K_LOG:
         on_log();
@@ -380,6 +409,7 @@ void pota_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     static const uint16_t names[K_N] = { STR_POTA_POTA, STR_POTA_ACTIVATE, STR_POTA_LOG, STR_POTA_SPOT, STR_POTA_MORE };
     int y;
 
+    st_load();                          /* as last saved */
     memset(&u, 0, sizeof u);
     pota_card_note(u.card_note, sizeof u.card_note);  /* old news */
     u.root = root;

@@ -1,6 +1,7 @@
 /* The CW receive page: see cw_ui.h */
 #include <string.h>
 #include "cw_ui.h"
+#include "dig_cfg.h"
 #include "dig_rx.h"
 #include "dig_tune.h"
 #include "dig_ui.h"
@@ -16,8 +17,32 @@
 #define BAR_W    100
 #define BAR_DB10 300
 
-/* kept while the radio is on (not saved): as last left */
-static int pitch = 600, autop = 1;      /* the IC-705's default CW pitch */
+/* as last left, kept in the settings file (app/dig_cfg.h, bytes 606..608):
+ * saved on each touch, dial and key, and when the page closes (not at
+ * each of AUTO's moves, to spare the card). Until it has its own, the
+ * radio's CW pitch (SET, MULTI), else 600 Hz, the IC-705's default */
+static int pitch = 600, autop = 1;
+static int loaded;                      /* pitch and autop read from the settings */
+
+static void load(void)
+{
+    struct dig_cfg d;
+
+    dig_cfg_load(&d);
+    pitch = d.cw.pitch;
+    autop = d.cw.autop;
+    loaded = 1;
+}
+
+static void save(void)
+{
+    struct dig_cfg d;
+
+    dig_cfg_load(&d);
+    d.cw.pitch = pitch;
+    d.cw.autop = autop;
+    dig_cfg_store(&d);
+}
 
 static struct {
     struct dig_page p;
@@ -37,6 +62,7 @@ static void on_auto(lv_event_t *e)
     (void)e;
     autop = !autop;
     c.au.count = 0;
+    save();
 }
 
 static void on_clear(lv_event_t *e)
@@ -54,12 +80,14 @@ static void on_wf(lv_event_t *e)
     bin = dig_snap(c.p.db, c.p.bins, bin, SNAP, c.p.floor10, SNAP_MIN10);
     autop = 0;
     set_pitch(DIG_BIN_HZ(bin));
+    save();
 }
 
 void cw_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
     static const char *const scale[4] = { "0", "500", "1000", "1500 Hz" };
 
+    load();                             /* as last saved */
     memset(&c, 0, sizeof c);
     dig_page_build(&c.p, root, top, exit, SPAN_HZ, scale, DIG_CW_MIN);
     lv_obj_add_event_cb(c.p.wf, on_wf, LV_EVENT_CLICKED, 0);
@@ -150,10 +178,13 @@ void cw_ui_dial(int steps)
         return;
     autop = 0;
     set_pitch(pitch + steps * STEP_HZ);
+    save();
 }
 
 void cw_ui_closed(void)
 {
+    if (c.p.root)
+        save();                         /* where AUTO left the pitch */
     dig_page_closed(&c.p);       /* the waterfall's pixels given back */
     dig_rx_off();
 }
@@ -164,9 +195,12 @@ void cw_ui_tune(int hz)
     autop = 0;
     if (c.p.root)
         set_pitch(pitch);
+    save();                             /* read again when the page opens */
 }
 
 int cw_ui_pitch(void)
 {
+    if (!loaded && !c.p.root)
+        load();                         /* the page not opened since the start: as saved */
     return pitch;
 }

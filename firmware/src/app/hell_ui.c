@@ -3,6 +3,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "audio_spec.h"
+#include "dig_cfg.h"
 #include "dig_tune.h"
 #include "dig_ui.h"
 #include "heap_room.h"
@@ -38,8 +39,35 @@
 #define SHIFT_BINS DIG_HZ_BIN(HELL_FSK_SHIFT)
 #define RGB565(r, g, b) (uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3))
 
-/* kept while the radio is on (not saved): as last left */
+/* as last left, kept in the settings file (app/dig_cfg.h, bytes 614..618)
+ * and read again when the page opens */
 static int tone = 980, mode = HELL_FELD, contrast = 1, autos = 1;
+static int loaded;                      /* read from the settings */
+
+static void load(void)
+{
+    struct dig_cfg d;
+
+    dig_cfg_load(&d);
+    tone = d.hell.tone;
+    mode = d.hell.mode;
+    contrast = d.hell.contrast;
+    autos = d.hell.autos;
+    loaded = 1;
+}
+
+/* the page's choices into the settings (saved a few seconds later) */
+static void save(void)
+{
+    struct dig_cfg d;
+
+    dig_cfg_load(&d);
+    d.hell.tone = tone;
+    d.hell.mode = mode;
+    d.hell.contrast = contrast;
+    d.hell.autos = autos;
+    dig_cfg_store(&d);
+}
 /* the heap, while the page is open (the picture goes with it) */
 static uint8_t *pic;                    /* HELL_STRIP_BYTES(PIC_W, PIC_LINES), L8 */
 static uint16_t *wf_px;                 /* WF_W x WF_H, RGB565 */
@@ -113,6 +141,7 @@ static void restart(void)
     if (mode == HELL_FSKR && tone - HELL_FSK_SHIFT < HELL_TONE_MIN)
         tone = hell_tone(HELL_TONE_MIN + HELL_FSK_SHIFT);       /* the blank tone in range */
     hell_rx_start(mode, tone);
+    save();
 }
 
 static void on_mode(lv_event_t *e)
@@ -132,6 +161,7 @@ static void on_auto(lv_event_t *e)
     (void)e;
     autos = !autos;
     hell_rx_auto(autos);
+    save();
 }
 
 static void on_slip(lv_event_t *e)
@@ -140,6 +170,7 @@ static void on_slip(lv_event_t *e)
     if (autos) {                        /* auto would put it back */
         autos = 0;
         hell_rx_auto(0);
+        save();
     }
     hell_rx_slip();
 }
@@ -148,6 +179,7 @@ static void on_contrast(lv_event_t *e)
 {
     (void)e;
     contrast = (contrast + 1) % HELL_CONTRASTS;
+    save();
 }
 
 static void on_clear(lv_event_t *e)
@@ -191,6 +223,7 @@ void hell_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     static const char *const scale[4] = { "0", "1000", "2000", "3000 Hz" };
     lv_obj_t *box, *l;
 
+    load();                             /* as last saved */
     memset(&h, 0, sizeof h);
     h.root = h.p.root = root;
     h.p.exit = exit;
@@ -392,9 +425,13 @@ void hell_ui_dial(int steps)
 
 void hell_ui_preset(int tone_hz)
 {
+    if (!loaded)
+        load();                         /* the rest as saved */
     tone = hell_tone(tone_hz);
     if (h.root && h.pic)
-        restart();
+        restart();                      /* saved there */
+    else
+        save();                         /* read again when the page opens */
 }
 
 void hell_ui_closed(void)
@@ -408,5 +445,7 @@ void hell_ui_closed(void)
 
 int hell_ui_tone(void)
 {
+    if (!loaded && !h.root)
+        load();                         /* the page not opened since the start: as saved */
     return tone;
 }

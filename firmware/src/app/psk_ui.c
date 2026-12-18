@@ -1,5 +1,6 @@
 /* The PSK receive page: see psk_ui.h */
 #include <string.h>
+#include "dig_cfg.h"
 #include "dig_rx.h"
 #include "dig_tune.h"
 #include "dig_ui.h"
@@ -22,10 +23,37 @@
 static const int sql_steps[] = { 0, 15, PSK_DEC_SQUELCH, 50, 70 };
 #define SQL_N ((int)(sizeof sql_steps / sizeof sql_steps[0]))
 
-/* kept while the radio is on (not saved): as last left. PSK31 at 1000 Hz,
- * AFC on, the decoder's squelch */
+/* as last left, kept in the settings file (app/dig_cfg.h, bytes 609..613)
+ * and read again when the page opens. At first PSK31 at 1000 Hz, AFC on,
+ * the decoder's squelch */
 static int hz = 1000, mode = PSK_UI_31, afc = 1, sql_i = 2;
 static unsigned tune;                   /* counts the tunings (dig_psk_cfg.tune) */
+_Static_assert(SQL_N == DIG_CFG_PSK_SQLS && LO_HZ == DIG_CFG_PSK_LO && HI_HZ == DIG_CFG_PSK_HI,
+               "dig_cfg.h keeps what this page can take");
+
+static void load(void)
+{
+    struct dig_cfg d;
+
+    dig_cfg_load(&d);
+    hz = d.psk.hz;
+    mode = d.psk.mode == 1 ? PSK_UI_63 : PSK_UI_31;
+    afc = d.psk.afc;
+    sql_i = d.psk.sql_i;
+}
+
+/* the page's choices into the settings (saved a few seconds later) */
+static void save(void)
+{
+    struct dig_cfg d;
+
+    dig_cfg_load(&d);
+    d.psk.hz = hz;
+    d.psk.mode = mode == PSK_UI_63;
+    d.psk.afc = afc;
+    d.psk.sql_i = sql_i;
+    dig_cfg_store(&d);
+}
 
 static struct {
     struct dig_page p;
@@ -44,6 +72,7 @@ static void start(void)
 
     hz = c.hz;
     dig_rx_psk(&c);
+    save();
 }
 
 /* a new tuning: the decoder starts again at hz */
@@ -95,6 +124,7 @@ void psk_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
     static const char *const scale[4] = { "0", "1 kHz", "2 kHz", "3 kHz" };
 
+    load();                             /* as last saved */
     memset(&r, 0, sizeof r);
     dig_page_build(&r.p, root, top, exit, SPAN_HZ, scale, LO_HZ);
     lv_obj_add_event_cb(r.p.wf, on_wf, LV_EVENT_CLICKED, 0);
@@ -185,10 +215,14 @@ void psk_ui_closed(void)
 
 void psk_ui_open_tuned(int audio_hz, int m)
 {
+    if (!r.p.root)
+        load();                         /* AFC and squelch as saved */
     hz = clamp_hz(audio_hz);
     mode = m == PSK_UI_63 ? PSK_UI_63 : PSK_UI_31;
     if (r.p.root)
         retune();
-    else
+    else {
+        save();                         /* the page opens with these */
         menu_ui_show(P_PSK);            /* built at the next update: psk_ui_build starts it at hz */
+    }
 }
