@@ -136,9 +136,11 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back(P_VMEM), P_DIGI);
     CHECK_EQ(menu_nav_back_row(P_DR), 24);      /* and DR's */
     CHECK_EQ(menu_nav_back(P_DR), P_DIGI);
-    CHECK_EQ(menu_nav_back_row(P_KEYER), 25);   /* and KEYER's, the last */
+    CHECK_EQ(menu_nav_back_row(P_KEYER), 25);   /* and KEYER's */
     CHECK_EQ(menu_nav_back(P_KEYER), P_DIGI);
-    CHECK_EQ(MENU_DIGI_N, 26);
+    CHECK_EQ(menu_nav_back_row(P_FD), 26);      /* and FIELD DAY's, the last */
+    CHECK_EQ(menu_nav_back(P_FD), P_DIGI);
+    CHECK_EQ(MENU_DIGI_N, 27);
     CHECK_EQ(menu_nav_back(P_DPMR), P_DVM);         /* dPMR: SET > DV MODES's last row */
     CHECK_EQ(menu_nav_back(P_DVM), P_SET);
     CHECK_EQ(menu_nav_back_row(P_WORLD), -1);       /* to the radio: no list */
@@ -176,6 +178,8 @@ static void names(void)
     CHECK_STR(menu_nav_name(P_ACARS), "ACARS");
     CHECK_STR(tr_id(menu_digi_modes[18].name), "CONTEST");
     CHECK_STR(menu_nav_name(P_CONTEST), "CONTEST");
+    CHECK_STR(tr_id(menu_digi_modes[26].name), "FIELD DAY");
+    CHECK_STR(menu_nav_name(P_FD), "FIELD DAY");
     CHECK_STR(tr_id(menu_digi_modes[16].name), "FOX");
     CHECK_STR(menu_nav_name(P_FOX), "FOX");
     CHECK_STR(tr_id(menu_digi_modes[19].name), "EMERGENCY");

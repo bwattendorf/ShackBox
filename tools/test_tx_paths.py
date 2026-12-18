@@ -54,6 +54,9 @@ the code that keys asks it, and that nothing else keys:
     receive path (RADIO_NXDN48), and only after its decoder and listener are
     started (so every keying is already refused); closing it puts the
     radio back before the listener is let go;
+  - MENU > DIGITAL > FIELD DAY (app/fd_net.*, app/fd_ui.*) and its UDP
+    broadcasts (wifi/udp_bcast.*) name no transmit entry point and never
+    tune: they read the radio's frequency and mode to log them;
   - MENU > MEMORY's CHIRP.CSV import and export (app/chirp_csv.c,
     app/chirp_file.c, the page's CHIRP panel) never key, tune, or touch
     the transmit switch, the power cap, the band limits or the settings:
@@ -353,7 +356,9 @@ def main():
                  "app/ais_ui.c", "app/ais_msg.h", "app/ais_rx.h", "app/ais_ui.h", "app/dpmr_rx.c",
                  "app/dpmr_ui.c", "app/dpmr_rx.h", "app/dpmr_ui.h", "app/track_log.c", "app/track_card.c",
                  "app/track_log.h", "app/track_card.h", "app/rptdir.c", "app/rptdir.h", "app/rptdir_file.c",
-                 "app/rptdir_file.h", "app/rptdir_ui.c", "app/rptdir_ui.h"):
+                 "app/rptdir_file.h", "app/rptdir_ui.c", "app/rptdir_ui.h",
+                 "app/fd_net.c", "app/fd_net.h", "app/fd_ui.c", "app/fd_ui.h", "wifi/udp_bcast.c",
+                 "wifi/udp_bcast.h"):
         p = root / name
         ok(p.exists(), "%s is there" % name)
         if not p.exists():
@@ -417,6 +422,13 @@ def main():
     ok("radio_request(hz, a.offer.mode)" in body(au, "qsy"), "aprs_ui.c qsy(): tunes by radio_request()")
     ok("qsy()" in body(au, "on_tune") and "qsy()" not in body(au, "notices"),
        "aprs_ui.c: QSY only on a touch (on_tune), never as a notice comes")
+    # -- MENU > DIGITAL > FIELD DAY logs, never tunes: no radio_request,
+    # radio_set, radio_tune or a write to radio_want_* in its files
+    for name in ("app/fd_net.c", "app/fd_ui.c", "wifi/udp_bcast.c"):
+        p = root / name
+        s = strip_comments(p.read_text(errors="replace")) if p.exists() else ""
+        ok(p.exists() and not re.search(r"\bradio_(request|set|tune|restart)\w*\s*\(|\bradio_want_\w+\s*=[^=]", s),
+           "%s tunes nothing (logging only)" % name)
 
     # -- SCAN > SCANNER (public safety listening) is receive only: like FOX,
     # its sources name no identifier with "tx" or "ptt" in it, no T/R line

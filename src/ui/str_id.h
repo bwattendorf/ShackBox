@@ -99,6 +99,7 @@ enum str_id {
     STR_DVM_DPMR_WHAT,
     STR_MENU_RPTDIR,
     STR_MENU_VMEM,
+    STR_MENU_FIELD_DAY,
     STR_MENU_CLOCK,
     STR_MENU_AUDIO,
     STR_MENU_RECORD,
@@ -286,6 +287,8 @@ enum str_id {
     STR_NAV_DIGI_RPTDIR_NEARBY_FROM_YOUR_LIST,
     STR_NAV_DIGI_VMEM,
     STR_NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD,
+    STR_NAV_DIGI_FIELD_DAY,
+    STR_NAV_DIGI_FIELD_DAY_SHARED_LOG,
     STR_NAV_REGION_JAPAN_LOCKED,
     STR_NAV_REGION_TX_BAND_PLAN_LOCKED,
     STR_NAV_REGION_US,
@@ -1824,6 +1827,33 @@ enum str_id {
     STR_MENU_KEYER,
     STR_NAV_DIGI_KEYER,
     STR_NAV_DIGI_KEYER_CW_MEMORIES,
+    STR_FD_NODE,
+    STR_FD_CHECK,
+    STR_FD_LOG,
+    STR_FD_STRIKE,
+    STR_FD_NODE_TITLE,
+    STR_FD_CALL_TITLE,
+    STR_FD_EXCH_TITLE,
+    STR_FD_INFO,
+    STR_FD_TALLY,
+    STR_FD_NONE_YET,
+    STR_FD_READY,
+    STR_FD_WAITING,
+    STR_FD_NO_NETWORK,
+    STR_FD_SET_NODE,
+    STR_FD_NODE_SET,
+    STR_FD_NODE_RANGE,
+    STR_FD_RECEIVE_ONLY,
+    STR_FD_LOGGED,
+    STR_FD_LOGGED_DUPE,
+    STR_FD_DUPE,
+    STR_FD_NEW,
+    STR_FD_FULL,
+    STR_FD_NONE_TO_STRIKE,
+    STR_FD_SETTLING,
+    STR_FD_NOT_VALID,
+    STR_FD_EXCH_BAD,
+    STR_FD_MODE_NOT_LOGGED,
     STR_N
 };
 
@@ -1922,6 +1952,7 @@ enum str_id {
 #define STR_DVM_DPMR_WHAT_EN "receive only: IDs; voice untested"
 #define STR_MENU_RPTDIR_EN "RPT DIR"
 #define STR_MENU_VMEM_EN "VOICE MEM"
+#define STR_MENU_FIELD_DAY_EN "FIELD DAY"
 #define STR_MENU_CLOCK_EN "CLOCK"
 #define STR_MENU_AUDIO_EN "AUDIO"
 #define STR_MENU_RECORD_EN "RECORD"
@@ -2109,6 +2140,8 @@ enum str_id {
 #define STR_NAV_DIGI_RPTDIR_NEARBY_FROM_YOUR_LIST_EN "nearby repeaters from your list; RX only"
 #define STR_NAV_DIGI_VMEM_EN "VOICE MEM"
 #define STR_NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD_EN "receive audio clips on the card"
+#define STR_NAV_DIGI_FIELD_DAY_EN "FIELD DAY"
+#define STR_NAV_DIGI_FIELD_DAY_SHARED_LOG_EN "Field Day log shared over Wi-Fi"
 #define STR_NAV_REGION_JAPAN_LOCKED_EN "Japan (locked)"
 #define STR_NAV_REGION_TX_BAND_PLAN_LOCKED_EN "TX Band Plan: locked\na J radio keeps Japan's"
 #define STR_NAV_REGION_US_EN "US"
@@ -3647,6 +3680,33 @@ enum str_id {
 #define STR_MENU_KEYER_EN "KEYER"
 #define STR_NAV_DIGI_KEYER_EN "KEYER"
 #define STR_NAV_DIGI_KEYER_CW_MEMORIES_EN "CW keyer memories M1-M8, contest fields"
+#define STR_FD_NODE_EN "NODE"
+#define STR_FD_CHECK_EN "CHECK"
+#define STR_FD_LOG_EN "LOG"
+#define STR_FD_STRIKE_EN "STRIKE"
+#define STR_FD_NODE_TITLE_EN "THIS STATION'S NODE (1-255)"
+#define STR_FD_CALL_TITLE_EN "THEIR CALL SIGN"
+#define STR_FD_EXCH_TITLE_EN "CLASS SECTION (2A CT)"
+#define STR_FD_INFO_EN "NODE %d   %lu.%03lu %s   %s"
+#define STR_FD_TALLY_EN "QSOs %u  CW %u  PH %u  DG %u  dupes %u  struck %u  points %u"
+#define STR_FD_NONE_YET_EN "No contacts yet"
+#define STR_FD_READY_EN "ready"
+#define STR_FD_WAITING_EN "waiting for the others"
+#define STR_FD_NO_NETWORK_EN "no network"
+#define STR_FD_SET_NODE_EN "Set this station's NODE first: a number each station has to itself"
+#define STR_FD_NODE_SET_EN "Node set: the others send the log"
+#define STR_FD_NODE_RANGE_EN "A node is 1 to 255"
+#define STR_FD_RECEIVE_ONLY_EN "Logs the radio's frequency and mode; never keys or tunes it"
+#define STR_FD_LOGGED_EN "Logged"
+#define STR_FD_LOGGED_DUPE_EN "Logged, but a DUPE: no points"
+#define STR_FD_DUPE_EN "DUPE on this band and mode"
+#define STR_FD_NEW_EN "Not worked on this band and mode"
+#define STR_FD_FULL_EN "The log is full"
+#define STR_FD_NONE_TO_STRIKE_EN "None of this station's contacts to strike out"
+#define STR_FD_SETTLING_EN "Waiting for the others' copy of this station's log"
+#define STR_FD_NOT_VALID_EN "Not logged: the call sign, band or mode is not one"
+#define STR_FD_EXCH_BAD_EN "Class and section, as 2A CT"
+#define STR_FD_MODE_NOT_LOGGED_EN "Not logged in this mode (CW, phone or RTTY)"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -3745,6 +3805,7 @@ static const char *const lang_key_names[STR_N] = {
     "DVM_DPMR_WHAT",
     "MENU_RPTDIR",
     "MENU_VMEM",
+    "MENU_FIELD_DAY",
     "MENU_CLOCK",
     "MENU_AUDIO",
     "MENU_RECORD",
@@ -3932,6 +3993,8 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_RPTDIR_NEARBY_FROM_YOUR_LIST",
     "NAV_DIGI_VMEM",
     "NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD",
+    "NAV_DIGI_FIELD_DAY",
+    "NAV_DIGI_FIELD_DAY_SHARED_LOG",
     "NAV_REGION_JAPAN_LOCKED",
     "NAV_REGION_TX_BAND_PLAN_LOCKED",
     "NAV_REGION_US",
@@ -5470,6 +5533,33 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_KEYER",
     "NAV_DIGI_KEYER",
     "NAV_DIGI_KEYER_CW_MEMORIES",
+    "FD_NODE",
+    "FD_CHECK",
+    "FD_LOG",
+    "FD_STRIKE",
+    "FD_NODE_TITLE",
+    "FD_CALL_TITLE",
+    "FD_EXCH_TITLE",
+    "FD_INFO",
+    "FD_TALLY",
+    "FD_NONE_YET",
+    "FD_READY",
+    "FD_WAITING",
+    "FD_NO_NETWORK",
+    "FD_SET_NODE",
+    "FD_NODE_SET",
+    "FD_NODE_RANGE",
+    "FD_RECEIVE_ONLY",
+    "FD_LOGGED",
+    "FD_LOGGED_DUPE",
+    "FD_DUPE",
+    "FD_NEW",
+    "FD_FULL",
+    "FD_NONE_TO_STRIKE",
+    "FD_SETTLING",
+    "FD_NOT_VALID",
+    "FD_EXCH_BAD",
+    "FD_MODE_NOT_LOGGED",
 };
 #endif
 

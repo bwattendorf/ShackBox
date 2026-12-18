@@ -640,3 +640,11 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
   constants are the standard's), HMAC from RFC 2104, and the gate's key,
   login and command formats from shackbox-modes `crates/webptt`.
 - **Licence:** MIT (ShackBox). No other project's code.
+## Field Day log (MENU > DIGITAL > FIELD DAY)
+
+- **No data shipped.** The ARRL/RAC section list is not built in: a
+  section is checked only as 2 to 4 letters (or DX). The log's rules and
+  its network messages are shackbox-modes' `crates/fdnet` (MIT, ShackBox's
+  own code); the firmware's side (`src/app/fd_net.c`, `src/app/fd_ui.c`,
+  `src/wifi/udp_bcast.c`) is ours, written from the library's header and
+  TI's SimpleLink socket calls already used in `src/wifi/udp_peer.c`.
