@@ -34,8 +34,9 @@ static void decisions(void)
                 CHECK_EQ((r & CP_PIN) != 0, pin);
                 CHECK_EQ((r & CP_ACK12) != 0, a12);
                 CHECK_EQ((r & CP_ACK18) != 0, a18);
-                /* one answer: the kind that answered; else the pin's */
-                CHECK_EQ(ak, one ? a12 : pin);
+                /* the pin's kind, whatever the probe found (upstream's
+                   rule, va3bpf/Open705 92e8208: the pin decides) */
+                CHECK_EQ(ak, pin);
                 /* at most one flag; none exactly when the probe agrees */
                 CHECK(flags == 0 || flags == CP_DISAGREE || flags == CP_NONE || flags == CP_BOTH);
                 CHECK_EQ(flags == 0, one && a12 == pin);
@@ -102,6 +103,9 @@ static void text(void)
                     CHECK_EQ(warn, (r & (CP_DISAGREE | CP_NONE | CP_BOTH)) != 0);
                     CHECK_EQ(has(line, "I2C probe agree)"), !warn);
                     CHECK_EQ(has(line, "disagree"), (r & CP_DISAGREE) != 0);
+                    /* the set-up's kind first, by the pin: never "by the I2C probe" */
+                    CHECK(!has(line, "by the I2C probe"));
+                    CHECK_EQ(has(line, "by the pin"), (r & (CP_DISAGREE | CP_NONE | CP_BOTH)) != 0);
                     CHECK_EQ(has(line, "no I2C answer"), (r & CP_NONE) != 0);
                     CHECK_EQ(has(line, "both 0x12 and 0x18"), (r & CP_BOTH) != 0);
                     /* the other codec's line does not read this one's

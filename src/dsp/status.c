@@ -95,9 +95,9 @@ int status_command(int w)
                      bits 9..4   the USB codec: bit 4 its pin (FLAG12)
                                  read high, 5 0x12 answered, 6 0x18
                                  answered, 7 the pin and the probe
-                                 disagree (the probe was followed), 8 no
-                                 answer at either (the pin was), 9 an
-                                 answer at both (the pin was)
+                                 disagree, 8 no answer at either, 9 an
+                                 answer at both (the pin decides always:
+                                 upstream's rule, 92e8208)
                      bits 15..10 the speaker codec (FLAG11) the same
                    0x10C37 on an AK4951 radio, 0x11044 on a 0x18 one when
                    the pins and the probe agree. The ARM asks once after
