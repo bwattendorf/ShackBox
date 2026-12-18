@@ -203,7 +203,7 @@ const char *error_name(int e)
         "no card", "time-out", "card error", "card busy", "card unusable",
         "no FAT16/32 file system", "FAT12", "no such file", "too big",
         "broken cluster chain", "empty file", "card full", "directory full",
-        "read-back differs", "done, but old space not freed",
+        "read-back differs", "done, but old space not freed", "no memory",
     };
 
     return e < 0 && -e <= (int)(sizeof names / sizeof names[0]) ? names[-e - 1] : "error";
