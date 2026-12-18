@@ -1867,6 +1867,21 @@ enum str_id {
     STR_GEN_TX_WHY_NO_SOUND,
     STR_GEN_TX_WHY_LOCKED,
     STR_GEN_TX_WHY_TX_OFF,
+    STR_APRS_TX_SENDING_AS,
+    STR_APRS_TX_SENDING,
+    STR_APRS_TX_SENT,
+    STR_APRS_TX_REFUSED,
+    STR_APRS_TX_CUT,
+    STR_APRS_TX_STOPPED,
+    STR_APRS_TX_OFF,
+    STR_APRS_TX_LOCKED,
+    STR_APRS_TX_BUSY,
+    STR_APRS_TX_NOT_READY,
+    STR_APRS_TX_NO_OPERATOR,
+    STR_APRS_TX_NO_CALL,
+    STR_APRS_TX_NO_GPS,
+    STR_APRS_TX_FM_ONLY,
+    STR_APRS_TX_WHY,
     STR_N
 };
 
@@ -3733,6 +3748,21 @@ enum str_id {
 #define STR_GEN_TX_WHY_NO_SOUND_EN "TX: no transmit audio from the ARM in this build"
 #define STR_GEN_TX_WHY_LOCKED_EN "TX: locked (bench check first)"
 #define STR_GEN_TX_WHY_TX_OFF_EN "TX: transmit is off (SET > Function > Transmit)"
+#define STR_APRS_TX_SENDING_AS_EN "APRS TX: %s, sending"
+#define STR_APRS_TX_SENDING_EN "APRS TX: sending"
+#define STR_APRS_TX_SENT_EN "APRS TX: sent"
+#define STR_APRS_TX_REFUSED_EN "APRS TX: refused (the log says why)"
+#define STR_APRS_TX_CUT_EN "APRS TX: cut (SWR, TOT or its time)"
+#define STR_APRS_TX_STOPPED_EN "APRS TX: stopped"
+#define STR_APRS_TX_OFF_EN "APRS TX: transmit is off (SET > Function)"
+#define STR_APRS_TX_LOCKED_EN "APRS TX: locked (bench check first)"
+#define STR_APRS_TX_BUSY_EN "APRS TX: not now (another transmission is on)"
+#define STR_APRS_TX_NOT_READY_EN "APRS TX: not now (the radio is not ready)"
+#define STR_APRS_TX_NO_OPERATOR_EN "APRS TX: touch the screen to transmit"
+#define STR_APRS_TX_NO_CALL_EN "APRS TX: no call (console: ft8 call)"
+#define STR_APRS_TX_NO_GPS_EN "APRS TX: no GPS position"
+#define STR_APRS_TX_FM_ONLY_EN "APRS TX: FM only"
+#define STR_APRS_TX_WHY_EN "APRS TX: %s"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -5599,6 +5629,21 @@ static const char *const lang_key_names[STR_N] = {
     "GEN_TX_WHY_NO_SOUND",
     "GEN_TX_WHY_LOCKED",
     "GEN_TX_WHY_TX_OFF",
+    "APRS_TX_SENDING_AS",
+    "APRS_TX_SENDING",
+    "APRS_TX_SENT",
+    "APRS_TX_REFUSED",
+    "APRS_TX_CUT",
+    "APRS_TX_STOPPED",
+    "APRS_TX_OFF",
+    "APRS_TX_LOCKED",
+    "APRS_TX_BUSY",
+    "APRS_TX_NOT_READY",
+    "APRS_TX_NO_OPERATOR",
+    "APRS_TX_NO_CALL",
+    "APRS_TX_NO_GPS",
+    "APRS_TX_FM_ONLY",
+    "APRS_TX_WHY",
 };
 #endif
 

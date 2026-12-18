@@ -2015,3 +2015,20 @@ GEN_TX_WHY_BUSY=送信: 他の送信が行われています
 GEN_TX_WHY_NO_SOUND=送信: このビルドではARMの送信音声がありません
 GEN_TX_WHY_LOCKED=送信: ロック中 (要ベンチ確認)
 GEN_TX_WHY_TX_OFF=送信: Transmit OFF (SET > Function > Transmit)
+
+# src/app/aprs_tx.c: the APRS page's beacon, its status line
+APRS_TX_SENDING_AS=APRS送信: %s 送信中
+APRS_TX_SENDING=APRS送信: 送信中
+APRS_TX_SENT=APRS送信: 送信完了
+APRS_TX_REFUSED=APRS送信: 拒否されました (理由はログに)
+APRS_TX_CUT=APRS送信: 中断 (SWR、TOTまたは時間制限)
+APRS_TX_STOPPED=APRS送信: 停止
+APRS_TX_OFF=APRS送信: Transmit OFF (SET > Function)
+APRS_TX_LOCKED=APRS送信: 送信ロック中 (要ベンチ確認)
+APRS_TX_BUSY=APRS送信: 今は不可 (他の送信中)
+APRS_TX_NOT_READY=APRS送信: 今は不可 (無線機の準備ができていません)
+APRS_TX_NO_OPERATOR=APRS送信: 送信するには画面に触れてください
+APRS_TX_NO_CALL=APRS送信: コールサインなし (コンソール: ft8 call)
+APRS_TX_NO_GPS=APRS送信: GPS位置なし
+APRS_TX_FM_ONLY=APRS送信: FMのみ
+APRS_TX_WHY=APRS送信: %s

@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 1861 strings, 32122 bytes (the same text kept once) */
+/* 1876 strings, 32558 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -1551,7 +1551,22 @@ const char lang_en_pool[] =
     "TX: another transmission is on" "\0"
     "TX: no transmit audio from the ARM in this build" "\0"
     "TX: locked (bench check first)" "\0"
-    "TX: transmit is off (SET > Function > Transmit)" "\0";
+    "TX: transmit is off (SET > Function > Transmit)" "\0"
+    "APRS TX: %s, sending" "\0"
+    "APRS TX: sending" "\0"
+    "APRS TX: sent" "\0"
+    "APRS TX: refused (the log says why)" "\0"
+    "APRS TX: cut (SWR, TOT or its time)" "\0"
+    "APRS TX: stopped" "\0"
+    "APRS TX: transmit is off (SET > Function)" "\0"
+    "APRS TX: locked (bench check first)" "\0"
+    "APRS TX: not now (another transmission is on)" "\0"
+    "APRS TX: not now (the radio is not ready)" "\0"
+    "APRS TX: touch the screen to transmit" "\0"
+    "APRS TX: no call (console: ft8 call)" "\0"
+    "APRS TX: no GPS position" "\0"
+    "APRS TX: FM only" "\0"
+    "APRS TX: %s" "\0";
 
 const uint16_t lang_en_at[STR_N] = {
     0, 1, 9, 14, 18, 22, 28, 37, 42, 48, 53, 59,
@@ -1709,7 +1724,8 @@ const uint16_t lang_en_at[STR_N] = {
     31008, 31024, 31074, 31109, 31143, 31143, 31149, 31189, 31194, 17354, 31200, 31207,
     31235, 31251, 31273, 31301, 31362, 31378, 31384, 31395, 31462, 31496, 31515, 31575,
     31582, 31612, 31639, 31672, 31688, 31734, 31785, 31813, 31857, 31897, 31963, 31994,
-    32043, 32074,
+    32043, 32074, 32122, 32143, 32160, 32174, 32210, 32246, 32263, 32305, 32341, 32387,
+    32429, 32467, 32504, 32529, 32546,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -1946,5 +1962,7 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0x36a0f9da, 0x70fc09c2, 0x6a06dcfd, 0xbd2d4c59, 0x6a20880b, 0x2d04bb74, 0xd53eaac2, 0x51d379c3,
     0xa938963f, 0x638ce38e, 0xbbf609fd, 0x66909597, 0x22d6da9e, 0xc15ae7b8, 0x5751b326, 0x1db27c17,
     0xa7ba5f24, 0xb090ec66, 0x135bfe4d, 0xfd7eecb5, 0xfa6a0024, 0x88175e4e, 0x35ce2698, 0x6d5c16e1,
-    0xd6935a9d, 0x37f0c681, 0x8852b7ab, 0x9297a92a, 0xfb94c9ca,
+    0xd6935a9d, 0x37f0c681, 0x8852b7ab, 0x9297a92a, 0xfb94c9ca, 0x2220bcfe, 0xa28bad89, 0xa5ae1b5f,
+    0xb5899ce3, 0x1ec49203, 0x6f89cb8e, 0xd3a8ee4a, 0xf8c533b3, 0x1b3301e0, 0xca233e3e, 0xef74563f,
+    0xcd45662f, 0x141ab581, 0xaa161293, 0x42004339,
 };

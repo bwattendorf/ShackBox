@@ -19,6 +19,7 @@
 #include "tx_guard.h"
 #include "modes.h"
 #include "shackbox_aprs.h"
+#include "lang.h"
 
 struct radio_state radio;
 struct radio_tx_state radio_tx;
@@ -371,6 +372,55 @@ static void ending(void)
     CHECK_EQ(gen_tx_armed(GEN_TX_APRS), 0);
 }
 
+/* With the Japanese translation (src/ui/lang/ja.txt, as LANG.TXT on the
+ * card) loaded, every status line the beacon gives is in Japanese: none
+ * of the English left, the call still in it */
+static void japanese(void)
+{
+    static char text[512 * 1024];
+    static uint16_t mem[LANG_MEM(LANG_ARENA) / 2];
+    struct lang_load ld;
+    FILE *f = fopen("../../ui/lang/ja.txt", "rb");
+    size_t n = f ? fread(text, 1, sizeof text, f) : 0;
+    char t[96];
+
+    if (f)
+        fclose(f);
+    CHECK(n > 1000 && n < sizeof text); /* all of it read */
+    if (n < 1000)
+        return;
+    CHECK_EQ(lang_begin(&ld, mem, sizeof mem), 0);
+    lang_feed(&ld, (const uint8_t *)text, (uint32_t)n);
+    CHECK(lang_end(&ld) > 0);
+    CHECK_EQ(ld.bad, 0);
+    CHECK(lang_active());
+    reset();
+    tx_guard_set_enabled(0);
+    CHECK_EQ(aprs_tx_beacon(), TXG_TX_OFF);
+    CHECK(aprs_tx_status(t, sizeof t) && has(t, "APRS送信") && !has(t, "transmit is off"));
+    tx_guard_set_enabled(1);
+    gen_tx_unlock(GEN_TX_APRS, 0, 1);
+    CHECK_EQ(aprs_tx_beacon(), TXG_LOCKED);
+    CHECK(aprs_tx_status(t, sizeof t) && has(t, "APRS送信") && !has(t, "locked"));
+    CHECK_EQ(gen_tx_unlock(GEN_TX_APRS, 1, 1), 0);
+    tx_guard_operator();
+    radio.mode = RADIO_USB;
+    CHECK_EQ(aprs_tx_beacon(), TXG_NO_MODE);
+    CHECK(aprs_tx_status(t, sizeof t) && has(t, "APRS送信") && !has(t, "only"));
+    radio.mode = RADIO_FM;
+    tx_guard_operator();
+    CHECK_EQ(aprs_tx_beacon(), TXG_OK);
+    CHECK(aprs_tx_status(t, sizeof t) && has(t, "APRS送信") && has(t, "K1ABC-7") && !has(t, "sending"));
+    gen_tx_stop();
+    radio_takes(0);
+    gen_tx_poll();
+    radio_takes(0);
+    gen_tx_poll();
+    aprs_tx_poll();
+    CHECK(aprs_tx_status(t, sizeof t) && has(t, "APRS送信") && !has(t, "stopped") && !has(t, "refused"));
+    lang_forget();
+}
+
 int main(void)
 {
 #ifdef APRS_FAKE_LIB
@@ -383,5 +433,6 @@ int main(void)
     rules();
     one_press();
     ending();
+    japanese();
     return check_done("test_aprs_tx");
 }

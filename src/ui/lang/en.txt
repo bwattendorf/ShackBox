@@ -2009,3 +2009,20 @@ GEN_TX_WHY_BUSY=TX: another transmission is on
 GEN_TX_WHY_NO_SOUND=TX: no transmit audio from the ARM in this build
 GEN_TX_WHY_LOCKED=TX: locked (bench check first)
 GEN_TX_WHY_TX_OFF=TX: transmit is off (SET > Function > Transmit)
+
+# src/app/aprs_tx.c: the APRS page's beacon, its status line
+APRS_TX_SENDING_AS=APRS TX: %s, sending
+APRS_TX_SENDING=APRS TX: sending
+APRS_TX_SENT=APRS TX: sent
+APRS_TX_REFUSED=APRS TX: refused (the log says why)
+APRS_TX_CUT=APRS TX: cut (SWR, TOT or its time)
+APRS_TX_STOPPED=APRS TX: stopped
+APRS_TX_OFF=APRS TX: transmit is off (SET > Function)
+APRS_TX_LOCKED=APRS TX: locked (bench check first)
+APRS_TX_BUSY=APRS TX: not now (another transmission is on)
+APRS_TX_NOT_READY=APRS TX: not now (the radio is not ready)
+APRS_TX_NO_OPERATOR=APRS TX: touch the screen to transmit
+APRS_TX_NO_CALL=APRS TX: no call (console: ft8 call)
+APRS_TX_NO_GPS=APRS TX: no GPS position
+APRS_TX_FM_ONLY=APRS TX: FM only
+APRS_TX_WHY=APRS TX: %s

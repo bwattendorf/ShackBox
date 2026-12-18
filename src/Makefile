@@ -256,7 +256,7 @@ export TEST_SRC_wspr_tx := drivers/tx_guard.c \
     $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DWSPR_FAKE_LIB)
 # test_aprs_tx: the APRS beacon on the shared path, with the library's AFSK
 # modulator and receiver when its PC build is there, else a stand-in
-export TEST_SRC_aprs_tx := drivers/tx_guard.c \
+export TEST_SRC_aprs_tx := drivers/tx_guard.c $(LANG_SRC) \
     $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DAPRS_FAKE_LIB)
 # test_hell_tx: FSK Hell on the shared path, with the library's FM Hell
 # modulator when its PC build is there, else a stand-in
