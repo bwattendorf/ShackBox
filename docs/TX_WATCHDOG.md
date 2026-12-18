@@ -173,7 +173,7 @@ console's `tx on`, unknown numbers included).
 | Feld Hell TX line | 31 s | 5 | 30 | 3 s |
 | DTMF send | 27 s | 5 | 30 | 3 s |
 | Voice memory SEND | 23 s | 5 | 60 | 3 s |
-| ARDOP frames | 9 s | 10 | 60 | 1 s |
+| ARDOP frames | 9 s | 10 | 60; **240 in the operator's ARQ session** (below) | 1 s |
 
 - **Tries**: every key-up granted counts one. `tx_guard_auto_reply(src)`
   (the far station answered: FT8's sequencer moved on, a BBS ack) or any
@@ -184,6 +184,17 @@ console's `tx on`, unknown numbers included).
   two windows.)
 - **Gap**: TXG_TOO_SOON if the last key-up of the same source was nearer.
 - Refusals are not latched and do not count as tries.
+- **The one exception to 60 an hour** (Bruce, 2026-12-18): ARDOP frames
+  may key up to 240 an hour (`TX_GUARD_ARDOP_SESSION_PER_HOUR`), each
+  still 9 s at most, **only while an ARQ session the operator started by
+  a touch is running**. `tx_guard_ardop_session(1)` is accepted only with
+  Transmit ON and the panel touched in the last 3 s (the CONNECT key);
+  the session's end, Transmit OFF, or 10 minutes with no ARDOP key-up end
+  it, and then the 60 holds again (the frames already sent in the hour
+  counted). The tries, the gap, the key-down, the operator-idle stop and
+  the band plan are unchanged. `test_tx_guard` (auto_limits,
+  ardop_session) checks that this is the only per-hour limit above 60 and
+  that no other source moves while a session runs.
 
 ### (b) Key-down per transmission, central
 

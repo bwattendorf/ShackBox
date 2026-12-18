@@ -226,6 +226,33 @@ int tx_guard_ask_max(int src);
 /* the far station answered automatic source @src (FT8's sequencer moved
  * on, a BBS's acknowledgement): its tries start again. Any task. */
 void tx_guard_auto_reply(int src);
+/* What @src's limits have used (read only, for a mode that wants to know
+ * which key-up will be its last, as ARDOP's station ID): its tries and
+ * its key-ups this hour. An unknown or the operator's own source: 0. */
+void tx_guard_auto_used(int src, int *tries, int *hour_n);
+
+/* THE ONE EXCEPTION to the automatic sources' hourly ceiling of 60 (Bruce,
+ * 2026-12-18; test_tx_guard auto_limits checks it is the only one): ARDOP
+ * frames (TXG_SRC_ARDOP) may key up to TX_GUARD_ARDOP_SESSION_PER_HOUR
+ * an hour, each still at most its rule's key_s (9 s), ONLY while an ARQ
+ * session the operator started by a touch is running; otherwise its
+ * rule's 60, as every automatic source. Every other limit (the switch,
+ * tries, gap, key-down, the operator-idle stop, the band plan) holds as
+ * before.
+ * tx_guard_ardop_session(1): the gui task, at the operator's CONNECT:
+ * TXG_OK and the session's limit on, only with Transmit ON and the panel
+ * touched in the last TX_GUARD_ARDOP_TOUCH_MS (console input is no
+ * touch); else why not, nothing changed. (0): the session over (any
+ * task), always TXG_OK. It also ends by itself: Transmit OFF, and no
+ * ARDOP key-up for TX_GUARD_ARDOP_SESSION_IDLE_MS (a session that was
+ * never ended). */
+#define TX_GUARD_ARDOP_SESSION_PER_HOUR 240
+#define TX_GUARD_ARDOP_TOUCH_MS         3000    /* as gen_tx's GEN_TX_PRESS_MS */
+#define TX_GUARD_ARDOP_SESSION_IDLE_MS  600000u /* 10 min: past ARQ's longest timeout */
+int tx_guard_ardop_session(int on);
+int tx_guard_ardop_in_session(void);
+/* the key-ups an hour @src may have now: its rule's, or the exception's */
+int tx_guard_per_hour(int src);
 /* The radio task, before it keys: TXG_OK, or why not (also made the
  * screen's note). TXG_OK also makes @src the next key-up's
  * (tx_guard_keyed), for its key-down limit. */
