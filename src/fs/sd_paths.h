@@ -65,6 +65,10 @@
 #define CALL_LOG_FILE   "CALLLOG.BIN"   /* call_log.c: the RX HISTORY */
 #define LAYOUT_FILE     "LAYOUT.JSN"    /* ui_cmd.c: the main screen's layout, read only */
 #define KEYER_FILE      "KEYER.TXT"     /* kmem_file.c: the CW keyer's memories */
+#define WINLINK_FILE    "WINLINK.TXT"   /* wl_cfg.c: Winlink settings and the operator's own API key, private, never logged */
+#define WLGW_FILE       "WLGW.BIN"      /* wlgw_run.c: the Winlink gateway list (SBXWLGW1, the library's), rewritten */
+#define WLGW_TMP        "WLGW.TMP"      /* ... its records while a new list is written */
+#define WLGW_IMPORT     "WLGW.JSN"      /* ... a list you copy here (the Winlink API's JSON), read only */
 
 /* ---- what is seen, swapped or kept: \IC-705 has them on an older card;
  * the logs' folders (DMM, POTA, FOX, TRACK) are in \SHACKBOX\LOGS */
@@ -93,6 +97,7 @@
 #define AIS_DIR         "AIS"           /* ais_rx.c: ship messages heard as NMEA (SDP_AIS) */
 #define AIS_FILE        "AIS.TXT"       /* ais_rx.c: appended; AIS1.TXT the older part */
 #define AIS_FILE_OLD    "AIS1.TXT"
+#define WL_DIR          "WINLINK"       /* wl_store.c: Winlink mail, I/O/Snnnnnnn.WLM (wl_msg.h), private (SDP_WINLINK) */
 
 /* ---- \SHACKBOX: what is seen, swapped or kept, one folder a kind
  * (sd_paths.c). The folders are made at start (sdp_start); a kind is read
@@ -123,6 +128,7 @@
 #define SDP_THEME_EXT   "THM"           /* ... their extension */
 #define SDP_THEME_TMP   "THEME.TMP"     /* ... one being saved, renamed NAME.THM once written */
 #define SDP_D_TRACK     "TRACK"         /* in LOGS: the GPS track log */
+#define SDP_D_WINLINK   "WINLINK"       /* Winlink mail: inbox, outbox, sent (docs/WINLINK.md) */
 #define SDP_MOVE_TMP    "MOVING.TMP"    /* sd_move.c: a file on its way into CONFIG */
 #define SDP_MOVED_EXT   "OLD"           /* sd_move.c: \IC-705\MEMORY.CSV, once copied, is MEMORY.OLD */
 #define SDP_PACK        "PACK.TXT"      /* a pack's manifest (pack.h) */
@@ -145,6 +151,7 @@ enum sdp_kind {                         /* each a folder in \SHACKBOX (or its LO
     SDP_FOX,                            /* \SHACKBOX\LOGS\FOX; \IC-705\FOX */
     SDP_THEMES,                         /* old place: \IC-705 itself (none before) */
     SDP_TRACK,                          /* \SHACKBOX\LOGS\TRACK; \IC-705\TRACK */
+    SDP_WINLINK,                        /* \IC-705\WINLINK (none before) */
     SDP_KINDS
 };
 
@@ -168,6 +175,8 @@ enum sdp_file {
     SDF_KEYER,                          /* KEYER.TXT, CONFIG, new (never in \\IC-705) */
     SDF_SCANLOG,                        /* SCANLOG.CSV (and SCANLOG1.CSV with it), LOGS, not moved */
     SDF_REPEATER,                       /* REPEATER.CSV, CONFIG, moved */
+    SDF_WINLINK,                        /* WINLINK.TXT, CONFIG, new */
+    SDF_WLGW,                           /* WLGW.BIN (WLGW.TMP and WLGW.JSN beside it), CONFIG, new */
     SDF_FILES
 };
 

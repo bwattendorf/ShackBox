@@ -34,6 +34,7 @@ static const struct {
     [SDP_FOX]     = { SDP_D_FOX,     FOX_DIR,    SDP_LOGS },
     [SDP_THEMES]  = { SDP_D_THEMES,  "",         TOP },
     [SDP_TRACK]   = { SDP_D_TRACK,   TRACK_DIR,  SDP_LOGS },
+    [SDP_WINLINK] = { SDP_D_WINLINK, WL_DIR,     TOP },
 };
 
 static const struct {
@@ -54,6 +55,8 @@ static const struct {
     [SDF_KEYER]   = { KEYER_FILE,    SDP_CONFIG, 0 },
     [SDF_SCANLOG] = { SCAN_LOG,      SDP_LOGS,   0 },
     [SDF_REPEATER] = { REPEATER_FILE, SDP_CONFIG, 1 },
+    [SDF_WINLINK] = { WINLINK_FILE,  SDP_CONFIG, 0 },
+    [SDF_WLGW]    = { WLGW_FILE,     SDP_CONFIG, 0 },
 };
 
 static uint32_t ready;                  /* bit k: kind k's new folder, after sdp_start */

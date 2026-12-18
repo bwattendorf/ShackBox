@@ -213,6 +213,20 @@ int main(void)
         lines_since(from, text, sizeof text);
         CHECK(has(text, "joining M... (12 characters)\n"));
     }
+    /* Winlink's API key and password (wl_cfg.c, wl_run.c): masked as the
+     * others, all five at once */
+    from = log_head();
+    log_secret(LOG_SECRET_WLKEY, "0123456789ABCDEF0123456789ABCDEF");
+    log_secret(LOG_SECRET_WLPASS, "mailPW-77");
+    LOGI("key=0123456789ABCDEF0123456789ABCDEF pass mailPW-77 wifi hunter2-wpa-key on MyHomeNet 5G");
+    lines_since(from, text, sizeof text);
+    CHECK(!has(text, "0123456789ABCDEF"));
+    CHECK(!has(text, "mailPW"));
+    CHECK(!has(text, "hunter2"));
+    CHECK(!has(text, "MyHomeNet"));
+    CHECK(has(text, "key=******************************** pass ********* wifi"));
+    log_secret(LOG_SECRET_WLKEY, 0);
+    log_secret(LOG_SECRET_WLPASS, 0);
     log_secret(0, 0);
     log_secret(1, 0);
     log_secret(LOG_SECRET_SSID, 0);
