@@ -46,3 +46,7 @@ SECTIONS {
     .lowram (NOLOAD) : { *(.lowram*) } > LOW
     /DISCARD/ : { *(.ARM.exidx*) *(.comment) }
 }
+/* the library linked with ARDOP: its session went to HIGH (its section
+ * name not changed by a new shackbox-modes), not into .bss's margin */
+ASSERT(!DEFINED(sbx_ardop_init) || __ardop_lib_end - __ardop_lib_start >= 0x4000,
+       "shackbox-modes' ARDOP session (ardop_if S) not placed in .highram: see rtos/app.ld")

@@ -47,7 +47,7 @@
 #define ARDOP_TX_FIT_MS  (ARDOP_TX_ASK_S * 1000 - ARDOP_TX_LEAD_MS - ARDOP_TX_TAIL_MS - 500)
 /* the longest ID a session takes: room left beside a ConReq or a short frame */
 #define ARDOP_ID_MAX_MS  (ARDOP_TX_FIT_MS - 1500)
-#define ARDOP_TX_RING    12288         /* samples ahead of gen_tx, about 1 s at 12 kHz */
+#define ARDOP_TX_RING    6144          /* samples ahead of gen_tx, 0.5 s at 12 kHz (ardop.c fills it every 10 ms) */
 #define ARDOP_ID_EVERY_MS (8u * 60000u) /* the ID again after 8 min (97.119: 10 at most) */
 #define ARDOP_ID_LATE_MS  (9u * 60000u + 30000u)        /* none fitted by 9.5 min: end the session */
 

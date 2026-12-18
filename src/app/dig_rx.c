@@ -24,7 +24,9 @@
 #define STACK   3072                    /* words: 12 kB; the decoders' state is static */
 #define POLL_MS 20
 
-static int16_t ring[RING_N];
+/* in .highram (rtos/app.ld), not cleared at start: the task reads only
+ * what was written since it began (r = ring_w) */
+static int16_t ring[RING_N] __attribute__((section(".highram"), aligned(4)));
 static volatile uint32_t ring_w;        /* samples written */
 static int16_t wf[WF_N];
 static volatile uint32_t wf_w;
