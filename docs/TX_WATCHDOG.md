@@ -39,6 +39,7 @@ Automatic paths (keyed with no one at the PTT):
 | Path | File:function | Trigger | Try limit (no reply) | Key-down max | Locked today | SWR / TOT / heartbeat |
 |---|---|---|---|---|---|---|
 | FT8 auto-sequence | app/ft8_tx.c `ft8_tx_poll` → gen_tx_start (app/gen_tx.c) → `radio_tx_ask(14, TXG_SRC_FT8)`; sequencer in the ft8 task | slot timer, after the operator's CQ or answer (which arms FT8 for the contact; its end disarms) | 5 sends without a reply (tx_guard), CQ 5 times (ft8_tx.c), the sequencer's own repeat limit (shackbox-modes, not re-checked here) | 14 s (ft8_tx.c, radio.c), 16 s (tx_guard) | yes: GEN_TX_BENCH_FT8 0; `ft8 unlock` (USB console, not saved) for the bench | yes / yes / yes |
+| FT4 auto-sequence (branch tx3b) | app/ft8_tx.c `ft8_tx_poll` (the contact in FT4: the FT8 page's FT4 mode) → gen_tx_start (app/gen_tx.c, FREQ) → `radio_tx_ask(7, TXG_SRC_FT4)`; FT8's sequencer in the ft8 task; the FT4 transmitter (sbx_ft4_tx_*) run by the voc task | 7.5 s cycle timer, after the operator's CQ or answer (a touch on the panel arms it); our turn every other cycle | 5 without a reply or touch, 60 an hour, 7 s apart (tx_guard) | 7 s asked, 8 s (tx_guard); the symbols end after 5.04 s | yes: GEN_TX_BENCH_FT4 0; `gen_tx unlock ft4` (USB console, not saved) for the bench | yes / yes / yes |
 | WSPR transmission | app/wspr_tx.c → gen_tx_start (app/gen_tx.c) → `radio_tx_ask(116, TXG_SRC_WSPR)`; the library transmitter run by the voc task (docs/TX_STATUS.md) | the WSPR page TX key: ONE transmission at the next even minute per press (a touch on the panel arms it) | 5 without an operator touch, 6 an hour, 230 s apart (tx_guard) | 116 s asked (radio.c lets WSPR ask up to its 120 s: tx_guard_ask_max), 120 s (tx_guard) | yes: GEN_TX_BENCH_WSPR 0; `gen_tx unlock wspr` (USB console, not saved) for the bench | yes / yes / yes |
 | APRS beacon, SmartBeaconing | not in the firmware (aprs_rx.c receives only; the library's `sbx_aprs_send_*` is never called) | — | 10 beacons without an operator touch (rule ready) | 5 s (rule ready) | no code | would go through tx_poll |
 | APRS digipeater | not in the firmware | — | per-hour budget 30 (rule ready) | 5 s (rule ready) | no code | would go through tx_poll |
@@ -169,6 +170,7 @@ console's `tx on`, unknown numbers included).
 | RTTY TX line | 31 s | 5 | 30 | 3 s |
 | PSK TX line | 31 s | 5 | 30 | 3 s |
 | FSK Hell TX line | 31 s | 5 | 30 | 3 s |
+| FT4 (branch tx3b) | 8 s | 5 | 60 | 7 s |
 
 - **Tries**: every key-up granted counts one. `tx_guard_auto_reply(src)`
   (the far station answered: FT8's sequencer moved on, a BBS ack) or any
