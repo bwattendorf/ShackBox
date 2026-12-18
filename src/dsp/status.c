@@ -52,6 +52,7 @@ static int version = -1;        /* the version word to send next, -1: none */
 #define DBG_POLLS 2000          /* polls answered with a debug number */
 static int dbg_left, dbg_word;  /* polls left answering dbg_word */
 extern volatile int backlog_max, frame_max, resyncs;    /* main.c */
+extern volatile int load_avg, load_max;                 /* main.c */
 extern volatile int play_dbg[4];                /* main.c, experiment */
 extern int play_echo, play_audio;
 extern volatile int frames;
@@ -82,6 +83,12 @@ int status_command(int w)
          DB000020  main.c's backlog_max, DB000021 its frame_max,
          DB000022  board.c's twi_err + 0x10000
          DB000024  main.c's resyncs + 0x10000
+         DB000026  main.c's load_avg + 0x46000000: the loop's busy cycles
+                   a frame, on average over the last 1600 frames (of 5120
+                   a frame at 245.76 MHz); 0x46FFFFFF at most
+         DB000027  main.c's load_max + 0x47000000: the most busy cycles
+                   one frame took since DB0001F0 (or the start); 0x47FFFFFF
+                   at most
          DB000025  board.c's codec_ak + 0x10000 (codec_pick.h): the codec
                    kinds, from the FLAG pins and the I2C probe:
                      bit 0       the USB codec (IC301) set up as an AK4951
@@ -136,7 +143,7 @@ int status_command(int w)
          DB000075  SPORT4A's DMA index (IISP4A) + 0x40000000
          DB000076  SPORT4B's (IISP4B) + 0x40000000
          DB000077  SPCTL4 (SPORT4's control) + 0x40000000, low 30 bits
-         DB0001F0  (no answer) main.c's maxima cleared
+         DB0001F0  (no answer) main.c's maxima cleared (load_max too)
          DB0001F1  (no answer) the debug answers end: the next poll gets
                    the S-meter again (drivers/radio.c, after DB000025) */
     int k = w & 0xFF;
@@ -162,6 +169,10 @@ int status_command(int w)
       dbg_word = backlog_max;
     } else if (k == 0x21) {
       dbg_word = frame_max;
+    } else if (k == 0x26) {
+      dbg_word = (load_avg > 0xFFFFFF ? 0xFFFFFF : load_avg) | 0x46000000;
+    } else if (k == 0x27) {
+      dbg_word = (load_max > 0xFFFFFF ? 0xFFFFFF : load_max) | 0x47000000;
     } else if (k == 0x24) {
       dbg_word = resyncs | 0x10000;
     } else if (k == 0x25) {
@@ -214,7 +225,7 @@ int status_command(int w)
     return 1;
   }
   if (w == (int)0xDB0001F0) {
-    backlog_max = frame_max = 0;
+    backlog_max = frame_max = load_max = 0;
     return 1;
   }
   if (w == (int)0xDB0001F1) {

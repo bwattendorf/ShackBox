@@ -73,6 +73,18 @@ int rx_ours;
 volatile int backlog_max;       /* the most input words waiting */
 volatile int frame_max;         /* the most cycles a machine took a frame */
 volatile int resyncs;           /* times the loop jumped to the newest input */
+/* How busy the loop is (status.c DB000026, DB000027): the cycles from the
+   top of an iteration that took command words or a frame to its end, the
+   rest being the wait for the next frame. A frame has 5120 cycles at
+   245.76 MHz (DSP.md, DB000067); more on average and the loop falls
+   behind. load_avg: the busy cycles a frame over the last LOAD_FRAMES
+   frames (one band scope block, 1600 frames, 33.3 ms: every window holds
+   one whole FFT); load_max: the most one frame took, its words included,
+   cleared by DB0001F0. DB000067's own measurement waits 128 frames in one
+   word: it shows up in load_max. */
+#define LOAD_FRAMES 1600
+volatile int load_avg, load_max;
+static int load_sum, load_n;
 
 static const struct rx_machine *rx = &rx_wfm;   /* the machine running */
 static struct rx_setup setup = { RX_WFM, 0.0f, 0.0f, 0.0f, 0.0f, LP_SHARP };
@@ -520,13 +532,19 @@ int main(void)
     struct rx_frame f;
     float a;
     int t;
+    int t0 = cycles(), words = 0;       /* for load_avg, load_max */
 
-    while (arm_word(frames, &w))
+    while (arm_word(frames, &w)) {
       command(w);
+      words++;
+    }
     if (setup_changed)
       pick_machine();           /* after all the words of a change */
-    if (board_rx_ready(rd) < 2)
+    if (board_rx_ready(rd) < 2) {
+      if (words)
+        load_sum += cycles() - t0;
       continue;                 /* no whole frame yet */
+    }
 
     f.i = buf_a[rd];
     f.q = buf_a[rd + 1];
@@ -608,6 +626,14 @@ int main(void)
     }
     wr = (wr + 2) & (NBUF - 1);
     frames++;
+    t = cycles() - t0;
+    load_sum += t;
+    if (t > load_max)
+      load_max = t;
+    if (++load_n == LOAD_FRAMES) {
+      load_avg = load_sum / LOAD_FRAMES;
+      load_sum = load_n = 0;
+    }
     t = board_rx_ready(rd);
     if (t > backlog_max)
       backlog_max = t;
