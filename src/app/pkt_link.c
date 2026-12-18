@@ -195,7 +195,7 @@ static void out_put(const char *s, int n)
 {
     if (n > PKT_OUT - P.out_n)
         n = PKT_OUT - P.out_n;          /* the rest dropped (the BBS's lists are shorter) */
-    memcpy(P.out + P.out_n, s, (size_t)n);
+    memcpy(P.out + P.out_n, s, (unsigned)n);
     P.out_n += n;
 }
 
@@ -391,7 +391,7 @@ void pkt_link_poll(void)
         int n = sbx_ax25_send((const uint8_t *)P.out, P.out_n);
 
         if (n > 0) {
-            memmove(P.out, P.out + n, (size_t)(P.out_n - n));
+            memmove(P.out, P.out + n, (unsigned)(P.out_n - n));
             P.out_n -= n;
         }
     }

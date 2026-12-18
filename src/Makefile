@@ -153,7 +153,7 @@ $(patsubst %,$(OUT)/obj/%.o,$(basename $(VOCODER) $(MODES)) app/voc_cmd app/refc
 SAT_FP_CFLAGS := -mfloat-abi=softfp -mfpu=vfpv3-d16 -ffp-contract=off
 $(OUT)/obj/app/sat_math.o $(OUT)/obj/app/sat_sgp4.o $(OUT)/obj/app/sat_look.o: CFLAGS += $(SAT_FP_CFLAGS)
 $(OUT)/obj/app/rtty_tx.o $(OUT)/obj/app/hell_tx.o: CFLAGS += -Imodes
-$(OUT)/obj/app/gen_tx.o: CFLAGS += -Imodes
+$(OUT)/obj/app/gen_tx.o $(OUT)/obj/app/pkt_link.o: CFLAGS += -Imodes
 $(OUT)/obj/app/dvmode_ui.o: CFLAGS += -Imodes
 $(OUT)/obj/app/pocsag_rx.o: CFLAGS += -Imodes
 $(OUT)/obj/app/ais_rx.o: CFLAGS += -Imodes

@@ -270,7 +270,7 @@ static void line_done(struct bbs_cmd *c, struct out *o)
     c->line[c->n] = 0;
     switch (c->state) {
     case BBS_CMD_SUBJECT:
-        memcpy(c->draft.subject, c->line, (size_t)(c->n < 40 ? c->n : 40));
+        memcpy(c->draft.subject, c->line, (unsigned)(c->n < 40 ? c->n : 40));
         c->draft.subject[40] = 0;
         c->state = BBS_CMD_BODY;
         out_s(o, "The text; /EX alone on a line ends it\r");
