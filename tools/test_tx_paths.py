@@ -1310,23 +1310,44 @@ def main():
     # ...) once, in ft8_tx_poll; no ask, no modulator switch of its own;
     # armed by its CQ and answer (the operator's touch) only
     f8 = strip_comments((root / "app/ft8_tx.c").read_text())
-    # (FT4 too, the page's other mode: mode_of() is &ft8_mode or &ft4_mode
-    # and nothing else, kind_of() GEN_TX_FT8 or GEN_TX_FT4)
-    ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", f8) == ["mode_of(t.ft4), radio.hz, radio.mode"]
-       and "gen_tx_start(" in body(f8, "ft8_tx_poll"), "ft8_tx.c keys only by gen_tx_start(mode_of(t.ft4), ...) in ft8_tx_poll")
-    ok(re.sub(r"\s+", " ", body(f8, "mode_of")).strip() == "{ return ft4 ? &ft4_mode : &ft8_mode; }",
-       "ft8_tx.c mode_of(): &ft4_mode or &ft8_mode, nothing else")
-    ok(re.sub(r"\s+", " ", body(f8, "kind_of")).strip() == "{ return ft4 ? GEN_TX_FT4 : GEN_TX_FT8; }",
-       "ft8_tx.c kind_of(): GEN_TX_FT4 or GEN_TX_FT8, nothing else")
+    # (FT4 and JT65 too, the page's other modes: mode_of() is &ft8_mode,
+    # &ft4_mode or &jt65_mode and nothing else, kind_of() GEN_TX_FT8,
+    # GEN_TX_FT4 or GEN_TX_JT65)
+    ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", f8) == ["mode_of(t.mode), radio.hz, radio.mode"]
+       and "gen_tx_start(" in body(f8, "ft8_tx_poll"), "ft8_tx.c keys only by gen_tx_start(mode_of(t.mode), ...) in ft8_tx_poll")
+    ok(re.sub(r"\s+", " ", body(f8, "mode_of")).strip()
+       == "{ return mode == FT8_M_FT4 ? &ft4_mode : mode == FT8_M_JT65 ? &jt65_mode : &ft8_mode; }",
+       "ft8_tx.c mode_of(): &ft4_mode, &jt65_mode or &ft8_mode, nothing else")
+    ok(re.sub(r"\s+", " ", body(f8, "kind_of")).strip()
+       == "{ return mode == FT8_M_FT4 ? GEN_TX_FT4 : mode == FT8_M_JT65 ? GEN_TX_JT65 : GEN_TX_FT8; }",
+       "ft8_tx.c kind_of(): GEN_TX_FT4, GEN_TX_JT65 or GEN_TX_FT8, nothing else")
     ok(not re.search(r"\bradio_tx_ask\(|\bradio_tx_digital\b|\bradio_want_tx\s*=", f8),
        "ft8_tx.c asks, stops and switches the modulator only through gen_tx")
-    ok(re.findall(r"\bgen_tx_arm\(([^;]*)\)\s*;", f8) == ["kind_of(ft4)"] and "gen_tx_arm(" in body(f8, "can_ask"),
-       "ft8_tx.c arms FT8 or FT4 only in can_ask() (CQ, answer: the operator's touch)")
+    ok(re.findall(r"\bgen_tx_arm\(([^;]*)\)\s*;", f8) == ["kind_of(mode)"] and "gen_tx_arm(" in body(f8, "can_ask"),
+       "ft8_tx.c arms FT8, FT4 or JT65 only in can_ask() (CQ, answer: the operator's touch)")
     ok(re.search(r"ft4_mode = \{[^}]*\.modes\s*=\s*1u << RADIO_USB,[^}]*\}", f8) is not None
        and re.search(r"ft4_mode = \{[^}]*\.src\s*=\s*TXG_SRC_FT4,[^}]*\}", f8) is not None
        and re.search(r"ft4_mode = \{[^}]*\.kind\s*=\s*GEN_TX_FT4,[^}]*\}", f8) is not None
        and re.search(r"ft4_mode = \{[^}]*\.ask_s\s*=\s*FT4_TX_MAX_S,[^}]*\}", f8) is not None,
        "ft8_tx.c: FT4 in USB only, with FT4's lock, limits and FT4_TX_MAX_S")
+    ok(re.search(r"jt65_mode = \{[^}]*\.modes\s*=\s*1u << RADIO_USB,[^}]*\}", f8) is not None
+       and re.search(r"jt65_mode = \{[^}]*\.src\s*=\s*TXG_SRC_JT65,[^}]*\}", f8) is not None
+       and re.search(r"jt65_mode = \{[^}]*\.kind\s*=\s*GEN_TX_JT65,[^}]*\}", f8) is not None
+       and re.search(r"jt65_mode = \{[^}]*\.carrier\s*=\s*GEN_TX_FREQ,[^}]*\}", f8) is not None
+       and re.search(r"jt65_mode = \{[^}]*\.ask_s\s*=\s*JT65_TX_MAX_S,[^}]*\}", f8) is not None,
+       "ft8_tx.c: JT65 in USB only, on FREQ, with JT65's lock, limits and JT65_TX_MAX_S")
+    # JT65's modulator: started in start65 (the voc task's start, VFP),
+    # run in freq65, stopped by the mode's stop; nowhere else
+    ok(re.findall(r"\bsbx_jt65_tx_start\(", body(f8, "start65")) == ["sbx_jt65_tx_start("]
+       and re.findall(r"\bsbx_jt65_tx_start\(", f8) == ["sbx_jt65_tx_start("]
+       and re.findall(r"\bsbx_jt65_tx_next\(", body(f8, "freq65")) == ["sbx_jt65_tx_next("]
+       and re.findall(r"\bsbx_jt65_tx_next\(", f8) == ["sbx_jt65_tx_next("]
+       and re.findall(r"\bsbx_jt65_tx_abort\b", f8) == ["sbx_jt65_tx_abort"]
+       and re.search(r"jt65_mode = \{[^}]*\.stop\s*=\s*sbx_jt65_tx_abort,[^}]*\}", f8) is not None,
+       "ft8_tx.c: JT65's modulator only in start65 / freq65 / the mode's stop")
+    jt_max = re.search(r"#define JT65_TX_MAX_S\s+(\d+)", f8)
+    ok(jt_max is not None and 47 < int(jt_max.group(1)) < 59,
+       "ft8_tx.c: JT65_TX_MAX_S covers 46.8 s of symbols, inside the minute")
     ok(re.search(r"\.modes\s*=\s*1u << RADIO_USB,", f8) is not None and re.search(r"\.src\s*=\s*TXG_SRC_FT8,", f8)
        is not None and re.search(r"\.ask_s\s*=\s*TX_MAX_S,", f8) is not None,
        "ft8_tx.c: FT8 in USB only, with FT8's limits and TX_MAX_S")
@@ -1334,6 +1355,8 @@ def main():
         rel = p.relative_to(root).as_posix()
         if rel not in ("app/gen_tx.c", "app/voc_cmd.c") and "sim" not in p.parts:
             ok(not re.search(r"\bgen_tx_voc_mode\(", s2), "%s runs gen_tx's transmitter" % rel)
+        if rel != "app/ft8_tx.c" and "sim" not in p.parts:
+            ok(not re.search(r"\bsbx_jt65_tx_\w+\b", s2), "%s runs JT65's modulator (ft8_tx.c only)" % rel)
         if rel not in ("app/gen_tx.c", "app/main.c") and "sim" not in p.parts:
             ok(not re.search(r"\bgen_tx_poll\(", s2), "%s polls gen_tx (main.c's radio loop only)" % rel)
 

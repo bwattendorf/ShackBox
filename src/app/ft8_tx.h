@@ -33,7 +33,7 @@
 #define FT8_TX_HZ_DEF 1500              /* the TX offset: the lowest tone's audio Hz */
 
 /* the gui task */
-int ft8_tx_cq(void);                    /* the page's mode (ft8_rx_ft4): 0; -1 locked or no call set (a note says) */
+int ft8_tx_cq(void);                    /* the page's mode (ft8_rx_mode): 0; -1 locked or no call set (a note says) */
 int ft8_tx_answer(const struct ft8_line *l);    /* in its mode, which must be the page's */
 void ft8_tx_stop(void);                 /* the contact dropped, the transmitter off */
 void ft8_tx_poll(void);                 /* often: keys and lets go the transmitter */
@@ -53,6 +53,12 @@ int ft8_tx_ours(uint32_t slot_s);       /* the slot is one we send in: no decode
 /* the decodes of slot @slot_s (not ours), each in turn, then done */
 void ft8_tx_heard(const char *text, int snr_db);
 void ft8_tx_heard_done(uint32_t slot_s);
+
+/* @in, the sequencer's FT8 text, as JT65 sends it, into @out (@size
+ * bytes): a report (+NN, -NN, R+NN, R-NN) clamped to -01..-30, the only
+ * ones JT65 has; RR73 as RRR; the rest as it is. 0, or -1: it does not
+ * fit. sbx_jt65_check then says whether JT65 can carry it. */
+int ft8_tx_jt65_text(const char *in, char *out, int size);
 
 /* the console: "ft8 [call CALL|grid GRID|unlock|lock|offset HZ]" */
 int ft8_cmd(int argc, char **argv);
