@@ -1,4 +1,4 @@
-/* The repeater list of MENU > DV MEMORY (rpt.c): \IC-705\RPT.CSV on the
+/* The repeater list of MENU > DV MEMORY (rpt.c): \SHACKBOX\CONFIG\RPT.CSV on the
  * card, a text file the user writes on a computer. Nothing in Open705
  * writes it, and none comes with it: without the file the page says "No
  * RPT.CSV on the card".

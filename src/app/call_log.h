@@ -2,7 +2,7 @@
  *
  * Every call that ends (drivers/call_rx.c) is kept here, whether the call
  * display is on or not: the newest CALL_LOG_N, newest first, in RAM and
- * in \IC-705\CALLLOG.BIN on the card. The GUI task adds and reads; the
+ * in \SHACKBOX\CONFIG\CALLLOG.BIN on the card. The GUI task adds and reads; the
  * remote task, the card's owner, loads the file at start-up and writes it
  * a while after a change.
  *

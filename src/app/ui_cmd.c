@@ -6,7 +6,7 @@
  *   ui default              the built-in layout (src/ui/layout/main.jsonc)
  *   ui warn                 the PA protection's bubble, 5 s, made-up figures
  *
- * At start-up \IC-705\LAYOUT.JSN, if the card has one, replaces the
+ * At start-up \SHACKBOX\CONFIG\LAYOUT.JSN, if the card has one, replaces the
  * built-in layout; a file with mistakes leaves it, and says why on the
  * screen and in "log". */
 #define LOG_TAG "ui"

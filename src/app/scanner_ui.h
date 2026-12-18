@@ -10,7 +10,7 @@
  *   Heard: 14:46:55 155.475 FIRE County Fire Disp 12 s
  *   [STOP] [HOLD] [SKIP] [LOCKOUT] [UNLOCK 2]                  [return]
  *
- * Opening the page reads \IC-705\SCANNER.CSV (or, with none, takes the
+ * Opening the page reads \SHACKBOX\CONFIG\SCANNER.CSV (or, with none, takes the
  * memory channels in FM, AM and the digital modes) and starts the scan.
  * Leaving the page leaves it running: a chip in the status bar shows it
  * ("SCANNER", or the channel's name on a signal); a touch on it, or any

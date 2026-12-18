@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > HOME's codes (home_cfg.c): \IC-705\HOME.CSV, read by
+/* MENU > DIGITAL > HOME's codes (home_cfg.c): \SHACKBOX\CONFIG\HOME.CSV, read by
  * the card's owner (home.c), parsed here. Pure C. The file:
  *
  *   # HOME.CSV: DTMF codes for home automation (docs/HOME_AUTOMATION.md)

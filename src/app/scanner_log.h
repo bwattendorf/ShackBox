@@ -1,5 +1,5 @@
 /* The scanner's heard log on the card (scanner_log.c): the lines of
- * scanner.h's scanner_log_line appended to \IC-705\SCANLOG.CSV (its header
+ * scanner.h's scanner_log_line appended to \SHACKBOX\LOGS\SCANLOG.CSV (its header
  * first in a new file). Bounded: a file past @max bytes becomes
  * SCANLOG1.CSV (an older one there deleted) and a new SCANLOG.CSV is
  * begun, so the log never takes more than about twice @max.
