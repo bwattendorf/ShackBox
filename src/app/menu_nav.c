@@ -34,6 +34,7 @@ const struct menu_digi menu_digi_modes[MENU_DIGI_N] = {
     { STR_NAV_DIGI_SCOUT, STR_NAV_DIGI_SCOUT_FT8_BAND_WATCH, P_SCOUT },
     { STR_NAV_DIGI_FOX, STR_NAV_DIGI_FOX_FOX_HUNT_STRENGTH_MAP, P_FOX },
     { STR_NAV_DIGI_ACARS, STR_NAV_DIGI_ACARS_AIRBAND_MESSAGES, P_ACARS },
+    { STR_NAV_DIGI_FIELD_DAY, STR_NAV_DIGI_FIELD_DAY_SHARED_LOG, P_FD },
 };
 
 /* SET's groups and what each opens */
@@ -141,7 +142,7 @@ const char *menu_nav_name(enum page p)
         [P_PIC] = "PICTURE", [P_HOTSPOT] = "HOTSPOT", [P_BBS] = "BBS", [P_HELL] = "HELL",
         [P_SSTV] = "SSTV", [P_HOME] = "HOME", [P_WSPR] = "WSPR", [P_MYST] = "DV MY STATION",
         [P_WORLD] = "CLOCK", [P_DMM] = "DMM", [P_PSK] = "PSK", [P_NAVTEX] = "NAVTEX", [P_SAT] = "SAT", [P_POTA] = "POTA", [P_SCOUT] = "SCOUT",
-        [P_FOX] = "FOX", [P_ACARS] = "ACARS",
+        [P_FOX] = "FOX", [P_ACARS] = "ACARS", [P_FD] = "FIELD DAY",
     };
 
     return (unsigned)p < P_N && names[p] ? names[p] : "?";

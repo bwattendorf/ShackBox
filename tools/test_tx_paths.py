@@ -26,6 +26,9 @@ the code that keys asks it, and that nothing else keys:
   - the receive-only ACARS page (app/acars_*: the airband, where nothing
     may transmit) names no transmit entry point, and tunes by
     radio_request() only;
+  - MENU > DIGITAL > FIELD DAY (app/fd_net.*, app/fd_ui.*) and its UDP
+    broadcasts (wifi/udp_bcast.*) name no transmit entry point and never
+    tune: they read the radio's frequency and mode to log them;
   - MENU > MEMORY's CHIRP.CSV import and export (app/chirp_csv.c,
     app/chirp_file.c, the page's CHIRP panel) never key, tune, or touch
     the transmit switch, the power cap, the band limits or the settings:
@@ -273,7 +276,8 @@ def main():
     # the PTT), and no T/R line or RF DAC
     for name in ("app/fox_log.c", "app/fox_card.c", "app/fox_ui.c", "app/fox_log.h", "app/fox_card.h",
                  "app/fox_ui.h", "app/acars_msg.c", "app/acars_rx.c", "app/acars_ui.c", "app/acars_msg.h",
-                 "app/acars_rx.h", "app/acars_ui.h"):
+                 "app/acars_rx.h", "app/acars_ui.h", "app/fd_net.c", "app/fd_net.h", "app/fd_ui.c",
+                 "app/fd_ui.h", "wifi/udp_bcast.c", "wifi/udp_bcast.h"):
         p = root / name
         ok(p.exists(), "%s is there" % name)
         if not p.exists():
@@ -283,6 +287,14 @@ def main():
         bad = sorted({n for n in re.findall(r"\b[A-Za-z_]\w*\b", s) if re.search(r"tx|ptt", n, flags=re.I)})
         ok(not bad, "%s (receive only) names transmit: %s" % (name, ", ".join(bad)))
         ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on)\s*\(", s), "%s keys or drives the transmitter" % name)
+
+    # -- MENU > DIGITAL > FIELD DAY logs, never tunes: no radio_request,
+    # radio_set, radio_tune or a write to radio_want_* in its files
+    for name in ("app/fd_net.c", "app/fd_ui.c", "wifi/udp_bcast.c"):
+        p = root / name
+        s = strip_comments(p.read_text(errors="replace")) if p.exists() else ""
+        ok(p.exists() and not re.search(r"\bradio_(request|set|tune|restart)\w*\s*\(|\bradio_want_\w+\s*=[^=]", s),
+           "%s tunes nothing (logging only)" % name)
 
     # -- SCAN > SCANNER (public safety listening) is receive only: like FOX,
     # its sources name no identifier with "tx" or "ptt" in it, no T/R line

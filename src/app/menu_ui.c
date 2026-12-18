@@ -59,6 +59,7 @@
 #include "scout_ui.h"
 #include "fox_ui.h"
 #include "acars_ui.h"
+#include "fd_ui.h"
 #include "keys.h"
 #include "menu_nav.h"
 #include "menu_ui.h"
@@ -658,6 +659,13 @@ static void build_fox(void)
 {
     pg.root = frame(0, tr(STR_MENU_FOX));
     fox_ui_build(pg.root, BAR_H, go_back);    /* back to the DIGITAL list */
+}
+
+/* MENU > DIGITAL > FIELD DAY: the log shared over Wi-Fi (never keys or tunes) */
+static void build_fd(void)
+{
+    pg.root = frame(0, tr(STR_MENU_FIELD_DAY));
+    fd_ui_build(pg.root, BAR_H, go_back);     /* back to the DIGITAL list */
 }
 
 /* MENU > DIGITAL > ACARS: aircraft messages on the airband (receive only) */
@@ -1887,6 +1895,8 @@ void menu_ui_update(int dv)
             fox_ui_closed();
         if (pg.at == P_ACARS)
             acars_ui_closed();          /* the decoder stopped, the radio back */
+        if (pg.at == P_FD)
+            fd_ui_closed();             /* the network closed, the log kept */
         pg.root = 0;
         pg.at = P_NONE;
         pg.edit = 0;
@@ -1988,6 +1998,8 @@ void menu_ui_update(int dv)
                 build_fox();
             else if (pg.at == P_ACARS)
                 build_acars();
+            else if (pg.at == P_FD)
+                build_fd();
             else
                 build_list(pg.at);
         }
@@ -2088,5 +2100,7 @@ void menu_ui_update(int dv)
         fox_ui_update();
     if (pg.at == P_ACARS)
         acars_ui_update();
+    if (pg.at == P_FD)
+        fd_ui_update();
     dmm_ui_tick();                      /* the DMM alarm's bubble, the page open or not */
 }
