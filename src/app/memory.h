@@ -1,6 +1,7 @@
 /* MEMORY channels (memory.c): MEM_N of them, each a frequency, a mode and
- * a name, kept in \IC-705\MEMORY.CSV on the card. A text file, one channel
- * a line, so it can be written on a computer too:
+ * a name, kept in \SHACKBOX\CONFIG\MEMORY.CSV on the card (moved there
+ * once from \IC-705 at start; sd_paths.h SDF_MEMORY). A text file, one
+ * channel a line, so it can be written on a computer too:
  *
  *   # comments, and the header line, are skipped
  *   CH,FREQUENCY,MODE,NAME
