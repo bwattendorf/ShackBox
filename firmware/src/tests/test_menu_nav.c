@@ -110,6 +110,10 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back_row(P_FUNC), SET_FUNC);
     CHECK_EQ(menu_nav_back_row(P_MYST), SET_MYST);
     CHECK_EQ(menu_nav_back_row(P_DVM), SET_DVM);
+    CHECK_EQ(menu_nav_set_page(SET_VOICE), P_VOICE);   /* SET > Voice Modes, the last group */
+    CHECK_EQ(SET_VOICE, MENU_SET_N - 1);
+    CHECK_EQ(menu_nav_back(P_VOICE), P_SET);
+    CHECK_EQ(menu_nav_back_row(P_VOICE), SET_VOICE);
     CHECK_EQ(menu_nav_back_row(P_DMM), 11);         /* DIGITAL's DMM row */
     CHECK_EQ(menu_nav_back_row(P_PSK), 3);          /* .. PSK's, after RTTY */
     CHECK_EQ(menu_nav_back_row(P_NAVTEX), 12);      /* ... NAVTEX's */
@@ -159,6 +163,8 @@ static void names(void)
     }
     CHECK_STR(tr_id(menu_set_groups[SET_BT]), "Bluetooth Set");
     CHECK_STR(tr_id(menu_set_groups[SET_MYST]), "DV My Station");
+    CHECK_STR(tr_id(menu_set_groups[SET_VOICE]), "Voice Modes");
+    CHECK_STR(menu_nav_name(P_VOICE), "VOICE MODES");
     CHECK_STR(tr_id(menu_digi_modes[3].name), "PSK");
     CHECK_STR(tr_id(menu_digi_modes[10].name), "CLOCK");
     CHECK_STR(tr_id(menu_digi_modes[11].name), "DMM");

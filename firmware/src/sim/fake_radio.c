@@ -20,6 +20,7 @@
 #include "radio_ui.h"
 #include "scope_rx.h"
 #include "settings.h"
+#include "voice_radio.h"
 #include "sim.h"
 
 struct radio_state radio = { .band = -1, .mode = RADIO_WFM, .smeter = -1 };
@@ -158,6 +159,18 @@ static int filter_of(int mode)
     if (!mode_filter[mode] || !radio_filter_ok(mode, f))
         f = mode == RADIO_FM ? 0 : n - 2;
     return f;
+}
+
+/* as radio.c's: kept for the next time the radio goes to @mode */
+void radio_mode_keep(int mode, int filter, int agc)
+{
+    if (mode < 0 || mode >= RADIO_MODES)
+        return;
+    if (filter >= 0 && radio_filter_ok(mode, filter))
+        mode_filter[mode] = (uint8_t)(filter + 1);
+    if (agc >= RADIO_AGC_FAST && agc <= RADIO_AGC_SLOW && mode != RADIO_FM && mode != RADIO_WFM &&
+        !RADIO_MODE_DV(mode))
+        mode_agc[mode] = (uint8_t)(agc + 1);
 }
 
 int radio_mode_filter(int mode)
@@ -750,7 +763,9 @@ void sim_radio_start(void)
         radio.rf_gain = s.rf;
         radio_sql(s.sql);
     }
+    voice_radio_keep(&s);
     radio_set(radio_ui_start_hz(), radio_ui_start_mode());
+    voice_radio_funcs(&s);
     radio_scope_span(s.scope_khz ? s.scope_khz : 50);
     radio_scope_fix(s.scope_fix);
     radio.smeter = 0;
@@ -766,6 +781,7 @@ void sim_radio_poll(void)
     requests();
     if (!radio.rx)
         return;
+    voice_radio_poll();                 /* as main.c's, after radio_poll */
     if (sim_ms % 50 < 10)
         sweep();
     sig = level_at(radio_rx_hz(radio.hz), 500);

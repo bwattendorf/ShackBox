@@ -1,0 +1,75 @@
+/* SET > Voice Modes: the receive settings of the voice modes kept in the
+ * settings file (rtos/settings.h bytes 450..465, docs/SETTINGS_VOICE.md).
+ *
+ * Each mode's AGC and filter, and NB / NR / auto notch, were kept only
+ * while the radio was on (drivers/radio.c's tables): after a restart each
+ * mode came back on its default. Here they are saved as they are left
+ * (from the main screen, the FILTER popup, CI-V, or SET > Voice Modes)
+ * and put back at the next start.
+ *
+ * The logic here has no LVGL and no radio in it (host test
+ * tests/test_voice_set.c); main.c's radio task does the radio's side
+ * (voice_set_track, voice_set_take, the start), voice_ui.c the page.
+ * Nothing here touches transmit: no setting of this file is read by
+ * tx_guard or the transmit path. */
+#ifndef VOICE_SET_H
+#define VOICE_SET_H
+
+#include "settings.h"
+
+#define VOICE_AGC_MODES    6            /* RADIO_LSB .. RADIO_AM: vs_agc[] */
+#define VOICE_FILTER_MODES 8            /* RADIO_LSB .. RADIO_WFM: vs_filter[] */
+#define VOICE_FILTERS_MAX  8            /* an index kept must be below this */
+
+enum { VOICE_FUNC_NB = 1, VOICE_FUNC_NR = 2, VOICE_FUNC_NOTCH = 4, VOICE_FUNC_ALL = 7 };
+#define VOICE_START_OFF 1               /* vs_funcs_start: OFF at every start */
+
+/* the radio's state the radio task hands voice_set_track */
+struct voice_now {
+    int mode;                           /* RADIO_* */
+    int filter;                         /* its filter, -1 none (WFM) */
+    int agc;                            /* RADIO_AGC_*, used only if agc_ok */
+    int agc_ok;                         /* the mode has an AGC to choose (radio_func_ok) */
+    int nb, nr, notch;                  /* 0 off, else on */
+};
+
+/* @mode's filter kept: its index, -1 none kept (or out of range) */
+int voice_set_filter(const struct settings *s, int mode);
+/* @mode's AGC kept: RADIO_AGC_*, -1 none kept (or out of range) */
+int voice_set_agc(const struct settings *s, int mode);
+/* NB / NR / notch to switch on at start: VOICE_FUNC_* bits; 0 when SET >
+ * Voice Modes says OFF at start */
+int voice_set_start_funcs(const struct settings *s);
+
+/* the radio's state @n into @s's voice bytes; 1 if any changed (then
+ * settings_set). The radio task, each turn, when no filter or AGC change
+ * is waiting (radio_want_filter, radio_want_agc). */
+int voice_set_track(struct settings *s, const struct voice_now *n);
+
+/* What the page asks of the radio task, one at a time: the page writes
+ * voice_set_req (VOICE_REQ(kind, mode, value)), the radio task takes it
+ * (voice_set_take: into the settings) and sets the radio to it. -1 none.
+ * The page never writes these settings itself, so the radio task's
+ * tracking cannot put an older value over a change. */
+enum { VOICE_REQ_AGC = 1, VOICE_REQ_FILTER, VOICE_REQ_START };
+#define VOICE_REQ(kind, mode, value) ((kind) << 16 | ((mode) & 0xFF) << 8 | ((value) & 0xFF))
+extern volatile int voice_set_req;
+/* @req into @s; 1 if it was a request this file knows (then settings_set
+ * and the radio set as voice_set_filter / _agc say), 0 not (nothing
+ * changed). *@mode: the mode it was for (-1 none). */
+int voice_set_take(struct settings *s, int req, int *mode);
+
+/* the page's steps: the next AGC after @a (FAST -> MID -> SLOW -> FAST);
+ * the next filter after @f of @count, skipping those @ok says no to
+ * (ok(mode, f) == 0), -1 if none can be chosen */
+int voice_set_next_agc(int a);
+int voice_set_next_filter(int mode, int f, int count, int (*ok)(int mode, int f));
+
+/* SET > DV Modes > dPMR (dpmr_ui.c): its channel kept, 1..VOICE_DPMR_CHANS
+ * (dpmr_rx.h DPMR446_CHANS), 0 none; and the page's voice, polarity and
+ * channel (0, the frequency found, is not kept) into @s */
+#define VOICE_DPMR_CHANS 16
+int voice_set_dpmr_chan(const struct settings *s);
+void voice_set_dpmr(struct settings *s, int voice_on, int invert, int chan);
+
+#endif

@@ -107,6 +107,7 @@
 #include "menu_ui.h"
 #include "tx_guard.h"
 #include "tx_enable.h"
+#include "voice_radio.h"
 #include "fpga_choice.h"
 #include "../modes/rds.h"     /* (no -Imodes here: not the VFP's) */
 #include "sd_paths.h"
@@ -556,7 +557,9 @@ static void dsp_task(void *arg)
             radio.rf_gain = s.rf;       /* goes out with radio_set() */
             radio_sql(s.sql);
         }
+        voice_radio_keep(&s);           /* each mode's AGC and filter as saved (SET > Voice Modes) */
         radio_set(radio_ui_start_hz(), radio_ui_start_mode());
+        voice_radio_funcs(&s);          /* NB, NR, notch as left */
         scope_start();
         /* the span left, else stock's in WFM: +-25 kHz */
         radio_scope_span(s.scope_khz ? s.scope_khz : 50);
@@ -565,6 +568,7 @@ static void dsp_task(void *arg)
         for (;;) {
             vTaskDelay(pdMS_TO_TICKS(10));
             radio_poll();
+            voice_radio_poll();         /* SET > Voice Modes: its requests, the AGC / filters / NB kept */
             scope_poll();
             play_poll();                /* experiment: DCR_PLAY (play_tx.c) */
             call_rx_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);

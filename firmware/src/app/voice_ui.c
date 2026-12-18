@@ -1,0 +1,202 @@
+/* The VOICE MODES page: see voice_ui.h */
+#include <stdint.h>
+#include "lang.h"
+#include "lib.h"
+#include "menu_ui.h"
+#include "popup.h"
+#include "radio.h"
+#include "settings.h"
+#include "theme.h"
+#include "voice_set.h"
+#include "voice_ui.h"
+
+#define LBL_X   14
+#define AGC_X   80
+#define FIL_X   190
+#define NOW_X   290
+#define GREY_X  140
+#define KEY_W   96
+#define ROW_H   26
+#define KEY_H   24
+#define GREY_H  16
+#define ROWS    4
+
+static const int row_mode[ROWS] = { RADIO_LSB, RADIO_USB, RADIO_AM, RADIO_FM };
+static const char *const row_name[ROWS] = { "LSB", "USB", "AM", "FM" };
+
+/* the receive-side settings that are not here yet, and why */
+static const uint16_t not_yet[][2] = {
+    { STR_VOICE_MONITOR, STR_VOICE_NOT_YET_MONITOR },
+    { STR_VOICE_TONES, STR_VOICE_NOT_YET_TONES },
+    { STR_VOICE_VOX_EQ, STR_VOICE_NOT_YET_TX },
+    { STR_VOICE_DV, STR_VOICE_DV_WHERE },
+};
+
+static struct {
+    lv_obj_t *root;
+    lv_obj_t *agc[ROWS], *fil[ROWS], *now[ROWS], *start;
+    void (*exit)(void);
+    int agc_shown[ROWS], fil_shown[ROWS], now_shown[ROWS], start_shown;
+} v;
+
+static void on_return(lv_event_t *e)
+{
+    (void)e;
+    if (v.exit)
+        v.exit();
+}
+
+/* the AGC row @r shows: the kept one, else the default (MID) */
+static int agc_of_row(const struct settings *s, int r)
+{
+    int a = voice_set_agc(s, row_mode[r]);
+
+    return a >= 0 ? a : RADIO_AGC_MID;
+}
+
+static void on_agc(lv_event_t *e)
+{
+    int r = (int)(intptr_t)lv_event_get_user_data(e);
+    struct settings s;
+
+    if (r < 0 || r >= ROWS || !radio_func_ok(RADIO_FUNC_AGC, row_mode[r]))
+        return;
+    settings_get(&s);
+    voice_set_req = VOICE_REQ(VOICE_REQ_AGC, row_mode[r], voice_set_next_agc(agc_of_row(&s, r)));
+}
+
+static void on_fil(lv_event_t *e)
+{
+    int r = (int)(intptr_t)lv_event_get_user_data(e), m, f;
+
+    if (r < 0 || r >= ROWS)
+        return;
+    m = row_mode[r];
+    f = voice_set_next_filter(m, radio_mode_filter(m), radio_filter_count(m), radio_filter_ok);
+    if (f < 0 || f == radio_mode_filter(m)) {
+        menu_ui_note(tr(STR_VOICE_NO_FILTER));
+        return;
+    }
+    voice_set_req = VOICE_REQ(VOICE_REQ_FILTER, m, f);
+}
+
+static void on_start(lv_event_t *e)
+{
+    struct settings s;
+
+    (void)e;
+    settings_get(&s);
+    voice_set_req = VOICE_REQ(VOICE_REQ_START, 0, s.vs_funcs_start == VOICE_START_OFF ? 0 : VOICE_START_OFF);
+}
+
+static lv_obj_t *key(int x, int y, int w, int h, lv_event_cb_t cb, intptr_t id, lv_obj_t **val)
+{
+    lv_obj_t *k = ui_box(v.root, x, y, w, h);
+
+    ui_tile_style(k, UI_TILE_NORMAL);
+    lv_obj_set_style_bg_color(k, ui_c(UI_PRESSED), LV_STATE_PRESSED);
+    lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(k, cb, LV_EVENT_CLICKED, (void *)id);
+    if (val) {
+        *val = ui_text(k, &ui_font_semi_14, UI_FG, "");
+        lv_obj_center(*val);
+    }
+    return k;
+}
+
+static lv_obj_t *text(int x, int y, const char *s, uint32_t colour)
+{
+    lv_obj_t *l = ui_text(v.root, &ui_font_semi_14, colour, s);
+
+    lv_obj_set_pos(l, x, y);
+    return l;
+}
+
+static void small(int x, int y, const char *s, uint32_t colour)
+{
+    lv_obj_set_pos(ui_text(v.root, &ui_font_semi_12, colour, s), x, y);
+}
+
+void voice_ui_build(lv_obj_t *root, int top, void (*exit)(void))
+{
+    int y = top + 4;
+
+    v.root = root;
+    v.exit = exit;
+    v.start_shown = -1;
+    text(LBL_X, y, tr(STR_VOICE_MODE), UI_DIM);
+    text(AGC_X, y, tr(STR_VOICE_AGC), UI_DIM);
+    text(FIL_X, y, tr(STR_VOICE_FILTER), UI_DIM);
+    y += 18;
+    for (int r = 0; r < ROWS; r++, y += ROW_H) {
+        v.agc_shown[r] = v.fil_shown[r] = v.now_shown[r] = -2;
+        text(LBL_X, y + 3, row_name[r], UI_FG);
+        if (radio_func_ok(RADIO_FUNC_AGC, row_mode[r])) {
+            key(AGC_X, y, KEY_W, KEY_H, on_agc, r, &v.agc[r]);
+        } else {
+            v.agc[r] = 0;
+            text(AGC_X, y + 3, tr(STR_VOICE_FIXED), UI_FAINT);
+        }
+        key(FIL_X, y, KEY_W, KEY_H, on_fil, r, &v.fil[r]);
+        v.now[r] = text(NOW_X, y + 3, "", UI_CYAN);
+    }
+    text(LBL_X, y + 3, tr(STR_VOICE_FUNCS_AT_START), UI_DIM);
+    key(FIL_X, y, KEY_W, KEY_H, on_start, 0, &v.start);
+    y += ROW_H;
+    y += 4;
+    for (unsigned i = 0; i < sizeof not_yet / sizeof not_yet[0]; i++, y += GREY_H) {
+        small(LBL_X, y, tr_id(not_yet[i][0]), UI_FAINT);
+        small(GREY_X, y, tr_id(not_yet[i][1]), UI_FAINT);
+    }
+    ui_return_icon(key(LV_HOR_RES - 10 - UI_POPUP_RETURN_W, LV_VER_RES - 23 - UI_POPUP_RETURN_H - 6,
+                       UI_POPUP_RETURN_W, UI_POPUP_RETURN_H, on_return, 0, 0));
+    voice_ui_update();
+}
+
+static const char *agc_name(int a)
+{
+    return a == RADIO_AGC_FAST ? tr(STR_RADIO_FAST) : a == RADIO_AGC_SLOW ? tr(STR_RADIO_SLOW) : tr(STR_RADIO_MID);
+}
+
+void voice_ui_update(void)
+{
+    struct settings s;
+    char t[16];
+
+    if (!v.root)
+        return;
+    settings_get(&s);
+    for (int r = 0; r < ROWS; r++) {
+        int m = row_mode[r], a = agc_of_row(&s, r), f = radio_mode_filter(m), now = radio.rx && radio.mode == m;
+
+        if (v.agc[r] && a != v.agc_shown[r]) {
+            v.agc_shown[r] = a;
+            lv_label_set_text(v.agc[r], agc_name(a));
+        }
+        if (f != v.fil_shown[r]) {
+            v.fil_shown[r] = f;
+            if (f >= 0)
+                format(t, sizeof t, tr(STR_RADIO_FIL), f + 1);
+            else
+                format(t, sizeof t, "%s", tr(STR_VOICE_NO_CHOICE));
+            lv_label_set_text(v.fil[r], t);
+        }
+        if (now != v.now_shown[r]) {
+            v.now_shown[r] = now;
+            lv_label_set_text(v.now[r], now ? tr(STR_VOICE_NOW) : "");
+        }
+    }
+    {
+        int off = s.vs_funcs_start == VOICE_START_OFF;
+
+        if (off != v.start_shown) {
+            v.start_shown = off;
+            lv_label_set_text(v.start, off ? tr(STR_VOICE_START_OFF) : tr(STR_VOICE_AS_LEFT));
+        }
+    }
+}
+
+void voice_ui_closed(void)
+{
+    v.root = 0;
+}

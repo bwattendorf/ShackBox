@@ -391,7 +391,17 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, track_iv), 397);
     CHECK_EQ((int)offsetof(struct settings, track_fmt), 398);
     CHECK_EQ((int)offsetof(struct settings, web_ptt), 399);
-    CHECK_EQ((int)sizeof(struct settings), 400);
+    CHECK_EQ((int)offsetof(struct settings, pad400), 400);
+    CHECK_EQ((int)offsetof(struct settings, vs_agc), 450);
+    CHECK_EQ((int)offsetof(struct settings, vs_filter), 456);
+    CHECK_EQ((int)offsetof(struct settings, vs_funcs), 464);
+    CHECK_EQ((int)offsetof(struct settings, vs_funcs_start), 465);
+    CHECK_EQ((int)offsetof(struct settings, dpmr_voice_off), 466);
+    CHECK_EQ((int)offsetof(struct settings, dpmr_invert), 467);
+    CHECK_EQ((int)offsetof(struct settings, dpmr_chan), 468);
+    CHECK_EQ((int)offsetof(struct settings, pad469), 469);
+    CHECK_EQ((int)sizeof(struct settings), 472);
+    CHECK(HEADER + sizeof(struct settings) <= sizeof buf);     /* a file still fits settings.c's buffer */
     {
         uint8_t old[280];
         struct settings s;
@@ -1287,6 +1297,63 @@ static void test_web_ptt(void)
     CHECK_EQ(s.usb_audio | s.civ_usb | s.tx_enable | s.tx_max_pct, 0);
 }
 
+/* SET > Voice Modes (bytes 450..468, app/voice_set.h): every older file
+ * reads them 0, each mode's default, and Transmit stays OFF; values saved
+ * are read back */
+static void test_voice_fields(void)
+{
+    static const int sizes[] = { 0, 116, 344, 400, 450 };
+    struct settings s;
+    uint8_t old[450];
+
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        memset(old, 0xFF, sizeof old);
+        if (sizes[i] >= 400)
+            old[399] = 0;               /* web_ptt OFF as such a file holds it */
+        put_file("SETTINGS.BIN", 1200 + i, old, sizes[i], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        for (int m = 0; m < 6; m++)
+            CHECK_EQ(s.vs_agc[m], 0);
+        for (int m = 0; m < 8; m++)
+            CHECK_EQ(s.vs_filter[m], 0);
+        CHECK_EQ(s.vs_funcs | s.vs_funcs_start, 0);
+        CHECK_EQ(s.dpmr_voice_off | s.dpmr_invert | s.dpmr_chan, 0);
+        CHECK_EQ(s.pad469[0] | s.pad469[1] | s.pad469[2], 0);
+        CHECK(s.tx_enable != 1);        /* 0 (no byte) or the file's 0xFF: OFF either way */
+        if (sizes[i] == 0)
+            CHECK_EQ(s.tx_enable | s.tx_max_pct, 0);
+        if (sizes[i] == 450)
+            CHECK_EQ(s.pad400[49], 0xFF);   /* the file's own, read */
+    }
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    s.vs_agc[1] = 3;                    /* USB SLOW */
+    s.vs_filter[5] = 2;                 /* AM: its second */
+    s.vs_funcs = 5;                     /* NB and notch */
+    s.vs_funcs_start = 1;
+    s.dpmr_voice_off = 1;
+    s.dpmr_invert = 1;
+    s.dpmr_chan = 7;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.vs_agc[1], 3);
+    CHECK_EQ(s.vs_filter[5], 2);
+    CHECK_EQ(s.vs_funcs, 5);
+    CHECK_EQ(s.vs_funcs_start, 1);
+    CHECK_EQ(s.dpmr_voice_off, 1);
+    CHECK_EQ(s.dpmr_invert, 1);
+    CHECK_EQ(s.dpmr_chan, 7);
+    CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);   /* none of it turned transmit on */
+}
+
 int main(void)
 {
     make_card();
@@ -1320,5 +1387,7 @@ int main(void)
     test_track();
     make_card();
     test_web_ptt();
+    make_card();
+    test_voice_fields();
     return check_done("test_settings");
 }

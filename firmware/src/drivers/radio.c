@@ -864,6 +864,17 @@ static int filter_of(int mode)
     return f;
 }
 
+void radio_mode_keep(int mode, int filter, int agc)
+{
+    if (mode < 0 || mode >= RADIO_MODES)
+        return;
+    if (filter >= 0 && radio_filter_ok(mode, filter))
+        mode_filter[mode] = (uint8_t)(filter + 1);
+    if (agc >= RADIO_AGC_FAST && agc <= RADIO_AGC_SLOW && mode != RADIO_FM && mode != RADIO_WFM &&
+        !RADIO_MODE_DV(mode))
+        mode_agc[mode] = (uint8_t)(agc + 1);
+}
+
 int radio_mode_filter(int mode)
 {
     return mode >= 0 && mode < RADIO_MODES ? filter_of(mode) : -1;
