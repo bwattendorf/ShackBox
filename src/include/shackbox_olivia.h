@@ -17,8 +17,14 @@
  *
  * Tested on synthetic audio against itself only; NOT checked against any
  * other Olivia program or station, and nothing on air.
- * The receiver is a 74 kB static (.bss). Integers and pointers only; one
- * task. */
+ * The receiver (74 kB) is in the receivers' shared work area
+ * (shackbox_rxmode.h): sbx_rxmode_claim(SBX_RXMODE_OLIVIA) before
+ * sbx_olivia_rx_init, sbx_rxmode_release(SBX_RXMODE_OLIVIA) when the page
+ * closes. While Olivia does not hold it the rx calls do nothing (rx_init
+ * -1, the others 0). Each claim gives a new receiver. The transmitter is
+ * its own small static (under 1 kB), apart from the receiver: the tx calls
+ * need no claim, and a program that only sends links none of the
+ * receiver. Integers and pointers only; one task. */
 #ifndef SHACKBOX_OLIVIA_H
 #define SHACKBOX_OLIVIA_H
 
@@ -35,7 +41,7 @@ struct sbx_olivia_counts {
     uint32_t lost;          /* characters dropped: the 256-byte ring full */
 };
 
-int  sbx_olivia_rx_init(int tones, int bandwidth_hz, int centre_hz); /* 0, or -1 */
+int  sbx_olivia_rx_init(int tones, int bandwidth_hz, int centre_hz); /* 0, or -1 (also: area not held) */
 void sbx_olivia_rx_push(const int16_t *x, int n);                    /* 12 kHz */
 int  sbx_olivia_rx_read(char *out, int cap);       /* printable ASCII and LF */
 int  sbx_olivia_rx_locked(void);                   /* 1: locked on a signal */
