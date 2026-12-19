@@ -92,6 +92,9 @@ static void may(void)
     CHECK_EQ(nt_may_talk(&c, 1, &x), NTW_LOCKED);       /* shut at every start */
     c.unlocked = 1;
     CHECK_EQ(nt_may_talk(&c, 0, &x), NTW_TX_OFF);
+    x.rf_on = 1;
+    CHECK_EQ(nt_may_talk(&c, 1, &x), NTW_RF_BUSY);
+    x.rf_on = 0;
     CHECK_EQ(nt_may_talk(&c, 1, &x), NTW_OK);
     x.tg = 0;
     CHECK_EQ(nt_may_talk(&c, 1, &x), NTW_NO_TG);        /* no default talk group */
@@ -164,9 +167,9 @@ static void talk(void)
 
     /* each condition gone ends the talk */
     {
-        static const int whys[] = { NTW_TX_OFF, NTW_NO_LINK, NTW_OFF, NTW_LOCKED, NTW_NO_MIC };
+        static const int whys[] = { NTW_TX_OFF, NTW_NO_LINK, NTW_OFF, NTW_LOCKED, NTW_NO_MIC, NTW_RF_BUSY };
 
-        for (int k = 0; k < 5; k++) {
+        for (int k = 0; k < 6; k++) {
             int tx = 1;
 
             c.on = c.unlocked = 1;
@@ -180,6 +183,7 @@ static void talk(void)
             case NTW_NO_LINK: x.linked = 0; break;
             case NTW_OFF: c.on = 0; break;
             case NTW_LOCKED: c.unlocked = 0; break;
+            case NTW_RF_BUSY: x.rf_on = 1; break;
             }
             CHECK_EQ(nt_core_tick(&c, whys[k] == NTW_NO_MIC ? t + 100 + NT_NO_MIC_MS : t + 120, tx, &x), NTA_STOP);
             CHECK_EQ(c.why, whys[k]);

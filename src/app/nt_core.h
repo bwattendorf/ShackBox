@@ -11,6 +11,8 @@
  *   - its own switch, the USB console's "netterm unlock" (not saved: shut
  *     at every start);
  *   - SET > Function > Transmit ON (the operator's "nothing goes out");
+ *   - the radio not transmitting on the air (the voc task's link is
+ *     Terminal's while it talks);
  *   - the network linked;
  *   - who we are: the call sign; for DMR the DMR ID and a talk group;
  *   - a network whose voice format is built (P25, NXDN: none published).
@@ -38,6 +40,7 @@ enum nt_why {
     NTW_TIMEOUT,        /* the talk reached NT_TALK_MAX_MS */
     NTW_NO_MIC,         /* no microphone audio from the DSP */
     NTW_NO_ROOM,        /* no heap for its buffers */
+    NTW_RF_BUSY,        /* the radio is transmitting on the air (another source keyed it) */
     NTW_N
 };
 const char *nt_why_text(int why);
@@ -49,6 +52,7 @@ struct nt_ctx {
     char call[NT_CALL_LEN];             /* our call sign, "" none */
     uint32_t dmr_id;                    /* our DMR ID (the source), 0 none */
     uint32_t tg;                        /* DMR talk group, 0 none */
+    uint8_t rf_on;                      /* 1: the radio is transmitting (app/nt.c fills it in) */
 };
 
 struct nt_core {

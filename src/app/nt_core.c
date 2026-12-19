@@ -9,7 +9,7 @@ const char *nt_why_text(int why)
         "", "Terminal is off", "Terminal TX locked (netterm unlock)", "Transmit is OFF (SET > Function)",
         "not linked", "no My Call (SET > My Station)", "no DMR ID (SET > My Station)",
         "no talk group (DV GW SETUP TG)", "no published network format", "time-out (3 min)",
-        "no microphone audio from the DSP", "no memory for Terminal",
+        "no microphone audio from the DSP", "no memory for Terminal", "the radio is transmitting",
     };
 
     return why >= 0 && why < NTW_N ? t[why] : "?";
@@ -44,6 +44,8 @@ int nt_may_talk(const struct nt_core *c, int tx_enabled, const struct nt_ctx *x)
         return NTW_LOCKED;
     if (!tx_enabled)
         return NTW_TX_OFF;
+    if (x->rf_on)
+        return NTW_RF_BUSY;
     if (nt_codec_of_net(x->net) == HSC_NONE)
         return NTW_NO_FORMAT;
     if (!x->call[0])
