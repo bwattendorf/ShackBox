@@ -112,7 +112,7 @@ APP_SRC += app/feld_tx.c app/dtmf_tx.c app/vmem_send.c
 APP_SRC += app/ardop.c app/ardop_tx.c app/ardop_id.c app/ardop_mem.c app/ardop_ui.c
 # Winlink (app/wl_run.h): the mail on the card, the sessions (CMS over
 # Wi-Fi, a gateway over ARDOP), the gateway list
-APP_SRC += app/wl_msg.c app/wl_run.c app/wl_cfg.c app/wl_http.c app/wl_cat.c app/wlgw_run.c
+APP_SRC += app/wl_msg.c app/wl_run.c app/wl_cfg.c app/wl_http.c app/wl_cat.c app/wlgw_run.c app/wl_ui.c app/wlgw_ui.c
 # the PC's sound on the air (app/usb_tx.h): the PC carrier, its page
 APP_SRC += app/usb_tx.c app/usb_tx_ui.c
 $(OUT)/obj/app/dtmf_tx.o: CFLAGS += -Imodes

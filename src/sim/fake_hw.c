@@ -61,6 +61,14 @@ void fail(const char *fmt, ...)
         fprintf(stderr, "\n");
 }
 
+/* the simulator keeps no log file; Winlink's key and password are never
+ * given to log_write anyway (wl_run.c, wlgw_run.c) */
+void log_secret(int slot, const char *text)
+{
+    (void)slot;
+    (void)text;
+}
+
 void log_write(enum log_level level, const char *tag, const char *fmt, ...)
 {
     va_list ap;

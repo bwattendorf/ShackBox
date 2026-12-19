@@ -1,0 +1,58 @@
+# MENU > DIGITAL > WINLINK and WL GATEWAYS (docs/WINLINK.md) with the
+# simulator's stand-in Winlink library (src/sim/fake_winlink.c: sessions
+# never log in, no gateway list is read): the mail page, a new message, the
+# route and password lines, the gateway page and its SETUP. Nothing keys.
+#   src/build/sim/shackbox-sim -o OUT sim/scripts/winlink.txt
+utc 2026-12-16 14:30:00
+
+# MENU, page 2, DIGITAL, its 30th row (WINLINK: four MAIN clicks a row)
+ui key MENU
+wait 300
+ui touch 287 247
+wait 300
+ui touch 331 180
+wait 300
+ui dial MAIN 116
+wait 300
+ui key MULTI_push
+wait 1500
+shot winlink_1_inbox.png
+
+# BOX: the outbox
+ui touch 442 52
+wait 500
+shot winlink_2_outbox.png
+
+# NEW: the message's lines and keys
+ui touch 442 90
+wait 500
+shot winlink_3_new.png
+
+# TO: the keyboard
+ui touch 442 52
+wait 500
+shot winlink_4_to.png
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 500
+
+# WL GATEWAYS, the next row
+ui key MENU
+wait 300
+ui touch 287 247
+wait 300
+ui touch 331 180
+wait 300
+ui dial MAIN 120
+wait 300
+ui key MULTI_push
+wait 2000
+shot winlink_5_gateways.png
+
+# SETUP
+ui touch 442 204
+wait 500
+shot winlink_6_setup.png

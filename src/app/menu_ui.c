@@ -68,6 +68,8 @@
 #include "rptdir_ui.h"
 #include "vmem_ui.h"
 #include "ardop_ui.h"
+#include "wl_ui.h"
+#include "wlgw_ui.h"
 #include "usb_tx_ui.h"
 #include "dr_ui.h"
 #include "kmem_ui.h"
@@ -704,6 +706,21 @@ static void build_pctx(void)
 {
     pg.root = frame(0, tr(STR_MENU_PCTX));
     usb_tx_ui_build(pg.root, BAR_H, go_back);   /* back to the DIGITAL list */
+}
+
+/* MENU > DIGITAL > WINLINK: mail (the CMS over Wi-Fi; over ARDOP only through
+ * ardop.c's CONNECT, locked until its bench check) */
+static void build_winlink(void)
+{
+    pg.root = frame(0, tr(STR_MENU_WINLINK));
+    wl_ui_build(pg.root, BAR_H, go_back);       /* back to the DIGITAL list */
+}
+
+/* MENU > DIGITAL > WL GATEWAYS: the gateway list (TUNE: the receiver only) */
+static void build_wlgw(void)
+{
+    pg.root = frame(0, tr(STR_MENU_WLGW));
+    wlgw_ui_build(pg.root, BAR_H, go_back);     /* back to the DIGITAL list */
 }
 
 /* MENU > DIGITAL > FIELD DAY: the log shared over Wi-Fi (never keys or tunes) */
@@ -2130,6 +2147,10 @@ void menu_ui_update(int dv)
             vmem_ui_closed();           /* stopped, the memory back */
         if (pg.at == P_ARDOP)
             ardop_ui_closed();          /* the session ended in order, then the task */
+        if (pg.at == P_WINLINK)
+            wl_ui_closed();             /* a session stopped, the memory back */
+        if (pg.at == P_WLGW)
+            wlgw_ui_closed();           /* a download stopped, the memory back */
         if (pg.at == P_PCTX)
             usb_tx_ui_closed();         /* stopped */
         if (pg.at == P_ACARS)
@@ -2265,6 +2286,10 @@ void menu_ui_update(int dv)
                 build_vmem();
             else if (pg.at == P_ARDOP)
                 build_ardop();
+            else if (pg.at == P_WINLINK)
+                build_winlink();
+            else if (pg.at == P_WLGW)
+                build_wlgw();
             else if (pg.at == P_PCTX)
                 build_pctx();
             else if (pg.at == P_DR)
@@ -2389,6 +2414,10 @@ void menu_ui_update(int dv)
         vmem_ui_update();
     if (pg.at == P_ARDOP)
         ardop_ui_update();
+    if (pg.at == P_WINLINK)
+        wl_ui_update();
+    if (pg.at == P_WLGW)
+        wlgw_ui_update();
     if (pg.at == P_PCTX)
         usb_tx_ui_update();
     if (pg.at == P_DR)

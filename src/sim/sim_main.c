@@ -98,6 +98,8 @@
 #include "../modes/dstar.h"
 #include "sd_paths.h"
 #include "theme_card.h"
+#include "wl_run.h"
+#include "wlgw_run.h"
 
 uint16_t *sim_fb;
 static char out_dir[512] = "sim/out";
@@ -237,6 +239,8 @@ static void card_poll(void)
     sat_file_poll();
     pota_card_poll();
     contest_card_poll();
+    wl_poll();
+    wlgw_poll();
 }
 
 /* ------------------------------------------------------------ the loop */
