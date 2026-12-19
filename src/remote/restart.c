@@ -10,6 +10,7 @@
  * (start_boot_app, REMOTE_WHY its file name) or APP.BIN after one
  * (start_boot_home) with no screen of its own (docs/APPS.md). */
 #include "board.h"
+#include "dma_stop.h"
 #include "mmu.h"
 #include "radio.h"
 #include "remote.h"
@@ -48,8 +49,7 @@ static void boot_again(const char *why, uint32_t magic)
     __asm__ volatile("cpsid if");       /* whatever ran, it stops here */
     /* every DMA channel too: one may still be writing into RAM that the
      * next program is loaded over (the band scope, drivers/scope_rx.c) */
-    for (int c = 0; c < 16; c++)
-        REG32((c < 8 ? 0xE8200028u : 0xE8200428u) + 0x40u * (c & 7)) = 0x2 | 0x8;  /* CLREN, SWRST */
+    dma_stop_all();
     mmu_off();                          /* the staged image in RAM, caches off */
     for (const uint32_t *p = tramp_start; p < tramp_end; p++)
         TRAMP[p - tramp_start] = *p;
