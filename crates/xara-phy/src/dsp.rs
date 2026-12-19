@@ -107,7 +107,9 @@ impl<T: Clone + Default> Track<T> {
     }
 
     fn slot(&self, i: i64) -> Option<&T> {
-        let k = usize::try_from(i - self.base).ok().filter(|&k| k < self.len)?;
+        // i far below base (a stream position from before a restart) is
+        // outside what is kept, not an overflow
+        let k = i.checked_sub(self.base).and_then(|d| usize::try_from(d).ok()).filter(|&k| k < self.len)?;
         self.ring.get((self.head + k) % self.cap().max(1))
     }
 

@@ -189,20 +189,33 @@ impl Arena {
     }
 }
 
-/// Spans the firmware may lend.
+/// Spans the firmware may lend at once ([`Heap::init`]).
 pub const SPANS: usize = 2;
+/// Spans the heap may hold in all, after more are added one at a time
+/// ([`Heap::add`]; an app such as XARA.BIN lends RAM from several places).
+pub const MAX_SPANS: usize = 4;
 
-/// The heap: up to [`SPANS`] arenas, each over its own span. An
-/// allocation comes from the first arena it fits in (in the order lent);
-/// a block goes back to the arena whose span holds it.
+/// The heap: up to [`MAX_SPANS`] arenas, each over its own span: those
+/// lent at once first, then those added. An allocation comes from the
+/// first arena it fits in (in the order lent); a block goes back to the
+/// arena whose span holds it.
 pub struct Heap {
     arenas: [Arena; SPANS],
+    more: [Arena; MAX_SPANS - SPANS],
     peak: usize,
 }
 
 impl Heap {
     pub const fn empty() -> Self {
-        Self { arenas: [Arena::empty(), Arena::empty()], peak: 0 }
+        Self { arenas: [Arena::empty(), Arena::empty()], more: [Arena::empty(), Arena::empty()], peak: 0 }
+    }
+
+    fn all(&self) -> impl Iterator<Item = &Arena> {
+        self.arenas.iter().chain(self.more.iter())
+    }
+
+    fn all_mut(&mut self) -> impl Iterator<Item = &mut Arena> {
+        self.arenas.iter_mut().chain(self.more.iter_mut())
     }
 
     /// Takes the spans as the whole heap (anything allocated before is
@@ -233,9 +246,30 @@ impl Heap {
         true
     }
 
-    /// Bytes in use now, and at most since lent (both spans together).
+    /// Adds one more span to a heap already set up by [`Heap::init`]
+    /// (what was allocated stays). False, with nothing taken, before
+    /// `init`, when [`MAX_SPANS`] are held, if the span overlaps one held,
+    /// or if it is too small to hold a block.
+    ///
+    /// # Safety
+    /// As [`Arena::init`].
+    pub unsafe fn add(&mut self, p: *mut u8, n: usize) -> bool {
+        if self.size() == 0 {
+            return false;
+        }
+        let (lo, hi) = (p as usize, (p as usize).saturating_add(n));
+        if self.all().any(|a| a.size() > 0 && lo < a.hi && a.lo < hi) {
+            return false;
+        }
+        let Some(slot) = self.more.iter_mut().find(|a| a.size() == 0) else { return false };
+        // SAFETY: the caller vouches for the span; it overlaps no span held.
+        unsafe { slot.init(p, n) };
+        slot.size() > 0
+    }
+
+    /// Bytes in use now, and at most since lent (all spans together).
     pub fn used(&self) -> usize {
-        self.arenas.iter().map(Arena::used).sum()
+        self.all().map(Arena::used).sum()
     }
 
     pub fn peak(&self) -> usize {
@@ -244,12 +278,12 @@ impl Heap {
 
     /// Bytes lent, both spans together.
     pub fn size(&self) -> usize {
-        self.arenas.iter().map(Arena::size).sum()
+        self.all().map(Arena::size).sum()
     }
 
     /// Whether `p` lies in one of the spans lent.
     pub fn holds(&self, p: *const u8) -> bool {
-        self.arenas.iter().any(|a| a.holds(p))
+        self.all().any(|a| a.holds(p))
     }
 
     /// Null when nothing fits in any span.
@@ -257,22 +291,24 @@ impl Heap {
     /// # Safety
     /// As [`Arena::alloc`].
     pub unsafe fn alloc(&mut self, layout: Layout) -> *mut u8 {
-        for i in 0..SPANS {
-            let Some(a) = self.arenas.get_mut(i) else { break };
-            // SAFETY: each arena was set up by init (or is empty).
-            let p = unsafe { a.alloc(layout) };
-            if !p.is_null() {
-                self.peak = self.peak.max(self.used());
-                return p;
+        let mut got = ptr::null_mut();
+        for a in self.all_mut() {
+            // SAFETY: each arena was set up by init or add (or is empty).
+            got = unsafe { a.alloc(layout) };
+            if !got.is_null() {
+                break;
             }
         }
-        ptr::null_mut()
+        if !got.is_null() {
+            self.peak = self.peak.max(self.used());
+        }
+        got
     }
 
     /// # Safety
     /// As [`Arena::dealloc`], for whichever arena handed `p` out.
     pub unsafe fn dealloc(&mut self, p: *mut u8) {
-        if let Some(a) = self.arenas.iter_mut().find(|a| a.holds(p)) {
+        if let Some(a) = self.all_mut().find(|a| a.holds(p)) {
             // SAFETY: p came from this arena's alloc.
             unsafe { a.dealloc(p) };
         }
@@ -317,6 +353,17 @@ mod global {
 pub(crate) unsafe fn lend(spans: &[(*mut u8, usize)]) -> bool {
     // SAFETY: single task; the caller vouches for the spans.
     unsafe { (*global::HEAP.0.get()).init(spans) }
+}
+
+/// Adds one more span to the global heap (radio only); false as
+/// [`Heap::add`].
+///
+/// # Safety
+/// As [`Heap::add`].
+#[cfg(target_os = "none")]
+pub(crate) unsafe fn lend_more(p: *mut u8, n: usize) -> bool {
+    // SAFETY: single task; the caller vouches for the span.
+    unsafe { (*global::HEAP.0.get()).add(p, n) }
 }
 
 /// Bytes used now and at most, and the heap's size (radio only; zeros on a
@@ -505,6 +552,55 @@ mod tests {
         // SAFETY: as above.
         assert!(unsafe { h.init(&[(base, 16_000), (base.wrapping_add(16_000), 16_000)]) });
         assert!(h.size() > 30_000);
+    }
+
+    #[test]
+    fn spans_added_after_init_are_used_and_each_block_goes_home() {
+        // Four spans with gaps between them, as XARA.BIN lends: two at
+        // init, two added (the app's own RAM after BOOT.BIN and up high).
+        let mut buf = vec![0u64; 1 << 13];
+        let base = buf.as_mut_ptr().cast::<u8>();
+        let span = 12 << 10;
+        let at = |i: usize| base.wrapping_add(i * (16 << 10));
+        let mut h = Heap::empty();
+        // SAFETY: every span lies in buf, which outlives the heap.
+        unsafe {
+            assert!(!h.add(at(0), span), "nothing is added before init");
+            assert!(h.init(&[(at(0), span), (at(1), span)]));
+            assert!(!h.add(at(1).wrapping_add(4096), span), "overlapping a span held");
+            assert!(!h.add(at(2), 4), "too small for a block");
+            assert!(h.add(at(2), span));
+            assert!(h.add(at(3), span));
+            assert!(!h.add(base.wrapping_add(4 * (16 << 10) + 1024), 4096), "more than MAX_SPANS");
+        }
+        assert_eq!(h.size(), 4 * span);
+        let l = Layout::from_size_align(4000, 8).unwrap();
+        let mut got = Vec::new();
+        loop {
+            // SAFETY: heap set up above.
+            let p = unsafe { h.alloc(l) };
+            if p.is_null() {
+                break;
+            }
+            got.push(p as usize);
+        }
+        let in_span = |p: usize, i: usize| p >= at(i) as usize && p + 4000 <= at(i) as usize + span;
+        for i in 0..4 {
+            assert!(got.iter().any(|&p| in_span(p, i)), "span {i} was used");
+        }
+        assert!(got.iter().all(|&p| (0..4).any(|i| in_span(p, i))), "every block inside a span lent");
+        for p in got {
+            // SAFETY: came from alloc.
+            unsafe { h.dealloc(p as *mut u8) };
+        }
+        assert_eq!(h.used(), 0);
+        for a in h.all() {
+            assert_eq!(a.free_bytes(), (a.size(), 1), "each span merges back into one block");
+        }
+        // init again forgets the added spans.
+        // SAFETY: as above.
+        assert!(unsafe { h.init(&[(at(0), span)]) });
+        assert_eq!(h.size(), span);
     }
 
     #[test]

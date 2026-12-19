@@ -23,6 +23,9 @@ static int heap_spans(void)
     if (sbx_xara_heap2(pool, min / 4, pool + min, min / 4) == 0) return 6; /* too small */
     if (sbx_xara_heap2(pool, min, NULL, 16) == 0) return 7;
     if (sbx_xara_heap2(NULL, 0, pool, min) == 0) return 8;
+    if (sbx_xara_heap_add(pool + min, 4096)) return 9;                /* one more span */
+    if (sbx_xara_heap_add(pool + min, 16) == 0) return 10;             /* too small */
+    if (sbx_xara_heap_add(NULL, 4096) == 0) return 11;
     return 0;
 }
 

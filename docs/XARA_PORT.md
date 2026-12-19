@@ -364,6 +364,14 @@ refuses a mode that needs more than was lent:
 `sbx_xara_heap_need(mode)` is 2 MiB for HF 2300/2750, 3.5 MiB for HF
 500 and 7.5 MiB for FM. One allocation must fit in one span (the
 largest at HF 2300 is well under 512 KiB in the arena test).
+`sbx_xara_heap_add()` then adds more spans one at a time (each at least
+4096 bytes, not overlapping one lent, up to four in all), for an app
+such as XARA.BIN that lends RAM from several places (below BOOT.BIN,
+BOOT.BIN's staging area, after BOOT.BIN, high RAM); `sbx_xara_init()`
+checks the total against the mode's need. (This takes the place of the
+xara-bin-heap branch's own several-span heap with 6.5 MiB for HF
+2300/2750, made before round 2: round 2's per-mode needs are kept, so
+the app may lend less.)
 
 **CPU:** PC time per station (`tests/xara_cost.rs`, both directions and
 the resamplers, i5-1035G4, release build), before and after the cuts,

@@ -67,6 +67,11 @@ int      sbx_xara_heap(void *mem, uint32_t len);   /* radio: lend the heap once;
  * overlapping; mem2 NULL with len2 0 for one. One allocation must fit in
  * one span. 0 or -1. */
 int      sbx_xara_heap2(void *mem, uint32_t len, void *mem2, uint32_t len2);
+/* Then more RAM elsewhere, one span at a time (XARA.BIN lends several
+ * pieces), up to four spans in all; each at least 4096 bytes, not
+ * overlapping one lent. sbx_xara_init() checks the total against
+ * sbx_xara_heap_need(mode). 0 or -1. */
+int      sbx_xara_heap_add(void *mem, uint32_t len);
 uint32_t sbx_xara_heap_min(void);
 uint32_t sbx_xara_heap_need(int mode);             /* bytes sbx_xara_init(mode) needs lent; 0 bad mode */
 uint32_t sbx_xara_heap_used(uint32_t *peak);       /* 0 on a PC */

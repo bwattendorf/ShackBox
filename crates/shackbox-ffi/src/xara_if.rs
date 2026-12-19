@@ -555,6 +555,40 @@ fn heap_spans(mem: *mut u8, len: u32, mem2: *mut u8, len2: u32) -> Option<Vec<(*
     Some(spans)
 }
 
+/// The smallest span `sbx_xara_heap_add` takes (bytes).
+pub const HEAP_SPAN_MIN: usize = 4096;
+
+/// Whether `len` bytes at `mem` can be added to the heap: not null, at
+/// least `HEAP_SPAN_MIN`, inside the address space.
+fn add_span_ok(mem: *mut u8, len: u32) -> bool {
+    !mem.is_null() && len as usize >= HEAP_SPAN_MIN && (mem as usize).checked_add(len as usize).is_some()
+}
+
+/// Adds `len` bytes at `mem` to the heap lent with `sbx_xara_heap` or
+/// `sbx_xara_heap2` (radio only; checked but not used on a PC): RAM in
+/// another place, which need not touch the rest, up to four spans in all
+/// (XARA.BIN lends several pieces). What was lent stays lent;
+/// `sbx_xara_init` checks the total against `sbx_xara_heap_need(mode)`.
+/// 0, or -1 if null, smaller than 4096 bytes, overlapping a span lent,
+/// before a heap was lent, with four spans held, or while a session runs.
+///
+/// # Safety
+/// `mem` must stay valid and unused by anything else from now on.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_xara_heap_add(mem: *mut u8, len: u32) -> c_int {
+    if !add_span_ok(mem, len) || link().is_some() {
+        return -1;
+    }
+    #[cfg(target_os = "none")]
+    {
+        // SAFETY: the caller lends the span for good.
+        if !unsafe { xara_heap::lend_more(mem, len as usize) } {
+            return -1;
+        }
+    }
+    0
+}
+
 /// The least heap `sbx_xara_heap` takes (bytes).
 #[no_mangle]
 pub extern "C" fn sbx_xara_heap_min() -> u32 {
@@ -814,6 +848,19 @@ mod tests {
         assert_eq!(heap_need(1000), None);
         assert_eq!(sbx_xara_heap_need(1000), 0);
         assert!(modes.iter().all(|&m| sbx_xara_heap_need(m) as usize == heap_need(m).unwrap_or(0)));
+    }
+
+    #[test]
+    fn heap_add_refuses_null_tiny_or_wrapping_spans() {
+        let at = |n: usize| n as *mut u8;
+        assert!(add_span_ok(at(0x1000), HEAP_SPAN_MIN as u32));
+        assert!(!add_span_ok(core::ptr::null_mut(), 1 << 20));
+        assert!(!add_span_ok(at(0x1000), HEAP_SPAN_MIN as u32 - 1));
+        assert!(!add_span_ok(at(usize::MAX - 100), 1 << 20));
+        // SAFETY: the PC only checks the span.
+        assert_eq!(unsafe { sbx_xara_heap_add(at(0x1000), 1 << 20) }, 0);
+        assert_eq!(unsafe { sbx_xara_heap_add(core::ptr::null_mut(), 1 << 20) }, -1);
+        assert_eq!(unsafe { sbx_xara_heap_add(at(0x1000), 16) }, -1);
     }
 
     #[test]
