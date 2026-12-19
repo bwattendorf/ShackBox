@@ -59,6 +59,11 @@ enum {
 };
 
 int      sbx_xara_heap(void *mem, uint32_t len);   /* radio: lend the heap once; 0 or -1 */
+/* Or two spans that need not touch (e.g. the upload staging area and the
+ * FPGA image buffer): together at least sbx_xara_heap_min(), not
+ * overlapping; mem2 NULL with len2 0 for one. One allocation must fit in
+ * one span. 0 or -1. */
+int      sbx_xara_heap2(void *mem, uint32_t len, void *mem2, uint32_t len2);
 uint32_t sbx_xara_heap_min(void);
 uint32_t sbx_xara_heap_used(uint32_t *peak);       /* 0 on a PC */
 

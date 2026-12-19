@@ -2,10 +2,12 @@
 //!
 //! XARA (`crates/xara-phy`, `crates/xara-arq`) uses `alloc`; nothing else
 //! in this library does. On the radio (`target_os = "none"`) this file
-//! makes [`Arena`] the global allocator, over memory the firmware lends
-//! with `sbx_xara_heap()`: until it does, every allocation fails, and the
-//! XARA C interface refuses to start without it. On a PC the system
-//! allocator is used and [`Arena`] is only tested.
+//! makes [`Heap`] the global allocator, over memory the firmware lends
+//! with `sbx_xara_heap()` or `sbx_xara_heap2()` (one span, or two that
+//! need not touch: e.g. an upload staging area and an FPGA image buffer):
+//! until it does, every allocation fails, and the XARA C interface
+//! refuses to start without it. On a PC the system allocator is used and
+//! [`Heap`] is only tested.
 //!
 //! First fit over an address-ordered free list, neighbours merged on free:
 //! simple and checked against a model in the tests below. Every block
@@ -44,11 +46,19 @@ pub struct Arena {
     used: usize,
     peak: usize,
     size: usize,
+    /// The span handed out from (`lo..hi`).
+    lo: usize,
+    hi: usize,
 }
 
 impl Arena {
     pub const fn empty() -> Self {
-        Self { head: ptr::null_mut(), used: 0, peak: 0, size: 0 }
+        Self { head: ptr::null_mut(), used: 0, peak: 0, size: 0, lo: 0, hi: 0 }
+    }
+
+    /// Whether `p` lies in this arena's span.
+    pub fn holds(&self, p: *const u8) -> bool {
+        (self.lo..self.hi).contains(&(p as usize))
     }
 
     /// Takes `len` bytes at `base` as the whole heap (anything allocated
@@ -67,6 +77,7 @@ impl Arena {
             unsafe { f.write(Free { size: end - start, next: ptr::null_mut() }) };
             self.head = f;
             self.size = end - start;
+            (self.lo, self.hi) = (start, end);
         }
     }
 
@@ -178,18 +189,103 @@ impl Arena {
     }
 }
 
+/// Spans the firmware may lend.
+pub const SPANS: usize = 2;
+
+/// The heap: up to [`SPANS`] arenas, each over its own span. An
+/// allocation comes from the first arena it fits in (in the order lent);
+/// a block goes back to the arena whose span holds it.
+pub struct Heap {
+    arenas: [Arena; SPANS],
+    peak: usize,
+}
+
+impl Heap {
+    pub const fn empty() -> Self {
+        Self { arenas: [Arena::empty(), Arena::empty()], peak: 0 }
+    }
+
+    /// Takes the spans as the whole heap (anything allocated before is
+    /// forgotten). False, with nothing taken, if the spans overlap or any
+    /// is too small to hold a block.
+    ///
+    /// # Safety
+    /// As [`Arena::init`], for each span.
+    pub unsafe fn init(&mut self, spans: &[(*mut u8, usize)]) -> bool {
+        *self = Self::empty();
+        if spans.is_empty() || spans.len() > SPANS {
+            return false;
+        }
+        let range = |&(p, n): &(*mut u8, usize)| (p as usize, (p as usize).saturating_add(n));
+        for (i, a) in spans.iter().map(range).enumerate() {
+            if spans.iter().map(range).skip(i + 1).any(|b| a.0 < b.1 && b.0 < a.1) {
+                return false;
+            }
+        }
+        for (arena, &(p, n)) in self.arenas.iter_mut().zip(spans) {
+            // SAFETY: the caller vouches for each span; they do not overlap.
+            unsafe { arena.init(p, n) };
+            if arena.size() == 0 {
+                *self = Self::empty();
+                return false;
+            }
+        }
+        true
+    }
+
+    /// Bytes in use now, and at most since lent (both spans together).
+    pub fn used(&self) -> usize {
+        self.arenas.iter().map(Arena::used).sum()
+    }
+
+    pub fn peak(&self) -> usize {
+        self.peak
+    }
+
+    /// Bytes lent, both spans together.
+    pub fn size(&self) -> usize {
+        self.arenas.iter().map(Arena::size).sum()
+    }
+
+    /// Null when nothing fits in any span.
+    ///
+    /// # Safety
+    /// As [`Arena::alloc`].
+    pub unsafe fn alloc(&mut self, layout: Layout) -> *mut u8 {
+        for i in 0..SPANS {
+            let Some(a) = self.arenas.get_mut(i) else { break };
+            // SAFETY: each arena was set up by init (or is empty).
+            let p = unsafe { a.alloc(layout) };
+            if !p.is_null() {
+                self.peak = self.peak.max(self.used());
+                return p;
+            }
+        }
+        ptr::null_mut()
+    }
+
+    /// # Safety
+    /// As [`Arena::dealloc`], for whichever arena handed `p` out.
+    pub unsafe fn dealloc(&mut self, p: *mut u8) {
+        if let Some(a) = self.arenas.iter_mut().find(|a| a.holds(p)) {
+            // SAFETY: p came from this arena's alloc.
+            unsafe { a.dealloc(p) };
+        }
+    }
+}
+
 #[cfg(target_os = "none")]
 mod global {
-    use super::Arena;
+    use super::Heap;
     use core::alloc::{GlobalAlloc, Layout};
     use core::cell::UnsafeCell;
 
-    pub struct XaraAlloc(pub UnsafeCell<Arena>);
+    pub struct XaraAlloc(pub UnsafeCell<Heap>);
     // SAFETY: the library runs from one task and never allocates from an
     // interrupt (see lib.rs).
     unsafe impl Sync for XaraAlloc {}
 
-    // SAFETY: Arena hands out non-overlapping blocks of the requested
+    // SAFETY: Heap hands out non-overlapping blocks of the requested
     // size and alignment, or null.
     unsafe impl GlobalAlloc for XaraAlloc {
         unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
@@ -204,21 +300,18 @@ mod global {
     }
 
     #[global_allocator]
-    pub static HEAP: XaraAlloc = XaraAlloc(UnsafeCell::new(Arena::empty()));
+    pub static HEAP: XaraAlloc = XaraAlloc(UnsafeCell::new(Heap::empty()));
 }
 
-/// Lends `len` bytes at `mem` to the global heap (radio only). Everything
-/// allocated before is forgotten, so call it once, before the XARA
-/// session starts.
+/// Lends the spans to the global heap (radio only). Everything allocated
+/// before is forgotten, so call it once, before the XARA session starts.
 ///
 /// # Safety
-/// As [`Arena::init`].
+/// As [`Heap::init`].
 #[cfg(target_os = "none")]
-pub(crate) unsafe fn lend(mem: *mut u8, len: usize) -> bool {
-    // SAFETY: single task; the caller vouches for the span.
-    unsafe { (*global::HEAP.0.get()).init(mem, len) };
-    // SAFETY: as above.
-    unsafe { (*global::HEAP.0.get()).size() > 0 }
+pub(crate) unsafe fn lend(spans: &[(*mut u8, usize)]) -> bool {
+    // SAFETY: single task; the caller vouches for the spans.
+    unsafe { (*global::HEAP.0.get()).init(spans) }
 }
 
 /// Bytes used now and at most, and the heap's size (radio only; zeros on a
@@ -323,6 +416,90 @@ mod tests {
         // SAFETY: came from alloc.
         unsafe { a.dealloc(q) };
         assert!(!unsafe { a.alloc(l) }.is_null(), "a freed hole is reused");
+    }
+
+    #[test]
+    fn two_spans_share_the_load_and_each_block_goes_home() {
+        // Two spans with a gap between them (the middle of one buffer is
+        // not lent), as an upload area and an FPGA buffer would be.
+        let mut buf = vec![0u64; 3 << 12];
+        let base = buf.as_mut_ptr().cast::<u8>();
+        let (n1, gap, n2) = (16 << 10, 8 << 10, 8 << 10);
+        let (gap_lo, gap_hi) = (base as usize + n1, base as usize + n1 + gap);
+        let mut h = Heap::empty();
+        // SAFETY: both spans lie in buf, which outlives the heap.
+        assert!(unsafe { h.init(&[(base, n1), (base.wrapping_add(n1 + gap), n2)]) });
+        assert_eq!(h.size(), n1 + n2);
+        let mut live: Vec<(usize, usize, u8)> = Vec::new();
+        let (mut rng, mut in2) = (Rng(11), 0);
+        for step in 0..20_000u32 {
+            if live.len() < 30 && !rng.next().is_multiple_of(3) {
+                let size = (rng.next() % 2500) as usize + 1;
+                let layout = Layout::from_size_align(size, 8).unwrap();
+                // SAFETY: heap set up above.
+                let p = unsafe { h.alloc(layout) } as usize;
+                if p == 0 {
+                    continue;
+                }
+                assert!(p + size <= gap_lo || p >= gap_hi, "step {step}: block in the gap");
+                in2 += usize::from(p >= gap_hi);
+                for &(q, n, _) in &live {
+                    assert!(p + size <= q || q + n <= p, "step {step}: overlap");
+                }
+                let tag = (step % 251) as u8;
+                // SAFETY: just allocated.
+                unsafe { core::ptr::write_bytes(p as *mut u8, tag, size) };
+                live.push((p, size, tag));
+                assert!(h.used() <= h.peak() && h.peak() <= h.size());
+            } else if !live.is_empty() {
+                let (p, n, tag) = live.swap_remove((rng.next() as usize) % live.len());
+                // SAFETY: still allocated.
+                let s = unsafe { core::slice::from_raw_parts(p as *const u8, n) };
+                assert!(s.iter().all(|&b| b == tag), "step {step}: block overwritten");
+                // SAFETY: came from alloc.
+                unsafe { h.dealloc(p as *mut u8) };
+            }
+        }
+        assert!(in2 > 100, "the second span was used ({in2} blocks)");
+        for (p, _, _) in live.drain(..) {
+            // SAFETY: came from alloc.
+            unsafe { h.dealloc(p as *mut u8) };
+        }
+        assert_eq!(h.used(), 0);
+        for a in &h.arenas {
+            assert_eq!(a.free_bytes(), (a.size(), 1), "each span merges back into one block");
+        }
+        // A block bigger than the second span but not the first still fits;
+        // one bigger than either does not, though the two together would.
+        let l = |n| Layout::from_size_align(n, 8).unwrap();
+        // SAFETY: heap set up above.
+        let p = unsafe { h.alloc(l(n2 + 1024)) };
+        assert!(!p.is_null() && (p as usize) < gap_lo);
+        // SAFETY: as above.
+        unsafe { h.dealloc(p) };
+        assert!(unsafe { h.alloc(l(n1)) }.is_null());
+    }
+
+    #[test]
+    fn overlapping_or_too_many_spans_are_refused() {
+        let mut buf = vec![0u64; 4096];
+        let base = buf.as_mut_ptr().cast::<u8>();
+        let mut h = Heap::empty();
+        // SAFETY: every span lies in buf; refused ones take nothing.
+        unsafe {
+            assert!(!h.init(&[(base, 16_000), (base.wrapping_add(8000), 16_000)]));
+            assert!(!h.init(&[(base.wrapping_add(8000), 16_000), (base, 16_000)]));
+            assert!(!h.init(&[]));
+            assert!(!h.init(&[(base, 4000), (base.wrapping_add(4000), 4000), (base.wrapping_add(8000), 4000)]));
+            assert!(!h.init(&[(base, 16_000), (base.wrapping_add(20_000), 4)]));
+        }
+        assert_eq!(h.size(), 0);
+        // SAFETY: refused, so empty.
+        assert!(unsafe { h.alloc(Layout::from_size_align(8, 8).unwrap()) }.is_null());
+        // Touching spans are fine.
+        // SAFETY: as above.
+        assert!(unsafe { h.init(&[(base, 16_000), (base.wrapping_add(16_000), 16_000)]) });
+        assert!(h.size() > 30_000);
     }
 
     #[test]
