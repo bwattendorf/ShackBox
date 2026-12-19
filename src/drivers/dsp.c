@@ -37,10 +37,12 @@
 #define LOG_TAG "dsp"
 #include "board.h"
 #include "dsp.h"
+#include "flash_wait.h"
 #include "lib.h"
 #include "log.h"
 #include "mmu.h"
 #include "pins.h"
+#include "power.h"
 #include "wdt.h"
 
 #define STBCR10     REG8(0xFCFE043C)
@@ -937,12 +939,41 @@ static void tag_half(uint32_t v, char *out)
     out[3] = (char)('0' + (v >> 24 & 0xF));
 }
 
+/* flash_wait_id()'s reads and clock: the image flash's ID (JEDEC 9F) */
+static int read_id(void *ctx, uint8_t id[3])
+{
+    static const uint8_t rdid = 0x9F;
+
+    (void)ctx;
+    return dsp_flash(&rdid, 1, id, 3);
+}
+
+/* ms counted from ticks() differences, so its wrap (about 716 s) is no
+ * step: only differences of it are used */
+static uint32_t now_ms(void *ctx)
+{
+    static uint32_t last, ms, rest;
+    uint32_t t = ticks();
+
+    (void)ctx;
+    rest += t - last;
+    last = t;
+    ms += rest / TICKS_PER_MS;
+    rest %= TICKS_PER_MS;
+    return ms;
+}
+
+static void pause_ms(void *ctx, uint32_t ms)
+{
+    (void)ctx;
+    delay_ms(ms);
+}
+
 /* Every step of DSP_BOOT.md in order, each result into dsp_status for the
  * screen (a debugging aid, not a product screen). An image given that does
  * not work is tried again from the flash. */
 int dsp_start(const struct dsp_image *fpga, const struct dsp_image *prog)
 {
-    static const uint8_t rdid = 0x9F;
     struct dsp_boot_report r;
     uint8_t id[3];
     uint32_t n, t0, v[6];
@@ -954,10 +985,42 @@ int dsp_start(const struct dsp_image *fpga, const struct dsp_image *prog)
     dsp_pins();
 
     show(0, DSP_BUSY, "Flash  ...");
-    e = dsp_flash(&rdid, 1, id, 3);
-    show(0, e == DSP_OK && id[0] == 0x9D ? DSP_GOOD : DSP_BAD,
-         "Flash  ID %02x %02x %02x%s", id[0], id[1], id[2],
-         id[0] == 0x9D && id[1] == 0x60 && id[2] == 0x15 ? "  IS25LP016D" : "");
+    /* the flash, the FPGA and the SHARC run on the rails (power.h): on, and
+     * on long enough, before the first read; then the ID read again until
+     * it answers, bounded (flash_wait.h: a COLD start read 00 00 00) */
+    flash_wait_rails_raised = power_rails_on();
+    flash_wait_rails_ms = power_rails_on_ms();
+    if (flash_wait_rails_raised)
+        LOGW("radio rails (PWRS) were off at the DSP's start: on now");
+    {
+        uint32_t left = flash_wait_rails_ms == POWER_RAILS_LONG ? 0
+                        : flash_settle_left(flash_wait_rails_ms);
+
+        if (left)
+            delay_ms(left);
+    }
+    {
+        static const struct flash_wait_ops ops = { 0, read_id, now_ms, pause_ms };
+        struct flash_wait_result *f = &flash_wait_last;
+        int up = flash_wait_id(&ops, FLASH_WAIT_MAX_MS, f);
+
+        e = f->error;
+        id[0] = f->id[0], id[1] = f->id[1], id[2] = f->id[2];
+        if (f->reads > 1 && up)
+            LOGW("flash ID answered after %lu ms, %lu reads", (unsigned long)f->waited_ms,
+                 (unsigned long)f->reads);
+        else if (!up)
+            LOGE("flash ID never answered: %lu ms, %lu reads", (unsigned long)f->waited_ms,
+                 (unsigned long)f->reads);
+        else if (flash_wait_rails_ms == POWER_RAILS_LONG)
+            LOGI("flash ID at the first read; the rails on from before");
+        else
+            LOGI("flash ID at the first read; the rails on %lu ms", (unsigned long)flash_wait_rails_ms);
+        show(0, up && id[0] == 0x9D ? DSP_GOOD : DSP_BAD,
+             "Flash  ID %02x %02x %02x%s, %lu ms", id[0], id[1], id[2],
+             id[0] == 0x9D && id[1] == 0x60 && id[2] == 0x15 ? "  IS25LP016D" : "",
+             (unsigned long)f->waited_ms);
+    }
 
     show(1, DSP_BUSY, "FPGA   configuring%s ...", fpga ? " from SD" : "");
     t0 = ticks();

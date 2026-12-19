@@ -18,6 +18,10 @@
 #include "fat.h"
 #include "layout.h"
 #include "lib.h"
+#include "dsp.h"
+#include "flash_wait.h"
+#include "pins.h"
+#include "power.h"
 #include "log.h"
 #include "ui_cmd.h"
 #include "call_rx.h"
@@ -494,6 +498,38 @@ static int cmd_autoid(int argc, char **argv)
     return CMD_OK;
 }
 
+/* "coldstart": the DSP's start against a cold one (Fix 2026-12-19: the
+ * image flash read 00 00 00 with the radio's rails still off): how long
+ * the flash's ID took at the start, and the rails then and now
+ * (drivers/flash_wait.h, power.h). Reads only. */
+static int cmd_coldstart(int argc, char **argv)
+{
+    const struct flash_wait_result *f = &flash_wait_last;
+
+    (void)argv;
+    if (argc)
+        return CMD_USAGE;
+    say("rails (PWRS) at this start: %s\n", !power_rails_were_off()
+        ? "already on (left on by BOOT.BIN or the run before: a warm start)"
+        : flash_wait_rails_raised ? "off at the DSP's start, switched on there"
+        : "off, switched on by main (a cold start)");
+    if (!f->reads) {
+        say("image flash: not read (the DSP not started yet)\n");
+    } else {
+        say("image flash ID %02x %02x %02x: %s after %lu ms, %lu read%s\n", f->id[0], f->id[1],
+            f->id[2], f->error ? dsp_error(f->error) : flash_id_answers(f->id) ? "answered"
+            : "no answer", (unsigned long)f->waited_ms, (unsigned long)f->reads,
+            f->reads == 1 ? "" : "s");
+        if (flash_wait_rails_ms == POWER_RAILS_LONG)
+            say("rails at the DSP's start: on long before\n");
+        else
+            say("rails at the DSP's start: on %lu ms (read once on %d ms at least)\n",
+                (unsigned long)flash_wait_rails_ms, FLASH_RAILS_SETTLE_MS);
+    }
+    say("rails now: P7_15 %s\n", P(7) >> 15 & 1 ? "high" : "low");
+    return CMD_OK;
+}
+
 /* "region": E or J, what it was told from, and tx_guard's state (radio_region.h).
  * Reads only; nothing private (the serial number is never read). */
 static int cmd_region(int argc, char **argv)
@@ -658,6 +694,7 @@ const struct remote_command ui_commands[] = {
       "the screen; made-up scope data; the layout file; the MENU page open; a page opened by its name (no NAME: the names); inputs as if from the panel", cmd_ui },
     { "call", "[show OFF|LINE|CARD]", 0, "the digital voice call now, or the last (drivers/call_rx.c); how it shows", cmd_call },
     { "refcal", "[start|stop|meas]", 0, "the reference's calibration; meas: a carrier near here, measured (refcal.c)", cmd_refcal },
+    { "coldstart", "", 0, "the DSP's start: the radio's rails (PWRS) and how long the image flash's ID took (drivers/flash_wait.h)", cmd_coldstart },
     { "region", "", 0, "E (export) or J (Japan) radio: the sub-CPU's version, the EEPROM tag, the destination code, the transmit lock (radio_region.c)", cmd_region },
     { "key", "[S]", 0, "the KEY jack's dot and dash ladders (AN4, AN5) for S seconds", cmd_key },
     { "keyer", "[type elec|bug|straight|mode a|b|rev|bkin on|off|wpm|pitch|ratio|rise|side|delay N]", 0, "the CW keyer's settings, not saved (radio.c radio_key)", cmd_keyer },

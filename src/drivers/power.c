@@ -2,6 +2,7 @@
  * the stock firmware does it (main image 0x20078278). */
 #include "board.h"
 #include "lcd.h"
+#include "pins.h"
 #include "power.h"
 #include "radio.h"
 #include "wdt.h"
@@ -19,12 +20,48 @@
 #define PIBC8    REG16(0xFCFE7020)      /* port 8 input buffers */
 #define PWRK     (1u << 7)              /* P8_7: POWER, low = pressed */
 #define P7       REG16(0xFCFE301C)
+#define PM7      REG16(0xFCFE331C)      /* port 7 modes: 1 input */
 #define P10      REG16(0xFCFE3028)
 #define PM10     REG16(0xFCFE3328)
 #define P11      REG16(0xFCFE302C)
 #define PWRS     (1u << 15)             /* P7_15: the radio's supply rails */
 #define PWRDS    (1u << 3)              /* P10_3: POWER LED, high = on */
 #define SDPWS    (1u << 3)              /* P11_3: SD slot power */
+
+/* power_rails_on(): ticks() when raised here; whether that still counts */
+static uint32_t rails_at;
+static int rails_counting, rails_raised;
+
+int power_rails_on(void)
+{
+    /* on: an output (PM 0) driven high (the latch) */
+    if ((P7 & PWRS) && !(PM7 & PWRS))
+        return 0;
+    pins_output(7, PWRS, 1);
+    rails_at = ticks();
+    rails_counting = 1;
+    rails_raised = 1;
+    return 1;
+}
+
+int power_rails_were_off(void)
+{
+    return rails_raised;
+}
+
+uint32_t power_rails_on_ms(void)
+{
+    uint32_t ms;
+
+    if (!rails_counting)
+        return POWER_RAILS_LONG;
+    ms = (ticks() - rails_at) / TICKS_PER_MS;
+    if (ms >= 10000) {                  /* long enough: no more counting (ticks() wraps) */
+        rails_counting = 0;
+        return POWER_RAILS_LONG;
+    }
+    return ms;
+}
 
 void power_init(void)
 {

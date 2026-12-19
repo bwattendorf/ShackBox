@@ -860,6 +860,11 @@ int main(void)
     }
     apps_back_take();                   /* back from an app (apps.h): where we were, taken once */
     power_init();
+    /* the radio's rails before anything that needs them, as stock (power.h):
+     * the DSP's start reads the image flash on them, and lcd_on() comes
+     * only once the start screen is read (splash.h) */
+    LOGI("%s", power_rails_on() ? "radio rails (PWRS) on now: they were off (a cold start)"
+                          : "radio rails (PWRS) already on (left on by BOOT.BIN or the run before)");
     power_led(1);
     irq_init();
 
