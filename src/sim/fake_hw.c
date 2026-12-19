@@ -283,6 +283,29 @@ void charger_poll(void)
     charger.polls++;
 }
 
+/* upstream's battery display (9bd89ef): charger.c's own rules on the
+ * fake readings above (a battery at 7.8 V, USB) */
+int charger_power(void)
+{
+    if (!charger.ok || !charger.source)
+        return CHARGER_ON_BATTERY;
+    return charger.vbus_mv > CHARGER_DC_MV ? CHARGER_ON_DC : CHARGER_ON_USB;
+}
+
+int charger_no_battery(void)
+{
+    return charger.ok && charger.source && charger.polls > 1 && charger.vbat_mv < 5500;
+}
+
+int charger_percent(void)
+{
+    int mv = charger.vbat_mv / 2;
+
+    if (!charger.ok || charger.polls < 2 || charger_no_battery())
+        return -1;
+    return mv >= 4200 ? 100 : mv <= 3300 ? 0 : (mv - 3300) / 9;      /* near enough for the screens */
+}
+
 static unsigned backlight = 300;
 
 void lcd_backlight(unsigned level)
