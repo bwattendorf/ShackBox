@@ -598,6 +598,7 @@ static void test_settings(void)
     CHECK(get_file(SDP_MORSE_PROG, b, sizeof b) > 0);
     CHECK((n = get_file(SDP_MORSE_SCORE, b, sizeof b)) > 0 && n <= MORSE_SCORES_MAX);
     CHECK(get_file(SDP_MORSE_TMP, b, sizeof b) < 0);    /* none left over */
+    CHECK_EQ(host_heap_blocks, 0);      /* the files' buffers the heap's only while a job has them */
     morse_run_close(now);
     card_turn();
     CHECK_EQ(host_heap_blocks, 0);
@@ -608,6 +609,7 @@ static void test_settings(void)
     CHECK_EQ(sbx_morse_get(SBX_MORSE_WPM), wpm);
     CHECK_EQ(sbx_morse_get(SBX_MORSE_PITCH_HZ), pitch);
     CHECK_EQ(sbx_morse_get(SBX_MORSE_GROUP_MIN), 3);
+    CHECK_EQ(host_heap_blocks, 0);      /* the load's buffers back once taken */
     morse_run_close(now);
     card_turn();
     /* a damaged file: the defaults, and a note */

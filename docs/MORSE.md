@@ -112,8 +112,9 @@ are saved in the same file.
 
 The library's trainer: about 13.4 KB of static memory (its
 docs/cloud/morse-trainer.md); the page: the rings and buffers in
-morse_play.c, morse_run.c and morse_card.c (about 5 KB); a training file
-from the heap (up to 32 KB) only while one is in use.
+morse_play.c, morse_run.c and morse_card.c (about 5 KB); from the heap
+only while in use: the settings and progress files' buffers (about 4 KB,
+while a load or save runs) and a training file (up to 32 KB).
 
 ## Checked
 
