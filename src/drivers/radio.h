@@ -88,6 +88,12 @@ void radio_agc(int a);                  /* RADIO_AGC_FAST .. SLOW, kept per mode
 void radio_preamp(int p);               /* RADIO_PAMP1 .. RADIO_ATT, kept per band (HF) */
 void radio_funcs(int nb, int nr, int notch);    /* 0 off, 1 on, -1 as it is */
 int radio_mode_filter(int mode);       /* the filter @mode is on, or will be (-1 none) */
+/* @mode's filter (-1: as it is) and AGC (-1: as it is) kept for the next
+ * time the radio goes to it, as if chosen there, without a word to the
+ * DSP: the settings put back at start (app/voice_set.h). Values the mode
+ * cannot take are not kept. The RSPI3 task; for the mode the radio is in,
+ * radio_filter / radio_agc then send them. */
+void radio_mode_keep(int mode, int filter, int agc);
 int radio_func_ok(int func, int mode);  /* RADIO_FUNC_* there, on the band it is on */
 void radio_sub_apply(void);             /* from the task that owns the sub-CPU link */
 void radio_sub_resend(void);            /* the frequency to FP_* again (a new FPGA) */

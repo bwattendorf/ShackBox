@@ -356,6 +356,34 @@ struct settings {
     char hsx_opts[64];                  /* 548: DMR Homebrew options (RPTO), as the network takes them */
     uint8_t hsx_hang_s;                 /* 612: hang time 1..20 s; else 3 */
     uint8_t pad613[3];                  /* to the struct's 4-byte end: saved as 0 */
+    /* SET > Voice Modes (app/voice_set.h, docs/SETTINGS_VOICE.md), bytes
+     * 616..634 (450..468 on cloud/settings-voice, with named padding
+     * 400..449 there; renumbered past the hotspot's bytes in int16,
+     * docs/SETTINGS_MAP.md). Every file before them is 616 bytes or
+     * shorter, so they read 0: each mode's default, as before they were
+     * kept. Receive side only: none of them reaches the transmit path.
+     * 616..621: each mode's AGC in LSB, USB, CW, CW-R, RTTY, AM (RADIO_LSB
+     * .. RADIO_AM): RADIO_AGC_* + 1; 0 or out of range: MID, the default */
+    uint8_t vs_agc[6];
+    /* 622..629: each mode's filter, LSB .. WFM (RADIO_LSB .. RADIO_WFM):
+     * its index (0 the widest) + 1; 0, or one the radio cannot take: the
+     * mode's default (radio.c filter_of) */
+    uint8_t vs_filter[8];
+    /* 630: NB, NR and auto notch as last left (VOICE_FUNC_* bits), put
+     * back at the next start unless vs_funcs_start says OFF */
+    uint8_t vs_funcs;
+    /* 631: VOICE_START_OFF (1): NB, NR and notch OFF at every start;
+     * anything else (0, the default): as they were left */
+    uint8_t vs_funcs_start;
+    /* 632..634: SET > DV Modes > dPMR (app/dpmr_ui.c): 1 voice muted (0,
+     * the default: voice on); 1 inverted polarity (0 normal); the channel
+     * 1..16 of dPMR446 (0 or out of range: as before, the frequency the
+     * radio was on, else 1) */
+    uint8_t dpmr_voice_off;
+    uint8_t dpmr_invert;
+    uint8_t dpmr_chan;
+    /* bytes 635..639: padding, named so files saved from now hold 0 there */
+    uint8_t pad635[5];
 };
 
 

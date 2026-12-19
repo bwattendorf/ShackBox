@@ -131,6 +131,7 @@ enum str_id {
     STR_MENU_DV_AUTO_REPLY,
     STR_MENU_DTMF,
     STR_MENU_BATTERY,
+    STR_MENU_VOICE_MODES,
     STR_MENU_MENU,
     STR_MENU_RX_HISTORY,
     STR_MENU_CALL_DISPLAY,
@@ -265,6 +266,7 @@ enum str_id {
     STR_NAV_SET_BATTERY,
     STR_NAV_SET_DV_MODES,
     STR_NAV_SET_DV_MY_STATION,
+    STR_NAV_SET_VOICE_MODES,
     STR_NAV_DIGI_FT8,
     STR_NAV_DIGI_FT8_RECEIVE_SEND_LOCKED,
     STR_NAV_DIGI_CW,
@@ -583,6 +585,24 @@ enum str_id {
     STR_TONE_SSB_RX_HPF,
     STR_TONE_SSB_RX_LPF,
     STR_TONE_PASSBAND_NOW,
+    STR_VOICE_MODE,
+    STR_VOICE_AGC,
+    STR_VOICE_FILTER,
+    STR_VOICE_FIXED,
+    STR_VOICE_NO_CHOICE,
+    STR_VOICE_NOW,
+    STR_VOICE_FUNCS_AT_START,
+    STR_VOICE_AS_LEFT,
+    STR_VOICE_START_OFF,
+    STR_VOICE_NO_FILTER,
+    STR_VOICE_MONITOR,
+    STR_VOICE_NOT_YET_MONITOR,
+    STR_VOICE_TONES,
+    STR_VOICE_NOT_YET_TONES,
+    STR_VOICE_VOX_EQ,
+    STR_VOICE_NOT_YET_TX,
+    STR_VOICE_DV,
+    STR_VOICE_DV_WHERE,
     STR_TONE_OFF,
     STR_TONE_LSB,
     STR_TONE_USB,
@@ -2347,6 +2367,7 @@ enum str_id {
 #define STR_MENU_DV_AUTO_REPLY_EN "DV AUTO REPLY"
 #define STR_MENU_DTMF_EN "DTMF"
 #define STR_MENU_BATTERY_EN "BATTERY"
+#define STR_MENU_VOICE_MODES_EN "VOICE MODES"
 #define STR_MENU_MENU_EN "MENU"
 #define STR_MENU_RX_HISTORY_EN "RX History"
 #define STR_MENU_CALL_DISPLAY_EN "Call Display"
@@ -2481,6 +2502,7 @@ enum str_id {
 #define STR_NAV_SET_BATTERY_EN "Battery"
 #define STR_NAV_SET_DV_MODES_EN "DV Modes"
 #define STR_NAV_SET_DV_MY_STATION_EN "DV My Station"
+#define STR_NAV_SET_VOICE_MODES_EN "Voice Modes"
 #define STR_NAV_DIGI_FT8_EN "FT8"
 #define STR_NAV_DIGI_FT8_RECEIVE_SEND_LOCKED_EN "receive; send locked"
 #define STR_NAV_DIGI_CW_EN "CW"
@@ -2799,6 +2821,24 @@ enum str_id {
 #define STR_TONE_SSB_RX_HPF_EN "SSB RX HPF"
 #define STR_TONE_SSB_RX_LPF_EN "SSB RX LPF"
 #define STR_TONE_PASSBAND_NOW_EN "Passband now"
+#define STR_VOICE_MODE_EN "Mode"
+#define STR_VOICE_AGC_EN "AGC"
+#define STR_VOICE_FILTER_EN "Filter"
+#define STR_VOICE_FIXED_EN "FAST (fixed)"
+#define STR_VOICE_NO_CHOICE_EN "--"
+#define STR_VOICE_NOW_EN "< now"
+#define STR_VOICE_FUNCS_AT_START_EN "NB/NR/Notch at start"
+#define STR_VOICE_AS_LEFT_EN "AS LEFT"
+#define STR_VOICE_START_OFF_EN "OFF"
+#define STR_VOICE_NO_FILTER_EN "no other filter to choose in this mode"
+#define STR_VOICE_MONITOR_EN "Monitor"
+#define STR_VOICE_NOT_YET_MONITOR_EN "not yet: kept, nothing reads it"
+#define STR_VOICE_TONES_EN "CTCSS/DCS, offset"
+#define STR_VOICE_NOT_YET_TONES_EN "not yet: no tone path"
+#define STR_VOICE_VOX_EQ_EN "VOX, TX EQ"
+#define STR_VOICE_NOT_YET_TX_EN "not yet: TX not bench-checked"
+#define STR_VOICE_DV_EN "Digital voice"
+#define STR_VOICE_DV_WHERE_EN "in SET > DV Modes, DV Set"
 #define STR_TONE_OFF_EN "OFF"
 #define STR_TONE_LSB_EN "LSB: "
 #define STR_TONE_USB_EN "USB: "
@@ -4563,6 +4603,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_DV_AUTO_REPLY",
     "MENU_DTMF",
     "MENU_BATTERY",
+    "MENU_VOICE_MODES",
     "MENU_MENU",
     "MENU_RX_HISTORY",
     "MENU_CALL_DISPLAY",
@@ -4697,6 +4738,7 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_SET_BATTERY",
     "NAV_SET_DV_MODES",
     "NAV_SET_DV_MY_STATION",
+    "NAV_SET_VOICE_MODES",
     "NAV_DIGI_FT8",
     "NAV_DIGI_FT8_RECEIVE_SEND_LOCKED",
     "NAV_DIGI_CW",
@@ -5015,6 +5057,24 @@ static const char *const lang_key_names[STR_N] = {
     "TONE_SSB_RX_HPF",
     "TONE_SSB_RX_LPF",
     "TONE_PASSBAND_NOW",
+    "VOICE_MODE",
+    "VOICE_AGC",
+    "VOICE_FILTER",
+    "VOICE_FIXED",
+    "VOICE_NO_CHOICE",
+    "VOICE_NOW",
+    "VOICE_FUNCS_AT_START",
+    "VOICE_AS_LEFT",
+    "VOICE_START_OFF",
+    "VOICE_NO_FILTER",
+    "VOICE_MONITOR",
+    "VOICE_NOT_YET_MONITOR",
+    "VOICE_TONES",
+    "VOICE_NOT_YET_TONES",
+    "VOICE_VOX_EQ",
+    "VOICE_NOT_YET_TX",
+    "VOICE_DV",
+    "VOICE_DV_WHERE",
     "TONE_OFF",
     "TONE_LSB",
     "TONE_USB",

@@ -13,6 +13,7 @@ const uint16_t menu_set_groups[MENU_SET_N] = {
     /* not stock's: upstream's "My Station" (the DV modes' call sign and
      * IDs, P_MYST); stock's "My Station" above is ours (P_STATION) */
     STR_NAV_SET_DV_MY_STATION,
+    STR_NAV_SET_VOICE_MODES,                      /* not stock's: SSB / AM / FM's AGC, filters, NB/NR kept (P_VOICE) */
 };
 
 const struct menu_digi menu_digi_modes[MENU_DIGI_N] = {
@@ -56,7 +57,7 @@ static const enum page set_opens[MENU_SET_N] = {
     [SET_TONE] = P_TONE, [SET_FUNC] = P_FUNC, [SET_STATION] = P_STATION, [SET_DVSET] = P_DVSET,
     [SET_DVRPT] = P_DVRPT, [SET_LOG] = P_LOG, [SET_CONN] = P_CONN, [SET_DISP] = P_DISP,
     [SET_TIME] = P_TIME, [SET_BT] = P_BT, [SET_WLAN] = P_WLAN, [SET_SD] = P_SD, [SET_OTHERS] = P_OTHERS,
-    [SET_BATT] = P_BATT, [SET_DVM] = P_DVM, [SET_MYST] = P_MYST,
+    [SET_BATT] = P_BATT, [SET_DVM] = P_DVM, [SET_MYST] = P_MYST, [SET_VOICE] = P_VOICE,
 };
 
 enum page menu_nav_set_page(int group)
@@ -162,7 +163,7 @@ const char *menu_nav_name(enum page p)
         [P_POCSAG] = "POCSAG", [P_AIS] = "AIS", [P_DPMR] = "dPMR", [P_RPTDIR] = "RPT DIR",
         [P_VMEM] = "VOICE MEM", [P_DR] = "DR", [P_KEYER] = "KEYER",
         [P_FD] = "FIELD DAY", [P_KEYSET] = "KEYER SET", [P_OLIVIA] = "OLIVIA", [P_ARDOP] = "ARDOP", [P_PCTX] = "PC TX",
-        [P_WINLINK] = "WINLINK", [P_WLGW] = "WL GATEWAYS", [P_APPS] = "APPS",
+        [P_WINLINK] = "WINLINK", [P_WLGW] = "WL GATEWAYS", [P_APPS] = "APPS", [P_VOICE] = "VOICE MODES",
     };
 
     return (unsigned)p < P_N && names[p] ? names[p] : "?";

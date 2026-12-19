@@ -434,7 +434,17 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, hsx_opts), 548);
     CHECK_EQ((int)offsetof(struct settings, hsx_hang_s), 612);
     CHECK_EQ((int)offsetof(struct settings, pad613), 613);
-    CHECK_EQ((int)sizeof(struct settings), 616);
+    /* SET > Voice Modes' bytes (cloud/settings-voice 450..468), renumbered past them */
+    CHECK_EQ((int)offsetof(struct settings, vs_agc), 616);
+    CHECK_EQ((int)offsetof(struct settings, vs_filter), 622);
+    CHECK_EQ((int)offsetof(struct settings, vs_funcs), 630);
+    CHECK_EQ((int)offsetof(struct settings, vs_funcs_start), 631);
+    CHECK_EQ((int)offsetof(struct settings, dpmr_voice_off), 632);
+    CHECK_EQ((int)offsetof(struct settings, dpmr_invert), 633);
+    CHECK_EQ((int)offsetof(struct settings, dpmr_chan), 634);
+    CHECK_EQ((int)offsetof(struct settings, pad635), 635);
+    CHECK_EQ((int)sizeof(struct settings), 640);
+    CHECK(HEADER + sizeof(struct settings) <= sizeof buf);     /* a file still fits settings.c's buffer */
     {
         uint8_t old[280];
         struct settings s;
@@ -1543,6 +1553,70 @@ static void test_dvtx(void)
     CHECK_EQ(s.tx_enable | s.tx_max_pct, 0);
 }
 
+/* SET > Voice Modes (bytes 616..634; 450..468 on cloud/settings-voice,
+ * app/voice_set.h): every older file, even one full of 0xFF, reads them 0,
+ * each mode's default, and Transmit stays OFF; values saved are read back;
+ * nothing round them moved */
+static void test_voice_fields(void)
+{
+    /* int16's older layouts: before the keyer, DV TX, hotspot bytes, and
+     * the hotspot's own end */
+    static const int sizes[] = { 0, 116, 344, 400, 412, 424, 464, 616 };
+    struct settings s;
+    uint8_t old[616];
+
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        memset(old, 0xFF, sizeof old);
+        if (sizes[i] >= 400)
+            old[399] = 0;               /* web_ptt OFF as such a file holds it */
+        put_file("SETTINGS.BIN", 1500 + i, old, sizes[i], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        for (int m = 0; m < 6; m++)
+            CHECK_EQ(s.vs_agc[m], 0);
+        for (int m = 0; m < 8; m++)
+            CHECK_EQ(s.vs_filter[m], 0);
+        CHECK_EQ(s.vs_funcs | s.vs_funcs_start, 0);
+        CHECK_EQ(s.dpmr_voice_off | s.dpmr_invert | s.dpmr_chan, 0);
+        for (int k = 0; k < 5; k++)
+            CHECK_EQ(s.pad635[k], 0);
+        CHECK(s.tx_enable != 1);        /* 0 (no byte) or the file's 0xFF: OFF either way */
+        if (sizes[i] == 0)
+            CHECK_EQ(s.tx_enable | s.tx_max_pct, 0);
+        if (sizes[i] == 616) {
+            CHECK_EQ(s.pad613[2], 0xFF);    /* the file's own, read */
+            CHECK_EQ(s.hsx_hang_s, 0xFF);
+        }
+    }
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    s.vs_agc[1] = 3;                    /* USB SLOW */
+    s.vs_filter[5] = 2;                 /* AM: its second */
+    s.vs_funcs = 5;                     /* NB and notch */
+    s.vs_funcs_start = 1;
+    s.dpmr_voice_off = 1;
+    s.dpmr_invert = 1;
+    s.dpmr_chan = 7;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.vs_agc[1], 3);
+    CHECK_EQ(s.vs_filter[5], 2);
+    CHECK_EQ(s.vs_funcs, 5);
+    CHECK_EQ(s.vs_funcs_start, 1);
+    CHECK_EQ(s.dpmr_voice_off, 1);
+    CHECK_EQ(s.dpmr_invert, 1);
+    CHECK_EQ(s.dpmr_chan, 7);
+    CHECK_EQ(s.hsx_net | s.hsx_relay | s.hsx_rf_tx, 0);
+    CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);   /* none of it turned transmit on */
+}
+
 /* the hotspot's bytes (464..615; 412..563 on branch hotspot): an older
  * file reads them as 0, and they are saved and read back. Last: its
  * files are the newest. */
@@ -1650,5 +1724,7 @@ int main(void)
     test_dvtx();
     make_card();
     test_hotspot_bytes();
+    make_card();
+    test_voice_fields();
     return check_done("test_settings");
 }
