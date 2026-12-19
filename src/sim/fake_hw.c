@@ -74,6 +74,14 @@ void log_write(enum log_level level, const char *tag, const char *fmt, ...)
     fprintf(stderr, "\n");
 }
 
+/* the hotspot registers its DMR password (hs_net.c): the sim's log is
+ * stderr, and nothing logs a password anyway; nothing kept here */
+void log_secret(int slot, const char *text)
+{
+    (void)slot;
+    (void)text;
+}
+
 uint32_t parse_number(const char *s, int base, int *ok)
 {
     uint32_t v = 0;
