@@ -35,6 +35,7 @@ static const struct {
     [SDP_THEMES]  = { SDP_D_THEMES,  "",         TOP },
     [SDP_TRACK]   = { SDP_D_TRACK,   TRACK_DIR,  SDP_LOGS },
     [SDP_WINLINK] = { SDP_D_WINLINK, WL_DIR,     TOP },
+    [SDP_MORSE]   = { SDP_D_MORSE,   MORSE_DIR,  TOP },
 };
 
 static const struct {

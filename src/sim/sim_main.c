@@ -102,6 +102,8 @@
 #include "wl_run.h"
 #include "wlgw_run.h"
 #include "apps.h"
+#include "morse_card.h"
+#include "morse_play.h"
 
 uint16_t *sim_fb;
 static char out_dir[512] = "sim/out";
@@ -226,6 +228,7 @@ static void card_poll(void)
     memory_poll();
     chirp_file_poll();
     theme_card_poll();
+    morse_card_poll();
     scanner_file_poll(sim_ms);
     mpad_poll();
     rpt_file_poll();
@@ -342,12 +345,15 @@ void sim_step(void)
 {
     inputs();
     lv_timer_handler();
+    if (sim_ms % 2 == 0)
+        morse_play_tick();              /* as main.c's dsp_task, every 2 ms */
     if (sim_ms % 10 == 0) {
         struct settings set;
 
         sim_radio_poll();
         settings_get(&set);
         replay_poll(set.replay_len);    /* as main.c's dsp_task */
+        morse_play_poll();
         vmem_poll();
     }
     if (sim_ms % 20 == 0)

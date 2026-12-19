@@ -111,6 +111,7 @@ enum str_id {
     STR_MENU_WLGW,
     STR_MENU_PCTX,
     STR_MENU_APPS,
+    STR_MENU_MORSE,
     STR_MENU_CLOCK,
     STR_MENU_AUDIO,
     STR_MENU_RECORD,
@@ -327,6 +328,8 @@ enum str_id {
     STR_NAV_DIGI_PCTX_PC_SOUND,
     STR_NAV_DIGI_APPS,
     STR_NAV_DIGI_APPS_PROGRAMS,
+    STR_NAV_DIGI_MORSE,
+    STR_NAV_DIGI_MORSE_TRAINER_AND_GAME,
     STR_NAV_REGION_JAPAN_LOCKED,
     STR_NAV_REGION_TX_BAND_PLAN_LOCKED,
     STR_NAV_REGION_US,
@@ -2237,6 +2240,83 @@ enum str_id {
     STR_APPS_NOT_STARTED,
     STR_APPS_REFUSED,
     STR_APPS_TX,
+    STR_MORSE_TAB_GEN,
+    STR_MORSE_TAB_ECHO,
+    STR_MORSE_TAB_KOCH,
+    STR_MORSE_TAB_GAME,
+    STR_MORSE_TAB_SET,
+    STR_MORSE_START,
+    STR_MORSE_STOP,
+    STR_MORSE_KIND,
+    STR_MORSE_FILE,
+    STR_MORSE_LESSON,
+    STR_MORSE_DIT,
+    STR_MORSE_DAH,
+    STR_MORSE_KEY,
+    STR_MORSE_KEYED,
+    STR_MORSE_LEARNED,
+    STR_MORSE_KIND_GROUPS,
+    STR_MORSE_KIND_KOCH,
+    STR_MORSE_KIND_CALLS,
+    STR_MORSE_KIND_WORDS,
+    STR_MORSE_KIND_ABBREVS,
+    STR_MORSE_KIND_FILE,
+    STR_MORSE_INFO_GEN,
+    STR_MORSE_INFO_FARNS,
+    STR_MORSE_INFO_ECHO,
+    STR_MORSE_INFO_KOCH,
+    STR_MORSE_INFO_GAME,
+    STR_MORSE_ECHO_RIGHT,
+    STR_MORSE_ECHO_AGAIN,
+    STR_MORSE_SPEAKER_ONLY,
+    STR_MORSE_SET_HINT,
+    STR_MORSE_SET_CONFLICT,
+    STR_MORSE_SET_DAMAGED,
+    STR_MORSE_DONE,
+    STR_MORSE_PICK_FILE,
+    STR_MORSE_READING,
+    STR_MORSE_NO_FILES,
+    STR_MORSE_NO_CARD,
+    STR_MORSE_NO_MEM,
+    STR_MORSE_CARD_ERROR,
+    STR_MORSE_FILE_ITEMS,
+    STR_MORSE_FILE_REFUSED,
+    STR_MORSE_FILE_BAD,
+    STR_MORSE_FILE_TOO_BIG,
+    STR_MORSE_FILE_EMPTY,
+    STR_MORSE_FILE_TOO_MANY,
+    STR_MORSE_FILE_LONG_LINE,
+    STR_MORSE_FILE_NOT_TEXT,
+    STR_MORSE_FILE_NO_MORSE,
+    STR_MORSE_FILE_PROSIGN,
+    STR_MORSE_FILE_TOO_BIG_CARD,
+    STR_MORSE_GAME_OVER,
+    STR_MORSE_GAME_BEST,
+    STR_MORSE_NOT_TRANSMITTING,
+    STR_MORSE_REPLAY_PLAYING,
+    STR_MORSE_ROW_KEYER,
+    STR_MORSE_ROW_WPM,
+    STR_MORSE_ROW_FARNSWORTH,
+    STR_MORSE_ROW_WEIGHT,
+    STR_MORSE_ROW_PITCH,
+    STR_MORSE_ROW_VOLUME,
+    STR_MORSE_ROW_KOCH,
+    STR_MORSE_ROW_GROUP_MIN,
+    STR_MORSE_ROW_GROUP_MAX,
+    STR_MORSE_ROW_CHARSET,
+    STR_MORSE_ROW_ECHO_REPEATS,
+    STR_MORSE_ROW_ECHO_SPEEDUP,
+    STR_MORSE_ROW_ECHO_STEP,
+    STR_MORSE_ROW_ECHO_AFTER,
+    STR_MORSE_ROW_GAME_SPEED,
+    STR_MORSE_KEYER_IAMBIC_A,
+    STR_MORSE_KEYER_IAMBIC_B,
+    STR_MORSE_KEYER_ULTIMATIC,
+    STR_MORSE_KEYER_NON_SQUEEZE,
+    STR_MORSE_KEYER_STRAIGHT,
+    STR_MORSE_ON,
+    STR_MORSE_OFF,
+    STR_MORSE_UNTIL_RIGHT,
     STR_N
 };
 
@@ -2347,6 +2427,7 @@ enum str_id {
 #define STR_MENU_WLGW_EN "WL GATEWAYS"
 #define STR_MENU_PCTX_EN "PC TX"
 #define STR_MENU_APPS_EN "APPS"
+#define STR_MENU_MORSE_EN "MORSE"
 #define STR_MENU_CLOCK_EN "CLOCK"
 #define STR_MENU_AUDIO_EN "AUDIO"
 #define STR_MENU_RECORD_EN "RECORD"
@@ -2563,6 +2644,8 @@ enum str_id {
 #define STR_NAV_DIGI_PCTX_PC_SOUND_EN "the PC's USB sound on the air (locked)"
 #define STR_NAV_DIGI_APPS_EN "APPS"
 #define STR_NAV_DIGI_APPS_PROGRAMS_EN "XARA and other programs on the card"
+#define STR_NAV_DIGI_MORSE_EN "MORSE"
+#define STR_NAV_DIGI_MORSE_TRAINER_AND_GAME_EN "Morse trainer and game (speaker only)"
 #define STR_NAV_REGION_JAPAN_LOCKED_EN "Japan (locked)"
 #define STR_NAV_REGION_TX_BAND_PLAN_LOCKED_EN "TX Band Plan: locked\na J radio keeps Japan's"
 #define STR_NAV_REGION_US_EN "US"
@@ -4473,6 +4556,83 @@ enum str_id {
 #define STR_APPS_NOT_STARTED_EN "%s not started: %s"
 #define STR_APPS_REFUSED_EN "refused: %s"
 #define STR_APPS_TX_EN "may transmit (locked until bench-checked)"
+#define STR_MORSE_TAB_GEN_EN "GEN"
+#define STR_MORSE_TAB_ECHO_EN "ECHO"
+#define STR_MORSE_TAB_KOCH_EN "KOCH"
+#define STR_MORSE_TAB_GAME_EN "GAME"
+#define STR_MORSE_TAB_SET_EN "SET"
+#define STR_MORSE_START_EN "START"
+#define STR_MORSE_STOP_EN "STOP"
+#define STR_MORSE_KIND_EN "KIND"
+#define STR_MORSE_FILE_EN "FILE"
+#define STR_MORSE_LESSON_EN "LESSON"
+#define STR_MORSE_DIT_EN "DIT"
+#define STR_MORSE_DAH_EN "DAH"
+#define STR_MORSE_KEY_EN "KEY"
+#define STR_MORSE_KEYED_EN "keyed:"
+#define STR_MORSE_LEARNED_EN "Learned:"
+#define STR_MORSE_KIND_GROUPS_EN "GROUPS"
+#define STR_MORSE_KIND_KOCH_EN "KOCH"
+#define STR_MORSE_KIND_CALLS_EN "CALLS"
+#define STR_MORSE_KIND_WORDS_EN "WORDS"
+#define STR_MORSE_KIND_ABBREVS_EN "ABBREV"
+#define STR_MORSE_KIND_FILE_EN "FILE"
+#define STR_MORSE_INFO_GEN_EN "%s  %d WPM"
+#define STR_MORSE_INFO_FARNS_EN "%s  %d WPM (characters %d)"
+#define STR_MORSE_INFO_ECHO_EN "ECHO  %d WPM   right %d of %d"
+#define STR_MORSE_INFO_KOCH_EN "Lesson %d: new %s   level %d"
+#define STR_MORSE_INFO_GAME_EN "Score %d  lives %d  level %d  best %d"
+#define STR_MORSE_ECHO_RIGHT_EN "Right"
+#define STR_MORSE_ECHO_AGAIN_EN "Not quite: listen again"
+#define STR_MORSE_SPEAKER_ONLY_EN "Practice: speaker only, the radio never keys"
+#define STR_MORSE_SET_HINT_EN "Touch a row; MULTI or + - changes it"
+#define STR_MORSE_SET_CONFLICT_EN "Not with the other settings (speeds, group lengths)"
+#define STR_MORSE_SET_DAMAGED_EN "TRAINER.SET was damaged: defaults"
+#define STR_MORSE_DONE_EN "Done"
+#define STR_MORSE_PICK_FILE_EN "Pick a file: FILE"
+#define STR_MORSE_READING_EN "Reading the card..."
+#define STR_MORSE_NO_FILES_EN "No training files in SHACKBOX MORSE"
+#define STR_MORSE_NO_CARD_EN "No card"
+#define STR_MORSE_NO_MEM_EN "No memory for that now"
+#define STR_MORSE_CARD_ERROR_EN "The card could not do that"
+#define STR_MORSE_FILE_ITEMS_EN "%s: %d items"
+#define STR_MORSE_FILE_REFUSED_EN "%s refused, line %d: %s"
+#define STR_MORSE_FILE_BAD_EN "not usable"
+#define STR_MORSE_FILE_TOO_BIG_EN "too big"
+#define STR_MORSE_FILE_EMPTY_EN "The file is empty"
+#define STR_MORSE_FILE_TOO_MANY_EN "too many lines (1024 at most)"
+#define STR_MORSE_FILE_LONG_LINE_EN "a line too long (120 at most)"
+#define STR_MORSE_FILE_NOT_TEXT_EN "not plain text"
+#define STR_MORSE_FILE_NO_MORSE_EN "a character with no Morse code"
+#define STR_MORSE_FILE_PROSIGN_EN "an unknown prosign"
+#define STR_MORSE_FILE_TOO_BIG_CARD_EN "File too big: 32 KB at most"
+#define STR_MORSE_GAME_OVER_EN "Game over"
+#define STR_MORSE_GAME_BEST_EN "Game over: a new best"
+#define STR_MORSE_NOT_TRANSMITTING_EN "Not while transmitting"
+#define STR_MORSE_REPLAY_PLAYING_EN "Instant replay is playing"
+#define STR_MORSE_ROW_KEYER_EN "Keyer"
+#define STR_MORSE_ROW_WPM_EN "Speed"
+#define STR_MORSE_ROW_FARNSWORTH_EN "Farnsworth (characters)"
+#define STR_MORSE_ROW_WEIGHT_EN "Weight"
+#define STR_MORSE_ROW_PITCH_EN "Pitch"
+#define STR_MORSE_ROW_VOLUME_EN "Tone volume"
+#define STR_MORSE_ROW_KOCH_EN "Koch lesson"
+#define STR_MORSE_ROW_GROUP_MIN_EN "Group length, shortest"
+#define STR_MORSE_ROW_GROUP_MAX_EN "Group length, longest"
+#define STR_MORSE_ROW_CHARSET_EN "Characters"
+#define STR_MORSE_ROW_ECHO_REPEATS_EN "Echo repeats"
+#define STR_MORSE_ROW_ECHO_SPEEDUP_EN "Echo speeds up"
+#define STR_MORSE_ROW_ECHO_STEP_EN "Echo step"
+#define STR_MORSE_ROW_ECHO_AFTER_EN "Echo: right in a row to step"
+#define STR_MORSE_ROW_GAME_SPEED_EN "Game speed"
+#define STR_MORSE_KEYER_IAMBIC_A_EN "IAMBIC A"
+#define STR_MORSE_KEYER_IAMBIC_B_EN "IAMBIC B"
+#define STR_MORSE_KEYER_ULTIMATIC_EN "ULTIMATIC"
+#define STR_MORSE_KEYER_NON_SQUEEZE_EN "NON-SQUEEZE"
+#define STR_MORSE_KEYER_STRAIGHT_EN "STRAIGHT"
+#define STR_MORSE_ON_EN "ON"
+#define STR_MORSE_OFF_EN "OFF"
+#define STR_MORSE_UNTIL_RIGHT_EN "until right"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -4583,6 +4743,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_WLGW",
     "MENU_PCTX",
     "MENU_APPS",
+    "MENU_MORSE",
     "MENU_CLOCK",
     "MENU_AUDIO",
     "MENU_RECORD",
@@ -4799,6 +4960,8 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_PCTX_PC_SOUND",
     "NAV_DIGI_APPS",
     "NAV_DIGI_APPS_PROGRAMS",
+    "NAV_DIGI_MORSE",
+    "NAV_DIGI_MORSE_TRAINER_AND_GAME",
     "NAV_REGION_JAPAN_LOCKED",
     "NAV_REGION_TX_BAND_PLAN_LOCKED",
     "NAV_REGION_US",
@@ -6709,6 +6872,83 @@ static const char *const lang_key_names[STR_N] = {
     "APPS_NOT_STARTED",
     "APPS_REFUSED",
     "APPS_TX",
+    "MORSE_TAB_GEN",
+    "MORSE_TAB_ECHO",
+    "MORSE_TAB_KOCH",
+    "MORSE_TAB_GAME",
+    "MORSE_TAB_SET",
+    "MORSE_START",
+    "MORSE_STOP",
+    "MORSE_KIND",
+    "MORSE_FILE",
+    "MORSE_LESSON",
+    "MORSE_DIT",
+    "MORSE_DAH",
+    "MORSE_KEY",
+    "MORSE_KEYED",
+    "MORSE_LEARNED",
+    "MORSE_KIND_GROUPS",
+    "MORSE_KIND_KOCH",
+    "MORSE_KIND_CALLS",
+    "MORSE_KIND_WORDS",
+    "MORSE_KIND_ABBREVS",
+    "MORSE_KIND_FILE",
+    "MORSE_INFO_GEN",
+    "MORSE_INFO_FARNS",
+    "MORSE_INFO_ECHO",
+    "MORSE_INFO_KOCH",
+    "MORSE_INFO_GAME",
+    "MORSE_ECHO_RIGHT",
+    "MORSE_ECHO_AGAIN",
+    "MORSE_SPEAKER_ONLY",
+    "MORSE_SET_HINT",
+    "MORSE_SET_CONFLICT",
+    "MORSE_SET_DAMAGED",
+    "MORSE_DONE",
+    "MORSE_PICK_FILE",
+    "MORSE_READING",
+    "MORSE_NO_FILES",
+    "MORSE_NO_CARD",
+    "MORSE_NO_MEM",
+    "MORSE_CARD_ERROR",
+    "MORSE_FILE_ITEMS",
+    "MORSE_FILE_REFUSED",
+    "MORSE_FILE_BAD",
+    "MORSE_FILE_TOO_BIG",
+    "MORSE_FILE_EMPTY",
+    "MORSE_FILE_TOO_MANY",
+    "MORSE_FILE_LONG_LINE",
+    "MORSE_FILE_NOT_TEXT",
+    "MORSE_FILE_NO_MORSE",
+    "MORSE_FILE_PROSIGN",
+    "MORSE_FILE_TOO_BIG_CARD",
+    "MORSE_GAME_OVER",
+    "MORSE_GAME_BEST",
+    "MORSE_NOT_TRANSMITTING",
+    "MORSE_REPLAY_PLAYING",
+    "MORSE_ROW_KEYER",
+    "MORSE_ROW_WPM",
+    "MORSE_ROW_FARNSWORTH",
+    "MORSE_ROW_WEIGHT",
+    "MORSE_ROW_PITCH",
+    "MORSE_ROW_VOLUME",
+    "MORSE_ROW_KOCH",
+    "MORSE_ROW_GROUP_MIN",
+    "MORSE_ROW_GROUP_MAX",
+    "MORSE_ROW_CHARSET",
+    "MORSE_ROW_ECHO_REPEATS",
+    "MORSE_ROW_ECHO_SPEEDUP",
+    "MORSE_ROW_ECHO_STEP",
+    "MORSE_ROW_ECHO_AFTER",
+    "MORSE_ROW_GAME_SPEED",
+    "MORSE_KEYER_IAMBIC_A",
+    "MORSE_KEYER_IAMBIC_B",
+    "MORSE_KEYER_ULTIMATIC",
+    "MORSE_KEYER_NON_SQUEEZE",
+    "MORSE_KEYER_STRAIGHT",
+    "MORSE_ON",
+    "MORSE_OFF",
+    "MORSE_UNTIL_RIGHT",
 };
 #endif
 

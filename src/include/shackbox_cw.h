@@ -31,6 +31,11 @@ int  sbx_cw_sidetone_start(int sample_rate, int pitch_hz, int wpm, int level);
                                 /* 8000/12000/16000/24000/48000 Hz, 200..1500 Hz,
                                    5..60 WPM, peak 0..32767; 0 ok, -1 bad rate */
 void sbx_cw_sidetone_set_rise_ms(int ms);   /* edge time 0..20 ms, default 5 */
+/* Trainer timing for text queued after it: wpm 5..60, char_wpm wpm..60
+ * (Farnsworth), weight 25..75, extra dits between characters 0..42 and
+ * words 0..98. 0, or -1 (nothing changed) out of range / not started. */
+int  sbx_cw_sidetone_set_timing(int wpm, int char_wpm, int weight,
+                                int extra_char_dits, int extra_word_dits);
 int  sbx_cw_sidetone_send(const char *text); /* bytes queued, or -1 */
 int  sbx_cw_sidetone_read(short *out, int n);/* samples before quiet (n while
                                                sounding, 0 idle), rest zero */

@@ -1,0 +1,86 @@
+# MENU > DIGITAL > MORSE (docs/MORSE.md): the Morse trainer and its game.
+# Speaker side tone only; nothing keys. The simulator's trainer is a
+# stand-in (sim/fake_morse.c: canned practice items, letters that fall at
+# a fixed pace, no keyed decoding); the radio's is shackbox-modes'. The
+# card's \IC-705\MORSE holds a good training file and a refused one.
+#   src/build/sim/shackbox-sim -o OUT sim/scripts/morse.txt
+# Tabs at y 61: GEN 40, ECHO 120, KOCH 200, GAME 280, SET 360. Keys at x
+# 442: START y 70, KIND (LESSON +) y 111, FILE (LESSON -) y 149; DIT 100 243.
+utc 2026-12-19 15:00:00
+radio 7030000 CW
+wait 1500
+
+# MENU, page 2, DIGITAL, its last row (MORSE, the 28th: four MAIN clicks a row)
+ui key MENU
+wait 300
+ui touch 287 247
+wait 300
+ui touch 331 180
+wait 300
+ui dial MAIN 108
+wait 300
+shot morse_0_digital.png
+ui key MULTI_push
+wait 1500
+shot morse_1_gen.png
+
+# GEN: START, each group shown once it has played
+ui touch 442 70
+wait 3000
+shot morse_2_gen_running.png
+ui touch 442 70
+wait 300
+
+# FILE: the first training file on the card, then the next (refused)
+ui touch 442 149
+wait 1500
+shot morse_3_file.png
+ui touch 442 149
+wait 1500
+shot morse_4_file_refused.png
+
+# ECHO: it sends, you key it back on DIT / DAH (held: the touch keys)
+ui touch 120 61
+wait 300
+ui touch 442 70
+wait 1500
+ui touch 100 243 200
+wait 300
+shot morse_5_echo.png
+ui touch 442 70
+wait 300
+
+# KOCH: the lesson, its new character, what is learned; LESSON + twice
+ui touch 200 61
+wait 300
+ui touch 442 111
+wait 200
+ui touch 442 111
+wait 300
+shot morse_6_koch.png
+
+# GAME: falling letters
+ui touch 280 61
+wait 300
+ui touch 442 70
+wait 4000
+shot morse_7_game.png
+ui touch 442 70
+wait 300
+
+# SET: the settings; the speed row picked, MULTI two detents up
+ui touch 360 61
+wait 300
+shot morse_8_set.png
+ui touch 100 111
+wait 200
+ui dial MULTI 8
+wait 300
+shot morse_9_set_changed.png
+
+# back to the radio
+ui key EXIT
+wait 300
+ui key EXIT
+wait 500
+shot morse_10_radio.png

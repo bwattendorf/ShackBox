@@ -155,9 +155,11 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back(P_WINLINK), P_DIGI);
     CHECK_EQ(menu_nav_back_row(P_WLGW), 31);    /* and WL GATEWAYS' */
     CHECK_EQ(menu_nav_back(P_WLGW), P_DIGI);
-    CHECK_EQ(menu_nav_back_row(P_APPS), 32);    /* and APPS', the last */
+    CHECK_EQ(menu_nav_back_row(P_APPS), 32);    /* and APPS' */
     CHECK_EQ(menu_nav_back(P_APPS), P_DIGI);
-    CHECK_EQ(MENU_DIGI_N, 33);
+    CHECK_EQ(menu_nav_back_row(P_MORSE), 33);   /* and MORSE's, the last */
+    CHECK_EQ(menu_nav_back(P_MORSE), P_DIGI);
+    CHECK_EQ(MENU_DIGI_N, 34);
     CHECK_EQ(menu_nav_back(P_DPMR), P_DVM);         /* dPMR: SET > DV MODES's last row */
     CHECK_EQ(menu_nav_back(P_DVM), P_SET);
     CHECK_EQ(menu_nav_back_row(P_WORLD), -1);       /* to the radio: no list */
@@ -199,6 +201,8 @@ static void names(void)
     CHECK_STR(menu_nav_name(P_CONTEST), "CONTEST");
     CHECK_STR(tr_id(menu_digi_modes[26].name), "FIELD DAY");
     CHECK_STR(menu_nav_name(P_FD), "FIELD DAY");
+    CHECK_STR(tr_id(menu_digi_modes[27].name), "MORSE");
+    CHECK_STR(menu_nav_name(P_MORSE), "MORSE");
     CHECK_STR(tr_id(menu_digi_modes[16].name), "FOX");
     CHECK_STR(menu_nav_name(P_FOX), "FOX");
     CHECK_STR(tr_id(menu_digi_modes[19].name), "EMERGENCY");
