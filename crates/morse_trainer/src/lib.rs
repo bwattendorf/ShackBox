@@ -30,5 +30,6 @@ pub mod echo;
 pub mod file;
 pub mod gen;
 pub mod progress;
+pub mod qso;
 pub mod settings;
 pub mod util;
