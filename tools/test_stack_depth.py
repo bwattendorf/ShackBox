@@ -110,5 +110,68 @@ with tempfile.TemporaryDirectory() as d:
     except SystemExit as e:
         ok("no #define NONE" in str(e), "no such #define: refused")
 
+# two static functions of one name (start() in two files): two functions,
+# each call to the one its address names, never one with both's callees
+TWO = ["", "20000000 <a_task>:", "20000000:\tpush\t{lr}", "20000004:\tbl\t20000100 <start>",
+       "", "20000100 <start>:", "20000100:\tpush\t{lr}", "20000104:\tbx\tlr",
+       "", "20000200 <start>:", "20000200:\tpush\t{r4, lr}", "20000204:\tbl\t20000300 <huge>",
+       "", "20000300 <huge>:", "20000300:\tsub\tsp, sp, #9000",
+       "", "20000400 <b_task>:", "20000400:\tpush\t{lr}", "20000404:\tb\t20000208 <start+0x8>"]
+f2 = S.parse(TWO)
+ok(S.depth(f2, "a_task") == (8, ["a_task", "start@20000100"]),
+   "two start()s: a_task calls its own, not the other's huge: %r" % (S.depth(f2, "a_task"),))
+ok(S.depth(f2, "b_task")[0] == 4 + 8 + 9000, "a branch into the other start(): that one (%r)" % (S.depth(f2, "b_task"),))
+
+# --deep F=N: a recursion through F taken N deep (the loop's frames N - 1
+# more times); through no listed function it is still an error
+REC = dis({"draw_task": ["push\t{lr}", "bl\t1 <redraw>"],
+           "redraw": ["push\t{r4, lr}", "sub\tsp, sp, #40", "bl\t1 <obj>", "bl\t1 <leaf2>"],
+           "obj": ["push\t{r4, r5, r6, lr}", "bl\t1 <redraw>"],
+           "leaf2": ["sub\tsp, sp, #100"]})
+fr = S.parse(REC)
+used, path = S.depth(fr, "draw_task", deep={"redraw": 5})
+ok(used == 4 + 48 + 100 + (48 + 16) * 4, "--deep redraw=5: the loop four times more: %d %r" % (used, path))
+used, path = S.depth(fr, "draw_task", deep={"obj": 5})
+ok(used == 4 + 48 + 100 + (48 + 16) * 4, "--deep: any function of the loop names it: %d" % used)
+ok(refused(REC, "draw_task", "recursion"), "a recursion not listed: no bound")
+
+# --all: every xTaskCreate found under a source folder, each against its
+# own stack (a number, a #define in its file or a header), tests/ and the
+# others not looked in; one over, one unreadable, one with no bound: each
+# a failure; one not linked: said, not counted
+with tempfile.TemporaryDirectory() as d:
+    def put(rel, text):
+        path = Path(d) / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+    put("app/sizes.h", "#define BIG_STACK (5 * 1024)   /* words */\n")
+    put("app/a.c", '#define STACK   2048   /* words: 8 kB */\n'
+                   'void f(void) { xTaskCreate(task, "a", STACK, 0, 1, &t); }\n')
+    put("app/b.c", 'void g(void) {\n    xTaskCreate(small, "b",\n                512, 0, 3, 0);\n'
+                   '    xTaskCreate(big, "c", BIG_STACK, b, 1, 0);\n}\n')
+    put("app/c.c", 'void h(void) { xTaskCreate(loop_a, "d", 4096u, 0, 1, 0); '
+                   'xTaskCreate(cb, "e", WHO_KNOWS, 0, 1, 0); xTaskCreate(gone, "f", 64, 0, 1, 0); }\n')
+    put("tests/test_x.c", 'xTaskCreate(task, "x", 1, 0, 1, 0);\n')
+    put("apps/kit/k.c", 'xTaskCreate(task, "k", 1, 0, 1, 0);\n')
+    tasks = S.tasks_in(d)
+    ok(sorted((t[0], t[2]) for t in tasks) == [("big", 5120), ("cb", None), ("gone", 64), ("loop_a", 4096),
+                                               ("small", 512), ("task", 2048)],
+       "--all: the tasks and their stacks in words: %r" % sorted(tasks))
+    ok(S.words("(10 * 1024)", {}) == 10240 and S.words("VOC_STACK", {"VOC_STACK": "8192"}) == 8192
+       and S.words("A + B", {"A": "B * 2", "B": "3"}) == 9 and S.words("sizeof x", {}) is None,
+       "--all: stack sizes read")
+    bad, text = S.check_all(CODE, tasks, 1024)
+    out = "\n".join(text)
+    ok(bad == 3, "--all: three fail (task over, cb unread, loop_a no bound): %d\n%s" % (bad, out))
+    ok("stack_depth: c (app/b.c): task big at most 17604 bytes of 20480" in out, "--all: big inside its stack")
+    ok("FAIL a (app/a.c): task task at most 17788 bytes of 8192" in out, "--all: the task over its stack said (%s)" % out)
+    ok("FAIL d (app/c.c): recursion" in out, "--all: no bound said")
+    ok("FAIL task e (cb, app/c.c): its stack size not read" in out, "--all: an unread stack said")
+    ok("task f (gone, app/c.c): not linked" in out, "--all: a task not linked said")
+    ok("stack_depth: b (app/b.c): task small at most 16 bytes of 2048" in out, "--all: a task inside its stack")
+    bad, text = S.check_all(CODE, [t for t in tasks if t[0] in ("small", "task")], 1024,
+                            {"task": ["cb"]})
+    ok(bad == 1 and "at most %d bytes" % worst in "\n".join(text), "--all: --via TASK=F adds F (%s)" % text)
+
 print("test_stack_depth.py: %d checks, %d failed" % (checks, failed))
 sys.exit(1 if failed else 0)
