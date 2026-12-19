@@ -9,6 +9,7 @@ user unzips and runs shackbox-setup from (docs/INSTALL.md):
 
     IC-705/BOOT.BIN, APP.BIN, DSPPROG.BIN, WORLD.MAP   ShackBox's card files (tools/release.py's checks)
     IC-705/SPLASH.BMP                                  only with --splash (your own picture)
+    IC-705/APPS/NAME.BIN                               the apps: --app FILE, or APPS/ in --card
     shackbox-setup.py, shackbox-setup.bat              makes FPGA.BIN and 705SDB40.dat from the
                                                        user's own Icom package and lays out the card
     tools/dsp_split.py, tools/decoder/ (with LICENSE)  what shackbox-setup uses, and the manual way
@@ -22,7 +23,7 @@ refusals (Icom's names, the package header, a DSP/FPGA flash image, the
 SHA-256 of Icom's FPGA.BIN and DSPPROG.BIN), and the card files through its
 card checks. Any refusal: no archive is written.
 
-    --card DIR, --add FILE, --splash BMP   as tools/release.py
+    --card DIR, --add FILE, --app FILE, --splash BMP   as tools/release.py
     --self-check                           run tools/test_make_release.py
 
 Exit status: 0 written, 1 usage, 2 refused.
@@ -140,6 +141,7 @@ def main(argv=None):
     ap.add_argument("--version", help="the release's version, e.g. 0.4.0")
     ap.add_argument("--card", help="take the card files from this folder")
     ap.add_argument("--add", action="append", help="one more card file")
+    ap.add_argument("--app", action="append", help="an app, to IC-705/APPS/ (src/build/apps/XARA.BIN)")
     ap.add_argument("--splash", help="SPLASH.BMP to include (your own picture)")
     ap.add_argument("--out", default=str(REPO / "dist"), help="where the archive goes (dist/)")
     ap.add_argument("--self-check", action="store_true", help="run tools/test_make_release.py")
