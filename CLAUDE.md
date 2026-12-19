@@ -724,6 +724,15 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   the report head names each crash. PTT Lock is ON at every start by design
   in int16 (not saved); int16.1 makes it OFF at every start (Bruce).
 
+- Fix: V/UHF S-meter in FM reads a steady S9+ on an empty channel
+  (2026-12-19, int16.3, antenna, 144.390 FM: field 0x102-0x116 steady for
+  minutes, no packets heard by ear; same frequency in CW reads ~S3, field
+  0x99; 146.52 FM also ~S9 steady). So FM S-meter numbers on V/UHF are not
+  a signal measure (NOAA S9+5 was real by ear). Check the FM S-meter path.
+- APRS listen 2026-12-19 16:27-16:47 (int16.3, antenna, 144.390 FM, TUNE
+  from the APRS page): 0 stations, 0 frames, Bruce heard no packets either
+  (quiet spot or decoder?). Not yet proven either way: a beacon from another
+  radio or a recorded packet fed in would settle it.
 - Fresh SD card test PASSED 2026-12-19 ~16:20 (int16.3): card formatted
   FAT32, made by the SD maker page (local copy of site/ serving int16.3 on
   127.0.0.1, not published), zip from the page checked (8 files) and written
