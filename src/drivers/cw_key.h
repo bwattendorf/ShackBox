@@ -66,12 +66,20 @@
  *   TXG_LOCKED  empty, too long (CW_KEY_TEXT), a speed out of range, or
  *               a message still waiting or going out */
 int cw_key_send(const char *text, int wpm, int mode);
+/* The antenna sweep's CW ID (app/sweep_tx.c, its only caller): as
+ * cw_key_send, the same checks and answers, but asked by
+ * radio_tx_ask(CW_KEY_ASK_S, TXG_SRC_SWEEP_ID), so tx_guard takes it only
+ * inside an open sweep, once, and the drive is the sweep's
+ * (tx_guard_sweep_drive). Its text goes out with that request only. */
+int cw_key_send_id(const char *text, int wpm, int mode);
 
 /* -- the radio task (radio.c tx_poll) */
 /* Every request taken (not the PTT's), with who asked: 1 CW's text is
- * there and @src is TXG_SRC_CW (keyed CW is wanted: cw_key_start, or
- * cw_key_stop if it is refused); 0 none, or another's request, which
- * drops the text (a message never goes out with someone else's). */
+ * there and @src is the source it was queued for, TXG_SRC_CW
+ * (cw_key_send) or TXG_SRC_SWEEP_ID (cw_key_send_id) (keyed CW is
+ * wanted: cw_key_start, or cw_key_stop if it is refused); 0 none, or
+ * another's request, which drops the text (a message never goes out with
+ * someone else's). */
 int cw_key_take(int src);
 /* the transmitter is on (after tx_on): the keyer starts at @now_ms */
 void cw_key_start(uint32_t now_ms);

@@ -49,6 +49,8 @@ Automatic paths (keyed with no one at the PTT):
 | APRS beacon | app/aprs_tx.c `aprs_tx_beacon` → gen_tx_start (app/gen_tx.c, FREQ, FM) → `radio_tx_ask(4, TXG_SRC_BEACON)`; the AFSK modulator (sbx_aprs_*) run by the voc task | the operator's press of the APRS page's BEACON key (a touch on the panel arms it), FM only, a call and a GPS fix; one beacon per press, never again by itself | 10 beacons without an operator touch | 4 s (radio.c), 5 s (tx_guard); ends when the frame is out (~0.7 s); 60 s between beacons | yes: GEN_TX_BENCH_APRS 0; `gen_tx unlock aprs` (USB console, not saved) for the bench | yes / yes / yes |
 | FSK Hell TX line | app/hell_tx.c `hell_tx_send` → gen_tx_start (app/gen_tx.c, FREQ) → `radio_tx_ask(30, TXG_SRC_HELL)`; the modulator (sbx_fmhell_tx_*) run by the voc task | the operator's OK on the HELL page's TX line (a touch on the panel arms it), FSK or FSK-R, HF, USB or LSB; one line per OK | 5 lines without an operator touch | 30 s (radio.c), 31 s (tx_guard); ends when the text is out (~19 s for 48) | yes: GEN_TX_BENCH_FSKHELL 0; `gen_tx unlock fskhell` (USB console, not saved) for the bench | yes / yes / yes |
 | PSK31/63 TX line | app/psk_tx.c `psk_tx_send` → gen_tx_start (app/gen_tx.c, AUDIO) → `radio_tx_ask(30, TXG_SRC_PSK)`; the modulator (sbx_psk_tx_*) fed as the ARM's transmit audio | the operator's OK on the PSK page's TX line, USB or LSB | 5 lines without an operator touch | 30 s (radio.c), 31 s (tx_guard); ends when the text is out | yes: GEN_TX_BENCH_PSK 0, and refused while TX_AUDIO_ARM_ENABLED is 0 | yes / yes / yes |
+| Antenna sweep (steps) | app/sweep_tx.c `sweep_poll` (radio loop) → `radio_tx_ask(1, TXG_SRC_SWEEP)` per step; radio.c keys a CW carrier (refused outside CW); drive from `tx_guard_sweep_drive` (up to 5 %, the sweep only) | the operator's START on the SWR page (Transmit ON, a touch in the last 3 s arms GEN_TX_SWEEP, a callsign, the dial inside an amateur allocation); 25 steps, then the ID; never again by itself | one sweep counts one try; 6 sweeps an hour, 60 s from one's end to the next; 20 s on the air a sweep (`TX_GUARD_SWEEP_AIR_MS`); a step outside the band plan refused; refused outside an open sweep | 1 s a step (tx_guard), let go at 0.6 s or when steady (sweep_tx.c) | yes: GEN_TX_BENCH_SWEEP 0; `gen_tx unlock sweep` (USB console, not saved) for the bench | yes / its own 5 % (min with the build's ceiling) / yes |
+| Antenna sweep (CW ID) | app/sweep_tx.c → `cw_key_send_id` (drivers/cw_key.c) → `radio_tx_ask(30, TXG_SRC_SWEEP_ID)`; the CW keyer's path | after a sweep's last step, on its lowest-SWR step, the callsign at 20 WPM | once a sweep, inside an open sweep only | 20 s (tx_guard) | as the steps | yes / the sweep's 5 % / yes |
 | ARDOP | not in the firmware | — | would use TXG_SRC_AUTO until it has a rule | 16 s (TXG_SRC_AUTO) | no code | — |
 | Hotspot, HOME | app/hotspot.c, app/home.c | — | receive only: no keying call | — | — | — |
 | AUTO TUNE, XFC, VOX | app/radio_ui.c `no_transmit` → `tx_guard_feature` | screen keys | always refused (TXG_LOCKED) | — | yes | — |
@@ -143,6 +145,13 @@ and the PTT let go:
 Letting go of the PTT does not clear it; a power cycle does (RAM only).
 Until it is cleared every keying is refused, the PTT's included.
 
+The antenna sweep (docs/ANTENNA_SWEEP.md) is the one exception to
+"until it is cleared": a step over 5:1 trips and latches as any
+transmission does, and with the transmitter off the sweep clears it
+(`tx_guard_sweep_clear_swr`) only if the sweep's own keying set it, so
+it can mark the step and go on (Bruce, 2026-12-18). Anyone else's trip,
+and the watchdog's fault, stay latched.
+
 Limits (from `tx_guard.h`): |G| comes from stock's formula on the radio's
 own calibration points, so readings far above 2:1 are extrapolated; no SWR
 calibration on a band means no trip, only fold-back to MIN. Check against
@@ -169,6 +178,13 @@ console's `tx on`, unknown numbers included).
 | RTTY TX line | 31 s | 5 | 30 | 3 s |
 | PSK TX line | 31 s | 5 | 30 | 3 s |
 | FSK Hell TX line | 31 s | 5 | 30 | 3 s |
+| Antenna sweep (a step) | 1 s | 5 sweeps (one sweep counts one) | 6 sweeps | 60 s from a sweep's end |
+| Antenna sweep (CW ID) | 20 s | once a sweep | (the sweep's) | 0 |
+
+The sweep's steps are not counted one by one: `tx_guard_sweep_begin`
+counts the sweep once against its rule, and the steps (each its own
+key-up) are refused unless a sweep is open and while its 20 s on the air
+are left. docs/ANTENNA_SWEEP.md has the rest.
 
 - **Tries**: every key-up granted counts one. `tx_guard_auto_reply(src)`
   (the far station answered: FT8's sequencer moved on, a BBS ack) or any
@@ -224,6 +240,8 @@ code or data is used.
   bench.
 
 ## 5. Bench checklist (low power, dummy load)
+
+(The antenna sweep's own checks, at its 5 %, are in docs/ANTENNA_SWEEP.md.)
 
 Power stays at the 10 % ceiling (about 1 W). A 50-ohm dummy load through
 an inline wattmeter/SWR meter; the USB console open (`log` to read the

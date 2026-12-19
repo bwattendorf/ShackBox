@@ -925,8 +925,11 @@ static void key_caps(void)
 
         tx_guard_operator();
         tx_guard_clock(0);
+        if (s == TXG_SRC_SWEEP || s == TXG_SRC_SWEEP_ID)
+            CHECK_EQ(tx_guard_sweep_begin(), TXG_OK);   /* the sweep's: inside a sweep only */
         CHECK_EQ(tx_guard_may_key(s, MHZ(14.074), RADIO_USB, 1), TXG_OK);
         CHECK_EQ(key_for(s, cap + 5000), cap);
+        tx_guard_sweep_end();
         tx_guard_clock(1000000);                /* past every kind's gap */
         tx_guard_operator();                    /* and re-armed for the next */
     }
@@ -1687,6 +1690,160 @@ static void hell_source(void)
     CHECK_EQ(tx_guard_ask_max(TXG_SRC_HELL), 30);
 }
 
+/* The antenna sweep (app/sweep_tx.c): its two sources automatic and
+ * refused outside a sweep; a sweep counted once against its hour and its
+ * gap (from its end); its steps held to 1 s each and to the sweep's air
+ * time, its ID once; the 5 % ceiling for the sweep's own keying alone;
+ * an SWR trip cleared by it only if the sweep's own keying set it */
+static void sweep_source(void)
+{
+    static const uint8_t t[8] = { 0x10, 0x18, 0x30, 0x48, 0x70, 0xA0, 0xE0, 0xE8 };
+    uint8_t asked_full;
+    uint32_t ms;
+
+    CHECK(TXG_SRC_SWEEP > TXG_SRC_HELL && TXG_SRC_SWEEP_ID < TXG_SRC_N);
+    CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_SWEEP));
+    CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_SWEEP_ID));
+    CHECK_EQ(tx_guard_rules[TXG_SRC_SWEEP].key_s, 1);
+    CHECK(tx_guard_rules[TXG_SRC_SWEEP_ID].key_s >= 15);
+    CHECK(tx_guard_rules[TXG_SRC_SWEEP].per_hour > 0 && tx_guard_rules[TXG_SRC_SWEEP].per_hour <= 6);
+    CHECK(tx_guard_rules[TXG_SRC_SWEEP].gap_s >= 60);
+    CHECK_EQ(TX_GUARD_SWEEP_MAX_PCT, 5);
+    CHECK_EQ(tx_guard_sweep_ceiling(), TX_GUARD_SWEEP_MAX_PCT < TX_GUARD_POWER_MAX_PCT ?
+                                       TX_GUARD_SWEEP_MAX_PCT : TX_GUARD_POWER_MAX_PCT);
+
+    /* Transmit OFF: no sweep, and its sources refused first as every other */
+    tx_guard_init();
+    tx_guard_set_enabled(0);
+    tx_guard_set_ptt_lock(0);
+    CHECK_EQ(tx_guard_sweep_begin(), TXG_TX_OFF);
+    CHECK(!tx_guard_sweep_open());
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_SWEEP, MHZ(14.15), RADIO_CW, 0), TXG_TX_OFF);
+    init_transmit_on();
+    tx_guard_set_ptt_lock(0);
+    tx_guard_set_max_power(1);
+    /* no sweep open: refused */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_SWEEP, MHZ(14.15), RADIO_CW, 0), TXG_LOCKED);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_SWEEP_ID, MHZ(14.15), RADIO_CW, 0), TXG_LOCKED);
+    /* open: one at a time, not while keyed */
+    tx_guard_keyed(1);
+    CHECK_EQ(tx_guard_sweep_begin(), TXG_LOCKED);
+    tx_guard_keyed(0);
+    CHECK_EQ(tx_guard_sweep_begin(), TXG_OK);
+    CHECK(tx_guard_sweep_open());
+    CHECK_EQ(tx_guard_sweep_begin(), TXG_LOCKED);
+    /* the steps: many key-ups, the sweep counted once */
+    for (int i = 0; i < 40; i++)
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_SWEEP, MHZ(14.15), RADIO_CW, 0), TXG_OK);
+    CHECK_EQ(au.hour_n[TXG_SRC_SWEEP], 1);
+    /* the band plan still: never a step outside */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_SWEEP, MHZ(13.999), RADIO_CW, 0), TXG_OUT_OF_BAND);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_SWEEP, MHZ(14.3505), RADIO_CW, 0), TXG_OUT_OF_BAND);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_SWEEP, MHZ(5.3515), RADIO_CW, 0), TXG_OUT_OF_BAND);
+    /* a step: 1 s at most, an automatic one that ran to it stops the rest */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_SWEEP, MHZ(14.15), RADIO_CW, 0), TXG_OK);
+    tx_guard_keyed(1);
+    for (ms = 10; tx_guard_elapse(10) == TXG_OK && ms < 5000; ms += 10)
+        ;
+    CHECK_EQ(ms, 1000);
+    tx_guard_keyed(0);
+    tx_guard_ptt(0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_SWEEP, MHZ(14.15), RADIO_CW, 0), TXG_NO_OPERATOR);
+    tx_guard_operator();
+    /* the power: the sweep's own keying 5 %, everyone else's Max TX Power */
+    asked_full = tx_guard_drive_target(t, 100, -1);
+    CHECK_EQ(asked_full, tx_guard_drive_of(t, 1));
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_SWEEP, MHZ(14.15), RADIO_CW, 0), TXG_OK);
+    tx_guard_keyed(1);
+    CHECK(tx_guard_sweep_keyed());
+    CHECK_EQ(tx_guard_sweep_drive(t), tx_guard_drive_of(t, tx_guard_sweep_ceiling()));
+    CHECK_EQ(tx_guard_drive_target(t, 100, -1), asked_full);    /* untouched */
+    CHECK_EQ(tx_guard_ceiling(), 1);
+    tx_guard_keyed(0);
+    CHECK(!tx_guard_sweep_keyed());
+    CHECK_EQ(tx_guard_sweep_drive(t), t[0]);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(14.15), RADIO_CW, 0), TXG_OK);
+    tx_guard_keyed(1);
+    CHECK(!tx_guard_sweep_keyed());
+    CHECK_EQ(tx_guard_sweep_drive(t), t[0]);
+    CHECK_EQ(tx_guard_drive_target(t, 100, -1), asked_full);
+    CHECK_EQ(tx_guard_drive_target(t, 100, 0xFF), asked_full);
+    tx_guard_keyed(0);
+    CHECK_EQ(tx_guard_sweep_drive(0), 0);
+    /* an SWR trip of the sweep's own: cleared by it, off and let go */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_SWEEP, MHZ(14.15), RADIO_CW, 0), TXG_OK);
+    tx_guard_keyed(1);
+    for (int i = 0; i < TX_GUARD_TRIP_PASSES; i++)
+        tx_guard_swr(tx_guard_gamma_of(80), 400);
+    CHECK_EQ(tx_guard_latched(), TXG_HIGH_SWR);
+    CHECK_EQ(tx_guard_sweep_clear_swr(), -1);  /* still keyed */
+    tx_guard_keyed(0);
+    tx_guard_ptt(1);
+    CHECK_EQ(tx_guard_sweep_clear_swr(), -1);  /* the PTT held */
+    tx_guard_ptt(0);
+    CHECK_EQ(tx_guard_sweep_clear_swr(), 0);
+    CHECK_EQ(tx_guard_latched(), TXG_OK);
+    CHECK_EQ(tx_guard_sweep_clear_swr(), 0);   /* nothing latched */
+    /* the interrupt's trip too */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_SWEEP, MHZ(14.15), RADIO_CW, 0), TXG_OK);
+    tx_guard_keyed(1);
+    for (int i = 0; i < TX_GUARD_FAST_SAMPLES; i++)
+        tx_guard_swr_fast(tx_guard_gamma_of(80), 400);
+    tx_guard_keyed(0);
+    CHECK_EQ(tx_guard_latched(), TXG_HIGH_SWR);
+    CHECK_EQ(tx_guard_sweep_clear_swr(), 0);
+    CHECK_EQ(tx_guard_latched(), TXG_OK);
+    /* anyone else's trip, inside the sweep: stays latched */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(14.15), RADIO_CW, 0), TXG_OK);
+    tx_guard_keyed(1);
+    for (int i = 0; i < TX_GUARD_TRIP_PASSES; i++)
+        tx_guard_swr(tx_guard_gamma_of(80), 400);
+    tx_guard_keyed(0);
+    CHECK_EQ(tx_guard_sweep_clear_swr(), -1);
+    CHECK_EQ(tx_guard_latched(), TXG_HIGH_SWR);
+    CHECK_EQ(tx_guard_clear(), 0);
+    /* the watchdog's fault latched: the sweep's trip not cleared either */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_SWEEP, MHZ(14.15), RADIO_CW, 0), TXG_OK);
+    tx_guard_keyed(1);
+    for (int i = 0; i < TX_GUARD_TRIP_PASSES; i++)
+        tx_guard_swr(tx_guard_gamma_of(80), 400);
+    for (int i = 0; i < 2 * TX_GUARD_WATCH_TICKS && !tx_guard_watch(); i++)
+        ;
+    tx_guard_keyed(0);
+    CHECK_EQ(tx_guard_sweep_clear_swr(), -1);
+    CHECK_EQ(tx_guard_latched(), TXG_FAULT);
+    CHECK_EQ(tx_guard_clear(), 0);
+    /* the ID: once a sweep */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_SWEEP_ID, MHZ(14.15), RADIO_CW, 0), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_SWEEP_ID, MHZ(14.15), RADIO_CW, 0), TXG_LOCKED);
+    /* closed: its sources refused, its trip no longer its to clear */
+    tx_guard_sweep_end();
+    CHECK(!tx_guard_sweep_open());
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_SWEEP, MHZ(14.15), RADIO_CW, 0), TXG_LOCKED);
+    CHECK_EQ(tx_guard_sweep_clear_swr(), -1);
+    /* the rest, from its end; then the hour's sweeps */
+    CHECK_EQ(tx_guard_sweep_begin(), TXG_TOO_SOON);
+    tx_guard_clock(tx_guard_rules[TXG_SRC_SWEEP].gap_s * 1000u - 10);
+    CHECK_EQ(tx_guard_sweep_begin(), TXG_TOO_SOON);
+    tx_guard_clock(10);
+    for (int i = 1; i < tx_guard_rules[TXG_SRC_SWEEP].per_hour; i++) {
+        tx_guard_operator();
+        CHECK_EQ(tx_guard_sweep_begin(), TXG_OK);
+        tx_guard_sweep_end();
+        tx_guard_clock(tx_guard_rules[TXG_SRC_SWEEP].gap_s * 1000u);
+    }
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_sweep_begin(), TXG_BUDGET);
+    tx_guard_clock(3600000);
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_sweep_begin(), TXG_OK);
+    tx_guard_sweep_end();
+    /* no operator for the watchdog's minutes: no sweep */
+    tx_guard_clock((uint32_t)tx_guard_auto_min() * 60000u);
+    CHECK_EQ(tx_guard_sweep_begin(), TXG_NO_OPERATOR);
+    tx_guard_init();
+}
+
 static void ask_caps(void)
 {
     for (int s = -2; s <= TXG_SRC_N + 1; s++) {
@@ -1705,6 +1862,7 @@ int main(void)
 {
     psk_source();
     hell_source();
+    sweep_source();
     ask_caps();
     touched_within();
     rx_only_modes();

@@ -1,4 +1,4 @@
-/* The SWR page (swr_ui.c), MENU > SWR: read only.
+/* The SWR page (swr_ui.c), MENU > SWR.
  *
  *                              SWR
  *   LAST TRANSMISSION  145.5000 MHz                [ STEP  ]
@@ -18,8 +18,17 @@
  * from the readings radio.c kept at its end (radio_tx.now: FORL, REFL)
  * through the radio's SWR calibration for the band it was on
  * (radio_tx.band), marked on the graph of the band the radio is on if it
- * falls in it; live while a transmission is on. No function of this page
- * asks for a transmission. */
+ * falls in it; live while a transmission is on.
+ *
+ * START is the antenna sweep (sweep_tx.h; Bruce, 2026-12-18): locked by
+ * GEN_TX_BENCH_SWEEP 0 (a touch says so) until its bench check; then,
+ * with Transmit ON and a callsign set, a carrier step by step across the
+ * amateur band the radio is on, up to 5 %, and the callsign in CW at the
+ * end. While it runs START is STOP; closing the page stops it too. The
+ * graph then shows the sweep: a dot a step (SWR against frequency), red
+ * at the top for a step over 5:1, the lowest ringed, and under it the
+ * lowest SWR, the 2:1 bandwidth and the steps over 5:1. STEP and BAR
+ * stay locked. */
 #ifndef SWR_UI_H
 #define SWR_UI_H
 

@@ -2008,11 +2008,16 @@ static int bias_group(int band)
 
 /* The drive for @band at @pct percent: the power table's points, MIN for
  * 0 %, straight lines between them; radio_tx_drive instead when set; never
- * above the ceiling (tx_guard.h, TX_GUARD_POWER_MAX_PCT) */
+ * above the ceiling (tx_guard.h, TX_GUARD_POWER_MAX_PCT). The antenna
+ * sweep's own keying (tx_guard_sweep_keyed: its sources, inside an open
+ * sweep) has its own ceiling instead, 5 % (tx_guard_sweep_drive); nothing
+ * else ever gets it. */
 static uint8_t tx_drive_of(int band, int pct)
 {
     int g = bias_group(band);
 
+    if (tx_guard_sweep_keyed())
+        return tx_guard_sweep_drive(g < 0 ? 0 : cal_power[g]);
     return tx_guard_drive_target(g < 0 ? 0 : cal_power[g], pct, radio_tx_drive);
 }
 
@@ -2668,6 +2673,12 @@ static int tx_poll(void)
         } else if (want > 0 && !radio_tx.on && asked_src == TXG_SRC_CW && !by_ptt &&
                    (!cw_want || (radio.mode != RADIO_CW && radio.mode != RADIO_CWR))) {
             why = TXG_LOCKED;           /* keyed CW: its text, in CW or CW-R only (cw_key_send) */
+        } else if (want > 0 && !radio_tx.on && asked_src == TXG_SRC_SWEEP_ID && !by_ptt &&
+                   (!cw_want || (radio.mode != RADIO_CW && radio.mode != RADIO_CWR))) {
+            why = TXG_LOCKED;           /* the antenna sweep's ID: its text, in CW or CW-R only (cw_key_send_id) */
+        } else if (want > 0 && !radio_tx.on && asked_src == TXG_SRC_SWEEP && !by_ptt &&
+                   radio.mode != RADIO_CW && radio.mode != RADIO_CWR) {
+            why = TXG_NO_MODE;          /* the antenna sweep's steps: a steady carrier, CW or CW-R only */
         } else if (want > 0 && !radio_tx.on && radio.rx) {
             why = tx_guard_may_key(by_key ? TXG_SRC_KEY : !by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC,
                                    radio.hz, radio.mode, radio_tx_digital);

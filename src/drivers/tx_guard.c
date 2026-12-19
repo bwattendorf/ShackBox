@@ -344,6 +344,7 @@ static volatile struct {
     uint32_t keyed_ms;                  /* this transmission so far */
     int tot_latch;                      /* the time-out timer stopped one */
     int temp_down, temp_stop;           /* stock's power-down and inhibit flags */
+    int swr_src;                        /* whose keying the SWR latch stopped */
 } st;
 static volatile int tot_min = TX_GUARD_TOT_DEFAULT;
 static volatile int ptt_lock = 1;       /* on at power-on */
@@ -382,7 +383,25 @@ const struct tx_guard_rule tx_guard_rules[TXG_SRC_N] = {
     [TXG_SRC_RTTY]   = {  31,  5, 30,   3 },    /* a line of 63 at most; radio.c asks 30 at most */
     [TXG_SRC_PSK]    = {  31,  5, 30,   3 },    /* a line of 48 at most (PSK31 ~25 s); radio.c asks 30 at most */
     [TXG_SRC_HELL]   = {  31,  5, 30,   3 },    /* a line of 48 at most (~19 s at 2.5 a second); radio.c asks 30 */
+    /* the antenna sweep: a step 1 s at most (sweep_tx.c lets go by 0.6 s);
+       tries, the hour and the gap count SWEEPS (tx_guard_sweep_begin),
+       the gap from the last one's end: 6 an hour, a minute's rest */
+    [TXG_SRC_SWEEP]  = {   1,  5,  6,  60 },
+    /* its ID: an 11-character call at 20 WPM is about 9 s; once a sweep */
+    [TXG_SRC_SWEEP_ID] = { 20, 5,  6,   0 },
 };
+
+/* the antenna sweep: open between tx_guard_sweep_begin and _end */
+static volatile struct {
+    int open;
+    int id_done;                        /* its ID granted */
+    uint32_t air_ms;                    /* its key-down so far */
+} sw;
+
+static int sweep_src(int src)
+{
+    return src == TXG_SRC_SWEEP || src == TXG_SRC_SWEEP_ID;
+}
 
 static int rule_of(int src)
 {
@@ -481,6 +500,21 @@ static int auto_check(int src)
     if (au.since_ms[k] < r->gap_s * 1000u)
         return TXG_TOO_SOON;
     return TXG_OK;
+}
+
+/* TXG_OK, or why the sweep's @src may not key now: the watchdog's
+ * operator first, as auto_check; then inside an open sweep only, its air
+ * time (the steps), its ID once */
+static int sweep_check(int src)
+{
+    take_touch();
+    if (au.stopped || au.idle_ms >= (uint32_t)auto_min * 60000u)
+        return TXG_NO_OPERATOR;
+    if (!sw.open)
+        return TXG_LOCKED;
+    if (src == TXG_SRC_SWEEP_ID)
+        return sw.id_done ? TXG_LOCKED : TXG_OK;
+    return sw.air_ms >= TX_GUARD_SWEEP_AIR_MS ? TXG_BUDGET : TXG_OK;
 }
 
 /* automatic source @src keys: counted */
@@ -597,6 +631,8 @@ int tx_guard_elapse(uint32_t ms)
     if (own && own < limit)
         limit = own;                    /* the source's own key-down limit */
     st.keyed_ms = add_sat(st.keyed_ms, ms);
+    if (sw.open && sweep_src(au.keyed_src))
+        sw.air_ms = add_sat(sw.air_ms, ms);     /* the sweep's time on the air */
     if (st.keyed_ms < limit)
         return TXG_OK;
     if (!st.tot_latch) {
@@ -640,15 +676,17 @@ int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
               : tx_guard_latched();
 
     if (why == TXG_OK && TXG_SRC_AUTOMATIC(src))
-        why = auto_check(src);
+        why = sweep_src(src) ? sweep_check(src) : auto_check(src);
     if (why == TXG_OK)
         why = tx_guard_freq(hz, mode, digital);
     if (why != TXG_OK) {
         note_set("TX refused:", tx_guard_why_text(why));
     } else {
         au.granted = src;               /* the next key-up's */
-        if (TXG_SRC_AUTOMATIC(src))
-            auto_count(src);
+        if (src == TXG_SRC_SWEEP_ID)
+            sw.id_done = 1;             /* once a sweep */
+        else if (TXG_SRC_AUTOMATIC(src) && !sweep_src(src))
+            auto_count(src);            /* the sweep's steps: counted as one sweep, at its begin */
     }
     return why;
 }
@@ -761,6 +799,7 @@ int tx_guard_swr(int gamma, int forl)
     st.hi_trip = gamma > tx_guard_gamma_of(TX_GUARD_TRIP_SWR10) ? st.hi_trip + 1 : 0;
     if (st.hi_trip >= TX_GUARD_TRIP_PASSES && !st.swr_latch) {
         st.swr_latch = 1;
+        st.swr_src = au.keyed_src;
         st.folded = 1;
         note_set("TX off:", tx_guard_why_text(TXG_HIGH_SWR));
         return TXG_SWR_TRIP;
@@ -788,6 +827,7 @@ int tx_guard_swr_fast(int gamma, int forl)
     if (st.fast_hi < TX_GUARD_FAST_SAMPLES || st.swr_latch)
         return 0;
     st.swr_latch = 1;
+    st.swr_src = au.keyed_src;
     st.folded = 1;
     note_set("TX off:", tx_guard_why_text(TXG_HIGH_SWR));
     return 1;
@@ -834,6 +874,74 @@ uint8_t tx_guard_drive_target(const uint8_t *t, int pct, int by_hand)
     else
         d = tx_guard_drive_of(t, tx_guard_power(pct));
     return d > cap ? cap : d;
+}
+
+/* ---------------------------------------------------------- the sweep */
+
+int tx_guard_sweep_begin(void)
+{
+    int why = !tx_enabled ? TXG_TX_OFF
+              : sw.open || st.keyed ? TXG_LOCKED
+              : auto_check(TXG_SRC_SWEEP);
+
+    if (why != TXG_OK) {
+        note_set("Sweep refused:", tx_guard_why_text(why));
+        return why;
+    }
+    auto_count(TXG_SRC_SWEEP);          /* a sweep: one against its tries, hour and gap */
+    sw.air_ms = 0;
+    sw.id_done = 0;
+    sw.open = 1;
+    return TXG_OK;
+}
+
+void tx_guard_sweep_end(void)
+{
+    if (!sw.open)
+        return;
+    sw.open = 0;
+    au.since_ms[TXG_SRC_SWEEP] = 0;     /* the rest between sweeps, from now */
+}
+
+int tx_guard_sweep_open(void)
+{
+    return sw.open;
+}
+
+uint32_t tx_guard_sweep_air_ms(void)
+{
+    return sw.air_ms;
+}
+
+int tx_guard_sweep_ceiling(void)
+{
+    return TX_GUARD_SWEEP_MAX_PCT < TX_GUARD_POWER_MAX_PCT ? TX_GUARD_SWEEP_MAX_PCT : TX_GUARD_POWER_MAX_PCT;
+}
+
+int tx_guard_sweep_keyed(void)
+{
+    return st.keyed && sw.open && sweep_src(au.keyed_src);
+}
+
+uint8_t tx_guard_sweep_drive(const uint8_t *t)
+{
+    if (!t)
+        return 0;
+    if (!tx_guard_sweep_keyed() || st.folded || st.temp_down)
+        return t[0];                    /* not the sweep's: MIN; folded back: MIN */
+    return tx_guard_drive_of(t, tx_guard_sweep_ceiling());
+}
+
+int tx_guard_sweep_clear_swr(void)
+{
+    if (st.keyed || st.ptt || !sw.open)
+        return -1;
+    if (!st.swr_latch)
+        return 0;
+    if (!sweep_src(st.swr_src) || st.fault)
+        return -1;                      /* anyone else's trip stays latched */
+    st.swr_latch = 0;
+    return 0;
 }
 
 uint8_t tx_guard_slew(uint8_t now, uint8_t target)
@@ -902,6 +1010,9 @@ void tx_guard_init(void)
     st.keyed_ms = 0;
     st.tot_latch = 0;
     st.temp_down = st.temp_stop = 0;
+    st.swr_src = TXG_SRC_MIC;
+    sw.open = sw.id_done = 0;
+    sw.air_ms = 0;
     tot_min = TX_GUARD_TOT_DEFAULT;
     st.seen = st.beats;
     ptt_lock = 1;
