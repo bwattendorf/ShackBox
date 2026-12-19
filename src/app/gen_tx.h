@@ -10,7 +10,7 @@
  *                 frequency, LINK_TX_PER samples at 24 kHz per call (Q15
  *                 of 4000 Hz), as a struct dv_mode's tx_sample; the voc
  *                 task runs it (gen_tx_voc_mode). One tone at a time:
- *                 FT8, FT4, JT65, WSPR, RTTY's FSK, FSK Hell, SSTV; in FM the
+ *                 FT8, FT4, JT65, WSPR, RTTY's FSK, FSK Hell, SSTV, Olivia; in FM the
  *                 deviation (APRS's AFSK).
  *   GEN_TX_AUDIO  the ARM's sound (the SHARC's transmit source 4,
  *                 radio_tx_audio_source/feed) in place of the microphone:
@@ -52,6 +52,7 @@ enum gen_tx_kind {
     GEN_TX_FT4,
     GEN_TX_SSTV,
     GEN_TX_JT65,
+    GEN_TX_OLIVIA,
     GEN_TX_KINDS
 };
 
@@ -87,6 +88,9 @@ enum gen_tx_kind {
 #endif
 #ifndef GEN_TX_BENCH_JT65
 #define GEN_TX_BENCH_JT65 0
+#endif
+#ifndef GEN_TX_BENCH_OLIVIA
+#define GEN_TX_BENCH_OLIVIA 0
 #endif
 
 enum gen_tx_carrier { GEN_TX_FREQ, GEN_TX_AUDIO };

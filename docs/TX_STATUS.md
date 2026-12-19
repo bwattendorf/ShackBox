@@ -13,7 +13,7 @@ limits, the operator-idle stop, and the heartbeat.
 | Path | What it carries | How it is keyed | State |
 |---|---|---|---|
 | **MIC** | microphone (or BT headset) speech, SSB/AM/FM; SSB through the limiter, TBW, COMP and the ALC (docs/HF_TX_SSB.md) | PTT (PTT Lock on at every start) | upstream + ShackBox, PC-tested; bench list in HF_TX_SSB.md |
-| **FREQ** (the digital modes' modulator) | the ARM's *frequency*, 24 kHz, Q15 of 4000 Hz: one constant-envelope tone that moves. In USB/LSB it lands at dial + f (what USB with that audio tone makes); in FM it is the deviation | `radio_tx_digital` + the SHARC's 74 word; the voc task runs a `struct dv_mode`'s tx side | used only by gen_tx (FT8, FT4, JT65, WSPR, RTTY, FSK Hell, SSTV, the APRS beacon); PC-tested only |
+| **FREQ** (the digital modes' modulator) | the ARM's *frequency*, 24 kHz, Q15 of 4000 Hz: one constant-envelope tone that moves. In USB/LSB it lands at dial + f (what USB with that audio tone makes); in FM it is the deviation | `radio_tx_digital` + the SHARC's 74 word; the voc task runs a `struct dv_mode`'s tx side | used only by gen_tx (FT8, FT4, JT65, WSPR, RTTY, FSK Hell, SSTV, Olivia, the APRS beacon); PC-tested only |
 | **AUDIO** (source 4, the ARM's sound) | 48 kHz audio from the ARM in place of the microphone, any mode (SSB, AM, FM: the SHARC's 7B source) at a fixed data level, SSB through the limiter | 7B word = 4, sound on DCR_PLAY (`radio_tx_audio_source`, `radio_tx_audio_feed`) | **compiled off** (`TX_AUDIO_ARM_ENABLED` 0) until src/dsp/TX_AUDIO.md's B0-B11 pass |
 | **CW** | keyed CW, per element | `cw_key_send` (KEYER memories) | PC-tested; HF_TX.md |
 | **DV** | DMR, D-STAR, YSF, P25, NXDN, M17 voice frames | PTT, the voc task's DV modes | upstream's, bench-tested by upstream at low power |
@@ -114,10 +114,11 @@ Each mode's lock is one line in app/gen_tx.h:
 #define GEN_TX_BENCH_FT4     0
 #define GEN_TX_BENCH_SSTV    0
 #define GEN_TX_BENCH_JT65    0
+#define GEN_TX_BENCH_OLIVIA  0
 ```
 
 The console names for `gen_tx unlock` are `ft8`, `wspr`, `psk`, `rtty`,
-`fskhell`, `aprs`, `ft4`, `sstv` and `jt65`. (`ft8 unlock` unlocks FT8 only.)
+`fskhell`, `aprs`, `ft4`, `sstv`, `jt65` and `olivia`. (`ft8 unlock` unlocks FT8 only.)
 
 ## Bench checks before any of these switches is set to 1
 
@@ -235,6 +236,36 @@ a standard one (JT65 cannot carry N0CALL-style calls):
 - [ ] In LSB: CQ is accepted, the key-up refused ("transmit refused: USB
       only") and the contact stops. SET > Function > TOT at 1 minute does
       not cut a JT65 transmission (46.8 s).
+
+Olivia (`GEN_TX_BENCH_OLIVIA`, branch tx3c-olivia), 20 m (14.106 MHz
+USB), DIGITAL > OLIVIA, MODE 8/250, CENTRE 1500. Our transmitter sends
+our own constant-envelope waveform, read by our receiver only: whether
+other Olivia programs read it is what this check finds out.
+
+- [ ] Still locked: TX, a line, OK: "Olivia TX: locked (bench check
+      first)"; nothing keys. Then `gen_tx unlock olivia`.
+- [ ] In LSB: "Olivia TX: USB only"; MODE 32/1000 with CENTRE turned to
+      2300 Hz: "Olivia TX: the band must be inside 300..2700 Hz"; nothing
+      keys in either.
+- [ ] "CQ CQ DE CALL CALL" (18 characters), OK: keyed at once (log "TX
+      on: ..., 40 s"), the status "Sending (STOP ends it)", off by itself
+      about 14 s later, no "TX cut".
+- [ ] The SDR: one constant-amplitude tone hopping across 1375..1625 Hz
+      (8 tones 31.25 Hz apart, 31.25 a second, gliding between them); no
+      carrier at the dial; nothing else above the noise more than 50 dB
+      down.
+- [ ] A second radio's OLIVIA page (the same mode and centre) on the
+      dummy load's sampler shows the line, LOCKED, Q well over 33.
+- [ ] Another Olivia program (on the SDR's audio, 8/250 at 1500 Hz):
+      note whether it decodes the line at all, and how well. Our
+      waveform is not the usual Olivia audio: a failure here is a
+      finding, not a fault of the bench.
+- [ ] 48 characters (the longest line) in 8/250: off after about 33 s,
+      inside the 40 s asked; STOP during it, closing the page during it,
+      and Transmit OFF during it each end it at once ("TX off" within a
+      poll).
+- [ ] MODE 32/1000 and 4/250 the same short line: the band on the SDR
+      is the page's (1000 Hz and 250 Hz wide about the centre).
 
 SSTV send (`GEN_TX_BENCH_SSTV`), 20 m (14.230 MHz USB), the SSTV page,
 a picture on it (VIEW a saved one, or received):
