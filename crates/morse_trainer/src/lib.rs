@@ -23,12 +23,15 @@
 //! `no_std`, no allocation, no floating point; every part is tested on a PC.
 #![cfg_attr(not(test), no_std)]
 
+pub mod chain;
 pub mod chars;
 pub mod content;
 pub mod copy;
 pub mod echo;
 pub mod file;
+pub mod game;
 pub mod gen;
+pub mod pileup;
 pub mod progress;
 pub mod qso;
 pub mod settings;
