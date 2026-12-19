@@ -83,13 +83,6 @@ void log_write(enum log_level level, const char *tag, const char *fmt, ...)
     fprintf(stderr, "\n");
 }
 
-/* the hotspot registers its DMR password (hs_net.c): the sim's log is
- * stderr, and nothing logs a password anyway; nothing kept here */
-void log_secret(int slot, const char *text)
-{
-    (void)slot;
-    (void)text;
-}
 
 uint32_t parse_number(const char *s, int base, int *ok)
 {
@@ -528,6 +521,13 @@ void wifi_set_console(int on, const char *pass)
 void wifi_set_power_save(int on)
 {
     wifi.power_save = !!on;
+    wifi.changes++;
+}
+
+/* TCI (wifi/tci_server.c): the simulator serves no TCI; the switch only */
+void wifi_set_tci(int on)
+{
+    (void)on;
     wifi.changes++;
 }
 

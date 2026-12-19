@@ -242,7 +242,7 @@ static void on_tx(lv_event_t *e)
     ui_panel_style(h.kbd_panel, 0, UI_PANEL, UI_PANEL_HI, UI_EDGE);
     lv_obj_add_flag(h.kbd_panel, LV_OBJ_FLAG_CLICKABLE);    /* touches stop here */
     lv_obj_set_pos(ui_text(h.kbd_panel, &ui_font_semi_14, UI_DIM,
-                           tr(mode == HELL_FELD ? STR_HELL_FELD_TX_LINE : STR_HELL_TX_LINE)), 10, 4);
+                           mode == HELL_FELD ? tr(STR_HELL_FELD_TX_LINE) : tr(STR_HELL_TX_LINE)), 10, 4);
     h.kbd_ta = lv_textarea_create(h.kbd_panel);
     lv_textarea_set_one_line(h.kbd_ta, true);
     lv_textarea_set_max_length(h.kbd_ta, (HELL_TX_TEXT < FELD_TX_TEXT ? HELL_TX_TEXT : FELD_TX_TEXT) - 1);
