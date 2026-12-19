@@ -322,8 +322,10 @@ static void ft8_task(void *arg)
                 continue;
             }
             if (ours) {                 /* ours: past it, unheard */
-                if ((int32_t)(w - (first + slot_n())) < 0)
+                if ((int32_t)(w - (first + slot_n())) < 0) {
+                    r = w;              /* nothing fed, nothing behind: JT65's minute outlasts the ring */
                     continue;
+                }
                 first = r = first + slot_n();
                 slot_t = ft8_slot_next(slot_t, slot_ms());
                 slot_begin(first, slot_t, &ours, &end);
