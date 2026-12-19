@@ -75,6 +75,11 @@ impl FileIndex {
         FileIndex { start: [0; MAX_LINES], len: [0; MAX_LINES], n: 0 }
     }
 
+    /// Forget the file (no items).
+    pub fn clear(&mut self) {
+        self.n = 0;
+    }
+
     /// Items (non-blank, non-comment lines).
     pub fn lines(&self) -> usize {
         self.n

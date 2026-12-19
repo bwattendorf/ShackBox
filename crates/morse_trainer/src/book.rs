@@ -114,7 +114,9 @@ impl Book {
         self.pos = start;
         self.chapter = chapter;
         (self.history, self.hist_len) = hist;
-        self.resumed_at = Some(start);
+        // A mark at a heading already counts that chapter; chapter 0
+        // means a fresh start, where a heading right there is new.
+        self.resumed_at = (chapter > 0).then_some(start);
     }
 
     /// Bytes pushed so far, as an offset in the file.
@@ -411,6 +413,11 @@ impl Chapters {
         Chapters { starts: [Mark { start: 0, chapter: 0 }; Self::MAX], n: 0 }
     }
 
+    /// Forget every chapter.
+    pub fn clear(&mut self) {
+        self.n = 0;
+    }
+
     /// Note a sentence; headings are remembered (up to [`Chapters::MAX`]).
     pub fn note(&mut self, s: &Sentence) {
         if s.heading {
@@ -525,6 +532,11 @@ Chapter 2\nThe end\u{2026} of #it.\n";
             let rest = read(&TEXT.as_bytes()[m.start as usize..], 5, &mut r);
             assert_eq!(rest, all[k..], "from sentence {k}");
         }
+        // A fresh start at offset 0 of a book that opens with a heading.
+        let mut f = Book::new();
+        f.start_at(0, 0);
+        let v = read(b"CHAPTER ONE\nHi.", 3, &mut f);
+        assert_eq!((v[0].chapter, v[0].heading, v[1].chapter), (1, true, 1));
         // Back: the last taken, then the one before.
         assert_eq!(b.back(0), Some(Mark { start: all[7].start, chapter: 2 }));
         assert_eq!(b.back(1).unwrap().start, all[6].start);
