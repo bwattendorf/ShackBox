@@ -191,6 +191,10 @@ These stay in `\IC-705`, read and written as before:
   flash loads `\IC-705\BOOT.BIN`, the stock updater and
   `tools/ic705_update.py`, `release.py`, `shackbox_setup.py` put them
   there;
+- `\IC-705\APPS\` with the apps (`XARA.BIN` first): programs BOOT.BIN
+  starts in place of `APP.BIN` when MENU > DIGITAL > APPS asks for one,
+  read only (`docs/APPS.md`); BOOT.BIN finds them there as it finds
+  `APP.BIN`;
 - `SETTINGS.BIN`, `SETTINGS.BAK`, `SETBAK.BIN`; `EEPR705.BIN`,
   `EEPR706.BIN`, the dated `A`/`B<YYMMDD>.BIN`, `EEPROM.TXT`,
   `EECHECK.TXT` (`docs/card.md`, *The EEPROM backup*); `WIFI.TXT`;

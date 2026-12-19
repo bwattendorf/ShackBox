@@ -23,6 +23,7 @@
 #define SDP_DSPPROG     "DSPPROG.BIN"   /* the SHARC's program (dsp_files.c) */
 #define SDP_FPGA        "FPGA.BIN"      /* the FPGA's design, cut from the radio's flash */
 #define SDP_FPGATEST    "FPGATEST.BIN"  /* Open705's FPGA design, on trial */
+#define SDP_APPS_DIR    "APPS"          /* the apps BOOT.BIN starts for ShackBox (lib/app_image.h, docs/APPS.md), read only */
 #define SDP_SETTINGS    "SETTINGS.BIN"  /* settings.c: written in turn with SETTINGS.BAK */
 #define SDP_SETTINGS_B  "SETTINGS.BAK"
 #define SETTINGS_COPY   "SETBAK.BIN"    /* SET > SD Card's copy */

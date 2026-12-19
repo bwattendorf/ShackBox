@@ -1,0 +1,189 @@
+/* lib/app_image.c: an app's header and app block as ShackBox checks them
+ * before it asks BOOT.BIN to start the app (docs/APPS.md), the file names
+ * BOOT.BIN takes, and lib/handover.c: the hand-over kept in RAM between
+ * ShackBox and an app. The header is made as tools/mkboot.py makes it
+ * (tools/test_mkboot_app.py checks the tool against these same rules). */
+#include "host.h"
+#include "board.h"
+#include "errors.h"
+
+/* check_head (remote/card.c) with no card: the card's calls never made */
+int sd_init(void) { return E_CARD; }
+int sd_is_sdhc(void) { return 0; }
+int fat_mount(void) { return E_CARD; }
+int fat_find_in(uint32_t dir, const char *name, int want_dir, uint32_t *cluster, uint32_t *size)
+{
+    return E_CARD;
+}
+int fat_load(uint32_t cluster, uint32_t size, uint8_t *dest, uint32_t room) { return E_CARD; }
+const char *fat_type(void) { return "?"; }
+
+#include "../remote/card.c"
+#include "../lib/app_image.c"
+#include "../lib/handover.c"
+
+#define LOAD   0x20010400u
+#define IMAGE  4096u
+
+static uint8_t file[512 + IMAGE];
+
+/* put32: app_image.c's, included above */
+
+/* the header as mkboot.py writes it, with the app block when @name */
+static void make(const char *name, const char *version, uint32_t flags)
+{
+    memset(file, 0, sizeof file);
+    for (uint32_t i = 0; i < IMAGE; i++)
+        file[512 + i] = (uint8_t)(i * 7 + 3);
+    memcpy(file, "IC705SDB", 8);
+    put32(file + 8, 1);
+    put32(file + 12, LOAD);
+    put32(file + 16, IMAGE);
+    put32(file + 20, LOAD + 64);
+    put32(file + 24, crc32(file + 512, IMAGE));
+    put32(file + 28, crc32(file, 28));
+    if (name)
+        CHECK_EQ(app_block_make(file + APP_BLOCK_AT, name, version, flags), 0);
+}
+
+static void reblock(void)                /* the app block's CRC again, after a change */
+{
+    put32(file + APP_BLOCK_AT + 44, crc32(file + APP_BLOCK_AT, 44));
+}
+
+static void test_good(void)
+{
+    struct app_info a;
+
+    make("XARA", "0.1", APP_F_TX);
+    CHECK(app_image_check(file, sizeof file, APP_MAX, &a) == 0);
+    CHECK_STR(a.name, "XARA");
+    CHECK_STR(a.version, "0.1");
+    CHECK_EQ(a.flags, APP_F_TX);
+    CHECK_EQ(a.load, LOAD);
+    CHECK_EQ(a.size, IMAGE);
+    CHECK_EQ(a.entry, LOAD + 64);
+    /* the image's CRC is the caller's to add up: the header's value given */
+    CHECK_EQ(a.image_crc, crc32(file + 512, IMAGE));
+    /* the longest texts */
+    make("ABCDEFGHIJKLMNO", "123456789012345", 0);
+    CHECK(app_image_check(file, sizeof file, APP_MAX, &a) == 0);
+    CHECK_STR(a.name, "ABCDEFGHIJKLMNO");
+}
+
+static void test_refused(void)
+{
+    struct app_info a;
+
+    /* the header BOOT.BIN checks: as check_head says, word for word */
+    make("XARA", "0.1", 0);
+    CHECK(app_image_check(file, sizeof file - 1, APP_MAX, &a) != 0);    /* size differs */
+    CHECK(app_image_check(file, 100, APP_MAX, &a) != 0);
+    file[3] ^= 1;
+    CHECK_STR(app_image_check(file, sizeof file, APP_MAX, &a), check_head(file, sizeof file, APP_MAX));
+    make("XARA", "0.1", 0);
+    file[29] ^= 1;                      /* the header's CRC */
+    CHECK_STR(app_image_check(file, sizeof file, APP_MAX, &a), "header damaged");
+    /* past the limit: APP.BIN's room, not BOOT.BIN's */
+    make("XARA", "0.1", 0);
+    CHECK(app_image_check(file, sizeof file, LOAD + IMAGE - 4, &a) != 0);
+    /* APP.BIN or a BOOT.BIN: no app block */
+    make(0, 0, 0);
+    CHECK_STR(app_image_check(file, sizeof file, APP_MAX, &a), "not a ShackBox app (no app block)");
+    /* a damaged block */
+    make("XARA", "0.1", 0);
+    file[APP_BLOCK_AT + 9] ^= 1;
+    CHECK_STR(app_image_check(file, sizeof file, APP_MAX, &a), "app block damaged");
+    /* texts: not printable, empty, not NUL padded, no NUL at all */
+    make("XARA", "0.1", 0);
+    file[APP_BLOCK_AT + 9] = 0x07;
+    reblock();
+    CHECK_STR(app_image_check(file, sizeof file, APP_MAX, &a), "app name or version not readable");
+    make("XARA", "0.1", 0);
+    file[APP_BLOCK_AT + 24] = 0;
+    reblock();
+    CHECK_STR(app_image_check(file, sizeof file, APP_MAX, &a), "app name or version not readable");
+    make("XARA", "0.1", 0);
+    file[APP_BLOCK_AT + 8 + 6] = 'X';   /* after the name's NUL */
+    reblock();
+    CHECK_STR(app_image_check(file, sizeof file, APP_MAX, &a), "app name or version not readable");
+    make("XARA", "0.1", 0);
+    memset(file + APP_BLOCK_AT + 8, 'A', 16);
+    reblock();
+    CHECK_STR(app_image_check(file, sizeof file, APP_MAX, &a), "app name or version not readable");
+    /* a flag this build does not know: an app for a newer ShackBox */
+    make("XARA", "0.1", APP_F_TX | 2);
+    CHECK_STR(app_image_check(file, sizeof file, APP_MAX, &a), "made for a newer ShackBox");
+    /* the block's maker refuses what the check would */
+    uint8_t b[APP_BLOCK_SIZE];
+    /* and makes the bytes tools/mkboot.py --app XARA --app-version 0.1
+     * --app-tx makes (tools/test_mkboot_app.py checks the same 48) */
+    static const uint8_t xara[APP_BLOCK_SIZE] = {
+        0x53, 0x42, 0x58, 0x41, 0x50, 0x50, 0x31, 0x00, 0x58, 0x41, 0x52, 0x41, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0x30, 0x2e, 0x31, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0x01, 0, 0, 0, 0x5a, 0x56, 0xae, 0xe1,
+    };
+    CHECK_EQ(app_block_make(b, "XARA", "0.1", APP_F_TX), 0);
+    CHECK(!memcmp(b, xara, sizeof b));
+    CHECK_EQ(app_block_make(b, "", "1", 0), -1);
+    CHECK_EQ(app_block_make(b, "ABCDEFGHIJKLMNOP", "1", 0), -1);
+    CHECK_EQ(app_block_make(b, "X", "1\n", 0), -1);
+}
+
+static void test_names(void)
+{
+    static const char *const good[] = { "XARA.BIN", "HAMCLOCK.BIN", "A.BIN", "MY_APP-2.BIN" };
+    static const char *const bad[] = { "APP.BIN", "BOOT.BIN", "xara.bin", "XARA.BI", "XARA.BINX",
+                                       ".BIN", "NINECHARS.BIN", "XA RA.BIN", "XARA", "", "..\\X.BIN",
+                                       "X/Y.BIN", "XARA.TXT" };
+
+    for (unsigned i = 0; i < sizeof good / sizeof good[0]; i++)
+        CHECK(app_image_name_ok(good[i]));
+    for (unsigned i = 0; i < sizeof bad / sizeof bad[0]; i++)
+        CHECK(!app_image_name_ok(bad[i]));
+}
+
+static void test_handover(void)
+{
+    struct handover h, got;
+    uint8_t zero[sizeof h];
+
+    memset(zero, 0, sizeof zero);
+    /* garbage, as after a power-on: nothing taken, wiped */
+    memset(&h, 0x5A, sizeof h);
+    CHECK_EQ(handover_take(&h, &got), 0);
+    CHECK(!memcmp(&h, zero, sizeof h));
+    /* put, then taken once: the same back */
+    CHECK_EQ(handover_put(&h, 14105000, 2, 63, "XARA.BIN"), 0);
+    CHECK_EQ(handover_take(&h, &got), 1);
+    CHECK_EQ(got.hz, 14105000);
+    CHECK_EQ(got.mode, 2);
+    CHECK_EQ(got.page, 63);
+    CHECK_STR(got.app, "XARA.BIN");
+    CHECK_EQ(handover_take(&h, &got), 0);       /* the second time: gone */
+    /* one bit changed anywhere: refused */
+    for (unsigned i = 0; i < sizeof h; i++) {
+        CHECK_EQ(handover_put(&h, 7074000, 1, 5, "XARA.BIN"), 0);
+        ((uint8_t *)&h)[i] ^= 0x10;
+        CHECK_EQ(handover_take(&h, &got), 0);
+    }
+    /* nothing written for a name BOOT.BIN would not take, or a bad page */
+    memset(&h, 0, sizeof h);
+    CHECK_EQ(handover_put(&h, 1, 1, 1, "APP.BIN"), -1);
+    CHECK_EQ(handover_put(&h, 1, 1, 1, "TOOLONGNAME.BIN"), -1);
+    CHECK_EQ(handover_put(&h, 1, 1, 256, "XARA.BIN"), -1);
+    CHECK_EQ(handover_put(&h, 1, -1, 1, "XARA.BIN"), -1);
+    CHECK(!memcmp(&h, zero, sizeof h));
+    /* in the free RAM between the copy loop's words and the log */
+    CHECK(RAM_HANDOVER >= RAM_TRAMP + 0x104 + REMOTE_WHY_SIZE);
+    CHECK(RAM_HANDOVER + sizeof h <= RAM_LOG);
+}
+
+int main(void)
+{
+    test_good();
+    test_refused();
+    test_names();
+    test_handover();
+    return check_done("app_image");
+}
