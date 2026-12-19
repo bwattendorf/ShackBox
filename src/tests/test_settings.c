@@ -84,11 +84,15 @@ static const char *info(void)
     return host_text;
 }
 
+/* the layout version put_file writes: 1 the older builds' (and the test
+   branches'), 2 int16's */
+static int put_version = 1;
+
 /* a settings file as some version might have written it */
 static void put_file(const char *name, uint32_t count, const void *data, int n, int good)
 {
     memcpy(file, good ? "IC705SET" : "IC705SEX", 8);
-    put_le(file + 8, 1, 2);
+    put_le(file + 8, put_version, 2);
     put_le(file + 10, n, 2);
     put_le(file + 12, count, 4);
     memcpy(file + HEADER, data, n);
@@ -1561,6 +1565,71 @@ static void test_dvtx(void)
     CHECK_EQ(s.tx_enable | s.tx_max_pct, 0);
 }
 
+/* the layout's version: a version 1 file (every build before int16, and
+ * the test branches, each with its own fields from 412 or 424 on) is read
+ * to byte 423 only; a version 2 file (int16's) whole; int16 saves 2 */
+static void test_versions(void)
+{
+    static uint8_t old[sizeof(struct settings)];
+    struct settings s;
+
+    /* a cloud/settings-voice file (472 bytes, version 1): its dPMR bytes
+       466..468 are 1 where int16 has the hotspot's RELAY and RF TX */
+    memset(old, 0, sizeof old);
+    old[412] = 1;                       /* (its padding) int16's keyer_saved: read, below 424 */
+    old[466] = 1;
+    old[467] = 1;
+    old[468] = 7;
+    put_version = 1;
+    put_file("SETTINGS.BIN", 2100, old, 472, 1);
+    put_file("SETTINGS.BAK", 0, "", 0, 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.keyer_saved, 1);         /* the common layout, upstream's keyer: read */
+    CHECK_EQ(s.hsx_relay, 0);           /* past 424: defaults */
+    CHECK_EQ(s.hsx_rf_tx, 0);
+    CHECK_EQ((int)s.hsx_rx_hz, 0);
+    CHECK_EQ(s.tx_enable | s.tx_max_pct, 0);
+
+    /* a hotspot-branch file (564 bytes): hsx_rf_tx at its 415; int16's 415
+       is key_iambic_a (the keyer): read as the file has it, transmit not on */
+    memset(old, 0, sizeof old);
+    old[415] = 1;
+    memset(old + 424, 0x01, 564 - 424);
+    put_file("SETTINGS.BIN", 2101, old, 564, 1);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.key_iambic_a, 1);
+    CHECK_EQ((int)offsetof(struct settings, key_iambic_a), 415);
+    for (int b = 424; b < (int)sizeof s; b++)
+        CHECK_EQ(((uint8_t *)&s)[b], 0);
+    CHECK_EQ(s.tx_enable, 0);
+
+    /* version 2, int16's own: read whole */
+    memset(old, 0, sizeof old);
+    old[466] = 1;
+    old[(int)offsetof(struct settings, hsx_hang_s)] = 9;
+    old[(int)offsetof(struct settings, kmem_cut)] = 2;
+    put_version = 2;
+    put_file("SETTINGS.BIN", 2102, old, (int)sizeof old, 1);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.hsx_relay, 1);
+    CHECK_EQ(s.hsx_hang_s, 9);
+    CHECK_EQ(s.kmem_cut, 2);
+    put_version = 1;
+
+    /* saved: version 2 */
+    make_card();
+    restart();
+    settings_load();
+    CHECK_EQ(settings_save(), 0);
+    CHECK_EQ(buf[8] | buf[9] << 8, 2);
+}
+
 /* the data pages' bytes 640..727 (600..687 on cloud/settings-digital,
  * app/dig_cfg.h): every older file, int16's layouts included, whatever it
  * holds, reads them 0, each page's default, and Transmit stays OFF; a full
@@ -1586,7 +1655,7 @@ static void test_dig_bytes(void)
         if (sizes[i] >= 400)
             CHECK_EQ(s.web_ptt, 0xFF);  /* the file's own, read */
         if (sizes[i] == 640)
-            CHECK_EQ(s.pad635[4], 0xFF);    /* the voice bytes the file's too */
+            CHECK_EQ(s.pad635[4], 0);       /* version 1: nothing past 424 read */
     }
     make_card();
     restart();
@@ -1649,9 +1718,9 @@ static void test_voice_fields(void)
         if (sizes[i] == 0)
             CHECK_EQ(s.tx_enable | s.tx_max_pct, 0);
         if (sizes[i] == 616) {
-            CHECK_EQ(s.pad614[1], 0xFF);    /* the file's own, read */
-            CHECK(s.hsx_pos != 1);          /* 0xFF: no position sent */
-            CHECK_EQ(s.hsx_hang_s, 0xFF);
+            CHECK_EQ(s.pad614[1], 0);       /* version 1: nothing past 424 read */
+            CHECK(s.hsx_pos != 1);          /* no position sent */
+            CHECK_EQ(s.hsx_hang_s, 0);
         }
     }
     make_card();
@@ -1702,7 +1771,7 @@ static void test_hotspot_bytes(void)
         settings_get(&s);
         CHECK_EQ(s.comp_on, 0xFF);      /* the file's */
         if (sizes[i] == 464)
-            CHECK_EQ(s.pad463, 0xFF);   /* the DV TX bytes the file's too */
+            CHECK_EQ(s.pad463, 0);      /* version 1: nothing past 424 read */
         CHECK_EQ(s.hsx_net, 0);
         CHECK_EQ(s.hsx_pos, 0);         /* no position to the DMR network */
         CHECK_EQ(s.hsx_rf_modes, 0);
@@ -1793,5 +1862,7 @@ int main(void)
     test_voice_fields();
     make_card();
     test_dig_bytes();
+    make_card();
+    test_versions();
     return check_done("test_settings");
 }

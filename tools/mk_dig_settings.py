@@ -64,7 +64,7 @@ def settings_bin():
     data = bytearray(SIZE)
     for at, (fmt, v) in DIG.items():
         struct.pack_into(fmt, data, at, v)
-    head = b"IC705SET" + struct.pack("<HHII", 1, SIZE, 1, zlib.crc32(bytes(data)))
+    head = b"IC705SET" + struct.pack("<HHII", 2, SIZE, 1, zlib.crc32(bytes(data)))
     return head + bytes(data)
 
 
