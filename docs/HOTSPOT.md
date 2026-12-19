@@ -93,6 +93,74 @@ and encoded again on the ARM. Not done: see "Transcoding" below.
 - Transcoding (D-STAR <-> AMBE+2, M17 <-> anything, P25 <-> anything): see
   below.
 
+## Transcoding (not done)
+
+What the ARM has (src/vocoder): an AMBE+2 encoder and decoder, a D-STAR
+AMBE decoder (no encoder), an IMBE encoder and decoder, a Codec 2
+decoder (no encoder). So, in principle, one way only for some pairs:
+
+| From | To | Possible with what is there | Missing |
+| --- | --- | --- | --- |
+| D-STAR AMBE | AMBE+2 (DMR, YSF, NXDN) | decode, then encode AMBE+2 | the other way: a D-STAR AMBE encoder |
+| M17 Codec 2 | AMBE+2 | decode, then encode AMBE+2 | the other way: a Codec 2 encoder |
+| P25 IMBE | AMBE+2 | both ways (IMBE and AMBE+2 each have both) | a P25 network (none published) |
+
+Not built: the CPU and the delay were not measured on the radio (this
+work never touches it), and a one-way bridge is a poor hotspot. To
+measure: the console's `voc bench` times the AMBE+2 encoder and decoder
+per 20 ms frame on the radio; a transcode is about one decode plus one
+encode a frame, with 20 ms of delay added at least. The router says why
+it refuses such a call: `HSW_CODEC` (hs_core.h).
+
+## Settings (MENU > DV GW > SETUP; settings bytes 412..563)
+
+NET (DExtra, DMR, YSF, M17), SERVER, PORT, PASSWORD (stars; never shown,
+never logged: log.h's LOG_SECRET_HOTSPOT), OPTIONS (DMR talk groups as
+the network takes them, e.g. BrandMeister's `TS2=91;`), SLOT, CC, ESSID,
+FREQ (told to the DMR network), MODULE (M17). My Call and the DMR ID are
+SET > My Station's. A settings file from before these bytes loads with
+them all 0: NET DExtra (DV GW as it was), RELAY off, RF transmit off.
+RELAY and RF TX have bytes (hsx_relay, hsx_rf_tx) but no keys yet: the
+RF-to-network relay is not wired in this firmware, and RF transmit is
+locked (below).
+
+Byte clash to settle at merge: branch tx-dv uses 412..451, the cloud
+settings-voice pass 450..599, settings-digital 600 on.
+
+## TRANSMIT LOCKED
+
+`src/app/hotspot_tx.h`: `GEN_TX_BENCH_HOTSPOT 0`. A network call is never
+put on the air (hs_route_net gives HSW_TX_LOCKED; test_hs_core checks the
+constant). tx_guard has the source ready, `TXG_SRC_HOTSPOT`: automatic,
+2 min a call, 10 calls in a row with nobody heard on RF, 60 an hour
+(docs/TX_WATCHDOG.md). gen_tx is not on this branch; nothing in the
+hotspot calls radio_tx_ask. Who may key an unattended hotspot (automatic
+control) is Bruce's question.
+
+## The map (CLOCK page) and where stations are
+
+Each station the hotspot hears from the DMR, YSF or M17 network is put
+on the CLOCK page's map (world_feed.c hs_poll, hs_pos.h), with its talk
+group or room and RF or NET (world_st's note), fading with age as every
+dot does. Its place, best first: what the station sent (DMR's GPS Info
+LC, ETSI TS 102 361-2 7.2.16: decoder built and tested, not yet fed from
+the network stream; D-STAR D-PRS as before), then the operator's own
+`\SHACKBOX\CONFIG\STATIONS.CSV` (`CALL,GRID` or `CALL,LAT,LON`), then
+`LOOKUP.CSV` (the online cache), then the call's prefix (approximate,
+drawn so). The CLOCK page's hotspot panel shows who is on now.
+
+Online lookups (hs_lookup.h: QRZ, HamQTH, RadioID.net, aprs.fi): requests
+and answers built and tested against canned replies only. Every one
+carries a password, session key or API key, so each needs HTTPS, and
+this radio has no TLS: all are refused (`HSLG_NO_TLS`) and UNTESTED
+against the real services. No credentials setting was added for them
+(nothing could use it). Terms noted: aprs.fi (own key, HTTPS, a
+User-Agent, on demand only, cache encouraged, credit aprs.fi); HamQTH
+(own login, session an hour, HTTPS recommended); QRZ (own login, XML
+subscription for lat/lon; its spec page refused automated reading);
+RadioID.net (its API page refused automated reading: the request is as
+widely used, to check).
+
 ## Each network's cross-mode rules (from their published pages, to check)
 
 - BrandMeister: Homebrew and MMDVM connections are for repeaters and
@@ -108,5 +176,26 @@ and encoded again on the ARM. Not done: see "Transcoding" below.
 
 ## Bench checks Bruce must do (receive first)
 
-See the report in the branch's last commit and docs/HOTSPOT_BENCH.md once
-the firmware glue lands.
+Receive only; nothing here keys the radio.
+
+1. Old settings: boot with the card's SETTINGS.BIN from before. MENU >
+   DV GW: LINK off; SETUP shows NET DExtra, PASSWORD (none). DExtra
+   linking to an XRF reflector works as before.
+2. YSF: SETUP NET YSF, SERVER a YSF reflector's host, PORT empty (42000).
+   LINK: "linked" within a few seconds; a call on the room plays from the
+   speaker; HEARD shows the call and room, NET. (The YSFD layout past
+   its tag is our reading: if no voice comes, say so.)
+3. M17: NET M17, SERVER an M17 reflector, MODULE its module. LINK; a call
+   plays (Codec 2); HEARD shows it.
+4. DMR (BrandMeister or another Homebrew master): your DMR ID in SET > My
+   Station; NET DMR, SERVER the master, PASSWORD your hotspot password,
+   OPTIONS e.g. `TS2=91;` (BrandMeister's static talk group syntax: check
+   it live), SLOT 2. LINK: "linked"; a call on the talk group plays; HEARD
+   shows the ID's call from IDS.BIN and "TG 91 NET".
+5. `log` on the console after a DMR login: the password must not appear
+   (stars). `hotspot` shows the link.
+6. CLOCK page: the hotspot panel shows who is talking; the station's dot
+   appears on the map (approximate, by prefix, unless STATIONS.CSV has
+   it). Put a made-up line in STATIONS.CSV for a call you hear and see
+   the dot move there after a restart.
+7. RF transmit stays off: no key-up at any time.
