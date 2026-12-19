@@ -8,6 +8,8 @@ use crate::dat::marker_map;
 use crate::fm::level::FmBandwidth;
 use crate::ofdm::{self, Layout};
 use num_complex::Complex64;
+use crate::stream::Pieces;
+use alloc::sync::Arc;
 
 pub use crate::ofdm::{NCP, NFFT, NWIN};
 pub const PRE_SIGNAL_SYMBOLS: usize = 42;
@@ -111,14 +113,89 @@ impl Modulator {
         opt: TxOptions,
         rand: &mut dyn FnMut(u32) -> u32,
     ) -> Vec<f64> {
+        crate::stream::collect(self.transmission_pieces(record, key, frames, lead, opt, rand))
+    }
+
+    /// [`Self::transmission`] a row at a time (ShackBox port, see
+    /// [`crate::stream`]): the random lead-in draws and the frame encoding
+    /// happen now, each frame's rows are made when its turn comes, and
+    /// each row's samples as it is sent, then clipped as XARA clipped.
+    pub fn transmission_pieces(
+        &self,
+        record: Record,
+        key: u32,
+        frames: &[&[u8]],
+        lead: usize,
+        opt: TxOptions,
+        rand: &mut dyn FnMut(u32) -> u32,
+    ) -> crate::stream::Map<RowPieces, fn(f64) -> f64> {
         let l = self.level(record);
-        let mut rows = if opt.pre_signal { pre_signal_rows() } else { Vec::new() };
-        rows.extend(lead_rows(&l, lead, rand));
-        rows.extend(self.rows(record, key, frames));
+        let mut head = if opt.pre_signal { pre_signal_rows() } else { Vec::new() };
+        head.extend(lead_rows(&l, lead, rand));
+        let txs: Vec<Vec<u8>> = frames.iter().map(|f| self.encode(record, f)).collect();
         let g = l.gain(opt.drive_db) / f64::from(l.amp_norm);
-        let mut x = synth(&rows, g);
-        x.iter_mut().for_each(|v| *v = v.clamp(-1.0, 1.0));
-        x
+        let total = head.len() + txs.len() * l.nsym();
+        let other: &'static [u16] = &tables(self.bw)[record.index()].other;
+        let p = RowPieces {
+            synth: ofdm::Synth::new(0, total, g),
+            total,
+            head_len: head.len(),
+            head,
+            txs,
+            l,
+            other,
+            p: phasors(record_key(record, key)),
+            frame: Vec::new(),
+            next: 0,
+        };
+        crate::stream::Map(p, clip)
+    }
+}
+
+fn clip(v: f64) -> f64 {
+    v.clamp(-1.0, 1.0)
+}
+
+/// FM data transmission rows, made a frame at a time and sent a row at a
+/// time.
+pub struct RowPieces {
+    synth: ofdm::Synth,
+    total: usize,
+    head_len: usize,
+    head: Vec<Row>,
+    txs: Vec<Vec<u8>>,
+    l: Level,
+    other: &'static [u16],
+    p: Arc<Phasors>,
+    /// Rows of the frame being sent.
+    frame: Vec<Row>,
+    next: usize,
+}
+
+impl Pieces for RowPieces {
+    fn len(&self) -> usize {
+        self.total * (NFFT + NCP)
+    }
+
+    fn next_piece(&mut self, out: &mut Vec<f64>) -> bool {
+        let i = self.next;
+        if i >= self.total {
+            return false;
+        }
+        self.next += 1;
+        if let Some(row) = self.head.get(i) {
+            self.synth.row(row, out);
+            return true;
+        }
+        let nsym = self.l.nsym().max(1);
+        let (f, r) = ((i - self.head_len) / nsym, (i - self.head_len) % nsym);
+        if r == 0 {
+            self.head = Vec::new();
+            self.frame = self.txs.get(f).map_or_else(Vec::new, |tx| frame_rows(&self.l, self.other, &self.p, tx));
+        }
+        let zero = [Complex64::default(); BINS];
+        self.synth.row(self.frame.get(r).unwrap_or(&zero), out);
+        true
     }
 }
 
