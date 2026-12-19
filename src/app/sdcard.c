@@ -6,6 +6,7 @@
 #include "task.h"
 #include "errors.h"
 #include "fat.h"
+#include "heap_room.h"
 #include "lib.h"
 #include "log.h"
 #include "remote.h"
@@ -25,7 +26,9 @@ static volatile int asked;              /* SD_*: the next job */
 static uint32_t count_at;               /* the next cluster to count; 0: not counting */
 static uint32_t free_clusters, clusters;
 
-static uint8_t part[PART] __attribute__((aligned(4)));
+/* the speed test's part: from the heap while the test runs (speed), not
+ * 64 KB of .bss all the time; pvPortMalloc's blocks are 8-byte aligned */
+static uint8_t *part;
 static uint32_t lba[MAX_CLUSTERS];
 
 void sdcard_ask(int job)
@@ -115,16 +118,13 @@ static void fill(int p)
         x[i] = (uint32_t)p * 0x9E3779B9u ^ i * 2654435761u;
 }
 
-/* SD_SPEED: 0 or an E_ code; the times into w */
-static int speed(void)
+/* the test with part[] taken: 0 or an E_ code; the times into w */
+static int speed_with_part(void)
 {
     struct fat_stream s = { 0, 0, 0 };
     uint32_t crcs[PARTS], spc, n, per, t0;
     int r;
 
-    w.write_ms = w.read_ms = 0;
-    if (!ic705_dir)
-        return E_NOCARD;
     for (int p = 0; p < PARTS; p++) {
         fill(p);
         crcs[p] = crc32(part, PART);
@@ -153,6 +153,26 @@ static int speed(void)
     }
     fat_stream_cancel(&s);              /* the clusters free again: no file */
     return r < 0 ? r : 0;
+}
+
+/* SD_SPEED: 0 or an E_ code; the times into w. part[] from the heap for
+ * the test only, given back after it (E_NOMEM, nothing written, without
+ * the room) */
+static int speed(void)
+{
+    int r;
+
+    w.write_ms = w.read_ms = 0;
+    if (!ic705_dir)
+        return E_NOCARD;
+    if (!heap_room(PART) || !(part = pvPortMalloc(PART))) {
+        part = 0;
+        return E_NOMEM;
+    }
+    r = speed_with_part();
+    vPortFree(part);
+    part = 0;
+    return r;
 }
 
 void sdcard_poll(void)

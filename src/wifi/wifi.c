@@ -26,6 +26,7 @@
 #include "udp_peer.h"
 #include "udp_bcast.h"
 #include "tcp_client.h"
+#include "tcp_stream.h"
 #include "nwp.h"
 #include "wifi.h"
 #include <ti/drivers/net/wifi/simplelink.h>
@@ -213,6 +214,7 @@ static void stop(int keep_power)
     udp_peer_lost();
     udp_bcast_lost();
     tcp_client_lost();
+    tcp_stream_lost();
     if (!keep_power)
         nwp_power(0);
     rx_stat_on = 0;
@@ -526,6 +528,7 @@ static void wifi_task(void *arg)
         busy |= udp_peer_poll(st.state == WIFI_CONNECTED);      /* the hotspot (udp_peer.h) */
         busy |= udp_bcast_poll(st.state == WIFI_CONNECTED);     /* MENU > DIGITAL > FIELD DAY (udp_bcast.h) */
         busy |= tcp_client_poll(st.state == WIFI_CONNECTED);    /* MENU > DIGITAL > HOME (tcp_client.h) */
+        busy |= tcp_stream_poll(st.state == WIFI_CONNECTED);   /* Winlink: the CMS and the gateway list (tcp_stream.h) */
         if (netcon_listening() != con_listening || netcon_client() != con_client) {
             con_listening = netcon_listening();     /* for the WLAN page */
             con_client = netcon_client();

@@ -155,6 +155,7 @@ static volatile int tx_enabled;         /* SET > Function > Transmit: OFF at pow
 static volatile int max_pct = TX_GUARD_MAX_POWER_DEFAULT;      /* ... > Max TX Power */
 static void note_set(const char *head, const char *why);
 static void ardop_sess_end(void);
+static void pctx_sess_end(void);
 
 int tx_guard_enabled(void)
 {
@@ -168,6 +169,8 @@ void tx_guard_set_enabled(int on)
     tx_enabled = on == 1;
     if (!tx_enabled)
         ardop_sess_end();               /* Transmit OFF ends ARDOP's session limit too */
+    if (!tx_enabled)
+        pctx_sess_end();                /* and PC TX's CAT session */
     if (was && !tx_enabled && tx_guard_keyed_now())
         note_set("TX off:", why_text[TXG_TX_OFF]);  /* the radio task cuts it */
 }
@@ -432,6 +435,8 @@ static volatile struct {
     uint32_t hour_ms[TXG_SRC_N];        /* since this hour's first key-up */
     int ardop_sess;                     /* the operator's ARQ session runs (tx_guard_ardop_session) */
     uint32_t ardop_sess_ms;             /* since its start or its last key-up */
+    int pctx_sess;                      /* the operator's CAT session runs (tx_guard_pctx_session) */
+    uint32_t pctx_sess_ms;              /* since its start or its last key-up */
 } au;
 
 /* docs/TX_WATCHDOG.md: the table, and why these numbers.
@@ -470,7 +475,8 @@ const struct tx_guard_rule tx_guard_rules[TXG_SRC_N] = {
     [TXG_SRC_VMEM]   = {  23,  5, 60,   3 },    /* a clip of 20 s at most, lead and tail; asks 22 */
     [TXG_SRC_ARDOP]  = {   9, 10, 60,   1 },    /* a frame: a 2 s leader and ~4 s at most; asks 8. 60/h as every automatic source,
                                                    240 in the operator's ARQ session (tx_guard_ardop_session) */
-    [TXG_SRC_USBAUDIO] = { 31, 5, 60, 1 },  /* the PC's sound: one touch, one; asks 30 at most */
+    [TXG_SRC_USBAUDIO] = { 31, 5, 60, 1 },  /* the PC's sound: one touch, one; asks 30 at most.
+                                               240/h, no tries, in the operator's CAT session (tx_guard_pctx_session) */
 };
 
 /* the antenna sweep: open between tx_guard_sweep_begin and _end */
@@ -547,13 +553,49 @@ int tx_guard_ardop_in_session(void)
     return au.ardop_sess && tx_enabled;
 }
 
+static void pctx_sess_end(void)
+{
+    au.pctx_sess = 0;
+}
+
+int tx_guard_pctx_session(int on)
+{
+    if (!on) {
+        au.pctx_sess = 0;
+        return TXG_OK;
+    }
+    if (!tx_enabled)
+        return TXG_TX_OFF;
+    if (!tx_guard_touched_within(TX_GUARD_PCTX_TOUCH_MS))
+        return TXG_NO_OPERATOR;         /* the operator's own CAT ON, a hand on the panel */
+    au.pctx_sess_ms = 0;
+    au.pctx_sess = 1;
+    return TXG_OK;
+}
+
+int tx_guard_pctx_in_session(void)
+{
+    return au.pctx_sess && tx_enabled;
+}
+
 int tx_guard_per_hour(int src)
 {
     int k = rule_of(src);
 
     if (k == TXG_SRC_ARDOP && tx_guard_ardop_in_session())
-        return TX_GUARD_ARDOP_SESSION_PER_HOUR;     /* the one exception (tx_guard.h) */
+        return TX_GUARD_ARDOP_SESSION_PER_HOUR;     /* the first exception (tx_guard.h) */
+    if (k == TXG_SRC_USBAUDIO && tx_guard_pctx_in_session())
+        return TX_GUARD_PCTX_SESSION_PER_HOUR;      /* the second exception (tx_guard.h) */
     return tx_guard_rules[k].per_hour;
+}
+
+int tx_guard_tries(int src)
+{
+    int k = rule_of(src);
+
+    if (k == TXG_SRC_USBAUDIO && tx_guard_pctx_in_session())
+        return 0;                       /* the second exception: no touch a frame */
+    return tx_guard_rules[k].tries;
 }
 
 void tx_guard_auto_reply(int src)
@@ -590,6 +632,11 @@ void tx_guard_clock(uint32_t ms)
         au.ardop_sess_ms = add_sat(au.ardop_sess_ms, ms);
         if (au.ardop_sess_ms >= TX_GUARD_ARDOP_SESSION_IDLE_MS || !tx_enabled)
             au.ardop_sess = 0;
+    }
+    if (au.pctx_sess) {                 /* the same for PC TX's CAT session */
+        au.pctx_sess_ms = add_sat(au.pctx_sess_ms, ms);
+        if (au.pctx_sess_ms >= TX_GUARD_PCTX_SESSION_IDLE_MS || !tx_enabled)
+            au.pctx_sess = 0;
     }
     for (int k = 0; k < TXG_SRC_N; k++) {
         au.since_ms[k] = add_sat(au.since_ms[k], ms);
@@ -643,7 +690,7 @@ static int auto_check(int src, uint32_t hz, int mode)
     take_touch();
     if (au.stopped || (au.idle_ms >= (uint32_t)auto_min * 60000u && !bbs_auto_excepted(src, hz, mode)))
         return TXG_NO_OPERATOR;
-    if (r->tries && au.tries[k] >= r->tries)
+    if (tx_guard_tries(k) && au.tries[k] >= tx_guard_tries(k))
         return TXG_NO_REPLY;
     if (r->per_hour && au.hour_n[k] >= tx_guard_per_hour(k))
         return TXG_BUDGET;
@@ -681,6 +728,8 @@ static void auto_count(int src)
     au.since_ms[k] = 0;
     if (k == TXG_SRC_ARDOP)
         au.ardop_sess_ms = 0;           /* the session alive */
+    if (k == TXG_SRC_USBAUDIO)
+        au.pctx_sess_ms = 0;
 }
 
 int tx_guard_latched(void)
@@ -1185,6 +1234,8 @@ void tx_guard_init(void)
     }
     au.ardop_sess = 0;
     au.ardop_sess_ms = 0;
+    au.pctx_sess = 0;
+    au.pctx_sess_ms = 0;
     auto_min = TX_GUARD_AUTO_MIN_DEFAULT;
     radio_jp = TX_GUARD_RADIO_JP;
     region = TX_GUARD_RADIO_JP ? TXG_REGION_JP : TXG_REGION_US;

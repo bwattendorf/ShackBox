@@ -46,6 +46,8 @@ const struct menu_digi menu_digi_modes[MENU_DIGI_N] = {
     { STR_NAV_DIGI_OLIVIA, STR_NAV_DIGI_OLIVIA_RECEIVE_SEND, P_OLIVIA },
     { STR_NAV_DIGI_ARDOP, STR_NAV_DIGI_ARDOP_ARQ_SESSION, P_ARDOP },
     { STR_NAV_DIGI_PCTX, STR_NAV_DIGI_PCTX_PC_SOUND, P_PCTX },
+    { STR_NAV_DIGI_WINLINK, STR_NAV_DIGI_WINLINK_MAIL, P_WINLINK },
+    { STR_NAV_DIGI_WLGW, STR_NAV_DIGI_WLGW_NEAREST, P_WLGW },
 };
 
 /* SET's groups and what each opens */
@@ -159,6 +161,7 @@ const char *menu_nav_name(enum page p)
         [P_POCSAG] = "POCSAG", [P_AIS] = "AIS", [P_DPMR] = "dPMR", [P_RPTDIR] = "RPT DIR",
         [P_VMEM] = "VOICE MEM", [P_DR] = "DR", [P_KEYER] = "KEYER",
         [P_FD] = "FIELD DAY", [P_KEYSET] = "KEYER SET", [P_OLIVIA] = "OLIVIA", [P_ARDOP] = "ARDOP", [P_PCTX] = "PC TX",
+        [P_WINLINK] = "WINLINK", [P_WLGW] = "WL GATEWAYS",
     };
 
     return (unsigned)p < P_N && names[p] ? names[p] : "?";

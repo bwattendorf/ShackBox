@@ -123,6 +123,11 @@ void sbx_ardop_abort(void)
     aborts++;
 }
 
+int sbx_ardop_tx_pending(void)
+{
+    return 0;                           /* no session data here */
+}
+
 int sbx_ardop_rx_frames(void)
 {
     return frames_heard;

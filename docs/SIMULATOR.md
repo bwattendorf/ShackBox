@@ -87,6 +87,12 @@ squares, and the radio given back its frequency after STOP. On FT8's dials
 other than 20 m the made-up FT8 decoder hears a different few of its
 canned decodes on each band (`src/sim/fake_modes.c`), so the bands differ.
 
+`sim/scripts/winlink.txt` opens MENU > DIGITAL > WINLINK (the inbox, the
+outbox, a new message and its keyboard) and WL GATEWAYS (the list's lines
+and SETUP) with the stand-in Winlink library (`src/sim/fake_winlink.c`:
+sessions never log in, no gateway list is read); nothing keys
+(docs/WINLINK.md).
+
 ## Scripts
 
 One command a line; `#` starts a comment. The radio's time only moves on

@@ -590,6 +590,10 @@ def main():
     # (drivers/usb.c names no radio or transmit code). The menu rows only
     # set the value. Its files must be there, so the check cannot pass by
     # their being gone.
+    # The one keying word (Bruce, 2026-12-18: the PC may key PC TX through
+    # CAT PTT): civ.c hands the PTT, 1C 00 01 or 00 and nothing else, to
+    # usb_tx_cat_ptt() once; PC TX's own checks decide (below, and
+    # test_usb_tx). No other CI-V file names it.
     civ_names = ("app/civ.c", "app/civ.h", "app/civ_usb.c", "app/civ_usb.h")
     for name in civ_names:
         p = root / name
@@ -599,7 +603,7 @@ def main():
         s = strip_comments(p.read_text(errors="replace"))
         s = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s)        # not the texts it logs
         idents = set(re.findall(r"\b[A-Za-z_]\w*\b", s))
-        allowed = {"radio_tx"} if name == "app/civ.c" else set()
+        allowed = {"radio_tx", "usb_tx_cat_ptt"} if name == "app/civ.c" else set()
         bad = sorted(n for n in idents if transmit_word(n) and n not in allowed)
         ok(not bad, "%s (CI-V: receive only) names transmit: %s" % (name, ", ".join(bad)))
         ok(not re.search(r"\b(tx_guard\w*|tx_enable\w*|radio_want_tx|radio_tx_ask|radio_sub_\w+|max_pct|tx_max_pct|"
@@ -619,6 +623,9 @@ def main():
             ok(len(re.findall(r"\bradio_want_filter\s*=", s)) == 1, "civ.c: the filter asked for once")
             ok(len(re.findall(r"\bradio_tx\b", s)) == 1 and re.search(r"\bradio_tx\.on\s*\?", s) is not None,
                "civ.c: radio_tx read once, its .on, for 1C 00 (transmitting?)")
+            ok(re.findall(r"\busb_tx_\w+", s) == ["usb_tx_cat_ptt"]
+               and re.search(r"n == 2 && d\[0\] == 0x00 && d\[1\] <= 0x01 && usb_tx_cat_ptt\(d\[1\]\) == 0\)", s) is not None,
+               "civ.c: usb_tx_cat_ptt() once, for 1C 00 01/00 only, OK only when PC TX takes it")
         else:
             ok(tunes == 0, "%s tunes (only civ.c may)" % name)
     civ_c = strip_comments((root / "app/civ.c").read_text()) if (root / "app/civ.c").exists() else ""
@@ -1809,8 +1816,44 @@ def main():
     tx3_mode(root, files, "ardop", "ARDOP", "ardop_tx_arm", ["&ardop_mode, radio.hz, radio.mode"], "ardop_tx_poll",
              "give_up", "AUDIO", "TXG_SRC_ARDOP", r"1u << RADIO_USB \| 1u << RADIO_LSB", ("app/ardop.c",),
              r"sbx_ardop_(?:tx_\w+|abort)")
-    tx3_mode(root, files, "usb", "USBAUDIO", "usb_tx_key", ["&usb_mode, radio.hz, radio.mode"], "usb_tx_key",
-             "usb_tx_poll", "PC", "TXG_SRC_USBAUDIO", r"1u << RADIO_USB \| 1u << RADIO_LSB", ("app/usb_tx_ui.c",), "")
+    tx3_mode(root, files, "usb", "USBAUDIO", ("usb_tx_key", "usb_tx_cat_allow"), ["&usb_mode, radio.hz, radio.mode"],
+             "begin", "usb_tx_poll", "PC", "TXG_SRC_USBAUDIO", r"1u << RADIO_USB \| 1u << RADIO_LSB", ("app/usb_tx_ui.c",), "")
+    # PC TX's CAT PTT (Bruce, 2026-12-18): its one start (begin) only from
+    # TX (usb_tx_key) and the PC's PTT (usb_tx_cat_ptt); the PTT starts only
+    # with Transmit ON and CAT on (armed by the operator's touch in
+    # usb_tx_cat_allow, after gen_tx_arm), ends by gen_tx_stop; a CAT
+    # transmission ends when the USB link goes; the PTT reaches it only
+    # from civ.c
+    us = strip_comments((root / "app/usb_tx.c").read_text()) if (root / "app/usb_tx.c").exists() else ""
+    ok(re.findall(r"\bbegin\((\d)\)", us) == ["0", "1"] and "begin(0)" in body(us, "usb_tx_key")
+       and "begin(1)" in body(us, "usb_tx_cat_ptt"),
+       "usb_tx.c: begin() from TX (0) and the PC's PTT (1) only")
+    cp = body(us, "usb_tx_cat_ptt")
+    ok(0 <= cp.find("tx_guard_enabled()") < cp.find("begin(1)") and 0 <= cp.find("usb_tx_cat_allowed()") < cp.find("begin(1)")
+       and "gen_tx_stop()" in cp, "usb_tx_cat_ptt(): Transmit ON and CAT on before it starts; PTT off by gen_tx_stop()")
+    ca = body(us, "usb_tx_cat_allow")
+    ok(len(re.findall(r"\bcat_allowed\s*=\s*1\b", us)) == 1 and 0 <= ca.find("gen_tx_arm(") < ca.find("cat_allowed = 1"),
+       "usb_tx.c: CAT on only in usb_tx_cat_allow(), after gen_tx_arm (the operator's touch)")
+    ok("gen_tx_armed(GEN_TX_USBAUDIO)" in body(us, "usb_tx_cat_allowed"),
+       "usb_tx_cat_allowed(): only while PC TX is armed (another mode armed: refused)")
+    ok(re.search(r"w\.cat && !usb_civ_ready\(\)", body(us, "live")) is not None,
+       "usb_tx.c live(): a CAT transmission ends when the USB link goes")
+    for p, s2 in files.items():
+        r2 = p.relative_to(root).as_posix()
+        if "sim" in p.parts:
+            continue
+        if r2 not in ("app/usb_tx.c", "app/civ.c"):
+            ok(not re.search(r"\busb_tx_cat_ptt\(", s2), "%s calls usb_tx_cat_ptt() (civ.c's PTT only)" % r2)
+        if r2 not in ("app/usb_tx.c", "drivers/tx_guard.c"):
+            ok(not re.search(r"\btx_guard_pctx_session\(", s2), "%s starts or ends PC TX's session limit" % r2)
+    # the session (tx_guard's second exception) starts only at CAT ON, after
+    # gen_tx_arm (the operator's touch), and every end of CAT ends it
+    ok(re.findall(r"\btx_guard_pctx_session\(([^)]*)\)", ca) == ["1"]
+       and 0 <= ca.find("gen_tx_arm(") < ca.find("tx_guard_pctx_session(1)") < ca.find("cat_allowed = 1"),
+       "usb_tx_cat_allow(): PC TX's session started only there, after gen_tx_arm, before CAT is on")
+    ok("tx_guard_pctx_session(0)" in body(us, "usb_tx_stop") and "tx_guard_pctx_session(0)" in body(us, "live")
+       and "tx_guard_pctx_in_session()" in body(us, "usb_tx_cat_allowed"),
+       "usb_tx.c: STOP, CAT OFF and the USB link going end PC TX's session; CAT only while it runs")
     # the PC carrier: the USB sound chosen only in gen_tx_start, only for
     # GEN_TX_PC, after the ARM's (the same compile switch); given back in
     # finish(); its end only by the mode's live()
@@ -1862,6 +1905,8 @@ def tx3_mode(root, files, name, kind, send, starts, start_in, poll, carrier, src
     own; @carrier, @src, @modes; disarmed in @poll; GEN_TX_BENCH_@kind 0;
     @send called only from @pages, the library's transmitter (@lib) only
     here"""
+    sends = send if isinstance(send, tuple) else (send,)
+    start_ins = start_in if isinstance(start_in, tuple) else (start_in,)
     rel = "app/%s.c" % (name if name.endswith("_send") else name + "_tx")
     p = root / rel
     ok(p.exists(), "%s is there" % rel)
@@ -1869,12 +1914,14 @@ def tx3_mode(root, files, name, kind, send, starts, start_in, poll, carrier, src
     gh = (root / "app/gen_tx.h").read_text()
     ok(re.search(r"#define GEN_TX_BENCH_%s\s+0\b" % kind, gh) is not None,
        "gen_tx.h: GEN_TX_BENCH_%s 0 (locked until its bench check)" % kind)
-    ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", s) == starts and "gen_tx_start(" in body(s, start_in),
-       "%s starts only by gen_tx_start(%s) in %s()" % (rel, starts, start_in))
-    ok(re.findall(r"\bgen_tx_arm\(([^)]*)\)", s) == ["GEN_TX_%s" % kind] and "gen_tx_arm(" in body(s, send),
-       "%s arms only in %s() (the operator's key)" % (rel, send))
-    ok(0 <= body(s, send).find("tx_guard_enabled()") < body(s, send).find("gen_tx_arm("),
-       "%s(): Transmit OFF refused first" % send)
+    ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", s) == starts and all("gen_tx_start(" in body(s, f) for f in start_ins),
+       "%s starts only by gen_tx_start(%s) in %s()" % (rel, starts, "(), ".join(start_ins)))
+    ok(re.findall(r"\bgen_tx_arm\(([^)]*)\)", s) == ["GEN_TX_%s" % kind] * len(sends)
+       and all("gen_tx_arm(" in body(s, f) for f in sends),
+       "%s arms only in %s() (the operator's key)" % (rel, "(), ".join(sends)))
+    for f in sends:
+        ok(0 <= body(s, f).find("tx_guard_enabled()") < body(s, f).find("gen_tx_arm("),
+           "%s(): Transmit OFF refused first" % f)
     ok(not re.search(r"\bradio_tx_ask\(|\bradio_tx_digital\b|\bradio_want_tx\s*=|\bradio_tx_audio_\w+\(|"
                      r"\btx_guard_may_key\(|\bplay_audio_put\(|\bplay_tx_put\(", s),
        "%s asks, stops, switches and feeds only through gen_tx" % rel)
@@ -1889,7 +1936,8 @@ def tx3_mode(root, files, name, kind, send, starts, start_in, poll, carrier, src
         if "sim" in q.parts:
             continue
         if r2 != rel and r2 not in pages:
-            ok(not re.search(r"\b%s\(" % send, s2), "%s sends %s (its page only)" % (r2, name))
+            for f in sends:
+                ok(not re.search(r"\b%s\(" % f, s2), "%s calls %s() (%s's page only)" % (r2, f, name))
         if r2 != rel and lib:
             ok(not re.search(r"\b%s\(" % lib, s2), "%s runs %s's transmitter (%s only)" % (r2, name, rel))
 

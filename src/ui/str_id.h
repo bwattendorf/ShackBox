@@ -107,6 +107,8 @@ enum str_id {
     STR_MENU_VMEM,
     STR_MENU_FIELD_DAY,
     STR_MENU_ARDOP,
+    STR_MENU_WINLINK,
+    STR_MENU_WLGW,
     STR_MENU_PCTX,
     STR_MENU_CLOCK,
     STR_MENU_AUDIO,
@@ -314,6 +316,10 @@ enum str_id {
     STR_NAV_DIGI_FIELD_DAY_SHARED_LOG,
     STR_NAV_DIGI_ARDOP,
     STR_NAV_DIGI_ARDOP_ARQ_SESSION,
+    STR_NAV_DIGI_WINLINK,
+    STR_NAV_DIGI_WINLINK_MAIL,
+    STR_NAV_DIGI_WLGW,
+    STR_NAV_DIGI_WLGW_NEAREST,
     STR_NAV_DIGI_PCTX,
     STR_NAV_DIGI_PCTX_PC_SOUND,
     STR_NAV_REGION_JAPAN_LOCKED,
@@ -2087,6 +2093,99 @@ enum str_id {
     STR_ARDOP_LIMIT_SESSION,
     STR_ARDOP_LIMIT_HOUR,
     STR_ARDOP_ID_BY_HAND,
+    STR_WL_INBOX,
+    STR_WL_OUTBOX,
+    STR_WL_SENT,
+    STR_WL_NEW,
+    STR_WL_ROUTE,
+    STR_WL_PASS,
+    STR_WL_CONNECT,
+    STR_WL_STOP,
+    STR_WL_TO,
+    STR_WL_SUBJ,
+    STR_WL_TEXT,
+    STR_WL_REQ,
+    STR_WL_SEND,
+    STR_WL_DELETE,
+    STR_WL_LIST,
+    STR_WL_EMPTY,
+    STR_WL_TO_LINE,
+    STR_WL_SUBJ_LINE,
+    STR_WL_BODY_LINE,
+    STR_WL_PASS_LINE,
+    STR_WL_GW_LINE,
+    STR_WL_NEW_TO,
+    STR_WL_NEW_SUBJ,
+    STR_WL_COUNTS,
+    STR_WL_PROGRESS,
+    STR_WL_ROUTE_LINE,
+    STR_WL_ROUTE_CMS,
+    STR_WL_ROUTE_ARDOP,
+    STR_WL_PASS_SET,
+    STR_WL_PASS_NONE,
+    STR_WL_X_IDLE,
+    STR_WL_X_CONNECTING,
+    STR_WL_X_LOGIN,
+    STR_WL_X_MAIL,
+    STR_WL_X_DONE,
+    STR_WL_X_FAILED,
+    STR_WL_LIST_READING,
+    STR_WL_LIST_DONE,
+    STR_WL_R_OK,
+    STR_WL_R_BUSY,
+    STR_WL_R_NOCARD,
+    STR_WL_R_CARD,
+    STR_WL_R_NOMEM,
+    STR_WL_R_BAD_TO,
+    STR_WL_R_BAD_SUBJECT,
+    STR_WL_R_TOO_LONG,
+    STR_WL_R_NO_CLOCK,
+    STR_WL_R_NO_CALL,
+    STR_WL_R_NO_PASS,
+    STR_WL_R_FULL,
+    STR_WL_R_NOT_FOUND,
+    STR_WL_R_DAMAGED,
+    STR_WL_R_BIG,
+    STR_WLGW_ALL,
+    STR_WLGW_BAND,
+    STR_WLGW_MODE,
+    STR_WLGW_80M,
+    STR_WLGW_40M,
+    STR_WLGW_30M,
+    STR_WLGW_20M,
+    STR_WLGW_17M,
+    STR_WLGW_15M,
+    STR_WLGW_10M,
+    STR_WLGW_2M,
+    STR_WLGW_70CM,
+    STR_WLGW_REFRESH,
+    STR_WLGW_STOP,
+    STR_WLGW_IMPORT,
+    STR_WLGW_SETUP,
+    STR_WLGW_KEY,
+    STR_WLGW_AUTO_ON,
+    STR_WLGW_AUTO_OFF,
+    STR_WLGW_FORGET,
+    STR_WLGW_DONE,
+    STR_WLGW_KEY_LINE,
+    STR_WLGW_KEY_SET,
+    STR_WLGW_KEY_NONE,
+    STR_WLGW_SETUP_LINE,
+    STR_WLGW_SETUP_NOTE,
+    STR_WLGW_WORKING,
+    STR_WLGW_NO_POS,
+    STR_WLGW_FROM,
+    STR_WLGW_GPS,
+    STR_WLGW_NO_LIST,
+    STR_WLGW_NONE_NEAR,
+    STR_WLGW_AGE,
+    STR_WLGW_AGE_UNKNOWN,
+    STR_WLGW_SRC_WEB,
+    STR_WLGW_SRC_CAT,
+    STR_WLGW_CANNOT_TUNE,
+    STR_WLGW_TUNED,
+    STR_WLGW_SAVED,
+    STR_WLGW_GOT,
     STR_PCTX_TRANSMIT,
     STR_PCTX_STOP,
     STR_PCTX_IDLE,
@@ -2099,6 +2198,10 @@ enum str_id {
     STR_PCTX_END_QUIET,
     STR_PCTX_END_LOUD,
     STR_PCTX_END_NO_PROBE,
+    STR_PCTX_END_LINK,
+    STR_PCTX_CAT_ON,
+    STR_PCTX_CAT_OFF,
+    STR_PCTX_CAT_HOW,
     STR_N
 };
 
@@ -2205,6 +2308,8 @@ enum str_id {
 #define STR_MENU_VMEM_EN "VOICE MEM"
 #define STR_MENU_FIELD_DAY_EN "FIELD DAY"
 #define STR_MENU_ARDOP_EN "ARDOP"
+#define STR_MENU_WINLINK_EN "WINLINK"
+#define STR_MENU_WLGW_EN "WL GATEWAYS"
 #define STR_MENU_PCTX_EN "PC TX"
 #define STR_MENU_CLOCK_EN "CLOCK"
 #define STR_MENU_AUDIO_EN "AUDIO"
@@ -2412,6 +2517,10 @@ enum str_id {
 #define STR_NAV_DIGI_FIELD_DAY_SHARED_LOG_EN "Field Day log shared over Wi-Fi"
 #define STR_NAV_DIGI_ARDOP_EN "ARDOP"
 #define STR_NAV_DIGI_ARDOP_ARQ_SESSION_EN "ARQ data session (locked)"
+#define STR_NAV_DIGI_WINLINK_EN "WINLINK"
+#define STR_NAV_DIGI_WINLINK_MAIL_EN "Winlink mail (CMS over Wi-Fi, ARDOP)"
+#define STR_NAV_DIGI_WLGW_EN "WL GATEWAYS"
+#define STR_NAV_DIGI_WLGW_NEAREST_EN "Winlink gateways, nearest first"
 #define STR_NAV_DIGI_PCTX_EN "PC TX"
 #define STR_NAV_DIGI_PCTX_PC_SOUND_EN "the PC's USB sound on the air (locked)"
 #define STR_NAV_REGION_JAPAN_LOCKED_EN "Japan (locked)"
@@ -4185,6 +4294,99 @@ enum str_id {
 #define STR_ARDOP_LIMIT_SESSION_EN "Your session: up to 240 frames an hour"
 #define STR_ARDOP_LIMIT_HOUR_EN "Up to 60 frames an hour (240 in your own session)"
 #define STR_ARDOP_ID_BY_HAND_EN "Stopped without the station ID: identify by hand"
+#define STR_WL_INBOX_EN "INBOX"
+#define STR_WL_OUTBOX_EN "OUTBOX"
+#define STR_WL_SENT_EN "SENT"
+#define STR_WL_NEW_EN "NEW"
+#define STR_WL_ROUTE_EN "ROUTE"
+#define STR_WL_PASS_EN "PASS"
+#define STR_WL_CONNECT_EN "CONNECT"
+#define STR_WL_STOP_EN "STOP"
+#define STR_WL_TO_EN "TO"
+#define STR_WL_SUBJ_EN "SUBJ"
+#define STR_WL_TEXT_EN "TEXT"
+#define STR_WL_REQ_EN "REQ"
+#define STR_WL_SEND_EN "SEND"
+#define STR_WL_DELETE_EN "DELETE"
+#define STR_WL_LIST_EN "LIST"
+#define STR_WL_EMPTY_EN "No messages in this box"
+#define STR_WL_TO_LINE_EN "To: call signs or addresses (; between)"
+#define STR_WL_SUBJ_LINE_EN "Subject"
+#define STR_WL_BODY_LINE_EN "The message"
+#define STR_WL_PASS_LINE_EN "Your Winlink password (kept in memory only; empty forgets it)"
+#define STR_WL_GW_LINE_EN "The ARDOP gateway to call (CALL or CALL-SSID)"
+#define STR_WL_NEW_TO_EN "New message to %s"
+#define STR_WL_NEW_SUBJ_EN "Subject: %s (%d characters of text)"
+#define STR_WL_COUNTS_EN "Inbox %d, outbox %d, sent %d"
+#define STR_WL_PROGRESS_EN "Message %u of %u bytes; sent %d, received %d"
+#define STR_WL_ROUTE_LINE_EN "Route: %s%s; password %s"
+#define STR_WL_ROUTE_CMS_EN "CMS over Wi-Fi"
+#define STR_WL_ROUTE_ARDOP_EN "ARDOP to "
+#define STR_WL_PASS_SET_EN "typed"
+#define STR_WL_PASS_NONE_EN "not typed"
+#define STR_WL_X_IDLE_EN "Winlink"
+#define STR_WL_X_CONNECTING_EN "Connecting"
+#define STR_WL_X_LOGIN_EN "Logging in"
+#define STR_WL_X_MAIL_EN "Mail"
+#define STR_WL_X_DONE_EN "Done"
+#define STR_WL_X_FAILED_EN "Failed"
+#define STR_WL_LIST_READING_EN "Reading the gateway list from this message"
+#define STR_WL_LIST_DONE_EN "%d gateways into WL GATEWAYS"
+#define STR_WL_R_OK_EN "Done"
+#define STR_WL_R_BUSY_EN "Busy: try again in a moment"
+#define STR_WL_R_NOCARD_EN "No SD card"
+#define STR_WL_R_CARD_EN "The SD card said no"
+#define STR_WL_R_NOMEM_EN "Not enough memory: close the page, try again"
+#define STR_WL_R_BAD_TO_EN "TO: a call sign or name@domain, up to 4"
+#define STR_WL_R_BAD_SUBJECT_EN "SUBJ: 1 to 60 characters"
+#define STR_WL_R_TOO_LONG_EN "The text is too long"
+#define STR_WL_R_NO_CLOCK_EN "No GPS time yet: a message needs its date"
+#define STR_WL_R_NO_CALL_EN "No call of your own set (console: ft8 call)"
+#define STR_WL_R_NO_PASS_EN "PASS first: your Winlink password"
+#define STR_WL_R_FULL_EN "The list is full: delete some messages"
+#define STR_WL_R_NOT_FOUND_EN "Message not found"
+#define STR_WL_R_DAMAGED_EN "The message is damaged"
+#define STR_WL_R_BIG_EN "The message is too big to show"
+#define STR_WLGW_ALL_EN "ALL"
+#define STR_WLGW_BAND_EN "BAND"
+#define STR_WLGW_MODE_EN "MODE"
+#define STR_WLGW_80M_EN "80m"
+#define STR_WLGW_40M_EN "40m"
+#define STR_WLGW_30M_EN "30m"
+#define STR_WLGW_20M_EN "20m"
+#define STR_WLGW_17M_EN "17m"
+#define STR_WLGW_15M_EN "15m"
+#define STR_WLGW_10M_EN "10m"
+#define STR_WLGW_2M_EN "2m"
+#define STR_WLGW_70CM_EN "70cm"
+#define STR_WLGW_REFRESH_EN "REFRESH"
+#define STR_WLGW_STOP_EN "STOP"
+#define STR_WLGW_IMPORT_EN "IMPORT"
+#define STR_WLGW_SETUP_EN "SETUP"
+#define STR_WLGW_KEY_EN "KEY"
+#define STR_WLGW_AUTO_ON_EN "AUTO ON"
+#define STR_WLGW_AUTO_OFF_EN "AUTO OFF"
+#define STR_WLGW_FORGET_EN "FORGET"
+#define STR_WLGW_DONE_EN "DONE"
+#define STR_WLGW_KEY_LINE_EN "Your own Winlink API key (saved on the card, never shown)"
+#define STR_WLGW_KEY_SET_EN "set"
+#define STR_WLGW_KEY_NONE_EN "not set"
+#define STR_WLGW_SETUP_LINE_EN "API key %s; %s, every %d hours"
+#define STR_WLGW_SETUP_NOTE_EN "AUTO: over Wi-Fi, while this page is open"
+#define STR_WLGW_WORKING_EN "%s (%u KB)"
+#define STR_WLGW_NO_POS_EN "No position: GPS, or set your grid"
+#define STR_WLGW_FROM_EN "Nearest to %s"
+#define STR_WLGW_GPS_EN "the GPS's position"
+#define STR_WLGW_NO_LIST_EN "No gateway list: REFRESH or IMPORT"
+#define STR_WLGW_NONE_NEAR_EN "No gateway matches"
+#define STR_WLGW_AGE_EN "List of %s (%u h old), %s, %d channels"
+#define STR_WLGW_AGE_UNKNOWN_EN "List of %s, %s, %d channels"
+#define STR_WLGW_SRC_WEB_EN "from the web"
+#define STR_WLGW_SRC_CAT_EN "from a catalog reply"
+#define STR_WLGW_CANNOT_TUNE_EN "The radio cannot tune there"
+#define STR_WLGW_TUNED_EN "Listening to %s on %u.%03u kHz %s"
+#define STR_WLGW_SAVED_EN "Saved"
+#define STR_WLGW_GOT_EN "Gateway list: %d gateways"
 #define STR_PCTX_TRANSMIT_EN "TX"
 #define STR_PCTX_STOP_EN "STOP"
 #define STR_PCTX_IDLE_EN "PC TX: receiving"
@@ -4197,6 +4399,10 @@ enum str_id {
 #define STR_PCTX_END_QUIET_EN "PC TX: the PC stopped, transmission over"
 #define STR_PCTX_END_LOUD_EN "PC TX: ended, the PC's sound at full scale: turn its level down"
 #define STR_PCTX_END_NO_PROBE_EN "PC TX: ended, the PC's level could not be watched"
+#define STR_PCTX_END_LINK_EN "PC TX: ended, the PC's USB link went"
+#define STR_PCTX_CAT_ON_EN "CAT ON"
+#define STR_PCTX_CAT_OFF_EN "CAT OFF"
+#define STR_PCTX_CAT_HOW_EN "CAT ON: the PC's PTT (CI-V) keys PC TX, USB or LSB, 30 s at most each. PTT off, the PC quiet or the USB link gone: off at once."
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -4303,6 +4509,8 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_VMEM",
     "MENU_FIELD_DAY",
     "MENU_ARDOP",
+    "MENU_WINLINK",
+    "MENU_WLGW",
     "MENU_PCTX",
     "MENU_CLOCK",
     "MENU_AUDIO",
@@ -4510,6 +4718,10 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_FIELD_DAY_SHARED_LOG",
     "NAV_DIGI_ARDOP",
     "NAV_DIGI_ARDOP_ARQ_SESSION",
+    "NAV_DIGI_WINLINK",
+    "NAV_DIGI_WINLINK_MAIL",
+    "NAV_DIGI_WLGW",
+    "NAV_DIGI_WLGW_NEAREST",
     "NAV_DIGI_PCTX",
     "NAV_DIGI_PCTX_PC_SOUND",
     "NAV_REGION_JAPAN_LOCKED",
@@ -6283,6 +6495,99 @@ static const char *const lang_key_names[STR_N] = {
     "ARDOP_LIMIT_SESSION",
     "ARDOP_LIMIT_HOUR",
     "ARDOP_ID_BY_HAND",
+    "WL_INBOX",
+    "WL_OUTBOX",
+    "WL_SENT",
+    "WL_NEW",
+    "WL_ROUTE",
+    "WL_PASS",
+    "WL_CONNECT",
+    "WL_STOP",
+    "WL_TO",
+    "WL_SUBJ",
+    "WL_TEXT",
+    "WL_REQ",
+    "WL_SEND",
+    "WL_DELETE",
+    "WL_LIST",
+    "WL_EMPTY",
+    "WL_TO_LINE",
+    "WL_SUBJ_LINE",
+    "WL_BODY_LINE",
+    "WL_PASS_LINE",
+    "WL_GW_LINE",
+    "WL_NEW_TO",
+    "WL_NEW_SUBJ",
+    "WL_COUNTS",
+    "WL_PROGRESS",
+    "WL_ROUTE_LINE",
+    "WL_ROUTE_CMS",
+    "WL_ROUTE_ARDOP",
+    "WL_PASS_SET",
+    "WL_PASS_NONE",
+    "WL_X_IDLE",
+    "WL_X_CONNECTING",
+    "WL_X_LOGIN",
+    "WL_X_MAIL",
+    "WL_X_DONE",
+    "WL_X_FAILED",
+    "WL_LIST_READING",
+    "WL_LIST_DONE",
+    "WL_R_OK",
+    "WL_R_BUSY",
+    "WL_R_NOCARD",
+    "WL_R_CARD",
+    "WL_R_NOMEM",
+    "WL_R_BAD_TO",
+    "WL_R_BAD_SUBJECT",
+    "WL_R_TOO_LONG",
+    "WL_R_NO_CLOCK",
+    "WL_R_NO_CALL",
+    "WL_R_NO_PASS",
+    "WL_R_FULL",
+    "WL_R_NOT_FOUND",
+    "WL_R_DAMAGED",
+    "WL_R_BIG",
+    "WLGW_ALL",
+    "WLGW_BAND",
+    "WLGW_MODE",
+    "WLGW_80M",
+    "WLGW_40M",
+    "WLGW_30M",
+    "WLGW_20M",
+    "WLGW_17M",
+    "WLGW_15M",
+    "WLGW_10M",
+    "WLGW_2M",
+    "WLGW_70CM",
+    "WLGW_REFRESH",
+    "WLGW_STOP",
+    "WLGW_IMPORT",
+    "WLGW_SETUP",
+    "WLGW_KEY",
+    "WLGW_AUTO_ON",
+    "WLGW_AUTO_OFF",
+    "WLGW_FORGET",
+    "WLGW_DONE",
+    "WLGW_KEY_LINE",
+    "WLGW_KEY_SET",
+    "WLGW_KEY_NONE",
+    "WLGW_SETUP_LINE",
+    "WLGW_SETUP_NOTE",
+    "WLGW_WORKING",
+    "WLGW_NO_POS",
+    "WLGW_FROM",
+    "WLGW_GPS",
+    "WLGW_NO_LIST",
+    "WLGW_NONE_NEAR",
+    "WLGW_AGE",
+    "WLGW_AGE_UNKNOWN",
+    "WLGW_SRC_WEB",
+    "WLGW_SRC_CAT",
+    "WLGW_CANNOT_TUNE",
+    "WLGW_TUNED",
+    "WLGW_SAVED",
+    "WLGW_GOT",
     "PCTX_TRANSMIT",
     "PCTX_STOP",
     "PCTX_IDLE",
@@ -6295,6 +6600,10 @@ static const char *const lang_key_names[STR_N] = {
     "PCTX_END_QUIET",
     "PCTX_END_LOUD",
     "PCTX_END_NO_PROBE",
+    "PCTX_END_LINK",
+    "PCTX_CAT_ON",
+    "PCTX_CAT_OFF",
+    "PCTX_CAT_HOW",
 };
 #endif
 

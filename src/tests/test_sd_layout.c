@@ -149,7 +149,7 @@ static void all_made(void)
 {
     static const char *const top[] = {
         SDP_D_MAPS, SDP_D_SPLASH, SDP_D_SSTV, SDP_D_RECORD, SDP_D_PICTURE, SDP_D_NAVTEX, SDP_D_BBS,
-        SDP_D_ACARS, SDP_D_POCSAG, SDP_D_AIS, SDP_D_CONFIG, SDP_D_LOGS, SDP_D_THEMES,
+        SDP_D_ACARS, SDP_D_POCSAG, SDP_D_AIS, SDP_D_CONFIG, SDP_D_LOGS, SDP_D_THEMES, SDP_D_WINLINK,
     };
     static const char *const logs[] = { SDP_D_DMM, SDP_D_POTA, SDP_D_FOX, SDP_D_TRACK };
 

@@ -128,9 +128,30 @@ void sbx_ardop_abort(void)
     lib_state = SBX_ARDOP_ST_DISC;
     lib_frame_ready = 0;
 }
-int sbx_ardop_send(const uint8_t *d, int n) { (void)d; return n; }
-int sbx_ardop_read(uint8_t *out, int max) { (void)out; (void)max; return 0; }
-int sbx_ardop_tx_pending(void) { return 0; }
+/* the session's data: what the far station sent (lib_in), what we gave
+ * the library to send (lib_out) */
+static uint8_t lib_in[2048], lib_out[8192];
+static int lib_in_n, lib_in_at, lib_out_n, lib_out_cap = 8192, lib_pending;
+int sbx_ardop_send(const uint8_t *d, int n)
+{
+    if (n > lib_out_cap - lib_out_n)
+        n = lib_out_cap - lib_out_n;
+    memcpy(lib_out + lib_out_n, d, (size_t)n);
+    lib_out_n += n;
+    lib_pending += n;
+    return n;
+}
+int sbx_ardop_read(uint8_t *out, int max)
+{
+    int n = lib_in_n - lib_in_at;
+
+    if (n > max)
+        n = max;
+    memcpy(out, lib_in + lib_in_at, (size_t)n);
+    lib_in_at += n;
+    return n;
+}
+int sbx_ardop_tx_pending(void) { return lib_pending; }
 int sbx_ardop_state(void)
 {
     if (!lib_cleared)
@@ -523,11 +544,116 @@ static void page_closed(void)
     lib_dones = 0;
 }
 
+/* the session's data as a byte stream (ardop_data_*): nothing goes to
+ * the library before the session is connected, nothing keys of its own
+ * (CONNECT is still the operator's, through the same locks), bytes both
+ * ways, the stream over with the session, the rings back to the heap */
+static void data(void)
+{
+    size_t used = host_heap_used;
+    uint8_t b[64];
+    int idle = 0, asks0;
+    size_t used_open;
+
+    fresh("N0CALL");
+    lib_in_n = lib_in_at = lib_out_n = lib_pending = 0;
+    CHECK_EQ(ardop_open(), 0);
+    run_ticks(3);
+    used_open = host_heap_used;
+    CHECK_EQ(ardop_data_attach(), 0);
+    CHECK_EQ(ardop_data_attach(), -1);  /* one user */
+    CHECK_EQ(ardop_data_link(&idle), ARDOP_LINK_WAIT);
+    CHECK_EQ(idle, 1);
+    asks0 = asks;
+    CHECK_EQ(ardop_data_write((const uint8_t *)"[SID]\r", 6), 0);  /* not connected: refused */
+    run_ticks(20);
+    CHECK_EQ(asks, asks0);              /* attaching keys nothing */
+    CHECK_EQ(lib_out_n, 0);
+    CHECK_EQ(ardop_data_link(0), ARDOP_LINK_WAIT);
+
+    /* CONNECT still locked (GEN_TX_BENCH_ARDOP): refused, the stream with it */
+    gen_tx_unlock(GEN_TX_ARDOP, 0, 1);
+    tx_guard_operator();
+    CHECK(ardop_connect("K1ABC", 500) != TXG_OK);
+    run_ticks(5);
+    CHECK_EQ(asks, asks0);
+    CHECK_EQ(lib_out_n, 0);
+
+    /* the operator's CONNECT, unlocked as on the bench */
+    gen_tx_unlock(GEN_TX_ARDOP, 1, 1);
+    tx_guard_operator();
+    CHECK_EQ(ardop_connect("K1ABC", 500), TXG_OK);
+    run_ticks(3);
+    CHECK_EQ(ardop_data_link(0), ARDOP_LINK_WAIT);      /* calling */
+    until_quiet();
+    far_answers();
+    run_ticks(2);
+    CHECK_EQ(ardop_data_link(&idle), ARDOP_LINK_UP);
+    CHECK_EQ(ardop_data_write((const uint8_t *)"[SID]\r", 6), 6);
+    run_ticks(2);
+    CHECK_EQ(lib_out_n, 6);
+    CHECK(!memcmp(lib_out, "[SID]\r", 6));
+    CHECK_EQ(ardop_data_link(&idle), ARDOP_LINK_UP);
+    CHECK_EQ(idle, 0);                  /* the library still has it */
+    lib_pending = 0;
+    run_ticks(1);
+    ardop_data_link(&idle);
+    CHECK_EQ(idle, 1);
+    /* the far station's bytes */
+    memcpy(lib_in, ";PQ: 12345678\r>\r", 16);
+    lib_in_n = 16;
+    run_ticks(2);
+    CHECK_EQ(ardop_data_read(b, sizeof b), 16);
+    CHECK(!memcmp(b, ";PQ: 12345678\r", 14));
+    CHECK_EQ(s_now().rx_bytes >= 16, 1);
+    /* a lot at once: the library takes what it can, the rest waits */
+    lib_out_cap = lib_out_n + 100;
+    {
+        static uint8_t big[ARDOP_DATA_RING];
+
+        CHECK_EQ(ardop_data_write(big, 3000), 3000);
+        run_ticks(80);
+        CHECK_EQ(lib_out_n, 6 + 100);
+        lib_out_cap = sizeof lib_out;
+        run_ticks(80);
+        CHECK_EQ(lib_out_n, 6 + 3000);
+    }
+    /* the far station ends it: the stream over for good */
+    lib_state = SBX_ARDOP_ST_DISC;
+    lib_event(SBX_ARDOP_EV_DISCONNECTED);
+    run_ticks(2);
+    CHECK_EQ(ardop_data_link(0), ARDOP_LINK_ENDED);
+    CHECK_EQ(ardop_data_write((const uint8_t *)"x", 1), 0);
+    for (int i = 0; i < 800 && s_now().state != ARDOP_IDLE; i++)
+        tick();
+    CHECK(!radio_tx.on);
+    ardop_data_detach();
+    run_ticks(2);
+    CHECK_EQ(host_heap_used, used_open);  /* the rings back; the task still there */
+
+    /* attached, the page closed: ended */
+    CHECK_EQ(ardop_data_attach(), 0);
+    run_ticks(2);
+    ardop_close();
+    for (int i = 0; i < 1500 && task; i++)
+        tick();
+    CHECK_EQ(task, 0);
+    CHECK_EQ(ardop_data_link(0), ARDOP_LINK_ENDED);
+    ardop_data_detach();
+    CHECK_EQ(host_heap_used, used);
+    /* no heap: refused */
+    host_heap_largest = 100;
+    CHECK_EQ(ardop_data_attach(), -1);
+    host_heap_largest = (size_t)-1;
+    CHECK_EQ(host_heap_full, 0);
+}
+
 int main(void)
 {
     open_close();
     refusals();
     session();
     page_closed();
+    data();
     return check_done("test_ardop");
 }

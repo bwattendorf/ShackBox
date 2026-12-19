@@ -17,11 +17,15 @@
  *   04         read the mode and filter    06  set them (01: the same, no reply)
  *   07 [00]    VFO A (the only VFO)        15 01 squelch open   15 02 S-meter
  *   19 00      the transceiver's address   1C 00 transmitting? (read only)
- * Every command that keys or touches transmit (PTT 1C 00 xx, the tuner
- * 1C 01, CW 17, voice 28, VOX 16 46, RF POWER 14 0A, split 0F, settings
- * 1A 05, TX band edges 1E ...) is NG: nothing here can key the radio or
- * change the transmit switch, the power cap or the band limits
- * (tools/test_tx_paths.py). Tuning is radio_request(), the pages' own
+ *   1C 00 01/00  PTT, for PC TX only (Bruce, 2026-12-18): handed to
+ *              usb_tx_cat_ptt (usb_tx.h), which keys only when the
+ *              operator turned CAT on on MENU > DIGITAL > PC TX, through
+ *              gen_tx and tx_guard; OK when it takes it, else NG
+ * Every other command that keys or touches transmit (the tuner 1C 01, CW
+ * 17, voice 28, VOX 16 46, RF POWER 14 0A, split 0F, settings 1A 05, TX
+ * band edges 1E ...) is NG: nothing else here can key the radio, and
+ * nothing here changes the transmit switch, the power cap or the band
+ * limits (tools/test_tx_paths.py). Tuning is radio_request(), the pages' own
  * receive tuning, inside radio_can_tune() and radio_mode_ok().
  *
  * civ_feed() takes bytes as they come, in any pieces; a reply goes out

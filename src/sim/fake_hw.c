@@ -19,6 +19,7 @@
 #include "sim.h"
 #include "sublink.h"
 #include "tcp_client.h"
+#include "tcp_stream.h"
 #include "udp_peer.h"
 #include "usb.h"
 #include "watchdog.h"
@@ -58,6 +59,14 @@ void fail(const char *fmt, ...)
     va_end(ap);
     if (sim_verbose)
         fprintf(stderr, "\n");
+}
+
+/* the simulator keeps no log file; Winlink's key and password are never
+ * given to log_write anyway (wl_run.c, wlgw_run.c) */
+void log_secret(int slot, const char *text)
+{
+    (void)slot;
+    (void)text;
 }
 
 void log_write(enum log_level level, const char *tag, const char *fmt, ...)
@@ -423,6 +432,11 @@ int usb_civ_write(const void *buf, int n)
     return n;
 }
 
+int usb_civ_ready(void)
+{
+    return 0;                           /* no PC: CAT PTT never keys here */
+}
+
 /* USB audio (app/usb_audio.c): no PC to stream to here */
 void usb_audio_enable(int on, int (*pull)(uint8_t *pkt, int max))
 {
@@ -559,6 +573,32 @@ void tcp_client_cancel(uint32_t ticket)
 const char *tcp_client_name(enum tcp_client_state s)
 {
     return s == TCPC_NO_NET ? "no network (simulator)" : "-";
+}
+
+/* tcp_stream (Winlink): never a network in the simulator */
+static enum tcp_stream_state stream_st;
+
+int tcp_stream_open(const char *host, uint16_t port, int secure, uint32_t utc)
+{
+    stream_st = TCPS_NO_NET;
+    return 0;
+}
+
+enum tcp_stream_state tcp_stream_state(int *err)
+{
+    if (err)
+        *err = 0;
+    return stream_st;
+}
+
+int tcp_stream_write(const uint8_t *data, int n) { return 0; }
+int tcp_stream_read(uint8_t *out, int cap) { return 0; }
+int tcp_stream_unsent(void) { return 0; }
+void tcp_stream_close(void) { stream_st = TCPS_IDLE; }
+
+const char *tcp_stream_name(enum tcp_stream_state s)
+{
+    return s == TCPS_NO_NET ? "no network (simulator)" : "-";
 }
 
 int web_listening(void)

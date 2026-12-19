@@ -31,7 +31,10 @@ is decided in `src/fs/sd_paths.c`. No other source spells a card name
     CONFIG\                 the files you edit on a PC: MEMORY.CSV, MPAD.CSV, DTMF.CSV,
                             CALLLOG.BIN, CHIRP.CSV, HOME.CSV, RPT.CSV, DMM.TXT,
                             SCANNER.CSV, LAYOUT.JSN, REPEATER.CSV (moved from \IC-705 once);
-                            KEYER.TXT (the CW keyer's memories, new here)
+                            KEYER.TXT (the CW keyer's memories, new here);
+                            WINLINK.TXT (Winlink's settings and your own API key, private),
+                            WLGW.BIN (the Winlink gateway list; WLGW.TMP while a new one
+                            is written; WLGW.JSN a list you copy here), new here
     LOGS\                   SCANLOG.CSV, SCANLOG1.CSV the older part (the scanner's heard log);
                             the contest log CONTEST.TXT, older ones CONT0001.TXT ..,
                             its exports FD260627.LOG (Cabrillo) and FD260627.ADI (ADIF)
@@ -40,6 +43,8 @@ is decided in `src/fs/sd_paths.c`. No other source spells a card name
         FOX\                fox hunts' tracks, FOX0001.CSV ..
         TRACK\              the GPS track log, TRK0001.GPX or TRK0001.CSV ..
     THEMES\                 colour themes, NAME.THM (docs/THEMES.md)
+    WINLINK\                Winlink mail: I0000001.WLM .. (inbox), O.. (outbox), S.. (sent),
+                            private (docs/WINLINK.md)
 ```
 
 FAT here has 8.3 names only (`src/fs/fat.c` reads and writes no long
@@ -77,6 +82,7 @@ Writes keep the time-outs they had.
 | ACARS messages | `\SHACKBOX\ACARS` | `\IC-705\ACARS` | (only written) | new folder: appended to ACARS.TXT; past 256 KB it becomes ACARS1.TXT (docs/ACARS.md) |
 | POCSAG paging | `\SHACKBOX\POCSAG` | `\IC-705\POCSAG` | (only written) | new folder: appended to POCSAG.TXT; past 256 KB it becomes POCSAG1.TXT (docs/POCSAG.md) |
 | AIS ship messages | `\SHACKBOX\AIS` | `\IC-705\AIS` | (only written) | new folder: appended to AIS.TXT; past 256 KB it becomes AIS1.TXT (docs/AIS.md) |
+| Winlink mail | `\SHACKBOX\WINLINK` | `\IC-705\WINLINK` | both listed | new folder; a message is renamed (outbox to sent) where it is (docs/WINLINK.md) |
 | the meter's logs | `\SHACKBOX\LOGS\DMM` | `\IC-705\DMM` | (only written) | new folder; a day's file already in the old one (the day of the update) gets a new one in the new folder |
 | POTA/SOTA logs | `\SHACKBOX\LOGS\POTA` | `\IC-705\POTA` | new, then old (the day's logs, the spot lists) | new folder; a file already in the old one (today's log, `SPOTQ.TXT`) is added to where it is, so a day is never split |
 | fox tracks | `\SHACKBOX\LOGS\FOX` | `\IC-705\FOX` | (only written) | new folder; numbers go on from the highest in either |

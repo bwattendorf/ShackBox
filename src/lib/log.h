@@ -73,8 +73,10 @@ int log_urgent(void);
  * occurrence of it in a line is written as stars. LOG_SECRET_MIN bytes
  * at least, else ignored (a shorter one would mask ordinary words; never
  * written by our own lines anyway). */
-#define LOG_SECRETS    3                /* the Wi-Fi password, the console's, the network's name */
+#define LOG_SECRETS    5                /* the Wi-Fi password, the console's, the network's name, Winlink's two */
 #define LOG_SECRET_SSID 2               /* the Wi-Fi network's name (wifi.c) */
+#define LOG_SECRET_WLKEY 3              /* the operator's own Winlink API key (wl_cfg.c, WINLINK.TXT) */
+#define LOG_SECRET_WLPASS 4             /* the operator's Winlink password, typed on the radio, in RAM only (wl_run.c) */
 #define LOG_SECRET_MAX 64
 #define LOG_SECRET_MIN 4
 void log_secret(int slot, const char *text);

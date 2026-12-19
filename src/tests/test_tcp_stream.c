@@ -1,0 +1,368 @@
+/* tcp_stream.c with the Wi-Fi module's host driver stood in for: a plain
+ * connection opened (the name, the socket, a connect that takes a few
+ * turns), bytes both ways through the rings in order (a send the module
+ * takes in part or not at once), the server's close (what came still
+ * read), closed (the socket shut, the rings back to the heap); TLS: the
+ * module told TLS 1.2 and the host's name to check, its clock set from
+ * the GPS's time, a server it could not check refused before any byte
+ * is sent (no root, a date error), a checked one opened; no network, an
+ * unknown name, refused, timed out, no heap, two at once refused. No
+ * byte that passes through is logged. */
+#include <stdio.h>
+#include <stdlib.h>
+#include "rtos.h"
+#include "../wifi/tcp_stream.c"
+
+void nwp_wake(void) {}
+_u16 sl_Htons(_u16 v) { return (_u16)(v >> 8 | v << 8); }
+_u32 sl_Htonl(_u32 v) { return v >> 24 | (v >> 8 & 0xFF00) | (v << 8 & 0xFF0000) | v << 24; }
+
+/* ------------------------------------------------------------ the module */
+
+static int dns_ok = 1, sockets, closes, open_sd = -1;
+static int last_proto, set_method = -1, set_nb;
+static char set_domain[80];
+static SlDateTime_t set_date;
+static int date_sets;
+static int connect_script[8], connect_n, connect_at;
+static uint8_t sent[8192];
+static int sent_n, send_limit = 1 << 30, send_error;
+static uint8_t to_recv[8192];
+static int recv_n, recv_at, recv_closed, recv_error;
+
+_i16 sl_NetAppDnsGetHostByName(_i8 *name, const _u16 len, _u32 *ip, const _u8 family)
+{
+    (void)name, (void)len, (void)family;
+    if (!dns_ok)
+        return -1;
+    *ip = 0x0A000001;
+    return 0;
+}
+
+_i16 sl_Socket(_i16 domain, _i16 type, _i16 proto)
+{
+    (void)domain, (void)type;
+    last_proto = proto;
+    sockets++;
+    return open_sd = 5;
+}
+
+_i16 sl_SetSockOpt(_i16 sd, _i16 level, _i16 name, const void *val, SlSocklen_t len)
+{
+    (void)sd, (void)level;
+    if (name == SL_SO_SECMETHOD)
+        set_method = ((const SlSockSecureMethod_t *)val)->SecureMethod;
+    else if (name == SL_SO_SECURE_DOMAIN_NAME_VERIFICATION) {
+        memcpy(set_domain, val, len);
+        set_domain[len] = 0;
+    } else if (name == SL_SO_NONBLOCKING)
+        set_nb = ((const SlSockNonblocking_t *)val)->NonBlockingEnabled;
+    return 0;
+}
+
+_i16 sl_DeviceSet(const _u8 id, const _u8 opt, const _u16 len, const _u8 *v)
+{
+    (void)id;
+    if (opt == SL_DEVICE_GENERAL_DATE_TIME && len == sizeof set_date) {
+        memcpy(&set_date, v, sizeof set_date);
+        date_sets++;
+    }
+    return 0;
+}
+
+_i16 sl_Connect(_i16 sd, const SlSockAddr_t *a, _i16 len)
+{
+    (void)sd, (void)a, (void)len;
+    return (_i16)(connect_at < connect_n ? connect_script[connect_at++] : 0);
+}
+
+_i16 sl_Send(_i16 sd, const void *buf, _i16 len, _i16 flags)
+{
+    int n = len < send_limit ? len : send_limit;
+
+    (void)sd, (void)flags;
+    if (send_error)
+        return (_i16)send_error;
+    if (!n)
+        return SL_ERROR_BSD_EAGAIN;
+    memcpy(sent + sent_n, buf, (unsigned)n);
+    sent_n += n;
+    return (_i16)n;
+}
+
+_i16 sl_Recv(_i16 sd, void *buf, _i16 len, _i16 flags)
+{
+    int n = recv_n - recv_at;
+
+    (void)sd, (void)flags;
+    if (recv_error)
+        return (_i16)recv_error;
+    if (!n)
+        return recv_closed ? 0 : SL_ERROR_BSD_EAGAIN;
+    if (n > len)
+        n = len;
+    memcpy(buf, to_recv + recv_at, (unsigned)n);
+    recv_at += n;
+    return (_i16)n;
+}
+
+_i16 sl_Close(_i16 sd)
+{
+    (void)sd;
+    closes++;
+    open_sd = -1;
+    return 0;
+}
+
+static void reset(void)
+{
+    dns_ok = 1;
+    sockets = closes = 0;
+    set_method = -1;
+    set_domain[0] = 0;
+    date_sets = 0;
+    connect_n = connect_at = 0;
+    sent_n = 0;
+    send_limit = 1 << 30;
+    send_error = 0;
+    recv_n = recv_at = recv_closed = recv_error = 0;
+}
+
+static void polls(int n)
+{
+    for (int i = 0; i < n; i++) {
+        tcp_stream_poll(1);
+        host_rtos_ticks += 10;
+    }
+}
+
+static void plain(size_t used0)
+{
+    uint8_t b[64];
+    int err;
+
+    reset();
+    connect_script[0] = SL_ERROR_BSD_EALREADY;
+    connect_script[1] = SL_ERROR_BSD_EALREADY;
+    connect_n = 2;
+    CHECK_EQ(tcp_stream_open("cms.example.org", 8772, 0, 0), 0);
+    CHECK_EQ(tcp_stream_state(0), TCPS_OPENING);
+    CHECK_EQ(tcp_stream_open("cms.example.org", 8772, 0, 0), -1);   /* one at a time */
+    CHECK_EQ(tcp_stream_write((const uint8_t *)"x", 1), 0);         /* not open yet */
+    polls(2);
+    CHECK_EQ(tcp_stream_state(0), TCPS_OPENING);
+    polls(2);
+    CHECK_EQ(tcp_stream_state(&err), TCPS_OPEN);
+    CHECK_EQ(err, 0);
+    CHECK_EQ(last_proto, SL_IPPROTO_TCP);
+    CHECK_EQ(set_method, -1);
+    CHECK_EQ(set_nb, 1);
+    CHECK_EQ(date_sets, 0);
+
+    /* both ways, in order; a send taken a few bytes at a time */
+    send_limit = 3;
+    CHECK_EQ(tcp_stream_write((const uint8_t *)"N0CALL\r", 7), 7);
+    CHECK_EQ(tcp_stream_unsent(), 7);
+    polls(3);
+    CHECK_EQ(sent_n, 7);
+    CHECK(!memcmp(sent, "N0CALL\r", 7));
+    CHECK_EQ(tcp_stream_unsent(), 0);
+    send_limit = 0;                     /* the module full: kept */
+    CHECK_EQ(tcp_stream_write((const uint8_t *)"ab", 2), 2);
+    polls(2);
+    CHECK_EQ(tcp_stream_unsent(), 2);
+    send_limit = 1 << 30;
+    polls(1);
+    CHECK_EQ(sent_n, 9);
+    /* the send ring full: only what fits taken */
+    {
+        static uint8_t big[TCP_STREAM_RING + 100];
+
+        send_limit = 0;
+        CHECK_EQ(tcp_stream_write(big, sizeof big), TCP_STREAM_RING);
+        send_limit = 1 << 30;
+        polls(TCP_STREAM_RING / 512 + 1);
+        CHECK_EQ(tcp_stream_unsent(), 0);
+    }
+    memcpy(to_recv, "Callsign :\r", 11);
+    recv_n = 11;
+    polls(1);
+    CHECK_EQ(tcp_stream_read(b, 4), 4);
+    CHECK(!memcmp(b, "Call", 4));
+    CHECK_EQ(tcp_stream_read(b, sizeof b), 7);
+    CHECK(!memcmp(b, "sign :\r", 7));
+    /* the server closes: what came is still read */
+    memcpy(to_recv + 11, "bye", 3);
+    recv_n = 14;
+    recv_closed = 1;
+    polls(2);
+    CHECK_EQ(tcp_stream_state(0), TCPS_CLOSED);
+    CHECK_EQ(closes, 1);
+    CHECK_EQ(tcp_stream_read(b, sizeof b), 3);
+    CHECK_EQ(tcp_stream_write((const uint8_t *)"x", 1), 0);
+    tcp_stream_close();
+    polls(1);
+    CHECK_EQ(tcp_stream_state(0), TCPS_IDLE);
+    CHECK_EQ(host_heap_used, used0);
+    CHECK_EQ(closes, 1);
+}
+
+static void closed_by_us(size_t used0)
+{
+    reset();
+    CHECK_EQ(tcp_stream_open("cms.example.org", 8772, 0, 0), 0);
+    polls(2);
+    CHECK_EQ(tcp_stream_state(0), TCPS_OPEN);
+    tcp_stream_close();
+    CHECK_EQ(host_heap_used, used0);    /* the rings back at once */
+    polls(1);
+    CHECK_EQ(closes, 1);                /* the socket shut at the Wi-Fi task's turn */
+    CHECK_EQ(open_sd, -1);
+    polls(3);
+    CHECK_EQ(sockets, 1);               /* nothing opened again */
+}
+
+static void tls(size_t used0)
+{
+    int err;
+
+    /* the module could not check the server: closed, nothing sent */
+    reset();
+    connect_script[0] = SL_ERROR_BSD_EALREADY;
+    connect_script[1] = SL_ERROR_BSD_ESECUNKNOWNROOTCA;
+    connect_n = 2;
+    CHECK_EQ(tcp_stream_open("api.example.org", 443, 1, 1797600000u), 0);
+    polls(4);
+    CHECK_EQ(tcp_stream_state(&err), TCPS_NOT_VERIFIED);
+    CHECK_EQ(err, SL_ERROR_BSD_ESECUNKNOWNROOTCA);
+    CHECK_EQ(last_proto, SL_SEC_SOCKET);
+    CHECK_EQ(set_method, SL_SO_SEC_METHOD_TLSV1_2);
+    CHECK_STR(set_domain, "api.example.org");
+    CHECK_EQ(date_sets, 1);
+    CHECK_EQ(set_date.tm_year, 2026);
+    CHECK_EQ(set_date.tm_mon, 12);
+    CHECK_EQ(set_date.tm_day, 18);           /* 1797600000: 2026-12-18 13:20:00 UTC */
+    CHECK_EQ(set_date.tm_hour, 13);
+    CHECK_EQ(set_date.tm_min, 20);
+    CHECK_EQ(tcp_stream_write((const uint8_t *)"key=secret", 10), 0);
+    polls(2);
+    CHECK_EQ(sent_n, 0);
+    CHECK_EQ(closes, 1);
+    tcp_stream_close();
+    CHECK_EQ(host_heap_used, used0);
+
+    /* a date error, no CA file, no verify: the same */
+    for (int k = 0; k < 3; k++) {
+        static const int codes[] = { SL_ERROR_BSD_ESECDATEERROR, SL_ERROR_BSD_ESECSNOVERIFY, SL_ERROR_BSD_ESECNOCAFILE };
+
+        reset();
+        connect_script[0] = codes[k];
+        connect_n = 1;
+        CHECK_EQ(tcp_stream_open("api.example.org", 443, 1, 0), 0);
+        polls(3);
+        CHECK_EQ(tcp_stream_state(0), TCPS_NOT_VERIFIED);
+        CHECK_EQ(date_sets, 0);         /* no time known: the clock not set */
+        CHECK_EQ(sent_n, 0);
+        tcp_stream_close();
+    }
+    /* checked: open */
+    reset();
+    CHECK_EQ(tcp_stream_open("api.example.org", 443, 1, 1797600000u), 0);
+    polls(2);
+    CHECK_EQ(tcp_stream_state(0), TCPS_OPEN);
+    CHECK_EQ(tcp_stream_write((const uint8_t *)"POST", 4), 4);
+    polls(1);
+    CHECK_EQ(sent_n, 4);
+    tcp_stream_close();
+    polls(1);
+    CHECK_EQ(host_heap_used, used0);
+}
+
+static void failures(size_t used0)
+{
+    reset();
+    CHECK_EQ(tcp_stream_open("cms.example.org", 8772, 0, 0), 0);
+    tcp_stream_poll(0);
+    CHECK_EQ(tcp_stream_state(0), TCPS_NO_NET);
+    tcp_stream_close();
+
+    reset();
+    dns_ok = 0;
+    CHECK_EQ(tcp_stream_open("nowhere.example", 8772, 0, 0), 0);
+    polls(1);
+    CHECK_EQ(tcp_stream_state(0), TCPS_NO_HOST);
+    CHECK_EQ(sockets, 0);
+    tcp_stream_close();
+
+    reset();
+    connect_script[0] = SL_ERROR_BSD_ECONNREFUSED;
+    connect_n = 1;
+    CHECK_EQ(tcp_stream_open("cms.example.org", 8772, 0, 0), 0);
+    polls(2);
+    CHECK_EQ(tcp_stream_state(0), TCPS_REFUSED);
+    tcp_stream_close();
+
+    reset();
+    for (int i = 0; i < 8; i++)
+        connect_script[i] = SL_ERROR_BSD_EALREADY;
+    connect_n = 8;
+    CHECK_EQ(tcp_stream_open("cms.example.org", 8772, 0, 0), 0);
+    polls(2);
+    host_rtos_ticks += TCP_STREAM_CONNECT_MS + 1;
+    polls(1);
+    CHECK_EQ(tcp_stream_state(0), TCPS_TIMEOUT);
+    tcp_stream_close();
+
+    /* the connection breaks */
+    reset();
+    CHECK_EQ(tcp_stream_open("cms.example.org", 8772, 0, 0), 0);
+    polls(2);
+    recv_error = SL_ERROR_BSD_ECONNREFUSED;
+    polls(1);
+    CHECK_EQ(tcp_stream_state(0), TCPS_BROKEN);
+    tcp_stream_close();
+
+    /* the module stops */
+    reset();
+    CHECK_EQ(tcp_stream_open("cms.example.org", 8772, 0, 0), 0);
+    polls(2);
+    tcp_stream_lost();
+    CHECK_EQ(tcp_stream_state(0), TCPS_BROKEN);
+    tcp_stream_close();
+    polls(1);
+    CHECK_EQ(host_heap_used, used0);
+
+    /* no heap: refused, nothing held */
+    host_heap_largest = 100;
+    CHECK_EQ(tcp_stream_open("cms.example.org", 8772, 0, 0), -1);
+    CHECK_EQ(tcp_stream_state(0), TCPS_NO_MEM);
+    CHECK_EQ(host_heap_full, 0);
+    host_heap_largest = (size_t)-1;
+    CHECK_EQ(host_heap_used, used0);
+    /* bad arguments */
+    CHECK_EQ(tcp_stream_open("", 8772, 0, 0), -1);
+    CHECK_EQ(tcp_stream_open("cms.example.org", 0, 0, 0), -1);
+    CHECK_EQ(tcp_stream_open(0, 1, 0, 0), -1);
+    /* and it opens again after all that */
+    reset();
+    CHECK_EQ(tcp_stream_open("cms.example.org", 8772, 0, 0), 0);
+    polls(2);
+    CHECK_EQ(tcp_stream_state(0), TCPS_OPEN);
+    tcp_stream_close();
+    polls(1);
+    CHECK_EQ(host_heap_used, used0);
+}
+
+int main(void)
+{
+    size_t used0 = host_heap_used;
+
+    host_text_clear();
+    plain(used0);
+    closed_by_us(used0);
+    tls(used0);
+    failures(used0);
+    CHECK(!host_text_has("key=secret"));
+    CHECK(!host_text_has("N0CALL"));
+    return check_done("test_tcp_stream");
+}

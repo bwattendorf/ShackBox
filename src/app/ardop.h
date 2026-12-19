@@ -83,6 +83,25 @@ void ardop_status(struct ardop_status *out);    /* any task */
 /* any task: CONNECT still locked by GEN_TX_BENCH_ARDOP (not unlocked from the console) */
 int ardop_locked(void);
 
+/* The session's data as a byte stream for another module (Winlink's B2F,
+ * wl_run.c): attached (two ARDOP_DATA_RING rings from the heap) before
+ * or after the operator's CONNECT; what the other station sends comes
+ * out of ardop_data_read, and ardop_data_write's bytes go to the library
+ * (sbx_ardop_send) while the session is connected, so they go on the air
+ * only as the session's own frames, through ardop_tx.c and every one of
+ * its locks (GEN_TX_BENCH_ARDOP, TX_AUDIO_ARM_ENABLED, tx_guard). Nothing
+ * here keys or connects by itself. Any task, one user at a time. */
+#define ARDOP_DATA_RING 4096
+enum { ARDOP_LINK_WAIT, ARDOP_LINK_UP, ARDOP_LINK_ENDED };
+int ardop_data_attach(void);            /* 0, or -1 (attached already, no heap) */
+void ardop_data_detach(void);           /* its rings back to the heap */
+int ardop_data_read(uint8_t *out, int cap);
+int ardop_data_write(const uint8_t *d, int n);  /* taken: 0 unless the session is up */
+/* ARDOP_LINK_*: waiting for the session, connected, or over (the session
+ * ended, failed, or the page closed: the stream is over for good); *@idle
+ * 1 when nothing written is waiting or unacknowledged */
+int ardop_data_link(int *idle);
+
 /* the radio task: a 16 kHz sample of the receive audio */
 void ardop_rx_sample(int16_t s);
 

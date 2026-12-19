@@ -9,8 +9,10 @@ WSJT-X, fldigi, a recorder. Turned on in SET > Function > **USB Audio**
 other way. The USB function has no OUT streaming endpoint at all, so the
 PC cannot feed the modulator through it, and nothing in its code names
 a transmit entry point (`tools/test_tx_paths.py`, `src/tests/test_usb_desc.c`).
-Keying from the PC is refused too: CI-V's PTT and every transmit command
-are answered NG (docs/CIV.md), and DTR and RTS key nothing.
+Keying from the PC goes only to PC TX (below), and only once the
+operator has turned its CAT on: CI-V's PTT is otherwise answered NG, as
+every other transmit command always is (docs/CIV.md), and DTR and RTS key
+nothing.
 
 **PC-tested only.** The descriptors, the sample packer and its rate
 matching, and the setting are tested on the PC; the isochronous pipe on
@@ -190,16 +192,45 @@ through this receive-only function: app/usb_tx.c puts it on the shared
 transmit path's PC carrier. One touch of TX on the PC TX page (Transmit
 ON, USB or LSB) is one transmission; it ends when the PC goes quiet, when
 the PC's sound is at full scale (turn it down), with no level to watch,
-on STOP, or at 30 s. The PC's own PTT (CAT) does not key: CI-V's TX is
-answered NG (docs/CIV.md), and a new keying path needs Bruce's decision
-first. NOT BENCH-TESTED; locked by `GEN_TX_BENCH_USBAUDIO` 0 and off at
-compile time with the ARM's transmit audio (`TX_AUDIO_ARM_ENABLED` 0).
-docs/TX_STATUS.md has the bench checks.
+on STOP, or at 30 s. NOT BENCH-TESTED; locked by `GEN_TX_BENCH_USBAUDIO`
+0 and off at compile time with the ARM's transmit audio
+(`TX_AUDIO_ARM_ENABLED` 0). docs/TX_STATUS.md has the bench checks.
+
+### CAT PTT (the PC's own PTT, for PC TX only)
+
+Bruce, 2026-12-18: the PC may key the radio through CAT PTT for PC TX
+only (VARA keys a frame at a time). On the PC TX page, **CAT ON** (a
+touch: Transmit ON, the bench lock open, as TX) arms PC TX for the PC's
+PTT: CI-V's 1C 00 01 (hamlib's "CAT" PTT, VARA's CAT) then starts a PC TX
+transmission exactly as TX would (gen_tx and tx_guard: Transmit ON, Max
+TX Power, the band plan, the SWR trip, the watchdog, TXG_SRC_USBAUDIO's
+limits), and 1C 00 00 ends it at once. It also ends at once when the USB
+link goes (the CI-V port no longer set up: cable out, the program gone),
+when the PC goes quiet, at full scale, and at 30 s. Refused (NG, nothing
+asked) whenever CAT is off: the page not open, CAT OFF, STOP, another
+mode armed since, Transmit OFF, something else on the air, a mode other
+than USB or LSB, out of band; and while `GEN_TX_BENCH_USBAUDIO` or
+`TX_AUDIO_ARM_ENABLED` is 0 (both are, in this build). A PTT off never
+ends a transmission TX started.
+
+**The CAT session's limits** (Bruce, 2026-12-18; docs/TX_WATCHDOG.md, the
+second exception). CAT ON also starts tx_guard's PC TX session: up to 240
+key-ups an hour, each 31 s at most, with no touch a frame. CAT OFF, STOP,
+closing the page, Transmit OFF and the USB link going end it (CAT ON
+needs the PC on the CI-V port). Outside it PC TX keeps its own limits (5
+key-ups with no touch, 60 an hour), and with CAT OFF the PC's PTT keys
+nothing at all. The operator-idle stop still holds: with nobody touching
+the radio for 10 minutes (SET's limit) every automatic transmission
+stops, a VARA session included; a touch on the radio carries on.
+`src/tests/test_usb_tx.c` runs a VARA-paced session (a 3 s frame every
+4.5 s): 240 frames keyed (18 minutes, a touch every 7.5 minutes), the
+241st refused; with no touch at all, the idle stop at 10 minutes.
 
 ## Not done
 
-- The PC-to-radio direction (transmit audio, stock's "USB MOD"):
-  deliberately not offered. There is no OUT streaming endpoint, and CAT
-  PTT is refused (docs/CIV.md).
+- The PC-to-radio direction through this function (transmit audio,
+  stock's "USB MOD"): deliberately not offered. There is no OUT streaming
+  endpoint; the PC's sound goes on the air only by PC TX, through the
+  radio's own codec (above), and CAT PTT keys only PC TX.
 - 48 kHz, stereo, a volume control on the radio's side.
 - A level setting on the radio: the PC's input volume is the level.
