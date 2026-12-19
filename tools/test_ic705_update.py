@@ -14,6 +14,13 @@ card (src/remote/transfer.c cmd_get) and writes it only if its size and
 CRC are right: a byte changed on the way, the radio's error part way
 (transmitting), a refusal (WIFI.TXT; anything but the log over the
 network) or an older radio without get leave nothing written and say why.
+Apps go as FILE=APPS\\NAME.BIN, their header, app block and CRC checked
+first, only to a radio whose "info" lists them; --card FOLDER installs a
+whole card folder (ShackBox's files, APPS/*.BIN, SAT/), every file checked
+before any is sent, FPGA.BIN, Firmware/, SHA256SUMS.txt and the user's own
+files not sent (and said), any other file stopping it all, the programs
+sent last (BOOT.BIN the very last), then the radio's "ls" checked. Icom's
+files are never sent, by name or content (the SHA-256s release.py knows).
 
     python3 tools/test_ic705_update.py
 
@@ -62,9 +69,12 @@ class FakeConsole:
     a new radio (its put takes a big BOOT.BIN or APP.BIN); else an older
     one, which refuses them as beta.2's did."""
 
-    def __init__(self, streams, sat=False):
+    def __init__(self, streams, sat=False, apps=False):
         self.streams = streams
         self.sat = sat                  # its put takes SAT\TLE.TXT and SAT\SATS.TXT
+        self.apps = apps                # ... and APPS\NAME.BIN
+        self.order = []                 # the names put, in turn
+        self.ls_short = None            # "ls" says this file is a byte shorter
         self.out = bytearray(b"\r\nIC-705 SD boot test\r\n" + U.PROMPT)
         self.line = b""
         self.taking = None              # put under way: [name, bytes left, data]
@@ -113,10 +123,17 @@ class FakeConsole:
                 text += b"put: big BOOT.BIN, APP.BIN streamed (checked as they arrive)\r\n"
             if self.sat:
                 text += b"put: SAT\\TLE.TXT and SAT\\SATS.TXT to their folder\r\n"
+            if self.apps:
+                text += b"put: APPS\\NAME.BIN, an app, checked before it is named\r\n"
             return text
+        if words == ["ls"]:
+            return b"".join(b"  %12s  %d\r\n" % (n.encode(), len(d) - (n == self.ls_short))
+                            for n, d in sorted(self.card.items()) if "\\" not in n)
         if words and words[0] == "put":
             name, size = words[1], int(words[2])
-            if "\\" in name or "/" in name:     # transfer.c: only these, each to its limit
+            if self.apps and name.startswith("APPS\\") and U.app_name_ok(name[5:]):
+                pass                    # transfer.c: an app, checked as it comes
+            elif "\\" in name or "/" in name:     # transfer.c: only these, each to its limit
                 limits = {"SAT\\TLE.TXT": 49152, "SAT\\SATS.TXT": 8192} if self.sat else {}
                 if name not in limits:
                     return b"usage: put NAME SIZE CRC [DATE TIME]\r\n"
@@ -126,6 +143,7 @@ class FakeConsole:
             if not self.streams and size > STAGE_MAX and name in ("BOOT.BIN", "APP.BIN"):
                 return b"error: at most %d bytes\r\n" % STAGE_MAX
             self.taking = [name, size, bytearray()]
+            self.order.append(name)
             return None                 # "ready", then the bytes
         return b"unknown command\r\n"
 
@@ -169,9 +187,9 @@ class FakeConsole:
         pass
 
 
-def radio(streams, sat=False):
+def radio(streams, sat=False, apps=False):
     r = U.Radio.__new__(U.Radio)
-    r.s = FakeConsole(streams, sat)
+    r.s = FakeConsole(streams, sat, apps)
     r.buf = b""
     return r
 
@@ -186,16 +204,18 @@ def program(path, size, load=0x20100000, damage=None):
     Path(path).write_bytes(data)
 
 
-def send(streams, specs, sat=False, get=(), out=None, setup=None):
+def send(streams, specs, sat=False, get=(), out=None, setup=None, apps=False, card=None, order=None):
     """The tool run with @specs (and --get each of @get, --out @out) on a
     fake radio, as from the command line; @setup(console) first: (what it
     wrote, the exit or None, what it printed)"""
-    r = radio(streams, sat)
+    r = radio(streams, sat, apps)
+    if order is not None:
+        r.s.order = order               # the caller's list, filled as it goes
     if setup:
         setup(r.s)
     a = types.SimpleNamespace(port="socket://fake", password=None, files=specs, load=[], ls=False,
                               cmd=[], go=None, shot=None, restart=False, run=False, boot=False,
-                              timeout=1, wait=1, get=list(get), out=out)
+                              timeout=1, wait=1, get=list(get), out=out, card=card)
     out = io.TextIOWrapper(io.BytesIO())
     err = io.StringIO()
     stop = None
@@ -209,6 +229,126 @@ def send(streams, specs, sat=False, get=(), out=None, setup=None):
         U.Radio = radio_class
     out.seek(0)
     return r.s.card, stop, out.read() + err.getvalue()
+
+
+def app(path, size, name=b"XARA", damage=None, block=True):
+    """an app as mkboot.py --app makes it (docs/APPS.md): a program at
+    0x20010400, its app block at byte 64"""
+    program(path, size, load=0x20010400)
+    data = bytearray(Path(path).read_bytes())
+    if block:
+        b = b"SBXAPP1\0" + name.ljust(16, b"\0") + b"0.1".ljust(16, b"\0") + struct.pack("<I", 0)
+        data[64:112] = b + struct.pack("<I", zlib.crc32(b))
+    if damage is not None:
+        data[damage] ^= 0x40
+    Path(path).write_bytes(data)
+
+
+def cards(d):
+    """--card and APPS\\NAME.BIN: all checked before any is sent; what is
+    not sent said; the programs last; the radio's ls checked after."""
+    def has(name):
+        return hasattr(U, name) or ok(False, "the tool has no %s" % name)
+    if not (has("card_files") and has("put_card") and has("app_name_ok")):
+        return
+    top = Path(d) / "card"
+    c = top / "IC-705"
+    files = {}
+
+    def make(rel, data):
+        p = c / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(data)
+        files[rel] = data
+    (c / "APPS").mkdir(parents=True)
+    program(c / "BOOT.BIN", 89636, load=0x20700000)
+    program(c / "APP.BIN", 1698496)
+    app(c / "APPS" / "XARA.BIN", 1900000)
+    app(c / "APPS" / "HAMCLOCK.BIN", 30000, name=b"HAMCLOCK")
+    for rel in ("BOOT.BIN", "APP.BIN", "APPS/XARA.BIN", "APPS/HAMCLOCK.BIN"):
+        files[rel] = (c / rel).read_bytes()
+    make("DSPPROG.BIN", bytes(range(256)) * 200)
+    make("WORLD.MAP", b"SBWMAP1\n" + bytes(5000))
+    make("SPLASH.BMP", b"BM" + bytes(1000))
+    make("FPGATEST.BIN", b"\xff" * 400000)
+    make("SAT/TLE.TXT", b"ISS (ZARYA)\r\n" * 10)
+    sent = {"BOOT.BIN", "APP.BIN", "APPS\\XARA.BIN", "APPS\\HAMCLOCK.BIN", "DSPPROG.BIN", "WORLD.MAP",
+            "SPLASH.BMP", "FPGATEST.BIN", "SAT\\TLE.TXT"}
+    # what shackbox-setup and a used card add: never sent
+    (c / "FPGA.BIN").write_bytes(b"\x00" * 999)
+    (c / "Firmware").mkdir()
+    (c / "Firmware" / "705SDB40.dat").write_bytes(U.ICOM_PACKAGE + bytes(99))
+    (c / "SHA256SUMS.txt").write_text("x  BOOT.BIN\n")
+    (c / "EEPR705.BIN").write_bytes(bytes(64))
+    (c / "SETTINGS.BIN").write_bytes(bytes(64))
+
+    for folder in (c, top):             # the IC-705 folder, or the card's top
+        order = []
+        card, stop, out = send(True, [], sat=True, apps=True, card=str(folder), order=order)
+        ok(stop is None, "--card %s: no stop (%r %r)" % (folder.name, stop, out[-400:]))
+        ok(set(card) == sent, "--card: ShackBox's files, nothing else: %s" % sorted(card))
+        ok(all(card.get(n) == files[n.replace("\\", "/")] for n in sent if n in card),
+           "--card: each byte for byte")
+        ok(order[-2:] == ["APP.BIN", "BOOT.BIN"], "--card: the programs last, BOOT.BIN the very last: %s" % order)
+        ok(all(("not sent: %s" % n) in out for n in ("FPGA.BIN", "Firmware/705SDB40.dat", "SHA256SUMS.txt",
+                                                     "EEPR705.BIN", "SETTINGS.BIN")),
+           "--card: what is not sent is said (%r)" % out)
+        ok("9 files on the card, checked" in out, "--card: checked after (%r)" % out[-200:])
+
+    # all or nothing: each of these stops it before any file goes
+    def refused(what, why, **kw):
+        card, stop, out = send(kw.pop("streams", True), [], sat=True, card=str(c), **kw)
+        ok(card == {} and stop is not None and "nothing sent" in str(stop) and why in out,
+           "--card, %s: nothing written, \"%s\" (%r)" % (what, why, out[-300:]))
+    refused("an older radio (no apps)", "writes no apps", apps=False)
+    good = files["APPS/XARA.BIN"]
+    for damage, block, why in ((1800000, True, "image CRC wrong"), (None, False, "not a ShackBox app"),
+                               (80, True, "app block damaged"), (0, True, "no IC705SDB header")):
+        app(c / "APPS" / "XARA.BIN", 1900000, damage=damage, block=block)
+        refused("an app: " + why, why, apps=True)
+    (c / "APPS" / "XARA.BIN").write_bytes(good)
+    for rel, data, why in (("APPS/APP.BIN", files["APP.BIN"], "not an app's file name"),
+                           ("APPS/TOOLONGNAME.BIN", good, "not an app's file name"),
+                           ("APPS/XARA.TXT", b"x", "not a file ShackBox puts on the card"),
+                           ("NOTES.TXT", b"x", "not a file ShackBox puts on the card"),
+                           ("SUB/APP.BIN", b"x", "not a file ShackBox puts on the card"),
+                           ("FPGATEST.BIN", b"\xff" * (512 * 1024 + 1), "ShackBox reads 1 to 524288"),
+                           ("FPGATEST.BIN", b"", "ShackBox reads 1 to 524288"),
+                           ("DSPPROG.BIN", bytes(256 * 1024 + 1), "ShackBox reads 1 to 262144"),
+                           ("DSPPROG.BIN", U.ICOM_PACKAGE + bytes(100), "Icom's, never sent"),
+                           ("WORLD.MAP", U.ICOM_PACKAGE + bytes(100), "Icom update package")):
+        p = c / rel
+        old = p.read_bytes() if p.exists() else None
+        p.parent.mkdir(exist_ok=True)
+        p.write_bytes(data)
+        refused(rel, why, apps=True)
+        if old is None:
+            p.unlink()
+        else:
+            p.write_bytes(old)
+    # the radio's ls disagreeing after the puts: said, a stop
+    card, stop, out = send(True, [], sat=True, apps=True, card=str(c),
+                           setup=lambda k: setattr(k, "ls_short", "DSPPROG.BIN"))
+    ok(stop is not None and "differs" in str(stop) and "DSPPROG.BIN" in out,
+       "--card: a size the radio lists wrong is said (%r %r)" % (stop, out[-200:]))
+    card, stop, out = send(True, [], apps=True, card=str(Path(d) / "none"))
+    ok(card == {} and stop is not None and "not a folder" in out, "--card: no such folder (%r)" % out)
+
+    # one app as FILE=APPS\NAME.BIN (or apps/name.bin): checked, sent
+    card, stop, out = send(True, [str(c / "APPS" / "XARA.BIN") + "=apps/xara.bin"], apps=True)
+    ok(stop is None and card.get("APPS\\XARA.BIN") == good, "XARA.BIN=apps/xara.bin (%r)" % out[-200:])
+    card, stop, out = send(True, [str(c / "APP.BIN") + "=APPS\\APP.BIN"], apps=True)
+    ok(card == {} and "not an app's file name" in out, "APP.BIN=APPS\\APP.BIN refused (%r)" % out[-200:])
+    card, stop, out = send(True, [str(c / "FPGA.BIN")], apps=True)
+    ok(card == {} and "Icom's, never sent" in out, "FPGA.BIN never sent (%r)" % out[-200:])
+    ok(U.app_name_ok("XARA.BIN") and U.app_name_ok("A_1-B.BIN") and not U.app_name_ok("APP.BIN")
+       and not U.app_name_ok("BOOT.BIN") and not U.app_name_ok("XARA.TXT") and not U.app_name_ok("NINECHARS.BIN")
+       and not U.app_name_ok(".BIN"), "app names (app_image_name_ok)")
+
+    # the hashes of Icom's files: release.py's
+    import release
+    ok(U.ICOM_SHA256 == release.ICOM_SHA256 and U.ICOM_PACKAGE == release.ICOM_PACKAGE_MAGIC,
+       "Icom's hashes and package header as tools/release.py has them")
 
 
 def port(device, vid=0x1209, pid=0x0001, location=None, interface=None, description="n/a"):
@@ -313,6 +453,8 @@ def gets(d):
 def main():
     with tempfile.TemporaryDirectory() as d:
         gets(d)
+    with tempfile.TemporaryDirectory() as d:
+        cards(d)
     with tempfile.TemporaryDirectory() as d:
         dsp = os.path.join(d, "DSPPROG.BIN")
         Path(dsp).write_bytes(bytes(53700))
