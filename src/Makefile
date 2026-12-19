@@ -118,6 +118,8 @@ APP_SRC += app/wl_msg.c app/wl_run.c app/wl_cfg.c app/wl_http.c app/wl_cat.c app
 APP_SRC += app/usb_tx.c app/usb_tx_ui.c
 # the apps on the card (app/apps.h, docs/APPS.md): MENU > DIGITAL > APPS, the way back
 APP_SRC += app/apps.c app/apps_ui.c
+# the HamClock web page's feed and its card files (hamclock-web; left out of its merge)
+APP_SRC += app/hc_feed.c app/hc_card.c
 $(OUT)/obj/app/dtmf_tx.o: CFLAGS += -Imodes
 # ShackBox apps (docs/APPS.md): programs BOOT.BIN starts from \IC-705\APPS
 # in ShackBox's place, each its own image from apps/kit (app_kit.h): the
