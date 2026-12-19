@@ -19,6 +19,8 @@
 #define ROWS    6
 #define ROW_H   34
 #define KEYS_X  (LV_HOR_RES - 70)
+#define KEY_H    27                    /* RADAR .. TIMER */
+#define KEY_STEP 30
 #define LIST_W  (KEYS_X - 6)
 #define RADAR_W LIST_W                  /* the radar's window */
 #define RADAR_H (ROWS * ROW_H)
@@ -329,12 +331,15 @@ void aprs_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     build_radar(top);
     a.status = clipped(root, &ui_font_semi_12, UI_DIM, LIST_W - 8);
     lv_obj_set_pos(a.status, 8, top + 2 + RADAR_H + 3);
-    a.view_key = key(top + 2, 29, on_view, tr(STR_APRS_RADAR));
-    key(top + 35, 29, on_in, tr(STR_APRS_IN));
-    key(top + 68, 29, on_out, tr(STR_APRS_OUT));
-    a.tune_key = key(top + 101, 29, on_tune, tr(STR_APRS_TUNE));
-    key(top + 134, 29, on_beacon, tr(STR_APRS_BEACON));
-    a.timer_key = key(top + 167, 29, on_timer, 0);
+    /* six keys of KEY_H every KEY_STEP, then the return key, all on the
+     * screen (2026-12-19: it was 8 pixels off the bottom, at top + 200,
+     * and a touch where the other pages have it hit TIMER) */
+    a.view_key = key(top + 2, KEY_H, on_view, tr(STR_APRS_RADAR));
+    key(top + 2 + KEY_STEP, KEY_H, on_in, tr(STR_APRS_IN));
+    key(top + 2 + 2 * KEY_STEP, KEY_H, on_out, tr(STR_APRS_OUT));
+    a.tune_key = key(top + 2 + 3 * KEY_STEP, KEY_H, on_tune, tr(STR_APRS_TUNE));
+    key(top + 2 + 4 * KEY_STEP, KEY_H, on_beacon, tr(STR_APRS_BEACON));
+    a.timer_key = key(top + 2 + 5 * KEY_STEP, KEY_H, on_timer, 0);
     a.timer_l = ui_text(a.timer_key, &ui_font_bold_16, UI_FG, tr(STR_APRS_TIMER));
     lv_obj_center(a.timer_l);
     a.timer_shown = -1;
@@ -343,7 +348,7 @@ void aprs_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 
         a.note_seq = aprs_note_latest(&n);    /* the notices from now on */
     }
-    ui_return_icon(key(top + 200, UI_POPUP_RETURN_H, on_return, 0));
+    ui_return_icon(key(top + 2 + 6 * KEY_STEP + 2, UI_POPUP_RETURN_H, on_return, 0));
     show_view();
     aprs_rx_view(RADAR_W, RADAR_H, scale);
     aprs_rx_on(1);

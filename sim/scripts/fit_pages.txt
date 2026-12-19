@@ -171,3 +171,19 @@ ui key EXIT
 wait 300
 ui key EXIT
 wait 800
+
+# MENU > DIGITAL > APRS: its return key (2026-12-19: 10 pixels off the
+# bottom; a touch where the other pages have it hit TIMER)
+ui open APRS
+wait 1500
+echo page aprs
+fit
+shot fit_aprs.png
+ui key EXIT
+wait 500
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 800
