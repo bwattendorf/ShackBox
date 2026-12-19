@@ -113,7 +113,7 @@ PRIVATE_NAMES = [
 PRIVATE_DIRS = {"DMM", "REC", "RECORD", "BBS", "SSTV", "NAVTEX", "ACARS", "POTA", "FOX", "TRACK", "PICTURE", "LOG", "LOGS", "SAT",
                 "CONFIG"}
 
-VERSION = re.compile(r"\d+\.\d+\.\d+([-+.][0-9A-Za-z.]+)?")
+VERSION = re.compile(r"\d+\.\d+\.\d+([-+.][0-9A-Za-z][0-9A-Za-z.-]*)?")
 ZIP_TIME = (2026, 1, 1, 0, 0, 0)        # fixed, so the same inputs make the same archive
 
 

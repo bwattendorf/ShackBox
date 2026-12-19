@@ -276,6 +276,15 @@ def main():
         with using(card, tools, docs, readme):
             status, _ = run(["--out", str(out2)])
         ok(status == 1, "no --version: usage error")
+        # versions: a pre-release tag may hold hyphens, as semver's does (0.5.0-beta2.int16-appsput)
+        for v in ("0.5.0", "0.5.0-beta2", "0.5.0-beta2.int16", "0.5.0-beta2.int16-appsput", "1.2.3+b.7"):
+            ok(release.VERSION.fullmatch(v) is not None, "version %s: taken" % v)
+        for v in ("0.5", "v0.5.0", "0.5.0-", "0.5.0 beta", "0.5.0/../x", "0.5.0-beta_2"):
+            ok(release.VERSION.fullmatch(v) is None, "version %s: refused" % v)
+        with using(card, tools, docs, readme):
+            status, err = run(["--version", "0.5.0-beta2.int16-appsput", "--out", str(out2)])
+        ok(status == 0 and (out2 / "ShackBox-0.5.0-beta2.int16-appsput-sdcard.zip").is_file(),
+           "--version 0.5.0-beta2.int16-appsput: archive written (%s %s)" % (status, err))
 
     print("test_release: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0
