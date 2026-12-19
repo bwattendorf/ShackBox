@@ -229,7 +229,8 @@ int tx_guard_held(void)
  *   FM and the digital voice modes: 5 kHz deviation, 3 kHz audio
  *     (Carson: 16 kHz), +-8000; DMR/P25/NXDN/YSF/M17/D-STAR fit in that;
  *   the digital modulator in a non-DV mode (FT8): the tones 300..2650 Hz
- *     above the carrier in USB, taken as SSB. */
+ *     above the carrier in USB, taken as SSB; in FM (APRS's AFSK as the
+ *     deviation) FM's, both sides of the carrier. */
 #define SSB_W   3000
 #define CW_W    1000
 #define AM_W    5000
@@ -240,7 +241,7 @@ int tx_guard_emission(int mode, int digital, uint32_t hz, int32_t *lo, int32_t *
 {
     int both = !TX_GUARD_HF_SIDEBAND_CHECKED && hz < HF_TOP;
 
-    if (digital && !RADIO_MODE_DV(mode) && mode != RADIO_WFM)
+    if (digital && !RADIO_MODE_DV(mode) && mode != RADIO_WFM && mode != RADIO_FM)
         mode = mode == RADIO_LSB ? RADIO_LSB : RADIO_USB;
     switch (mode) {
     case RADIO_USB:
@@ -379,6 +380,8 @@ const struct tx_guard_rule tx_guard_rules[TXG_SRC_N] = {
     [TXG_SRC_CW]     = {  60,  5, 12,  60 },
     [TXG_SRC_WEB]    = {  31, 10, 60,   0 },    /* web PTT: web_ptt.c asks 30 at most; a person, so no gap */
     [TXG_SRC_RTTY]   = {  31,  5, 30,   3 },    /* a line of 63 at most; radio.c asks 30 at most */
+    [TXG_SRC_PSK]    = {  31,  5, 30,   3 },    /* a line of 48 at most (PSK31 ~25 s); radio.c asks 30 at most */
+    [TXG_SRC_HELL]   = {  31,  5, 30,   3 },    /* a line of 48 at most (~19 s at 2.5 a second); radio.c asks 30 */
 };
 
 static int rule_of(int src)
@@ -450,6 +453,16 @@ void tx_guard_clock(uint32_t ms)
 uint32_t tx_guard_idle_ms(void)
 {
     return au.idle_ms;
+}
+
+int tx_guard_ask_max(int src)
+{
+    return src == TXG_SRC_WSPR ? tx_guard_rules[TXG_SRC_WSPR].key_s : TX_GUARD_ASK_MAX_S;
+}
+
+int tx_guard_touched_within(uint32_t ms)
+{
+    return au.touch != au.touch_seen || au.idle_ms <= ms;
 }
 
 /* TXG_OK, or why the automatic source @src may not key now */

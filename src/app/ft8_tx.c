@@ -4,6 +4,7 @@
 #include "task.h"
 #include "ft8_rx.h"
 #include "ft8_tx.h"
+#include "gen_tx.h"
 #include "gps.h"
 #include "lib.h"
 #include "log.h"
@@ -26,12 +27,23 @@
 #define CQ_TIMES     5                  /* CQ this often unanswered, then stop (tx_guard's FT8 tries) */
 #define TEXT_N       40
 
-extern const struct dv_mode dv_ft8;     /* ft8_mode.c */
+/* FT8 on the shared path (gen_tx.h): the library's transmitter as its
+   FREQ carrier, USB only, FT8's limits (tx_guard.h TXG_SRC_FT8) */
+static const struct gen_tx_mode ft8_mode = {
+    .name    = "FT8",
+    .kind    = GEN_TX_FT8,
+    .src     = TXG_SRC_FT8,
+    .carrier = GEN_TX_FREQ,
+    .modes   = 1u << RADIO_USB,
+    .ask_s   = TX_MAX_S,
+    .start   = sbx_ft8_tx_start,
+    .stop    = sbx_ft8_tx_stop,
+    .freq    = sbx_ft8_tx_sample,
+};
 
 enum req { REQ_NONE, REQ_CQ, REQ_ANSWER, REQ_STOP };
 
 static struct {
-    int unlocked;                       /* "ft8 unlock" since the start */
     int offset_hz;
     /* the gui's request, for the ft8 task */
     enum req req;
@@ -46,9 +58,7 @@ static struct {
     char text[TEXT_N];
     int32_t slot;
     /* the transmitter */
-    int keyed;
-    int went_on;                        /* the transmitter came on for this key-up */
-    TickType_t keyed_at;
+    int keyed;                          /* gen_tx has our transmission (asked, on or ending) */
     char sent[TEXT_N];                  /* the last sent, for the status */
     char note[48];                      /* the last thing gone wrong */
 } t = { .offset_hz = FT8_TX_HZ_DEF, .slot = -1 };
@@ -83,17 +93,23 @@ static int me(char *call, char *grid)
     return call[0] && strlen(grid) == 4 ? 0 : -1;
 }
 
-/* the gui task: a request may go */
+/* the gui task, the operator's touch: a request may go. FT8 is armed
+   (gen_tx_arm: Transmit ON, unlocked, a touch on the panel just now) for
+   this contact; it is disarmed when the contact ends */
 static int can_ask(void)
 {
     char call[16], grid[8];
+    int why;
 
-    if (!t.unlocked) {
-        menu_ui_note("FT8 TX locked: bench check first");
-        return -1;
-    }
     if (me(call, grid)) {
         menu_ui_note("FT8: no call or grid (console: ft8 call)");
+        return -1;
+    }
+    why = gen_tx_arm(GEN_TX_FT8);
+    if (why != TXG_OK) {
+        menu_ui_note(why == TXG_LOCKED ? "FT8 TX locked: bench check first" :
+                     why == TXG_NO_OPERATOR ? "FT8: touch the screen to transmit" :
+                     "FT8: transmit is off (SET > Function)");
         return -1;
     }
     return 0;
@@ -134,13 +150,12 @@ void ft8_tx_stop(void)
     t.req = REQ_STOP;
     t.slot = -1;
     unlock();
-    if (t.keyed)
-        radio_want_tx = 0;
+    gen_tx_disarm(GEN_TX_FT8);          /* a transmission: gen_tx lets go at its next poll */
 }
 
 int ft8_tx_locked(void)
 {
-    return !t.unlocked;
+    return gen_tx_locked(GEN_TX_FT8);
 }
 
 int ft8_tx_offset(void)
@@ -184,6 +199,7 @@ static void schedule(int32_t n)
         t.active = 0;
         t.slot = -1;
         unlock();
+        gen_tx_disarm(GEN_TX_FT8);
         return;
     }
     buf[len] = 0;
@@ -200,6 +216,7 @@ static void begin(enum req r)
 
     if (me(call, grid) || sbx_ft8q_init(call, grid)) {
         lv_snprintf(t.note, sizeof t.note, "bad call or grid: %s %s", call, grid);
+        gen_tx_disarm(GEN_TX_FT8);
         return;
     }
     if (r == REQ_CQ) {
@@ -230,6 +247,7 @@ void ft8_tx_work(void)
     if (r == REQ_STOP) {
         sbx_ft8q_abort();
         t.active = 0;
+        gen_tx_disarm(GEN_TX_FT8);
     } else if (r == REQ_CQ || r == REQ_ANSWER) {
         begin(r);
     }
@@ -260,35 +278,37 @@ void ft8_tx_heard_done(uint32_t slot_s)
     if (sbx_ft8q_state() == 1 && --t.cq_left <= 0) {   /* CQ: nobody came */
         sbx_ft8q_abort();
         t.active = 0;
+        gen_tx_disarm(GEN_TX_FT8);
         lv_snprintf(t.note, sizeof t.note, "CQ %d times, no answer", CQ_TIMES);
         return;
     }
     schedule(n);
 }
 
+/* the contact ends here, with @why for the page */
+static void give_up(const char *why)
+{
+    lock();
+    t.req = REQ_STOP;
+    t.slot = -1;
+    unlock();
+    gen_tx_disarm(GEN_TX_FT8);
+    lv_snprintf(t.note, sizeof t.note, "%s", why);
+}
+
 void ft8_tx_poll(void)
 {
     int32_t utc = ft8_rx_utc_ms(), cur, into;
+    int why;
 
-    if (t.keyed) {                      /* let go once the symbols are out */
-        TickType_t on = xTaskGetTickCount() - t.keyed_at;
-
-        if ((on > pdMS_TO_TICKS(1000) && !sbx_ft8_tx_pending()) || on > pdMS_TO_TICKS(TX_MAX_S * 1000) ||
-            !t.unlocked)
-            radio_want_tx = 0;
-        if (radio_tx.on)
-            t.went_on = 1;
-        if (on > pdMS_TO_TICKS(500) && !radio_tx.on) {
-            t.keyed = 0;
-            radio_tx_digital = 0;
-            if (!t.went_on) {           /* refused (tx_guard's note says why): the contact ends */
-                lock();
-                t.req = REQ_STOP;
-                t.slot = -1;
-                unlock();
-                lv_snprintf(t.note, sizeof t.note, "transmit refused: contact stopped");
-            }
-        }
+    if (t.keyed) {                      /* gen_tx lets go once the symbols are out (TX_MAX_S + 1 at most) */
+        if (gen_tx_now() == &ft8_mode)
+            return;
+        t.keyed = 0;
+        if (gen_tx_result() == GEN_TX_REFUSED)  /* tx_guard's note says why */
+            give_up("transmit refused: contact stopped");
+        else if (gen_tx_result() == GEN_TX_CUT)
+            give_up("transmit cut: contact stopped");
         return;
     }
     if (utc < 0 || t.slot < 0)
@@ -299,7 +319,7 @@ void ft8_tx_poll(void)
         return;
     if (into < KEY_AT_MS)
         return;
-    if (into > KEY_LATE_MS || !t.unlocked) {
+    if (into > KEY_LATE_MS || !gen_tx_armed(GEN_TX_FT8)) {
         lock();
         t.slot = -1;
         unlock();
@@ -318,22 +338,21 @@ void ft8_tx_poll(void)
     lock();
     t.slot = -1;
     unlock();
-    radio_tx_digital = 1;
-    t.went_on = 0;
-    t.keyed = 1;
-    t.keyed_at = xTaskGetTickCount();
-    radio_tx_ask(TX_MAX_S, TXG_SRC_FT8);     /* tx_guard.h: FT8's limits */
-    LOGI("TX %s at %d Hz, %ld ms into the slot", t.sent, t.offset_hz, (long)into);
-}
+    why = gen_tx_start(&ft8_mode, radio.hz, radio.mode);   /* asks with FT8's limits (tx_guard.h) */
+    if (why != TXG_OK) {
+        char n[48];
 
-const struct dv_mode *ft8_tx_mode(void)
-{
-    return radio_tx_digital ? &dv_ft8 : 0;
+        lv_snprintf(n, sizeof n, "transmit refused: %s", why == TXG_NO_MODE ? "USB only" : tx_guard_why_text(why));
+        give_up(n);
+        return;
+    }
+    t.keyed = 1;
+    LOGI("TX %s at %d Hz, %ld ms into the slot", t.sent, t.offset_hz, (long)into);
 }
 
 void ft8_tx_status(char *out, int size)
 {
-    if (!t.unlocked)
+    if (ft8_tx_locked())
         lv_snprintf(out, size, "TX locked (bench check first)");
     else if (t.keyed)
         lv_snprintf(out, size, "TX %s", t.sent);
@@ -374,13 +393,11 @@ int ft8_cmd(int argc, char **argv)
         memset(s.ft8_grid, 0, sizeof s.ft8_grid);
         memcpy(s.ft8_grid, g, STATION_GRID_LEN);
         settings_set(&s);
-    } else if (argc >= 1 && same_text(argv[0], "unlock") && !tx_guard_console_ok("unlock", remote_local())) {
-        say("ft8 unlock: refused; the USB console only (not Wi-Fi or Bluetooth)\n");
-    } else if (argc >= 1 && same_text(argv[0], "unlock")) {
-        t.unlocked = 1;
-        LOGW("FT8 TX unlocked from the console");
+    } else if (argc >= 1 && same_text(argv[0], "unlock")) {   /* gen_tx's lock: for the bench, not saved */
+        if (gen_tx_unlock(GEN_TX_FT8, 1, remote_local()))
+            say("ft8 unlock: refused; the USB console only (not Wi-Fi or Bluetooth)\n");
     } else if (argc >= 1 && same_text(argv[0], "lock")) {
-        t.unlocked = 0;
+        gen_tx_unlock(GEN_TX_FT8, 0, remote_local());
         ft8_tx_stop();
     } else if (argc >= 2 && same_text(argv[0], "offset")) {
         int ok;
@@ -398,7 +415,7 @@ int ft8_cmd(int argc, char **argv)
         me(call, grid);
         ft8_tx_status(st, sizeof st);
         say("FT8 TX %s; call %s, grid %s, offset %d Hz, power %d %%\n%s\n",
-            t.unlocked ? "UNLOCKED" : "locked", call[0] ? call : "(none)", grid[0] ? grid : "(none)",
+            ft8_tx_locked() ? "locked" : "UNLOCKED", call[0] ? call : "(none)", grid[0] ? grid : "(none)",
             t.offset_hz, radio_tx_power, st);
     }
     return CMD_OK;

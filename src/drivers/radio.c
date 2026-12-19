@@ -2677,8 +2677,8 @@ static int tx_poll(void)
                      by_key ? "BK-IN paddle" : !by_ptt ? "asked by source" : ptt_src == 2 ? "BT PTT" : "mic PTT", !by_ptt ? asked_src : 0);
         }
         if (want > 0 && !radio_tx.on && radio.rx && why == TXG_OK) {
-            if (want > 30 && !by_ptt && !by_key)
-                want = 30;
+            if (!by_ptt && !by_key && want > tx_guard_ask_max(asked_src))
+                want = tx_guard_ask_max(asked_src);     /* 30 s; WSPR its 120 */
             tx_digital = radio_tx_digital;
             tx_cut = 0;
             tx_open = by_ptt || by_key; /* until let go (BK-IN: the keyer idle); the TOT ends it */

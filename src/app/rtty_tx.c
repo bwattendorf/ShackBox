@@ -1,27 +1,38 @@
 /* RTTY transmit: see rtty_tx.h */
-#include <string.h>
-#include "FreeRTOS.h"
-#include "task.h"
+#include "gen_tx.h"
+#include "lib.h"
 #include "modes.h"
 #include "radio.h"
 #include "rtty_tx.h"
 #include "shackbox_rtty.h"
 #include "tx_guard.h"
 
-#define REFUSED_MS 500                  /* not on by then: refused */
-
+/* The line and the page's settings, kept by the gui task before the
+ * start and read by the voc task once keyed (gen_tx_start publishes the
+ * mode after them) */
 static struct {
-    volatile uint8_t keyed;             /* asked for, until the transmitter is off again */
-    volatile uint8_t lsb;               /* the frequencies negated (the voc task reads it) */
-    uint8_t went_on, held;
-    TickType_t at;
+    uint8_t sending;                    /* started, until gen_tx has let go */
+    uint8_t lsb;                        /* the frequencies negated */
+    uint8_t baud, reverse;
+    int16_t mark, shift;
+    char text[RTTY_TX_TEXT];
 } t;
 
-/* dv_rtty: the library's transmitter; nothing to receive this way */
-static void rx_start(void) {}
-static void rx_samples(const int16_t *x, int n) { (void)x; (void)n; }
+/* the voc task, once keyed: the library loaded and started. Anything left
+ * from a line that never went out is dropped first; settings it refuses
+ * (checked before, so not expected) leave it empty, and an empty
+ * transmitter ends at once */
+static void start(void)
+{
+    sbx_rtty_tx_stop();
+    if (sbx_rtty_tx_config(t.baud, t.mark, t.shift, t.reverse))
+        return;
+    sbx_rtty_tx_send(t.text);
+    sbx_rtty_tx_send("\r\n");          /* the receiver's line ended */
+    sbx_rtty_tx_start();
+}
 
-static int tx_sample(int16_t mic, int16_t *out)
+static int freq(int16_t mic, int16_t *out)
 {
     int r = sbx_rtty_tx_sample(mic, out);
 
@@ -31,78 +42,73 @@ static int tx_sample(int16_t mic, int16_t *out)
     return r;
 }
 
-static const struct dv_mode dv_rtty = {
-    .name       = "RTTY",
-    .rx_start   = rx_start,
-    .rx_samples = rx_samples,
-    .tx_start   = sbx_rtty_tx_start,
-    .tx_sample  = tx_sample,
-    .tx_stop    = sbx_rtty_tx_stop,
+static const struct gen_tx_mode rtty_mode = {
+    .name    = "RTTY",
+    .kind    = GEN_TX_RTTY,
+    .src     = TXG_SRC_RTTY,
+    .carrier = GEN_TX_FREQ,
+    .modes   = 1u << RADIO_USB | 1u << RADIO_LSB,
+    .ask_s   = RTTY_TX_ASK_S,
+    .start   = start,
+    .stop    = sbx_rtty_tx_stop,
+    .freq    = freq,
 };
 
 int rtty_tx_send(const char *text, int baud, int mark, int shift, int reverse, uint32_t hz, int mode)
 {
-    int n;
+    int n, why;
 
     if (!tx_guard_enabled())
         return TXG_TX_OFF;              /* the master switch first */
+    rtty_tx_poll();                     /* the last line over (the page may have been closed) */
     if (mode != RADIO_USB && mode != RADIO_LSB)
         return TXG_NO_MODE;
     if (hz >= RTTY_TX_HF_TOP)
         return TXG_OUT_OF_BAND;
     n = text ? (int)strlen(text) : 0;
-    if (n == 0 || n >= RTTY_TX_TEXT || t.keyed || radio_tx_digital || radio_tx.on ||
-        sbx_rtty_tx_config(baud, mark, shift, reverse))
-        return TXG_LOCKED;
-    /* the voc task runs the transmitter only once keyed: ours to load,
-       anything left from a line refused before it ran dropped first */
-    sbx_rtty_tx_stop();                 /* (never kept open: it ends when dry) */
-    sbx_rtty_tx_send(text);
-    sbx_rtty_tx_send("\r\n");          /* the receiver's line ended */
+    /* the library's own limits (sbx_rtty_tx_config), checked here: the
+       voc task loads it */
+    if (n == 0 || n >= RTTY_TX_TEXT || baud < 0 || baud > 3 || mark < 0 || mark > 3900 || shift < 20 ||
+        shift > 1000 || t.sending || gen_tx_now() || radio_tx.on)
+        return TXG_LOCKED;              /* arming now would stop another mode's transmission */
+    why = gen_tx_arm(GEN_TX_RTTY);
+    if (why != TXG_OK)
+        return why;
+    memcpy(t.text, text, (unsigned)n + 1);
+    t.baud = (uint8_t)baud;
+    t.mark = (int16_t)mark;
+    t.shift = (int16_t)shift;
+    t.reverse = reverse != 0;
     t.lsb = mode == RADIO_LSB;
-    t.went_on = t.held = 0;
-    t.at = xTaskGetTickCount();
-    t.keyed = 1;
-    radio_tx_digital = 1;
-    radio_tx_ask(RTTY_TX_ASK_S, TXG_SRC_RTTY);  /* tx_guard.h: RTTY's limits */
+    why = gen_tx_start(&rtty_mode, hz, mode);
+    if (why != TXG_OK) {
+        gen_tx_disarm(GEN_TX_RTTY);
+        return why;
+    }
+    t.sending = 1;
     return TXG_OK;
 }
 
 void rtty_tx_poll(void)
 {
-    TickType_t on;
-
-    if (!t.keyed)
-        return;
-    on = xTaskGetTickCount() - t.at;
-    if (radio_tx.on)
-        t.went_on = 1;
-    if (radio_tx_hold)
-        t.held = 1;
-    /* the text out (the voc task let go), too long, or Transmit OFF */
-    if ((t.held && !radio_tx_hold) || on > pdMS_TO_TICKS((RTTY_TX_ASK_S + 1) * 1000) || !tx_guard_enabled())
-        radio_want_tx = 0;
-    if (on > pdMS_TO_TICKS(REFUSED_MS) && !radio_tx.on) {
-        t.keyed = 0;                    /* off (or refused: tx_guard's note says why) */
-        radio_tx_digital = 0;
+    if (t.sending && gen_tx_now() != &rtty_mode) {
+        t.sending = 0;
+        gen_tx_disarm(GEN_TX_RTTY);     /* one OK, one line */
     }
 }
 
 void rtty_tx_stop(void)
 {
-    if (!t.keyed)
-        return;
-    radio_want_tx = 0;                  /* a bare write: to stop only */
-    t.keyed = 0;                        /* the voc task's mode gone: it lets go */
-    radio_tx_digital = 0;
+    if (t.sending)
+        gen_tx_disarm(GEN_TX_RTTY);     /* gen_tx ends it at its next poll */
 }
 
 int rtty_tx_on_air(void)
 {
-    return t.keyed;
+    return t.sending;
 }
 
-const struct dv_mode *rtty_tx_mode(void)
+int rtty_tx_locked(void)
 {
-    return t.keyed && radio_tx_digital ? &dv_rtty : 0;
+    return gen_tx_locked(GEN_TX_RTTY);
 }

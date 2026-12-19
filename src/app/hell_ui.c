@@ -8,10 +8,13 @@
 #include "heap_room.h"
 #include "hell_rx.h"
 #include "hell_strip.h"
+#include "hell_tx.h"
 #include "hell_ui.h"
 #include "log.h"
+#include "menu_ui.h"
 #include "radio.h"
 #include "theme.h"
+#include "tx_guard.h"
 #include "lang.h"
 
 #undef LOG_TAG
@@ -33,8 +36,8 @@
 #define STATUS_Y 188
 #define NOTE_Y   204
 #define DRAIN    32                     /* columns drawn a call at most */
-#define KEY_H    33
-#define KEY_DY   36
+#define KEY_H    28                     /* six keys over the return key */
+#define KEY_DY   31
 #define SHIFT_BINS DIG_HZ_BIN(HELL_FSK_SHIFT)
 #define RGB565(r, g, b) (uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3))
 
@@ -49,6 +52,7 @@ static uint16_t palette[256];
 static struct {
     struct dig_page p;                  /* only its root and exit: for the keys */
     lv_obj_t *root, *freq, *rmode, *wf, *line, *line2, *info, *status, *pic, *mode_val, *con_val, *auto_val;
+    lv_obj_t *kbd_panel, *kbd_ta;       /* the TX line, while it is open */
     int top, bins;
     int16_t db[DIG_UI_BINS];
     int32_t floor10;
@@ -157,6 +161,57 @@ static void on_clear(lv_event_t *e)
     lv_obj_invalidate(h.pic);
 }
 
+/* The TX line: the text, sent as FSK Hell with the page's pair (hell_tx.h:
+ * FSK or FSK-R only, locked until its bench check; Transmit OFF and the
+ * rest refuse, the note says why) */
+static void close_line(void)
+{
+    if (h.kbd_panel)
+        lv_obj_delete_async(h.kbd_panel);
+    h.kbd_panel = h.kbd_ta = 0;
+}
+
+static void on_line(lv_event_t *e)
+{
+    int why;
+
+    if (lv_event_get_code(e) == LV_EVENT_READY && h.kbd_ta) {
+        why = hell_tx_send(lv_textarea_get_text(h.kbd_ta), mode, tone, radio.hz, radio.mode);
+        if (why != TXG_OK) {
+            menu_ui_note(why == TXG_LOCKED && hell_tx_locked() ? tr(STR_HELL_TX_LOCKED)
+                         : why == TXG_LOCKED && mode == HELL_FELD ? tr(STR_HELL_TX_FSK_ONLY)
+                         : why == TXG_NO_MODE ? tr(STR_HELL_HELL_THE_RADIO_IN) : tx_guard_why_text(why));
+            return;                     /* the line kept: try again */
+        }
+    }
+    close_line();
+}
+
+static void on_tx(lv_event_t *e)
+{
+    lv_obj_t *kb;
+    int ph = lv_obj_get_height(h.root) - h.top - 4;
+
+    (void)e;
+    close_line();
+    h.kbd_panel = ui_box(h.root, 0, h.top, LV_HOR_RES, ph);
+    ui_panel_style(h.kbd_panel, 0, UI_PANEL, UI_PANEL_HI, UI_EDGE);
+    lv_obj_add_flag(h.kbd_panel, LV_OBJ_FLAG_CLICKABLE);    /* touches stop here */
+    lv_obj_set_pos(ui_text(h.kbd_panel, &ui_font_semi_14, UI_DIM, tr(STR_HELL_TX_LINE)), 10, 4);
+    h.kbd_ta = lv_textarea_create(h.kbd_panel);
+    lv_textarea_set_one_line(h.kbd_ta, true);
+    lv_textarea_set_max_length(h.kbd_ta, HELL_TX_TEXT - 1);
+    lv_obj_set_size(h.kbd_ta, LV_HOR_RES - 20, 36);
+    lv_obj_set_pos(h.kbd_ta, 10, 24);
+    kb = lv_keyboard_create(h.kbd_panel);
+    lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_TEXT_UPPER);
+    lv_obj_set_size(kb, LV_HOR_RES, ph - 66);
+    lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_keyboard_set_textarea(kb, h.kbd_ta);
+    lv_obj_add_event_cb(kb, on_line, LV_EVENT_READY, 0);
+    lv_obj_add_event_cb(kb, on_line, LV_EVENT_CANCEL, 0);
+}
+
 /* a touch on the waterfall: the tone on the signal there */
 static void on_wf(lv_event_t *e)
 {
@@ -239,6 +294,7 @@ void hell_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     dig_page_key(&h.p, top + 2 + 2 * KEY_DY, KEY_H, on_slip, tr(STR_HELL_SLIP), 0);
     dig_page_key(&h.p, top + 2 + 3 * KEY_DY, KEY_H, on_contrast, tr(STR_HELL_CONTRAST), &h.con_val);
     dig_page_key(&h.p, top + 2 + 4 * KEY_DY, KEY_H, on_clear, tr(STR_HELL_CLEAR), 0);
+    dig_page_key(&h.p, top + 2 + 5 * KEY_DY, KEY_H, on_tx, tr(STR_HELL_TX), 0);
     dig_page_return(&h.p, top + 190);
     hell_rx_auto(autos);
     restart();
@@ -303,6 +359,7 @@ void hell_ui_update(void)
     uint32_t hz;
     char t[96];
 
+    hell_tx_poll();                     /* the line's transmission ended when it is out */
     if (!h.root || !h.pic)
         return;
     hz = radio_want_hz ? radio_want_hz : radio.hz;
@@ -361,7 +418,9 @@ void hell_ui_update(void)
                         s.signal ? tr(STR_HELL_SIGNAL) : tr(STR_HELL_NO_SIGNAL), clk);
     }
     dig_page_set(h.info, h.info_shown, t);
-    if (radio.mode != RADIO_USB && radio.mode != RADIO_LSB)
+    if (hell_tx_on_air())
+        lv_snprintf(t, sizeof t, "%s", tr(STR_HELL_TX));      /* sending */
+    else if (radio.mode != RADIO_USB && radio.mode != RADIO_LSB)
         lv_snprintf(t, sizeof t, tr(STR_HELL_HELL_THE_RADIO_IN));
     else if (!radio.squelch_open)
         lv_snprintf(t, sizeof t, tr(STR_HELL_THE_SQUELCH_IS_CLOSED));
@@ -399,7 +458,9 @@ void hell_ui_preset(int tone_hz)
 
 void hell_ui_closed(void)
 {
+    hell_tx_stop();                     /* nobody left to end it: now */
     h.root = 0;
+    h.kbd_panel = h.kbd_ta = 0;         /* deleted with the page */
     hell_rx_off();
     vPortFree(wf_px);                   /* the canvases, gone with the root, no longer draw them */
     wf_px = 0;

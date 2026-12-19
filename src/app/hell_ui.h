@@ -8,8 +8,9 @@
  * MODE (FELD, FSK: ink low and blank 245 Hz above, as IZ8BLY's FSK-Hell, or
  * FSK-R: ink high), AUTO (the letters stood upright and the slant taken out
  * from the text itself), SLIP (where a column starts, a slot on; turns AUTO
- * off), CONTRAST (of the columns to come), CLEAR, return. Receive only:
- * transmit is locked. The picture's buffer is taken from the heap when the
+ * off), CONTRAST (of the columns to come), CLEAR, TX (a typed line sent
+ * as FSK Hell with the page's pair, FSK or FSK-R only: hell_tx.h, NOT
+ * bench-tested, locked until its bench check), return. The picture's buffer is taken from the heap when the
  * page opens and given back when it closes. */
 #ifndef HELL_UI_H
 #define HELL_UI_H

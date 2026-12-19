@@ -1092,6 +1092,7 @@ enum str_id {
     STR_RTTY_CLEAR,
     STR_RTTY_TX,
     STR_RTTY_TX_LINE,
+    STR_RTTY_TX_LOCKED,
     STR_RTTY_ON,
     STR_RTTY_OFF,
     STR_RTTY_BD_MARK_HZ_SPACE,
@@ -1104,6 +1105,8 @@ enum str_id {
     STR_PSK_AFC,
     STR_PSK_SQL,
     STR_PSK_CLEAR,
+    STR_PSK_TX,
+    STR_PSK_TX_LINE,
     STR_PSK_PSK63,
     STR_PSK_PSK31,
     STR_PSK_ON,
@@ -1123,6 +1126,7 @@ enum str_id {
     STR_APRS_IN,
     STR_APRS_OUT,
     STR_APRS_TUNE,
+    STR_APRS_BEACON,
     STR_APRS_DIRECT,
     STR_APRS_AUDIO_LOST,
     STR_APRS_APRS_IS_FM_ON,
@@ -1142,6 +1146,7 @@ enum str_id {
     STR_WSPR_MARSCHAT,
     STR_WSPR_NOT_ENOUGH_MEMORY_FOR,
     STR_WSPR_TUNE,
+    STR_WSPR_TX,
     STR_WSPR_LAST_MARSCHAT_IN_S,
     STR_WSPR_LAST_IN_S,
     STR_WSPR_FT8_IN_BACKGROUND_GIVING,
@@ -1303,6 +1308,10 @@ enum str_id {
     STR_HELL_CLEAR,
     STR_HELL_FSK,
     STR_HELL_FSK_R,
+    STR_HELL_TX,
+    STR_HELL_TX_LINE,
+    STR_HELL_TX_LOCKED,
+    STR_HELL_TX_FSK_ONLY,
     STR_HELL_FELD,
     STR_HELL_ON,
     STR_HELL_OFF,
@@ -2987,6 +2996,7 @@ enum str_id {
 #define STR_RTTY_CLEAR_EN "CLEAR"
 #define STR_RTTY_TX_EN "TX"
 #define STR_RTTY_TX_LINE_EN "RTTY TX: the line to send (OK sends, 63 at most)"
+#define STR_RTTY_TX_LOCKED_EN "RTTY TX: locked (bench check first)"
 #define STR_RTTY_ON_EN "ON"
 #define STR_RTTY_OFF_EN "OFF"
 #define STR_RTTY_BD_MARK_HZ_SPACE_EN "%s Bd    mark %d Hz    space %d Hz    %s"
@@ -2999,6 +3009,8 @@ enum str_id {
 #define STR_PSK_AFC_EN "AFC"
 #define STR_PSK_SQL_EN "SQL"
 #define STR_PSK_CLEAR_EN "CLEAR"
+#define STR_PSK_TX_EN "TX"
+#define STR_PSK_TX_LINE_EN "PSK TX: the line to send (OK sends, 48 at most)"
 #define STR_PSK_PSK63_EN "PSK63"
 #define STR_PSK_PSK31_EN "PSK31"
 #define STR_PSK_ON_EN "ON"
@@ -3018,6 +3030,7 @@ enum str_id {
 #define STR_APRS_IN_EN "IN"
 #define STR_APRS_OUT_EN "OUT"
 #define STR_APRS_TUNE_EN "TUNE"
+#define STR_APRS_BEACON_EN "BEACON"
 #define STR_APRS_DIRECT_EN "direct"
 #define STR_APRS_AUDIO_LOST_EN ", audio lost %lu"
 #define STR_APRS_APRS_IS_FM_ON_EN "APRS is FM on 144.390: press TUNE"
@@ -3037,6 +3050,7 @@ enum str_id {
 #define STR_WSPR_MARSCHAT_EN "MarsChat"
 #define STR_WSPR_NOT_ENOUGH_MEMORY_FOR_EN "Not enough memory for the waterfall"
 #define STR_WSPR_TUNE_EN "TUNE"
+#define STR_WSPR_TX_EN "TX"
 #define STR_WSPR_LAST_MARSCHAT_IN_S_EN "; last %d + %d MarsChat in %lu.%lu s"
 #define STR_WSPR_LAST_IN_S_EN "; last %d in %lu.%lu s"
 #define STR_WSPR_FT8_IN_BACKGROUND_GIVING_EN "FT8 in background giving way..."
@@ -3198,6 +3212,10 @@ enum str_id {
 #define STR_HELL_CLEAR_EN "CLEAR"
 #define STR_HELL_FSK_EN "FSK"
 #define STR_HELL_FSK_R_EN "FSK-R"
+#define STR_HELL_TX_EN "TX"
+#define STR_HELL_TX_LINE_EN "FSK Hell TX: the line to send (OK sends, 48 at most)"
+#define STR_HELL_TX_LOCKED_EN "FSK Hell TX: locked (bench check first)"
+#define STR_HELL_TX_FSK_ONLY_EN "HELL TX: FSK or FSK-R only (Feld Hell needs the ARM's transmit audio)"
 #define STR_HELL_FELD_EN "FELD"
 #define STR_HELL_ON_EN "ON"
 #define STR_HELL_OFF_EN "OFF"
@@ -4882,6 +4900,7 @@ static const char *const lang_key_names[STR_N] = {
     "RTTY_CLEAR",
     "RTTY_TX",
     "RTTY_TX_LINE",
+    "RTTY_TX_LOCKED",
     "RTTY_ON",
     "RTTY_OFF",
     "RTTY_BD_MARK_HZ_SPACE",
@@ -4894,6 +4913,8 @@ static const char *const lang_key_names[STR_N] = {
     "PSK_AFC",
     "PSK_SQL",
     "PSK_CLEAR",
+    "PSK_TX",
+    "PSK_TX_LINE",
     "PSK_PSK63",
     "PSK_PSK31",
     "PSK_ON",
@@ -4913,6 +4934,7 @@ static const char *const lang_key_names[STR_N] = {
     "APRS_IN",
     "APRS_OUT",
     "APRS_TUNE",
+    "APRS_BEACON",
     "APRS_DIRECT",
     "APRS_AUDIO_LOST",
     "APRS_APRS_IS_FM_ON",
@@ -4932,6 +4954,7 @@ static const char *const lang_key_names[STR_N] = {
     "WSPR_MARSCHAT",
     "WSPR_NOT_ENOUGH_MEMORY_FOR",
     "WSPR_TUNE",
+    "WSPR_TX",
     "WSPR_LAST_MARSCHAT_IN_S",
     "WSPR_LAST_IN_S",
     "WSPR_FT8_IN_BACKGROUND_GIVING",
@@ -5093,6 +5116,10 @@ static const char *const lang_key_names[STR_N] = {
     "HELL_CLEAR",
     "HELL_FSK",
     "HELL_FSK_R",
+    "HELL_TX",
+    "HELL_TX_LINE",
+    "HELL_TX_LOCKED",
+    "HELL_TX_FSK_ONLY",
     "HELL_FELD",
     "HELL_ON",
     "HELL_OFF",

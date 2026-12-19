@@ -71,6 +71,7 @@
 #include "rec.h"
 #include "replay.h"
 #include "vmem.h"
+#include "gen_tx.h"
 #include "pic.h"
 #include "sstv_rx.h"
 #include "navtex_rx.h"
@@ -665,6 +666,7 @@ static void dsp_task(void *arg)
             settings_get(&s);
             replay_poll(s.replay_len);  /* instant replay: its store as set, its playback fed */
             vmem_poll();                /* voice memories: recorded, played (while the page is open) */
+            gen_tx_poll();              /* the shared transmit path (gen_tx.h): moved on, fed, ended */
             if (radio.hz && (s.hz != radio.hz || s.mode != radio.mode + 1 || s.af != radio.volume ||
                              s.bt_af != radio.bt_volume || s.rf != radio.rf_gain || s.sql != radio.sql ||
                              s.scope_khz != radio.scope_khz || s.scope_fix != radio.scope_fix ||

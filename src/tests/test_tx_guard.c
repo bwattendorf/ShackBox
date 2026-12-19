@@ -112,6 +112,19 @@ static void modes(void)
     CHECK_EQ(tx_guard_freq(MHZ(147.998), RADIO_USB, 1), TXG_OUT_OF_BAND);
     CHECK_EQ(tx_guard_freq(MHZ(147.998), RADIO_FM, 1), TXG_OUT_OF_BAND);
     CHECK_EQ(tx_guard_freq(MHZ(14.074), RADIO_WFM, 1), TXG_NO_MODE);
+    /* the digital modulator in FM (APRS's AFSK as deviation): FM's
+     * emission, both sides of the carrier, not SSB's */
+    {
+        int32_t lo = 0, hi = 0;
+
+        CHECK_EQ(tx_guard_emission(RADIO_FM, 1, MHZ(144.390), &lo, &hi), 0);
+        CHECK_EQ(lo, -8000);
+        CHECK_EQ(hi, 8000);
+    }
+    CHECK_EQ(tx_guard_freq(MHZ(144.390), RADIO_FM, 1), TXG_OK);
+    CHECK_EQ(tx_guard_freq(MHZ(147.995), RADIO_FM, 1), TXG_OUT_OF_BAND);
+    CHECK_EQ(tx_guard_freq(MHZ(144.005), RADIO_FM, 1), TXG_OUT_OF_BAND);
+    CHECK_EQ(tx_guard_freq(MHZ(29.697), RADIO_FM, 1), TXG_OUT_OF_BAND);
 }
 
 static void not_amateur(void)
@@ -1621,8 +1634,79 @@ static void rx_page_hold(void)
     CHECK(!tx_guard_rx_page());
 }
 
+/* tx_guard_touched_within (gen_tx.c's arming): a touch counts at once,
+ * before the radio task's clock has taken it, and for @ms after; input
+ * that never calls tx_guard_operator (the console's) never counts */
+static void touched_within(void)
+{
+    tx_guard_init();
+    tx_guard_clock(0);
+    tx_guard_clock(5000);               /* power-on's touch, 5 s ago */
+    CHECK(!tx_guard_touched_within(3000));
+    CHECK(tx_guard_touched_within(5000));
+    tx_guard_operator();                /* a key: the clock has not taken it yet */
+    CHECK(tx_guard_touched_within(0));
+    tx_guard_clock(2999);
+    CHECK(tx_guard_touched_within(3000));
+    tx_guard_clock(2);
+    CHECK(!tx_guard_touched_within(3000));
+    tx_guard_clock(0xFFFFFFF0u);        /* saturates, never wraps to "just now" */
+    tx_guard_clock(0x100u);
+    CHECK(!tx_guard_touched_within(3000));
+}
+
+/* tx_guard_ask_max (radio.c's cap on a request): 30 s for every source
+ * but WSPR, whose 162 symbols (110.6 s) need the room its key-down limit
+ * already gives; never past that limit, and unknown sources 30 s */
+/* PSK (app/psk_tx.c): its own limits, automatic (held as the program
+ * keying), a line at a time like RTTY */
+static void psk_source(void)
+{
+    const struct tx_guard_rule *r = &tx_guard_rules[TXG_SRC_PSK];
+
+    CHECK(TXG_SRC_PSK > TXG_SRC_RTTY && TXG_SRC_PSK < TXG_SRC_N);
+    CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_PSK));
+    CHECK_EQ(r->key_s, 31);             /* radio.c asks 30 at most */
+    CHECK(r->tries > 0 && r->tries <= 5);
+    CHECK(r->per_hour > 0 && r->per_hour <= 30);
+    CHECK_EQ(tx_guard_ask_max(TXG_SRC_PSK), 30);
+}
+
+/* FSK Hell (app/hell_tx.c): its own limits, automatic, a line at a time
+ * like RTTY and PSK */
+static void hell_source(void)
+{
+    const struct tx_guard_rule *r = &tx_guard_rules[TXG_SRC_HELL];
+
+    CHECK(TXG_SRC_HELL > TXG_SRC_PSK && TXG_SRC_HELL < TXG_SRC_N);
+    CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_HELL));
+    CHECK_EQ(r->key_s, 31);             /* radio.c asks 30 at most */
+    CHECK(r->tries > 0 && r->tries <= 5);
+    CHECK(r->per_hour > 0 && r->per_hour <= 30);
+    CHECK(r->gap_s > 0);
+    CHECK_EQ(tx_guard_ask_max(TXG_SRC_HELL), 30);
+}
+
+static void ask_caps(void)
+{
+    for (int s = -2; s <= TXG_SRC_N + 1; s++) {
+        int c = tx_guard_ask_max(s);
+
+        if (s == TXG_SRC_WSPR) {
+            CHECK(c * 1000 > 110600 + 1000);
+            CHECK(c <= tx_guard_rules[TXG_SRC_WSPR].key_s);
+        } else {
+            CHECK_EQ(c, 30);
+        }
+    }
+}
+
 int main(void)
 {
+    psk_source();
+    hell_source();
+    ask_caps();
+    touched_within();
     rx_only_modes();
     rx_page_hold();
     console_words();
