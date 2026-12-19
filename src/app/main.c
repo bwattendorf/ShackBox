@@ -18,6 +18,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "board.h"
+#include "heap.h"
 #include "charger.h"
 #include "dials.h"
 #include "dsp.h"
@@ -29,6 +30,7 @@
 #include "log_card.h"
 #include "menu_ui.h"
 #include "lv_port.h"
+#include "theme.h"
 #include "power.h"
 #include "radio.h"
 #include "bt.h"
@@ -227,7 +229,7 @@ static void gui_task(void *arg)
     scr = debug_scr = lv_screen_active();
     lv_obj_set_style_bg_color(scr, lv_color_hex(C_BG), 0);
     /* a debugging screen: the board's state, then the DSP start-up */
-    label(scr, 24, 10, &lv_font_montserrat_28, C_WHITE, "IC-705  LVGL");
+    label(scr, 24, 10, &ui_font_bold_28, C_WHITE, "IC-705  LVGL");
     uptime = label(scr, 300, 18, &lv_font_montserrat_14, C_ACCENT, "Uptime:  00:00:00");
     rule = lv_obj_create(scr);
     lv_obj_set_pos(rule, 24, 48);
@@ -246,7 +248,7 @@ static void gui_task(void *arg)
     label(scr, 24, 150, &lv_font_montserrat_14, C_WHITE, "DSP start-up");
     for (int i = 0; i < DSP_LINES; i++)
         dsp[i] = label(scr, 30, 168 + 18 * i, &lv_font_montserrat_14, C_GREY, "");
-    fm = label(scr, 24, 236, &lv_font_montserrat_28, C_GREY, "");
+    fm = label(scr, 24, 236, &ui_font_bold_28, C_GREY, "");
     radio_ui_create();
     radio_ui_show();                    /* the first frame is the radio's screen */
     {   /* dark until the start screen is read, or known not to be there
@@ -442,6 +444,9 @@ static void audio_right(int16_t s)      /* a 17 word: stereo's right */
 
 static void info(void)
 {
+    say("Heap: %lu bytes (%lu of them after BOOT.BIN), %lu free, at least %lu free since the start\n",
+        (unsigned long)heap_total(), (unsigned long)heap_in_gap(),
+        (unsigned long)xPortGetFreeHeapSize(), (unsigned long)xPortGetMinimumEverFreeHeapSize());
     say("LVGL: the whole screen in %lu us; %lu rounds, the slowest %lu ms, %lu ms copying to the LCD\n",
         stats.first_us, stats.frames, stats.worst_ms, stats.flush_ms);
     eebackup_info();                    /* the EEPROM backup this boot (eebackup.h) */
@@ -776,6 +781,7 @@ int main(void)
     ticks_start();
     log_init(0);                        /* first: BOOT.BIN's log goes on */
     LOGI("%s", APP_NAME);
+    heap_start();                       /* before anything is allocated (rtos/heap.c) */
     {   /* why it started, in words (start_why.h): read only, nothing cleared */
         char why[256];
 

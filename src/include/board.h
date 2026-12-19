@@ -48,7 +48,9 @@ static inline void delay_ms(uint32_t ms)
  *   0x20000000 - 0x200101FF   the stock loader and the hook (hook)
  *   0x20010200 - 0x206FFFFF   APP.BIN (linked at 0x20100000), code sent with "load";
  *                             APP.BIN keeps its .lowram buffers under 0x20100000
- *   0x20700000 - 0x207FFFFF   BOOT.BIN
+ *   0x20700000 - 0x207FFFFF   BOOT.BIN (it ends near 0x20745000, .bss included);
+ *                             while APP.BIN runs 0x20750000 up is the bulk of its
+ *                             heap (rtos/heap.c, boot_gap.h)
  *   0x20800000 - 0x2083FBFF   the LCD frame buffer, 480 x 272 RGB565
  *   0x20840000 - 0x209BFFFF   BOOT.BIN: files as they arrive
  *   0x209C0000 - 0x209C01FF   BOOT.BIN: the copy loop that starts a new one
