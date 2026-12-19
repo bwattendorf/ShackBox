@@ -867,7 +867,7 @@ int main(void)
     input_start();                      /* before the tasks: it reads the EEPROM */
     eebackup_hold = 1;                  /* no EEPROM backup until the radio has started */
     xTaskCreate(gui_task, "gui", 8192, 0, 2, 0);
-    xTaskCreate(power_task, "power", 512, 0, 3, 0);
+    xTaskCreate(power_task, "power", 1024, 0, 3, 0);    /* 1672 bytes deep: switching off saves */
     xTaskCreate(dsp_task, "dsp", 1024, 0, 1, 0);
     pic_init();                         /* D-STAR calls with data kept (pic.c), before the radio runs */
     voc_start();                        /* the vocoders' task (voc_cmd.c) */
