@@ -18,6 +18,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "board.h"
+#include "heap.h"
 #include "charger.h"
 #include "dials.h"
 #include "dsp.h"
@@ -380,6 +381,9 @@ static void audio_sample(int16_t s)
 
 static void info(void)
 {
+    say("Heap: %lu bytes (%lu of them after BOOT.BIN), %lu free, at least %lu free since the start\n",
+        (unsigned long)heap_total(), (unsigned long)heap_in_gap(),
+        (unsigned long)xPortGetFreeHeapSize(), (unsigned long)xPortGetMinimumEverFreeHeapSize());
     say("LVGL: the whole screen in %lu us; %lu rounds, the slowest %lu ms, %lu ms copying to the LCD\n",
         stats.first_us, stats.frames, stats.worst_ms, stats.flush_ms);
     eebackup_info();                    /* the EEPROM backup this boot (eebackup.h) */
@@ -690,6 +694,7 @@ int main(void)
     ticks_start();
     log_init(0);                        /* first: BOOT.BIN's log goes on */
     LOGI("%s", APP_NAME);
+    heap_start();                       /* before anything is allocated (rtos/heap.c) */
     power_init();
     power_led(1);
     irq_init();

@@ -53,7 +53,7 @@ the next press of POWER goes through the hook again.
 | `watchdog.c` | the watchdog, and the way back to `BOOT.BIN` |
 | `remote_task.c` | the remote task, the same in every program |
 | `app.ld` | the link script: at `0x20100000`, the vectors first |
-| `FreeRTOSConfig.h` | 8 priorities, 512 KB heap (`heap_4`), the FPU for tasks that ask for it |
+| `FreeRTOSConfig.h` | 8 priorities, the FPU for tasks that ask for it; the heap (`heap_5`, `heap.c`, `heap_size.h`): 320 KB in `.bss` and 704 KB after `BOOT.BIN` (below) |
 
 Its main tasks:
 
@@ -450,7 +450,7 @@ A program is linked from its own directory and whatever it needs of
 | Address | Use |
 |---|---|
 | `0x20010200` – `0x206FFFFF` | `APP.BIN` (linked at `0x20100000`; the program with its heap ends near `0x20191000`), code sent with `load` |
-| `0x20700000` – `0x207FFFFF` | `BOOT.BIN` |
+| `0x20700000` – `0x207FFFFF` | `BOOT.BIN` (code, data and `.bss` end near `0x20745000`); while `APP.BIN` runs, `0x20750000` up is the bulk of its heap, used only when `BOOT.BIN` in RAM is seen to end below it (`rtos/boot_gap.h`): the `BOOT.BIN` that a recovery without the card jumps to stays whole |
 | `0x20800000` | the LCD frame buffer |
 | `0x20840000` – `0x209BFFFF` | received files (at most 1.5 MB whole; a bigger `put` passes through a megabyte at a time) |
 | `0x209C0000` | the copy loop for `boot`, and at `+0x100` the word that keeps the new `BOOT.BIN` in remote mode |

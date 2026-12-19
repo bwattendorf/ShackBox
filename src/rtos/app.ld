@@ -12,9 +12,16 @@
 ENTRY(_start)
 /* LOW: the RAM under the program, unused while it runs (board.h: the boot
  * stages use it before; only the console's "load" writes there after). Not
- * cleared at start: for buffers filled before they are read (.lowram). */
+ * cleared at start: for buffers filled before they are read (.lowram).
+ * BOOTGAP: the end of BOOT.BIN's megabyte, past BOOT.BIN's code, data and
+ * .bss (it ends near 0x20745000), unused while APP.BIN runs: the bulk of
+ * the FreeRTOS heap (rtos/heap.c, boot_gap.h). Not cleared by start.S:
+ * heap.c clears it once it knows BOOT.BIN in RAM ends below it, and
+ * tools/boot_gap.py fails the build if the BOOT.BIN built with this one
+ * does not. Same cached mapping as RAM (lib/mmu.c). */
 MEMORY { RAM (rwx) : ORIGIN = 0x20100000, LENGTH = 6M
-         LOW (rw)  : ORIGIN = 0x20010200, LENGTH = 0x20100000 - 0x20010200 }
+         LOW (rw)  : ORIGIN = 0x20010200, LENGTH = 0x20100000 - 0x20010200
+         BOOTGAP (rw) : ORIGIN = 0x20750000, LENGTH = 0x20800000 - 0x20750000 }
 SECTIONS {
     __image_start = ORIGIN(RAM);
     .text : { KEEP(*(.vectors)) *(.text*) *(.rodata*) . = ALIGN(4); } > RAM
@@ -27,5 +34,6 @@ SECTIONS {
     } > RAM
     .mmu_table (ORIGIN(RAM) + LENGTH(RAM) - 0x4000) (NOLOAD) : { __mmu_table = .; *lib/mmu.o(.bss.table) __bss_end = .; } > RAM
     .lowram (NOLOAD) : { *(.lowram*) } > LOW
+    .bootgap (NOLOAD) : { __bootgap_start = .; *(.bootgap*) __bootgap_end = .; } > BOOTGAP
     /DISCARD/ : { *(.ARM.exidx*) *(.comment) }
 }
