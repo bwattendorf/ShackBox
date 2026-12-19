@@ -39,6 +39,7 @@
 #include "cw_key.h"
 #include "ssb_rx.h"
 #include "../app/morse_play.h"
+#include "ptt_route.h"
 
 static void cmd(uint32_t w);            /* below, with the status words */
 static void status_words(void);
@@ -2509,6 +2510,8 @@ static int ptt_poll(uint32_t now)
  * Station: "MY CALL", "DMR ID" ...), 0 if nothing; 0 as a pointer: no
  * check (BOOT.BIN). A transmission asked for then is not started. */
 const char *(*radio_tx_check)(int mode);
+void (*volatile radio_net_ptt)(int edge);
+void (*volatile radio_net_poll)(void);
 volatile const char *radio_tx_refused;  /* the last thing missing */
 volatile unsigned radio_tx_refusals;    /* times a transmission was refused */
 volatile int radio_tx_refused_band;     /* 1: refused for the frequency, radio_tx_refused says why */
@@ -2704,6 +2707,19 @@ static int tx_poll(void)
         tx_ms += d / TICKS_PER_MS;
     }
 
+    /* Network Terminal mode has the PTT: its edges go to the network and
+       never key the transmitter (ptt_route.h, docs/NET_TERMINAL.md) */
+    {
+        void (*net_ptt)(int) = radio_net_ptt;
+        void (*net_poll)(void) = radio_net_poll;
+
+        if (net_poll)
+            net_poll();
+        if (ptt_route(ptt, net_ptt != 0, by_ptt) == PTTR_NET) {
+            net_ptt(ptt);
+            ptt = -1;                   /* taken: nothing below sees it */
+        }
+    }
     if (ptt == 1 && want < 0 && !radio_tx.on) {
         want = 1;                       /* kept going while held (tx_open) */
         by_ptt = 1;

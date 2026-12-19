@@ -342,6 +342,13 @@ int radio_scope_max_khz(void);           /* the widest span now */
 /* the app: what @mode would send that is not set ("MY CALL"), 0 nothing;
  * a transmission is refused then, and counted for the screen's note */
 extern const char *(*radio_tx_check)(int mode);
+/* Network Terminal mode (app/nt.h, docs/NET_TERMINAL.md), the radio task:
+ * while radio_net_ptt is set, each PTT edge (1 pressed, 0 let go; the
+ * microphone's or a Bluetooth headset's) goes to it and NOT to the
+ * transmitter: no key-up, no tx_guard_may_key (drivers/ptt_route.h).
+ * radio_net_poll, when set, is called at each tx_poll. */
+extern void (*volatile radio_net_ptt)(int edge);
+extern void (*volatile radio_net_poll)(void);
 extern volatile const char *radio_tx_refused;
 extern volatile int radio_tx_refused_band;  /* 1: radio_tx_refused is the whole reason */
 extern volatile unsigned radio_tx_refusals;

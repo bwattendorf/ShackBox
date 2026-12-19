@@ -382,6 +382,26 @@ def main():
         ok(not bad, "%s (receive only) names transmit: %s" % (name, ", ".join(bad)))
         ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on)\s*\(", s), "%s keys or drives the transmitter" % name)
 
+    # -- Network Terminal mode (docs/NET_TERMINAL.md): while it has the
+    # PTT, a PTT edge goes to the network and never keys. tx_poll() asks
+    # ptt_route() before the PTT's key-up and drops an edge Terminal took;
+    # Terminal's own files (app/nt*) name no keying entry point (they may
+    # read radio_tx.on and turn the DSP's microphone probe on and off)
+    i_route = tx_poll.find("ptt_route(")
+    i_key = tx_poll.find("if (ptt == 1 && want < 0")
+    ok(0 <= i_route < i_key, "tx_poll(): ptt_route() before the PTT's key-up")
+    ok(re.search(r"==\s*PTTR_NET\)\s*\{[^}]*\bptt\s*=\s*-1\s*;", tx_poll) is not None,
+       "tx_poll(): an edge Terminal took is dropped (ptt = -1)")
+    nt_files = sorted((root / "app").glob("nt*.[ch]"))
+    ok({"nt_core.c", "nt_tx.c", "nt_mic.c"} <= {q.name for q in nt_files}, "Terminal's files are there")
+    for q in nt_files:
+        s = strip_comments(q.read_text(errors="replace"))
+        s = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s)
+        ok(not re.search(r"\b(radio_tx_ask|radio_want_tx|tx_guard_may_key|tx_guard_keyed|tx_on|play_tx_put|"
+                         r"play_audio_put|radio_tx_hold|radio_tx_end|radio_tx_digital|radio_tx_audio_\w+|gen_tx_\w+|"
+                         r"rf_dac|pin_set|dv_send_\w+)\b", s),
+           "%s (Network Terminal) names a transmit entry point" % q.relative_to(root))
+
     # -- the repeater directory (app/rptdir_*) tunes to a repeater's
     # output by radio_request() only, never radio_want_hz/mode, and sets
     # no shift or tone (this firmware has neither): checked above that
