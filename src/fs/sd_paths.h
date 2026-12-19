@@ -123,6 +123,13 @@
 #define SDP_THEME_EXT   "THM"           /* ... their extension */
 #define SDP_THEME_TMP   "THEME.TMP"     /* ... one being saved, renamed NAME.THM once written */
 #define SDP_D_TRACK     "TRACK"         /* in LOGS: the GPS track log */
+#define SDP_D_MORSE     "MORSE"         /* morse_card.c: the Morse trainer's files (docs/MORSE.md) */
+#define MORSE_DIR       "MORSE"         /* ... its old place, \IC-705\MORSE (made only if the new one cannot be) */
+#define SDP_MORSE_SET   "TRAINER.SET"   /* ... its settings, shackbox-modes' own file (not SETTINGS.BIN) */
+#define SDP_MORSE_PROG  "PROGRESS.BIN"  /* ... progress and high scores */
+#define SDP_MORSE_SCORE "SCORES.TXT"    /* ... the same as text, written whole */
+#define SDP_MORSE_TMP   "MORSE.TMP"     /* ... a file being written, renamed once whole */
+#define SDP_MORSE_EXT   "TXT"           /* ... training files, NAME.TXT, read only */
 #define SDP_MOVE_TMP    "MOVING.TMP"    /* sd_move.c: a file on its way into CONFIG */
 #define SDP_MOVED_EXT   "OLD"           /* sd_move.c: \IC-705\MEMORY.CSV, once copied, is MEMORY.OLD */
 #define SDP_PACK        "PACK.TXT"      /* a pack's manifest (pack.h) */
@@ -145,6 +152,7 @@ enum sdp_kind {                         /* each a folder in \SHACKBOX (or its LO
     SDP_FOX,                            /* \SHACKBOX\LOGS\FOX; \IC-705\FOX */
     SDP_THEMES,                         /* old place: \IC-705 itself (none before) */
     SDP_TRACK,                          /* \SHACKBOX\LOGS\TRACK; \IC-705\TRACK */
+    SDP_MORSE,                          /* \SHACKBOX\MORSE; \IC-705\MORSE */
     SDP_KINDS
 };
 

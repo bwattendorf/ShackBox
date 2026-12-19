@@ -40,6 +40,8 @@ is decided in `src/fs/sd_paths.c`. No other source spells a card name
         FOX\                fox hunts' tracks, FOX0001.CSV ..
         TRACK\              the GPS track log, TRK0001.GPX or TRK0001.CSV ..
     THEMES\                 colour themes, NAME.THM (docs/THEMES.md)
+    MORSE\                  the Morse trainer: TRAINER.SET, PROGRESS.BIN, SCORES.TXT,
+                            your training files NAME.TXT (docs/MORSE.md)
 ```
 
 FAT here has 8.3 names only (`src/fs/fat.c` reads and writes no long
@@ -83,6 +85,7 @@ Writes keep the time-outs they had.
 | GPS track log | `\SHACKBOX\LOGS\TRACK` | `\IC-705\TRACK` | the newest file's last bytes, once a start (a GPX file left open is closed) | new folder; numbers go on from the highest in either (docs/TRACK.md) |
 | the scanner's heard log | `\SHACKBOX\LOGS` | `\IC-705` | (only written) | new folder: `SCANLOG.CSV` starts afresh there; the old `SCANLOG.CSV`, `SCANLOG1.CSV` stay in `\IC-705` for you |
 | colour themes | `\SHACKBOX\THEMES` | `\IC-705` | both listed (a name in both once), new then old | new folder: written as `THEME.TMP`, then renamed `NAME.THM` (docs/THEMES.md) |
+| the Morse trainer | `\SHACKBOX\MORSE` | `\IC-705\MORSE` | both listed (a name in both once), new then old | new folder: written as `MORSE.TMP`, then renamed (docs/MORSE.md) |
 | the contest log | `\SHACKBOX\LOGS` | `\IC-705` | new, then old | the contest log is appended where it was found, else in the new folder; NEW renames it CONTnnnn.TXT there; exports written beside it (docs/CONTEST.md) |
 
 - **Read:** a file is looked for in the new folder first, then in the old
