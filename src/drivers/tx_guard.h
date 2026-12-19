@@ -192,6 +192,7 @@ enum tx_guard_src {
     TXG_SRC_VMEM,                       /* voice memory SEND (app/vmem_send.c, on gen_tx) */
     TXG_SRC_ARDOP,                      /* ARDOP's ARQ frames (app/ardop_tx.c, on gen_tx) */
     TXG_SRC_USBAUDIO,                   /* the PC's sound by USB (app/usb_tx.c, on gen_tx: one touch, one) */
+    TXG_SRC_XARA,                       /* XARA's ARQ frames (XARA.BIN, apps/xara/xara_tx.c, on gen_tx) */
     TXG_SRC_N
 };
 /* anything not the operator's own, an unknown number included */
@@ -232,12 +233,14 @@ void tx_guard_auto_reply(int src);
  * its key-ups this hour. An unknown or the operator's own source: 0. */
 void tx_guard_auto_used(int src, int *tries, int *hour_n);
 
-/* THE ONE EXCEPTION to the automatic sources' hourly ceiling of 60 (Bruce,
- * 2026-12-18; test_tx_guard auto_limits checks it is the only one): ARDOP
- * frames (TXG_SRC_ARDOP) may key up to TX_GUARD_ARDOP_SESSION_PER_HOUR
- * an hour, each still at most its rule's key_s (9 s), ONLY while an ARQ
- * session the operator started by a touch is running; otherwise its
- * rule's 60, as every automatic source. Every other limit (the switch,
+/* THE EXCEPTIONS to the automatic sources' hourly ceiling of 60 (Bruce,
+ * 2026-12-18; test_tx_guard auto_limits checks these two are the only
+ * ones): the ARQ modes' frames, ARDOP's (TXG_SRC_ARDOP) and XARA's
+ * (TXG_SRC_XARA, the same rule), may key up to
+ * TX_GUARD_ARDOP_SESSION_PER_HOUR an hour, each still at most its rule's
+ * key_s (9 s), ONLY while an ARQ session of that mode the operator
+ * started by a touch is running; otherwise its rule's 60, as every
+ * automatic source. Every other limit (the switch,
  * tries, gap, key-down, the operator-idle stop, the band plan) holds as
  * before.
  * tx_guard_ardop_session(1): the gui task, at the operator's CONNECT:
@@ -252,6 +255,13 @@ void tx_guard_auto_used(int src, int *tries, int *hour_n);
 #define TX_GUARD_ARDOP_SESSION_IDLE_MS  600000u /* 10 min: past ARQ's longest timeout */
 int tx_guard_ardop_session(int on);
 int tx_guard_ardop_in_session(void);
+/* XARA's (XARA.BIN, apps/xara/xara.c): as ARDOP's, its own session, the
+ * same numbers */
+#define TX_GUARD_XARA_SESSION_PER_HOUR TX_GUARD_ARDOP_SESSION_PER_HOUR
+#define TX_GUARD_XARA_TOUCH_MS         TX_GUARD_ARDOP_TOUCH_MS
+#define TX_GUARD_XARA_SESSION_IDLE_MS  TX_GUARD_ARDOP_SESSION_IDLE_MS
+int tx_guard_xara_session(int on);
+int tx_guard_xara_in_session(void);
 /* the key-ups an hour @src may have now: its rule's, or the exception's */
 int tx_guard_per_hour(int src);
 /* The radio task, before it keys: TXG_OK, or why not (also made the

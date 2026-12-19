@@ -153,7 +153,7 @@ int tx_guard_radio_jp(void)
 static volatile int tx_enabled;         /* SET > Function > Transmit: OFF at power-on */
 static volatile int max_pct = TX_GUARD_MAX_POWER_DEFAULT;      /* ... > Max TX Power */
 static void note_set(const char *head, const char *why);
-static void ardop_sess_end(void);
+static void arq_sess_end(void);
 
 int tx_guard_enabled(void)
 {
@@ -166,7 +166,7 @@ void tx_guard_set_enabled(int on)
 
     tx_enabled = on == 1;
     if (!tx_enabled)
-        ardop_sess_end();               /* Transmit OFF ends ARDOP's session limit too */
+        arq_sess_end();                 /* Transmit OFF ends the ARQ sessions' limits too */
     if (was && !tx_enabled && tx_guard_keyed_now())
         note_set("TX off:", why_text[TXG_TX_OFF]);  /* the radio task cuts it */
 }
@@ -350,6 +350,8 @@ static volatile struct {
 static volatile int tot_min = TX_GUARD_TOT_DEFAULT;
 static volatile int ptt_lock = 1;       /* on at power-on */
 
+enum { ARQ_ARDOP, ARQ_XARA, ARQ_N };    /* the ARQ sessions (tx_guard_ardop_session, _xara_session) */
+
 /* the automatic-transmit watchdog: the radio task's alone, but for
  * @touch and @replied, written by any task (one word or byte each, so no
  * lock) */
@@ -364,9 +366,17 @@ static volatile struct {
     uint8_t replied[TXG_SRC_N];         /* tx_guard_auto_reply, not taken yet */
     uint32_t since_ms[TXG_SRC_N];       /* since the last key-up */
     uint32_t hour_ms[TXG_SRC_N];        /* since this hour's first key-up */
-    int ardop_sess;                     /* the operator's ARQ session runs (tx_guard_ardop_session) */
-    uint32_t ardop_sess_ms;             /* since its start or its last key-up */
+    /* the operator's ARQ sessions (tx_guard_ardop_session, _xara_session):
+       running; since its start or its last key-up */
+    int sess[ARQ_N];
+    uint32_t sess_ms[ARQ_N];
 } au;
+
+/* the ARQ sources with a session's exception (tx_guard.h): -1 none */
+static int arq_of(int k)
+{
+    return k == TXG_SRC_ARDOP ? ARQ_ARDOP : k == TXG_SRC_XARA ? ARQ_XARA : -1;
+}
 
 /* docs/TX_WATCHDOG.md: the table, and why these numbers.
  *                      key_s tries /hour gap_s */
@@ -391,6 +401,8 @@ const struct tx_guard_rule tx_guard_rules[TXG_SRC_N] = {
     [TXG_SRC_ARDOP]  = {   9, 10, 60,   1 },    /* a frame: a 2 s leader and ~4 s at most; asks 8. 60/h as every automatic source,
                                                    240 in the operator's ARQ session (tx_guard_ardop_session) */
     [TXG_SRC_USBAUDIO] = { 31, 5, 60, 1 },  /* the PC's sound: one touch, one; asks 30 at most */
+    [TXG_SRC_XARA]   = {   9, 10, 60,   1 },    /* a frame; asks 8. As ARDOP's: 60/h, 240 in the operator's
+                                                   XARA session (tx_guard_xara_session) */
 };
 
 static int rule_of(int src)
@@ -429,37 +441,53 @@ void tx_guard_auto_used(int src, int *tries, int *hour_n)
         *hour_n = ok ? au.hour_n[src] : 0;
 }
 
-static void ardop_sess_end(void)
+static void arq_sess_end(void)
 {
-    au.ardop_sess = 0;
+    for (int i = 0; i < ARQ_N; i++)
+        au.sess[i] = 0;
 }
 
-int tx_guard_ardop_session(int on)
+static int arq_session(int i, int on)
 {
     if (!on) {
-        au.ardop_sess = 0;
+        au.sess[i] = 0;
         return TXG_OK;
     }
     if (!tx_enabled)
         return TXG_TX_OFF;
     if (!tx_guard_touched_within(TX_GUARD_ARDOP_TOUCH_MS))
         return TXG_NO_OPERATOR;         /* the operator's own CONNECT, a hand on the panel */
-    au.ardop_sess_ms = 0;
-    au.ardop_sess = 1;
+    au.sess_ms[i] = 0;
+    au.sess[i] = 1;
     return TXG_OK;
+}
+
+int tx_guard_ardop_session(int on)
+{
+    return arq_session(ARQ_ARDOP, on);
+}
+
+int tx_guard_xara_session(int on)
+{
+    return arq_session(ARQ_XARA, on);
 }
 
 int tx_guard_ardop_in_session(void)
 {
-    return au.ardop_sess && tx_enabled;
+    return au.sess[ARQ_ARDOP] && tx_enabled;
+}
+
+int tx_guard_xara_in_session(void)
+{
+    return au.sess[ARQ_XARA] && tx_enabled;
 }
 
 int tx_guard_per_hour(int src)
 {
     int k = rule_of(src);
 
-    if (k == TXG_SRC_ARDOP && tx_guard_ardop_in_session())
-        return TX_GUARD_ARDOP_SESSION_PER_HOUR;     /* the one exception (tx_guard.h) */
+    if (arq_of(k) >= 0 && au.sess[arq_of(k)] && tx_enabled)
+        return TX_GUARD_ARDOP_SESSION_PER_HOUR;     /* the ARQ sessions' exception (tx_guard.h) */
     return tx_guard_rules[k].per_hour;
 }
 
@@ -493,10 +521,12 @@ void tx_guard_clock(uint32_t ms)
 {
     take_touch();
     au.idle_ms = add_sat(au.idle_ms, ms);
-    if (au.ardop_sess) {                /* a session never ended: over by itself */
-        au.ardop_sess_ms = add_sat(au.ardop_sess_ms, ms);
-        if (au.ardop_sess_ms >= TX_GUARD_ARDOP_SESSION_IDLE_MS || !tx_enabled)
-            au.ardop_sess = 0;
+    for (int i = 0; i < ARQ_N; i++) {
+        if (!au.sess[i])
+            continue;
+        au.sess_ms[i] = add_sat(au.sess_ms[i], ms);     /* a session never ended: over by itself */
+        if (au.sess_ms[i] >= TX_GUARD_ARDOP_SESSION_IDLE_MS || !tx_enabled)
+            au.sess[i] = 0;
     }
     for (int k = 0; k < TXG_SRC_N; k++) {
         au.since_ms[k] = add_sat(au.since_ms[k], ms);
@@ -553,8 +583,8 @@ static void auto_count(int src)
     if (au.hour_n[k] < 0xFF)
         au.hour_n[k]++;
     au.since_ms[k] = 0;
-    if (k == TXG_SRC_ARDOP)
-        au.ardop_sess_ms = 0;           /* the session alive */
+    if (arq_of(k) >= 0)
+        au.sess_ms[arq_of(k)] = 0;      /* the session alive */
 }
 
 int tx_guard_latched(void)
@@ -973,8 +1003,10 @@ void tx_guard_init(void)
         au.since_ms[k] = 0xFFFFFFFFu;   /* none yet: no gap to wait */
         au.hour_ms[k] = 0;
     }
-    au.ardop_sess = 0;
-    au.ardop_sess_ms = 0;
+    for (int i = 0; i < ARQ_N; i++) {
+        au.sess[i] = 0;
+        au.sess_ms[i] = 0;
+    }
     auto_min = TX_GUARD_AUTO_MIN_DEFAULT;
     radio_jp = TX_GUARD_RADIO_JP;
     region = TX_GUARD_RADIO_JP ? TXG_REGION_JP : TXG_REGION_US;

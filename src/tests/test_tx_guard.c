@@ -1004,17 +1004,25 @@ static void auto_limits(void)
     CHECK_EQ(tx_guard_rules[TXG_SRC_DIGI].tries, 0);
     CHECK_EQ(tx_guard_rules[TXG_SRC_WSPR].gap_s, 230);
     /* the hourly limit in force: 60 at most for every automatic source,
-     * with ONE exception (Bruce, 2026-12-18): ARDOP frames while an ARQ
-     * session the operator started by a touch runs, 240. Checked with no
-     * session and with one: nothing else moves. */
-    for (int sess = 0; sess < 2; sess++) {
-        if (sess) {
-            tx_guard_operator();
+     * with TWO named exceptions (Bruce, 2026-12-18): the ARQ modes' frames,
+     * ARDOP's and XARA's, each while an ARQ session of its own the
+     * operator started by a touch runs, 240. Checked with no session, with
+     * ARDOP's, with XARA's and with both: nothing else moves, and one
+     * mode's session is not the other's. */
+    for (int sess = 0; sess < 4; sess++) {
+        int ar = sess & 1, xa = (sess >> 1) & 1;
+
+        tx_guard_ardop_session(0);
+        tx_guard_xara_session(0);
+        tx_guard_operator();
+        if (ar)
             CHECK_EQ(tx_guard_ardop_session(1), TXG_OK);
-        }
-        CHECK_EQ(tx_guard_ardop_in_session(), sess);
+        if (xa)
+            CHECK_EQ(tx_guard_xara_session(1), TXG_OK);
+        CHECK_EQ(tx_guard_ardop_in_session(), ar);
+        CHECK_EQ(tx_guard_xara_in_session(), xa);
         for (int s = TXG_SRC_AUTO; s < TXG_SRC_N; s++) {
-            if (sess && s == TXG_SRC_ARDOP) {
+            if ((ar && s == TXG_SRC_ARDOP) || (xa && s == TXG_SRC_XARA)) {
                 CHECK_EQ(tx_guard_per_hour(s), TX_GUARD_ARDOP_SESSION_PER_HOUR);
                 CHECK_EQ(TX_GUARD_ARDOP_SESSION_PER_HOUR, 240);
                 CHECK_EQ(tx_guard_rules[s].key_s, 9);   /* 9 s a frame still */
@@ -1027,7 +1035,10 @@ static void auto_limits(void)
         CHECK_EQ(tx_guard_per_hour(TXG_SRC_N), tx_guard_rules[TXG_SRC_AUTO].per_hour);
     }
     tx_guard_ardop_session(0);
+    tx_guard_xara_session(0);
     CHECK_EQ(tx_guard_per_hour(TXG_SRC_ARDOP), 60);
+    CHECK_EQ(tx_guard_per_hour(TXG_SRC_XARA), 60);
+    CHECK_EQ(TX_GUARD_XARA_SESSION_PER_HOUR, 240);
 
     /* FT8: 5 sends with no reply, then refused */
     for (int i = 0; i < 5; i++) {
@@ -1904,6 +1915,100 @@ static void ask_caps(void)
     }
 }
 
+/* the frame at TXG_SRC_XARA's gap after the last, a touch first when
+ * @touch */
+static int xara_frame(int touch)
+{
+    tx_guard_clock(tx_guard_rules[TXG_SRC_XARA].gap_s * 1000u);
+    if (touch)
+        tx_guard_operator();
+    return tx_guard_may_key(TXG_SRC_XARA, MHZ(14.105), RADIO_USB, 1);
+}
+
+/* XARA (XARA.BIN, apps/xara/xara_tx.c): ARDOP's rule and its own session
+ * exception (tx_guard.h): 240 an hour only in a session the operator
+ * started by a touch, 60 otherwise; 9 s a frame; ARDOP's session is not
+ * XARA's */
+static void xara_session(void)
+{
+    const struct tx_guard_rule *r = &tx_guard_rules[TXG_SRC_XARA];
+    int n;
+
+    CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_XARA));
+    CHECK_EQ(r->key_s, 9);
+    CHECK_EQ(r->tries, 10);
+    CHECK_EQ(r->per_hour, 60);
+    CHECK_EQ(r->gap_s, 1);
+    CHECK_EQ(tx_guard_ask_max(TXG_SRC_XARA), 30);
+    /* no session: 60 */
+    tx_guard_init();
+    for (n = 0; n < 300 && xara_frame(1) == TXG_OK; n++)
+        ;
+    CHECK_EQ(n, 60);
+    CHECK_EQ(xara_frame(1), TXG_BUDGET);
+    /* ARDOP's session does nothing for XARA */
+    tx_guard_init();
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_ardop_session(1), TXG_OK);
+    for (n = 0; n < 300 && xara_frame(1) == TXG_OK; n++)
+        ;
+    CHECK_EQ(n, 60);
+    /* a session needs Transmit ON and a touch just now */
+    tx_guard_init();
+    tx_guard_set_enabled(0);
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_xara_session(1), TXG_TX_OFF);
+    CHECK(!tx_guard_xara_in_session());
+    tx_guard_set_enabled(1);
+    tx_guard_clock(TX_GUARD_XARA_TOUCH_MS + 10);
+    CHECK_EQ(tx_guard_xara_session(1), TXG_NO_OPERATOR);
+    CHECK(!tx_guard_xara_in_session());
+    /* in the session: 240, then the budget */
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_xara_session(1), TXG_OK);
+    CHECK(!tx_guard_ardop_in_session());
+    for (n = 0; n < 300 && xara_frame(1) == TXG_OK; n++)
+        ;
+    CHECK_EQ(n, 240);
+    CHECK_EQ(xara_frame(1), TXG_BUDGET);
+    /* each still cut at 9 s */
+    tx_guard_init();
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_xara_session(1), TXG_OK);
+    CHECK_EQ(xara_frame(1), TXG_OK);
+    tx_guard_keyed(1);
+    CHECK_EQ(tx_guard_elapse(8999), TXG_OK);
+    CHECK_EQ(tx_guard_elapse(2), TXG_TIME_OUT);
+    tx_guard_keyed(0);
+    /* the tries hold in a session */
+    tx_guard_init();
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_xara_session(1), TXG_OK);
+    for (n = 0; n < 50 && xara_frame(0) == TXG_OK; n++)
+        ;
+    CHECK_EQ(n, 10);
+    CHECK_EQ(xara_frame(0), TXG_NO_REPLY);
+    /* the session over: 60 again, counted */
+    tx_guard_init();
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_xara_session(1), TXG_OK);
+    for (n = 0; n < 100; n++)
+        CHECK_EQ(xara_frame(1), TXG_OK);
+    CHECK_EQ(tx_guard_xara_session(0), TXG_OK);
+    CHECK_EQ(xara_frame(1), TXG_BUDGET);
+    /* ended by Transmit OFF, and by itself with no frame for 10 minutes */
+    tx_guard_init();
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_xara_session(1), TXG_OK);
+    tx_guard_set_enabled(0);
+    tx_guard_set_enabled(1);
+    CHECK(!tx_guard_xara_in_session());
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_xara_session(1), TXG_OK);
+    tx_guard_clock(TX_GUARD_XARA_SESSION_IDLE_MS);
+    CHECK(!tx_guard_xara_in_session());
+}
+
 int main(void)
 {
     psk_source();
@@ -1913,6 +2018,7 @@ int main(void)
     vmem_source();
     ardop_source();
     ardop_session();
+    xara_session();
     ask_caps();
     touched_within();
     rx_only_modes();
