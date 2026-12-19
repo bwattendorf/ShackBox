@@ -108,6 +108,20 @@ fn cases() -> Vec<(String, String, String)> {
     out
 }
 
+/// A case as the station sees it: a frame that failed its check keeps its
+/// place, record and length, but not its bytes, which the station drops
+/// (xara-arq's station/hf.rs passes an empty frame on). The f32 history
+/// gives other noise in some such frames (counted and reported).
+fn as_station_sees(key: &str) -> String {
+    key.split(' ')
+        .map(|t| match t.rsplit_once(':') {
+            Some((head, _)) if head.contains(":0:") => format!("{head}:-"),
+            _ => t.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 #[test]
 fn hf_receiver_decodes_what_xaras_decoded() {
     let got = cases();
@@ -125,18 +139,24 @@ fn hf_receiver_decodes_what_xaras_decoded() {
         })
         .collect();
     assert_eq!(got.len(), want.len(), "number of cases");
-    let (mut differ, mut moved, mut decoded) = (Vec::new(), 0, 0);
+    let (mut differ, mut moved, mut decoded, mut garbage) = (Vec::new(), 0, 0, 0);
     for ((c, k, w), (wc, wk, ww)) in got.iter().zip(&want) {
         assert_eq!(c, wc, "case order");
-        if k != wk {
+        if as_station_sees(k) != as_station_sees(wk) {
             differ.push(format!("{c}: got{k}, XARA{wk}"));
+        } else if k != wk {
+            garbage += 1;
         }
         if w != ww {
             moved += 1;
         }
         decoded += k.matches(":1:").count() + k.matches(" C").count();
     }
-    eprintln!("{} cases, {decoded} frames and codes decoded, {moved} with a timing or hit count changed", got.len());
+    eprintln!(
+        "{} cases, {decoded} frames and codes decoded, {moved} with a timing or hit count changed, \
+         {garbage} with other bytes in a frame that failed its check",
+        got.len()
+    );
     assert!(differ.is_empty(), "{}", differ.join("\n"));
     // The sweep must reach both sides of every threshold.
     assert!(decoded > got.len() / 2 && want.iter().any(|w| !w.1.contains(":1:") && w.0.contains("data")));
