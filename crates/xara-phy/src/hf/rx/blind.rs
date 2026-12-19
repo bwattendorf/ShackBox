@@ -108,7 +108,7 @@ fn best_tone(row: &super::ctrl::Spectra, bases: &[u32], par: u32, o: i64) -> (u3
             }
         }
     }
-    (best.0, f64::from(best.1 / (row.comb_sum[best.2] + 1e-30)))
+    (best.0, f64::from(best.1 / (row.comb_sum(best.2) + 1e-30)))
 }
 
 impl BlindDetector {

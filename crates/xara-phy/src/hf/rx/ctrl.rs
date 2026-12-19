@@ -63,16 +63,37 @@ pub struct CtrlDetection {
     pub snr_norm: f64,
 }
 
+/// One spectrum row. ShackBox port: XARA also kept each comb block's sum
+/// and maximum (`NBLK` of each, nearly two thirds of the row); they are
+/// taken from the powers when read instead ([`Spectra::comb`]), with the
+/// same additions in the same order.
 #[derive(Clone)]
 pub(crate) struct Spectra {
     pub power: [f32; NFFT],
-    pub comb_sum: [f32; NBLK],
-    pub comb_max: [f32; NBLK],
+}
+
+impl Spectra {
+    /// Comb block `h`'s powers (`h`, `h + 2`, ...; `COMB_TONES` of them).
+    fn block(&self, h: usize) -> impl Iterator<Item = &f32> {
+        self.power.iter().skip(h).step_by(2).take(COMB_TONES)
+    }
+
+    /// Comb block `h`'s sum, added as XARA added it; `h` below `NBLK`.
+    pub fn comb_sum(&self, h: usize) -> f32 {
+        self.block(h).fold(0.0f32, |su, &v| su + v)
+    }
+
+    /// Whether `v` is at least comb block `h`'s maximum (XARA's
+    /// `v >= max`, with the maximum taken by `f32::max`, which passes over
+    /// NaN): stops at the first larger power.
+    pub fn at_comb_max(&self, h: usize, v: f32) -> bool {
+        self.block(h).all(|&p| p.is_nan() || v >= p)
+    }
 }
 
 impl Default for Spectra {
     fn default() -> Self {
-        Self { power: [0.0; NFFT], comb_sum: [0.0; NBLK], comb_max: [0.0; NBLK] }
+        Self { power: [0.0; NFFT] }
     }
 }
 
@@ -105,13 +126,7 @@ impl Stft {
 
 fn spectra(win: &mut Window, buf: &dyn Baseband, j: i64) -> Spectra {
     let seg = win.at(buf, j * HOP, NS);
-    let mut r = Spectra { power: core::array::from_fn(|k| seg[k].norm_sqr() as f32), ..Spectra::default() };
-    for h in 0..NBLK {
-        (r.comb_sum[h], r.comb_max[h]) = (0..COMB_TONES)
-            .map(|i| r.power[h + 2 * i])
-            .fold((0.0f32, f32::NEG_INFINITY), |(su, mx), v| (su + v, mx.max(v)));
-    }
-    r
+    Spectra { power: core::array::from_fn(|k| seg[k].norm_sqr() as f32) }
 }
 
 /// Rows XARA's detector kept: `ROWS * 40` (up to twice that).
@@ -367,7 +382,7 @@ fn detection(rows: &impl RowsAt, tb: &Table, f: Fmt, (j, _, x): (i64, f64, Held)
         let row = rows.row(j - ROWS * (tb.symbols - 1 - k) as i64);
         for i in 0..tb.tones {
             let et = f64::from(row.power[clamp_bin(2 * e.tones[k][i] as i64 + offset, NFFT)]);
-            let bs = f64::from(row.comb_sum[clamp_bin(2 * e.blocks[k][i] as i64 + offset, NBLK)]);
+            let bs = f64::from(row.comb_sum(clamp_bin(2 * e.blocks[k][i] as i64 + offset, NBLK)));
             ratio += et / ((bs - et) / f64::from(COMB - 1) + 1e-30);
         }
     }
@@ -391,7 +406,7 @@ fn enough_hits(rows: &[&Spectra], tb: &Table, offset: i64, e: &Entry) -> bool {
     for &(k, t2, b2) in &e.cells {
         let row = rows[k];
         let v = row.power[clamp_bin(t2 + offset, NFFT)];
-        if !(v >= row.comb_max[clamp_bin(b2 + offset, NBLK)] && v > 1e-9) {
+        if !(row.at_comb_max(clamp_bin(b2 + offset, NBLK), v) && v > 1e-9) {
             if misses == 0 {
                 return false;
             }
@@ -409,8 +424,8 @@ fn score(spec: &impl RowsAt, tb: &Table, j: i64, offset: i64, e: &Entry) -> (f64
             let ht = clamp_bin(2 * e.tones[k][i] as i64 + offset, NFFT);
             let hb = clamp_bin(2 * e.blocks[k][i] as i64 + offset, NBLK);
             let v = row.power[ht];
-            q += f64::from(v / (row.comb_sum[hb] + 1e-30));
-            if v >= row.comb_max[hb] && v > 1e-9 {
+            q += f64::from(v / (row.comb_sum(hb) + 1e-30));
+            if v > 1e-9 && row.at_comb_max(hb, v) {
                 hits += 1;
             }
             en += f64::from(v);
@@ -440,6 +455,37 @@ mod tests {
     use crate::hf::ctrl::{Codebook, Role, leadin_grids, leadin_symbols, synth};
     use crate::hf::rx::frontend::FrontEnd;
     use num_complex::Complex64;
+
+    #[test]
+    fn comb_taken_when_read_is_xaras_stored_comb_to_the_bit() {
+        let mut seed = 3u32;
+        let mut rnd = move || {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            seed >> 8
+        };
+        // Odd values too: NaN, zeros of both signs, infinity, ties.
+        let odd = [f32::NAN, 0.0, -0.0, f32::INFINITY, 1.0, 1e-10];
+        let mut tried = 0;
+        for n in 0..300 {
+            let mut v = || {
+                let r = rnd();
+                if n % 3 == 0 && r % 7 == 0 { odd[r as usize % odd.len()] } else { (r % 64) as f32 / 16.0 }
+            };
+            let row = Spectra { power: core::array::from_fn(|_| v()) };
+            for h in 0..NBLK {
+                // XARA's: summed once as the row was made, then kept.
+                let (sum, max) = (0..COMB_TONES)
+                    .map(|i| row.power[h + 2 * i])
+                    .fold((0.0f32, f32::NEG_INFINITY), |(su, mx), v| (su + v, mx.max(v)));
+                assert_eq!(sum.to_bits(), row.comb_sum(h).to_bits(), "{h}");
+                for x in row.power.iter().copied().chain(odd).chain([max, sum, v()]) {
+                    assert_eq!(x >= max && x > 1e-9, x > 1e-9 && row.at_comb_max(h, x), "{h} {x} {max}");
+                    tried += 1;
+                }
+            }
+        }
+        assert!(tried > 1_000_000);
+    }
 
     /// XARA's search: every new row made and kept (`Stft`), then each
     /// format searched over its rows in turn.
