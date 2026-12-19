@@ -173,11 +173,75 @@ modems carry 4000 bytes. High-water marks:
 | FM narrow | 51.1 MB |
 | FM wide | 41.4 MB |
 
-These are 64-bit PC sizes. The radio's 32-bit pointers make it somewhat
-less, but most of the memory is probably f64 sample buffers, which are
-the same size on both. That is a guess: one 48 kHz burst of about 10 s is
-3.8 MB per copy, and the receivers keep history. The memory was not
-profiled further. The C interface asks for `SBX_XARA_HEAP_MIN` = 64 MiB
+These are 64-bit PC sizes, for the two modems of the test together. The
+radio's 32-bit pointers make it somewhat less.
+
+### Where the heap goes (profiled 2026-12-18)
+
+`tests/xara_heap_profile.rs` (ignored by default; run it with
+`--ignored --nocapture` and `XARA_PROFILE_MODE`) runs the same two-modem
+link and tags every block with the station that made it, so each
+station's own high-water mark is known; blocks are charged as the radio's
+arena would charge them (8-byte header, 8-byte grain). Blocks of 16 kB
+and up are listed by size and call stack exactly; smaller ones are
+sampled (one in 61), so their figures are rough. Tables built once and
+shared (phasors, record tables, sine tables, whitening) are charged to
+the station that made them first, the caller A.
+
+Per station, at its high-water mark (kB):
+
+| | HF 500 A / B | HF 2300 A / B | HF 2750 A / B | FM narrow A / B | FM wide A / B |
+|---|---|---|---|---|---|
+| Peak | 22 169 / 15 251 | 16 970 / 11 084 | 17 404 / 11 100 | 31 840 / 18 833 | 31 840 / 18 833 |
+
+What the peaks are made of, biggest first:
+
+1. **Whole transmit bursts as 48 kHz `f64`.** The station renders a whole
+   transmission (lead-in and both frames) into one `Vec<f64>` before the
+   first sample goes out, and the vector grows by doubling while it is
+   made, so the old and new buffers are both live for a moment. HF 2300/2750
+   caller: 4 096 + 2 048 kB (`hf::fsk::modulate` via
+   `Modulator::transmission`); HF 500: 6 368 + 3 186 + 3 184 kB (PSK, its
+   `carrier_audio` per carrier plus the sum); FM: 3 591 kB
+   (`ofdm::synth`). Control frames are 128 kB each.
+2. **Receive histories kept twice over.** `dsp::Track` keeps `keep`
+   items and only trims when it holds `2 * keep`, and its `Vec` grows by
+   doubling, so a track can hold up to four times what it needs:
+   - HF baseband (`hf::rx::receiver`, 24 s at 3 kHz complex `f64`,
+     1 125 kB needed): 3 520 kB (B at HF 500: 3 520 + 5 840 kB in six
+     engine tracks).
+   - HF control-frame spectra (`hf::rx::ctrl::Stft`, 320 rows of 2 864
+     bytes needed): 2 864 kB.
+   - HF FSK search spectra (`hf::rx::fsk::FskEngine`, one row of `sps`
+     `f64` every 4 samples over a whole frame, per expected level):
+     about 3 400 kB in the receiving station.
+   - HF front end (`hf::rx::frontend`, two 8 192-sample tracks where the
+     filters need 33 and 273): 480 + 472 kB.
+   - FM differential spectra (`fm::rx::ofdm::Stft::diff`, one 128-bin
+     `Complex32` row every 4 samples, kept for the longest frame of any
+     level, `MAX_SPF`, paid levels included): **14 736 rows of 1 kB,
+     14 851 kB per station**, the biggest single item. FM baseband (12 s at
+     6 kHz): 2 880 kB.
+3. **Tables for every level, paid ones included.** `hf::tables` and
+   `fm::code::tables` build all 17 records' interleavers and marker tables
+   at start; a free session uses records 1-4 (HF) or the connect, short,
+   start and data 1-2 records (FM). FM warms both narrow and wide: about
+   7 600 kB of `u32` permutations and 930 kB of marker tables per FM
+   station. HF 2300: about 1 400 kB.
+4. **Phasors as `Complex64`.** Every scrambling phasor is one of 128 (HF)
+   or 32 (FM) unit values, kept as 16 bytes: HF PSK 939 kB and OFDM 95 kB
+   (`hf::phasors`), FM 411 kB for each key it has seen (up to 8 cached).
+5. **Sine tables.** `dsp::sine` keeps a 2 049-entry `f64` table per tone
+   number the transmitter has used: 600 kB to 1 100 kB.
+6. **Control-frame codebooks.** `hf::ctrl::Codebook::new` (`gen_code`):
+   about 750 kB, rebuilt whenever the session's keys change.
+7. Smaller: the whitening sequence (150 000 bits as bytes, 146 kB per
+   band family), the FM control-frame spectra (320 kB), FFT twiddles.
+
+So most of the memory is not the modem's working set but buffers that
+are bigger than needed or built ahead of time.
+
+The C interface asks for `SBX_XARA_HEAP_MIN` = 64 MiB
 and refuses to start without it. The RZ/A1H's own on-chip RAM is 10 MB
 (from memory of Renesas's data, not checked here), and the library's
 other modes count their RAM in kB. **As ported, XARA does not fit on the
