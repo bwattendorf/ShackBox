@@ -100,6 +100,7 @@
 #include "home.h"
 #include "world_feed.h"
 #include "world_file.h"
+#include "hc_card.h"
 #include "sat_trk.h"
 #include "pota_card.h"
 #include "contest_card.h"
@@ -676,6 +677,7 @@ static void card_poll(void)
     home_card_poll();                   /* MENU > DIGITAL > HOME: HOME.CSV (nothing until opened) */
     dmm_poll();                         /* MENU > DIGITAL > DMM: the bridge, its log (nothing until opened) */
     world_file_poll();                  /* MENU > DIGITAL > CLOCK: WORLD.MAP while the page is open */
+    hc_card_poll(world_feed_now());     /* the HamClock web page: WORLD.MAP while browsers ask, SWPC files (hc_card.h) */
     sat_file_poll();                    /* MENU > DIGITAL > SAT: TLE.TXT, SATS.TXT as it opens */
     pota_card_poll();                   /* MENU > DIGITAL > POTA: contacts, spots, the queue */
     civ_usb_poll();                     /* the CI-V port, when ON (civ_usb.h) */
