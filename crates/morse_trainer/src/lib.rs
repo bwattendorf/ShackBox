@@ -25,6 +25,8 @@
 
 pub mod chars;
 pub mod content;
+pub mod copy;
+pub mod echo;
 pub mod file;
 pub mod gen;
 pub mod progress;
