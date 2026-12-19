@@ -369,7 +369,7 @@ static void at_the_start(void)
     CHECK_EQ(vmem_send_key(1), TXG_OK);
     vm_state = VM_SEND;
     vm_slot = 1;
-    CHECK_EQ(vmem_send_poll(), TXG_LOCKED);
+    CHECK_EQ(vmem_send_poll(), GEN_TX_NO_SOUND);
     nothing_asked();
     CHECK_EQ(asked_what, VMW_STOP);
 

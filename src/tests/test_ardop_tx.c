@@ -342,7 +342,7 @@ static void ended(void)
         CHECK_EQ(asks, 0);
         CHECK_EQ(aborts, 1);
         CHECK_EQ(dones, 1);
-        CHECK_EQ(ardop_tx_why(), w == 0 ? TXG_NO_MODE : w == 1 ? TXG_OUT_OF_BAND : TXG_LOCKED);
+        CHECK_EQ(ardop_tx_why(), w == 0 ? TXG_NO_MODE : w == 1 ? TXG_OUT_OF_BAND : GEN_TX_NO_SOUND);
         CHECK(!gen_tx_armed(GEN_TX_ARDOP));
         lib_ready = 1;
         for (int i = 0; i < 100; i++)

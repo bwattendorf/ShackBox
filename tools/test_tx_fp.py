@@ -26,6 +26,11 @@ next to this folder); builds and runs nothing. Checks:
     checked: its callers are in that task's file and reached from its
     task function, which says portTASK_USES_FLOATING_POINT()), and a
     callback is never called by name from anything else;
+  - the packet link (app/pkt_link.c, on gen_tx as the BBS): its poll and
+    fast run only through aprs_rx's hook (bbs.c on_poll, on_fast), which
+    only aprs_rx.c's aprs_task calls (it says
+    portTASK_USES_FLOATING_POINT()); ARDOP's (app/ardop_tx.c) poll only
+    from ardop.c's ardop_task (VFP);
   - Olivia's receiver (app/olivia_rx.c, the OLIVIA page's, which sends
     with olivia_tx.c on gen_tx): every function there that calls the
     library is called only from ft8_rx.c's ft8_task (which says
@@ -191,7 +196,10 @@ for rel in all_sources():
     for f, b in functions(read(rel)).items():
         if re.search(r"\bgen_tx_poll\s*\(", b):
             poll_callers.append(rel.replace(os.sep, "/") + ":" + f)
-ok(poll_callers == ["app/main.c:dsp_task"], "gen_tx_poll called only from main.c dsp_task: %s" % poll_callers)
+ok(fp_task("apps/kit/app_kit.c", "dsp_task"),
+   "apps/kit/app_kit.c dsp_task (an app's gen_tx_poll): portTASK_USES_FLOATING_POINT() first")
+ok(poll_callers in (["app/main.c:dsp_task"], ["app/main.c:dsp_task", "apps/kit/app_kit.c:dsp_task"]),
+   "gen_tx_poll called only from main.c dsp_task (and an app's, app_kit.c dsp_task): %s" % poll_callers)
 ok("gen_tx_voc_mode" in functions(read("app/voc_cmd.c")).get("voc_mode_now", "") or
    re.search(r"\bgen_tx_voc_mode\s*\(", strip(read("app/voc_cmd.c"))) is not None,
    "voc_cmd.c runs gen_tx's FREQ mode (gen_tx_voc_mode)")
@@ -223,7 +231,51 @@ ALLOWED = {
         "ft8_tx_heard": ("app/ft8_rx.c", "ft8_task"),
         "ft8_tx_heard_done": ("app/ft8_rx.c", "ft8_task"),
     },
+    # ARDOP's session runs in its own task (ardop.c ardop_task, VFP)
+    "app/ardop_tx.c": {
+        "ardop_tx_poll": ("app/ardop.c", "ardop_task"),
+        "ardop_tx_session": ("app/ardop.c", "ardop_task"),
+        "ardop_tx_data_pending": ("app/ardop.c", "ardop_task"),
+    },
+    # XARA.BIN's modem runs in its own task (apps/xara/xara.c xara_task, VFP)
+    "apps/xara/xara_tx.c": {
+        "xara_tx_poll": ("apps/xara/xara.c", "xara_task"),
+    },
 }
+
+# functions run through aprs_rx's hook (app/aprs_rx.h struct aprs_rx_hook:
+# its poll and fast, called only by aprs_rx.c's aprs_task, which says
+# portTASK_USES_FLOATING_POINT()): file -> {name: (the hook's file, the
+# hook function that alone calls it, the hook's member)}
+HOOKED = {
+    "app/pkt_link.c": {
+        "pkt_link_poll": ("app/bbs.c", "on_poll", "poll"),
+        "pkt_link_fast": ("app/bbs.c", "on_fast", "fast"),
+    },
+}
+
+
+def hook_ok(rel, name, hrel, hfn, member):
+    """@name (in @rel) is called only from @hfn in @hrel, which is only
+    aprs_rx's hook @member, which only aprs_task calls"""
+    hs = strip(read(hrel))
+    hf = functions(read(hrel))
+    good = hfn in hf and re.search(r"\bstatic\s+void\s+" + re.escape(hfn) + r"\s*\(", hs) is not None
+    good = good and re.search(r"struct\s+aprs_rx_hook\s+\w+\s*=\s*\{[^}]*\b" + re.escape(hfn) + r"\b", hs) is not None
+    good = good and not callers(hf, hfn)            # never called by name: the hook alone
+    ar = functions(read("app/aprs_rx.c"))
+    good = good and fp_task("app/aprs_rx.c", "aprs_task")
+    good = good and re.search(r"\bhook->" + member + r"\s*\(", ar.get("aprs_task", "")) is not None
+    good = good and all(not re.search(r"\bhook->" + member + r"\s*\(", b) for f, b in ar.items() if f != "aprs_task")
+    where = []
+    for orel in all_sources():
+        orel = orel.replace(os.sep, "/")
+        if orel == rel or name not in read(orel):
+            continue
+        for f, b in functions(read(orel)).items():
+            if re.search(r"\b" + re.escape(name) + r"\s*\(", b):
+                where.append(orel + ":" + f)
+    return good and where == [hrel + ":" + hfn], where
 
 modes = []
 for rel in sorted(all_sources()):
@@ -253,10 +305,15 @@ for rel in sorted(all_sources()):
                     if orel != trel or f not in from_task:
                         outside.append(orel + ":" + f)
         ok(not outside, "%s %s: called only from %s's %s: %s" % (rel, name, trel, task, outside))
+    hooked = HOOKED.get(rel, {})
+    for name, (hrel, hfn, member) in hooked.items():
+        good, where = hook_ok(rel, name, hrel, hfn, member)
+        ok(name in funcs and good, "%s %s: called only from %s's %s, aprs_rx's hook->%s (aprs_task, VFP): %s"
+           % (rel, name, hrel, hfn, member, where))
     n_lib = len(re.findall(r"\bsbx_\w+\s*\(", strip(s)))
     ok(n_lib == sum(len(re.findall(r"\bsbx_\w+\s*\(", b)) for b in funcs.values()),
        "%s: every library call is inside a function this test reads" % rel)
-    fp = fp_closure(funcs, (cbs & set(funcs)) | set(allowed), stat)
+    fp = fp_closure(funcs, (cbs & set(funcs)) | set(allowed) | set(hooked), stat)
     for f, b in sorted(funcs.items()):
         lib = sorted(set(re.findall(r"\b(sbx_\w+)\s*\(", b)))
         if lib:

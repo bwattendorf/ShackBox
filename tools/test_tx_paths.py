@@ -298,7 +298,7 @@ def main():
             ok(v.strip() == "0", "%s: radio_want_tx = %s (only radio_tx_ask may ask)" % (p.relative_to(root), v.strip()))
     ask = body(radio, "radio_tx_ask")
     ok("radio_want_tx = seconds" in ask and "want_src = src" in ask, "radio_tx_ask() only records the request")
-    ok(re.search(r"if \(!by_ptt && want > tx_guard_ask_max\(asked_src\)\)\s*want = tx_guard_ask_max\(asked_src\);",
+    ok(re.search(r"if \(!by_ptt && (?:!by_key && )?want > tx_guard_ask_max\(asked_src\)\)\s*want = tx_guard_ask_max\(asked_src\);",
                  tx_poll) is not None and not re.search(r"want > 30", tx_poll),
        "tx_poll(): a request held to tx_guard_ask_max() of its source (30 s; WSPR its own)")
     take = body(radio, "take_ask")
@@ -402,8 +402,8 @@ def main():
         # vmem_send.h (checked below as a phase 3 mode): its refusals'
         # numbers and their text are the only transmit names it may use
         bad = sorted(n for n in names if re.search(r"tx|ptt", n, flags=re.I) and n != "radio_tx"
-                     and not (name == "app/vmem_ui.c" and (re.fullmatch(r"TXG_[A-Z_]+", n) or
-                                                           n == "tx_guard_why_text")))
+                     and not (name == "app/vmem_ui.c" and (re.fullmatch(r"(?:TXG|GEN_TX)_[A-Z_]+", n) or
+                                                           n in ("tx_guard_why_text", "gen_tx_why_tr"))))
         ok(not bad, "%s (voice memories: speaker only) names transmit: %s" % (name, ", ".join(bad)))
         ok(not re.search(r"\bradio_tx\s*\.\s*(?!on\b)\w+", s), "%s reads more of radio_tx than .on" % name)
         ok(not re.search(r"\bradio_tx\s*\.\s*on\s*=[^=]", s), "%s writes radio_tx.on" % name)

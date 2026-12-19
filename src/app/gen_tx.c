@@ -235,8 +235,8 @@ int gen_tx_start(const struct gen_tx_mode *m, uint32_t hz, int mode)
     if (m->carrier == GEN_TX_FREQ) {
         radio_tx_digital = 1;           /* the voc task runs m->freq once keyed */
     } else if (m->carrier == GEN_TX_PC) {
-        if (m->start)
-            m->start();                 /* the SHARC takes the codec's sound: nothing to feed */
+        g.audio_start = 1;              /* the poll starts it (the SHARC takes the codec's sound: nothing
+                                           to feed); a mode's callbacks run in the VFP tasks only */
     } else {
         gen_tx_up_init(&g.up);
         g.lead_left = (uint32_t)m->lead_ms * (GEN_TX_RATE / 1000);

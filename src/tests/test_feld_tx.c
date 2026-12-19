@@ -220,13 +220,13 @@ static void refusals(void)
     unlock_feld();
     audio_enabled = 1;
     radio_tx.on = 1;
-    CHECK_EQ(feld_tx_send("CQ", 980, HZ_20, RADIO_USB), TXG_LOCKED);
+    CHECK_EQ(feld_tx_send("CQ", 980, HZ_20, RADIO_USB), GEN_TX_BUSY);
     nothing_left();
 
     /* as the firmware is built: the ARM's sound compiled off */
     reset();
     unlock_feld();
-    CHECK_EQ(feld_tx_send("CQ CQ", 980, HZ_20, RADIO_USB), TXG_LOCKED);
+    CHECK_EQ(feld_tx_send("CQ CQ", 980, HZ_20, RADIO_USB), GEN_TX_NO_SOUND);
     nothing_left();
     CHECK_EQ(audio_src, RADIO_TX_AUDIO_AUTO);
 }
@@ -247,7 +247,7 @@ static long run_line(const char *text, int tone, int radio_mode, long *on_ms)
     CHECK(feld_tx_on_air());
     CHECK_EQ(audio_src, RADIO_TX_AUDIO_ARM);
     /* a second OK while it sends: refused, the first goes on */
-    CHECK_EQ(feld_tx_send("NO", tone, HZ_20, radio_mode), TXG_LOCKED);
+    CHECK_EQ(feld_tx_send("NO", tone, HZ_20, radio_mode), GEN_TX_BUSY);
     CHECK_EQ(asks, 1);
     radio_takes(1);
     for (i = 0; i < 4000 && gen_tx_state() != GEN_TX_ENDING; i++) {

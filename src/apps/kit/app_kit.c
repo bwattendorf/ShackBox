@@ -217,6 +217,8 @@ static void dsp_task(void *arg)
     struct settings s;
     int e = -1;
 
+    portTASK_USES_FLOATING_POINT();     /* gen_tx_poll runs the modes' callbacks here, as in
+                                           ShackBox's dsp_task: the library is hard-float */
     dsp_files_wait(5000, &fpga, &prog);
     settings_get(&s);
     if (s.ref_trim)

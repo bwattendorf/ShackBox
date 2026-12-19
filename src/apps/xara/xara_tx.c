@@ -20,6 +20,7 @@ static struct {
     int why;
     int frames;
     uint32_t heard;                     /* sbx_xara_rx_frames as last seen */
+    volatile uint8_t resync;            /* xara_tx_arm: the poll takes the count afresh */
     volatile uint32_t w, r;             /* the ring: put by the task, taken by the radio task */
     volatile uint8_t done;              /* the frame's last sample taken */
     int underruns;
@@ -76,7 +77,8 @@ int xara_tx_arm(void)
         x.frames = 0;
         x.failed = 0;
         x.stop_req = 0;
-        x.heard = sbx_xara_rx_frames();
+        x.resync = 1;                   /* the count read by xara_tx_poll (the xara task): the library is
+                                           hard-float, the gui task has no VFP */
     }
     return x.why;
 }
@@ -131,6 +133,10 @@ void xara_tx_poll(uint32_t now_ms)
     uint32_t h = sbx_xara_rx_frames();
 
     (void)now_ms;
+    if (x.resync) {
+        x.resync = 0;
+        x.heard = h;                    /* armed just now: counted from here */
+    }
     if (h != x.heard) {                 /* the far station heard: its tries start again */
         x.heard = h;
         tx_guard_auto_reply(TXG_SRC_XARA);
