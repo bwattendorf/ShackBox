@@ -3,6 +3,8 @@
 #include "task.h"
 #include "gps.h"
 #include "hotspot.h"
+#include "hs_net.h"
+#include "hs_pos.h"
 #include "maiden.h"
 #include "popup.h"
 #include "scout_run.h"
@@ -408,6 +410,17 @@ static void texts(uint32_t now_ms)
         lv_snprintf(t, sizeof t, "%s %c", hs.ref, hs.mod ? hs.mod : ' ');
     else
         t[0] = 0;
+    if (hs.started) {                   /* who is on now through the hotspot (hs_net.h): call, TG / room, RF or NET */
+        static struct hs_heard_list hl;
+        char who[HS_CALL_LEN + 8], note[WST_NOTE];
+
+        hs_net_heard(&hl);
+        if (hl.n && hl.h[0].active) {
+            hs_heard_label(&hl.h[0], who, sizeof who);
+            hs_pos_note(&hl.h[0], note, sizeof note);
+            lv_snprintf(t, sizeof t, "%s %s", who, note);
+        }
+    }
     lv_label_set_text(w.hs_ref, t);
 
     /* the farthest station placed by its own position in the last hour */

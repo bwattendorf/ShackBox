@@ -52,6 +52,7 @@
 #include "ui_cmd.h"
 #include "call_rx.h"
 #include "ids.h"
+#include "hs_card.h"
 #include "call_log.h"
 #include "chirp_file.h"
 #include "scanner_file.h"
@@ -654,6 +655,7 @@ static void card_poll(void)
 {
     log_card_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);   /* the log to the card (log_card.h) */
     ids_poll();
+    hs_card_poll();                     /* the hotspot map's STATIONS.CSV and LOOKUP.CSV, when asked (hs_card.h) */
     call_log_poll();
     wifi_file_poll();
     memory_poll();

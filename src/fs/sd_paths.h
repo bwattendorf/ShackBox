@@ -65,6 +65,8 @@
 #define CALL_LOG_FILE   "CALLLOG.BIN"   /* call_log.c: the RX HISTORY */
 #define LAYOUT_FILE     "LAYOUT.JSN"    /* ui_cmd.c: the main screen's layout, read only */
 #define KEYER_FILE      "KEYER.TXT"     /* kmem_file.c: the CW keyer's memories */
+#define STATIONS_FILE   "STATIONS.CSV"  /* hs_pos.c: your own list of where stations are (the hotspot map), read only */
+#define LOOKUP_FILE     "LOOKUP.CSV"    /* hs_pos.c: the hotspot map's cache of online lookups */
 
 /* ---- what is seen, swapped or kept: \IC-705 has them on an older card;
  * the logs' folders (DMM, POTA, FOX, TRACK) are in \SHACKBOX\LOGS */

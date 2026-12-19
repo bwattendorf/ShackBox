@@ -36,6 +36,20 @@ static int age_ok(const struct wst *s, uint32_t now_s)
     return now_s - s->heard_s <= WST_AGE_S;
 }
 
+int wst_note(struct wst_list *l, const char *call, const char *note)
+{
+    struct wst *s = (struct wst *)wst_find(l, call);
+    int i = 0;
+
+    if (!s)
+        return -1;
+    for (; note && note[i] && i < WST_NOTE - 1; i++)
+        s->note[i] = note[i];
+    s->note[i] = 0;
+    l->seq++;
+    return 0;
+}
+
 int wst_put(struct wst_list *l, const char *call, int32_t lat_e6, int32_t lon_e6, int src, int approx,
             int dv_mode, uint32_t now_s)
 {
@@ -64,6 +78,7 @@ int wst_put(struct wst_list *l, const char *call, int32_t lat_e6, int32_t lon_e6
         }
         for (int i = 0; i <= n; i++)
             s->call[i] = upper(call[i]);
+        s->note[0] = 0;
     }
     s->lat_e6 = lat_e6;
     s->lon_e6 = lon_e6;

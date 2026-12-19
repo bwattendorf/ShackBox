@@ -53,6 +53,7 @@
 #include "hell_rx.h"
 #include "home.h"
 #include "ids.h"
+#include "hs_card.h"
 #include "chirp_file.h"
 #include "scanner_file.h"
 #include "memory.h"
@@ -209,6 +210,7 @@ static void card_poll(void)
 {
     settings_poll();
     ids_poll();
+    hs_card_poll();                     /* the hotspot map's STATIONS.CSV and LOOKUP.CSV, when asked (hs_card.h) */
     call_log_poll();
     memory_poll();
     chirp_file_poll();

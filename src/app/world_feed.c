@@ -12,6 +12,10 @@
 #include "prefix.h"
 #include "settings.h"
 #include "world_feed.h"
+#include "hotspot.h"
+#include "hs_card.h"
+#include "hs_net.h"
+#include "hs_pos.h"
 #include "wspr_rx.h"
 
 #define PENDING   4                     /* DMR / P25 IDs waiting for IDS.BIN */
@@ -236,6 +240,33 @@ static void ids_poll_list(uint32_t now)
     n_pending = k;
 }
 
+/* the hotspot's stations (hs_net.h, DMR / YSF / M17 networks): each heard
+ * one placed best first (its own place, STATIONS.CSV, LOOKUP.CSV, its
+ * prefix: hs_pos.h) with its talk group or room and RF or NET, fading by
+ * its last word's age. Once the hotspot runs: the card files asked for
+ * then (hs_card.h). */
+static void hs_poll(void)
+{
+    static struct hs_heard_list h;
+    static uint32_t seen, at;
+    struct hs_status st;
+    uint32_t now = world_feed_now();
+
+    if (now == at)
+        return;
+    at = now;
+    hotspot_status(&st);
+    if (!st.started)
+        return;
+    hs_card_request();
+    if (hs_net_heard_seq() == seen && now % 10)
+        return;                         /* nothing new: again in 10 s for the card files */
+    seen = hs_net_heard_seq();
+    hs_net_heard(&h);
+    hs_pos_fill(&h, hs_card_stations(), hs_card_cache());
+    hs_pos_to_map(&h, &list);
+}
+
 void world_feed_poll(void)
 {
     uint32_t now = world_feed_now();
@@ -244,6 +275,7 @@ void world_feed_poll(void)
     wspr_poll(now);
     aprs_poll(now);
     dprs_poll(now);                     /* before the calls: a real place first */
+    hs_poll();                          /* the hotspot's, before the RX HISTORY: a better place first */
     log_poll(now);
     ids_poll_list(now);
     wst_expire(&list, now);

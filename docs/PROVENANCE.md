@@ -716,3 +716,29 @@ and cites the document letter.
 - **Not built, no published document found:** P25 and NXDN reflectors'
   voice payloads (Vexillum's pages call them opaque; TIA-102.BAHA is not
   free), D-STAR DPlus and DCS, YSF's FCS.
+
+## The hotspot's map places and online lookups (`src/app/hs_pos.c`, `hs_lookup.c`, `hs_card.c`, `hs_set.c`; docs/HOTSPOT.md)
+
+- **DMR GPS Info LC** (FLCO 8: 4 reserved bits, position error 3,
+  longitude 25 bits at 360/2^25 degrees, latitude 24 bits at 180/2^24,
+  both two's complement): ETSI TS 102 361-2, 7.2.16 (a free ETSI
+  standard). Written from that layout; the test builds its own LCs and one
+  by hand (+45, -90).
+- **aprs.fi**: aprs.fi/page/api, read 2026-12-18: `api.aprs.fi/api/get`
+  with `name`, `what=loc`, `apikey`, `format=json`; `lat`/`lng` strings;
+  HTTPS only; terms (the user's own key, a User-Agent with the program's
+  name, data only when a user needs it, caching encouraged, credit
+  aprs.fi).
+- **HamQTH**: hamqth.com/developers.php, read 2026-12-18: `xml.php?u=&p=`
+  gives `<session_id>` (an hour); `xml.php?id=&callsign=&prg=` gives
+  `<latitude>`, `<longitude>`, `<grid>`; errors in `<error>`.
+- **QRZ XML data service**: its spec page (qrz.com/XML/current_spec.html)
+  refused our automated fetch (HTTP 403). The request and element names
+  (`username`/`password`/`agent`, `<Key>`, `s=`/`callsign=`, `<lat>`,
+  `<lon>`, `<Error>Session Timeout`) are as widely documented; to be
+  checked against the spec before the lookup is ever enabled.
+- **RadioID.net**: its API page refused automated reading (a browser
+  check). `/api/dmr/user/?id=` and the `count`/`results`/`callsign`/`fname`
+  fields are as widely used; to be checked.
+- None of these is reached by the firmware: every lookup needs HTTPS and
+  this radio has no TLS (hs_lookup.h). The tests use canned answers.
