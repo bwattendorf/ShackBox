@@ -357,7 +357,7 @@ static void data_move(int ls)
             p->link = ARDOP_LINK_UP;
         else if (p->link == ARDOP_LINK_UP || t.closing || (int)t.ends != p->ends0)
             p->link = ARDOP_LINK_ENDED; /* the session over (or it never came): the stream with it */
-        p->idle = !bring_used(&p->tx) && (!t.inited || !sbx_ardop_tx_pending());
+        p->idle = !bring_used(&p->tx) && (!t.inited || !ardop_tx_data_pending());
     }
     taskENTER_CRITICAL();
     pipe_using = 0;

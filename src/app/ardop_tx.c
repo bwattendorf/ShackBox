@@ -356,6 +356,11 @@ int ardop_tx_frames(void)
     return a.frames;
 }
 
+int ardop_tx_data_pending(void)
+{
+    return sbx_ardop_tx_pending();      /* the session's data not yet acknowledged (asks nothing) */
+}
+
 int ardop_tx_underruns(void)
 {
     return a.underruns;

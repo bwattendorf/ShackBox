@@ -79,6 +79,7 @@ int ardop_tx_locked(void);              /* its bench switch (or the console) sti
 int ardop_tx_id_late(void);             /* 1: no ID fitted by ARDOP_ID_LATE_MS: end the session */
 int ardop_tx_id_state(void);            /* the closing ID: ARDOP_ID_* */
 int ardop_tx_frames(void);              /* frames asked for this session */
+int ardop_tx_data_pending(void);        /* ardop.c's task: data bytes not yet acknowledged (the library's) */
 int ardop_tx_underruns(void);           /* samples gen_tx wanted before the ring had them */
 
 #endif
