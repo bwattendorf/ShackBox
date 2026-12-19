@@ -5,6 +5,8 @@
  *   ui reload [NAME]        the layout from \IC-705\NAME (LAYOUT.JSN)
  *   ui default              the built-in layout (src/ui/layout/main.jsonc)
  *   ui warn                 the PA protection's bubble, 5 s, made-up figures
+ *   ui page                 the MENU page open (its name, as its title)
+ *   ui open [NAME]          that page opened, from anywhere (no NAME: the names)
  *
  * At start-up \SHACKBOX\CONFIG\LAYOUT.JSN, if the card has one, replaces the
  * built-in layout; a file with mistakes leaves it, and says why on the
@@ -194,6 +196,52 @@ int ui_remote_input(char *line)
            cmd_inject(argc, argv);
 }
 
+/* the names "ui open" takes, a line of a few at a time (say() takes 160) */
+static void say_page_names(void)
+{
+    char line[120];
+    int n = 0;
+
+    line[0] = 0;
+    for (int i = 0; menu_nav_open_name(i); i++) {
+        const char *name = menu_nav_open_name(i);
+
+        if (n && n + (int)strlen(name) + 2 >= (int)sizeof line) {
+            say("%s\n", line);
+            n = 0;
+        }
+        n += format(line + n, (int)sizeof line - n, "%s%s", n ? ", " : "", name);
+    }
+    say("%s\n", line);
+}
+
+/* "ui open NAME": the page called NAME opened, as a touch on its tile
+ * would (menu_nav_find, menu_ui_ask), popups over it closed; nothing on
+ * it pressed, no setting changed. "ui open": the names. */
+static int cmd_open(int argc, char **argv)
+{
+    char name[40];
+    int n = 0, digi;
+    enum page p;
+
+    if (argc < 2) {
+        say_page_names();
+        return CMD_OK;
+    }
+    name[0] = 0;
+    for (int i = 1; i < argc && n < (int)sizeof name - 1; i++)  /* "ui open DV GW": the words again */
+        n += format(name + n, (int)sizeof name - n, "%s%s", i > 1 ? " " : "", argv[i]);
+    p = menu_nav_find(name, &digi);
+    if (p == P_NONE) {
+        say("unknown page; pages:\n");
+        say_page_names();
+        return CMD_OK;
+    }
+    menu_ui_ask(p, digi);
+    say("ok\n");
+    return CMD_OK;
+}
+
 static int cmd_ui(int argc, char **argv)
 {
     static const char *const names[] = { 0, "main", "debug", "demo", "nodemo", "history" };
@@ -209,6 +257,8 @@ static int cmd_ui(int argc, char **argv)
         say("page %s%s\n", menu_ui_page(), ui_popup_is_open() ? ", popup" : "");
         return CMD_OK;
     }
+    if (same_text(argv[0], "open"))                     /* a page by its name, for tests */
+        return cmd_open(argc, argv);
     if (same_text(argv[0], "warn")) {
         radio_ui_warn_test = 1;
         say("ok\n");
@@ -604,8 +654,8 @@ static int cmd_wifi(int argc, char **argv)
 }
 
 const struct remote_command ui_commands[] = {
-    { "ui", "main|debug|demo|nodemo|history|reload [NAME]|default|warn|page|touch X Y [MS]|key NAME|dial NAME N", 1,
-      "the screen; made-up scope data; the layout file; the MENU page open; inputs as if from the panel", cmd_ui },
+    { "ui", "main|debug|demo|nodemo|history|reload [NAME]|default|warn|page|open [NAME]|touch X Y [MS]|key NAME|dial NAME N", 1,
+      "the screen; made-up scope data; the layout file; the MENU page open; a page opened by its name (no NAME: the names); inputs as if from the panel", cmd_ui },
     { "call", "[show OFF|LINE|CARD]", 0, "the digital voice call now, or the last (drivers/call_rx.c); how it shows", cmd_call },
     { "refcal", "[start|stop|meas]", 0, "the reference's calibration; meas: a carrier near here, measured (refcal.c)", cmd_refcal },
     { "region", "", 0, "E (export) or J (Japan) radio: the sub-CPU's version, the EEPROM tag, the destination code, the transmit lock (radio_region.c)", cmd_region },

@@ -296,6 +296,83 @@ static void digital_tiles(void)
     CHECK_STR(tr_id(menu_digi_groups[0]), "Decoders");
 }
 
+/* the console's `ui open NAME`: every page by the name `ui page` gives
+ * it, and by its tile's name, in any case; unknown names refused; the
+ * names it lists are all ones it takes. It only names a page: what it
+ * can open is what a touch can (every_page_opens' pages), and a word that
+ * would send or start anything opens nothing. */
+static void open_by_name(void)
+{
+    static const enum page touchable[] = { P_MENU1, P_MENU2, P_MENU3, P_SET, P_QUICK, P_DIGI, P_GPS, P_MEM,
+                                           P_SCAN, P_METER, P_SWR, P_MPAD, P_AUDIO, P_REC, P_CS, P_DVMEM,
+                                           P_REPLY, P_DTMF, P_PIC, P_HOTSPOT, P_REF, P_DVMODE, P_DPMR, P_KEYSET };
+    char low[48];
+    int digi, n = 0;
+
+    for (int p = P_NONE + 1; p < P_N; p++) {
+        const char *name = menu_nav_name((enum page)p);
+        unsigned i;
+
+        CHECK_EQ(menu_nav_find(name, &digi), p);
+        CHECK_EQ(digi, 0);
+        for (i = 0; name[i] && i < sizeof low - 1; i++)     /* in small letters, '_' for a space */
+            low[i] = name[i] == ' ' ? '_' : name[i] >= 'A' && name[i] <= 'Z' ? (char)(name[i] + 32) : name[i];
+        low[i] = 0;
+        CHECK_EQ(menu_nav_find(low, &digi), p);
+    }
+    for (int i = 0; i < MENU_DIGI_N; i++)       /* DIGITAL's tiles by their (English) names */
+        CHECK_EQ(menu_nav_find(tr_id(menu_digi_modes[i].name), &digi), menu_digi_modes[i].page);
+    CHECK_EQ(menu_nav_find("KEYER", &digi), P_KEYER);  /* DIGITAL's KEYER; KEYER SET by its own name */
+    CHECK_EQ(menu_nav_find("keyer set", &digi), P_KEYSET);
+    CHECK_EQ(menu_nav_find("MENU", &digi), P_MENU1);
+    CHECK_EQ(menu_nav_find("Menu 3", &digi), P_MENU3);
+    CHECK_EQ(menu_nav_find("DV GW", &digi), P_HOTSPOT);   /* MENU 2's tiles' names */
+    CHECK_EQ(menu_nav_find("dv_a-rply", &digi), P_REPLY);
+    CHECK_EQ(menu_nav_find("WL GW", &digi), P_WLGW);
+    CHECK_EQ(menu_nav_find("CLOCK", &digi), P_WORLD);
+    CHECK_EQ(menu_nav_find("digital", &digi), P_DIGI);
+    CHECK_EQ(digi, 0);
+    for (int g = 0; g < MENU_DIGI_PAGES; g++) {   /* "DIGITAL 1" .. "DIGITAL 4": a tile page */
+        char t[16] = "DIGITAL 1";
+
+        t[8] = (char)('1' + g);
+        CHECK_EQ(menu_nav_find(t, &digi), P_DIGI);
+        CHECK_EQ(digi, g);
+    }
+    /* refused: unknown, half a name, a page past the last, a key's or an action's word */
+    {
+        static const char *const bad[] = { "", "x", "FT", "FT8 ", " FT8", "FT88", "none", "?", "DIGITAL 0",
+                                           "DIGITAL 5", "DIGITAL 12", "DIGITAL1", "DIGITAL x", "MENU 4", "SEND",
+                                           "START", "TX", "PTT", "TRANSMIT", "TUNE", "CQ", "REPLY", "FT8 CQ",
+                                           "PC TX START", "SCOPE", "CD", "VOICE", "history" };
+
+        for (unsigned i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+            digi = 7;
+            CHECK_EQ(menu_nav_find(bad[i], &digi), P_NONE);
+            CHECK_EQ(digi, 0);
+        }
+        CHECK_EQ(menu_nav_find(0, &digi), P_NONE);
+    }
+    /* the list: each name taken, every page in it once */
+    for (const char *name; (name = menu_nav_open_name(n)) != 0 && n < 200; n++) {
+        enum page p = menu_nav_find(name, &digi);
+        int touch = 0;
+
+        CHECK(p != P_NONE);
+        for (int i = 0; i < MENU_DIGI_N; i++)
+            touch |= menu_digi_modes[i].page == p;
+        for (int g = 0; g < MENU_SET_N; g++)
+            touch |= menu_nav_set_page(g) == p;
+        for (unsigned i = 0; i < sizeof touchable / sizeof touchable[0]; i++)
+            touch |= touchable[i] == p;
+        CHECK(touch);                   /* a page a touch opens too: nothing more */
+        for (int j = 0; j < n; j++)     /* and no name twice */
+            CHECK(strcmp(menu_nav_open_name(j), name) != 0);
+    }
+    CHECK_EQ(n, P_N - 1 + 4 + MENU_DIGI_PAGES);     /* the pages, MENU 2's / DIGITAL's tile names, DIGITAL's pages */
+    CHECK(menu_nav_open_name(-1) == 0);
+}
+
 /* SET > Function > TX Band Plan: narrowing to Japan's plan from the
  * screen; widening back to the US plan only as tx_guard allows it from
  * there (the USB console otherwise); a J radio locked */
@@ -357,6 +434,7 @@ int main(void)
     names();
     digital_tiles();
     back_to_menu3();
+    open_by_name();
     band_plan_row();
     af_knob_is_the_radios();
     return check_done("test_menu_nav");

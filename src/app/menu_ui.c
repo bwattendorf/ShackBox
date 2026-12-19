@@ -2569,9 +2569,41 @@ int menu_ui_input(const struct input_event *e)
     }
 }
 
+/* `ui open` (menu_ui_ask): asked from the remote task, taken by the gui
+ * task's next update: (page | DIGITAL page << 8) + 1, 0 none */
+static volatile int asked;
+
+void menu_ui_ask(enum page p, int digi)
+{
+    if (p > P_NONE && p < P_N && digi >= 0 && digi < MENU_DIGI_PAGES)
+        asked = ((int)p | digi << 8) + 1;
+}
+
+/* the page asked opened as a touch on its tile would: a list on its first
+ * row, DIGITAL on the page asked, EMERGENCY on its confirm screen */
+static void open_asked(enum page p, int digi)
+{
+    ui_popup_close_all();
+    ask_close();
+    if (IS_LIST(p)) {
+        pg.sel = pg.top = 0;
+        pg.edit = 0;
+    }
+    pg.digi = digi;
+    pg.via = P_NONE;
+    emg_by_key = 0;
+    want(p);
+}
+
 void menu_ui_update(int dv)
 {
+    int a = asked;
+
     pg.dv = dv;
+    if (a) {
+        asked = 0;
+        open_asked((enum page)((a - 1) & 0xFF), (a - 1) >> 8);
+    }
     if (note && xTaskGetTickCount() - note_at > pdMS_TO_TICKS(NOTE_MS)) {
         lv_obj_delete(note);
         note = 0;

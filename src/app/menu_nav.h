@@ -74,6 +74,15 @@ enum page menu_nav_back(enum page p);
 enum page menu_nav_back_via(enum page p, enum page from);
 /* the row to pick on the list menu_nav_back(@p) goes to, -1: as it was */
 int menu_nav_back_row(enum page p);
+/* The console's `ui open NAME` (ui_cmd.c): the page called @name, as `ui
+ * page` names it, or as its tile does ("DV GW", "DV A-RPLY", "WL GW";
+ * "MENU": MENU 1; "DIGITAL N": DIGITAL's tile page N), case ignored, '_'
+ * for a space. P_NONE: no such page. *@digi: the DIGITAL tile page (0 ..),
+ * else 0. It only names a page: opening it (menu_ui_ask) is what a touch
+ * on its tile does, and nothing on it is pressed. */
+enum page menu_nav_find(const char *name, int *digi);
+/* the names menu_nav_find takes, @i from 0; 0 past the last */
+const char *menu_nav_open_name(int i);
 /* the page's name, as its title bar says ("SET", "CLOCK"); "none": P_NONE */
 const char *menu_nav_name(enum page p);
 /* 1: an input (@type an enum input_type, @id its enum dial or enum key)

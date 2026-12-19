@@ -205,6 +205,65 @@ const char *menu_nav_name(enum page p)
     return (unsigned)p < P_N && names[p] ? names[p] : "?";
 }
 
+/* `ui open`'s names besides menu_nav_name's: MENU 2's and DIGITAL's tiles
+ * that say it another way */
+static const struct {
+    const char *name;
+    enum page page;
+} open_alias[] = {
+    { "MENU", P_MENU1 }, { "DV A-RPLY", P_REPLY }, { "DV GW", P_HOTSPOT }, { "WL GW", P_WLGW },
+};
+#define OPEN_ALIAS_N (int)(sizeof open_alias / sizeof open_alias[0])
+static const char *const digi_page_names[MENU_DIGI_PAGES] = { "DIGITAL 1", "DIGITAL 2", "DIGITAL 3", "DIGITAL 4" };
+
+/* @typed is @name, case ignored, '_' for a space */
+static int same_page_name(const char *typed, const char *name)
+{
+    for (; *typed && *name; typed++, name++) {
+        char a = *typed == '_' ? ' ' : *typed, b = *name;
+
+        if (a >= 'a' && a <= 'z')
+            a = (char)(a - 32);
+        if (b >= 'a' && b <= 'z')
+            b = (char)(b - 32);
+        if (a != b)
+            return 0;
+    }
+    return !*typed && !*name;
+}
+
+enum page menu_nav_find(const char *name, int *digi)
+{
+    *digi = 0;
+    if (!name)
+        return P_NONE;
+    for (int p = P_NONE + 1; p < P_N; p++)
+        if (same_page_name(name, menu_nav_name((enum page)p)))
+            return (enum page)p;
+    for (int i = 0; i < OPEN_ALIAS_N; i++)
+        if (same_page_name(name, open_alias[i].name))
+            return open_alias[i].page;
+    for (int g = 0; g < MENU_DIGI_PAGES; g++)
+        if (same_page_name(name, digi_page_names[g])) {
+            *digi = g;
+            return P_DIGI;
+        }
+    return P_NONE;
+}
+
+const char *menu_nav_open_name(int i)
+{
+    if (i < 0)
+        return 0;
+    if (i < P_N - 1)
+        return menu_nav_name((enum page)(i + 1));
+    i -= P_N - 1;
+    if (i < OPEN_ALIAS_N)
+        return open_alias[i].name;
+    i -= OPEN_ALIAS_N;
+    return i < MENU_DIGI_PAGES ? digi_page_names[i] : 0;
+}
+
 int menu_nav_radios(int type, int id)
 {
     return (type == INPUT_DIAL && id == DIAL_AF) || (type == INPUT_KEY && id == KEY_AF_PUSH);

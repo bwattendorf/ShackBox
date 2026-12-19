@@ -19,6 +19,19 @@ table and checks:
 On the radio, the console's `ui page` reports which page is open (and
 whether a popup is over it). The nightly UI test uses this.
 
+`ui open NAME` opens a page by that name, from anywhere: the names `ui
+page` gives (`ui open KEYER`, `ui open "QSO/RX LOG"` as `ui open
+qso/rx_log`), MENU 2's tile names (`DV GW`, `DV A-RPLY`), `WL GW`, `MENU`
+(MENU 1) and `DIGITAL 1` .. `DIGITAL 4` (DIGITAL's tile pages); case is
+ignored and `_` stands for a space. Popups over the screen close first.
+It answers `ok`, or `unknown page; pages:` and the names; `ui open` alone
+lists them. It opens the page as a touch on its tile would (a list on its
+first row, EMERGENCY on its confirm screen) and nothing more: it presses
+nothing on the page, changes no setting and cannot reach a transmit
+action (`tests/test_menu_nav.c` checks the names, `tools/test_ui_open.py`
+the code between the console and the page). The simulator's scripts take
+it too.
+
 **Before EXIT goes back a page, it first stops an instant replay that is
 playing (the SPEECH key, docs/REPLAY.md), then closes whatever is on top of
 it:**
