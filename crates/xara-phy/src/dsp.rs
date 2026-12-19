@@ -5,40 +5,96 @@ use crate::fft::{Fft, FftPlanner};
 use core::f64::consts::PI;
 
 #[derive(Clone, Debug)]
+/// The last stretch of a stream, indexed by stream position.
+///
+/// XARA kept it in a `Vec` that grew to `2 * keep` items and was then cut
+/// back to the last `keep`; the `Vec` grew by doubling, so up to four
+/// times `keep` could be allocated. ShackBox port: the same items are
+/// kept (so every read gives what XARA's gave), in a ring of exactly
+/// `2 * keep` slots, filled as the stream arrives.
 pub struct Track<T> {
     pub base: i64,
-    pub buf: Vec<T>,
+    ring: Vec<T>,
+    head: usize,
+    len: usize,
     keep: usize,
+    outside: T,
 }
 
 impl<T: Clone + Default> Track<T> {
     pub fn new(keep: usize) -> Self {
-        Self { base: 0, buf: Vec::new(), keep }
+        Self { base: 0, ring: Vec::new(), head: 0, len: 0, keep, outside: T::default() }
+    }
+
+    fn cap(&self) -> usize {
+        2 * self.keep
     }
 
     pub fn end(&self) -> i64 {
-        self.base + self.buf.len() as i64
+        self.base + self.len as i64
     }
 
     pub fn restart(&mut self, base: i64) {
         self.base = base;
-        self.buf.clear();
+        self.head = 0;
+        self.len = 0;
+    }
+
+    fn push(&mut self, v: T) {
+        let cap = self.cap();
+        if cap == 0 {
+            self.base += 1;
+            return;
+        }
+        if self.ring.len() < cap {
+            if self.ring.capacity() == 0 {
+                self.ring.reserve_exact(cap);
+            }
+            self.ring.push(v);
+        } else {
+            let at = (self.head + self.len) % cap;
+            if let Some(slot) = self.ring.get_mut(at) {
+                *slot = v;
+            }
+        }
+        if self.len < cap {
+            self.len += 1;
+        } else {
+            self.head = (self.head + 1) % cap;
+            self.base += 1;
+        }
     }
 
     pub fn append(&mut self, m0: i64, v: impl IntoIterator<Item = T>) {
         if m0 != self.end() {
             self.restart(m0);
         }
-        self.buf.extend(v);
-        if self.buf.len() > 2 * self.keep {
-            let drop = self.buf.len() - self.keep;
-            self.buf.drain(..drop);
-            self.base += drop as i64;
+        // XARA: extend, then if more than 2 * keep, keep the last keep.
+        // The ring drops the oldest items as it fills, so it always holds
+        // the last min(total, 2 * keep).
+        let mut total = self.len;
+        for x in v {
+            self.push(x);
+            total += 1;
+        }
+        if total > self.cap() {
+            let end = self.end();
+            let drop = self.len.saturating_sub(self.keep);
+            self.head = (self.head + drop) % self.cap().max(1);
+            self.len -= drop;
+            self.base = end - self.len as i64;
         }
     }
 
+    fn slot(&self, i: i64) -> Option<&T> {
+        let k = usize::try_from(i - self.base).ok().filter(|&k| k < self.len)?;
+        self.ring.get((self.head + k) % self.cap().max(1))
+    }
+
+    /// The item at stream position `i`. ShackBox port: outside what is
+    /// kept this is `T::default()` (XARA's index panicked).
     pub fn at(&self, i: i64) -> &T {
-        &self.buf[(i - self.base) as usize]
+        self.slot(i).unwrap_or(&self.outside)
     }
 
     pub fn get(&self, a: i64, b: i64) -> Vec<T> {
@@ -49,9 +105,7 @@ impl<T: Clone + Default> Track<T> {
 
     pub fn fill(&self, a: i64, b: i64, out: &mut Vec<T>) {
         out.clear();
-        out.extend((a..b.max(a)).map(|i| {
-            if i >= self.base && i < self.end() { self.buf[(i - self.base) as usize].clone() } else { T::default() }
-        }));
+        out.extend((a..b.max(a)).map(|i| self.slot(i).cloned().unwrap_or_default()));
     }
 }
 
@@ -228,6 +282,58 @@ mod tests {
             for k in 0..128 {
                 let t = xara_sine_table(k, period);
                 assert!(t.iter().enumerate().all(|(n, v)| sine_at(k, period, n).to_bits() == v.to_bits()), "{k}/{period}");
+            }
+        }
+    }
+
+    /// XARA's track, as it was.
+    struct VecTrack {
+        base: i64,
+        buf: Vec<u32>,
+        keep: usize,
+    }
+
+    impl VecTrack {
+        fn append(&mut self, m0: i64, v: &[u32]) {
+            if m0 != self.base + self.buf.len() as i64 {
+                self.base = m0;
+                self.buf.clear();
+            }
+            self.buf.extend_from_slice(v);
+            if self.buf.len() > 2 * self.keep {
+                let drop = self.buf.len() - self.keep;
+                self.buf.drain(..drop);
+                self.base += drop as i64;
+            }
+        }
+    }
+
+    #[test]
+    fn ring_track_keeps_what_xara_kept_in_at_most_twice_keep() {
+        let mut seed = 12345u32;
+        let mut rnd = |n: u32| {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12345);
+            (seed >> 8) % n
+        };
+        for keep in [0usize, 1, 7, 64] {
+            let mut t = Track::<u32>::new(keep);
+            let mut x = VecTrack { base: 0, buf: Vec::new(), keep };
+            let mut next = 0u32;
+            for step in 0..400 {
+                let n = rnd(3 * keep as u32 + 4) as usize;
+                let v: Vec<u32> = (0..n).map(|k| next + k as u32).collect();
+                next += n as u32;
+                let m0 = if step % 37 == 36 { x.base + x.buf.len() as i64 + 5 } else { x.base + x.buf.len() as i64 };
+                x.append(m0, &v);
+                t.append(m0, v.iter().copied());
+                assert_eq!((t.base, t.end()), (x.base, x.base + x.buf.len() as i64), "keep {keep} step {step}");
+                let (a, b) = (x.base - 3, x.base + x.buf.len() as i64 + 3);
+                let want: Vec<u32> = (a..b)
+                    .map(|i| usize::try_from(i - x.base).ok().and_then(|k| x.buf.get(k)).copied().unwrap_or_default())
+                    .collect();
+                assert_eq!(t.get(a, b), want);
+                assert!((a..b).all(|i| *t.at(i) == want[(i - a) as usize]));
+                assert!(t.ring.capacity() <= 2 * keep);
             }
         }
     }

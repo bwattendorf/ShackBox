@@ -70,7 +70,7 @@ fn fir(t: &Track<Complex64>, h: &[f64], start: i64) -> Complex64 {
     for (i, &c) in h.iter().enumerate() {
         let n = start + i as i64;
         if n >= t.base {
-            acc += t.buf[(n - t.base) as usize] * c;
+            acc += *t.at(n) * c;
         }
     }
     acc
