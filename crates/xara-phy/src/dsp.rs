@@ -101,6 +101,11 @@ impl<T: Clone + Default> Track<T> {
         }
     }
 
+    /// Changes every item kept, in place.
+    pub fn update_each(&mut self, f: impl FnMut(&mut T)) {
+        self.ring.iter_mut().for_each(f);
+    }
+
     fn slot(&self, i: i64) -> Option<&T> {
         let k = usize::try_from(i - self.base).ok().filter(|&k| k < self.len)?;
         self.ring.get((self.head + k) % self.cap().max(1))
