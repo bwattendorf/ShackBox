@@ -86,6 +86,11 @@
 #define POTA_QUEUE_FILE "SPOTQ.TXT"     /* pota_card.c: the self-spot queue */
 #define SDP_POTASPOT    "POTASPOT.JSN"  /* pota_card.c: the spot lists, read only */
 #define SDP_SOTASPOT    "SOTASPOT.JSN"
+#define SDP_HC_KP       "KP.JSN"        /* hc_card.c, read only (SDP_CONFIG): SWPC noaa-planetary-k-index.json */
+#define SDP_HC_F107     "F107.JSN"      /* ... SWPC f107_cm_flux.json */
+#define SDP_HC_XRAY     "XRAY.JSN"      /* ... SWPC xrays-6-hour.json (or -1-day, -3-day) */
+#define SDP_HC_DSOLAR   "DSOLAR.TXT"    /* ... SWPC daily-solar-indices.txt */
+#define SDP_HC_DGEOMAG  "DGEOMAG.TXT"   /* ... SWPC daily-geomagnetic-indices.txt */
 #define FOX_DIR         "FOX"           /* fox_card.c: fox hunts' tracks, FOXnnnn.CSV, private */
 #define TRACK_DIR       "TRACK"         /* track_card.c: the GPS track log, TRKnnnn.GPX or .CSV, private */
 #define ACARS_DIR       "ACARS"         /* acars_rx.c: aircraft messages heard, private (SDP_ACARS) */

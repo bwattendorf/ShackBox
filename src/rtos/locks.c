@@ -54,3 +54,32 @@ void eeprom_unlock(void)
         return;
     xSemaphoreGive(eeprom_mutex);
 }
+
+/* The HamClock web page's station table and solar values (app/hc_feed.h):
+ * a mutex, made at its first use; the GUI task adds stations, the remote
+ * task reads solar files from the card, the Wi-Fi task writes the page's
+ * JSON. 0 if it could not be made (the caller skips its turn). */
+static SemaphoreHandle_t hc_mutex;
+
+int hc_lock(void)
+{
+    if (xTaskGetSchedulerState() != taskSCHEDULER_RUNNING)
+        return 1;
+    if (!hc_mutex) {
+        vTaskSuspendAll();
+        if (!hc_mutex)
+            hc_mutex = xSemaphoreCreateMutex();
+        xTaskResumeAll();
+    }
+    if (!hc_mutex)
+        return 0;
+    xSemaphoreTake(hc_mutex, portMAX_DELAY);
+    return 1;
+}
+
+void hc_unlock(void)
+{
+    if (xTaskGetSchedulerState() != taskSCHEDULER_RUNNING || !hc_mutex)
+        return;
+    xSemaphoreGive(hc_mutex);
+}
