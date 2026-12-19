@@ -44,6 +44,28 @@ pub extern "C" fn sbx_cw_sidetone_start(
     }
 }
 
+/// Trainer timing for text queued from now on: overall `wpm` (5..=60),
+/// characters at `char_wpm` (wpm..=60; higher is Farnsworth spacing),
+/// `weight` 25..=75 (50 standard), and extra dits between characters
+/// (0..=42) and words (0..=98). Returns 0, or -1 (nothing changed) for a
+/// value out of range or no `sbx_cw_sidetone_start` yet.
+#[no_mangle]
+pub extern "C" fn sbx_cw_sidetone_set_timing(
+    wpm: c_int,
+    char_wpm: c_int,
+    weight: c_int,
+    extra_char_dits: c_int,
+    extra_word_dits: c_int,
+) -> c_int {
+    let Some(s) = st().as_mut() else { return -1 };
+    let v = |x: c_int| u32::try_from(x).unwrap_or(u32::MAX);
+    if s.set_timing(v(wpm), v(char_wpm), v(weight), v(extra_char_dits), v(extra_word_dits)) {
+        0
+    } else {
+        -1
+    }
+}
+
 /// Edge (rise and fall) time, ms (0..=20, default 5).
 #[no_mangle]
 pub extern "C" fn sbx_cw_sidetone_set_rise_ms(ms: c_int) {
@@ -188,5 +210,15 @@ mod tests {
         let mut tail = [0i16; 800];
         unsafe { sbx_cw_sidetone_read(tail.as_mut_ptr(), 800) };
         assert_eq!(sbx_cw_sidetone_busy(), 0);
+    }
+
+    #[test]
+    fn timing_is_checked() {
+        let _g = LOCK.lock().unwrap();
+        assert_eq!(sbx_cw_sidetone_start(8000, 700, 20, 1000), 0);
+        assert_eq!(sbx_cw_sidetone_set_timing(10, 20, 50, 0, 0), 0);
+        assert_eq!(sbx_cw_sidetone_set_timing(20, 10, 50, 0, 0), -1);
+        assert_eq!(sbx_cw_sidetone_set_timing(-1, 20, 50, 0, 0), -1);
+        assert_eq!(sbx_cw_sidetone_set_timing(20, 20, 50, 43, 0), -1);
     }
 }

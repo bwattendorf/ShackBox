@@ -1,0 +1,10 @@
+[package]
+name = "morse_trainer"
+description = "no_std Morse trainer for ShackBox: content generators, echo trainer, copy scoring, QSO practice bot, games, progress and an audiobook reader; never transmits"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+cw = { path = "../cw" }

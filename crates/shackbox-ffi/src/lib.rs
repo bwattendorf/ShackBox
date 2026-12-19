@@ -26,6 +26,7 @@ pub mod bbs_if;
 pub mod contest_if;
 pub mod cw_if;
 pub mod cw_sidetone_if;
+pub mod morse_if;
 pub mod aprsfreq_if;
 pub mod rptdir_if;
 pub mod track_if;
@@ -548,6 +549,7 @@ mod abi_guard {
             include_str!("lib.rs"),
             include_str!("cw_if.rs"),
             include_str!("cw_sidetone_if.rs"),
+            include_str!("morse_if.rs"),
             include_str!("skim_if.rs"),
             include_str!("ax25_if.rs"),
             include_str!("axsw_if.rs"),
@@ -636,6 +638,7 @@ mod abi_guard {
         let hs = [
             include_str!("../include/shackbox_aprs.h"),
             include_str!("../include/shackbox_cw.h"),
+            include_str!("../include/shackbox_morse.h"),
             include_str!("../include/shackbox_skim.h"),
             include_str!("../include/shackbox_ax25.h"),
             include_str!("../include/shackbox_axsw.h"),

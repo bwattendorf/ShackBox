@@ -725,6 +725,12 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   decides on on-air use (97.309(a)(4) question open). Bruce should still
   read VARA's own Terms before running VARA for interop tests.
 
+- VARA paid speeds (Bruce, 2026-12-19): NOT in ShackBox. Never set the
+  registered bit: that claims a paid VARA licence the station may not have.
+  Later, once our XARA works on the air at the free levels, Bruce may ask
+  EA5HVK whether a paying user may use their own VARA licence with
+  ShackBox; only with his written OK would an operator setting (OFF by
+  default) exist. Until then the real-VARA-on-the-PC route is the paid path.
 - VARA transmit through XARA, research first (added 2026-12-18, Bruce's
   request; he wants it called XARA for transmit): a VARA-compatible sender
   that can connect to a Winlink gateway, starting from XARA (x0rro, MIT,
