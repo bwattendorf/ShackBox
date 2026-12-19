@@ -213,6 +213,20 @@ int main(void)
         lines_since(from, text, sizeof text);
         CHECK(has(text, "joining M... (12 characters)\n"));
     }
+    /* the hotspot's DMR network password (hs_net.c): its own slot, with
+     * the others still held */
+    from = log_head();
+    log_secret(LOG_SECRET_HOTSPOT, "fake-hs-pass");
+    LOGI("login fake-hs-pass with hunter2-wpa-key");
+    lines_since(from, text, sizeof text);
+    CHECK(!has(text, "fake-hs-pass"));
+    CHECK(!has(text, "hunter2"));
+    CHECK(has(text, "login ************ with"));
+    log_secret(LOG_SECRET_HOTSPOT, 0);
+    from = log_head();
+    LOGI("fake-hs-pass");
+    lines_since(from, text, sizeof text);
+    CHECK(has(text, "fake-hs-pass\n"));     /* forgotten */
     log_secret(0, 0);
     log_secret(1, 0);
     log_secret(LOG_SECRET_SSID, 0);
