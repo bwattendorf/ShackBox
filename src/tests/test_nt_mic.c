@@ -1,4 +1,4 @@
-/* nt_mic.c: the microphone's 48 kHz down to 8 kHz (the low-pass's gain
+/* nt_mic.c, nt_enc.c: the microphone's 48 kHz down to 8 kHz (the low-pass's gain
  * and its stopband), and a made-up voice through each network's encoder
  * (AMBE+2, D-STAR's AMBE, Codec 2 3200) and back through the radio's own
  * decoder: a frame each 20 ms, the talk's last frames out at the end, the
@@ -9,6 +9,7 @@
 #include "hs_core.h"
 #include "c2dec.h"
 #include "../app/nt_mic.c"
+#include "../app/nt_enc.c"
 
 #define SECS  1
 #define N8    (8000 * SECS)
