@@ -1259,6 +1259,54 @@ static void test_dir_loop(const char *file, const char *mkfs, int kbytes)
     CHECK(fsck(file));
 }
 
+/* fat_mkdir_n: a folder made for @entries entries holds that many (less
+ * "." and "..") on 512-byte clusters, where fat_mkdir's one cluster holds
+ * 14 (int16.1: \SHACKBOX's 15 folders did not fit); its chain is as long
+ * as asked, capped; one found is not changed; fsck is happy */
+static uint32_t chain_len(uint32_t c)
+{
+    uint32_t n = 0;
+
+    while (c && n < 100000) {
+        n++;
+        if (next(c, &c))
+            return 0;
+    }
+    return n;
+}
+
+static void test_mkdir_n(const char *file, const char *mkfs, int kbytes)
+{
+    char name[13];
+    uint32_t d, one, again, n, per;
+    int r = 0;
+
+    if (!make_image(file, mkfs, kbytes)) {
+        CHECK(!"mkfs.vfat made an image");
+        return;
+    }
+    CHECK_EQ(fat_mount(), 0);
+    per = v.spc * 16;
+    CHECK_EQ(fat_mkdir_n(0, "WIDE", 64, DATE, 0, &d), 0);
+    CHECK_EQ(chain_len(d), (64 + per - 1) / per);
+    fill(10, 3);
+    for (n = 0; n < 2000 && !(r = fat_mkdir(d, (format(name, sizeof name, "D%u", (unsigned)n), name),
+                                            DATE, 0, &one)); n++)
+        ;
+    CHECK_EQ(r, E_DIRFULL);
+    CHECK_EQ(n, (64 + per - 1) / per * per - 2);       /* all of its chain used */
+    CHECK(n >= 62);
+    CHECK_EQ(fat_mkdir(0, "NARROW", DATE, 0, &one), 0);
+    CHECK_EQ(chain_len(one), 1);
+    CHECK_EQ(fat_mkdir_n(0, "WIDE", 640, DATE, 0, &again), 0);  /* found: as it was */
+    CHECK_EQ(again, d);
+    CHECK_EQ(fat_mkdir_n(0, "HUGE", 100000, DATE, 0, &one), 0);
+    CHECK_EQ(chain_len(one), FAT_MKDIR_MAX_CLUSTERS);  /* capped */
+    CHECK_EQ(fat_write(one, "X.TXT", data, 10, DATE, 0), 0);
+    CHECK(holds_in(one, "X.TXT", 10));
+    CHECK(fsck(file));
+}
+
 /* fat_read_at: a file read a part at a time, never loaded whole (the
  * console's get): every part matches the file, in order, backwards and
  * at random, over cluster ends and through a fragmented chain; parts past
@@ -1375,5 +1423,7 @@ int main(void)
     test_fsinfo_error("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);   /* FAT16 has none */
     test_dir_loop("card16.img", "mkfs.vfat -C -F 16", 32768);
     test_dir_loop("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
+    test_mkdir_n("card16.img", "mkfs.vfat -C -F 16", 32768);
+    test_mkdir_n("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     return check_done("test_fat");
 }

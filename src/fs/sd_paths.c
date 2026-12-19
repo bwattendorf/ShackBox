@@ -76,7 +76,9 @@ int sdp_start(void)
     ready = 0;
     if (!ic705_dir)
         return E_NOCARD;                /* no card, or not ours: said already (card_open) */
-    if ((r = fat_mkdir(0, SDP_NEW_HOME, MADE_ON, 0, &home))) {
+    /* room for all its folders and more even where a cluster is 512 bytes
+       (16 entries: int16.1's 15 folders and "." ".." did not fit) */
+    if ((r = fat_mkdir_n(0, SDP_NEW_HOME, SDP_HOME_ENTRIES, MADE_ON, 0, &home))) {
         LOGW("%s not made: %s; files stay in %s", SDP_NEW_PATH, error_name(r), SDP_OLD_PATH);
         return r;
     }

@@ -30,6 +30,13 @@ int fat_rename(uint32_t dir, const char *from, const char *to);
  * or found if there is one; its first cluster into *@cluster. E_UNUSABLE
  * if a file has the name. */
 int fat_mkdir(uint32_t dir, const char *name, uint16_t date, uint16_t time, uint32_t *cluster);
+/* The same, but a new directory gets as many clusters (chained, zeroed)
+ * as hold @entries entries ("." and ".." counted), FAT_MKDIR_MAX_CLUSTERS
+ * at most, one at least: on a card of small clusters (512 bytes, 16
+ * entries) a folder of many folders still fits. One found is as it is. */
+#define FAT_MKDIR_MAX_CLUSTERS 16
+int fat_mkdir_n(uint32_t dir, const char *name, uint32_t entries, uint16_t date, uint16_t time,
+                uint32_t *cluster);
 /* A file written in parts, bigger than RAM holds: fat_stream_add() each
  * part (4-byte aligned; all but the last a whole number of clusters: a
  * multiple of 64 KB is), then fat_stream_end() names it, replacing a file

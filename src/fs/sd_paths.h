@@ -145,6 +145,7 @@
 #define SDP_THEME_TMP   "THEME.TMP"     /* ... one being saved, renamed NAME.THM once written */
 #define SDP_D_TRACK     "TRACK"         /* in LOGS: the GPS track log */
 #define SDP_D_WINLINK   "WINLINK"       /* Winlink mail: inbox, outbox, sent (docs/WINLINK.md) */
+#define SDP_HOME_ENTRIES 64             /* \SHACKBOX made to hold at least this many entries (fat_mkdir_n) */
 #define SDP_D_MORSE     "MORSE"         /* morse_card.c: the Morse trainer's files (docs/MORSE.md) */
 #define MORSE_DIR       "MORSE"         /* ... its old place, \IC-705\MORSE (made only if the new one cannot be) */
 #define SDP_MORSE_SET   "TRAINER.SET"   /* ... its settings, shackbox-modes' own file (not SETTINGS.BIN) */
