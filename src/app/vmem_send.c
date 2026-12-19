@@ -135,6 +135,7 @@ static void over(void)
 
 int vmem_send_key(int slot)
 {
+    struct vmem_status vs;
     int why;
 
     if (!tx_guard_enabled())
@@ -142,6 +143,9 @@ int vmem_send_key(int slot)
     vmem_send_poll();                   /* the last one over */
     if (s.st != S_IDLE || slot < 0 || slot >= SBX_VM_SLOTS || !vmem_m || gen_tx_now() || radio_tx.on)
         return TXG_LOCKED;              /* arming now would stop another mode's transmission */
+    vmem_status(&vs);
+    if (vs.ms[slot] && !vs.mic[slot])
+        return TXG_LOCKED;              /* received audio (97.113): the page says (vmem_send_rx_clip) */
     why = gen_tx_arm(GEN_TX_VMEM);
     if (why != TXG_OK)
         return why;
@@ -170,7 +174,7 @@ int vmem_send_poll(void)
             s.st = S_ON;
         } else if (vs.state == VM_IDLE || vs.state == VM_NONE || xTaskGetTickCount() - s.at > pdMS_TO_TICKS(VMEM_SEND_LOAD_MS)) {
             over();                     /* not read, damaged or silent: vmem's note says */
-            return TXG_WHY_N;
+            return VMEM_SEND_UNREADABLE;
         }
     } else if (s.st == S_ON && gen_tx_now() != &vmem_mode) {
         over();                         /* one SEND, one clip */
@@ -189,6 +193,16 @@ void vmem_send_stop(void)
 int vmem_send_busy(void)
 {
     return s.st != S_IDLE;
+}
+
+int vmem_send_rx_clip(int slot)
+{
+    struct vmem_status vs;
+
+    if (slot < 0 || slot >= SBX_VM_SLOTS)
+        return 0;
+    vmem_status(&vs);
+    return vs.ms[slot] && !vs.mic[slot];
 }
 
 int vmem_send_locked(void)

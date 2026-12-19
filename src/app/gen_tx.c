@@ -35,6 +35,7 @@ static const uint8_t bench[GEN_TX_KINDS] = {
     [GEN_TX_DTMF] = GEN_TX_BENCH_DTMF,
     [GEN_TX_VMEM] = GEN_TX_BENCH_VMEM,
     [GEN_TX_ARDOP] = GEN_TX_BENCH_ARDOP,
+    [GEN_TX_USBAUDIO] = GEN_TX_BENCH_USBAUDIO,
 };
 static const char *const names[GEN_TX_KINDS] = {
     [GEN_TX_FT8] = "ft8",
@@ -54,6 +55,7 @@ static const char *const names[GEN_TX_KINDS] = {
     [GEN_TX_DTMF] = "dtmf",
     [GEN_TX_VMEM] = "vmem",
     [GEN_TX_ARDOP] = "ardop",
+    [GEN_TX_USBAUDIO] = "usbaudio",
 };
 
 static volatile uint8_t unlocked[GEN_TX_KINDS];  /* the console's, for the bench; not saved */
@@ -178,7 +180,7 @@ static void finish(int result)
 
     if (m && m->carrier == GEN_TX_FREQ)
         radio_tx_digital = 0;
-    if (m && m->carrier == GEN_TX_AUDIO)
+    if (m && (m->carrier == GEN_TX_AUDIO || m->carrier == GEN_TX_PC))
         radio_tx_audio_source(RADIO_TX_AUDIO_AUTO);
     g.m = 0;
     g.state = GEN_TX_IDLE;
@@ -209,15 +211,30 @@ int gen_tx_start(const struct gen_tx_mode *m, uint32_t hz, int mode)
     why = tx_guard_freq(hz, mode, m->carrier == GEN_TX_FREQ);
     if (why != TXG_OK)
         return why;
-    if (m->carrier == GEN_TX_FREQ ? !m->freq : !m->audio)
+    if (m->carrier == GEN_TX_FREQ ? !m->freq : m->carrier == GEN_TX_PC ? !m->live : !m->audio)
         return TXG_LOCKED;
     if (m->carrier == GEN_TX_AUDIO && radio_tx_audio_source(RADIO_TX_AUDIO_ARM))
         return GEN_TX_NO_SOUND;         /* the ARM's sound compiled off (TX_AUDIO_ARM_ENABLED 0) */
+    if (m->carrier == GEN_TX_PC && radio_tx_audio_source(RADIO_TX_AUDIO_USB))
+        return GEN_TX_NO_SOUND;         /* the transmit source compiled off (TX_AUDIO_ARM_ENABLED 0) */
+    /* the claim: tested again and taken in one critical section, so two
+       tasks starting at once (the gui task's pages, ARDOP's own task)
+       cannot both pass busy(); the poll does nothing until g.m is set below */
+    taskENTER_CRITICAL();
+    if (!armed[m->kind] || busy()) {
+        why = !armed[m->kind] ? GEN_TX_NOT_ARMED : GEN_TX_BUSY;
+        taskEXIT_CRITICAL();
+        return why;
+    }
     memset(&g, 0, sizeof g);
     g.state = GEN_TX_ASKED;
+    taskEXIT_CRITICAL();
     g.at = xTaskGetTickCount();
     if (m->carrier == GEN_TX_FREQ) {
         radio_tx_digital = 1;           /* the voc task runs m->freq once keyed */
+    } else if (m->carrier == GEN_TX_PC) {
+        if (m->start)
+            m->start();                 /* the SHARC takes the codec's sound: nothing to feed */
     } else {
         gen_tx_up_init(&g.up);
         g.lead_left = (uint32_t)m->lead_ms * (GEN_TX_RATE / 1000);
@@ -326,6 +343,14 @@ void gen_tx_poll(void)
         if (radio_tx_hold)
             g.held = 1;
         if (g.held && !radio_tx_hold) { /* all out (the voc task let go) */
+            radio_want_tx = 0;          /* a bare write: to stop only */
+            g.state = GEN_TX_ENDING;
+            g.result = GEN_TX_DONE;
+        }
+        return;
+    }
+    if (m->carrier == GEN_TX_PC) {
+        if (!m->live()) {               /* the PC done, or its level wrong: let go */
             radio_want_tx = 0;          /* a bare write: to stop only */
             g.state = GEN_TX_ENDING;
             g.result = GEN_TX_DONE;

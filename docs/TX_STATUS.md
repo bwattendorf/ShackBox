@@ -630,30 +630,43 @@ has been on a radio.
 |---|---|---|---|---|---|---|
 | Feld Hell | DIGITAL > HELL, FELD mode: TX | `app/feld_tx.c`: a typed line (48) from the library's transmitter (`sbx_hell_tx_*`, 24 kHz averaged to 12 kHz), USB/LSB, the page's tone; tests/test_feld_tx.c | AUDIO via gen_tx | TXG_SRC_FELD: 31 s, 5, 30/h, 3 s; asks 30 s | `GEN_TX_BENCH_FELD` 0, and TX_AUDIO's B0-B11 | bench check |
 | DTMF send | DIGITAL > DTMF: SEND | `app/dtmf_tx.c`: Q.23 tone pairs made as FM deviation (3 kHz peak, 2 dB twist, 5 ms edges, 300 ms lead), FM only, the page's speed; optional CTCSS (0.5 kHz) in the code, not yet on the page; tests/test_dtmf_tx.c | FREQ (FM) via gen_tx: no AUDIO gate | TXG_SRC_DTMF: 27 s, 5, 30/h, 3 s; asks 26 s | `GEN_TX_BENCH_DTMF` 0 | bench check; a CTCSS choice on the page |
-| Voice memory SEND | DIGITAL > VOICE MEM: SEND | `app/vmem_send.c` and vmem.c's VM_SEND: the clip read and checked, raised to a fixed peak, 8 kHz to 12 kHz, USB/LSB/AM/FM; tests/test_vmem_send.c, test_vmem.c | AUDIO via gen_tx | TXG_SRC_VMEM: 23 s, 5, 60/h, 3 s; asks 22 s | `GEN_TX_BENCH_VMEM` 0, and TX_AUDIO's B0-B11 | bench check; microphone recording (clips are received audio: docs/VMEM.md, 47 CFR 97.113) |
-| ARDOP | none | `app/ardop_tx.c`: each frame of the library's ARQ session keyed on gen_tx, armed by CONNECT/LISTEN, then automatic; **not linked** (not in APP_SRC); tests/test_ardop_tx.c | AUDIO via gen_tx (USB/LSB) | TXG_SRC_ARDOP: 9 s, 10, 60/h, 1 s; asks 8 s | `GEN_TX_BENCH_ARDOP` 0, TX_AUDIO's B0-B11 (B6 for 4/8PSK, 16QAM), and not built in | the session itself (below), then its bench check |
+| Voice memory SEND | DIGITAL > VOICE MEM: MIC records, SEND sends | `app/vmem_send.c` and vmem.c's VM_SEND: the clip read and checked, raised to a fixed peak, 8 kHz to 12 kHz, USB/LSB/AM/FM; **only clips recorded from the microphone** (MIC: the DSP's probe of the transmit source, `radio_src_stream`, 48 kHz to 8 kHz; header byte 7 `M`, CRC made again); clips of the receive audio refused at the key and again when read (47 CFR 97.113); tests/test_vmem_send.c, test_vmem.c | AUDIO via gen_tx | TXG_SRC_VMEM: 23 s, 5, 60/h, 3 s; asks 22 s | `GEN_TX_BENCH_VMEM` 0, and TX_AUDIO's B0-B11 | bench checks (below): the microphone's ADC live while receiving, then SEND |
+| ARDOP | DIGITAL > ARDOP: CALL, BW, CONNECT/DISC, STOP | `app/ardop.c` (the session in a task of its own: receive feed at 12 kHz, events, the operator's CONNECT only, never answering: listen off), `app/ardop_tx.c` (frames through a 0.5 s ring onto gen_tx), `app/ardop_id.c` (the CW ID, 97.119), `app/ardop_ui.c`; the library's session in .highram (rtos/app.ld); tests/test_ardop.c, test_ardop_tx.c, test_ardop_id.c | AUDIO via gen_tx (USB/LSB) | TXG_SRC_ARDOP: 9 s, 10, 60/h, 1 s; **240/h in the operator's session**; asks 8 s | `GEN_TX_BENCH_ARDOP` 0, TX_AUDIO's B0-B11 (B6 for 4/8PSK, 16QAM) | bench checks (below); a host interface for Winlink programs; the data typed or sent (the page only counts what arrives) |
+| PC sound (VARA and the like) | DIGITAL > PC TX: TX | `app/usb_tx.c`: the PC's sound through the radio's USB sound card (SHARC source 3) on gen_tx's new PC carrier (nothing fed by the ARM); one touch, one transmission, USB/LSB; ends when the PC goes quiet, at full scale, or with no level to watch (the DSP's probe); `app/usb_tx_ui.c`; tests/test_usb_tx.c | PC via gen_tx (source 3, chosen behind the same compile switch as AUDIO) | TXG_SRC_USBAUDIO: 31 s, 5, 60/h, 1 s; asks 30 s | `GEN_TX_BENCH_USBAUDIO` 0, and refused while `TX_AUDIO_ARM_ENABLED` is 0 | bench checks (below); the PC's PTT (CAT) is not a keying path: Bruce's decision first |
 | Satellite FM uplink | DIGITAL > SAT | nothing: **design only**, docs/SAT_UPLINK.md (no split TX, no CTCSS encoder, tx_guard checks the receive frequency) | MIC (planned) | TXG_SRC_SAT_UP (planned) | `SAT_UPLINK_BENCH` (planned) | all of docs/SAT_UPLINK.md |
 
-### ARDOP: what the session still needs
+### ARDOP: how the session is built
 
-ardop_tx.c is the transmit end only. Before it can be linked:
-
-- **The session's home.** `sbx_ardop_*` is one task's. Its receive audio
-  (`sbx_ardop_rx_push`, 12 kHz) arrives in the radio task; gen_tx_start is
-  the gui task's. Either queue the audio to the gui task or run the
-  session in the radio task and show gen_tx_start safe there.
-- **RAM.** The library's ARDOP state is about 38 kB of .bss; free RAM is
-  about 77 kB with phase 3 (32 kB floor), so it fits once, not beside
-  other large modes: a heap loan like the voice memories' is better.
-- **A page** (CONNECT call, LISTEN, DISCONNECT, the state and SNR) and/or
-  **a host interface** (ardopcf's TCP command and data ports, over the
-  WiFi link) so Winlink programs can drive it.
-- **The 60-an-hour limit** (every automatic source's ceiling,
-  test_tx_guard) allows about 60 frames an hour: a real session sends
-  more. Raising it for ARDOP is a deliberate tx_guard change, with
-  Bruce's say-so, not a phase 3 one.
-- PTT turn-around: the library's leader (default 240 ms) must cover the
-  radio's T/R time plus gen_tx's 50 ms lead; measure it on the bench.
+- **Its home.** `app/ardop.c` runs the library's session in a task of its
+  own ("ardop", the VFP, 12 KB of stack from the heap while the page is
+  open): the only caller of `sbx_ardop_*`. The radio task puts the 16 kHz
+  receive feed in a ring (`ardop_rx_sample`, RADIO_AUDIO_ARDOP); the task
+  takes it to 12 kHz (sstv_pic.c's resampler) for the demodulator, not
+  while our own frame is on the air. Frames go through ardop_tx.c's 0.5 s
+  ring to gen_tx's AUDIO carrier, which the radio task pulls.
+- **RAM.** The library's session (its static `S`, 38,752 bytes) and the
+  two rings are in `.highram`, 0x209D1000-0x209E7FFF (rtos/app.ld HIGH,
+  between the log and the stacks, not cleared at start: ardop_mem.c clears
+  the library's part before its first call; the link fails if a new
+  library's section name misses it). dig_rx's 16 KB ring moved there too,
+  to keep the 6 MB's floor with the library's ARDOP code (about 41 KB).
+- **Only the operator's own sessions.** CONNECT (a touch, Transmit ON,
+  the bench lock off) calls; the library's LISTEN is off, so nothing
+  answers a call by itself (no automatic control, 97.221). CONNECT starts
+  tx_guard's session limit (240 frames an hour, `tx_guard_ardop_session`),
+  nothing else does; its end, STOP, Transmit OFF or 10 minutes without a
+  frame end it.
+- **The station ID (97.119).** The call (FT8's, console `ft8 call`) in CW
+  at 20 wpm on 1500 Hz (`ardop_id.c`, ITU-R M.1677-1 timing) in front of
+  the session's first frame, again within 8 minutes, and on the last
+  frame tx_guard would allow; alone after the session's orderly end
+  (DISC). If no frame left room for it by 9.5 minutes, the session is
+  ended (DISC, then the ID). After STOP, Transmit OFF, a refusal or a cut
+  none is sent: the page says to identify by hand.
+- **Left:** a host interface (ardopcf-style TCP command and data ports
+  over the WiFi link) so Winlink programs can drive it; the page only
+  counts the data that arrives. PTT turn-around: the library's leader
+  (240 ms) must cover the radio's T/R time plus gen_tx's 50 ms lead.
 
 ### Bench checks, phase 3
 
@@ -715,6 +728,62 @@ off a second radio on the bench), never another station's signal:
       (the envelope never reaches zero).
 - [ ] A damaged clip (cut short on the PC) and a silent one: refused
       with the note, nothing keys.
+
+Voice memory MIC recording (receive only, no bench lock; before SEND's
+checks, at any power with the antenna as usual, nothing keys):
+
+- [ ] VOICE MEM, a slot, MIC: "Recording the microphone to N"; speak into
+      the HM-243 for 5 s, MIC (STOP): "Saved to N", the row marked MIC.
+      PLAY: your own voice, right speed and level, no clicks. If it ends
+      at once with "no microphone audio from the DSP", the probe word
+      (`dsp 7C010001`, then `scope dv 64`, then `dsp 7C000000`) gives no
+      words while receiving: report it; nothing is sent.
+- [ ] While recording: the scope keeps running; the web page's audio and
+      the decoders pause (the probe takes their slot) and come back after.
+- [ ] A slot recorded with REC (received audio): SEND refused "received
+      audio is not sent (97.113)", nothing keys; the files on the PC: byte
+      7 of a MIC clip is 0x4D, of a REC clip 0x00.
+
+ARDOP (`GEN_TX_BENCH_ARDOP`), only after TX_AUDIO.md's B0-B11 (B6 two-tone
+for 4/8PSK and 16QAM) and `TX_AUDIO_ARM_ENABLED` 1; a second station
+running ardopcf (or the same build on a second radio) into a second dummy
+load, the two coupled through about 60 dB:
+
+- [ ] Receive only first (locked): ARDOP page open, the far station calls
+      ours: frames heard counts up, nothing keys (never answers).
+- [ ] `ft8 call N0CALL`; `gen_tx unlock ardop`; CALL `K1ABC`, BW 500,
+      CONNECT at 14.105 MHz USB: the first frame starts with the CW ID
+      (N0CALL at 20 wpm on 1500 Hz, about 4.4 s), then the ConReq; the far
+      station answers, the page shows connected, 240/h on.
+- [ ] Each frame on the SDR: within the bandwidth asked (500 Hz around
+      1500 Hz), sidebands 40 dB down beyond ±500 Hz of the edges; no
+      carrier; power at 1 % on the wattmeter.
+- [ ] Turn-around: the far station's frames decoded after each of ours
+      (the leader covers the T/R time); log "TX on ... TX off" per frame,
+      none over 8 s.
+- [ ] DISC: the DISC frame, then the CW ID alone; idle, 240/h off.
+- [ ] A session of 10 minutes: an ID within every 8 minutes (the SDR's
+      recording, or the console's `ardop`).
+- [ ] STOP mid-session: off at once, no ID, the page says "identify by
+      hand"; Transmit OFF mid-session: the same.
+- [ ] The page closed mid-session: DISC and the ID, then the task gone
+      (`ardop`: page closed; `heap` as before).
+
+PC TX (`GEN_TX_BENCH_USBAUDIO`), only after TX_AUDIO.md's B0-B11 and
+`TX_AUDIO_ARM_ENABLED` 1; the PC on the radio's USB port, its sound
+output the radio's USB codec (USB AUDIO CODEC) at a moderate level:
+
+- [ ] `gen_tx unlock usbaudio`; PC TX page; the PC plays a 1 kHz tone;
+      TX at 14.200 MHz USB: keyed, the tone at dial + 1 kHz on the SDR, the
+      page's level a steady percentage; the PC stops: off within about
+      0.6 s ("the PC stopped").
+- [ ] The PC's level at full scale: ended within about 0.3 s ("turn its
+      level down"); at a normal level the ALC as for the microphone, no
+      splatter beyond 3 kHz from the dial at -40 dB.
+- [ ] A two-tone (700 and 1900 Hz) from the PC: IMD3 at least 30 dB down.
+- [ ] VARA HF (or WSJT-X) playing: one touch, one transmission; its own
+      PTT (CAT) keys nothing (CI-V's TX is answered NG).
+- [ ] 30 s at most: a longer PC sound is cut by radio.c at 30 s.
 - [ ] STOP half way, and closing the page half way: the transmitter off
       at once.
 

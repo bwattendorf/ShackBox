@@ -273,6 +273,7 @@ void (*scope_rx_sample)(int tag, int16_t s);
 void (*scope_fcal_sample)(int tag, int16_t s);
 void (*scope_audio_sample)(int16_t s);
 void (*scope_audio_right)(int16_t s);
+void (*scope_probe_sample)(int16_t s);
 void (*scope_rds_sample)(int tag, int16_t s);
 
 struct scope_check scope_check;
@@ -383,6 +384,8 @@ static void word(uint32_t w, int par)
     else if (scope_cap_n > 0 && scope_cap_n < SCOPE_CAP)
         scope_cap[scope_cap_n++] = w;
 
+    if (top == 3 && scope_probe_sample)
+        scope_probe_sample((int16_t)(w >> 8));      /* the probe's sample (a voice memory from the mic) */
     if (top == 3 && scope_dv_n >= 0 && scope_dv_n < SCOPE_DV)
         scope_dv[scope_dv_n++] = w;     /* the capture's (scope dv) */
     if (top == 1 && slot < 0)

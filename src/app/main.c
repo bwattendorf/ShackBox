@@ -73,6 +73,8 @@
 #include "rec.h"
 #include "replay.h"
 #include "vmem.h"
+#include "ardop.h"
+#include "usb_tx.h"
 #include "gen_tx.h"
 #include "sweep_tx.h"
 #include "pic.h"
@@ -426,6 +428,15 @@ static void audio_mono(int16_t s)
     acars_rx_sample(s);                 /* MENU > DIGITAL > ACARS (nothing until opened) */
     usb_audio_sample(s);                /* SET > Function > USB Audio, while ON (usb_audio.h) */
     vmem_sample(s);                     /* MENU > DIGITAL > VOICE MEM, recording */
+    ardop_rx_sample(s);                 /* MENU > DIGITAL > ARDOP, while open */
+}
+
+/* the DSP's probe (radio_src_stream), 48 kHz, the radio task: a voice
+ * memory from the microphone; the PC's level while its sound is on the air */
+static void probe_sample(int16_t s)
+{
+    vmem_mic_sample(s);
+    usb_tx_probe_sample(s);
 }
 
 static void audio_sample(int16_t s)     /* a 1A word: mono, or stereo's left */
@@ -823,6 +834,7 @@ int main(void)
     web_set_input(ui_remote_input);
     scope_audio_sample = audio_sample;  /* the receive audio: the web page, FT8, APRS */
     scope_audio_right = audio_right;    /* WFM stereo's right channel (upstream's 17 word) */
+    scope_probe_sample = probe_sample;  /* the DSP's probe: the microphone, the PC's level */
     rds_start();                        /* WFM's RDS (modes/rds.c) */
     scope_rds_sample = rds_sample;
     remote_task_start(APP_NAME, info);

@@ -136,6 +136,7 @@ extern volatile int radio_want_audio;
 #define RADIO_AUDIO_ACARS 32768         /* ACARS receive (app/acars_rx.c) */
 #define RADIO_AUDIO_USB 65536           /* USB audio to the PC, while it streams (app/usb_audio.c) */
 #define RADIO_AUDIO_VMEM 131072         /* a voice memory being recorded (app/vmem.c) */
+#define RADIO_AUDIO_ARDOP 262144        /* ARDOP's demodulator, while its page is open (app/ardop.c) */
 void radio_audio_use(int who, int on);
 /* Instant replay (app/replay.h): 1 has the DSP play the ARM's sound
  * (drivers/play_tx.h) in place of the receive audio, on the speaker or
@@ -143,6 +144,17 @@ void radio_audio_use(int who, int on);
  * Never while transmitting (the DSP checks too). The 69 word
  * (src/dsp/replay.h). The radio task (radio_poll's). */
 void radio_replay_audio(int on);
+/* Ours: 1 has the DSP stream the transmit audio's source to the ARM, 0
+ * stops it (as at the start). The 7C word with slot 1 (src/dsp/main.c
+ * probe_word(): src_word(), the microphone unless the headset or the
+ * PC's USB sound is chosen by radio_tx_audio_source), one sample a 48 kHz
+ * frame, scope_rx.h scope_probe_sample. Nothing is keyed or switched.
+ * While on, the probe takes the place of the slot-0 words: the receive
+ * audio's 16 kHz feed (the web page, the decoders) and the modes on the
+ * ARM pause. NOT bench-checked: whether the microphone's ADC runs while
+ * receiving (docs/VMEM.md). The radio task (voice memories from the
+ * microphone, app/vmem.c; the PC's level while it transmits, app/usb_tx.c). */
+void radio_src_stream(int on);
 /* every 10 ms or so: the requests above, the DSP's status words (the
  * S-meter), the squelch */
 void radio_poll(void);

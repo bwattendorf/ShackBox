@@ -19,7 +19,7 @@ enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_R
             P_WSPR, P_MYST, P_WORLD, P_DMM, P_PSK, P_NAVTEX, P_SAT, P_POTA, P_SCOUT, P_FOX, P_ACARS, P_CONTEST, P_EMG,
             P_POCSAG, P_AIS, P_DPMR, P_RPTDIR, P_VMEM, P_DR, P_KEYER, P_FD,
             P_KEYSET,                   /* MENU > KEYER in CW: KEYER SET (upstream's keyer, 9bd89ef) */
-            P_OLIVIA, P_N };
+            P_OLIVIA, P_ARDOP, P_PCTX, P_N };
 
 /* SET's groups: stock's, in its order, then ours (menu_nav.c) */
 extern const uint16_t menu_set_groups[];     /* string ids: tr_id() (lang.h) */
@@ -47,7 +47,7 @@ struct menu_digi {
     enum page page;
 };
 extern const struct menu_digi menu_digi_modes[];
-#define MENU_DIGI_N 28
+#define MENU_DIGI_N 30
 
 /* SET's group @group: the page or list it opens, P_NONE: none yet */
 enum page menu_nav_set_page(int group);

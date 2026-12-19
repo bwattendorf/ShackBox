@@ -9,7 +9,9 @@
  * back to idle after); refused at the start (the ARM's sound compiled
  * off, CW, out of band) and a clip that never comes ready, each with
  * vmem told to stop; STOP while it is read and while it is sent; the
- * longest clip inside what radio.c is asked for. */
+ * longest clip inside what radio.c is asked for. A clip of received
+ * audio (not the microphone's) refused at the key, nothing asked
+ * (97.113). */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -74,6 +76,7 @@ int play_ahead_ms(void) { return ahead_ms; }
 struct vmem_mem *volatile vmem_m;
 static struct vmem_mem page;            /* only its address is looked at */
 static int asked_what = -1, asked_slot = -1, vm_state = VM_IDLE, vm_slot;
+static int vm_rx_slot = -1, vm_mic_slot = -1;   /* a slot holding received audio; the microphone's */
 static long clip_left;                  /* 8 kHz samples still to give */
 
 void vmem_ask(int what, int slot)
@@ -91,6 +94,12 @@ void vmem_status(struct vmem_status *out)
     memset(out, 0, sizeof *out);
     out->state = vm_state;
     out->slot = vm_slot;
+    if (vm_rx_slot >= 0)
+        out->ms[vm_rx_slot] = 3000;     /* mic[] 0: received audio */
+    if (vm_mic_slot >= 0) {
+        out->ms[vm_mic_slot] = 3000;
+        out->mic[vm_mic_slot] = 1;
+    }
 }
 
 int vmem_send_pcm(int16_t *out, int n)
@@ -215,6 +224,7 @@ static void reset(void)
     vmem_m = &page;
     asked_what = asked_slot = -1;
     vm_state = VM_IDLE;
+    vm_rx_slot = vm_mic_slot = -1;
     clip_left = 8000L * 5;
     tx_guard_init();
     tx_guard_set_enabled(1);
@@ -272,6 +282,24 @@ static void refusals(void)
     CHECK_EQ(vmem_send_key(2), TXG_NO_OPERATOR);
     nothing_asked();
     CHECK_EQ(asked_what, -1);
+
+    /* received audio (97.113): refused, said so, nothing asked; the
+       microphone's clip in the next slot is not */
+    reset();
+    unlock_vmem();
+    vm_rx_slot = 2;
+    vm_mic_slot = 3;
+    CHECK(vmem_send_rx_clip(2));
+    CHECK(!vmem_send_rx_clip(3));
+    CHECK(!vmem_send_rx_clip(4));       /* empty: vmem.c says so */
+    CHECK(!vmem_send_rx_clip(-1));
+    CHECK_EQ(vmem_send_key(2), TXG_LOCKED);
+    nothing_asked();
+    CHECK_EQ(asked_what, -1);
+    CHECK_EQ(vmem_send_key(3), TXG_OK);
+    CHECK_EQ(asked_what, VMW_SEND);
+    CHECK_EQ(asked_slot, 3);
+    vmem_send_stop();
 }
 
 /* SEND, the clip ready: gen_tx started at the next poll */
@@ -371,7 +399,7 @@ static void at_the_start(void)
     vm_state = VM_LOADING;
     CHECK_EQ(vmem_send_poll(), TXG_OK);
     vm_state = VM_IDLE;
-    CHECK_EQ(vmem_send_poll(), TXG_WHY_N);
+    CHECK_EQ(vmem_send_poll(), VMEM_SEND_UNREADABLE);
     nothing_asked();
     /* never ready: given up */
     reset();
@@ -379,7 +407,7 @@ static void at_the_start(void)
     CHECK_EQ(vmem_send_key(1), TXG_OK);
     vm_state = VM_LOADING;
     host_rtos_ticks += VMEM_SEND_LOAD_MS + 10;
-    CHECK_EQ(vmem_send_poll(), TXG_WHY_N);
+    CHECK_EQ(vmem_send_poll(), VMEM_SEND_UNREADABLE);
     nothing_asked();
     CHECK_EQ(asked_what, VMW_STOP);
     /* another slot ready (not ours): not started */

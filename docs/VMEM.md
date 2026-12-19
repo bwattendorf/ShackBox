@@ -85,6 +85,27 @@ refused at the start, stopped. `tools/test_tx_paths.py`: vmem.c and
 vmem_card.c name no transmit at all; the page only SEND's refusals; the
 keying only through `vmem_send.c` on gen_tx.
 
+## Recording the microphone
+
+MIC records the radio's microphone into the slot picked (STOP or MIC
+again ends it; 20 s at most). The DSP is asked to stream the transmit
+audio's source to the ARM (`radio_src_stream`, its 7C probe word, slot 1:
+the microphone unless the headset or the PC's USB sound is chosen), one
+sample a 48 kHz frame; three are averaged to 16 kHz and then go the
+receive audio's way to 8 kHz. While it runs the probe takes the place of
+the DSP's other slot-0 words, so the web page's audio and the decoders
+pause. No probe word in the first second: it stops, "no microphone audio
+from the DSP". Refused in DV modes (the microphone is DV's) and while
+transmitting.
+
+Each clip says where it came from: byte 7 of its header is `M` for the
+microphone (its CRC made again over the header as stored and the data),
+0 for the receive audio and for every clip made before. The page marks
+each row MIC or RX. **SEND sends only MIC clips**: a clip of the receive
+audio is another station's signal, and sending it again is not the
+operator's own transmission (47 CFR 97.113(e), (f)). It is refused at the
+key and again when the clip is read.
+
 ## Not yet tried on a radio
 
 All of it has run on the PC only. To check: the page opens and closes
@@ -92,5 +113,7 @@ with the heap back where it was; REC then PLAY sounds right (level, speed,
 no clicks at the ends); PLAY and instant replay do not fight over the
 sound line; the radio keyed during REC or PLAY stops it; a clip survives
 a restart; the files appear in the RECORD folder and the RECORD page still
-lists only its own recordings. SEND's own bench check is in
+lists only its own recordings; MIC records your voice (whether the
+microphone's ADC runs while receiving is not known yet: docs/TX_STATUS.md
+has the check). SEND's own bench check is in
 docs/TX_STATUS.md (transmit phase 3).

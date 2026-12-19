@@ -710,6 +710,48 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
   included) was read for these files.
 - **Licence:** MIT, as ShackBox.
 
+## ARDOP on the radio (`src/app/ardop.c`, `ardop_id.c`, `ardop_ui.c`, `ardop_mem.c`, `src/tests/test_ardop.c`, `test_ardop_id.c`)
+
+- **The session:** the library's (above); ardop.c drives its C API only.
+  The frame and event names are the library header's.
+- **The station ID:** 47 CFR 97.119(a) (identify at the end of each
+  communication and at least every 10 minutes; CW is an accepted means) and
+  97.119(b)(1) (CW at no more than 20 words a minute). The Morse code and
+  its timing (dot 1, dash 3, gaps 1, 3 and 7 units; PARIS = 50 units) are
+  ITU-R M.1677-1 (10/2009), sections 1 and 2. 20 wpm: 1.2 s / 20 = 60 ms a
+  unit, 720 samples at 12 kHz. 1500 Hz is the middle of ARDOP's passband
+  (the library's centre frequency). The 8-minute and 9.5-minute times are
+  ours: margins inside the 10 minutes.
+- **47 CFR 97.221** (automatically controlled digital stations): the
+  reason LISTEN is off; this build never answers a call by itself.
+- **Test fixtures:** the calls N0CALL and K1ABC (made up; N0CALL is the
+  usual placeholder), "VE3ABC/P" and "0000000000" (lengths only).
+- No program's source (ardopc, ardopcf, ARDOP_Win or others) was read;
+  the ARDOP specification was not needed for these files.
+- **Licence:** MIT, as ShackBox.
+
+## Voice memories from the microphone (`src/app/vmem.c`, `src/tests/test_vmem.c`)
+
+- **The source mark:** byte 7 of the library's voice-memory header
+  (shackbox-modes crates/voicemem: "`7` 0", reserved; its CRC-32 runs over
+  the header bytes as stored, so the mark is covered). `'M'` (0x4D) is
+  ours. The CRC is zlib's CRC-32 (the test checks its own bitwise CRC
+  against the standard check value: "123456789" gives 0xCBF43926).
+- **47 CFR 97.113(e) and (f)** (retransmission of other stations' signals
+  limited): why only microphone clips are sent.
+- **The probe:** the DSP's 7C word (src/dsp/main.c probe_word(), slot 1:
+  the transmit source), ours.
+- **Licence:** MIT, as ShackBox.
+
+## PC sound on the air (`src/app/usb_tx.c`, `src/tests/test_usb_tx.c`)
+
+- **Limits:** ours (30 s a transmission as radio.c's cap; 600 ms of quiet
+  under 300 of 32767, about -40 dBFS, as "the PC stopped"; 300 ms at full
+  scale as "too loud"; 300 ms with no probe word). The SHARC's source 3
+  as the PC's USB sound is [inferred] (src/drivers/radio.h), to be
+  confirmed by the bench check.
+- **Licence:** MIT, as ShackBox.
+
 ## SSB and AM's ALC, SSB's COMP (`src/drivers/alc_peak.c`, `src/dsp/tx.c`, docs/HF_TX_SSB.md)
 
 - **Source:** va3bpf's Open705, develop commit bf75c78 ("TX: an ALC for

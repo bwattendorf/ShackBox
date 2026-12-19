@@ -25,6 +25,9 @@ static int slot;
 static int posted;                      /* the card job asked (CJ_*) */
 static int loading_send;                /* the clip read for SEND, not to play */
 static int32_t send_gain;               /* SEND's gain, Q8 */
+static int rec_mic;                     /* recording the microphone (the probe), not the receive audio */
+static uint32_t mic_heard;              /* probe samples in this recording */
+static int mic_acc, mic_k, rec_polls;
 
 /* shared: under a critical section */
 static struct vmem_status vs;
@@ -105,13 +108,30 @@ static void post(int job)
 
 /* ------------------------------------------------------------ recording */
 
-void vmem_sample(int16_t s)
+int vmem_clip_mic(const uint8_t *hdr)
 {
-    struct vmem_mem *m = vmem_m;
+    return hdr && hdr[VMEM_SRC_BYTE] == VMEM_SRC_MIC;
+}
+
+void vmem_mark_mic(uint8_t *clip, uint32_t n)
+{
+    uint32_t c;
+
+    if (n < SBX_VM_HEADER)
+        return;
+    clip[VMEM_SRC_BYTE] = VMEM_SRC_MIC;
+    c = crc32_more(crc32(clip, 36), clip + SBX_VM_HEADER, n - SBX_VM_HEADER);
+    for (int i = 0; i < 4; i++)
+        clip[36 + i] = (uint8_t)(c >> (8 * i));
+}
+
+/* a 16 kHz sample into the recording: to 8 kHz, coded in chunks */
+static void rec_put(struct vmem_mem *m, int16_t s)
+{
     int16_t o;
     int taken, n;
 
-    if (state != VM_REC || !m || !replay_dec_put(&m->dec, s, &o))
+    if (!replay_dec_put(&m->dec, s, &o))
         return;
     m->pcm[m->npcm++] = o;
     if (m->npcm < VMEM_CHUNK)
@@ -122,13 +142,41 @@ void vmem_sample(int16_t s)
         m->clip_n += (uint32_t)n;
 }
 
-static void rec_begin(struct vmem_mem *m)
+void vmem_sample(int16_t s)
+{
+    struct vmem_mem *m = vmem_m;
+
+    if (state == VM_REC && !rec_mic && m)
+        rec_put(m, s);
+}
+
+/* the microphone at 48 kHz: three averaged to 16 kHz (nulls at 16 and 32
+ * kHz), then as the receive audio (replay_dec_put's low-pass to 8 kHz) */
+void vmem_mic_sample(int16_t s)
+{
+    struct vmem_mem *m = vmem_m;
+
+    if (state != VM_REC || !rec_mic || !m)
+        return;
+    mic_heard++;
+    mic_acc += s;
+    if (++mic_k < 3)
+        return;
+    rec_put(m, (int16_t)(mic_acc / 3));
+    mic_acc = mic_k = 0;
+}
+
+static void rec_begin(struct vmem_mem *m, int mic)
 {
     char name[12];
     uint32_t hz = radio.hz;
 
     if (radio_tx.on) {
         note("Not while transmitting");
+        return;
+    }
+    if (mic && RADIO_MODE_DV(radio.mode)) {
+        note("Not in a DV mode (the microphone is DV's)");
         return;
     }
     if (replay_playing()) {
@@ -144,12 +192,22 @@ static void rec_begin(struct vmem_mem *m)
     memset(&m->dec, 0, sizeof m->dec);
     m->npcm = 0;
     m->clip_n = SBX_VM_HEADER;          /* the header made last, over these */
-    radio_audio_use(RADIO_AUDIO_VMEM, 1);
+    rec_mic = mic;
+    mic_heard = 0;
+    mic_acc = mic_k = rec_polls = 0;
+    if (mic)
+        radio_src_stream(1);            /* the DSP's probe: the microphone, 48 kHz */
+    else
+        radio_audio_use(RADIO_AUDIO_VMEM, 1);
     taskENTER_CRITICAL();
     vs.rec_ms = 0;
+    vs.rec_mic = mic;
     taskEXIT_CRITICAL();
     set_state(VM_REC);
-    note("Recording to %d: STOP ends it (%d s at most)", slot + 1, VMEM_SECONDS);
+    if (mic)
+        note("Recording the microphone to %d: speak; STOP ends it (%d s at most)", slot + 1, VMEM_SECONDS);
+    else
+        note("Recording to %d: STOP ends it (%d s at most)", slot + 1, VMEM_SECONDS);
 }
 
 /* the recording ended: saved (@keep), or dropped */
@@ -158,11 +216,20 @@ static void rec_end(struct vmem_mem *m, int keep)
     uint8_t header[SBX_VM_HEADER];
     int n;
 
-    radio_audio_use(RADIO_AUDIO_VMEM, 0);
+    if (rec_mic)
+        radio_src_stream(0);            /* the probe off: the slot's words back */
+    else
+        radio_audio_use(RADIO_AUDIO_VMEM, 0);
     n = sbx_vm_rec_finish(m->clip + m->clip_n, header);
     if (n > 0)
         m->clip_n += (uint32_t)n;
     memcpy(m->clip, header, SBX_VM_HEADER);
+    if (rec_mic)
+        vmem_mark_mic(m->clip, m->clip_n);      /* SEND may send it: the operator's own voice */
+    rec_mic = 0;
+    taskENTER_CRITICAL();
+    vs.rec_mic = 0;
+    taskEXIT_CRITICAL();
     if (!keep || m->clip_n <= SBX_VM_HEADER) {
         set_state(VM_IDLE);
         if (keep)
@@ -285,6 +352,11 @@ static void send_begin(struct vmem_mem *m)
     uint32_t pos = SBX_VM_HEADER;
     int peak = 0, n, taken;
 
+    if (!vmem_clip_mic(m->clip)) {      /* 97.113: received audio is not sent again */
+        note("Not sent: memory %d is received audio; only your MIC recordings go on the air", slot + 1);
+        set_state(VM_IDLE);
+        return;
+    }
     if (sbx_vm_play_begin(m->clip)) {
         note("Memory %d is not a voice memory", slot + 1);
         set_state(VM_IDLE);
@@ -368,6 +440,7 @@ static void publish_slots(struct vmem_mem *m)
     taskENTER_CRITICAL();
     for (int i = 0; i < SBX_VM_SLOTS; i++) {
         vs.ms[i] = sbx_vm_slot_ms(i);
+        vs.mic[i] = m->have[i] && vmem_clip_mic(m->hdr[i]);
         memset(vs.what[i], 0, sizeof vs.what[i]);
         if (m->have[i])
             memcpy(vs.what[i], m->hdr[i] + 24, 12);    /* the header's name, bytes 24..35 */
@@ -468,8 +541,8 @@ void vmem_poll(void)
             send_end(vs.play_ms + 50 >= vs.play_total_ms ? "Sent" : "Stopped");
     } else if (w != VMW_NONE && state == VM_IDLE && vmem_card_job == CJ_NONE) {
         slot = want_slot;
-        if (w == VMW_REC) {
-            rec_begin(m);
+        if (w == VMW_REC || w == VMW_REC_MIC) {
+            rec_begin(m, w == VMW_REC_MIC);
         } else if (w == VMW_PLAY) {
             const char *why = refusal();
 
@@ -504,7 +577,10 @@ void vmem_poll(void)
         taskENTER_CRITICAL();
         vs.rec_ms = ms;
         taskEXIT_CRITICAL();
-        if (radio_tx.on)
+        if (rec_mic && !mic_heard && ++rec_polls * 10 >= VMEM_MIC_WAIT_MS) {
+            rec_end(m, 0);
+            note("Not recorded: no microphone audio from the DSP");
+        } else if (radio_tx.on)
             rec_end(m, 1);              /* keyed: what came before is kept */
         else if (sbx_vm_rec_full() || m->clip_n + VMEM_CHUNK / 2 + 2 >= VMEM_CLIP)
             rec_end(m, 1);

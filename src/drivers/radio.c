@@ -272,6 +272,11 @@ void radio_replay_audio(int on)
     cmd(0x65000000u | (on ? 1u : 0u));
 }
 
+void radio_src_stream(int on)
+{
+    cmd(on ? 0x7C010001u : 0x7C000000u);        /* the probe: slot 1 (the source), on; or off */
+}
+
 static void bt_audio_words(void)
 {
     int src = tx_audio_src >= 0 ? tx_audio_src : ptt_src >= 0 ? ptt_src : bt.audio ? 2 : 0;

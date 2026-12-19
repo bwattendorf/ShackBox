@@ -18,12 +18,29 @@ ENTRY(_start)
  * the FreeRTOS heap (rtos/heap.c, boot_gap.h). Not cleared by start.S:
  * heap.c clears it once it knows BOOT.BIN in RAM ends below it, and
  * tools/boot_gap.py fails the build if the BOOT.BIN built with this one
- * does not. Same cached mapping as RAM (lib/mmu.c). */
+ * does not. Same cached mapping as RAM (lib/mmu.c).
+ * HIGH: the RAM between the log and the stacks (board.h), unused by
+ * anything else while the program runs, with 32 KB left free under the
+ * stacks. Not cleared at start either (.highram): its users clear or fill
+ * it before they read it. The library's ARDOP session (about 38 KB,
+ * shackbox-modes ardop_if's static S, all zero at the start) is placed
+ * here by its section's name, and app/ardop_mem.c clears it before the
+ * library's first call; it is listed before .bss so .bss does not take it. */
 MEMORY { RAM (rwx) : ORIGIN = 0x20100000, LENGTH = 6M
          LOW (rw)  : ORIGIN = 0x20010200, LENGTH = 0x20100000 - 0x20010200
-         BOOTGAP (rw) : ORIGIN = 0x20750000, LENGTH = 0x20800000 - 0x20750000 }
+         BOOTGAP (rw) : ORIGIN = 0x20750000, LENGTH = 0x20800000 - 0x20750000
+         HIGH (rw) : ORIGIN = 0x209D1000, LENGTH = 0x209E8000 - 0x209D1000 }
 SECTIONS {
     __image_start = ORIGIN(RAM);
+    .highram (NOLOAD) : {
+        . = ALIGN(8);
+        __ardop_lib_start = .;
+        *(.bss.*8ardop_if1S)
+        . = ALIGN(8);
+        __ardop_lib_end = .;
+        *(.highram*)
+        . = ALIGN(4);
+    } > HIGH
     .text : { KEEP(*(.vectors)) *(.text*) *(.rodata*) . = ALIGN(4); } > RAM
     .data : { *(.data*) . = ALIGN(4); } > RAM
     .bss (NOLOAD) : {
@@ -37,3 +54,7 @@ SECTIONS {
     .bootgap (NOLOAD) : { __bootgap_start = .; *(.bootgap*) __bootgap_end = .; } > BOOTGAP
     /DISCARD/ : { *(.ARM.exidx*) *(.comment) }
 }
+/* the library linked with ARDOP: its session went to HIGH (its section
+ * name not changed by a new shackbox-modes), not into .bss's margin */
+ASSERT(!DEFINED(sbx_ardop_init) || __ardop_lib_end - __ardop_lib_start >= 0x4000,
+       "shackbox-modes' ARDOP session (ardop_if S) not placed in .highram: see rtos/app.ld")

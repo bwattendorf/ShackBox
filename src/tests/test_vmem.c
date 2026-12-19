@@ -11,7 +11,12 @@
  * file said; no card; no memory. SEND's part (VMW_SEND, vmem_send_pcm):
  * the clip read and checked before it is ready, nothing to the speaker,
  * raised to its level, stopped, refused when damaged, silent or
- * transmitting, and gone with the page. */
+ * transmitting, and gone with the page. The microphone (VMW_REC_MIC):
+ * the DSP's probe asked on and off, its 48 kHz samples recorded (the
+ * receive audio's not), the clip marked as the microphone's with its CRC
+ * made again (checked here by a CRC of the test's own), no probe samples
+ * ended and said, refused in DV; SEND sends only such clips: received
+ * audio refused (97.113). */
 #include <stdio.h>
 #include <stdlib.h>
 #include "rtos.h"
@@ -47,6 +52,14 @@ void radio_audio_use(int who, int on)
 void radio_replay_audio(int on)
 {
     dsp_replay = on;
+}
+
+static int mic_stream, mic_streams, mic_feed = 1;      /* the DSP's probe: asked on; sends */
+
+void radio_src_stream(int on)
+{
+    mic_stream = on;
+    mic_streams++;
 }
 
 void play_audio_start(void)
@@ -278,6 +291,8 @@ static void polls(int n)
     for (int k = 0; k < n; k++) {
         for (int i = 0; i < 160; i++)
             vmem_sample((int16_t)(i & 1 ? 3000 : -3000));
+        for (int i = 0; mic_stream && mic_feed && i < 480; i++)
+            vmem_mic_sample((int16_t)(i & 1 ? 2000 : -2000));
         vmem_poll();
         vmem_card_poll();
         ahead_ms = ahead_ms > 10 ? ahead_ms - 10 : 0;
@@ -510,6 +525,140 @@ static void test_vmem(void)
     CHECK_EQ(host_heap_used, used0);
 }
 
+/* CRC-32 (zlib's), bit by bit: the test's own */
+static uint32_t crc_bits(uint32_t c, const uint8_t *p, uint32_t n)
+{
+    c = ~c;
+    while (n--) {
+        c ^= *p++;
+        for (int k = 0; k < 8; k++)
+            c = c & 1 ? c >> 1 ^ 0xEDB88320u : c >> 1;
+    }
+    return ~c;
+}
+
+/* @name's record from the card into @buf: its size, -1 none */
+static int32_t read_clip(const char *name, uint8_t *buf, uint32_t cap)
+{
+    uint32_t dir, cl, size;
+
+    if (sdp_find(SDP_RECORD, name, &dir, &cl, &size) || size > cap || fat_load(cl, size, buf, cap))
+        return -1;
+    return (int32_t)size;
+}
+
+/* the microphone (the DSP's probe) recorded and marked */
+static void test_mic(void)
+{
+    size_t used0 = host_heap_used;
+    static uint8_t buf[VMEM_CLIP + 512] __attribute__((aligned(4)));
+    struct vmem_status s;
+    int32_t n;
+    uint32_t c;
+
+    CHECK_EQ(crc_bits(0, (const uint8_t *)"123456789", 9), 0xCBF43926u);
+    radio.hz = 145500000;
+    radio.mode = RADIO_FM;
+    CHECK_EQ(vmem_open(), 0);
+    polls(2);
+
+    /* 2 s of the microphone into slot 4 */
+    mic_streams = 0;
+    vmem_ask(VMW_REC_MIC, 3);
+    polls(1);
+    s = st();
+    CHECK_EQ(s.state, VM_REC);
+    CHECK_EQ(s.rec_mic, 1);
+    CHECK_EQ(mic_stream, 1);            /* the probe asked on */
+    CHECK(!(audio_users & RADIO_AUDIO_VMEM));   /* not the receive audio */
+    CHECK(has(s.note, "microphone"));
+    polls(200);
+    CHECK(st().rec_ms >= 1900 && st().rec_ms <= 2010);
+    vmem_ask(VMW_STOP, 3);
+    polls(2);
+    s = st();
+    CHECK_EQ(mic_stream, 0);            /* and off */
+    CHECK_EQ(mic_streams, 2);
+    CHECK_EQ(s.state, VM_IDLE);
+    CHECK_EQ(s.rec_mic, 0);
+    CHECK(has(s.note, "Saved to 4"));
+    CHECK(s.ms[3] >= 1900 && s.ms[3] <= 2010);
+    CHECK_EQ(s.mic[3], 1);
+    /* on the card: byte 7 the microphone's, the CRC over the header as
+       stored and the data */
+    n = read_clip("VMEM4.SBV", buf, sizeof buf);
+    CHECK(n > SBX_VM_HEADER + 7000);
+    CHECK_EQ(buf[VMEM_SRC_BYTE], VMEM_SRC_MIC);
+    CHECK(vmem_clip_mic(buf));
+    c = crc_bits(crc_bits(0, buf, 36), buf + SBX_VM_HEADER, (uint32_t)n - SBX_VM_HEADER);
+    CHECK_EQ(fget32(buf + 36), c);
+
+    /* the receive audio: byte 7 left 0, not the microphone's */
+    vmem_ask(VMW_REC, 4);
+    polls(100);
+    vmem_ask(VMW_STOP, 4);
+    polls(2);
+    CHECK_EQ(mic_streams, 2);           /* the probe not asked */
+    n = read_clip("VMEM5.SBV", buf, sizeof buf);
+    CHECK(n > SBX_VM_HEADER);
+    CHECK_EQ(buf[VMEM_SRC_BYTE], 0);
+    CHECK(!vmem_clip_mic(buf));
+    CHECK_EQ(st().mic[4], 0);
+    CHECK_EQ(st().mic[3], 1);
+
+    /* no probe samples: ended after VMEM_MIC_WAIT_MS, said, nothing kept */
+    mic_feed = 0;
+    vmem_ask(VMW_REC_MIC, 5);
+    polls(VMEM_MIC_WAIT_MS / 10 + 3);
+    s = st();
+    CHECK_EQ(s.state, VM_IDLE);
+    CHECK(has(s.note, "no microphone audio"));
+    CHECK_EQ(mic_stream, 0);
+    CHECK_EQ(file_size("VMEM6.SBV"), -1);
+    mic_feed = 1;
+
+    /* refused in DV (the microphone is DV's) and while transmitting */
+    radio.mode = RADIO_DV;
+    mic_streams = 0;
+    vmem_ask(VMW_REC_MIC, 5);
+    polls(2);
+    CHECK_EQ(st().state, VM_IDLE);
+    CHECK(has(st().note, "DV"));
+    radio.mode = RADIO_FM;
+    radio_tx.on = 1;
+    vmem_ask(VMW_REC_MIC, 5);
+    polls(2);
+    CHECK_EQ(st().state, VM_IDLE);
+    radio_tx.on = 0;
+    CHECK_EQ(mic_streams, 0);
+
+    /* closed while recording the microphone: the probe off, nothing kept */
+    vmem_ask(VMW_REC_MIC, 5);
+    polls(50);
+    CHECK_EQ(mic_stream, 1);
+    vmem_close();
+    polls(1);
+    CHECK_EQ(mic_stream, 0);
+    CHECK_EQ(file_size("VMEM6.SBV"), -1);
+    CHECK_EQ(host_heap_used, used0);
+
+    /* opened again: the marks read back from the card */
+    CHECK_EQ(vmem_open(), 0);
+    polls(2);
+    CHECK_EQ(st().mic[3], 1);
+    CHECK_EQ(st().mic[4], 0);
+    /* the slots as they were, for test_send */
+    vmem_ask(VMW_DELETE, 3);
+    polls(2);
+    vmem_ask(VMW_DELETE, 4);
+    polls(2);
+    CHECK_EQ(st().ms[3], 0);
+    CHECK_EQ(st().ms[4], 0);
+    CHECK_EQ(st().mic[3], 0);
+    vmem_close();
+    polls(1);
+}
+
 /* SEND's part: the clip read for SEND (VM_SEND), pulled by gen_tx's
  * audio (vmem_send_pcm) and nothing to the speaker */
 static void test_send(void)
@@ -524,7 +673,7 @@ static void test_send(void)
     radio.mode = RADIO_FM;
     CHECK_EQ(vmem_open(), 0);
     polls(2);
-    vmem_ask(VMW_REC, 6);               /* 2 s into slot 7 */
+    vmem_ask(VMW_REC_MIC, 6);           /* 2 s of the microphone into slot 7 */
     polls(200);
     vmem_ask(VMW_STOP, 6);
     polls(2);
@@ -620,8 +769,21 @@ static void test_send(void)
         CHECK_EQ(vmem_send_pcm(b, 200), 0);
     }
 
+    /* received audio: refused once read (97.113), nothing ready */
+    vmem_ask(VMW_REC, 5);
+    polls(100);
+    vmem_ask(VMW_STOP, 5);
+    polls(2);
+    CHECK(st().ms[5] > 0);
+    CHECK_EQ(st().mic[5], 0);
+    vmem_ask(VMW_SEND, 5);
+    polls(3);
+    CHECK_EQ(st().state, VM_IDLE);
+    CHECK(has(st().note, "received audio"));
+    CHECK_EQ(vmem_send_pcm(b, 200), 0);
+
     /* the page closed while it is ready: idle, the memory back, nothing out */
-    vmem_ask(VMW_REC, 6);
+    vmem_ask(VMW_REC_MIC, 6);
     polls(100);
     vmem_ask(VMW_STOP, 6);
     polls(2);
@@ -658,6 +820,7 @@ static void test_send(void)
 int main(void)
 {
     test_vmem();
+    test_mic();
     test_send();
     return check_done("test_vmem");
 }

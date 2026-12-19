@@ -9,7 +9,12 @@
  * back and start again when one is; refused at the start (CW, out of band,
  * the ARM's sound compiled off), cut by radio.c, and stopped: each ends
  * the session (sbx_ardop_abort) and the arming, nothing retried; the
- * longest frame inside the ask. */
+ * longest frame inside the ask.
+ * The station ID (ardop_id.h, 97.119): in front of the session's first
+ * frame, again after 8 minutes, on the last frame tx_guard allows, alone
+ * at the orderly end; not after STOP or a refusal; late when no frame
+ * leaves room. The ring between this task and gen_tx's poll: the audio
+ * whole and in order, an underrun filled with silence. */
 #include <stdio.h>
 #include <stdlib.h>
 #include "host.h"
@@ -52,6 +57,10 @@ void radio_tx_ask(int seconds, int src)
 static int audio_enabled, audio_src = RADIO_TX_AUDIO_AUTO;
 static long fed;
 static int ahead_ms;
+/* the last transmission's sound at 48 kHz, as fed */
+#define CAP_N (48000 * 10)
+static int16_t cap[CAP_N];
+static long cap_n;
 
 int radio_tx_audio_source(int src)
 {
@@ -63,9 +72,10 @@ int radio_tx_audio_source(int src)
 
 int radio_tx_audio_feed(const int16_t *s, int n)
 {
-    (void)s;
     if (!audio_enabled || audio_src != RADIO_TX_AUDIO_ARM)
         return -1;
+    for (int i = 0; i < n && cap_n < CAP_N; i++)
+        cap[cap_n++] = s[i];
     fed += n;
     ahead_ms += n / 48;
     return n;
@@ -97,6 +107,11 @@ int sbx_ardop_tx_audio(int16_t *out, int n)
     return k;
 }
 
+int sbx_ardop_tx_samples(void)
+{
+    return frame_n;
+}
+
 void sbx_ardop_tx_done(uint32_t now_ms)
 {
     (void)now_ms;
@@ -114,7 +129,11 @@ int sbx_ardop_rx_frames(void)
 }
 
 #include "../app/gen_tx.c"
+#include "../app/ardop_id.c"
 #include "../app/ardop_tx.c"
+
+#define CALL "N0CALL"
+static int id_n;                        /* N0CALL's ID, samples at 12 kHz */
 
 #define HZ_20 14105000u                 /* a 20 m data frequency, upper sideband */
 
@@ -137,6 +156,7 @@ static void reset(void)
     audio_enabled = 1;
     audio_src = RADIO_TX_AUDIO_AUTO;
     fed = 0;
+    cap_n = 0;
     ahead_ms = 0;
     lib_ready = 0;
     frame_n = 12000;
@@ -176,6 +196,18 @@ static void armed_ok(void)
     CHECK_EQ(gen_tx_unlock(GEN_TX_ARDOP, 1, 1), 0);
     tx_guard_operator();                /* CONNECT: a touch just now */
     CHECK_EQ(ardop_tx_arm(), TXG_OK);
+    CHECK_EQ(ardop_tx_session(CALL, now()), 0);
+    id_n = ardop_id_samples(CALL);
+}
+
+/* the largest sample of the capture from @at for @n (48 kHz) */
+static int cap_peak(long at, long n)
+{
+    int p = 0;
+
+    for (long i = at; i < at + n && i < cap_n; i++)
+        p = abs(cap[i]) > p ? abs(cap[i]) : p;
+    return p;
 }
 
 static void refusals(void)
@@ -199,12 +231,14 @@ static void refusals(void)
     CHECK(!ardop_tx_on_air());
 }
 
-/* one frame through, from lib_ready to sbx_ardop_tx_done */
-static int one_frame(void)
+/* one frame through, from lib_ready to sbx_ardop_tx_done; @with_id: the
+ * ID in front of it */
+static int one_frame_id(int with_id)
 {
-    int i, dones0 = dones, asks0 = asks;
-    long fed0 = fed;
+    int i, dones0 = dones, asks0 = asks, idn = with_id ? id_n : 0;
+    long fed0 = fed, lead = ARDOP_TX_LEAD_MS * 48L;
 
+    cap_n = 0;
     lib_ready = 1;
     tick();
     CHECK_EQ(asks, asks0 + 1);
@@ -218,11 +252,26 @@ static int one_frame(void)
     CHECK(!ardop_tx_on_air());
     CHECK(!radio_tx.on);
     /* every sample at 48 kHz, the lead and the tail */
-    if (fed - fed0 < (long)frame_n * 4 + (ARDOP_TX_LEAD_MS + ARDOP_TX_TAIL_MS) * 48L)
-        printf("ARDOP: fed %ld at 48 kHz for %d at 12 kHz\n", fed - fed0, frame_n);
-    CHECK(fed - fed0 >= (long)frame_n * 4 + (ARDOP_TX_LEAD_MS + ARDOP_TX_TAIL_MS) * 48L);
-    CHECK(fed - fed0 <= (long)frame_n * 4 + (ARDOP_TX_LEAD_MS + ARDOP_TX_TAIL_MS) * 48L + 2000);
+    if (fed - fed0 < (long)(frame_n + idn) * 4 + (ARDOP_TX_LEAD_MS + ARDOP_TX_TAIL_MS) * 48L)
+        printf("ARDOP: fed %ld at 48 kHz for %d at 12 kHz\n", fed - fed0, frame_n + idn);
+    CHECK(fed - fed0 >= (long)(frame_n + idn) * 4 + (ARDOP_TX_LEAD_MS + ARDOP_TX_TAIL_MS) * 48L);
+    CHECK(fed - fed0 <= (long)(frame_n + idn) * 4 + (ARDOP_TX_LEAD_MS + ARDOP_TX_TAIL_MS) * 48L + 2000);
+    /* the lead silent; the ID's tone (23000) where it should be, or none;
+       the frame's samples (9000) after it */
+    CHECK(cap_peak(0, lead - 48) < 100);
+    if (with_id) {
+        CHECK(cap_peak(lead, idn * 4L) > 20000);
+        CHECK(cap_peak(lead + idn * 4L + 400, frame_n * 4L - 800) < 12000);
+        CHECK(cap_peak(lead + idn * 4L + 400, frame_n * 4L - 800) > 3000);
+    } else {
+        CHECK(cap_peak(lead, frame_n * 4L) < 12000);
+    }
     return i;
+}
+
+static int one_frame(void)
+{
+    return one_frame_id(0);
 }
 
 static void session(void)
@@ -231,9 +280,9 @@ static void session(void)
 
     reset();
     armed_ok();
-    t = one_frame();
-    printf("ARDOP: a 1 s frame out and unkeyed in %d ms\n", t * 10);
-    CHECK(t * 10 < 1400);
+    t = one_frame_id(1);                /* the session's first: the ID in front */
+    printf("ARDOP: a 1 s frame and the ID out and unkeyed in %d ms\n", t * 10);
+    CHECK(t * 10 < 1400 + id_n / 12);
     CHECK_EQ(aborts, 0);
     CHECK(gen_tx_armed(GEN_TX_ARDOP));  /* armed still: ARQ answers by itself */
     /* the next frames with no touch, the far station answering between */
@@ -241,7 +290,7 @@ static void session(void)
         host_rtos_ticks += 2000;        /* the gap, and the far station's frame */
         tx_guard_clock(2000);
         frames_heard++;
-        one_frame();
+        one_frame();                    /* no ID: not 8 minutes yet */
     }
     CHECK_EQ(aborts, 0);
     CHECK_EQ(asks, 21);
@@ -264,7 +313,7 @@ static void session(void)
     reset();
     armed_ok();
     frame_n = 12 * 6000;                /* a 2 s leader and 4 s of frame */
-    t = one_frame();
+    t = one_frame();                    /* no room for the ID beside it */
     printf("ARDOP: the longest frame (6 s) out in %d ms\n", t * 10);
     CHECK(t * 10 < (ARDOP_TX_ASK_S - 1) * 1000);
     CHECK_EQ(aborts, 0);
@@ -350,6 +399,191 @@ static void ended(void)
         tick();
     CHECK(!radio_tx.on);
     CHECK_EQ(aborts, 1);
+    CHECK_EQ(ardop_tx_id_state(), ARDOP_ID_NOT_SENT);   /* a frame went: the page asks for the ID */
+}
+
+/* @ms go by with the far station answering, no frame of ours */
+static void wait_ms(uint32_t ms)
+{
+    host_rtos_ticks += ms;
+    tx_guard_clock(ms);
+}
+
+/* the ID (97.119): when it goes in front of a frame, alone at the end,
+ * and when not */
+static void ids(void)
+{
+    int asks0;
+    uint32_t t_id;
+
+    /* a call no ID can be made of, or too long: no session */
+    reset();
+    armed_ok();
+    CHECK_EQ(ardop_tx_session("N0CALL-1", now()), -1);
+    CHECK_EQ(ardop_tx_session("", now()), -1);
+    CHECK_EQ(ardop_tx_session("0000000000", now()), -1);        /* 13 s of dashes */
+    CHECK(ardop_id_samples("0000000000") > ARDOP_ID_MAX_MS * 12);
+    CHECK_EQ(ardop_tx_session("VE3ABC/P", now()), 0);
+    CHECK(ARDOP_ID_MAX_MS * 12 >= ardop_id_samples("VE3ABC/P"));
+
+    /* the first frame, then 8 minutes later the next */
+    reset();
+    armed_ok();
+    one_frame_id(1);
+    t_id = now();                       /* the ID's frame done */
+    for (int k = 0; k < 3; k++) {
+        wait_ms(60000);
+        frames_heard++;
+        tx_guard_operator();
+        one_frame();
+    }
+    wait_ms(t_id + ARDOP_ID_EVERY_MS - 2000 - now());
+    frames_heard++;
+    one_frame();                        /* 7:58 after: not yet */
+    wait_ms(3000);
+    frames_heard++;
+    tx_guard_operator();
+    one_frame_id(1);                    /* 8:01 after: the ID again */
+    wait_ms(2000);
+    frames_heard++;
+    one_frame();
+
+    /* the closing ID: alone, one more transmission, then disarmed and
+       the session's limit off */
+    asks0 = asks;
+    CHECK(gen_tx_armed(GEN_TX_ARDOP));
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_ardop_session(1), TXG_OK);
+    ardop_tx_close();
+    cap_n = 0;
+    for (int i = 0; i < 1000 && (ardop_tx_id_state() != ARDOP_ID_SENT || ardop_tx_on_air()); i++)
+        tick();
+    CHECK_EQ(asks, asks0 + 1);
+    CHECK_EQ(ardop_tx_id_state(), ARDOP_ID_SENT);
+    CHECK(cap_n >= id_n * 4L + (ARDOP_TX_LEAD_MS + ARDOP_TX_TAIL_MS) * 48L);
+    CHECK(cap_n <= id_n * 4L + (ARDOP_TX_LEAD_MS + ARDOP_TX_TAIL_MS) * 48L + 2000);
+    CHECK(cap_peak(ARDOP_TX_LEAD_MS * 48L, id_n * 4L) > 20000);
+    CHECK(!gen_tx_armed(GEN_TX_ARDOP));
+    CHECK(!tx_guard_ardop_in_session());
+    CHECK(!radio_tx.on);
+    lib_ready = 1;
+    for (int i = 0; i < 100; i++)
+        tick();
+    CHECK_EQ(asks, asks0 + 1);          /* nothing more */
+
+    /* closed with no frame keyed: nothing sent, disarmed */
+    reset();
+    armed_ok();
+    ardop_tx_close();
+    for (int i = 0; i < 100; i++)
+        tick();
+    CHECK_EQ(asks, 0);
+    CHECK_EQ(ardop_tx_id_state(), ARDOP_ID_NONE);
+    CHECK(!gen_tx_armed(GEN_TX_ARDOP));
+
+    /* the operator's STOP after a frame: no ID by itself */
+    reset();
+    armed_ok();
+    one_frame_id(1);
+    asks0 = asks;
+    ardop_tx_stop();
+    ardop_tx_close();                   /* even if asked after: disarmed, nothing */
+    for (int i = 0; i < 300; i++)
+        tick();
+    CHECK_EQ(asks, asks0);
+    CHECK_EQ(ardop_tx_id_state(), ARDOP_ID_NOT_SENT);
+    CHECK(!tx_guard_ardop_in_session());
+
+    /* the closing ID refused (Transmit OFF): not sent, said so */
+    reset();
+    armed_ok();
+    one_frame_id(1);
+    asks0 = asks;
+    ardop_tx_close();
+    tx_guard_set_enabled(0);
+    for (int i = 0; i < 100; i++)
+        tick();
+    CHECK_EQ(ardop_tx_id_state(), ARDOP_ID_NOT_SENT);
+    CHECK(!radio_tx.on);
+
+    /* the last frame tx_guard will allow (its tries, nothing heard back)
+       carries the ID */
+    reset();
+    armed_ok();
+    one_frame_id(1);
+    for (int k = 1; k < tx_guard_rules[TXG_SRC_ARDOP].tries - 1; k++) {
+        wait_ms(2000);
+        one_frame();
+    }
+    wait_ms(2000);
+    one_frame_id(1);                    /* the tenth with nothing heard: the ID */
+    wait_ms(2000);
+    lib_ready = 1;
+    asks0 = asks;
+    for (int i = 0; i < 100 && !aborts; i++) {
+        tick();
+        CHECK(!radio_tx.on);
+    }
+    CHECK_EQ(asks, asks0 + 1);          /* the eleventh refused by tx_guard's tries, never keyed */
+    CHECK_EQ(aborts, 1);
+
+    /* frames too long for the ID beside them: late at 9.5 minutes */
+    reset();
+    armed_ok();
+    frame_n = 12 * 5000;                /* 5 s: no room for N0CALL's 4.4 s */
+    one_frame();
+    CHECK(!ardop_tx_id_late());
+    for (int k = 0; k < 10; k++) {
+        wait_ms(60000);
+        frames_heard++;
+        tx_guard_operator();
+        one_frame();
+    }
+    CHECK(ardop_tx_id_late());
+    frame_n = 12000;                    /* a short one: the ID fits again */
+    wait_ms(2000);
+    frames_heard++;
+    one_frame_id(1);
+    CHECK(!ardop_tx_id_late());
+}
+
+/* the ring: this task late, gen_tx's poll filling the gap with silence
+ * and the frame kept whole and in order */
+static void ring_gap(void)
+{
+    long fed0;
+    int i;
+
+    reset();
+    armed_ok();
+    one_frame_id(1);                    /* the first, with the ID */
+    frame_n = 12 * 3000;                /* then 3 s: more than the ring holds */
+    wait_ms(2000);
+    frames_heard++;
+    lib_ready = 1;
+    fed0 = fed;
+    tick();                             /* asked, the ring filled */
+    for (i = 0; i < 150; i++) {         /* 1.5 s with this task not run */
+        host_rtos_ticks += 10;
+        tx_guard_clock(10);
+        gen_tx_poll();
+        if (radio_want_tx > 0 && !radio_tx.on) {
+            radio_tx.on = 1;
+            tx_guard_keyed(1);
+        }
+        radio_want_tx = -1;
+        ahead_ms = ahead_ms > 10 ? ahead_ms - 10 : 0;
+    }
+    CHECK(radio_tx.on);                 /* kept keyed through the gap */
+    CHECK(ardop_tx_underruns() > 0);
+    for (i = 0; i < 1000 && ardop_tx_on_air(); i++)
+        tick();
+    CHECK(!ardop_tx_on_air());
+    CHECK_EQ(aborts, 0);
+    /* the frame whole: every sample sent, plus the silence the gap needed */
+    CHECK(fed - fed0 >= (long)frame_n * 4 + (ARDOP_TX_LEAD_MS + ARDOP_TX_TAIL_MS) * 48L);
+    CHECK(a.got == a.total_v);
+    CHECK(a.put == a.total);
 }
 
 int main(void)
@@ -357,5 +591,7 @@ int main(void)
     refusals();
     session();
     ended();
+    ids();
+    ring_gap();
     return check_done("test_ardop_tx");
 }

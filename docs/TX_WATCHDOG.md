@@ -62,7 +62,8 @@ Automatic paths (keyed with no one at the PTT):
 | Feld Hell TX line | app/feld_tx.c `feld_tx_send` → gen_tx_start (app/gen_tx.c, AUDIO) → `radio_tx_ask(30, TXG_SRC_FELD)`; the transmitter (sbx_hell_tx_*) fed as the ARM's transmit audio | the operator's OK on the HELL page's TX line (FELD mode), USB or LSB | 5 lines without an operator touch | 30 s (radio.c), 31 s (tx_guard); ends when the text is out | yes: GEN_TX_BENCH_FELD 0, and refused while TX_AUDIO_ARM_ENABLED is 0 | yes / yes / yes |
 | DTMF send | app/dtmf_tx.c `dtmf_tx_send` → gen_tx_start (app/gen_tx.c, FREQ) → `radio_tx_ask(26, TXG_SRC_DTMF)`; the tones made in dtmf_tx.c as the FM deviation, run by the voc task | the operator's SEND on the DTMF page, FM only | 5 codes without an operator touch | 26 s (radio.c), 27 s (tx_guard); ends when the code is out | yes: GEN_TX_BENCH_DTMF 0 | yes / yes / yes |
 | Voice memory SEND | app/vmem_send.c `vmem_send_key` (vmem.c reads and checks the clip) → `vmem_send_poll` → gen_tx_start (app/gen_tx.c, AUDIO) → `radio_tx_ask(22, TXG_SRC_VMEM)`; the clip (vmem_send_pcm) at 12 kHz as the ARM's transmit audio | the operator's SEND on the VOICE MEM page; USB, LSB, AM, FM | 5 clips without an operator touch | 22 s (radio.c), 23 s (tx_guard); ends when the clip is out | yes: GEN_TX_BENCH_VMEM 0, and refused while TX_AUDIO_ARM_ENABLED is 0 | yes / yes / yes |
-| ARDOP | **not built into the firmware** (no session, page or host interface). app/ardop_tx.c, host-tested: `ardop_tx_poll` → gen_tx_start (AUDIO) → `radio_tx_ask(8, TXG_SRC_ARDOP)` for each frame the library's session has ready (`sbx_ardop_tx_poll`), its 12 kHz audio as the ARM's transmit audio | armed by the operator's CONNECT or LISTEN (`ardop_tx_arm`); then each frame automatic (ARQ), USB or LSB | 10 frames with no frame heard back | 8 s (radio.c), 9 s (tx_guard) a frame | yes: GEN_TX_BENCH_ARDOP 0, refused while TX_AUDIO_ARM_ENABLED is 0, and not linked | yes / yes / yes |
+| ARDOP | app/ardop.c (the session's own task) → app/ardop_tx.c `ardop_tx_poll` → gen_tx_start (AUDIO) → `radio_tx_ask(8, TXG_SRC_ARDOP)` for each frame the library's session has ready (`sbx_ardop_tx_poll`), its 12 kHz audio (the CW ID in front when due) as the ARM's transmit audio | armed by the operator's CONNECT on the ARDOP page (`ardop_connect`: Transmit ON, a touch, the bench lock), which starts the 240-an-hour session; then each frame automatic (ARQ), USB or LSB; never answers a call | 10 frames with no frame heard back | 8 s (radio.c), 9 s (tx_guard) a frame | yes: GEN_TX_BENCH_ARDOP 0, refused while TX_AUDIO_ARM_ENABLED is 0 | yes / yes / yes |
+| PC sound (USB) | app/usb_tx.c `usb_tx_key` → gen_tx_start (app/gen_tx.c, PC carrier: the SHARC's source 3, the PC's USB sound) → `radio_tx_ask(30, TXG_SRC_USBAUDIO)`; ends by usb_tx.c `live` (the PC quiet, at full scale, no probe) | the operator's TX on the PC TX page: one touch, one transmission; USB or LSB; the PC's CAT PTT keys nothing | 5 without an operator touch | 30 s (radio.c), 31 s (tx_guard) | yes: GEN_TX_BENCH_USBAUDIO 0, and refused while TX_AUDIO_ARM_ENABLED is 0 | yes / yes / yes |
 | Hotspot, HOME | app/hotspot.c, app/home.c | — | receive only: no keying call | — | — | — |
 | AUTO TUNE, XFC, VOX | app/radio_ui.c `no_transmit` → `tx_guard_feature` | screen keys | always refused (TXG_LOCKED) | — | yes | — |
 
@@ -220,7 +221,8 @@ are left. docs/ANTENNA_SWEEP.md has the rest.
 | Feld Hell TX line | 31 s | 5 | 30 | 3 s |
 | DTMF send | 27 s | 5 | 30 | 3 s |
 | Voice memory SEND | 23 s | 5 | 60 | 3 s |
-| ARDOP frames | 9 s | 10 | 60 | 1 s |
+| ARDOP frames | 9 s | 10 | 60; **240 in the operator's ARQ session** (below) | 1 s |
+| PC sound (USB) | 31 s | 5 | 60 | 1 s |
 
 - **Tries**: every key-up granted counts one. `tx_guard_auto_reply(src)`
   (the far station answered: FT8's sequencer moved on, a BBS ack) or any
@@ -231,6 +233,17 @@ are left. docs/ANTENNA_SWEEP.md has the rest.
   two windows.)
 - **Gap**: TXG_TOO_SOON if the last key-up of the same source was nearer.
 - Refusals are not latched and do not count as tries.
+- **The one exception to 60 an hour** (Bruce, 2026-12-18): ARDOP frames
+  may key up to 240 an hour (`TX_GUARD_ARDOP_SESSION_PER_HOUR`), each
+  still 9 s at most, **only while an ARQ session the operator started by
+  a touch is running**. `tx_guard_ardop_session(1)` is accepted only with
+  Transmit ON and the panel touched in the last 3 s (the CONNECT key);
+  the session's end, Transmit OFF, or 10 minutes with no ARDOP key-up end
+  it, and then the 60 holds again (the frames already sent in the hour
+  counted). The tries, the gap, the key-down, the operator-idle stop and
+  the band plan are unchanged. `test_tx_guard` (auto_limits,
+  ardop_session) checks that this is the only per-hour limit above 60 and
+  that no other source moves while a session runs.
 
 ### (b) Key-down per transmission, central
 

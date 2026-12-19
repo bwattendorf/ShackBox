@@ -36,6 +36,7 @@
 #include "refcal.h"
 #include "watchdog.h"
 #include "ft8_tx.h"
+#include "ardop.h"
 #include "gen_tx.h"
 #include "pkt_link.h"
 #include "dv_tx_cmd.h"
@@ -617,6 +618,7 @@ const struct remote_command ui_commands[] = {
       "FT8 transmit: our call and grid, the TX offset; unlock (not saved, NOT bench-tested) (ft8_tx.c)", ft8_cmd },
     { "bbs", "[set conns|conn|idle|keyed|rest|frame|window VALUE]", 0,
       "the packet BBS's AUTO limits, each with its range; set one (USB only; kept on the card, BBS\\BBS.CFG) (pkt_link.c, pkt_cfg.h)", pkt_link_cmd },
+    { "ardop", "", 0, "ARDOP (MENU > DIGITAL > ARDOP): the session, the frames, the ID, the 240-an-hour limit, the stack (ardop.c)", ardop_cmd },
     { "gen_tx", "[unlock|lock ft8|wspr|psk]", 0,
       "the shared transmit path: each mode locked, armed, transmitting; unlock for the bench (USB only, not saved, NOT bench-tested) (gen_tx.c)", gen_tx_cmd },
     { "dvtx", "[unlock|lock dmr|ysf|p25|nxdn|m17|mem|reply]", 0,

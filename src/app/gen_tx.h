@@ -18,8 +18,14 @@
  *                 48 kHz and feeds it about GEN_TX_AHEAD_MS ahead, with
  *                 lead_ms of silence first and tail_ms after. Off at
  *                 compile time (radio.h TX_AUDIO_ARM_ENABLED 0) until
- *                 src/dsp/TX_AUDIO.md's bench checks pass: until then
+ *                 checks pass: until then
  *                 every AUDIO start is refused, nothing asked.
+ *   GEN_TX_PC     the PC's sound through the radio's USB sound card (the
+ *                 SHARC's transmit source 3, radio_tx_audio_source): the
+ *                 ARM feeds nothing; the mode's live() says, every poll
+ *                 while keyed, whether it goes on (app/usb_tx.c watches the
+ *                 level). Chosen through the same switch, so off at
+ *                 compile time with AUDIO.
  *
  * Nothing transmits by itself. A mode must be armed by the operator's
  * touch (gen_tx_arm, from a key on its page) before it may start, and
@@ -28,13 +34,14 @@
  * trip, the time-out timer, the source's own limits (tx_guard_rules) and
  * the automatic-transmit watchdog all hold, as for every other path.
  *
- * Who calls what: the gui task arms and starts (a page's key, a mode's
- * slot timer) and asks to stop; main.c's radio loop (the dsp task, which
- * has the VFP) polls every 10 ms (gen_tx_poll), the one place a
- * transmission moves on or ends; the voc task asks for the FREQ mode
- * (gen_tx_voc_mode); the console locks and unlocks. The gui task never
- * runs a mode's callbacks: it has no VFP context, and the library's code
- * may use the VFP and NEON registers anywhere. */
+ * Who calls what: the gui task arms; the gui task or a mode's own task
+ * starts (a page's key, a mode's slot timer, ARDOP's task: gen_tx_start
+ * claims the path in a critical section) and asks to stop; main.c's radio
+ * loop (the dsp task, which has the VFP) polls every 10 ms (gen_tx_poll),
+ * the one place a transmission moves on or ends; the voc task asks for the
+ * FREQ mode (gen_tx_voc_mode); the console locks and unlocks. The gui task
+ * never runs an AUDIO mode's callbacks: it has no VFP context, and the
+ * library's code may use the VFP and NEON registers anywhere. */
 #ifndef GEN_TX_H
 #define GEN_TX_H
 
@@ -60,6 +67,7 @@ enum gen_tx_kind {
     GEN_TX_DTMF,
     GEN_TX_VMEM,
     GEN_TX_ARDOP,
+    GEN_TX_USBAUDIO,
     GEN_TX_KINDS
 };
 
@@ -126,8 +134,11 @@ enum gen_tx_kind {
 #ifndef GEN_TX_BENCH_ARDOP
 #define GEN_TX_BENCH_ARDOP 0
 #endif
+#ifndef GEN_TX_BENCH_USBAUDIO
+#define GEN_TX_BENCH_USBAUDIO 0
+#endif
 
-enum gen_tx_carrier { GEN_TX_FREQ, GEN_TX_AUDIO };
+enum gen_tx_carrier { GEN_TX_FREQ, GEN_TX_AUDIO, GEN_TX_PC };
 
 #define GEN_TX_PRESS_MS   3000          /* arming: the panel touched this recently */
 #define GEN_TX_REFUSED_MS 500           /* asked, not on by then: refused */
@@ -157,6 +168,8 @@ struct gen_tx_mode {
     /* AUDIO: up to @n samples at GEN_TX_RATE into @out, signed 16-bit;
        fewer than @n only at its end */
     int (*audio)(int16_t *out, int n);
+    /* PC: the radio task, every poll while keyed: 1 goes on, 0 ends it */
+    int (*live)(void);
 };
 
 /* -- the locks (any task reads; the console sets) */
@@ -185,7 +198,7 @@ enum gen_tx_why {
     GEN_TX_NOT_ARMED = TXG_WHY_N,       /* no press on the mode's key for this */
     GEN_TX_NOT_READY,                   /* the radio starting, the DSP loading or held, stock's DSP program */
     GEN_TX_BUSY,                        /* another transmission on or asked for */
-    GEN_TX_NO_SOUND,                    /* AUDIO: the ARM's transmit sound compiled off */
+    GEN_TX_NO_SOUND,                    /* AUDIO or PC: the transmit sound compiled off */
     GEN_TX_WHY_END
 };
 /* @why in English (the log, the console, English-only notes): tx_guard's
@@ -193,7 +206,8 @@ enum gen_tx_why {
  * show the screen's words: app/gen_tx_text.h gen_tx_why_tr */
 const char *gen_tx_why_text(int why);
 
-/* -- one transmission: the gui task. TXG_OK: asked for (radio.c may
+/* -- one transmission: the gui task, or a mode's own task (the claim is
+ * taken in a critical section). TXG_OK: asked for (radio.c may
  * still refuse; gen_tx_result then says GEN_TX_REFUSED); else why not,
  * nothing asked and nothing changed, in this order:
  *   TXG_TX_OFF       Transmit OFF
