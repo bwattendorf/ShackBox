@@ -95,10 +95,6 @@ impl FskEngine {
         self.search_next = self.stft_next;
     }
 
-    fn power(&self, seg: &mut [Complex64]) -> Vec<f64> {
-        self.fft.process(seg);
-        seg.iter().map(|v| v.norm_sqr()).collect()
-    }
 
     fn stft(&mut self, buf: &dyn Baseband) {
         let j_hi = (buf.end() - self.sps as i64).div_euclid(HOP);
@@ -197,22 +193,33 @@ impl FskEngine {
         out
     }
 
-    fn rows_at(&self, buf: &dyn Baseband, t: i64, shift_hz: f64) -> Vec<Vec<f64>> {
-        let mut seg = buf.get(t, t + self.span);
+    /// Row `r`'s energies for a frame at `t`, shifted by `shift_hz`.
+    /// ShackBox port: XARA took the whole frame and made every row for
+    /// each look (several hundred kB); a row is made here when read, from
+    /// the same samples and rotation (`rot` is by sample position), so it
+    /// is the same row to the bit.
+    fn row(&self, at: (&dyn Baseband, i64, f64), r: usize, seg: &mut Vec<Complex64>, out: &mut Vec<f64>) {
+        let (buf, t, shift_hz) = at;
+        let a = t + (r * self.sps) as i64;
+        buf.fill(a, a + self.sps as i64, seg);
         if shift_hz != 0.0 {
-            for (v, r) in seg.iter_mut().zip(rot(t, self.span as usize, shift_hz)) {
-                *v *= r;
+            for (v, z) in seg.iter_mut().zip(rot(a, self.sps, shift_hz)) {
+                *v *= z;
             }
         }
-        seg.chunks_mut(self.sps).map(|c| self.power(c)).collect()
+        self.fft.process(seg);
+        out.clear();
+        out.extend(seg.iter().map(|v| v.norm_sqr()));
     }
 
-    fn pilot_frac(&self, rows: &[Vec<f64>]) -> f64 {
+    fn pilot_frac(&self, at: (&dyn Baseband, i64, f64)) -> f64 {
+        let (mut seg, mut row) = (Vec::new(), Vec::new());
         let mut pe = 0.0;
         let mut ce = 0.0;
         for (n, &i) in self.pilot_rows.iter().enumerate() {
-            pe += rows[i][self.pilot_bins[n]];
-            ce += self.pilot_tones[n].iter().map(|&k| rows[i][k]).sum::<f64>();
+            self.row(at, i, &mut seg, &mut row);
+            pe += row[self.pilot_bins[n]];
+            ce += self.pilot_tones[n].iter().map(|&k| row[k]).sum::<f64>();
         }
         pe / (ce + 1e-30)
     }
@@ -221,32 +228,44 @@ impl FskEngine {
         self.grid.bin(self.base[row], t) as usize
     }
 
-    fn demap(&self, rows: &[Vec<f64>]) -> Vec<f64> {
-        let below: Vec<f64> = rows.iter().flat_map(|r| r[..self.grid.first as usize].iter().copied()).collect();
+    /// XARA's demapper, from the rows' low bins (for the noise) and each
+    /// data row's tones, which is all it read.
+    fn demap(&self, at: (&dyn Baseband, i64, f64)) -> Vec<f64> {
+        let (mut seg, mut row) = (Vec::new(), Vec::new());
+        let first = self.grid.first as usize;
+        let mut below = Vec::with_capacity(self.nrow * first);
+        let mut tones = Vec::with_capacity(self.nrow * self.tones);
+        for r in 0..self.nrow {
+            self.row(at, r, &mut seg, &mut row);
+            below.extend_from_slice(&row[..first]);
+            if !self.is_pilot[r] {
+                tones.extend((0..self.tones).map(|v| row[self.tone(r, GRAY[v])]));
+            }
+        }
         let noise = median(&below) + 1e-12;
+        drop(below);
         let mut llr = Vec::with_capacity(self.l.n() as usize);
         let mut m = vec![0.0; self.tones];
-        for (r, row) in rows.iter().enumerate() {
-            if self.is_pilot[r] {
-                continue;
-            }
-            for (v, mv) in m.iter_mut().enumerate() {
-                *mv = row[self.tone(r, GRAY[v])] / (noise * 10.0);
+        for t in tones.chunks_exact(self.tones) {
+            for (mv, &e) in m.iter_mut().zip(t) {
+                *mv = e / (noise * 10.0);
             }
             energy_llrs(&m, self.l.bps, &mut llr);
         }
         llr
     }
 
-    pub fn raw_snr(&self, rows: &[Vec<f64>]) -> f64 {
+    fn raw_snr(&self, at: (&dyn Baseband, i64, f64)) -> f64 {
+        let (mut seg, mut row) = (Vec::new(), Vec::new());
         let ratios: Vec<f64> = self
             .pilot_rows
             .iter()
             .enumerate()
             .map(|(n, &i)| {
-                let p = rows[i][self.pilot_bins[n]];
+                self.row(at, i, &mut seg, &mut row);
+                let p = row[self.pilot_bins[n]];
                 let other =
-                    (self.pilot_tones[n].iter().map(|&k| rows[i][k]).sum::<f64>() - p) / (self.tones - 1) as f64;
+                    (self.pilot_tones[n].iter().map(|&k| row[k]).sum::<f64>() - p) / (self.tones - 1) as f64;
                 if other > 0.0 { p / other } else { 0.0 }
             })
             .collect();
@@ -260,23 +279,22 @@ impl FskEngine {
         }
         let sh0 = d as f64 * self.binhz;
         let ts: Vec<i64> = (t0 - refine + 1..t0 + refine).collect();
-        let vals: Vec<f64> = ts.iter().map(|&t| self.pilot_frac(&self.rows_at(buf, t, sh0))).collect();
+        let vals: Vec<f64> = ts.iter().map(|&t| self.pilot_frac((buf, t, sh0))).collect();
         let t = ts[argmax(&vals)];
         let (mut metric, mut sh) = (f64::NEG_INFINITY, sh0);
         for f in FRACTIONS {
             let s = sh0 + f * self.binhz;
-            let v = self.pilot_frac(&self.rows_at(buf, t, s));
+            let v = self.pilot_frac((buf, t, s));
             if v > metric || (v == metric && s > sh) {
                 (metric, sh) = (v, s);
             }
         }
-        let rows = self.rows_at(buf, t, sh);
-        let llr = self.demap(&rows);
+        let llr = self.demap((buf, t, sh));
         let out = dec.decode(self.record, &llr);
-        let raw = self.raw_snr(&rows);
+        let raw = self.raw_snr((buf, t, sh));
         let norm = |r: f64| snr::normalise(r, self.l);
         let sv: f64 =
-            [-2, -1, 1].iter().map(|&dd| norm(self.raw_snr(&self.rows_at(buf, t + dd, sh)))).sum::<f64>() + norm(raw);
+            [-2, -1, 1].iter().map(|&dd| norm(self.raw_snr((buf, t + dd, sh)))).sum::<f64>() + norm(raw);
         Some(Decoded {
             record: self.record,
             index,
@@ -365,9 +383,72 @@ impl Sums {
     }
 }
 
+/// XARA's decode-time rows: the whole frame, every row at once.
+#[cfg(test)]
+impl FskEngine {
+    fn power(&self, seg: &mut [Complex64]) -> Vec<f64> {
+        self.fft.process(seg);
+        seg.iter().map(|v| v.norm_sqr()).collect()
+    }
+
+    fn rows_at(&self, buf: &dyn Baseband, t: i64, shift_hz: f64) -> Vec<Vec<f64>> {
+        let mut seg = buf.get(t, t + self.span);
+        if shift_hz != 0.0 {
+            for (v, r) in seg.iter_mut().zip(rot(t, self.span as usize, shift_hz)) {
+                *v *= r;
+            }
+        }
+        seg.chunks_mut(self.sps).map(|c| self.power(c)).collect()
+    }
+
+    fn pilot_frac_rows(&self, rows: &[Vec<f64>]) -> f64 {
+        let mut pe = 0.0;
+        let mut ce = 0.0;
+        for (n, &i) in self.pilot_rows.iter().enumerate() {
+            pe += rows[i][self.pilot_bins[n]];
+            ce += self.pilot_tones[n].iter().map(|&k| rows[i][k]).sum::<f64>();
+        }
+        pe / (ce + 1e-30)
+    }
+
+    fn demap_rows(&self, rows: &[Vec<f64>]) -> Vec<f64> {
+        let below: Vec<f64> = rows.iter().flat_map(|r| r[..self.grid.first as usize].iter().copied()).collect();
+        let noise = median(&below) + 1e-12;
+        let mut llr = Vec::with_capacity(self.l.n() as usize);
+        let mut m = vec![0.0; self.tones];
+        for (r, row) in rows.iter().enumerate() {
+            if self.is_pilot[r] {
+                continue;
+            }
+            for (v, mv) in m.iter_mut().enumerate() {
+                *mv = row[self.tone(r, GRAY[v])] / (noise * 10.0);
+            }
+            energy_llrs(&m, self.l.bps, &mut llr);
+        }
+        llr
+    }
+
+    fn raw_snr_rows(&self, rows: &[Vec<f64>]) -> f64 {
+        let ratios: Vec<f64> = self
+            .pilot_rows
+            .iter()
+            .enumerate()
+            .map(|(n, &i)| {
+                let p = rows[i][self.pilot_bins[n]];
+                let other =
+                    (self.pilot_tones[n].iter().map(|&k| rows[i][k]).sum::<f64>() - p) / (self.tones - 1) as f64;
+                if other > 0.0 { p / other } else { 0.0 }
+            })
+            .collect();
+        10.0 * snr::lg(median(&ratios)) + 10.0 * snr::lg(64.0 / self.sps as f64) - snr::FSK_K_DB
+    }
+
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::dsp::Track;
 
     /// XARA's metric, from every row kept.
     fn xara_metric(e: &FskEngine, rows: &[Vec<f64>], j: i64, d: i64) -> (f64, usize) {
@@ -425,5 +506,33 @@ mod tests {
             }
         }
         assert!(checked >= 10);
+    }
+
+    #[test]
+    fn rows_made_when_read_give_xaras_decode_numbers_to_the_bit() {
+        let mut seed = 3u32;
+        let mut rnd = || {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            f64::from(seed >> 8) / f64::from(1u32 << 24) - 0.5
+        };
+        let mut buf: Track<num_complex::Complex32> = Track::exact(72000);
+        buf.append(0, (0..60_000).map(|_| num_complex::Complex32::new(rnd() as f32, rnd() as f32)));
+        let mut checked = 0;
+        for bw in Bandwidth::ALL {
+            for r in 1..=4 {
+                let Some(rec) = Record::new(r) else { continue };
+                let Some(e) = FskEngine::new(bw, rec, &crate::hf::tables(bw)[rec.index()].other) else { continue };
+                for (t, sh) in [(100, 0.0), (2345, 11.7), (7000, -36.25)] {
+                    let rows = e.rows_at(&buf, t, sh);
+                    let at = (&buf as &dyn Baseband, t, sh);
+                    assert_eq!(e.pilot_frac(at).to_bits(), e.pilot_frac_rows(&rows).to_bits(), "{bw:?} {r}");
+                    assert_eq!(e.raw_snr(at).to_bits(), e.raw_snr_rows(&rows).to_bits(), "{bw:?} {r}");
+                    let (a, b) = (e.demap(at), e.demap_rows(&rows));
+                    assert!(a.len() == b.len() && a.iter().zip(&b).all(|(x, y)| x.to_bits() == y.to_bits()), "{bw:?} {r}");
+                    checked += 1;
+                }
+            }
+        }
+        assert!(checked >= 30);
     }
 }
