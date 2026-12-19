@@ -2628,6 +2628,7 @@ static int tx_poll(void)
 {
     int asked_src;
     int want = take_ask(&asked_src);
+    int asked = want >= 0;              /* a request taken this poll (radio_tx_ask or a bare write) */
     uint32_t now = ticks();
     int ptt = ptt_poll(now);
     uint8_t protect_drive;
@@ -2670,9 +2671,20 @@ static int tx_poll(void)
     }
 
     /* CW's request comes with its text (cw_key_send): taken with it,
-       keyed or refused, so a refused one never goes out later */
-    if (want >= 0 && !by_ptt && !by_key)
+       keyed or refused, so a refused one never goes out later. Every
+       request taken takes its text too: one taken while a PTT or the
+       paddle (BK-IN) still held the transmitter was dropped here without
+       its text, cw_key.c's ready stayed 1 and every later SEND was refused
+       ("a message still going out") until a restart [HW, int16, 2026-12-19] */
+    if (asked) {
         cw_want = cw_key_take(asked_src);
+        if (cw_want && (by_ptt || by_key)) {
+            LOGW("TX refused: the CW text dropped (%s holds the transmitter)", by_ptt ? "the PTT" : "the BK-IN paddle");
+            cw_key_stop();
+            cw_want = 0;
+            want = -1;                  /* not the PTT's or the paddle's to key */
+        }
+    }
 
     if (radio_want_dsp_flash && !radio_tx.on) {
         radio_want_dsp_flash = 0;
@@ -2720,9 +2732,11 @@ static int tx_poll(void)
         } else if (want > 0 && !radio_tx.on && asked_src == TXG_SRC_CW && !by_ptt &&
                    (!cw_want || (radio.mode != RADIO_CW && radio.mode != RADIO_CWR))) {
             why = TXG_LOCKED;           /* keyed CW: its text, in CW or CW-R only (cw_key_send) */
+            LOGW("TX refused: CW %s", !cw_want ? "asked for without its text" : "outside CW and CW-R");
         } else if (want > 0 && !radio_tx.on && asked_src == TXG_SRC_SWEEP_ID && !by_ptt &&
                    (!cw_want || (radio.mode != RADIO_CW && radio.mode != RADIO_CWR))) {
             why = TXG_LOCKED;           /* the antenna sweep's ID: its text, in CW or CW-R only (cw_key_send_id) */
+            LOGW("TX refused: the sweep ID %s", !cw_want ? "asked for without its text" : "outside CW and CW-R");
         } else if (want > 0 && !radio_tx.on && asked_src == TXG_SRC_SWEEP && !by_ptt &&
                    radio.mode != RADIO_CW && radio.mode != RADIO_CWR) {
             why = TXG_NO_MODE;          /* the antenna sweep's steps: a steady carrier, CW or CW-R only */

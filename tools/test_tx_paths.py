@@ -1243,8 +1243,23 @@ def main():
         n_all = len(re.findall(r"\b" + fn + r"\b", radio))
         ok(n_all >= 1 and n_all == len(re.findall(r"\b" + fn + r"\b", tx_poll)),
            "radio.c: %s only in tx_poll()" % fn)
-    ok(re.search(r"if\s*\(want >= 0 && !by_ptt && !by_key\)\s*cw_want\s*=\s*cw_key_take\(asked_src\)", tx_poll) is not None,
-       "tx_poll(): CW's text taken with every request but the PTT's and BK-IN's (kept only for CW's own)")
+    # every request taken takes CW's text with it, whoever holds the
+    # transmitter: one taken while a PTT or the paddle held it left
+    # cw_key.c's ready at 1 and every later SEND refused [HW, int16,
+    # 2026-12-19]; held by them, the text is dropped (cw_key_stop), logged,
+    # and the request keys nothing
+    ok(re.search(r"int want = take_ask\(&asked_src\);\s*int asked = want >= 0;", tx_poll) is not None,
+       "tx_poll(): whether a request was taken, from take_ask() itself")
+    ok(re.search(r"if\s*\(asked\)\s*\{\s*cw_want\s*=\s*cw_key_take\(asked_src\);", tx_poll) is not None,
+       "tx_poll(): CW's text taken with every request taken")
+    ok(re.search(r"if\s*\(cw_want && \(by_ptt \|\| by_key\)\)\s*\{\s*LOGW\([^;]*\);\s*cw_key_stop\(\);\s*cw_want = 0;\s*want = -1;",
+                 tx_poll) is not None,
+       "tx_poll(): a text taken while the PTT or the paddle holds the transmitter: logged, dropped, nothing keyed")
+    ok(len(re.findall(r"\bcw_key_take\(", tx_poll)) == 1 and
+       re.search(r"!by_ptt && !by_key\)\s*cw_want\s*=\s*cw_key_take", tx_poll) is None,
+       "tx_poll(): no request taken without its text (no cw_key_take behind the PTT or the paddle)")
+    ok(len(re.findall(r"why = TXG_LOCKED;\s*LOGW\(\"TX refused: ", tx_poll)) >= 2,
+       "tx_poll(): CW's and the sweep ID's refusals logged, not silent")
     # upstream's keyer (9bd89ef): BK-IN's keying asks tx_guard as the paddle's
     # own source, and a refusal is not asked again until the paddle is let go
     ok(len(re.findall(r"tx_guard_may_key\(by_key \? TXG_SRC_KEY : !by_ptt \? asked_src : ptt_src == 2 \? TXG_SRC_BT : TXG_SRC_MIC,",
