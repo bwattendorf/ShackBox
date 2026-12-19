@@ -1009,6 +1009,11 @@ enum str_id {
     STR_DTMF_SEND,
     STR_DTMF_SEND_TX_LOCKED_BENCH,
     STR_DTMF_SPEED_MS,
+    STR_DTMF_TX_EMPTY,
+    STR_DTMF_TX_FM_ONLY,
+    STR_DTMF_TX_FM_NOTE,
+    STR_DTMF_TX_SENDING,
+    STR_DTMF_TX_STOP,
     STR_HOTSPOT_REFLECTOR_XRF_AND_THREE,
     STR_HOTSPOT_HOST_A_NAME_OR,
     STR_HOTSPOT_LINK,
@@ -1384,6 +1389,11 @@ enum str_id {
     STR_HELL_SIGNAL_AUTO_STANDS_THE,
     STR_HELL_SIGNAL_SLIP_UNTIL_THE,
     STR_HELL_LISTENING_TOUCH_THE_SIGNAL,
+    STR_HELL_FELD_TX,
+    STR_HELL_FELD_TX_LINE,
+    STR_HELL_FELD_TX_LOCKED,
+    STR_HELL_FELD_TX_NO_AUDIO,
+    STR_HELL_FELD_TX_FELD_ONLY,
     STR_SSTV_WAITING,
     STR_SSTV_RECEIVING,
     STR_SSTV_DONE,
@@ -1876,6 +1886,10 @@ enum str_id {
     STR_VMEM_PLAYING,
     STR_VMEM_CARD_BUSY,
     STR_VMEM_IDLE,
+    STR_VMEM_SENDING,
+    STR_VMEM_SEND_BENCH,
+    STR_VMEM_SEND_BUSY,
+    STR_VMEM_SEND_MODE,
     STR_DR_CQ,
     STR_DR_GW_CQ,
     STR_DR_CALL,
@@ -3048,6 +3062,11 @@ enum str_id {
 #define STR_DTMF_SEND_EN "SEND"
 #define STR_DTMF_SEND_TX_LOCKED_BENCH_EN "SEND: TX locked (bench check first)"
 #define STR_DTMF_SPEED_MS_EN "SPEED\n%d ms"
+#define STR_DTMF_TX_EMPTY_EN "DTMF: the channel is empty"
+#define STR_DTMF_TX_FM_ONLY_EN "DTMF: FM only (the radio in FM)"
+#define STR_DTMF_TX_FM_NOTE_EN "SEND: FM only. NOT bench-checked (unlocked from the console)"
+#define STR_DTMF_TX_SENDING_EN "SEND: sending (SEND again stops)"
+#define STR_DTMF_TX_STOP_EN "STOP"
 #define STR_HOTSPOT_REFLECTOR_XRF_AND_THREE_EN "Reflector: XRF and three digits (XRF012)"
 #define STR_HOTSPOT_HOST_A_NAME_OR_EN "Host: a name or IPv4; empty: XRFnnn.xreflector.net"
 #define STR_HOTSPOT_LINK_EN "LINK"
@@ -3423,6 +3442,11 @@ enum str_id {
 #define STR_HELL_SIGNAL_AUTO_STANDS_THE_EN "Signal: AUTO stands the letters up after a few seconds of text"
 #define STR_HELL_SIGNAL_SLIP_UNTIL_THE_EN "Signal: SLIP until the letters stand upright, or AUTO"
 #define STR_HELL_LISTENING_TOUCH_THE_SIGNAL_EN "Listening: touch the signal on the waterfall, or MULTI"
+#define STR_HELL_FELD_TX_EN "TX"
+#define STR_HELL_FELD_TX_LINE_EN "Feld Hell TX: the line to send (OK sends, 48 at most)"
+#define STR_HELL_FELD_TX_LOCKED_EN "Feld Hell TX: locked (bench check first)"
+#define STR_HELL_FELD_TX_NO_AUDIO_EN "Feld Hell TX: refused (the radio's own transmit audio is not enabled yet, or busy)"
+#define STR_HELL_FELD_TX_FELD_ONLY_EN "HELL TX: Feld Hell only here (MODE to FELD)"
 #define STR_SSTV_WAITING_EN "WAITING"
 #define STR_SSTV_RECEIVING_EN "RECEIVING"
 #define STR_SSTV_DONE_EN "DONE"
@@ -3915,6 +3939,10 @@ enum str_id {
 #define STR_VMEM_PLAYING_EN "Playing %d: %s of %s"
 #define STR_VMEM_CARD_BUSY_EN "The card..."
 #define STR_VMEM_IDLE_EN "Pick a memory: REC records what you hear"
+#define STR_VMEM_SENDING_EN "Sending %d: %s of %s"
+#define STR_VMEM_SEND_BENCH_EN "SEND: locked (bench check first)"
+#define STR_VMEM_SEND_BUSY_EN "SEND: not now (something else is on the air, or the page's memory is not there)"
+#define STR_VMEM_SEND_MODE_EN "SEND: USB, LSB, AM or FM only"
 #define STR_DR_CQ_EN "CQ"
 #define STR_DR_GW_CQ_EN "GW CQ"
 #define STR_DR_CALL_EN "CALL"
@@ -5087,6 +5115,11 @@ static const char *const lang_key_names[STR_N] = {
     "DTMF_SEND",
     "DTMF_SEND_TX_LOCKED_BENCH",
     "DTMF_SPEED_MS",
+    "DTMF_TX_EMPTY",
+    "DTMF_TX_FM_ONLY",
+    "DTMF_TX_FM_NOTE",
+    "DTMF_TX_SENDING",
+    "DTMF_TX_STOP",
     "HOTSPOT_REFLECTOR_XRF_AND_THREE",
     "HOTSPOT_HOST_A_NAME_OR",
     "HOTSPOT_LINK",
@@ -5462,6 +5495,11 @@ static const char *const lang_key_names[STR_N] = {
     "HELL_SIGNAL_AUTO_STANDS_THE",
     "HELL_SIGNAL_SLIP_UNTIL_THE",
     "HELL_LISTENING_TOUCH_THE_SIGNAL",
+    "HELL_FELD_TX",
+    "HELL_FELD_TX_LINE",
+    "HELL_FELD_TX_LOCKED",
+    "HELL_FELD_TX_NO_AUDIO",
+    "HELL_FELD_TX_FELD_ONLY",
     "SSTV_WAITING",
     "SSTV_RECEIVING",
     "SSTV_DONE",
@@ -5954,6 +5992,10 @@ static const char *const lang_key_names[STR_N] = {
     "VMEM_PLAYING",
     "VMEM_CARD_BUSY",
     "VMEM_IDLE",
+    "VMEM_SENDING",
+    "VMEM_SEND_BENCH",
+    "VMEM_SEND_BUSY",
+    "VMEM_SEND_MODE",
     "DR_CQ",
     "DR_GW_CQ",
     "DR_CALL",

@@ -613,3 +613,111 @@ the dsp task, which now says `portTASK_USES_FLOATING_POINT()`), not from
 ft8 task (`sbx_ft8_encode`) and WSPR checks its call and grid in C
 (`wspr_tx_message_ok`, compared with the library's answer by
 test_wspr_tx). `tools/test_tx_fp.py` checks the sources for it.
+SSTV and WEFAX (library frequency output first), Feld Hell, FM Hell,
+APRS beacon and packet AFSK (FM deviation on the bench), DTMF, voice
+memory SEND, ARDOP, JT65/JT9, Olivia, the DV-mode items, the satellite
+uplink, the antenna sweep. FT4 needs its library modulator first.
+
+## Transmit phase 3 (branch tx3): Feld Hell, DTMF, voice memory SEND, ARDOP, satellite
+
+This section supersedes the Feld Hell, DTMF send, Voice memory SEND,
+ARDOP and Satellite rows of the table above (kept as they were so the
+branches merge; fold this in when they do). Every one is locked
+(`GEN_TX_BENCH_*` 0, a one-line unlock after its bench check) and none
+has been on a radio.
+
+| Mode | Page | Built (PC-tested only) | Path | Source and limits | Lock | Left |
+|---|---|---|---|---|---|---|
+| Feld Hell | DIGITAL > HELL, FELD mode: TX | `app/feld_tx.c`: a typed line (48) from the library's transmitter (`sbx_hell_tx_*`, 24 kHz averaged to 12 kHz), USB/LSB, the page's tone; tests/test_feld_tx.c | AUDIO via gen_tx | TXG_SRC_FELD: 31 s, 5, 30/h, 3 s; asks 30 s | `GEN_TX_BENCH_FELD` 0, and TX_AUDIO's B0-B11 | bench check |
+| DTMF send | DIGITAL > DTMF: SEND | `app/dtmf_tx.c`: Q.23 tone pairs made as FM deviation (3 kHz peak, 2 dB twist, 5 ms edges, 300 ms lead), FM only, the page's speed; optional CTCSS (0.5 kHz) in the code, not yet on the page; tests/test_dtmf_tx.c | FREQ (FM) via gen_tx: no AUDIO gate | TXG_SRC_DTMF: 27 s, 5, 30/h, 3 s; asks 26 s | `GEN_TX_BENCH_DTMF` 0 | bench check; a CTCSS choice on the page |
+| Voice memory SEND | DIGITAL > VOICE MEM: SEND | `app/vmem_send.c` and vmem.c's VM_SEND: the clip read and checked, raised to a fixed peak, 8 kHz to 12 kHz, USB/LSB/AM/FM; tests/test_vmem_send.c, test_vmem.c | AUDIO via gen_tx | TXG_SRC_VMEM: 23 s, 5, 60/h, 3 s; asks 22 s | `GEN_TX_BENCH_VMEM` 0, and TX_AUDIO's B0-B11 | bench check; microphone recording (clips are received audio: docs/VMEM.md, 47 CFR 97.113) |
+| ARDOP | none | `app/ardop_tx.c`: each frame of the library's ARQ session keyed on gen_tx, armed by CONNECT/LISTEN, then automatic; **not linked** (not in APP_SRC); tests/test_ardop_tx.c | AUDIO via gen_tx (USB/LSB) | TXG_SRC_ARDOP: 9 s, 10, 60/h, 1 s; asks 8 s | `GEN_TX_BENCH_ARDOP` 0, TX_AUDIO's B0-B11 (B6 for 4/8PSK, 16QAM), and not built in | the session itself (below), then its bench check |
+| Satellite FM uplink | DIGITAL > SAT | nothing: **design only**, docs/SAT_UPLINK.md (no split TX, no CTCSS encoder, tx_guard checks the receive frequency) | MIC (planned) | TXG_SRC_SAT_UP (planned) | `SAT_UPLINK_BENCH` (planned) | all of docs/SAT_UPLINK.md |
+
+### ARDOP: what the session still needs
+
+ardop_tx.c is the transmit end only. Before it can be linked:
+
+- **The session's home.** `sbx_ardop_*` is one task's. Its receive audio
+  (`sbx_ardop_rx_push`, 12 kHz) arrives in the radio task; gen_tx_start is
+  the gui task's. Either queue the audio to the gui task or run the
+  session in the radio task and show gen_tx_start safe there.
+- **RAM.** The library's ARDOP state is about 38 kB of .bss; free RAM is
+  about 77 kB with phase 3 (32 kB floor), so it fits once, not beside
+  other large modes: a heap loan like the voice memories' is better.
+- **A page** (CONNECT call, LISTEN, DISCONNECT, the state and SNR) and/or
+  **a host interface** (ardopcf's TCP command and data ports, over the
+  WiFi link) so Winlink programs can drive it.
+- **The 60-an-hour limit** (every automatic source's ceiling,
+  test_tx_guard) allows about 60 frames an hour: a real session sends
+  more. Raising it for ARDOP is a deliberate tx_guard change, with
+  Bruce's say-so, not a phase 3 one.
+- PTT turn-around: the library's leader (default 240 ms) must cover the
+  radio's T/R time plus gen_tx's 50 ms lead; measure it on the bench.
+
+### Bench checks, phase 3
+
+As above: Bruce at the radio, 50-ohm dummy load, inline wattmeter, an
+SDR on a sampler through about 50 dB of attenuation, the USB console
+(`log`), Transmit ON, **Max TX Power 1 %**, never an antenna. The general
+gen_tx checks above first (with `feld`, `dtmf`, `vmem` for `wspr`).
+
+Feld Hell (`GEN_TX_BENCH_FELD`): only after TX_AUDIO.md's B0-B11 and
+`TX_AUDIO_ARM_ENABLED` 1:
+
+- [ ] `gen_tx unlock feld`; HELL page, FELD mode, tone 980 Hz; TX, type
+      `TEST DE N0CALL`, OK, at 14.063 MHz USB: on the SDR an on-off keyed
+      signal a few hundred hertz wide at dial + 980 Hz; nothing at the dial;
+      a second receiver's Feld Hell display shows the text upright.
+- [ ] Keying: no clicks on the SDR's waterfall at each pixel (the
+      library's 1.5 ms edges); sidebands beyond ±300 Hz of the tone at
+      least 40 dB down.
+- [ ] LSB at 7.077 MHz: the signal below the dial; still readable (mirror
+      images are normal for Hell in LSB unless the receiver is set to it).
+- [ ] The longest line (48 characters) ends by itself in about 20 s, no
+      "TX cut"; TX again while sending stops it at once.
+- [ ] Power at 1 % on the wattmeter; the peak no higher than a steady
+      carrier's at 1 % (the level is a fixed data level).
+
+DTMF send (`GEN_TX_BENCH_DTMF`), 2 m FM, 145.500 MHz simplex into the
+dummy load (no repeater):
+
+- [ ] `gen_tx unlock dtmf`; DTMF page, a channel holding `123A`, speed
+      100 ms; SEND: keyed about 300 ms of carrier, then the four digits,
+      off after about 100 ms (log "TX on ... TX off").
+- [ ] The SDR in FM: a second receiver's (or the DTMF page's own, on a
+      second radio) DTMF decoder shows `123A`; each pair's two tones
+      present and no third (the SDR's audio spectrum), the column tone
+      about 2 dB above the row tone after de-emphasis.
+- [ ] Deviation: peak about 3 kHz on a deviation meter (or the SDR's FM
+      demodulator calibrated against a known signal), never over 5 kHz;
+      no splatter beyond ±8 kHz on the SDR at -40 dB.
+- [ ] The slowest speed (500 ms) and 24 digits: ends by itself in about
+      24.4 s, no "TX cut"; SEND (STOP) during it ends it at once.
+- [ ] Not FM (USB): SEND refused "FM only", nothing keys.
+- [ ] (When the page offers CTCSS) 100.0 Hz CTCSS: the tone at 0.5 kHz
+      deviation all through, a CTCSS decoder opens on it; total peak
+      under 3.6 kHz.
+
+Voice memory SEND (`GEN_TX_BENCH_VMEM`): only after TX_AUDIO.md's B0-B11
+and `TX_AUDIO_ARM_ENABLED` 1; a **test clip** (a signal generator's
+1 kHz tone recorded from the receiver, or the operator's own voice heard
+off a second radio on the bench), never another station's signal:
+
+- [ ] `gen_tx unlock vmem`; VOICE MEM, pick the clip, SEND: "Sending N",
+      keyed, the clip out, off by itself ("Sent"); log "TX on ... TX off
+      after" the clip's length plus about 150 ms.
+- [ ] USB at 14.200 MHz: the 1 kHz test tone at dial + 1 kHz on the SDR,
+      steady level (the fixed peak); nothing above 3 kHz from the dial at
+      -40 dB (the resampler's images and the SSB filter); no carrier.
+- [ ] FM at 145.500 MHz: deviation about 2.5-3 kHz on the tone's peaks,
+      never over 5 kHz; AM at 29.000 MHz: no overmodulation on the SDR
+      (the envelope never reaches zero).
+- [ ] A damaged clip (cut short on the PC) and a silent one: refused
+      with the note, nothing keys.
+- [ ] STOP half way, and closing the page half way: the transmitter off
+      at once.
+
+ARDOP: no bench check until the session exists (above).
+
+Satellite uplink: docs/SAT_UPLINK.md's checks, when it is built.

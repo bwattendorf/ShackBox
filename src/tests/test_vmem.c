@@ -8,7 +8,10 @@
  * receive audio back after; playing refused while transmitting, in DV and
  * while instant replay plays; recording ended when the radio keys (and
  * nothing in these files keys: tools/test_tx_paths.py); delete; a damaged
- * file said; no card; no memory. */
+ * file said; no card; no memory. SEND's part (VMW_SEND, vmem_send_pcm):
+ * the clip read and checked before it is ready, nothing to the speaker,
+ * raised to its level, stopped, refused when damaged, silent or
+ * transmitting, and gone with the page. */
 #include <stdio.h>
 #include <stdlib.h>
 #include "rtos.h"
@@ -81,6 +84,7 @@ const char *memory_mode_name(int mode)
  * it out (magic, samples at 12, data bytes at 16, name at 24), its last
  * byte a check of the data's length */
 static int rec_on, play_on, slot_used[SBX_VM_SLOTS];
+static int16_t play_level = 1000;   /* the samples played back */
 static uint32_t rec_samples, rec_max, play_left, play_total, play_bytes, play_data;
 static char fake_name[13];
 
@@ -164,8 +168,8 @@ int sbx_vm_play_push(const uint8_t *data, int n, int *taken, int16_t *pcm, int c
     if (!play_on)
         return -1;
     while (used < n && k + 2 <= cap && play_left) {
-        pcm[k++] = 1000;
-        pcm[k++] = 1000;
+        pcm[k++] = play_level;
+        pcm[k++] = (int16_t)-play_level;
         used++;
         play_left -= 2;
     }
@@ -506,8 +510,154 @@ static void test_vmem(void)
     CHECK_EQ(host_heap_used, used0);
 }
 
+/* SEND's part: the clip read for SEND (VM_SEND), pulled by gen_tx's
+ * audio (vmem_send_pcm) and nothing to the speaker */
+static void test_send(void)
+{
+    size_t used0 = host_heap_used;
+    struct vmem_status s;
+    int16_t b[200];
+    long got = 0, n;
+    int peak = 0;
+
+    radio.hz = 145500000;
+    radio.mode = RADIO_FM;
+    CHECK_EQ(vmem_open(), 0);
+    polls(2);
+    vmem_ask(VMW_REC, 6);               /* 2 s into slot 7 */
+    polls(200);
+    vmem_ask(VMW_STOP, 6);
+    polls(2);
+    CHECK(st().ms[6] >= 1900);
+
+    /* nothing out before it is ready */
+    CHECK_EQ(vmem_send_pcm(b, 100), 0);
+    heard48 = 0;
+    dsp_replay = 0;
+    vmem_ask(VMW_SEND, 6);
+    polls(2);
+    s = st();
+    CHECK_EQ(s.state, VM_SEND);
+    CHECK(has(s.note, "Sending 7"));
+    CHECK(s.play_total_ms >= 1900);
+    polls(20);                          /* the radio task's polls: nothing played, still ready */
+    CHECK_EQ(st().state, VM_SEND);
+    CHECK_EQ(heard48, 0);
+    CHECK_EQ(dsp_replay, 0);
+    /* the clip, raised: 1000 at its loudest is under VMEM_SEND_PEAK /
+       VMEM_SEND_GAIN_MAX, so the gain is the most there is */
+    while ((n = vmem_send_pcm(b, 200)) > 0) {
+        for (int i = 0; i < n; i++)
+            if (abs(b[i]) > peak)
+                peak = abs(b[i]);
+        got += n;
+        if (n < 200)
+            break;
+    }
+    CHECK_EQ(peak, 1000 * VMEM_SEND_GAIN_MAX);
+    CHECK(got >= 1900L * 8 && got <= (long)st().play_total_ms * 8 + 8);
+    CHECK_EQ(vmem_send_pcm(b, 200), 0);
+    CHECK(st().play_ms + 20 >= st().play_total_ms);
+    vmem_ask(VMW_STOP, 6);              /* vmem_send.c: over */
+    polls(1);
+    s = st();
+    CHECK_EQ(s.state, VM_IDLE);
+    CHECK(has(s.note, "Sent"));
+    CHECK_EQ(vmem_send_pcm(b, 200), 0);
+
+    /* a loud clip: its loudest raised (or lowered) to VMEM_SEND_PEAK */
+    play_level = 13000;
+    vmem_ask(VMW_SEND, 6);
+    polls(2);
+    CHECK_EQ(st().state, VM_SEND);
+    n = vmem_send_pcm(b, 200);
+    CHECK_EQ(n, 200);
+    CHECK(abs(b[0]) <= VMEM_SEND_PEAK && abs(b[0]) >= VMEM_SEND_PEAK - 200);
+    /* stopped half way */
+    vmem_ask(VMW_STOP, 6);
+    polls(1);
+    CHECK(has(st().note, "Stopped"));
+    CHECK_EQ(st().state, VM_IDLE);
+
+    /* silent: refused before anything is ready */
+    play_level = VMEM_SEND_QUIET;
+    vmem_ask(VMW_SEND, 6);
+    polls(2);
+    CHECK_EQ(st().state, VM_IDLE);
+    CHECK(has(st().note, "silent"));
+    CHECK_EQ(vmem_send_pcm(b, 200), 0);
+    play_level = 1000;
+
+    /* refused while transmitting, in DV, empty */
+    radio_tx.on = 1;
+    vmem_ask(VMW_SEND, 6);
+    polls(2);
+    CHECK_EQ(st().state, VM_IDLE);
+    CHECK(has(st().note, "transmitting"));
+    radio_tx.on = 0;
+    radio.mode = RADIO_DV;
+    vmem_ask(VMW_SEND, 6);
+    polls(2);
+    CHECK(has(st().note, "DV"));
+    radio.mode = RADIO_FM;
+    vmem_ask(VMW_SEND, 3);
+    polls(2);
+    CHECK(has(st().note, "empty"));
+    CHECK_EQ(st().state, VM_IDLE);
+
+    /* damaged (cut short): its check fails, nothing ready */
+    {
+        uint32_t dir, cl, size;
+        static uint8_t buf[4096] __attribute__((aligned(4)));
+
+        CHECK_EQ(sdp_find(SDP_RECORD, "VMEM7.SBV", &dir, &cl, &size), 0);
+        CHECK_EQ(fat_load(cl, 4096, buf, sizeof buf), 0);
+        CHECK_EQ(fat_done(fat_write(dir, "VMEM7.SBV", buf, 2000, 0x5B87, 0)), 0);
+        vmem_ask(VMW_SEND, 6);
+        polls(3);
+        CHECK_EQ(st().state, VM_IDLE);
+        CHECK(has(st().note, "damaged"));
+        CHECK_EQ(vmem_send_pcm(b, 200), 0);
+    }
+
+    /* the page closed while it is ready: idle, the memory back, nothing out */
+    vmem_ask(VMW_REC, 6);
+    polls(100);
+    vmem_ask(VMW_STOP, 6);
+    polls(2);
+    vmem_ask(VMW_SEND, 6);
+    polls(2);
+    CHECK_EQ(st().state, VM_SEND);
+    vmem_close();
+    polls(1);
+    CHECK(vmem_m == 0);
+    CHECK_EQ(vmem_send_pcm(b, 200), 0);
+    CHECK_EQ(host_heap_used, used0);
+
+    /* closed while it was being read: opened again, PLAY plays (not SEND) */
+    CHECK_EQ(vmem_open(), 0);
+    polls(2);
+    vmem_ask(VMW_SEND, 6);
+    vmem_poll();                        /* the read asked, not yet done */
+    vmem_close();
+    vmem_poll();
+    vmem_card_poll();
+    vmem_poll();
+    CHECK(vmem_m == 0);
+    CHECK_EQ(vmem_open(), 0);
+    polls(2);
+    vmem_ask(VMW_PLAY, 6);
+    polls(3);
+    CHECK_EQ(st().state, VM_PLAY);
+    CHECK_EQ(dsp_replay, 1);
+    vmem_close();
+    polls(1);
+    CHECK_EQ(host_heap_used, used0);
+}
+
 int main(void)
 {
     test_vmem();
+    test_send();
     return check_done("test_vmem");
 }

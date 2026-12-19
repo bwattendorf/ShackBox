@@ -245,6 +245,10 @@ enum tx_guard_src {
     TXG_SRC_OLIVIA,                     /* Olivia, one typed line a press (app/olivia_tx.c) */
     TXG_SRC_DVMEM,                      /* D-STAR DV memory sent by the operator's key (app/dv_send.c) */
     TXG_SRC_DVREPLY,                    /* D-STAR automatic reply, only while the operator armed it (app/dv_send.c) */
+    TXG_SRC_FELD,                       /* Feld Hell's TX line (app/feld_tx.c, on gen_tx) */
+    TXG_SRC_DTMF,                       /* DTMF send (app/dtmf_tx.c, on gen_tx) */
+    TXG_SRC_VMEM,                       /* voice memory SEND (app/vmem_send.c, on gen_tx) */
+    TXG_SRC_ARDOP,                      /* ARDOP's ARQ frames (app/ardop_tx.c, on gen_tx; not built in yet) */
     TXG_SRC_N
 };
 /* anything not the operator's own, an unknown number included */

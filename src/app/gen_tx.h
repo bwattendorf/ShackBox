@@ -56,6 +56,10 @@ enum gen_tx_kind {
     GEN_TX_SSTV,
     GEN_TX_JT65,
     GEN_TX_OLIVIA,
+    GEN_TX_FELD,
+    GEN_TX_DTMF,
+    GEN_TX_VMEM,
+    GEN_TX_ARDOP,
     GEN_TX_KINDS
 };
 
@@ -109,6 +113,18 @@ enum gen_tx_kind {
 #endif
 #ifndef GEN_TX_BENCH_OLIVIA
 #define GEN_TX_BENCH_OLIVIA 0
+#endif
+#ifndef GEN_TX_BENCH_FELD
+#define GEN_TX_BENCH_FELD 0
+#endif
+#ifndef GEN_TX_BENCH_DTMF
+#define GEN_TX_BENCH_DTMF 0
+#endif
+#ifndef GEN_TX_BENCH_VMEM
+#define GEN_TX_BENCH_VMEM 0
+#endif
+#ifndef GEN_TX_BENCH_ARDOP
+#define GEN_TX_BENCH_ARDOP 0
 #endif
 
 enum gen_tx_carrier { GEN_TX_FREQ, GEN_TX_AUDIO };

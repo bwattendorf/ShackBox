@@ -1100,6 +1100,11 @@ DTMF_EDIT=編集
 DTMF_SEND=送出
 DTMF_SEND_TX_LOCKED_BENCH=送出: 送信ロック中 (要ベンチ確認)
 DTMF_SPEED_MS=速度\n%d ms
+DTMF_TX_EMPTY=DTMF: チャンネルが空です
+DTMF_TX_FM_ONLY=DTMF: FMのみ (無線機をFMに)
+DTMF_TX_FM_NOTE=送信: FMのみ。ベンチ未確認 (コンソールでロック解除)
+DTMF_TX_SENDING=送信: 送信中 (もう一度SENDで停止)
+DTMF_TX_STOP=停止
 
 # src/app/hotspot_ui.c
 HOTSPOT_REFLECTOR_XRF_AND_THREE=リフレクター: XRFと3桁 (XRF012)
@@ -1503,6 +1508,11 @@ HELL_AUTO_IS_FOLLOWING_THE=AUTOで文字に追従中 (欠落 %lu)
 HELL_SIGNAL_AUTO_STANDS_THE=信号: 数秒でAUTOが文字をまっすぐにします
 HELL_SIGNAL_SLIP_UNTIL_THE=信号: 文字がまっすぐになるまでスリップ、またはAUTO
 HELL_LISTENING_TOUCH_THE_SIGNAL=受信待ち: ウォーターフォールの信号をタッチかMULTI
+HELL_FELD_TX=送信
+HELL_FELD_TX_LINE=Feld Hell送信: 送信文字 (OKで送信 最大48文字)
+HELL_FELD_TX_LOCKED=Feld Hell送信: 送信ロック中 (要ベンチ確認)
+HELL_FELD_TX_NO_AUDIO=Feld Hell送信: 拒否 (本体の送信音声はまだ無効、または使用中)
+HELL_FELD_TX_FELD_ONLY=HELL送信: ここではFeld Hellのみ (MODEをFELDに)
 
 # src/app/sstv_ui.c
 SSTV_WAITING=待機中
@@ -2022,6 +2032,10 @@ VMEM_RECORDING=録音中 %d: %s (最大 %d 秒)
 VMEM_PLAYING=再生中 %d: %s / %s
 VMEM_CARD_BUSY=カード処理中...
 VMEM_IDLE=メモリーを選択: 録音 で受信音を録音
+VMEM_SENDING=送信中 %d: %s / %s
+VMEM_SEND_BENCH=送信: ロック中 (要ベンチ確認)
+VMEM_SEND_BUSY=送信: 今はできません (他の送信中、またはページのメモリがありません)
+VMEM_SEND_MODE=送信: USB、LSB、AM、FMのみ
 # MENU > DIGITAL > DR (app/dr_ui.c)
 DR_CQ=CQ
 DR_GW_CQ=GW CQ

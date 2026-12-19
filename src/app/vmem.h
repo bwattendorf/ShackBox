@@ -4,10 +4,12 @@
  * speaker. The record format and the IMA ADPCM coding are the library's
  * (shackbox_voicemem.h: 8 kHz, 4000 bytes a second, a CRC).
  *
- * Nothing here transmits. Sending a clip on the air needs the ARM's
- * transmit audio (radio.h radio_tx_audio_source), which is off at compile
- * time (TX_AUDIO_ARM_ENABLED 0) until its bench checks pass: the page
- * shows SEND as locked (docs/VMEM.md).
+ * Nothing here keys the transmitter. SEND (vmem_send.h) asks for a clip
+ * with VMW_SEND: it is read, its check proved and its peak found before
+ * anything is keyed (VM_SEND), and gen_tx then pulls it by
+ * vmem_send_pcm() as the transmit audio; that needs the ARM's transmit
+ * audio, off at compile time (TX_AUDIO_ARM_ENABLED 0) until its bench
+ * checks pass, and SEND's own bench lock (docs/VMEM.md).
  *
  * Who does what:
  *   - the GUI task (the page) lends the memory when the page opens
@@ -36,7 +38,7 @@
 #define VMEM_CLIP     ((SBX_VM_HEADER + VMEM_DATA + 511) / 512 * 512)
 
 /* what the page asks (vmem_ask) */
-enum { VMW_NONE, VMW_REC, VMW_STOP, VMW_PLAY, VMW_DELETE };
+enum { VMW_NONE, VMW_REC, VMW_STOP, VMW_PLAY, VMW_DELETE, VMW_SEND };
 
 /* where it is */
 enum {
@@ -47,6 +49,7 @@ enum {
     VM_SAVING,
     VM_LOADING,
     VM_PLAY,
+    VM_SEND,                            /* read and checked, for SEND (vmem_send.h): vmem_send_pcm */
 };
 
 struct vmem_status {
@@ -72,6 +75,14 @@ void vmem_status(struct vmem_status *out);      /* any task */
 /* the radio task */
 void vmem_sample(int16_t s);            /* a 16 kHz sample of the receive audio */
 void vmem_poll(void);                   /* every 10 ms */
+/* SEND's clip (VM_SEND): up to @n samples at 8 kHz into @out, raised to
+ * VMEM_SEND_PEAK at its loudest (VMEM_SEND_GAIN_MAX times at most);
+ * fewer than @n at its end, 0 when not in VM_SEND (gen_tx's audio, the
+ * radio task) */
+int vmem_send_pcm(int16_t *out, int n);
+#define VMEM_SEND_PEAK     26000        /* the clip's loudest at about -2 dBFS (TX_AUDIO.md) */
+#define VMEM_SEND_GAIN_MAX 8            /* a quiet clip raised 18 dB at most */
+#define VMEM_SEND_QUIET    256          /* a clip no louder than this is not sent (silence) */
 
 /* the remote task, between transfers (vmem_card.c) */
 void vmem_card_poll(void);

@@ -1047,6 +1047,35 @@ int sbx_hell_rx_lost(void)
     return 0;
 }
 
+/* Feld Hell transmit (feld_tx.c): nothing to send in the simulator */
+int sbx_hell_tx_config(int tone_hz)
+{
+    return tone_hz >= 300 && tone_hz <= 3000 ? 0 : -1;
+}
+
+int sbx_hell_tx_send(const char *text)
+{
+    return (int)strlen(text);
+}
+
+int sbx_hell_tx_queued(void)
+{
+    return 0;
+}
+
+void sbx_hell_tx_start(void)
+{
+}
+
+int sbx_hell_tx_audio(int16_t *out, int n)
+{
+    return 0;
+}
+
+void sbx_hell_tx_stop(void)
+{
+}
+
 /* the Hell picture receiver: a made-up station sending a line of text, at
  * 17.5 columns a second of the audio pushed, so the page has a picture */
 static const char hell_text[] = "CQ CQ DE W1AW W1AW HELL TEST K   ";

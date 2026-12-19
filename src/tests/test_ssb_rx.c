@@ -118,7 +118,7 @@ static void refusal(void)
                                 TXG_SRC_WSPR, TXG_SRC_BEACON, TXG_SRC_DIGI, TXG_SRC_BBS, TXG_SRC_CW,
                                 TXG_SRC_WEB, TXG_SRC_RTTY, TXG_SRC_PSK, TXG_SRC_HELL,
                                 TXG_SRC_TBEACON, TXG_SRC_FT4, TXG_SRC_SSTV, TXG_SRC_JT65, TXG_SRC_OLIVIA,
-                                TXG_SRC_DVMEM, TXG_SRC_DVREPLY };
+                                TXG_SRC_DVMEM, TXG_SRC_DVREPLY, TXG_SRC_FELD, TXG_SRC_DTMF, TXG_SRC_VMEM, TXG_SRC_ARDOP };
     uint32_t hz = MHZ(14.200);
 
     for (int how = SSBRX_DSB; how <= SSBRX_ISB; how++) {

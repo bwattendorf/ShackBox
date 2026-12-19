@@ -18,12 +18,14 @@
 /* every source there is, and two numbers that are none */
 static const int sources[] = {
     TXG_SRC_MIC, TXG_SRC_BT, TXG_SRC_ASKED, TXG_SRC_KEY, TXG_SRC_AUTO, TXG_SRC_FT8, TXG_SRC_WSPR,
-    TXG_SRC_BEACON, TXG_SRC_DIGI, TXG_SRC_BBS, TXG_SRC_CW, TXG_SRC_WEB, TXG_SRC_RTTY, TXG_SRC_PSK, TXG_SRC_HELL, TXG_SRC_FT4, TXG_SRC_SSTV, TXG_SRC_JT65, TXG_SRC_OLIVIA, TXG_SRC_DVMEM, TXG_SRC_DVREPLY, TXG_SRC_N, -1,
+    TXG_SRC_BEACON, TXG_SRC_DIGI, TXG_SRC_BBS, TXG_SRC_CW, TXG_SRC_WEB, TXG_SRC_RTTY, TXG_SRC_PSK, TXG_SRC_HELL, TXG_SRC_FT4, TXG_SRC_SSTV, TXG_SRC_JT65, TXG_SRC_OLIVIA, TXG_SRC_DVMEM, TXG_SRC_DVREPLY,
+    TXG_SRC_FELD, TXG_SRC_DTMF, TXG_SRC_VMEM, TXG_SRC_ARDOP, TXG_SRC_N, -1,
 };
 #define N_SOURCES (int)(sizeof sources / sizeof sources[0])
 static const char *const source_names[] = {
     "mic PTT", "BT PTT", "console tx on", "BK-IN paddle", "automatic", "FT8", "WSPR",
-    "APRS beacon", "digipeater", "BBS", "CW", "web PTT", "RTTY", "PSK", "FSK Hell", "FT4", "SSTV", "JT65", "Olivia", "DV memory", "DV reply", "unknown", "negative",
+    "APRS beacon", "digipeater", "BBS", "CW", "web PTT", "RTTY", "PSK", "FSK Hell", "FT4", "SSTV", "JT65", "Olivia", "DV memory", "DV reply",
+    "Feld Hell", "DTMF", "VMEM", "ARDOP", "unknown", "negative",
 };
 
 /* power-on (the firmware calls no tx_guard_init: the statics' values) */

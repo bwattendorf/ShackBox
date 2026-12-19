@@ -59,6 +59,10 @@ Automatic paths (keyed with no one at the PTT):
 | D-STAR auto reply | app/dv_send.c `reply_poll` → `radio_tx_ask(2, TXG_SRC_DVREPLY)`; the voc task's D-STAR encoder with silence in place of the microphone, UR the caller (`dv_send_ur`, modes/dstar.c `dstar_tx_ur`) | a D-STAR call to our call heard direct, ~1.5 s after it ends, only while REPLY TX is ON (MENU > DV A-RPLY: armed by a touch, this session only, OFF after 3 min without a touch, with Transmit OFF, out of DV); "AUTO REPLY ON" badge on every screen | 3 replies without an operator touch, 10 an hour, 30 s apart (tx_guard); the same caller once in 5 min (dv_send.c) | 2 s asked, 4 s (tx_guard) | yes: DV_SEND_BENCH_REPLY 0; `dvtx unlock reply` (USB console, not saved) | yes / yes / yes |
 | D-STAR DV memory send | app/dv_send.c `dv_send_mem_start` → `radio_tx_ask(s + 1, TXG_SRC_DVMEM)`; the clip in place of the microphone into the D-STAR encoder | a key's touch (not wired yet: the VMEM page's player is tx3's) | 3 without an operator touch, 20 an hour, 5 s apart | 21 s asked at most (20 s clip), 22 s (tx_guard) | yes: DV_SEND_BENCH_MEM 0; `dvtx unlock mem`; and no caller yet | yes / yes / yes |
 | ARDOP | not in the firmware | — | would use TXG_SRC_AUTO until it has a rule | 16 s (TXG_SRC_AUTO) | no code | — |
+| Feld Hell TX line | app/feld_tx.c `feld_tx_send` → gen_tx_start (app/gen_tx.c, AUDIO) → `radio_tx_ask(30, TXG_SRC_FELD)`; the transmitter (sbx_hell_tx_*) fed as the ARM's transmit audio | the operator's OK on the HELL page's TX line (FELD mode), USB or LSB | 5 lines without an operator touch | 30 s (radio.c), 31 s (tx_guard); ends when the text is out | yes: GEN_TX_BENCH_FELD 0, and refused while TX_AUDIO_ARM_ENABLED is 0 | yes / yes / yes |
+| DTMF send | app/dtmf_tx.c `dtmf_tx_send` → gen_tx_start (app/gen_tx.c, FREQ) → `radio_tx_ask(26, TXG_SRC_DTMF)`; the tones made in dtmf_tx.c as the FM deviation, run by the voc task | the operator's SEND on the DTMF page, FM only | 5 codes without an operator touch | 26 s (radio.c), 27 s (tx_guard); ends when the code is out | yes: GEN_TX_BENCH_DTMF 0 | yes / yes / yes |
+| Voice memory SEND | app/vmem_send.c `vmem_send_key` (vmem.c reads and checks the clip) → `vmem_send_poll` → gen_tx_start (app/gen_tx.c, AUDIO) → `radio_tx_ask(22, TXG_SRC_VMEM)`; the clip (vmem_send_pcm) at 12 kHz as the ARM's transmit audio | the operator's SEND on the VOICE MEM page; USB, LSB, AM, FM | 5 clips without an operator touch | 22 s (radio.c), 23 s (tx_guard); ends when the clip is out | yes: GEN_TX_BENCH_VMEM 0, and refused while TX_AUDIO_ARM_ENABLED is 0 | yes / yes / yes |
+| ARDOP | **not built into the firmware** (no session, page or host interface). app/ardop_tx.c, host-tested: `ardop_tx_poll` → gen_tx_start (AUDIO) → `radio_tx_ask(8, TXG_SRC_ARDOP)` for each frame the library's session has ready (`sbx_ardop_tx_poll`), its 12 kHz audio as the ARM's transmit audio | armed by the operator's CONNECT or LISTEN (`ardop_tx_arm`); then each frame automatic (ARQ), USB or LSB | 10 frames with no frame heard back | 8 s (radio.c), 9 s (tx_guard) a frame | yes: GEN_TX_BENCH_ARDOP 0, refused while TX_AUDIO_ARM_ENABLED is 0, and not linked | yes / yes / yes |
 | Hotspot, HOME | app/hotspot.c, app/home.c | — | receive only: no keying call | — | — | — |
 | AUTO TUNE, XFC, VOX | app/radio_ui.c `no_transmit` → `tx_guard_feature` | screen keys | always refused (TXG_LOCKED) | — | yes | — |
 
@@ -213,6 +217,10 @@ key-up) are refused unless a sweep is open and while its 20 s on the air
 are left. docs/ANTENNA_SWEEP.md has the rest.
 | D-STAR DV memory send | 22 s | 3 | 20 | 5 s |
 | D-STAR automatic reply | 4 s | 3 | 10 | 30 s |
+| Feld Hell TX line | 31 s | 5 | 30 | 3 s |
+| DTMF send | 27 s | 5 | 30 | 3 s |
+| Voice memory SEND | 23 s | 5 | 60 | 3 s |
+| ARDOP frames | 9 s | 10 | 60 | 1 s |
 
 - **Tries**: every key-up granted counts one. `tx_guard_auto_reply(src)`
   (the far station answered: FT8's sequencer moved on, a BBS ack) or any

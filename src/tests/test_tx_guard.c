@@ -1951,6 +1951,70 @@ static void keyed_src(void)
     tx_guard_init();
 }
 
+/* Feld Hell (app/feld_tx.c): its own limits, automatic, a line at a
+ * time like RTTY, PSK and FSK Hell; its own source, so its counts are not
+ * FSK Hell's */
+static void feld_source(void)
+{
+    const struct tx_guard_rule *r = &tx_guard_rules[TXG_SRC_FELD];
+
+    CHECK(TXG_SRC_FELD > TXG_SRC_HELL && TXG_SRC_FELD < TXG_SRC_N);
+    CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_FELD));
+    CHECK_EQ(r->key_s, 31);             /* radio.c asks 30 at most */
+    CHECK(r->tries > 0 && r->tries <= 5);
+    CHECK(r->per_hour > 0 && r->per_hour <= 30);
+    CHECK(r->gap_s > 0);
+    CHECK_EQ(tx_guard_ask_max(TXG_SRC_FELD), 30);
+}
+
+/* DTMF send (app/dtmf_tx.c): its own limits, automatic (the program
+ * keys it), one code a SEND: its key-down just over the slowest, longest
+ * code, and no more */
+static void dtmf_source(void)
+{
+    const struct tx_guard_rule *r = &tx_guard_rules[TXG_SRC_DTMF];
+
+    CHECK(TXG_SRC_DTMF > TXG_SRC_FELD && TXG_SRC_DTMF < TXG_SRC_N);
+    CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_DTMF));
+    CHECK(r->key_s >= 25 && r->key_s < TX_GUARD_ASK_MAX_S);    /* 24.4 s at most; under the console's 31 */
+    CHECK(r->tries > 0 && r->tries <= 5);
+    CHECK(r->per_hour > 0 && r->per_hour <= 30);
+    CHECK(r->gap_s > 0);
+    CHECK_EQ(tx_guard_ask_max(TXG_SRC_DTMF), 30);
+}
+
+/* voice memory SEND (app/vmem_send.c): its own limits, automatic (the
+ * program keys it), one clip a SEND: its key-down just over the longest
+ * clip, and no more */
+static void vmem_source(void)
+{
+    const struct tx_guard_rule *r = &tx_guard_rules[TXG_SRC_VMEM];
+
+    CHECK(TXG_SRC_VMEM > TXG_SRC_DTMF && TXG_SRC_VMEM < TXG_SRC_N);
+    CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_VMEM));
+    CHECK(r->key_s >= 21 && r->key_s < TX_GUARD_ASK_MAX_S);    /* VMEM_SECONDS 20 and its edges */
+    CHECK(r->tries > 0 && r->tries <= 5);
+    CHECK(r->per_hour > 0 && r->per_hour <= 60);
+    CHECK(r->gap_s > 0);
+    CHECK_EQ(tx_guard_ask_max(TXG_SRC_VMEM), 30);
+}
+
+/* ARDOP (app/ardop_tx.c): its own limits, automatic (the session keys
+ * each frame), many short frames: a key-down just over the longest frame,
+ * a few tries with nothing heard back (ARQ's repeats), a busy hour */
+static void ardop_source(void)
+{
+    const struct tx_guard_rule *r = &tx_guard_rules[TXG_SRC_ARDOP];
+
+    CHECK(TXG_SRC_ARDOP > TXG_SRC_VMEM && TXG_SRC_ARDOP < TXG_SRC_N);
+    CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_ARDOP));
+    CHECK(r->key_s >= 7 && r->key_s <= 10);     /* the longest frame, 6 s, and its edges */
+    CHECK(r->tries > 0 && r->tries <= 10);
+    CHECK(r->per_hour > 0 && r->per_hour <= 60);  /* as every automatic source: an ARQ session is short */
+    CHECK(r->gap_s > 0);
+    CHECK_EQ(tx_guard_ask_max(TXG_SRC_ARDOP), 30);
+}
+
 static void ask_caps(void)
 {
     for (int s = -2; s <= TXG_SRC_N + 1; s++) {
@@ -2047,6 +2111,10 @@ int main(void)
     olivia_source();
     dv_sources();
     keyed_src();
+    feld_source();
+    dtmf_source();
+    vmem_source();
+    ardop_source();
     ask_caps();
     touched_within();
     rx_only_modes();
