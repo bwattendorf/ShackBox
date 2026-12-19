@@ -90,6 +90,7 @@
 #include "tiles.h"
 #include "web_server.h"
 #include "web_enc.h"
+#include "tci_server.h"
 #include "radio.h"
 #include "bt.h"
 #include "charger.h"
@@ -235,6 +236,16 @@ void web_audio_right(int16_t s)
 {
     if (audio_in)
         audio_r[(audio_in - 1) % AUDIO_N] = s;  /* the last left's partner */
+}
+
+uint32_t web_audio_count(void)
+{
+    return audio_in;
+}
+
+int16_t web_audio_at(uint32_t i)
+{
+    return audio[i % AUDIO_N];
 }
 
 static uint32_t now_ms(void)
@@ -1260,7 +1271,9 @@ fail:
 int web_send(void)
 {
     struct settings s;
-    int left = 0, listeners = 0;
+    /* the TCI server's clients taking the audio count too: one owner of
+     * radio_want_audio, or each would stop it under the other */
+    int left = 0, listeners = tci_server_listeners();
 
     /* the web PTT's gate keyed from SET > Function > Web PTT and the console
      * password (a new salt from the NWP's TRNG when either changed) */

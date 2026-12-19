@@ -574,7 +574,7 @@ static void scan_wait(void)
 
 /* "wifi": the Wi-Fi's state; on, off, a scan, a network to join; the
  * network command line on or off, its password (none given: none);
- * 802.11 power save on or off */
+ * 802.11 power save on or off; TCI on or off */
 static int cmd_wifi(int argc, char **argv)
 {
     if (argc == 1 && same_text(argv[0], "on"))
@@ -591,6 +591,9 @@ static int cmd_wifi(int argc, char **argv)
     else if ((argc == 2 || argc == 3) && same_text(argv[0], "console") &&
              same_text(argv[1], "pass"))
         wifi_set_console(1, argc == 3 ? argv[2] : "");
+    else if (argc == 2 && same_text(argv[0], "tci") &&
+             (same_text(argv[1], "on") || same_text(argv[1], "off")))
+        wifi_set_tci(same_text(argv[1], "on"));
     else if (argc == 2 && same_text(argv[0], "powersave") &&
              (same_text(argv[1], "on") || same_text(argv[1], "off")))
         wifi_set_power_save(same_text(argv[1], "on"));
@@ -612,7 +615,7 @@ const struct remote_command ui_commands[] = {
     { "autoid", "", 0, "the mode detector behind the scope's mode labels: its state, last answer, time and stack (autoid_rx.c)", cmd_autoid },
     { "filter", "", 0, "the receive filter: FIL1..3's widths (* a FILTER popup preset), the shape, PBT, what the settings keep (radio_ui.c)", cmd_filter },
     { "rds", "[clear]", 0, "WFM's RDS: the station's PI, PTY, PS name, radio text, time; the decoder's state (modes/rds.c)", cmd_rds },
-    { "wifi", "[on|off|scan|join SSID [PW]|console on|off|pass [PW]|powersave on|off]", 0, "Wi-Fi: its state; on or off, a scan, a network to join; the command line on TCP port 7050, its password; 802.11 power save (wifi/wifi.c)", cmd_wifi },
+    { "wifi", "[on|off|scan|join SSID [PW]|console on|off|pass [PW]|powersave on|off|tci on|off]", 0, "Wi-Fi: its state; on or off, a scan, a network to join; the command line on TCP port 7050, its password; 802.11 power save; receive-only TCI on port 40001 (wifi/wifi.c)", cmd_wifi },
     { "ids", "[ID]", 0, "the ID database, " IDS_FILE ", or an ID in it (ids.c)", cmd_ids },
     { "ft8", "[call CALL|grid GRID|unlock|lock|offset HZ]", 0,
       "FT8 transmit: our call and grid, the TX offset; unlock (not saved, NOT bench-tested) (ft8_tx.c)", ft8_cmd },
