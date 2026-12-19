@@ -125,7 +125,27 @@ impl<T: Clone + Default> Track<T> {
 
     pub fn fill(&self, a: i64, b: i64, out: &mut Vec<T>) {
         out.clear();
-        out.extend((a..b.max(a)).map(|i| self.slot(i).cloned().unwrap_or_default()));
+        let b = b.max(a);
+        // Kept items in a..b, then copied a run of the ring at a time.
+        let (lo, hi) = (a.max(self.base), b.min(self.end()));
+        if lo >= hi {
+            out.extend((a..b).map(|_| T::default()));
+            return;
+        }
+        out.extend((a..lo).map(|_| T::default()));
+        let cap = self.cap().max(1);
+        let mut at = (self.head + (lo - self.base) as usize) % cap;
+        let mut left = (hi - lo) as usize;
+        while left > 0 {
+            let run = left.min(cap - at);
+            match self.ring.get(at..at + run) {
+                Some(s) => out.extend_from_slice(s),
+                None => out.extend((0..run).map(|_| T::default())),
+            }
+            left -= run;
+            at = 0;
+        }
+        out.extend((hi..b).map(|_| T::default()));
     }
 }
 
