@@ -1,6 +1,6 @@
 /* DTMF home automation (home.c), MENU > DIGITAL > HOME: DTMF heard on
  * the receive audio, *PIN CODE # (home_seq.h), looked up in
- * \IC-705\HOME.CSV (home_cfg.h), and the code's action sent over Wi-Fi:
+ * \SHACKBOX\CONFIG\HOME.CSV (home_cfg.h), and the code's action sent over Wi-Fi:
  * an HTTP GET or POST (http_req.h) or an MQTT PUBLISH (mqtt_pkt.h), one at
  * a time through tcp_client.h. Receive only: nothing here transmits.
  *

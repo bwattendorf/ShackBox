@@ -911,7 +911,7 @@ enum str_id {
     STR_DVM_ALL,
     STR_DVM_ANY,
     STR_DVM_USE_HEARD,
-    STR_DVM_TX_LOCKED_BENCH_CHECK,
+    STR_DVM_TX_SENDS,
     STR_DVM_ID,
     STR_DVM_NOW_CALLS_PLAYED_HELD,
     STR_DVM_RECEIVING_NXDN96,
@@ -2099,7 +2099,7 @@ enum str_id {
 #define STR_NAV_DIGI_CW_EN "CW"
 #define STR_NAV_DIGI_CW_DECODER_EN "decoder"
 #define STR_NAV_DIGI_RTTY_EN "RTTY"
-#define STR_NAV_DIGI_RTTY_DECODER_EN "decoder"
+#define STR_NAV_DIGI_RTTY_DECODER_EN "decoder; TX line"
 #define STR_NAV_DIGI_PSK_EN "PSK"
 #define STR_NAV_DIGI_PSK_PSK31_PSK63_RECEIVE_EN "PSK31/PSK63 receive"
 #define STR_NAV_DIGI_WSPR_EN "WSPR"
@@ -2109,9 +2109,9 @@ enum str_id {
 #define STR_NAV_DIGI_BBS_EN "BBS"
 #define STR_NAV_DIGI_BBS_MONITOR_MAIL_TX_LOCKE_EN "monitor, mail; TX locked"
 #define STR_NAV_DIGI_HELL_EN "HELL"
-#define STR_NAV_DIGI_HELL_FELD_HELL_RECEIVE_EN "Feld Hell receive"
+#define STR_NAV_DIGI_HELL_FELD_HELL_RECEIVE_EN "Feld Hell, FM Hell receive"
 #define STR_NAV_DIGI_SSTV_EN "SSTV"
-#define STR_NAV_DIGI_SSTV_MARTIN_RECEIVE_SEND_EN "Martin receive; send locked"
+#define STR_NAV_DIGI_SSTV_MARTIN_RECEIVE_SEND_EN "Martin/Scottie/Robot/PD RX; send locked"
 #define STR_NAV_DIGI_HOME_EN "HOME"
 #define STR_NAV_DIGI_HOME_DTMF_TO_WI_FI_EN "DTMF to Wi-Fi; receive only"
 #define STR_NAV_DIGI_CLOCK_EN "CLOCK"
@@ -2764,7 +2764,7 @@ enum str_id {
 #define STR_DVM_ALL_EN "ALL"
 #define STR_DVM_ANY_EN "ANY"
 #define STR_DVM_USE_HEARD_EN "USE HEARD"
-#define STR_DVM_TX_LOCKED_BENCH_CHECK_EN "%s: TX locked (bench check first)"
+#define STR_DVM_TX_SENDS_EN "TX: %s (set in DV My Station)"
 #define STR_DVM_ID_EN "ID"
 #define STR_DVM_NOW_CALLS_PLAYED_HELD_EN "Now: %s; %lu calls played, %lu held back"
 #define STR_DVM_RECEIVING_NXDN96_EN "receiving NXDN96"
@@ -4617,7 +4617,7 @@ static const char *const lang_key_names[STR_N] = {
     "DVM_ALL",
     "DVM_ANY",
     "DVM_USE_HEARD",
-    "DVM_TX_LOCKED_BENCH_CHECK",
+    "DVM_TX_SENDS",
     "DVM_ID",
     "DVM_NOW_CALLS_PLAYED_HELD",
     "DVM_RECEIVING_NXDN96",

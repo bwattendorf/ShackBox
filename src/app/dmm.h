@@ -5,8 +5,8 @@
  * The remote task, the card's owner, does it all in dmm_poll(): it asks
  * the bridge ("R\n") through the TCP client (tcp_client.h, shared with
  * HOME) every DMM_POLL_MS, while the page is open, or the log or the
- * alarm is on, and not otherwise; reads \IC-705\DMM.TXT for the
- * bridge's address; and appends the log's rows to \IC-705\DMM\. Its
+ * alarm is on, and not otherwise; reads \SHACKBOX\CONFIG\DMM.TXT for the
+ * bridge's address; and appends the log's rows to \SHACKBOX\LOGS\DMM\. Its
  * state (the readings, the trend, the log's buffer) is on the heap only
  * while it polls. The gui task asks (the dmm_set_* calls) and reads
  * (dmm_get, dmm_trend); the alarm and the log are off after a restart. */

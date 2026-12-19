@@ -16,20 +16,17 @@ navigation.**
    needs DSP work: a 25 kHz channel on the digital receive path. The
    discriminator's *rate* is fine: 24 kHz, 2.5 samples a bit, and the
    decoder takes 24 kHz and up.
-2. **The decoder's bit order is wrong (shackbox-modes 09c4476c).** ITU-R
-   M.1371-1 section 3.3.7: data "should be grouped in bytes of 8 bits from
-   top to bottom of the table ... Each byte should be output with least
-   significant bit first" (its example: the byte `TTTTTTDI` goes out as
-   `IDTTTTTT`). The library reverses each byte once more (`crates/ais`
-   `rx.rs` `frame()`; its own test bursts in `tests/common/mod.rs` do the
-   same, so its tests agree with it). The CRC passes either way, so on
-   real air it would take bursts and show wrong MMSIs, positions and
-   names. The fix belongs in the library (drop the extra reversal in
-   `frame()` and in its test generator). This firmware's host test
-   (`src/tests/test_ais_rx.c`) makes bursts the M.1371 way and fails
-   against this library (3 checks) when the host library is linked. With
-   the library's order it passes, so the rest of the path (listener, ring,
-   task, table, card) is checked.
+2. **The decoder's bit order (fixed).** ITU-R M.1371-1 section 3.3.7:
+   data "should be grouped in bytes of 8 bits from top to bottom of the
+   table ... Each byte should be output with least significant bit first"
+   (its example: the byte `TTTTTTDI` goes out as `IDTTTTTT`). The library
+   used to reverse each byte once more (shackbox-modes 09c4476c), which
+   the CRC does not catch; that was put right in shackbox-modes b5464d99
+   (`crates/ais` `rx.rs` `frame()`, with a test burst built from the
+   standard). This firmware's host test (`src/tests/test_ais_rx.c`) makes
+   bursts the M.1371 way and passes against a library with that fix, so
+   the whole path (decoder, listener, ring, task, table, card) is checked
+   on the PC. Build with a library from b5464d99 or later.
 3. Nothing here has run on a radio or heard a real ship.
 
 ## Using it
@@ -113,8 +110,8 @@ page, not kept waiting.
 - `src/tests/test_ais_rx.c`: the listener, the card on a FAT image
   (append, rotation, SAVE off, full queue, no card), the heap block and
   its drain, no room. With a host build of libshackbox_modes.a: class A
-  and B bursts made from M.1371 through the whole path (see 2 above: fails
-  against 09c4476c).
+  and B bursts made from M.1371 through the whole path (see 2 above:
+  passes with shackbox-modes b5464d99 or later, fails with 09c4476c).
 - `src/tests/test_tx_guard.c`, `tools/test_tx_paths.py`: every keying
   refused while the listener is set; the page tunes only by
   `radio_request()` on the receive path, after the listener, and names no

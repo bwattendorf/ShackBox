@@ -22,10 +22,9 @@
  * The bit order is M.1371-1 section 3.3.7's: "grouped in bytes of 8 bits
  * from top to bottom of the table ... Each byte should be output with
  * least significant bit first" (its example: TTTTTTDI out as IDTTTTTT).
- * shackbox-modes 09c4476c reverses each byte once more (crates/ais
- * rx.rs frame(), and its own test bursts likewise), so with that library
- * the path's field checks FAIL here: the library is to be put right, not
- * this test (docs/AIS.md).
+ * shackbox-modes 09c4476c reversed each byte once more (crates/ais
+ * rx.rs frame()), so with that library the path's field checks FAIL
+ * here; b5464d99 put the library right and they pass (docs/AIS.md).
  *
  * MMSIs are made up with country digits no country has (100, 101);
  * positions are open sea. Without the host library the decoder's checks

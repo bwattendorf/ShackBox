@@ -37,7 +37,7 @@ repeaters, but the rules are yours to check, for your country and band.
 
 ## What you need
 
-1. **Wi-Fi on and joined** (SET > WLAN, or `WIFI.TXT`). The radio must reach
+1. **Wi-Fi on and joined** (SET > WLAN Set, or `WIFI.TXT`). The radio must reach
    the device or server on your LAN.
 2. **The squelch open on your signal.** The decoder hears what goes to the
    speaker (before the volume knob). FM is the usual mode.

@@ -1,6 +1,12 @@
-# Installing Open705 on the radio
+# Installing ShackBox on the radio
 
 [中文](install.zh.md)
+
+ShackBox is a fork of va3bpf's [Open705](https://github.com/va3bpf/Open705)
+(MIT licence): the SD-card start, the hook, the DSP program and the
+drivers are Open705's work. "Open705" on this page means that
+upstream project (its test FPGA, its notes); the firmware you install is
+ShackBox.
 
 Read all of this before you start. You install it at your own risk.
 
@@ -13,9 +19,9 @@ it is:
 
 - the stock firmware stays in flash and starts as before when you hold
   POWER, or when no card with `BOOT.BIN` is in the slot;
-- Open705's programs (`BOOT.BIN`, `APP.BIN`, `DSPPROG.BIN`, `FPGA.BIN`)
+- ShackBox's programs (`BOOT.BIN`, `APP.BIN`, `DSPPROG.BIN`, `FPGA.BIN`)
   live only on the SD card;
-- Open705 never writes the radio's flash or EEPROMs. It reads the EEPROM,
+- ShackBox never writes the radio's flash or EEPROMs. It reads the EEPROM,
   and keeps its own settings in `\IC-705\SETTINGS.BIN` on the card.
 
 The risky moment is the install itself. The updater rewrites the
@@ -133,7 +139,7 @@ See "Building" in the `README.en.md`. You end up with:
 
 ### FPGA.BIN
 
-The FPGA's bitstream is Icom's, and Open705 uses it as it is. It is not
+The FPGA's bitstream is Icom's, and ShackBox uses it as it is. It is not
 in this repository; you take it from the same official package:
 
 ```sh
@@ -154,7 +160,7 @@ python3 tools/dsp_split.py /tmp/dec/dsp.image.bin /tmp/card
    (the numbers for `705E140.dat`).
 
 Copy only `/tmp/card/FPGA.BIN` to the card. The `DSPPROG.BIN` next to it
-is Icom's own SHARC program, not Open705's: use
+is Icom's own SHARC program, not ShackBox's: use
 `src/build/dsp/DSPPROG.BIN` instead.
 
 The `IC553_DSP_FPGA.bin` from your backup (step 1) is the same 2 MiB
@@ -216,7 +222,7 @@ From now on:
 
 | At power-on | Starts |
 |---|---|
-| short press, card with a valid `BOOT.BIN` | Open705 |
+| short press, card with a valid `BOOT.BIN` | ShackBox |
 | POWER held for 0.5 s | stock firmware |
 | no card, or no valid `BOOT.BIN` | stock firmware |
 
@@ -225,10 +231,10 @@ running and you switch off while a DC supply or a USB cable is plugged
 in, the next switch-on starts the stock firmware again, even with a
 short press. The stock firmware does not switch fully off while external
 power is there, so that switch-on does not go through the hook. To start
-Open705, unplug both the DC supply and the USB cable, then switch off
+ShackBox, unplug both the DC supply and the USB cable, then switch off
 and on again with a short press.
 
-If Open705 was running last time, this does not apply: it switches off
+If ShackBox was running last time, this does not apply: it switches off
 fully with or without cables, and the next short press starts it again.
 
 ### Transmit starts OFF
@@ -385,12 +391,12 @@ and the hook is gone. Installing any later official update does the same.
 
 | What you see | What to do |
 |---|---|
-| Open705 crashes or hangs | It goes back to `BOOT.BIN` in remote mode by itself and shows why. Send a fixed `APP.BIN` with `--run`, or switch on holding POWER for the stock firmware. See [Recovering from a crash or hang](#recovering-from-a-crash-or-hang) |
-| Open705 does not switch off | Hold POWER for 1 s; if that does not work either, take the battery off |
+| ShackBox crashes or hangs | It goes back to `BOOT.BIN` in remote mode by itself and shows why. Send a fixed `APP.BIN` with `--run`, or switch on holding POWER for the stock firmware. See [Recovering from a crash or hang](#recovering-from-a-crash-or-hang) |
+| ShackBox does not switch off | Hold POWER for 1 s; if that does not work either, take the battery off |
 | A short press starts the stock firmware, though the card is in | The stock firmware ran last and was switched off with DC or USB plugged in, or the radio restarted by itself (after an update, say). [Power down fully and tap POWER](#power-down-fully-then-power-up-into-shackbox); if the stock firmware still starts, the cold start there (battery off for about 30 seconds) |
-| Open705 starts but you want stock now | Switch on holding POWER, or take the card out |
+| ShackBox starts but you want stock now | Switch on holding POWER, or take the card out |
 | The stock firmware behaves oddly | Install the official package again |
-| Settings or calibration are wrong | Open705 does not write the EEPROM. Try SET > SD Card > Load Setting with your saved settings first. For the calibration, the only way back is to write `IC705_EEPROM.bin` and `IC706_EEPROM.bin` to the two EEPROM chips with a programmer (not tried yet) |
+| Settings or calibration are wrong | ShackBox does not write the EEPROM. Try SET > SD Card > Load Setting with your saved settings first. For the calibration, the only way back is to write `IC705_EEPROM.bin` and `IC706_EEPROM.bin` to the two EEPROM chips with a programmer (not tried yet) |
 | The radio does not start at all, with or without card, with or without holding POWER | See below |
 
 ### Recovering from a crash or hang

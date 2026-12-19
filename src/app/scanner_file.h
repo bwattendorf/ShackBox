@@ -4,7 +4,7 @@
  *
  * As chirp_file.h and fox_card.h: the GUI task takes the block
  * (scanner_file_open) and asks; the remote task, the card's owner
- * (scanner_file_poll from main.c's card_poll), reads \IC-705\SCANNER.CSV
+ * (scanner_file_poll from main.c's card_poll), reads \SHACKBOX\CONFIG\SCANNER.CSV
  * into the block's list a sector at a time (never whole), and appends the
  * log lines the GUI task puts in the block's ring to SCANLOG.CSV
  * (scanner_log.h) every SCNR_FLUSH_MS or when the ring is half full. When
@@ -55,7 +55,7 @@ int scanner_file_state(void);           /* SCNR_F_* */
 void scanner_file_line(struct scanner_mem *m, const char *t, int n);
 /* the scanner stopped: the rest written, then the block freed */
 void scanner_file_close(struct scanner_mem *m);
-const char *scanner_file_path(void);    /* "\IC-705\SCANNER.CSV", for the screen */
+const char *scanner_file_path(void);    /* where it is (sdp_file_path), for the screen */
 
 /* the remote task, between transfers */
 void scanner_file_poll(uint32_t now_ms);
