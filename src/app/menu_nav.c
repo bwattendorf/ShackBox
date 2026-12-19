@@ -165,7 +165,7 @@ const char *menu_nav_name(enum page p)
         [P_VMEM] = "VOICE MEM", [P_DR] = "DR", [P_KEYER] = "KEYER",
         [P_FD] = "FIELD DAY", [P_KEYSET] = "KEYER SET", [P_OLIVIA] = "OLIVIA", [P_ARDOP] = "ARDOP", [P_PCTX] = "PC TX",
         [P_WINLINK] = "WINLINK", [P_WLGW] = "WL GATEWAYS", [P_APPS] = "APPS", [P_VOICE] = "VOICE MODES",
-        [P_FD] = "FIELD DAY", [P_KEYSET] = "KEYER SET", [P_MORSE] = "MORSE",
+        [P_MORSE] = "MORSE",
     };
 
     return (unsigned)p < P_N && names[p] ? names[p] : "?";

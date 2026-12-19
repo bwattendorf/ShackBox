@@ -201,7 +201,7 @@ static void names(void)
     CHECK_STR(menu_nav_name(P_CONTEST), "CONTEST");
     CHECK_STR(tr_id(menu_digi_modes[26].name), "FIELD DAY");
     CHECK_STR(menu_nav_name(P_FD), "FIELD DAY");
-    CHECK_STR(tr_id(menu_digi_modes[27].name), "MORSE");
+    CHECK_STR(tr_id(menu_digi_modes[33].name), "MORSE");
     CHECK_STR(menu_nav_name(P_MORSE), "MORSE");
     CHECK_STR(tr_id(menu_digi_modes[16].name), "FOX");
     CHECK_STR(menu_nav_name(P_FOX), "FOX");
