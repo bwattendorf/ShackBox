@@ -5,6 +5,7 @@
 #include "gen_tx.h"
 #include "radio.h"
 #include "tx_guard.h"
+#include "usb.h"
 #include "usb_tx.h"
 
 static uint32_t now_ms(void)
@@ -20,7 +21,13 @@ static struct {
     uint32_t quiet_ms, loud_ms;
     volatile int last_peak;
     volatile int end;                   /* USB_TX_END_* of this one */
+    int cat;                            /* this one started by the PC's PTT */
 } w;
+
+static volatile int cat_allowed;        /* CAT on the page: the PC's PTT may key PC TX */
+static volatile int cat_starting;       /* begin() for the PC's PTT (start() takes it) */
+static volatile int cat_on;             /* a CAT transmission asked, until the gui task sees it over
+                                           (its end's note only: what keys and unkeys is w.cat) */
 
 void usb_tx_probe_sample(int16_t s)
 {
@@ -41,11 +48,12 @@ void usb_tx_probe_sample(int16_t s)
 
 /* ------------------------------------------------------------ the gen_tx mode */
 
-static void start(void)                 /* the gui task, before it is asked */
+static void start(void)                 /* the task starting it, before it is asked */
 {
     w.probing = 0;
     w.end = USB_TX_END_NONE;
     w.last_peak = 0;
+    w.cat = cat_starting;
 }
 
 /* the radio task, at the end (finish) */
@@ -70,7 +78,9 @@ static int live(void)
         radio_src_stream(1);
         return 1;
     }
-    if (now - w.last_blk_at >= USB_TX_NO_PROBE_MS)
+    if (w.cat && !usb_civ_ready())
+        w.end = USB_TX_END_LINK;        /* the PC's PTT gone with its link: off at once */
+    else if (now - w.last_blk_at >= USB_TX_NO_PROBE_MS)
         w.end = USB_TX_END_NO_PROBE;    /* its level cannot be watched */
     else if (w.loud_ms >= USB_TX_LOUD_MS)
         w.end = USB_TX_END_LOUD;        /* at full scale: the PC's level too high */
@@ -93,7 +103,30 @@ static const struct gen_tx_mode usb_mode = {
 
 /* ------------------------------------------------------------ the gui task */
 
-static int on;                          /* asked, until gen_tx has let go */
+static int on;                          /* asked by TX, until gen_tx has let go */
+
+/* the one start, for TX (the gui task) and for the PC's PTT (the remote
+ * task): gen_tx's, with all its checks. One at a time, so start() marks
+ * the transmission with the right one's cat. */
+static volatile int starting;
+
+static int begin(int cat)
+{
+    int why;
+
+    taskENTER_CRITICAL();
+    if (starting) {
+        taskEXIT_CRITICAL();
+        return TXG_LOCKED;              /* the other one is starting now */
+    }
+    starting = 1;
+    cat_starting = cat;
+    taskEXIT_CRITICAL();
+    why = gen_tx_start(&usb_mode, radio.hz, radio.mode);
+    cat_starting = 0;
+    starting = 0;
+    return why;
+}
 
 int usb_tx_key(void)
 {
@@ -107,9 +140,10 @@ int usb_tx_key(void)
     why = gen_tx_arm(GEN_TX_USBAUDIO);  /* the bench lock, a touch just now */
     if (why != TXG_OK)
         return why;
-    why = gen_tx_start(&usb_mode, radio.hz, radio.mode);
+    why = begin(0);
     if (why != TXG_OK) {
-        gen_tx_disarm(GEN_TX_USBAUDIO);
+        if (!cat_allowed)
+            gen_tx_disarm(GEN_TX_USBAUDIO);
         return why;
     }
     on = 1;
@@ -118,22 +152,74 @@ int usb_tx_key(void)
 
 int usb_tx_poll(void)
 {
+    if (cat_on && gen_tx_now() != &usb_mode && !on) {
+        cat_on = 0;                     /* a CAT one over: armed still while CAT is on */
+        return w.end;
+    }
     if (!on || gen_tx_now() == &usb_mode)
         return USB_TX_END_NONE;
     on = 0;                             /* one touch, one transmission */
-    gen_tx_disarm(GEN_TX_USBAUDIO);
+    if (!cat_allowed)
+        gen_tx_disarm(GEN_TX_USBAUDIO);
     return w.end;
 }
 
 void usb_tx_stop(void)
 {
-    if (on)
+    cat_allowed = 0;                    /* STOP or the page closed: the PC's PTT too */
+    if (on || cat_on || gen_tx_armed(GEN_TX_USBAUDIO))
         gen_tx_disarm(GEN_TX_USBAUDIO); /* gen_tx ends it at its next poll; usb_tx_poll the rest */
 }
 
 int usb_tx_busy(void)
 {
-    return on;
+    return on || (gen_tx_now() == &usb_mode && w.cat);
+}
+
+int usb_tx_cat_allow(int allow)
+{
+    int why;
+
+    if (!allow) {
+        usb_tx_stop();
+        return TXG_OK;
+    }
+    if (!tx_guard_enabled())
+        return TXG_TX_OFF;              /* the master switch first */
+    usb_tx_poll();
+    if (on || gen_tx_now() || radio_tx.on)
+        return TXG_LOCKED;              /* something on the air */
+    why = gen_tx_arm(GEN_TX_USBAUDIO);  /* the bench lock, a touch just now: the operator's choice */
+    if (why != TXG_OK)
+        return why;
+    cat_allowed = 1;
+    return TXG_OK;
+}
+
+int usb_tx_cat_allowed(void)
+{
+    return cat_allowed && gen_tx_armed(GEN_TX_USBAUDIO);
+}
+
+int usb_tx_cat_ptt(int ptt)
+{
+    if (!ptt) {
+        int was = gen_tx_now() == &usb_mode && w.cat;   /* w.cat: this transmission's own */
+
+        if (was)
+            gen_tx_stop();              /* off at gen_tx's next poll (10 ms) */
+        return was || usb_tx_cat_allowed() ? 0 : -1;
+    }
+    if (!tx_guard_enabled() || !usb_tx_cat_allowed())
+        return -1;                      /* Transmit OFF; CAT not on, or another mode armed since */
+    if (gen_tx_now() == &usb_mode && w.cat)
+        return 0;                       /* on already: PTT said twice */
+    if (on || gen_tx_now() || radio_tx.on)
+        return -1;                      /* TX's own, or something else on the air */
+    if (begin(1) != TXG_OK)
+        return -1;
+    cat_on = 1;
+    return 0;
 }
 
 int usb_tx_locked(void)

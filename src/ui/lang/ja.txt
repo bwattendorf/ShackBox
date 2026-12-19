@@ -2164,3 +2164,7 @@ PCTX_MODE=PC送信: USBかLSBのみ
 PCTX_END_QUIET=PC送信: PCが止まったので送信終了
 PCTX_END_LOUD=PC送信: 終了、PCの音声がフルスケール: レベルを下げてください
 PCTX_END_NO_PROBE=PC送信: 終了、PCのレベルを監視できません
+PCTX_END_LINK=PC送信: 終了、PCとのUSB接続が切れました
+PCTX_CAT_ON=CAT ON
+PCTX_CAT_OFF=CAT OFF
+PCTX_CAT_HOW=CAT ON: PCのPTT (CI-V) でPC送信、USBまたはLSB、1回30秒まで。PTTオフ、PCの無音、USB切断ですぐ停止。

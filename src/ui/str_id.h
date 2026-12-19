@@ -2014,6 +2014,10 @@ enum str_id {
     STR_PCTX_END_QUIET,
     STR_PCTX_END_LOUD,
     STR_PCTX_END_NO_PROBE,
+    STR_PCTX_END_LINK,
+    STR_PCTX_CAT_ON,
+    STR_PCTX_CAT_OFF,
+    STR_PCTX_CAT_HOW,
     STR_N
 };
 
@@ -4027,6 +4031,10 @@ enum str_id {
 #define STR_PCTX_END_QUIET_EN "PC TX: the PC stopped, transmission over"
 #define STR_PCTX_END_LOUD_EN "PC TX: ended, the PC's sound at full scale: turn its level down"
 #define STR_PCTX_END_NO_PROBE_EN "PC TX: ended, the PC's level could not be watched"
+#define STR_PCTX_END_LINK_EN "PC TX: ended, the PC's USB link went"
+#define STR_PCTX_CAT_ON_EN "CAT ON"
+#define STR_PCTX_CAT_OFF_EN "CAT OFF"
+#define STR_PCTX_CAT_HOW_EN "CAT ON: the PC's PTT (CI-V) keys PC TX, USB or LSB, 30 s at most each. PTT off, the PC quiet or the USB link gone: off at once."
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -6040,6 +6048,10 @@ static const char *const lang_key_names[STR_N] = {
     "PCTX_END_QUIET",
     "PCTX_END_LOUD",
     "PCTX_END_NO_PROBE",
+    "PCTX_END_LINK",
+    "PCTX_CAT_ON",
+    "PCTX_CAT_OFF",
+    "PCTX_CAT_HOW",
 };
 #endif
 

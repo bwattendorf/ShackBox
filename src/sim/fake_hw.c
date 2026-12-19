@@ -409,6 +409,11 @@ int usb_civ_write(const void *buf, int n)
     return n;
 }
 
+int usb_civ_ready(void)
+{
+    return 0;                           /* no PC: CAT PTT never keys here */
+}
+
 /* USB audio (app/usb_audio.c): no PC to stream to here */
 void usb_audio_enable(int on, int (*pull)(uint8_t *pkt, int max))
 {

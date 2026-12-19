@@ -1,5 +1,6 @@
 /* MENU > DIGITAL > PC TX: see usb_tx_ui.h. Keys only through usb_tx.c
- * (usb_tx_key, usb_tx_stop); nothing else here transmits. */
+ * (usb_tx_key, usb_tx_stop; CAT: usb_tx_cat_allow, which lets the PC's
+ * PTT start PC TX); nothing else here transmits. */
 #include "dig_ui.h"
 #include "lang.h"
 #include "lib.h"
@@ -16,9 +17,9 @@
 #define LINES  4
 
 static struct {
-    lv_obj_t *root, *line[LINES], *key_l;
+    lv_obj_t *root, *line[LINES], *key_l, *cat_l;
     void (*exit)(void);
-    int built, busy, peak, locked;
+    int built, busy, peak, locked, cat;
 } u;
 
 static void on_return(lv_event_t *e)
@@ -29,20 +30,42 @@ static void on_return(lv_event_t *e)
 }
 
 /* TRANSMIT (STOP while it is on): one touch, one transmission */
+static void refused(int why)
+{
+    menu_ui_note(why == TXG_LOCKED && usb_tx_locked() ? tr(STR_PCTX_LOCKED)
+                 : why == TXG_LOCKED ? tr(STR_PCTX_NOT_NOW)
+                 : why == TXG_NO_MODE ? tr(STR_PCTX_MODE) : tx_guard_why_text(why));
+}
+
 static void on_key(lv_event_t *e)
 {
     int why;
 
     (void)e;
     if (usb_tx_busy()) {
-        usb_tx_stop();
+        usb_tx_stop();                  /* CAT off too */
+        u.busy = -1;
         return;
     }
     why = usb_tx_key();
     if (why != TXG_OK)
-        menu_ui_note(why == TXG_LOCKED && usb_tx_locked() ? tr(STR_PCTX_LOCKED)
-                     : why == TXG_LOCKED ? tr(STR_PCTX_NOT_NOW)
-                     : why == TXG_NO_MODE ? tr(STR_PCTX_MODE) : tx_guard_why_text(why));
+        refused(why);
+    u.busy = -1;
+}
+
+/* CAT: the PC's PTT may key PC TX (on), or not (off) */
+static void on_cat(lv_event_t *e)
+{
+    int why;
+
+    (void)e;
+    if (usb_tx_cat_allowed()) {
+        usb_tx_cat_allow(0);
+    } else {
+        why = usb_tx_cat_allow(1);
+        if (why != TXG_OK)
+            refused(why);
+    }
     u.busy = -1;
 }
 
@@ -77,6 +100,7 @@ void usb_tx_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         u.line[i] = l;
     }
     key(top + 4, 50, on_key, tr(STR_PCTX_TRANSMIT), &u.key_l);
+    key(top + 60, 50, on_cat, tr(STR_PCTX_CAT_OFF), &u.cat_l);
     ui_return_icon(key(LV_VER_RES - 6 - UI_POPUP_RETURN_H, UI_POPUP_RETURN_H, on_return, 0, 0));
     u.built = 1;
     u.busy = -1;
@@ -86,7 +110,7 @@ void usb_tx_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 void usb_tx_ui_update(void)
 {
     char t[96];
-    int end, busy, peak, locked;
+    int end, busy, peak, locked, cat;
 
     if (!u.built)
         return;
@@ -97,22 +121,27 @@ void usb_tx_ui_update(void)
         menu_ui_note(tr(STR_PCTX_END_LOUD));
     else if (end == USB_TX_END_NO_PROBE)
         menu_ui_note(tr(STR_PCTX_END_NO_PROBE));
+    else if (end == USB_TX_END_LINK)
+        menu_ui_note(tr(STR_PCTX_END_LINK));
     busy = usb_tx_busy();
     peak = usb_tx_peak();
     locked = usb_tx_locked();
-    if (busy == u.busy && peak / 500 == u.peak / 500 && locked == u.locked)
+    cat = usb_tx_cat_allowed();
+    if (busy == u.busy && peak / 500 == u.peak / 500 && locked == u.locked && cat == u.cat)
         return;
     u.busy = busy;
     u.peak = peak;
     u.locked = locked;
+    u.cat = cat;
     lv_label_set_text(u.line[0], busy ? tr(STR_PCTX_ON_AIR) : tr(STR_PCTX_IDLE));
     lv_obj_set_style_text_color(u.line[0], ui_c(busy ? UI_RED : UI_FG), 0);
     lv_snprintf(t, sizeof t, tr(STR_PCTX_LEVEL), peak * 100 / 32767);
     lv_label_set_text(u.line[1], busy ? t : "");
-    lv_label_set_text(u.line[2], tr(STR_PCTX_HOW));
+    lv_label_set_text(u.line[2], cat ? tr(STR_PCTX_CAT_HOW) : tr(STR_PCTX_HOW));
     lv_label_set_text(u.line[3], locked ? tr(STR_PCTX_LOCKED) : "");
     lv_obj_set_style_text_color(u.line[3], ui_c(UI_AMBER), 0);
     lv_label_set_text(u.key_l, busy ? tr(STR_PCTX_STOP) : tr(STR_PCTX_TRANSMIT));
+    lv_label_set_text(u.cat_l, cat ? tr(STR_PCTX_CAT_ON) : tr(STR_PCTX_CAT_OFF));
 }
 
 void usb_tx_ui_closed(void)
@@ -121,5 +150,5 @@ void usb_tx_ui_closed(void)
         return;
     u.built = 0;
     u.root = 0;
-    usb_tx_stop();                      /* nobody left to end it: now */
+    usb_tx_stop();                      /* nobody left to end it: now; CAT off */
 }

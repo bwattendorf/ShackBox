@@ -9,8 +9,10 @@ WSJT-X, fldigi, a recorder. Turned on in SET > Function > **USB Audio**
 other way. The USB function has no OUT streaming endpoint at all, so the
 PC cannot feed the modulator through it, and nothing in its code names
 a transmit entry point (`tools/test_tx_paths.py`, `src/tests/test_usb_desc.c`).
-Keying from the PC is refused too: CI-V's PTT and every transmit command
-are answered NG (docs/CIV.md), and DTR and RTS key nothing.
+Keying from the PC goes only to PC TX (below), and only once the
+operator has turned its CAT on: CI-V's PTT is otherwise answered NG, as
+every other transmit command always is (docs/CIV.md), and DTR and RTS key
+nothing.
 
 **PC-tested only.** The descriptors, the sample packer and its rate
 matching, and the setting are tested on the PC; the isochronous pipe on
@@ -190,16 +192,43 @@ through this receive-only function: app/usb_tx.c puts it on the shared
 transmit path's PC carrier. One touch of TX on the PC TX page (Transmit
 ON, USB or LSB) is one transmission; it ends when the PC goes quiet, when
 the PC's sound is at full scale (turn it down), with no level to watch,
-on STOP, or at 30 s. The PC's own PTT (CAT) does not key: CI-V's TX is
-answered NG (docs/CIV.md), and a new keying path needs Bruce's decision
-first. NOT BENCH-TESTED; locked by `GEN_TX_BENCH_USBAUDIO` 0 and off at
-compile time with the ARM's transmit audio (`TX_AUDIO_ARM_ENABLED` 0).
-docs/TX_STATUS.md has the bench checks.
+on STOP, or at 30 s. NOT BENCH-TESTED; locked by `GEN_TX_BENCH_USBAUDIO`
+0 and off at compile time with the ARM's transmit audio
+(`TX_AUDIO_ARM_ENABLED` 0). docs/TX_STATUS.md has the bench checks.
+
+### CAT PTT (the PC's own PTT, for PC TX only)
+
+Bruce, 2026-12-18: the PC may key the radio through CAT PTT for PC TX
+only (VARA keys a frame at a time). On the PC TX page, **CAT ON** (a
+touch: Transmit ON, the bench lock open, as TX) arms PC TX for the PC's
+PTT: CI-V's 1C 00 01 (hamlib's "CAT" PTT, VARA's CAT) then starts a PC TX
+transmission exactly as TX would (gen_tx and tx_guard: Transmit ON, Max
+TX Power, the band plan, the SWR trip, the watchdog, TXG_SRC_USBAUDIO's
+limits), and 1C 00 00 ends it at once. It also ends at once when the USB
+link goes (the CI-V port no longer set up: cable out, the program gone),
+when the PC goes quiet, at full scale, and at 30 s. Refused (NG, nothing
+asked) whenever CAT is off: the page not open, CAT OFF, STOP, another
+mode armed since, Transmit OFF, something else on the air, a mode other
+than USB or LSB, out of band; and while `GEN_TX_BENCH_USBAUDIO` or
+`TX_AUDIO_ARM_ENABLED` is 0 (both are, in this build). A PTT off never
+ends a transmission TX started.
+
+**What holds a VARA session today.** TXG_SRC_USBAUDIO is an automatic
+source with its rule as it was (31 s, 5 tries, 60 an hour, 1 s apart;
+docs/TX_WATCHDOG.md). `src/tests/test_usb_tx.c` runs a VARA-paced session
+(a 3 s frame every 4.5 s) on CAT PTT: with no touch it keys **5 frames,
+then tx_guard refuses (TXG_NO_REPLY, its tries)**; touched every 4 frames
+it keys **60, then TXG_BUDGET** (about 4.5 minutes); and the
+operator-idle stop (10 minutes) holds as for every automatic source. So a
+normal VARA session cannot run on these limits. They were not changed:
+that is Bruce's decision (an exception like ARDOP's session limit, or
+not).
 
 ## Not done
 
-- The PC-to-radio direction (transmit audio, stock's "USB MOD"):
-  deliberately not offered. There is no OUT streaming endpoint, and CAT
-  PTT is refused (docs/CIV.md).
+- The PC-to-radio direction through this function (transmit audio,
+  stock's "USB MOD"): deliberately not offered. There is no OUT streaming
+  endpoint; the PC's sound goes on the air only by PC TX, through the
+  radio's own codec (above), and CAT PTT keys only PC TX.
 - 48 kHz, stereo, a volume control on the radio's side.
 - A level setting on the radio: the PC's input volume is the level.

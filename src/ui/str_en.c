@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 2008 strings, 35124 bytes (the same text kept once) */
+/* 2012 strings, 35304 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -1669,7 +1669,11 @@ const char lang_en_pool[] =
     "PC TX: USB or LSB only" "\0"
     "PC TX: the PC stopped, transmission over" "\0"
     "PC TX: ended, the PC's sound at full scale: turn its level down" "\0"
-    "PC TX: ended, the PC's level could not be watched" "\0";
+    "PC TX: ended, the PC's level could not be watched" "\0"
+    "PC TX: ended, the PC's USB link went" "\0"
+    "CAT ON" "\0"
+    "CAT OFF" "\0"
+    "CAT ON: the PC's PTT (CI-V) keys PC TX, USB or LSB, 30 s at most each. PTT off, the PC quiet or the USB link gone: off at once." "\0";
 
 const uint16_t lang_en_at[STR_N] = {
     0, 1, 9, 14, 18, 22, 28, 37, 42, 48, 53, 59,
@@ -1839,7 +1843,7 @@ const uint16_t lang_en_at[STR_N] = {
     34103, 34108, 242, 9732, 34116, 34122, 34126, 34134, 34143, 19180, 34150, 34208,
     11492, 34212, 34243, 34285, 34296, 34331, 34345, 34364, 34399, 34418, 34457, 34485,
     34498, 34519, 34547, 34581, 34587, 258, 242, 34613, 34630, 34665, 34701, 34821,
-    34855, 34946, 34969, 35010, 35074,
+    34855, 34946, 34969, 35010, 35074, 35124, 35161, 35168, 35176,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -2095,4 +2099,5 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0xedc5f869, 0x493804bf, 0x7c510b03, 0xf698fdaa, 0x85b99630, 0x4c152e51, 0x4c2beea0, 0xb428297a,
     0xc207ca65, 0x69967611, 0x26016ea0, 0x082c6579, 0xaabce829, 0x12647365, 0xcab21713, 0x9cffaf2f,
     0x56b8797d, 0x8e7cf6ed, 0xba5e3593, 0x46057f59, 0xdfe80692, 0xe9e3065d, 0x0069a3e3, 0x1b1210e5,
+    0x77f00f63, 0x77914bb1, 0x00a6c28d, 0x35810b9e,
 };

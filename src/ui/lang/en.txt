@@ -2158,3 +2158,7 @@ PCTX_MODE=PC TX: USB or LSB only
 PCTX_END_QUIET=PC TX: the PC stopped, transmission over
 PCTX_END_LOUD=PC TX: ended, the PC's sound at full scale: turn its level down
 PCTX_END_NO_PROBE=PC TX: ended, the PC's level could not be watched
+PCTX_END_LINK=PC TX: ended, the PC's USB link went
+PCTX_CAT_ON=CAT ON
+PCTX_CAT_OFF=CAT OFF
+PCTX_CAT_HOW=CAT ON: the PC's PTT (CI-V) keys PC TX, USB or LSB, 30 s at most each. PTT off, the PC quiet or the USB link gone: off at once.
