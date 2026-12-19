@@ -22,6 +22,8 @@ pub use crate::receiver::DecodeStats;
 const BUF_SECONDS: f64 = 24.0;
 const SEARCH_HZ_LINKED: f64 = 30.0;
 const SEARCH_HZ_UNLINKED: f64 = 117.0;
+/// The widest search: the FSK engines keep sums for this many bins.
+pub(crate) const SEARCH_HZ_MAX: f64 = if SEARCH_HZ_LINKED > SEARCH_HZ_UNLINKED { SEARCH_HZ_LINKED } else { SEARCH_HZ_UNLINKED };
 const GRACE: i64 = (0.04 * FS3) as i64;
 const CONFIRM_GAP: i64 = 8;
 const CONFIRM_GAP_PSK: i64 = 48;
