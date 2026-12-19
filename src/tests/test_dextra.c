@@ -362,9 +362,76 @@ static void no_answer_and_refusal(void)
     CHECK_EQ(dxl_step(&l, t, 1, out), 0);
 }
 
+/* the relay's packets, byte by byte against [K]'s list, and back
+ * through dextra_parse; the header against dstar_core's own P_FCS check */
+static const char no_call[9] = "";
+
+static void relay(void)
+{
+    uint8_t h[41], b[56], ambe[9], slow[3];
+    struct dsvt v;
+    char f[9];
+    static const uint8_t head[12] = { 'D', 'S', 'V', 'T', 0x10, 0, 0, 0, 0x20, 0, 1, 1 };
+    static const uint8_t voice[12] = { 'D', 'S', 'V', 'T', 0x20, 0, 0, 0, 0x20, 0, 1, 1 };
+
+    CHECK_EQ(dextra_relay_header(h, "xrf012", 'C', "K1ABC   ", "N0CALL", "705"), 0);
+    dstar_field(h + DSTAR_H_RPT2, 8, f);
+    CHECK_STR(f, "XRF012 C");
+    dstar_field(h + DSTAR_H_RPT1, 8, f);
+    CHECK_STR(f, "K1ABC  B");
+    dstar_field(h + DSTAR_H_YOUR, 8, f);
+    CHECK_STR(f, "CQCQCQ");
+    dstar_field(h + DSTAR_H_MY1, 8, f);
+    CHECK_STR(f, "N0CALL");
+    dstar_field(h + DSTAR_H_MY2, 4, f);
+    CHECK_STR(f, "705");
+    uint8_t chk[41];
+    memcpy(chk, h, 41);
+    dstar_header_fcs(chk);
+    CHECK(!memcmp(chk + 39, h + 39, 2));
+    CHECK_EQ(dextra_relay_header(h, "REF001", 'C', "K1ABC   ", "N0CALL", ""), -1);
+    CHECK_EQ(dextra_relay_header(h, "XRF012", 0, "K1ABC   ", "N0CALL", ""), -1);
+    CHECK_EQ(dextra_relay_header(h, "XRF012", 'C', no_call, "N0CALL", ""), -1);
+    dextra_relay_header(h, "XRF012", 'C', "K1ABC   ", "N0CALL", "705");
+
+    CHECK_EQ(dsvt_header_packet(b, 0x1234, h), 56);
+    CHECK(!memcmp(b, head, 12));
+    CHECK_EQ(b[12], 0x34);
+    CHECK_EQ(b[13], 0x12);
+    CHECK_EQ(b[14], 0x80);
+    CHECK(!memcmp(b + 15, h, 41));
+    CHECK_EQ(dextra_parse(b, 56, "K1ABC   ", 'C', &v), DX_HEADER);
+    CHECK_EQ(v.id, 0x1234);
+    CHECK(v.hdr == b + 15);
+
+    for (int i = 0; i < 9; i++)
+        ambe[i] = (uint8_t)(0x11 * i);
+    slow[0] = 0x70;
+    slow[1] = 0x4F;
+    slow[2] = 0x93;
+    CHECK_EQ(dsvt_voice_packet(b, 0x1234, 7, 0, ambe, slow), 27);
+    CHECK(!memcmp(b, voice, 12));
+    CHECK_EQ(b[12], 0x34);
+    CHECK_EQ(b[14], 7);
+    CHECK(!memcmp(b + 15, ambe, 9));
+    CHECK(!memcmp(b + 24, slow, 3));
+    CHECK_EQ(dextra_parse(b, 27, "K1ABC   ", 'C', &v), DX_VOICE);
+    CHECK_EQ(v.seq, 7);
+    CHECK_EQ(v.last, 0);
+    dsvt_voice_packet(b, 0x1234, 20, 1, ambe, slow);
+    CHECK_EQ(b[14], 20 | 0x40);         /* [K]: the last frame's counter plus 0x40 */
+    CHECK_EQ(dextra_parse(b, 27, "K1ABC   ", 'C', &v), DX_VOICE);
+    CHECK_EQ(v.seq, 20);
+    CHECK_EQ(v.last, 1);
+    dsvt_voice_packet(b, 1, 21, 0, ambe, slow);         /* out of range: 0 */
+    CHECK_EQ(b[14], 0);
+}
+
 int main(void)
 {
+    relay();
     calls();
+
     packets();
     parsing();
     link_sm();

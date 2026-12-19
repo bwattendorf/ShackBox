@@ -667,3 +667,52 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
   Power (`alc_peak`); COMP on the microphone only and OFF by default;
   instant replay's word moved from 6F to 69 so upstream's numbers win.
 - **Licence:** MIT (Open705), as ShackBox.
+
+## The hotspot's network protocols (`src/app/hbp.c`, `m17net.c`, `ysfnet.c`, `dextra.c`, `sha256.c`; docs/HOTSPOT.md)
+
+Written from published descriptions only. No GPL source was read
+(MMDVMHost, DMRGateway, YSFGateway, YSFClients, DMR2YSF, ircDDBGateway,
+Pi-Star, WPSD, HBlink and the like); no document's wording, code or tables
+were copied: each header file restates the facts it uses in its own words
+and cites the document letter.
+
+- **DMR Homebrew Repeater Protocol** (`hbp.c`):
+  - [H] "DMRplus IPSC Protocol for HB repeater (20150726)", DL5DI, G4KLX,
+    DG1HT, 2015, as tabulated in OK-DMR's DMR-HAM-Protocols,
+    `homebrew-2015.md` (github.com/OK-DMR/DMR-HAM-Protocols, read
+    2026-12-18; the repository's licence was not stated on the page). Its
+    MSTACK example (ID 00040178, challenge 0a7ed498) and RPTL example are
+    used as test vectors.
+  - [V] Vexillum DMR reference, https://vexdv.io/reference/dmr/ (KC1AWV,
+    Vexillum Developers et al., "All rights reserved"; read 2026-12-18 for
+    the facts of the protocol only).
+  - The BrandMeister wiki's Homebrew pages could not be read (the site
+    refuses automated reading); its use restriction (repeaters and hotspots
+    with their own RF module) is quoted from search results only.
+- **SHA-256** (`sha256.c`, for the Homebrew login): NIST FIPS 180-4
+  (2015), sections 4.1.2, 4.2.2, 5.1.1, 5.3.3, 6.2; its constants are the
+  standard's. Test vectors: FIPS 180-4's examples ("abc", the 448-bit
+  message, a million "a"); the RPTK hash checked against Python's hashlib.
+- **M17 reflector** (`m17net.c`): [V] Vexillum M17 reference,
+  https://vexdv.io/reference/m17/ (read 2026-12-18): packets, sizes, the
+  stream packet, its CRC parameters and the base-40 examples (N0CALL,
+  W2FBI) used as test vectors. The LSF and Codec 2 payload are the M17
+  specification's over-the-air ones, already in `modes/m17_core.c`.
+  spec.m17project.org's "M17 over IP" page returned 404 on 2026-12-18.
+- **YSF reflector** (`ysfnet.c`): [V] Vexillum YSF reference,
+  https://vexdv.io/reference/ysf/ (read 2026-12-18): YSFP, YSFU, YSFD's
+  tag and end flag at byte 34, the time-outs. The fields of YSFD between
+  the tag and the end flag (three 10-byte callsigns) and the 120-byte frame
+  after it are OUR READING (ysfnet.h says so), from the end flag's place
+  and Yaesu's frame size ("Amateur Radio Digital Standards" rev 1.02: 480
+  dibits); no published document describing them was found, and no GPL
+  source was read for them. To check on a live reflector.
+- **D-STAR DSVT voice packets** (`dextra.c`, the relay): [K] Kristoff
+  Bonne ON1ARF, "Format of files and UDP-streams used on D-STAR" (2011),
+  https://www.qsl.net/kb9mwr/projects/dv/dstar/formats%20of%20files%20and%20UDP-streams%20used%20on%20D-STAR.pdf
+  (read in full 2026-12-18): every byte of the 56-byte header packet and
+  the 27-byte voice packet. DExtra's link packets were already from [V]
+  (2026-12-15).
+- **Not built, no published document found:** P25 and NXDN reflectors'
+  voice payloads (Vexillum's pages call them opaque; TIA-102.BAHA is not
+  free), D-STAR DPlus and DCS, YSF's FCS.

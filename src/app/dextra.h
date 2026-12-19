@@ -3,9 +3,9 @@
  * and the link's state. No OS, no network: the hotspot (hotspot.c) sends
  * what dxl_step() gives and hands every datagram to dextra_parse().
  *
- * What is sent: the link request, the unlink request, the keep-alive.
- * Never a voice header or a voice frame: nothing that would put our audio
- * on the reflector.
+ * What the link sends: the link request, the unlink request, the
+ * keep-alive. Voice goes to the reflector only through the relay's
+ * packets below (dsvt_*), which only the hotspot's RELAY uses.
  *
  * The packets, from published descriptions only (no GPL code was read):
  *   [V] Vexillum DExtra reference, https://vexdv.io/reference/dextra/
@@ -111,6 +111,30 @@ struct dsvt {
  * and field is checked: anything else is DX_JUNK. */
 enum dextra_kind dextra_parse(const uint8_t *p, int n, const char call8[DEXTRA_CALL_LEN], char ref_mod,
                               struct dsvt *v);
+
+/* ------------------------------------------------------------ voice sent
+ * The hotspot's RELAY (hs_core.h): a D-STAR call the radio hears on RF,
+ * passed to the linked reflector. Only the hotspot task sends these, and
+ * only with the hotspot and RELAY on (hotspot.c); the link alone never
+ * does. The layout, every byte, from [K] (ON1ARF's document, read again
+ * 2026-12-18 in full): the header packet "DSVT", 0x10, 00 00 00, 0x20,
+ * 00 01 01, the stream ID (2 bytes: low first, as dextra_parse reads it,
+ * [V]), 0x80, the radio header's 41 bytes; a voice packet "DSVT", 0x20,
+ * 00 00 00, 0x20, 00 01 01, the stream ID, the frame counter 0..20 (plus
+ * 0x40 in the stream's last), AMBE 9, slow data 3. */
+int dsvt_header_packet(uint8_t out[DSVT_HEADER_LEN], uint16_t id, const uint8_t hdr41[41]);
+int dsvt_voice_packet(uint8_t out[DSVT_VOICE_LEN], uint16_t id, int seq, int last, const uint8_t ambe9[9],
+                      const uint8_t slow3[3]);
+/* The radio header a relayed call goes to the reflector with
+ * (modes/dstar_core.h dstar_header_make, its P_FCS made): RPT2 the
+ * reflector and its module ("XRF012 C"), RPT1 our call with our module
+ * DEXTRA_LOCAL_MOD (the gateway's own, as a hotspot names itself to the
+ * reflector in its link request), UR "CQCQCQ", MY1 and MY2 the speaker's
+ * as the handheld sent them. 0, or -1 (no reflector or call: nothing
+ * made) */
+int dextra_relay_header(uint8_t out41[41], const char *ref, char ref_mod, const char call8[DEXTRA_CALL_LEN],
+                        const char *my1, const char *my2);
+
 
 /* ------------------------------------------------------------ the link */
 
