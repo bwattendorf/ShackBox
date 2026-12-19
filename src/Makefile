@@ -287,6 +287,9 @@ export TEST_SRC_hs_frame := app/ysfnet.c modes/dmr_l2.c modes/m17_core.c modes/d
 # Network Terminal mode (docs/NET_TERMINAL.md): its decisions and the PTT's way
 TESTS += nt_core
 export TEST_SRC_nt_core := app/hs_core.c
+# ... its voice frames into each network's packets, read back by each parser
+TESTS += nt_tx
+export TEST_SRC_nt_tx := $(TEST_SRC_hs_frame) app/hbp.c app/sha256.c app/m17net.c app/dextra.c
 
 
 # test_lang: its fuzzing under the address and undefined-behaviour checks
