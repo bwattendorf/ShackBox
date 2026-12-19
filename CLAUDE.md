@@ -1729,6 +1729,21 @@ Licensing and release:
   what works; then fill the gaps (protocols from published docs only, no
   GPL code), transmit behind the switch, cap and watchdog.
 
+- Network Terminal mode for every DV mode (Bruce, 2026-12-19): like
+  stock's D-STAR Terminal/AP mode, but for D-STAR, DMR, YSF, P25, NXDN
+  and M17. The 705 joins the network over Wi-Fi; you talk on the 705's own
+  mic (PTT) and hear the reflector or talk group on its speaker, with NO RF
+  transmitted. Mic -> our own encoders (AMBE+2-style for DMR/YSF/P25/NXDN,
+  D-STAR's AMBE, Codec 2 3200 for M17) -> the network protocol; network ->
+  our decoders -> the speaker. Builds on the hotspot branch's network
+  receive (DMR Homebrew, YSF, M17, DExtra) and needs its network transmit.
+  Protocols from published documents only (no MMDVM/DMRGateway/YSFGateway/
+  ircDDBGateway/Pi-Star code). A network PTT is not RF, but it still goes
+  out on real reflectors and talk groups: behind its own switch, the
+  operator's call/IDs from DV My Station, the DMR network password on the
+  card (masked, never logged), a talk timeout. First: DMR (BrandMeister)
+  and D-STAR (restoring stock's Terminal mode), then YSF, M17, P25, NXDN.
+
 - More modes, in the README roadmap's ranked order (added to this list
   2026-12-16, Bruce's request; all PLANNED, MIT-compatible specifications
   only): (1) more SSTV modes: PD120/PD90/PD180 (ISS events), Scottie
