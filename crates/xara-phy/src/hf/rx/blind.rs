@@ -1,6 +1,6 @@
 use crate::prelude::*;
+use crate::dsp::Baseband;
 use super::ctrl::{HB_HZ, HOP, NBLK, NFFT, NS, ROWS, Stft, clamp_bin};
-use crate::dsp::Track;
 use crate::hf::ctrl::code::{self, BREAK, CONNECT_REPLY_2750, CONNECT_REQ_2300, KISS_L1, KISS_L2, KISS_L4};
 use crate::hf::ctrl::{
     COMB, Codebook, Fmt, Role, SEED_OFF, SEED_OFF_LEVEL, SEED_OFF_REPLY_2750, book_off, bw_family, connect_off, family,
@@ -8,7 +8,6 @@ use crate::hf::ctrl::{
 };
 use crate::hf::level::Bandwidth;
 use crate::rnd::VbRnd;
-use num_complex::Complex64;
 use crate::sync::OnceLock;
 
 const OFFSETS: i64 = 10;
@@ -109,7 +108,7 @@ fn best_tone(row: &super::ctrl::Spectra, bases: &[u32], par: u32, o: i64) -> (u3
             }
         }
     }
-    (best.0, f64::from(best.1 / (row.comb_sum[best.2] + 1e-30)))
+    (best.0, f64::from(best.1 / (row.comb_sum(best.2) + 1e-30)))
 }
 
 impl BlindDetector {
@@ -161,7 +160,7 @@ impl BlindDetector {
         (tones, sum / nd as f64)
     }
 
-    pub fn step(&mut self, buf: &Track<Complex64>) -> Vec<Candidate> {
+    pub fn step(&mut self, buf: &dyn Baseband) -> Vec<Candidate> {
         self.stft.update(buf);
         let mut out = Vec::new();
         let (base, end) = (self.stft.spec.base, self.stft.spec.end());

@@ -1,10 +1,12 @@
 use crate::fx::F64Ext;
 use crate::prelude::*;
-use crate::dat::RecordTables;
+use crate::dat::LazyTables;
 use crate::dsp::db_amp;
 use crate::fec::{frame_bits, interleave, turbo_encode, whiten};
 use crate::hf::level::{Bandwidth, Record, Waveform};
 use crate::hf::{self, fsk, ofdm, psk};
+use crate::stream::{Map, Pieces, Whole};
+use alloc::boxed::Box;
 use core::f64::consts::PI;
 
 pub const TUNE_BACKOFF_DB: f64 = 6.4;
@@ -26,7 +28,7 @@ pub fn tune_symbol(drive_db: f64) -> Vec<f64> {
 
 pub struct Modulator {
     pub bw: Bandwidth,
-    pub tables: &'static [RecordTables],
+    pub tables: &'static LazyTables,
 }
 
 impl Modulator {
@@ -47,16 +49,28 @@ impl Modulator {
     }
 
     pub fn transmission(&self, record: Record, frames: &[&[u8]], rand: &mut dyn FnMut(u32) -> u32) -> Vec<f64> {
+        crate::stream::collect(self.transmission_pieces(record, frames, rand))
+    }
+
+    /// [`Self::transmission`] made as it is sent (ShackBox port, see
+    /// [`crate::stream`]). FSK and PSK are made a symbol or block at a
+    /// time; OFDM (paid levels only, which ShackBox never sends) is made
+    /// whole as XARA made it.
+    pub fn transmission_pieces(
+        &self,
+        record: Record,
+        frames: &[&[u8]],
+        rand: &mut dyn FnMut(u32) -> u32,
+    ) -> Map<Box<dyn Pieces>, impl Fn(f64) -> f64 + 'static> {
         let l = self.bw.level(record);
         let other = &self.tables[record.index()].other;
         let txs: Vec<Vec<u8>> = frames.iter().map(|f| self.encode(record, f)).collect();
-        let mut x = match l.waveform {
-            Waveform::Fsk { .. } => fsk::modulate(l, other, &txs, rand),
-            Waveform::Psk { .. } => psk::modulate(l, other, hf::psk_phasors(), &txs, rand),
-            Waveform::Ofdm { .. } => ofdm::modulate(l, other, hf::ofdm_phasors(), &txs, rand),
+        let x: Box<dyn Pieces> = match l.waveform {
+            Waveform::Fsk { .. } => fsk::modulate_pieces(l, other, &txs, rand),
+            Waveform::Psk { .. } => psk::modulate_pieces(l, other, hf::psk_phasors(), &txs, rand),
+            Waveform::Ofdm { .. } => Box::new(Whole::new(ofdm::modulate(l, other, hf::ofdm_phasors(), &txs, rand))),
         };
         let norm = self.bw.amp_norm(record);
-        x.iter_mut().for_each(|v| *v /= norm);
-        x
+        Map(x, move |v| v / norm)
     }
 }

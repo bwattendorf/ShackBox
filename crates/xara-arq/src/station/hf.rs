@@ -8,12 +8,14 @@ use xara_phy::cwid;
 use xara_phy::dsp::quantise;
 use xara_phy::fx::F64Ext;
 use xara_phy::hf::ctrl::code::BREAK;
-use xara_phy::hf::ctrl::{self, Codebook, Symbol, frame_audio, leadin_grids};
+use xara_phy::hf::ctrl::{self, Codebook, Symbol, frame_pieces, leadin_grids};
 use xara_phy::hf::level::{Bandwidth, Record};
 use xara_phy::hf::rx::ctrl::{CtrlEntry, rx_entries};
 use xara_phy::hf::rx::receiver::{Event, Receiver, Transmission};
 use xara_phy::hf::tx::{CWID_BACKOFF_DB, Modulator};
 use xara_phy::rnd::VbRnd;
+use xara_phy::stream::{Audio, Chain, Pieces, Whole};
+use alloc::boxed::Box;
 
 pub struct Station {
     c: Common<Session>,
@@ -97,33 +99,33 @@ impl Station {
     /// The audio of one thing to send, and the reports due when it keys.
     /// `None` for a control frame before any codebook (cannot happen in a
     /// session: XARA asserted it).
-    fn render(&mut self, t: &Tx) -> Option<(Vec<f64>, Vec<Report>)> {
+    /// ShackBox port: the burst is made as it is sent (each sample is
+    /// XARA's, then `quantise(v * g)` as XARA did to the whole burst).
+    fn render(&mut self, t: &Tx) -> Option<(Audio, Vec<Report>)> {
         let d = self.c.opts.drive_db;
         let mut keyed = Vec::new();
-        let (mut x, g) = match t {
+        let (x, g): (Box<dyn Pieces>, f64) = match t {
             Tx::Ctrl { code, fmt, extra } => {
                 if *code == BREAK {
                     let r = self.tx_rnd.rand_int(2);
                     self.c.session.set_break_draw(r);
                 }
                 let cb = self.cb.as_ref()?;
-                (frame_audio(&self.grids, cb, *fmt, *code, *extra), ctrl::gain(*fmt, d))
+                (Box::new(frame_pieces(&self.grids, cb, *fmt, *code, *extra)), ctrl::gain(*fmt, d))
             }
             Tx::Data { level, frames } => {
                 self.report_bitrate(*level, true);
                 keyed.extend((1..frames.len()).map(|_| self.bitrate(*level, true)));
                 let refs: Vec<&[u8]> = frames.iter().map(Vec::as_slice).collect();
                 let rnd = &mut self.tx_rnd;
-                (self.modm.transmission(*level, &refs, &mut |m| rnd.draw(m)), self.modm.gain(*level, d))
+                (Box::new(self.modm.transmission_pieces(*level, &refs, &mut |m| rnd.draw(m))), self.modm.gain(*level, d))
             }
             Tx::CwId { call, blanks } => {
-                let mut x = if *blanks == 0 { vec![0.0; cwid::UNIT] } else { Vec::new() };
-                x.extend(cwid::synth(call, *blanks, false));
-                (x, 10f64.fpowf((d - CWID_BACKOFF_DB) / 20.0))
+                let gap: Box<dyn Pieces> = Box::new(Whole::new(if *blanks == 0 { vec![0.0; cwid::UNIT] } else { Vec::new() }));
+                (Box::new(Chain::new(vec![gap, Box::new(cwid::pieces(call, *blanks, false))])), 10f64.fpowf((d - CWID_BACKOFF_DB) / 20.0))
             }
         };
-        x.iter_mut().for_each(|v| *v = quantise(*v * g));
-        Some((x, keyed))
+        Some((Audio::new(x, Box::new(move |v| quantise(v * g))), keyed))
     }
 
     fn bitrate(&self, level: Record, tx: bool) -> Report {

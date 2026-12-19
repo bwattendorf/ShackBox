@@ -26,21 +26,78 @@ const CATCH_UP: i64 = 256;
 
 static FFT: LazyLock<Arc<Fft>> = LazyLock::new(|| FftPlanner::new().plan_fft_forward(NF));
 
+/// Marks a bin whose differential spectrum is not kept.
+const NOT_KEPT: u8 = u8::MAX;
+
 pub struct Stft {
     win: Window,
     spectra: Track<Vec<Complex32>>,
-    pub(crate) diff: Track<Vec<Complex32>>,
+    /// Differential spectra of the kept bins only (ShackBox port: XARA
+    /// kept all NF bins, about 15 MB a receiver; the free levels use 29).
+    diff: Track<Vec<Complex32>>,
+    /// Position of each bin in a `diff` row, or NOT_KEPT.
+    slot: [u8; NF],
+    kept: Vec<usize>,
     stft_next: i64,
 }
 
 impl Stft {
-    pub fn new(max_spf: usize) -> Self {
-        Self {
+    /// Keeps the differential spectra of `bins` (more can be added with
+    /// [`Self::keep_bins`]).
+    pub fn new(max_spf: usize, bins: impl IntoIterator<Item = usize>) -> Self {
+        let mut s = Self {
             win: Window::new(NF),
             spectra: Track::new(2 * SYM as usize + 8),
             diff: Track::new(SYM as usize * max_spf + 64),
+            slot: [NOT_KEPT; NF],
+            kept: Vec::new(),
             stft_next: 0,
+        };
+        s.keep_bins(bins);
+        s
+    }
+
+    /// Also keeps `bins` from now on. Rows already made get zeros for them
+    /// (XARA had them): the receiver asks for every bin its records use
+    /// before any row is made, unless a record with new bins is expected
+    /// later in a run (never one of the free levels, see the receiver).
+    pub fn keep_bins(&mut self, bins: impl IntoIterator<Item = usize>) {
+        let mut kept = self.kept.clone();
+        kept.extend(bins.into_iter().filter(|&b| b < NF && self.slot[b] == NOT_KEPT));
+        kept.sort_unstable();
+        kept.dedup();
+        if kept.len() == self.kept.len() {
+            return;
         }
+        let old = core::mem::replace(&mut self.slot, [NOT_KEPT; NF]);
+        for (i, &b) in kept.iter().enumerate() {
+            self.slot[b] = i as u8;
+        }
+        let (slot, n) = (self.slot, kept.len());
+        self.diff.update_each(|row| {
+            let mut wide = vec![Complex32::default(); n];
+            for (b, &o) in old.iter().enumerate() {
+                if let (Some(&v), Some(w)) = (row.get(usize::from(o)), wide.get_mut(usize::from(slot[b]))) {
+                    *w = v;
+                }
+            }
+            *row = wide;
+        });
+        self.kept = kept;
+    }
+
+    /// The differential spectrum at row `j`, bin `bin` (0 if not kept).
+    pub(crate) fn diff_at(&self, j: i64, bin: usize) -> Complex32 {
+        let s = self.slot.get(bin).copied().unwrap_or(NOT_KEPT);
+        self.diff.at(j).get(usize::from(s)).copied().unwrap_or_default()
+    }
+
+    pub(crate) fn diff_base(&self) -> i64 {
+        self.diff.base
+    }
+
+    pub(crate) fn diff_end(&self) -> i64 {
+        self.diff.end()
     }
 
     pub fn update(&mut self, buf: &Track<Complex64>) {
@@ -50,15 +107,17 @@ impl Stft {
             let seg = self.win.at(buf, j * HOP, NF);
             let row: Vec<Complex32> = seg.iter().map(|z| Complex32::new(z.re as f32, z.im as f32)).collect();
             let g: Vec<Complex32> = if j - SYM >= self.spectra.base && j - SYM < self.spectra.end() {
-                row.iter()
-                    .zip(self.spectra.at(j - SYM))
-                    .map(|(&a, &b)| {
-                        let p = a * b.conj();
+                let prev = self.spectra.at(j - SYM);
+                self.kept
+                    .iter()
+                    .map(|&b| {
+                        let (Some(&a), Some(&c)) = (row.get(b), prev.get(b)) else { return Complex32::default() };
+                        let p = a * c.conj();
                         p / (p.norm() + 1e-30)
                     })
                     .collect()
             } else {
-                vec![Complex32::default(); NF]
+                vec![Complex32::default(); self.kept.len()]
             };
             self.spectra.append(j, [row]);
             self.diff.append(j, [g]);
@@ -120,7 +179,7 @@ impl OfdmEngine {
     pub fn new(l: Level, other: &[u16], phasors: &Phasors) -> Self {
         let map = symbol_map(&l, other);
         let bins: Vec<usize> = l.bins().collect();
-        let p: Vec<Vec<Complex64>> = (0..l.nsym()).map(|r| bins.iter().map(|&b| phasors[b][r]).collect()).collect();
+        let p: Vec<Vec<Complex64>> = (0..l.nsym()).map(|r| bins.iter().map(|&b| phasors.at(b, r)).collect()).collect();
         let q32 = |z: Complex64| Complex32::new(z.re as f32, z.im as f32);
         let (mut markers, mut data) = (Vec::new(), Vec::new());
         for (c, &bin) in bins.iter().enumerate() {
@@ -154,11 +213,11 @@ impl OfdmEngine {
     fn terms(&self, st: &Stft, j: i64) -> (f64, f64) {
         let mut a = Complex32::default();
         for m in &self.markers {
-            a += st.diff.at(j + SYM * m.row as i64)[m.bin] * m.reference;
+            a += st.diff_at(j + SYM * m.row as i64, m.bin) * m.reference;
         }
         let mut b = Complex32::default();
         for d in &self.data {
-            b += st.diff.at(j + SYM * d.row as i64)[d.bin].powi(4) * d.reference;
+            b += st.diff_at(j + SYM * d.row as i64, d.bin).powi(4) * d.reference;
         }
         let marker_chi = f64::from(a.norm_sqr()) / self.markers.len() as f64;
         let data_chi = if self.data.is_empty() { 0.0 } else { f64::from(b.norm_sqr()) / self.data.len() as f64 };
@@ -167,8 +226,8 @@ impl OfdmEngine {
 
     pub fn step(&mut self, st: &Stft) -> Vec<Detection> {
         let need = SYM * (self.l.nsym() as i64 - 1);
-        let hi = st.diff.end() - 1 - need - 2 * REFINE;
-        let lo = self.search_next.unwrap_or(st.diff.base).max(st.diff.base);
+        let hi = st.diff_end() - 1 - need - 2 * REFINE;
+        let lo = self.search_next.unwrap_or(st.diff_base()).max(st.diff_base());
         let mut out = Vec::new();
         if hi < lo {
             return out;
@@ -312,5 +371,59 @@ impl OfdmEngine {
         let mut llr = Vec::with_capacity(self.l.n());
         let nvar = e.llrs(cst, 1e-4, &mut llr);
         (llr, es / nvar)
+    }
+}
+
+#[cfg(test)]
+mod kept_bins_tests {
+    use super::*;
+
+    fn noise(n: usize, seed: &mut u32) -> Vec<Complex64> {
+        (0..n)
+            .map(|_| {
+                let mut r = || {
+                    *seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+                    f64::from(*seed >> 8) / f64::from(1u32 << 24) - 0.5
+                };
+                Complex64::new(r(), r())
+            })
+            .collect()
+    }
+
+    #[test]
+    fn kept_bins_match_all_bins_and_widening_fills_from_then_on() {
+        let all: Vec<usize> = (0..NF).collect();
+        let few: Vec<usize> = (10..67).step_by(2).collect();
+        let mut full = Stft::new(40, all.iter().copied());
+        let mut part = Stft::new(40, few.iter().copied());
+        let mut buf = Track::new(4000);
+        let mut seed = 7;
+        let mut t = 0;
+        let mut widened_at = None;
+        for step in 0..12 {
+            let x = noise(700, &mut seed);
+            buf.append(t, x);
+            t += 700;
+            full.update(&buf);
+            if step == 6 {
+                widened_at = Some(part.diff_end());
+                part.keep_bins([11, 13, 100]);
+            }
+            part.update(&buf);
+            assert_eq!((part.diff_base(), part.diff_end()), (full.diff_base(), full.diff_end()));
+            for j in part.diff_base()..part.diff_end() {
+                for &b in &few {
+                    assert_eq!(part.diff_at(j, b), full.diff_at(j, b));
+                }
+                assert_eq!(part.diff_at(j, 9), Complex32::default());
+                if let Some(w) = widened_at {
+                    for b in [11, 13, 100] {
+                        let want = if j >= w { full.diff_at(j, b) } else { Complex32::default() };
+                        assert_eq!(part.diff_at(j, b), want);
+                    }
+                }
+            }
+        }
+        assert!(widened_at.is_some_and(|w| w > part.diff_base()));
     }
 }

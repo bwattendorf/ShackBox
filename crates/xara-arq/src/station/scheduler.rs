@@ -4,6 +4,7 @@ use crate::prelude::*;
 use alloc::collections::VecDeque;
 use super::{Modem, Report};
 use crate::time::Time;
+use xara_phy::stream::Audio;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -11,7 +12,8 @@ pub enum Kind {
 }
 
 struct Burst {
-    samples: Vec<f64>,
+    /// ShackBox port: made as it is sent (XARA held the whole burst).
+    samples: Audio,
     tail: usize,
     pos: usize,
     earliest: Time,
@@ -70,7 +72,7 @@ impl TxScheduler {
         if !self.bursts.is_empty() || (self.ptt && self.unkey.is_none()) { now } else { self.after_hold(now) }
     }
 
-    pub fn push(&mut self, samples: Vec<f64>, tail: usize, earliest: Time, keyed: Vec<Report>, kind: Kind) {
+    pub fn push(&mut self, samples: Audio, tail: usize, earliest: Time, keyed: Vec<Report>, kind: Kind) {
         self.bursts.push_back(Burst { samples, tail, pos: 0, earliest, keyed, kind });
     }
 
@@ -120,7 +122,7 @@ impl TxScheduler {
         if b.pos == 0 {
             reports.extend(b.keyed.drain(..));
         }
-        let sample = b.samples.get(b.pos).copied().unwrap_or(0.0);
+        let sample = if b.pos < b.samples.len() { b.samples.next_sample() } else { 0.0 };
         let len = b.samples.len() + b.tail;
         b.pos += 1;
         if b.pos < len {

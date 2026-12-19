@@ -43,7 +43,7 @@ impl FrontEnd {
                 for (i, &h) in self.h.iter().enumerate() {
                     let n = c - i as i64;
                     if n >= self.x.base {
-                        acc += h * self.x.buf[(n - self.x.base) as usize];
+                        acc += h * *self.x.at(n);
                     }
                 }
                 acc

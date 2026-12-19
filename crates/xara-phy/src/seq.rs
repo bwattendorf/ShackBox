@@ -11,8 +11,13 @@ pub const OFDM_SYMBOLS: usize = 469;
 pub const DATA_DAT_LEN: usize = 65_000;
 
 pub fn whitening(seed: f64) -> Vec<u8> {
+    whitening_prefix(seed, WHITENING_LEN)
+}
+
+/// The first `n` bits of [`whitening`] (the same draws, so the same bits).
+pub fn whitening_prefix(seed: f64, n: usize) -> Vec<u8> {
     let mut r = VbRnd::stream(seed);
-    (0..WHITENING_LEN).map(|_| r.rand_int(1) as u8).collect()
+    (0..n.min(WHITENING_LEN)).map(|_| r.rand_int(1) as u8).collect()
 }
 
 pub fn psk_phasor_index() -> Vec<[u8; PSK_SYMBOLS]> {

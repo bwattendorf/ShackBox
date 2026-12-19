@@ -32,11 +32,25 @@ use xara_phy::fm::level::FmBandwidth;
 use xara_phy::fx::F64Ext;
 use xara_phy::hf::level::Bandwidth;
 
-/// Heap to lend before `sbx_xara_init` (bytes). `tests/xara_cost.rs`
-/// measured a high-water mark of 51 MB (FM narrow, 64-bit PC sizes) and
-/// fails if it reaches this. Far more than the radio's other modes use:
-/// see docs/XARA_PORT.md.
-pub const HEAP_MIN: usize = 64 << 20;
+/// Heap a session in `mode` needs (bytes), or None for no such mode.
+/// `tests/xara_cost.rs` fails if a station's high-water mark reaches
+/// its mode's need, and `tests/xara_arena.rs` runs each mode in the
+/// radio's own heap code lent exactly this, as two spans. Measured
+/// high-water marks (docs/XARA_PORT.md): HF 2300/2750 1.6 MB, HF 500
+/// 3.0 MB, FM 7.2 MB (64-bit PC sizes; the 32-bit radio's are lower).
+pub const fn heap_need(mode: c_int) -> Option<usize> {
+    match mode {
+        2300 | 2750 => Some(2 << 20),
+        500 => Some(7 << 19),
+        MODE_FM_NARROW | MODE_FM_WIDE => Some(15 << 19),
+        _ => None,
+    }
+}
+
+/// The least heap `sbx_xara_heap` takes (bytes): what HF 2300/2750
+/// need. A session in a mode that needs more is refused at
+/// `sbx_xara_init` unless that much was lent.
+pub const HEAP_MIN: usize = 2 << 20;
 
 /// Receive data kept for `sbx_xara_read` (bytes) and events queued.
 const RX_KEEP: usize = 16 * 1024;
@@ -490,23 +504,68 @@ unsafe fn text<'a>(p: *const c_char) -> Option<&'a str> {
 /// `mem` must stay valid and unused by anything else from now on.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_xara_heap(mem: *mut u8, len: u32) -> c_int {
-    if mem.is_null() || (len as usize) < HEAP_MIN || link().is_some() {
+    // SAFETY: as documented.
+    unsafe { sbx_xara_heap2(mem, len, core::ptr::null_mut(), 0) }
+}
+
+/// Lends two spans as XARA's heap, which need not touch (radio only;
+/// checked but not used on a PC). `mem2` may be null with `len2` 0 for
+/// one span. 0, or -1 if together smaller than `sbx_xara_heap_min()`, if
+/// they overlap, if a non-null span is too small to use, or if a session
+/// runs. A single allocation must fit in one span.
+///
+/// # Safety
+/// Both spans must stay valid and unused by anything else from now on.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_xara_heap2(mem: *mut u8, len: u32, mem2: *mut u8, len2: u32) -> c_int {
+    let Some(spans) = heap_spans(mem, len, mem2, len2) else { return -1 };
+    if link().is_some() {
         return -1;
     }
     #[cfg(target_os = "none")]
     {
-        // SAFETY: the caller lends the span for good.
-        if !unsafe { xara_heap::lend(mem, len as usize) } {
+        // SAFETY: the caller lends the spans for good.
+        if !unsafe { xara_heap::lend(&spans) } {
             return -1;
         }
     }
+    #[cfg(not(target_os = "none"))]
+    let _ = spans;
     0
 }
 
-/// Bytes the heap must have.
+/// The spans to lend, if they make a usable heap: at least `HEAP_MIN`
+/// together, the first non-null, the second both null and empty or
+/// neither, inside the address space, and no overlap.
+fn heap_spans(mem: *mut u8, len: u32, mem2: *mut u8, len2: u32) -> Option<Vec<(*mut u8, usize)>> {
+    let (len, len2) = (len as usize, len2 as usize);
+    if mem.is_null() || len.checked_add(len2)? < HEAP_MIN || mem2.is_null() != (len2 == 0) {
+        return None;
+    }
+    // Neither span may run past the end of the address space.
+    let (a, a_end) = (mem as usize, (mem as usize).checked_add(len)?);
+    let (b, b_end) = (mem2 as usize, (mem2 as usize).checked_add(len2)?);
+    let mut spans = alloc::vec![(mem, len)];
+    if !mem2.is_null() {
+        if a < b_end && b < a_end {
+            return None;
+        }
+        spans.push((mem2, len2));
+    }
+    Some(spans)
+}
+
+/// The least heap `sbx_xara_heap` takes (bytes).
 #[no_mangle]
 pub extern "C" fn sbx_xara_heap_min() -> u32 {
     HEAP_MIN as u32
+}
+
+/// Heap a session in `mode` needs (bytes; as `sbx_xara_init`'s mode),
+/// 0 for no such mode.
+#[no_mangle]
+pub extern "C" fn sbx_xara_heap_need(mode: c_int) -> u32 {
+    heap_need(mode).map_or(0, |n| n as u32)
 }
 
 /// Heap bytes in use now and at most since lent (0 on a PC).
@@ -523,24 +582,22 @@ pub unsafe extern "C" fn sbx_xara_heap_used(peak: *mut u32) -> u32 {
     used as u32
 }
 
-fn heap_ready() -> bool {
-    if cfg!(target_os = "none") {
-        xara_heap::stats().2 >= HEAP_MIN
-    } else {
-        true
-    }
+/// Whether the heap lent is enough for `mode` (always on a PC).
+fn heap_ready(mode: c_int) -> bool {
+    let Some(need) = heap_need(mode) else { return false };
+    !cfg!(target_os = "none") || xara_heap::stats().2 >= need
 }
 
 /// Starts the modem: `mycall` (letters, digits, '-'), `mode` 500, 2300 or
 /// 2750 (HF bandwidth, Hz) or SBX_XARA_FM_NARROW / SBX_XARA_FM_WIDE.
 /// Answers calls until `sbx_xara_listen(0)`. 0, or -1 (bad call or mode,
-/// or no heap lent on the radio).
+/// or on the radio less heap lent than `sbx_xara_heap_need(mode)`).
 ///
 /// # Safety
 /// `mycall` is null or a NUL-terminated string.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_xara_init(mycall: *const c_char, mode: c_int) -> c_int {
-    if !heap_ready() {
+    if !heap_ready(mode) {
         return -1;
     }
     // SAFETY: as documented.
@@ -747,6 +804,36 @@ pub extern "C" fn sbx_xara_fm_deviation(hz: c_int) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn heap_min_is_what_the_smallest_mode_needs_and_no_mode_needs_less() {
+        let modes = [500, 2300, 2750, MODE_FM_NARROW, MODE_FM_WIDE];
+        let needs: Vec<usize> = modes.iter().filter_map(|&m| heap_need(m)).collect();
+        assert_eq!(needs.len(), modes.len());
+        assert_eq!(needs.iter().min(), Some(&HEAP_MIN));
+        assert_eq!(heap_need(1000), None);
+        assert_eq!(sbx_xara_heap_need(1000), 0);
+        assert!(modes.iter().all(|&m| sbx_xara_heap_need(m) as usize == heap_need(m).unwrap_or(0)));
+    }
+
+    #[test]
+    fn heap_spans_take_two_apart_and_refuse_overlap_or_too_little() {
+        let base = 0x1000_0000usize;
+        let at = |o: usize| (base + o) as *mut u8;
+        let (min, half) = (HEAP_MIN as u32, (HEAP_MIN / 2 + 4096) as u32);
+        let null = core::ptr::null_mut();
+        assert_eq!(heap_spans(at(0), min, null, 0).map(|s| s.len()), Some(1));
+        assert_eq!(heap_spans(at(0), half, at(HEAP_MIN), half).map(|s| s.len()), Some(2));
+        assert_eq!(heap_spans(at(0), half, at(half as usize), half).map(|s| s.len()), Some(2));
+        // Overlap either way round, too little together, half-given span.
+        assert!(heap_spans(at(0), half, at(half as usize / 2), half).is_none());
+        assert!(heap_spans(at(half as usize / 2), half, at(0), half).is_none());
+        assert!(heap_spans(at(0), min / 4, at(HEAP_MIN), min / 4).is_none());
+        assert!(heap_spans(at(0), min - 1, null, 0).is_none());
+        assert!(heap_spans(at(0), min, null, 16).is_none());
+        assert!(heap_spans(null, 0, at(0), min).is_none());
+        assert!(heap_spans(usize::MAX as *mut u8, min, at(0), min).is_none());
+    }
 
     fn tone(f: f64, rate: f64, n: usize) -> Vec<f64> {
         (0..n).map(|i| (2.0 * core::f64::consts::PI * f * i as f64 / rate).fsin()).collect()

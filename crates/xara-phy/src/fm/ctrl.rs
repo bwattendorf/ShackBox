@@ -127,20 +127,37 @@ pub fn ctrl_gain(drive_db: f64) -> f64 {
     crate::fm::level::gain(PAPR_DB, drive_db)
 }
 
+static SIN: LazyLock<Vec<f64>> =
+    LazyLock::new(|| (0..SYMBOL).map(|n| (2.0 * PI * n as f64 / SYMBOL as f64).fsin()).collect());
+
 pub fn synth(rows: &[Tones], drive_db: f64) -> Vec<f64> {
-    static SIN: LazyLock<Vec<f64>> =
-        LazyLock::new(|| (0..SYMBOL).map(|n| (2.0 * PI * n as f64 / SYMBOL as f64).fsin()).collect());
+    crate::stream::collect(synth_pieces(rows.to_vec(), drive_db))
+}
+
+/// [`synth`] a symbol at a time (ShackBox port, see [`crate::stream`]).
+pub fn synth_pieces(rows: Vec<Tones>, drive_db: f64) -> crate::stream::Each<impl FnMut(usize, &mut Vec<f64>) + 'static> {
     let g = 2.0 * TONE_AMP * ctrl_gain(drive_db);
-    rows.iter()
-        .flat_map(|t| {
-            (0..SYMBOL)
-                .map(move |n| (t.iter().map(|&k| SIN[(k as usize * n) % SYMBOL]).sum::<f64>() * g).clamp(-1.0, 1.0))
-        })
-        .collect()
+    crate::stream::Each::new(rows.len(), rows.len() * SYMBOL, move |i, out: &mut Vec<f64>| {
+        let Some(t) = rows.get(i) else { return };
+        out.extend((0..SYMBOL).map(|n| {
+            (t.iter().map(|&k| SIN.get((k as usize * n) % SYMBOL).copied().unwrap_or(0.0)).sum::<f64>() * g)
+                .clamp(-1.0, 1.0)
+        }));
+    })
 }
 
 pub fn frame_audio(cb: &Codebook, code: u32, lead: usize, drive_db: f64) -> Vec<f64> {
     synth(&cb.frame_rows(code, lead), drive_db)
+}
+
+/// [`frame_audio`] a symbol at a time (ShackBox port).
+pub fn frame_pieces(
+    cb: &Codebook,
+    code: u32,
+    lead: usize,
+    drive_db: f64,
+) -> crate::stream::Each<impl FnMut(usize, &mut Vec<f64>) + 'static> {
+    synth_pieces(cb.frame_rows(code, lead), drive_db)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

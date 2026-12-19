@@ -1,5 +1,6 @@
 use crate::fx::F64Ext;
 use crate::prelude::*;
+use crate::dsp::Baseband;
 use super::ctrl::{CtrlDetection, CtrlDetector, CtrlEntry};
 use super::frontend::FrontEnd;
 use super::fsk::FskEngine;
@@ -12,7 +13,8 @@ use crate::dsp::Track;
 use crate::hf;
 use crate::hf::level::{Bandwidth, Record, Waveform};
 use crate::receiver::{Assemble, Assembly, Muted, Pending, continues};
-use num_complex::Complex64;
+use crate::phasor::Phasors;
+use num_complex::{Complex32, Complex64};
 use alloc::collections::BTreeMap;
 use core::f64::consts::PI;
 
@@ -21,6 +23,8 @@ pub use crate::receiver::DecodeStats;
 const BUF_SECONDS: f64 = 24.0;
 const SEARCH_HZ_LINKED: f64 = 30.0;
 const SEARCH_HZ_UNLINKED: f64 = 117.0;
+/// The widest search: the FSK engines keep sums for this many bins.
+pub(crate) const SEARCH_HZ_MAX: f64 = if SEARCH_HZ_LINKED > SEARCH_HZ_UNLINKED { SEARCH_HZ_LINKED } else { SEARCH_HZ_UNLINKED };
 const GRACE: i64 = (0.04 * FS3) as i64;
 const CONFIRM_GAP: i64 = 8;
 const CONFIRM_GAP_PSK: i64 = 48;
@@ -29,7 +33,7 @@ const CONFIRM_WINDOWS: i64 = 10;
 const FRAME2_LOOKAHEAD: i64 = 3 * 32 + 16;
 
 pub(crate) struct Ctx<'a> {
-    pub buf: &'a Track<Complex64>,
+    pub buf: &'a dyn Baseband,
     pub linked: bool,
     pub search_hz: f64,
     pub ofdm: &'a [Stft],
@@ -131,8 +135,8 @@ impl Engine {
         bw: Bandwidth,
         record: Record,
         t: &RecordTables,
-        psk: &[Vec<Complex64>],
-        ofdm: &[Vec<Complex64>],
+        psk: &Phasors,
+        ofdm: &Phasors,
     ) -> Option<Self> {
         match bw.level(record).waveform {
             Waveform::Fsk { .. } => FskEngine::new(bw, record, &t.other).map(Engine::Fsk),
@@ -180,7 +184,7 @@ impl Engine {
         }
     }
 
-    fn decode(&self, buf: &Track<Complex64>, dec: &FrameDecoder, t: i64, index: usize, k: Hint) -> Option<Decoded> {
+    fn decode(&self, buf: &dyn Baseband, dec: &FrameDecoder, t: i64, index: usize, k: Hint) -> Option<Decoded> {
         match self {
             Engine::Fsk(e) => e.decode(buf, dec, t, if let Hint::Fsk(d) = k { d } else { 0 }, index),
             Engine::Psk(e) => e.decode(buf, dec, t, index),
@@ -206,7 +210,7 @@ pub struct Stats {
 pub struct Receiver {
     pub bw: Bandwidth,
     fe: FrontEnd,
-    buf: Track<Complex64>,
+    buf: Track<Complex32>,
     pub afc_hz: f64,
     ph: f64,
     pub linked: bool,
@@ -230,7 +234,7 @@ impl Receiver {
         let mut rx = Self {
             bw,
             fe: FrontEnd::new(),
-            buf: Track::new((BUF_SECONDS * FS3) as usize),
+            buf: Track::exact((BUF_SECONDS * FS3) as usize),
             afc_hz: 0.0,
             ph: 0.0,
             linked: false,
@@ -270,7 +274,7 @@ impl Receiver {
         }
     }
 
-    pub fn baseband(&self) -> &Track<Complex64> {
+    pub fn baseband(&self) -> &dyn Baseband {
         &self.buf
     }
 
@@ -306,7 +310,7 @@ impl Receiver {
             let v: Vec<Complex64> =
                 b3.iter().enumerate().map(|(n, &b)| b * Complex64::from_polar(1.0, ph0 + w * n as f64)).collect();
             self.ph = (ph0 + w * b3.len() as f64).frem_euclid(2.0 * PI);
-            self.buf.append(m0, v);
+            self.buf.append(m0, v.into_iter().map(|z| Complex32::new(z.re as f32, z.im as f32)));
         }
         let mut ev = Vec::new();
         let linked = self.linked;
@@ -431,7 +435,7 @@ impl Assemble for Receiver {
         &mut self.asm
     }
 
-    fn track(&self) -> &Track<Complex64> {
+    fn track(&self) -> &dyn Baseband {
         &self.buf
     }
 

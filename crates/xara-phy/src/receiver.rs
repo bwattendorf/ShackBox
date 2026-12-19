@@ -1,6 +1,5 @@
 use crate::prelude::*;
-use crate::dsp::Track;
-use num_complex::Complex64;
+use crate::dsp::Baseband;
 
 #[derive(Clone, Debug, Default)]
 pub struct DecodeStats {
@@ -15,12 +14,12 @@ impl DecodeStats {
     }
 }
 
-fn mean_power(buf: &Track<Complex64>, (a, b): (i64, i64)) -> f64 {
+fn mean_power(buf: &dyn Baseband, (a, b): (i64, i64)) -> f64 {
     let v = buf.get(a, b);
     v.iter().map(|z| z.norm_sqr()).sum::<f64>() / v.len().max(1) as f64
 }
 
-pub(crate) fn continues(buf: &Track<Complex64>, after: (i64, i64), frame: (i64, i64), noise: f64) -> bool {
+pub(crate) fn continues(buf: &dyn Baseband, after: (i64, i64), frame: (i64, i64), noise: f64) -> bool {
     let (after, frame) = (mean_power(buf, after), mean_power(buf, frame));
     after - noise > 0.3 * (frame - noise).max(1e-30) && frame > 4.0 * noise
 }
@@ -29,7 +28,7 @@ pub(crate) fn continues(buf: &Track<Complex64>, after: (i64, i64), frame: (i64, 
 pub(crate) struct Muted(Vec<(i64, i64)>);
 
 impl Muted {
-    pub fn mute(&mut self, buf: &Track<Complex64>, fs: f64, a: i64, b: i64) {
+    pub fn mute(&mut self, buf: &dyn Baseband, fs: f64, a: i64, b: i64) {
         let keep = buf.end() - 8 * fs as i64;
         self.0.retain(|&(_, e)| e > keep);
         self.0.push((a - 64, b + 64));
@@ -39,15 +38,20 @@ impl Muted {
         self.0.iter().any(|&(ma, mb)| a < mb && b > ma)
     }
 
-    pub fn quiet_blocks(&self, buf: &Track<Complex64>, fs: f64, block: usize) -> Option<Vec<f64>> {
-        let from = buf.base.max(buf.end() - 6 * fs as i64);
+    /// ShackBox port: XARA copied the last 6 s whole (288 kB at HF) to
+    /// cut it into blocks; the blocks are read one at a time here, the
+    /// same blocks with the same sums.
+    pub fn quiet_blocks(&self, buf: &dyn Baseband, fs: f64, block: usize) -> Option<Vec<f64>> {
+        let from = buf.base().max(buf.end() - 6 * fs as i64);
         let nb = block as i64;
-        let mut p: Vec<f64> = buf
-            .get(from, buf.end())
-            .chunks_exact(block)
-            .enumerate()
-            .filter(|&(i, _)| !self.overlaps(from + nb * i as i64, from + nb * (i as i64 + 1)))
-            .map(|(_, c)| c.iter().map(|z| z.norm_sqr()).sum::<f64>() / block as f64)
+        let blocks = usize::try_from(buf.end() - from).unwrap_or(0) / block.max(1);
+        let mut c = Vec::with_capacity(block);
+        let mut p: Vec<f64> = (0..blocks as i64)
+            .filter(|&i| !self.overlaps(from + nb * i, from + nb * (i + 1)))
+            .map(|i| {
+                buf.fill(from + nb * i, from + nb * (i + 1), &mut c);
+                c.iter().map(|z| z.norm_sqr()).sum::<f64>() / block as f64
+            })
             .collect();
         if p.len() < 4 {
             return None;
@@ -123,7 +127,7 @@ pub(crate) trait Assemble: Sized {
 
     fn asm(&self) -> &Assembly<Self::Frame, Self::Wait>;
     fn asm_mut(&mut self) -> &mut Assembly<Self::Frame, Self::Wait>;
-    fn track(&self) -> &Track<Complex64>;
+    fn track(&self) -> &dyn Baseband;
     fn has(&self, record: Self::Record) -> bool;
     fn span(&self, record: Self::Record) -> i64;
     fn decode(&mut self, record: Self::Record, t: i64, index: usize, hint: Self::Hint) -> Option<Self::Frame>;
@@ -176,7 +180,7 @@ pub(crate) trait Assemble: Sized {
         }
         if self.asm().nframes == 2 {
             let back = t - span;
-            if back - 8 >= self.track().base
+            if back - 8 >= self.track().base()
                 && t > self.asm().done_until
                 && let Some(rb) = self.decode(record, back, 0, hint).filter(|r| r.ok())
             {
@@ -257,5 +261,47 @@ pub(crate) trait Assemble: Sized {
         let complete = cur.frames.iter().all(|f| f.ok()) && cur.frames.len() >= expected;
         self.finished(&cur.frames);
         vec![Event::Tx(Transmission { record: cur.record, expected, complete, t_end, frames: cur.frames })]
+    }
+}
+
+#[cfg(test)]
+mod quiet_tests {
+    use super::*;
+    use crate::dsp::Track;
+    use num_complex::Complex32;
+
+    /// XARA's: the last 6 s copied whole, then cut into blocks.
+    fn whole(m: &Muted, buf: &dyn Baseband, fs: f64, block: usize) -> Vec<f64> {
+        let from = buf.base().max(buf.end() - 6 * fs as i64);
+        let nb = block as i64;
+        buf.get(from, buf.end())
+            .chunks_exact(block)
+            .enumerate()
+            .filter(|&(i, _)| !m.overlaps(from + nb * i as i64, from + nb * (i as i64 + 1)))
+            .map(|(_, c)| c.iter().map(|z| z.norm_sqr()).sum::<f64>() / block as f64)
+            .collect()
+    }
+
+    #[test]
+    fn noise_blocks_read_one_at_a_time_are_xaras_to_the_bit() {
+        let mut seed = 9u32;
+        let mut rnd = move || {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            (seed >> 8) as f32 / (1u32 << 24) as f32 - 0.5
+        };
+        let mut t: Track<Complex32> = Track::exact(72000);
+        let mut m = Muted::default();
+        for (n, fs, block) in [(1000, 3000.0, 30), (25_000, 3000.0, 30), (40_007, 6000.0, 64)] {
+            let end = t.end();
+            t.append(end, (0..n).map(|_| Complex32::new(rnd(), rnd())));
+            m.mute(&t, fs, t.end() - 900, t.end() - 400);
+            let mut a = whole(&m, &t, fs, block);
+            a.sort_by(f64::total_cmp);
+            let b = m.quiet_blocks(&t, fs, block).unwrap_or_default();
+            assert_eq!(a.len() >= 4, !b.is_empty());
+            if !b.is_empty() {
+                assert!(a.iter().zip(&b).all(|(x, y)| x.to_bits() == y.to_bits()) && a.len() == b.len());
+            }
+        }
     }
 }

@@ -8,7 +8,7 @@ use crate::host::HostEvent;
 use crate::rng::XorShift;
 use crate::time::Time;
 use xara_phy::dsp::quantise;
-use xara_phy::fm::ctrl::{Codebook, Side, frame_audio};
+use xara_phy::fm::ctrl::{Codebook, Side, frame_pieces};
 use xara_phy::fm::level::{DataLevel, FmBandwidth, Record};
 use xara_phy::fm::rx::receiver::{Event, Receiver, Transmission};
 use xara_phy::fm::tx::{Modulator, TxOptions};
@@ -95,13 +95,15 @@ impl Station {
 
     /// `None` for a control frame before any codebook (cannot happen in a
     /// session: XARA asserted it).
-    fn render(&mut self, t: &fm::Tx) -> Option<(Vec<f64>, usize, Vec<Report>)> {
+    /// ShackBox port: the burst is made as it is sent (each sample is
+    /// XARA's, then quantised as XARA did to the whole burst).
+    fn render(&mut self, t: &fm::Tx) -> Option<(xara_phy::stream::Audio, usize, Vec<Report>)> {
         let d = self.c.opts.drive_db;
         let mut keyed = Vec::new();
-        let (x, tail) = match t {
+        let (x, tail): (alloc::boxed::Box<dyn xara_phy::stream::Pieces>, usize) = match t {
             fm::Tx::Ctrl { code, lead } => {
                 let cb = self.cb.as_ref()?;
-                (frame_audio(cb, *code, *lead, d), 0)
+                (alloc::boxed::Box::new(frame_pieces(cb, *code, *lead, d)), 0)
             }
             fm::Tx::Data { record, frames, lead } => {
                 let bw = if *record == Record::Connect { self.c.cfg.bw } else { self.c.session.bandwidth() };
@@ -115,10 +117,10 @@ impl Station {
                 let opt = TxOptions { drive_db: d, pre_signal: false };
                 let rng = &mut self.rng;
                 let mut r = |n: u32| rng.below(n);
-                (self.modm.transmission(*record, key, &refs, *lead, opt, &mut r), DATA_OVERHANG)
+                (alloc::boxed::Box::new(self.modm.transmission_pieces(*record, key, &refs, *lead, opt, &mut r)), DATA_OVERHANG)
             }
         };
-        Some((quantised(x), tail, keyed))
+        Some((xara_phy::stream::Audio::new(x, alloc::boxed::Box::new(quantise)), tail, keyed))
     }
 }
 
@@ -239,11 +241,6 @@ impl Arq for fm::Session {
     fn abort(&mut self, now: Time) {
         fm::Session::abort(self, now)
     }
-}
-
-fn quantised(mut x: Vec<f64>) -> Vec<f64> {
-    x.iter_mut().for_each(|v| *v = quantise(*v));
-    x
 }
 
 fn rx_end(ev: &Event) -> Option<Time> {
