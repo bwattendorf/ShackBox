@@ -19,6 +19,16 @@ static int lines(char *out, int room)
     return count;
 }
 
+/* the lines written since position @at (log_head() then), as lines() */
+static void lines_since(uint32_t at, char *out, int room)
+{
+    int n = 0, k;
+
+    out[0] = 0;
+    while (n < room - 1 && (k = log_read_line(&at, out + n, room - n)) > 0)
+        n += k;
+}
+
 static int has(const char *text, const char *s)
 {
     for (const char *p = text; *p; p++) {
@@ -168,5 +178,71 @@ int main(void)
     lines(text, sizeof text);
     CHECK(has(text, "whatever-long\n"));
     log_secret(1, 0);
+    /* the network's name (SSID) is one too (wifi.c): a line that would
+     * hold it, from any module, gets stars; with both passwords at once */
+    uint32_t from = log_head();         /* (the old key above was written as it is) */
+
+    log_secret(0, "hunter2-wpa-key");
+    log_secret(1, "consolePW");
+    log_secret(LOG_SECRET_SSID, "MyHomeNet 5G");
+    LOGI("joined MyHomeNet 5G; key hunter2-wpa-key; console consolePW");
+    LOGW("SSID=MyHomeNet 5G again MyHomeNet 5G");
+    lines_since(from, text, sizeof text);
+    CHECK(!has(text, "MyHomeNet"));
+    CHECK(!has(text, "hunter2"));
+    CHECK(!has(text, "consolePW"));
+    CHECK(has(text, "joined ************; key"));
+    CHECK(has(text, "SSID=************ again ************\n"));
+    /* what wifi.c logs in its place: the first character and the length,
+     * never the name; nothing for no name; a short name not spelled out */
+    {
+        char t[LOG_MASKED_MAX];
+
+        CHECK_STR(log_mask_name(t, sizeof t, "MyHomeNet 5G"), "M... (12 characters)");
+        CHECK_STR(log_mask_name(t, sizeof t, ""), "(none)");
+        CHECK_STR(log_mask_name(t, sizeof t, 0), "(none)");
+        CHECK_STR(log_mask_name(t, sizeof t, "ab"), "a... (2 characters)");
+        CHECK_STR(log_mask_name(t, sizeof t, "x"), "x... (1 characters)");
+        log_mask_name(t, sizeof t, "a-name-of-thirty-two-characters!");
+        CHECK(!has(t, "name"));
+        CHECK(has(t, "(32 characters)"));
+        CHECK_STR(log_mask_name(t, 4, "MyHomeNet"), "M..");  /* cut, never past @size */
+        CHECK_STR(log_mask_name(t, sizeof t, "\x01net"), "?... (4 characters)");  /* no control character */
+        from = log_head();
+        LOGI("joining %s", log_mask_name(t, sizeof t, "MyHomeNet 5G"));
+        lines_since(from, text, sizeof text);
+        CHECK(has(text, "joining M... (12 characters)\n"));
+    }
+    /* Winlink's API key and password (wl_cfg.c, wl_run.c): masked as the
+     * others, all five at once */
+    from = log_head();
+    log_secret(LOG_SECRET_WLKEY, "0123456789ABCDEF0123456789ABCDEF");
+    log_secret(LOG_SECRET_WLPASS, "mailPW-77");
+    LOGI("key=0123456789ABCDEF0123456789ABCDEF pass mailPW-77 wifi hunter2-wpa-key on MyHomeNet 5G");
+    lines_since(from, text, sizeof text);
+    CHECK(!has(text, "0123456789ABCDEF"));
+    CHECK(!has(text, "mailPW"));
+    CHECK(!has(text, "hunter2"));
+    CHECK(!has(text, "MyHomeNet"));
+    CHECK(has(text, "key=******************************** pass ********* wifi"));
+    log_secret(LOG_SECRET_WLKEY, 0);
+    log_secret(LOG_SECRET_WLPASS, 0);
+    /* the hotspot's DMR network password (hs_net.c): its own slot, with
+     * the others still held */
+    from = log_head();
+    log_secret(LOG_SECRET_HOTSPOT, "fake-hs-pass");
+    LOGI("login fake-hs-pass with hunter2-wpa-key");
+    lines_since(from, text, sizeof text);
+    CHECK(!has(text, "fake-hs-pass"));
+    CHECK(!has(text, "hunter2"));
+    CHECK(has(text, "login ************ with"));
+    log_secret(LOG_SECRET_HOTSPOT, 0);
+    from = log_head();
+    LOGI("fake-hs-pass");
+    lines_since(from, text, sizeof text);
+    CHECK(has(text, "fake-hs-pass\n"));     /* forgotten */
+    log_secret(0, 0);
+    log_secret(1, 0);
+    log_secret(LOG_SECRET_SSID, 0);
     return check_done("test_log");
 }

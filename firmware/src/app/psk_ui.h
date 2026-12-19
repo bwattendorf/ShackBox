@@ -5,7 +5,9 @@
  * signal near it) or MULTI (2 Hz a step) tunes. Keys: MODE PSK31/PSK63,
  * AFC ON/OFF, SQL (squelch, phase quality 0/15/30/50/70 %), CLEAR. The
  * info line: mode, carrier, phase quality, IMD (read on the sender's idle).
- * Receive only. */
+ * TX: a line typed and sent in the page's mode at the carrier
+ * (psk_tx.h: NOT bench-tested, locked, and refused while the ARM's
+ * transmit audio is compiled off). */
 #ifndef PSK_UI_H
 #define PSK_UI_H
 

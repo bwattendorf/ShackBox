@@ -5,6 +5,7 @@
  *   dsp ver           the six version words
  *   dsp w WORD...     words to the SHARC (hex), with what came back
  *   dsp st            read what the SHARC has (while P7_6 is high)
+ *   dsp load [clear]  how busy our SHARC program's loop is (drivers/dsp_load.h)
  *   dsp tr            P7_6/P7_7 during the last load, with the bytes sent
  *   dsp fast [SPBR]   RSPI3's divider for the image after the kernel
  *   dsp up            pins, fpga, boot, ver
@@ -13,6 +14,7 @@
 #include "bt.h"
 #include "gps.h"
 #include "dsp.h"
+#include "dsp_load.h"
 #include "fpga_test.h"
 #include "lib.h"
 #include "pins.h"
@@ -105,6 +107,52 @@ static void status(void)
     }
 }
 
+/* One of our SHARC program's load numbers (DB000026, DB000027): asked
+ * with its debug word, its answer looked for in the status words the radio
+ * task files (radio_words) for up to 200 ms. -1: none came. */
+static long load_answer(int which)
+{
+    unsigned seen = radio_words_n;
+
+    dsp_word(dsp_load_ask(which));
+    for (int i = 0; i < 40; i++) {
+        while (seen != radio_words_n) {
+            long v = dsp_load_answer(radio_words[seen++ % RADIO_WORDS], which);
+
+            if (v >= 0)
+                return v;
+        }
+        delay_ms(5);
+    }
+    return -1;
+}
+
+/* "dsp load": how busy our SHARC program's 48 kHz loop is (src/dsp/main.c
+ * load_avg, load_max). Its answers come in place of the S-meter for a
+ * poll or two; DB0001F1 then gives the S-meter back at once (as
+ * radio.c's codec report). "dsp load clear": DB0001F0 first, which clears
+ * the most (and the loop's other maxima, DB000020 and DB000021). Only
+ * debug words go out: nothing that could key the transmitter. */
+static void load(int clear)
+{
+    char line[220];
+    long avg, most;
+
+    if (!dsp_from_sd || !radio.rx) {
+        say("load: our SHARC program (DSPPROG.BIN) is not running\n");
+        return;
+    }
+    if (clear) {
+        dsp_word(0xDB0001F0u);
+        delay_ms(5);
+    }
+    avg = load_answer(DSP_LOAD_AVG);
+    most = load_answer(DSP_LOAD_MAX);
+    dsp_word(0xDB0001F1u);
+    dsp_load_text(avg, most, line, sizeof line);
+    say("%s\n", line);
+}
+
 /* raw words to the hardware that could key the transmitter ("dsp w",
  * "dac", "f40", "f24", "tx sub", "tx subcmd"): the USB console, with SET >
  * Function > Transmit ON (tx_guard_raw_ok) */
@@ -146,6 +194,10 @@ int cmd_dsp(int argc, char **argv)
         versions();
     } else if (same_text(c, "st")) {
         status();
+    } else if (same_text(c, "load")) {
+        if (argc > 2 || (argc == 2 && !same_text(argv[1], "clear")))
+            return CMD_USAGE;
+        load(argc == 2);
     } else if (same_text(c, "fast")) {
         int ok = 1;                     /* fast [SPBR]: the next loads' */
 
@@ -685,6 +737,18 @@ int cmd_tx(int argc, char **argv)
                 v, tx_guard_power(v), TX_GUARD_POWER_MAX_PCT);
         radio_tx_power = tx_guard_power(v);
         radio_tx_drive = -1;            /* the drive from the power table */
+    } else if (argc == 2 && same_text(argv[0], "comp")) {
+        /* COMP by hand (not saved): off, or on at level 0..10 */
+        if (same_text(argv[1], "off")) {
+            radio_comp_on = 0;
+        } else {
+            int v = parse_number(argv[1], 10, &ok);
+
+            if (!ok || v < 0 || v > 10)
+                return CMD_USAGE;
+            radio_comp_level = v;
+            radio_comp_on = 1;
+        }
     } else if (argc == 2 && same_text(argv[0], "level")) {
         int v = parse_number(argv[1], 16, &ok);
 
@@ -765,6 +829,8 @@ int cmd_tx(int argc, char **argv)
     }
     say("ALCL (sub-CPU): last %d, %d..%d; ALC %d%% of the scale\n", radio_tx.alcl, radio_tx.alcl_min,
         radio_tx.alcl_max, radio_tx_alc_pct(radio.band, radio_tx.alcl));
+    say("COMP %s level %d; its meter %d.%d dB\n", radio_comp_on ? "on" : "off", radio_comp_level,
+        radio_tx.comp_db10 / 10, radio_tx.comp_db10 < 0 ? 0 : radio_tx.comp_db10 % 10);
     say("AN0..7 before:");
     for (int i = 0; i < 8; i++)
         say(" %d", radio_tx.an_rx[i]);

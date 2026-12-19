@@ -29,11 +29,11 @@ void ft8_bar(int32_t utc_ms, int rx_state, int on_air, int width, struct ft8_bar
 void ft8_bar_ms(int32_t utc_ms, int slot_ms, int rx_state, int on_air, int width, struct ft8_bar *out);
 
 /* ---- the dial frequencies (USB) the page's TUNE picks from, one a band
- * (the band keys' ranges pick): FT8's, or FT4's with @ft4; the table's
- * length into *@n */
-const uint32_t *ft8_dials(int ft4, int *n);
+ * (the band keys' ranges pick) of @mode (enum ft8_mode: FT8's, FT4's,
+ * JT65's); the table's length into *@n */
+const uint32_t *ft8_dials(int mode, int *n);
 /* 1: @hz is one of them */
-int ft8_is_dial(uint32_t hz, int ft4);
+int ft8_is_dial(uint32_t hz, int mode);
 
 /* ---- the rows */
 enum ft8_kind {
@@ -85,11 +85,11 @@ int ft8_label_at(int n, const int *x, const int *w, const int *lane, int lane_h,
 
 /* ---- the decodes on the main screen's band scope */
 
-/* a decode of the slot starting @slot_s (UTC s of the day; FT4's cycles
- * with @ft4) still recent at UTC @utc_ms: heard within the last @slots
+/* a decode of the slot starting @slot_s (UTC s of the day; @mode's
+ * periods, enum ft8_mode) still recent at UTC @utc_ms: heard within the last @slots
  * slots after its own (the decode comes out after the slot ends), past
  * midnight too. 0 with no time (@utc_ms < 0). */
-int ft8_recent(uint32_t slot_s, int ft4, int32_t utc_ms, int slots);
+int ft8_recent(uint32_t slot_s, int mode, int32_t utc_ms, int slots);
 
 #define FT8_MARK_SLOTS 2                /* the slots after a decode's that it stays on the scope */
 #define FT8_MARK_CALL  12               /* a call's characters and its NUL */

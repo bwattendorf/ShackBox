@@ -1259,8 +1259,148 @@ static void test_dir_loop(const char *file, const char *mkfs, int kbytes)
     CHECK(fsck(file));
 }
 
+/* fat_mkdir_n: a folder made for @entries entries holds that many (less
+ * "." and "..") on 512-byte clusters, where fat_mkdir's one cluster holds
+ * 14 (int16.1: \SHACKBOX's 15 folders did not fit); its chain is as long
+ * as asked, capped; one found is not changed; fsck is happy */
+static uint32_t chain_len(uint32_t c)
+{
+    uint32_t n = 0;
+
+    while (c && n < 100000) {
+        n++;
+        if (next(c, &c))
+            return 0;
+    }
+    return n;
+}
+
+static void test_mkdir_n(const char *file, const char *mkfs, int kbytes)
+{
+    char name[13];
+    uint32_t d, one, again, n, per;
+    int r = 0;
+
+    if (!make_image(file, mkfs, kbytes)) {
+        CHECK(!"mkfs.vfat made an image");
+        return;
+    }
+    CHECK_EQ(fat_mount(), 0);
+    per = v.spc * 16;
+    CHECK_EQ(fat_mkdir_n(0, "WIDE", 64, DATE, 0, &d), 0);
+    CHECK_EQ(chain_len(d), (64 + per - 1) / per);
+    fill(10, 3);
+    for (n = 0; n < 2000 && !(r = fat_mkdir(d, (format(name, sizeof name, "D%u", (unsigned)n), name),
+                                            DATE, 0, &one)); n++)
+        ;
+    CHECK_EQ(r, E_DIRFULL);
+    CHECK_EQ(n, (64 + per - 1) / per * per - 2);       /* all of its chain used */
+    CHECK(n >= 62);
+    CHECK_EQ(fat_mkdir(0, "NARROW", DATE, 0, &one), 0);
+    CHECK_EQ(chain_len(one), 1);
+    CHECK_EQ(fat_mkdir_n(0, "WIDE", 640, DATE, 0, &again), 0);  /* found: as it was */
+    CHECK_EQ(again, d);
+    CHECK_EQ(fat_mkdir_n(0, "HUGE", 100000, DATE, 0, &one), 0);
+    CHECK_EQ(chain_len(one), FAT_MKDIR_MAX_CLUSTERS);  /* capped */
+    CHECK_EQ(fat_write(one, "X.TXT", data, 10, DATE, 0), 0);
+    CHECK(holds_in(one, "X.TXT", 10));
+    CHECK(fsck(file));
+}
+
+/* fat_read_at: a file read a part at a time, never loaded whole (the
+ * console's get): every part matches the file, in order, backwards and
+ * at random, over cluster ends and through a fragmented chain; parts past
+ * the end, an odd offset, a chain shorter than its size and a card error
+ * refused, and a retry after the error reads right */
+static void test_read_at(const char *file, const char *mkfs, int kbytes)
+{
+    static uint8_t part[8 * 1024 + 512] __attribute__((aligned(4)));
+    uint32_t f, g, size, gsize, at, clusters, bytes;
+    struct fat_reader r;
+    int bad = 0;
+
+    if (!make_image(file, mkfs, kbytes)) {
+        CHECK(!"mkfs.vfat made an image");
+        return;
+    }
+    CHECK_EQ(fat_mount(), 0);
+    fat_size(&clusters, &bytes);
+    /* two files grown in turn: each one's chain jumps over the other's */
+    fill(sizeof data, 9);
+    for (at = 0; at < 40 * 1024; at += 1500) {
+        CHECK_EQ(fat_append(0, "FRAG.TXT", data + at, 1500, DATE, 0), 0);
+        CHECK_EQ(fat_append(0, "OTHER.TXT", data, 700, DATE, 0), 0);
+    }
+    CHECK_EQ(fat_find_in(0, "FRAG.TXT", 0, &f, &size), 0);
+    CHECK_EQ(size, at);
+    fat_reader_open(&r, f, size);
+    /* in order, a part of each length from 1 byte to over a cluster */
+    {
+        uint32_t lens[] = { 512, 1, 1024, 4096, 511, 513, 8192, 2048 };
+
+        for (uint32_t o = 0, i = 0; o < size; i++) {
+            uint32_t n = lens[i % 8], k = n < size - o ? n : size - o;
+
+            if (fat_read_at(&r, o, part, k) || memcmp(part, data + o, k))
+                bad++;
+            o += (k + 511) / 512 * 512;
+        }
+        CHECK_EQ(bad, 0);
+    }
+    /* backwards, a sector at a time */
+    for (int32_t o = (int32_t)((size - 1) / 512 * 512); o >= 0; o -= 512) {
+        uint32_t k = size - o < 512 ? size - o : 512;
+
+        if (fat_read_at(&r, (uint32_t)o, part, k) || memcmp(part, data + o, k))
+            bad++;
+    }
+    CHECK_EQ(bad, 0);
+    /* at random */
+    srand(7);
+    for (int i = 0; i < 300; i++) {
+        uint32_t o = (uint32_t)rand() % size / 512 * 512, k = 1 + (uint32_t)rand() % 8192;
+
+        if (k > size - o)
+            k = size - o;
+        if (fat_read_at(&r, o, part, k) || memcmp(part, data + o, k))
+            bad++;
+    }
+    CHECK_EQ(bad, 0);
+    /* the last part to the byte, and nothing past the end */
+    CHECK_EQ(fat_read_at(&r, (size - 1) / 512 * 512, part, size - (size - 1) / 512 * 512), 0);
+    CHECK_EQ(fat_read_at(&r, size - 1 - (size - 1) % 512, part, size % 512 + 1 + 512), E_TOOBIG);
+    CHECK_EQ(fat_read_at(&r, size + 512, part, 0), E_TOOBIG);
+    CHECK_EQ(fat_read_at(&r, 100, part, 10), E_TOOBIG);     /* not a sector's start */
+    CHECK_EQ(fat_read_at(&r, 0, part, 0xFFFFFFFFu), E_TOOBIG);
+    /* a size longer than the chain (a damaged entry): E_CHAIN, not data
+     * from clusters that are not the file's */
+    CHECK_EQ(fat_find_in(0, "OTHER.TXT", 0, &g, &gsize), 0);
+    fat_reader_open(&r, g, gsize + 4 * bytes);
+    CHECK_EQ(fat_read_at(&r, (gsize + 2 * bytes) / 512 * 512, part, 512), E_CHAIN);
+    CHECK_EQ(fat_read_at(&r, 0, part, 512), 0);             /* back to the start: fine */
+    CHECK(!memcmp(part, data, 512));
+    /* a card error on the way: the error, then a retry reads right */
+    fat_reader_open(&r, f, size);
+    cache_drop();
+    host_card_fail_read(fat_sector_of(f, 0), 1);
+    CHECK_EQ(fat_read_at(&r, (size - 1) / 512 * 512, part, 1), E_CARD);
+    CHECK(host_card_read_failed());
+    host_card_fail_read(0, 0);
+    CHECK_EQ(fat_read_at(&r, (size - 1) / 512 * 512, part, 1), 0);
+    CHECK_EQ(part[0], data[(size - 1) / 512 * 512]);
+    /* an empty file reads nothing, and nothing more */
+    CHECK_EQ(fat_write(0, "EMPTY.TXT", data, 0, DATE, 0), 0);
+    CHECK_EQ(fat_find_in(0, "EMPTY.TXT", 0, &g, &gsize), 0);
+    fat_reader_open(&r, g, gsize);
+    CHECK_EQ(fat_read_at(&r, 0, part, 0), 0);
+    CHECK_EQ(fat_read_at(&r, 0, part, 1), E_TOOBIG);
+    CHECK(fsck(file));
+}
+
 int main(void)
 {
+    test_read_at("card16.img", "mkfs.vfat -C -F 16", 32768);
+    test_read_at("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     test_volume("card16.img", "mkfs.vfat -C -F 16", 32768, "FAT16");
     test_volume("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000, "FAT32");
     test_write_back_error("card16.img", "mkfs.vfat -C -F 16", 32768);
@@ -1283,5 +1423,7 @@ int main(void)
     test_fsinfo_error("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);   /* FAT16 has none */
     test_dir_loop("card16.img", "mkfs.vfat -C -F 16", 32768);
     test_dir_loop("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
+    test_mkdir_n("card16.img", "mkfs.vfat -C -F 16", 32768);
+    test_mkdir_n("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     return check_done("test_fat");
 }

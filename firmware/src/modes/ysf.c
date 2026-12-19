@@ -36,6 +36,7 @@
 #include "ambe.h"
 #include "settings.h"
 #include "dv_area.h"
+#include "dv_tx.h"
 
 #define RATE LINK_RATE
 #define CALL_TIMEOUT (350 * (RATE / 1000))     /* samples: 3.5 frames */
@@ -209,7 +210,11 @@ static void ysf_rx_samples(const int16_t *x, int n)
 
 static char tx_src[11];        /* our call sign (SET > My Station), at each start */
 #define TX_SRC  tx_src
-#define TX_DST  "**********"    /* ALL (group / CQ) */
+/* the destination: SET > DV Modes' TX settings once YSF's bench lock
+   is off (dv_tx.h), else ALL (group / CQ), as always; at each start */
+static char tx_dst[11];
+#define TX_DST  tx_dst
+#define TX_ALL  "**********"
 #define TX_LEAD 192             /* the preamble's dibits (40 ms), ysf_radio.c's */
 #define TX_FT   6               /* the V/D mode 2 frames' DCH: 0 .. 6 */
 #define QN 12                   /* AMBE frames queued at most */
@@ -312,6 +317,10 @@ static void ysf_tx_start(void)
         tx_src[n] = s.my_call[n];
     for (; n < 11; n++)
         tx_src[n] = 0;
+    struct dv_tx_cfg t;
+
+    dv_tx_effective(DVTX_YSF, &s, &t);
+    memcpy(tx_dst, t.ysf_dst[0] ? t.ysf_dst : TX_ALL, sizeof tx_dst);   /* NUL-ended either way */
     int16_t zero[AMBE_N];
 
     txmod_rrc(&mod, RATE, 4800, 0.2f, 900.0f);
@@ -319,6 +328,7 @@ static void ysf_tx_start(void)
     fich.cs = 2;
     fich.ft = TX_FT;
     fich.dt = YSF_DT_VD2;
+    fich.sc = t.ysf_dgid;               /* the DG-ID, where our receiver reads it; 0 as always */
     ambe_enc_init(enc);
     memset(zero, 0, sizeof zero);
     for (int i = 0; i <= AMBE_ENC_DELAY; i++)   /* a silent frame, for underruns */

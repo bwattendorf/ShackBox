@@ -34,6 +34,8 @@ static const struct {
     [SDP_FOX]     = { SDP_D_FOX,     FOX_DIR,    SDP_LOGS },
     [SDP_THEMES]  = { SDP_D_THEMES,  "",         TOP },
     [SDP_TRACK]   = { SDP_D_TRACK,   TRACK_DIR,  SDP_LOGS },
+    [SDP_WINLINK] = { SDP_D_WINLINK, WL_DIR,     TOP },
+    [SDP_MORSE]   = { SDP_D_MORSE,   MORSE_DIR,  TOP },
 };
 
 static const struct {
@@ -54,6 +56,8 @@ static const struct {
     [SDF_KEYER]   = { KEYER_FILE,    SDP_CONFIG, 0 },
     [SDF_SCANLOG] = { SCAN_LOG,      SDP_LOGS,   0 },
     [SDF_REPEATER] = { REPEATER_FILE, SDP_CONFIG, 1 },
+    [SDF_WINLINK] = { WINLINK_FILE,  SDP_CONFIG, 0 },
+    [SDF_WLGW]    = { WLGW_FILE,     SDP_CONFIG, 0 },
 };
 
 static uint32_t ready;                  /* bit k: kind k's new folder, after sdp_start */
@@ -72,7 +76,9 @@ int sdp_start(void)
     ready = 0;
     if (!ic705_dir)
         return E_NOCARD;                /* no card, or not ours: said already (card_open) */
-    if ((r = fat_mkdir(0, SDP_NEW_HOME, MADE_ON, 0, &home))) {
+    /* room for all its folders and more even where a cluster is 512 bytes
+       (16 entries: int16.1's 15 folders and "." ".." did not fit) */
+    if ((r = fat_mkdir_n(0, SDP_NEW_HOME, SDP_HOME_ENTRIES, MADE_ON, 0, &home))) {
         LOGW("%s not made: %s; files stay in %s", SDP_NEW_PATH, error_name(r), SDP_OLD_PATH);
         return r;
     }
@@ -195,6 +201,23 @@ int sdp_path(int k, int at, char *out, int size)
     if (kinds[k].old[0])
         return format(out, size, "%s\\%s", SDP_OLD_PATH, kinds[k].old);
     return format(out, size, "%s", SDP_OLD_PATH);
+}
+
+/* @a is @b (upper case), @a in any case */
+static int same_upper(const char *a, const char *b)
+{
+    for (; *a && *b; a++, b++)
+        if ((*a >= 'a' && *a <= 'z' ? *a - 32 : *a) != *b)
+            return 0;
+    return *a == *b;
+}
+
+int sdp_kind_named(const char *name)
+{
+    for (int k = 0; name && k < SDP_KINDS; k++)
+        if (same_upper(name, kinds[k].name))
+            return k;
+    return -1;
 }
 
 /* ---- single files (CONFIG, LOGS) */

@@ -4,6 +4,7 @@
 #include "task.h"
 #include "call_log.h"
 #include "dv_reply_ui.h"
+#include "dv_send_ui.h"
 #include "dv_set.h"
 #include "dv_set_ui.h"
 #include "lib.h"
@@ -78,8 +79,8 @@ void dv_reply_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     for (int i = 0; i < DV_REPLY_N; i++)
         d.k_reply[i] = key(VAL_X + i * 84, y, 78, 28, on_reply, i, tr_id(reply_names[i]));
     y += 34;
-    label(LBL_X, y, &ui_font_semi_12, UI_AMBER, tr(STR_REPLY_TX_LOCKED_BENCH_CHECK));
-    y += 20;
+    dv_send_ui_build(root, LBL_X, y);   /* REPLY TX: armed for this session by a touch (dv_send.h) */
+    y += 34;
     d.head = label(LBL_X, y, &ui_font_semi_14, UI_FG, "");
     y += 22;
     for (int i = 0; i < LINES; i++, y += 21)
@@ -131,6 +132,7 @@ void dv_reply_ui_update(void)
 
     if (!d.root)
         return;
+    dv_send_ui_update();
     settings_get(&s);
     if (s.dv_reply != d.reply_shown) {
         d.reply_shown = s.dv_reply;
@@ -175,5 +177,6 @@ void dv_reply_ui_update(void)
 
 void dv_reply_ui_closed(void)
 {
+    dv_send_ui_closed();
     d.root = 0;
 }

@@ -16,104 +16,100 @@ stack:
 |---|---|---|---|
 | MIC GAIN | MULTI | `58 LL 00 vv`, `(vv/128)^2` on the microphone (dsp/main.c) | was already there, in every mode |
 | TBW | the 22 word's low byte | WIDE 13, MID 19, NAR 1C (dsp/tx.c `tx_tbw`) | was already there |
-| COMP | MULTI, 0 (OFF) .. 10 | `6A 00 00 LL` (dsp/txcomp.c) | **new** |
-| ALC trim | the 6A 01 word | `6A 01 SSSS`, a gain of SSSS/32768, never over 1 | **new, nothing sends it** |
-| software ALC loop | drivers/tx_alc.c | the trim from the ALC meter | **built, OFF** (`TX_ALC_LOOP 0`) |
+| COMP | FUNCTION (on/off, second row), MULTI (level 0..10) | `6A 00 0E LL` (dsp/tx.c `tx_comp`) | from va3bpf's Open705 (develop bf75c78) |
+| ALC | none: from the band and RF POWER | `6F 00 LLLL` (dsp/tx.c `tx_peak`; ARM drivers/alc_peak.c) | from va3bpf's Open705 (develop bf75c78) |
+
+Both come from va3bpf's Open705 develop bf75c78 ("TX: an ALC for SSB and
+AM, and COMP for SSB", MIT), measured by va3bpf into a dummy load. ShackBox
+took them in with these changes (see docs/PROVENANCE.md):
+
+- **One limiter.** Upstream's tx.c brought its own limiter. ShackBox keeps
+  its look-ahead limiter (txlim.c, with its host-proven ceiling) and gives
+  it upstream's peak as the ceiling: SSB's |z| at the peak, AM's audio at
+  half the peak around a carrier of half the peak (never past 100 %).
+- **The peak under Max TX Power.** The ARM's peak comes from RF POWER
+  clamped to the Max TX Power ceiling (`alc_peak`, through
+  `tx_guard_power`), as the drive DAC is. At the 1 % default no RF POWER
+  setting on any band gets a bigger peak than 1 %'s.
+- **COMP on the microphone only**, USB and LSB only; never on the ARM's
+  sound (FT8, the data modes, replay), nor on the 7E test tones. COMP is
+  OFF by default (FUNCTION), level 5 when first turned on.
 
 ### COMP
 
-- In USB and LSB only, and only on the microphone's audio. It does not act
-  on the ARM's sound (FT8 and the other digital modes) or on the bench's
-  7E test tones.
-- The gain follows the speech's envelope: it rises in 1 ms and falls over
-  150 ms. It is never more than the level's gain (1.5 dB a step, 15 dB at
-  10) and never pushes the envelope past 0.5 of full scale. It never drops
-  below 1, so it cannot gate the speech or make it quieter.
+- Upstream's compressor (tx.c `compress`): the gain follows the speech's
+  peak (rises over 2 ms, falls over 150 ms), at most 2 dB a level (20 dB
+  at 10), never below 0 dB, so it cannot make the speech quieter.
 - It sits **before** the TBW filter (the Weaver stage), so its products
-  are filtered like the speech. It also sits **before** the peak limiter
-  (txlim.c, |z| at most 0.03), so COMP raises the average power and never
-  the peak. Power is still set only by the drive DAC, under the Max TX
-  Power ceiling.
-- Host test results (tests/test_ssb_comp.c):
-  - level 0 changes nothing;
-  - a -20 dB tone comes out at -18.4, -12.4 and -5.8 dB at levels 1, 5
-    and 10;
-  - random bursts from -40 to +10 dB never exceed the ceiling (within
-    1e-7);
-  - two tones at COMP 10 put nothing above -80 dBc outside 300..2700 Hz;
-  - the test tone and the ARM's sound pass through unchanged.
-- radio.c sends the 6A word together with MIC GAIN (`mic_word`), and only
-  to our SHARC program (`dsp_from_sd`): before each transmission, when
-  MULTI turns, and while receiving.
-- **Changed default.** A fresh COMP is now 0 (OFF); it used to show 5
-  and do nothing. If the MULTI values were ever saved, the saved COMP
-  value now takes effect. The MULTI popup shows OFF at 0.
+  are filtered like the speech, and **before** the limiter, so COMP raises
+  the average power and never the peak.
+- The COMP meter: while COMP is on and transmitting, the status word's
+  type 1 subtype 1 carries the compression (dB x 10); "tx st" on the
+  console prints it.
+- Host test results (tests/test_ssb_comp.c): level 0 changes nothing; a
+  -20 dB tone comes out at -17.9, -9.9 and 0.0 dB at levels 1, 5 and 10;
+  random bursts never exceed the peak; two tones at COMP 10 put nothing
+  above -79.9 dBc outside the TBW; the test tone and the ARM's sound pass
+  through unchanged; AM and FM are never compressed.
+- radio.c sends the 6A word (`comp_word`) only to our SHARC program
+  (`dsp_from_sd`): at key-up and when FUNCTION or MULTI changes it.
+  Console: `tx comp off|N` (not saved).
 
 ### The ALC
 
-The task's rule was to build the loop only if its feedback is documented.
-It is not documented for HF, so the loop is built but disabled:
-
-- What is known:
-  - the sub-CPU's ALCL reading is 142 at rest and 1023 inside the ALC,
-    read every ~100 ms (radio.c);
-  - `radio_tx_alc_pct` scales it by the radio's EEPROM calibration;
-  - the analog ALC holds power once |z| is above about 0.03, but this was
-    measured on V/UHF at 10 % only (docs/ic705/DSP.md).
-- Our limiter keeps SSB at 0.03, so speech should not reach the analog
-  ALC at all.
-- `tx_alc_step()` (tests/test_tx_alc.c):
-  - lowers the trim by 1 dB per reading while the meter is above 60 %;
-  - raises it by 0.1 dB per reading while the meter is below 30 %;
-  - stays between -12 dB and 1, and starts again from 1.
-- Nothing calls `tx_alc_step()`. test_tx_paths checks that, and checks
-  that `TX_ALC_LOOP` is 0.
-
-These must be measured before `TX_ALC_LOOP` may become 1:
-
-1. ALCL against the IF level on 7 and 14 MHz, at RF POWER 1, 10 and 50 %.
-   Step the 7E 01 test tone through 0.01..0.06 and note where ALCL leaves
-   142, and the meter % at that point.
-2. How far ALCL lags a step in level (the reading comes every 100 ms), so
-   the step sizes do not oscillate.
-3. That the HF group's ALC calibration is present on this radio
-   (`radio_tx_alc_pct` gives -1 without it, and the loop then does
-   nothing).
+- Upstream's measurement [HW, va3bpf, 2026-12-18, dummy load]: below the
+  radio's own ALC the RF follows the IF linearly, by a gain that depends
+  on the band far more than on RF POWER (an IF of 1024/32768 gave 0.05 W
+  at 24.9 MHz to 0.55 W at 3.6 MHz). `alc_level` (drivers/alc_peak.c, the
+  table unchanged) picks the peak that puts the RF just into the radio's
+  ALC for the band and RF POWER; radio.c sends it as `6F 00 LLLL` at
+  key-up and when RF POWER changes.
+- Upstream measured: a tone from 1x to 8x full scale gave 1.07-1.15 W at
+  10 % and 4.1-4.3 W at 40 % on 3.6, 14.2, 24.9, 50.2 and 433.5 MHz, the
+  ALC meter at 6-13 %. That was with upstream's limiter; ShackBox's
+  limiter holds the same peak (host: 1x and 8x tones at 0.00 dB of the
+  peak) but with its own attack and release, so the bench list below
+  checks it again.
+- Our earlier software ALC loop (compiled out, never run) was removed.
 
 ## Bench checklist (with Bruce)
 
-Setup:
+Upstream's method, at ShackBox's power cap. Setup:
 
-- the radio into a 50-ohm dummy load rated for the full power;
-- SET > Function > Transmit ON, Max TX Power **1 %**;
+- the radio into a 50-ohm dummy load rated for the full power, with a
+  wattmeter (PEP if there is one);
+- SET > Function > Transmit ON, Max TX Power **1 %** (the default);
 - an SDR on the dummy load's sampler (or a tee) through **50 dB of
   attenuation**;
 - the USB console open (`log`), with short key-downs.
 
 Checks:
 
-- [ ] 14.200 MHz USB, COMP OFF, MIC GAIN 50: speak "one, two, three". The
-      SDR shows the voice inside about 300..2700 Hz above the carrier
-      frequency and nothing on the other sideband. Note the Po meter.
-- [ ] Same with COMP 5, then COMP 10. The voice sounds denser in the SDR's
-      audio. The **peak** power on the wattmeter stays the same as with
-      COMP OFF (to within the meter's reading), and the average rises.
-      No splatter: the SDR's waterfall stays 3 kHz wide with no new
-      sidebands more than about 3 kHz away.
+- [ ] **ALC, tone, at the cap.** USB, RF POWER 100 % (clamped to 1 %),
+      the test tone `7E01xxxx` at full scale, then `7E04xxxx` (8x): on
+      3.6, 14.2, 24.9, 50.2 and 433.5 MHz. The power is about 1 %'s
+      (0.1 W) on every band, the same for 1x and 8x, the ALC meter low
+      (upstream: 6-13 % at 10 %). Note each reading.
+- [ ] **RF POWER under the cap.** At 14.2 MHz, RF POWER 1 %, 50 %,
+      100 %: the power does not change (all clamped to 1 %).
+- [ ] **AM.** 14.2 MHz AM, the tone at 1x and 8x: the carrier steady,
+      the peak at most 4x the carrier's power (100 %), no splatter on the
+      SDR.
+- [ ] **COMP, speech.** 14.200 MHz USB, COMP OFF, MIC GAIN 50: speak
+      "one, two, three". Then FUNCTION COMP ON at MULTI COMP 5 and 10:
+      the voice sounds denser, the peak power stays the same, the average
+      rises, the COMP meter (`tx st`) moves. No splatter: the waterfall
+      stays inside the TBW. (Upstream measured COMP with a tone; ours
+      leaves the test tones uncompressed, so use the microphone.)
 - [ ] 7.100 MHz LSB, COMP 10: as above, on the lower sideband.
 - [ ] TBW NAR, MID and WIDE, with COMP 10: the bandwidth on the SDR
       follows (about 500..2500, 300..2700 and 100..2900 Hz).
-- [ ] FT8 at COMP 10: the FT8 tone's level is the same as at COMP OFF
-      (COMP does not touch the ARM's sound).
-- [ ] The ALC meter while speaking at COMP 10: it should stay low,
-      because our limiter is below the analog ALC. Note its reading: that
-      is measurement 1 above.
-- [ ] Bring the measurements in "The ALC" above, for the software loop.
+- [ ] FT8 at COMP 10: the FT8 tone's level is the same as at COMP OFF.
+- [ ] CW (keyer and straight key) and RTTY: unchanged, at 1 %.
+- [ ] Only then, if Bruce chooses: Max TX Power 10 %, the ALC tone check
+      again against upstream's 1.07-1.15 W.
 
 ## Left out, and why
 
-- The software ALC loop is disabled: its HF feedback has not been measured
-  (see above). The SHARC trim word and the step logic are ready for it.
-- No COMP meter: the backend has no compressor reading. The COMP meter
-  stays "not read", as before.
-- No new screen text: OFF already exists (STR_RADIO_OFF, with Japanese).
+- No new screen text: COMP, ON and OFF already exist (STR_RADIO_COMP,
+  STR_RADIO_ON, STR_RADIO_OFF, with Japanese).

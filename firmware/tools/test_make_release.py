@@ -61,7 +61,10 @@ def using(root):
 def run(argv):
     err = io.StringIO()
     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
-        status = M.main(argv)
+        try:
+            status = M.main(argv)
+        except SystemExit as e:         # argparse's usage error
+            status = e.code
     return status, err.getvalue()
 
 
@@ -110,6 +113,30 @@ def main():
             ok((root / "dist-again/ShackBox-0.5.0.zip").read_bytes() == z.read_bytes(),
                "the same inputs make the same archive")
             ok(first == card["APP.BIN"].read_bytes(), "APP.BIN copied as it is")
+
+            # the apps: --app, or APPS/ in a card folder as build.py leaves it after
+            # build.py --test (build/card/IC-705: its DSPPROG.BIN a copy of the build's,
+            # no dsp.dump beside it), in IC-705/APPS/ and SHA256SUMS.txt
+            xara = write(root / "src/build/apps/XARA.BIN", TR.app_bytes(30000))
+            bca = root / "build-apps/card/IC-705"
+            for n, f in card.items():
+                write(bca / n, f.read_bytes())
+            write(bca / "APPS/XARA.BIN", xara.read_bytes())
+            for args, what in ((["--app", str(xara)], "--app"), (["--card", str(bca)], "--card with APPS/")):
+                outa = root / ("dist-" + what[2:5])
+                status, err = run(["--version", "0.5.0-beta2.t"] + args + ["--out", str(outa)])
+                za = outa / "ShackBox-0.5.0-beta2.t.zip"
+                ok(status == 0 and za.is_file(), "%s: archive written (%s %s)" % (what, status, err))
+                if za.is_file():
+                    zfa = zipfile.ZipFile(za)
+                    pa = "ShackBox-0.5.0-beta2.t/"
+                    ok(zfa.read(pa + "IC-705/APPS/XARA.BIN") == xara.read_bytes(), "%s: IC-705/APPS/XARA.BIN" % what)
+                    ok("%s  IC-705/APPS/XARA.BIN" % hashlib.sha256(xara.read_bytes()).hexdigest()
+                       in zfa.read(pa + "SHA256SUMS.txt").decode().splitlines(), "%s: its SHA256SUMS.txt line" % what)
+            bad = write(root / "bad/XARA.BIN", TR.app_bytes(30000, damage=29000))
+            status, err = run(["--version", "0.5.0", "--app", str(bad), "--out", str(root / "dist-bad")])
+            ok(status == 2 and "image CRC is wrong" in err and not (root / "dist-bad").exists(),
+               "--app with a damaged app: refused, nothing written (%s)" % err)
 
             # the Icom refusals still apply, to every kind of file in it
             out2 = root / "dist2"

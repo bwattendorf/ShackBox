@@ -1,0 +1,39 @@
+# SET > Voice Modes (docs/SETTINGS_VOICE.md): each voice mode's AGC and
+# filter, and NB/NR/Notch at start. The radio is on USB; USB's AGC steps
+# at once, AM's filter is kept for when the radio goes to AM, and
+# NB/NR/Notch at start goes to OFF. Receive side only.
+#   src/build/sim/shackbox-sim -o OUT sim/scripts/voice.txt
+utc 2026-12-18 16:00:00
+radio 14200000 USB
+wait 1500
+
+# MENU, page 1, SET, Voice Modes (its 17th group, the last)
+ui key MENU
+wait 300
+ui touch 425 180
+wait 300
+ui dial MAIN 64
+wait 300
+shot voice_0_set_list.png
+ui key MULTI_push
+wait 800
+shot voice_1_open.png
+
+# USB's AGC: MID -> SLOW; AM's filter: the next; NB/NR/Notch at start: OFF
+ui touch 128 104
+wait 500
+ui touch 238 130
+wait 500
+ui touch 238 183
+wait 500
+shot voice_2_changed.png
+
+# EXIT: back to SET on its Voice Modes row, then the radio
+ui key EXIT
+wait 500
+shot voice_3_back_on_set.png
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+shot voice_4_radio.png

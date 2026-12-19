@@ -10,9 +10,21 @@
 #include "host.h"
 #include "lib.h"
 #include "radio.h"
+#include "settings.h"
 #include "../drivers/tx_guard.c"
 #include "../drivers/cw_key.c"
 #include "../app/kmem.c"
+#include "kmem_layout.h"
+
+/* radio.c's keyer settings as at power-on (radio.c's initial values,
+ * 20 WPM: also main.c's KEY SPEED when the settings file has none) */
+struct radio_keyer radio_key = { 0, 0, 0, 30, 4, 50, 0, 75, 20, 600 };
+
+/* a new card's settings: nothing saved (multi_saved 0, key_wpm 0) */
+void settings_get(struct settings *s)
+{
+    memset(s, 0, sizeof *s);
+}
 
 /* radio.c's request, recorded */
 static int asked_s, asked_src = -1, asks;
@@ -205,10 +217,83 @@ static void test_send(void)
     CHECK_EQ(cw_sends, 1);
 }
 
+/* KEYER SEND's speed (kmem_wpm, as kmem_ui.c on_send asks it): the
+ * keyer's own, radio_key.wpm, never the settings' key_wpm. Found on the
+ * radio 2026-12-19: the first SEND after start on a card with no KEY
+ * SPEED saved was refused (TXG_LOCKED, "KEY SPEED outside 5..40 WPM")
+ * while the console's "keyer" said 20 WPM */
+static void test_send_speed(void)
+{
+    struct sbx_kmem_ctx c = { .mycall = "N0CALL", .call = "K1ABC", .rst = "599", .serial = 1 };
+    struct settings s;
+    char out[KMEM_LEN * 2];
+
+    memset(mem, 0, sizeof mem);
+    sbx_kmem_set(0, "TU {CALL}");
+    tx_guard_init();
+    cw_key_stop();
+    asks = cw_sends = 0;
+    cw_wpm = 0;
+    settings_get(&s);
+    CHECK_EQ(s.multi_saved, 0);         /* a new card: KEY SPEED never turned */
+
+    /* Transmit ON, CW, the first SEND after start: at 20 WPM, asked once */
+    tx_guard_set_enabled(TXG_ENABLE_ON);
+    CHECK_EQ(kmem_wpm(), 20);
+    CHECK_EQ(kmem_send(0, &c, SBX_KMEM_CUT_NONE, kmem_wpm(), RADIO_CW, out, sizeof out), TXG_OK);
+    CHECK_EQ(cw_wpm, 20);
+    CHECK_STR(cw_text, "TU K1ABC");
+    CHECK_EQ(asks, 1);
+    CHECK_EQ(asked_src, TXG_SRC_CW);
+    cw_key_stop();
+
+    /* the speed set live ("keyer wpm 30", not saved): SEND keys at it */
+    radio_key.wpm = 30;
+    CHECK_EQ(kmem_send(0, &c, SBX_KMEM_CUT_NONE, kmem_wpm(), RADIO_CW, out, sizeof out), TXG_OK);
+    CHECK_EQ(cw_wpm, 30);
+    CHECK_EQ(asks, 2);
+    cw_key_stop();
+    radio_key.wpm = 20;
+    tx_guard_set_enabled(0);
+}
+
+/* the page's keys (kmem_layout.h): each on the 480x272 screen under the
+ * status bar and the menu frame's title (22 high, menu_ui.c BAR_H), the
+ * keys' touch size, none over another, none over the memory rows */
+static int overlap(struct kmem_box a, struct kmem_box b)
+{
+    return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+static void test_layout(void)
+{
+    const int top = 22;
+    struct kmem_box rows = { KMEM_LBL_X, kmem_rows_y(top), KMEM_ROWS_W, KMEM_N * KMEM_ROW_H };
+
+    CHECK(rows.x >= 0 && rows.x + rows.w <= LCD_W);
+    for (int k = 0; k < KMEM_K_N; k++) {
+        struct kmem_box b = kmem_key_box(top, k);
+
+        CHECK(b.x >= 0);
+        CHECK(b.x + b.w <= LCD_W);
+        CHECK(b.y >= top);
+        CHECK(b.y + b.h <= KMEM_PAGE_H);
+        if (k != KMEM_K_RETURN) {
+            CHECK_EQ(b.h, KMEM_KEY_H);
+            CHECK(b.w >= KMEM_KEY_W);
+        }
+        CHECK(!overlap(b, rows));
+        for (int j = 0; j < k; j++)
+            CHECK(!overlap(b, kmem_key_box(top, j)));
+    }
+}
+
 int main(void)
 {
     test_parse();
     test_format();
     test_send();
+    test_send_speed();
+    test_layout();
     return check_done("test_kmem");
 }

@@ -31,15 +31,20 @@
 #include "scope_rx.h"
 #include "sublink.h"
 #include "bt.h"
+#include "charger.h"
 #include "call_rx.h"
 #include "codec_info.h"
 #include "tx_guard.h"
+#include "alc_peak.h"
 #include "cw_key.h"
 #include "ssb_rx.h"
+#include "../app/morse_play.h"
 
 static void cmd(uint32_t w);            /* below, with the status words */
 static void status_words(void);
+static int key_resend;                  /* below, with CW keying */
 static void scope_window(uint32_t hz);  /* below, with the scope */
+static void sub_lmx_init(void);         /* below, with the sub-CPU */
 
 static int scope_force;                 /* the next window goes out anyway */
 
@@ -266,7 +271,12 @@ int radio_tx_audio_feed(const int16_t *s, int n)
 
 void radio_replay_audio(int on)
 {
-    cmd(0x6F000000u | (on ? 1u : 0u));
+    cmd(0x65000000u | (on ? 1u : 0u));
+}
+
+void radio_src_stream(int on)
+{
+    cmd(on ? 0x7C010001u : 0x7C000000u);        /* the probe: slot 1 (the source), on; or off */
 }
 
 static void bt_audio_words(void)
@@ -320,6 +330,7 @@ void radio_init(void)
     ref_start();
     tx_calibration();
     rx_calibration();
+    sub_lmx_init();                     /* the V/UHF LO, now that all of the above is up */
     radio.rf_gain = 255;                /* as 2300FF03 above */
     radio.bt_volume = 0x33;             /* as 52808033 above */
     radio.smeter = -1;                  /* no status word yet */
@@ -864,6 +875,17 @@ static int filter_of(int mode)
     return f;
 }
 
+void radio_mode_keep(int mode, int filter, int agc)
+{
+    if (mode < 0 || mode >= RADIO_MODES)
+        return;
+    if (filter >= 0 && radio_filter_ok(mode, filter))
+        mode_filter[mode] = (uint8_t)(filter + 1);
+    if (agc >= RADIO_AGC_FAST && agc <= RADIO_AGC_SLOW && mode != RADIO_FM && mode != RADIO_WFM &&
+        !RADIO_MODE_DV(mode))
+        mode_agc[mode] = (uint8_t)(agc + 1);
+}
+
 int radio_mode_filter(int mode)
 {
     return mode >= 0 && mode < RADIO_MODES ? filter_of(mode) : -1;
@@ -1043,7 +1065,10 @@ static void mode_words(int mode, int band)
     cmd(0x020001A0 | (uint32_t)group);
     if (modes[mode].dem)
         cmd(func_word(mode));
-    cmd(modes[mode].bfo);
+    /* CW: our DSP at CW PITCH (stock's 600 Hz in the table; upstream's
+     * keyer, 9bd89ef) */
+    cmd(mode == RADIO_CW && dsp_from_sd ? 0x11000000 | (uint32_t)radio_key.pitch : modes[mode].bfo);
+    key_resend = 1;                     /* the keyer's words again (radio_key_poll) */
     if (f >= 0) {
         filter_words(mode, f);
     } else {
@@ -1058,6 +1083,70 @@ static void mode_words(int mode, int band)
 
 static volatile uint32_t sub_hz, sub_sent = 0xFFFFFFFF;
 static volatile int sub_tx, sub_tx_sent;   /* transmit, to the sub-CPU: asked, done */
+
+/* The V/UHF LO (the sub-CPU's LMX2571, used from 25 MHz up) set up again
+ * once the radio is: sublink_radio_init() says why. From radio_init(),
+ * after the stock GPIO and REFV, before the first radio_set(). The wait is
+ * for REFV's low-pass (P8_14 to the TCXO's VCONT, SM p77), whose parts are
+ * not known: a margin, in a start that takes seconds. The sub-CPU forgets
+ * the frequency with it: sent again by the next radio_sub_apply(). */
+#define LMX_SETTLE_MS 100
+
+int radio_pll_unlk(void)
+{
+    return PPR(0) >> 4 & 1;
+}
+
+/* The sub-CPU's resets (sublink_stats) when the LO's init was last asked;
+ * LMX_NOT_YET before radio_init(). lcd_on()'s sublink_start() resets the
+ * sub-CPU, which undoes the init; in ShackBox it runs in the gui task once
+ * the start screen is read (splash.h), which can be after radio_init() in
+ * the dsp task: then radio_sub_apply() (the gui task, after lcd_on) asks
+ * again (Fix 2026-12-19: V/UHF dead after a start, HF fine). */
+#define LMX_NOT_YET 0xFFFFFFFFu
+static volatile uint32_t lmx_resets = LMX_NOT_YET;
+
+struct radio_start_times radio_start_times;
+
+static uint32_t start_ms(void)          /* since power-on (ticks(): wraps after 716 s) */
+{
+    return ticks() / TICKS_PER_MS;
+}
+
+static void sub_lmx_init(void)
+{
+    delay_ms(LMX_SETTLE_MS);
+    lmx_resets = sublink_stats()->resets;
+    sublink_radio_init();
+    sub_sent = 0xFFFFFFFF;
+    radio_start_times.lmx_ms = start_ms();
+    LOGI("V/UHF LO init asked (radio_init), the sub-CPU reset %u times so far",
+         (unsigned)lmx_resets);
+}
+
+/* the sub-CPU reset after the LO's init: the init and the frequency again
+ * (the gui task, the link's owner, right after the reset's frames) */
+static void sub_lmx_again(void)
+{
+    lmx_resets = sublink_stats()->resets;
+    sublink_radio_init();
+    sub_sent = 0xFFFFFFFF;
+    radio_start_times.again_ms = start_ms();
+    radio_start_times.again_n++;
+    LOGW("the sub-CPU was reset after the V/UHF LO's init: init asked again, the frequency sent again");
+}
+
+void radio_note_sub_start(uint32_t from_ms)
+{
+    radio_start_times.sub_start_ms = from_ms;
+    LOGI("sub-CPU started (lcd_on, its reset %u) at %lu ms; V/UHF LO init %s", sublink_stats()->resets,
+         (unsigned long)from_ms, lmx_resets == LMX_NOT_YET ? "not asked yet: in order" : "asked before it");
+}
+
+uint32_t radio_sub_sent_hz(void)
+{
+    return sub_sent;
+}
 
 /* Sub-CPU register 2: TEMP_PWS always, TDS (the TX LED, bit 1) while
  * transmitting, RDS (the RX LED, bit 0) while something is received
@@ -1322,9 +1411,14 @@ static void file_word(uint32_t w)
     unsigned type = w >> 28;
 
     radio_words[radio_words_n++ % RADIO_WORDS] = w;
-    if (type == 1 || type == 9) {
+    if (type == 1 && (w >> 26 & 3) == 1 && dsp_from_sd) {
+        radio_tx.comp_db10 = (int)(w >> 16 & 0x3FF);  /* ours: COMP's meter (dsp/status.c) */
+    } else if (type == 1 && (w >> 26 & 3) == 2 && dsp_from_sd) {
+        radio_tx.key_hold = (int)(w >> 16 & 1);       /* ours: BK-IN, the keyer busy */
+    } else if (type == 1 || type == 9) {
         radio.smeter = (int)(w >> 16 & 0x3FF);
         radio.ovf = type == 9;
+        radio.stereo = type == 1 && dsp_from_sd && (w & 0x8000) != 0;  /* ours: WFM's pilot */
     }
 }
 
@@ -1607,6 +1701,8 @@ void radio_sub_apply(void)
     uint8_t bcd[5];
     uint32_t v = hz;
 
+    if (lmx_resets != LMX_NOT_YET && sublink_stats()->resets != lmx_resets)
+        sub_lmx_again();                /* reset since the init (lcd_on after radio_init) */
     if (radio_sub_cmd >= 0) {           /* by hand (console "tx subcmd") */
         sublink_command((uint8_t)radio_sub_cmd);
         radio_sub_cmd = -1;
@@ -1616,6 +1712,20 @@ void radio_sub_apply(void)
 
         sublink_write((unsigned)radio_sub_reg, &v, 1);
         radio_sub_reg = -1;
+    }
+    {   /* Register 11 bit 2: "report EXTSPK" once (docs/ic705/SUBCPU.md).
+         * It reports the [SP] jack's plug only when it changes and after its
+         * own start, not ours: after our APP restarts, block byte 0x35
+         * stayed 0 with headphones in [HW, 2026-12-18]. So ask once; bit 0,
+         * the transmit state, as it is. */
+        static int extspk_asked;
+
+        if (!extspk_asked && sublink_stats()->received > 0) {     /* it is up */
+            uint8_t v = (uint8_t)((sub_tx_sent ? 1 : 0) | 4);
+
+            sublink_write(11, &v, 1);
+            extspk_asked = 1;
+        }
     }
     if (sub_tx != sub_tx_sent) {        /* transmit: registers 11, 12 (below) */
         static const uint8_t on[2] = { 0x01, 0x1F }, off[2] = { 0x00, 0x3F };
@@ -1651,6 +1761,11 @@ void radio_sub_apply(void)
     }
     sublink_write(6, bcd, 5);
     sub_sent = hz;
+    if (!radio_start_times.freq_ms) {
+        radio_start_times.freq_ms = start_ms();
+        radio_start_times.freq_hz = hz;
+        LOGI("first frequency to the sub-CPU: %lu Hz", (unsigned long)hz);
+    }
 }
 
 /* Requests from other tasks (console, dials); the task that owns RSPI3
@@ -1735,25 +1850,154 @@ int radio_tx_drive = -1;
 int radio_tx_power = 10;
 int radio_tx_level = 0x64;
 volatile int radio_mic_gain = 50;
-volatile int radio_comp;
-static int comp_sent = -1;
+volatile int radio_comp_on, radio_comp_level = 5;
+static int comp_sent = -1;              /* the 6A word last sent (comp_word); -1 none */
+
+/* Our DSP's 6A word: COMP on (bit 8) and its level (dsp/tx.c) */
+static void comp_word(void)
+{
+    int level = radio_comp_level < 0 ? 0 : radio_comp_level > 10 ? 10 : radio_comp_level;
+
+    comp_sent = (radio_comp_on ? 0x100 : 0) | level;
+    cmd(0x6A000000 | (uint32_t)comp_sent);
+}
+
+static int comp_now(void)
+{
+    int level = radio_comp_level < 0 ? 0 : radio_comp_level > 10 ? 10 : radio_comp_level;
+
+    return (radio_comp_on ? 0x100 : 0) | level;
+}
+
+/* ---------------------------------------------------------- CW keying */
+
+/* The KEY jack (service manual p18): tip = dot (and a straight key), ring
+ * = dash, sleeve = common. Each side is a resistor ladder into the ARM's
+ * ADC, shared with the external 4-key keypad: released 1023, the keypad's
+ * levels 412..880, the paddle closed about 110 [HW, 2026-12-17]. Under
+ * KEY_PRESSED is pressed.
+ *
+ * Our DSP times the elements (dsp/keyer.c): radio_key_poll() reads the
+ * jack every 2 ms (the radio task's loop, app/main.c) and sends the paddle
+ * when it changes (69 00 00 0p), and the settings when they change (68 0k
+ * vvvv, below). Only in CW and with our DSP: elsewhere the keyer is off
+ * (68 09 0000) and the jack is not looked at.
+ *
+ * BK-IN: the paddle pressed starts a transmission (tx_poll, as the PTT
+ * does); the DSP holds the first element until the transmitter is up, and
+ * says in its status words (subtype 2, radio_tx.key_hold) when it has
+ * been idle for the BK-IN delay: then the transmission ends. With BK-IN
+ * off the paddle only makes the side tone (practice; a test of the keyer
+ * with nothing on the air), and keys the carrier while the PTT holds the
+ * transmitter. */
+#define KEY_PRESSED 300
+#define KEY_WORDS 10
+
+struct radio_keyer radio_key = { 0, 0, 0, 30, 4, 50, 0, 75, 20, 600 };
+volatile int radio_key_paddle;
+static int key_sent[KEY_WORDS], key_resend = 1;
+static int paddle_sent = -1;
+static int key_tx_want;                 /* BK-IN: a transmission asked for (tx_poll) */
+static unsigned key_refusals;           /* refusals seen: none asked again till let go */
+static int key_refused;                 /* ShackBox: tx_guard refused it (tx_poll): the same */
+
+static int is_cw(int mode)
+{
+    return mode == RADIO_CW || mode == RADIO_CWR;
+}
+
+/* The 68 words that changed (all after a mode change: key_resend). k:
+ * 0 KEY SPEED, 1 the key type, 2 Iambic B, 3 the dash ratio x 10, 4 the
+ * rise time ms, 5 the side tone %, 6 the pitch Hz, 7 BK-IN, 8 its delay
+ * x 10, 9 on (last, the others set first) */
+static void key_words(int on)
+{
+    const struct radio_keyer *k = &radio_key;
+    int v[KEY_WORDS] = { k->wpm, k->type, !k->iambic_a, k->ratio10, k->rise_ms, k->side, k->pitch,
+                         k->bkin, k->delay10, on };
+
+    for (int i = 0; i < KEY_WORDS; i++)
+        if (key_resend || v[i] != key_sent[i]) {
+            cmd(0x68000000 | (uint32_t)i << 16 | (uint32_t)(v[i] & 0xFFFF));
+            if (i == 6 && radio.mode == RADIO_CW && !key_resend)
+                cmd(0x11000000 | (uint32_t)(v[i] & 0xFFFF));      /* CW PITCH turned: the BFO too */
+            key_sent[i] = v[i];
+        }
+    key_resend = 0;
+}
+
+/* Headphones in the [SP] jack: the sub-CPU's EXTSPK, bit 0 of its byte
+ * 0x35, 1 with a plug in [HW, 2026-12-18]. Our DSP plays stereo on them
+ * and the sum on the speaker without them: the 66 word (src/dsp/main.c),
+ * with WFM's mono request in bit 1. Sent on a change, and after a mode
+ * change with the keyer's words (key_resend). */
+int radio_wfm_mono;
+static int phones_sent = -1;
+
+int radio_phones(void)
+{
+    return sublink_regs()[0x35] & 1;
+}
+
+static void phones_word(void)
+{
+    int v = radio_phones() | (radio_wfm_mono ? 2 : 0);
+
+    if (key_resend || v != phones_sent) {
+        phones_sent = v;
+        cmd(0x66000000u | (uint32_t)v);
+    }
+}
+
+void radio_key_poll(void)
+{
+    int on = dsp_from_sd && radio.rx && is_cw(radio.mode) && !radio_hold, p = 0, raw = 0;
+
+    if (!dsp_from_sd || !radio.rx || radio_hold) {
+        morse_play_paddle(0, 0);        /* (the trainer: no paddle either) */
+        return;                         /* no DSP of ours to tell */
+    }
+    phones_word();                      /* before key_words() clears key_resend */
+    key_words(on);
+    if (on || morse_play_practice()) {
+        int dot = adc_read(4) < KEY_PRESSED, dash = adc_read(5) < KEY_PRESSED;
+
+        raw = dot | dash << 1;          /* as wired: the trainer reverses by its own setting */
+        if (radio_key.reverse && radio_key.type != 2) {
+            int t = dot;
+
+            dot = dash, dash = t;
+        }
+        p = on ? dot | dash << 1 : 0;
+    }
+    /* MENU > DIGITAL > MORSE practising (app/morse_play.h): the paddle is
+     * the trainer's alone and the DSP's keyer gets 0, so it makes no side
+     * tone or key envelope of its own and nothing below asks for a
+     * transmission (BK-IN needs p). NEVER TRANSMITS. */
+    p = morse_play_paddle(raw, p);
+    if (p != paddle_sent) {
+        cmd(0x69000000 | (uint32_t)p);
+        paddle_sent = p;
+    }
+    radio_key_paddle = p;
+    if (!p) {
+        key_refusals = radio_tx_refusals;
+        key_refused = 0;
+    }
+    if (on && radio_key.bkin && p && !radio_tx.on && key_refusals == radio_tx_refusals && !key_refused)
+        key_tx_want = 1;
+}
 
 /* The 58 word: MIC GAIN in byte 0, 0..100 % as 0..255 (stock's rounding:
  * 30 % 4D, 50 % 80), radio_tx_level in byte 2. Stock sends it in FM, and
  * 58000000 after; ours (dsp_from_sd) takes its MIC GAIN in every mode, and
- * while receiving too. Ours takes SSB's COMP with it: the 6A word,
- * 6A 00 00 LL, LL radio_comp 0 (off) ..10 (dsp/txcomp.h). */
+ * while receiving too. */
 static void mic_word(void)
 {
     int pct = radio_mic_gain < 0 ? 0 : radio_mic_gain > 100 ? 100 : radio_mic_gain;
-    int comp = radio_comp < 0 ? 0 : radio_comp > 10 ? 10 : radio_comp;
 
     mic_sent = pct;
     cmd(0x58000000 | (uint32_t)radio_tx_level << 16 | (uint32_t)((pct * 255 + 50) / 100));
-    if (dsp_from_sd) {
-        comp_sent = comp;
-        cmd(0x6A000000 | (uint32_t)comp);
-    }
 }
 /* The PA's bias while transmitting [SM p76: PA-A unit, BIAS IC916]: DAC 2
  * channel 0 FIDV (the final, Q945) and channel 1 DIDV (the driver, Q931),
@@ -1862,12 +2106,25 @@ static int bias_group(int band)
 
 /* The drive for @band at @pct percent: the power table's points, MIN for
  * 0 %, straight lines between them; radio_tx_drive instead when set; never
- * above the ceiling (tx_guard.h, TX_GUARD_POWER_MAX_PCT) */
+ * above the ceiling (tx_guard.h, TX_GUARD_POWER_MAX_PCT). The antenna
+ * sweep's own keying (tx_guard_sweep_keyed: its sources, inside an open
+ * sweep) has its own ceiling instead, 5 % (tx_guard_sweep_drive); nothing
+ * else ever gets it. */
 static uint8_t tx_drive_of(int band, int pct)
 {
     int g = bias_group(band);
 
+    if (tx_guard_sweep_keyed())
+        return tx_guard_sweep_drive(g < 0 ? 0 : cal_power[g]);
     return tx_guard_drive_target(g < 0 ? 0 : cal_power[g], pct, radio_tx_drive);
+}
+
+static int alc_sent = -1;               /* the 6F word's last level; -1 none */
+
+static void alc_word(void)
+{
+    alc_sent = alc_peak(radio.band, radio_tx_power);
+    cmd(0x6F000000 | (uint32_t)alc_sent);
 }
 
 /* Po in mW from a FORL reading on @band: the Po table's points, straight
@@ -2106,6 +2363,10 @@ static void tx_on(void)
     }
     if (fm || dsp_from_sd)
         mic_word();
+    if (dsp_from_sd) {
+        alc_word();                     /* SSB's and AM's peak (the ALC) */
+        comp_word();                    /* and COMP */
+    }
     {   /* the drive from the MIN point up, a step a poll (tx_poll) */
         int g = bias_group(band);
         uint8_t to = tx_drive_of(band, radio_tx_power), min = g < 0 ? 0 : cal_power[g][0];
@@ -2259,9 +2520,24 @@ volatile int radio_tx_refused_band;     /* 1: refused for the frequency, radio_t
  * dB under 145.5 MHz's with a spur 540 kHz off only 6 dB under it, and the
  * PA drew 0.28 A against 0.86 A: no drive reaches it [HW, 2026-12-15].
  * Receiving there is fine. */
+#define TX_BATTERY_MIN_PCT 2            /* 3.4 V a cell: at it and under, no transmitting */
+
 static int tx_path_at(uint32_t hz)
 {
     return hz < 200000000u || hz >= 400000000u;
+}
+
+static int battery_empty(void)
+{
+    int pct = charger_percent();
+
+    return pct >= 0 && pct <= TX_BATTERY_MIN_PCT && charger_power() != CHARGER_ON_DC;
+}
+
+int radio_tx_possible(void)
+{
+    return radio.rx && tx_path_at(radio.hz) && !battery_empty() &&
+           !(radio_tx_check && radio_tx_check(radio.mode));
 }
 
 /* The PA's protection, ours (stock's ARM does its own; we found no
@@ -2403,10 +2679,11 @@ static int tx_poll(void)
 {
     int asked_src;
     int want = take_ask(&asked_src);
+    int asked = want >= 0;              /* a request taken this poll (radio_tx_ask or a bare write) */
     uint32_t now = ticks();
     int ptt = ptt_poll(now);
     uint8_t protect_drive;
-    static int by_ptt;
+    static int by_ptt, by_key;          /* by_key: BK-IN, the paddle (upstream's) */
     int cw_want = 0;
 
     tx_guard_ptt(ptt_down);
@@ -2433,6 +2710,10 @@ static int tx_poll(void)
         ptt_src = (PPR(5) & P5_MICPTT) ? 0 : 2; /* whose PTT: whose audio */
         bt_audio_words();
         LOGI("PTT pressed");
+    } else if (key_tx_want && want < 0 && !radio_tx.on && !by_ptt) {
+        want = 1;                       /* BK-IN: the paddle (radio_key_poll); kept by tx_open */
+        by_key = 1;
+        key_tx_want = 0;
     } else if (ptt == 0 && by_ptt) {
         want = 0;
         by_ptt = 0;
@@ -2441,9 +2722,20 @@ static int tx_poll(void)
     }
 
     /* CW's request comes with its text (cw_key_send): taken with it,
-       keyed or refused, so a refused one never goes out later */
-    if (want >= 0 && !by_ptt)
+       keyed or refused, so a refused one never goes out later. Every
+       request taken takes its text too: one taken while a PTT or the
+       paddle (BK-IN) still held the transmitter was dropped here without
+       its text, cw_key.c's ready stayed 1 and every later SEND was refused
+       ("a message still going out") until a restart [HW, int16, 2026-12-19] */
+    if (asked) {
         cw_want = cw_key_take(asked_src);
+        if (cw_want && (by_ptt || by_key)) {
+            LOGW("TX refused: the CW text dropped (%s holds the transmitter)", by_ptt ? "the PTT" : "the BK-IN paddle");
+            cw_key_stop();
+            cw_want = 0;
+            want = -1;                  /* not the PTT's or the paddle's to key */
+        }
+    }
 
     if (radio_want_dsp_flash && !radio_tx.on) {
         radio_want_dsp_flash = 0;
@@ -2461,10 +2753,20 @@ static int tx_poll(void)
             /* SET > Function > Transmit OFF: tx_guard says so first, for
                every source, whatever else would refuse (its note is the
                screen's "transmit is off") */
-            why = tx_guard_may_key(!by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC,
+            why = tx_guard_may_key(by_key ? TXG_SRC_KEY : !by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC,
                                    radio.hz, radio.mode, radio_tx_digital);
             LOGW("TX refused: %s (%s %d)", tx_guard_why_text(why),
-                 !by_ptt ? "asked by source" : ptt_src == 2 ? "BT PTT" : "mic PTT", !by_ptt ? asked_src : 0);
+                 by_key ? "BK-IN paddle" : !by_ptt ? "asked by source" : ptt_src == 2 ? "BT PTT" : "mic PTT", !by_ptt ? asked_src : 0);
+        } else if (want > 0 && !radio_tx.on && battery_empty()) {
+            /* upstream's (9bd89ef): the battery nearly empty and no DC: the
+             * PA's supply is the battery (USB only charges it), and gives no
+             * power [HW, 2026-12-18: 6.4 V, 0.02 W out at 10 %]. After
+             * Transmit OFF, which tx_guard says first */
+            radio_tx_refused = "TX: BATTERY EMPTY";
+            radio_tx_refused_band = 1;
+            radio_tx_refusals++;
+            why = TXG_BATTERY;
+            LOGW("TX refused: the battery at %d mV, no DC", charger.vbat_mv);
         } else if (want > 0 && !radio_tx.on && !tx_path_at(radio.hz)) {
             radio_tx_refused = "200-400 MHz: receive only";
             radio_tx_refused_band = 1;
@@ -2481,23 +2783,33 @@ static int tx_poll(void)
         } else if (want > 0 && !radio_tx.on && asked_src == TXG_SRC_CW && !by_ptt &&
                    (!cw_want || (radio.mode != RADIO_CW && radio.mode != RADIO_CWR))) {
             why = TXG_LOCKED;           /* keyed CW: its text, in CW or CW-R only (cw_key_send) */
+            LOGW("TX refused: CW %s", !cw_want ? "asked for without its text" : "outside CW and CW-R");
+        } else if (want > 0 && !radio_tx.on && asked_src == TXG_SRC_SWEEP_ID && !by_ptt &&
+                   (!cw_want || (radio.mode != RADIO_CW && radio.mode != RADIO_CWR))) {
+            why = TXG_LOCKED;           /* the antenna sweep's ID: its text, in CW or CW-R only (cw_key_send_id) */
+            LOGW("TX refused: the sweep ID %s", !cw_want ? "asked for without its text" : "outside CW and CW-R");
+        } else if (want > 0 && !radio_tx.on && asked_src == TXG_SRC_SWEEP && !by_ptt &&
+                   radio.mode != RADIO_CW && radio.mode != RADIO_CWR) {
+            why = TXG_NO_MODE;          /* the antenna sweep's steps: a steady carrier, CW or CW-R only */
         } else if (want > 0 && !radio_tx.on && radio.rx) {
-            why = tx_guard_may_key(!by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC,
+            why = tx_guard_may_key(by_key ? TXG_SRC_KEY : !by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC,
                                    radio.hz, radio.mode, radio_tx_digital);
             if (why != TXG_OK)
                 LOGW("TX refused: %s (%lu.%06lu MHz, mode %d, %s %d)", tx_guard_why_text(why),
                      (unsigned long)(radio.hz / 1000000), (unsigned long)(radio.hz % 1000000), radio.mode,
-                     !by_ptt ? "asked by source" : ptt_src == 2 ? "BT PTT" : "mic PTT", !by_ptt ? asked_src : 0);
+                     by_key ? "BK-IN paddle" : !by_ptt ? "asked by source" : ptt_src == 2 ? "BT PTT" : "mic PTT", !by_ptt ? asked_src : 0);
         }
         if (want > 0 && !radio_tx.on && radio.rx && why == TXG_OK) {
-            if (want > 30 && !by_ptt)
-                want = 30;
+            if (!by_ptt && !by_key && want > tx_guard_ask_max(asked_src))
+                want = tx_guard_ask_max(asked_src);     /* 30 s; WSPR its 120 */
             tx_digital = radio_tx_digital;
             tx_cut = 0;
-            tx_open = by_ptt;           /* until let go; the TOT (tx_guard_elapse) ends it */
+            tx_open = by_ptt || by_key; /* until let go (BK-IN: the keyer idle); the TOT ends it */
             for (int i = 0; i < 3; i++)
                 radio_tx.max[i] = 0;
             radio_tx.alcl_max = 0, radio_tx.alcl_min = 0x3FFF;
+            radio_tx.comp_db10 = -1;
+            radio_tx.key_hold = -1;
             for (int i = 0; i < 3; i++)
                 radio_tx.idle[i] = (int)adc_read(i == 2 ? 1 : 2 + i);
             for (int i = 0; i < 8; i++)
@@ -2506,7 +2818,8 @@ static int tx_poll(void)
             LOGI("TX on: %lu.%06lu MHz, mode %d, drive %02x, %d s", (unsigned long)(radio.hz / 1000000),
                  (unsigned long)(radio.hz % 1000000), radio.mode, tx_drive_of(radio.band, radio_tx_power), want);
             tx_guard_keyed(1);
-            tot_at = ticks();
+            tot_at = now;                /* this poll's time, as the time-out block below takes it:
+                                           a later ticks() made now - tot_at wrap, a time-out at once */
             tot_frac = 0;
             if (cw_want)
                 cmd(CW_KEY_GATE_ON);    /* the SHARC's CW keyed by our words, before the transmit bit */
@@ -2527,11 +2840,14 @@ static int tx_poll(void)
             tx_open = 0;
         }
     }
+    if (by_key && !radio_tx.on)
+        key_refused = 1;                /* BK-IN refused (tx_guard or upstream's checks): not again till let go */
     if (cw_want)
         cw_key_stop();                  /* not keyed: its text dropped */
     if (!radio_tx.on) {
         static uint32_t vd_at;
 
+        by_key = 0;                     /* refused, or over */
         if (now - vd_at >= 1000u * TICKS_PER_MS) {
             vd_at = now;
             read_vd();
@@ -2633,13 +2949,21 @@ static int tx_poll(void)
             radio_tx.drive = d;
         }
     }
-    if ((radio_mic_gain != mic_sent || (dsp_from_sd && radio_comp != comp_sent)) &&
-        (radio.mode == RADIO_FM || dsp_from_sd))
-        mic_word();                     /* MIC GAIN or COMP turned while transmitting */
+    if (radio_mic_gain != mic_sent && (radio.mode == RADIO_FM || dsp_from_sd))
+        mic_word();                     /* MIC GAIN turned while transmitting */
+    if (dsp_from_sd && alc_peak(radio.band, radio_tx_power) != alc_sent)
+        alc_word();                     /* RF POWER (or Max TX Power) turned meanwhile */
+    if (dsp_from_sd && comp_now() != comp_sent)
+        comp_word();                    /* COMP switched or turned meanwhile */
     if (radio_status_on)
         status_words();                 /* what the DSP says meanwhile (radio_words) */
     if (radio_tx_end && !radio_tx_hold)
         radio_tx.until = now;           /* the terminator sent */
+    /* BK-IN (upstream's): off once the keyer has been idle for the delay;
+     * and if our DSP says nothing (BK-IN switched off meanwhile), after 2 s */
+    if (by_key && (radio_tx.key_hold == 0 || !is_cw(radio.mode) ||
+                   (radio_tx.key_hold < 0 && now - radio_tx.t0 > 2000u * TICKS_PER_MS)))
+        radio_tx.until = now;
     if ((int32_t)(now - radio_tx.until) < 0 && !tx_cut)
         return 1;
     if (radio_tx_hold && !radio_tx_end && !tx_cut) {    /* a digital mode: its terminator first */
@@ -2708,8 +3032,8 @@ void radio_poll(void)
         radio_volume(v);
     if ((v = radio_want_bt_volume) >= 0 && v != radio.bt_volume)
         radio_bt_volume(v);
-    if (dsp_from_sd && (radio_mic_gain != mic_sent || radio_comp != comp_sent))
-        mic_word();                     /* ours: MIC GAIN, COMP while receiving too (loopback) */
+    if (dsp_from_sd && radio_mic_gain != mic_sent)
+        mic_word();                     /* ours: MIC GAIN while receiving too (loopback) */
     bt_audio_words();
     if (rf >= 0 && rf != radio.rf_gain)
         radio_rf_gain(rf);

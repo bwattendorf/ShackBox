@@ -7,11 +7,18 @@
 #include "../modes/dstar.h"         /* (no -Imodes here: not the VFP's) */
 #include "ft8_rx.h"
 #include "ft8_view.h"
+#include "hc_feed.h"
 #include "ids.h"
 #include "maiden.h"
 #include "prefix.h"
+#include "radio.h"
 #include "settings.h"
+#include "shackbox_hamclock.h"
 #include "world_feed.h"
+#include "hotspot.h"
+#include "hs_card.h"
+#include "hs_net.h"
+#include "hs_pos.h"
 #include "wspr_rx.h"
 
 #define PENDING   4                     /* DMR / P25 IDs waiting for IDS.BIN */
@@ -81,6 +88,13 @@ static void dv_call(const char *call, int mode, int place, uint32_t now)
     d.at_s = now;
     d.placed = place && !prefix_pos(call, &lat, &lon) &&
                !wst_put(&list, call, lat, lon, WST_DV, 1, mode, now);
+    if (d.placed) {                     /* the web page too: where the map has it */
+        const struct wst *s = wst_find(&list, call);
+
+        if (s)
+            hc_feed_spot(call, SBX_HC_DV, s->approx ? SBX_HC_AT_PREFIX : SBX_HC_AT_POS, 0, s->lat_e6,
+                         s->lon_e6, world_feed_mode_name(mode), 0, SBX_HC_NO_SNR);
+    }
     for (int i = (dv_n < WORLD_DV_RECENT ? dv_n : WORLD_DV_RECENT - 1); i > 0; i--)
         dv[i] = dv[i - 1];
     dv[0] = d;
@@ -105,8 +119,6 @@ static void trim_call(char *to, const char *from, int size)
 static void ft8_poll(uint32_t now)
 {
     uint32_t seq = ft8_rx_seq();
-    int src = ft8_rx_ft4() ? WST_FT4 : WST_FT8;
-
     if (seq - ft8_seen > FT8_LINES)
         ft8_seen = seq - FT8_LINES;
     for (; ft8_seen != seq; ft8_seen++) {
@@ -116,8 +128,11 @@ static void ft8_poll(uint32_t now)
 
         if (ft8_rx_line(ft8_seen, &l) || ft8_msg_grid(l.text, grid) || ft8_sender(l.text, call, sizeof call))
             continue;
-        if (!maiden_pos(grid, &lat, &lon))
-            (void)wst_put(&list, call, lat, lon, src, 0, 0, now);
+        if (!maiden_pos(grid, &lat, &lon)) {    /* JT65's with FT8's (the map has no JT65 of its own) */
+            (void)wst_put(&list, call, lat, lon, l.mode == FT8_M_FT4 ? WST_FT4 : WST_FT8, 0, 0, now);
+            hc_feed_spot(call, l.mode == FT8_M_FT4 ? SBX_HC_FT4 : SBX_HC_FT8, SBX_HC_AT_GRID, grid, 0, 0, 0,
+                         l.dial_hz ? (l.dial_hz + l.hz) / 1000u : 0, l.snr_db);
+        }
     }
 }
 
@@ -131,8 +146,12 @@ static void wspr_poll(uint32_t now)
         struct wspr_spot s;
         int32_t lat, lon;
 
-        if (!wspr_rx_spot(wspr_seen, &s) && !maiden_pos(s.grid, &lat, &lon))
+        if (!wspr_rx_spot(wspr_seen, &s) && !maiden_pos(s.grid, &lat, &lon)) {
             (void)wst_put(&list, s.call, lat, lon, WST_WSPR, 0, 0, now);
+            hc_feed_spot(s.call, SBX_HC_WSPR, SBX_HC_AT_GRID, s.grid, 0, 0, 0,
+                         s.dial_hz && s.freq_dhz >= 0 ? (s.dial_hz + (uint32_t)s.freq_dhz / 10u) / 1000u : 0,
+                         s.snr_db);
+        }
     }
 }
 
@@ -145,8 +164,12 @@ static void aprs_poll(uint32_t now)
     for (; aprs_seen != seq; aprs_seen++) {
         struct aprs_pos p;
 
-        if (!aprs_rx_pos(aprs_seen, &p))
+        if (!aprs_rx_pos(aprs_seen, &p)) {
             (void)wst_put(&list, p.call, p.lat_e6, p.lon_e6, WST_APRS, 0, 0, now);
+            /* heard on the receiver: the frequency it is tuned to */
+            hc_feed_spot(p.call, SBX_HC_APRS, SBX_HC_AT_POS, 0, p.lat_e6, p.lon_e6, 0, radio.hz / 1000u,
+                         SBX_HC_NO_SNR);
+        }
     }
 }
 
@@ -163,8 +186,10 @@ static void dprs_poll(uint32_t now)
     for (; dprs_seen != seq; dprs_seen++) {
         struct dprs_pos p;
 
-        if (!dstar_pos_get(dprs_seen, &p))
+        if (!dstar_pos_get(dprs_seen, &p)) {
             (void)wst_put(&list, p.call, p.lat_e6, p.lon_e6, WST_DV, 0, CALL_DSTAR, now);
+            hc_feed_spot(p.call, SBX_HC_DV, SBX_HC_AT_POS, 0, p.lat_e6, p.lon_e6, "D-STAR", 0, SBX_HC_NO_SNR);
+        }
     }
 }
 
@@ -236,6 +261,33 @@ static void ids_poll_list(uint32_t now)
     n_pending = k;
 }
 
+/* the hotspot's stations (hs_net.h, DMR / YSF / M17 networks): each heard
+ * one placed best first (its own place, STATIONS.CSV, LOOKUP.CSV, its
+ * prefix: hs_pos.h) with its talk group or room and RF or NET, fading by
+ * its last word's age. Once the hotspot runs: the card files asked for
+ * then (hs_card.h). */
+static void hs_poll(void)
+{
+    static struct hs_heard_list h;
+    static uint32_t seen, at;
+    struct hs_status st;
+    uint32_t now = world_feed_now();
+
+    if (now == at)
+        return;
+    at = now;
+    hotspot_status(&st);
+    if (!st.started)
+        return;
+    hs_card_request();
+    if (hs_net_heard_seq() == seen && now % 10)
+        return;                         /* nothing new: again in 10 s for the card files */
+    seen = hs_net_heard_seq();
+    hs_net_heard(&h);
+    hs_pos_fill(&h, hs_card_stations(), hs_card_cache());
+    hs_pos_to_map(&h, &list);
+}
+
 void world_feed_poll(void)
 {
     uint32_t now = world_feed_now();
@@ -244,7 +296,9 @@ void world_feed_poll(void)
     wspr_poll(now);
     aprs_poll(now);
     dprs_poll(now);                     /* before the calls: a real place first */
+    hs_poll();                          /* the hotspot's, before the RX HISTORY: a better place first */
     log_poll(now);
     ids_poll_list(now);
     wst_expire(&list, now);
+    hc_feed_poll();                     /* the HamClock web page's head, its old stations off */
 }

@@ -7,6 +7,7 @@
 #define SUBLINK_REGS 64                 /* its block as it reports it */
 
 void sublink_start(void);               /* what the stock firmware sends at power-on */
+void sublink_radio_init(void);          /* its radio init (LMX2571 reset and table) again */
 void sublink_write(unsigned first, const uint8_t *v, int n);  /* its registers @first.. */
 void sublink_command(uint8_t c);
 void sublink_recent(void);              /* log the frames sent lately */
@@ -21,6 +22,7 @@ struct sublink_stats {
     unsigned blocks;                    /* whole blocks from it (0x00.., its version
                                            included): it does so after a start-up */
     unsigned resets;                    /* SCRES pulses (sublink_start) */
+    unsigned radio_inits;               /* radio inits asked again (sublink_radio_init) */
 };
 const struct sublink_stats *sublink_stats(void);
 

@@ -5,8 +5,10 @@
  *   ui reload [NAME]        the layout from \IC-705\NAME (LAYOUT.JSN)
  *   ui default              the built-in layout (src/ui/layout/main.jsonc)
  *   ui warn                 the PA protection's bubble, 5 s, made-up figures
+ *   ui page                 the MENU page open (its name, as its title)
+ *   ui open [NAME]          that page opened, from anywhere (no NAME: the names)
  *
- * At start-up \IC-705\LAYOUT.JSN, if the card has one, replaces the
+ * At start-up \SHACKBOX\CONFIG\LAYOUT.JSN, if the card has one, replaces the
  * built-in layout; a file with mistakes leaves it, and says why on the
  * screen and in "log". */
 #define LOG_TAG "ui"
@@ -16,11 +18,17 @@
 #include "fat.h"
 #include "layout.h"
 #include "lib.h"
+#include "dsp.h"
+#include "flash_wait.h"
+#include "pins.h"
+#include "power.h"
+#include "sublink.h"
 #include "log.h"
 #include "ui_cmd.h"
 #include "call_rx.h"
 #include "ids.h"
 #include "board.h"
+#include "adc.h"
 #include "dials.h"
 #include "keys.h"
 #include "call_log.h"
@@ -35,6 +43,10 @@
 #include "refcal.h"
 #include "watchdog.h"
 #include "ft8_tx.h"
+#include "ardop.h"
+#include "gen_tx.h"
+#include "pkt_link.h"
+#include "dv_tx_cmd.h"
 #include "autoid_rx.h"
 #include "wifi.h"
 #include "replay.h"
@@ -189,6 +201,52 @@ int ui_remote_input(char *line)
            cmd_inject(argc, argv);
 }
 
+/* the names "ui open" takes, a line of a few at a time (say() takes 160) */
+static void say_page_names(void)
+{
+    char line[120];
+    int n = 0;
+
+    line[0] = 0;
+    for (int i = 0; menu_nav_open_name(i); i++) {
+        const char *name = menu_nav_open_name(i);
+
+        if (n && n + (int)strlen(name) + 2 >= (int)sizeof line) {
+            say("%s\n", line);
+            n = 0;
+        }
+        n += format(line + n, (int)sizeof line - n, "%s%s", n ? ", " : "", name);
+    }
+    say("%s\n", line);
+}
+
+/* "ui open NAME": the page called NAME opened, as a touch on its tile
+ * would (menu_nav_find, menu_ui_ask), popups over it closed; nothing on
+ * it pressed, no setting changed. "ui open": the names. */
+static int cmd_open(int argc, char **argv)
+{
+    char name[40];
+    int n = 0, digi;
+    enum page p;
+
+    if (argc < 2) {
+        say_page_names();
+        return CMD_OK;
+    }
+    name[0] = 0;
+    for (int i = 1; i < argc && n < (int)sizeof name - 1; i++)  /* "ui open DV GW": the words again */
+        n += format(name + n, (int)sizeof name - n, "%s%s", i > 1 ? " " : "", argv[i]);
+    p = menu_nav_find(name, &digi);
+    if (p == P_NONE) {
+        say("unknown page; pages:\n");
+        say_page_names();
+        return CMD_OK;
+    }
+    menu_ui_ask(p, digi);
+    say("ok\n");
+    return CMD_OK;
+}
+
 static int cmd_ui(int argc, char **argv)
 {
     static const char *const names[] = { 0, "main", "debug", "demo", "nodemo", "history" };
@@ -204,6 +262,8 @@ static int cmd_ui(int argc, char **argv)
         say("page %s%s\n", menu_ui_page(), ui_popup_is_open() ? ", popup" : "");
         return CMD_OK;
     }
+    if (same_text(argv[0], "open"))                     /* a page by its name, for tests */
+        return cmd_open(argc, argv);
     if (same_text(argv[0], "warn")) {
         radio_ui_warn_test = 1;
         say("ok\n");
@@ -326,6 +386,83 @@ static int cmd_refcal(int argc, char **argv)
 }
 
 /* "smeter": the S-meter now, the DSP's field and as the screen has it */
+/* key [S]: the KEY jack's two ladders for S seconds (default 10), printed when
+ * they change: AN4 = tip (dot, straight key), AN5 = ring (dash); the
+ * watchdog fed (this is the remote task) */
+static int cmd_key(int argc, char **argv)
+{
+    int ok = 1, s = argc ? (int)parse_number(argv[0], 10, &ok) : 10;
+    unsigned d0 = 9999, h0 = 9999;
+    TickType_t end;
+
+    if (argc > 1 || !ok || s < 1 || s > 120)
+        return CMD_USAGE;
+    end = xTaskGetTickCount() + pdMS_TO_TICKS(s * 1000);
+    while ((int)(end - xTaskGetTickCount()) > 0) {
+        unsigned d = adc_read(4), h = adc_read(5);
+
+        if (d + 8 < d0 || d > d0 + 8 || h + 8 < h0 || h > h0 + 8) {
+            say("dot %4u  dash %4u\n", d, h);
+            d0 = d;
+            h0 = h;
+        }
+        watchdog_feed();
+        vTaskDelay(pdMS_TO_TICKS(20));
+    }
+    return CMD_OK;
+}
+
+/* "keyer": the CW keyer's settings (radio.c radio_key; not saved: the
+ * KEYER SET page saves them); "keyer NAME V" sets one */
+static int cmd_keyer(int argc, char **argv)
+{
+    static const char *const types[] = { "elec", "bug", "straight" };
+    struct radio_keyer *k = &radio_key;
+    int ok = 1, v = argc == 2 ? (int)parse_number(argv[1], 10, &ok) : 0;
+
+    if (argc == 2) {
+        if (same_text(argv[0], "type")) {
+            for (v = 0; v < 3 && !same_text(argv[1], types[v]); v++)
+                ;
+            if (v == 3)
+                return CMD_USAGE;
+            k->type = v;
+        } else if (same_text(argv[0], "mode") && (same_text(argv[1], "a") || same_text(argv[1], "b")))
+            k->iambic_a = same_text(argv[1], "a");
+        else if (same_text(argv[0], "rev") || same_text(argv[0], "bkin")) {
+            v = same_text(argv[1], "on");
+            if (!v && !same_text(argv[1], "off"))
+                return CMD_USAGE;
+            if (same_text(argv[0], "rev"))
+                k->reverse = v;
+            else
+                k->bkin = v;
+        } else if (!ok)
+            return CMD_USAGE;
+        else if (same_text(argv[0], "wpm") && v >= 6 && v <= 48)
+            k->wpm = v;
+        else if (same_text(argv[0], "pitch") && v >= 300 && v <= 900)
+            k->pitch = v;
+        else if (same_text(argv[0], "ratio") && v >= 28 && v <= 45)
+            k->ratio10 = v;
+        else if (same_text(argv[0], "rise") && v >= 2 && v <= 8)
+            k->rise_ms = v;
+        else if (same_text(argv[0], "side") && v >= 0 && v <= 100)
+            k->side = v;
+        else if (same_text(argv[0], "delay") && v >= 20 && v <= 130)
+            k->delay10 = v;
+        else
+            return CMD_USAGE;
+    } else if (argc) {
+        return CMD_USAGE;
+    }
+    say("%s, %s, iambic %c, %d WPM, %d Hz, dash 1:%d.%d, rise %d ms, side tone %d%%, BK-IN %s delay %d.%d; "
+        "paddle %d\n", types[k->type], k->reverse ? "reversed" : "normal", k->iambic_a ? 'A' : 'B', k->wpm,
+        k->pitch, k->ratio10 / 10, k->ratio10 % 10, k->rise_ms, k->side, k->bkin ? "on" : "off",
+        k->delay10 / 10, k->delay10 % 10, radio_key_paddle);
+    return CMD_OK;
+}
+
 static int cmd_smeter(int argc, char **argv)
 {
     int m = radio.smeter;
@@ -359,6 +496,59 @@ static int cmd_autoid(int argc, char **argv)
         (unsigned long)s.windows, s.code, s.confidence, s.freq_hz, s.shift_hz, (unsigned long)s.dial_hz, s.mode);
     say("analysis of six seconds: last %lu us, slowest %lu us; %lu samples lost; %lu bytes of stack never used\n",
         (unsigned long)s.last_us, (unsigned long)s.worst_us, (unsigned long)s.lost, (unsigned long)s.stack_free);
+    return CMD_OK;
+}
+
+/* "coldstart": the DSP's start against a cold one (Fix 2026-12-19: the
+ * image flash read 00 00 00 with the radio's rails still off): how long
+ * the flash's ID took at the start, and the rails then and now
+ * (drivers/flash_wait.h, power.h). Reads only. */
+static int cmd_coldstart(int argc, char **argv)
+{
+    const struct flash_wait_result *f = &flash_wait_last;
+
+    (void)argv;
+    if (argc)
+        return CMD_USAGE;
+    say("rails (PWRS) at this start: %s\n", !power_rails_were_off()
+        ? "already on (left on by BOOT.BIN or the run before: a warm start)"
+        : flash_wait_rails_raised ? "off at the DSP's start, switched on there"
+        : "off, switched on by main (a cold start)");
+    if (!f->reads) {
+        say("image flash: not read (the DSP not started yet)\n");
+    } else {
+        say("image flash ID %02x %02x %02x: %s after %lu ms, %lu read%s\n", f->id[0], f->id[1],
+            f->id[2], f->error ? dsp_error(f->error) : flash_id_answers(f->id) ? "answered"
+            : "no answer", (unsigned long)f->waited_ms, (unsigned long)f->reads,
+            f->reads == 1 ? "" : "s");
+        if (flash_wait_rails_ms == POWER_RAILS_LONG)
+            say("rails at the DSP's start: on long before\n");
+        else
+            say("rails at the DSP's start: on %lu ms (read once on %d ms at least)\n",
+                (unsigned long)flash_wait_rails_ms, FLASH_RAILS_SETTLE_MS);
+    }
+    say("rails now: P7_15 %s\n", P(7) >> 15 & 1 ? "high" : "low");
+    {   /* the sub-CPU's start against the V/UHF LO's init (radio.h) */
+        const struct radio_start_times *t = &radio_start_times;
+        uint32_t sent = radio_sub_sent_hz();
+
+        say("ms since power-on: sub-CPU started (lcd_on) %lu, V/UHF LO init (radio_init) %lu, "
+            "first frequency %lu (%lu Hz)\n", (unsigned long)t->sub_start_ms, (unsigned long)t->lmx_ms,
+            (unsigned long)t->freq_ms, (unsigned long)t->freq_hz);
+        say("order: %s\n", !t->sub_start_ms || !t->lmx_ms ? "not both yet"
+            : t->sub_start_ms <= t->lmx_ms ? "sub-CPU first, then the LO init (as stock)"
+            : "LO init first, then the sub-CPU reset");
+        if (t->again_n)
+            say("LO init asked again after a sub-CPU reset: %u time%s, last at %lu ms\n", t->again_n,
+                t->again_n == 1 ? "" : "s", (unsigned long)t->again_ms);
+        say("sub-CPU: %u resets, %u LO inits asked, %u whole blocks; frequency last sent %s",
+            sublink_stats()->resets, sublink_stats()->radio_inits, sublink_stats()->blocks,
+            sent == 0xFFFFFFFFu ? "none\n" : "");
+        if (sent != 0xFFFFFFFFu)
+            say("%lu Hz\n", (unsigned long)sent);
+        say("V/UHF LO: UNLK (P0_4) %s at %lu Hz%s\n", radio_pll_unlk() ? "high" : "low",
+            (unsigned long)radio.hz, radio.hz < 25000000 ? " (LO off below 25 MHz)" : "");
+    }
     return CMD_OK;
 }
 
@@ -492,7 +682,7 @@ static void scan_wait(void)
 
 /* "wifi": the Wi-Fi's state; on, off, a scan, a network to join; the
  * network command line on or off, its password (none given: none);
- * 802.11 power save on or off */
+ * 802.11 power save on or off; TCI on or off */
 static int cmd_wifi(int argc, char **argv)
 {
     if (argc == 1 && same_text(argv[0], "on"))
@@ -509,6 +699,9 @@ static int cmd_wifi(int argc, char **argv)
     else if ((argc == 2 || argc == 3) && same_text(argv[0], "console") &&
              same_text(argv[1], "pass"))
         wifi_set_console(1, argc == 3 ? argv[2] : "");
+    else if (argc == 2 && same_text(argv[0], "tci") &&
+             (same_text(argv[1], "on") || same_text(argv[1], "off")))
+        wifi_set_tci(same_text(argv[1], "on"));
     else if (argc == 2 && same_text(argv[0], "powersave") &&
              (same_text(argv[1], "on") || same_text(argv[1], "off")))
         wifi_set_power_save(same_text(argv[1], "on"));
@@ -519,19 +712,29 @@ static int cmd_wifi(int argc, char **argv)
 }
 
 const struct remote_command ui_commands[] = {
-    { "ui", "main|debug|demo|nodemo|history|reload [NAME]|default|warn|page|touch X Y [MS]|key NAME|dial NAME N", 1,
-      "the screen; made-up scope data; the layout file; the MENU page open; inputs as if from the panel", cmd_ui },
+    { "ui", "main|debug|demo|nodemo|history|reload [NAME]|default|warn|page|open [NAME]|touch X Y [MS]|key NAME|dial NAME N", 1,
+      "the screen; made-up scope data; the layout file; the MENU page open; a page opened by its name (no NAME: the names); inputs as if from the panel", cmd_ui },
     { "call", "[show OFF|LINE|CARD]", 0, "the digital voice call now, or the last (drivers/call_rx.c); how it shows", cmd_call },
     { "refcal", "[start|stop|meas]", 0, "the reference's calibration; meas: a carrier near here, measured (refcal.c)", cmd_refcal },
+    { "coldstart", "", 0, "the DSP's start: the radio's rails (PWRS) and how long the image flash's ID took (drivers/flash_wait.h)", cmd_coldstart },
     { "region", "", 0, "E (export) or J (Japan) radio: the sub-CPU's version, the EEPROM tag, the destination code, the transmit lock (radio_region.c)", cmd_region },
+    { "key", "[S]", 0, "the KEY jack's dot and dash ladders (AN4, AN5) for S seconds", cmd_key },
+    { "keyer", "[type elec|bug|straight|mode a|b|rev|bkin on|off|wpm|pitch|ratio|rise|side|delay N]", 0, "the CW keyer's settings, not saved (radio.c radio_key)", cmd_keyer },
     { "smeter", "", 0, "the S-meter: the DSP's field, stock's S value, dB over S9 (radio.c)", cmd_smeter },
     { "autoid", "", 0, "the mode detector behind the scope's mode labels: its state, last answer, time and stack (autoid_rx.c)", cmd_autoid },
     { "filter", "", 0, "the receive filter: FIL1..3's widths (* a FILTER popup preset), the shape, PBT, what the settings keep (radio_ui.c)", cmd_filter },
     { "rds", "[clear]", 0, "WFM's RDS: the station's PI, PTY, PS name, radio text, time; the decoder's state (modes/rds.c)", cmd_rds },
-    { "wifi", "[on|off|scan|join SSID [PW]|console on|off|pass [PW]|powersave on|off]", 0, "Wi-Fi: its state; on or off, a scan, a network to join; the command line on TCP port 7050, its password; 802.11 power save (wifi/wifi.c)", cmd_wifi },
+    { "wifi", "[on|off|scan|join SSID [PW]|console on|off|pass [PW]|powersave on|off|tci on|off]", 0, "Wi-Fi: its state; on or off, a scan, a network to join; the command line on TCP port 7050, its password; 802.11 power save; receive-only TCI on port 40001 (wifi/wifi.c)", cmd_wifi },
     { "ids", "[ID]", 0, "the ID database, " IDS_FILE ", or an ID in it (ids.c)", cmd_ids },
     { "ft8", "[call CALL|grid GRID|unlock|lock|offset HZ]", 0,
       "FT8 transmit: our call and grid, the TX offset; unlock (not saved, NOT bench-tested) (ft8_tx.c)", ft8_cmd },
+    { "bbs", "[set conns|conn|idle|keyed|rest|frame|window VALUE]", 0,
+      "the packet BBS's AUTO limits, each with its range; set one (USB only; kept on the card, BBS\\BBS.CFG) (pkt_link.c, pkt_cfg.h)", pkt_link_cmd },
+    { "ardop", "", 0, "ARDOP (MENU > DIGITAL > ARDOP): the session, the frames, the ID, the 240-an-hour limit, the stack (ardop.c)", ardop_cmd },
+    { "gen_tx", "[unlock|lock ft8|wspr|psk]", 0,
+      "the shared transmit path: each mode locked, armed, transmitting; unlock for the bench (USB only, not saved, NOT bench-tested) (gen_tx.c)", gen_tx_cmd },
+    { "dvtx", "[unlock|lock dmr|ysf|p25|nxdn|m17|mem|reply]", 0,
+      "the DV modes' TX settings: what a PTT sends now (the fixed values while locked); unlock for the bench (USB only, not saved, NOT bench-tested) (dv_tx_cmd.c)", dv_tx_cmd },
     { "replay", "[play|stop|save]", 0, "instant replay (SET > Function, the SPEECH key): play, stop or save the last seconds heard; its state (replay.c)", cmd_replay },
     { "hotspot", "", 0, "the receive-only D-STAR hotspot (MENU > DV GW): the link, the calls, its stack and the heap (hotspot.c)", cmd_hotspot },
     { "voc", "bench [N]|rx [clear]|frames [FIRST [N]]|play on|off|test|link [clear]", 1, "the vocoders on the ARM (all of them): bench, the frames received, the sound to the DSP, self-tests; the modes on the ARM (link) (voc_cmd.c)", cmd_voc },

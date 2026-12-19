@@ -40,6 +40,7 @@ struct radio_state {
     volatile int sql;
     /* from the DSP's status words (radio_poll), once the receiver is up */
     volatile int smeter;                /* S-meter, 0..0x3FF (0x100 about S9); -1 none yet */
+    volatile int stereo;                /* WFM: our DSP has the stereo pilot */
     volatile int ovf;                   /* the ADC overloads (type 9) */
     volatile int squelch_open;          /* the audio is on (radio.c, squelch()) */
     volatile int scope_khz;             /* the band scope's span, kHz across; 0 none */
@@ -87,9 +88,32 @@ void radio_agc(int a);                  /* RADIO_AGC_FAST .. SLOW, kept per mode
 void radio_preamp(int p);               /* RADIO_PAMP1 .. RADIO_ATT, kept per band (HF) */
 void radio_funcs(int nb, int nr, int notch);    /* 0 off, 1 on, -1 as it is */
 int radio_mode_filter(int mode);       /* the filter @mode is on, or will be (-1 none) */
+/* @mode's filter (-1: as it is) and AGC (-1: as it is) kept for the next
+ * time the radio goes to it, as if chosen there, without a word to the
+ * DSP: the settings put back at start (app/voice_set.h). Values the mode
+ * cannot take are not kept. The RSPI3 task; for the mode the radio is in,
+ * radio_filter / radio_agc then send them. */
+void radio_mode_keep(int mode, int filter, int agc);
 int radio_func_ok(int func, int mode);  /* RADIO_FUNC_* there, on the band it is on */
 void radio_sub_apply(void);             /* from the task that owns the sub-CPU link */
+/* UNLK (P0_4) as the pin reads, 0 or 1: the V/UHF LO's lock line. Stock
+ * transmitted from 25 MHz up only with it high [VM, DSP.md]: high locked,
+ * low not [inferred]. Read from 25 MHz up (below, the LO is off). */
+int radio_pll_unlk(void);
 void radio_sub_resend(void);            /* the frequency to FP_* again (a new FPGA) */
+/* The start's order, for the console's "coldstart" (Fix 2026-12-19, V/UHF
+ * dead after a start): when lcd_on() started the sub-CPU (reset, power-on
+ * frames), when radio_init() asked for the V/UHF LO's init, when it was
+ * asked again after a later reset (and how often), when the first
+ * frequency went to the sub-CPU; ms since power-on, 0 not yet */
+struct radio_start_times {
+    uint32_t sub_start_ms, lmx_ms, again_ms, freq_ms, freq_hz;
+    unsigned again_n;
+};
+extern struct radio_start_times radio_start_times;
+/* the gui task, after lcd_on() (begun at @from_ms): the sub-CPU started */
+void radio_note_sub_start(uint32_t from_ms);
+uint32_t radio_sub_sent_hz(void);       /* the frequency last sent to it (0xFFFFFFFF none) */
 
 /* what other tasks ask for; radio_poll() (the RSPI3 owner) does it */
 extern volatile uint32_t radio_want_hz;
@@ -135,13 +159,26 @@ extern volatile int radio_want_audio;
 #define RADIO_AUDIO_ACARS 32768         /* ACARS receive (app/acars_rx.c) */
 #define RADIO_AUDIO_USB 65536           /* USB audio to the PC, while it streams (app/usb_audio.c) */
 #define RADIO_AUDIO_VMEM 131072         /* a voice memory being recorded (app/vmem.c) */
+#define RADIO_AUDIO_ARDOP 262144        /* ARDOP's demodulator, while its page is open (app/ardop.c) */
+#define RADIO_AUDIO_XARA 524288         /* XARA's demodulator (XARA.BIN, apps/xara/xara.c) */
 void radio_audio_use(int who, int on);
 /* Instant replay (app/replay.h): 1 has the DSP play the ARM's sound
  * (drivers/play_tx.h) in place of the receive audio, on the speaker or
  * the headset at the AF gain; 0 the receive audio again (as at the start).
- * Never while transmitting (the DSP checks too). The 6F word
+ * Never while transmitting (the DSP checks too). The 69 word
  * (src/dsp/replay.h). The radio task (radio_poll's). */
 void radio_replay_audio(int on);
+/* Ours: 1 has the DSP stream the transmit audio's source to the ARM, 0
+ * stops it (as at the start). The 7C word with slot 1 (src/dsp/main.c
+ * probe_word(): src_word(), the microphone unless the headset or the
+ * PC's USB sound is chosen by radio_tx_audio_source), one sample a 48 kHz
+ * frame, scope_rx.h scope_probe_sample. Nothing is keyed or switched.
+ * While on, the probe takes the place of the slot-0 words: the receive
+ * audio's 16 kHz feed (the web page, the decoders) and the modes on the
+ * ARM pause. NOT bench-checked: whether the microphone's ADC runs while
+ * receiving (docs/VMEM.md). The radio task (voice memories from the
+ * microphone, app/vmem.c; the PC's level while it transmits, app/usb_tx.c). */
+void radio_src_stream(int on);
 /* every 10 ms or so: the requests above, the DSP's status words (the
  * S-meter), the squelch */
 void radio_poll(void);
@@ -216,7 +253,30 @@ extern int radio_tx_level;              /* byte 2 of the FM "58" word (stock 0x6
  * [VM, 2026-12-12: 30 % 4D, 50 % 80, 76 % C2]. The headset's microphone
  * too: stock has no gain of its own for it. */
 extern volatile int radio_mic_gain;
-extern volatile int radio_comp;         /* SSB's COMP, 0 off ..10 (MULTI; radio.c mic_word) */
+/* COMP, SSB's speech compressor (our DSP's): on, and its level 0..10 */
+extern volatile int radio_comp_on, radio_comp_level;
+/* The CW keyer (radio.c key words, our DSP's dsp/keyer.c): its settings,
+ * sent when they change; wpm KEY SPEED, pitch CW PITCH (also the
+ * receiver's BFO in CW) */
+struct radio_keyer {
+    int type;                           /* 0 ELEC-KEY, 1 BUG-KEY, 2 STRAIGHT */
+    int reverse;                        /* the paddle reversed */
+    int iambic_a;                       /* 1 Iambic A, 0 B */
+    int ratio10;                        /* the dash, dots x 10 (28..45) */
+    int rise_ms;                        /* 2..8 */
+    int side;                           /* the side tone's level, 0..100 % */
+    int bkin;                           /* BK-IN: the paddle starts the transmitter */
+    int delay10;                        /* BK-IN's delay, dots x 10 (20..130) */
+    int wpm, pitch;
+};
+extern struct radio_keyer radio_key;
+extern volatile int radio_key_paddle;   /* the paddle now: bit 0 dot, bit 1 dash */
+/* WFM in mono only, though the station is stereo (our DSP; the 66 word) */
+extern int radio_wfm_mono;
+/* headphones in the [SP] jack (the sub-CPU's EXTSPK): the speaker is off */
+int radio_phones(void);
+/* the radio task, every 2 ms: the KEY jack read, to the DSP; BK-IN */
+void radio_key_poll(void);
 /* the PA's bias, DAC 2 ch 0, 1: -1 the radio's calibration (radio.c),
  * 0..FF this instead */
 extern int radio_tx_fidv, radio_tx_didv;
@@ -245,6 +305,8 @@ struct radio_tx_state {
     uint32_t ms_on;                     /* polls since it started (the protection's) */
     volatile int now[3], max[3], idle[3];   /* FORL, REFL, IDL: now, highest, before */
     volatile int alcl, alcl_max, alcl_min;  /* the sub-CPU's ALC reading: last, highest, lowest */
+    volatile int comp_db10;             /* COMP's meter from our DSP, dB x 10; -1 none */
+    volatile int key_hold;              /* BK-IN: 1 the keyer still sending, 0 done; -1 not heard */
     uint16_t an_rx[8], an_tx[8];        /* every ADC input before, during (last) */
     uint8_t sub_rx[24], sub_tx[24];     /* the sub-CPU's readings (its block from 0x20) before, at the end */
 };
@@ -283,6 +345,9 @@ extern const char *(*radio_tx_check)(int mode);
 extern volatile const char *radio_tx_refused;
 extern volatile int radio_tx_refused_band;  /* 1: radio_tx_refused is the whole reason */
 extern volatile unsigned radio_tx_refusals;
+/* 1 if a transmission asked for now would start: a transmit path at the
+ * frequency, the battery not empty (or DC), who we are set (radio_tx_check) */
+int radio_tx_possible(void);
 /* a transmission the PA's protection ended (too much current; a high SWR
  * only folds the power back): why ("PA 3.5 A"), and a count for the
  * screen's note (radio.c tx_protect) */

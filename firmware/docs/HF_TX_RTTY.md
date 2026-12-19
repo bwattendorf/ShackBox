@@ -9,20 +9,28 @@ dummy load before it goes near an antenna.
 ```
  RTTY page: TX -> a line (A-Z 0-9 space / ? , . -, 63 at most) -> OK
  app/rtty_tx.c rtty_tx_send (gui task)
-   SET > Function > Transmit OFF?            -> refused (TXG_TX_OFF), nothing queued
+   SET > Function > Transmit OFF?            -> refused (TXG_TX_OFF), nothing kept
    not USB or LSB / not HF (< 30 MHz)        -> refused
-   empty, too long, any transmission on      -> refused
-   the library's transmitter loaded: the line, CR LF, with the
-   page's mark, shift, baud and REV (sbx_rtty_tx_config/send)
-   radio_tx_digital = 1, radio_tx_ask(30, TXG_SRC_RTTY)
+   empty, too long, a bad setting, any transmission on -> refused
+   gen_tx_arm(GEN_TX_RTTY): locked (GEN_TX_BENCH_RTTY 0, until the
+     checks below; `gen_tx unlock rtty` on the USB console for the
+     bench), or the panel not touched just now -> refused
+   the line and the page's mark, shift, baud and REV kept
+   gen_tx_start (app/gen_tx.c): the radio not ready (starting, the DSP
+     loading or held, stock's DSP program, which has no digital
+     modulator), the band plan -> refused; else radio_tx_digital = 1,
+     radio_tx_ask(30, TXG_SRC_RTTY)
  radio.c tx_poll (radio task): tx_guard as for every source: the band
    plan, the latches, RTTY's rules, the power ceiling on the drive, the
    SWR trip and fold-back, the TOT, the watchdog. Keyed with the digital
    modes' FM modulator (the 74 word), as FT8 is.
- app/voc_cmd.c (voc task): mode_of gives dv_rtty while keyed for RTTY:
-   sbx_rtty_tx_start, tx_sample (3 frequency samples a microphone sample,
-   24 kHz), negated in LSB; holds radio_tx_hold until the text is out.
- rtty_tx_poll (gui task, the page's update): the hold dropped -> stop.
+ app/voc_cmd.c (voc task): mode_of gives gen_tx's mode while keyed: its
+   start loads the library (sbx_rtty_tx_config/send/start: the voc task
+   has the VFP, the gui task has not), then tx_sample (3 frequency samples
+   a microphone sample, 24 kHz), negated in LSB; holds radio_tx_hold until
+   the text is out.
+ gen_tx_poll (main.c's radio loop, every 10 ms): the hold dropped -> stop;
+   rtty_tx_poll (gui task) disarms RTTY: one OK, one line.
 ```
 
 - **Tones.** The carrier is at the dial plus the transmitter's frequency.
@@ -38,9 +46,14 @@ dummy load before it goes near an antenna.
   - 31 s have passed (radio.c gives a request 30 s at most, and
     tx_guard's RTTY limit is 31 s);
   - Transmit is turned OFF;
-  - the page closes (`rtty_tx_stop`).
-  A refused request is given up after 0.5 s, and the modulator is handed
-  back (`radio_tx_digital` 0).
+  - the page closes (`rtty_tx_stop`: RTTY disarmed, gen_tx ends it at its
+    next poll).
+  A request radio.c did not take within 0.5 s is given up and withdrawn
+  (`radio_want_tx` 0), so it can never key later, and the modulator is
+  handed back (`radio_tx_digital` 0). Before 2026-12-18 RTTY keyed on its
+  own and left such a request standing: if the radio task was held (an
+  FPGA on trial), it could have keyed 30 s of USB from the microphone
+  once released (test_rtty_tx checks it now).
 - **tx_guard rules for TXG_SRC_RTTY** (docs/TX_WATCHDOG.md):
   - key-down at most 31 s;
   - 5 lines without an operator touch;
@@ -54,7 +67,8 @@ dummy load before it goes near an antenna.
   - The new words have Japanese (`ja.txt`): 送信, and RTTY送信 for the
     line's prompt.
 - **Host tests.** tests/test_rtty_tx.c covers:
-  - every refusal, with Transmit OFF checked first;
+  - every refusal, with Transmit OFF checked first, then the bench lock,
+    no touch, the radio not ready (stock's DSP program, held, starting);
   - one ask, from RTTY's own source;
   - with the real library: mark and space within 3 Hz of the page's
     tones, at least 95 % of the samples on one of them, below the dial
@@ -73,7 +87,8 @@ Setup:
 - an SDR on the dummy load's sampler through **50 dB of attenuation**;
 - the USB console open (`log`).
 
-Checks:
+Checks (`gen_tx unlock rtty` on the USB console first; locked, the OK
+says "RTTY TX: locked (bench check first)" and nothing keys):
 
 - [ ] 14.080 MHz USB, RTTY page defaults (45.45 Bd, 170 Hz, mark 2125):
       TX, "RYRYRY TEST", OK. The log shows the request granted (source

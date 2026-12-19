@@ -1,5 +1,6 @@
 /* The NAVTEX receive page: see navtex_ui.h */
 #include <string.h>
+#include "dig_cfg.h"
 #include "dig_rx.h"
 #include "dig_tune.h"
 #include "dig_ui.h"
@@ -46,6 +47,8 @@ static const char *const chan_name[] = { "518", "490", "4209" };
 
 /* kept while the radio is on (not saved) */
 static int center = CENTER, view;
+/* the filter: kept in the settings file (app/dig_cfg.h, bytes 660..667),
+ * with AUTO SAVE (byte 659), and read again when the page opens */
 static uint32_t stations = NAVTEX_ALL, subjects = NAVTEX_ALL;
 static uint32_t picked_id;              /* MSGS: the message picked; 0 the newest */
 
@@ -63,6 +66,35 @@ static struct {
 } r;
 
 static char body[NAVTEX_TEXT + 1];      /* the message being read */
+
+/* the filter and AUTO SAVE as last saved; AUTO SAVE left as the receiver
+ * has it until it was changed once */
+static void load(void)
+{
+    struct dig_cfg d;
+    struct navtex_rx_status s;
+
+    dig_cfg_load(&d);
+    stations = d.navtex.stations;
+    subjects = d.navtex.subjects;
+    navtex_rx_status(&s);
+    if (d.navtex.autosave >= 0 && d.navtex.autosave != !!s.autosave)
+        navtex_rx_autosave(d.navtex.autosave);
+}
+
+/* the page's choices into the settings (saved a few seconds later) */
+static void save(void)
+{
+    struct dig_cfg d;
+    struct navtex_rx_status s;
+
+    dig_cfg_load(&d);
+    navtex_rx_status(&s);
+    d.navtex.stations = stations;
+    d.navtex.subjects = subjects;
+    d.navtex.autosave = !!s.autosave;
+    dig_cfg_store(&d);
+}
 
 /* the channel the radio is on (its station frequency within 2 kHz), -1 none */
 static int chan_now(void)
@@ -125,6 +157,7 @@ static void on_auto(lv_event_t *e)
     (void)e;
     navtex_rx_status(&s);
     navtex_rx_autosave(!s.autosave);
+    save();
 }
 
 static void on_key5(lv_event_t *e)
@@ -181,6 +214,7 @@ static void on_cell(lv_event_t *e)
         subjects ^= 1u << k;
     }
     r.dirty = 1;
+    save();
 }
 
 static lv_obj_t *clipped(lv_obj_t *parent, const lv_font_t *font, uint32_t colour, int w)
@@ -273,6 +307,7 @@ void navtex_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
     static const char *const scale[4] = { "0", "500", "1 kHz", "1.5 kHz" };
 
+    load();                             /* the filter and AUTO SAVE as last saved */
     memset(&r, 0, sizeof r);
     dig_page_build(&r.p, root, top, exit, SPAN_HZ, scale, 300);
     lv_obj_add_event_cb(r.p.wf, on_wf, LV_EVENT_CLICKED, 0);

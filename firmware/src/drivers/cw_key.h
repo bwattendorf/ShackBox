@@ -1,5 +1,5 @@
 /* CW keying: shackbox-modes' keyer (shackbox_cw.h, sbx_cw_*, a tick a
- * ms) turned into the SHARC's 71 words (dsp/cwkey.h), which turn the
+ * ms) turned into the SHARC's 64 words (dsp/cwkey.h), which turn the
  * carrier on and off per element with the transmitter's own 5 ms
  * raised-cosine ramp (dsp/tx.c). No hardware here: radio.c sends the
  * words; the host tests run it (tests/test_cw_key.c).
@@ -43,16 +43,16 @@
 #define CW_KEY_LEAD_MS     60           /* the keyer ahead of the air */
 #define CW_KEY_HANG_MS     200          /* T/R held after the last element: the library's (> the lead) */
 #define CW_KEY_MAX_DOWN_MS 1500         /* longest key-down; the SHARC's CWKEY_MAX_DOWN_MS */
-#define CW_KEY_WORDS       8            /* 71 words a poll at most */
+#define CW_KEY_WORDS       8            /* 64 words a poll at most */
 #define CW_KEY_RAMP_MS     5            /* dsp/tx.c RAMP_N */
 #define CW_KEY_SLACK_MS    10           /* the words on their way, and a margin */
 #define CW_KEY_ASK_S       30           /* radio_tx_ask's seconds (radio.c's most) */
 
 /* the SHARC's words (dsp/cwkey.h) */
-#define CW_KEY_GATE_ON  0x71C00000u     /* before the transmit bit goes on */
-#define CW_KEY_GATE_OFF 0x71800000u     /* after it is off again */
+#define CW_KEY_GATE_ON  0x64C00000u     /* before the transmit bit goes on */
+#define CW_KEY_GATE_OFF 0x64800000u     /* after it is off again */
 /* a run: the key @down for @ms (1..65535) */
-#define CW_KEY_WORD(down, ms) (0x71000000u | ((down) ? 0x10000u : 0) | ((uint32_t)(ms) & 0xFFFF))
+#define CW_KEY_WORD(down, ms) (0x64000000u | ((down) ? 0x10000u : 0) | ((uint32_t)(ms) & 0xFFFF))
 
 /* Any task but the radio task: send @text (A-Z, 0-9, punctuation,
  * "<AR>" prosigns: the library's) at @wpm (5..40) in @mode (radio.h: the
@@ -66,12 +66,20 @@
  *   TXG_LOCKED  empty, too long (CW_KEY_TEXT), a speed out of range, or
  *               a message still waiting or going out */
 int cw_key_send(const char *text, int wpm, int mode);
+/* The antenna sweep's CW ID (app/sweep_tx.c, its only caller): as
+ * cw_key_send, the same checks and answers, but asked by
+ * radio_tx_ask(CW_KEY_ASK_S, TXG_SRC_SWEEP_ID), so tx_guard takes it only
+ * inside an open sweep, once, and the drive is the sweep's
+ * (tx_guard_sweep_drive). Its text goes out with that request only. */
+int cw_key_send_id(const char *text, int wpm, int mode);
 
 /* -- the radio task (radio.c tx_poll) */
 /* Every request taken (not the PTT's), with who asked: 1 CW's text is
- * there and @src is TXG_SRC_CW (keyed CW is wanted: cw_key_start, or
- * cw_key_stop if it is refused); 0 none, or another's request, which
- * drops the text (a message never goes out with someone else's). */
+ * there and @src is the source it was queued for, TXG_SRC_CW
+ * (cw_key_send) or TXG_SRC_SWEEP_ID (cw_key_send_id) (keyed CW is
+ * wanted: cw_key_start, or cw_key_stop if it is refused); 0 none, or
+ * another's request, which drops the text (a message never goes out with
+ * someone else's). */
 int cw_key_take(int src);
 /* the transmitter is on (after tx_on): the keyer starts at @now_ms */
 void cw_key_start(uint32_t now_ms);

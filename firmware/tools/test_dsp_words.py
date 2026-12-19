@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""The ARM -> SHARC command words: one meaning for each word number.
+
+Our SHARC program (src/dsp/main.c) takes a word from the ARM by its top
+byte: command() first, then receiver_word() for the rest. Two handlers for
+one number cannot both work (the first one wins, the other is dead), and a
+number taken by two features is how instant replay and upstream's ALC both
+came to use 0x6F (va3bpf/Open705 bf75c78). This checks:
+
+  - every top byte command() and receiver_word() test for appears once in
+    all (the two together are one table);
+  - none of them is a word the status code takes first (status.c:
+    E0000000 versions, DB debugging);
+  - the words with a fixed owner go where they should: 6A COMP and 6F
+    the ALC's peak (upstream's numbers), REPLAY_WORD instant replay (ours);
+  - the ARM sends each of them from the one place that owns it (radio.c),
+    with the number the SHARC takes it by;
+  - REPLAY_WORD is none of the words the stock firmware sends at start
+    (drivers/dsp.c startup_words) nor one upstream's SHARC program takes.
+
+Prints "test_dsp_words: N checks, M failed"; exit 1 on a failure.
+"""
+import pathlib
+import re
+import subprocess
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent / "src"
+
+# word number -> the SHARC handler that must take it (dsp/main.c)
+OWNERS = {
+    0x6A: "tx_comp",            # COMP (upstream's, bf75c78)
+    0x6F: "tx_peak",            # the ALC's peak (upstream's, bf75c78)
+    0x68: "keyer_config",       # the CW keyer's settings (upstream's, 9bd89ef)
+    0x69: "keyer_paddle",       # the paddle (upstream's, 9bd89ef)
+    0x65: "replay_word",        # instant replay (ours; off 0x6F, then off 0x69 for the keyer)
+}
+# ours, sent through a macro (drivers/cw_key.h), so only the SHARC's side
+# is checked here: the keyer memories' runs (off 0x71, upstream's PBT word)
+SHARC_ONLY = {
+    0x64: "cwkey_word",
+}
+CWKEY_WORD = 0x64
+# upstream's numbers (va3bpf/Open705): free here, or taken by its handler
+UPSTREAM = {}
+REPLAY_WORD = 0x65
+
+checks = failed = 0
+
+
+def ok(cond, what):
+    global checks, failed
+    checks += 1
+    if not cond:
+        failed += 1
+        print("FAIL: " + what)
+
+
+def strip_comments(s):
+    s = re.sub(r"/\*.*?\*/", lambda m: "\n" * m.group(0).count("\n"), s, flags=re.S)
+    return re.sub(r"//[^\n]*", "", s)
+
+
+def body(src, name):
+    m = re.search(r"\b%s\s*\([^;{]*\)\s*\{" % re.escape(name), src)
+    if not m:
+        return ""
+    i, depth = m.end(), 1
+    while depth and i < len(src):
+        depth += {"{": 1, "}": -1}.get(src[i], 0)
+        i += 1
+    return src[m.end():i - 1]
+
+
+def tops(code):
+    """the top bytes a function's body tests for, with what each calls"""
+    out = []
+    for m in re.finditer(r"top\s*==\s*0x([0-9A-Fa-f]{2})", code):
+        rest = code[m.end():m.end() + 200]
+        call = re.search(r"([A-Za-z_]\w*)\s*\(", rest)
+        out.append((int(m.group(1), 16), call.group(1) if call else ""))
+    return out
+
+
+def main():
+    main_c = strip_comments((ROOT / "dsp/main.c").read_text())
+    cmd = tops(body(main_c, "command"))
+    rxw = tops(body(main_c, "receiver_word"))
+    ok(len(cmd) > 10 and len(rxw) >= 5, "dsp/main.c: command() and receiver_word() found")
+    seen = {}
+    for n, call in cmd + rxw:
+        ok(n not in seen, "dsp/main.c: word %02X taken twice (%s, %s)" % (n, seen.get(n), call))
+        seen.setdefault(n, call)
+    for n in (0xE0, 0xDB, 0x80):
+        ok(n not in seen, "dsp/main.c: word %02X is the status code's (status.c)" % n)
+    for n, want in OWNERS.items():
+        ok(seen.get(n) == want, "dsp/main.c: word %02X goes to %s (it goes to %s)" % (n, want, seen.get(n)))
+    for n, want in UPSTREAM.items():
+        ok(seen.get(n) in (None, want), "dsp/main.c: upstream's word %02X goes to %s" % (n, seen.get(n)))
+    for n, want in SHARC_ONLY.items():
+        ok(seen.get(n) == want, "dsp/main.c: word %02X goes to %s (it goes to %s)" % (n, want, seen.get(n)))
+    for n, call in seen.items():
+        if call in SHARC_ONLY.values():
+            ok(SHARC_ONLY.get(n) == call, "dsp/main.c: %s takes word %02X, not its own" % (call, n))
+    cwh = strip_comments((ROOT / "drivers/cw_key.h").read_text())
+    for m in re.finditer(r"0x([0-9A-Fa-f]{2})[0-9A-Fa-f]{6}u", cwh):
+        ok(int(m.group(1), 16) == CWKEY_WORD, "drivers/cw_key.h: a word %s, not %02X" % (m.group(0), CWKEY_WORD))
+    for n, call in seen.items():
+        if call in OWNERS.values():
+            ok(OWNERS.get(n) == call, "dsp/main.c: %s takes word %02X, not its own" % (call, n))
+
+    # the ARM's side: who sends 6A, 6F and the replay word
+    senders = {n: [] for n in OWNERS}
+    for p in sorted(ROOT.rglob("*.c")):
+        if "tests" in p.parts or "sim" in p.parts or "third_party" in p.parts or "dsp" in p.parts:
+            continue
+        s = strip_comments(p.read_text(errors="replace"))
+        for m in re.finditer(r"\bcmd\(\s*0x([0-9A-Fa-f]{2})[0-9A-Fa-f]{6}", s):
+            n = int(m.group(1), 16)
+            if n in senders:
+                senders[n].append(p.relative_to(ROOT).as_posix())
+    for n in OWNERS:
+        ok(senders[n] == ["drivers/radio.c"],
+           "word %02X sent from radio.c alone (sent from %s)" % (n, senders[n] or "nowhere"))
+    radio = strip_comments((ROOT / "drivers/radio.c").read_text())
+    rep = body(radio, "radio_replay_audio")
+    ok(re.search(r"cmd\(\s*0x%02X000000" % REPLAY_WORD, rep) is not None,
+       "radio.c radio_replay_audio(): the replay word %02X" % REPLAY_WORD)
+    ok(re.search(r"cmd\(\s*0x6F", rep) is None, "radio.c radio_replay_audio(): not 6F (the ALC's)")
+
+    # the stock firmware's start-up words, and upstream's SHARC program
+    dsp_c = strip_comments((ROOT / "drivers/dsp.c").read_text())
+    start = re.search(r"startup_words\[\]\s*=\s*\{(.*?)\};", dsp_c, re.S)
+    stock = {int(w, 16) >> 24 for w in re.findall(r"0x([0-9A-Fa-f]{8})", start.group(1))} if start else set()
+    ok(len(stock) > 20, "drivers/dsp.c: startup_words found")
+    ok(REPLAY_WORD not in stock, "the replay word %02X is one stock sends at start" % REPLAY_WORD)
+    up = None
+    for ref in ("upclone/develop", "up/develop"):
+        try:
+            up = subprocess.run(["git", "show", ref + ":src/dsp/main.c"], cwd=ROOT,
+                                capture_output=True, text=True).stdout
+        except OSError:
+            up = None
+        if up:
+            break
+    if up:                              # only where upstream's tree was fetched
+        up_tops = {n for n, _ in tops(strip_comments(up))}
+        ok(REPLAY_WORD not in up_tops, "the replay word %02X is taken by upstream's SHARC program" % REPLAY_WORD)
+        ok(CWKEY_WORD not in up_tops, "the keyer memories' word %02X is taken by upstream's SHARC program" % CWKEY_WORD)
+
+    print("test_dsp_words: %d checks, %d failed" % (checks, failed))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

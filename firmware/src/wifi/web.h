@@ -29,5 +29,12 @@ int web_listening(void);                /* any task: the server is up (CONSOLE o
 /* the receive audio, a 16 kHz sample (scope_rx.h scope_audio_sample: the
  * radio task) */
 void web_audio_sample(int16_t s);
+/* in stereo, after each sample, its right channel's (the sample was the
+ * left) */
+void web_audio_right(int16_t s);
+/* the same audio for the TCI server (tci.h audio_count, audio_at): the
+ * samples so far, and one of the last AUDIO_N (2 s) of them */
+uint32_t web_audio_count(void);
+int16_t web_audio_at(uint32_t i);
 
 #endif

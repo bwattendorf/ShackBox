@@ -4,14 +4,16 @@
  *                               DTMF
  *   [ 1  123*#        ] [ 9               ]   [ EDIT  ]
  *   [ 2               ] [ 10  A0B1        ]   [ SPEED ]
- *   ...  (16 channels, a touch picks one)     [ SEND  ]  greyed
+ *   ...  (16 channels, a touch picks one)     [ SEND  ]
  *   SEND: TX locked (bench check first)
  *   No DTMF decoder for receive                [return]
  *
  * EDIT opens a keypad over the channels: 0-9, A-D, * and #, DEL, CLEAR,
  * OK (kept, to the card) and CANCEL; EXIT closes it first. SPEED (100,
- * 200, 300, 500 ms a digit) is kept in the settings (dtmf_speed) for when
- * sending is checked; nothing is sent. */
+ * 200, 300, 500 ms each tone and each pause) is kept in the settings
+ * (dtmf_speed). SEND sends the picked channel's code in FM (dtmf_tx.h:
+ * NOT bench-tested, locked until its bench check; no CTCSS tone from here
+ * yet); STOP while it sends. */
 #ifndef DTMF_UI_H
 #define DTMF_UI_H
 

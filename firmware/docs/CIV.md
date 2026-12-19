@@ -7,11 +7,15 @@ SET > Function > **CI-V USB** (OFF by default). The console the USB cable
 has always carried (`tools/ic705_update.py`, a terminal) stays exactly as
 it was, on its own port.
 
-**Receive only.** The PC can read the frequency, mode, filter and S-meter
-and set the frequency, mode and filter, through the same tuning the pages
-use. It can never key the radio, and nothing it sends changes the
-transmit switch, the power cap or the band limits (or any other setting):
-PTT and every command that touches transmit is answered NG.
+**Receive only, but for PC TX's PTT.** The PC can read the frequency,
+mode, filter and S-meter and set the frequency, mode and filter, through
+the same tuning the pages use. Nothing it sends changes the transmit
+switch, the power cap or the band limits (or any other setting). The one
+keying command is the PTT, 1C 00 01 / 00, and only for PC TX (Bruce,
+2026-12-18; docs/USB_AUDIO.md "CAT PTT"): it keys only after the
+operator turned CAT on on MENU > DIGITAL > PC TX, through the same
+checks as PC TX's own TX key; otherwise it is answered NG, as every other
+command that touches transmit always is.
 `tools/test_tx_paths.py` checks the sources for it, `src/tests/test_civ.c`
 the behaviour.
 
@@ -136,7 +140,8 @@ ignored. Over USB there is no bus and no echo; the rules are kept anyway.
 | 15 01 | squelch open? | 15 01 00/01 |
 | 15 02 | S-meter | 15 02 + 0000 (S0) .. 0120 (S9) .. 0241 (S9+60 dB), BCD |
 | 19 00 | transceiver ID | 19 00 + our address |
-| 1C 00 | transmitting? | 1C 00 00/01 (read only) |
+| 1C 00 | transmitting? | 1C 00 00/01 |
+| 1C 00 01, 1C 00 00 | PTT on, off: PC TX only | OK when PC TX's CAT is on (it keys PC TX, or ends it at once); NG otherwise |
 | anything else | | NG |
 
 Mode codes: 00 LSB, 01 USB, 02 AM, 03 CW, 04 RTTY, 05 FM, 06 WFM, 07 CW-R,
@@ -148,7 +153,8 @@ Setting goes through `radio_request()`, the receive tuning the pages use
 receiver has, the mode kept unless 06 says otherwise; the filter through
 `radio_want_filter`, as the FILTER popup.
 
-**Refused (NG), always:** PTT (1C 00 xx, on or off), the tuner (1C 01),
+**Refused (NG), always:** PTT (1C 00 xx) unless PC TX's CAT is on, any
+other value of it, the tuner (1C 01),
 CW (17), voice memories (28), VOX (16 46), RF POWER (14 0A), split and
 duplex (0F), settings (1A 05), TX band edges (1E), TX power settings (24),
 DV data (22), power on/off (18), memories (08, 09, 0B) and every command
@@ -172,8 +178,9 @@ console.
   its scope, levels and the other VFO are not here yet.
 - **hamlib** (WSJT-X, fldigi, loggers): rig "Icom IC-705", the CI-V COM
   port, baud 115200 (any works), data/stop bits as offered. **PTT
-  method: none, or VOX**: CAT PTT is refused, so WSJT-X with "CAT" PTT
-  reports an error when it tries to transmit. Split: none (or "fake
+  method: CAT** keys only PC TX, and only with CAT ON on its page
+  (docs/USB_AUDIO.md); otherwise CAT PTT is refused and WSJT-X reports an
+  error when it tries to transmit. VOX keys nothing. Split: none (or "fake
   it" off). `rigctl -m 3085 -r COM6 f` reads the frequency (3085 is
   hamlib's IC-705 number in the 4.x series; `rigctl -l` lists it).
 
@@ -198,7 +205,8 @@ None of this has run on the radio. To check, with CI-V USB ON:
 3. **Both at once**: a `put` on the console while a program polls CI-V:
    the put is unharmed, CI-V answers again after it.
 4. **wfview** (and `rigctl -m 3085`): frequency and mode follow the dial;
-   tuning from the PC moves the radio; PTT in wfview does nothing (NG).
+   tuning from the PC moves the radio; PTT in wfview does nothing (NG)
+   unless PC TX's CAT is on (then docs/TX_STATUS.md's PC TX checks).
 5. **Turning it on and off** from the menu: the console comes back by
    itself (`ic705_hub.py`), the radio stays up.
 

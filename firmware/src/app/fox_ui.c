@@ -364,7 +364,7 @@ void fox_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     key(top + 80, 34, on_clear, tr(STR_FOX_CLEAR), &u.clear_lbl);
     u.att = key(top + 118, 30, on_att, tr(STR_FOX_ATT), 0);
     key(top + 152, 30, on_rf, tr(STR_FOX_RF), &u.rf_lbl);
-    ui_return_icon(key(LV_VER_RES - 6 - UI_POPUP_RETURN_H, UI_POPUP_RETURN_H, on_return, 0, 0));
+    ui_return_icon(key(UI_PAGE_RETURN_Y, UI_POPUP_RETURN_H, on_return, 0, 0));
     u.m = fox_mem_take(&u.why);
     u.built = 1;
     fox_ui_update();

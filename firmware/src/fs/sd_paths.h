@@ -23,6 +23,16 @@
 #define SDP_DSPPROG     "DSPPROG.BIN"   /* the SHARC's program (dsp_files.c) */
 #define SDP_FPGA        "FPGA.BIN"      /* the FPGA's design, cut from the radio's flash */
 #define SDP_FPGATEST    "FPGATEST.BIN"  /* Open705's FPGA design, on trial */
+#define SDP_FPGA_MAX    (512u * 1024u)  /* FPGA.BIN, FPGATEST.BIN: read at most (dsp_files.c); the flash keeps 0x80000 */
+#define SDP_DSPPROG_MAX (256u * 1024u)  /* DSPPROG.BIN: read at most (dsp_files.c); the flash keeps 0x40000 */
+#define SDP_APPS_DIR    "APPS"          /* the apps BOOT.BIN starts for ShackBox (lib/app_image.h, docs/APPS.md), read only */
+/* XARA.BIN's card queue (apps/xara/xara_q.h): its own folder in \SHACKBOX,
+ * made by the app (not a kind of sdp_start's: ShackBox does not make it) */
+#define SDP_D_XARA      "XARA"
+#define XARA_CFG_FILE   "XARA.TXT"      /* TARGET=, MODE= */
+#define XARA_SEND_FILE  "SEND.BIN"      /* to send in the next connected session */
+#define XARA_SENT_FILE  "SENT.BIN"      /* ... once given to it */
+#define XARA_RECV_FILE  "RECV.BIN"      /* received, appended */
 #define SDP_SETTINGS    "SETTINGS.BIN"  /* settings.c: written in turn with SETTINGS.BAK */
 #define SDP_SETTINGS_B  "SETTINGS.BAK"
 #define SETTINGS_COPY   "SETBAK.BIN"    /* SET > SD Card's copy */
@@ -65,6 +75,13 @@
 #define CALL_LOG_FILE   "CALLLOG.BIN"   /* call_log.c: the RX HISTORY */
 #define LAYOUT_FILE     "LAYOUT.JSN"    /* ui_cmd.c: the main screen's layout, read only */
 #define KEYER_FILE      "KEYER.TXT"     /* kmem_file.c: the CW keyer's memories */
+#define BBS_CFG_FILE    "BBS.CFG"       /* bbs_card.c (pkt_cfg.h): the packet BBS's AUTO limits, in the BBS folder */
+#define WINLINK_FILE    "WINLINK.TXT"   /* wl_cfg.c: Winlink settings and the operator's own API key, private, never logged */
+#define WLGW_FILE       "WLGW.BIN"      /* wlgw_run.c: the Winlink gateway list (SBXWLGW1, the library's), rewritten */
+#define WLGW_TMP        "WLGW.TMP"      /* ... its records while a new list is written */
+#define WLGW_IMPORT     "WLGW.JSN"      /* ... a list you copy here (the Winlink API's JSON), read only */
+#define STATIONS_FILE   "STATIONS.CSV"  /* hs_pos.c: your own list of where stations are (the hotspot map), read only */
+#define LOOKUP_FILE     "LOOKUP.CSV"    /* hs_pos.c: the hotspot map's cache of online lookups */
 
 /* ---- what is seen, swapped or kept: \IC-705 has them on an older card;
  * the logs' folders (DMM, POTA, FOX, TRACK) are in \SHACKBOX\LOGS */
@@ -81,6 +98,11 @@
 #define POTA_QUEUE_FILE "SPOTQ.TXT"     /* pota_card.c: the self-spot queue */
 #define SDP_POTASPOT    "POTASPOT.JSN"  /* pota_card.c: the spot lists, read only */
 #define SDP_SOTASPOT    "SOTASPOT.JSN"
+#define SDP_HC_KP       "KP.JSN"        /* hc_card.c, read only (SDP_CONFIG): SWPC noaa-planetary-k-index.json */
+#define SDP_HC_F107     "F107.JSN"      /* ... SWPC f107_cm_flux.json */
+#define SDP_HC_XRAY     "XRAY.JSN"      /* ... SWPC xrays-6-hour.json (or -1-day, -3-day) */
+#define SDP_HC_DSOLAR   "DSOLAR.TXT"    /* ... SWPC daily-solar-indices.txt */
+#define SDP_HC_DGEOMAG  "DGEOMAG.TXT"   /* ... SWPC daily-geomagnetic-indices.txt */
 #define FOX_DIR         "FOX"           /* fox_card.c: fox hunts' tracks, FOXnnnn.CSV, private */
 #define TRACK_DIR       "TRACK"         /* track_card.c: the GPS track log, TRKnnnn.GPX or .CSV, private */
 #define ACARS_DIR       "ACARS"         /* acars_rx.c: aircraft messages heard, private (SDP_ACARS) */
@@ -93,6 +115,7 @@
 #define AIS_DIR         "AIS"           /* ais_rx.c: ship messages heard as NMEA (SDP_AIS) */
 #define AIS_FILE        "AIS.TXT"       /* ais_rx.c: appended; AIS1.TXT the older part */
 #define AIS_FILE_OLD    "AIS1.TXT"
+#define WL_DIR          "WINLINK"       /* wl_store.c: Winlink mail, I/O/Snnnnnnn.WLM (wl_msg.h), private (SDP_WINLINK) */
 
 /* ---- \SHACKBOX: what is seen, swapped or kept, one folder a kind
  * (sd_paths.c). The folders are made at start (sdp_start); a kind is read
@@ -123,6 +146,15 @@
 #define SDP_THEME_EXT   "THM"           /* ... their extension */
 #define SDP_THEME_TMP   "THEME.TMP"     /* ... one being saved, renamed NAME.THM once written */
 #define SDP_D_TRACK     "TRACK"         /* in LOGS: the GPS track log */
+#define SDP_D_WINLINK   "WINLINK"       /* Winlink mail: inbox, outbox, sent (docs/WINLINK.md) */
+#define SDP_HOME_ENTRIES 64             /* \SHACKBOX made to hold at least this many entries (fat_mkdir_n) */
+#define SDP_D_MORSE     "MORSE"         /* morse_card.c: the Morse trainer's files (docs/MORSE.md) */
+#define MORSE_DIR       "MORSE"         /* ... its old place, \IC-705\MORSE (made only if the new one cannot be) */
+#define SDP_MORSE_SET   "TRAINER.SET"   /* ... its settings, shackbox-modes' own file (not SETTINGS.BIN) */
+#define SDP_MORSE_PROG  "PROGRESS.BIN"  /* ... progress and high scores */
+#define SDP_MORSE_SCORE "SCORES.TXT"    /* ... the same as text, written whole */
+#define SDP_MORSE_TMP   "MORSE.TMP"     /* ... a file being written, renamed once whole */
+#define SDP_MORSE_EXT   "TXT"           /* ... training files, NAME.TXT, read only */
 #define SDP_MOVE_TMP    "MOVING.TMP"    /* sd_move.c: a file on its way into CONFIG */
 #define SDP_MOVED_EXT   "OLD"           /* sd_move.c: \IC-705\MEMORY.CSV, once copied, is MEMORY.OLD */
 #define SDP_PACK        "PACK.TXT"      /* a pack's manifest (pack.h) */
@@ -145,6 +177,8 @@ enum sdp_kind {                         /* each a folder in \SHACKBOX (or its LO
     SDP_FOX,                            /* \SHACKBOX\LOGS\FOX; \IC-705\FOX */
     SDP_THEMES,                         /* old place: \IC-705 itself (none before) */
     SDP_TRACK,                          /* \SHACKBOX\LOGS\TRACK; \IC-705\TRACK */
+    SDP_WINLINK,                        /* \IC-705\WINLINK (none before) */
+    SDP_MORSE,                          /* \SHACKBOX\MORSE; \IC-705\MORSE */
     SDP_KINDS
 };
 
@@ -168,6 +202,8 @@ enum sdp_file {
     SDF_KEYER,                          /* KEYER.TXT, CONFIG, new (never in \\IC-705) */
     SDF_SCANLOG,                        /* SCANLOG.CSV (and SCANLOG1.CSV with it), LOGS, not moved */
     SDF_REPEATER,                       /* REPEATER.CSV, CONFIG, moved */
+    SDF_WINLINK,                        /* WINLINK.TXT, CONFIG, new */
+    SDF_WLGW,                           /* WLGW.BIN (WLGW.TMP and WLGW.JSN beside it), CONFIG, new */
     SDF_FILES
 };
 
@@ -197,6 +233,9 @@ int sdp_each(int k, void (*fn)(const char *name, uint32_t size, int is_dir, void
 /* "\SHACKBOX\RECORD" (SDP_AT_NEW), "\IC-705\REC" (SDP_AT_OLD), or where
  * new files go as sdp_start left it (SDP_AT_WRITE), into @out; any task */
 int sdp_path(int k, int at, char *out, int size);
+/* the kind whose folder (in \SHACKBOX, or its LOGS) is called @name, in
+ * any case ("LOGS", "pota"); -1 if none (any task) */
+int sdp_kind_named(const char *name);
 
 /* file @f's name ("MEMORY.CSV"); "?" if no such file (any task) */
 const char *sdp_file_name(int f);

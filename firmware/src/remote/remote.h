@@ -101,6 +101,8 @@ const struct header *load_file(const char *name, uint8_t *dest, uint32_t room, u
 #define REMOTE_STAY       REG32(RAM_TRAMP + 0x100)   /* set: BOOT.BIN stays in remote mode */
 #define REMOTE_STAY_MAGIC 0x59415453u                /* "STAY" */
 #define REMOTE_RUN_MAGIC  0x214E5552u                /* "RUN!": BOOT.BIN starts APP.BIN at once */
+#define REMOTE_APP_MAGIC  0x21505041u                /* "APP!": BOOT.BIN starts the app named at REMOTE_WHY */
+#define REMOTE_HOME_MAGIC 0x454D4F48u                /* "HOME": BOOT.BIN starts APP.BIN at once, an app over */
 #define REMOTE_WHY        ((char *)(RAM_TRAMP + 0x104))  /* why, if APP.BIN stopped */
 #define REMOTE_WHY_SIZE   64
 void remote_leave_usb(void);            /* USB off once the host has read what was said */
@@ -110,12 +112,32 @@ void start_boot(const char *why);
 /* BOOT.BIN again, which starts APP.BIN at once ("restart"; an older
  * BOOT.BIN takes it for a power-on); returns only if it cannot */
 void start_boot_run(void);
+/* BOOT.BIN again, which starts the app \IC-705\APPS\@file at once with
+ * no screen of its own, or APP.BIN if it cannot (lib/app_image.h,
+ * docs/APPS.md); returns only if BOOT.BIN cannot be loaded */
+void start_boot_app(const char *file);
+/* from an app: BOOT.BIN again, which starts APP.BIN at once with no
+ * screen of its own; returns only if BOOT.BIN cannot be loaded */
+void start_boot_home(void);
+
+/* 1 while a program uses the staging area and the RAM around it as its
+ * own (an app, apps/kit/app_kit.h app_kit_spans: lent to the app's heap,
+ * its first part holding the DSP's images): put, get and load, which
+ * write there, are refused. 0 in ShackBox. */
+extern volatile int remote_stage_lent;
+
+/* guard.c: why the program must not be left now ("transmitting"), 0 if
+ * it may; remote_may_leave says "error: no @what while ..." and returns 0
+ * then. "boot", "restart", "load" and "go" ask it first. */
+const char *remote_tx_busy(void);
+int remote_may_leave(const char *what);
 
 /* the common commands, for programs that make their own table */
 int cmd_put(int argc, char **argv);
 int cmd_rm(int argc, char **argv);
 int cmd_load(int argc, char **argv);
 int cmd_shot(int argc, char **argv);
+int cmd_get(int argc, char **argv);
 int cmd_md(int argc, char **argv);
 int cmd_mw(int argc, char **argv);
 int cmd_go(int argc, char **argv);

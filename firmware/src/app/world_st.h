@@ -18,6 +18,7 @@
 #define WST_FADE_S (15 * 60)            /* full colour this long */
 #define WST_AGE_S  (2 * 3600)           /* gone after this long */
 #define WST_DIM    80                   /* the opacity just before it goes */
+#define WST_NOTE   16                   /* a hotspot station: TG / room and RF or NET (hs_pos_note) */
 
 enum { WST_FT8, WST_FT4, WST_WSPR, WST_APRS, WST_DV, WST_SRC_N };
 
@@ -28,6 +29,7 @@ struct wst {
     uint8_t src;                        /* WST_* */
     uint8_t approx;                     /* 1: placed by its prefix, not its own position */
     uint8_t dv_mode;                    /* WST_DV: call_rx.h's CALL_DSTAR ..; else 0 */
+    char note[WST_NOTE];                /* "", or the hotspot's note: "TG 91 NET" */
 };
 
 struct wst_list {
@@ -42,6 +44,8 @@ void wst_clear(struct wst_list *l);
  * the globe */
 int wst_put(struct wst_list *l, const char *call, int32_t lat_e6, int32_t lon_e6, int src, int approx,
             int dv_mode, uint32_t now_s);
+/* @call's note (cut to WST_NOTE - 1): 0, or -1 if @call is not in the list */
+int wst_note(struct wst_list *l, const char *call, const char *note);
 /* the calls past WST_AGE_S at @now_s taken off */
 void wst_expire(struct wst_list *l, uint32_t now_s);
 /* @s's opacity at @now_s: 255 to WST_FADE_S, then down to WST_DIM by

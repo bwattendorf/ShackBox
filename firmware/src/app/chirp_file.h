@@ -61,7 +61,7 @@ struct chirp_import {
 /* the one place the file's folder and its name for the screen come from
  * (\IC-705 now; a \SHACKBOX folder would change only these) */
 uint32_t chirp_file_dir(void);          /* the remote task: 0 if no card */
-const char *chirp_file_path(void);      /* "\IC-705\CHIRP.CSV" */
+const char *chirp_file_path(void);      /* where it is (sdp_file_path), for the screen */
 
 /* the GUI task */
 void chirp_file_import(void);

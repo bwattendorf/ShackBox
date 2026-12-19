@@ -19,6 +19,7 @@
 #include "sim.h"
 #include "sublink.h"
 #include "tcp_client.h"
+#include "tcp_stream.h"
 #include "udp_peer.h"
 #include "usb.h"
 #include "watchdog.h"
@@ -60,6 +61,14 @@ void fail(const char *fmt, ...)
         fprintf(stderr, "\n");
 }
 
+/* the simulator keeps no log file; Winlink's key and password are never
+ * given to log_write anyway (wl_run.c, wlgw_run.c) */
+void log_secret(int slot, const char *text)
+{
+    (void)slot;
+    (void)text;
+}
+
 void log_write(enum log_level level, const char *tag, const char *fmt, ...)
 {
     va_list ap;
@@ -73,6 +82,7 @@ void log_write(enum log_level level, const char *tag, const char *fmt, ...)
     va_end(ap);
     fprintf(stderr, "\n");
 }
+
 
 uint32_t parse_number(const char *s, int base, int *ok)
 {
@@ -283,6 +293,29 @@ void charger_poll(void)
     charger.polls++;
 }
 
+/* upstream's battery display (9bd89ef): charger.c's own rules on the
+ * fake readings above (a battery at 7.8 V, USB) */
+int charger_power(void)
+{
+    if (!charger.ok || !charger.source)
+        return CHARGER_ON_BATTERY;
+    return charger.vbus_mv > CHARGER_DC_MV ? CHARGER_ON_DC : CHARGER_ON_USB;
+}
+
+int charger_no_battery(void)
+{
+    return charger.ok && charger.source && charger.polls > 1 && charger.vbat_mv < 5500;
+}
+
+int charger_percent(void)
+{
+    int mv = charger.vbat_mv / 2;
+
+    if (!charger.ok || charger.polls < 2 || charger_no_battery())
+        return -1;
+    return mv >= 4200 ? 100 : mv <= 3300 ? 0 : (mv - 3300) / 9;      /* near enough for the screens */
+}
+
 static unsigned backlight = 300;
 
 void lcd_backlight(unsigned level)
@@ -400,6 +433,11 @@ int usb_civ_write(const void *buf, int n)
     return n;
 }
 
+int usb_civ_ready(void)
+{
+    return 0;                           /* no PC: CAT PTT never keys here */
+}
+
 /* USB audio (app/usb_audio.c): no PC to stream to here */
 void usb_audio_enable(int on, int (*pull)(uint8_t *pkt, int max))
 {
@@ -486,6 +524,13 @@ void wifi_set_power_save(int on)
     wifi.changes++;
 }
 
+/* TCI (wifi/tci_server.c): the simulator serves no TCI; the switch only */
+void wifi_set_tci(int on)
+{
+    (void)on;
+    wifi.changes++;
+}
+
 void wifi_say_status(void)
 {
     say("wifi: simulator, %s\n", wifi.on ? "on, no network" : "off");
@@ -536,6 +581,32 @@ void tcp_client_cancel(uint32_t ticket)
 const char *tcp_client_name(enum tcp_client_state s)
 {
     return s == TCPC_NO_NET ? "no network (simulator)" : "-";
+}
+
+/* tcp_stream (Winlink): never a network in the simulator */
+static enum tcp_stream_state stream_st;
+
+int tcp_stream_open(const char *host, uint16_t port, int secure, uint32_t utc)
+{
+    stream_st = TCPS_NO_NET;
+    return 0;
+}
+
+enum tcp_stream_state tcp_stream_state(int *err)
+{
+    if (err)
+        *err = 0;
+    return stream_st;
+}
+
+int tcp_stream_write(const uint8_t *data, int n) { return 0; }
+int tcp_stream_read(uint8_t *out, int cap) { return 0; }
+int tcp_stream_unsent(void) { return 0; }
+void tcp_stream_close(void) { stream_st = TCPS_IDLE; }
+
+const char *tcp_stream_name(enum tcp_stream_state s)
+{
+    return s == TCPS_NO_NET ? "no network (simulator)" : "-";
 }
 
 int web_listening(void)

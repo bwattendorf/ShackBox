@@ -25,7 +25,7 @@ int codec_info_text(uint32_t w, int which, char *out, int max)
         return 0;
     }
     if (d & CP_DISAGREE) {
-        format(out, max, "codec %s: %s by the I2C probe; the pin said %s (pin and probe disagree)",
+        format(out, max, "codec %s: %s by the pin; the I2C probe found %s (pin and probe disagree)",
                name, kind(ak), kind(!ak));
         return 1;
     }

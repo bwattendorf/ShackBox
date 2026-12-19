@@ -84,7 +84,7 @@ static void line(const char *text, uint32_t slot_s, int ft4)
     for (i = 0; text[i] && i < FT8_TEXT - 1; i++)
         l.text[i] = text[i];
     l.slot_s = slot_s;
-    l.ft4 = (uint8_t)ft4;
+    l.mode = (uint8_t)(ft4 ? FT8_M_FT4 : FT8_M_FT8);
     l.hz = 1000;
     ft8_lines_put(&rx_lines, &l);
 }
@@ -436,7 +436,7 @@ static void summary_and_map(void)
     FEED("CQ VK3XYZ QF22", 14 * 3600 + 60);            /* a slot not planned (yet): not taken */
     CHECK_EQ(scout_heard(&s, &l, 1, fn31_lat, fn31_lon), -1);
     FEED("CQ VK3XYZ QF22", 14 * 3600 + 30);
-    l.ft4 = 1;                                          /* FT4: not Scout's */
+    l.mode = FT8_M_FT4;                                 /* FT4: not Scout's */
     CHECK_EQ(scout_heard(&s, &l, 1, fn31_lat, fn31_lon), -1);
 
     CHECK_EQ(s.b[0].decodes, 5);

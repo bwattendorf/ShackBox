@@ -2,9 +2,12 @@
 #include <string.h>
 #include "aprs_note.h"
 #include "aprs_rx.h"
+#include "aprs_tx.h"
 #include "FreeRTOS.h"
 #include "task.h"
 #include "aprs_ui.h"
+#include "entry.h"
+#include "lib.h"
 #include "heap_room.h"
 #include "menu_ui.h"
 #include "popup.h"
@@ -16,6 +19,8 @@
 #define ROWS    6
 #define ROW_H   34
 #define KEYS_X  (LV_HOR_RES - 70)
+#define KEY_H    27                    /* RADAR .. TIMER */
+#define KEY_STEP 30
 #define LIST_W  (KEYS_X - 6)
 #define RADAR_W LIST_W                  /* the radar's window */
 #define RADAR_H (ROWS * ROW_H)
@@ -29,7 +34,9 @@ static uint32_t scale = SCALE0;         /* kept from one opening to the next */
 static int radar_on;                    /* the view: kept too */
 
 static struct {
-    lv_obj_t *root, *freq, *mode, *status, *view_key, *tune_key;
+    lv_obj_t *root, *freq, *mode, *status, *view_key, *tune_key, *timer_key, *timer_l;
+    int timer_shown;                    /* TIMER's look as drawn: running or not */
+    char bcn_shown[64];                 /* the beacon's line as last drawn */
     lv_obj_t *list, *row[ROWS], *call[ROWS], *sym[ROWS], *dist[ROWS], *brg[ROWS], *age[ROWS];
     lv_obj_t *cmt[ROWS], *path[ROWS];
     lv_obj_t *radar, *none, *north, *ring[APRS_RINGS], *ring_l[APRS_RINGS];
@@ -168,6 +175,45 @@ static void on_out(lv_event_t *e)
     zoom(1);
 }
 
+/* BEACON: one position beacon now (aprs_tx.h: locked until its bench
+ * check; Transmit OFF and the rest refuse, the status line says why).
+ * Never again by itself */
+static void on_beacon(lv_event_t *e)
+{
+    (void)e;
+    aprs_tx_beacon();
+    a.dirty = 1;
+}
+
+/* TIMER: the minutes typed (5..60) start the timed beacon (aprs_tx.h:
+ * locked until its bench check; the ENT key is the touch that arms it);
+ * TIMER again (STOP) stops it */
+static void minutes_typed(const char *text)
+{
+    int min = 0;
+
+    if (!text || !text[0])
+        return;
+    for (int i = 0; text[i] >= '0' && text[i] <= '9' && i < 3; i++)
+        min = min * 10 + (text[i] - '0');
+    aprs_tx_timer_start(min);
+    a.dirty = 1;
+}
+
+static void on_timer(lv_event_t *e)
+{
+    char t[8];
+
+    (void)e;
+    if (aprs_tx_timer_on()) {
+        aprs_tx_timer_stop();
+    } else {
+        format(t, sizeof t, "%d", aprs_tx_timer_minutes());
+        ui_entry_open(tr(STR_APRS_TIMER_MINUTES), UI_ENTRY_DIGITS, t, 2, minutes_typed);
+    }
+    a.dirty = 1;
+}
+
 static void on_return(lv_event_t *e)
 {
     (void)e;
@@ -285,16 +331,24 @@ void aprs_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     build_radar(top);
     a.status = clipped(root, &ui_font_semi_12, UI_DIM, LIST_W - 8);
     lv_obj_set_pos(a.status, 8, top + 2 + RADAR_H + 3);
-    a.view_key = key(top + 2, 36, on_view, tr(STR_APRS_RADAR));
-    key(top + 42, 36, on_in, tr(STR_APRS_IN));
-    key(top + 82, 36, on_out, tr(STR_APRS_OUT));
-    a.tune_key = key(top + 122, 36, on_tune, tr(STR_APRS_TUNE));
+    /* six keys of KEY_H every KEY_STEP, then the return key, all on the
+     * screen (2026-12-19: it was 8 pixels off the bottom, at top + 200,
+     * and a touch where the other pages have it hit TIMER) */
+    a.view_key = key(top + 2, KEY_H, on_view, tr(STR_APRS_RADAR));
+    key(top + 2 + KEY_STEP, KEY_H, on_in, tr(STR_APRS_IN));
+    key(top + 2 + 2 * KEY_STEP, KEY_H, on_out, tr(STR_APRS_OUT));
+    a.tune_key = key(top + 2 + 3 * KEY_STEP, KEY_H, on_tune, tr(STR_APRS_TUNE));
+    key(top + 2 + 4 * KEY_STEP, KEY_H, on_beacon, tr(STR_APRS_BEACON));
+    a.timer_key = key(top + 2 + 5 * KEY_STEP, KEY_H, on_timer, 0);
+    a.timer_l = ui_text(a.timer_key, &ui_font_bold_16, UI_FG, tr(STR_APRS_TIMER));
+    lv_obj_center(a.timer_l);
+    a.timer_shown = -1;
     {
         struct aprs_notice n;
 
         a.note_seq = aprs_note_latest(&n);    /* the notices from now on */
     }
-    ui_return_icon(key(top + 172, UI_POPUP_RETURN_H, on_return, 0));
+    ui_return_icon(key(top + 2 + 6 * KEY_STEP + 2, UI_POPUP_RETURN_H, on_return, 0));
     show_view();
     aprs_rx_view(RADAR_W, RADAR_H, scale);
     aprs_rx_on(1);
@@ -393,6 +447,11 @@ static void draw_status(void)
 {
     char t[96], lost[24] = "";
 
+    if (aprs_tx_status(t, sizeof t)) {  /* the beacon: sending, or what became of it */
+        lv_label_set_text(a.status, t);
+        return;
+    }
+
     if (snap.lost)
         lv_snprintf(lost, sizeof lost, tr(STR_APRS_AUDIO_LOST), (unsigned long)snap.lost);
     if (a.no_mem)
@@ -443,9 +502,24 @@ void aprs_ui_update(void)
     char t[24];
     uint32_t seq;
 
+    aprs_tx_poll();                     /* what became of a beacon; the timer */
     if (!a.root)
         return;
+    if (aprs_tx_timer_on() != a.timer_shown) {  /* TIMER: STOP (amber) while it runs */
+        a.timer_shown = aprs_tx_timer_on();
+        lv_label_set_text(a.timer_l, a.timer_shown ? tr(STR_APRS_TIMER_STOP) : tr(STR_APRS_TIMER));
+        ui_tile_style(a.timer_key, a.timer_shown ? UI_TILE_AMBER : UI_TILE_NORMAL);
+    }
     notices();
+    {
+        char bcn[64] = "";
+
+        aprs_tx_status(bcn, sizeof bcn);
+        if (strcmp(bcn, a.bcn_shown)) {  /* the beacon's line changed (or its note ran out) */
+            memcpy(a.bcn_shown, bcn, sizeof bcn);
+            a.dirty = 1;
+        }
+    }
     if (tuned_hz() != a.hz_shown) {
         uint32_t hz = a.hz_shown = tuned_hz();
 
@@ -498,6 +572,7 @@ void aprs_ui_dial(int steps)
 
 void aprs_ui_closed(void)
 {
+    aprs_tx_stop();                     /* nobody left to see it: stopped */
     a.root = 0;
     aprs_rx_on(0);
 }

@@ -7,6 +7,10 @@
 #include "menu_ui.h"
 #include "popup.h"
 #include "radio.h"
+#include "settings.h"
+#include "voice_set.h"
+
+_Static_assert(VOICE_DPMR_CHANS == DPMR446_CHANS, "voice_set.h keeps dPMR446's channels");
 #include "theme.h"
 
 #define LIST_X   2
@@ -18,8 +22,10 @@
 #define PATH     RADIO_NXDN48           /* 6.25 kHz and the flat discriminator, as dPMR's 4FSK */
 #define QUIET_MS 1500
 
-/* kept while the radio is on (not saved) */
-static int chan;                        /* 0 the frequency found, 1..16 dPMR446 */
+/* 0 the frequency found, 1..16 dPMR446; a dPMR446 channel is saved
+ * (settings dpmr_chan) and read back at the page's first opening */
+static int chan;
+static int chan_read;                   /* dpmr_chan read since the start */
 
 static struct {
     lv_obj_t *root, *info, *who, *what, *row[ROWS], *status, *note;
@@ -32,6 +38,34 @@ static struct {
     uint32_t was_hz;
     int was_mode, tuned;
 } u;
+
+/* the page's voice, polarity and channel into the settings */
+static void dpmr_ui_save(void)
+{
+    struct dpmr_rx_status st;
+    struct settings s;
+
+    dpmr_rx_status(&st);
+    settings_get(&s);
+    voice_set_dpmr(&s, st.voice_on, st.invert, chan);
+    settings_set(&s);
+}
+
+/* and back from them: voice and polarity at each opening (the listener's
+ * as the settings say), the channel at the first */
+static void dpmr_ui_load(void)
+{
+    struct settings s;
+
+    settings_get(&s);
+    dpmr_rx_voice(s.dpmr_voice_off != 1);
+    dpmr_rx_invert(s.dpmr_invert == 1);
+    if (!chan_read) {
+        chan_read = 1;
+        if (voice_set_dpmr_chan(&s))
+            chan = voice_set_dpmr_chan(&s);
+    }
+}
 
 static uint32_t chan_hz(void)
 {
@@ -72,6 +106,8 @@ static void on_chan(lv_event_t *e)
         chan = 1;                       /* nothing found: dPMR446's only */
     if (tune(chan_hz()))
         chan = was;
+    else
+        dpmr_ui_save();
 }
 
 static void on_voice(lv_event_t *e)
@@ -81,6 +117,7 @@ static void on_voice(lv_event_t *e)
     (void)e;
     dpmr_rx_status(&s);
     dpmr_rx_voice(!s.voice_on);
+    dpmr_ui_save();
 }
 
 static void on_inv(lv_event_t *e)
@@ -90,6 +127,7 @@ static void on_inv(lv_event_t *e)
     (void)e;
     dpmr_rx_status(&s);
     dpmr_rx_invert(!s.invert);
+    dpmr_ui_save();
 }
 
 static void on_clear(lv_event_t *e)
@@ -132,6 +170,7 @@ void dpmr_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     uint32_t hz = radio_want_hz ? radio_want_hz : radio.hz;
 
     memset(&u, 0, sizeof u);
+    dpmr_ui_load();                     /* voice, polarity, channel as saved */
     u.root = root;
     u.exit = exit;
     if ((radio.mode == RADIO_FM || RADIO_MODE_DV(radio.mode)) && radio_mode_ok(PATH, hz))
@@ -152,7 +191,7 @@ void dpmr_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     key(top + 42, 36, on_voice, tr(STR_DPMR_VOICE), &u.voice_val);
     key(top + 80, 36, on_inv, tr(STR_DPMR_POLARITY), &u.inv_val);
     key(top + 118, 30, on_clear, tr(STR_DPMR_CLEAR), 0);
-    ui_return_icon(key(LV_VER_RES - 6 - UI_POPUP_RETURN_H, UI_POPUP_RETURN_H, on_return, 0, 0));
+    ui_return_icon(key(UI_PAGE_RETURN_Y, UI_POPUP_RETURN_H, on_return, 0, 0));
     u.seq_shown = 0xFFFFFFFFu;
     u.samples_at = lv_tick_get();
     u.built = 1;

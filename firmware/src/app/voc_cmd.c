@@ -32,6 +32,13 @@
  * must be what those gave on the SHARC and the PC: 000b60b9, 0050302f.
  * "voc play on|off": the sound to the DSP or not (on from the start).
  *
+ * The console's tests and the frames kept are for debugging only, so their
+ * memory is the heap's, taken when they need it: the bench's encoder and
+ * decoder (22 KB) and "voc test"'s decoders (7 KB) for the test's time
+ * (refused, and said so, without the room: heap_room.h), and the frames
+ * kept (28 KB) from the first frame received, kept then (or none kept, and
+ * "voc rx" says so, without the room).
+ *
  * The modes on the ARM (src/modes, modes.h): the SHARC sends
  * their samples in the scope's link (drivers/scope_rx.c), the dsp task
  * hands them over (link_sample(), two rings); this task runs the mode's
@@ -45,7 +52,9 @@
  * and TX_DRAIN_MS more (the SHARC's own ring, txmod's filter), then the
  * hold is let go and radio.c switches the transmitter off.
  * "voc link [clear]": the samples, the mode's counters and its times. */
+#include "dv_send.h"
 #include "FreeRTOS.h"
+#include "heap_room.h"
 #include "task.h"
 #include "queue.h"
 #include "board.h"
@@ -72,7 +81,7 @@
 #include "dstar.h"
 #include "ft8_tx.h"
 #include "tx_guard.h"
-#include "rtty_tx.h"
+#include "gen_tx.h"
 
 #define VOC_STACK   8192                /* words: 32 KB */
 #define BENCH_MAX   3000                /* frames: 60 s of voice */
@@ -95,6 +104,7 @@ static TaskHandle_t voc_waiter;         /* who waits for the bench's end */
 static int bench_frames;
 static struct voc_bench_result bench;
 static int32_t test_sum[2];             /* "voc test": IMBE, Codec 2 */
+static int test_no_room;                /* "voc test": its decoders not taken */
 
 /* the frames received */
 static struct {
@@ -106,7 +116,10 @@ static struct {
     int codec;                          /* the decoder's now, 0 none */
     int kept;
 } rx;
-static uint8_t keep[RX_KEEP][1 + FRAME_MAX];   /* codec, its bytes */
+/* the frames kept (codec, its bytes), from the heap at the first frame and
+ * kept from then on; keep_refused: there was not the room */
+static uint8_t (*keep)[1 + FRAME_MAX];
+static int keep_refused;
 static ambe_decoder dec;
 static imbe_decoder idec;
 static c2dec_t c2;
@@ -163,10 +176,8 @@ static void link_sample(int tag, int16_t s)
 /* the mode for the radio's */
 static const struct dv_mode *mode_of(int m)
 {
-    if (rtty_tx_mode() && !RADIO_MODE_DV(m))
-        return rtty_tx_mode();          /* keyed for RTTY (rtty_tx.c), in USB or LSB */
-    if (ft8_tx_mode() && !RADIO_MODE_DV(m))
-        return ft8_tx_mode();           /* keyed for FT8 (ft8_tx.c), in USB */
+    if (gen_tx_voc_mode() && !RADIO_MODE_DV(m))
+        return gen_tx_voc_mode();       /* keyed for a mode on the shared path (gen_tx.c, FREQ) */
     switch (m) {
     case RADIO_M17: return &dv_m17;
     case RADIO_DMR: return &dv_dmr;
@@ -297,7 +308,7 @@ static void link_run(void)
                 n = 256;
             t0 = ticks();
             for (int i = 0; i < n; i++)
-                if (!m->tx_sample(ring_mic.x[(ring_mic.rd + (uint32_t)i) & (LINK_RING - 1)],
+                if (!m->tx_sample(dv_send_mic(ring_mic.x[(ring_mic.rd + (uint32_t)i) & (LINK_RING - 1)]),
                                   out + i * LINK_TX_PER) && !tx_sent)
                     tx_sent = 1;
             ring_mic.rd += (uint32_t)n;
@@ -393,7 +404,14 @@ static void rx_frame(const struct job *j)
         voc_up6(&up, pcm, PCM_N, s48);
         play_audio_put(s48, PCM_N * UP6);
     }
-    if (rx.kept < RX_KEEP) {
+    if (!keep && !keep_refused) {
+        size_t n = (size_t)RX_KEEP * sizeof *keep;
+
+        if (heap_room(n))
+            keep = pvPortMalloc(n);
+        keep_refused = !keep;
+    }
+    if (keep && rx.kept < RX_KEEP) {
         keep[rx.kept][0] = j->codec;
         memcpy(&keep[rx.kept][1], j->bits, (size_t)frame_bytes(j->codec));
         rx.kept++;
@@ -404,6 +422,10 @@ static void rx_frame(const struct job *j)
  * c2_play.c), from fresh decoders; the sums of pcm[i] (i + 1) */
 static void voc_test(void)
 {
+    struct test_decoders {
+        imbe_decoder d1;
+        c2dec_t d2;
+    } *t;
     static const uint8_t im[3][18] = {
         {0x4B, 0xC7, 0x1B, 0xA8, 0x4C, 0x56, 0xD0, 0xDB, 0x0B, 0x5A, 0x99, 0x17, 0xD0, 0x91, 0x55, 0x8D, 0xCF, 0xA6},
         {0x4B, 0xC7, 0x1B, 0xA8, 0x7D, 0x83, 0x64, 0xCA, 0xD1, 0x85, 0x12, 0xC7, 0xD0, 0x85, 0xCB, 0xA2, 0x37, 0x46},
@@ -414,21 +436,40 @@ static void voc_test(void)
         {0xD5, 0xCD, 0xEE, 0x63, 0x5A, 0xAC, 0xA3, 0x09},
         {0xD7, 0xC5, 0xCD, 0x7B, 0xD8, 0xEF, 0xA5, 0x5E},
     };
-    static imbe_decoder d1;
-    static c2dec_t d2;
     int16_t pcm[PCM_N];
 
-    imbe_dec_init(&d1);
-    c2dec_init(&d2);
     test_sum[0] = test_sum[1] = 0;
+    test_no_room = !heap_room(sizeof *t) || !(t = pvPortMalloc(sizeof *t));
+    if (test_no_room)
+        return;
+    memset(t, 0, sizeof *t);            /* as the statics they were */
+    imbe_dec_init(&t->d1);
+    c2dec_init(&t->d2);
     for (int f = 0; f < 3; f++) {
-        imbe_dec_frame(&d1, im[f], pcm);
+        imbe_dec_frame(&t->d1, im[f], pcm);
         for (int i = 0; i < PCM_N; i++)
             test_sum[0] += pcm[i] * (i + 1);
-        c2dec_decode(&d2, c2f[f], pcm);
+        c2dec_decode(&t->d2, c2f[f], pcm);
         for (int i = 0; i < PCM_N; i++)
             test_sum[1] += pcm[i] * (i + 1);
     }
+    vPortFree(t);
+}
+
+/* "voc bench": its encoder and decoder from the heap for its time; frames
+ * -1 if there was not the room */
+static void voc_bench_run(void)
+{
+    struct voc_bench_work *w;
+
+    if (!heap_room(sizeof *w) || !(w = pvPortMalloc(sizeof *w))) {
+        memset(&bench, 0, sizeof bench);
+        bench.frames = -1;
+        return;
+    }
+    memset(w, 0, sizeof *w);            /* as the statics they were */
+    voc_bench(bench_frames, voc_ticks, w, &bench);
+    vPortFree(w);
 }
 
 static void voc_task(void *arg)
@@ -450,9 +491,10 @@ static void voc_task(void *arg)
             break;
         case JOB_CLEAR:
             memset(&rx, 0, sizeof rx);
+            keep_refused = 0;           /* asked again at the next frame */
             break;
         case JOB_BENCH:
-            voc_bench(bench_frames, voc_ticks, &bench);
+            voc_bench_run();
             xTaskNotifyGive(voc_waiter);
             break;
         case JOB_TEST:
@@ -495,6 +537,7 @@ void voc_start(void)
     call_rx_frame = frame_in;
     dv_voice = voice_in;
     scope_rx_sample = link_sample;
+    dstar_tx_ur = dv_send_ur;           /* a D-STAR auto reply's header (dv_send.c) */
 }
 
 /* ticks (6 MHz) to microseconds */
@@ -525,6 +568,10 @@ static int cmd_bench(int argc, char **argv)
             return CMD_OK;
         }
     }
+    if (bench.frames < 1) {
+        say("%s\n", bench.frames < 0 ? HEAP_NO_ROOM : "no frames");
+        return CMD_OK;
+    }
     say("%d frames: bits %08lx, sound %08lx; encoder %lu us a frame (most %lu), decoder %lu (most %lu)\n",
         bench.frames, (unsigned long)bench.crc_bits, (unsigned long)bench.crc_pcm,
         us(bench.enc_total / bench.frames), us(bench.enc_max),
@@ -546,6 +593,8 @@ static int cmd_rx(int argc, char **argv)
     say("frames: %lu AMBE+2, %lu D-STAR, %lu IMBE, %lu Codec 2, %lu other; %lu dropped; kept %d\n",
         (unsigned long)rx.frames[1], (unsigned long)rx.frames[2], (unsigned long)rx.frames[3],
         (unsigned long)rx.frames[4], (unsigned long)rx.frames[0], (unsigned long)rx.dropped, rx.kept);
+    if (keep_refused)
+        say("frames not kept: %s\n", HEAP_NO_ROOM);
     say("kinds: V %lu, R %lu, E %lu, T %lu, M %lu, ? %lu\n",
         (unsigned long)rx.kinds[0], (unsigned long)rx.kinds[1], (unsigned long)rx.kinds[2],
         (unsigned long)rx.kinds[3], (unsigned long)rx.kinds[4], (unsigned long)rx.kinds[5]);
@@ -564,7 +613,7 @@ static int cmd_frames(int argc, char **argv)
         n = parse_number(argv[2], 10, &ok);
     if (!ok || first < 0 || n < 0)
         return CMD_USAGE;
-    for (int i = first; i < first + n && i < rx.kept; i++) {
+    for (int i = first; keep && i < first + n && i < rx.kept; i++) {
         say("%d", keep[i][0]);
         for (int b = 1; b <= frame_bytes(keep[i][0]); b++)
             say(" %02x", keep[i][b]);
@@ -679,7 +728,11 @@ static int run_job(int what)
 
 static int cmd_test(void)
 {
-    if (run_job(JOB_TEST))
+    if (!run_job(JOB_TEST))
+        return CMD_OK;
+    if (test_no_room)
+        say("%s\n", HEAP_NO_ROOM);
+    else
         say("IMBE %08lx (000b60b9), Codec 2 %08lx (0050302f)\n",
             (unsigned long)(uint32_t)test_sum[0], (unsigned long)(uint32_t)test_sum[1]);
     return CMD_OK;

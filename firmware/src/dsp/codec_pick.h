@@ -6,13 +6,15 @@
    the ARM's and host's gcc.
 
    A codec is either an AKM AK4951 at I2C address 0x12 or a
-   TLV320AIC310x-like codec at 0x18 (board.c). The decision, per codec:
-     - the probe answers at one address only: that kind. If the pin said
-       the other kind, CP_DISAGREE (the probe is trusted: it is the codec
-       itself answering);
-     - no answer at either address: the pin's kind, CP_NONE;
-     - an answer at both: the pin's kind, CP_BOTH (two devices on one
-       routed bus should not happen: the pin, as stock, decides). */
+   TLV320AIC310x-like codec at 0x18 (board.c). The pin decides, as the
+   stock program and upstream's Open705 (va3bpf/Open705 92e8208, from
+   pcpackrat's patch in issue #59) do; the probe only reports, per codec:
+     - the probe answers at one address only, the pin's kind: no flag;
+       the other kind: CP_DISAGREE (logged as a warning; ShackBox until
+       2026-12-18 followed the probe here);
+     - no answer at either address: CP_NONE;
+     - an answer at both: CP_BOTH (two devices on one routed bus should
+       not happen). */
 
 #ifndef CODEC_PICK_H
 #define CODEC_PICK_H
@@ -21,11 +23,11 @@
 #define CP_PIN      0x01        /* the FLAG pin read high: an AK4951 by the pin */
 #define CP_ACK12    0x02        /* 0x12 (AK4951) acknowledged */
 #define CP_ACK18    0x04        /* 0x18 (the AIC-like codec) acknowledged */
-#define CP_DISAGREE 0x08        /* the probe chose the kind the pin did not */
-#define CP_NONE     0x10        /* neither address answered: the pin chose */
-#define CP_BOTH     0x20        /* both addresses answered: the pin chose */
+#define CP_DISAGREE 0x08        /* the probe found the kind the pin did not */
+#define CP_NONE     0x10        /* neither address answered */
+#define CP_BOTH     0x20        /* both addresses answered */
 #define CP_DETAIL   0x3F        /* the bits above */
-#define CP_AK       0x40        /* the choice: an AK4951 (else the 0x18 codec) */
+#define CP_AK       0x40        /* the choice, the pin's: an AK4951 (else the 0x18 codec) */
 
 /* The DSP's DB000025 answer (status.c), less its 0x10000:
      bit 0       the USB codec (IC301) is set up as an AK4951

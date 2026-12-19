@@ -1,6 +1,7 @@
 /* FT8 receive on the radio (ft8_rx.c): the receive audio (the DSP's 16 kHz
  * remote-audio feed, scope_rx.h) cut into 15 s UTC slots (FT4: 7.5 s
- * cycles, ft8_rx_set_ft4, shackbox_ft4.h) and decoded by
+ * cycles, shackbox_ft4.h; JT65: UTC minutes, shackbox_jt65.h; the page's
+ * mode, ft8_rx_set_mode) and decoded by
  * shackbox-modes' FT8 receiver (include/shackbox_ft8.h, linked from
  * libshackbox_modes.a) in a task of its own, "ft8", one over the idle task.
  *
@@ -12,6 +13,9 @@
  * background (SET > Function, ft8_bg.h) on TUNE's dials, which gives the
  * work area up to WSPR and never tells the contact's sequencer (ft8_tx.h)
  * what it heard.
+ *
+ * While the OLIVIA page is open the task runs Olivia's receiver instead
+ * (olivia_rx.h): FT8 of every kind gives way until it closes.
  *
  * The time is the GPS's: without it nothing is decoded. The audio is what
  * the speaker gets before its volume, so the squelch must be open (SQL 0
@@ -30,10 +34,16 @@ void ft8_rx_on(int on);                 /* the page: decode from the next slot; 
  * the list as any (ft8_rx_line), never to the contact's sequencer. */
 void ft8_rx_scout(int on);
 int ft8_rx_background(void);            /* 1: FT8 in background running (the page closed) */
-/* FT4 (7.5 s cycles, shackbox_ft4.h, receive only) instead of FT8, from the
+/* FT4 (7.5 s cycles, shackbox_ft4.h; CQ and answer as FT8, ft8_tx.h) instead of FT8, from the
  * next cycle; 0 FT8 again. Kept while the page is closed. */
 void ft8_rx_set_ft4(int on);
 int ft8_rx_ft4(void);                   /* the mode asked for: 1 FT4 */
+/* The page's mode (enum ft8_mode, ft8_slot.h): FT8, FT4, or JT65 (JT65A,
+ * 60 s periods, decoded 52 s in; the page only: FT8 in background and
+ * Scout stay FT8 or FT4), from the next period. Kept while the page is
+ * closed. Anything else: FT8. */
+void ft8_rx_set_mode(int mode);
+int ft8_rx_mode(void);
 
 enum ft8_rx_state { FT8_RX_OFF, FT8_RX_BUSY, FT8_RX_NO_TIME, FT8_RX_WAITING, FT8_RX_LISTENING, FT8_RX_DECODING };
 
@@ -44,7 +54,7 @@ struct ft8_rx_status {
     uint32_t last_ms;                   /* how long the last slot took to decode */
     uint32_t slots, lost;               /* slots decoded; slots dropped (the audio overran) */
     uint32_t stack_free;                /* the task's stack never used, bytes */
-    int ft4;                            /* the mode running: 1 FT4, 0 FT8 */
+    int mode;                           /* the mode running: FT8_M_* */
 };
 
 void ft8_rx_status(struct ft8_rx_status *out);

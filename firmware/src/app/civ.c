@@ -1,9 +1,12 @@
 /* CI-V (civ.h, docs/CIV.md): the frames, and the few commands a PC needs
- * to follow and tune the receiver. Nothing here keys, and nothing here
- * changes a setting: the only ways out to the radio are radio_request()
- * and radio_want_filter, as the pages tune it. */
+ * to follow and tune the receiver. Nothing here changes a setting: the
+ * only ways out to the radio are radio_request() and radio_want_filter,
+ * as the pages tune it, and the PTT (1C 00 01/00) handed to PC TX
+ * (usb_tx_cat_ptt), which keys only when the operator has turned CAT on
+ * on the PC TX page, through gen_tx and tx_guard. */
 #include "civ.h"
 #include "radio.h"
+#include "usb_tx.h"
 
 enum { ST_IDLE, ST_PRE, ST_BODY };
 
@@ -187,11 +190,20 @@ static int set_mode(const uint8_t *d, int n)
     return 0;
 }
 
+int civ_service_sub(int cmd, int sub)
+{
+    return cmd == 0x1A && sub >= 0xD0 && sub <= 0xEF;
+}
+
 static void command(struct civ *c, uint8_t from, uint8_t cmd, const uint8_t *d, int n)
 {
     uint8_t b[CIV_MAX_REPLY];
 
     c->stats.frames++;
+    if (civ_service_sub(cmd, n > 0 ? d[0] : -1)) {
+        ng(c, from);                    /* stock's service commands: never, first of all */
+        return;
+    }
     switch (cmd) {
     case 0x00:                          /* the frequency, as a transceive frame: no reply */
         set_freq(d, n);
@@ -261,12 +273,18 @@ static void command(struct civ *c, uint8_t from, uint8_t cmd, const uint8_t *d, 
             return;
         }
         break;
-    case 0x1C:                          /* transmitting? read only: setting it is NG */
+    case 0x1C:                          /* transmitting?, and the PTT for PC TX only */
         if (n == 1 && d[0] == 0x00) {
             b[0] = 0x1C;
             b[1] = 0x00;
             b[2] = radio_tx.on ? 0x01 : 0x00;
             reply(c, from, b, 3);
+            return;
+        }
+        /* 01 on, 00 off: PC TX's own checks (usb_tx.h CAT PTT); NG unless
+           the operator turned CAT on on the PC TX page */
+        if (n == 2 && d[0] == 0x00 && d[1] <= 0x01 && usb_tx_cat_ptt(d[1]) == 0) {
+            ok(c, from);
             return;
         }
         break;

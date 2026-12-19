@@ -1,13 +1,18 @@
 /* The PSK receive page: see psk_ui.h */
 #include <string.h>
+#include "dig_cfg.h"
 #include "dig_rx.h"
 #include "dig_tune.h"
 #include "dig_ui.h"
 #include "heap_room.h"
 #include "menu_ui.h"
 #include "psk_dec.h"
+#include "psk_tx.h"
+#include "radio.h"
+#include "tx_guard.h"
 #include "psk_ui.h"
 #include "theme.h"
+#include "gen_tx_text.h"
 #include "lang.h"
 
 #define SPAN_HZ  3000                   /* across the waterfall */
@@ -22,14 +27,42 @@
 static const int sql_steps[] = { 0, 15, PSK_DEC_SQUELCH, 50, 70 };
 #define SQL_N ((int)(sizeof sql_steps / sizeof sql_steps[0]))
 
-/* kept while the radio is on (not saved): as last left. PSK31 at 1000 Hz,
- * AFC on, the decoder's squelch */
+/* as last left, kept in the settings file (app/dig_cfg.h, bytes 649..653)
+ * and read again when the page opens. At first PSK31 at 1000 Hz, AFC on,
+ * the decoder's squelch */
 static int hz = 1000, mode = PSK_UI_31, afc = 1, sql_i = 2;
 static unsigned tune;                   /* counts the tunings (dig_psk_cfg.tune) */
+_Static_assert(SQL_N == DIG_CFG_PSK_SQLS && LO_HZ == DIG_CFG_PSK_LO && HI_HZ == DIG_CFG_PSK_HI,
+               "dig_cfg.h keeps what this page can take");
+
+static void load(void)
+{
+    struct dig_cfg d;
+
+    dig_cfg_load(&d);
+    hz = d.psk.hz;
+    mode = d.psk.mode == 1 ? PSK_UI_63 : PSK_UI_31;
+    afc = d.psk.afc;
+    sql_i = d.psk.sql_i;
+}
+
+/* the page's choices into the settings (saved a few seconds later) */
+static void save(void)
+{
+    struct dig_cfg d;
+
+    dig_cfg_load(&d);
+    d.psk.hz = hz;
+    d.psk.mode = mode == PSK_UI_63;
+    d.psk.afc = afc;
+    d.psk.sql_i = sql_i;
+    dig_cfg_store(&d);
+}
 
 static struct {
     struct dig_page p;
     lv_obj_t *line, *mode_val, *afc_val, *sql_val;
+    lv_obj_t *kbd_panel, *kbd_ta;       /* the TX line, while it is open */
     int line_shown, keys_shown, sig_shown;
 } r;
 
@@ -44,6 +77,7 @@ static void start(void)
 
     hz = c.hz;
     dig_rx_psk(&c);
+    save();
 }
 
 /* a new tuning: the decoder starts again at hz */
@@ -80,6 +114,54 @@ static void on_clear(lv_event_t *e)
     dig_rx_clear();
 }
 
+/* The TX line: the text, sent in the page's mode with the carrier where
+ * the page has it (psk_tx.h: locked until its bench check, and refused
+ * while the ARM's transmit audio is compiled off; the note says why) */
+static void close_line(void)
+{
+    if (r.kbd_panel)
+        lv_obj_delete_async(r.kbd_panel);
+    r.kbd_panel = r.kbd_ta = 0;
+}
+
+static void on_line(lv_event_t *e)
+{
+    int why;
+
+    if (lv_event_get_code(e) == LV_EVENT_READY && r.kbd_ta) {
+        why = psk_tx_send(lv_textarea_get_text(r.kbd_ta), mode, hz, radio.hz, radio.mode);
+        if (why != TXG_OK) {
+            menu_ui_note(why == TXG_NO_MODE ? "PSK TX: USB or LSB only" : gen_tx_why_tr(why));
+            return;                     /* the line kept: try again */
+        }
+    }
+    close_line();
+}
+
+static void on_tx(lv_event_t *e)
+{
+    lv_obj_t *kb;
+    int ph = lv_obj_get_height(r.p.root) - r.p.top - 4;
+
+    (void)e;
+    close_line();
+    r.kbd_panel = ui_box(r.p.root, 0, r.p.top, LV_HOR_RES, ph);
+    ui_panel_style(r.kbd_panel, 0, UI_PANEL, UI_PANEL_HI, UI_EDGE);
+    lv_obj_add_flag(r.kbd_panel, LV_OBJ_FLAG_CLICKABLE);    /* touches stop here */
+    lv_obj_set_pos(ui_text(r.kbd_panel, &ui_font_semi_14, UI_DIM, tr(STR_PSK_TX_LINE)), 10, 4);
+    r.kbd_ta = lv_textarea_create(r.kbd_panel);
+    lv_textarea_set_one_line(r.kbd_ta, true);
+    lv_textarea_set_max_length(r.kbd_ta, PSK_TX_TEXT - 1);
+    lv_obj_set_size(r.kbd_ta, LV_HOR_RES - 20, 36);
+    lv_obj_set_pos(r.kbd_ta, 10, 24);
+    kb = lv_keyboard_create(r.kbd_panel);
+    lv_obj_set_size(kb, LV_HOR_RES, ph - 66);
+    lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_keyboard_set_textarea(kb, r.kbd_ta);
+    lv_obj_add_event_cb(kb, on_line, LV_EVENT_READY, 0);
+    lv_obj_add_event_cb(kb, on_line, LV_EVENT_CANCEL, 0);
+}
+
 /* a touch on the waterfall: the carrier on the signal there */
 static void on_wf(lv_event_t *e)
 {
@@ -95,6 +177,7 @@ void psk_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
     static const char *const scale[4] = { "0", "1 kHz", "2 kHz", "3 kHz" };
 
+    load();                             /* as last saved */
     memset(&r, 0, sizeof r);
     dig_page_build(&r.p, root, top, exit, SPAN_HZ, scale, LO_HZ);
     lv_obj_add_event_cb(r.p.wf, on_wf, LV_EVENT_CLICKED, 0);
@@ -103,6 +186,7 @@ void psk_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     dig_page_key(&r.p, top + 2 + KEY_DY, KEY_H, on_afc, tr(STR_PSK_AFC), &r.afc_val);
     dig_page_key(&r.p, top + 2 + 2 * KEY_DY, KEY_H, on_sql, tr(STR_PSK_SQL), &r.sql_val);
     dig_page_key(&r.p, top + 2 + 3 * KEY_DY, KEY_H, on_clear, tr(STR_PSK_CLEAR), 0);
+    dig_page_key(&r.p, top + 2 + 4 * KEY_DY, KEY_H, on_tx, tr(STR_PSK_TX), 0);
     dig_page_return(&r.p, top + 190);
     r.line_shown = r.keys_shown = r.sig_shown = -1;
     retune();
@@ -116,6 +200,7 @@ void psk_ui_update(void)
     int at, sig;
     char t[96], imd[24];
 
+    psk_tx_poll();                      /* the line's transmission ended when it is out */
     if (!r.p.root)
         return;
     dig_page_update(&r.p);
@@ -149,7 +234,9 @@ void psk_ui_update(void)
         lv_obj_set_style_text_color(r.p.info, ui_c(sig ? UI_GREEN : UI_FG), 0);
     }
     problem = dig_page_radio_problem(DIG_PAGE_PSK);
-    if (problem)
+    if (psk_tx_on_air())
+        lv_snprintf(t, sizeof t, "%s", tr(STR_PSK_TX));      /* sending */
+    else if (problem)
         lv_snprintf(t, sizeof t, "%s", problem);
     else if (s.no_mem)
         lv_snprintf(t, sizeof t, "%s", HEAP_NO_ROOM);
@@ -179,16 +266,22 @@ void psk_ui_dial(int steps)
 
 void psk_ui_closed(void)
 {
+    psk_tx_stop();                      /* nobody left to end it: now */
+    r.kbd_panel = r.kbd_ta = 0;         /* deleted with the page */
     dig_page_closed(&r.p);       /* the waterfall's pixels given back */
     dig_rx_off();
 }
 
 void psk_ui_open_tuned(int audio_hz, int m)
 {
+    if (!r.p.root)
+        load();                         /* AFC and squelch as saved */
     hz = clamp_hz(audio_hz);
     mode = m == PSK_UI_63 ? PSK_UI_63 : PSK_UI_31;
     if (r.p.root)
         retune();
-    else
+    else {
+        save();                         /* the page opens with these */
         menu_ui_show(P_PSK);            /* built at the next update: psk_ui_build starts it at hz */
+    }
 }

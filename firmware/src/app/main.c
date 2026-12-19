@@ -15,9 +15,12 @@
  * If it hangs or faults, BOOT.BIN comes back in remote mode with why on
  * its screen (src/rtos/watchdog.c). */
 #define LOG_TAG "app"
+#include "dv_send.h"
+#include "dv_send_ui.h"
 #include "FreeRTOS.h"
 #include "task.h"
 #include "board.h"
+#include "heap.h"
 #include "charger.h"
 #include "dials.h"
 #include "dsp.h"
@@ -29,6 +32,7 @@
 #include "log_card.h"
 #include "menu_ui.h"
 #include "lv_port.h"
+#include "theme.h"
 #include "power.h"
 #include "radio.h"
 #include "bt.h"
@@ -45,11 +49,13 @@
 #include "remote.h"
 #include "remote_task.h"
 #include "scope_rx.h"
+#include "audio_pair.h"
 #include "play_tx.h"
 #include "voc_cmd.h"
 #include "ui_cmd.h"
 #include "call_rx.h"
 #include "ids.h"
+#include "hs_card.h"
 #include "call_log.h"
 #include "chirp_file.h"
 #include "scanner_file.h"
@@ -57,15 +63,23 @@
 #include "mpad.h"
 #include "rpt_file.h"
 #include "rptdir_file.h"
+#include "wl_run.h"
+#include "wlgw_run.h"
 #include "kmem_file.h"
 #include "dtmf.h"
 #include "sdcard.h"
 #include "splash.h"
+#include "start_why.h"
+#include "wdt.h"
 #include "lang_card.h"
 #include "audio_ui.h"
 #include "rec.h"
 #include "replay.h"
 #include "vmem.h"
+#include "ardop.h"
+#include "usb_tx.h"
+#include "gen_tx.h"
+#include "sweep_tx.h"
 #include "pic.h"
 #include "sstv_rx.h"
 #include "navtex_rx.h"
@@ -83,6 +97,8 @@
 #include "display_ui.h"
 #include "dv_set_ui.h"
 #include "apo.h"
+#include "batt_low.h"
+#include "lang.h"
 #include "dvmode_ui.h"
 #include "filpreset.h"
 #include "passband.h"
@@ -100,6 +116,7 @@
 #include "home.h"
 #include "world_feed.h"
 #include "world_file.h"
+#include "hc_card.h"
 #include "sat_trk.h"
 #include "pota_card.h"
 #include "contest_card.h"
@@ -107,12 +124,16 @@
 #include "menu_ui.h"
 #include "tx_guard.h"
 #include "tx_enable.h"
+#include "voice_radio.h"
 #include "fpga_choice.h"
 #include "../modes/rds.h"     /* (no -Imodes here: not the VFP's) */
 #include "sd_paths.h"
 #include "theme_card.h"
+#include "morse_card.h"
+#include "morse_play.h"
 #include "civ_usb.h"
 #include "usb_audio.h"
+#include "apps.h"
 
 #define APP_NAME "IC-705 LVGL 0.2 (FreeRTOS " tskKERNEL_VERSION_NUMBER ", LVGL 9.2.2)"
 const char app_name[] = APP_NAME;      /* SET > Others (others_ui.h) */
@@ -149,6 +170,9 @@ static lv_obj_t *label(lv_obj_t *parent, int x, int y, const lv_font_t *font, ui
  * gui task); 1 asks power_task for the POWER key's power-off */
 static uint32_t apo_last;
 static volatile int apo_off;
+/* the battery nearly empty (batt_low.h): 1 asks power_task for the same
+ * power-off, before the chip browns out */
+static volatile int batt_off;
 /* what the FPGA's start says to the operator (fpga_choice.h), for the gui
  * task to show once; 0 none */
 static const char *volatile fpga_start_note;
@@ -219,7 +243,7 @@ static void gui_task(void *arg)
     scr = debug_scr = lv_screen_active();
     lv_obj_set_style_bg_color(scr, lv_color_hex(C_BG), 0);
     /* a debugging screen: the board's state, then the DSP start-up */
-    label(scr, 24, 10, &lv_font_montserrat_28, C_WHITE, "IC-705  LVGL");
+    label(scr, 24, 10, &ui_font_bold_28, C_WHITE, "IC-705  LVGL");
     uptime = label(scr, 300, 18, &lv_font_montserrat_14, C_ACCENT, "Uptime:  00:00:00");
     rule = lv_obj_create(scr);
     lv_obj_set_pos(rule, 24, 48);
@@ -238,9 +262,26 @@ static void gui_task(void *arg)
     label(scr, 24, 150, &lv_font_montserrat_14, C_WHITE, "DSP start-up");
     for (int i = 0; i < DSP_LINES; i++)
         dsp[i] = label(scr, 30, 168 + 18 * i, &lv_font_montserrat_14, C_GREY, "");
-    fm = label(scr, 24, 236, &lv_font_montserrat_28, C_GREY, "");
+    fm = label(scr, 24, 236, &ui_font_bold_28, C_GREY, "");
     radio_ui_create();
     radio_ui_show();                    /* the first frame is the radio's screen */
+    {   /* dark until the start screen is read, or known not to be there
+         * (splash.h): the picture is then the first thing lit, never
+         * after the main screen; SPLASH_WAIT_MS at most */
+        TickType_t from = xTaskGetTickCount();
+
+        while (splash_hold(splash_settled(), (uint32_t)(xTaskGetTickCount() - from) * portTICK_PERIOD_MS))
+            vTaskDelay(pdMS_TO_TICKS(20));
+        if (!splash_settled())
+            LOGW("the start screen not read within %d ms: the screen lit without it", SPLASH_WAIT_MS);
+        splash_poll();                  /* the picture, if read, over the first frame */
+    }
+    {
+        struct handover h;
+
+        if (apps_back(&h) && h.page > P_NONE && h.page < P_N)
+            menu_ui_show((enum page)h.page);    /* back from an app: the page it was started from */
+    }
 
     {
         uint32_t t = ticks();
@@ -248,7 +289,12 @@ static void gui_task(void *arg)
         lv_refr_now(0);                 /* the first frame in place, then light */
         stats.first_us = (ticks() - t) / (TICKS_PER_MS / 1000);
     }
-    lcd_on((const void *)FB);
+    {
+        uint32_t from = ticks() / TICKS_PER_MS;
+
+        lcd_on((const void *)FB);       /* the sub-CPU reset and started too (sublink_start) */
+        radio_note_sub_start(from);     /* when, against radio_init's LO init (radio.h) */
+    }
     lv_label_set_text_fmt(link, "Sub-CPU link: %u/%u frames acknowledged",
                           sublink_stats()->acked, sublink_stats()->sent);
     if (!sublink_stats()->acked) {      /* reset and started, and still silent */
@@ -294,6 +340,28 @@ static void gui_task(void *arg)
                 settings_get(&set);     /* charging while on, as SET (or "charger") says */
                 charger.enabled = !set.charge_off;
                 charger_poll();         /* the source, the charger's limits, the CHARGE LED */
+                {   /* the battery (batt_low.h): said when low, switched off before it browns out */
+                    static struct batt_low batt;
+                    int mv = radio_vd_mv;
+
+                    switch (batt_low_step(&batt, mv, radio_tx.on)) {
+                    case BATT_WARN:
+                        LOGW("battery low: %d.%02d V", mv / 1000, mv % 1000 / 10);
+                        radio_ui_toast(tr(STR_LOWBATT_WARN));
+                        break;
+                    case BATT_CLEAR:
+                        LOGI("battery no longer low: %d.%02d V", mv / 1000, mv % 1000 / 10);
+                        break;
+                    case BATT_OFF:
+                        LOGE("battery %d.%02d V: switching off before it is too low to run",
+                             mv / 1000, mv % 1000 / 10);
+                        radio_ui_toast(tr(STR_LOWBATT_OFF));
+                        batt_off = 1;   /* power_task: the POWER key's power-off */
+                        break;
+                    default:
+                        break;
+                    }
+                }
                 dv_set_ui_apply(&set);  /* SET > DV Set's squelch and our call, to the D-STAR receiver */
                 world_feed_poll();      /* the stations heard, for the world map (world_feed.h) */
 
@@ -359,10 +427,13 @@ static void gui_task(void *arg)
 }
 
 /* the receive audio (scope_rx.h), every 16 kHz sample, the radio task:
- * to the web page, to FT8 and to APRS */
-static void audio_sample(int16_t s)
+ * to the web page as it comes (left and right in WFM stereo, web.c), and
+ * one mono sample per 1A word to FT8, APRS and the rest (audio_pair.h:
+ * in stereo (L + R) / 2, the right channel never a sample of its own) */
+static struct audio_pair audio_lr;
+
+static void audio_mono(int16_t s)
 {
-    web_audio_sample(s);
     ft8_rx_sample(s);                   /* FT8's ring: WSPR reads it too (ft8_rx.h) */
     dig_rx_sample(s);
     aprs_rx_sample(s);
@@ -376,12 +447,45 @@ static void audio_sample(int16_t s)
     acars_rx_sample(s);                 /* MENU > DIGITAL > ACARS (nothing until opened) */
     usb_audio_sample(s);                /* SET > Function > USB Audio, while ON (usb_audio.h) */
     vmem_sample(s);                     /* MENU > DIGITAL > VOICE MEM, recording */
+    ardop_rx_sample(s);                 /* MENU > DIGITAL > ARDOP, while open */
+}
+
+/* the DSP's probe (radio_src_stream), 48 kHz, the radio task: a voice
+ * memory from the microphone; the PC's level while its sound is on the air */
+static void probe_sample(int16_t s)
+{
+    vmem_mic_sample(s);
+    usb_tx_probe_sample(s);
+}
+
+static void audio_sample(int16_t s)     /* a 1A word: mono, or stereo's left */
+{
+    int16_t m;
+
+    web_audio_sample(s);
+    if (audio_pair_left(&audio_lr, s, &m))
+        audio_mono(m);
+}
+
+static void audio_right(int16_t s)      /* a 17 word: stereo's right */
+{
+    int16_t m;
+
+    web_audio_right(s);
+    if (audio_pair_right(&audio_lr, s, &m))
+        audio_mono(m);
 }
 
 static void info(void)
 {
+    say("Heap: %lu bytes (%lu of them after BOOT.BIN), %lu free, at least %lu free since the start\n",
+        (unsigned long)heap_total(), (unsigned long)heap_in_gap(),
+        (unsigned long)xPortGetFreeHeapSize(), (unsigned long)xPortGetMinimumEverFreeHeapSize());
     say("LVGL: the whole screen in %lu us; %lu rounds, the slowest %lu ms, %lu ms copying to the LCD\n",
         stats.first_us, stats.frames, stats.worst_ms, stats.flush_ms);
+    say("V/UHF LO: UNLK (P0_4) %s at %lu Hz%s; sub-CPU radio inits asked %u\n",
+        radio_pll_unlk() ? "high" : "low", (unsigned long)radio.hz,
+        radio.hz < 25000000 ? " (LO off below 25 MHz)" : "", sublink_stats()->radio_inits);
     eebackup_info();                    /* the EEPROM backup this boot (eebackup.h) */
     log_card_info();                    /* the log on the card (log_card.h) */
     {
@@ -468,6 +572,8 @@ static void power_task(void *arg)
             app_switch_off();
         if (apo_off)                    /* SET > Function > Auto Power OFF: as the key */
             app_switch_off();
+        if (batt_off)                   /* the battery nearly empty (batt_low.h): the same */
+            app_switch_off();
     }
 }
 
@@ -483,7 +589,12 @@ static void dsp_task(void *arg)
     const struct dsp_image *fpga, *prog;
     int started;
 
-    bt_init();                          /* Bluetooth: its task, at the same time as */
+    /* its loop runs gen_tx_poll: the AUDIO modes' start and samples and
+       every mode's stop, shackbox-modes' code, built hard-float (VFP,
+       NEON); without this its registers are not saved on a switch
+       (tools/test_tx_fp.py) */
+    portTASK_USES_FLOATING_POINT();
+    bt_init();                         /* Bluetooth: its task, at the same time as */
     bt_start();                         /* the DSP's start (it needs nothing of it) */
     gps_init();                         /* the GNSS receiver: the same */
     wifi_init();                        /* Wi-Fi: as WIFI.TXT says, once the card is read */
@@ -550,21 +661,66 @@ static void dsp_task(void *arg)
         radio_volume(s.rx_saved ? s.af : 0x36);
         radio_bt_volume(s.bt_af);       /* the headset's (stock's 0x33 if none saved) */
         radio_mic_gain = s.multi_saved ? s.mic_gain : 50;
-        radio_comp = s.multi_saved ? s.comp : 0;   /* COMP off unless turned */
+        radio_comp_level = s.multi_saved ? s.comp : 5;
+        radio_comp_on = s.comp_on == 1;         /* OFF unless turned on in FUNCTION */
+        radio_key.wpm = s.multi_saved ? s.key_wpm : 20;
+        radio_key.pitch = s.multi_saved ? s.cw_pitch : 600;
+        /* each in its range, else radio_key's default: a file saved by an
+         * older program can hold keyer_saved (then its padding) and not
+         * the rest [HW: ratio, rise, side tone, delay all 0] */
+        if (s.keyer_saved) {
+            radio_key.type = s.key_type <= 2 ? s.key_type : 0;
+            radio_key.reverse = s.key_reverse & 1;
+            radio_key.iambic_a = s.key_iambic_a & 1;
+            if (s.key_ratio >= 28 && s.key_ratio <= 45)
+                radio_key.ratio10 = s.key_ratio;
+            if (s.key_rise >= 2 && s.key_rise <= 8)
+                radio_key.rise_ms = s.key_rise;
+            if (s.key_side <= 100 && (s.key_side || s.key_ratio))
+                radio_key.side = s.key_side;    /* 0 a choice only with the rest there */
+            radio_key.bkin = s.key_bkin & 1;
+            if (s.key_delay >= 20 && s.key_delay <= 130)
+                radio_key.delay10 = s.key_delay;
+        }
         radio_tx_power = s.multi_saved ? s.rf_power : 100;  /* RF POWER as the MULTI popup shows it */
         if (s.rx_saved) {
             radio.rf_gain = s.rf;       /* goes out with radio_set() */
             radio_sql(s.sql);
         }
-        radio_set(radio_ui_start_hz(), radio_ui_start_mode());
+        {
+            struct handover h;
+            uint32_t hz = radio_ui_start_hz();
+            int mode = radio_ui_start_mode();
+
+            /* back from an app: the frequency and mode left (the settings
+               have them too, unless their save failed) */
+            if (apps_back(&h) && radio_can_tune(h.hz) && h.mode && radio_mode_ok(h.mode - 1, h.hz)) {
+                hz = h.hz;
+                mode = h.mode - 1;
+            }
+            voice_radio_keep(&s);       /* each mode's AGC and filter as saved (SET > Voice Modes) */
+            radio_set(hz, mode);
+            voice_radio_funcs(&s);      /* NB, NR, notch as left */
+            if (radio.hz >= 25000000) { /* the V/UHF LO in use: its lock line, once it had time */
+                vTaskDelay(pdMS_TO_TICKS(300));
+                LOGI("V/UHF LO at the start: UNLK (P0_4) %s, %lu Hz, sub-CPU radio inits asked %u",
+                     radio_pll_unlk() ? "high" : "low", (unsigned long)radio.hz,
+                     sublink_stats()->radio_inits);
+            }
+        }
         scope_start();
         /* the span left, else stock's in WFM: +-25 kHz */
         radio_scope_span(s.scope_khz ? s.scope_khz : 50);
         radio_scope_fix(s.scope_fix);
         eebackup_hold = 0;              /* the radio is up: the EEPROM backup may start */
         for (;;) {
-            vTaskDelay(pdMS_TO_TICKS(10));
+            for (int k = 0; k < 5; k++) {      /* the paddle every 2 ms */
+                vTaskDelay(pdMS_TO_TICKS(2));
+                radio_key_poll();
+                morse_play_tick();  /* MENU > DIGITAL > MORSE: the paddle and touch keys sampled */
+            }
             radio_poll();
+            voice_radio_poll();         /* SET > Voice Modes: its requests, the AGC / filters / NB kept */
             scope_poll();
             play_poll();                /* experiment: DCR_PLAY (play_tx.c) */
             call_rx_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);
@@ -572,7 +728,12 @@ static void dsp_task(void *arg)
              * after the last change (settings_poll) */
             settings_get(&s);
             replay_poll(s.replay_len);  /* instant replay: its store as set, its playback fed */
+            morse_play_poll();          /* MENU > DIGITAL > MORSE: its side tone fed (speaker only) */
             vmem_poll();                /* voice memories: recorded, played (while the page is open) */
+            gen_tx_poll();              /* the shared transmit path (gen_tx.h): moved on, fed, ended */
+            sweep_poll();               /* the antenna sweep (sweep_tx.h): a step on, or its end */
+            dv_send_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);    /* D-STAR's memory send, auto reply */
+            dv_send_badge();            /* the auto reply's ON badge, on every screen */
             if (radio.hz && (s.hz != radio.hz || s.mode != radio.mode + 1 || s.af != radio.volume ||
                              s.bt_af != radio.bt_volume || s.rf != radio.rf_gain || s.sql != radio.sql ||
                              s.scope_khz != radio.scope_khz || s.scope_fix != radio.scope_fix ||
@@ -648,15 +809,19 @@ static void card_poll(void)
 {
     log_card_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);   /* the log to the card (log_card.h) */
     ids_poll();
+    hs_card_poll();                     /* the hotspot map's STATIONS.CSV and LOOKUP.CSV, when asked (hs_card.h) */
     call_log_poll();
     wifi_file_poll();
     memory_poll();
     chirp_file_poll();                  /* MENU > MEMORY: CHIRP.CSV IMPORT and EXPORT, when asked */
     theme_card_poll();                  /* SET > Display > Theme: the card's themes, when asked */
+    morse_card_poll();                  /* MENU > DIGITAL > MORSE: its files, when asked */
     scanner_file_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);   /* SCAN > SCANNER: its list and log (nothing until opened) */
     mpad_poll();
     rpt_file_poll();                    /* MENU > DV MEMORY: RPT.CSV, when asked */
     rptdir_file_poll();                 /* MENU > DIGITAL > RPT DIR: REPEATER.CSV, when asked */
+    wl_poll();                          /* MENU > DIGITAL > WINLINK: its mail and sessions (nothing until opened) */
+    wlgw_poll();                        /* MENU > DIGITAL > WL GATEWAYS: the list (nothing until opened) */
     vmem_card_poll();                   /* MENU > DIGITAL > VOICE MEM: its files, when asked */
     kmem_file_poll();                   /* MENU > DIGITAL > KEYER: KEYER.TXT, when asked */
     dtmf_poll();
@@ -675,11 +840,13 @@ static void card_poll(void)
     home_card_poll();                   /* MENU > DIGITAL > HOME: HOME.CSV (nothing until opened) */
     dmm_poll();                         /* MENU > DIGITAL > DMM: the bridge, its log (nothing until opened) */
     world_file_poll();                  /* MENU > DIGITAL > CLOCK: WORLD.MAP while the page is open */
+    hc_card_poll(world_feed_now());     /* the HamClock web page: WORLD.MAP while browsers ask, SWPC files (hc_card.h) */
     sat_file_poll();                    /* MENU > DIGITAL > SAT: TLE.TXT, SATS.TXT as it opens */
     pota_card_poll();                   /* MENU > DIGITAL > POTA: contacts, spots, the queue */
     civ_usb_poll();                     /* the CI-V port, when ON (civ_usb.h) */
     usb_audio_poll();                   /* USB audio: the feed while the PC streams (usb_audio.h) */
     contest_card_poll();                /* MENU > DIGITAL > CONTEST: the log read, appended, exported */
+    apps_card_poll();                   /* MENU > DIGITAL > APPS: the list, START (nothing until opened) */
     eebackup_poll();                    /* the EEPROMs to \IC-705, once the radio is up (eebackup.h) */
 }
 
@@ -689,7 +856,20 @@ int main(void)
     ticks_start();
     log_init(0);                        /* first: BOOT.BIN's log goes on */
     LOGI("%s", APP_NAME);
+    heap_start();                       /* before anything is allocated (rtos/heap.c) */
+    {   /* why it started, in words (start_why.h): read only, nothing cleared */
+        char why[256];
+
+        start_why_text(why, sizeof why, power_wake_factor(), power_wake_sources(), wdt_flags());
+        LOGI("%s", why);
+    }
+    apps_back_take();                   /* back from an app (apps.h): where we were, taken once */
     power_init();
+    /* the radio's rails before anything that needs them, as stock (power.h):
+     * the DSP's start reads the image flash on them, and lcd_on() comes
+     * only once the start screen is read (splash.h) */
+    LOGI("%s", power_rails_on() ? "radio rails (PWRS) on now: they were off (a cold start)"
+                          : "radio rails (PWRS) already on (left on by BOOT.BIN or the run before)");
     power_led(1);
     irq_init();
 
@@ -697,8 +877,8 @@ int main(void)
     input_start();                      /* before the tasks: it reads the EEPROM */
     eebackup_hold = 1;                  /* no EEPROM backup until the radio has started */
     xTaskCreate(gui_task, "gui", 8192, 0, 2, 0);
-    xTaskCreate(power_task, "power", 512, 0, 3, 0);
-    xTaskCreate(dsp_task, "dsp", 1024, 0, 1, 0);
+    xTaskCreate(power_task, "power", 1024, 0, 3, 0);    /* 1672 bytes deep: switching off saves */
+    xTaskCreate(dsp_task, "dsp", 1280, 0, 1, 0);       /* 2440 bytes deep (tools/stack_depth.py) */
     pic_init();                         /* D-STAR calls with data kept (pic.c), before the radio runs */
     voc_start();                        /* the vocoders' task (voc_cmd.c) */
     refcal_init();                      /* the reference's calibration (refcal.c) */
@@ -710,6 +890,8 @@ int main(void)
         remote_add_link(&web_links[i]); /* and on the web page */
     web_set_input(ui_remote_input);
     scope_audio_sample = audio_sample;  /* the receive audio: the web page, FT8, APRS */
+    scope_audio_right = audio_right;    /* WFM stereo's right channel (upstream's 17 word) */
+    scope_probe_sample = probe_sample;  /* the DSP's probe: the microphone, the PC's level */
     rds_start();                        /* WFM's RDS (modes/rds.c) */
     scope_rds_sample = rds_sample;
     remote_task_start(APP_NAME, info);

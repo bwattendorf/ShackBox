@@ -24,6 +24,7 @@ firmware package (705E140.dat, from Icom's website):
   4. checks the card (FAT32, size, not your system disk) and lays out:
          \IC-705\BOOT.BIN, APP.BIN, DSPPROG.BIN, WORLD.MAP   (from this release)
          \IC-705\FPGA.BIN                                     (made in step 2)
+         \IC-705\APPS\NAME.BIN                                (the release's apps, each checked)
          \IC-705\SPLASH.BMP                                   (only with --splash)
          \IC-705\Firmware\705SDB40.dat                        (made in step 3)
          \IC-705\Firmware\705E140.dat                         (your package, to go back)
@@ -50,6 +51,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import zlib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -458,6 +460,42 @@ def read_sums(path):
     return sums
 
 
+APPS_DIR = "APPS"                       # \IC-705\APPS\NAME.BIN: the apps (docs/APPS.md)
+APP_NAME = re.compile(r"[A-Z0-9_-]{1,8}\.BIN")
+APP_MIN, APP_MAX = 0x20010200, 0x20700000   # where an app may load (src/board/ic705/board.h)
+
+
+def app_reasons(data):
+    """Why @data is not an app as the radio takes one (its header, app block
+    and image CRC, as src/lib/app_image.c checks them): "" if it is."""
+    if len(data) < 512 + 4:
+        return "too short for an app"
+    magic, version, load, size, entry, image_crc, header_crc = struct.unpack_from("<8s6I", data)
+    if magic != b"IC705SDB":
+        return "no mkboot header (IC705SDB)"
+    if version != 1 or zlib.crc32(data[:28]) != header_crc:
+        return "its header is damaged"
+    if size != len(data) - 512:
+        return "its size differs from its header's"
+    if (load & 511 or load < APP_MIN or load > APP_MAX or size > APP_MAX - load
+            or entry < load or entry >= load + size or entry & 3):
+        return "its load address is out of range for an app"
+    block = data[64:112]
+    if block[:8] != b"SBXAPP1\0":
+        return "not a ShackBox app (no app block)"
+    if zlib.crc32(block[:44]) != struct.unpack_from("<I", block, 44)[0]:
+        return "its app block is damaged"
+    for text in (block[8:24], block[24:40]):
+        t = text.rstrip(b"\0")
+        if not t or len(t) > 15 or b"\0" in t or any(c < 0x20 or c > 0x7E for c in t):
+            return "its app name or version is not readable"
+    if struct.unpack_from("<I", block, 40)[0] & ~1:
+        return "its app block has flags this ShackBox does not know"
+    if zlib.crc32(data[512:]) != image_crc:
+        return "its image CRC is wrong"
+    return ""
+
+
 def release_files(tools, splash=None):
     """{name in \\IC-705\\: bytes} of the release's own card files, checked against SHA256SUMS.txt."""
     card = tools["card"]
@@ -472,6 +510,26 @@ def release_files(tools, splash=None):
             raise SetupError("%s does not match the release's SHA256SUMS.txt: the download or unzip is "
                              "damaged. Download the release again" % n)
         files[n] = data
+    apps = card / APPS_DIR
+    names = set(p.name for p in apps.iterdir() if p.is_file()) if apps.is_dir() else set()
+    if sums is not None:
+        names |= set(k[len("IC-705/APPS/"):] for k in sums if k.startswith("IC-705/APPS/"))
+    for n in sorted(names):
+        rel = APPS_DIR + "/" + n
+        if not APP_NAME.fullmatch(n) or n in ("APP.BIN", "BOOT.BIN"):
+            raise SetupError("%s in this release: not an app's file name (APPS/NAME.BIN, NAME 1 to 8 of "
+                             "A-Z 0-9 _ -)" % rel)
+        p = apps / n
+        if not p.is_file():
+            raise SetupError("%s is missing from this release (%s)" % (rel, p))
+        data = p.read_bytes()
+        if sums is not None and sums.get("IC-705/" + rel) != hashlib.sha256(data).hexdigest():
+            raise SetupError("%s does not match the release's SHA256SUMS.txt (or is not in it): the download "
+                             "or unzip is damaged. Download the release again" % rel)
+        why = app_reasons(data)
+        if why:
+            raise SetupError("%s in this release is not an app ShackBox takes: %s" % (rel, why))
+        files[rel] = data
     if splash:
         data = Path(splash).read_bytes()
         if data[:2] != b"BM":
@@ -597,14 +655,20 @@ Next steps (INSTALL.md has them in full, with pictures):
        MENU > SET > SD Card > Firmware Update, choose {dat}, confirm.
      Do not touch the radio or its power while it updates. It restarts
      into Icom's stock firmware when done.
-  3. Switch off. Switch on with a SHORT press of POWER: ShackBox starts.
-  4. Switch off. Switch on HOLDING POWER: Icom's stock firmware starts.
-     Check this once now, so you know your way back works.
-  5. Back up the radio's EEPROMs (INSTALL.md, step 0 and step 4).
+  3. POWER DOWN FULLY: switch off, and unplug the USB cable and the DC
+     supply. Icom's firmware never fully switches off while either is
+     plugged in.
+  4. Tap POWER (a SHORT press): ShackBox starts. If Icom's firmware starts
+     instead: battery off for about 30 seconds, then tap POWER again.
+  5. Check your way back once: switch off, switch on HOLDING POWER (about
+     half a second): Icom's stock firmware starts. Then power down fully
+     and tap POWER again.
+  6. Copy the EEPROM backup ShackBox made at its first start
+     (\IC-705\EEPR705.BIN, EEPR706.BIN) off the card (INSTALL.md, step 4).
 
-If a short press starts the stock firmware: unplug the DC supply and the USB
-cable, take the battery off for 30 seconds, then try again (INSTALL.md,
-Troubleshooting). Transmit is locked in this beta (INSTALL.md, Safety).
+After every update by card reader: power down fully and tap POWER again.
+Transmit starts OFF, Max TX Power 1 % (INSTALL.md, step 9, before you
+turn it on).
 
 To go back to stock completely: MENU > SET > SD Card > Firmware Update,
 choose {stock} (it is on the card in \IC-705\Firmware\).

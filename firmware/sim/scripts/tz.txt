@@ -59,15 +59,7 @@ ui key EXIT
 wait 300
 ui key EXIT
 wait 500
-ui key MENU
-wait 300
-ui touch 287 247
-wait 300
-ui touch 331 180
-wait 300
-# CLOCK: DIGITAL's 11th row (PSK the 4th)
-ui dial MAIN 40
-wait 300
-ui key MULTI_push
+# CLOCK (MENU > DIGITAL > CLOCK, by its name)
+ui open CLOCK
 wait 2000
 shot tz_06_clock_auto.png

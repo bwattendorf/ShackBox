@@ -3,6 +3,7 @@
 #include "pocsag_msg.h"
 #include "pocsag_rx.h"
 #include "pocsag_ui.h"
+#include "dig_cfg.h"
 #include "dig_ui.h"
 #include "entry.h"
 #include "heap_room.h"
@@ -24,7 +25,9 @@
 #define PATH     RADIO_DMR              /* the digital modes' receive path: 12.5 kHz, the flat discriminator */
 #define QUIET_MS 1500                   /* no samples this long: said */
 
-/* kept while the radio is on (not saved) */
+/* kept while the radio is on (not saved), but baud_i, ric_want and SAVE:
+ * those in the settings file (app/dig_cfg.h, bytes 673..679), read again
+ * when the page opens */
 static int baud_i;                      /* pocsag_bauds[]'s */
 static uint32_t ric_want;               /* the filter, 0 every page */
 static int on_dapnet;                   /* CHAN: DAPNET's channel, not the one found */
@@ -97,11 +100,26 @@ static void on_chan(lv_event_t *e)
         on_dapnet = !on_dapnet;
 }
 
+/* BAUD, RIC and SAVE into the settings (saved a few seconds later) */
+static void save_cfg(void)
+{
+    struct dig_cfg d;
+    struct pocsag_rx_status s;
+
+    dig_cfg_load(&d);
+    pocsag_rx_status(&s);
+    d.pocsag.baud_i = baud_i;
+    d.pocsag.ric = ric_want;
+    d.pocsag.save = !!s.save;
+    dig_cfg_store(&d);
+}
+
 static void on_baud(lv_event_t *e)
 {
     (void)e;
     baud_i = (baud_i + 1) % POCSAG_BAUDS;
     pocsag_rx_baud(pocsag_bauds[baud_i]);
+    save_cfg();
 }
 
 static void ric_typed(const char *t)
@@ -114,6 +132,7 @@ static void ric_typed(const char *t)
     }
     ric_want = (uint32_t)v;
     pocsag_rx_filter(ric_want);
+    save_cfg();
 }
 
 static void on_ric(lv_event_t *e)
@@ -135,6 +154,7 @@ static void on_save(lv_event_t *e)
     (void)e;
     pocsag_rx_status(&s);
     pocsag_rx_save(!s.save);
+    save_cfg();
 }
 
 static void set_reading(int on)
@@ -226,6 +246,11 @@ static void build_reader(int top)
 void pocsag_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
     uint32_t hz = hz_now();
+    struct dig_cfg d;
+
+    dig_cfg_load(&d);                   /* BAUD, RIC and SAVE as last saved */
+    baud_i = d.pocsag.baud_i;
+    ric_want = d.pocsag.ric;
 
     memset(&u, 0, sizeof u);
     u.root = root;
@@ -250,12 +275,13 @@ void pocsag_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_label_set_long_mode(u.note, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(u.note, LIST_W - 8);
     lv_obj_set_pos(u.note, LIST_X + 4, top + LIST_Y + ROWS * ROW_H + 20);
-    key(top + 4, 36, on_chan, tr(STR_POCSAG_CHAN), 0, &u.chan_val);
-    key(top + 42, 36, on_baud, tr(STR_POCSAG_BAUD), 0, &u.baud_val);
-    key(top + 80, 36, on_ric, tr(STR_POCSAG_RIC), 0, &u.ric_val);
-    key(top + 118, 36, on_save, tr(STR_POCSAG_SAVE), 0, &u.save_val);
-    key(top + 156, 30, on_read, tr(STR_POCSAG_READ), &u.read_lbl, 0);
-    ui_return_icon(key(LV_VER_RES - 6 - UI_POPUP_RETURN_H, UI_POPUP_RETURN_H, on_return, 0, 0, 0));
+    /* 34 high, so that READ ends above the return key */
+    key(top + 4, 34, on_chan, tr(STR_POCSAG_CHAN), 0, &u.chan_val);
+    key(top + 40, 34, on_baud, tr(STR_POCSAG_BAUD), 0, &u.baud_val);
+    key(top + 76, 34, on_ric, tr(STR_POCSAG_RIC), 0, &u.ric_val);
+    key(top + 112, 34, on_save, tr(STR_POCSAG_SAVE), 0, &u.save_val);
+    key(top + 148, 30, on_read, tr(STR_POCSAG_READ), &u.read_lbl, 0);
+    ui_return_icon(key(UI_PAGE_RETURN_Y, UI_POPUP_RETURN_H, on_return, 0, 0, 0));
     build_reader(top);
     u.save_shown = u.baud_shown = -2;
     u.chan_shown = u.ric_shown = 0xFFFFFFFFu;
@@ -272,6 +298,8 @@ void pocsag_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     u.listening = !pocsag_rx_want(1);
     if (u.listening)
         tune(chan_hz());
+    if (d.pocsag.save >= 0)
+        pocsag_rx_save(d.pocsag.save);  /* else as the receiver has it */
     pocsag_ui_update();
 }
 

@@ -28,9 +28,11 @@ the code that keys asks it, and that nothing else keys:
     and tunes by radio_request() only (no shift, no tone);
   - voice memories (app/vmem*) play to the speaker only: no keying
     entry point, no transmit audio (radio_tx.on read only);
-  - the APRS page and its notices (app/aprs_*) name no transmit entry
-    point; a frequency heard is tuned by radio_request() only on a touch
-    (QSY), and a message to my call is never answered;
+  - the APRS receiver and notices (app/aprs_rx.*, app/aprs_note.*) name
+    no transmit entry point, and the APRS page (app/aprs_ui.*) only the
+    beacon's (aprs_tx.h: one beacon per BEACON press, on gen_tx); a
+    frequency heard is tuned by radio_request() only on a touch (QSY), and
+    a message to my call is never answered;
   - the receive-only ACARS page (app/acars_*: the airband, where nothing
     may transmit) names no transmit entry point, and tunes by
     radio_request() only;
@@ -54,6 +56,9 @@ the code that keys asks it, and that nothing else keys:
     receive path (RADIO_NXDN48), and only after its decoder and listener are
     started (so every keying is already refused); closing it puts the
     radio back before the listener is let go;
+  - MENU > DIGITAL > FIELD DAY (app/fd_net.*, app/fd_ui.*) and its UDP
+    broadcasts (wifi/udp_bcast.*) name no transmit entry point and never
+    tune: they read the radio's frequency and mode to log them;
   - MENU > MEMORY's CHIRP.CSV import and export (app/chirp_csv.c,
     app/chirp_file.c, the page's CHIRP panel) never key, tune, or touch
     the transmit switch, the power cap, the band limits or the settings:
@@ -90,7 +95,7 @@ the code that keys asks it, and that nothing else keys:
     set before the radio runs on it;
   - instant replay (app/replay.c, docs/REPLAY.md) plays through the
     receive path only: it names no transmit entry point, is refused and
-    ended while transmitting, and its 6F word is sent by radio.c alone
+    ended while transmitting, and its 69 word is sent by radio.c alone
     (voice memories, app/vmem.c, play the same way under the same rules);
     the SHARC never plays it while transmitting;
   - DSB and ISB (drivers/ssb_rx.c, docs/DSB_ISB.md) are receive only:
@@ -233,6 +238,14 @@ def main():
     ok(len(calls) == 1, "tx_on() called exactly once in radio.c (found %d)" % len(calls))
     tx_poll = body(radio, "tx_poll")
     ok(re.search(r"\btx_on\(\)\s*;", tx_poll) is not None, "tx_on() is called from tx_poll()")
+    # -- the time-out timer's clocks: every one tx_poll() keeps is set from its
+    # own `now` (taken once at its top), never a later ticks(): a later one
+    # made `now - tot_at` wrap in the same poll and the time-out cut every
+    # key-up at once (seen on the radio, int15)
+    for clk in ("tot_at", "radio_tx.t0", "radio_tx.until"):
+        sets = re.findall(r"\b%s\s*=\s*([^;]+);" % re.escape(clk), tx_poll)
+        ok(sets != [] and all(re.search(r"\bnow\b", v) and "ticks(" not in v for v in sets),
+           "tx_poll(): %s set from its own now only: %s" % (clk, sets))
     for p, s in files.items():
         if p.name != "radio.c":
             ok(not re.search(r"\btx_on\(\)", s), "%s calls tx_on()" % p.relative_to(root))
@@ -293,6 +306,9 @@ def main():
             ok(v.strip() == "0", "%s: radio_want_tx = %s (only radio_tx_ask may ask)" % (p.relative_to(root), v.strip()))
     ask = body(radio, "radio_tx_ask")
     ok("radio_want_tx = seconds" in ask and "want_src = src" in ask, "radio_tx_ask() only records the request")
+    ok(re.search(r"if \(!by_ptt && (?:!by_key && )?want > tx_guard_ask_max\(asked_src\)\)\s*want = tx_guard_ask_max\(asked_src\);",
+                 tx_poll) is not None and not re.search(r"want > 30", tx_poll),
+       "tx_poll(): a request held to tx_guard_ask_max() of its source (30 s; WSPR its own)")
     take = body(radio, "take_ask")
     ok(take != "" and "take_ask(&asked_src)" in tx_poll, "the request is taken in tx_poll()")
 
@@ -353,7 +369,9 @@ def main():
                  "app/ais_ui.c", "app/ais_msg.h", "app/ais_rx.h", "app/ais_ui.h", "app/dpmr_rx.c",
                  "app/dpmr_ui.c", "app/dpmr_rx.h", "app/dpmr_ui.h", "app/track_log.c", "app/track_card.c",
                  "app/track_log.h", "app/track_card.h", "app/rptdir.c", "app/rptdir.h", "app/rptdir_file.c",
-                 "app/rptdir_file.h", "app/rptdir_ui.c", "app/rptdir_ui.h"):
+                 "app/rptdir_file.h", "app/rptdir_ui.c", "app/rptdir_ui.h",
+                 "app/fd_net.c", "app/fd_net.h", "app/fd_ui.c", "app/fd_ui.h", "wifi/udp_bcast.c",
+                 "wifi/udp_bcast.h"):
         p = root / name
         ok(p.exists(), "%s is there" % name)
         if not p.exists():
@@ -388,18 +406,64 @@ def main():
         s = strip_comments(p.read_text(errors="replace"))
         s = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s)
         names = set(re.findall(r"\b[A-Za-z_]\w*\b", s))
-        bad = sorted(n for n in names if re.search(r"tx|ptt", n, flags=re.I) and n != "radio_tx")
+        # the page's SEND key reaches the transmitter only through
+        # vmem_send.h (checked below as a phase 3 mode): its refusals'
+        # numbers and their text are the only transmit names it may use
+        bad = sorted(n for n in names if re.search(r"tx|ptt", n, flags=re.I) and n != "radio_tx"
+                     and not (name == "app/vmem_ui.c" and (re.fullmatch(r"(?:TXG|GEN_TX)_[A-Z_]+", n) or
+                                                           n in ("tx_guard_why_text", "gen_tx_why_tr"))))
         ok(not bad, "%s (voice memories: speaker only) names transmit: %s" % (name, ", ".join(bad)))
         ok(not re.search(r"\bradio_tx\s*\.\s*(?!on\b)\w+", s), "%s reads more of radio_tx than .on" % name)
         ok(not re.search(r"\bradio_tx\s*\.\s*on\s*=[^=]", s), "%s writes radio_tx.on" % name)
         ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on)\s*\(", s), "%s keys or drives the transmitter" % name)
 
-    # -- the APRS page and its notices (app/aprs_rx.*, app/aprs_ui.*,
-    # app/aprs_note.*) are receive only: a message to my call is shown,
-    # never acknowledged or answered; a frequency heard is offered (QSY),
-    # tuned by radio_request() only when touched. No identifier with tx or
-    # ptt in it (the library's transmit queue, sbx_aprs_tx_*, included),
-    # and the notices tune nothing at all.
+    # -- MENU > DIGITAL > MORSE (app/morse_*, docs/MORSE.md): the Morse
+    # trainer plays to the speaker only, through the replay's line
+    # (radio_replay_audio, play_audio_*), and NEVER keys: its files name no
+    # keying entry point, no transmit audio and nothing with "tx" or "ptt"
+    # in it but radio_tx, of which they read .on only (to stop and refuse).
+    # The files must be there, so the check cannot pass by their being gone.
+    for name in ("app/morse_play.c", "app/morse_play.h", "app/morse_card.c", "app/morse_card.h",
+                 "app/morse_run.c", "app/morse_run.h", "app/morse_ui.c", "app/morse_ui.h"):
+        p = root / name
+        ok(p.exists(), "%s is there" % name)
+        if not p.exists():
+            continue
+        s = strip_comments(p.read_text(errors="replace"))
+        s = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s)
+        names = set(re.findall(r"\b[A-Za-z_]\w*\b", s))
+        bad = sorted(n for n in names if re.search(r"tx|ptt", n, flags=re.I) and n != "radio_tx")
+        ok(not bad, "%s (the Morse trainer: speaker only) names transmit: %s" % (name, ", ".join(bad)))
+        ok(not re.search(r"\bradio_tx\s*\.\s*(?!on\b)\w+", s), "%s reads more of radio_tx than .on" % name)
+        ok(not re.search(r"\bradio_tx\s*\.\s*on\s*=[^=]", s), "%s writes radio_tx.on" % name)
+        ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on|sbx_cw_send|sbx_cw_tick)\s*\(", s),
+           "%s keys or drives the transmitter" % name)
+        ok(not re.search(r"\bradio_(request|set|tune|restart)\w*\s*\(|\bradio_want_\w+\s*=[^=]", s),
+           "%s tunes nothing (practice only)" % name)
+    mp = strip_comments((root / "app/morse_play.c").read_text())
+    ok(re.search(r"radio_tx\.on", body(mp, "morse_play_refused")) is not None,
+       "morse_play.c morse_play_refused(): not while transmitting")
+    mpoll = body(mp, "morse_play_poll")
+    ok(re.search(r"morse_play_refused\(\)", mpoll) is not None and "quiet()" in mpoll,
+       "morse_play_poll(): quiet once it may not sound (transmitting)")
+    ok(re.search(r"if\s*\(\s*!practice\s*\)\s*\{[^}]*return\s+p\s*;\s*\}[^}]*return\s+0\s*;",
+                 body(mp, "morse_play_paddle"), flags=re.S) is not None,
+       "morse_play_paddle(): practising, the DSP's keyer gets 0")
+    # radio.c: the paddle goes through morse_play_paddle() before the DSP
+    # and BK-IN see it, so practice can never ask for a transmission
+    kp = body(radio, "radio_key_poll")
+    i_mp, i_want = kp.find("p = morse_play_paddle(raw, p);"), kp.find("key_tx_want = 1")
+    ok(0 <= i_mp < i_want and kp.find("cmd(0x69000000") > i_mp,
+       "radio.c radio_key_poll(): the paddle through morse_play_paddle() before the DSP and BK-IN see it")
+
+    # -- the APRS receiver and its notices (app/aprs_rx.*, app/aprs_note.*)
+    # are receive only, and the APRS page (app/aprs_ui.*) too but for the
+    # BEACON key (aprs_tx.h, 2026-12-18: changed on purpose): a message to
+    # my call is shown, never acknowledged or answered; a frequency heard
+    # is offered (QSY), tuned by radio_request() only when touched. No
+    # identifier with tx or ptt in it (the library's transmit queue,
+    # sbx_aprs_tx_*, included) but, in the page, the beacon's own
+    # aprs_tx_beacon/poll/stop/status; the notices tune nothing at all.
     for name in ("app/aprs_rx.c", "app/aprs_rx.h", "app/aprs_ui.c", "app/aprs_ui.h",
                  "app/aprs_note.c", "app/aprs_note.h"):
         p = root / name
@@ -409,6 +473,10 @@ def main():
         s = strip_comments(p.read_text(errors="replace"))
         s = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s)
         bad = sorted({n for n in re.findall(r"\b[A-Za-z_]\w*\b", s) if re.search(r"tx|ptt", n, flags=re.I)})
+        if name == "app/aprs_ui.c":
+            bad = sorted(set(bad) - {"aprs_tx_beacon", "aprs_tx_poll", "aprs_tx_stop", "aprs_tx_status",
+                                     "aprs_tx_timer_start", "aprs_tx_timer_stop", "aprs_tx_timer_on",
+                                     "aprs_tx_timer_minutes"})
         ok(not bad, "%s (APRS, receive only) names transmit: %s" % (name, ", ".join(bad)))
         ok(not re.search(r"\bradio_want_(hz|mode)\s*=", s), "%s tunes behind radio_request()" % name)
     an = strip_comments((root / "app/aprs_note.c").read_text(errors="replace"))
@@ -417,6 +485,13 @@ def main():
     ok("radio_request(hz, a.offer.mode)" in body(au, "qsy"), "aprs_ui.c qsy(): tunes by radio_request()")
     ok("qsy()" in body(au, "on_tune") and "qsy()" not in body(au, "notices"),
        "aprs_ui.c: QSY only on a touch (on_tune), never as a notice comes")
+    # -- MENU > DIGITAL > FIELD DAY logs, never tunes: no radio_request,
+    # radio_set, radio_tune or a write to radio_want_* in its files
+    for name in ("app/fd_net.c", "app/fd_ui.c", "wifi/udp_bcast.c"):
+        p = root / name
+        s = strip_comments(p.read_text(errors="replace")) if p.exists() else ""
+        ok(p.exists() and not re.search(r"\bradio_(request|set|tune|restart)\w*\s*\(|\bradio_want_\w+\s*=[^=]", s),
+           "%s tunes nothing (logging only)" % name)
 
     # -- SCAN > SCANNER (public safety listening) is receive only: like FOX,
     # its sources name no identifier with "tx" or "ptt" in it, no T/R line
@@ -562,6 +637,10 @@ def main():
     # (drivers/usb.c names no radio or transmit code). The menu rows only
     # set the value. Its files must be there, so the check cannot pass by
     # their being gone.
+    # The one keying word (Bruce, 2026-12-18: the PC may key PC TX through
+    # CAT PTT): civ.c hands the PTT, 1C 00 01 or 00 and nothing else, to
+    # usb_tx_cat_ptt() once; PC TX's own checks decide (below, and
+    # test_usb_tx). No other CI-V file names it.
     civ_names = ("app/civ.c", "app/civ.h", "app/civ_usb.c", "app/civ_usb.h")
     for name in civ_names:
         p = root / name
@@ -571,7 +650,7 @@ def main():
         s = strip_comments(p.read_text(errors="replace"))
         s = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s)        # not the texts it logs
         idents = set(re.findall(r"\b[A-Za-z_]\w*\b", s))
-        allowed = {"radio_tx"} if name == "app/civ.c" else set()
+        allowed = {"radio_tx", "usb_tx_cat_ptt"} if name == "app/civ.c" else set()
         bad = sorted(n for n in idents if transmit_word(n) and n not in allowed)
         ok(not bad, "%s (CI-V: receive only) names transmit: %s" % (name, ", ".join(bad)))
         ok(not re.search(r"\b(tx_guard\w*|tx_enable\w*|radio_want_tx|radio_tx_ask|radio_sub_\w+|max_pct|tx_max_pct|"
@@ -591,6 +670,9 @@ def main():
             ok(len(re.findall(r"\bradio_want_filter\s*=", s)) == 1, "civ.c: the filter asked for once")
             ok(len(re.findall(r"\bradio_tx\b", s)) == 1 and re.search(r"\bradio_tx\.on\s*\?", s) is not None,
                "civ.c: radio_tx read once, its .on, for 1C 00 (transmitting?)")
+            ok(re.findall(r"\busb_tx_\w+", s) == ["usb_tx_cat_ptt"]
+               and re.search(r"n == 2 && d\[0\] == 0x00 && d\[1\] <= 0x01 && usb_tx_cat_ptt\(d\[1\]\) == 0\)", s) is not None,
+               "civ.c: usb_tx_cat_ptt() once, for 1C 00 01/00 only, OK only when PC TX takes it")
         else:
             ok(tunes == 0, "%s tunes (only civ.c may)" % name)
     civ_c = strip_comments((root / "app/civ.c").read_text()) if (root / "app/civ.c").exists() else ""
@@ -620,7 +702,7 @@ def main():
     # -- USB audio (app/usb_audio.c, app/uac_rate.c, docs/USB_AUDIO.md): the
     # receive audio to the PC, never the other way. Its sources name no
     # transmit entry point, no modulator or playback path (play_tx, the
-    # replay's 6F word), tune nothing and write no setting; the USB driver
+    # replay's 69 word), tune nothing and write no setting; the USB driver
     # gives it an isochronous IN pipe only and reads nothing from it; the
     # descriptors have one audio endpoint, IN, and the PC's stream is only
     # ever an output terminal (to the PC). Its files must be there, so the
@@ -814,12 +896,12 @@ def main():
        "replay_poll(): a replay playing ends once it may not go on (transmitting)")
     ok(re.search(r"refusal\(\)", body(rp, "play_begin")) is not None, "replay.c play_begin(): asks refusal() first")
     rra = body(radio, "radio_replay_audio")
-    ok(re.fullmatch(r"\{\s*cmd\(0x6F000000u \| \(on \? 1u : 0u\)\);\s*\}", rra) is not None,
-       "radio.c radio_replay_audio(): the 6F word and nothing else")
+    ok(re.fullmatch(r"\{\s*cmd\(0x65000000u \| \(on \? 1u : 0u\)\);\s*\}", rra) is not None,
+       "radio.c radio_replay_audio(): the 65 word and nothing else (69 is upstream's keyer's)")
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
-        if rel not in ("app/replay.c", "app/vmem.c", "drivers/radio.c") and "sim" not in p.parts:
-            ok(not re.search(r"\bradio_replay_audio\(", s), "%s sends the replay's 6F word" % rel)
+        if rel not in ("app/replay.c", "app/vmem.c", "app/morse_play.c", "drivers/radio.c") and "sim" not in p.parts:
+            ok(not re.search(r"\bradio_replay_audio\(", s), "%s sends the replay's 65 word" % rel)
     # voice memories play through the same line (app/vmem.c): the same
     # rules as replay.c's, refused and ended while transmitting
     vm = strip_comments((root / "app/vmem.c").read_text())
@@ -987,6 +1069,42 @@ def main():
     ok(0 <= chain2.find("!tx_guard_enabled()") < chain2.find("missing && !radio_tx.on"),
        "tx_poll(): Transmit OFF before the D-STAR route's refusal")
 
+    # -- D-STAR's auto reply and DV memory send (app/dv_send.c): asked only
+    # by radio_tx_ask with their own sources; started (or the reply armed)
+    # only after Transmit ON, the bench lock and a touch; their pages key
+    # nothing themselves; the voc task puts their audio in place of the
+    # microphone only while their own source is keyed
+    dvs = strip_comments((root / "app/dv_send.c").read_text()) if (root / "app/dv_send.c").exists() else ""
+    ok(dvs != "", "app/dv_send.c is there")
+    asks = re.findall(r"\bradio_tx_ask\(([^;]*)\)\s*;", dvs)
+    ok(sorted(set(asks)) == ["0, src", "seconds, srcs[kind]"],
+       "dv_send.c: radio_tx_ask(seconds, srcs[kind]) in ask(), else only stops (got %s)" % asks)
+    ok(re.search(r"srcs\[DVS_KINDS\]\s*=\s*\{\s*TXG_SRC_DVMEM,\s*TXG_SRC_DVREPLY\s*\}", dvs) is not None,
+       "dv_send.c: its sources are TXG_SRC_DVMEM and TXG_SRC_DVREPLY")
+    mayb = body(dvs, "may")
+    ok(0 <= mayb.find("tx_guard_enabled()") < mayb.find("dv_send_locked(kind)") < mayb.find("tx_guard_touched_within("),
+       "dv_send.c may(): Transmit OFF first, then the bench lock, then the touch")
+    ok(re.search(r"why\s*=\s*may\(DVS_REPLY,\s*1\)", body(dvs, "dv_reply_arm")) is not None,
+       "dv_reply_arm(): armed only with a touch (may(DVS_REPLY, 1))")
+    ok(re.search(r"may\(DVS_MEM,\s*1\)", body(dvs, "dv_send_mem_start")) is not None,
+       "dv_send_mem_start(): only with a touch (may(DVS_MEM, 1))")
+    rp = body(dvs, "reply_poll")
+    ok(all(w in rp for w in ("tx_guard_enabled()", "dv_send_locked(DVS_REPLY)", "radio.mode != RADIO_DV",
+                             "tx_guard_touched_within(DV_REPLY_IDLE_MS)")),
+       "reply_poll(): OFF with Transmit OFF, the lock, out of DV, and the idle time")
+    ok(re.search(r"#define\s+DV_SEND_BENCH_REPLY\s+0\b", (root / "app/dv_send.h").read_text()) is not None
+       and re.search(r"#define\s+DV_SEND_BENCH_MEM\s+0\b", (root / "app/dv_send.h").read_text()) is not None,
+       "dv_send.h: both bench locks at 0")
+    mic = body(dvs, "dv_send_mic")
+    ok(re.search(r"if\s*\(src != TXG_SRC_DVMEM && src != TXG_SRC_DVREPLY\)\s*return mic;", mic) is not None,
+       "dv_send_mic(): the microphone unless our own source is keyed")
+    for name in ("app/dv_send_ui.c", "app/dv_reply_ui.c"):
+        q = root / name
+        t = strip_comments(q.read_text(errors="replace")) if q.exists() else ""
+        hit = re.search(entry, t)
+        ok(q.exists() and hit is None, "%s names a transmit entry point (%s)" % (name, hit.group(0) if hit else ""))
+    ok("dv_send_mic(ring_mic.x[" in voc, "voc_cmd.c: the DV encoder's sample through dv_send_mic()")
+
     # -- MENU > DIGITAL > KEYER: one way out, kmem_send(), through tx_guard
     entry = (r"\b(radio_tx_ask|radio_want_tx|tx_guard_may_key|tx_guard_keyed|tx_guard_ptt|tx_guard_set_\w+|"
              r"tx_guard_clear|tx_guard_test_fpga_allow|tx_enable_\w+|radio_tx_hold|radio_tx_end|radio_tx_digital|"
@@ -1024,6 +1142,18 @@ def main():
             ok(not re.search(r"\bkmem_send\(", s), "%s sends a keyer memory (the KEYER page only)" % rel)
     kui = strip_comments((root / "app/kmem_ui.c").read_text())
     ok(re.search(r"\bsbx_kmem_expand\(", kui) is None, "kmem_ui.c makes messages through kmem.c only")
+    # SEND keys at the keyer's speed now (kmem_wpm(): radio_key.wpm), never
+    # the settings' key_wpm, which holds no speed on a card with none saved
+    # (multi_saved 0) [HW 2026-12-19: the first SEND refused, TXG_LOCKED]
+    ok(re.search(r"\bwpm\s*=\s*kmem_wpm\(\)[^}]*\bkmem_send\([^;]*\bwpm\b", body(kui, "on_send")) is not None,
+       "kmem_ui.c: SEND at kmem_wpm(), the keyer's speed now")
+    ok(re.search(r"\bradio_key\.wpm\b", body(kmc, "kmem_wpm")) is not None,
+       "kmem_wpm() is the keyer's own speed, radio_key.wpm")
+    for p, s in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/main.c", "app/radio_ui.c", "rtos/settings.h"):
+            ok(not re.search(r"\bkey_wpm\b", s),
+               "%s reads the settings' key_wpm (a sender's speed is kmem_wpm(), radio_key.wpm)" % rel)
 
     # -- the web page's PTT (app/web_ptt.c, docs/WEB_PTT.md): keys only by
     # radio_tx_ask(WEB_PTT_ASK_S, TXG_SRC_WEB), once, in web_ptt_poll(),
@@ -1098,8 +1228,19 @@ def main():
     ok(first is not None and "!tx_guard_enabled()" in first.group(1) and
        send.find("TXG_TX_OFF") < send.find("sbx_cw_send(") < send.find("radio_tx_ask("),
        "cw_key_send(): Transmit OFF checked first, before the text is queued or transmit asked")
-    ok(re.findall(r"\bradio_tx_ask\(([^)]*)\)", cwk) == ["CW_KEY_ASK_S, TXG_SRC_CW"],
-       "cw_key.c asks only radio_tx_ask(CW_KEY_ASK_S, TXG_SRC_CW)")
+    ok(re.findall(r"\bradio_tx_ask\(([^)]*)\)", cwk) == ["CW_KEY_ASK_S, TXG_SRC_CW", "CW_KEY_ASK_S, TXG_SRC_SWEEP_ID"],
+       "cw_key.c asks only radio_tx_ask(CW_KEY_ASK_S, TXG_SRC_CW), and the sweep's ID's")
+    ok(re.findall(r"\bradio_tx_ask\(([^)]*)\)", send) == ["CW_KEY_ASK_S, TXG_SRC_CW"],
+       "cw_key_send() asks only radio_tx_ask(CW_KEY_ASK_S, TXG_SRC_CW)")
+    send_id = body(cwk, "cw_key_send_id")
+    ok(re.findall(r"\bradio_tx_ask\(([^)]*)\)", send_id) == ["CW_KEY_ASK_S, TXG_SRC_SWEEP_ID"],
+       "cw_key_send_id() asks only radio_tx_ask(CW_KEY_ASK_S, TXG_SRC_SWEEP_ID)")
+    first = re.search(r"if\s*\(([^)]*\))\s*\)?", send_id)
+    ok(first is not None and "!tx_guard_enabled()" in first.group(1) and
+       send_id.find("TXG_TX_OFF") < send_id.find("sbx_cw_send(") < send_id.find("radio_tx_ask("),
+       "cw_key_send_id(): Transmit OFF checked first, before the text is queued or transmit asked")
+    ok(send.find("ready_src = TXG_SRC_CW") >= 0 and send_id.find("ready_src = TXG_SRC_SWEEP_ID") >= 0,
+       "cw_key.c: each text keeps whose request it came with")
     ok(not re.search(r"\b(radio_want_tx|rf_dac|rf_frame|pin_set|tx_on|cmd|dsp_word)\b", cwk),
        "cw_key.c keys or writes the hardware itself")
     for p, s in files.items():
@@ -1114,11 +1255,46 @@ def main():
         n_all = len(re.findall(r"\b" + fn + r"\b", radio))
         ok(n_all >= 1 and n_all == len(re.findall(r"\b" + fn + r"\b", tx_poll)),
            "radio.c: %s only in tx_poll()" % fn)
-    ok(re.search(r"if\s*\(want >= 0 && !by_ptt\)\s*cw_want\s*=\s*cw_key_take\(asked_src\)", tx_poll) is not None,
-       "tx_poll(): CW's text taken with every request but the PTT's (kept only for CW's own)")
+    # every request taken takes CW's text with it, whoever holds the
+    # transmitter: one taken while a PTT or the paddle held it left
+    # cw_key.c's ready at 1 and every later SEND refused [HW, int16,
+    # 2026-12-19]; held by them, the text is dropped (cw_key_stop), logged,
+    # and the request keys nothing
+    ok(re.search(r"int want = take_ask\(&asked_src\);\s*int asked = want >= 0;", tx_poll) is not None,
+       "tx_poll(): whether a request was taken, from take_ask() itself")
+    ok(re.search(r"if\s*\(asked\)\s*\{\s*cw_want\s*=\s*cw_key_take\(asked_src\);", tx_poll) is not None,
+       "tx_poll(): CW's text taken with every request taken")
+    ok(re.search(r"if\s*\(cw_want && \(by_ptt \|\| by_key\)\)\s*\{\s*LOGW\([^;]*\);\s*cw_key_stop\(\);\s*cw_want = 0;\s*want = -1;",
+                 tx_poll) is not None,
+       "tx_poll(): a text taken while the PTT or the paddle holds the transmitter: logged, dropped, nothing keyed")
+    ok(len(re.findall(r"\bcw_key_take\(", tx_poll)) == 1 and
+       re.search(r"!by_ptt && !by_key\)\s*cw_want\s*=\s*cw_key_take", tx_poll) is None,
+       "tx_poll(): no request taken without its text (no cw_key_take behind the PTT or the paddle)")
+    ok(len(re.findall(r"why = TXG_LOCKED;\s*LOGW\(\"TX refused: ", tx_poll)) >= 2,
+       "tx_poll(): CW's and the sweep ID's refusals logged, not silent")
+    # upstream's keyer (9bd89ef): BK-IN's keying asks tx_guard as the paddle's
+    # own source, and a refusal is not asked again until the paddle is let go
+    ok(len(re.findall(r"tx_guard_may_key\(by_key \? TXG_SRC_KEY : !by_ptt \? asked_src : ptt_src == 2 \? TXG_SRC_BT : TXG_SRC_MIC,",
+                      tx_poll)) == 2,
+       "tx_poll(): BK-IN's keying asks tx_guard (TXG_SRC_KEY), with Transmit OFF and before keying")
+    ok(re.search(r"if\s*\(by_key && !radio_tx\.on\)\s*key_refused\s*=\s*1;", tx_poll) is not None and
+       re.search(r"!key_refused\)\s*key_tx_want\s*=\s*1;", body(radio, "radio_key_poll")) is not None,
+       "radio_key_poll(): BK-IN refused is not asked again until the paddle is let go")
+    kp = body(radio, "radio_key_poll")
+    ok("radio_want_tx" not in kp and "tx_on(" not in kp and "radio_tx_ask" not in kp,
+       "radio_key_poll(): BK-IN only asks tx_poll (key_tx_want), never keys or asks round it")
     take = body(cwk, "cw_key_take")
     ok(re.search(r"if\s*\(src == TXG_SRC_CW\)\s*return 1;\s*cw_key_stop\(\);", take) is not None,
        "cw_key_take(): the text kept for TXG_SRC_CW's request only, else dropped")
+    ok(re.search(r"if\s*\(src != ready_src\)\s*\{\s*cw_key_stop\(\);\s*return 0;\s*\}", take) is not None and
+       take.find("src != ready_src") < take.find("TXG_SRC_SWEEP_ID") < take.find("src == TXG_SRC_CW"),
+       "cw_key_take(): a text only with the request it came with (CW's, or the sweep ID's)")
+    ok(re.search(r"asked_src == TXG_SRC_SWEEP_ID && !by_ptt &&\s*\(!cw_want \|\| \(radio\.mode != RADIO_CW && radio\.mode != RADIO_CWR\)\)",
+                 tx_poll) is not None,
+       "tx_poll(): the sweep ID's request without its text, or outside CW, refused")
+    ok(re.search(r"asked_src == TXG_SRC_SWEEP && !by_ptt &&\s*radio\.mode != RADIO_CW && radio\.mode != RADIO_CWR\)\s*\{\s*why = TXG_NO_MODE;",
+                 tx_poll) is not None,
+       "tx_poll(): the sweep's steps refused outside CW")
     gate_on = tx_poll.find("cmd(CW_KEY_GATE_ON)")
     keyb = tx_poll.rfind("why == TXG_OK", 0, gate_on)
     ok(gate_on > 0 and keyb > 0 and tx_poll.find("tx_on();", gate_on) > gate_on and
@@ -1133,83 +1309,174 @@ def main():
        re.search(r"asked_src == TXG_SRC_CW && !by_ptt &&\s*\(!cw_want \|\| \(radio\.mode != RADIO_CW && radio\.mode != RADIO_CWR\)\)",
                  tx_poll) is not None,
        "tx_poll(): CW's request without its text, or outside CW, refused")
+    # -- the antenna sweep (app/sweep_tx.c, docs/ANTENNA_SWEEP.md; Bruce,
+    #    2026-12-18): its steps ask only radio_tx_ask(SWEEP_ASK_S,
+    #    TXG_SRC_SWEEP), its ID only cw_key_send_id(); radio_want_tx only
+    #    stopped; no hardware of its own; tunes by radio_request() only (a
+    #    step, and the radio put back); Transmit OFF first and armed by a
+    #    touch (gen_tx_arm) before anything; the sweep's 5 % only through
+    #    tx_drive_of() under tx_guard_sweep_keyed(), and its sources named
+    #    nowhere else; its latch cleared only by tx_guard_sweep_clear_swr()
+    swp = root / "app/sweep_tx.c"
+    ok(swp.exists(), "app/sweep_tx.c is there")
+    sw = strip_comments(swp.read_text()) if swp.exists() else ""
+    ok(re.findall(r"\bradio_tx_ask\(([^;]*)\)\s*;", sw) == ["SWEEP_ASK_S, TXG_SRC_SWEEP"],
+       "sweep_tx.c asks only radio_tx_ask(SWEEP_ASK_S, TXG_SRC_SWEEP)")
+    ok(len(re.findall(r"\bcw_key_send_id\s*\(", sw)) == 1 and not re.search(r"\bcw_key_send\s*\(", sw),
+       "sweep_tx.c sends CW by cw_key_send_id() once, never cw_key_send()")
+    ok(set(re.findall(r"\bradio_want_tx\s*=\s*([^;]*);", sw)) == {"0"}, "sweep_tx.c: radio_want_tx only stopped")
+    ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on|cmd|dsp_word|tx_guard_may_key|tx_guard_keyed|tx_guard_clear|"
+                     r"tx_guard_set_\w+|radio_set|radio_tune|radio_want_hz|radio_want_mode|play_audio_put|play_tx_put|"
+                     r"sbx_cw_\w+|tx_guard_sweep_drive|tx_guard_drive_target)\s*\(", sw),
+       "sweep_tx.c touches no hardware, no keying and no power of its own")
+    ok(len(re.findall(r"\bradio_request\s*\(", sw)) == 3,
+       "sweep_tx.c: radio_request() three times (a step, the ID's step, the radio back)")
+    sst = body(sw, "sweep_start")
+    ok(0 <= sst.find("TXG_TX_OFF") < sst.find("gen_tx_arm(GEN_TX_SWEEP)") < sst.find("station_call(")
+       < sst.find("sweep_plan(") < sst.find("state = SWEEP_STARTING"),
+       "sweep_start(): Transmit OFF, the lock and a touch, a callsign, the band plan, then asked")
+    ok(sw.find("tx_guard_freq(radio.hz") >= 0 and
+       sw.find("tx_guard_freq(radio.hz") < sw.find("radio_tx_ask(SWEEP_ASK_S"),
+       "sweep_tx.c: every step checked against the band plan before it is asked")
+    ok("tx_guard_sweep_begin()" in body(sw, "begin") and "tx_guard_sweep_end()" in sw,
+       "sweep_tx.c: each sweep opened and closed in tx_guard")
+    drv = body(radio, "tx_drive_of")
+    ok(re.search(r"if\s*\(tx_guard_sweep_keyed\(\)\)\s*return tx_guard_sweep_drive\(", drv) is not None,
+       "tx_drive_of(): the sweep's drive only while tx_guard_sweep_keyed()")
+    sdrv = body(guard, "tx_guard_sweep_drive")
+    ok(re.search(r"if\s*\(!tx_guard_sweep_keyed\(\)[^)]*\)\s*return t\[0\];", sdrv) is not None and
+       "tx_guard_drive_of(t, tx_guard_sweep_ceiling())" in sdrv,
+       "tx_guard_sweep_drive(): MIN unless the sweep's own keying, else the sweep's ceiling")
+    ok(re.search(r"TX_GUARD_SWEEP_MAX_PCT\s*<\s*TX_GUARD_POWER_MAX_PCT", body(guard, "tx_guard_sweep_ceiling")) is not None,
+       "tx_guard_sweep_ceiling(): never above the build's ceiling")
+    ok("sw.open" in body(guard, "tx_guard_sweep_keyed") and "st.keyed" in body(guard, "tx_guard_sweep_keyed"),
+       "tx_guard_sweep_keyed(): keyed, inside an open sweep")
+    for p, s2 in files.items():
+        rel = p.relative_to(root).as_posix()
+        if "sim" in p.parts:
+            continue
+        if rel not in ("drivers/radio.c", "drivers/tx_guard.c"):
+            ok(not re.search(r"\btx_guard_sweep_(drive|keyed)\b", s2), "%s uses the sweep's power (radio.c alone may)" % rel)
+        if rel not in ("app/sweep_tx.c", "drivers/tx_guard.c"):
+            ok(not re.search(r"\btx_guard_sweep_(begin|end|clear_swr)\b", s2), "%s opens or clears a sweep (sweep_tx.c alone may)" % rel)
+            ok(not re.search(r"\bcw_key_send_id\b", s2) or rel == "drivers/cw_key.c",
+               "%s sends the sweep's CW ID (sweep_tx.c alone may)" % rel)
+        if rel not in ("app/sweep_tx.c", "drivers/tx_guard.c", "drivers/radio.c"):
+            ok(not re.search(r"\bTXG_SRC_SWEEP\b", s2), "%s names TXG_SRC_SWEEP" % rel)
+        if rel not in ("drivers/cw_key.c", "drivers/tx_guard.c", "drivers/radio.c"):
+            ok(not re.search(r"\bTXG_SRC_SWEEP_ID\b", s2), "%s names TXG_SRC_SWEEP_ID" % rel)
+    mainc = strip_comments((root / "app/main.c").read_text())
+    ok(re.search(r"gen_tx_poll\(\);.*?sweep_poll\(\);", mainc, flags=re.S) is not None,
+       "main.c: the sweep polled from the radio loop")
     txc_p = root / "dsp/tx.c"
     txc = strip_comments(txc_p.read_text()) if txc_p.exists() else ""
-    ok(re.search(r"key\s*=\s*on;\s*if\s*\(on && cwkey_gate\(\)", txc) is not None,
-       "dsp/tx.c: the CW key is down only while the transmit bit is on")
-    # -- SSB's COMP and the ALC's trim (dsp/txcomp.c, docs/HF_TX_SSB.md):
-    #    shaping only, never keying. COMP on the microphone's speech before
-    #    the TBW's filter and the peak limiter, the trim (at most 1) after
-    #    it, so neither raises the peak, and the power is the drive's (the
-    #    ceiling's); the 6A word from radio.c's mic_word alone, to our
-    #    SHARC program alone; the software ALC loop not run (TX_ALC_LOOP 0)
+    kyc_p = root / "dsp/keyer.c"
+    kyc = strip_comments(kyc_p.read_text()) if kyc_p.exists() else ""
+    ok(re.search(r"key\s*=\s*on;", txc) is not None and
+       re.search(r"if\s*\(cwkey_gate\(\)\)\s*\{\s*key\s*=\s*transmitting\s*&&\s*settle\s*==\s*0\s*\?\s*cwkey_step\(\)\s*:\s*0;", kyc) is not None,
+       "dsp/tx.c, keyer.c: the CW key is down only while the transmit bit is on (the memories' runs too)")
+    ok(re.search(r"zi\s*=\s*keyer_on\(\)\s*\|\|\s*cwkey_gate\(\)\s*\?\s*FM_LEVEL \* keyer_env\(\)\s*:\s*FM_LEVEL;", txc) is not None,
+       "dsp/tx.c CW: the carrier the keyer's envelope while the keyer or a memory has it")
+    # -- SSB's COMP and the ALC (upstream's, va3bpf/Open705 bf75c78; dsp/tx.c,
+    #    docs/HF_TX_SSB.md): shaping only, never keying. COMP on the
+    #    microphone's speech only, before the TBW's filter and the peak
+    #    limiter, so it does not raise the peak; its gain never under 1;
+    #    the limiter's ceiling the ALC's peak (6F), SSB's and AM's; the 6A
+    #    and 6F words from radio.c alone (comp_word, alc_word), to our
+    #    SHARC program alone (dsp_from_sd), at key-up and when they change
     ssb = re.search(r"case RX_USB:\s*case RX_LSB:(.*?)break;", dsp_tx, re.S)
     ssb = ssb.group(1) if ssb else ""
-    i_comp, i_lim, i_alc = ssb.find("txcomp_run("), ssb.find("lim_run("), ssb.find("txcomp_alc()")
-    ok(0 <= i_comp < ssb.find("lp_run(") and i_comp < i_lim < i_alc,
-       "dsp/tx.c SSB: COMP before the TBW's filter and the limiter, the ALC's trim after the limiter")
-    ok(re.search(r"if\s*\(from_mic\)\s*a\s*=\s*txcomp_run\(a\)", ssb) is not None,
+    i_comp, i_lim = ssb.find("compress("), ssb.find("lim_run(")
+    ok(0 <= i_comp < ssb.find("lp_run(") and i_comp < i_lim,
+       "dsp/tx.c SSB: COMP before the TBW's filter and the limiter")
+    ok(re.search(r"if\s*\(comp_on && from_mic\)\s*a\s*=\s*compress\(a\)", ssb) is not None,
        "dsp/tx.c SSB: COMP on the microphone's audio only")
+    ok(re.search(r"2\.0f \* peak \*", ssb) is not None, "dsp/tx.c SSB: scaled to the ALC's peak")
+    am = re.search(r"case RX_AM:(.*?)break;", dsp_tx, re.S)
+    am = am.group(1) if am else ""
+    ok(re.search(r"0\.5f \* peak \* lp_run\(&lp_a, a\);\s*zq = 0\.0f;\s*lim_run\(&zi, &zq\);", am) is not None,
+       "dsp/tx.c AM: the audio through the limiter (never past 100 %)")
+    cs = body(dsp_tx, "ceiling_set")
+    ok(re.search(r"lim_ceiling\(mode_now == RX_AM \? 0\.5f \* peak : peak\)", cs) is not None,
+       "dsp/tx.c ceiling_set(): the limiter's ceiling the peak (AM's audio half of it)")
+    ok("ceiling_set();" in body(dsp_tx, "tx_reset") and "ceiling_set();" in body(dsp_tx, "tx_peak"),
+       "dsp/tx.c: the ceiling set at each key-up and each 6F word")
     aud = body(dsp_tx, "audio")
     ok(re.search(r"from_mic\s*=\s*0\s*;", aud) is not None and aud.find("from_mic = 0") < aud.find("test == 1") and
        re.search(r"from_mic\s*=\s*!data_src\s*;", aud) is not None,
        "dsp/tx.c audio(): from_mic only for the microphone (not the test signals, not the ARM's sound)")
-    ok(len(re.findall(r"\btxcomp_(run|alc)\(", dsp_tx)) == 3, "dsp/tx.c: COMP and the trim in SSB alone")
-    txc = strip_comments((root / "dsp/txcomp.c").read_text())
-    ok(re.search(r"if\s*\(g < 1\.0f\)\s*g\s*=\s*1\.0f;", txc) is not None and
-       re.search(r"v > 0 && v <= 32768 \? \(float\)v / 32768\.0f : 1\.0f", txc) is not None,
-       "dsp/txcomp.c: COMP's gain never under 1 (not a gate), the trim never over 1")
-    ok(re.search(r"top == 0x6A\)\s*txcomp_word\(w\)", strip_comments((root / "dsp/main.c").read_text())) is not None,
-       "dsp/main.c: the 6A word to txcomp_word")
-    mw = body(radio, "mic_word")
-    ok(re.search(r"if\s*\(dsp_from_sd\)\s*\{[^}]*cmd\(0x6A000000", mw) is not None,
-       "radio.c mic_word(): the 6A word to our SHARC program only (dsp_from_sd)")
+    ok(len(re.findall(r"\bcompress\(", dsp_tx)) == 2, "dsp/tx.c: COMP in SSB alone")
+    ok(re.search(r"if\s*\(g < 1\.0f\)\s*g\s*=\s*1\.0f;", body(dsp_tx, "compress")) is not None,
+       "dsp/tx.c compress(): COMP's gain never under 1 (not a gate)")
+    dmain = strip_comments((root / "dsp/main.c").read_text())
+    ok(re.search(r"top == 0x6A\)\s*tx_comp\(w\)", dmain) is not None, "dsp/main.c: the 6A word to tx_comp")
+    ok(re.search(r"top == 0x6F\)\s*tx_peak\(w\)", dmain) is not None, "dsp/main.c: the 6F word to tx_peak")
+    ok("0x6A" not in body(radio, "mic_word"), "radio.c mic_word(): no 6A word (comp_word's)")
+    ok(re.search(r"cmd\(0x6A000000 \| \(uint32_t\)comp_sent\)", body(radio, "comp_word")) is not None,
+       "radio.c comp_word(): the 6A word")
+    ok(re.search(r"cmd\(0x6F000000 \| \(uint32_t\)alc_sent\)", body(radio, "alc_word")) is not None,
+       "radio.c alc_word(): the 6F word")
+    # the ALC's peak under Max TX Power: radio.c asks alc_peak() (the
+    # capped RF POWER, drivers/alc_peak.c), never alc_level() directly
+    ok(not re.search(r"\balc_level\(", radio), "radio.c: alc_level() direct, past the power cap (alc_peak only)")
+    ok(re.search(r"alc_sent\s*=\s*alc_peak\(radio\.band, radio_tx_power\)", body(radio, "alc_word")) is not None,
+       "radio.c alc_word(): the peak from alc_peak (the capped RF POWER)")
+    apk = strip_comments((root / "drivers/alc_peak.c").read_text())
+    ok(re.search(r"return alc_level\(band, tx_guard_power\(pct\)\);", body(apk, "alc_peak")) is not None,
+       "drivers/alc_peak.c alc_peak(): RF POWER through tx_guard_power (Max TX Power) first")
+    ton = body(radio, "tx_on")
+    ok(re.search(r"if\s*\(dsp_from_sd\)\s*\{\s*alc_word\(\);\s*comp_word\(\);\s*\}", ton) is not None,
+       "radio.c tx_on(): the 6F and 6A words to our SHARC program only, at key-up")
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
         if rel != "drivers/radio.c" and "sim" not in p.parts:
-            ok(not re.search(r"0x6A0[01]", s), "%s sends a 6A word (radio.c mic_word only)" % rel)
-        if rel not in ("drivers/radio.c", "app/radio_ui.c", "app/main.c") and "sim" not in p.parts:
-            ok(not re.search(r"\bradio_comp\s*=(?!=)", s), "%s sets COMP (MULTI and the start only)" % rel)
-        if rel != "drivers/tx_alc.c":
-            ok(not re.search(r"\btx_alc_step\(", s), "%s runs the software ALC (OFF until measured)" % rel)
-    alc_h = strip_comments((root / "drivers/tx_alc.h").read_text())
-    ok(re.search(r"#define TX_ALC_LOOP 0\b", alc_h) is not None, "drivers/tx_alc.h: TX_ALC_LOOP 0")
-    alc_c = strip_comments((root / "drivers/tx_alc.c").read_text())
-    ok(not re.search(tx_words, alc_c) and not re.search(r"\bcmd\(", alc_c),
-       "drivers/tx_alc.c touches no transmit path (a step only)")
-    # -- RTTY's TX line (app/rtty_tx.c, docs/HF_TX_RTTY.md): Transmit OFF
-    #    checked first, before anything is queued or asked; asked by
-    #    radio_tx_ask(RTTY_TX_ASK_S, TXG_SRC_RTTY) alone, so the ceiling,
-    #    the SWR trip, the TOT and the watchdog hold as for every path;
-    #    HF and USB/LSB only; ended by a bare stop only; the library's
-    #    transmitter run by rtty_tx.c alone, sent from the RTTY page alone
+            ok(not re.search(r"0x6[AF]0[01]", s), "%s sends a 6A or 6F word (radio.c only)" % rel)
+        if rel not in ("drivers/radio.c", "app/radio_ui.c", "app/main.c", "remote/dsp_cmd.c") and "sim" not in p.parts:
+            ok(not re.search(r"\bradio_comp_(on|level)\s*=(?!=)", s),
+               "%s sets COMP (FUNCTION, MULTI, the start and the console only)" % rel)
+    # -- RTTY's TX line (app/rtty_tx.c, docs/HF_TX_RTTY.md): on gen_tx's
+    #    FREQ carrier only. Transmit OFF checked first, before anything is
+    #    kept, armed or asked; HF and USB/LSB only; armed only by the line's
+    #    OK (rtty_tx_send) and started only by gen_tx_start(&rtty_mode, ...)
+    #    there, so the ask is gen_tx's radio_tx_ask(m->ask_s, m->src) with
+    #    RTTY_TX_ASK_S and TXG_SRC_RTTY: the ceiling, the SWR trip, the TOT
+    #    and the watchdog hold as for every path; no ask, stop or modulator
+    #    switch of its own; disarmed after each line; the library's
+    #    transmitter run by rtty_tx.c alone (loaded in the voc task's start),
+    #    sent from the RTTY page alone
     rt_path = root / "app/rtty_tx.c"
     ok(rt_path.exists(), "app/rtty_tx.c is there")
     rt = strip_comments(rt_path.read_text()) if rt_path.exists() else ""
     send = body(rt, "rtty_tx_send")
-    first = re.search(r"\{\s*int n;\s*if\s*\(([^)]*\))\)\s*return TXG_TX_OFF;", send)
+    first = re.search(r"\{\s*int n, why;\s*if\s*\(([^)]*\))\)\s*return TXG_TX_OFF;", send)
     ok(first is not None and "!tx_guard_enabled()" in first.group(1) and
-       0 <= send.find("TXG_TX_OFF") < send.find("sbx_rtty_tx_send(") < send.find("radio_tx_ask("),
-       "rtty_tx_send(): Transmit OFF checked first, before the text is queued or transmit asked")
+       0 <= send.find("TXG_TX_OFF") < send.find("gen_tx_arm(") < send.find("memcpy(t.text") < send.find("gen_tx_start("),
+       "rtty_tx_send(): Transmit OFF checked first, before RTTY is armed, the text kept or transmit asked")
     ok(re.search(r"mode != RADIO_USB && mode != RADIO_LSB\)\s*return TXG_NO_MODE;", send) is not None and
        re.search(r"hz >= RTTY_TX_HF_TOP\)\s*return TXG_OUT_OF_BAND;", send) is not None,
        "rtty_tx_send(): USB or LSB, HF only")
-    asks = re.findall(r"\bradio_tx_ask\(([^)]*)\)", rt)
-    ok(asks == ["RTTY_TX_ASK_S, TXG_SRC_RTTY"], "rtty_tx.c asks only radio_tx_ask(RTTY_TX_ASK_S, TXG_SRC_RTTY): %s" % asks)
+    ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", rt) == ["&rtty_mode, hz, mode"],
+       "rtty_tx.c starts only by gen_tx_start(&rtty_mode, hz, mode), in rtty_tx_send")
+    ok(re.findall(r"\bgen_tx_arm\(([^)]*)\)", rt) == ["GEN_TX_RTTY"] and "gen_tx_arm(" in send,
+       "rtty_tx.c arms RTTY only in rtty_tx_send() (the line's OK)")
+    ok(re.search(r"\.carrier\s*=\s*GEN_TX_FREQ,", rt) is not None and re.search(r"\.src\s*=\s*TXG_SRC_RTTY,", rt)
+       is not None and re.search(r"\.ask_s\s*=\s*RTTY_TX_ASK_S,", rt) is not None and
+       re.search(r"\.modes\s*=\s*1u << RADIO_USB \| 1u << RADIO_LSB,", rt) is not None,
+       "rtty_tx.c: FREQ, RTTY's limits and RTTY_TX_ASK_S, USB or LSB")
     ok(re.search(r"#define RTTY_TX_ASK_S\s+30\b", (root / "app/rtty_tx.h").read_text()) is not None,
        "rtty_tx.h: RTTY_TX_ASK_S 30")
     ok(not re.search(r"\brf_dac\b|\brf_frame\b|\bpin_set\b|\btx_on\b|\bcmd\(|\bdsp_word\b|\btx_guard_may_key\b", rt),
        "rtty_tx.c touches no hardware and no keying of its own")
-    ok(set(re.findall(r"\bradio_want_tx\s*=\s*([^;]*);", rt)) == {"0"}, "rtty_tx.c: radio_want_tx only stopped")
-    poll = body(rt, "rtty_tx_poll")
-    ok(re.search(r"t\.held && !radio_tx_hold\)\s*\|\|\s*on > pdMS_TO_TICKS\(\(RTTY_TX_ASK_S \+ 1\) \* 1000\)\s*\|\|\s*"
-                 r"!tx_guard_enabled\(\)\)\s*radio_want_tx = 0;", poll) is not None,
-       "rtty_tx_poll(): ended when the text is out, at RTTY_TX_ASK_S + 1, or with Transmit OFF")
+    ok(not re.search(r"\bradio_tx_ask\(|\bradio_tx_digital\b|\bradio_want_tx\s*=", rt),
+       "rtty_tx.c asks, stops and switches the modulator only through gen_tx")
+    ok("gen_tx_disarm(GEN_TX_RTTY)" in body(rt, "rtty_tx_poll"), "rtty_tx_poll(): disarmed after each line")
+    ok(re.search(r"\bsbx_rtty_tx_(config|send)\(", send) is None and "sbx_rtty_tx_config(" in body(rt, "start"),
+       "rtty_tx.c: the library loaded by the voc task (the mode's start), not the gui task")
     ok(re.search(r"\[TXG_SRC_RTTY\]\s*=\s*\{\s*31,", guard) is not None, "tx_guard.c: TXG_SRC_RTTY's key-down limit 31 s")
     voc = strip_comments((root / "app/voc_cmd.c").read_text())
     mo = body(voc, "mode_of")
-    ok(0 <= mo.find("rtty_tx_mode()") < mo.find("ft8_tx_mode()"),
-       "voc_cmd.c mode_of(): RTTY's transmitter while keyed for it (before FT8's, which takes any digital keying)")
+    ok("rtty_tx_mode" not in voc and mo.find("gen_tx_voc_mode()") >= 0,
+       "voc_cmd.c mode_of(): RTTY's transmitter is gen_tx's (its own is gone)")
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
         if rel != "app/rtty_tx.c" and "sim" not in p.parts:
@@ -1217,8 +1484,583 @@ def main():
         if rel not in ("app/rtty_ui.c", "app/rtty_tx.c"):
             ok(not re.search(r"\brtty_tx_send\(", s), "%s sends RTTY (the RTTY page only)" % rel)
 
+    # -- the shared generated-transmit path (app/gen_tx.c, docs/TX_STATUS.md):
+    #    Transmit OFF first in arming and starting; armed only by a touch on
+    #    the panel; every mode locked by its bench switch (0); asks only by
+    #    radio_tx_ask(m->ask_s, m->src) in gen_tx_start, after every check;
+    #    radio_want_tx only stopped; no hardware of its own; the AUDIO
+    #    carrier only through radio_tx_audio_source/feed (compiled off);
+    #    polled from main.c's radio loop; its voc mode before FT8's
+    gp = root / "app/gen_tx.c"
+    ok(gp.exists(), "app/gen_tx.c is there")
+    gt = strip_comments(gp.read_text()) if gp.exists() else ""
+    gh = (root / "app/gen_tx.h").read_text() if (root / "app/gen_tx.h").exists() else ""
+    for k in ("FT8", "WSPR", "PSK", "RTTY", "FSKHELL", "APRS", "SWEEP", "BBS", "TBEACON"):
+        ok(re.search(r"#define GEN_TX_BENCH_%s\s+0\b" % k, gh) is not None,
+           "gen_tx.h: GEN_TX_BENCH_%s 0 (locked until its bench check)" % k)
+    arm = body(gt, "gen_tx_arm")
+    ok(0 <= arm.find("TXG_TX_OFF") < arm.find("gen_tx_locked(") < arm.find("tx_guard_touched_within(GEN_TX_PRESS_MS)")
+       < arm.find("armed[kind] = 1"), "gen_tx_arm(): Transmit OFF, the lock, a touch just now, then armed")
+    st = body(gt, "gen_tx_start")
+    order = [st.find(x) for x in ("TXG_TX_OFF", "gen_tx_locked(", "!armed[m->kind]", "!ready()", "busy()",
+                                  "TXG_NO_MODE", "tx_guard_freq(", "radio_tx_audio_source(RADIO_TX_AUDIO_ARM)",
+                                  "radio_tx_digital = 1", "radio_tx_ask(")]
+    ok(all(x >= 0 for x in order) and order == sorted(order),
+       "gen_tx_start(): OFF, lock, armed, ready, busy, mode, band plan, audio source, then asks: %s" % order)
+    ok(re.findall(r"\bradio_tx_ask\(([^;]*)\)\s*;", gt) == ["m->ask_s, m->src"],
+       "gen_tx.c asks only radio_tx_ask(m->ask_s, m->src)")
+    ok(set(re.findall(r"\bradio_want_tx\s*=\s*([^;]*);", gt)) == {"0"}, "gen_tx.c: radio_want_tx only stopped")
+    ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on|cmd|dsp_word|tx_guard_may_key|tx_guard_keyed|"
+                     r"tx_guard_set_\w+|tx_guard_clear|play_audio_put|play_tx_put)\s*\(", gt),
+       "gen_tx.c touches no hardware and no keying of its own")
+    rd = body(gt, "ready")
+    ok(all(x in rd for x in ("radio.rx", "dsp_from_sd", "!radio_hold", "!radio_held", "!radio_want_dsp_flash")),
+       "gen_tx.c ready(): the radio up, our DSP program, nothing loading or held")
+    poll = body(gt, "gen_tx_poll")
+    ok(re.search(r"g\.stop_req \|\| !tx_guard_enabled\(\) \|\| !gen_tx_armed\(m->kind\)", poll) is not None,
+       "gen_tx_poll(): stops on the operator's stop, Transmit OFF, the lock or disarming")
+    main_c2 = strip_comments((root / "app/main.c").read_text())
+    ok("gen_tx_poll();" in main_c2, "main.c: the radio loop polls gen_tx")
+    kit = files.get(root / "apps/kit/app_kit.c", "")
+    ok("gen_tx_poll();" in kit, "apps/kit/app_kit.c: an app's radio loop polls gen_tx")
+    voc2 = strip_comments((root / "app/voc_cmd.c").read_text())
+    mo2 = body(voc2, "mode_of")
+    ok(mo2.find("gen_tx_voc_mode()") >= 0 and "ft8_tx_mode" not in mo2,
+       "voc_cmd.c mode_of(): gen_tx's FREQ mode (FT8's own is gone: FT8 is on gen_tx)")
+    # FT8 (app/ft8_tx.c) keys only through gen_tx: gen_tx_start(&ft8_mode,
+    # ...) once, in ft8_tx_poll; no ask, no modulator switch of its own;
+    # armed by its CQ and answer (the operator's touch) only
+    f8 = strip_comments((root / "app/ft8_tx.c").read_text())
+    # (FT4 and JT65 too, the page's other modes: mode_of() is &ft8_mode,
+    # &ft4_mode or &jt65_mode and nothing else, kind_of() GEN_TX_FT8,
+    # GEN_TX_FT4 or GEN_TX_JT65)
+    ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", f8) == ["mode_of(t.mode), radio.hz, radio.mode"]
+       and "gen_tx_start(" in body(f8, "ft8_tx_poll"), "ft8_tx.c keys only by gen_tx_start(mode_of(t.mode), ...) in ft8_tx_poll")
+    ok(re.sub(r"\s+", " ", body(f8, "mode_of")).strip()
+       == "{ return mode == FT8_M_FT4 ? &ft4_mode : mode == FT8_M_JT65 ? &jt65_mode : &ft8_mode; }",
+       "ft8_tx.c mode_of(): &ft4_mode, &jt65_mode or &ft8_mode, nothing else")
+    ok(re.sub(r"\s+", " ", body(f8, "kind_of")).strip()
+       == "{ return mode == FT8_M_FT4 ? GEN_TX_FT4 : mode == FT8_M_JT65 ? GEN_TX_JT65 : GEN_TX_FT8; }",
+       "ft8_tx.c kind_of(): GEN_TX_FT4, GEN_TX_JT65 or GEN_TX_FT8, nothing else")
+    ok(not re.search(r"\bradio_tx_ask\(|\bradio_tx_digital\b|\bradio_want_tx\s*=", f8),
+       "ft8_tx.c asks, stops and switches the modulator only through gen_tx")
+    ok(re.findall(r"\bgen_tx_arm\(([^;]*)\)\s*;", f8) == ["kind_of(mode)"] and "gen_tx_arm(" in body(f8, "can_ask"),
+       "ft8_tx.c arms FT8, FT4 or JT65 only in can_ask() (CQ, answer: the operator's touch)")
+    ok(re.search(r"ft4_mode = \{[^}]*\.modes\s*=\s*1u << RADIO_USB,[^}]*\}", f8) is not None
+       and re.search(r"ft4_mode = \{[^}]*\.src\s*=\s*TXG_SRC_FT4,[^}]*\}", f8) is not None
+       and re.search(r"ft4_mode = \{[^}]*\.kind\s*=\s*GEN_TX_FT4,[^}]*\}", f8) is not None
+       and re.search(r"ft4_mode = \{[^}]*\.ask_s\s*=\s*FT4_TX_MAX_S,[^}]*\}", f8) is not None,
+       "ft8_tx.c: FT4 in USB only, with FT4's lock, limits and FT4_TX_MAX_S")
+    ok(re.search(r"jt65_mode = \{[^}]*\.modes\s*=\s*1u << RADIO_USB,[^}]*\}", f8) is not None
+       and re.search(r"jt65_mode = \{[^}]*\.src\s*=\s*TXG_SRC_JT65,[^}]*\}", f8) is not None
+       and re.search(r"jt65_mode = \{[^}]*\.kind\s*=\s*GEN_TX_JT65,[^}]*\}", f8) is not None
+       and re.search(r"jt65_mode = \{[^}]*\.carrier\s*=\s*GEN_TX_FREQ,[^}]*\}", f8) is not None
+       and re.search(r"jt65_mode = \{[^}]*\.ask_s\s*=\s*JT65_TX_MAX_S,[^}]*\}", f8) is not None,
+       "ft8_tx.c: JT65 in USB only, on FREQ, with JT65's lock, limits and JT65_TX_MAX_S")
+    # JT65's modulator: started in start65 (the voc task's start, VFP),
+    # run in freq65, stopped by the mode's stop; nowhere else
+    ok(re.findall(r"\bsbx_jt65_tx_start\(", body(f8, "start65")) == ["sbx_jt65_tx_start("]
+       and re.findall(r"\bsbx_jt65_tx_start\(", f8) == ["sbx_jt65_tx_start("]
+       and re.findall(r"\bsbx_jt65_tx_next\(", body(f8, "freq65")) == ["sbx_jt65_tx_next("]
+       and re.findall(r"\bsbx_jt65_tx_next\(", f8) == ["sbx_jt65_tx_next("]
+       and re.findall(r"\bsbx_jt65_tx_abort\b", f8) == ["sbx_jt65_tx_abort"]
+       and re.search(r"jt65_mode = \{[^}]*\.stop\s*=\s*sbx_jt65_tx_abort,[^}]*\}", f8) is not None,
+       "ft8_tx.c: JT65's modulator only in start65 / freq65 / the mode's stop")
+    jt_max = re.search(r"#define JT65_TX_MAX_S\s+(\d+)", f8)
+    ok(jt_max is not None and 47 < int(jt_max.group(1)) < 59,
+       "ft8_tx.c: JT65_TX_MAX_S covers 46.8 s of symbols, inside the minute")
+    ok(re.search(r"\.modes\s*=\s*1u << RADIO_USB,", f8) is not None and re.search(r"\.src\s*=\s*TXG_SRC_FT8,", f8)
+       is not None and re.search(r"\.ask_s\s*=\s*TX_MAX_S,", f8) is not None,
+       "ft8_tx.c: FT8 in USB only, with FT8's limits and TX_MAX_S")
+    for p, s2 in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/gen_tx.c", "app/voc_cmd.c") and "sim" not in p.parts:
+            ok(not re.search(r"\bgen_tx_voc_mode\(", s2), "%s runs gen_tx's transmitter" % rel)
+        if rel != "app/ft8_tx.c" and "sim" not in p.parts:
+            ok(not re.search(r"\bsbx_jt65_tx_\w+\b", s2), "%s runs JT65's modulator (ft8_tx.c only)" % rel)
+        if rel not in ("app/gen_tx.c", "app/main.c", "apps/kit/app_kit.c") and "sim" not in p.parts:
+            ok(not re.search(r"\bgen_tx_poll\(", s2),
+               "%s polls gen_tx (main.c's radio loop only, or an app's: apps/kit)" % rel)
+
+    # -- WSPR (app/wspr_tx.c): on gen_tx only; armed only by the page's TX
+    #    key (wspr_tx_request), started only by gen_tx_start(&wspr_mode,
+    #    ...) in wspr_tx_poll, USB only, WSPR's limits; disarmed after each
+    wp2 = root / "app/wspr_tx.c"
+    ok(wp2.exists(), "app/wspr_tx.c is there")
+    ws = strip_comments(wp2.read_text()) if wp2.exists() else ""
+    ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", ws) == ["&wspr_mode, radio.hz, radio.mode"]
+       and "gen_tx_start(" in body(ws, "wspr_tx_poll"), "wspr_tx.c starts only by gen_tx_start(&wspr_mode, ...) in wspr_tx_poll")
+    ok(re.findall(r"\bgen_tx_arm\(([^)]*)\)", ws) == ["GEN_TX_WSPR"] and "gen_tx_arm(" in body(ws, "wspr_tx_request"),
+       "wspr_tx.c arms WSPR only in wspr_tx_request() (the TX key)")
+    ok(not re.search(r"\bradio_tx_ask\(|\bradio_tx_digital\b|\bradio_want_tx\s*=", ws),
+       "wspr_tx.c asks, stops and switches the modulator only through gen_tx")
+    ok(re.search(r"\.modes\s*=\s*1u << RADIO_USB,", ws) is not None and re.search(r"\.src\s*=\s*TXG_SRC_WSPR,", ws)
+       is not None, "wspr_tx.c: WSPR in USB only, with WSPR's limits")
+    ok("gen_tx_disarm(GEN_TX_WSPR)" in body(ws, "wspr_tx_poll"), "wspr_tx_poll(): disarmed after each transmission")
+    for p, s2 in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/wspr_tx.c", "app/wspr_ui.c") and "sim" not in p.parts:
+            ok(not re.search(r"\bwspr_tx_request\(", s2), "%s sends WSPR (the WSPR page only)" % rel)
+        if rel != "app/wspr_tx.c" and "sim" not in p.parts:
+            ok(not re.search(r"\bsbx_wspr_(tx_\w+|set_message|set_offset_hz)\(", s2),
+               "%s runs WSPR's transmitter (wspr_tx.c only)" % rel)
+
+    # -- PSK (app/psk_tx.c): on gen_tx's AUDIO carrier only; armed and
+    #    started only in psk_tx_send (the TX line's OK), USB or LSB, PSK's
+    #    limits; disarmed after each line; only the PSK page sends
+    pp = root / "app/psk_tx.c"
+    ok(pp.exists(), "app/psk_tx.c is there")
+    ps = strip_comments(pp.read_text()) if pp.exists() else ""
+    ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", ps) == ["&psk_mode, hz, radio_mode"]
+       and "gen_tx_start(" in body(ps, "psk_tx_send"), "psk_tx.c starts only by gen_tx_start(&psk_mode, ...) in psk_tx_send")
+    ok(re.findall(r"\bgen_tx_arm\(([^)]*)\)", ps) == ["GEN_TX_PSK"] and "gen_tx_arm(" in body(ps, "psk_tx_send"),
+       "psk_tx.c arms PSK only in psk_tx_send() (the line's OK)")
+    ok(not re.search(r"\bradio_tx_ask\(|\bradio_tx_digital\b|\bradio_want_tx\s*=|\bradio_tx_audio_\w+\(", ps),
+       "psk_tx.c asks, stops and feeds only through gen_tx")
+    ok(re.search(r"\.carrier\s*=\s*GEN_TX_AUDIO,", ps) is not None and re.search(r"\.src\s*=\s*TXG_SRC_PSK,", ps)
+       is not None and re.search(r"\.modes\s*=\s*1u << RADIO_USB \| 1u << RADIO_LSB,", ps) is not None,
+       "psk_tx.c: AUDIO, PSK's limits, USB or LSB")
+    ok(body(ps, "psk_tx_send").find("tx_guard_enabled()") < body(ps, "psk_tx_send").find("gen_tx_arm("),
+       "psk_tx_send(): Transmit OFF refused first")
+    ok("gen_tx_disarm(GEN_TX_PSK)" in body(ps, "psk_tx_poll"), "psk_tx_poll(): disarmed after each line")
+    for p, s2 in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/psk_tx.c", "app/psk_ui.c") and "sim" not in p.parts:
+            ok(not re.search(r"\bpsk_tx_send\(", s2), "%s sends PSK (the PSK page only)" % rel)
+        if rel != "app/psk_tx.c" and "sim" not in p.parts:
+            ok(not re.search(r"\bsbx_psk_tx_\w+\(", s2), "%s runs PSK's modulator (psk_tx.c only)" % rel)
+
+    # -- FSK Hell (app/hell_tx.c): on gen_tx's FREQ carrier only; armed and
+    #    started only in hell_tx_send (the HELL page's TX line, its OK),
+    #    Transmit OFF first, USB or LSB, HF, FSK Hell's limits; disarmed
+    #    after each line; the modulator loaded in the voc task's start; only
+    #    the HELL page sends
+    hp = root / "app/hell_tx.c"
+    ok(hp.exists(), "app/hell_tx.c is there")
+    hs = strip_comments(hp.read_text()) if hp.exists() else ""
+    hsend = body(hs, "hell_tx_send")
+    ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", hs) == ["&hell_mode, hz, radio_mode"]
+       and "gen_tx_start(" in hsend, "hell_tx.c starts only by gen_tx_start(&hell_mode, ...) in hell_tx_send")
+    ok(re.findall(r"\bgen_tx_arm\(([^)]*)\)", hs) == ["GEN_TX_FSKHELL"] and "gen_tx_arm(" in hsend,
+       "hell_tx.c arms FSK Hell only in hell_tx_send() (the line's OK)")
+    ok(0 <= hsend.find("tx_guard_enabled()") < hsend.find("TXG_TX_OFF") < hsend.find("gen_tx_arm("),
+       "hell_tx_send(): Transmit OFF refused first")
+    ok(not re.search(r"\bradio_tx_ask\(|\bradio_tx_digital\b|\bradio_want_tx\s*=|\bradio_tx_audio_\w+\(", hs),
+       "hell_tx.c asks, stops and switches the modulator only through gen_tx")
+    ok(re.search(r"\.carrier\s*=\s*GEN_TX_FREQ,", hs) is not None and re.search(r"\.src\s*=\s*TXG_SRC_HELL,", hs)
+       is not None and re.search(r"\.modes\s*=\s*1u << RADIO_USB \| 1u << RADIO_LSB,", hs) is not None,
+       "hell_tx.c: FREQ, FSK Hell's limits, USB or LSB")
+    ok(re.search(r"hz >= HELL_TX_HF_TOP\)\s*return TXG_OUT_OF_BAND;", hsend) is not None, "hell_tx_send(): HF only")
+    ok("gen_tx_disarm(GEN_TX_FSKHELL)" in body(hs, "hell_tx_poll"), "hell_tx_poll(): disarmed after each line")
+    ok(not re.search(r"\bsbx_fmhell_\w+\(", hsend) and "sbx_fmhell_tx_config(" in body(hs, "start"),
+       "hell_tx.c: the modulator loaded by the voc task (the mode's start), not the gui task")
+    for p, s2 in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/hell_tx.c", "app/hell_ui.c") and "sim" not in p.parts:
+            ok(not re.search(r"\bhell_tx_send\(", s2), "%s sends FSK Hell (the HELL page only)" % rel)
+        if rel != "app/hell_tx.c" and "sim" not in p.parts:
+            ok(not re.search(r"\bsbx_fmhell_tx_\w+\(", s2), "%s runs FSK Hell's modulator (hell_tx.c only)" % rel)
+
+    # -- SSTV send (app/sstv_tx.c, branch tx3b): on gen_tx's FREQ carrier,
+    #    USB only; armed and started only in sstv_tx_send (the SSTV page's
+    #    SEND, pressed twice), Transmit OFF first, TXG_SRC_SSTV's limits;
+    #    disarmed after each picture; the encoder started in the voc task;
+    #    only the SSTV page sends
+    sp = root / "app/sstv_tx.c"
+    ok(sp.exists(), "app/sstv_tx.c is there")
+    ss = strip_comments(sp.read_text()) if sp.exists() else ""
+    ssend = body(ss, "sstv_tx_send")
+    ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", ss) == ["&sstv_mode, hz, radio_mode"]
+       and "gen_tx_start(" in ssend, "sstv_tx.c starts only by gen_tx_start(&sstv_mode, ...) in sstv_tx_send")
+    ok(re.findall(r"\bgen_tx_arm\(([^)]*)\)", ss) == ["GEN_TX_SSTV"] and "gen_tx_arm(" in ssend,
+       "sstv_tx.c arms SSTV only in sstv_tx_send() (SEND)")
+    ok(0 <= ssend.find("tx_guard_enabled()") < ssend.find("TXG_TX_OFF") < ssend.find("gen_tx_arm("),
+       "sstv_tx_send(): Transmit OFF refused first")
+    ok(not re.search(r"\bradio_tx_ask\(|\bradio_tx_digital\b|\bradio_want_tx\s*=|\bradio_tx_audio_\w+\(", ss),
+       "sstv_tx.c asks, stops and switches the modulator only through gen_tx")
+    ok(re.search(r"\.carrier\s*=\s*GEN_TX_FREQ,", ss) is not None and re.search(r"\.src\s*=\s*TXG_SRC_SSTV,", ss)
+       is not None and re.search(r"\.modes\s*=\s*1u << RADIO_USB,", ss) is not None
+       and re.search(r"\.ask_s\s*=\s*SSTV_TX_ASK_S,", ss) is not None,
+       "sstv_tx.c: FREQ, SSTV's limits, USB only")
+    ok("gen_tx_disarm(GEN_TX_SSTV)" in body(ss, "sstv_tx_poll"), "sstv_tx_poll(): disarmed after each picture")
+    ok(not re.search(r"\bsbx_sstv_\w+\(", ssend) and "sbx_sstv_tx_start(" in body(ss, "start"),
+       "sstv_tx.c: the encoder started by the voc task (the mode's start), not the gui task")
+    ok("sstv_rx_unlend()" in body(ss, "stop"), "sstv_tx.c: the picture given back when gen_tx lets go (the mode's stop)")
+    for p, s2 in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/sstv_tx.c", "app/sstv_ui.c") and "sim" not in p.parts:
+            ok(not re.search(r"\bsstv_tx_send\(", s2), "%s sends SSTV (the SSTV page's SEND only)" % rel)
+        if rel != "app/sstv_tx.c" and "sim" not in p.parts:
+            ok(not re.search(r"\bsbx_sstv_tx_\w+\(", s2), "%s runs SSTV's encoder (sstv_tx.c only)" % rel)
+
+    # -- Olivia send (app/olivia_tx.c, branch tx3c): on gen_tx's FREQ
+    #    carrier, USB only; armed and started only in olivia_tx_send (the
+    #    OLIVIA page's typed line, its OK), Transmit OFF first,
+    #    TXG_SRC_OLIVIA's limits; disarmed after each line; the
+    #    transmitter loaded and run in the voc task; only the OLIVIA page
+    #    sends; Olivia's receiver only in olivia_rx.c (the ft8 task's)
+    op = root / "app/olivia_tx.c"
+    ok(op.exists(), "app/olivia_tx.c is there")
+    os_ = strip_comments(op.read_text()) if op.exists() else ""
+    osend = body(os_, "olivia_tx_send")
+    ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", os_) == ["&olivia_mode, hz, radio_mode"]
+       and "gen_tx_start(" in osend, "olivia_tx.c starts only by gen_tx_start(&olivia_mode, ...) in olivia_tx_send")
+    ok(re.findall(r"\bgen_tx_arm\(([^)]*)\)", os_) == ["GEN_TX_OLIVIA"] and "gen_tx_arm(" in osend,
+       "olivia_tx.c arms Olivia only in olivia_tx_send() (the line's OK)")
+    ok(0 <= osend.find("tx_guard_enabled()") < osend.find("TXG_TX_OFF") < osend.find("gen_tx_arm("),
+       "olivia_tx_send(): Transmit OFF refused first")
+    ok(0 <= osend.find("radio_mode != RADIO_USB") < osend.find("gen_tx_arm("),
+       "olivia_tx_send(): USB only, refused before arming")
+    ok(0 <= osend.find("olivia_tx_fits(") < osend.find("gen_tx_arm("),
+       "olivia_tx_send(): the band inside 300..2700 Hz, refused before arming")
+    ok(not re.search(r"\bradio_tx_ask\(|\bradio_tx_digital\b|\bradio_want_tx\s*=|\bradio_tx_audio_\w+\(", os_),
+       "olivia_tx.c asks, stops and switches the modulator only through gen_tx")
+    ok(re.search(r"olivia_mode = \{[^}]*\.carrier\s*=\s*GEN_TX_FREQ,[^}]*\}", os_) is not None
+       and re.search(r"olivia_mode = \{[^}]*\.src\s*=\s*TXG_SRC_OLIVIA,[^}]*\}", os_) is not None
+       and re.search(r"olivia_mode = \{[^}]*\.kind\s*=\s*GEN_TX_OLIVIA,[^}]*\}", os_) is not None
+       and re.search(r"olivia_mode = \{[^}]*\.modes\s*=\s*1u << RADIO_USB,[^}]*\}", os_) is not None
+       and re.search(r"olivia_mode = \{[^}]*\.ask_s\s*=\s*OLIVIA_TX_ASK_S,[^}]*\}", os_) is not None
+       and re.search(r"olivia_mode = \{[^}]*\.stop\s*=\s*sbx_olivia_tx_stop,[^}]*\}", os_) is not None,
+       "olivia_tx.c: FREQ, Olivia's lock and limits, USB only, the transmitter stopped by the mode's stop")
+    o_rate = re.search(r"#define OLIVIA_TX_RATE\s+(\d+)", (root / "app/olivia_tx.h").read_text()) \
+        if (root / "app/olivia_tx.h").exists() else None
+    o_high = re.search(r"#define OLIVIA_TX_HIGH_HZ\s+(\d+)", (root / "app/olivia_tx.h").read_text()) \
+        if (root / "app/olivia_tx.h").exists() else None
+    ok(o_rate is not None and o_rate.group(1) == "24000" and o_high is not None and int(o_high.group(1)) <= 3900,
+       "olivia_tx.h: the library's FREQ output at 24 kHz, the band's top under 3900 Hz")
+    ok("gen_tx_disarm(GEN_TX_OLIVIA)" in body(os_, "olivia_tx_poll"), "olivia_tx_poll(): disarmed after each line")
+    ok("gen_tx_disarm(GEN_TX_OLIVIA)" in body(os_, "olivia_tx_stop"), "olivia_tx_stop(): STOP and closing disarm")
+    ok(not re.search(r"\bsbx_olivia_\w+\(", osend) and "sbx_olivia_tx_start(" in body(os_, "start")
+       and "sbx_olivia_tx_config(" in body(os_, "start")
+       and re.findall(r"\bsbx_olivia_tx_freq\(", os_) == ["sbx_olivia_tx_freq("]
+       and "sbx_olivia_tx_freq(" in body(os_, "freq") and "sbx_olivia_tx_audio" not in os_,
+       "olivia_tx.c: the transmitter loaded by the voc task (start), its frequency output only (freq)")
+    oui = (root / "app/olivia_ui.c").read_text() if (root / "app/olivia_ui.c").exists() else ""
+    ok("olivia_tx_stop()" in body(strip_comments(oui), "olivia_ui_closed")
+       and "olivia_tx_stop()" in body(strip_comments(oui), "on_stop"),
+       "olivia_ui.c: STOP and closing the page stop a line being sent")
+    for p, s2 in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/olivia_tx.c", "app/olivia_ui.c") and "sim" not in p.parts:
+            ok(not re.search(r"\bolivia_tx_send\(", s2), "%s sends Olivia (the OLIVIA page's line only)" % rel)
+        if rel != "app/olivia_tx.c" and "sim" not in p.parts:
+            ok(not re.search(r"\bsbx_olivia_tx_\w+\b", s2), "%s runs Olivia's transmitter (olivia_tx.c only)" % rel)
+        if rel != "app/olivia_rx.c" and "sim" not in p.parts:
+            ok(not re.search(r"\bsbx_olivia_rx_\w+\(", s2), "%s runs Olivia's receiver (olivia_rx.c only)" % rel)
+
+    # -- the APRS beacon (app/aprs_tx.c): on gen_tx's FREQ carrier in FM
+    #    only; armed and started only in aprs_tx_beacon (the BEACON key),
+    #    Transmit OFF first, TXG_SRC_BEACON's limits; disarmed after each
+    #    beacon; the frame queued in the voc task's start; nothing else in
+    #    the firmware queues or sends APRS (no messages, no digipeater, no
+    #    timer: sbx_aprs_tx_pending, the library's other way to the
+    #    modulator, called nowhere); only the APRS page's BEACON key sends
+    ap = root / "app/aprs_tx.c"
+    ok(ap.exists(), "app/aprs_tx.c is there")
+    asx = strip_comments(ap.read_text()) if ap.exists() else ""
+    bcn = body(asx, "aprs_tx_beacon")
+    # (the timed beacon, Bruce 2026-12-18: aprs_timer.h; its own mode,
+    #  lock and source; started only by the TIMER key's minutes typed)
+    tsend = body(asx, "timer_send")
+    tstart = body(asx, "aprs_tx_timer_start")
+    ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", asx) == ["&aprs_mode, radio.hz, radio.mode",
+                                                            "&timer_mode, radio.hz, radio.mode"]
+       and "gen_tx_start(&aprs_mode" in bcn and "gen_tx_start(&timer_mode" in tsend,
+       "aprs_tx.c starts only by gen_tx_start(&aprs_mode, ...) in aprs_tx_beacon and (&timer_mode, ...) in timer_send")
+    ok(re.findall(r"\bgen_tx_arm\(([^)]*)\)", asx) == ["GEN_TX_APRS", "GEN_TX_TBEACON"] and "gen_tx_arm(GEN_TX_APRS)" in bcn
+       and "gen_tx_arm(GEN_TX_TBEACON)" in tstart,
+       "aprs_tx.c arms APRS only in aprs_tx_beacon() (BEACON) and the timer only in aprs_tx_timer_start() (TIMER)")
+    ok(0 <= tstart.find("tx_guard_enabled()") < tstart.find("TXG_TX_OFF") < tstart.find("gen_tx_arm("),
+       "aprs_tx_timer_start(): Transmit OFF refused first")
+    ok(re.search(r"timer_mode = \{[^}]*\.kind\s*=\s*GEN_TX_TBEACON,[^}]*\.src\s*=\s*TXG_SRC_TBEACON,[^}]*"
+                 r"\.carrier\s*=\s*GEN_TX_FREQ,[^}]*\.modes\s*=\s*1u << RADIO_FM,", asx) is not None,
+       "aprs_tx.c: the timer's mode: its own lock and limits, FREQ, FM only")
+    ok(re.findall(r"\btimer_send\(\)", asx) == ["timer_send()"] and "timer_send()" in body(asx, "timer_poll")
+       and re.findall(r"\baprs_timer_start\(", asx) == ["aprs_timer_start("] and "aprs_timer_start(" in tstart,
+       "aprs_tx.c: a timed beacon only when the clock says (timer_poll), the clock started only by TIMER")
+    ok("aprs_tx_timer_stop()" in body(asx, "aprs_tx_stop"), "aprs_tx_stop() (the page closed): the timer stopped")
+    ok(0 <= bcn.find("tx_guard_enabled()") < bcn.find("TXG_TX_OFF") < bcn.find("gen_tx_arm("),
+       "aprs_tx_beacon(): Transmit OFF refused first")
+    ok(not re.search(r"\bradio_tx_ask\(|\bradio_tx_digital\b|\bradio_want_tx\s*=|\bradio_tx_audio_\w+\(", asx),
+       "aprs_tx.c asks, stops and switches the modulator only through gen_tx")
+    ok(re.search(r"\.carrier\s*=\s*GEN_TX_FREQ,", asx) is not None and re.search(r"\.src\s*=\s*TXG_SRC_BEACON,", asx)
+       is not None and re.search(r"\.modes\s*=\s*1u << RADIO_FM,", asx) is not None,
+       "aprs_tx.c: FREQ, the beacon's limits, FM only")
+    ok("gen_tx_disarm(GEN_TX_APRS)" in body(asx, "aprs_tx_poll"), "aprs_tx_poll(): disarmed after each beacon")
+    ok(not re.search(r"\bsbx_aprs_\w+\(", bcn) and "sbx_aprs_send_position(" in body(asx, "start"),
+       "aprs_tx.c: the frame queued by the voc task (the mode's start), not the gui task")
+    ok(not re.search(r"\bsbx_aprs_(send_message|tx_pending)\(|\bsbx_digi_\w+\(|\bsbx_ax25_\w+\(", asx),
+       "aprs_tx.c sends a position beacon only (no message, digipeater or connected mode)")
+    for p, s2 in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/aprs_tx.c", "app/aprs_ui.c") and "sim" not in p.parts:
+            ok(not re.search(r"\baprs_tx_beacon\(", s2), "%s sends an APRS beacon (the APRS page's BEACON only)" % rel)
+        if rel not in ("app/aprs_tx.c", "app/pkt_link.c") and "sim" not in p.parts:
+            ok(not re.search(r"\bsbx_aprs_(tx_\w+|send_\w+|set_call|set_path|set_deviation|set_txdelay)\(", s2),
+               "%s runs or loads APRS's modulator (aprs_tx.c, pkt_link.c only)" % rel)
+        if rel != "app/pkt_link.c" and "sim" not in p.parts:
+            ok(not re.search(r"\bsbx_ax25_(set_call|listen|connect|send|tick)\(|\bsbx_axsw_\w+\(|\bsbx_bbs_(enable|poll)\(", s2),
+               "%s runs the AX.25 link (pkt_link.c only)" % rel)
+    au2 = strip_comments((root / "app/aprs_ui.c").read_text(errors="replace"))
+    ok("aprs_tx_beacon()" in body(au2, "on_beacon") and
+       all("aprs_tx_beacon(" not in body(au2, f) for f in ("aprs_ui_update", "notices", "draw_status", "aprs_ui_build")),
+       "aprs_ui.c: a beacon only on a touch (on_beacon), never by itself")
+    ok(re.findall(r"\baprs_tx_timer_start\(", au2) == ["aprs_tx_timer_start("]
+       and "aprs_tx_timer_start(" in body(au2, "minutes_typed") and "minutes_typed" in body(au2, "on_timer"),
+       "aprs_ui.c: the timer started only by TIMER's minutes typed (a touch), never by itself")
+    for p, s2 in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/aprs_tx.c", "app/aprs_ui.c", "app/aprs_timer.c", "app/aprs_timer.h", "app/aprs_tx.h") \
+                and "sim" not in p.parts:
+            ok(not re.search(r"\baprs_tx_timer_start\(|\baprs_timer_start\(", s2),
+               "%s starts the timed beacon (the APRS page's TIMER only)" % rel)
+
+    # -- the packet link and BBS (app/pkt_link.c, docs/BBS.md; Bruce
+    #    2026-12-18: automatic control under 97.221): on gen_tx's FREQ
+    #    carrier in FM, TXG_SRC_BBS's limits; armed only by the BBS page's
+    #    AUTO and CONN (a touch), Transmit OFF refused first; started only
+    #    in pkt_link_poll after the channel access (pkt_csma_poll) said so;
+    #    the modulator loaded only in pkt_link_fast (the aprs task, while
+    #    our mode waits) and run only in the voc task's voc_freq; AUTO's
+    #    segments from tx_guard (97.221) and its own limits (pkt_auto.c);
+    #    no APRS beacon, message or digipeater from it
+    pl = root / "app/pkt_link.c"
+    ok(pl.exists(), "app/pkt_link.c is there")
+    pk = strip_comments(pl.read_text()) if pl.exists() else ""
+    ppoll = body(pk, "pkt_link_poll")
+    ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", pk) == ["&pkt_mode, radio.hz, radio.mode"]
+       and "gen_tx_start(" in ppoll, "pkt_link.c starts only by gen_tx_start(&pkt_mode, ...) in pkt_link_poll")
+    ok(0 <= ppoll.find("pkt_csma_poll(") < ppoll.find("gen_tx_start("),
+       "pkt_link_poll(): the channel access before a start")
+    ok(sorted(re.findall(r"\bgen_tx_arm\(([^)]*)\)", pk)) == ["GEN_TX_BBS", "GEN_TX_BBS"]
+       and "gen_tx_arm(" in body(pk, "pkt_link_auto") and "gen_tx_arm(" in body(pk, "pkt_link_connect"),
+       "pkt_link.c arms the BBS only in pkt_link_auto() and pkt_link_connect() (the page's AUTO and CONN)")
+    for f in ("pkt_link_auto", "pkt_link_connect"):
+        b = body(pk, f)
+        ok(0 <= b.find("tx_guard_enabled()") < b.find("TXG_TX_OFF") < b.find("gen_tx_arm("),
+           "%s(): Transmit OFF refused first" % f)
+    ok(not re.search(r"\bradio_tx_ask\(|\bradio_tx_digital\b|\bradio_want_tx\s*=|\bradio_tx_audio_\w+\(", pk),
+       "pkt_link.c asks, stops and switches the modulator only through gen_tx")
+    ok(re.search(r"\.carrier\s*=\s*GEN_TX_FREQ,", pk) is not None and re.search(r"\.src\s*=\s*TXG_SRC_BBS,", pk)
+       is not None and re.search(r"\.modes\s*=\s*1u << RADIO_FM,", pk) is not None
+       and re.search(r"\.kind\s*=\s*GEN_TX_BBS,", pk) is not None,
+       "pkt_link.c: FREQ, the BBS's limits and lock, FM only")
+    ok([m.start() for m in re.finditer(r"\bsbx_aprs_tx_pending\(", pk)] != []
+       and all("sbx_aprs_tx_pending(" not in body(pk, f) for f in ("pkt_link_poll", "voc_freq", "voc_start")),
+       "pkt_link.c: frames to the modulator only in pkt_link_fast (the aprs task)")
+    ok("sbx_aprs_tx_pending(" in body(pk, "pkt_link_fast") and "P.may_tx" in body(pk, "pkt_link_fast"),
+       "pkt_link_fast(): a frame loaded only while frames may go")
+    ok(all(re.search(r"\bsbx_aprs_tx_(sample|start)\(", body(pk, f)) is None
+           for f in ("pkt_link_poll", "pkt_link_fast", "pkt_link_frame")),
+       "pkt_link.c: the modulator run only in the voc task's mode")
+    ok(not re.search(r"\bsbx_aprs_(send_\w+|set_call|set_path)\(|\bsbx_digi_\w+\(|\baprs_tx_beacon\(", pk),
+       "pkt_link.c sends no APRS beacon, message or digipeated frame")
+    ok("pkt_auto_may_answer(" in ppoll and "pkt_auto_check(" in ppoll and "PKT_DEAF_CALL" in ppoll,
+       "pkt_link_poll(): AUTO's checks, the link deaf when it may not answer")
+    pa = strip_comments((root / "app/pkt_auto.c").read_text()) if (root / "app/pkt_auto.c").exists() else ""
+    ok("tx_guard_auto_digital(" in body(pa, "common") and "!tx_on" in body(pa, "common") and "!a->on" in body(pa, "common"),
+       "pkt_auto.c: AUTO, Transmit and the 97.221 segments checked for every answer")
+    tg = strip_comments((root / "drivers/tx_guard.c").read_text())
+    ad = body(tg, "tx_guard_auto_digital")
+    ok(0 <= ad.find("50000000u") < ad.find("RADIO_FM") < ad.find("TXG_REGION_JP") < ad.find("tx_guard_freq(")
+       < ad.find("tx_guard_auto_segs") < ad.find("tx_guard_auto_keepout"),
+       "tx_guard_auto_digital(): below 6 m, FM, Japan, the band plan, the segments, the keep-outs")
+    bu = strip_comments((root / "app/bbs_ui.c").read_text(errors="replace"))
+    ok("pkt_link_auto(" in body(bu, "on_on") and all("pkt_link_auto(" not in body(bu, f)
+       for f in ("bbs_ui_update", "bbs_ui_build", "draw_top", "draw_status")),
+       "bbs_ui.c: AUTO only on a touch (on_on), never by itself")
+    # AUTO's limits (pkt_cfg.h): set only by the page's typed value and the
+    # USB console's "bbs set"; nothing else changes them
+    ok("pkt_link_cfg_set(" in body(bu, "limit_typed") and len(re.findall(r"\bpkt_link_cfg_set\(", bu)) == 1
+       and "pkt_link_cfg_set(" in body(pk, "pkt_link_cmd") and "remote_local()" in body(pk, "pkt_link_cmd"),
+       "AUTO's limits set only by the BBS page's typed value and the USB console's bbs set")
+    for p, s2 in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/bbs_ui.c", "app/pkt_link.c", "app/pkt_link.h") and "sim" not in p.parts:
+            ok(not re.search(r"\bpkt_link_cfg_set\(|\bpkt_auto_config\(", s2) or rel == "app/pkt_auto.c"
+               or rel == "app/pkt_auto.h", "%s changes AUTO's limits" % rel)
+    # -- transmit phase 3 (docs/TX_STATUS.md): each mode on gen_tx only,
+    #    armed and started only by its own key, its own limits and modes,
+    #    locked by its bench switch (0); only its page sends
+    tx3_mode(root, files, "feld", "FELD", "feld_tx_send", ["&feld_mode, hz, radio_mode"], "feld_tx_send", "feld_tx_poll",
+             "AUDIO", "TXG_SRC_FELD", r"1u << RADIO_USB \| 1u << RADIO_LSB", ("app/hell_ui.c",),
+             r"sbx_hell_tx_\w+")
+    tx3_mode(root, files, "dtmf", "DTMF", "dtmf_tx_send", ["&dtmf_mode, hz, radio_mode"], "dtmf_tx_send",
+             "dtmf_tx_poll", "FREQ", "TXG_SRC_DTMF", r"1u << RADIO_FM", ("app/dtmf_ui.c",), "")
+    tx3_mode(root, files, "vmem_send", "VMEM", "vmem_send_key", ["&vmem_mode, radio.hz, radio.mode"], "vmem_send_poll",
+             "over", "AUDIO", "TXG_SRC_VMEM",
+             r"1u << RADIO_USB \| 1u << RADIO_LSB \| 1u << RADIO_AM \| 1u << RADIO_FM", ("app/vmem_ui.c",), "")
+    tx3_mode(root, files, "ardop", "ARDOP", "ardop_tx_arm", ["&ardop_mode, radio.hz, radio.mode"], "ardop_tx_poll",
+             "give_up", "AUDIO", "TXG_SRC_ARDOP", r"1u << RADIO_USB \| 1u << RADIO_LSB", ("app/ardop.c",),
+             r"sbx_ardop_(?:tx_\w+|abort)")
+    tx3_mode(root, files, "usb", "USBAUDIO", ("usb_tx_key", "usb_tx_cat_allow"), ["&usb_mode, radio.hz, radio.mode"],
+             "begin", "usb_tx_poll", "PC", "TXG_SRC_USBAUDIO", r"1u << RADIO_USB \| 1u << RADIO_LSB", ("app/usb_tx_ui.c",), "")
+    # PC TX's CAT PTT (Bruce, 2026-12-18): its one start (begin) only from
+    # TX (usb_tx_key) and the PC's PTT (usb_tx_cat_ptt); the PTT starts only
+    # with Transmit ON and CAT on (armed by the operator's touch in
+    # usb_tx_cat_allow, after gen_tx_arm), ends by gen_tx_stop; a CAT
+    # transmission ends when the USB link goes; the PTT reaches it only
+    # from civ.c
+    us = strip_comments((root / "app/usb_tx.c").read_text()) if (root / "app/usb_tx.c").exists() else ""
+    ok(re.findall(r"\bbegin\((\d)\)", us) == ["0", "1"] and "begin(0)" in body(us, "usb_tx_key")
+       and "begin(1)" in body(us, "usb_tx_cat_ptt"),
+       "usb_tx.c: begin() from TX (0) and the PC's PTT (1) only")
+    cp = body(us, "usb_tx_cat_ptt")
+    ok(0 <= cp.find("tx_guard_enabled()") < cp.find("begin(1)") and 0 <= cp.find("usb_tx_cat_allowed()") < cp.find("begin(1)")
+       and "gen_tx_stop()" in cp, "usb_tx_cat_ptt(): Transmit ON and CAT on before it starts; PTT off by gen_tx_stop()")
+    ca = body(us, "usb_tx_cat_allow")
+    ok(len(re.findall(r"\bcat_allowed\s*=\s*1\b", us)) == 1 and 0 <= ca.find("gen_tx_arm(") < ca.find("cat_allowed = 1"),
+       "usb_tx.c: CAT on only in usb_tx_cat_allow(), after gen_tx_arm (the operator's touch)")
+    ok("gen_tx_armed(GEN_TX_USBAUDIO)" in body(us, "usb_tx_cat_allowed"),
+       "usb_tx_cat_allowed(): only while PC TX is armed (another mode armed: refused)")
+    ok(re.search(r"w\.cat && !usb_civ_ready\(\)", body(us, "live")) is not None,
+       "usb_tx.c live(): a CAT transmission ends when the USB link goes")
+    for p, s2 in files.items():
+        r2 = p.relative_to(root).as_posix()
+        if "sim" in p.parts:
+            continue
+        if r2 not in ("app/usb_tx.c", "app/civ.c"):
+            ok(not re.search(r"\busb_tx_cat_ptt\(", s2), "%s calls usb_tx_cat_ptt() (civ.c's PTT only)" % r2)
+        if r2 not in ("app/usb_tx.c", "drivers/tx_guard.c"):
+            ok(not re.search(r"\btx_guard_pctx_session\(", s2), "%s starts or ends PC TX's session limit" % r2)
+    # the session (tx_guard's second exception) starts only at CAT ON, after
+    # gen_tx_arm (the operator's touch), and every end of CAT ends it
+    ok(re.findall(r"\btx_guard_pctx_session\(([^)]*)\)", ca) == ["1"]
+       and 0 <= ca.find("gen_tx_arm(") < ca.find("tx_guard_pctx_session(1)") < ca.find("cat_allowed = 1"),
+       "usb_tx_cat_allow(): PC TX's session started only there, after gen_tx_arm, before CAT is on")
+    ok("tx_guard_pctx_session(0)" in body(us, "usb_tx_stop") and "tx_guard_pctx_session(0)" in body(us, "live")
+       and "tx_guard_pctx_in_session()" in body(us, "usb_tx_cat_allowed"),
+       "usb_tx.c: STOP, CAT OFF and the USB link going end PC TX's session; CAT only while it runs")
+    # the PC carrier: the USB sound chosen only in gen_tx_start, only for
+    # GEN_TX_PC, after the ARM's (the same compile switch); given back in
+    # finish(); its end only by the mode's live()
+    ok(re.findall(r"radio_tx_audio_source\((RADIO_TX_AUDIO_\w+)\)", body(gt, "gen_tx_start")) == ["RADIO_TX_AUDIO_ARM", "RADIO_TX_AUDIO_USB"]
+       and "m->carrier == GEN_TX_PC && radio_tx_audio_source(RADIO_TX_AUDIO_USB)" in body(gt, "gen_tx_start"),
+       "gen_tx_start(): the PC's USB sound only for GEN_TX_PC")
+    ok(not any(re.search(r"\bRADIO_TX_AUDIO_USB\b", s) for p, s in files.items()
+               if p.relative_to(root).as_posix() not in ("app/gen_tx.c", "drivers/radio.c", "drivers/radio.h") and "sim" not in p.parts),
+       "the PC's USB sound chosen by gen_tx.c only")
+    ok("m->live()" in body(gt, "gen_tx_poll"), "gen_tx_poll(): the PC carrier ends by its mode's live()")
+    # ARDOP in the firmware (app/ardop.h): its session task the only
+    # caller of the library and of its transmit; never answering calls;
+    # the operator's session (240 frames an hour, tx_guard's one
+    # exception) started only by CONNECT, after the operator's touch
+    mk = (root / "Makefile").read_text()
+    ok(all(re.search(r"^APP_SRC\b.*\bapp/%s\.c" % f, mk, flags=re.M) for f in ("ardop", "ardop_tx", "ardop_id", "ardop_mem")),
+       "Makefile: ARDOP's session, frames, ID and memory in the firmware")
+    for p, s in files.items():
+        r = p.relative_to(root).as_posix()
+        if "sim" in p.parts:
+            continue
+        if r not in ("app/ardop.c", "app/ardop_tx.c"):
+            ok(not re.search(r"\bsbx_ardop_\w+\(", s), "%s calls the ARDOP library (ardop.c's task only)" % r)
+            ok(not re.search(r"\bardop_tx_\w+\(", s), "%s calls ardop_tx_* (ardop.c only)" % r)
+        if r not in ("app/ardop.c", "app/ardop_tx.c", "drivers/tx_guard.c"):
+            ok(not re.search(r"\btx_guard_ardop_session\(", s), "%s starts or ends the ARDOP session limit" % r)
+    a = files.get(root / "app/ardop.c", "")
+    ok(re.findall(r"\bsbx_ardop_listen\(([^)]*)\)", a) == ["0"], "ardop.c: listen off only, never answering calls")
+    ok(re.findall(r"\btx_guard_ardop_session\(([^)]*)\)", body(a, "ardop_connect")) == ["1"]
+       and len(re.findall(r"\btx_guard_ardop_session\(\s*1\s*\)", a)) == 1,
+       "ardop.c: the 240-an-hour session started only in ardop_connect()")
+    c = body(a, "ardop_connect")
+    ok(0 <= c.find("tx_guard_enabled()") < c.find("ardop_tx_arm()") < c.find("tx_guard_ardop_session(1)"),
+       "ardop_connect(): Transmit OFF first, then the arming (bench lock, touch), then the session")
+    tx = files.get(root / "app/ardop_tx.c", "")
+    ok(not re.search(r"\btx_guard_ardop_session\(\s*1", tx), "ardop_tx.c only ends the session limit")
+    sim = (root / "sim/sim.mk").read_text()
+    ok(re.search(r"^SIM_NOT\s*\+?=.*\bapp/ardop_mem\.c", sim, flags=re.M) is not None,
+       "sim.mk: ardop_mem.c (the linker's symbols) left out of the simulator")
+
+    # XARA.BIN (apps/xara, docs/XARA_APP.md): on gen_tx's AUDIO carrier
+    #    only, its own source and bench switch (0); armed only by the
+    #    operator's CONNECT after Transmit OFF; the 240-an-hour session
+    #    started only there, after the arming; the session task the only
+    #    caller of the library, never answering calls
+    xt = files.get(root / "apps/xara/xara_tx.c", "")
+    xa = files.get(root / "apps/xara/xara.c", "")
+    ok(xt != "" and xa != "", "apps/xara/xara.c and xara_tx.c are there")
+    gh = (root / "app/gen_tx.h").read_text()
+    ok(re.search(r"#define GEN_TX_BENCH_XARA\s+0\b", gh) is not None,
+       "gen_tx.h: GEN_TX_BENCH_XARA 0 (locked until its bench check)")
+    ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", xt) == ["&xara_mode, radio.hz, radio.mode"]
+       and "gen_tx_start(" in body(xt, "xara_tx_audio"),
+       "xara_tx.c starts only by gen_tx_start(&xara_mode, ...) in xara_tx_audio()")
+    ok(re.findall(r"\bgen_tx_arm\(([^)]*)\)", xt) == ["GEN_TX_XARA"] and "gen_tx_arm(" in body(xt, "xara_tx_arm"),
+       "xara_tx.c arms only in xara_tx_arm()")
+    ok(0 <= body(xt, "xara_tx_arm").find("tx_guard_enabled()") < body(xt, "xara_tx_arm").find("gen_tx_arm("),
+       "xara_tx_arm(): Transmit OFF refused first")
+    ok(re.search(r"\.carrier\s*=\s*GEN_TX_AUDIO,", xt) is not None
+       and re.search(r"\.src\s*=\s*TXG_SRC_XARA,", xt) is not None
+       and re.search(r"\.modes\s*=\s*1u << RADIO_USB \| 1u << RADIO_LSB,", xt) is not None
+       and re.search(r"\.kind\s*=\s*GEN_TX_XARA,", xt) is not None,
+       "xara_tx.c: AUDIO, XARA's limits, USB or LSB, its own kind")
+    ok("gen_tx_disarm(GEN_TX_XARA)" in body(xt, "give_up") and "gen_tx_disarm(GEN_TX_XARA)" in body(xt, "xara_tx_end"),
+       "xara_tx.c: disarmed when a frame fails and when the session ends")
+    for p, s2 in files.items():
+        r = p.relative_to(root).as_posix()
+        if "sim" in p.parts:
+            continue
+        ok(not re.search(r"\bradio_tx_ask\(|\bradio_tx_digital\b|\bradio_want_tx\s*=|\bradio_tx_audio_\w+\(|"
+                         r"\btx_guard_may_key\(", s2) or not r.startswith("apps/"),
+           "%s: an app asks, stops and feeds only through gen_tx" % r)
+        if r not in ("apps/xara/xara.c", "apps/xara/xara_tx.c"):
+            ok(not re.search(r"\bsbx_xara_\w+\(", s2), "%s calls the XARA library (xara.c's task only)" % r)
+            ok(not re.search(r"\bxara_tx_(?:arm|audio|poll|end)\(", s2), "%s drives xara_tx (xara.c only)" % r)
+        if r not in ("apps/xara/xara.c", "drivers/tx_guard.c"):
+            ok(not re.search(r"\btx_guard_xara_session\(\s*1", s2), "%s starts the XARA session limit" % r)
+    ok(re.findall(r"\bsbx_xara_listen\(([^)]*)\)", xa) == ["0", "0"], "xara.c: listen off only, never answering calls")
+    c = body(xa, "xara_connect")
+    ok(0 <= c.find("tx_guard_enabled()") < c.find("xara_tx_arm()") < c.find("tx_guard_xara_session(1)")
+       and len(re.findall(r"\btx_guard_xara_session\(\s*1\s*\)", xa)) == 1,
+       "xara_connect(): Transmit OFF first, then the arming (bench lock, touch), then the session")
+    ok(not re.search(r"\btx_guard_xara_session\(\s*1", xt), "xara_tx.c only ends the session limit")
+
     print("test_tx_paths: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0
+
+
+def tx3_mode(root, files, name, kind, send, starts, start_in, poll, carrier, src, modes, pages, lib):
+    """a phase 3 mode in app/@name_tx.c on gen_tx: started only by
+    gen_tx_start(@starts) in @start_in, armed only by GEN_TX_@kind's
+    gen_tx_arm in @send, after Transmit OFF; no ask, stop or switch of its
+    own; @carrier, @src, @modes; disarmed in @poll; GEN_TX_BENCH_@kind 0;
+    @send called only from @pages, the library's transmitter (@lib) only
+    here"""
+    sends = send if isinstance(send, tuple) else (send,)
+    start_ins = start_in if isinstance(start_in, tuple) else (start_in,)
+    rel = "app/%s.c" % (name if name.endswith("_send") else name + "_tx")
+    p = root / rel
+    ok(p.exists(), "%s is there" % rel)
+    s = strip_comments(p.read_text()) if p.exists() else ""
+    gh = (root / "app/gen_tx.h").read_text()
+    ok(re.search(r"#define GEN_TX_BENCH_%s\s+0\b" % kind, gh) is not None,
+       "gen_tx.h: GEN_TX_BENCH_%s 0 (locked until its bench check)" % kind)
+    ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", s) == starts and all("gen_tx_start(" in body(s, f) for f in start_ins),
+       "%s starts only by gen_tx_start(%s) in %s()" % (rel, starts, "(), ".join(start_ins)))
+    ok(re.findall(r"\bgen_tx_arm\(([^)]*)\)", s) == ["GEN_TX_%s" % kind] * len(sends)
+       and all("gen_tx_arm(" in body(s, f) for f in sends),
+       "%s arms only in %s() (the operator's key)" % (rel, "(), ".join(sends)))
+    for f in sends:
+        ok(0 <= body(s, f).find("tx_guard_enabled()") < body(s, f).find("gen_tx_arm("),
+           "%s(): Transmit OFF refused first" % f)
+    ok(not re.search(r"\bradio_tx_ask\(|\bradio_tx_digital\b|\bradio_want_tx\s*=|\bradio_tx_audio_\w+\(|"
+                     r"\btx_guard_may_key\(|\bplay_audio_put\(|\bplay_tx_put\(", s),
+       "%s asks, stops, switches and feeds only through gen_tx" % rel)
+    ok(re.search(r"\.carrier\s*=\s*GEN_TX_%s," % carrier, s) is not None
+       and re.search(r"\.src\s*=\s*%s," % src, s) is not None
+       and re.search(r"\.modes\s*=\s*%s," % modes, s) is not None
+       and re.search(r"\.kind\s*=\s*GEN_TX_%s," % kind, s) is not None,
+       "%s: %s, %s, its modes" % (rel, carrier, src))
+    ok("gen_tx_disarm(GEN_TX_%s)" % kind in body(s, poll), "%s(): disarmed after each" % poll)
+    for q, s2 in files.items():
+        r2 = q.relative_to(root).as_posix()
+        if "sim" in q.parts:
+            continue
+        if r2 != rel and r2 not in pages:
+            for f in sends:
+                ok(not re.search(r"\b%s\(" % f, s2), "%s calls %s() (%s's page only)" % (r2, f, name))
+        if r2 != rel and lib:
+            ok(not re.search(r"\b%s\(" % lib, s2), "%s runs %s's transmitter (%s only)" % (r2, name, rel))
 
 
 if __name__ == "__main__":

@@ -35,6 +35,7 @@
 
 #include "FreeRTOS.h"
 #include "task.h"
+#include "heap_room.h"
 #include "lib.h"
 #include "log.h"
 #include "radio.h"
@@ -76,25 +77,60 @@ struct refcal_state refcal = { .scan_at = -1, .station = -1 };
 
 /* ------------------------------------------------------------ the samples */
 
-static int16_t ring_i[RING], ring_q[RING];
+/* The ring (64 KB): from the heap while a run or a measurement is under
+ * way (rings_take, rings_give), not in .bss all the time. The radio task
+ * keeps samples only while it is there. */
+struct rings {
+    int16_t i[RING], q[RING];
+};
+static struct rings *volatile rings;
+#define ring_i (rings->i)
+#define ring_q (rings->q)
 static volatile uint32_t n_in;          /* samples received */
 static int16_t pending_i;
 static int have_i;
 
-/* the radio task (scope_poll): an I word, then its Q */
+/* the radio task (scope_poll): an I word, then its Q; none kept without
+ * the ring */
 static void on_sample(int tag, int16_t s)
 {
+    struct rings *r = rings;
+
     if (tag == SCOPE_TAG_FCAL_I) {
         pending_i = s;
         have_i = 1;
-    } else if (have_i) {
+    } else if (have_i && r) {
         uint32_t n = n_in;
 
-        ring_i[n % RING] = pending_i;
-        ring_q[n % RING] = s;
+        r->i[n % RING] = pending_i;
+        r->q[n % RING] = s;
         n_in = n + 1;
         have_i = 0;
     }
+}
+
+/* the ring from the heap (heap_room first): 0, or -1 without the room */
+static int rings_take(void)
+{
+    struct rings *r;
+
+    if (!heap_room(sizeof *r) || !(r = pvPortMalloc(sizeof *r)))
+        return -1;
+    rings = r;
+    return 0;
+}
+
+/* the ring back to the heap; the radio task never in on_sample meanwhile */
+static void rings_give(void)
+{
+    struct rings *r;
+
+    taskENTER_CRITICAL();
+    r = rings;
+    rings = 0;
+    taskEXIT_CRITICAL();
+    if (r)
+        vPortFree(r);
 }
 
 /* ------------------------------------------------------------ waiting */
@@ -561,18 +597,32 @@ static void measure_here(void)
     changed();
 }
 
+/* what was asked, with the ring taken for it and given back after; FAILED
+ * (the page says HEAP_NO_ROOM) without the room */
+static void serve(void)
+{
+    stop_asked = 0;
+    if (rings_take()) {
+        refcal.state = REFCAL_FAILED;
+        message(HEAP_NO_ROOM, 0);
+        LOGW("no heap for the IQ ring (%u bytes)", (unsigned)sizeof(struct rings));
+    } else {
+        if (measure_only)
+            measure_here();
+        else
+            run();
+        rings_give();
+    }
+    measure_only = 0;
+}
+
 static void refcal_task(void *arg)
 {
     (void)arg;
     portTASK_USES_FLOATING_POINT();
     for (;;) {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-        stop_asked = 0;
-        if (measure_only)
-            measure_here();
-        else
-            run();
-        measure_only = 0;
+        serve();
     }
 }
 

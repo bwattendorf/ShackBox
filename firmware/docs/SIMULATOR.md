@@ -87,6 +87,12 @@ squares, and the radio given back its frequency after STOP. On FT8's dials
 other than 20 m the made-up FT8 decoder hears a different few of its
 canned decodes on each band (`src/sim/fake_modes.c`), so the bands differ.
 
+`sim/scripts/winlink.txt` opens MENU > DIGITAL > WINLINK (the inbox, the
+outbox, a new message and its keyboard) and WL GATEWAYS (the list's lines
+and SETUP) with the stand-in Winlink library (`src/sim/fake_winlink.c`:
+sessions never log in, no gateway list is read); nothing keys
+(docs/WINLINK.md).
+
 ## Scripts
 
 One command a line; `#` starts a comment. The radio's time only moves on
@@ -98,6 +104,7 @@ pictures every time.
 | `ui key NAME` | a key pressed and let go: `MENU`, `FUNCTION`, `M.SCOPE`, `QUICK`, `EXIT`, `AUTO_TUNE`, `XFC`, `SPEECH`, `VOX`, `CALL`, `RIT/dTX`, `MPAD`, `SCAN`, `TWIN_PBT_push`, `MULTI_push`, `AF/RF-SQL_push`, `MIC_UP`, `MIC_DN`, `MIC_V/M`, `MIC_4th_level` (`_` for a space, case ignored) |
 | `ui touch X Y [MS]` | a touch at X, Y (0..479, 0..271); held MS ms of the radio's time |
 | `ui dial NAME N` | `MAIN`, `PBT`, `AF` or `MULTI` turned N counts (minus: anticlockwise); a detent is 4 counts, a list moves a row a detent |
+| `ui open NAME` | the page called NAME opened, as its tile's touch would (`ui open KEYER`, `ui open DIGITAL 3`, `ui open RPT_DIR`; docs/MENUS.md); the scripts open DIGITAL's pages this way, so a page moved to another tile leaves them as they are |
 | `ui main`, `ui demo`, `ui nodemo`, `ui history`, `ui reload [NAME]`, `ui default`, `ui warn` | as on the radio's console (`ui demo`: made-up scope lines) |
 | `call ...`, `ft8 ...` and the rest of `app/ui_cmd.c`'s table | as on the console; their answers with `-v` |
 | `wait MS` | the radio runs MS ms |
@@ -115,6 +122,7 @@ pictures every time.
 | `gps off`, `gps on` | the GPS switched off (no fix, no time) and on again |
 | `ptt` | the microphone's PTT pressed (PTT Lock off): tx_guard answers as on the radio, and its note shows (with SET > Function > Transmit OFF: "transmit is off"); nothing transmits |
 | `echo TEXT` | TEXT on stdout |
+| `fit` | the page opened last and the popups checked for a key partly off the screen or a text covered by a box drawn over it (`src/sim/fit.c`): each fault a `fit: ...` line, then `fit: N faults`; `sim/scripts/fit_pages.txt` and `python3 tools/test_sim_fit.py` run it on pages found faulty on the radio |
 | `dprs CALL LINE` | a D-STAR GPS line heard from CALL (its header's MY call; `-` none), as the slow data would bring it: through the same parser and checks (`modes/dprs.c`, the CRC included) into the CLOCK page's map; LINE without spaces, e.g. `$$CRCCE3E,AE5PL-T>API282,DSTAR*:!3302.39N/09644.66W>/` |
 | `dvheard CALL` | a D-STAR call from CALL ended, into the RX HISTORY (so the CLOCK page places it by its prefix); one a second of the radio's time |
 

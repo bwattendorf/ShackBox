@@ -11,17 +11,11 @@ pos 50.000 -4.000
 radio 145500000 FM
 wait 1500
 
-# MENU, page 2, DIGITAL, its last row (AIS, the 19th: four MAIN clicks a row)
-ui key MENU
-wait 300
-ui touch 287 247
-wait 300
-ui touch 331 180
-wait 300
-ui dial MAIN 72
+# MENU > DIGITAL (its second page) and AIS, by their names (ui open)
+ui open DIGITAL 2
 wait 300
 shot ais_0_digital.png
-ui key MULTI_push
+ui open AIS
 wait 1000
 shot ais_1_open.png
 

@@ -1,0 +1,68 @@
+/* The HamClock web page's feed (hc_feed.c; docs/HAMCLOCK_WEB.md): the
+ * library's station table and solar values (include/shackbox_hamclock.h,
+ * shackbox-modes, MIT) behind one lock, as three tasks use them:
+ *
+ *   the GUI task     the stations as the world map's feed places them
+ *                    (world_feed.c: hc_feed_spot), and once a second our
+ *                    place, UTC, the frequency and the mode (hc_feed_poll),
+ *                    the stations past HC_EXPIRE_S taken off
+ *   the remote task  SWPC's solar files from the card (hc_card.c)
+ *   the Wi-Fi task   the page's JSON (web.c: hc_feed_json) and solar files
+ *                    sent from a browser (hc_feed_solar)
+ *
+ * Nothing here transmits or reaches the network by itself. */
+#ifndef HC_FEED_H
+#define HC_FEED_H
+
+#include <stdint.h>
+#include "gps.h"
+
+#define HC_JSON_MAX 8192                /* the feed's answer: the head and about 55 stations */
+#define HC_EXPIRE_S 3600                /* the page stops drawing a station after an hour */
+#define HC_GRID     7                   /* "FN31pr" and the 0 */
+#define HC_MODE     8                   /* "NXDN-N" and the 0 */
+
+/* What goes before the stations, as hc_feed_poll last saw it */
+struct hc_head {
+    uint32_t at_s;                      /* world_feed_now() when taken */
+    uint32_t utc;                       /* UTC then, seconds since 1970; 0 not known */
+    int has_own;
+    int32_t lat_e6, lon_e6;             /* our place: the GPS's fix, else the grid set */
+    char grid[HC_GRID];                 /* the grid set ("" with a GPS fix: the library works it out) */
+    uint32_t hz;                        /* tuned; 0 not yet */
+    char mode[HC_MODE];                 /* "USB" */
+};
+
+/* ---- pure, for the tests */
+/* UTC as seconds since 1970; 0 for a date before 2000 or not a date */
+uint32_t hc_unix(int y, int mo, int d, int hh, int mm, int ss);
+/* the head from the GPS (@g, its clock @now_ms), the grid set (@my_grid, 4
+ * characters, need not end in 0), the radio's @hz and @mode (RADIO_*), at
+ * @now_s (world_feed_now()) */
+void hc_head_make(struct hc_head *h, const struct gps_state *g, uint32_t now_ms, const char *my_grid,
+                  uint32_t hz, int mode, uint32_t now_s);
+/* "USB" for RADIO_USB; "" for none */
+const char *hc_mode_name(int mode);
+/* a solar file's kind (SBX_HC_KP_JSON ..) from its name in the page's
+ * upload ("kp", "f107", "xray", "dsolar", "dgeomag", any case); -1 none */
+int hc_solar_kind(const char *name);
+
+/* ---- the lock: any task. 1 held (or no scheduler yet), 0 not to be had */
+int hc_lock(void);
+void hc_unlock(void);
+
+/* the GUI task */
+void hc_feed_poll(void);                /* once a second, after world_feed_poll */
+/* a station placed (SBX_HC_* source and fix; @grid for SBX_HC_AT_GRID,
+ * else @lat/@lon; @mode NULL for the source's name; @khz 0 not known;
+ * @snr SBX_HC_NO_SNR not known), heard now */
+void hc_feed_spot(const char *call, int src, int fix, const char *grid, int32_t lat_e6, int32_t lon_e6,
+                  const char *mode, uint32_t khz, int snr);
+
+/* any task (the Wi-Fi task): the page's JSON into @out (whole JSON, never
+ * half a station): its length, or <= 0 */
+int hc_feed_json(char *out, uint32_t cap);
+/* any task: an SWPC file, whole (kind SBX_HC_*): 0, or -1 if it does not read */
+int hc_feed_solar(int kind, const uint8_t *buf, uint32_t len);
+
+#endif

@@ -2,7 +2,7 @@
  * (docs/card.md, Settings). Two files of one layout, written in turn:
  *
  *   0   "IC705SET"
- *   8   u16 version     of the layout
+ *   8   u16 version     of the layout: 2 since int16 (below)
  *   10  u16 size        of the data after the header
  *   12  u32 count       saves so far; the higher one wins
  *   16  u32 crc32       of the data
@@ -22,7 +22,15 @@
 #include "remote.h"
 #include "settings.h"
 
-#define VERSION 1
+/* Version 2: int16's layout (docs/SETTINGS_MAP.md). Version 1 files were
+ * written by every build before it, and by test branches that each put
+ * their own fields from byte 424 (412 on some) on: so only a version 1
+ * file's first V1_KEEP bytes are read (the common layout and upstream's
+ * keyer, 412..423), and every field from 424 on starts at its default,
+ * as for a shorter file: a test branch's byte can never turn on what an
+ * int16 field there means (the hotspot's RELAY, RF TX). */
+#define VERSION 2
+#define V1_KEEP 424
 #define HEADER  20
 #define DATE    0x5B87                  /* 2025-12-07: no clock yet */
 
@@ -35,7 +43,10 @@ static struct settings now = {
 static int loaded;                      /* the card was read: saving is possible */
 static int from = -1;                   /* names[] it came from; -1 the defaults */
 static uint32_t counts[2];              /* each file's count, 0 if none or bad */
-static uint8_t buf[512] __attribute__((aligned(4)));   /* one file */
+static uint8_t buf[1024] __attribute__((aligned(4)));  /* one file (the header and the struct): whole sectors */
+/* an older program (buffer 512) refuses a file this one saves: it starts on
+ * its defaults, Transmit OFF (docs/SETTINGS_MAP.md) */
+_Static_assert(HEADER + sizeof(struct settings) <= sizeof buf, "a settings file fits buf");
 static int held;                        /* the copy loaded: no change taken until the next start */
 static int dirty;                       /* changed since the last save */
 static TickType_t changed;              /* when, the last time */
@@ -69,6 +80,8 @@ static int read_named(const char *name, int *missing)
     if (memcmp(buf, "IC705SET", 8) || HEADER + n != size ||
         crc32(buf + HEADER, n) != le(buf + 16, 4))
         return -1;
+    if (le(buf + 8, 2) < 2 && n > V1_KEEP)
+        n = V1_KEEP;                    /* version 1: the layout every build shared, no more */
     return n;
 }
 

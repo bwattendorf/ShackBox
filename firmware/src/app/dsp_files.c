@@ -14,8 +14,8 @@
 #define FPGA_FILE  SDP_FPGA
 #define PROG_FILE  SDP_DSPPROG
 #define OURS_FILE  SDP_FPGATEST        /* Open705's FPGA design: started with if chosen */
-#define FPGA_ROOM  (512 * 1024)         /* the flash keeps 0x80000 for it */
-#define PROG_ROOM  (256 * 1024)         /* and 0x40000 for the program */
+#define FPGA_ROOM  SDP_FPGA_MAX         /* the flash keeps 0x80000 for it */
+#define PROG_ROOM  SDP_DSPPROG_MAX      /* and 0x40000 for the program */
 
 /* read from the card before they are used, so in the RAM under the program
  * (app.ld .lowram, not cleared at start), out of the 6 MB it has. One FPGA

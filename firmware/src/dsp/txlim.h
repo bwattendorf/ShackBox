@@ -9,14 +9,14 @@
    POWER 10 %]: the RF output follows |z| linearly up to about 0.03 of
    full scale; above it the radio's analog ALC holds the power near the
    RF POWER setting. Measured on UHF/VHF at 10 % only.
-   TODO(bench): set from the two-tone test (src/dsp/TX_AUDIO.md, bench
-   step B6): the |z| where IM3 reaches about -30 dBc, on HF and at 10,
-   50 and 100 % RF POWER. */
+   Since upstream's ALC (va3bpf/Open705 bf75c78) the ARM sends the peak
+   for the band and RF POWER (the 6F word), which becomes the ceiling. */
 #define LIM_CEIL 0.03f
-/* The most the bench word (7E 10 LLLL, tx.c) may set it to: 6.4 dB
-   above LIM_CEIL, to see past the linear range on the bench; FM and CW
-   already send 0.25. */
-#define LIM_CEIL_MAX 0.0625f
+/* The most the ceiling may be: the ALC's peak (the 6F word, tx.c
+   tx_peak), at most 16384 / 32768 from the ARM (radio.c alc_level, for
+   the weakest band at RF POWER 100 %); FM and CW send 0.25. LIM_CEIL is
+   the peak until the ARM sends one. */
+#define LIM_CEIL_MAX 0.5f
 
 /* The look-ahead: two moving averages of LIM_M samples each (a
    triangular attack 2 LIM_M - 1 samples long, about 2 ms), the signal

@@ -1,0 +1,56 @@
+/* MENU > DIGITAL > APPS (apps.c, apps_ui.c; docs/APPS.md): the apps in
+ * \IC-705\APPS, each checked whole (lib/app_image.h: the header, the app
+ * block, every byte's CRC), and START, which hands the radio over to one
+ * through BOOT.BIN; and, at ShackBox's start, the way back from one (the
+ * hand-over, lib/handover.h: the frequency, mode and page left).
+ *
+ * The gui task asks (apps_scan, apps_start); the remote task, the card's
+ * owner, does the work (apps_card_poll): nothing waits on the card. */
+#ifndef APPS_H
+#define APPS_H
+
+#include <stdint.h>
+#include "app_image.h"
+#include "handover.h"
+
+#define APPS_MAX  8                     /* listed at most */
+#define APPS_PART 4096                  /* the CRC read this much at a time */
+
+struct apps_entry {
+    char file[APP_FILE_MAX + 1];        /* "XARA.BIN" */
+    char name[APP_TEXT_MAX + 1];        /* from its block; "" refused */
+    char version[APP_TEXT_MAX + 1];
+    uint32_t size;                      /* the file's bytes */
+    uint32_t flags;                     /* APP_F_* */
+    const char *why;                    /* 0 good, else why it is refused */
+};
+
+enum { APPS_IDLE, APPS_SCANNING, APPS_LISTED, APPS_STARTING };
+
+/* gui task: list the folder again */
+void apps_scan(void);
+/* any task: APPS_*; the entries listed (a copy, @max at most): their number */
+int apps_state(void);
+int apps_list(struct apps_entry *out, int max);
+/* gui task, START on @file: checked again by the remote task, then the
+ * hand-over (@hz, @mode RADIO_*, @page enum page), the settings saved
+ * and BOOT.BIN started with it. 0 asked, -1 busy. If it cannot go, the
+ * remote task leaves why for apps_note and ShackBox stays. */
+int apps_start(const char *file, uint32_t hz, int mode, int page);
+/* gui task: the last START's refusal, once ("" none) */
+const char *apps_note(void);
+/* the remote task, every turn */
+void apps_card_poll(void);
+
+/* the check of one file in @dir (@size bytes as listed) into *@e: 0 good,
+ * else why; reads its header, then all of it for the CRC. The remote
+ * task (and the tests). */
+const char *apps_check(uint32_t dir, const char *file, uint32_t size, struct apps_entry *e);
+
+/* main(), before the tasks: the hand-over taken (and wiped); then any
+ * task: 1 and *@h if ShackBox came back from an app */
+void apps_back_take(void);
+int apps_back(struct handover *h);
+
+
+#endif

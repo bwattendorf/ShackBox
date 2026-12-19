@@ -6,12 +6,31 @@ Writes a 512-byte header (magic IC705SDB, version 1, load address, image size,
 entry, CRC-32 of the image, CRC-32 of the header) followed by the image. The
 hook loads the file to load - 512 and jumps to the entry. Copy the result to
 \\IC-705\\BOOT.BIN on the card.
+
+    python3 mkboot.py xara.raw XARA.BIN --load 0x20010400 --app XARA --app-version 0.1 [--app-tx]
+
+--app makes a ShackBox app (docs/APPS.md, src/lib/app_image.h): the same
+header with an app block at byte 64 (magic SBXAPP1, the name and version
+the APPS page shows, flags, its CRC-32). Copy it to \\IC-705\\APPS.
 """
 import argparse
 import struct
 import sys
 import zlib
 from pathlib import Path
+
+APP_BLOCK_AT = 64
+APP_F_TX = 1
+
+
+def app_block(name, version, flags):
+    """The app block (src/lib/app_image.c app_block_make): 48 bytes."""
+    def text(t, what):
+        if not 1 <= len(t) <= 15 or any(not " " <= c <= "~" for c in t):
+            sys.exit(f"mkboot: the app's {what} must be 1 to 15 printable ASCII characters")
+        return t.encode("ascii").ljust(16, b"\0")
+    block = b"SBXAPP1\0" + text(name, "name") + text(version, "version") + struct.pack("<I", flags)
+    return block + struct.pack("<I", zlib.crc32(block))
 
 
 def main():
@@ -20,6 +39,9 @@ def main():
     ap.add_argument("out", type=Path)
     ap.add_argument("--load", type=lambda s: int(s, 0), default=0x20100000)
     ap.add_argument("--entry", type=lambda s: int(s, 0), help="default: the load address")
+    ap.add_argument("--app", help="a ShackBox app: the name its page shows")
+    ap.add_argument("--app-version", default="1", help="the app's version, as its page shows it")
+    ap.add_argument("--app-tx", action="store_true", help="the app has a transmit path")
     a = ap.parse_args()
     image = a.image.read_bytes()
     entry = a.load if a.entry is None else a.entry
@@ -29,6 +51,8 @@ def main():
         sys.exit("mkboot: entry must be word-aligned inside the image")
     head = struct.pack("<8sIIIII", b"IC705SDB", 1, a.load, len(image), entry, zlib.crc32(image))
     head += struct.pack("<I", zlib.crc32(head))
+    if a.app is not None:
+        head = head.ljust(APP_BLOCK_AT, b"\0") + app_block(a.app, a.app_version, APP_F_TX if a.app_tx else 0)
     a.out.write_bytes(head + bytes(512 - len(head)) + image)
     print(f"{a.out}: {len(image)} bytes at {a.load:#x}, entry {entry:#x}")
 

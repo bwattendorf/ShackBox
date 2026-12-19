@@ -20,9 +20,9 @@
    - FM, FM-N: pre-emphasis (+6 dB an octave), a clipper, a 3 kHz
      low-pass, then the phase: 5 kHz deviation (FM-N 2.5 kHz) at full
      audio; constant level FM_LEVEL.
-   - AM: a 3 kHz low-pass; z = PEAK (1 + m a) / 2: the carrier at half
-     the peak, 100 % at |a| = 1.
-   - USB, LSB: the Weaver method, as ssb.c's receiver in reverse: the
+   - AM: a 3 kHz low-pass, the limiter on the audio (never past 100 %
+     modulation); z = peak (1 + a) / 2: the carrier at half the peak.
+   - USB, LSB: COMP first, when on (below); then the Weaver method, as ssb.c's receiver in reverse: the
      audio shifted down by fa, low-passed to half the passband (I and
      Q), then up by fa: the upper sideband, audio f at +f, lo..hi of the
      audio, fa = (lo + hi) / 2, lo and hi by the TBW (tx_tbw(): MID
@@ -30,14 +30,32 @@
      otherwise). LSB is its conjugate, audio f at -f. (Shifting down by
      fa instead, as before, put f at f - 3000 Hz: the lower sideband but
      upside down, 1 kHz at -2 kHz [HackRF, 2026-12-12].) A full-scale
-     tone gives |z| = PEAK; then the peak limiter (txlim.c) keeps |z| at
-     most its ceiling, LIM_CEIL = PEAK unless the bench word below sets
-     another.
-   - CW, CW-R, RTTY, RTTY-R: a carrier (key down for as long as the
-     transmit bit is on; RTTY's mark), level FM_LEVEL. In CW and CW-R
-     with the ARM keyer's gate on (cwkey.h, the 71 words), the carrier
-     only while its key is down, each element ramped on and off as
-     below.
+     tone gives |z| = peak; then the peak limiter (txlim.c) keeps |z| at
+     most the peak.
+   - The ALC, SSB's and AM's (upstream's, va3bpf/Open705 bf75c78): the
+     ARM sends the peak, the level that just reaches the radio's ALC for
+     its RF POWER on the band (the 6F word; radio.c alc_level): below it
+     the RF follows the IF linearly, above it the radio's own ALC holds
+     the power. The limiter keeps the envelope's peaks at it. Upstream's
+     tx.c has its own limiter (2 ms look-ahead, 0.5 ms attack, 200 ms
+     release); ShackBox keeps one limiter, txlim.c (a triangular attack
+     over its 2 ms look-ahead, 100 ms release, its ceiling proven and
+     host-tested), with upstream's peak as its ceiling: SSB's at the
+     peak, AM's audio at half of it (100 %). No sample is clipped.
+   - COMP, the speech compressor (SSB, as stock's; the 6A word;
+     upstream's): before the modulator, the audio's peak followed (2 ms
+     up, 150 ms down) and the gain set to bring it to full scale, at most
+     COMP level x 2 dB (0..20 dB) and never below 1: quiet speech comes
+     up, loud stays. The average power rises, the peak stays the ALC's.
+     The meter's reading is how far under its most the gain is (0..20
+     dB), as stock's COMP meter. ShackBox: on the microphone's speech
+     only, never the ARM's sound (the data modes) or the test signals.
+   - CW, CW-R: a carrier at level FM_LEVEL keyed by the keyer's envelope
+     (keyer.c, upstream's: the paddle, its rise time) while the ARM has it
+     on (CW), or while a keyer memory's runs play through it (cwkey.h,
+     the 64 words, ShackBox's); else for as long as the transmit bit is
+     on.
+   - RTTY, RTTY-R: a carrier (RTTY's mark), level FM_LEVEL.
    - The digital voice modes: the ARM's frequency (armlink.c link_tx()),
      Hz, a sample; its phase at level FM_LEVEL.
    Every mode ramps on and off over RAMP_N samples (raised cosine), so no
@@ -47,28 +65,41 @@
      7E 00 0000   none: the microphone
      7E 01 LLLL   a tone (frequency by 7D), level L = LLLL / 32768
      7E 02 LLLL   two tones, 700 and 1900 Hz, L / 2 each
+     7E 04 LLLL   the tone of 7E 01 at 8 L: up to 18 dB over full scale,
+                  into the limiter (the ALC)
      7E 03 LLLL   in any mode, the transmit IF itself: e^(j 2 pi f t)
                   at level L, f the tone's (7D), to measure the
                   transmitter's passband with its power meter
-     7E 10 LLLL   (not a signal) SSB's limiter ceiling, |z| at most
-                  LLLL / 32768 of full scale, up to LIM_CEIL_MAX;
-                  7E 10 0000 back to LIM_CEIL (txlim.h). For the
-                  bench's two-tone test only: the ARM never sends it.
-     7D ffffff    the tone, Hz (signed 24 bits: below the carrier for
+     (The bench's ceiling by hand, once 7E 10 LLLL, is now the 6F word
+     by hand: "dsp w 6F00LLLL", until the next RF POWER change.)
+     7D ffffff   the tone, Hz (signed 24 bits: below the carrier for
                   7E 03) */
 
 #include "tx.h"
 #include "rx.h"
 #include "filt.h"
 #include "armlink.h"
+#include "fmath.h"
 #include "txlim.h"
 #include "cwkey.h"
-#include "txcomp.h"
+#include "keyer.h"
 
 #define PI 3.14159265f
 #define FM_LEVEL 0.25f
-#define PEAK 0.03f
+#define PEAK 0.03f              /* SSB's and AM's peak until the ARM sends one */
 #define RAMP_N 240              /* 5 ms */
+
+static float peak = PEAK;       /* the 6F word: the IF's peak (the ALC) */
+
+/* COMP (above) */
+#define K_COMP_UP 0.0104f       /* 1 - e^(-1 / (48 kHz x 2 ms)) */
+#define K_COMP_DOWN 0.000139f   /* 1 - e^(-1 / (48 kHz x 150 ms)) */
+#define K_METER 0.00139f        /* the meter's fall: 15 ms */
+static int comp_on;
+static float comp_max = 1.0f;   /* the most gain: 10^(level x 2 / 20) */
+static float comp_max_db;
+static float comp_peak;         /* the audio's peak, followed */
+static float comp_meter = -1.0f;        /* dB; -1 none (not on, not SSB) */
 
 /* The microphone's gain: its codec has 21 dB in front (board.c's set-up,
    as stock's); this is a guess, not yet set by ear [open]. */
@@ -87,7 +118,7 @@ void tx_source(int src)
   data_src = src == 4;
 }
 
-static int test;                /* 0, 1 tone, 2 two tones */
+static int test;                /* 0, 1 tone, 2 two tones, 3 the IF's tone, 4 a tone 8x */
 static float test_level;
 static struct nco tone_a = { 1.0f, 0.0f, 0.99144486f, 0.13052619f }; /* 1 kHz */
 static struct nco tone_b;
@@ -106,12 +137,68 @@ static int force;               /* tx_force(): a digital mode's transmitter in a
 static float dv_sign = 1.0f;    /* tx_force() bit 8: the digital modes' frequency inverted */
 static int dv;                  /* a digital voice mode transmits */
 
+/* the limiter's ceiling for the mode transmitting: SSB's |z| at the
+   peak; AM's audio part at half of it, so never past 100 % */
+static void ceiling_set(void)
+{
+  lim_ceiling(mode_now == RX_AM ? 0.5f * peak : peak);
+}
+
+/* 10^(2 level / 20): 0, 2 .. 20 dB */
+static const float comp_gain[11] = {
+  1.0f, 1.2589254f, 1.5848932f, 1.9952623f, 2.5118864f, 3.1622777f,
+  3.9810717f, 5.0118723f, 6.3095734f, 7.9432823f, 10.0f,
+};
+
+void tx_comp(int w)
+{
+  int level = w & 0xFF;
+
+  if (level > 10)
+    level = 10;
+  comp_on = (w >> 8) & 1;
+  comp_max_db = 2.0f * (float)level;
+  comp_max = comp_gain[level];
+}
+
+int tx_comp_meter(void)
+{
+  return was_on && comp_meter >= 0.0f ? (int)(comp_meter * 10.0f + 0.5f) : -1;
+}
+
+/* COMP on the audio @a: its gain, up to comp_max */
+static float compress(float a)
+{
+  float m = a < 0.0f ? -a : a, g, db;
+
+  comp_peak += (m > comp_peak ? K_COMP_UP : K_COMP_DOWN) * (m - comp_peak);
+  g = comp_peak > 1e-6f ? 1.0f / comp_peak : comp_max;
+  if (g > comp_max)
+    g = comp_max;
+  if (g < 1.0f)
+    g = 1.0f;
+  db = comp_max_db - 6.0206f * log2f_(g);         /* under the most */
+  if (db < 0.0f)
+    db = 0.0f;
+  if (db > comp_meter)
+    comp_meter = db;
+  else
+    comp_meter += K_METER * (db - comp_meter);
+  return a * g;
+}
+
+void tx_peak(int w)
+{
+  int v = w & 0xFFFF;
+
+  peak = v ? (float)v / 32768.0f : PEAK;
+  if (peak > LIM_CEIL_MAX)
+    peak = LIM_CEIL_MAX;
+  ceiling_set();
+}
+
 void tx_test(int w)
 {
-  if (((w >> 16) & 0xFF) == 0x10) {     /* the limiter's ceiling */
-    lim_ceiling((float)(w & 0xFFFF) / 32768.0f);
-    return;
-  }
   test = (w >> 16) & 0xFF;
   test_level = (float)(short)(w & 0xFFFF) / 32768.0f;
   nco_set(&tone_b, 1900.0f);
@@ -175,7 +262,9 @@ static void tx_reset(int mode)
   nco_set(&down, -fa);
   nco_set(&up, fa);
   lim_reset();
-  txcomp_reset();
+  ceiling_set();
+  comp_peak = 0.0f;
+  comp_meter = comp_on && (mode == RX_USB || mode == RX_LSB) ? 0.0f : -1.0f;
   pre1 = 0.0f;
   phase = 0.0f;
   dev = (mode == RX_FMN ? 2500.0f : 5000.0f) / FS;
@@ -208,9 +297,9 @@ static float audio(float mic)
   from_mic = 0;
   if (test == 3)
     nco_step(&tone_a);          /* the IF's tone (tx_frame) */
-  if (test == 1) {
+  if (test == 1 || test == 4) {
     nco_step(&tone_a);
-    return test_level * tone_a.c;
+    return (test == 4 ? 8.0f : 1.0f) * test_level * tone_a.c;
   }
   if (test == 2) {
     nco_step(&tone_a);
@@ -233,11 +322,9 @@ void tx_frame(int on, int mode, float mic, float *si, float *sq)
   if (on && !was_on)
     tx_reset(mode);
   was_on = on;
-  /* the key: the transmit bit, and in CW with the keyer's gate on, the
-     keyer's key as well (cwkey.c: up with nothing queued) */
+  /* the key: the transmit bit. CW's elements are the keyer's envelope
+     (keyer.c), below, the keyer memories' runs included (cwkey.c) */
   key = on;
-  if (on && cwkey_gate() && (mode_now == RX_CW || mode_now == RX_CWR))
-    key = cwkey_step();
   /* the envelope: a raised cosine over RAMP_N samples, up while keyed */
   if (key ? ramp < RAMP_N : ramp > 0) {
     ramp += key ? 1 : -1;
@@ -264,27 +351,31 @@ void tx_frame(int on, int mode, float mic, float *si, float *sq)
     fm_phase(dev * lp_run(&lp_a, p), &zi, &zq);
     break;
   case RX_AM:
-    zi = 0.5f * PEAK * (1.0f + lp_run(&lp_a, a));
+    zi = 0.5f * peak * lp_run(&lp_a, a);
+    zq = 0.0f;
+    lim_run(&zi, &zq);          /* the audio at most half the peak: never past 100 % */
+    zi += 0.5f * peak;          /* the carrier, half the peak */
+    zq = 0.0f;
     break;
   case RX_USB:
   case RX_LSB:
-    if (from_mic)
-      a = txcomp_run(a);        /* COMP: speech only, before the TBW's filter */
+    if (comp_on && from_mic)
+      a = compress(a);          /* COMP: speech only, before the TBW's filter */
     nco_step(&down);
     nco_step(&up);
     zi = lp_run(&lp_i, a * down.c); /* the audio shifted down by fa */
     zq = lp_run(&lp_q, a * down.s);
     p = zi * up.c - zq * up.s;  /* then up by fa: USB */
-    zq = 2.0f * PEAK * (zi * up.s + zq * up.c);
-    zi = 2.0f * PEAK * p;
-    lim_run(&zi, &zq);          /* |z| at most the ceiling (txlim.c) */
-    zi *= txcomp_alc();         /* the ALC's trim: at most 1, so under it still */
-    zq *= txcomp_alc();
+    zq = 2.0f * peak * (zi * up.s + zq * up.c);
+    zi = 2.0f * peak * p;
+    lim_run(&zi, &zq);          /* |z| at most the peak (txlim.c): the ALC */
     if (mode_now == RX_LSB)
       zq = -zq;                 /* LSB: USB's conjugate */
     break;
   case RX_CW:
   case RX_CWR:
+    zi = keyer_on() || cwkey_gate() ? FM_LEVEL * keyer_env() : FM_LEVEL;
+    break;
   case RX_RTTY:
   case RX_RTTYR:
     zi = FM_LEVEL;

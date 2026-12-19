@@ -31,7 +31,13 @@ is decided in `src/fs/sd_paths.c`. No other source spells a card name
     CONFIG\                 the files you edit on a PC: MEMORY.CSV, MPAD.CSV, DTMF.CSV,
                             CALLLOG.BIN, CHIRP.CSV, HOME.CSV, RPT.CSV, DMM.TXT,
                             SCANNER.CSV, LAYOUT.JSN, REPEATER.CSV (moved from \IC-705 once);
-                            KEYER.TXT (the CW keyer's memories, new here)
+                            KEYER.TXT (the CW keyer's memories, new here);
+                            WINLINK.TXT (Winlink's settings and your own API key, private),
+                            WLGW.BIN (the Winlink gateway list; WLGW.TMP while a new one
+                            is written; WLGW.JSN a list you copy here), new here
+                            KP.JSN, F107.JSN, XRAY.JSN, DSOLAR.TXT, DGEOMAG.TXT (NOAA SWPC
+                            solar files you copy there for the HamClock web page, read only:
+                            docs/HAMCLOCK_WEB.md)
     LOGS\                   SCANLOG.CSV, SCANLOG1.CSV the older part (the scanner's heard log);
                             the contest log CONTEST.TXT, older ones CONT0001.TXT ..,
                             its exports FD260627.LOG (Cabrillo) and FD260627.ADI (ADIF)
@@ -40,6 +46,10 @@ is decided in `src/fs/sd_paths.c`. No other source spells a card name
         FOX\                fox hunts' tracks, FOX0001.CSV ..
         TRACK\              the GPS track log, TRK0001.GPX or TRK0001.CSV ..
     THEMES\                 colour themes, NAME.THM (docs/THEMES.md)
+    WINLINK\                Winlink mail: I0000001.WLM .. (inbox), O.. (outbox), S.. (sent),
+                            private (docs/WINLINK.md)
+    MORSE\                  the Morse trainer: TRAINER.SET, PROGRESS.BIN, SCORES.TXT,
+                            your training files NAME.TXT (docs/MORSE.md)
 ```
 
 FAT here has 8.3 names only (`src/fs/fat.c` reads and writes no long
@@ -77,12 +87,14 @@ Writes keep the time-outs they had.
 | ACARS messages | `\SHACKBOX\ACARS` | `\IC-705\ACARS` | (only written) | new folder: appended to ACARS.TXT; past 256 KB it becomes ACARS1.TXT (docs/ACARS.md) |
 | POCSAG paging | `\SHACKBOX\POCSAG` | `\IC-705\POCSAG` | (only written) | new folder: appended to POCSAG.TXT; past 256 KB it becomes POCSAG1.TXT (docs/POCSAG.md) |
 | AIS ship messages | `\SHACKBOX\AIS` | `\IC-705\AIS` | (only written) | new folder: appended to AIS.TXT; past 256 KB it becomes AIS1.TXT (docs/AIS.md) |
+| Winlink mail | `\SHACKBOX\WINLINK` | `\IC-705\WINLINK` | both listed | new folder; a message is renamed (outbox to sent) where it is (docs/WINLINK.md) |
 | the meter's logs | `\SHACKBOX\LOGS\DMM` | `\IC-705\DMM` | (only written) | new folder; a day's file already in the old one (the day of the update) gets a new one in the new folder |
 | POTA/SOTA logs | `\SHACKBOX\LOGS\POTA` | `\IC-705\POTA` | new, then old (the day's logs, the spot lists) | new folder; a file already in the old one (today's log, `SPOTQ.TXT`) is added to where it is, so a day is never split |
 | fox tracks | `\SHACKBOX\LOGS\FOX` | `\IC-705\FOX` | (only written) | new folder; numbers go on from the highest in either |
 | GPS track log | `\SHACKBOX\LOGS\TRACK` | `\IC-705\TRACK` | the newest file's last bytes, once a start (a GPX file left open is closed) | new folder; numbers go on from the highest in either (docs/TRACK.md) |
 | the scanner's heard log | `\SHACKBOX\LOGS` | `\IC-705` | (only written) | new folder: `SCANLOG.CSV` starts afresh there; the old `SCANLOG.CSV`, `SCANLOG1.CSV` stay in `\IC-705` for you |
 | colour themes | `\SHACKBOX\THEMES` | `\IC-705` | both listed (a name in both once), new then old | new folder: written as `THEME.TMP`, then renamed `NAME.THM` (docs/THEMES.md) |
+| the Morse trainer | `\SHACKBOX\MORSE` | `\IC-705\MORSE` | both listed (a name in both once), new then old | new folder: written as `MORSE.TMP`, then renamed (docs/MORSE.md) |
 | the contest log | `\SHACKBOX\LOGS` | `\IC-705` | new, then old | the contest log is appended where it was found, else in the new folder; NEW renames it CONTnnnn.TXT there; exports written beside it (docs/CONTEST.md) |
 
 - **Read:** a file is looked for in the new folder first, then in the old
@@ -191,6 +203,10 @@ These stay in `\IC-705`, read and written as before:
   flash loads `\IC-705\BOOT.BIN`, the stock updater and
   `tools/ic705_update.py`, `release.py`, `shackbox_setup.py` put them
   there;
+- `\IC-705\APPS\` with the apps (`XARA.BIN` first): programs BOOT.BIN
+  starts in place of `APP.BIN` when MENU > DIGITAL > APPS asks for one,
+  read only (`docs/APPS.md`); BOOT.BIN finds them there as it finds
+  `APP.BIN`;
 - `SETTINGS.BIN`, `SETTINGS.BAK`, `SETBAK.BIN`; `EEPR705.BIN`,
   `EEPR706.BIN`, the dated `A`/`B<YYMMDD>.BIN`, `EEPROM.TXT`,
   `EECHECK.TXT` (`docs/card.md`, *The EEPROM backup*); `WIFI.TXT`;

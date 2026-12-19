@@ -12,7 +12,7 @@ switch-on, the radio starts the stock firmware as usual.
 > Icom. Use it at your own risk.
 
 <p align="center">
-  <img src="docs/images/screen-wfm.png" width="400" alt="WFM broadcast: RDS, meter and band scope">
+  <img src="docs/images/screen-wfm-stereo.png" width="400" alt="WFM stereo broadcast: RDS station name, the stereo icon, the whole FM band on the scope">
   <img src="docs/images/screen-span.png" width="400" alt="SPAN: up to 0–32 MHz">
   <img src="docs/images/screen-mode.png" width="400" alt="Choosing the mode">
   <img src="docs/images/screen-menu.png" width="400" alt="The menu">
@@ -23,13 +23,15 @@ switch-on, the radio starts the stock firmware as usual.
 | Feature | |
 |---|---|
 | WFM RDS | The station name (PS) and radio text (RT); can be turned off at SET > Function ¹ |
+| WFM stereo | Decoded whenever the stereo pilot is there: left and right apart in the headphones, stereo on the web page with a STEREO mark; without headphones the speaker plays both channels summed; the status bar shows headphones and stereo ¹ |
 | 0–32 MHz band scope | All of HF on one screen, any width; stock's widest is ±500 kHz ¹ |
 | 200–400 MHz receive | A range stock does not open; receive only |
 | More digital voice | DMR, YSF, P25, NXDN (4800/9600) and M17, receive and transmit; stock has D-STAR only |
 | Built-in web page | The screen, receive audio, touch, keys and dials in a browser; nothing to install |
-| Power page | SET > Battery: charger state, battery voltage, charge and discharge current, external supply |
+| Power | The status bar shows the battery's charge (a percentage or bars, as chosen), charging, and DC or USB power; SET > Battery the voltages, currents and the USB port's kind; a note when the battery runs low, and no transmitting on an empty battery without DC |
 | Automatic reference calibration | The reference oscillator calibrated against WWV or CHU |
 | Command line | Over USB or Wi-Fi (TCP 7050): program updates, screenshots, the log, simulated input |
+| TCI, receive only | Frequency, mode, S-meter and receive audio over Wi-Fi (TCP 40001) for SDR programs and WSJT-X; `TCI=ON` in `WIFI.TXT`; transmitting commands are refused |
 | Fully open | The ARM, SHARC and FPGA parts can all be changed and built yourself |
 
 ¹ Needs Open705's FPGA design (see below).
@@ -97,14 +99,13 @@ Menu items and keys not yet implemented show "not yet".
 
 | Area | Status |
 |---|---|
-| Transmit | FM and the digital modes work; every band has been checked into a dummy load at low power. SSB and AM work end to end, but ALC, microphone gain calibration, COMP, TBW (fixed at 300–2700 Hz) and AM over-modulation protection are missing. CW and RTTY only send a carrier while PTT is held: no key, keyer or FSK yet |
+| Transmit | FM and the digital modes work; every band has been checked into a dummy load at low power. SSB and AM have an ALC (speech peaks reach RF POWER on every band; AM never over-modulates), and SSB has COMP, the speech compressor (switched in FUNCTION, its compression on the COMP meter); microphone gain calibration and TBW (fixed at 300–2700 Hz) are missing. CW has a key and keyer (ELEC-KEY Iambic A/B, BUG-KEY, STRAIGHT; MENU > KEYER), a side tone and BK-IN semi break-in (switched in FUNCTION, its delay in MULTI); no full break-in (F-BK-IN) or keyer memories yet. RTTY only sends a carrier while PTT is held: no FSK yet |
 | Bluetooth | New devices cannot be paired; a headset paired under the stock firmware works as it is |
 | Wi-Fi | The web page cannot transmit yet; no CI-V over LAN, so RS-BA1 and Icom's apps cannot connect |
 | CI-V, USB audio | Not yet; USB is used only for program updates and the command line |
 | SET menu | Function, Time Set, WLAN Set, My Station and Battery; the other groups not yet |
 | Menu functions | AUDIO, VOICE, METER, SWR, MEMORY, SCAN, MPAD, RECORD, DV MEMORY, CS, DV A-RPLY, DV GW, PICTURE, DTMF, PRESET |
 | Keys | SPEECH, CALL, MPAD, SCAN, TWIN PBT push, the microphone's V/M |
-| WFM stereo | The FPGA already delivers the composite signal; decoding it on the SHARC is not done yet |
 | Fonts | The UI font, Atkinson Hyperlegible, is Regular weight only for now |
 
 ## Roadmap
@@ -112,8 +113,8 @@ Menu items and keys not yet implemented show "not yet".
 - **Open705's FPGA as the default** (`docs/fpga/PLAN.md`, steps 10–13):
   receive tests on every band and transmit harmonics and spurs compared
   with stock's; then our design replaces `FPGA.BIN`, with stock's kept one
-  key away. After that: WFM stereo, a continuous wide band scope and a
-  second receiver.
+  key away. After that: a continuous wide band scope and a second
+  receiver.
 - **Sub-CPU firmware** (STM32L051: the PLL, the keys and the backlight):
   the stock program's specification and its update protocol are in
   `docs/ic705/SUBCPU.md` and `SUBCPU_UPDATE.md`, the program's frame in
@@ -190,6 +191,7 @@ when something goes wrong: `docs/install.md`
 | `src/boot/` | `BOOT.BIN`: starts `APP.BIN`, or remote mode over USB |
 | `src/app/` | `APP.BIN`: the radio program |
 | `src/ui/`, `src/gui/` | the screens; LVGL on the LCD |
+| `src/board/` | what differs from one radio to another: the memory map, the LCD, where the images are linked (`ic705/`) |
 | `src/drivers/`, `src/lib/`, `src/fs/`, `src/remote/`, `src/rtos/` | hardware, helpers, FAT, remote access, FreeRTOS on this chip |
 | `src/modes/`, `src/vocoder/` | the digital voice modes and their vocoders |
 | `src/wifi/` | the Wi-Fi module, the web page and the network command line |

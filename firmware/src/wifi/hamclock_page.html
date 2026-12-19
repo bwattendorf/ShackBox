@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShackBox HamClock</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0f14; color: #dde4ee; font: 14px system-ui, sans-serif; overflow: hidden; }
+  #app { display: grid; height: 100%; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); }
+  #top > span, #bot > span { min-width: 0; overflow-wrap: anywhere; }
+  #top { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: baseline; padding: 6px 10px; background: #121a24; border-bottom: 1px solid #243040; }
+  .big { font-size: clamp(20px, 3.2vw, 40px); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+  .lbl { font-size: 11px; color: #8fa3b8; text-transform: uppercase; letter-spacing: 0.06em; margin-right: 4px; }
+  .val { font-size: clamp(14px, 1.6vw, 20px); font-variant-numeric: tabular-nums; }
+  #mid { position: relative; min-height: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: manipulation; }
+  #list { position: absolute; overflow: auto; font-size: 13px; font-variant-numeric: tabular-nums; display: none; }
+  #list table { border-collapse: collapse; width: 100%; }
+  #list td, #list th { padding: 2px 6px; text-align: left; white-space: nowrap; }
+  #list th { color: #8fa3b8; font-weight: normal; font-size: 11px; text-transform: uppercase; }
+  #list tr:nth-child(even) td { background: #ffffff08; }
+  #info { position: absolute; left: 8px; bottom: 8px; background: #000c; padding: 6px 10px; border-radius: 4px; white-space: pre-line; display: none; max-width: 80%; }
+  #bot { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; padding: 5px 10px; background: #121a24; border-top: 1px solid #243040; font-size: 13px; }
+  #bot button { background: #243040; color: #dde4ee; border: 1px solid #456; border-radius: 4px; padding: 4px 8px; font-size: 13px; }
+  #bot button.off { opacity: 0.4; }
+  #status { margin-left: auto; color: #8fa3b8; font-size: 12px; }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  #credit { color: #6f8399; font-size: 11px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <span><span class="lbl">UTC</span><span id="utc" class="big">--:--:--</span></span>
+    <span><span class="lbl">Local</span><span id="local" class="val">--:--</span></span>
+    <span><span class="lbl">Date</span><span id="date" class="val">----</span></span>
+    <span><span class="lbl">Grid</span><span id="grid" class="val">----</span></span>
+    <span><span class="lbl">Radio</span><span id="radio" class="val">--</span></span>
+    <span id="solar"><span class="lbl">Solar</span><span id="solarv" class="val">no data</span></span>
+  </div>
+  <div id="mid"><canvas id="c"></canvas><div id="list"></div><div id="info"></div></div>
+  <div id="bot">
+    <span id="legend"></span>
+    <button id="centre" title="Put your longitude in the middle">Centre on me</button>
+    <button id="noaa" class="off" title="Fetch solar data from NOAA SWPC directly (needs internet on this device)">NOAA from here</button>
+    <button id="solarup" title="Send SWPC files saved on this device to the radio">Solar files to radio</button>
+    <input id="solarfile" type="file" multiple accept=".json,.txt,.jsn" style="display:none">
+    <span id="credit"></span>
+    <span id="status">no data yet</span>
+  </div>
+</div>
+<script src="hamclock.js"></script>
+<script>
+'use strict';
+// ShackBox's full-size HamClock page (docs/HAMCLOCK_WEB.md). The radio
+// sends one small JSON feed (/hamclock/feed.json, shackbox_hamclock.h) and
+// the world map file; everything is drawn here, so the radio's screen
+// stays free. No library and no outside request unless "NOAA from here"
+// is turned on. ?feed= and ?map= point elsewhere (tests, a PC copy).
+// The radio's copy (ShackBox firmware src/wifi/hamclock_page.html) adds,
+// as its other pages do, the console password (p=, asked once, kept for
+// the browser session) and "Solar files to radio": SWPC files saved on
+// this device sent to POST /hamclock/solar, each cut to its newest 16 kB.
+var Q = new URLSearchParams(location.search);
+var FEED = Q.get('feed') || '/hamclock/feed.json', MAP = Q.get('map') || '/hamclock/world.map';
+var POLL = Math.max(2, +(Q.get('poll') || 5)) * 1000;
+var H = hamclock, cv = document.getElementById('c'), g = cv.getContext('2d');
+var st = {
+  feed: null, got: 0, clockOff: null, map: null, mapCanvas: null, shade: null, shadeKey: '',
+  centre: localStorage.getItem('hc.centre') === '1', noaa: localStorage.getItem('hc.noaa') === '1',
+  noaaSolar: null, hide: {}, drawn: [], sel: null
+};
+var SWPC = 'https://services.swpc.noaa.gov/';
+var PW = sessionStorage.getItem('pw') || '', asking = null;
+
+// The radio's own paths carry the console password when one is set; a 403
+// asks for it once (other requests wait for the same answer).
+function withPw(u) { return u.charAt(0) === '/' && PW ? u + (u.indexOf('?') < 0 ? '?' : '&') + 'p=' + encodeURIComponent(PW) : u; }
+function radioFetch(u, opt) {
+  return fetch(withPw(u), opt).then(function (r) {
+    if (r.status !== 403 || u.charAt(0) !== '/') return r;
+    if (!asking) asking = new Promise(function (ok) {
+      var p = prompt('IC-705 console password:');
+      if (p !== null) { PW = p; sessionStorage.setItem('pw', p); }
+      ok(p !== null);
+    }).then(function (again) { asking = null; return again; });
+    return asking.then(function (again) { return again ? fetch(withPw(u), opt) : r; });
+  });
+}
+
+function $(id) { return document.getElementById(id); }
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+
+// The radio's UTC when it has one, else this device's clock.
+function nowMs() { return st.clockOff == null ? Date.now() : Date.now() + st.clockOff; }
+
+function resize() {
+  var r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d);
+  g.setTransform(d, 0, 0, d, 0, 0);
+  st.shadeKey = '';
+  draw();
+}
+window.addEventListener('resize', resize);
+
+function mapImage() {
+  if (!st.map) return null;
+  if (st.mapCanvas) return st.mapCanvas;
+  var m = st.map, c = document.createElement('canvas'); c.width = m.w; c.height = m.h;
+  var x = c.getContext('2d'), im = x.createImageData(m.w, m.h);
+  for (var i = 0; i < m.px.length; i++) { var p = m.palette[m.px[i]]; im.data.set([p[0], p[1], p[2], 255], i * 4); }
+  x.putImageData(im, 0, 0);
+  return (st.mapCanvas = c);
+}
+
+// Night shading for the whole map at 720 x 360, redrawn once a minute.
+function shadeImage(ms, centreLon) {
+  var key = Math.floor(ms / 60000) + ':' + centreLon;
+  if (st.shade && st.shadeKey === key) return st.shade;
+  var w = 720, h = 360, c = st.shade || document.createElement('canvas'); c.width = w; c.height = h;
+  var x = c.getContext('2d'), im = x.createImageData(w, h), sun = H.sunAt(ms);
+  for (var py = 0; py < h; py++) {
+    var lat = 90 - (py + 0.5) * 180 / h;
+    for (var px = 0; px < w; px++) {
+      var lon = centreLon - 180 + (px + 0.5) * 360 / w;
+      var s = H.sinElev(lat, lon, sun), a = H.nightAlpha(s), o = (py * w + px) * 4;
+      if (H.inGreyLine(s)) { im.data[o] = 40; im.data[o + 1] = 30; im.data[o + 2] = 10; }
+      else { im.data[o] = 0; im.data[o + 1] = 4; im.data[o + 2] = 20; }
+      im.data[o + 3] = Math.round(a * 255);
+    }
+  }
+  x.putImageData(im, 0, 0);
+  st.shadeKey = key; st.shade = c;
+  return c;
+}
+
+function centreLon() {
+  var f = st.feed;
+  return st.centre && f && f.own ? Math.round(f.own.lon) : 0;
+}
+
+function drawBase(r, c) {
+  var img = mapImage();
+  if (img) {
+    // The file's left edge is 180 W; shift it so longitude c is in the middle.
+    var off = ((c + 360) % 360) / 360 * r.w;
+    g.imageSmoothingEnabled = true;
+    g.save(); g.beginPath(); g.rect(r.x, r.y, r.w, r.h); g.clip();
+    g.drawImage(img, r.x - off, r.y, r.w, r.h);
+    g.drawImage(img, r.x - off + r.w, r.y, r.w, r.h);
+    g.restore();
+  } else {
+    g.fillStyle = '#102c54'; g.fillRect(r.x, r.y, r.w, r.h);
+  }
+  // Graticule every 30 degrees, the equator brighter.
+  g.lineWidth = 1;
+  for (var lat = -60; lat <= 60; lat += 30) {
+    var y = H.project(lat, 0, r, c)[1];
+    g.strokeStyle = lat === 0 ? '#ffffff40' : '#ffffff1c';
+    g.beginPath(); g.moveTo(r.x, y); g.lineTo(r.x + r.w, y); g.stroke();
+  }
+  g.strokeStyle = '#ffffff1c';
+  for (var lon = -180; lon < 180; lon += 30) {
+    var x = H.project(0, lon, r, c)[0];
+    g.beginPath(); g.moveTo(x, r.y); g.lineTo(x, r.y + r.h); g.stroke();
+  }
+}
+
+function marker(s, x, y, sty, size) {
+  g.globalAlpha = sty.alpha; g.fillStyle = sty.colour; g.strokeStyle = sty.colour; g.lineWidth = 2;
+  g.beginPath();
+  if (sty.shape === 'dot') { g.arc(x, y, size * 0.6, 0, 7); g.fill(); }
+  else if (sty.shape === 'square') { g.rect(x - size / 2, y - size / 2, size, size); g.fill(); }
+  else { g.arc(x, y, size * 0.6, 0, 7); g.stroke(); }
+  g.globalAlpha = 1;
+}
+
+// Where the map and the station list go: a tall screen puts the map at the
+// top and the list under it; a wide one with room to spare puts the list
+// at the right; otherwise the map fills the space and there is no list.
+function layout(w, h) {
+  if (h - w / 2 >= 120) return { map: { x: 0, y: 0, w: w, h: w / 2 }, list: { x: 0, y: w / 2 + 4, w: w, h: h - w / 2 - 4 } };
+  if (w - 2 * h >= 260) return { map: { x: 0, y: 0, w: 2 * h, h: h }, list: { x: 2 * h + 6, y: 0, w: w - 2 * h - 6, h: h } };
+  return { map: H.fitRect(w, h), list: null };
+}
+
+function showList(box) {
+  var el = $('list'), f = st.feed;
+  if (!box || !f) { el.style.display = 'none'; return; }
+  el.style.cssText = 'display:block;left:' + box.x + 'px;top:' + box.y + 'px;width:' + box.w + 'px;height:' + box.h + 'px';
+  var own = f.own, rows = (f.stations || []).filter(function (s) { return !st.hide[s.src] && H.stationStyle(s); });
+  var t = document.createElement('table'), hd = t.insertRow();
+  ['Call', 'Src', 'Band', 'SNR', 'Grid', 'km', 'Age'].forEach(function (k) { var th = document.createElement('th'); th.textContent = k; hd.appendChild(th); });
+  rows.forEach(function (s) {
+    var tr = t.insertRow(), sty = H.stationStyle(s);
+    var cells = [s.call, s.mode && s.mode !== s.src ? s.src + ' ' + s.mode : s.src, s.band || '', s.snr != null ? s.snr : '',
+      s.grid || (s.fix === 'prefix' ? '(prefix)' : ''), own ? Math.round(H.greatCircle(own, s).km) : '', H.fmtAge(s.age)];
+    cells.forEach(function (v, i) { var td = tr.insertCell(); td.textContent = v; if (i === 1) td.style.color = sty.colour; });
+    tr.style.opacity = sty.alpha;
+  });
+  el.textContent = ''; el.appendChild(t);
+}
+
+function draw() {
+  var w = cv.clientWidth, h = cv.clientHeight; g.clearRect(0, 0, w, h);
+  var lay = layout(w, h), r = lay.map, c = centreLon(), ms = nowMs(), f = st.feed;
+  showList(lay.list);
+  drawBase(r, c);
+  g.drawImage(shadeImage(ms, c), r.x, r.y, r.w, r.h);
+  var size = Math.max(5, Math.min(12, r.w / 160)), lab = r.w > 700;
+  // Sub-solar point.
+  var sun = H.sunAt(ms), sp = H.project(sun.lat, sun.lon, r, c);
+  g.fillStyle = '#ffd23a'; g.strokeStyle = '#ffd23a'; g.lineWidth = 2;
+  g.beginPath(); g.arc(sp[0], sp[1], size * 0.8, 0, 7); g.fill();
+  for (var k = 0; k < 8; k++) {
+    var a = k * Math.PI / 4; g.beginPath();
+    g.moveTo(sp[0] + Math.cos(a) * size * 1.2, sp[1] + Math.sin(a) * size * 1.2);
+    g.lineTo(sp[0] + Math.cos(a) * size * 1.8, sp[1] + Math.sin(a) * size * 1.8); g.stroke();
+  }
+  st.drawn = [];
+  if (f) {
+    (f.stations || []).slice().reverse().forEach(function (s) { // oldest first, so the newest is on top
+      if (st.hide[s.src]) return;
+      var sty = H.stationStyle(s); if (!sty) return;
+      var q = H.project(s.lat, s.lon, r, c);
+      marker(s, q[0], q[1], sty, size);
+      if (lab && s.age < 900) {
+        g.globalAlpha = sty.alpha; g.fillStyle = '#e8eef6'; g.font = Math.round(size * 1.1) + 'px system-ui';
+        g.fillText(s.call, q[0] + size, q[1] - size * 0.6); g.globalAlpha = 1;
+      }
+      st.drawn.push({ s: s, x: q[0], y: q[1] });
+    });
+    if (f.own) {
+      var o = H.project(f.own.lat, f.own.lon, r, c);
+      g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.beginPath();
+      g.moveTo(o[0] - size * 1.3, o[1]); g.lineTo(o[0] + size * 1.3, o[1]);
+      g.moveTo(o[0], o[1] - size * 1.3); g.lineTo(o[0], o[1] + size * 1.3); g.stroke();
+      g.strokeStyle = '#ff4a4a'; g.beginPath(); g.arc(o[0], o[1], size * 0.7, 0, 7); g.stroke();
+    }
+  }
+}
+
+function fmtSolar(sol, now) {
+  if (!sol) return 'no data';
+  var parts = [], old = function (t) { return t && now - t * 1000 > 2 * 86400e3 ? ' (old)' : ''; };
+  if (sol.sfi != null) parts.push('SFI ' + Math.round(sol.sfi) + old(sol.sfi_t));
+  if (sol.ssn != null) parts.push('SSN ' + sol.ssn + old(sol.ssn_t));
+  if (sol.a != null) parts.push('A ' + sol.a + old(sol.a_t));
+  if (sol.kp != null) parts.push('Kp ' + (+sol.kp).toFixed(1) + old(sol.kp_t));
+  if (sol.xray) parts.push('X-ray ' + sol.xray + old(sol.xray_t));
+  return parts.length ? parts.join('  ') : 'no data';
+}
+
+function tick() {
+  var d = new Date(nowMs());
+  $('utc').textContent = pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + ':' + pad(d.getUTCSeconds());
+  $('local').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes());
+  $('date').textContent = d.toISOString().slice(0, 10);
+  // The grey line moves: redraw the map once a minute.
+  if (d.getUTCSeconds() === 0) draw();
+}
+
+function legend() {
+  var counts = {}, f = st.feed;
+  ((f && f.stations) || []).forEach(function (s) { if (H.stationStyle(s)) counts[s.src] = (counts[s.src] || 0) + 1; });
+  var el = $('legend'); el.textContent = '';
+  Object.keys(H.SRC_COLOUR).forEach(function (src) {
+    var b = document.createElement('button'), sw = document.createElement('span');
+    sw.className = 'sw'; sw.style.background = H.SRC_COLOUR[src];
+    b.appendChild(sw); b.appendChild(document.createTextNode(src + ' ' + (counts[src] || 0)));
+    b.className = st.hide[src] ? 'off' : ''; b.title = 'Show or hide ' + src;
+    b.onclick = function () { st.hide[src] = !st.hide[src]; legend(); draw(); };
+    el.appendChild(b); el.appendChild(document.createTextNode(' '));
+  });
+}
+
+function showFeed() {
+  var f = st.feed;
+  if (f.utc) st.clockOff = f.utc * 1000 - st.got;
+  $('grid').textContent = f.own && f.own.grid ? f.own.grid : '----';
+  var rd = f.radio;
+  $('radio').textContent = rd ? (rd.hz / 1e6).toFixed(rd.hz >= 1e8 ? 4 : 3) + ' MHz' + (rd.band ? ' ' + rd.band : '') + (rd.mode ? ' ' + rd.mode : '') : '--';
+  var sol = f.solar || null;
+  if (st.noaa && st.noaaSolar) sol = Object.assign({}, sol || {}, st.noaaSolar);
+  $('solarv').textContent = fmtSolar(sol, nowMs());
+  $('credit').textContent = (st.map ? 'Map: Natural Earth.' : '') + (sol ? ' Solar: NOAA SWPC.' : '');
+  legend(); draw();
+}
+
+function poll() {
+  radioFetch(FEED, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (j) {
+    st.feed = j; st.got = Date.now(); showFeed();
+    $('status').textContent = (j.stations || []).length + ' stations, updated ' + new Date().toLocaleTimeString();
+  }).catch(function () { $('status').textContent = 'radio not answering'; });
+}
+
+// Optional: this device fetches SWPC itself (SWPC allows browser requests).
+// No more than every 15 minutes; values merged over the radio's.
+function noaaFetch() {
+  if (!st.noaa) return;
+  var get = function (p) { return fetch(SWPC + p).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); };
+  Promise.allSettled([get('products/noaa-planetary-k-index.json'), get('json/f107_cm_flux.json'), get('json/goes/primary/xrays-6-hour.json')]).then(function (rs) {
+    var s = {}, v;
+    if (rs[0].status === 'fulfilled' && (v = H.kpLatest(rs[0].value))) { s.kp = v.v; s.kp_t = v.t / 1000; }
+    if (rs[1].status === 'fulfilled' && (v = H.f107Latest(rs[1].value))) { s.sfi = v.v; s.sfi_t = v.t / 1000; }
+    if (rs[2].status === 'fulfilled' && (v = H.xrayLatest(rs[2].value))) { s.xray = v.v; s.xray_t = v.t / 1000; }
+    st.noaaSolar = Object.keys(s).length ? s : null;
+    if (st.feed) showFeed();
+  });
+}
+
+// SWPC files saved on this device to the radio (its CLOCK page and every
+// browser then show them). Which file it is goes by its name; one longer
+// than the radio takes is cut to its newest records here.
+var UP_MAX = 16000;
+function solarKind(name) {
+  name = name.toLowerCase();
+  if (name.indexOf('k-index') >= 0 || /^kp\b/.test(name)) return 'kp';
+  if (name.indexOf('f107') >= 0) return 'f107';
+  if (name.indexOf('xray') >= 0) return 'xray';
+  if (name.indexOf('daily-solar') >= 0 || name.indexOf('dsolar') >= 0) return 'dsolar';
+  if (name.indexOf('geomag') >= 0) return 'dgeomag';
+  return null;
+}
+function solarCut(kind, text) {
+  if (text.length <= UP_MAX) return text;
+  if (kind === 'dsolar' || kind === 'dgeomag') { var t = text.slice(-UP_MAX); return t.slice(t.indexOf('\n') + 1); }
+  var a = JSON.parse(text), n = a.length, out;
+  if (!Array.isArray(a)) throw new Error('not a list');
+  if (kind === 'xray') a = a.filter(function (o) { return o && o.energy === '0.1-0.8nm'; });
+  for (n = Math.min(a.length, 400); n > 0; n = Math.floor(n * 0.8)) {
+    out = JSON.stringify(kind === 'f107' ? a.slice(0, n) : a.slice(a.length - n)); // f107: newest first
+    if (out.length <= UP_MAX) return out;
+  }
+  throw new Error('too long');
+}
+$('solarup').onclick = function () { $('solarfile').click(); };
+$('solarfile').onchange = function () {
+  var files = Array.prototype.slice.call(this.files), done = [];
+  this.value = '';
+  files.reduce(function (p, f) {
+    return p.then(function () {
+      var kind = solarKind(f.name);
+      if (!kind) { done.push(f.name + ': not an SWPC file name'); return; }
+      return f.text().then(function (t) {
+        return radioFetch('/hamclock/solar?k=' + kind, { method: 'POST', body: solarCut(kind, t) });
+      }).then(function (r) { done.push(f.name + (r.ok ? ': sent' : ': refused (' + r.status + ')')); })
+        .catch(function (e) { done.push(f.name + ': ' + e.message); });
+    });
+  }, Promise.resolve()).then(function () { $('status').textContent = done.join('; '); poll(); });
+};
+
+cv.addEventListener('click', function (e) {
+  var r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, best = null, bd = 20 * 20;
+  st.drawn.forEach(function (d) { var dd = (d.x - x) * (d.x - x) + (d.y - y) * (d.y - y); if (dd < bd) { bd = dd; best = d.s; } });
+  var info = $('info');
+  if (!best) { info.style.display = 'none'; return; }
+  var t = best.call + '  ' + best.src + (best.mode && best.mode !== best.src ? ' ' + best.mode : '') +
+    (best.band ? '  ' + best.band : '') + (best.snr != null ? '  ' + best.snr + ' dB' : '') + '\n' +
+    (best.grid ? best.grid + '  ' : '') + (best.fix === 'prefix' ? '(place from the call prefix)  ' : '') +
+    'heard ' + H.fmtAge(best.age) + ' ago';
+  var own = st.feed && st.feed.own;
+  if (own) { var gc = H.greatCircle(own, best); t += '\n' + Math.round(gc.km) + ' km at ' + Math.round(gc.deg) + '°'; }
+  info.textContent = t; info.style.display = 'block';
+});
+function setBtn(id, on) { $(id).className = on ? '' : 'off'; }
+$('centre').onclick = function () { st.centre = !st.centre; localStorage.setItem('hc.centre', st.centre ? '1' : '0'); setBtn('centre', st.centre); st.shadeKey = ''; draw(); };
+$('noaa').onclick = function () { st.noaa = !st.noaa; localStorage.setItem('hc.noaa', st.noaa ? '1' : '0'); setBtn('noaa', st.noaa); noaaFetch(); if (st.feed) showFeed(); };
+setBtn('centre', st.centre); setBtn('noaa', st.noaa);
+
+radioFetch(MAP).then(function (r) { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(function (b) {
+  st.map = H.parseWorldMap(b); st.mapCanvas = null; if (st.feed) showFeed(); else draw();
+}).catch(function () { st.map = null; });
+resize(); tick(); poll(); noaaFetch();
+setInterval(tick, 1000); setInterval(poll, POLL); setInterval(noaaFetch, 15 * 60 * 1000);
+</script>
+</body>
+</html>

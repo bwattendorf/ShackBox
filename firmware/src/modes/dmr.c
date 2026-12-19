@@ -40,6 +40,7 @@
 #include "ambe.h"
 #include "settings.h"
 #include "dv_area.h"
+#include "dv_tx.h"
 
 #define RATE LINK_RATE
 #define CALL_TIMEOUT (400 * (RATE / 1000))     /* samples */
@@ -279,8 +280,13 @@ static void dmr_rx_samples(const int16_t *x, int n)
 
 static uint32_t tx_src;          /* our ID (SET > My Station), at each start */
 #define TX_SRC  tx_src
-#define TX_DST 91               /* the talk group */
-#define TX_CC  1
+/* the call's destination and colour code, at each start: SET > DV
+   Modes' TX settings once DMR's bench lock is off, else 91 and 1, as
+   always (dv_tx.h) */
+static uint32_t tx_dst;
+static uint8_t tx_cc, tx_flco;
+#define TX_DST tx_dst
+#define TX_CC  tx_cc
 #define VOICE_HEADERS 3
 #define PERIOD 288              /* symbols: two slots, 60 ms */
 #define GUARD  12               /* before the burst: the CACH's place */
@@ -376,12 +382,23 @@ static void dmr_tx_start(void)
 {
     struct settings s;
 
+    struct dv_tx_cfg t;
+
     settings_get(&s);
     tx_src = s.dmr_id;
+    dv_tx_effective(DVTX_DMR, &s, &t);
+    tx_cc = t.dmr_cc;
+    if (t.dmr_contact) {                /* a private call (FLCO unit to unit) */
+        tx_dst = t.dmr_contact;
+        tx_flco = DMR_FLCO_UNIT;
+    } else {                            /* the group call, as always */
+        tx_dst = t.dmr_tg;
+        tx_flco = DMR_FLCO_GROUP;
+    }
     int16_t zero[AMBE_N];
 
     txmod_rrc(&mod, RATE, 4800, 0.2f, 648.0f);
-    dmr_lc_make(lc, DMR_FLCO_GROUP, 0, TX_DST, TX_SRC);
+    dmr_lc_make(lc, tx_flco, 0, TX_DST, TX_SRC);
     dmr_emb_lc_make(lc, frags);
     ambe_enc_init(enc);
     memset(zero, 0, sizeof zero);

@@ -590,7 +590,7 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
   (shackbox-modes `crates/voicemem`; its PROVENANCE covers IMA ADPCM).
 - **16 to 8 kHz and 8 to 48 kHz** are instant replay's filters
   (`replay_buf.c`, already in PROVENANCE); playing in place of the receive
-  audio is instant replay's way (`replay.c`, the 6F word), followed here.
+  audio is instant replay's way (`replay.c`, the 69 word), followed here.
 - **The rest** (the tasks' hand-over, the card jobs, the page) is ours.
 - **Fixtures**: a made-up frequency (145.500 FM) and a stand-in for the
   library that counts samples instead of coding them.
@@ -640,3 +640,404 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
   constants are the standard's), HMAC from RFC 2104, and the gate's key,
   login and command formats from shackbox-modes `crates/webptt`.
 - **Licence:** MIT (ShackBox). No other project's code.
+## Field Day log (MENU > DIGITAL > FIELD DAY)
+
+- **No data shipped.** The ARRL/RAC section list is not built in: a
+  section is checked only as 2 to 4 letters (or DX). The log's rules and
+  its network messages are shackbox-modes' `crates/fdnet` (MIT, ShackBox's
+  own code); the firmware's side (`src/app/fd_net.c`, `src/app/fd_ui.c`,
+  `src/wifi/udp_bcast.c`) is ours, written from the library's header and
+  TI's SimpleLink socket calls already used in `src/wifi/udp_peer.c`.
+
+## Feld Hell transmit (`src/app/feld_tx.c`, `src/tests/test_feld_tx.c`)
+
+- **The signal:** ShackBox's library's Feld Hell transmitter
+  (`sbx_hell_tx_*`, shackbox-modes crates/hell, MIT; its own provenance
+  there: ZL1BPU's description of Feld Hell). feld_tx.c only takes its
+  24 kHz audio to 12 kHz (each pair of samples averaged: our own, the
+  simplest two-tap filter, measured by the test: nothing 2 kHz or more
+  from the tone above -79 dB) and to the transmit level.
+- No program's source (fldigi and the other GPL programs included) was read.
+- **Licence:** MIT, as ShackBox.
+
+## DTMF send (`src/app/dtmf_tx.c`, `src/tests/test_dtmf_tx.c`)
+
+- **The tones:** the 4 x 4 frequencies (rows 697, 770, 852, 941 Hz;
+  columns 1209, 1336, 1477, 1633 Hz) and their keypad layout, from ITU-T
+  Recommendation Q.23, "Technical features of push-button telephone sets"
+  (public, free from itu.int). **Timing:** ITU-T Q.24, "Multifrequency
+  push-button signal reception", tabulates the shortest tone and pause
+  each administration's receivers accept; 40 ms each is the figure most
+  of them give and the one dtmf_tx.c refuses to go under (check it
+  against the document before using speeds that short). The page's
+  speeds (100 to 500 ms) are the IC-705's own DTMF speed choices, well
+  over it.
+- **Levels:** our own design: each tone's FM deviation in proportion to
+  its frequency (what a 6 dB an octave pre-emphasis does to equal tones,
+  so a receiver's de-emphasis gives them back equal), the column tone a
+  further 2 dB up (the usual "high group louder" twist, inside Q.24's
+  limits), 3 kHz peak for the pair and 0.5 kHz for a CTCSS tone under it
+  (common amateur FM practice, to be measured on the bench). The 256-point
+  sine table was computed for this file.
+- No program's source was read.
+- **Licence:** MIT, as ShackBox.
+
+## Voice memory SEND (`src/app/vmem_send.c`, `src/app/vmem.c`, `src/tests/test_vmem_send.c`)
+
+- **The 8 to 12 kHz resampler:** our own: a 3/2 polyphase interpolator
+  over a 60-tap Kaiser-windowed sinc (beta 6, cut-off 3700 Hz at 24 kHz),
+  the textbook design (e.g. Smith, "The Scientist and Engineer's Guide to
+  Digital Signal Processing", ch. 16; Kaiser's window as in Oppenheim and
+  Schafer, "Discrete-Time Signal Processing", 7.6). The taps were computed
+  for this file; tests/test_vmem_send.c measures them (flat to 0.2 dB from
+  300 to 2700 Hz, images 60 dB down).
+- **The level:** our own: the clip's loudest sample raised (at most 8x) or
+  lowered to 26000 of 32767, so the SHARC's data level and ALC see the same
+  peak whatever the clip; silence under 256 is refused.
+- No program's source was read.
+- **Licence:** MIT, as ShackBox.
+
+## ARDOP transmit (`src/app/ardop_tx.c`, `src/tests/test_ardop_tx.c`, `src/include/shackbox_ardop.h`)
+
+- **The signal and the session:** ShackBox's library's ARDOP ARQ
+  (`sbx_ardop_*`, shackbox-modes crates/ardop, MIT; its own provenance
+  there). `shackbox_ardop.h` is that library's header, copied unchanged as
+  the others in src/include are. ardop_tx.c only keys each frame the
+  session has ready on gen_tx; its limits (8 s a frame: the library's
+  longest leader, 2 s, and its longest frame, about 4 s) are from the
+  library's header and its frame tables.
+- No program's source (ardopc, ardopcf and the other ARDOP programs
+  included) was read for these files.
+- **Licence:** MIT, as ShackBox.
+
+## ARDOP on the radio (`src/app/ardop.c`, `ardop_id.c`, `ardop_ui.c`, `ardop_mem.c`, `src/tests/test_ardop.c`, `test_ardop_id.c`)
+
+- **The session:** the library's (above); ardop.c drives its C API only.
+  The frame and event names are the library header's.
+- **The station ID:** 47 CFR 97.119(a) (identify at the end of each
+  communication and at least every 10 minutes; CW is an accepted means) and
+  97.119(b)(1) (CW at no more than 20 words a minute). The Morse code and
+  its timing (dot 1, dash 3, gaps 1, 3 and 7 units; PARIS = 50 units) are
+  ITU-R M.1677-1 (10/2009), sections 1 and 2. 20 wpm: 1.2 s / 20 = 60 ms a
+  unit, 720 samples at 12 kHz. 1500 Hz is the middle of ARDOP's passband
+  (the library's centre frequency). The 8-minute and 9.5-minute times are
+  ours: margins inside the 10 minutes.
+- **47 CFR 97.221** (automatically controlled digital stations): the
+  reason LISTEN is off; this build never answers a call by itself.
+- **Test fixtures:** the calls N0CALL and K1ABC (made up; N0CALL is the
+  usual placeholder), "VE3ABC/P" and "0000000000" (lengths only).
+- No program's source (ardopc, ardopcf, ARDOP_Win or others) was read;
+  the ARDOP specification was not needed for these files.
+- **Licence:** MIT, as ShackBox.
+
+## Voice memories from the microphone (`src/app/vmem.c`, `src/tests/test_vmem.c`)
+
+- **The source mark:** byte 7 of the library's voice-memory header
+  (shackbox-modes crates/voicemem: "`7` 0", reserved; its CRC-32 runs over
+  the header bytes as stored, so the mark is covered). `'M'` (0x4D) is
+  ours. The CRC is zlib's CRC-32 (the test checks its own bitwise CRC
+  against the standard check value: "123456789" gives 0xCBF43926).
+- **47 CFR 97.113(e) and (f)** (retransmission of other stations' signals
+  limited): why only microphone clips are sent.
+- **The probe:** the DSP's 7C word (src/dsp/main.c probe_word(), slot 1:
+  the transmit source), ours.
+- **Licence:** MIT, as ShackBox.
+
+## PC sound on the air (`src/app/usb_tx.c`, `src/tests/test_usb_tx.c`)
+
+- **Limits:** ours (30 s a transmission as radio.c's cap; 600 ms of quiet
+  under 300 of 32767, about -40 dBFS, as "the PC stopped"; 300 ms at full
+  scale as "too loud"; 300 ms with no probe word). The SHARC's source 3
+  as the PC's USB sound is [inferred] (src/drivers/radio.h), to be
+  confirmed by the bench check.
+- **Licence:** MIT, as ShackBox.
+
+## SSB and AM's ALC, SSB's COMP (`src/drivers/alc_peak.c`, `src/dsp/tx.c`, docs/HF_TX_SSB.md)
+
+- **Source:** va3bpf's Open705, develop commit bf75c78 ("TX: an ALC for
+  SSB and AM, and COMP for SSB", va3bpf, 2026-12-17), brought in as that
+  commit, its authorship kept. Thanks to va3bpf for the work and for the
+  measurements behind it.
+- **What is upstream's:** the table of measured RF per band at an IF of
+  1024 and `alc_level` (now in `drivers/alc_peak.c`, unchanged), the 6F
+  peak word and its design (a peak per band and RF POWER just into the
+  radio's ALC, held by a look-ahead limiter), the COMP compressor and its
+  6A word and meter, the FUNCTION second row, MULTI's COMP and the console's
+  `tx comp`. The measurements [HW, va3bpf, 2026-12-18, dummy load] are
+  upstream's and are quoted as such in docs/HF_TX_SSB.md.
+- **What ShackBox changed:** one limiter (ShackBox's txlim.c, with
+  upstream's peak as its ceiling); the peak from RF POWER under Max TX
+  Power (`alc_peak`); COMP on the microphone only and OFF by default;
+  instant replay's word moved from 6F to 69 so upstream's numbers win.
+- **Licence:** MIT (Open705), as ShackBox.
+
+## The antenna sweep (`src/app/sweep_tx.c`, `src/tests/test_sweep_tx.c`, docs/ANTENNA_SWEEP.md)
+
+- **Our own**: the step plan, the steadiness test, the lowest SWR and the
+  2:1 bandwidth, the stops and the limits. SWR from |G| is the textbook
+  (1 + |G|) / (1 - |G|); |G| is the radio's own reading through stock's
+  SWR calibration (tx_guard_gamma, as before). The band edges are
+  tx_guard's plans, unchanged (Japan's as above).
+- **The CW ID** after each sweep follows 47 CFR 97.119(a) (the call at
+  the end of a communication, in CW or phone); the keying is ShackBox's
+  library keyer (`sbx_cw_*`, MIT) through drivers/cw_key.c.
+- **Not read**: no antenna analyser's source (NanoVNA's firmware and the
+  other GPL/LGPL programs included); shackbox-modes' `antenna` crate
+  (MIT, ShackBox's own) only as its header and docs, and not used.
+
+## The shared transmit path (`src/app/gen_tx.c`, `wspr_tx.c`, `psk_tx.c`, `rtty_tx.c`, `hell_tx.c`, `aprs_tx.c`, docs/TX_STATUS.md)
+
+- **gen_tx.c:** our own. Its 12-to-48 kHz interpolator is a 48-tap
+  windowed-sinc low-pass (Blackman window, cut-off 6 kHz, gain 4: the
+  textbook design, e.g. Smith, "The Scientist and Engineer's Guide to
+  Digital Signal Processing", ch. 16), split into four phases; the taps
+  were computed for this file and are checked by tests/test_gen_tx.c
+  (flat to 0.2 dB at 1 and 3 kHz, images over 70 dB down).
+- **The signals:** WSPR's tones (`sbx_wspr_*`), FT8's (`sbx_ft8_tx_*`)
+  and PSK31/63's audio (`sbx_psk_tx_*`) are ShackBox's library's
+  (shackbox-modes, MIT; its own provenance there). wspr_tx.c's power
+  levels are WSPR's legal dBm values (0, 3, 7 and 10 a decade), from the
+  WSPR protocol's public description (K1JT, "WSPR 2.0 User's Guide");
+  the even-minute start is the same description's.
+- **FSK Hell (hell_tx.c):** the modulator is the library's (`sbx_fmhell_tx_*`,
+  `src/include/shackbox_fmhell.h` copied from shackbox-modes, MIT). The
+  pair (ink on the tone, blank 245 Hz above: 980 and 1225 Hz) is
+  IZ8BLY's FSK-Hell as public descriptions of the mode give it (the
+  library's header says the same), the HELL page's receive settings.
+- **The APRS beacon (aprs_tx.c):** the AFSK modulator and the AX.25 UI
+  frame are the library's (`sbx_aprs_*`, shackbox-modes, MIT). What
+  aprs_tx.c chooses comes from public specifications only: Bell 202
+  (1200/2200 Hz, 1200 Bd), AX.25 2.2 (callsign of 1-6 characters, SSID
+  0-15), and the APRS Protocol Reference 1.0.1 (the "=" position report,
+  the "/[" symbol from its symbol table, the WIDE1-1,WIDE2-1 path and
+  the -7 handheld SSID as the usual conventions it describes). The 3 kHz
+  peak deviation is the usual narrow-FM data level. No TNC or decoder
+  source (Dire Wolf, multimon-ng and the other GPL programs included)
+  was read.
+- **FT4 (ft8_tx.c, branch tx3b):** the transmitter is the library's
+  (`sbx_ft4_tx_*`, `src/include/shackbox_ft4.h` copied from
+  shackbox-modes c3d72402, MIT). The 7.5 s cycle, the start about 0.5 s
+  in and the 105 symbols of 48 ms are FT4's as its public description
+  gives them (Franke, Somerville and Taylor, "The FT4 and FT8
+  Communication Protocols", QEX July/August 2020). tests/test_ft8_tx.c's
+  fixtures: made-up calls (K1ABC, N0CALL) and grids (FN42, FN31).
+- **JT65 (ft8_rx.c, ft8_tx.c, ft8_view.c, branch tx3c):** the receiver
+  and transmitter are the library's (`sbx_jt65_*`, `src/include/
+  shackbox_jt65.h` copied from shackbox-modes c062563a, MIT). The UTC
+  minute, the start 1 s in, the 126 symbols of 4096/11025 s and JT65's
+  reports (-01..-30, R-NN, RRR, 73) are JT65's as its public description
+  gives them (Taylor, "The JT65 Communications Protocol", QEX
+  September/October 2005). Turning FT8's sequencer texts into JT65's
+  (ft8_tx_jt65_text) is ours. TUNE's JT65 dials (1.838, 3.570, 7.076,
+  10.138, 14.076, 18.102, 21.076, 24.917, 28.076, 50.310 MHz) are the
+  usual ones written from memory, NOT checked against a published table.
+  No WSJT-X source was read. Test fixtures: K1ABC, N0CALL.
+- **Olivia (olivia_rx.c, olivia_tx.c, olivia_ui.c, branch tx3c-olivia):**
+  the receiver and transmitter are the library's (`sbx_olivia_*`,
+  `src/include/shackbox_olivia.h` copied from shackbox-modes 8bb0840a,
+  MIT). The modes offered (tones / bandwidth: 8/250, 8/500, 16/500,
+  32/1000, 4/250, 16/1000) are the usual ones the header lists. What goes
+  on air is the library's frequency output: our own constant-envelope
+  waveform (one tone at a time, gliding), NOT the usual Olivia audio, and
+  NOT checked against any other Olivia program. No fldigi or other GPL
+  source was read. Test fixtures: K1ABC, N0CALL.
+- **SSTV send (sstv_tx.c, branch tx3b):** the encoder is the library's
+  (`sbx_sstv_tx_*`, `src/include/shackbox_sstv.h` copied from
+  shackbox-modes c3d72402, MIT); its seconds a picture are the library's
+  (`sbx_sstv_seconds`, checked by tests/test_sstv_tx.c). The firmware
+  scales the page's 320 x 256 picture to the mode's by the nearest pixel
+  (ours). tests/test_sstv_tx.c's picture is eight colour bars made by the
+  test. No SSTV program's source (QSSTV, slowrx, MMSSTV and the others)
+  was read.
+- No program's source (WSJT-X, fldigi and the other GPL programs included)
+  was read.
+- **Licence:** MIT, as ShackBox.
+
+## Packet link, BBS commands, automatic control (`src/app/pkt_*.c`, `src/app/bbs_cmd.c`, `src/drivers/tx_guard.c` `tx_guard_auto_*`, docs/BBS.md)
+
+Written here from public specifications and rules only; no GPL, LGPL or
+AGPL packet code (Dire Wolf, LinBPQ, JNOS, the Linux AX.25 stack and the
+like) was read or copied.
+
+- The link itself is shackbox-modes' (`sbx_ax25_*`, MIT). The host test's
+  far station (`src/tests/test_pkt_link.c`) builds frames from the AX.25
+  Link Access Protocol for Amateur Packet Radio, version 2.2 (TAPR/ARRL,
+  1998): the address field (shifted ASCII, SSID byte, the extension bit),
+  the U/S/I control fields (SABM, UA, DISC, DM, RR, I), bit stuffing, the
+  0x7E flag and the FCS (CRC-16/X.25, ISO/IEC 13239 / ITU-T X.25, sent
+  low byte first).
+- The tones: Bell 202 (1200 Hz mark, 2200 Hz space, 1200 baud), NRZI as
+  AX.25 2.2 section 3.
+- Channel access (`pkt_csma.c`): p-persistence and slot time as the KISS
+  TNC parameters PERSIST and SLOTTIME (Chepponis and Karn, "The KISS TNC",
+  ARRL 6th Computer Networking Conference, 1987); TXDELAY likewise.
+- Automatic control: 47 CFR 97.221(b) (automatically controlled digital
+  station: the 6 m and shorter bands, and the listed HF segments), as
+  amended 72 FR 3082 (2007) and 77 FR 5412 (2012); the RTTY/data segments
+  of 97.305(c) (6 m 50.1-54.0, 2 m 144.1-148.0 MHz, 70 cm whole band);
+  97.303(m) for 420-430 MHz (Line A); station identification 97.119(a),
+  (b)(3). Read 2026-12-18 from the eCFR text as copied by Cornell's LII
+  (law.cornell.edu/cfr/text/47/97.221, .305, .119). The keep-outs inside
+  those segments (50.0-50.3, 144.0-144.3, 144.39 APRS, 145.8-146.0,
+  432-433, 435-438 MHz) follow the ARRL band plans (arrl.org/band-plan),
+  not the rule.
+- The BBS's commands (L, R, S, K, B) follow the long-standing W0RLI/
+  MBL-style single-letter mailbox convention, as described in public
+  operating guides; the text and code are ShackBox's own.
+
+## DV transmit settings, auto reply and memory send (`src/modes/dv_tx.c`, `src/app/dv_send.c`, `src/app/dv_send_ui.c`, `src/app/dv_tx_cmd.c`, tests `test_dv_tx`, `test_dv_tx_air`, `test_dv_send`)
+
+- **Ranges in modes/dv_tx.h**, each from the mode's public document:
+  - DMR: ETSI TS 102 361-1 (the colour code, 4 bits, 0..15) and
+    TS 102 361-2 (24-bit IDs; 16776415 = 0xFFFCDF the last ordinary ID,
+    the ones above it the standard's special and "all" IDs). The
+    private-call/group-call choice is the full LC's FLCO, TS 102 361-2.
+  - YSF: Yaesu's published C4FM System Fusion manuals (FT-70D, FTM-300D:
+    DG-ID 00..99) and the 10-character destination of the frame's CSD1,
+    as upstream's ysf_core.c already has it ("**********" = ALL).
+  - P25: TIA-102.BAAA-A (the NAC, 12 bits; 0xF7E "receive any" and 0xF7F
+    "repeat any" are receiver values, not for a transmitter) and
+    TIA-102.AABF (talkgroup 16 bits, 0 "no one", 0xFFFF "everyone").
+  - NXDN: NXDN Technical Specifications Part 1-A (RAN 6 bits, 0..63;
+    group 16 bits, 65520..65535 reserved).
+  - M17: the M17 protocol specification (m17-protocol-specification,
+    spec.m17project.org): CAN 4 bits, 0..15; callsigns of 9 base-40
+    characters A-Z 0-9 - / . ; ALL as the broadcast address.
+- **The fixed values** (DMR TG 91 CC 1, YSF to ALL, P25 NAC 0x293 TG 1,
+  NXDN RAN 1 group 1, M17 CAN 0 to ALL) are upstream Open705's, as its
+  modes sent them before this branch.
+- **The test fixtures**: N0CALL, K1ABC, K1XYZ, K1ABD..K1ABJ, K1AA0..5,
+  K1AB0..2, K1ACC are made-up callsigns; DMR 3100 / 3125555, P25 0x123 /
+  10100, NXDN 23 / 4321, YSF DG-ID 42, M17 CAN 9 are arbitrary values
+  inside the ranges.
+- **The auto reply** follows the IC-705's own Auto Reply as its manual
+  describes it (Icom, IC-705 Advanced Manual, "Auto Reply": answers a
+  call to MY with our call, a voice or a position); the timings (1.5 s
+  after the call, 2 s key, 5 min per caller, 3 min idle OFF) and the
+  rules are ours. The Part 97 reasoning (97.103, 97.105, 97.109, 97.119,
+  97.201, 97.205, 97.213, 97.115) is from 47 CFR Part 97 as published
+  (eCFR); docs/TX_STATUS.md has it.
+- **The picture send**: JARL STD 6.0 (English edition), 6.1 and 7.1-7.4,
+  as picfile.h already cites; nothing was built from it here.
+- No program's source was read: not ircDDBGateway, MMDVMHost or its
+  tools, DSD, OP25, SDRTrunk, codec2's GPL parts, or any other GPL/LGPL/
+  AGPL program.
+## Winlink (`src/app/wl_*.c`, `src/app/wlgw_*.c`, `src/wifi/tcp_stream.c`, docs/WINLINK.md)
+
+- **The protocol** (B2F: proposals, LZHUF, the ;PQ:/;PR: challenge, the
+  session's turns) and **the gateway list's reader and card file**
+  (SBXWLGW1, distances, bearings, the catalog request's body) are the
+  library's (shackbox-modes `crates/winlink`, `crates/wlgw`, MIT; its
+  PROVENANCE: written from Winlink's public protocol notes, with Pat and
+  wl2k-go, both MIT, as the reference for behaviour).
+- **The web request** (`wl_http.c`): Winlink's GatewayStatus call with the
+  fields Pat sends (MIT); **the user's own key**, never Pat's or any
+  other program's.
+- **The CMS telnet login** (`Callsign :`, `Password :` answered with
+  `CMSTelnet`): Winlink's public telnet route, as Pat and wl2k-go use it.
+- **The catalog reply reader** (`wl_cat.c`): ours, written without a
+  sample (Winlink does not publish the reply's format); untested against
+  a real reply.
+- **The rest** (the card files and their head, the remote-task jobs, the
+  TCP/TLS stream on SimpleLink, the ARDOP byte stream, the pages) is ours.
+- No GPL, LGPL or AGPL source (LinBPQ, JNOS, the RMS programs) was read.
+- **Fixtures**: N0CALL and K1ABC, made-up grids and positions, made-up
+  gateways; no password or key anywhere.
+- **Licence:** MIT, as ShackBox.
+## The hotspot's network protocols (`src/app/hbp.c`, `m17net.c`, `ysfnet.c`, `dextra.c`, `sha256.c`; docs/HOTSPOT.md)
+
+Written from published descriptions only. No GPL source was read
+(MMDVMHost, DMRGateway, YSFGateway, YSFClients, DMR2YSF, ircDDBGateway,
+Pi-Star, WPSD, HBlink and the like); no document's wording, code or tables
+were copied: each header file restates the facts it uses in its own words
+and cites the document letter.
+
+- **DMR Homebrew Repeater Protocol** (`hbp.c`):
+  - [H] "DMRplus IPSC Protocol for HB repeater (20150726)", DL5DI, G4KLX,
+    DG1HT, 2015, as tabulated in OK-DMR's DMR-HAM-Protocols,
+    `homebrew-2015.md` (github.com/OK-DMR/DMR-HAM-Protocols, read
+    2026-12-18; the repository's licence was not stated on the page). Its
+    MSTACK example (ID 00040178, challenge 0a7ed498) and RPTL example are
+    used as test vectors.
+  - [V] Vexillum DMR reference, https://vexdv.io/reference/dmr/ (KC1AWV,
+    Vexillum Developers et al., "All rights reserved"; read 2026-12-18 for
+    the facts of the protocol only).
+  - The BrandMeister wiki's Homebrew pages could not be read (the site
+    refuses automated reading); its use restriction (repeaters and hotspots
+    with their own RF module) is quoted from search results only.
+- **SHA-256** (`sha256.c`, for the Homebrew login): NIST FIPS 180-4
+  (2015), sections 4.1.2, 4.2.2, 5.1.1, 5.3.3, 6.2; its constants are the
+  standard's. Test vectors: FIPS 180-4's examples ("abc", the 448-bit
+  message, a million "a"); the RPTK hash checked against Python's hashlib.
+- **M17 reflector** (`m17net.c`): [V] Vexillum M17 reference,
+  https://vexdv.io/reference/m17/ (read 2026-12-18): packets, sizes, the
+  stream packet, its CRC parameters and the base-40 examples (N0CALL,
+  W2FBI) used as test vectors. The LSF and Codec 2 payload are the M17
+  specification's over-the-air ones, already in `modes/m17_core.c`.
+  spec.m17project.org's "M17 over IP" page returned 404 on 2026-12-18.
+- **YSF reflector** (`ysfnet.c`): [V] Vexillum YSF reference,
+  https://vexdv.io/reference/ysf/ (read 2026-12-18): YSFP, YSFU, YSFD's
+  tag and end flag at byte 34, the time-outs. The fields of YSFD between
+  the tag and the end flag (three 10-byte callsigns) and the 120-byte frame
+  after it are OUR READING (ysfnet.h says so), from the end flag's place
+  and Yaesu's frame size ("Amateur Radio Digital Standards" rev 1.02: 480
+  dibits); no published document describing them was found, and no GPL
+  source was read for them. To check on a live reflector.
+- **D-STAR DSVT voice packets** (`dextra.c`, the relay): [K] Kristoff
+  Bonne ON1ARF, "Format of files and UDP-streams used on D-STAR" (2011),
+  https://www.qsl.net/kb9mwr/projects/dv/dstar/formats%20of%20files%20and%20UDP-streams%20used%20on%20D-STAR.pdf
+  (read in full 2026-12-18): every byte of the 56-byte header packet and
+  the 27-byte voice packet. DExtra's link packets were already from [V]
+  (2026-12-15).
+- **Not built, no published document found:** P25 and NXDN reflectors'
+  voice payloads (Vexillum's pages call them opaque; TIA-102.BAHA is not
+  free), D-STAR DPlus and DCS, YSF's FCS.
+
+## The hotspot's map places and online lookups (`src/app/hs_pos.c`, `hs_lookup.c`, `hs_card.c`, `hs_set.c`; docs/HOTSPOT.md)
+
+- **DMR GPS Info LC** (FLCO 8: 4 reserved bits, position error 3,
+  longitude 25 bits at 360/2^25 degrees, latitude 24 bits at 180/2^24,
+  both two's complement): ETSI TS 102 361-2, 7.2.16 (a free ETSI
+  standard). Written from that layout; the test builds its own LCs and one
+  by hand (+45, -90).
+- **aprs.fi**: aprs.fi/page/api, read 2026-12-18: `api.aprs.fi/api/get`
+  with `name`, `what=loc`, `apikey`, `format=json`; `lat`/`lng` strings;
+  HTTPS only; terms (the user's own key, a User-Agent with the program's
+  name, data only when a user needs it, caching encouraged, credit
+  aprs.fi).
+- **HamQTH**: hamqth.com/developers.php, read 2026-12-18: `xml.php?u=&p=`
+  gives `<session_id>` (an hour); `xml.php?id=&callsign=&prg=` gives
+  `<latitude>`, `<longitude>`, `<grid>`; errors in `<error>`.
+- **QRZ XML data service**: its spec page (qrz.com/XML/current_spec.html)
+  refused our automated fetch (HTTP 403). The request and element names
+  (`username`/`password`/`agent`, `<Key>`, `s=`/`callsign=`, `<lat>`,
+  `<lon>`, `<Error>Session Timeout`) are as widely documented; to be
+  checked against the spec before the lookup is ever enabled.
+- **RadioID.net**: its API page refused automated reading (a browser
+  check). `/api/dmr/user/?id=` and the `count`/`results`/`callsign`/`fname`
+  fields are as widely used; to be checked.
+- None of these is reached by the firmware: every lookup needs HTTPS and
+  this radio has no TLS (hs_lookup.h). The tests use canned answers.
+## The Morse trainer (`src/app/morse_*.c`, docs/MORSE.md)
+
+- **What it is:** a thin screen over shackbox-modes' Morse trainer
+  (`crates/morse_trainer`, `crates/cw` paddle, key decoder and side tone,
+  `include/shackbox_morse.h`), which has the practice text, the Koch
+  lessons, the echo scoring, the game and the settings file. The firmware
+  adds the page, the sound line, the paddle hand-off and the card files.
+- **The Koch method:** the idea (start at full character speed with two
+  characters and add one at a time once you copy about 90 %) is Ludwig
+  Koch's, published in "Arbeitspsychologische Untersuchung der Taetigkeit
+  bei der Aufnahme von Morsezeichen, zugleich ein neues Ausbildungsverfahren
+  fuer Funker", Zeitschrift fuer angewandte Psychologie 51 (1936). The
+  lesson ORDER is ShackBox's own, chosen in shackbox-modes (its
+  docs/PROVENANCE.md, `crates/morse_trainer/src/chars.rs`); no club's or
+  other trainer's order was copied. `src/tests/test_morse.c` checks the
+  method's rules on it (two to start, one new character a lesson, none
+  twice, every letter and digit by the last lesson), not a list.
+- **What a trainer offers:** the feature list only, from public user
+  manuals and feature lists of stand-alone trainers, in our own words; no
+  firmware source (GPL or other), menu wording, tables or word lists read
+  or copied. The test's Morse code table is the international standard
+  (ITU-R M.1677-1).
+- **Licence:** MIT, as ShackBox.

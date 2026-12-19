@@ -22,6 +22,9 @@ extern struct dstar_stats dstar_stats;
 #define DSTAR_TAP_FRAME  'F'
 #define DSTAR_TAP_END    'E'
 extern void (*dstar_tap)(int what, const uint8_t *p, int n);
+/* app/dv_send.c (voc_start sets it): at a transmission's start, 1 and
+ * its UR (8 + NUL) in place of the route's when it is an automatic reply */
+extern int (*dstar_tx_ur)(char ur[9]);
 
 /* [ShackBox] The positions heard in the slow data (GPS-A / D-PRS and GPS
  * mode NMEA, dprs.h), for the world map: a ring of the last DSTAR_POS_N,

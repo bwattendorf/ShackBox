@@ -1,6 +1,7 @@
 /* ssb_tx: the SHARC's SSB transmitter on the host (src/dsp: tx.c;
  * txlim.c, the peak limiter; txsrc.c, the ARM's sound as a source;
- * txcomp.c, COMP (off here: test_ssb_comp has it);
+ * fmath.c; tx.c's COMP (off here: test_ssb_comp has it); the ALC's peak
+ * (the 6F word, upstream's) as the limiter's ceiling, SSB and AM;
  * filt.c; cwkey.c, CW's keying, which tx.c calls), fed with tones;
  * its complex baseband measured with a windowed DFT.
  *
@@ -17,8 +18,14 @@
 #include "../dsp/txlim.c"
 #include "../dsp/txsrc.c"
 #include "../dsp/cwkey.c"
-#include "../dsp/txcomp.c"
+#include "../dsp/fmath.c"
 #include "../dsp/tx.c"
+
+/* tx.c's ALC peak now (the 6F word's), where a local "peak" hides it */
+static float alc_peak(void)
+{
+    return peak;
+}
 
 /* the seams: the digital voice modes' transmitter (armlink.c) */
 void link_tx_start(void) {}
@@ -197,12 +204,14 @@ static void limiter_random(void)
         CHECK_EQ(lim_guard_hits, 1);
         CHECK(zi == 0.0f && zq == 0.0f);
     }
-    /* the bench word: 7E 10 LLLL, clamped; 0 the default */
-    tx_test(0x7E100000 | 1966);         /* 0.06 */
-    CHECK(fabs(lim_get_ceiling() - 0.06) < 1e-4);
-    tx_test(0x7E107FFF);
-    CHECK(lim_get_ceiling() == LIM_CEIL_MAX);
-    tx_test(0x7E100000);
+    /* the ALC's peak, the 6F word (upstream's; also the bench's ceiling
+     * by hand, where 7E 10 was): L / 32768, clamped to LIM_CEIL_MAX; 0 the default */
+    tx_peak(0x6F000000 | 1966);         /* 0.06 */
+    CHECK(fabs(alc_peak() - 0.06) < 1e-4);
+    tx_peak(0x6F00FFFF);
+    CHECK(alc_peak() == LIM_CEIL_MAX);
+    tx_peak(0x6F000000);
+    CHECK(alc_peak() == PEAK);
     CHECK(lim_get_ceiling() == LIM_CEIL);
     CHECK_EQ(test, 0);                  /* not a test signal */
     lim_reset();
@@ -287,13 +296,14 @@ static void two_tone(double f1, double f2, double im3_max, double im5_max)
             CHECK(db(im5 / ref) < im5_max);
         }
     }
-    /* the same +6 dB, the limiter out of the way (its ceiling 2x, as
-     * the bench word may) and |z| clipped hard at LIM_CEIL instead */
+    /* the same +6 dB, the limiter out of the way (the peak, its ceiling,
+     * 2x by the 6F word, the tones half as loud: their PEP at it) and |z|
+     * clipped hard at LIM_CEIL instead */
     {
-        double a = LIM_CEIL / (2.0 * PEAK) * 2.0 / MIC_GAIN, t1, t2, im3, at, other;
+        double a = LIM_CEIL / (2.0 * PEAK) * 2.0 / MIC_GAIN / 2.0, t1, t2, im3, at, other;
         int n;
 
-        lim_ceiling(LIM_CEIL_MAX);
+        tx_peak(0x6F000000 | (int)(2.0 * PEAK * 32768.0 + 0.5));
         tx_run(RX_USB, a, f1, a, f2, 9600);
         for (n = 0; n < N_DFT; n++) {
             double m = sqrt(zr[n] * zr[n] + zj[n] * zj[n]);
@@ -310,7 +320,7 @@ static void two_tone(double f1, double f2, double im3_max, double im5_max)
         printf("compare: the same +6 dB clipped hard instead: IM3 %.1f dBc, worst other %.1f dBc at %.0f Hz\n",
                db(im3 / fmax(t1, t2)), db(other / fmax(t1, t2)), at);
         CHECK(db(im3 / fmax(t1, t2)) > -30.0);  /* the measurement sees splatter */
-        lim_ceiling(0.0f);
+        tx_peak(0x6F000000);
     }
 }
 
@@ -667,6 +677,59 @@ static void source_tx(void)
     txsrc_frame(0, 0, 0);
 }
 
+/* ---------------------------------------------------------- the ALC */
+
+/* The ALC (upstream's, bf75c78): the ARM's peak (6F) is the limiter's
+ * ceiling. SSB: a full-scale tone at that peak, a tone 8x over it (the
+ * 7E 04 test) still at it, never over. AM: the carrier at half the peak,
+ * the audio limited so the envelope stays within 0 .. peak (never past
+ * 100 %) even 18 dB over; before the ALC AM had no limit. */
+static void alc(void)
+{
+    static const int words[] = { 0x0400, 0x2000, 0x4000 };   /* 0.03, 0.25, 0.5 */
+    int k, n;
+
+    for (k = 0; k < 3; k++) {
+        double p = words[k] / 32768.0, top, a;
+
+        tx_peak(0x6F000000 | words[k]);
+        top = tx_run(RX_USB, 1.0 / MIC_GAIN, 1000.0, 0.0, 0.0, 9600);
+        a = amp(1000.0);
+        printf("ALC peak %.4f: a full-scale tone at %.2f dB on it, top %+.1e over\n", p, db(a / p), top / p - 1.0);
+        CHECK(fabs(db(a / p)) < 0.6);
+        CHECK(top <= p * (1.0 + 1e-6));
+        top = tx_run(RX_USB, 8.0 / MIC_GAIN, 1000.0, 0.0, 0.0, 9600);
+        a = amp(1000.0);
+        printf("ALC peak %.4f: a tone 18 dB over at %.2f dB on it, top %+.1e over\n", p, db(a / p), top / p - 1.0);
+        CHECK(fabs(db(a / p)) < 0.6);
+        CHECK(top <= p * (1.0 + 1e-6));
+        /* AM: the envelope within 0 .. peak, the carrier half of it */
+        for (n = 0; n < 2; n++) {
+            double g = n ? 8.0 : 0.5, lo = 1.0, hi = 0.0, mean = 0.0, q = 0.0;
+            int t;
+
+            tx_run(RX_AM, g / MIC_GAIN, 1000.0, 0.0, 0.0, 9600);
+            for (t = 0; t < N_DFT; t++) {
+                double m = zr[t];       /* AM: the carrier and audio on I, Q 0 */
+
+                lo = m < lo ? m : lo;
+                hi = m > hi ? m : hi;
+                q = fabs(zj[t]) > q ? fabs(zj[t]) : q;
+                mean += zr[t] / N_DFT;
+            }
+            printf("AM, peak %.4f, a tone at %.1f x full scale: envelope %.4f .. %.4f of the peak, carrier %.4f\n",
+                   p, g, lo / p, hi / p, mean / p);
+            CHECK(q < 1e-9);                /* nothing on Q */
+            CHECK(hi <= p * (1.0 + 1e-6));
+            CHECK(lo >= -1e-6 * p);         /* never past 100 % */
+            CHECK(fabs(mean / p - 0.5) < 0.01);
+            if (n)
+                CHECK(hi > 0.95 * p);           /* the audio reaches 100 %, no further */
+        }
+    }
+    tx_peak(0x6F000000);
+}
+
 int main(void)
 {
     window_make();
@@ -677,5 +740,6 @@ int main(void)
     tbw();
     source_fades();
     source_tx();
+    alc();
     return check_done("test_ssb_tx");
 }

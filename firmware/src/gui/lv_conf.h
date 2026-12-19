@@ -18,6 +18,21 @@
 #define LV_DRAW_BUF_ALIGN           4
 #define LV_USE_DRAW_SW              1
 #define LV_DRAW_SW_COMPLEX          1
+/* the pixel formats drawn: into the screen's RGB565 and LVGL's ARGB8888
+ * layers, from RGB565 pictures (the JPEGs come as RGB565, app/pic.c), A8
+ * masks and HELL's L8 canvas (app/hell_ui.c, with AL88, which LVGL turns
+ * L8 into when it transforms it); RGB565A8 as LVGL's default. No picture
+ * or buffer is I1, RGB888 or XRGB8888: their blending, to and from, left
+ * out. A picture in one of them would not be drawn: make it RGB565 first */
+#define LV_DRAW_SW_SUPPORT_RGB565   1
+#define LV_DRAW_SW_SUPPORT_RGB565A8 1
+#define LV_DRAW_SW_SUPPORT_ARGB8888 1
+#define LV_DRAW_SW_SUPPORT_A8       1
+#define LV_DRAW_SW_SUPPORT_L8       1
+#define LV_DRAW_SW_SUPPORT_AL88     1
+#define LV_DRAW_SW_SUPPORT_I1       0
+#define LV_DRAW_SW_SUPPORT_RGB888   0
+#define LV_DRAW_SW_SUPPORT_XRGB8888 0
 
 #define LV_USE_LOG                  0
 #define LV_USE_ASSERT_NULL          1
@@ -28,7 +43,8 @@
 
 #define LV_FONT_MONTSERRAT_14       1
 #define LV_FONT_MONTSERRAT_20       1
-#define LV_FONT_MONTSERRAT_28       1
+/* no Montserrat 28: the debugging start screen uses the UI's own bold
+ * 28 (app/main.c, ui/fonts) */
 #define LV_FONT_DEFAULT             &lv_font_montserrat_14
 
 #define LV_USE_THEME_DEFAULT        1

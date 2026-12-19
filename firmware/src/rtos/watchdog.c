@@ -20,6 +20,7 @@
  *
  * Not caught: a hang with interrupts off. */
 #include "board.h"
+#include "dma_stop.h"
 #include "irq.h"
 #include "lib.h"
 #include "mmu.h"
@@ -127,6 +128,9 @@ void __attribute__((noreturn)) recover_main(const char *why)
         REMOTE_WHY[n] = text[n];
     REMOTE_STAY = REMOTE_STAY_MAGIC;
     usb_stop();
+    /* every DMA channel, as boot_again does: one may still be writing into
+     * the RAM BOOT.BIN and the next APP.BIN use (the band scope) */
+    dma_stop_all();
     mmu_off();                          /* the hand-over state; I-cache emptied */
     ((void (*)(void))RAM_BOOT)();
     for (;;)

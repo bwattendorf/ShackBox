@@ -90,11 +90,20 @@ static void leaving(void)
  * network starts without a cable (BOOT.BIN starts it at once) */
 static int cmd_restart(int argc, char **argv)
 {
+    if (!remote_may_leave("restart"))
+        return CMD_OK;
     say("restarting: APP.BIN again from the card\n");
     leaving();
     start_boot_run();                   /* back here only if it cannot */
     say("error: BOOT.BIN could not be loaded\n");
     return CMD_OK;
+}
+
+/* START on MENU > DIGITAL > APPS (app/apps.h): as "restart", to an app */
+void remote_task_run_app(const char *file)
+{
+    leaving();
+    start_boot_app(file);               /* back here only if it cannot */
 }
 
 static int cmd_off(int argc, char **argv)

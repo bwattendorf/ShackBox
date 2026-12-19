@@ -2,6 +2,12 @@
  * "Connection: close", the Wi-Fi task alone calling SimpleLink.
  *
  *   GET  /                    the page (web_page.html, in APP.BIN)
+ *                             The pages (/, /hotspot, /bbs) are kept and
+ *                             sent gzip-compressed (tools/web_gz.py,
+ *                             "Content-Encoding: gzip"); a request whose
+ *                             Accept-Encoding does not take gzip (every
+ *                             browser's does; curl or wget without options
+ *                             send none) gets 406 and a line saying so
  *   GET  /stream?p=PW         the console's output as server-sent events;
  *                             the first, "hello", says "BROWSER TOKEN"
  *   GET  /screen?s=B&t=T&p=PW the tiles drawn since this browser's last
@@ -15,10 +21,11 @@
  *                             WAIT_MS, then 204
  *   POST /type?s=B&t=T&p=PW   keys typed into the console
  *   POST /ui?s=B&t=T&p=PW     controls, a line each (web_set_input)
- *   GET  /audio?s=B&t=T&p=PW  the receive audio as it comes: 16 kHz, 16-bit
- *                             little-endian samples, from AUDIO_BACK ago
- *                             (the DSP sends it while someone listens:
- *                             radio_want_audio)
+ *   GET  /audio?s=B&t=T&p=PW  the receive audio as it comes: 16 kHz, pairs
+ *                             of 16-bit little-endian samples, left then
+ *                             right (the same twice but in WFM stereo),
+ *                             from AUDIO_BACK ago (the DSP sends it while
+ *                             someone listens: radio_want_audio)
  *   GET  /hotspot             the D-STAR hotspot's page (hotspot_page.html),
  *                             read only; before the hotspot has started
  *                             (web_set_hotspot), a line saying so
@@ -32,6 +39,23 @@
  *   GET  /bbs/msg?n=N&p=PW    message N as JSON; 404 if there is none
  *                             The BBS's are read only: nothing on the web
  *                             sends, deletes, writes or switches it on.
+ *   GET  /hamclock            the HamClock page (hamclock_page.html; its
+ *                             script, GET /hamclock.js): a world map drawn
+ *                             in the browser (docs/HAMCLOCK_WEB.md)
+ *   GET  /hamclock/feed.json?p=PW  its feed: our place, UTC, the frequency,
+ *                             the stations decoded, solar values
+ *                             (app/hc_feed.h); whole JSON, never half a
+ *                             station
+ *   GET  /hamclock/world.map?p=PW  WORLD.MAP's bytes from the card
+ *                             (app/hc_card.h), held until the remote task
+ *                             has read it; 404 if there is none
+ *   POST /hamclock/solar?k=KIND&p=PW  an SWPC file (KIND kp, f107, xray,
+ *                             dsolar, dgeomag), at most HC_UP_MAX bytes:
+ *                             its values kept; 204, or 400 if it does not
+ *                             read
+ *   POST /hamclock/reload?p=PW  the SWPC files on the card read again
+ *                             The HamClock's are read only but for the
+ *                             solar values: nothing there transmits.
  *   POST /ptt/hello?p=PW      the web PTT (app/web_ptt.h, docs/WEB_PTT.md):
  *                             {"on":0}, or the salt and a new challenge
  *   POST /ptt/login?r=HEX&p=PW the challenge's response (HMAC-SHA256)
@@ -65,12 +89,17 @@
 #include "ring.h"
 #include "tiles.h"
 #include "web_server.h"
+#include "web_enc.h"
+#include "tci_server.h"
 #include "radio.h"
 #include "bt.h"
 #include "charger.h"
 #include "../app/bbs.h"
 #include "../app/bbs_json.h"
 #include "../app/web_ptt.h"
+#include "../app/hc_card.h"
+#include "../app/hc_feed.h"
+#include "../app/world_feed.h"
 #include "settings.h"
 #include "shackbox_webptt.h"
 #include <ti/drivers/net/wifi/simplelink.h>
@@ -87,8 +116,13 @@
 #define EVENT_IN   400                  /* console bytes per event: at most 3x that escaped */
 #define TILE_PIXELS (TILE_W * TILE_H)
 #define TILE_CODED (4 + TILE_PIXELS * 2 + (TILE_PIXELS + 127) / 128)  /* at most */
-#define AUDIO_N    32768                /* receive audio kept: 2 s at 16 kHz, a power of 2 */
+/* receive audio kept: 1 s at 16 kHz, a power of 2. Upstream keeps 2 s
+ * (for its TCI server, not ShackBox's); with its right channel's ring
+ * beside it (WFM stereo) that was 64 KB more, and the free RAM fell under
+ * its 32 KB floor (build.py). Two 1 s rings take what one 2 s ring did. */
+#define AUDIO_N    16384
 #define AUDIO_BACK 1600                 /* a new listener starts 100 ms back */
+#define HC_UP_MAX  16384                /* an SWPC file sent to the HamClock page, at most */
 
 extern const char web_page[], web_page_end[];
 extern const char hotspot_page[], hotspot_page_end[];
@@ -96,6 +130,7 @@ static const char hotspot_none[] =
     "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>IC-705 hotspot</title></head>"
     "<body>Hotspot not started: open MENU &gt; DV GW on the radio</body></html>";
 extern const char bbs_page[], bbs_page_end[];
+extern const char hamclock_page[], hamclock_page_end[], hamclock_js[], hamclock_js_end[];
 
 enum conn_state {
     C_FREE,
@@ -104,9 +139,13 @@ enum conn_state {
     C_STREAM,                           /* an event stream: open while the browser is */
     C_PARKED,                           /* a screen request: waiting for a change */
     C_AUDIO,                            /* the receive audio: open while the browser is */
+    C_UPLOAD,                           /* a solar file coming (POST /hamclock/solar) */
 };
 
-enum body { B_NONE, B_PAGE, B_SCREEN, B_EVENTS, B_AUDIO, B_BBS };
+enum body { B_NONE, B_PAGE, B_SCREEN, B_EVENTS, B_AUDIO, B_BBS,
+            B_HC,                       /* from hc_buf (the feed's JSON) */
+            B_MAP,                      /* WORLD.MAP, held (hc_map_want) */
+            B_MAPWAIT };                /* parked: WORLD.MAP being read */
 
 struct conn {
     int sd;
@@ -118,6 +157,7 @@ struct conn {
     uint8_t out[OUT_MAX];               /* going: out[out_off..out_len) */
     int out_len, out_off;
     enum body body;                     /* what comes after out */
+    int gzip;                           /* its Accept-Encoding takes gzip (web_enc.h) */
     const uint8_t *src;                 /* B_PAGE */
     uint32_t src_left;
     uint32_t tiles[TILE_WORDS];         /* B_SCREEN: the tiles left to send */
@@ -165,20 +205,47 @@ struct bbs_web {
 };
 static struct bbs_web *bbs_web;
 static int bbs_web_user = -1;           /* the connection sending json[]; -1 none */
+/* the HamClock page's feed or a solar file coming: taken from the heap
+ * when asked, one connection at a time, given back when it closes */
+static char *hc_buf;
+static int hc_user = -1;                /* the connection using hc_buf; -1 none */
+static uint32_t hc_up_len, hc_up_need;  /* C_UPLOAD: come so far, the whole */
+static int hc_up_kind;
+
 static const char bbs_off_page[] =
     "<!DOCTYPE html><meta charset=\"utf-8\"><title>Open705 BBS</title>"
     "<p>BBS not started: open it on the radio (MENU &gt; DIGITAL &gt; BBS).</p>";
 
 /* the receive audio: the radio task writes (web_audio_sample), the Wi-Fi
- * task reads behind it, each listener at its own place */
-static int16_t audio[AUDIO_N];
+ * task reads behind it, each listener at its own place. audio[] is the
+ * left channel (or mono), audio_r[] the right: a copy of the left, then
+ * the DSP's right when one comes (web_audio_right). A listener reads a
+ * sample a little behind the newest (AUDIO_BACK), so its right is in. */
+static int16_t audio[AUDIO_N], audio_r[AUDIO_N];
 static volatile uint32_t audio_in;      /* samples so far */
 
 void web_audio_sample(int16_t s)
 {
     audio[audio_in % AUDIO_N] = s;
+    audio_r[audio_in % AUDIO_N] = s;
     __asm__ volatile("" ::: "memory");  /* the sample in place before the count */
     audio_in++;
+}
+
+void web_audio_right(int16_t s)
+{
+    if (audio_in)
+        audio_r[(audio_in - 1) % AUDIO_N] = s;  /* the last left's partner */
+}
+
+uint32_t web_audio_count(void)
+{
+    return audio_in;
+}
+
+int16_t web_audio_at(uint32_t i)
+{
+    return audio[i % AUDIO_N];
 }
 
 static uint32_t now_ms(void)
@@ -250,6 +317,13 @@ static void conn_close(struct conn *c)
     }
     if (c->body == B_BBS && bbs_web_user == c - conns)
         bbs_web_user = -1;              /* json[] free again */
+    if (hc_user == c - conns) {         /* the feed sent, or an upload gone */
+        vPortFree(hc_buf);
+        hc_buf = 0;
+        hc_user = -1;
+    }
+    if (c->body == B_MAP)
+        hc_map_drop();
     c->sd = -1;
     c->st = C_FREE;
     c->body = B_NONE;
@@ -298,14 +372,17 @@ static void accept_one(void)
 
 /* ------------------------------------------------------------ answers */
 
-/* the status line and header into out; @len < 0: no length (a stream) */
-static void reply_start(struct conn *c, const char *status, const char *type, long len)
+/* the status line and header into out; @len < 0: no length (a stream);
+ * @more: further header lines, each ending "\r\n" (0: none) */
+static void reply_head(struct conn *c, const char *status, const char *type, long len, const char *more)
 {
     char *o = (char *)c->out;
     int n = format(o, OUT_MAX, "HTTP/1.1 %s\r\n", status);
 
     if (type)
         n += format(o + n, OUT_MAX - n, "Content-Type: %s\r\n", type);
+    if (more)
+        n += format(o + n, OUT_MAX - n, "%s", more);
     if (len >= 0)
         n += format(o + n, OUT_MAX - n, "Content-Length: %lu\r\n", (unsigned long)len);
     n += format(o + n, OUT_MAX - n, "Cache-Control: no-store\r\nConnection: close\r\n\r\n");
@@ -313,6 +390,11 @@ static void reply_start(struct conn *c, const char *status, const char *type, lo
     c->out_off = 0;
     c->st = C_REPLY;
     c->body = B_NONE;
+}
+
+static void reply_start(struct conn *c, const char *status, const char *type, long len)
+{
+    reply_head(c, status, type, len, 0);
 }
 
 static void reply_short(struct conn *c, const char *status)
@@ -327,6 +409,35 @@ static void reply_page(struct conn *c, const char *page, long len)
     c->body = B_PAGE;
     c->src = (const uint8_t *)page;
     c->src_left = (uint32_t)len;
+}
+
+static const char gzip_needed[] =
+    "This page is sent gzip-compressed, and this request does not take gzip "
+    "(Accept-Encoding). Every web browser does; curl needs --compressed.\n";
+
+/* a file of @type kept gzip-compressed in APP.BIN (web_page.S,
+ * bbs_page.S, hamclock_page.S), sent as it is; 406 and why to a request
+ * that does not take gzip */
+static void reply_gz(struct conn *c, const char *type, const char *page, long len)
+{
+    if (!c->gzip) {
+        reply_head(c, "406 Not Acceptable", "text/plain; charset=utf-8", sizeof gzip_needed - 1,
+                   "Vary: Accept-Encoding\r\n");
+        page = gzip_needed;
+        len = sizeof gzip_needed - 1;
+    } else {
+        reply_head(c, "200 OK", type, len,
+                   "Content-Encoding: gzip\r\nVary: Accept-Encoding\r\n");
+    }
+    c->body = B_PAGE;
+    c->src = (const uint8_t *)page;
+    c->src_left = (uint32_t)len;
+}
+
+/* an HTML page so */
+static void reply_gz_page(struct conn *c, const char *page, long len)
+{
+    reply_gz(c, "text/html; charset=utf-8", page, len);
 }
 
 /* Of the tiles drawn since the last look, those that look different from
@@ -446,12 +557,14 @@ static void fill_screen(struct conn *c)
  * characters as %XX (the page undoes it); with nothing for a while, a
  * comment, which finds a browser gone */
 /* the front panel's LEDs as they are: bit 0 RX, bit 1 TX, as written to
- * the sub-CPU (radio_sub2_send); bit 2 CHARGE (charger.c) */
+ * the sub-CPU (radio_sub2_send); bit 2 CHARGE (charger.c); and bit 3 the
+ * page's STEREO, WFM's pilot found (radio.stereo) */
 static int leds_now(void)
 {
     uint8_t r2 = radio_sub2_sent;
 
-    return (r2 == 0xFF ? 0 : r2 & 3) | (charger.charging ? 4 : 0);
+    return (r2 == 0xFF ? 0 : r2 & 3) | (charger.charging ? 4 : 0) |
+           (radio.stereo && radio.mode == RADIO_WFM ? 8 : 0);
 }
 
 static void fill_events(struct conn *c)
@@ -463,10 +576,10 @@ static void fill_events(struct conn *c)
     char *o = (char *)c->out;
     int k = 0, leds = leds_now();
 
-    if (leds != w->leds) {              /* an "led" event first: "RX TX CHARGE", 0 or 1 each */
+    if (leds != w->leds) {              /* an "led" event first: "RX TX CHARGE STEREO", 0 or 1 each */
         w->leds = leds;
-        c->out_len = format(o, OUT_MAX, "event: led\ndata: %d %d %d\n\n", leds & 1, leds >> 1 & 1,
-                            leds >> 2 & 1);
+        c->out_len = format(o, OUT_MAX, "event: led\ndata: %d %d %d %d\n\n", leds & 1, leds >> 1 & 1,
+                            leds >> 2 & 1, leds >> 3 & 1);
         c->at = now_ms();
         return;
     }
@@ -497,25 +610,29 @@ static void fill_events(struct conn *c)
     c->at = now_ms();
 }
 
-/* B_AUDIO: the samples that came since, little-endian as they are */
+/* B_AUDIO: the samples that came since, left and right, little-endian.
+ * Not the newest: its right may not be in yet */
 static void fill_audio(struct conn *c)
 {
-    uint32_t in = audio_in, n = in - c->audio_at;
+    uint32_t in = audio_in - 1, n = in - c->audio_at;
 
     if (n > AUDIO_N - AUDIO_BACK) {     /* fallen behind by most of the ring: catch up */
         c->audio_at = in - AUDIO_BACK;
         n = AUDIO_BACK;
     }
-    if (n > OUT_MAX / 2)
-        n = OUT_MAX / 2;
+    if (n > OUT_MAX / 4)
+        n = OUT_MAX / 4;
     for (uint32_t i = 0; i < n; i++) {
         int16_t v = audio[(c->audio_at + i) % AUDIO_N];
+        int16_t u = audio_r[(c->audio_at + i) % AUDIO_N];
 
-        c->out[2 * i] = (uint8_t)v;
-        c->out[2 * i + 1] = (uint8_t)(v >> 8);
+        c->out[4 * i] = (uint8_t)v;
+        c->out[4 * i + 1] = (uint8_t)(v >> 8);
+        c->out[4 * i + 2] = (uint8_t)u;
+        c->out[4 * i + 3] = (uint8_t)(u >> 8);
     }
     c->audio_at += n;
-    c->out_len = 2 * n;
+    c->out_len = 4 * n;
 }
 
 /* the next of the answer into out; 0 if there is no more (for now) */
@@ -524,7 +641,9 @@ static int refill(struct conn *c)
     c->out_len = c->out_off = 0;
     switch (c->body) {
     case B_PAGE:
-    case B_BBS: {
+    case B_BBS:
+    case B_HC:
+    case B_MAP: {
         uint32_t n = c->src_left < OUT_MAX ? c->src_left : OUT_MAX;
 
         memcpy(c->out, c->src, n);
@@ -626,13 +745,10 @@ static int serve_bbs(struct conn *c, const char *path, const char *q, int author
     uint32_t num;
 
     if (!strcmp(path, "/bbs")) {
-        const char *p = bbs_started() ? bbs_page : bbs_off_page;
-        uint32_t len = bbs_started() ? (uint32_t)(bbs_page_end - bbs_page) : sizeof bbs_off_page - 1;
-
-        reply_start(c, "200 OK", "text/html; charset=utf-8", len);
-        c->body = B_PAGE;
-        c->src = (const uint8_t *)p;
-        c->src_left = len;
+        if (bbs_started())
+            reply_gz_page(c, bbs_page, bbs_page_end - bbs_page);
+        else
+            reply_page(c, bbs_off_page, sizeof bbs_off_page - 1);
         return 1;
     }
     if (strcmp(path, "/bbs.json") && strcmp(path, "/bbs/msg"))
@@ -685,6 +801,171 @@ static int serve_bbs(struct conn *c, const char *path, const char *q, int author
     c->src_left = (uint32_t)n;
     bbs_web_user = c - conns;
     return 1;
+}
+
+/* hc_buf for connection @c, @size bytes: 0 if another has it or there is
+ * not the room */
+static int hc_take(struct conn *c, uint32_t size)
+{
+    if (hc_user >= 0 || !heap_room(size) || !(hc_buf = pvPortMalloc(size)))
+        return 0;
+    hc_user = c - conns;
+    return 1;
+}
+
+static void hc_give_back(void)
+{
+    vPortFree(hc_buf);
+    hc_buf = 0;
+    hc_user = -1;
+}
+
+/* WORLD.MAP for the HamClock page: sent, waited for (parked), or 404 */
+static void hc_map_reply(struct conn *c)
+{
+    const uint8_t *data;
+    uint32_t len;
+    int r = hc_map_want(world_feed_now(), &data, &len);
+
+    if (r == HC_MAP_OK) {
+        reply_start(c, "200 OK", "application/octet-stream", len);
+        c->body = B_MAP;
+        c->src = data;
+        c->src_left = len;
+    } else if (r == HC_MAP_READING) {
+        if (c->st != C_PARKED)
+            c->at = now_ms();
+        c->st = C_PARKED;               /* until the remote task has read it */
+        c->body = B_MAPWAIT;
+        c->out_len = c->out_off = 0;
+    } else {
+        reply_short(c, "404 Not Found");
+    }
+}
+
+/* the HamClock page's (docs/HAMCLOCK_WEB.md); 0 if @path is not one. The
+ * page and its script for anyone, as the other pages; the rest with the
+ * password when one is set. */
+static int serve_hamclock(struct conn *c, const char *path, int authorised, int post)
+{
+    int n;
+
+    if (!strcmp(path, "/hamclock") || !strcmp(path, "/hamclock.html")) {
+        reply_gz_page(c, hamclock_page, hamclock_page_end - hamclock_page);
+        return 1;
+    }
+    if (!strcmp(path, "/hamclock.js")) {
+        reply_gz(c, "text/javascript; charset=utf-8", hamclock_js, hamclock_js_end - hamclock_js);
+        return 1;
+    }
+    if (strncmp(path, "/hamclock/", 10))
+        return 0;
+    c->browser = -1;                    /* no browser's: browser_take leaves it */
+    if (!authorised) {
+        reply_short(c, "403 Forbidden");
+        return 1;
+    }
+    path += 10;
+    if (!post && !strcmp(path, "feed.json")) {
+        if (!hc_take(c, HC_JSON_MAX)) {
+            reply_short(c, "503 Service Unavailable");      /* the page asks again */
+            return 1;
+        }
+        n = hc_feed_json(hc_buf, HC_JSON_MAX);
+        if (n <= 0) {
+            hc_give_back();
+            reply_short(c, "500 Internal Server Error");
+            return 1;
+        }
+        reply_start(c, "200 OK", "application/json", n);
+        c->body = B_HC;
+        c->src = (const uint8_t *)hc_buf;
+        c->src_left = (uint32_t)n;
+        return 1;
+    }
+    if (!post && !strcmp(path, "world.map")) {
+        hc_map_reply(c);
+        return 1;
+    }
+    if (post && !strcmp(path, "reload")) {
+        hc_solar_reload();
+        reply_short(c, "204 No Content");
+        return 1;
+    }
+    reply_short(c, "404 Not Found");
+    return 1;
+}
+
+/* a solar file kept (POST /hamclock/solar), the answer made */
+static void hc_upload_done(struct conn *c)
+{
+    int r = hc_feed_solar(hc_up_kind, (const uint8_t *)hc_buf, hc_up_len);
+
+    hc_give_back();
+    LOGI("solar file %d from %lu.%lu.%lu.%lu: %s", hc_up_kind, c->ip >> 24 & 255, c->ip >> 16 & 255,
+         c->ip >> 8 & 255, c->ip & 255, r ? "not read" : "read");
+    reply_short(c, r ? "400 Bad Request" : "204 No Content");
+}
+
+/* POST /hamclock/solar?k=KIND&p=PW: its header read (the request line in
+ * c->req, ended), @have bytes of its body at @body. The body may be
+ * longer than a request: it comes into hc_buf (C_UPLOAD). */
+static void hc_upload_begin(struct conn *c, const char *body, long have, long body_len)
+{
+    char *path = c->req + 5, *e, *q, v[12], pass[WIFI_PASS_MAX + 1];
+    int kind;
+
+    c->browser = -1;
+    if ((e = strchr(path, ' ')))
+        *e = 0;
+    if ((q = strchr(path, '?')))
+        *q++ = 0;
+    if (strcmp(path, "/hamclock/solar")) {
+        reply_short(c, "404 Not Found");
+        return;
+    }
+    if (password[0] && (!param(q, "p", pass, sizeof pass) || strcmp(pass, password))) {
+        reply_short(c, "403 Forbidden");
+        return;
+    }
+    kind = param(q, "k", v, sizeof v) ? hc_solar_kind(v) : -1;
+    if (kind < 0) {
+        reply_short(c, "400 Bad Request");
+        return;
+    }
+    if (body_len <= 0 || body_len > HC_UP_MAX) {
+        reply_short(c, "413 Content Too Large");
+        return;
+    }
+    if (!hc_take(c, (uint32_t)body_len)) {
+        reply_short(c, "503 Service Unavailable");
+        return;
+    }
+    hc_up_kind = kind;
+    hc_up_need = (uint32_t)body_len;
+    hc_up_len = (uint32_t)(have < body_len ? have : body_len);
+    memcpy(hc_buf, body, hc_up_len);
+    c->st = C_UPLOAD;
+    c->at = now_ms();
+    if (hc_up_len == hc_up_need)
+        hc_upload_done(c);
+}
+
+/* more of a solar file */
+static void hc_upload_in(struct conn *c)
+{
+    int r = sl_Recv(c->sd, hc_buf + hc_up_len, (_i16)(hc_up_need - hc_up_len), 0);
+
+    if (r == SL_ERROR_BSD_EAGAIN)
+        return;
+    if (r <= 0) {
+        conn_close(c);                  /* hc_buf back with it */
+        return;
+    }
+    hc_up_len += (uint32_t)r;
+    c->at = now_ms();
+    if (hc_up_len >= hc_up_need)
+        hc_upload_done(c);
 }
 
 /* the web PTT's requests (app/web_ptt.h): a JSON answer each, made where
@@ -782,16 +1063,18 @@ static void serve(struct conn *c, char *body, int body_len)
     if ((q = strchr(path, '?')))
         *q++ = 0;
     if (!strcmp(path, "/") || !strcmp(path, "/index.html")) {
-        reply_page(c, web_page, web_page_end - web_page);
+        reply_gz_page(c, web_page, web_page_end - web_page);
         return;
     }
     if (!strcmp(path, "/hotspot")) {
         if (hotspot_json)
-            reply_page(c, hotspot_page, hotspot_page_end - hotspot_page);
+            reply_gz_page(c, hotspot_page, hotspot_page_end - hotspot_page);
         else
             reply_page(c, hotspot_none, sizeof hotspot_none - 1);
         return;
     }
+    if (serve_hamclock(c, path, !password[0] || (param(q, "p", pass, sizeof pass) && !strcmp(pass, password)), post))
+        return;
     if (serve_bbs(c, path, q, !password[0] || (param(q, "p", pass, sizeof pass) && !strcmp(pass, password))))
         return;
     if (password[0] && (!param(q, "p", pass, sizeof pass) || strcmp(pass, password))) {
@@ -897,8 +1180,13 @@ static void request_in(struct conn *c)
     }
     end[2] = 0;                         /* the header alone, for header() */
     if ((cl = header(c->req, "Content-Length")))
-        for (; *cl >= '0' && *cl <= '9' && body_len <= REQ_MAX; cl++)
+        for (; *cl >= '0' && *cl <= '9' && body_len <= HC_UP_MAX; cl++)
             body_len = body_len * 10 + (*cl - '0');     /* the line goes on: "\r\n" */
+    if (!strncmp(c->req, "POST /hamclock/solar?", 21) || !strncmp(c->req, "POST /hamclock/solar ", 21)) {
+        /* a solar file: longer than a request may be */
+        hc_upload_begin(c, end + 4, (long)(c->req + c->req_len - (end + 4)), body_len);
+        return;
+    }
     if ((end + 4 - c->req) + body_len > REQ_MAX) {
         reply_short(c, "413 Content Too Large");
         return;
@@ -908,6 +1196,7 @@ static void request_in(struct conn *c)
         return;
     }
     end[4 + body_len] = 0;
+    c->gzip = web_takes_gzip(header(c->req, "Accept-Encoding"));
     serve(c, end + 4, (int)body_len);
 }
 
@@ -982,7 +1271,9 @@ fail:
 int web_send(void)
 {
     struct settings s;
-    int left = 0, listeners = 0;
+    /* the TCI server's clients taking the audio count too: one owner of
+     * radio_want_audio, or each would stop it under the other */
+    int left = 0, listeners = tci_server_listeners();
 
     /* the web PTT's gate keyed from SET > Function > Web PTT and the console
      * password (a new salt from the NWP's TRNG when either changed) */
@@ -993,11 +1284,18 @@ int web_send(void)
     for (int i = 0; i < CONNS; i++) {
         struct conn *c = &conns[i];
 
-        if (c->st == C_REQUEST && now_ms() - c->at > IDLE_MS) {
+        if ((c->st == C_REQUEST || c->st == C_UPLOAD) && now_ms() - c->at > IDLE_MS) {
             conn_close(c);
             continue;
         }
-        if (c->st == C_PARKED) {
+        if (c->st == C_PARKED && c->body == B_MAPWAIT) {     /* WORLD.MAP being read */
+            if (now_ms() - c->at > WAIT_MS)
+                reply_short(c, "503 Service Unavailable");
+            else
+                hc_map_reply(c);
+            if (c->st == C_PARKED)
+                continue;
+        } else if (c->st == C_PARKED) {
             if (changed_tiles(c))
                 reply_screen(c);
             else if (now_ms() - c->at > WAIT_MS)
@@ -1050,7 +1348,8 @@ void web_fds(SlFdSet_t *rd, int *nfds)
     for (int i = 0; i < CONNS; i++) {
         struct conn *c = &conns[i];
 
-        if (c->st == C_REQUEST || c->st == C_STREAM || c->st == C_PARKED || c->st == C_AUDIO) {
+        if (c->st == C_REQUEST || c->st == C_STREAM || c->st == C_PARKED || c->st == C_AUDIO ||
+            c->st == C_UPLOAD) {
             SL_SOCKET_FD_SET(c->sd, rd);
             if (c->sd + 1 > *nfds)
                 *nfds = c->sd + 1;
@@ -1070,6 +1369,8 @@ void web_reads(SlFdSet_t *rd)
             continue;
         if (c->st == C_REQUEST) {
             request_in(c);
+        } else if (c->st == C_UPLOAD) {
+            hc_upload_in(c);
         } else {
             /* a stream, the audio or a waiting screen request: nothing
              * more should come; the browser closing it does */

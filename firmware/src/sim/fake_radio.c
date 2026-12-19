@@ -20,6 +20,7 @@
 #include "radio_ui.h"
 #include "scope_rx.h"
 #include "settings.h"
+#include "voice_radio.h"
 #include "sim.h"
 
 struct radio_state radio = { .band = -1, .mode = RADIO_WFM, .smeter = -1 };
@@ -70,6 +71,20 @@ volatile int radio_tx_swr = -1;
 volatile int radio_status_on = 1;
 int radio_ref = 0x100;
 int radio_fpga_ours;
+/* upstream's keyer (9bd89ef), as radio.c starts it; no paddle */
+struct radio_keyer radio_key = { 0, 0, 0, 30, 4, 50, 0, 75, 20, 600 };
+volatile int radio_key_paddle;
+int radio_wfm_mono;
+
+int radio_phones(void)                  /* no headphones in the simulator */
+{
+    return 0;
+}
+
+int radio_tx_possible(void)             /* the simulator never transmits: the TX frame grey */
+{
+    return 0;
+}
 const char *(*radio_tx_check)(int mode);
 int dsp_from_sd = 1;                    /* our DSP program from the card: the digital voice modes */
 struct dsp_status dsp_status;
@@ -158,6 +173,18 @@ static int filter_of(int mode)
     if (!mode_filter[mode] || !radio_filter_ok(mode, f))
         f = mode == RADIO_FM ? 0 : n - 2;
     return f;
+}
+
+/* as radio.c's: kept for the next time the radio goes to @mode */
+void radio_mode_keep(int mode, int filter, int agc)
+{
+    if (mode < 0 || mode >= RADIO_MODES)
+        return;
+    if (filter >= 0 && radio_filter_ok(mode, filter))
+        mode_filter[mode] = (uint8_t)(filter + 1);
+    if (agc >= RADIO_AGC_FAST && agc <= RADIO_AGC_SLOW && mode != RADIO_FM && mode != RADIO_WFM &&
+        !RADIO_MODE_DV(mode))
+        mode_agc[mode] = (uint8_t)(agc + 1);
 }
 
 int radio_mode_filter(int mode)
@@ -354,7 +381,7 @@ void radio_init(void)
 /* the request kept as the bare write was; no transmitter here. Asked to
  * transmit, tx_guard answers as in radio.c tx_poll (its note goes on the
  * screen: "transmit is off" while SET > Function > Transmit is OFF) */
-volatile int radio_comp;                /* SSB's COMP (radio.h): MULTI sets it; no SHARC here */
+volatile int radio_comp_on, radio_comp_level = 5;   /* COMP (radio.h): FUNCTION and MULTI set them; no SHARC here */
 
 void radio_tx_ask(int seconds, int src)
 {
@@ -504,6 +531,7 @@ static uint8_t line[SCOPE_BINS];
 void (*scope_rx_sample)(int tag, int16_t s);
 void (*scope_fcal_sample)(int tag, int16_t s);
 void (*scope_audio_sample)(int16_t s);
+void (*scope_audio_right)(int16_t s);
 void (*scope_rds_sample)(int tag, int16_t s);
 
 const uint8_t *scope_line(void)
@@ -750,7 +778,9 @@ void sim_radio_start(void)
         radio.rf_gain = s.rf;
         radio_sql(s.sql);
     }
+    voice_radio_keep(&s);
     radio_set(radio_ui_start_hz(), radio_ui_start_mode());
+    voice_radio_funcs(&s);
     radio_scope_span(s.scope_khz ? s.scope_khz : 50);
     radio_scope_fix(s.scope_fix);
     radio.smeter = 0;
@@ -766,6 +796,7 @@ void sim_radio_poll(void)
     requests();
     if (!radio.rx)
         return;
+    voice_radio_poll();                 /* as main.c's, after radio_poll */
     if (sim_ms % 50 < 10)
         sweep();
     sig = level_at(radio_rx_hz(radio.hz), 500);
@@ -870,7 +901,12 @@ int play_ahead_ms(void)
     return (int32_t)(play_until - sim_ms) > 0 ? (int)(play_until - sim_ms) : 0;
 }
 
-int sim_replay_audio;                   /* the 6F word: the DSP plays the ARM's sound */
+int sim_replay_audio;                   /* the 69 word: the DSP plays the ARM's sound */
+
+void radio_src_stream(int on)
+{
+    (void)on;                           /* the simulator has no microphone: nothing comes */
+}
 
 void radio_replay_audio(int on)
 {

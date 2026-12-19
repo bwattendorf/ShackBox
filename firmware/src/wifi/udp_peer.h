@@ -15,8 +15,8 @@
 
 #include <stdint.h>
 
-#define UDP_PEER_MAX_OUT 16             /* bytes: the longest datagram sent */
-#define UDP_PEER_MAX_IN  128            /* bytes: longer ones are dropped */
+#define UDP_PEER_MAX_OUT 304            /* bytes: the longest datagram sent (DMR Homebrew RPTC, 302) */
+#define UDP_PEER_MAX_IN  200            /* bytes: longer ones are dropped (a YSFD may be 200) */
 
 enum udp_peer_state {
     UDPP_CLOSED,        /* not asked for */

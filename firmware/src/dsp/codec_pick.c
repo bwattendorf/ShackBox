@@ -11,11 +11,9 @@ int codec_pick(int pin_ak, int ack12, int ack18)
     r |= CP_BOTH;
   else if (!ack12 && !ack18)
     r |= CP_NONE;
-  else {
-    ak = ack12 != 0;
-    if (ak != (pin_ak != 0))
-      r |= CP_DISAGREE;
-  }
+  else if ((ack12 != 0) != ak)
+    r |= CP_DISAGREE;           /* the probe found the other kind: the pin
+                                   still decides (upstream's rule, 92e8208) */
   return r | (ak ? CP_AK : 0);
 }
 

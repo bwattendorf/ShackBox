@@ -26,5 +26,11 @@ int bbs_card_write(uint32_t ic705, const sbx_bbs_msg *m, uint8_t *buf);
 /* message @number's file deleted from both folders: 0 (also when there
  * was none) or an E_ code */
 int bbs_card_delete(uint32_t ic705, uint16_t number);
+/* the BBS's AUTO limits file (pkt_cfg.h's PKT_CFG_FILE) in the BBS folder:
+ * read into @buf (@room, 4-byte aligned, at least 512): its size, or an
+ * E_ code (E_NOFILE: none); written from @data (@n bytes, through @buf,
+ * BBS_FILE_MAX): 0 or an E_ code */
+int bbs_card_cfg_read(uint32_t ic705, uint8_t *buf, uint32_t room);
+int bbs_card_cfg_write(uint32_t ic705, const uint8_t *data, int n, uint8_t *buf);
 
 #endif

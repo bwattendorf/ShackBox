@@ -1,0 +1,353 @@
+/* One long TCP (or TLS) connection: see tcp_stream.h */
+#define LOG_TAG "tcps"
+#include "FreeRTOS.h"
+#include "task.h"
+#include "bring.h"
+#include "heap_room.h"
+/* not lib.h: simplelink.h brings string.h (memcpy, strlen), and the host
+ * test sees one declaration of each */
+#include "log.h"
+#include "nwp.h"
+#include "tcp_stream.h"
+#include <ti/drivers/net/wifi/simplelink.h>
+
+enum { P_IDLE, P_START, P_CONNECT, P_OPEN };
+
+struct rings {
+    struct bring tx, rx;
+    uint8_t tx_buf[TCP_STREAM_RING], rx_buf[TCP_STREAM_RING];
+};
+
+/* shared, under the critical section */
+static struct {
+    uint32_t gen;                       /* counts open and close */
+    char host[TCP_STREAM_HOST_MAX + 1];
+    uint16_t port;
+    int secure;
+    uint32_t utc;
+} req;
+static struct rings *rings;             /* while open; freed by whoever lets go last */
+static int using;                       /* the Wi-Fi task is in the rings */
+static int free_later;                  /* closed while it was: it gives them back */
+static volatile enum tcp_stream_state state;
+static volatile int last_err;
+
+/* the Wi-Fi task's own */
+static int phase = P_IDLE, sd = -1;
+static uint32_t applied, t0, dest;
+static char host[TCP_STREAM_HOST_MAX + 1];
+static uint16_t port;
+static int secure;
+static uint32_t utc;
+
+static uint32_t now_ms(void)
+{
+    return xTaskGetTickCount() * portTICK_PERIOD_MS;
+}
+
+/* a host name into a TCP_STREAM_HOST_MAX + 1 buffer (checked before) */
+static void copy_host(char *to, const char *from)
+{
+    int i = 0;
+
+    for (; from[i] && i < TCP_STREAM_HOST_MAX; i++)
+        to[i] = from[i];
+    to[i] = 0;
+}
+
+int tcp_stream_open(const char *h, uint16_t p, int sec, uint32_t when)
+{
+    struct rings *r;
+    int ok = 0;
+
+    if (!h || !h[0] || strlen(h) > TCP_STREAM_HOST_MAX || !p)
+        return -1;
+    taskENTER_CRITICAL();
+    ok = !rings && state != TCPS_OPENING && state != TCPS_OPEN;
+    taskEXIT_CRITICAL();
+    if (!ok)
+        return -1;
+    if (!heap_room(sizeof *r) || !(r = pvPortMalloc(sizeof *r))) {
+        state = TCPS_NO_MEM;
+        return -1;
+    }
+    bring_init(&r->tx, r->tx_buf, TCP_STREAM_RING);
+    bring_init(&r->rx, r->rx_buf, TCP_STREAM_RING);
+    taskENTER_CRITICAL();
+    rings = r;
+    copy_host(req.host, h);
+    req.port = p;
+    req.secure = sec;
+    req.utc = when;
+    req.gen++;
+    state = TCPS_OPENING;
+    last_err = 0;
+    taskEXIT_CRITICAL();
+    nwp_wake();
+    return 0;
+}
+
+enum tcp_stream_state tcp_stream_state(int *err)
+{
+    if (err)
+        *err = last_err;
+    return state;
+}
+
+int tcp_stream_write(const uint8_t *data, int n)
+{
+    int k = 0;
+
+    if (rings && state == TCPS_OPEN) {
+        k = bring_put(&rings->tx, data, n);
+        if (k)
+            nwp_wake();
+    }
+    return k;
+}
+
+int tcp_stream_read(uint8_t *out, int cap)
+{
+    return rings ? bring_get(&rings->rx, out, cap) : 0;
+}
+
+int tcp_stream_unsent(void)
+{
+    return rings ? (int)bring_used(&rings->tx) : 0;
+}
+
+void tcp_stream_close(void)
+{
+    struct rings *r = 0;
+
+    taskENTER_CRITICAL();
+    req.gen++;                          /* the Wi-Fi task closes the socket */
+    if (!using) {
+        r = rings;
+        rings = 0;
+    } else {
+        free_later = 1;
+    }
+    state = TCPS_IDLE;
+    taskEXIT_CRITICAL();
+    if (r)
+        vPortFree(r);
+    nwp_wake();
+}
+
+const char *tcp_stream_name(enum tcp_stream_state s)
+{
+    static const char *const names[] = {
+        "idle", "opening", "open", "closed by the server", "no network", "name not found", "no socket",
+        "connection refused", "server not verified", "connection broke", "timed out", "no memory",
+    };
+
+    return (unsigned)s < sizeof names / sizeof names[0] ? names[s] : "?";
+}
+
+/* ------------------------------------------------------------ the Wi-Fi task */
+
+static void shut(void)
+{
+    if (sd >= 0)
+        sl_Close(sd);
+    sd = -1;
+    phase = P_IDLE;
+}
+
+/* the connection over: @s (still current) */
+static void end(enum tcp_stream_state s, int err)
+{
+    shut();
+    if (s != TCPS_CLOSED)
+        LOGW("%s:%u: %s (%d)", host, (unsigned)port, tcp_stream_name(s), err);
+    taskENTER_CRITICAL();
+    if (applied == req.gen) {
+        state = s;
+        last_err = err;
+    }
+    taskEXIT_CRITICAL();
+}
+
+/* the module's clock from the GPS's, for its certificate dates */
+static void set_clock(uint32_t t)
+{
+    SlDateTime_t d;
+    uint32_t days = t / 86400u, s = t % 86400u;
+    int32_t z = (int32_t)days + 719468, era = z / 146097, doe = z - era * 146097;
+    int32_t yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    int32_t doy = doe - (365 * yoe + yoe / 4 - yoe / 100), mp = (5 * doy + 2) / 153;
+
+    memset(&d, 0, sizeof d);
+    d.tm_day = (_u32)(doy - (153 * mp + 2) / 5 + 1);
+    d.tm_mon = (_u32)(mp < 10 ? mp + 3 : mp - 9);
+    d.tm_year = (_u32)(yoe + era * 400 + (d.tm_mon <= 2));
+    d.tm_hour = s / 3600u;
+    d.tm_min = s % 3600u / 60u;
+    d.tm_sec = s % 60u;
+    sl_DeviceSet(SL_DEVICE_GENERAL, SL_DEVICE_GENERAL_DATE_TIME, sizeof d, (_u8 *)&d);
+}
+
+/* the address and the socket */
+static void begin(int have_ip)
+{
+    SlSockNonblocking_t nb = { .NonBlockingEnabled = 1 };
+    _u32 found = 0;
+    int r;
+
+    if (!have_ip) {
+        end(TCPS_NO_NET, 0);
+        return;
+    }
+    r = sl_NetAppDnsGetHostByName((_i8 *)host, (_u16)strlen(host), &found, SL_AF_INET);
+    if (r < 0 || !found) {
+        end(TCPS_NO_HOST, r);
+        return;
+    }
+    dest = found;
+    if (secure && utc)
+        set_clock(utc);
+    if ((sd = sl_Socket(SL_AF_INET, SL_SOCK_STREAM, secure ? SL_SEC_SOCKET : SL_IPPROTO_TCP)) < 0) {
+        r = sd;
+        sd = -1;
+        end(TCPS_NO_SOCKET, r);
+        return;
+    }
+    if (secure) {
+        SlSockSecureMethod_t m = { .SecureMethod = SL_SO_SEC_METHOD_TLSV1_2 };
+
+        sl_SetSockOpt(sd, SL_SOL_SOCKET, SL_SO_SECMETHOD, &m, sizeof m);
+        /* the certificate's name checked against the host's */
+        sl_SetSockOpt(sd, SL_SOL_SOCKET, SL_SO_SECURE_DOMAIN_NAME_VERIFICATION, host, (SlSocklen_t)strlen(host));
+    }
+    sl_SetSockOpt(sd, SL_SOL_SOCKET, SL_SO_NONBLOCKING, &nb, sizeof nb);
+    phase = P_CONNECT;
+}
+
+/* a connect's answer that the module gives when it connected WITHOUT
+ * checking the server (TLS): 1 */
+static int unverified(int r)
+{
+    return r == SL_ERROR_BSD_ESECSNOVERIFY || r == SL_ERROR_BSD_ESECDATEERROR ||
+           r == SL_ERROR_BSD_ESECUNKNOWNROOTCA || r == SL_ERROR_BSD_ESECNOCAFILE ||
+           r == SL_ERROR_BSD_ESECBADCAFILE;
+}
+
+/* the rings to and from the socket: 1 if bytes moved */
+static int move(struct rings *g)
+{
+    uint8_t b[512];
+    int n, r, moved = 0;
+
+    if ((n = bring_peek(&g->tx, b, sizeof b)) > 0) {
+        r = sl_Send(sd, b, (_i16)n, 0);
+        if (r > 0) {
+            bring_drop(&g->tx, r);
+            moved = 1;
+        } else if (r != SL_ERROR_BSD_EAGAIN && r != SL_ERROR_BSD_ENOBUFS) {
+            end(TCPS_BROKEN, r);
+            return 1;
+        }
+    }
+    n = (int)bring_room(&g->rx);
+    if (n > (int)sizeof b)
+        n = sizeof b;
+    if (n > 0) {
+        r = sl_Recv(sd, b, (_i16)n, 0);
+        if (r > 0) {
+            bring_put(&g->rx, b, r);
+            moved = 1;
+        } else if (r == 0) {
+            end(TCPS_CLOSED, 0);        /* what came stays readable */
+            return 1;
+        } else if (r != SL_ERROR_BSD_EAGAIN) {
+            end(TCPS_BROKEN, r);
+            return 1;
+        }
+    }
+    return moved;
+}
+
+int tcp_stream_poll(int have_ip)
+{
+    struct rings *g, *give = 0;
+    int moved = 0, r, old = -1;
+
+    taskENTER_CRITICAL();
+    if (req.gen != applied) {
+        applied = req.gen;
+        old = sd;                       /* closed below, outside the critical section */
+        sd = -1;
+        phase = P_IDLE;
+        if (state == TCPS_OPENING && rings) {
+            copy_host(host, req.host);
+            port = req.port;
+            secure = req.secure;
+            utc = req.utc;
+            phase = P_START;
+        }
+    }
+    g = rings;
+    using = phase != P_IDLE && g;
+    taskEXIT_CRITICAL();
+    if (old >= 0)
+        sl_Close(old);                  /* the last connection's socket */
+    if (!using)
+        return old >= 0;
+
+    if (phase == P_START) {
+        t0 = now_ms();
+        begin(have_ip);
+        moved = 1;
+    } else if (!have_ip) {
+        end(TCPS_NO_NET, 0);
+        moved = 1;
+    } else if (phase == P_CONNECT) {
+        if (now_ms() - t0 > TCP_STREAM_CONNECT_MS) {
+            end(TCPS_TIMEOUT, 0);
+        } else {
+            SlSockAddrIn_t a;
+
+            memset(&a, 0, sizeof a);
+            a.sin_family = SL_AF_INET;
+            a.sin_port = sl_Htons(port);
+            a.sin_addr.s_addr = sl_Htonl(dest);
+            r = sl_Connect(sd, (SlSockAddr_t *)&a, sizeof a);
+            if (r == SL_ERROR_BSD_EALREADY) {
+                /* still connecting */
+            } else if (r >= 0 || r == SL_ERROR_BSD_EISCONN) {
+                phase = P_OPEN;
+                taskENTER_CRITICAL();
+                if (applied == req.gen)
+                    state = TCPS_OPEN;
+                taskEXIT_CRITICAL();
+                LOGI("%s:%u: open%s", host, (unsigned)port, secure ? " (TLS, server checked)" : "");
+                moved = 1;
+            } else {
+                end(unverified(r) ? TCPS_NOT_VERIFIED : TCPS_REFUSED, r);
+                moved = 1;
+            }
+        }
+    } else if (phase == P_OPEN) {
+        moved = move(g);
+    }
+
+    taskENTER_CRITICAL();
+    using = 0;
+    if (free_later) {
+        free_later = 0;
+        give = rings;
+        rings = 0;
+    }
+    taskEXIT_CRITICAL();
+    if (give)
+        vPortFree(give);
+    return moved;
+}
+
+void tcp_stream_lost(void)
+{
+    sd = -1;                            /* the module stopped: its sockets with it */
+    if (phase != P_IDLE)
+        end(TCPS_BROKEN, 0);
+}

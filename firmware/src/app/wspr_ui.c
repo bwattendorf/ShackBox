@@ -13,6 +13,7 @@
 #include "radio_ui.h"
 #include "theme.h"
 #include "wspr_rx.h"
+#include "wspr_tx.h"
 #include "wspr_ui.h"
 #include "lang.h"
 
@@ -136,6 +137,15 @@ static void on_row(lv_event_t *e)
 }
 
 /* MARS / WSPR: the MarsChat messages or the spots in the list */
+/* TX: one WSPR transmission at the next even minute (wspr_tx.h: locked
+ * until its bench check, Transmit OFF and the rest refuse; the status
+ * line says why); pressed again, stopped */
+static void on_tx(lv_event_t *e)
+{
+    (void)e;
+    wspr_tx_request();
+}
+
 static void on_view(lv_event_t *e)
 {
     (void)e;
@@ -345,6 +355,7 @@ void wspr_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     key(top + 2, 36, on_tune, tr(STR_WSPR_TUNE), UI_FG);
     f.view_key = ui_text(key(top + 44, 36, on_view, 0, 0), &ui_font_bold_16, UI_VIOLET, tr(STR_WSPR_MARS));
     lv_obj_center(f.view_key);
+    key(top + 86, 36, on_tx, tr(STR_WSPR_TX), UI_RED);
     ui_return_icon(key(top + 172, UI_POPUP_RETURN_H, on_return, 0, 0));
     wspr_rx_on(1);
 }
@@ -355,6 +366,8 @@ static void status_text(char *t, int size)
     char last[40] = "";
     unsigned long hh, mm;
 
+    if (wspr_tx_status(t, size))
+        return;                         /* transmitting, waiting to, or what became of it */
     wspr_rx_status(&s);
     hh = (unsigned long)(s.slot_s / 3600), mm = (unsigned long)(s.slot_s / 60 % 60);
     if (s.last_n >= 0 && s.last_mc > 0)
@@ -502,6 +515,7 @@ void wspr_ui_update(void)
     uint32_t seq;
     int sel_row = -1;
 
+    wspr_tx_poll();                     /* the even minute's start, the end */
     if (!f.root)
         return;
     if (tuned_hz() != f.hz_shown) {
@@ -606,6 +620,7 @@ void wspr_ui_dial(int steps)
 void wspr_ui_closed(void)
 {
     f.root = 0;
+    wspr_tx_cancel();                   /* nobody left to see it: stopped */
     wspr_rx_on(0);
     vPortFree(wf_px);                   /* the canvas, gone with the root, no longer draws it */
     wf_px = 0;

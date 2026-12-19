@@ -46,6 +46,7 @@
 
 struct dstar_stats dstar_stats;
 void (*dstar_tap)(int what, const uint8_t *p, int n);
+int (*dstar_tx_ur)(char ur[9]);
 
 /* ---- receiving ---- */
 
@@ -441,6 +442,8 @@ static void dstar_tx_start(void)
            checked before keying (menu_ui_tx_missing, dr_tx_block); one the
            library will not make goes as simplex CQ, as before */
         dr_fields(s.dv_ur, s.dv_r1, s.dv_r2, ur, rpt1, rpt2);
+        if (dstar_tx_ur)
+            dstar_tx_ur(ur);            /* a reply (app/dv_send.c): to the caller; RPT1/2 as DR has them */
         if (!sbx_dstar_header(s.my_call, s.my_note, ur, rpt1, rpt2, header))
             dstar_header_make(header, s.my_call, s.my_note, "CQCQCQ", "DIRECT", "DIRECT");
     }

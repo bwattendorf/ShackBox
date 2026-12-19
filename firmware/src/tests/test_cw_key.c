@@ -1,8 +1,9 @@
 /* cw_key: CW keyed per element. The ARM's side (drivers/cw_key.c: the
  * keyer's runs, the hold, the stuck key, the refusals) feeding the
- * SHARC's (dsp/cwkey.c, the 71 words; dsp/tx.c, the carrier and its
- * 5 ms raised-cosine ramp), as radio.c and dsp/main.c join them, run
- * here sample by sample on the PC.
+ * SHARC's (dsp/cwkey.c, the 64 words, the key of upstream's keyer,
+ * dsp/keyer.c, whose envelope, its rise time set to 5 ms here, keys the
+ * carrier in dsp/tx.c), as radio.c and dsp/main.c join them, run here
+ * sample by sample on the PC.
  *
  * The keyer is shackbox-modes' own (sbx_cw_*, its host build, as
  * test_acars_rx) when it is there; without it a stand-in below with the
@@ -21,8 +22,11 @@
 #include "../dsp/txlim.c"
 #include "../dsp/txsrc.c"
 #include "../dsp/cwkey.c"
-#include "../dsp/txcomp.c"
+#include "../dsp/fmath.c"
 #include "../dsp/tx.c"
+#include "../dsp/keyer.h"                /* upstream's keyer, its own unit (Makefile) */
+/* the first sample a key may go down after the transmit bit (keyer.c settle) */
+#define K0 (KEYER_SETTLE_N - 1)
 
 void link_tx_start(void) {}
 float link_tx(float mic) { return 0.0f; }
@@ -165,6 +169,7 @@ static void air(int on, int n, float *env)
         float i, q;
         double m;
 
+        keyer_frame(on);                /* as dsp/main.c: the keyer, then the transmitter */
         tx_frame(on, RX_CW, 0.0f, &i, &q);
         m = sqrt((double)i * i + (double)q * q);
         if (m > peak_z)
@@ -205,8 +210,8 @@ static void ramp_shape(void)
 
     air_off();
     cwkey_word(CW_KEY_GATE_ON & 0xFFFFFF);
-    air(1, 480, envl);                  /* nothing queued: no carrier */
-    CHECK(envl[479] == 0.0f);
+    air(1, KEYER_SETTLE_N + 480, envl); /* settled, nothing queued: no carrier */
+    CHECK(envl[KEYER_SETTLE_N + 479] == 0.0f);
     cwkey_word(CW_KEY_WORD(1, 100) & 0xFFFFFF);
     cwkey_word(CW_KEY_WORD(0, 20) & 0xFFFFFF);
     air(1, 4800 + 2 * RAMP_N, envl);
@@ -241,15 +246,17 @@ static void sharc_guards(void)
     cwkey_counts();
     cwkey_word(CW_KEY_GATE_ON & 0xFFFFFF);
     cwkey_word(CW_KEY_WORD(1, 20) & 0xFFFFFF);
-    air(1, 48 * 40, envl);              /* the ARM stopped: key up after the run */
-    CHECK(envl[48 * 20 + RAMP_N] == 0.0f);
+    air(1, KEYER_SETTLE_N + 48 * 40, envl);     /* the ARM stopped: key up after the run */
+    CHECK(envl[K0 - 1] == 0.0f);     /* nothing before the transmitter settled */
+    CHECK(envl[K0 + 48 * 10] == 1.0f);
+    CHECK(envl[K0 + 48 * 20 + RAMP_N] == 0.0f);
     CHECK_EQ(cwkey_counts(), 1);
     air_off();
     cwkey_word(CW_KEY_GATE_ON & 0xFFFFFF);
     for (k = 0; k <= CWKEY_N; k++)      /* one too many */
         cwkey_word(CW_KEY_WORD(1, 10) & 0xFFFFFF);
-    air(1, 48 * 20, envl);
-    CHECK(envl[48 * 10] == 0.0f);       /* emptied: no carrier */
+    air(1, KEYER_SETTLE_N + 48 * 20, envl);
+    CHECK(envl[K0 + 48 * 10] == 0.0f);      /* emptied: no carrier */
     CHECK_EQ(cwkey_counts(), 1 << 8);
     air_off();
     /* held down 3 s in two runs: cut at CWKEY_MAX_DOWN_MS, and later
@@ -257,10 +264,10 @@ static void sharc_guards(void)
     cwkey_word(CW_KEY_GATE_ON & 0xFFFFFF);
     cwkey_word(CW_KEY_WORD(1, 1000) & 0xFFFFFF);
     cwkey_word(CW_KEY_WORD(1, 2000) & 0xFFFFFF);
-    air(1, 48 * 2000, envl);
-    CHECK(envl[48 * CWKEY_MAX_DOWN_MS - 1] == 1.0f);
-    CHECK(envl[48 * CWKEY_MAX_DOWN_MS + RAMP_N] == 0.0f);
-    CHECK(envl[48 * 1999] == 0.0f);
+    air(1, KEYER_SETTLE_N + 48 * 2000, envl);
+    CHECK(envl[K0 + 48 * CWKEY_MAX_DOWN_MS - 1] == 1.0f);
+    CHECK(envl[K0 + 48 * CWKEY_MAX_DOWN_MS + RAMP_N] == 0.0f);
+    CHECK(envl[K0 + 48 * 1999] == 0.0f);
     cwkey_word(CW_KEY_WORD(1, 50) & 0xFFFFFF);
     air(1, 48 * 60, envl);
     CHECK(envl[48 * 30] == 0.0f);       /* still cut */
@@ -456,6 +463,56 @@ static void refusals(void)
     tx_guard_set_enabled(1);
 }
 
+/* The antenna sweep's CW ID (cw_key_send_id, app/sweep_tx.c): the same
+ * refusals in the same order, asked as TXG_SRC_SWEEP_ID; its text goes
+ * out with its own request only, and CW's with CW's only; keyed inside
+ * an open sweep it gets the sweep's 5 %, outside one tx_guard refuses it */
+static void sweep_id(void)
+{
+    static const uint8_t table[8] = { 0x10, 0x20, 0x40, 0x60, 0x90, 0xB0, 0xE0, 0xF0 };
+
+    tx_guard_init();
+    asks = 0;
+    CHECK_EQ(cw_key_send_id("N0CALL", 20, RADIO_CW), TXG_TX_OFF);
+    CHECK_EQ(cw_key_send_id("N0CALL", 20, RADIO_USB), TXG_TX_OFF);
+    CHECK_EQ(asks, 0);
+    tx_guard_set_enabled(1);
+    CHECK_EQ(cw_key_send_id("N0CALL", 20, RADIO_USB), TXG_NO_MODE);
+    CHECK_EQ(cw_key_send_id("", 20, RADIO_CW), TXG_LOCKED);
+    CHECK_EQ(cw_key_send_id(0, 20, RADIO_CW), TXG_LOCKED);
+    CHECK_EQ(cw_key_send_id("N0CALL", 41, RADIO_CW), TXG_LOCKED);
+    CHECK_EQ(asks, 0);
+    CHECK_EQ(cw_key_send_id("N0CALL", 20, RADIO_CW), TXG_OK);
+    CHECK_EQ(asks, 1);
+    CHECK_EQ(asked_src, TXG_SRC_SWEEP_ID);
+    CHECK_EQ(asked_s, CW_KEY_ASK_S);
+    CHECK_EQ(cw_key_send("CQ", 20, RADIO_CW), TXG_LOCKED);    /* one waiting */
+    CHECK_EQ(cw_key_take(TXG_SRC_SWEEP_ID), 1);
+    cw_key_stop();
+    /* the ID's text with CW's request (or anyone else's): dropped */
+    CHECK_EQ(cw_key_send_id("N0CALL", 20, RADIO_CW), TXG_OK);
+    CHECK_EQ(cw_key_take(TXG_SRC_CW), 0);
+    CHECK_EQ(cw_key_take(TXG_SRC_SWEEP_ID), 0);
+    CHECK_EQ(cw_key_send_id("N0CALL", 20, RADIO_CW), TXG_OK);
+    CHECK_EQ(cw_key_take(TXG_SRC_SWEEP), 0);
+    /* CW's text with the sweep ID's request: dropped */
+    CHECK_EQ(cw_key_send("CQ", 20, RADIO_CW), TXG_OK);
+    CHECK_EQ(cw_key_take(TXG_SRC_SWEEP_ID), 0);
+    CHECK_EQ(cw_key_take(TXG_SRC_CW), 0);
+    /* the ID's power: the sweep's, inside an open sweep only */
+    tx_guard_set_ptt_lock(0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_SWEEP_ID, 14150000u, RADIO_CW, 0), TXG_LOCKED);
+    CHECK_EQ(tx_guard_sweep_begin(), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_SWEEP_ID, 14150000u, RADIO_CW, 0), TXG_OK);
+    tx_guard_keyed(1);
+    CHECK(tx_guard_sweep_keyed());
+    CHECK_EQ(tx_guard_sweep_drive(table), tx_guard_drive_of(table, 5));
+    CHECK(tx_guard_drive_target(table, 100, -1) <= tx_guard_drive_of(table, 1));
+    tx_guard_keyed(0);
+    tx_guard_sweep_end();
+    tx_guard_init();
+}
+
 /* The power ceiling holds for keyed CW as for every mode: its drive is
  * tx_drive_of()'s (radio.c, tools/test_tx_paths.py), which never goes
  * above the ceiling's point, at any RF POWER; the SHARC's level is CW's
@@ -474,6 +531,7 @@ static void ceiling(void)
 
 int main(void)
 {
+    keyer_config(0x68040005);           /* the keyer's rise time 5 ms (upstream's default 4) */
 #ifdef CW_FAKE_LIB
     printf("keyer: the test's stand-in (no host build of shackbox-modes)\n");
 #else
@@ -483,6 +541,7 @@ int main(void)
     ramp_shape();
     sharc_guards();
     refusals();
+    sweep_id();
     ceiling();
     tx_guard_init();
     tx_guard_set_enabled(1);

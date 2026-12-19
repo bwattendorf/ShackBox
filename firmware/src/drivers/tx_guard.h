@@ -46,6 +46,7 @@ enum tx_guard_why {
     TXG_TEST_FPGA,                      /* on Open705's test FPGA, not allowed: tx_guard_test_fpga */
     TXG_RX_ONLY,                        /* a receive-only mode chosen (DSB, ISB): tx_guard_set_rx_only */
     TXG_RX_PAGE,                        /* a receive-only page has the receiver: tx_guard_set_rx_page */
+    TXG_BATTERY,                        /* the battery empty and no DC (upstream's rule, radio.c battery_empty) */
     TXG_WHY_N
 };
 /* "outside the amateur band" and so on, for the log and the screen */
@@ -158,7 +159,8 @@ int tx_guard_raw_ok(int local);
 
 /* Where the emission of @mode (radio.h RADIO_*) at @hz lies, Hz from @hz:
  * *lo <= 0 <= *hi. @digital: the digital modes' modulator in a non-DV
- * mode (radio_tx_digital: FT8). 0, or -1 for a mode with no transmit. */
+ * mode (radio_tx_digital: FT8 as SSB; in FM, FM's width). 0, or -1 for a
+ * mode with no transmit. */
 int tx_guard_emission(int mode, int digital, uint32_t hz, int32_t *lo, int32_t *hi);
 /* the allocation holding all of @lo..@hi Hz in the region's plan: its
  * index there (tx_guard_bands or tx_guard_bands_jp), -1 none */
@@ -167,27 +169,93 @@ int tx_guard_band_of(uint32_t lo, uint32_t hi);
  * TXG_OUT_OF_BAND or TXG_NO_MODE */
 int tx_guard_freq(uint32_t hz, int mode, int digital);
 
+/* -- automatic control of a digital station (47 CFR 97.221; Bruce,
+ * 2026-12-18): where a station sending RTTY or data may answer by itself
+ * (the packet BBS, app/pkt_link.h). 97.221(b) allows it "on the 6 m or
+ * shorter wavelength bands" and on nine HF segments (28.120-28.189,
+ * 24.925-24.930, 21.090-21.100, 18.105-18.110, 14.0950-14.0995,
+ * 14.1005-14.112, 10.140-10.150, 7.100-7.105, 3.585-3.600 MHz); 97.221(c)
+ * elsewhere only when answering a station under local or remote control
+ * with 500 Hz or less. Bruce's decision: 6 m and up ONLY, the HF segments
+ * refused too. On 6 m and up the segments are where 97.305(c) authorizes
+ * RTTY and data at all: 6 m 50.1-54.0 MHz, 2 m 144.1-148.0 MHz, 70 cm the
+ * whole band (here from 430 MHz, or 420 with TX_GUARD_70CM_FROM_420, as
+ * the band plan). Read 2026-12-18 (law.cornell.edu's copy of the eCFR
+ * text; amended 72 FR 3082, 77 FR 5412). A programmer's reading, not
+ * legal advice.
+ * ShackBox's own keep-outs inside those (band plans, not the rule; the
+ * ARRL's 6 m, 2 m and 70 cm plans): 50.0-50.3 MHz (CW, SSB, beacons, the
+ * DX window), 144.0-144.3 (weak signal, beacons), 144.38-144.40 (APRS,
+ * 144.39), 145.8-146.0 and 435-438 (satellites), 432.0-433.0 (weak
+ * signal, EME). The whole emission (FM's width, tx_guard_emission) must
+ * lie inside one segment and touch no keep-out. FM only (AFSK as FM
+ * deviation). Japan's rules for unattended stations are not modelled:
+ * with Japan's plan (tx_guard_region, a J radio) always refused. Attended
+ * operation (the operator's own connect) is not held by this: the band
+ * plan alone (tx_guard_freq). Any task (constant tables). */
+struct tx_guard_seg {
+    uint32_t lo, hi;                    /* Hz, both inside */
+    const char *name;
+};
+extern const struct tx_guard_seg tx_guard_auto_segs[];
+extern const int tx_guard_n_auto_segs;
+extern const struct tx_guard_seg tx_guard_auto_keepout[];
+extern const int tx_guard_n_auto_keepout;
+enum {
+    TXG_AUTO_OK,                        /* allowed */
+    TXG_AUTO_BELOW_6M,                  /* under 50 MHz (or not known: 0) */
+    TXG_AUTO_MODE,                      /* not FM */
+    TXG_AUTO_REGION,                    /* Japan's plan: not modelled */
+    TXG_AUTO_OUTSIDE,                   /* not inside a 97.221 segment (or the band plan) */
+    TXG_AUTO_KEEPOUT,                   /* in ShackBox's keep-outs */
+    TXG_AUTO_N
+};
+/* TXG_AUTO_* for a station at @hz in @mode answering by itself */
+int tx_guard_auto_digital(uint32_t hz, int mode);
+/* "automatic control allowed (97.221)" and so on; "?" for anything else */
+const char *tx_guard_auto_text(int why);
+
 /* -- keying */
-/* Who keys. The first three are the operator's own; from TXG_SRC_AUTO on
+/* Who keys. The first four are the operator's own; from TXG_SRC_AUTO on
  * the transmitter is keyed with no one at the PTT (docs/TX_WATCHDOG.md):
  * those are held by the automatic-transmit watchdog below as well. */
 enum tx_guard_src {
     TXG_SRC_MIC,                        /* the microphone's PTT */
     TXG_SRC_BT,                         /* a Bluetooth headset's PTT */
     TXG_SRC_ASKED,                      /* the console's "tx on" (radio_tx_ask) */
+    TXG_SRC_KEY,                        /* the KEY jack's paddle or key, BK-IN (upstream's keyer, radio.c
+                                           radio_key_poll): the operator's own, as the PTTs */
     TXG_SRC_AUTO,                       /* automatic, its kind not said: the strictest */
     TXG_SRC_FT8,                        /* FT8 (app/ft8_tx.c) */
-    TXG_SRC_WSPR,                       /* WSPR beacon (not in the firmware yet) */
+    TXG_SRC_WSPR,                       /* WSPR (app/wspr_tx.c, on gen_tx) */
     TXG_SRC_BEACON,                     /* APRS beacon, SmartBeaconing (not yet) */
     TXG_SRC_DIGI,                       /* APRS digipeater (not yet) */
-    TXG_SRC_BBS,                        /* the packet BBS (BBS_TX_LOCKED) */
+    TXG_SRC_BBS,                        /* the packet link and BBS (app/pkt_link.c, on gen_tx) */
     TXG_SRC_CW,                         /* CW sent by the program: memory, beacon (not yet) */
     TXG_SRC_WEB,                        /* the web page's PTT (app/web_ptt.c): remote, so held as automatic */
     TXG_SRC_RTTY,                       /* RTTY's TX line (app/rtty_tx.c) */
+    TXG_SRC_PSK,                        /* PSK31/63's TX line (app/psk_tx.c) */
+    TXG_SRC_HELL,                       /* FSK Hell's TX line (app/hell_tx.c) */
+    TXG_SRC_SWEEP,                      /* the antenna sweep's steps (app/sweep_tx.c): inside a sweep only */
+    TXG_SRC_SWEEP_ID,                   /* ... its CW ID at the end, once a sweep */
+    TXG_SRC_TBEACON,                    /* the timed APRS beacon (app/aprs_timer.h), every 5..60 min */
+    TXG_SRC_FT4,                        /* FT4 (app/ft8_tx.c, the FT8 page's FT4) */
+    TXG_SRC_SSTV,                       /* SSTV send, one picture a press (app/sstv_tx.c) */
+    TXG_SRC_JT65,                       /* JT65 (app/ft8_tx.c, the FT8 page's JT65) */
+    TXG_SRC_OLIVIA,                     /* Olivia, one typed line a press (app/olivia_tx.c) */
+    TXG_SRC_DVMEM,                      /* D-STAR DV memory sent by the operator's key (app/dv_send.c) */
+    TXG_SRC_DVREPLY,                    /* D-STAR automatic reply, only while the operator armed it (app/dv_send.c) */
+    TXG_SRC_FELD,                       /* Feld Hell's TX line (app/feld_tx.c, on gen_tx) */
+    TXG_SRC_DTMF,                       /* DTMF send (app/dtmf_tx.c, on gen_tx) */
+    TXG_SRC_VMEM,                       /* voice memory SEND (app/vmem_send.c, on gen_tx) */
+    TXG_SRC_ARDOP,                      /* ARDOP's ARQ frames (app/ardop_tx.c, on gen_tx) */
+    TXG_SRC_USBAUDIO,                   /* the PC's sound by USB (app/usb_tx.c, on gen_tx: one touch, one) */
+    TXG_SRC_XARA,                       /* XARA's ARQ frames (XARA.BIN, apps/xara/xara_tx.c, on gen_tx) */
+    TXG_SRC_HOTSPOT,                    /* the hotspot: a network call relayed on the air (HS_TX_LOCKED, app/hotspot_tx.h) */
     TXG_SRC_N
 };
 /* anything not the operator's own, an unknown number included */
-#define TXG_SRC_AUTOMATIC(s) ((s) < TXG_SRC_MIC || (s) > TXG_SRC_ASKED)
+#define TXG_SRC_AUTOMATIC(s) ((s) < TXG_SRC_MIC || (s) > TXG_SRC_KEY)
 /* Each source's limits (docs/TX_WATCHDOG.md has the table and why):
  * key_s, the longest key-down of one transmission, seconds; 0: the
  * time-out timer alone. A transmission is cut at the lower of this and
@@ -210,13 +278,102 @@ struct tx_guard_rule {
     uint16_t gap_s;
 };
 extern const struct tx_guard_rule tx_guard_rules[TXG_SRC_N];
+/* The longest a request may ask (radio.c tx_poll holds radio_tx_ask()'s
+ * seconds to it): TX_GUARD_ASK_MAX_S for every source, but WSPR, whose
+ * 162 symbols take 110.6 s, gets its own key-down limit (its rule, 120 s),
+ * and so does SSTV (a picture up to Martin M1's 115.2 s; its rule, 120 s),
+ * JT65 (126 symbols, 46.8 s from 1 s into the minute; its rule) and
+ * Olivia (a 48-character line in 8/250, about 33 s; its rule). An
+ * unknown source: TX_GUARD_ASK_MAX_S. */
+#define TX_GUARD_ASK_MAX_S 30
+int tx_guard_ask_max(int src);
 /* the far station answered automatic source @src (FT8's sequencer moved
  * on, a BBS's acknowledgement): its tries start again. Any task. */
 void tx_guard_auto_reply(int src);
+/* What @src's limits have used (read only, for a mode that wants to know
+ * which key-up will be its last, as ARDOP's station ID): its tries and
+ * its key-ups this hour. An unknown or the operator's own source: 0. */
+void tx_guard_auto_used(int src, int *tries, int *hour_n);
+
+/* THE THREE NAMED SESSION EXCEPTIONS to the automatic sources' limits
+ * (Bruce, 2026-12-18; int16: these three and no others, each named, each
+ * 240 an hour and only inside a session the operator started by a touch;
+ * tx_guard_exceptions below, and test_tx_guard auto_limits and
+ * named_exceptions check there are exactly these three). Outside its
+ * session each source has its rule's 60 an hour and its tries, as every
+ * automatic source.
+ *
+ * THE FIRST, ARDOP: ARDOP frames (TXG_SRC_ARDOP) may key up to
+ * TX_GUARD_ARDOP_SESSION_PER_HOUR an hour, each still at most its rule's
+ * key_s (9 s), ONLY while an ARQ session the operator started by a touch
+ * is running. Every other limit (the switch,
+ * tries, gap, key-down, the operator-idle stop, the band plan) holds as
+ * before.
+ * tx_guard_ardop_session(1): the gui task, at the operator's CONNECT:
+ * TXG_OK and the session's limit on, only with Transmit ON and the panel
+ * touched in the last TX_GUARD_ARDOP_TOUCH_MS (console input is no
+ * touch); else why not, nothing changed. (0): the session over (any
+ * task), always TXG_OK. It also ends by itself: Transmit OFF, and no
+ * ARDOP key-up for TX_GUARD_ARDOP_SESSION_IDLE_MS (a session that was
+ * never ended). */
+#define TX_GUARD_ARDOP_SESSION_PER_HOUR 240
+#define TX_GUARD_ARDOP_TOUCH_MS         3000    /* as gen_tx's GEN_TX_PRESS_MS */
+#define TX_GUARD_ARDOP_SESSION_IDLE_MS  600000u /* 10 min: past ARQ's longest timeout */
+int tx_guard_ardop_session(int on);
+int tx_guard_ardop_in_session(void);
+
+/* THE SECOND, PC TX VIA CAT: PC TX (TXG_SRC_USBAUDIO, app/usb_tx.c) keyed
+ * a frame at a time by the PC's CAT PTT (VARA) may key up to
+ * TX_GUARD_PCTX_SESSION_PER_HOUR an hour, each still at most its rule's
+ * key_s (31 s), with no touch a frame (its tries do not count), ONLY while
+ * a CAT session the operator started by a touch (CAT ON on the PC TX page)
+ * is running; otherwise its rule's 5 tries and 60 an hour. Every other
+ * limit (the switch, the gap, key-down, the operator-idle stop, the band
+ * plan, the power cap, the SWR trip) holds as before.
+ * tx_guard_pctx_session(1): the gui task, at CAT ON: TXG_OK and the
+ * session on, only with Transmit ON and the panel touched in the last
+ * TX_GUARD_PCTX_TOUCH_MS; else why not, nothing changed. (0): over (any
+ * task: CAT OFF, the page closed, STOP, the USB link gone), always TXG_OK.
+ * It also ends by itself: Transmit OFF, and no PC TX key-up for
+ * TX_GUARD_PCTX_SESSION_IDLE_MS. */
+#define TX_GUARD_PCTX_SESSION_PER_HOUR 240
+#define TX_GUARD_PCTX_TOUCH_MS         3000     /* as gen_tx's GEN_TX_PRESS_MS */
+#define TX_GUARD_PCTX_SESSION_IDLE_MS  600000u  /* 10 min, as ARDOP's */
+int tx_guard_pctx_session(int on);
+int tx_guard_pctx_in_session(void);
+/* THE THIRD, AND LAST, XARA (XARA.BIN, apps/xara/xara.c): as ARDOP's, its
+ * own session (ARDOP's is not XARA's), the same numbers; its tries hold */
+#define TX_GUARD_XARA_SESSION_PER_HOUR TX_GUARD_ARDOP_SESSION_PER_HOUR
+#define TX_GUARD_XARA_TOUCH_MS         TX_GUARD_ARDOP_TOUCH_MS
+#define TX_GUARD_XARA_SESSION_IDLE_MS  TX_GUARD_ARDOP_SESSION_IDLE_MS
+int tx_guard_xara_session(int on);
+int tx_guard_xara_in_session(void);
+/* The three, by name: the source each covers and its numbers */
+enum tx_guard_exc { TXG_EXC_ARDOP, TXG_EXC_PCTX, TXG_EXC_XARA, TXG_EXC_N };
+struct tx_guard_exception {
+    const char *name;                   /* "ARDOP", "PC TX via CAT", "XARA" */
+    int src;                            /* TXG_SRC_ARDOP, _USBAUDIO, _XARA */
+    uint16_t per_hour;                  /* in its session: 240 */
+    uint8_t no_tries;                   /* 1: no touch a frame in its session (PC TX's) */
+    uint32_t touch_ms;                  /* its session begun only with a touch this recent */
+    uint32_t idle_ms;                   /* its session over with no key-up this long */
+};
+extern const struct tx_guard_exception tx_guard_exceptions[TXG_EXC_N];
+/* the exception @src has (TXG_EXC_*), -1 none */
+int tx_guard_exception_of(int src);
+/* the key-ups an hour @src may have now: its rule's, or an exception's */
+int tx_guard_per_hour(int src);
+/* the key-ups with no reply and no touch @src may have now: its rule's, or
+ * 0 (no limit) for PC TX in its CAT session */
+int tx_guard_tries(int src);
 /* The radio task, before it keys: TXG_OK, or why not (also made the
  * screen's note). TXG_OK also makes @src the next key-up's
  * (tx_guard_keyed), for its key-down limit. */
 int tx_guard_may_key(int src, uint32_t hz, int mode, int digital);
+/* the source of the transmission keyed now (as tx_guard_may_key granted
+ * it); -1 while not keyed. Any task (the voc task: whose audio a DV
+ * transmission carries, app/dv_send.c) */
+int tx_guard_keyed_src(void);
 /* The radio task: @on 1 at key-up, 0 once the transmitter is off again.
  * Each transmission starts unfolded, its counts at 0. */
 void tx_guard_keyed(int on);
@@ -229,10 +386,13 @@ int tx_guard_clear(void);
 /* why transmit is latched off now, TXG_OK if it is not */
 int tx_guard_latched(void);
 
-/* PTT Lock: on at every power-on (never saved), so the microphone's and a
- * Bluetooth headset's PTT key nothing until the operator turns it off on
- * the screen (SET > Function > PTT Lock). The console may turn it on, not
- * off. Console "tx on" and FT8 are not PTTs and are not held by it. */
+/* PTT Lock: off at every power-on (never saved; Bruce 2026-12-19: OFF by
+ * default, Transmit OFF remains the master switch). Turned on (SET >
+ * Function > PTT Lock, or the console), the microphone's and a Bluetooth
+ * headset's PTT, and the KEY jack's paddle with BK-IN on (TXG_SRC_KEY,
+ * upstream's keyer), key nothing until it is turned off on the screen. The
+ * console may turn it on, not off. Console "tx on" and FT8 are not PTTs
+ * and are not held by it. */
 int tx_guard_ptt_lock(void);
 void tx_guard_set_ptt_lock(int on);
 
@@ -335,12 +495,27 @@ int tx_guard_feature(const char *what);
 #define TX_GUARD_AUTO_MIN_MAX     60
 int tx_guard_auto_min(void);
 void tx_guard_set_auto_min(int min);    /* 1..60; 0 or less: the default */
+/* Its ONE exception (Bruce, 2026-12-18): while the packet BBS's AUTO is ON
+ * (pkt_link.c says so each poll; off at tx_guard_init, so at every start),
+ * TXG_SRC_BBS answering under AUTO is not refused for want of a touch,
+ * and only on a dial inside the 97.221 segments on 6 m and up in FM
+ * (tx_guard_auto_digital). Everything else still holds it: Transmit OFF,
+ * the region hold, a cut (TXG_NO_OPERATOR until a touch), TXG_SRC_BBS's
+ * tries, hour and gap, the band plan, the TOT. No other source, the
+ * timed APRS beacon included, and not the operator's own BBS connection
+ * (AUTO's flag is off then), is excepted. */
+void tx_guard_bbs_auto(int on);
+int tx_guard_bbs_auto_on(void);
 /* a touch, from any task */
 void tx_guard_operator(void);
 /* The radio task, every poll: @ms since its last call (keyed or not) */
 void tx_guard_clock(uint32_t ms);
 /* ms since the last touch, as last taken (for the console) */
 uint32_t tx_guard_idle_ms(void);
+/* 1: the panel was touched in the last @ms, a touch not yet taken by the
+ * radio task's clock included (gen_tx.c: a mode armed only by a hand on
+ * the radio, just now). Any task. */
+int tx_guard_touched_within(uint32_t ms);
 
 /* -- power. Nothing here measures watts well enough to control them (Po
  * is a meter made from FORL with the radio's own calibration), so the
@@ -458,6 +633,58 @@ int tx_guard_swr_fast(int gamma, int forl);
 /* keyed (between tx_guard_keyed(1) and (0)): for the interrupt, before it
  * reads the ADC */
 int tx_guard_keyed_now(void);
+
+/* -- the antenna sweep (app/sweep_tx.c, docs/ANTENNA_SWEEP.md; Bruce,
+ * 2026-12-18). A short carrier on each step of a band, read from the
+ * bridge, then the callsign in CW. Its keying has two sources of its own,
+ * TXG_SRC_SWEEP (the steps) and TXG_SRC_SWEEP_ID (the ID), both
+ * automatic, both refused (TXG_LOCKED) unless a sweep is open:
+ *   tx_guard_sweep_begin  opens one: TXG_OK, or why not (nothing opened):
+ *                         Transmit OFF first; TXG_LOCKED one open or the
+ *                         transmitter keyed; then TXG_SRC_SWEEP's rule as
+ *                         for any automatic source, a SWEEP counted as
+ *                         one key-up: no operator for the watchdog's
+ *                         minutes (TXG_NO_OPERATOR), its sweeps an hour
+ *                         (per_hour, TXG_BUDGET), the rest between
+ *                         (gap_s from the last one's END, TXG_TOO_SOON)
+ *   tx_guard_sweep_end    closes it (the rest starts now)
+ * Inside it, each step is a key-up of TXG_SRC_SWEEP: still refused with
+ * no operator (the watchdog), and once the sweep has been on the air
+ * TX_GUARD_SWEEP_AIR_MS (TXG_BUDGET); each held to the rule's key_s (1 s)
+ * by tx_guard_elapse. The steps are not counted one by one against the
+ * tries, the hour or the gap: the sweep is. The ID (TXG_SRC_SWEEP_ID)
+ * once a sweep, after the air time too (the ID must go out), its key_s
+ * long enough for a callsign at 20 WPM.
+ *
+ * The sweep's power (Bruce: "the sweep alone may use up to 5 %"): while
+ * the transmitter is keyed by one of the two sources inside an open sweep
+ * (tx_guard_sweep_keyed), radio.c's drive is tx_guard_sweep_drive: the
+ * table's point at tx_guard_sweep_ceiling() (the lower of
+ * TX_GUARD_SWEEP_MAX_PCT and the build's TX_GUARD_POWER_MAX_PCT), MIN
+ * while folded back (SWR) or powered down (temperature); RF POWER, Max TX
+ * Power and a drive set by hand play no part. Any other keying is
+ * tx_guard_drive_target's, held to Max TX Power as always: nothing here
+ * raises it. Asked when it is not the sweep's: MIN.
+ *
+ * A step over 5:1 trips as any transmission does (latched, off at once);
+ * tx_guard_sweep_clear_swr clears that latch, and only that one, when
+ * the sweep's own keying set it, the transmitter is off, the PTT let go
+ * and the sweep still open, so the sweep goes on to its next step
+ * (Bruce's decision). 0 cleared or nothing latched, -1 not (a trip of
+ * anyone else's, the watchdog's fault latched, keyed, PTT, no sweep).
+ * The radio task only (as tx_guard_may_key). */
+#ifndef TX_GUARD_SWEEP_MAX_PCT
+#define TX_GUARD_SWEEP_MAX_PCT 5
+#endif
+#define TX_GUARD_SWEEP_AIR_MS 20000     /* a sweep's steps on the air at most */
+int tx_guard_sweep_begin(void);
+void tx_guard_sweep_end(void);
+int tx_guard_sweep_open(void);
+uint32_t tx_guard_sweep_air_ms(void);   /* the open (or last) sweep's so far */
+int tx_guard_sweep_ceiling(void);
+int tx_guard_sweep_keyed(void);
+uint8_t tx_guard_sweep_drive(const uint8_t *t);
+int tx_guard_sweep_clear_swr(void);
 
 /* -- the PA's temperature: stock's two-step protection (TX_SAFETY.md 1.3),
  * its levels in the thermistor's 10-bit counts (higher is hotter):

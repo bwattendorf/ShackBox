@@ -11,16 +11,8 @@ wait 300
 ui touch 432 255 1200
 wait 3000
 
-# MENU, page 2, DIGITAL, its 14th row (SAT: four MAIN clicks a row)
-ui key MENU
-wait 300
-ui touch 287 247
-wait 300
-ui touch 331 180
-wait 300
-ui dial MAIN 52
-wait 300
-ui key MULTI_push
+# MENU > DIGITAL > SAT, by its name (ui open)
+ui open SAT
 wait 6000
 shot sat_1_passes.png
 

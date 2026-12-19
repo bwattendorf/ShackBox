@@ -14,8 +14,10 @@
 #include "../app/tx_enable.c"
 #include "../app/fpga_choice.c"
 
+#define DIG_FIRST 640                   /* app/dig_cfg.h DIG_CFG_FIRST */
+
 static uint8_t image[16 << 20];         /* mkfs.vfat writes it, 16 MB */
-static uint8_t file[512] __attribute__((aligned(4)));
+static uint8_t file[1024] __attribute__((aligned(4)));
 static uint8_t zeros[64 * 512] __attribute__((aligned(4)));
 
 static void make_card(void)
@@ -82,11 +84,15 @@ static const char *info(void)
     return host_text;
 }
 
+/* the layout version put_file writes: 1 the older builds' (and the test
+   branches'), 2 int16's */
+static int put_version = 1;
+
 /* a settings file as some version might have written it */
 static void put_file(const char *name, uint32_t count, const void *data, int n, int good)
 {
     memcpy(file, good ? "IC705SET" : "IC705SEX", 8);
-    put_le(file + 8, 1, 2);
+    put_le(file + 8, put_version, 2);
     put_le(file + 10, n, 2);
     put_le(file + 12, count, 4);
     memcpy(file + HEADER, data, n);
@@ -391,7 +397,66 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, track_iv), 397);
     CHECK_EQ((int)offsetof(struct settings, track_fmt), 398);
     CHECK_EQ((int)offsetof(struct settings, web_ptt), 399);
-    CHECK_EQ((int)sizeof(struct settings), 400);
+    CHECK_EQ((int)offsetof(struct settings, fd_node), 400);
+    CHECK_EQ((int)offsetof(struct settings, pad401), 401);
+    CHECK_EQ((int)offsetof(struct settings, fd_last), 404);
+    CHECK_EQ((int)offsetof(struct settings, comp_on), 408);
+    CHECK_EQ((int)offsetof(struct settings, pad409), 409);
+    /* upstream's keyer and battery bytes (9bd89ef), renumbered past ours */
+    CHECK_EQ((int)offsetof(struct settings, keyer_saved), 412);
+    CHECK_EQ((int)offsetof(struct settings, key_delay), 420);
+    CHECK_EQ((int)offsetof(struct settings, batt_bars), 421);
+    CHECK_EQ((int)offsetof(struct settings, pad422), 422);
+    /* the DV TX settings (tx-dv), renumbered past them */
+    CHECK_EQ((int)offsetof(struct settings, dvtx_dmr_tg), 424);
+    CHECK_EQ((int)offsetof(struct settings, dvtx_dmr_contact), 428);
+    CHECK_EQ((int)offsetof(struct settings, dvtx_p25_nac), 432);
+    CHECK_EQ((int)offsetof(struct settings, dvtx_p25_tg), 434);
+    CHECK_EQ((int)offsetof(struct settings, dvtx_nxdn_grp), 436);
+    CHECK_EQ((int)offsetof(struct settings, dvtx_dmr_cc), 438);
+    CHECK_EQ((int)offsetof(struct settings, dvtx_ysf_dgid), 439);
+    CHECK_EQ((int)offsetof(struct settings, dvtx_nxdn_ran), 440);
+    CHECK_EQ((int)offsetof(struct settings, dvtx_m17_can), 441);
+    CHECK_EQ((int)offsetof(struct settings, pad442), 442);
+    CHECK_EQ((int)offsetof(struct settings, dvtx_ysf_dst), 444);
+    CHECK_EQ((int)offsetof(struct settings, dvtx_m17_dst), 454);
+    CHECK_EQ((int)offsetof(struct settings, pad463), 463);
+    /* the hotspot's bytes (MENU > DV GW, docs/HOTSPOT.md), renumbered past them */
+    CHECK_EQ((int)offsetof(struct settings, hsx_net), 464);
+    CHECK_EQ((int)offsetof(struct settings, hsx_rf_modes), 465);
+    CHECK_EQ((int)offsetof(struct settings, hsx_relay), 466);
+    CHECK_EQ((int)offsetof(struct settings, hsx_rf_tx), 467);
+    CHECK_EQ((int)offsetof(struct settings, hsx_rx_hz), 468);
+    CHECK_EQ((int)offsetof(struct settings, hsx_tg), 472);
+    CHECK_EQ((int)offsetof(struct settings, hsx_cc), 476);
+    CHECK_EQ((int)offsetof(struct settings, hsx_essid), 477);
+    CHECK_EQ((int)offsetof(struct settings, hsx_tx_mode), 478);
+    CHECK_EQ((int)offsetof(struct settings, hsx_tot_min), 479);
+    CHECK_EQ((int)offsetof(struct settings, hsx_host), 480);
+    CHECK_EQ((int)offsetof(struct settings, hsx_port), 520);
+    CHECK_EQ((int)offsetof(struct settings, hsx_mod), 522);
+    CHECK_EQ((int)offsetof(struct settings, hsx_slot), 523);
+    CHECK_EQ((int)offsetof(struct settings, hsx_pass), 524);
+    CHECK_EQ((int)offsetof(struct settings, hsx_opts), 548);
+    CHECK_EQ((int)offsetof(struct settings, hsx_hang_s), 612);
+    CHECK_EQ((int)offsetof(struct settings, hsx_pos), 613);
+    CHECK_EQ((int)offsetof(struct settings, pad614), 614);
+    /* SET > Voice Modes' bytes (cloud/settings-voice 450..468), renumbered past them */
+    CHECK_EQ((int)offsetof(struct settings, vs_agc), 616);
+    CHECK_EQ((int)offsetof(struct settings, vs_filter), 622);
+    CHECK_EQ((int)offsetof(struct settings, vs_funcs), 630);
+    CHECK_EQ((int)offsetof(struct settings, vs_funcs_start), 631);
+    CHECK_EQ((int)offsetof(struct settings, dpmr_voice_off), 632);
+    CHECK_EQ((int)offsetof(struct settings, dpmr_invert), 633);
+    CHECK_EQ((int)offsetof(struct settings, dpmr_chan), 634);
+    CHECK_EQ((int)offsetof(struct settings, pad635), 635);
+    /* the data pages' bytes (cloud/settings-digital 600..687), renumbered past them */
+    CHECK_EQ((int)offsetof(struct settings, rtty_mark), 640);  /* the data pages' (app/dig_cfg.h) */
+    CHECK_EQ((int)offsetof(struct settings, pocsag_ric), 676);
+    CHECK_EQ((int)offsetof(struct settings, pota_summit), 699);
+    CHECK_EQ((int)offsetof(struct settings, kmem_cut), 726);
+    CHECK_EQ((int)sizeof(struct settings), 728);
+    CHECK(HEADER + sizeof(struct settings) <= sizeof buf);     /* a file still fits settings.c's buffer */
     {
         uint8_t old[280];
         struct settings s;
@@ -1287,6 +1352,470 @@ static void test_web_ptt(void)
     CHECK_EQ(s.usb_audio | s.civ_usb | s.tx_enable | s.tx_max_pct, 0);
 }
 
+/* MENU > DIGITAL > FIELD DAY's node and its last entry number (bytes
+ * 400..407, past every older file): every older file, even one full of
+ * 0xFF, reads them 0 (no node, nothing to number on from); so does a
+ * reset; saved and read back; nothing round them moved */
+static void test_fd_last(void)
+{
+    static const int sizes[] = { 0, 344, 396, 399, 400 };
+    struct settings s;
+    uint8_t old[400];
+
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        memset(old, 0xFF, sizeof old);
+        put_file("SETTINGS.BIN", 1200 + i, old, sizes[i], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.fd_node, 0);
+        CHECK_EQ(s.fd_last, 0u);
+        if (sizes[i] == 400)
+            CHECK_EQ(s.web_ptt, 0xFF);      /* the file's own, read */
+    }
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.fd_node | s.pad401[0] | s.pad401[1] | s.pad401[2], 0);
+    CHECK_EQ(s.fd_last, 0u);
+    s.fd_node = 3;
+    s.fd_last = 70000;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.fd_node, 3);
+    CHECK_EQ(s.fd_last, 70000u);
+    CHECK_EQ(s.web_ptt | s.track_on | s.theme | s.tx_enable | s.tx_max_pct, 0);
+}
+
+/* FUNCTION > COMP (byte 408, upstream's COMP switch, past Field Day's):
+ * every older file, even one full of 0xFF, reads it 0: OFF; so does a
+ * reset; saved and read back; nothing round it moved */
+static void test_comp_on(void)
+{
+    static const int sizes[] = { 0, 116, 344, 399, 400, 404, 408 };
+    struct settings s;
+    uint8_t old[408];
+
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        memset(old, 0xFF, sizeof old);
+        put_file("SETTINGS.BIN", 1300 + i, old, sizes[i], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.comp_on, 0);
+        if (sizes[i] == 408) {
+            CHECK_EQ(s.web_ptt, 0xFF);      /* the file's own, read */
+            CHECK_EQ(s.fd_node, 0xFF);
+            CHECK_EQ(s.fd_last, 0xFFFFFFFFu);
+        }
+    }
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.comp_on, 0);
+    s.comp_on = 1;
+    s.comp = 7;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.comp_on, 1);
+    CHECK_EQ(s.comp, 7);
+    CHECK_EQ(s.web_ptt | s.pad409[0] | s.pad409[1] | s.pad409[2], 0);
+    CHECK_EQ(s.fd_node, 0);
+    CHECK_EQ(s.fd_last, 0u);
+    CHECK_EQ(s.tx_enable | s.tx_max_pct, 0);
+}
+
+/* Upstream's keyer and battery bytes (412..421): every older file (412
+ * bytes or shorter, whatever it holds) reads them 0 (the keyer's defaults,
+ * the battery as a percentage) and still loads; Transmit stays OFF and
+ * 1 %, whatever the old file held at 344..345 but exactly 1; the bytes
+ * saved and read back. */
+static void test_keyer_bytes(void)
+{
+    static const int sizes[] = { 0, 116, 344, 345, 408, 412 };
+    struct settings s;
+    uint8_t old[412];
+
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        for (int fill = 0; fill < 3; fill++) {
+            memset(old, fill == 0 ? 0 : fill == 1 ? 0xFF : 0x02, sizeof old);
+            put_file("SETTINGS.BIN", 1400 + 3 * i + fill, old, sizes[i], 1);
+            put_file("SETTINGS.BAK", 0, "", 0, 0);
+            restart();
+            settings_load();
+            settings_get(&s);
+            CHECK_EQ(s.keyer_saved | s.key_type | s.key_reverse | s.key_iambic_a | s.key_ratio, 0);
+            CHECK_EQ(s.key_rise | s.key_side | s.key_bkin | s.key_delay | s.batt_bars, 0);
+            CHECK_EQ(s.pad422[0] | s.pad422[1], 0);
+            if (sizes[i] == 412)
+                CHECK_EQ(s.comp_on, fill == 0 ? 0 : fill == 1 ? 0xFF : 0x02);    /* the file's own, read */
+            tx_guard_init();
+            tx_guard_set_enabled(1);    /* whatever was on before */
+            tx_guard_set_max_power(100);
+            tx_enable_load(&s);
+            CHECK_EQ(tx_guard_enabled(), 0);    /* 0x00, 0xFF, 0x02 at 344: OFF */
+            CHECK_EQ(tx_guard_max_power(), sizes[i] > 345 && fill == 2 ? 2 : 1);
+        }
+    }
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    s.keyer_saved = 1;
+    s.key_type = 2;
+    s.key_ratio = 33;
+    s.key_bkin = 1;
+    s.key_delay = 75;
+    s.batt_bars = 1;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.keyer_saved, 1);
+    CHECK_EQ(s.key_type, 2);
+    CHECK_EQ(s.key_ratio, 33);
+    CHECK_EQ(s.key_bkin, 1);
+    CHECK_EQ(s.key_delay, 75);
+    CHECK_EQ(s.batt_bars, 1);
+    CHECK_EQ(s.tx_enable | s.tx_max_pct, 0);    /* none of ours touched */
+    CHECK_EQ(s.comp_on, 0);
+}
+
+/* SET > DV Modes' transmit settings (bytes 424..463, modes/dv_tx.h;
+ * 412..451 on branch tx-dv):
+ * every older file, even one full of 0xFF, reads them all 0, "not
+ * saved" (the values upstream always sent); so does a reset; saved and
+ * read back; nothing before them moved */
+static int dvtx_zero(const struct settings *s)
+{
+    const uint8_t *p = (const uint8_t *)s;
+    int z = 1;
+
+    for (int i = (int)offsetof(struct settings, dvtx_dmr_tg); i < (int)offsetof(struct settings, hsx_net); i++)
+        z &= p[i] == 0;
+    return z;
+}
+
+static void test_dvtx(void)
+{
+    static const int sizes[] = { 0, 116, 344, 408, 409, 412, 424 };
+    struct settings s;
+    uint8_t old[424];
+
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        memset(old, 0xFF, sizeof old);
+        put_file("SETTINGS.BIN", 1450 + i, old, sizes[i], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(dvtx_zero(&s), 1);
+        if (sizes[i] >= 412)
+            CHECK_EQ(s.comp_on, 0xFF);      /* the file's own, read */
+        if (sizes[i] == 424)
+            CHECK_EQ(s.batt_bars, 0xFF);    /* the keyer bytes the file's own too */
+    }
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(dvtx_zero(&s), 1);
+    s.dvtx_dmr_tg = 3100;
+    s.dvtx_dmr_contact = 1234567;
+    s.dvtx_p25_nac = 0x123 + 1;
+    s.dvtx_p25_tg = 10100;
+    s.dvtx_nxdn_grp = 65519;
+    s.dvtx_dmr_cc = 7 + 1;
+    s.dvtx_ysf_dgid = 99 + 1;
+    s.dvtx_nxdn_ran = 63 + 1;
+    s.dvtx_m17_can = 15 + 1;
+    memcpy(s.dvtx_ysf_dst, "K1ABC", 5);
+    memcpy(s.dvtx_m17_dst, "N0CALL", 6);
+    s.comp_on = 1;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.dvtx_dmr_tg, 3100u);
+    CHECK_EQ(s.dvtx_dmr_contact, 1234567u);
+    CHECK_EQ(s.dvtx_p25_nac, 0x124);
+    CHECK_EQ(s.dvtx_p25_tg, 10100);
+    CHECK_EQ(s.dvtx_nxdn_grp, 65519);
+    CHECK_EQ(s.dvtx_dmr_cc, 8);
+    CHECK_EQ(s.dvtx_ysf_dgid, 100);
+    CHECK_EQ(s.dvtx_nxdn_ran, 64);
+    CHECK_EQ(s.dvtx_m17_can, 16);
+    CHECK_STR(s.dvtx_ysf_dst, "K1ABC");
+    CHECK_STR(s.dvtx_m17_dst, "N0CALL");
+    CHECK_EQ(s.pad442[0] | s.pad442[1] | s.pad463, 0);
+    CHECK_EQ(s.comp_on, 1);
+    CHECK_EQ(s.keyer_saved | s.batt_bars, 0);   /* the bytes before them untouched */
+    CHECK_EQ(s.tx_enable | s.tx_max_pct, 0);
+}
+
+/* the layout's version: a version 1 file (every build before int16, and
+ * the test branches, each with its own fields from 412 or 424 on) is read
+ * to byte 423 only; a version 2 file (int16's) whole; int16 saves 2 */
+static void test_versions(void)
+{
+    static uint8_t old[sizeof(struct settings)];
+    struct settings s;
+
+    /* a cloud/settings-voice file (472 bytes, version 1): its dPMR bytes
+       466..468 are 1 where int16 has the hotspot's RELAY and RF TX */
+    memset(old, 0, sizeof old);
+    old[412] = 1;                       /* (its padding) int16's keyer_saved: read, below 424 */
+    old[466] = 1;
+    old[467] = 1;
+    old[468] = 7;
+    put_version = 1;
+    put_file("SETTINGS.BIN", 2100, old, 472, 1);
+    put_file("SETTINGS.BAK", 0, "", 0, 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.keyer_saved, 1);         /* the common layout, upstream's keyer: read */
+    CHECK_EQ(s.hsx_relay, 0);           /* past 424: defaults */
+    CHECK_EQ(s.hsx_rf_tx, 0);
+    CHECK_EQ((int)s.hsx_rx_hz, 0);
+    CHECK_EQ(s.tx_enable | s.tx_max_pct, 0);
+
+    /* a hotspot-branch file (564 bytes): hsx_rf_tx at its 415; int16's 415
+       is key_iambic_a (the keyer): read as the file has it, transmit not on */
+    memset(old, 0, sizeof old);
+    old[415] = 1;
+    memset(old + 424, 0x01, 564 - 424);
+    put_file("SETTINGS.BIN", 2101, old, 564, 1);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.key_iambic_a, 1);
+    CHECK_EQ((int)offsetof(struct settings, key_iambic_a), 415);
+    for (int b = 424; b < (int)sizeof s; b++)
+        CHECK_EQ(((uint8_t *)&s)[b], 0);
+    CHECK_EQ(s.tx_enable, 0);
+
+    /* version 2, int16's own: read whole */
+    memset(old, 0, sizeof old);
+    old[466] = 1;
+    old[(int)offsetof(struct settings, hsx_hang_s)] = 9;
+    old[(int)offsetof(struct settings, kmem_cut)] = 2;
+    put_version = 2;
+    put_file("SETTINGS.BIN", 2102, old, (int)sizeof old, 1);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.hsx_relay, 1);
+    CHECK_EQ(s.hsx_hang_s, 9);
+    CHECK_EQ(s.kmem_cut, 2);
+    put_version = 1;
+
+    /* saved: version 2 */
+    make_card();
+    restart();
+    settings_load();
+    CHECK_EQ(settings_save(), 0);
+    CHECK_EQ(buf[8] | buf[9] << 8, 2);
+}
+
+/* the data pages' bytes 640..727 (600..687 on cloud/settings-digital,
+ * app/dig_cfg.h): every older file, int16's layouts included, whatever it
+ * holds, reads them 0, each page's default, and Transmit stays OFF; a full
+ * 728-byte layout (748 with the header, more than the 512 the file buffer
+ * held before) saves and reads back */
+static void test_dig_bytes(void)
+{
+    static const int sizes[] = { 0, 344, 399, 400, 412, 424, 464, 616, 640 };
+    struct settings s;
+    uint8_t old[640];
+
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        memset(old, 0xFF, sizeof old);
+        old[344] = 0;                   /* Transmit as an older file saved it: OFF */
+        put_file("SETTINGS.BIN", 1600 + i, old, sizes[i], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        for (int b = DIG_FIRST; b < (int)sizeof s; b++)
+            CHECK_EQ(((uint8_t *)&s)[b], 0);
+        CHECK_EQ(s.tx_enable, 0);
+        if (sizes[i] >= 400)
+            CHECK_EQ(s.web_ptt, 0xFF);  /* the file's own, read */
+        if (sizes[i] == 640)
+            CHECK_EQ(s.pad635[4], 0);       /* version 1: nothing past 424 read */
+    }
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    s.rtty_mark = 1275;
+    s.rtty_shift = 3;
+    s.psk_hz = 1500;
+    s.navtex_su_off = 1u << 4;
+    s.pocsag_ric = 1234567;
+    memcpy(s.pota_summit, "W1/AA-001", 10);
+    s.kmem_cut = 3;                     /* the last field */
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    CHECK_EQ(settings_save(), 0);       /* both files of the full size */
+    restart();
+    settings_load();
+    CHECK(from >= 0);                   /* read from the card, not the defaults */
+    settings_get(&s);
+    CHECK_EQ(s.rtty_mark, 1275);
+    CHECK_EQ(s.rtty_shift, 3);
+    CHECK_EQ(s.psk_hz, 1500);
+    CHECK_EQ((int)s.navtex_su_off, 1 << 4);
+    CHECK_EQ((int)s.pocsag_ric, 1234567);
+    CHECK_STR(s.pota_summit, "W1/AA-001");
+    CHECK_EQ(s.kmem_cut, 3);
+    CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
+}
+
+/* SET > Voice Modes (bytes 616..634; 450..468 on cloud/settings-voice,
+ * app/voice_set.h): every older file, even one full of 0xFF, reads them 0,
+ * each mode's default, and Transmit stays OFF; values saved are read back;
+ * nothing round them moved */
+static void test_voice_fields(void)
+{
+    /* int16's older layouts: before the keyer, DV TX, hotspot bytes, and
+     * the hotspot's own end */
+    static const int sizes[] = { 0, 116, 344, 400, 412, 424, 464, 616 };
+    struct settings s;
+    uint8_t old[616];
+
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        memset(old, 0xFF, sizeof old);
+        if (sizes[i] >= 400)
+            old[399] = 0;               /* web_ptt OFF as such a file holds it */
+        put_file("SETTINGS.BIN", 1500 + i, old, sizes[i], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        for (int m = 0; m < 6; m++)
+            CHECK_EQ(s.vs_agc[m], 0);
+        for (int m = 0; m < 8; m++)
+            CHECK_EQ(s.vs_filter[m], 0);
+        CHECK_EQ(s.vs_funcs | s.vs_funcs_start, 0);
+        CHECK_EQ(s.dpmr_voice_off | s.dpmr_invert | s.dpmr_chan, 0);
+        for (int k = 0; k < 5; k++)
+            CHECK_EQ(s.pad635[k], 0);
+        CHECK(s.tx_enable != 1);        /* 0 (no byte) or the file's 0xFF: OFF either way */
+        if (sizes[i] == 0)
+            CHECK_EQ(s.tx_enable | s.tx_max_pct, 0);
+        if (sizes[i] == 616) {
+            CHECK_EQ(s.pad614[1], 0);       /* version 1: nothing past 424 read */
+            CHECK(s.hsx_pos != 1);          /* no position sent */
+            CHECK_EQ(s.hsx_hang_s, 0);
+        }
+    }
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    s.vs_agc[1] = 3;                    /* USB SLOW */
+    s.vs_filter[5] = 2;                 /* AM: its second */
+    s.vs_funcs = 5;                     /* NB and notch */
+    s.vs_funcs_start = 1;
+    s.dpmr_voice_off = 1;
+    s.dpmr_invert = 1;
+    s.dpmr_chan = 7;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.vs_agc[1], 3);
+    CHECK_EQ(s.vs_filter[5], 2);
+    CHECK_EQ(s.vs_funcs, 5);
+    CHECK_EQ(s.vs_funcs_start, 1);
+    CHECK_EQ(s.dpmr_voice_off, 1);
+    CHECK_EQ(s.dpmr_invert, 1);
+    CHECK_EQ(s.dpmr_chan, 7);
+    CHECK_EQ(s.hsx_net | s.hsx_relay | s.hsx_rf_tx, 0);
+    CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);   /* none of it turned transmit on */
+}
+
+/* the hotspot's bytes (464..615; 412..563 on branch hotspot): an older
+ * file reads them as 0, and they are saved and read back. Last: its
+ * files are the newest. */
+static void test_hotspot_bytes(void)
+{
+    /* a file from before the hotspot's bytes (412, 424 and 464 bytes,
+     * every byte 0xFF): they read 0, so no RF mode, RELAY off and RF
+     * transmit off; the file's own bytes kept */
+    static const int sizes[] = { 412, 424, 464 };
+
+    for (int i = 0; i < 3; i++) {
+        uint8_t old[464];
+        struct settings s;
+
+        memset(old, 0xFF, sizeof old);
+        put_file("SETTINGS.BIN", 71 + i, old, sizes[i], 1);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.comp_on, 0xFF);      /* the file's */
+        if (sizes[i] == 464)
+            CHECK_EQ(s.pad463, 0);      /* version 1: nothing past 424 read */
+        CHECK_EQ(s.hsx_net, 0);
+        CHECK_EQ(s.hsx_pos, 0);         /* no position to the DMR network */
+        CHECK_EQ(s.hsx_rf_modes, 0);
+        CHECK_EQ(s.hsx_relay, 0);
+        CHECK_EQ(s.hsx_rf_tx, 0);
+        CHECK_EQ((int)s.hsx_rx_hz, 0);
+        CHECK_EQ(s.hsx_host[0], 0);
+        CHECK_EQ(s.hsx_pass[0], 0);
+        CHECK_EQ(s.hsx_opts[0], 0);
+    }
+    /* the hotspot's bytes saved and read back */
+    {
+        struct settings s;
+
+        restart();
+        settings_load();
+        settings_get(&s);
+        s.hsx_net = 1;
+        s.hsx_rf_modes = 0x07;
+        s.hsx_relay = 1;
+        s.hsx_rx_hz = 446500000;
+        s.hsx_tg = 91;
+        memcpy(s.hsx_host, "dmr.example.net", 16);
+        memcpy(s.hsx_pass, "passw0rd", 9);
+        memcpy(s.hsx_opts, "TS2=91;", 8);
+        s.hsx_hang_s = 5;
+        settings_set(&s);
+        CHECK_EQ(settings_save(), 0);
+        restart();
+        settings_load();
+        memset(&s, 0, sizeof s);
+        settings_get(&s);
+        CHECK_EQ(s.hsx_net, 1);
+        CHECK_EQ(s.hsx_rf_modes, 0x07);
+        CHECK_EQ(s.hsx_relay, 1);
+        CHECK_EQ((int)s.hsx_rx_hz, 446500000);
+        CHECK_EQ((int)s.hsx_tg, 91);
+        CHECK_STR(s.hsx_host, "dmr.example.net");
+        CHECK_STR(s.hsx_pass, "passw0rd");
+        CHECK_STR(s.hsx_opts, "TS2=91;");
+        CHECK_EQ(s.hsx_hang_s, 5);
+    }
+}
+
 int main(void)
 {
     make_card();
@@ -1320,5 +1849,20 @@ int main(void)
     test_track();
     make_card();
     test_web_ptt();
+    test_fd_last();
+    make_card();
+    test_comp_on();
+    make_card();
+    test_keyer_bytes();
+    make_card();
+    test_dvtx();
+    make_card();
+    test_hotspot_bytes();
+    make_card();
+    test_voice_fields();
+    make_card();
+    test_dig_bytes();
+    make_card();
+    test_versions();
     return check_done("test_settings");
 }

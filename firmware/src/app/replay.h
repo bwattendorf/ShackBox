@@ -12,7 +12,7 @@
  *
  * Playing (replay_play): the DSP plays the ARM's sound (drivers/play_tx.h,
  * 48 kHz, through replay_up6) in place of the receive audio, at the AF
- * gain, on the speaker or the headset as the receive audio goes (the 6F
+ * gain, on the speaker or the headset as the receive audio goes (the 65
  * word, radio_replay_audio; src/dsp/replay.c). The receive audio goes on
  * into the store meanwhile (the DSP's feed is taken before the replay
  * replaces it), so a replay played again later holds what came during the

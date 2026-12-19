@@ -10,7 +10,7 @@ transmit safeguards.
 1. **SET > Function > Transmit** is ON (OFF by default; tx_guard refuses
    every source while it is OFF, this one included).
 2. **SET > Function > Web PTT** is ON (OFF by default, and after a reset or
-   with a settings file from before it; saved in byte 388).
+   with a settings file from before it; saved in byte 399).
 3. The console password is set (`CONSOLE_PASSWORD` in `WIFI.TXT`). With no
    password the gate has no key: the page never shows the key and every
    login is refused.

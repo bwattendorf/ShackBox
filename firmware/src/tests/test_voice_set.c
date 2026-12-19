@@ -1,0 +1,479 @@
+/* SET > Voice Modes (app/voice_set.c, app/voice_radio.c): each mode's AGC
+ * and filter and NB / NR / notch kept as left and put back at start; the
+ * page's requests; dPMR's page settings; and that nothing of it reaches
+ * transmit.
+ *
+ * voice_radio.c runs here on a stand-in radio (below) with the settings
+ * in RAM. The stand-in has no transmit function at all: this file would
+ * not link if voice_set.c or voice_radio.c called one. */
+#include <stddef.h>
+#include <stdlib.h>
+#include "host.h"
+#include "lib.h"
+#include "radio.h"
+#include "settings.h"
+#include "../app/voice_set.c"
+#include "../app/voice_radio.c"
+
+/* ------------------------------------------------- the stand-in radio */
+
+struct radio_state radio;
+volatile int radio_want_filter = -1, radio_want_agc = -1, radio_want_preamp = -1;
+volatile int radio_want_nb = -1, radio_want_nr = -1, radio_want_notch = -1;
+
+static uint8_t keep_filter[RADIO_MODES], keep_agc[RADIO_MODES];  /* as radio.c's tables, + 1 */
+static int sent_filter, sent_agc, sent_funcs;                    /* words "sent" */
+
+/* stock's filters: SSB five (two wide ones need our DSP: not ok here), CW
+ * RTTY AM FM three, WFM none, DV one */
+int radio_filter_count(int mode)
+{
+    if (mode == RADIO_LSB || mode == RADIO_USB)
+        return 5;
+    if (mode == RADIO_WFM)
+        return 0;
+    if (RADIO_MODE_DV(mode))
+        return 1;
+    return 3;
+}
+
+int radio_filter_ok(int mode, int f)
+{
+    if (f < 0 || f >= radio_filter_count(mode))
+        return 0;
+    return radio_filter_count(mode) - f <= 3;   /* the wide SSB ones: not with stock's DSP */
+}
+
+int radio_func_ok(int func, int mode)
+{
+    if (func == RADIO_FUNC_AGC)
+        return mode != RADIO_FM && mode != RADIO_WFM && !RADIO_MODE_DV(mode);
+    return 1;
+}
+
+void radio_mode_keep(int mode, int filter, int agc)
+{
+    if (mode < 0 || mode >= RADIO_MODES)
+        return;
+    if (filter >= 0 && radio_filter_ok(mode, filter))
+        keep_filter[mode] = (uint8_t)(filter + 1);
+    if (agc >= RADIO_AGC_FAST && agc <= RADIO_AGC_SLOW && radio_func_ok(RADIO_FUNC_AGC, mode))
+        keep_agc[mode] = (uint8_t)(agc + 1);
+}
+
+void radio_filter(int f)
+{
+    if (!radio.rx || !radio_filter_ok(radio.mode, f))
+        return;
+    keep_filter[radio.mode] = (uint8_t)(f + 1);
+    radio.filter = f;
+    sent_filter++;
+}
+
+void radio_agc(int a)
+{
+    if (!radio.rx || a < 0 || a > 2 || !radio_func_ok(RADIO_FUNC_AGC, radio.mode))
+        return;
+    keep_agc[radio.mode] = (uint8_t)(a + 1);
+    radio.agc = a;
+    sent_agc++;
+}
+
+void radio_funcs(int nb, int nr, int notch)
+{
+    if (nb >= 0)
+        radio.nb = nb;
+    if (nr >= 0)
+        radio.nr = nr;
+    if (notch >= 0)
+        radio.notch = notch;
+    sent_funcs++;
+}
+
+/* radio.c's radio_set, as far as this needs: the mode's kept filter / AGC */
+static void radio_go(uint32_t hz, int mode)
+{
+    int n = radio_filter_count(mode);
+
+    radio.hz = hz;
+    radio.mode = mode;
+    radio.rx = 1;
+    if (!n)
+        radio.filter = -1;
+    else if (keep_filter[mode] && radio_filter_ok(mode, keep_filter[mode] - 1))
+        radio.filter = keep_filter[mode] - 1;
+    else
+        radio.filter = mode == RADIO_FM ? 0 : n - 2;
+    radio.agc = !radio_func_ok(RADIO_FUNC_AGC, mode) ? RADIO_AGC_FAST
+              : keep_agc[mode] ? keep_agc[mode] - 1 : RADIO_AGC_MID;
+}
+
+/* ------------------------------------------------- the settings in RAM */
+
+static struct settings set;
+static int sets;                        /* settings_set calls that changed something */
+
+void settings_get(struct settings *s)
+{
+    *s = set;
+}
+
+void settings_set(const struct settings *s)
+{
+    if (memcmp(&set, s, sizeof set))
+        sets++;
+    set = *s;
+}
+
+/* a power cycle: the radio's tables gone, the settings as saved */
+static void power_cycle(void)
+{
+    memset(&radio, 0, sizeof radio);
+    memset(keep_filter, 0, sizeof keep_filter);
+    memset(keep_agc, 0, sizeof keep_agc);
+    radio_want_filter = radio_want_agc = radio_want_nb = radio_want_nr = radio_want_notch = -1;
+    voice_set_req = -1;
+    sent_filter = sent_agc = sent_funcs = 0;
+}
+
+/* main.c's start: kept, radio_set, the functions */
+static void start(uint32_t hz, int mode)
+{
+    struct settings s;
+
+    power_cycle();
+    settings_get(&s);
+    voice_radio_keep(&s);
+    radio_go(hz, mode);
+    voice_radio_funcs(&s);
+}
+
+/* the bytes outside 616..634 (450..468 on cloud/settings-voice) equal: nothing else changed */
+static int others_same(const struct settings *a, const struct settings *b)
+{
+    const uint8_t *x = (const uint8_t *)a, *y = (const uint8_t *)b;
+    size_t lo = offsetof(struct settings, vs_agc), hi = offsetof(struct settings, pad635);
+
+    for (size_t i = 0; i < sizeof *a; i++)
+        if ((i < lo || i >= hi) && x[i] != y[i])
+            return 0;
+    return 1;
+}
+
+/* ------------------------------------------------------------ the tests */
+
+static void test_old_files(void)
+{
+    struct settings s;
+
+    memset(&s, 0, sizeof s);            /* a file before them: every byte 0 */
+    for (int m = -1; m <= RADIO_MODES; m++) {
+        CHECK_EQ(voice_set_filter(&s, m), -1);
+        CHECK_EQ(voice_set_agc(&s, m), -1);
+    }
+    CHECK_EQ(voice_set_start_funcs(&s), 0);
+    CHECK_EQ(voice_set_dpmr_chan(&s), 0);
+
+    /* damaged bytes read as "none kept", never past the tables */
+    memset(s.vs_agc, 0xFF, sizeof s.vs_agc);
+    memset(s.vs_filter, 0xFF, sizeof s.vs_filter);
+    s.vs_funcs = 0xF8;                  /* only unknown bits */
+    s.vs_funcs_start = 0xFF;
+    s.dpmr_chan = 17;
+    for (int m = 0; m < RADIO_MODES; m++) {
+        CHECK_EQ(voice_set_filter(&s, m), -1);
+        CHECK_EQ(voice_set_agc(&s, m), -1);
+    }
+    CHECK_EQ(voice_set_start_funcs(&s), 0);
+    CHECK_EQ(voice_set_dpmr_chan(&s), 0);
+    s.vs_agc[0] = 4;                    /* one past SLOW */
+    CHECK_EQ(voice_set_agc(&s, RADIO_LSB), -1);
+    s.vs_filter[0] = VOICE_FILTERS_MAX + 1;
+    CHECK_EQ(voice_set_filter(&s, RADIO_LSB), -1);
+}
+
+/* a start with nothing saved: every mode its default, as before */
+static void test_defaults_start(void)
+{
+    memset(&set, 0, sizeof set);
+    start(14200000, RADIO_USB);
+    CHECK_EQ(radio.filter, 3);          /* n - 2, stock's FIL2 */
+    CHECK_EQ(radio.agc, RADIO_AGC_MID);
+    CHECK_EQ(radio.nb | radio.nr | radio.notch, 0);
+    for (int m = 0; m < RADIO_MODES; m++)
+        CHECK_EQ(keep_filter[m] | keep_agc[m], 0);
+}
+
+/* left on the main screen, kept, and back after a power cycle */
+static void test_kept_across_start(void)
+{
+    struct settings before;
+
+    memset(&set, 0, sizeof set);
+    start(14200000, RADIO_USB);
+    radio_filter(4);                    /* the narrowest */
+    radio_agc(RADIO_AGC_SLOW);
+    radio_funcs(1, 1, 0);
+    voice_radio_poll();
+    CHECK_EQ(set.vs_filter[RADIO_USB], 5);
+    CHECK_EQ(set.vs_agc[RADIO_USB], RADIO_AGC_SLOW + 1);
+    CHECK_EQ(set.vs_funcs, VOICE_FUNC_NB | VOICE_FUNC_NR);
+    /* AM too */
+    radio_go(1000000, RADIO_AM);
+    radio_filter(0);
+    radio_agc(RADIO_AGC_FAST);
+    voice_radio_poll();
+    CHECK_EQ(set.vs_filter[RADIO_AM], 1);
+    CHECK_EQ(set.vs_agc[RADIO_AM], RADIO_AGC_FAST + 1);
+    /* FM: its filter, no AGC (fixed FAST) */
+    radio_go(146520000, RADIO_FM);
+    radio_filter(2);
+    voice_radio_poll();
+    CHECK_EQ(set.vs_filter[RADIO_FM], 3);
+    CHECK_EQ(set.vs_agc[RADIO_AM], RADIO_AGC_FAST + 1);   /* unchanged */
+    /* WFM: no filter, nothing kept for it */
+    before = set;
+    radio_go(102100000, RADIO_WFM);
+    voice_radio_poll();
+    CHECK_EQ(set.vs_filter[RADIO_WFM], 0);
+    CHECK(!memcmp(&before, &set, sizeof set));
+
+    /* the power cycle: on USB, each mode as left */
+    start(14200000, RADIO_USB);
+    CHECK_EQ(radio.filter, 4);
+    CHECK_EQ(radio.agc, RADIO_AGC_SLOW);
+    CHECK_EQ(radio.nb, 1);
+    CHECK_EQ(radio.nr, 1);
+    CHECK_EQ(radio.notch, 0);
+    radio_go(1000000, RADIO_AM);
+    CHECK_EQ(radio.filter, 0);
+    CHECK_EQ(radio.agc, RADIO_AGC_FAST);
+    radio_go(146520000, RADIO_FM);
+    CHECK_EQ(radio.filter, 2);
+    CHECK_EQ(radio.agc, RADIO_AGC_FAST);
+    /* LSB was never touched: its default */
+    radio_go(7100000, RADIO_LSB);
+    CHECK_EQ(radio.filter, 3);
+    CHECK_EQ(radio.agc, RADIO_AGC_MID);
+}
+
+/* SET > Voice Modes > NB/NR/Notch at start: OFF */
+static void test_funcs_off_at_start(void)
+{
+    memset(&set, 0, sizeof set);
+    set.vs_funcs = VOICE_FUNC_ALL;
+    start(14200000, RADIO_USB);
+    CHECK_EQ(radio.nb & radio.nr & radio.notch, 1);
+    voice_set_req = VOICE_REQ(VOICE_REQ_START, 0, VOICE_START_OFF);
+    voice_radio_poll();
+    CHECK_EQ(set.vs_funcs_start, VOICE_START_OFF);
+    CHECK_EQ(radio.nb & radio.nr & radio.notch, 1);   /* now: as they are */
+    start(14200000, RADIO_USB);
+    CHECK_EQ(radio.nb | radio.nr | radio.notch, 0);
+    voice_set_req = VOICE_REQ(VOICE_REQ_START, 0, 0);
+    voice_radio_poll();
+    CHECK_EQ(set.vs_funcs_start, 0);
+}
+
+/* the page's requests: the mode the radio is in at once, another kept
+ * for when it goes there; a filter its DSP cannot take is not kept */
+static void test_requests(void)
+{
+    memset(&set, 0, sizeof set);
+    start(14200000, RADIO_USB);
+    voice_set_req = VOICE_REQ(VOICE_REQ_AGC, RADIO_USB, RADIO_AGC_FAST);
+    voice_radio_poll();
+    CHECK_EQ(voice_set_req, -1);
+    CHECK_EQ(radio.agc, RADIO_AGC_FAST);
+    CHECK_EQ(sent_agc, 1);
+    CHECK_EQ(set.vs_agc[RADIO_USB], RADIO_AGC_FAST + 1);
+
+    voice_set_req = VOICE_REQ(VOICE_REQ_FILTER, RADIO_AM, 2);
+    voice_radio_poll();
+    CHECK_EQ(sent_filter, 0);           /* not the mode it is in: no word */
+    CHECK_EQ(radio.filter, 3);
+    CHECK_EQ(keep_filter[RADIO_AM], 3);
+    CHECK_EQ(set.vs_filter[RADIO_AM], 3);
+    radio_go(1000000, RADIO_AM);
+    CHECK_EQ(radio.filter, 2);
+
+    /* a wide SSB filter with stock's DSP: refused, the radio stays where
+     * it can be, and the tracking puts what it is on back in the settings */
+    radio_go(14200000, RADIO_USB);
+    voice_set_req = VOICE_REQ(VOICE_REQ_FILTER, RADIO_USB, 0);
+    voice_radio_poll();
+    CHECK_EQ(radio.filter, 3);
+    CHECK_EQ(set.vs_filter[RADIO_USB], 4);
+
+    /* not requests: nothing changes */
+    {
+        static const int bad[] = { VOICE_REQ(0, 0, 0), VOICE_REQ(9, 0, 0), VOICE_REQ(VOICE_REQ_AGC, 6, 0),
+                                   VOICE_REQ(VOICE_REQ_AGC, 0, 3), VOICE_REQ(VOICE_REQ_FILTER, 8, 0),
+                                   VOICE_REQ(VOICE_REQ_FILTER, 0, VOICE_FILTERS_MAX) };
+        struct settings s = set, was = set;
+        int m;
+
+        for (int i = 0; i < (int)(sizeof bad / sizeof bad[0]); i++) {
+            CHECK_EQ(voice_set_take(&s, bad[i], &m), 0);
+            CHECK_EQ(m, -1);
+            CHECK(!memcmp(&s, &was, sizeof s));
+        }
+        CHECK_EQ(voice_set_take(&s, -1, &m), 0);
+    }
+}
+
+/* a change waiting for radio_poll is not tracked over */
+static void test_waiting_not_tracked(void)
+{
+    memset(&set, 0, sizeof set);
+    start(14200000, RADIO_USB);
+    voice_radio_poll();
+    CHECK_EQ(set.vs_filter[RADIO_USB], 4);
+    radio_want_filter = 2;              /* the screen asked; the radio is still on 3 */
+    radio.filter = 1;                   /* (an odd value, to see it is not taken) */
+    voice_radio_poll();
+    CHECK_EQ(set.vs_filter[RADIO_USB], 4);
+    radio_want_filter = -1;
+    radio_want_nb = 1;
+    radio.filter = 3;
+    radio.nb = 0;
+    set.vs_funcs = VOICE_FUNC_NB;
+    voice_radio_poll();
+    CHECK_EQ(set.vs_funcs, VOICE_FUNC_NB);
+    radio_want_nb = -1;
+    voice_radio_poll();
+    CHECK_EQ(set.vs_funcs, 0);
+    /* before the receiver is up: nothing tracked */
+    power_cycle();
+    memset(&set, 0, sizeof set);
+    {
+        int was = sets;
+
+        voice_radio_poll();
+        CHECK_EQ(sets, was);
+    }
+    CHECK_EQ(set.vs_funcs | set.vs_filter[0] | set.vs_agc[0], 0);
+}
+
+static int ok_odd(int mode, int f)
+{
+    (void)mode;
+    return f & 1;
+}
+
+static int ok_none(int mode, int f)
+{
+    (void)mode;
+    (void)f;
+    return 0;
+}
+
+static void test_steps(void)
+{
+    CHECK_EQ(voice_set_next_agc(RADIO_AGC_FAST), RADIO_AGC_MID);
+    CHECK_EQ(voice_set_next_agc(RADIO_AGC_MID), RADIO_AGC_SLOW);
+    CHECK_EQ(voice_set_next_agc(RADIO_AGC_SLOW), RADIO_AGC_FAST);
+    CHECK_EQ(voice_set_next_agc(-1), RADIO_AGC_FAST);
+    CHECK_EQ(voice_set_next_agc(9), RADIO_AGC_FAST);
+
+    CHECK_EQ(voice_set_next_filter(RADIO_USB, 2, 5, radio_filter_ok), 3);
+    CHECK_EQ(voice_set_next_filter(RADIO_USB, 4, 5, radio_filter_ok), 2);  /* past the wide two */
+    CHECK_EQ(voice_set_next_filter(RADIO_AM, 2, 3, radio_filter_ok), 0);
+    CHECK_EQ(voice_set_next_filter(RADIO_AM, -1, 3, radio_filter_ok), 0);
+    CHECK_EQ(voice_set_next_filter(RADIO_AM, 7, 3, radio_filter_ok), 0);
+    CHECK_EQ(voice_set_next_filter(RADIO_AM, 1, 4, ok_odd), 3);
+    CHECK_EQ(voice_set_next_filter(RADIO_AM, 3, 4, ok_odd), 1);
+    CHECK_EQ(voice_set_next_filter(RADIO_AM, 0, 3, ok_none), -1);
+    CHECK_EQ(voice_set_next_filter(RADIO_WFM, -1, 0, radio_filter_ok), -1);
+    CHECK_EQ(voice_set_next_filter(RADIO_DV, 0, 1, radio_filter_ok), 0);  /* the one only */
+}
+
+static void test_dpmr(void)
+{
+    struct settings s;
+
+    memset(&s, 0, sizeof s);
+    voice_set_dpmr(&s, 0, 1, 7);
+    CHECK_EQ(s.dpmr_voice_off, 1);
+    CHECK_EQ(s.dpmr_invert, 1);
+    CHECK_EQ(voice_set_dpmr_chan(&s), 7);
+    voice_set_dpmr(&s, 1, 0, 0);        /* the frequency found: not kept */
+    CHECK_EQ(s.dpmr_voice_off | s.dpmr_invert | s.dpmr_chan, 0);
+    voice_set_dpmr(&s, 5, 9, 17);       /* any true, a channel past the 16 */
+    CHECK_EQ(s.dpmr_voice_off, 0);
+    CHECK_EQ(s.dpmr_invert, 1);
+    CHECK_EQ(s.dpmr_chan, 0);
+    voice_set_dpmr(&s, 1, 0, 16);
+    CHECK_EQ(voice_set_dpmr_chan(&s), 16);
+}
+
+/* thousands of random states and requests on a settings block of random
+ * bytes: only the voice bytes ever change, so Transmit, Max TX Power, Web
+ * PTT and everything else stay as they were */
+static void test_nothing_else(void)
+{
+    srand(705);
+    for (int round = 0; round < 20000; round++) {
+        struct settings s, was;
+        struct voice_now n;
+        int m;
+
+        for (size_t i = 0; i < sizeof s; i++)
+            ((uint8_t *)&s)[i] = (uint8_t)rand();
+        if (round & 1)
+            s.tx_enable = 0;            /* OFF, as shipped */
+        was = s;
+        n.mode = rand() % (RADIO_MODES + 4) - 2;
+        n.filter = rand() % 12 - 2;
+        n.agc = rand() % 6 - 2;
+        n.agc_ok = rand() & 1;
+        n.nb = rand() & 1;
+        n.nr = rand() & 1;
+        n.notch = rand() % 3;
+        voice_set_track(&s, &n);
+        voice_set_take(&s, rand() % 0x50000 - 0x100, &m);
+        voice_set_dpmr(&s, rand() & 1, rand() & 1, rand() % 20 - 2);
+        CHECK(others_same(&s, &was));
+        CHECK_EQ(s.tx_enable, was.tx_enable);
+        CHECK_EQ(s.tx_max_pct, was.tx_max_pct);
+        CHECK_EQ(s.web_ptt, was.web_ptt);
+        if (round & 1)
+            CHECK_EQ(s.tx_enable, 0);
+        /* and every value read back is one the radio can be given */
+        for (int k = 0; k < RADIO_MODES; k++) {
+            int f = voice_set_filter(&s, k), a = voice_set_agc(&s, k);
+
+            CHECK(f >= -1 && f < VOICE_FILTERS_MAX);
+            CHECK(a >= -1 && a <= RADIO_AGC_SLOW);
+        }
+        CHECK((voice_set_start_funcs(&s) & ~VOICE_FUNC_ALL) == 0);
+    }
+}
+
+/* the voice bytes' layout as voice_set.c uses it */
+static void test_layout(void)
+{
+    struct settings s;
+
+    CHECK_EQ((int)sizeof s.vs_agc, VOICE_AGC_MODES);
+    CHECK_EQ((int)sizeof s.vs_filter, VOICE_FILTER_MODES);
+    CHECK_EQ(VOICE_AGC_MODES, RADIO_AM + 1);
+    CHECK_EQ(VOICE_FILTER_MODES, RADIO_WFM + 1);
+    CHECK((int)offsetof(struct settings, vs_agc) >= 616);    /* past the hotspot's bytes (int16) */
+    CHECK((int)offsetof(struct settings, pad635) + 5 <= 640);  /* below the data modes' bytes */
+}
+
+int main(void)
+{
+    test_layout();
+    test_old_files();
+    test_defaults_start();
+    test_kept_across_start();
+    test_funcs_off_at_start();
+    test_requests();
+    test_waiting_not_tracked();
+    test_steps();
+    test_dpmr();
+    test_nothing_else();
+    return check_done("test_voice_set");
+}

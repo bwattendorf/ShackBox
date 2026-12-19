@@ -1,10 +1,12 @@
 /* The screen simulator's decoders (docs/SIMULATOR.md): shackbox-modes'
  * functions (include/open705_*.h), with canned answers. The app's tasks
  * run as on the radio (sim_rtos.c) and call these, so the pages show
- * what they would: FT8 / FT4 decodes each slot, WSPR spots and MarsChat
+ * what they would: FT8 / FT4 decodes each slot (JT65's minutes: FT8's
+ * first stations), WSPR spots and MarsChat
  * messages, APRS stations around the GPS's position, CW, RTTY and NAVTEX
  * text, ACARS messages, POCSAG pages, AIS ships and dPMR calls (made up), and the mode detector the answer a script sets (sim_detect: the
- * script's "detect" line; it does not look at the audio). Hellschreiber,
+ * script's "detect" line; it does not look at the audio), Olivia a made-up
+ * line every few seconds while it holds the work area. Hellschreiber,
  * SSTV and transmitting give nothing.
  *
  * To change what is heard: the tables below (FT8_HEARD, WSPR_HEARD,
@@ -22,6 +24,8 @@
 #include "shackbox_ais.h"
 #include "shackbox_dpmr.h"
 #include "shackbox_aprs.h"
+#include "shackbox_ardop.h"
+#include "ardop.h"
 #include "shackbox_pocsag.h"
 #include "shackbox_aprsfreq.h"
 #include "shackbox_audio.h"
@@ -30,17 +34,21 @@
 #include "shackbox_ft4.h"
 #include "shackbox_ft8.h"
 #include "shackbox_ft8q.h"
+#include "shackbox_jt65.h"
+#include "shackbox_wspr.h"
+#include "shackbox_psk.h"
+#include "shackbox_fmhell.h"
 #include "shackbox_hell.h"
 #include "shackbox_hellt.h"
 #include "shackbox_marschat.h"
 #include "shackbox_navtex.h"
+#include "shackbox_olivia.h"
 #include "shackbox_radar.h"
 #include "shackbox_rtty.h"
 #include "shackbox_rxmode.h"
 #include "shackbox_sstv.h"
 #include "shackbox_track.h"
 #include "shackbox_wsprrx.h"
-#include "shackbox_rptdir.h"
 #include "shackbox_voicemem.h"
 #include "shackbox_dstar.h"
 #include "shackbox_kmem.h"
@@ -236,7 +244,139 @@ int sbx_ft4_spot(int i, struct sbx_ft8_spot *out)
     return i < FT8_N / 2 ? ft8_spot_of(i, out) : -1;
 }
 
+/* JT65 (the FT8 page's third mode): FT8's first stations each minute */
+int sbx_jt65_start(int submode, int fmin_hz, int fmax_hz)
+{
+    if (rxmode != SBX_RXMODE_JT65)
+        return -1;
+    ft8_slots++;
+    ft8_band();
+    return 0;
+}
+
+void sbx_jt65_push(const int16_t *samples, uint32_t n)
+{
+}
+
+int sbx_jt65_finish(void)
+{
+    return rxmode == SBX_RXMODE_JT65 ? FT8_N / 3 : -1;
+}
+
+int sbx_jt65_decode(int i, struct sbx_jt65_decode *out)
+{
+    struct sbx_ft8_spot sp;
+
+    if (i >= FT8_N / 3 || ft8_spot_of(i, &sp))
+        return -1;
+    memset(out, 0, sizeof *out);
+    memcpy(out->text, sp.text, sizeof out->text - 1);
+    out->freq_dhz = sp.freq_dhz;
+    out->snr_db = sp.snr_db < -1 ? sp.snr_db : -1;
+    return 0;
+}
+
+/* Olivia: a made-up line, a character each 64 pushes (about a third of
+   a second at 12 kHz), while it holds the work area */
+static const char olivia_heard[] = "CQ CQ DE K1ABC K1ABC FN42 PSE K\n";
+static uint32_t olivia_pushes, olivia_read;
+
+int sbx_olivia_rx_init(int tones, int bandwidth_hz, int centre_hz)
+{
+    if (rxmode != SBX_RXMODE_OLIVIA)
+        return -1;
+    olivia_pushes = olivia_read = 0;
+    return 0;
+}
+
+void sbx_olivia_rx_push(const int16_t *x, int n)
+{
+    if (rxmode == SBX_RXMODE_OLIVIA)
+        olivia_pushes++;
+}
+
+int sbx_olivia_rx_read(char *out, int cap)
+{
+    int n = 0;
+
+    if (rxmode != SBX_RXMODE_OLIVIA)
+        return 0;
+    while (n < cap && olivia_read < olivia_pushes / 64) {
+        out[n++] = olivia_heard[olivia_read % (sizeof olivia_heard - 1)];
+        olivia_read++;
+    }
+    return n;
+}
+
+int sbx_olivia_rx_locked(void)
+{
+    return rxmode == SBX_RXMODE_OLIVIA && olivia_pushes > 64;
+}
+
+int sbx_olivia_rx_quality(void)
+{
+    return sbx_olivia_rx_locked() ? 72 : 33;
+}
+
+int sbx_olivia_rx_offset_dhz(void)
+{
+    return 0;
+}
+
 /* transmitting: never (the simulator has no transmitter) */
+int sbx_olivia_tx_config(int tones, int bandwidth_hz, int rate_hz, int centre_hz, int level)
+{
+    return -1;
+}
+
+int sbx_olivia_tx_send(const char *text)
+{
+    return -1;
+}
+
+void sbx_olivia_tx_start(void)
+{
+}
+
+void sbx_olivia_tx_finish(void)
+{
+}
+
+void sbx_olivia_tx_stop(void)
+{
+}
+
+int sbx_olivia_tx_freq(int16_t *out, int n)
+{
+    return 0;
+}
+
+int sbx_jt65_check(const char *text, char *out, int cap)
+{
+    snprintf(out, (size_t)cap, "%s", text);
+    return 1;
+}
+
+int sbx_jt65_tx_start(const char *text, int submode, int offset_hz)
+{
+    return -1;
+}
+
+int sbx_jt65_tx_next(int16_t *out, int n)
+{
+    return 0;
+}
+
+void sbx_jt65_tx_abort(void)
+{
+}
+
+/* transmitting: never (the simulator has no transmitter) */
+int sbx_ft8_encode(const char *text, uint8_t *symbols79)
+{
+    return text && text[0] ? 0 : -1;     /* ft8_tx.c checks a message with it */
+}
+
 int sbx_ft8_set_message(const char *text)
 {
     return 0;
@@ -261,6 +401,105 @@ int sbx_ft8_tx_sample(int16_t mic, int16_t *out3)
 }
 
 void sbx_ft8_tx_stop(void)
+{
+}
+
+/* PSK transmit (psk_tx.c): nothing to send in the simulator */
+int sbx_psk_tx_config(int mode, int rate_hz, int freq_hz, int level)
+{
+    return 0;
+}
+
+int sbx_psk_tx_send(const char *text)
+{
+    return (int)strlen(text);
+}
+
+void sbx_psk_tx_start(void)
+{
+}
+
+void sbx_psk_tx_finish(void)
+{
+}
+
+void sbx_psk_tx_stop(void)
+{
+}
+
+int sbx_psk_tx_audio(int16_t *out, int n)
+{
+    return 0;
+}
+
+/* SSTV send (sstv_tx.c): nothing to send in the simulator; the sizes as
+   the library's (Robot 240 lines, PD90 and the rest 256, 320 wide) */
+uint32_t sbx_sstv_width(int mode)
+{
+    return mode >= 1 && mode <= 10 ? (mode == 9 || mode == 10 ? 640 : 320) : 0;
+}
+
+uint32_t sbx_sstv_height(int mode)
+{
+    return mode == 6 || mode == 7 ? 240 : mode == 9 || mode == 10 ? 496 : mode >= 1 && mode <= 10 ? 256 : 0;
+}
+
+int sbx_sstv_tx_start(int mode, uint32_t rate, void (*picture)(int y, uint8_t *rgb))
+{
+    return 0;                           /* nothing: the mode's start sees it refused, nothing sent */
+}
+
+uint32_t sbx_sstv_tx_read_freq(int16_t *out, uint32_t n)
+{
+    return 0;
+}
+
+/* FT4 transmit (ft8_tx.c, the FT8 page in FT4): nothing to send in the
+   simulator */
+int sbx_ft4_set_message(const char *text)
+{
+    return text && text[0] ? 0 : -1;
+}
+
+void sbx_ft4_set_offset_hz(int hz)
+{
+}
+
+void sbx_ft4_tx_start(void)
+{
+}
+
+int sbx_ft4_tx_sample(int16_t mic, int16_t out[3])
+{
+    out[0] = out[1] = out[2] = 0;
+    return 0;
+}
+
+void sbx_ft4_tx_stop(void)
+{
+}
+
+/* WSPR transmit (wspr_tx.c): nothing to send in the simulator */
+int sbx_wspr_set_message(const char *call, const char *grid, int dbm)
+{
+    return call && call[0] && grid && grid[0] && dbm >= 0 ? 0 : -1;
+}
+
+void sbx_wspr_set_offset_hz(int hz)
+{
+}
+
+void sbx_wspr_tx_start(void)
+{
+}
+
+int sbx_wspr_tx_sample(int16_t mic, int16_t out[3])
+{
+    out[0] = out[1] = out[2] = 0;
+    return 0;
+}
+
+void sbx_wspr_tx_stop(void)
 {
 }
 
@@ -808,6 +1047,79 @@ int sbx_hell_rx_signal(void)
 int sbx_hell_rx_lost(void)
 {
     return 0;
+}
+
+/* ARDOP (ardop.c): a library that never hears a frame and whose calls are
+ * never answered (the simulator never transmits) */
+static int ardop_st = -1;
+
+void ardop_mem_clear(void)
+{
+}
+
+int sbx_ardop_init(const char *mycall, int bandwidth_hz, int forced)
+{
+    (void)forced;
+    ardop_st = mycall && *mycall && bandwidth_hz > 0 ? 0 : -1;
+    return ardop_st;
+}
+void sbx_ardop_listen(int on) {}
+void sbx_ardop_timeout(int seconds) {}
+void sbx_ardop_leader(int ms) {}
+int sbx_ardop_connect(const char *target, uint32_t now_ms) { return -1; }
+void sbx_ardop_disconnect(uint32_t now_ms) {}
+void sbx_ardop_abort(void) {}
+int sbx_ardop_send(const uint8_t *data, int n) { return 0; }
+int sbx_ardop_read(uint8_t *out, int max) { return 0; }
+int sbx_ardop_tx_pending(void) { return 0; }
+int sbx_ardop_state(void) { return ardop_st; }
+int sbx_ardop_event(void) { return 0; }
+int sbx_ardop_remote(char *out, int max)
+{
+    if (max > 0)
+        out[0] = 0;
+    return 0;
+}
+int sbx_ardop_bandwidth(void) { return 500; }
+int sbx_ardop_mode(void) { return 0; }
+void sbx_ardop_rx_push(const int16_t *x, int n, uint32_t now_ms) {}
+int sbx_ardop_rx_frames(void) { return 0; }
+void sbx_ardop_rx_last(int *frame_type, int *quality, int *snr_db, int *offset_dhz)
+{
+    *frame_type = *quality = *snr_db = *offset_dhz = 0;
+}
+int sbx_ardop_tx_poll(uint32_t now_ms) { return 0; }
+int sbx_ardop_tx_audio(int16_t *out, int n) { return 0; }
+int sbx_ardop_tx_samples(void) { return 0; }
+void sbx_ardop_tx_done(uint32_t now_ms) {}
+
+/* Feld Hell transmit (feld_tx.c): nothing to send in the simulator */
+int sbx_hell_tx_config(int tone_hz)
+{
+    return tone_hz >= 300 && tone_hz <= 3000 ? 0 : -1;
+}
+
+int sbx_hell_tx_send(const char *text)
+{
+    return (int)strlen(text);
+}
+
+int sbx_hell_tx_queued(void)
+{
+    return 0;
+}
+
+void sbx_hell_tx_start(void)
+{
+}
+
+int sbx_hell_tx_audio(int16_t *out, int n)
+{
+    return 0;
+}
+
+void sbx_hell_tx_stop(void)
+{
 }
 
 /* the Hell picture receiver: a made-up station sending a line of text, at
@@ -1441,41 +1753,6 @@ void sbx_track_counts(uint32_t *offered, uint32_t *kept)
         *kept = 0;
 }
 
-/* ---- the repeater directory (shackbox_rptdir.h): the lines counted, none
- * kept (the simulator has no card; docs/RPTDIR.md) */
-static int rd_lines;
-
-int sbx_rptdir_begin(int32_t lat_e7, int32_t lon_e7, uint32_t max_km, uint32_t band_mask, uint32_t mode_mask,
-                     int course_deg, int cone_deg)
-{
-    (void)lat_e7, (void)lon_e7, (void)max_km, (void)band_mask, (void)mode_mask, (void)course_deg, (void)cone_deg;
-    rd_lines = 0;
-    return 0;
-}
-
-void sbx_rptdir_line(const char *line, int n)
-{
-    (void)line, (void)n;
-    rd_lines++;
-}
-
-int sbx_rptdir_count(void)
-{
-    return 0;
-}
-
-int sbx_rptdir_get(int i, struct sbx_rpt *out)
-{
-    (void)i, (void)out;
-    return -1;
-}
-
-void sbx_rptdir_stats(int *lines, int *errors)
-{
-    *lines = rd_lines;
-    *errors = 0;
-}
-
 /* ---- voice memories (shackbox_voicemem.h): no clip is ever made in the
  * simulator (it has no card); the page shows its eight empty memories */
 int sbx_vm_rec_begin(const char *name, int mode, int rate, uint32_t max_samples)
@@ -1770,6 +2047,165 @@ int sbx_cw_tick(void)
 int sbx_cw_ptt(void)
 {
     return 0;
+}
+
+/* ---- the APRS beacon (aprs_tx.c): the simulator has no transmitter, so
+ * the frame is taken and nothing is sent */
+int sbx_aprs_set_call(const char *call)
+{
+    return call && call[0] ? 0 : -1;
+}
+
+int sbx_aprs_set_path(const char *path)
+{
+    return path ? 0 : -1;
+}
+
+void sbx_aprs_set_deviation(int hz)
+{
+    (void)hz;
+}
+
+void sbx_aprs_set_txdelay(int flags)
+{
+    (void)flags;
+}
+
+int sbx_aprs_send_position(int32_t lat_udeg, int32_t lon_udeg, char table, char code, const char *comment)
+{
+    (void)lat_udeg, (void)lon_udeg, (void)table, (void)code, (void)comment;
+    return 0;
+}
+
+void sbx_aprs_tx_start(void)
+{
+}
+
+int sbx_aprs_tx_sample(int16_t mic, int16_t out[3])
+{
+    (void)mic;
+    out[0] = out[1] = out[2] = 0;
+    return 0;
+}
+
+void sbx_aprs_tx_stop(void)
+{
+}
+
+int sbx_aprs_tx_pending(void)
+{
+    return 0;                           /* no frame ever waits */
+}
+
+/* ---- the AX.25 connected-mode link (shackbox_ax25.h, app/pkt_link.c):
+ * the simulator hears nothing, so the link stays down and sends nothing */
+int sbx_ax25_set_call(const char *call)
+{
+    return call && call[0] ? 0 : -1;
+}
+
+int sbx_ax25_set_params(int window, int paclen, int n2, int t1_ms, int t3_ms)
+{
+    (void)window, (void)paclen, (void)n2, (void)t1_ms, (void)t3_ms;
+    return 0;
+}
+
+int sbx_ax25_set_extended(int on)
+{
+    (void)on;
+    return 0;
+}
+
+void sbx_ax25_listen(int on)
+{
+    (void)on;
+}
+
+int sbx_ax25_connect(const char *peer, const char *path)
+{
+    (void)peer, (void)path;
+    return -1;
+}
+
+void sbx_ax25_disconnect(void)
+{
+}
+
+int sbx_ax25_send(const uint8_t *data, int len)
+{
+    (void)data;
+    return len;
+}
+
+int sbx_ax25_read(uint8_t *out, int max)
+{
+    (void)out, (void)max;
+    return 0;
+}
+
+int sbx_ax25_state(void)
+{
+    return 0;
+}
+
+int sbx_ax25_idle(void)
+{
+    return 1;
+}
+
+int sbx_ax25_peer(char *out, int max)
+{
+    if (out && max > 0)
+        out[0] = 0;
+    return 0;
+}
+
+int sbx_ax25_poll_event(void)
+{
+    return 0;
+}
+
+void sbx_ax25_tick(int dt_ms)
+{
+    (void)dt_ms;
+}
+
+int sbx_ax25_has_tx(void)
+{
+    return 0;
+}
+
+/* ---- FSK Hell's modulator (shackbox_fmhell.h sbx_fmhell_tx_*): the
+ * simulator has no transmitter, so the line is taken and nothing is sent */
+int sbx_fmhell_tx_config(int shift_hz, int centre_hz)
+{
+    (void)shift_hz, (void)centre_hz;
+    return 0;
+}
+
+int sbx_fmhell_tx_polarity(int ink_low)
+{
+    (void)ink_low;
+    return 0;
+}
+
+int sbx_fmhell_tx_send(const char *text)
+{
+    return text ? (int)strlen(text) : 0;
+}
+
+void sbx_fmhell_tx_start(void)
+{
+}
+
+int sbx_fmhell_tx_sample(int16_t mic, int16_t *out3)
+{
+    (void)mic, (void)out3;
+    return 0;
+}
+
+void sbx_fmhell_tx_stop(void)
+{
 }
 
 /* ---- RTTY's transmitter (shackbox_rtty.h sbx_rtty_tx_*): the simulator

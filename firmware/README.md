@@ -8,7 +8,7 @@ Open705 是 Icom IC-705 的开源替代固件，覆盖电台的全部可编程�
 > 本项目与 Icom 无关，不由 Icom 制作、支持或认可。使用风险自负。
 
 <p align="center">
-  <img src="docs/images/screen-wfm.png" width="400" alt="WFM 广播：RDS、S 表和频谱">
+  <img src="docs/images/screen-wfm-stereo.png" width="400" alt="WFM 立体声广播：RDS 电台名、立体声图标，频谱显示整个 FM 广播波段">
   <img src="docs/images/screen-span.png" width="400" alt="SPAN：最宽 0–32 MHz">
   <img src="docs/images/screen-mode.png" width="400" alt="模式选择">
   <img src="docs/images/screen-menu.png" width="400" alt="菜单">
@@ -19,13 +19,15 @@ Open705 是 Icom IC-705 的开源替代固件，覆盖电台的全部可编程�
 | 功能 | 说明 |
 |---|---|
 | WFM 的 RDS | 显示电台名（PS）和电台文字（RT），可在 SET > Function 中关闭 ¹ |
+| WFM 立体声 | 收到立体声导频即自动解码，耳机左右声道分开，网页播放立体声并显示 STEREO；不插耳机时喇叭播放左右合成的声音；状态栏显示耳机和立体声图标 ¹ |
 | 0–32 MHz 频谱 | 一屏显示整个 HF，宽度可任意设定；原厂最大 ±500 kHz ¹ |
 | 200–400 MHz 接收 | 原厂不开放的频段，仅接收 |
 | 多种数字语音 | DMR、YSF、P25、NXDN（4800/9600）、M17 收发；原厂仅 D-STAR |
 | 内置网页 | 浏览器中显示屏幕、播放接收音频，可触摸、按键、调旋钮，无需安装软件 |
-| 电源信息页 | SET > Battery：充电状态、电池电压、充放电电流、外接电源参数 |
+| 电源信息 | 状态栏显示电池电量（百分比或柱状，可选）、是否在充电、DC 或 USB 供电；SET > Battery 显示电压、电流和 USB 口类型；电池电量低时提示，电池耗尽且没有 DC 时不发射 |
 | 参考频率自动校准 | 以 WWV 或 CHU 为基准，自动校准参考振荡器 |
 | 命令行控制 | 经 USB 或 Wi-Fi（TCP 7050）：更新程序、截屏、查看日志、模拟操作 |
+| TCI（仅接收） | 经 Wi-Fi（TCP 40001）向 SDR 软件和 WSJT-X 提供频率、模式、S 表和接收音频；在 `WIFI.TXT` 中设 `TCI=ON`；发射类命令一律拒绝 |
 | 完全开源 | ARM、SHARC、FPGA 三部分均可修改和自行编译 |
 
 ¹ 需要使用 Open705 的 FPGA 设计（见下文）。
@@ -81,21 +83,20 @@ Open705 是 Icom IC-705 的开源替代固件，覆盖电台的全部可编程�
 
 | 项目 | 现状 |
 |---|---|
-| 发射 | FM 和数字模式可用，各波段均已在假负载上以小功率验证。SSB 和 AM 链路已通，尚缺 ALC、话筒增益校准、COMP、TBW 设置（固定 300–2700 Hz）和 AM 过调制保护。CW、RTTY 仅在按住 PTT 时发出载波，暂无电键、自动键和 FSK |
+| 发射 | FM 和数字模式可用，各波段均已在假负载上以小功率验证。SSB 和 AM 有 ALC（语音峰值在各波段都达到 RF POWER，AM 不会过调制），SSB 有 COMP 语音压缩（FUNCTION 中开关，COMP 表显示压缩量）；尚缺话筒增益校准和 TBW 设置（固定 300–2700 Hz）。CW 有电键和自动键（ELEC-KEY Iambic A/B、BUG-KEY、STRAIGHT，MENU > KEYER 设置），侧音，BK-IN 半插入（FUNCTION 中开关，MULTI 调延时）；暂无全插入（F-BK-IN）和电键存储。RTTY 仅在按住 PTT 时发出载波，暂无 FSK |
 | 蓝牙 | 不能配对新设备；原厂固件中配对过的耳机可直接使用 |
 | Wi-Fi | 网页端暂不能发射；没有 CI-V over LAN，RS-BA1 和 Icom 应用无法连接 |
 | CI-V、USB 音频 | 尚未实现；USB 目前只用于更新程序和命令行 |
 | SET 菜单 | 已有 Function、Time Set、WLAN Set、My Station 和 Battery，其余分组尚未实现 |
 | 菜单功能 | AUDIO、VOICE、METER、SWR、MEMORY、SCAN、MPAD、RECORD、DV MEMORY、CS、DV A-RPLY、DV GW、PICTURE、DTMF、PRESET |
 | 按键 | SPEECH、CALL、MPAD、SCAN、TWIN PBT 按下、话筒 V/M |
-| WFM 立体声 | FPGA 已输出复合信号，SHARC 端解码尚未实现 |
 | 字体 | 界面字体 Atkinson Hyperlegible 目前只有 Regular 字重 |
 
 ## 路线图
 
 - **以 Open705 的 FPGA 为默认**（`docs/fpga/PLAN.md` 第 10–13 步）：完成全波段接收测试，
   发射谐波和杂散与原厂对比，然后以我们的设计替代 `FPGA.BIN`，原厂设计保留为按键切换。
-  后续可实现 WFM 立体声、连续宽频谱和第二接收机。
+  后续可实现连续宽频谱和第二接收机。
 - **副 CPU 固件**（STM32L051，负责锁相环、按键和背光）：原厂程序的规格和升级协议已整理在
   `docs/ic705/SUBCPU.md` 和 `SUBCPU_UPDATE.md`，程序框架在 `src/sub/`。
   它保留 Icom 的 8 KB 引导程序，出错时始终可以重新刷写；尚未在电台上使用。
@@ -160,6 +161,7 @@ flash 的 bootstrap，通过电台自带的固件升级功能写入；升级时�
 | `src/boot/` | `BOOT.BIN`：启动 `APP.BIN`，或进入 USB remote mode |
 | `src/app/` | `APP.BIN`：电台主程序 |
 | `src/ui/`、`src/gui/` | 各界面；LVGL 在 LCD 上的移植 |
+| `src/board/` | 各型号电台不同的部分：内存布局、LCD、程序的链接地址（`ic705/`） |
 | `src/drivers/`、`src/lib/`、`src/fs/`、`src/remote/`、`src/rtos/` | 硬件驱动、工具函数、FAT、远程访问、本芯片上的 FreeRTOS |
 | `src/modes/`、`src/vocoder/` | 数字语音模式及其声码器 |
 | `src/wifi/` | Wi-Fi 模块、网页和网络命令行 |

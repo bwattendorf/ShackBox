@@ -8,17 +8,15 @@
  * receive path (aprs_rx.h: the same task, modem and audio feed, as a
  * user of its own, APRS_RX_BBS, so neither page stops the other).
  *
- * TRANSMIT IS LOCKED (BBS_TX_LOCKED): the BBS is never enabled, and
- * nothing here calls sbx_bbs_enable, sbx_bbs_poll, sbx_ax25_* or
- * sbx_axsw_* (so the link has no call, does not listen and queues
- * nothing), sbx_aprs_send_*, sbx_aprs_tx_* or sbx_aprs_tx_pending (the
- * only way a frame reaches the modulator), or any radio_tx/keying; no
- * sbx_bbs_* at all (only its message type is used): the band lock is
- * the library's default list copied (bbs_band_allowed, bbs_mon.h: the
- * library's BBS does not fit in RAM yet), and the card store
- * (bbs_store()) is ready for sbx_bbs_set_store() but not given. Until
- * the bench check the page shows what the BBS WOULD do: the connect
- * requests to our call it would have answered.
+ * TRANSMIT (pkt_link.h): the BBS answers by itself only under automatic
+ * control (AUTO ON, 6 m and up inside tx_guard's 97.221 segments,
+ * pkt_auto.h's limits), and the operator may connect by hand; both on the
+ * shared transmit path, locked by GEN_TX_BENCH_BBS (gen_tx.h) until the
+ * bench check against a second TNC. The library's own BBS (sbx_bbs_*) is
+ * still not linked (it does not fit in RAM: bbs_mon.h); the firmware's
+ * commands (bbs_cmd.h) run on the library's link (sbx_ax25_*) with this
+ * mailbox (bbs_store()). The monitor shows what was heard and the connect
+ * requests to our call as before.
  *
  * Who calls what: the aprs task the listener (frames, the band lock, the
  * library's store); the remote task bbs_card_poll (the card's owner); the
@@ -31,7 +29,6 @@
 #include "bbs_mon.h"
 #include "settings.h"
 
-#define BBS_TX_LOCKED 1                 /* until the bench check: the BBS stays OFF */
 
 void bbs_start(void);                   /* the GUI, the page opened: the first time, all starts */
 int bbs_started(void);                  /* any task */
@@ -53,8 +50,8 @@ uint8_t bbs_ssid_value(int ssid);
 
 void bbs_card_poll(void);               /* the remote task, its turn with the card (main.c) */
 
-/* the mailbox as the library's store (sbx_bbs_set_store), for when the
- * BBS is switched on; 0 before the start. Not given to the library yet. */
+/* the mailbox as a store (sbx_bbs_store_ops): the BBS's commands
+ * (bbs_cmd.h, pkt_link.c) use it; 0 before the start */
 const sbx_bbs_store_ops *bbs_store(void);
 
 #endif

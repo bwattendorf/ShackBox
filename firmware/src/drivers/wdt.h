@@ -30,5 +30,9 @@ void wdt_stop(void);                    /* stopped, no reset */
 int wdt_running(void);
 /* 1 if the last reset was the WDT's (WRCSR.WOVF), then cleared */
 int wdt_was_reset(void);
+/* WRCSR as it reads now (bit 7 WOVF, bit 6 RSTE), nothing cleared: the
+ * log's start reason (app/start_why.h). BOOT.BIN clears WOVF before
+ * APP.BIN runs (wdt_was_reset, its own log line). */
+uint8_t wdt_flags(void);
 
 #endif

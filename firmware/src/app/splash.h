@@ -6,7 +6,13 @@
  * (struct settings splash_off) leaves it out. Read into the heap (about
  * 260 KB, asked with heap_room first): no room, another size or not a
  * BMP the reader takes, and it is left out with a line in the log; no
- * file, nothing. A touch takes it away sooner. */
+ * file, nothing. A touch takes it away sooner.
+ *
+ * The start's order: the gui task keeps the screen dark until
+ * splash_load has finished (picture read, no file, OFF, or not read),
+ * SPLASH_WAIT_MS at most, so the first lit frame is the picture (or the
+ * main screen when there is none), never the main screen, then the
+ * picture, then the main screen again. */
 #ifndef APP_SPLASH_H
 #define APP_SPLASH_H
 
@@ -16,9 +22,21 @@
 #define SPLASH_H    272
 #define SPLASH_MS   2000
 #define SPLASH_MAX_FILE (600 * 1024)    /* a bigger file is not one of these */
+#define SPLASH_WAIT_MS 3000             /* the dark screen's limit: a slow card never holds the start */
+
+#include <stdint.h>
+
+/* 1 while the gui task should keep the screen dark: splash_load not
+ * finished (@settled 0) and @waited_ms less than SPLASH_WAIT_MS */
+static inline int splash_hold(int settled, uint32_t waited_ms)
+{
+    return !settled && waited_ms < SPLASH_WAIT_MS;
+}
 
 /* the remote task, once the card is open and the settings read */
 void splash_load(void);
+/* 1 once splash_load has finished, whatever came of it (any task) */
+int splash_settled(void);
 /* the gui task, every tenth: the picture shown once read, then taken
  * away and freed */
 void splash_poll(void);

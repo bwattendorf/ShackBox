@@ -18,6 +18,14 @@
 #define UI_POPUP_RETURN_W 88
 #define UI_POPUP_RETURN_H 36
 
+/* A page's root starts UI_PAGE_TOP below the screen's top (under the
+ * status bar), so its return key, 6 from the bottom as the popups', is at
+ * UI_PAGE_RETURN_Y in the root. LV_VER_RES - 6 - UI_POPUP_RETURN_H, in
+ * the root, put it 17 pixels past the screen's bottom (RPT DIR, found
+ * 2026-12-18). */
+#define UI_PAGE_TOP 23
+#define UI_PAGE_RETURN_Y (LV_VER_RES - UI_PAGE_TOP - 6 - UI_POPUP_RETURN_H)
+
 typedef void (*ui_popup_closed_cb)(void);
 
 /* The card, at x, y, w, h on the screen, with @title at its top left.

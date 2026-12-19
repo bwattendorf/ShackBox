@@ -33,6 +33,11 @@ uint32_t ft8_slot_next(uint32_t start_ms, int slot_ms)
     return (start_ms + (uint32_t)slot_ms) % DAY_MS;
 }
 
+int ft8_mode_slot_ms(int mode)
+{
+    return mode == FT8_M_FT4 ? FT4_SLOT_MS : mode == FT8_M_JT65 ? JT65_SLOT_MS : FT8_SLOT_MS;
+}
+
 uint32_t ft8_slot_first(uint32_t w, int late_ms, uint32_t rate)
 {
     return w - (uint32_t)late_ms * (rate / 1000u);

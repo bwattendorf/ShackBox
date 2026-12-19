@@ -313,6 +313,50 @@ int fat_load(uint32_t cluster, uint32_t size, uint8_t *dest, uint32_t room)
     return 0;
 }
 
+void fat_reader_open(struct fat_reader *r, uint32_t cluster, uint32_t size)
+{
+    r->first = r->cluster = cluster;
+    r->size = size;
+    r->index = 0;
+}
+
+int fat_read_at(struct fat_reader *r, uint32_t offset, uint8_t *dest, uint32_t n)
+{
+    uint32_t bytes = v.spc * 512, sectors = (n + 511) / 512;
+    int e;
+
+    if (offset & 511 || offset > r->size || n > r->size - offset)
+        return E_TOOBIG;
+    while (sectors) {
+        uint32_t want = offset / bytes, in = offset % bytes / 512, k = v.spc - in;
+
+        if (want < r->index) {          /* back: the chain from its start */
+            r->cluster = r->first;
+            r->index = 0;
+        }
+        while (r->index < want) {
+            uint32_t nx;
+
+            if (r->cluster < 2)
+                return E_CHAIN;
+            if ((e = next(r->cluster, &nx)))
+                return e;               /* where it was: a retry may work */
+            r->cluster = nx;
+            r->index++;
+        }
+        if (r->cluster < 2)
+            return E_CHAIN;             /* the chain ended before the size */
+        if (k > sectors)
+            k = sectors;
+        if ((e = sd_read(cluster_lba(r->cluster) + in, k, dest)))
+            return e;
+        dest += k * 512;
+        offset += k * 512;
+        sectors -= k;
+    }
+    return 0;
+}
+
 /*
  * Writing. fat_write() replaces
  * or creates a file in a directory, in an order that keeps the old file
@@ -903,9 +947,15 @@ int fat_done(int r)
  * entry may point at it. */
 int fat_mkdir(uint32_t dir, const char *name, uint16_t date, uint16_t time, uint32_t *cluster)
 {
+    return fat_mkdir_n(dir, name, 0, date, time, cluster);
+}
+
+int fat_mkdir_n(uint32_t dir, const char *name, uint32_t entries, uint16_t date, uint16_t time,
+                uint32_t *cluster)
+{
     static uint8_t blank[512] __attribute__((aligned(4)));
     char n83[11];
-    uint32_t c, lba, size;
+    uint32_t c, lba, size, per = v.spc * 16, want, last, cl;
     int index, found, r;
     uint8_t *e;
 
@@ -916,9 +966,25 @@ int fat_mkdir(uint32_t dir, const char *name, uint16_t date, uint16_t time, uint
         return r;
     if (found)
         return E_UNUSABLE;              /* a file has the name */
+    want = per ? (entries + per - 1) / per : 1;
+    if (want < 1)
+        want = 1;
+    if (want > FAT_MKDIR_MAX_CLUSTERS)
+        want = FAT_MKDIR_MAX_CLUSTERS;
     if ((r = alloc(0, &c)))
         return r;
-    if ((r = write_back())) {           /* the cluster given back in the cache: nothing changed */
+    last = c;
+    for (uint32_t k = 1; k < want; k++) {   /* the rest of the chain, linked in the cache */
+        uint32_t nx;
+
+        if ((r = alloc(last, &nx))) {
+            free_chain(c);              /* nothing written yet: given back in the cache */
+            write_back();
+            return r;
+        }
+        last = nx;
+    }
+    if ((r = write_back())) {           /* the clusters given back in the cache: nothing changed */
         free_chain(c);                  /* its FAT sector is the cached one: no card access */
         write_back();
         return r;
@@ -927,6 +993,15 @@ int fat_mkdir(uint32_t dir, const char *name, uint16_t date, uint16_t time, uint
     for (uint32_t i = 1; i < v.spc; i++)
         if ((r = write_run(cluster_lba(c) + i, 1, blank)))
             goto fail;
+    cl = c;
+    for (uint32_t k = 1; k < want; k++) {   /* the chain's other clusters zeroed: no entries */
+        if ((r = next(cl, &cl)))
+            goto fail;
+        for (uint32_t i = 0; i < v.spc; i++)
+            if ((r = write_run(cluster_lba(cl) + i, 1, blank)))
+                goto fail;
+    }
+    cache_valid = 0;                    /* next() may have read a FAT sector into sec[]: built below */
     memset(sec, 0, sizeof sec);
     for (int k = 0; k < 2; k++) {       /* "." itself, ".." the parent (0: the root) */
         uint32_t to = k ? dir : c;

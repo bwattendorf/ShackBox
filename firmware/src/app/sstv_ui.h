@@ -1,4 +1,4 @@
-/* The SSTV receive page (sstv_ui.c), for MENU's DIGITAL list. While it is
+/* The SSTV page (sstv_ui.c), for MENU's DIGITAL list. While it is
  * open the radio decodes Martin M1 / M2, Scottie S1 / S2 / DX, Robot 36 /
  * 72 and PD50..PD290 pictures from the receive audio (sstv_rx.h); the
  * formats are not yet checked on a real signal, and the page says so. A
@@ -11,7 +11,7 @@
  *   |  the picture, 320 x  |  Line 123 of 256            [   ON    ]
  *   |  256 shown whole at  |  Audio -23 dB  [=====    ]  [  CLEAR  ]
  *   |  240 x 192 as its    |  SSTV0003.BMP               [  VIEW   ]
- *   |  lines come          |  what the card did          [TX locked]
+ *   |  lines come          |  what the card did          [  SEND   ]
  *   +----------------------+  Martin, Scottie, Robot...  [ return  ]
  *                             TX locked (bench check first)
  *   the squelch, the mode, or what is going on
@@ -22,8 +22,12 @@
  * first (an unsaved picture is dropped: VIEW twice); MULTI or a touch on
  * the picture steps to the next, VIEW (or EXIT) is back to receiving.
  * MULTI does nothing else: the decoder has no slant or tuning knob.
- * Sending is not here: TX is locked until the receive side is checked on
- * the bench (and the radio has no SSB audio transmit path yet). */
+ * SEND (sstv_tx.h; locked until its bench check, the key says so): the
+ * picture on the page, received or VIEWed from the card, sent as SSTV.
+ * The first press picks: MULTI turns through the modes (Robot 36 to
+ * Martin M1, the status line says which and how long), EXIT drops it;
+ * the second sends one picture in USB at the dial (the tones at dial +
+ * 1100..2300 Hz); a press while sending (or closing the page) stops it. */
 #ifndef SSTV_UI_H
 #define SSTV_UI_H
 

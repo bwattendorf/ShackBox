@@ -86,15 +86,32 @@ Use a full battery or a steady DC supply and do not touch the radio while
 it updates. A power cut during the update can leave a radio that only a
 flash programmer can recover (docs/install.md).
 
-1. SET > SD Card > Firmware Update, choose 705SDB40.dat, confirm. The
-   radio writes it and restarts into the stock firmware.
-2. Switch off. Switch on with a short press of POWER: ShackBox starts.
-3. Switch off. Switch on and keep holding POWER: the stock firmware
-   starts. Check this once now, so you know your way back works.
+1. MENU > SET > SD Card > Firmware Update, choose 705SDB40.dat,
+   confirm. The radio writes it and restarts into the stock firmware.
+2. Power down fully and tap POWER (below): ShackBox starts.
+3. Check your way back once: switch off, then switch on holding POWER for
+   about half a second: the stock firmware starts. Then power down fully
+   and tap POWER again.
+4. Copy the EEPROM backup ShackBox made at its first start
+   (\IC-705\EEPR705.BIN and EEPR706.BIN) off the card. Keep it private.
 
-After the stock firmware has run, unplug the DC supply and the USB cable
-before switching off, or the next short press starts the stock firmware
-again.
+Power down fully, then power up into ShackBox
+---------------------------------------------
+
+Do this after installing the hook, after every update by card reader,
+and whenever a tap of POWER starts the stock firmware.
+
+1. Switch the radio off.
+2. Unplug the USB cable and the DC supply. The stock firmware never
+   fully switches off while either is plugged in, and then the next
+   switch-on does not go through the hook.
+3. Tap POWER (a short press; do not hold it). ShackBox starts.
+4. If the stock firmware starts instead, do a cold start: switch off,
+   take the battery off for about 30 seconds (USB and DC still
+   unplugged), put it back, and tap POWER again.
+
+Holding POWER for about half a second at switch-on starts the stock
+firmware instead: your way back. The stock firmware is never removed.
 
 5. Transmit starts OFF
 ----------------------
@@ -120,6 +137,35 @@ overloaded.
 
 Through the beta, Transmit stays OFF by default.
 
+Turning transmit on (at your own risk)
+--------------------------------------
+
+ShackBox is beta test firmware, provided as is with no warranty (MIT
+licence). You transmit at your own risk. You need an amateur licence and
+must keep to your country's bands and power limits; you are responsible
+for your signal. Power control above RF POWER 10 % has not been
+verified, and Open705's test FPGA has not yet been checked for harmonics
+and spurs against stock's.
+
+1. Test first into a dummy load at 1 %, with an SDR or spectrum analyser
+   (attenuated) watching. Never leave it transmitting unattended.
+2. SET > Function > Transmit: touch the row so it reads ON.
+3. SET > Function > PTT Lock is OFF at every power-up (since int16.1);
+   touch it to ON to keep the microphone's PTT from keying. Transmit OFF
+   (step 2) is still the master switch.
+4. SET > Function > Max TX Power starts at 1 % (see above). On the test
+   FPGA, also allow SET > Function > TX on Test FPGA (asked again at
+   every start).
+5. To stop: SET > Function > Transmit back to OFF.
+
+While it is ON the band plan, the SWR trip (fold-back over 3:1, latched
+off over 5:1; clear it at SET > Function > TX Protection), the PA
+protection, the 3-minute time-out timer and the watchdogs still hold.
+When a keying is refused the screen says why. Report anything odd with
+the Beta bug report form:
+https://github.com/bwattendorf/ShackBox/issues/new?template=beta-bug.yml
+The full steps: docs/install.md, "Turning transmit on".
+
 Going back to stock
 -------------------
 
@@ -130,7 +176,34 @@ Updating ShackBox
 -----------------
 
 Copy the new BOOT.BIN, APP.BIN, DSPPROG.BIN and WORLD.MAP to \IC-705\.
-FPGA.BIN and the hook stay.
+FPGA.BIN and the hook stay. Then power down fully and tap POWER (above).
+Over USB, with ShackBox running and the USB cable in:
+
+    python3 tools/ic705_update.py BOOT.BIN APP.BIN DSPPROG.BIN --restart
+
+If the radio then shows the stock firmware, power down fully and tap
+POWER.
+
+If it crashes or hangs
+----------------------
+
+1. Remove all power: USB, DC and the battery, for about 30 seconds.
+2. Put the battery back and tap POWER.
+3. Save the evidence first: with the USB cable in,
+       python3 tools/ic705_update.py --get LOG.TXT
+   (and --get LOG1.TXT to LOG3.TXT, the older ones). They keep what led
+   up to the crash. If the tool cannot reach the radio, switch off and
+   copy \IC-705\LOG.TXT (and LOG1.TXT to LOG3.TXT) off the card with a
+   card reader. If ShackBox still will not start, hold POWER for half a
+   second to check the radio under the stock firmware, then reseat the
+   card and check its files against SHA256SUMS.txt.
+4. Report it with the Beta bug report form (link above). Read the log
+   first and remove anything private: it can hold IP addresses (the
+   Wi-Fi network's name only as its first letter and length). Never
+   attach WIFI.TXT, EEPROM files or a settings backup.
+
+The full steps, with settings recovery: docs/install.md, "Recovering
+from a crash or hang".
 
 Licences
 --------

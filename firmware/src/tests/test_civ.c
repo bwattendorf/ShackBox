@@ -9,7 +9,13 @@
  * crash; a reply that does not fit goes nowhere (never half a frame); the
  * setting's byte (OFF unless exactly ON) and the port turned on and off,
  * the USB cable attached again each time. The radio is stood in for: what
- * civ.c may call is all below, and none of it keys. */
+ * civ.c may call is all below, and none of it keys.
+ *
+ * The PTT (1C 00 01 / 00, Bruce 2026-12-18: PC TX only) goes to PC TX's
+ * usb_tx_cat_ptt, stood in for here (test_usb_tx checks what it does):
+ * answered OK only when it takes it, NG otherwise (CAT not on: the
+ * default); no other value, length or sub-command reaches it, and civ.c
+ * itself touches nothing of the transmit state. */
 #include <stdio.h>
 #include <stdlib.h>
 #include "host.h"
@@ -71,6 +77,16 @@ int radio_filter_slot(int mode, int f)
 int radio_smeter_scaled(int m)
 {
     return m;                           /* the field as the scaled value, for the sums */
+}
+
+/* PC TX's CAT PTT (usb_tx.c), stood in for: whether CAT is on, the calls */
+static int cat_allowed, cat_calls, cat_last = -1;
+
+int usb_tx_cat_ptt(int ptt)
+{
+    cat_calls++;
+    cat_last = ptt;
+    return cat_allowed ? 0 : -1;
 }
 
 /* ------------------------------------------------- the PC on the line */
@@ -589,6 +605,44 @@ static void test_transmit_refused(void)
     }
 }
 
+/* stock's undocumented service commands, 1A D0..EF (factory reset with no
+ * password, service mode): every one NG, with no data after the sub and
+ * with some, nothing asked, transmit untouched; and civ_service_sub()
+ * names exactly them */
+static void test_service_refused(void)
+{
+    for (int sub = 0; sub <= 0xFF; sub++)
+        CHECK_EQ(civ_service_sub(0x1A, sub), sub >= 0xD0 && sub <= 0xEF);
+    CHECK_EQ(civ_service_sub(0x1A, -1), 0);
+    for (int cmd = 0; cmd <= 0xFF; cmd++)
+        if (cmd != 0x1A)
+            CHECK_EQ(civ_service_sub(cmd, 0xD0) | civ_service_sub(cmd, 0xE0) | civ_service_sub(cmd, 0xE1), 0);
+    for (int sub = 0xD0; sub <= 0xEF; sub++)
+        for (int extra = 0; extra <= 4; extra++) {
+            uint8_t f[16];
+            int n = 0;
+
+            fresh();
+            tx_snap();
+            f[n++] = 0xFE;
+            f[n++] = 0xFE;
+            f[n++] = 0xA4;
+            f[n++] = 0xE0;
+            f[n++] = 0x1A;
+            f[n++] = (uint8_t)sub;
+            for (int k = 0; k < extra; k++)
+                f[n++] = (uint8_t)(k == 0 ? 0x00 : 0x01 + k);   /* 1A E1 00 .., 1A D0 00 01 .. */
+            f[n++] = 0xFD;
+            feed(f, n);
+            REPLIED(NG_FRAME);
+            CHECK_EQ((int)c.stats.ng, 1);
+            CHECK_EQ((int)c.stats.ok, 0);
+            CHECK_EQ(requests, 0);
+            CHECK_EQ(radio_want_filter, -1);
+            CHECK(tx_same());
+        }
+}
+
 /* every command and sub-command, with no data and with some; then random
  * bytes: nothing tuned outside the radio's range, nothing but 00/01/05/06
  * asks anything, the transmit state untouched, every reply whole */
@@ -763,6 +817,85 @@ static void test_civ_usb(void)
     CHECK_EQ(a, 0x94);                  /* the address kept over it */
 }
 
+/* the PTT: to PC TX's CAT PTT, OK only if it takes it */
+static void test_cat_ptt(void)
+{
+    static const uint8_t never[][8] = {
+        { 3, 0x1C, 0x00, 0x02 },        /* not 00 or 01 */
+        { 3, 0x1C, 0x00, 0xFF },
+        { 4, 0x1C, 0x00, 0x01, 0x00 },  /* too long */
+        { 3, 0x1C, 0x01, 0x01 },        /* the tuner */
+        { 3, 0x1C, 0x01, 0x00 },
+        { 2, 0x1C, 0x02 },
+        { 3, 0x1C, 0x02, 0x01 },
+    };
+
+    /* CAT not on: NG, both ways */
+    fresh();
+    tx_snap();
+    cat_allowed = cat_calls = 0;
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x1C, 0x00, 0x01, 0xFD);
+    REPLIED(NG_FRAME);
+    CHECK_EQ(cat_calls, 1);
+    CHECK_EQ(cat_last, 1);
+    got_n = 0;
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x1C, 0x00, 0x00, 0xFD);
+    REPLIED(NG_FRAME);
+    CHECK_EQ(cat_calls, 2);
+    CHECK_EQ(cat_last, 0);
+    CHECK(tx_same());
+    CHECK_EQ(requests, 0);
+
+    /* CAT on: OK, on and off */
+    fresh();
+    cat_allowed = 1;
+    cat_calls = 0;
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x1C, 0x00, 0x01, 0xFD);
+    REPLIED(OK_FRAME);
+    CHECK_EQ(cat_calls, 1);
+    CHECK_EQ(cat_last, 1);
+    got_n = 0;
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x1C, 0x00, 0x00, 0xFD);
+    REPLIED(OK_FRAME);
+    CHECK_EQ(cat_calls, 2);
+    CHECK_EQ(cat_last, 0);
+    CHECK(tx_same());                   /* civ.c itself: nothing of the transmit state */
+    CHECK_EQ(requests, 0);
+
+    /* nothing else reaches it, CAT on or not: NG */
+    for (unsigned i = 0; i < sizeof never / sizeof never[0]; i++) {
+        uint8_t f[16];
+        int n = 0;
+
+        fresh();
+        cat_calls = 0;
+        f[n++] = 0xFE;
+        f[n++] = 0xFE;
+        f[n++] = 0xA4;
+        f[n++] = 0xE0;
+        for (int k = 0; k < never[i][0]; k++)
+            f[n++] = never[i][1 + k];
+        f[n++] = 0xFD;
+        feed(f, n);
+        REPLIED(NG_FRAME);
+        CHECK_EQ(cat_calls, 0);
+    }
+    /* another radio's address, a radio's own frame: not ours, not taken */
+    fresh();
+    cat_calls = 0;
+    FEED(0xFE, 0xFE, 0x94, 0xE0, 0x1C, 0x00, 0x01, 0xFD);
+    FEED(0xFE, 0xFE, 0xA4, 0xA4, 0x1C, 0x00, 0x01, 0xFD);
+    FEED(0xFE, 0xFE, 0xA4, 0x00, 0x1C, 0x00, 0x01, 0xFD);
+    CHECK_EQ(got_n, 0);
+    CHECK_EQ(cat_calls, 0);
+    /* the read still answers */
+    fresh();
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x1C, 0x00, 0xFD);
+    REPLIED(0xFE, 0xFE, 0xE0, 0xA4, 0x1C, 0x00, 0x00, 0xFD);
+    cat_allowed = 0;
+    cat_calls = 0;
+}
+
 int main(void)
 {
     test_bcd();
@@ -772,6 +905,8 @@ int main(void)
     test_read();
     test_set();
     test_transmit_refused();
+    test_service_refused();
+    test_cat_ptt();
     test_sweep();
     test_civ_usb();
     return check_done("test_civ");

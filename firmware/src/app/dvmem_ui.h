@@ -1,4 +1,4 @@
-/* MENU > DV MEMORY (dvmem_ui.c): the repeaters of \IC-705\RPT.CSV (rpt.h),
+/* MENU > DV MEMORY (dvmem_ui.c): the repeaters of \SHACKBOX\CONFIG\RPT.CSV (rpt.h),
  * read when the page opens, six rows a page: name, R1 (or FM), the
  * output frequency, and the group (or, with NEAR, the distance).
  *

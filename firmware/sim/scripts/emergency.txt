@@ -11,17 +11,11 @@ utc 2026-12-17 15:53:00
 radio 7074000 USB
 wait 1500
 
-# MENU, page 2, DIGITAL, its last row (EMERGENCY, the 19th: four MAIN clicks a row)
-ui key MENU
-wait 300
-ui touch 287 247
-wait 300
-ui touch 331 180
-wait 300
-ui dial MAIN 72
+# MENU > DIGITAL (its third page) and EMERGENCY, by their names (ui open)
+ui open DIGITAL 3
 wait 300
 shot emergency_0_digital.png
-ui key MULTI_push
+ui open EMERGENCY
 wait 400
 shot emergency_1_confirm.png
 
@@ -75,8 +69,8 @@ ui key EXIT
 wait 800
 shot emergency_8_radio_restored.png
 
-# SET (MENU's last tile), Function (its 2nd row), Emergency Key (its last
-# row, the 21st: four MAIN clicks a row), touched once: CALL x5
+# SET (MENU's last tile), Function (its 2nd row), Emergency Key (its
+# row 24 counting from 0: four MAIN clicks a row), touched once: CALL x5
 ui key MENU
 wait 300
 ui touch 425 180
@@ -85,7 +79,7 @@ ui dial MAIN 4
 wait 300
 ui key MULTI_push
 wait 500
-ui dial MAIN 80
+ui dial MAIN 96
 wait 300
 ui key MULTI_push
 wait 500

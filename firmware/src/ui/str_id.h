@@ -8,6 +8,12 @@ enum str_id {
     STR_NONE,
     STR_LANG_NAME,
     STR_BANDPOP_BAND,
+    STR_BANDPOP_F_INP,
+    STR_BANDPOP_MHZ,
+    STR_BANDPOP_KHZ,
+    STR_BANDPOP_CLR,
+    STR_LOWBATT_WARN,
+    STR_LOWBATT_OFF,
     STR_ENTRY_DEL,
     STR_ENTRY_ENT,
     STR_ENTRY_SPACE,
@@ -99,6 +105,13 @@ enum str_id {
     STR_DVM_DPMR_WHAT,
     STR_MENU_RPTDIR,
     STR_MENU_VMEM,
+    STR_MENU_FIELD_DAY,
+    STR_MENU_ARDOP,
+    STR_MENU_WINLINK,
+    STR_MENU_WLGW,
+    STR_MENU_PCTX,
+    STR_MENU_APPS,
+    STR_MENU_MORSE,
     STR_MENU_CLOCK,
     STR_MENU_AUDIO,
     STR_MENU_RECORD,
@@ -119,6 +132,7 @@ enum str_id {
     STR_MENU_DV_AUTO_REPLY,
     STR_MENU_DTMF,
     STR_MENU_BATTERY,
+    STR_MENU_VOICE_MODES,
     STR_MENU_MENU,
     STR_MENU_RX_HISTORY,
     STR_MENU_CALL_DISPLAY,
@@ -213,6 +227,21 @@ enum str_id {
     STR_MENU_TILE_MPAD,
     STR_MENU_TILE_RECORD,
     STR_MENU_TILE_SET,
+    STR_MENU_TILE_KEYER,
+    STR_MENU_KEYER_SET,
+    STR_MENU_KEY_TYPE,
+    STR_MENU_PADDLE_POLARITY,
+    STR_MENU_KEYER_TYPE,
+    STR_MENU_DOT_DASH_RATIO,
+    STR_MENU_RISE_TIME,
+    STR_MENU_SIDE_TONE_LEVEL,
+    STR_MENU_KEY_ELEC,
+    STR_MENU_KEY_BUG,
+    STR_MENU_KEY_STRAIGHT,
+    STR_MENU_PADDLE_NORMAL,
+    STR_MENU_PADDLE_REVERSE,
+    STR_MENU_IAMBIC_A,
+    STR_MENU_IAMBIC_B,
     STR_MENU_TILE_DV_MEMORY,
     STR_MENU_TILE_CS,
     STR_MENU_TILE_CD,
@@ -238,6 +267,7 @@ enum str_id {
     STR_NAV_SET_BATTERY,
     STR_NAV_SET_DV_MODES,
     STR_NAV_SET_DV_MY_STATION,
+    STR_NAV_SET_VOICE_MODES,
     STR_NAV_DIGI_FT8,
     STR_NAV_DIGI_FT8_RECEIVE_SEND_LOCKED,
     STR_NAV_DIGI_CW,
@@ -286,6 +316,26 @@ enum str_id {
     STR_NAV_DIGI_RPTDIR_NEARBY_FROM_YOUR_LIST,
     STR_NAV_DIGI_VMEM,
     STR_NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD,
+    STR_NAV_DIGI_FIELD_DAY,
+    STR_NAV_DIGI_FIELD_DAY_SHARED_LOG,
+    STR_NAV_DIGI_ARDOP,
+    STR_NAV_DIGI_ARDOP_ARQ_SESSION,
+    STR_NAV_DIGI_WINLINK,
+    STR_NAV_DIGI_WINLINK_MAIL,
+    STR_NAV_DIGI_WLGW,
+    STR_NAV_DIGI_WLGW_NEAREST,
+    STR_NAV_DIGI_PCTX,
+    STR_NAV_DIGI_PCTX_PC_SOUND,
+    STR_NAV_DIGI_APPS,
+    STR_NAV_DIGI_APPS_PROGRAMS,
+    STR_NAV_DIGI_MORSE,
+    STR_NAV_DIGI_MORSE_TRAINER_AND_GAME,
+    STR_NAV_DIGI_GROUP_DECODERS,
+    STR_NAV_DIGI_GROUP_DATA,
+    STR_NAV_DIGI_GROUP_FIELD,
+    STR_NAV_DIGI_GROUP_TOOLS,
+    STR_NAV_DIGI_TILE_WLGW,
+    STR_NAV_DIGI_TILE_VMEM,
     STR_NAV_REGION_JAPAN_LOCKED,
     STR_NAV_REGION_TX_BAND_PLAN_LOCKED,
     STR_NAV_REGION_US,
@@ -353,6 +403,13 @@ enum str_id {
     STR_RADIO_NOTCH,
     STR_RADIO_CALL,
     STR_RADIO_HISTORY,
+    STR_RADIO_BK_IN,
+    STR_RADIO_BK_IN_DELAY,
+    STR_RADIO_DC_POWER,
+    STR_RADIO_USB_POWER,
+    STR_RADIO_ON_BATTERY,
+    STR_RADIO_BATTERY_EMPTY,
+    STR_RADIO_BATTERY_LOW,
     STR_RADIO_DSP_STARTING,
     STR_BATT_UNKNOWN,
     STR_BATT_USB_PORT,
@@ -378,6 +435,22 @@ enum str_id {
     STR_BATT_MA_SET_MA,
     STR_BATT_AT_ITS_LIMIT,
     STR_BATT_NONE,
+    STR_BATT_DISPLAY,
+    STR_BATT_PERCENT_BARS,
+    STR_BATT_POWER_SOURCE,
+    STR_BATT_CURRENT,
+    STR_BATT_INPUT,
+    STR_BATT_USB_PORT_ROW,
+    STR_BATT_DC_V,
+    STR_BATT_USB_V,
+    STR_BATT_MA_IN_SET,
+    STR_BATT_MA_OUT,
+    STR_BATT_KIND_NOTHING,
+    STR_BATT_KIND_PC,
+    STR_BATT_KIND_PC_CHARGING,
+    STR_BATT_KIND_CHARGER,
+    STR_BATT_KIND_APPLE,
+    STR_BATT_KIND_SPECIAL,
     STR_BT_AUTO,
     STR_BT_SPK,
     STR_BT_HEADSET,
@@ -521,6 +594,24 @@ enum str_id {
     STR_TONE_SSB_RX_HPF,
     STR_TONE_SSB_RX_LPF,
     STR_TONE_PASSBAND_NOW,
+    STR_VOICE_MODE,
+    STR_VOICE_AGC,
+    STR_VOICE_FILTER,
+    STR_VOICE_FIXED,
+    STR_VOICE_NO_CHOICE,
+    STR_VOICE_NOW,
+    STR_VOICE_FUNCS_AT_START,
+    STR_VOICE_AS_LEFT,
+    STR_VOICE_START_OFF,
+    STR_VOICE_NO_FILTER,
+    STR_VOICE_MONITOR,
+    STR_VOICE_NOT_YET_MONITOR,
+    STR_VOICE_TONES,
+    STR_VOICE_NOT_YET_TONES,
+    STR_VOICE_VOX_EQ,
+    STR_VOICE_NOT_YET_TX,
+    STR_VOICE_DV,
+    STR_VOICE_DV_WHERE,
     STR_TONE_OFF,
     STR_TONE_LSB,
     STR_TONE_USB,
@@ -632,6 +723,30 @@ enum str_id {
     STR_SWR_AT_ITS_END,
     STR_SWR_GENE_NO_BAND_HERE,
     STR_SWR_NOT_ON_THIS_BAND,
+    STR_SWR_STOP,
+    STR_SWR_SWEEP_LOCKED,
+    STR_SWR_SWEEP_READY,
+    STR_SWR_SWEEPING,
+    STR_SWR_SWEEP_DONE,
+    STR_SWR_END_STOPPED,
+    STR_SWR_END_TX_OFF,
+    STR_SWR_END_LOCKED,
+    STR_SWR_END_REFUSED,
+    STR_SWR_END_CUT,
+    STR_SWR_END_FAULT,
+    STR_SWR_END_NO_CAL,
+    STR_SWR_END_LOW,
+    STR_SWR_END_TUNE,
+    STR_SWR_END_BUSY,
+    STR_SWR_END_ID,
+    STR_SWR_END_NO_ID,
+    STR_SWR_SWEEP_MIN,
+    STR_SWR_SWEEP_BW2,
+    STR_SWR_SWEEP_BW2_NONE,
+    STR_SWR_SWEEP_OVER5,
+    STR_SWR_SWEEP_NO_CALL,
+    STR_SWR_SWEEP_NOT_BAND,
+    STR_SWR_SWEEP_LOCKED_NOTE,
     STR_SCAN_SCAN_NO_RANGE_HERE,
     STR_SCAN_SCAN_NO_MEMORY_CHANNELS,
     STR_SCAN_SQL_OPEN_SCAN_STOPS,
@@ -906,7 +1021,7 @@ enum str_id {
     STR_DVM_ALL,
     STR_DVM_ANY,
     STR_DVM_USE_HEARD,
-    STR_DVM_TX_LOCKED_BENCH_CHECK,
+    STR_DVM_TX_SENDS,
     STR_DVM_ID,
     STR_DVM_NOW_CALLS_PLAYED_HELD,
     STR_DVM_RECEIVING_NXDN96,
@@ -938,6 +1053,11 @@ enum str_id {
     STR_DTMF_SEND,
     STR_DTMF_SEND_TX_LOCKED_BENCH,
     STR_DTMF_SPEED_MS,
+    STR_DTMF_TX_EMPTY,
+    STR_DTMF_TX_FM_ONLY,
+    STR_DTMF_TX_FM_NOTE,
+    STR_DTMF_TX_SENDING,
+    STR_DTMF_TX_STOP,
     STR_HOTSPOT_REFLECTOR_XRF_AND_THREE,
     STR_HOTSPOT_HOST_A_NAME_OR,
     STR_HOTSPOT_LINK,
@@ -947,6 +1067,9 @@ enum str_id {
     STR_HOTSPOT_RECEIVE_ONLY_NOTHING_IS,
     STR_HOTSPOT_KEEP_ALIVE_PACKETS_NO,
     STR_HOTSPOT_HOST,
+    STR_HOTSPOT_SETUP,
+    STR_HOTSPOT_SETUP_TITLE,
+    STR_HOTSPOT_SETUP_TYPE,
     STR_HOTSPOT_NOT_LINKED,
     STR_HOTSPOT_SET_MY_CALL_FIRST,
     STR_HOTSPOT_CHOOSE_A_REFLECTOR,
@@ -1011,7 +1134,9 @@ enum str_id {
     STR_FT8_MHZ_USB,
     STR_FT8_FT4,
     STR_FT8_FT8,
-    STR_FT8_FT4_RECEIVE_ONLY,
+    STR_FT8_JT65,
+    STR_FT8_JT65_60_S,
+    STR_FT8_JT65_CAN_T_TUNE,
     STR_FT8_FT4_7_5_S,
     STR_FT8_FT8_PICK_A_CALL,
     STR_FT8_FT8_IS_OFF_THE,
@@ -1045,6 +1170,7 @@ enum str_id {
     STR_RTTY_CLEAR,
     STR_RTTY_TX,
     STR_RTTY_TX_LINE,
+    STR_RTTY_TX_LOCKED,
     STR_RTTY_ON,
     STR_RTTY_OFF,
     STR_RTTY_BD_MARK_HZ_SPACE,
@@ -1057,6 +1183,8 @@ enum str_id {
     STR_PSK_AFC,
     STR_PSK_SQL,
     STR_PSK_CLEAR,
+    STR_PSK_TX,
+    STR_PSK_TX_LINE,
     STR_PSK_PSK63,
     STR_PSK_PSK31,
     STR_PSK_ON,
@@ -1076,6 +1204,10 @@ enum str_id {
     STR_APRS_IN,
     STR_APRS_OUT,
     STR_APRS_TUNE,
+    STR_APRS_BEACON,
+    STR_APRS_TIMER,
+    STR_APRS_TIMER_STOP,
+    STR_APRS_TIMER_MINUTES,
     STR_APRS_DIRECT,
     STR_APRS_AUDIO_LOST,
     STR_APRS_APRS_IS_FM_ON,
@@ -1095,6 +1227,7 @@ enum str_id {
     STR_WSPR_MARSCHAT,
     STR_WSPR_NOT_ENOUGH_MEMORY_FOR,
     STR_WSPR_TUNE,
+    STR_WSPR_TX,
     STR_WSPR_LAST_MARSCHAT_IN_S,
     STR_WSPR_LAST_IN_S,
     STR_WSPR_FT8_IN_BACKGROUND_GIVING,
@@ -1128,6 +1261,34 @@ enum str_id {
     STR_BBS_BBS_TX_LOCKED_BENCH,
     STR_BBS_ROWS_OPEN_IN_THE,
     STR_BBS_BBS_OFF,
+    STR_BBS_AUTO_ON,
+    STR_BBS_AUTO_WITH,
+    STR_BBS_TERM,
+    STR_BBS_CONN,
+    STR_BBS_BYE,
+    STR_BBS_SEND,
+    STR_BBS_CONNECT_TO,
+    STR_BBS_SEND_LINE,
+    STR_BBS_LINE_NOT_SENT,
+    STR_BBS_LINK_IN_USE,
+    STR_BBS_NOT_CONNECTED,
+    STR_BBS_TERM_EMPTY,
+    STR_BBS_LINK_DOWN,
+    STR_BBS_LINK_CONNECTING,
+    STR_BBS_LINK_UP,
+    STR_BBS_LINK_CLOSING,
+    STR_BBS_LINK_STATUS,
+    STR_BBS_LIMITS,
+    STR_BBS_LIM_CONNS,
+    STR_BBS_LIM_CONN,
+    STR_BBS_LIM_IDLE,
+    STR_BBS_LIM_KEYED,
+    STR_BBS_LIM_REST,
+    STR_BBS_LIM_FRAME,
+    STR_BBS_LIM_WINDOW,
+    STR_BBS_LIM_REFUSED,
+    STR_BBS_LIM_TOUCH,
+    STR_BBS_LIM_STATUS,
     STR_BBS_TX_LOCKED_BENCH_CHECK,
     STR_BBS_VIEW,
     STR_BBS_DEL,
@@ -1256,6 +1417,10 @@ enum str_id {
     STR_HELL_CLEAR,
     STR_HELL_FSK,
     STR_HELL_FSK_R,
+    STR_HELL_TX,
+    STR_HELL_TX_LINE,
+    STR_HELL_TX_LOCKED,
+    STR_HELL_TX_FSK_ONLY,
     STR_HELL_FELD,
     STR_HELL_ON,
     STR_HELL_OFF,
@@ -1271,6 +1436,11 @@ enum str_id {
     STR_HELL_SIGNAL_AUTO_STANDS_THE,
     STR_HELL_SIGNAL_SLIP_UNTIL_THE,
     STR_HELL_LISTENING_TOUCH_THE_SIGNAL,
+    STR_HELL_FELD_TX,
+    STR_HELL_FELD_TX_LINE,
+    STR_HELL_FELD_TX_LOCKED,
+    STR_HELL_FELD_TX_NO_AUDIO,
+    STR_HELL_FELD_TX_FELD_ONLY,
     STR_SSTV_WAITING,
     STR_SSTV_RECEIVING,
     STR_SSTV_DONE,
@@ -1763,6 +1933,15 @@ enum str_id {
     STR_VMEM_PLAYING,
     STR_VMEM_CARD_BUSY,
     STR_VMEM_IDLE,
+    STR_VMEM_SENDING,
+    STR_VMEM_SEND_BENCH,
+    STR_VMEM_SEND_BUSY,
+    STR_VMEM_SEND_MODE,
+    STR_VMEM_MIC,
+    STR_VMEM_SRC_MIC,
+    STR_VMEM_SRC_RX,
+    STR_VMEM_RECORDING_MIC,
+    STR_VMEM_SEND_RX_CLIP,
     STR_DR_CQ,
     STR_DR_GW_CQ,
     STR_DR_CALL,
@@ -1824,6 +2003,326 @@ enum str_id {
     STR_MENU_KEYER,
     STR_NAV_DIGI_KEYER,
     STR_NAV_DIGI_KEYER_CW_MEMORIES,
+    STR_FD_NODE,
+    STR_FD_CHECK,
+    STR_FD_LOG,
+    STR_FD_STRIKE,
+    STR_FD_NODE_TITLE,
+    STR_FD_CALL_TITLE,
+    STR_FD_EXCH_TITLE,
+    STR_FD_INFO,
+    STR_FD_TALLY,
+    STR_FD_NONE_YET,
+    STR_FD_READY,
+    STR_FD_NO_NETWORK,
+    STR_FD_SET_NODE,
+    STR_FD_NODE_SET,
+    STR_FD_NODE_RANGE,
+    STR_FD_RECEIVE_ONLY,
+    STR_FD_LOGGED,
+    STR_FD_LOGGED_DUPE,
+    STR_FD_DUPE,
+    STR_FD_NEW,
+    STR_FD_FULL,
+    STR_FD_NONE_TO_STRIKE,
+    STR_FD_NOT_VALID,
+    STR_FD_EXCH_BAD,
+    STR_FD_MODE_NOT_LOGGED,
+    STR_GEN_TX_WHY_NOT_ARMED,
+    STR_GEN_TX_WHY_NOT_READY,
+    STR_GEN_TX_WHY_BUSY,
+    STR_GEN_TX_WHY_NO_SOUND,
+    STR_GEN_TX_WHY_LOCKED,
+    STR_GEN_TX_WHY_TX_OFF,
+    STR_APRS_TX_SENDING_AS,
+    STR_APRS_TX_SENDING,
+    STR_APRS_TX_SENT,
+    STR_APRS_TX_REFUSED,
+    STR_APRS_TX_CUT,
+    STR_APRS_TX_STOPPED,
+    STR_APRS_TX_OFF,
+    STR_APRS_TX_LOCKED,
+    STR_APRS_TX_BUSY,
+    STR_APRS_TX_NOT_READY,
+    STR_APRS_TX_NO_OPERATOR,
+    STR_APRS_TX_NO_CALL,
+    STR_APRS_TX_NO_GPS,
+    STR_APRS_TX_FM_ONLY,
+    STR_APRS_TX_WHY,
+    STR_SSTV_SEND,
+    STR_SSTV_SEND_NOW,
+    STR_SSTV_STOP,
+    STR_SSTV_TX_PICK,
+    STR_SSTV_TX_SENDING,
+    STR_SSTV_TX_SENT,
+    STR_SSTV_TX_STOPPED,
+    STR_SSTV_TX_REFUSED,
+    STR_SSTV_TX_CUT,
+    STR_SSTV_TX_LOCKED,
+    STR_SSTV_TX_NO_PICTURE,
+    STR_SSTV_TX_USB_ONLY,
+    STR_MENU_OLIVIA,
+    STR_NAV_DIGI_OLIVIA,
+    STR_NAV_DIGI_OLIVIA_RECEIVE_SEND,
+    STR_OLIVIA_MODE,
+    STR_OLIVIA_CENTRE,
+    STR_OLIVIA_CLEAR,
+    STR_OLIVIA_TX,
+    STR_OLIVIA_STOP,
+    STR_OLIVIA_TX_LINE,
+    STR_OLIVIA_TX_LOCKED,
+    STR_OLIVIA_TX_USB_ONLY,
+    STR_OLIVIA_TX_BAND,
+    STR_OLIVIA_TX_REFUSED,
+    STR_OLIVIA_TX_STOPPED,
+    STR_OLIVIA_SENDING,
+    STR_OLIVIA_INFO,
+    STR_OLIVIA_LOCKED,
+    STR_OLIVIA_SEARCHING,
+    STR_OLIVIA_THE_RADIO_IN,
+    STR_OLIVIA_BUSY,
+    STR_OLIVIA_BAD,
+    STR_OLIVIA_STARTING,
+    STR_OLIVIA_LISTENING,
+    STR_DVTX_F_TG,
+    STR_DVTX_F_CONTACT,
+    STR_DVTX_F_CC,
+    STR_DVTX_F_DGID,
+    STR_DVTX_F_TO,
+    STR_DVTX_F_NAC,
+    STR_DVTX_F_GROUP,
+    STR_DVTX_F_RAN,
+    STR_DVTX_F_CAN,
+    STR_DVTX_LOCKED,
+    STR_DVTX_UNLOCKED,
+    STR_DVTX_SAVED,
+    STR_DVTX_SAVED_LOCKED,
+    STR_DVTX_REFUSED,
+    STR_DVTX_ENTRY,
+    STR_DVTX_RANGE_ALL,
+    STR_DVS_BADGE,
+    STR_DVS_REPLY_KEY,
+    STR_DVS_REPLY_ARMED,
+    STR_DVS_REPLY_REFUSED,
+    STR_DVS_REPLY_WENT_OFF,
+    STR_DVS_REPLY_OFF,
+    STR_ARDOP_CALL,
+    STR_ARDOP_CONNECT,
+    STR_ARDOP_DISCONNECT,
+    STR_ARDOP_STOP,
+    STR_ARDOP_CALL_LINE,
+    STR_ARDOP_NO_TARGET,
+    STR_ARDOP_LOCKED,
+    STR_ARDOP_NO_CALL,
+    STR_ARDOP_NOT_NOW,
+    STR_ARDOP_ST_OFF,
+    STR_ARDOP_ST_IDLE,
+    STR_ARDOP_ST_CALLING,
+    STR_ARDOP_ST_CONNECTED,
+    STR_ARDOP_ST_ENDING,
+    STR_ARDOP_TARGET,
+    STR_ARDOP_BANDWIDTH,
+    STR_ARDOP_FRAMES,
+    STR_ARDOP_ON_AIR,
+    STR_ARDOP_RECEIVING,
+    STR_ARDOP_LIMIT_SESSION,
+    STR_ARDOP_LIMIT_HOUR,
+    STR_ARDOP_ID_BY_HAND,
+    STR_WL_INBOX,
+    STR_WL_OUTBOX,
+    STR_WL_SENT,
+    STR_WL_NEW,
+    STR_WL_ROUTE,
+    STR_WL_PASS,
+    STR_WL_CONNECT,
+    STR_WL_STOP,
+    STR_WL_TO,
+    STR_WL_SUBJ,
+    STR_WL_TEXT,
+    STR_WL_REQ,
+    STR_WL_SEND,
+    STR_WL_DELETE,
+    STR_WL_LIST,
+    STR_WL_EMPTY,
+    STR_WL_TO_LINE,
+    STR_WL_SUBJ_LINE,
+    STR_WL_BODY_LINE,
+    STR_WL_PASS_LINE,
+    STR_WL_GW_LINE,
+    STR_WL_NEW_TO,
+    STR_WL_NEW_SUBJ,
+    STR_WL_COUNTS,
+    STR_WL_PROGRESS,
+    STR_WL_ROUTE_LINE,
+    STR_WL_ROUTE_CMS,
+    STR_WL_ROUTE_ARDOP,
+    STR_WL_PASS_SET,
+    STR_WL_PASS_NONE,
+    STR_WL_X_IDLE,
+    STR_WL_X_CONNECTING,
+    STR_WL_X_LOGIN,
+    STR_WL_X_MAIL,
+    STR_WL_X_DONE,
+    STR_WL_X_FAILED,
+    STR_WL_LIST_READING,
+    STR_WL_LIST_DONE,
+    STR_WL_R_OK,
+    STR_WL_R_BUSY,
+    STR_WL_R_NOCARD,
+    STR_WL_R_CARD,
+    STR_WL_R_NOMEM,
+    STR_WL_R_BAD_TO,
+    STR_WL_R_BAD_SUBJECT,
+    STR_WL_R_TOO_LONG,
+    STR_WL_R_NO_CLOCK,
+    STR_WL_R_NO_CALL,
+    STR_WL_R_NO_PASS,
+    STR_WL_R_FULL,
+    STR_WL_R_NOT_FOUND,
+    STR_WL_R_DAMAGED,
+    STR_WL_R_BIG,
+    STR_WLGW_ALL,
+    STR_WLGW_BAND,
+    STR_WLGW_MODE,
+    STR_WLGW_80M,
+    STR_WLGW_40M,
+    STR_WLGW_30M,
+    STR_WLGW_20M,
+    STR_WLGW_17M,
+    STR_WLGW_15M,
+    STR_WLGW_10M,
+    STR_WLGW_2M,
+    STR_WLGW_70CM,
+    STR_WLGW_REFRESH,
+    STR_WLGW_STOP,
+    STR_WLGW_IMPORT,
+    STR_WLGW_SETUP,
+    STR_WLGW_KEY,
+    STR_WLGW_AUTO_ON,
+    STR_WLGW_AUTO_OFF,
+    STR_WLGW_FORGET,
+    STR_WLGW_DONE,
+    STR_WLGW_KEY_LINE,
+    STR_WLGW_KEY_SET,
+    STR_WLGW_KEY_NONE,
+    STR_WLGW_SETUP_LINE,
+    STR_WLGW_SETUP_NOTE,
+    STR_WLGW_WORKING,
+    STR_WLGW_NO_POS,
+    STR_WLGW_FROM,
+    STR_WLGW_GPS,
+    STR_WLGW_NO_LIST,
+    STR_WLGW_NONE_NEAR,
+    STR_WLGW_AGE,
+    STR_WLGW_AGE_UNKNOWN,
+    STR_WLGW_SRC_WEB,
+    STR_WLGW_SRC_CAT,
+    STR_WLGW_CANNOT_TUNE,
+    STR_WLGW_TUNED,
+    STR_WLGW_SAVED,
+    STR_WLGW_GOT,
+    STR_PCTX_TRANSMIT,
+    STR_PCTX_STOP,
+    STR_PCTX_IDLE,
+    STR_PCTX_ON_AIR,
+    STR_PCTX_LEVEL,
+    STR_PCTX_HOW,
+    STR_PCTX_LOCKED,
+    STR_PCTX_NOT_NOW,
+    STR_PCTX_MODE,
+    STR_PCTX_END_QUIET,
+    STR_PCTX_END_LOUD,
+    STR_PCTX_END_NO_PROBE,
+    STR_PCTX_END_LINK,
+    STR_PCTX_CAT_ON,
+    STR_PCTX_CAT_OFF,
+    STR_PCTX_CAT_HOW,
+    STR_APPS_START,
+    STR_APPS_RELOAD,
+    STR_APPS_READING,
+    STR_APPS_NONE,
+    STR_APPS_PICK,
+    STR_APPS_STARTING,
+    STR_APPS_NOT_STARTED,
+    STR_APPS_REFUSED,
+    STR_APPS_TX,
+    STR_MORSE_TAB_GEN,
+    STR_MORSE_TAB_ECHO,
+    STR_MORSE_TAB_KOCH,
+    STR_MORSE_TAB_GAME,
+    STR_MORSE_TAB_SET,
+    STR_MORSE_START,
+    STR_MORSE_STOP,
+    STR_MORSE_KIND,
+    STR_MORSE_FILE,
+    STR_MORSE_LESSON,
+    STR_MORSE_DIT,
+    STR_MORSE_DAH,
+    STR_MORSE_KEY,
+    STR_MORSE_KEYED,
+    STR_MORSE_LEARNED,
+    STR_MORSE_KIND_GROUPS,
+    STR_MORSE_KIND_KOCH,
+    STR_MORSE_KIND_CALLS,
+    STR_MORSE_KIND_WORDS,
+    STR_MORSE_KIND_ABBREVS,
+    STR_MORSE_KIND_FILE,
+    STR_MORSE_INFO_GEN,
+    STR_MORSE_INFO_FARNS,
+    STR_MORSE_INFO_ECHO,
+    STR_MORSE_INFO_KOCH,
+    STR_MORSE_INFO_GAME,
+    STR_MORSE_ECHO_RIGHT,
+    STR_MORSE_ECHO_AGAIN,
+    STR_MORSE_SPEAKER_ONLY,
+    STR_MORSE_SET_HINT,
+    STR_MORSE_SET_CONFLICT,
+    STR_MORSE_SET_DAMAGED,
+    STR_MORSE_DONE,
+    STR_MORSE_PICK_FILE,
+    STR_MORSE_READING,
+    STR_MORSE_NO_FILES,
+    STR_MORSE_NO_CARD,
+    STR_MORSE_NO_MEM,
+    STR_MORSE_CARD_ERROR,
+    STR_MORSE_FILE_ITEMS,
+    STR_MORSE_FILE_REFUSED,
+    STR_MORSE_FILE_BAD,
+    STR_MORSE_FILE_TOO_BIG,
+    STR_MORSE_FILE_EMPTY,
+    STR_MORSE_FILE_TOO_MANY,
+    STR_MORSE_FILE_LONG_LINE,
+    STR_MORSE_FILE_NOT_TEXT,
+    STR_MORSE_FILE_NO_MORSE,
+    STR_MORSE_FILE_PROSIGN,
+    STR_MORSE_FILE_TOO_BIG_CARD,
+    STR_MORSE_GAME_OVER,
+    STR_MORSE_GAME_BEST,
+    STR_MORSE_NOT_TRANSMITTING,
+    STR_MORSE_REPLAY_PLAYING,
+    STR_MORSE_ROW_KEYER,
+    STR_MORSE_ROW_WPM,
+    STR_MORSE_ROW_FARNSWORTH,
+    STR_MORSE_ROW_WEIGHT,
+    STR_MORSE_ROW_PITCH,
+    STR_MORSE_ROW_VOLUME,
+    STR_MORSE_ROW_KOCH,
+    STR_MORSE_ROW_GROUP_MIN,
+    STR_MORSE_ROW_GROUP_MAX,
+    STR_MORSE_ROW_CHARSET,
+    STR_MORSE_ROW_ECHO_REPEATS,
+    STR_MORSE_ROW_ECHO_SPEEDUP,
+    STR_MORSE_ROW_ECHO_STEP,
+    STR_MORSE_ROW_ECHO_AFTER,
+    STR_MORSE_ROW_GAME_SPEED,
+    STR_MORSE_KEYER_IAMBIC_A,
+    STR_MORSE_KEYER_IAMBIC_B,
+    STR_MORSE_KEYER_ULTIMATIC,
+    STR_MORSE_KEYER_NON_SQUEEZE,
+    STR_MORSE_KEYER_STRAIGHT,
+    STR_MORSE_ON,
+    STR_MORSE_OFF,
+    STR_MORSE_UNTIL_RIGHT,
     STR_N
 };
 
@@ -1831,6 +2330,12 @@ enum str_id {
 #define STR_NONE_EN ""
 #define STR_LANG_NAME_EN "English"
 #define STR_BANDPOP_BAND_EN "BAND"
+#define STR_BANDPOP_F_INP_EN "F-INP"
+#define STR_BANDPOP_MHZ_EN "MHz"
+#define STR_BANDPOP_KHZ_EN "kHz"
+#define STR_BANDPOP_CLR_EN "CLR"
+#define STR_LOWBATT_WARN_EN "Battery low: charge it or connect external power soon."
+#define STR_LOWBATT_OFF_EN "Battery nearly empty: saving the settings and the log, switching off."
 #define STR_ENTRY_DEL_EN "DEL"
 #define STR_ENTRY_ENT_EN "ENT"
 #define STR_ENTRY_SPACE_EN "SPACE"
@@ -1922,6 +2427,13 @@ enum str_id {
 #define STR_DVM_DPMR_WHAT_EN "receive only: IDs; voice untested"
 #define STR_MENU_RPTDIR_EN "RPT DIR"
 #define STR_MENU_VMEM_EN "VOICE MEM"
+#define STR_MENU_FIELD_DAY_EN "FIELD DAY"
+#define STR_MENU_ARDOP_EN "ARDOP"
+#define STR_MENU_WINLINK_EN "WINLINK"
+#define STR_MENU_WLGW_EN "WL GATEWAYS"
+#define STR_MENU_PCTX_EN "PC TX"
+#define STR_MENU_APPS_EN "APPS"
+#define STR_MENU_MORSE_EN "MORSE"
 #define STR_MENU_CLOCK_EN "CLOCK"
 #define STR_MENU_AUDIO_EN "AUDIO"
 #define STR_MENU_RECORD_EN "RECORD"
@@ -1942,6 +2454,7 @@ enum str_id {
 #define STR_MENU_DV_AUTO_REPLY_EN "DV AUTO REPLY"
 #define STR_MENU_DTMF_EN "DTMF"
 #define STR_MENU_BATTERY_EN "BATTERY"
+#define STR_MENU_VOICE_MODES_EN "VOICE MODES"
 #define STR_MENU_MENU_EN "MENU"
 #define STR_MENU_RX_HISTORY_EN "RX History"
 #define STR_MENU_CALL_DISPLAY_EN "Call Display"
@@ -2036,6 +2549,21 @@ enum str_id {
 #define STR_MENU_TILE_MPAD_EN "MPAD"
 #define STR_MENU_TILE_RECORD_EN "RECORD"
 #define STR_MENU_TILE_SET_EN "SET"
+#define STR_MENU_TILE_KEYER_EN "KEYER"
+#define STR_MENU_KEYER_SET_EN "KEYER SET"
+#define STR_MENU_KEY_TYPE_EN "Key Type"
+#define STR_MENU_PADDLE_POLARITY_EN "Paddle Polarity"
+#define STR_MENU_KEYER_TYPE_EN "Keyer Type"
+#define STR_MENU_DOT_DASH_RATIO_EN "Dot/Dash Ratio"
+#define STR_MENU_RISE_TIME_EN "Rise Time"
+#define STR_MENU_SIDE_TONE_LEVEL_EN "Side Tone Level"
+#define STR_MENU_KEY_ELEC_EN "ELEC-KEY"
+#define STR_MENU_KEY_BUG_EN "BUG-KEY"
+#define STR_MENU_KEY_STRAIGHT_EN "STRAIGHT"
+#define STR_MENU_PADDLE_NORMAL_EN "Normal"
+#define STR_MENU_PADDLE_REVERSE_EN "Reverse"
+#define STR_MENU_IAMBIC_A_EN "Iambic A"
+#define STR_MENU_IAMBIC_B_EN "Iambic B"
 #define STR_MENU_TILE_DV_MEMORY_EN "DV MEMORY"
 #define STR_MENU_TILE_CS_EN "CS"
 #define STR_MENU_TILE_CD_EN "CD"
@@ -2061,12 +2589,13 @@ enum str_id {
 #define STR_NAV_SET_BATTERY_EN "Battery"
 #define STR_NAV_SET_DV_MODES_EN "DV Modes"
 #define STR_NAV_SET_DV_MY_STATION_EN "DV My Station"
+#define STR_NAV_SET_VOICE_MODES_EN "Voice Modes"
 #define STR_NAV_DIGI_FT8_EN "FT8"
 #define STR_NAV_DIGI_FT8_RECEIVE_SEND_LOCKED_EN "receive; send locked"
 #define STR_NAV_DIGI_CW_EN "CW"
 #define STR_NAV_DIGI_CW_DECODER_EN "decoder"
 #define STR_NAV_DIGI_RTTY_EN "RTTY"
-#define STR_NAV_DIGI_RTTY_DECODER_EN "decoder"
+#define STR_NAV_DIGI_RTTY_DECODER_EN "decoder; TX line"
 #define STR_NAV_DIGI_PSK_EN "PSK"
 #define STR_NAV_DIGI_PSK_PSK31_PSK63_RECEIVE_EN "PSK31/PSK63 receive"
 #define STR_NAV_DIGI_WSPR_EN "WSPR"
@@ -2076,9 +2605,9 @@ enum str_id {
 #define STR_NAV_DIGI_BBS_EN "BBS"
 #define STR_NAV_DIGI_BBS_MONITOR_MAIL_TX_LOCKE_EN "monitor, mail; TX locked"
 #define STR_NAV_DIGI_HELL_EN "HELL"
-#define STR_NAV_DIGI_HELL_FELD_HELL_RECEIVE_EN "Feld Hell receive"
+#define STR_NAV_DIGI_HELL_FELD_HELL_RECEIVE_EN "Feld Hell, FM Hell receive"
 #define STR_NAV_DIGI_SSTV_EN "SSTV"
-#define STR_NAV_DIGI_SSTV_MARTIN_RECEIVE_SEND_EN "Martin receive; send locked"
+#define STR_NAV_DIGI_SSTV_MARTIN_RECEIVE_SEND_EN "Martin/Scottie/Robot/PD RX; send locked"
 #define STR_NAV_DIGI_HOME_EN "HOME"
 #define STR_NAV_DIGI_HOME_DTMF_TO_WI_FI_EN "DTMF to Wi-Fi; receive only"
 #define STR_NAV_DIGI_CLOCK_EN "CLOCK"
@@ -2108,7 +2637,27 @@ enum str_id {
 #define STR_NAV_DIGI_RPTDIR_EN "RPT DIR"
 #define STR_NAV_DIGI_RPTDIR_NEARBY_FROM_YOUR_LIST_EN "nearby repeaters from your list; RX only"
 #define STR_NAV_DIGI_VMEM_EN "VOICE MEM"
-#define STR_NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD_EN "receive audio clips on the card"
+#define STR_NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD_EN "receive and mic audio clips on the card"
+#define STR_NAV_DIGI_FIELD_DAY_EN "FIELD DAY"
+#define STR_NAV_DIGI_FIELD_DAY_SHARED_LOG_EN "Field Day log shared over Wi-Fi"
+#define STR_NAV_DIGI_ARDOP_EN "ARDOP"
+#define STR_NAV_DIGI_ARDOP_ARQ_SESSION_EN "ARQ data session (locked)"
+#define STR_NAV_DIGI_WINLINK_EN "WINLINK"
+#define STR_NAV_DIGI_WINLINK_MAIL_EN "Winlink mail (CMS over Wi-Fi, ARDOP)"
+#define STR_NAV_DIGI_WLGW_EN "WL GATEWAYS"
+#define STR_NAV_DIGI_WLGW_NEAREST_EN "Winlink gateways, nearest first"
+#define STR_NAV_DIGI_PCTX_EN "PC TX"
+#define STR_NAV_DIGI_PCTX_PC_SOUND_EN "the PC's USB sound on the air (locked)"
+#define STR_NAV_DIGI_APPS_EN "APPS"
+#define STR_NAV_DIGI_APPS_PROGRAMS_EN "XARA and other programs on the card"
+#define STR_NAV_DIGI_MORSE_EN "MORSE"
+#define STR_NAV_DIGI_MORSE_TRAINER_AND_GAME_EN "Morse trainer and game (speaker only)"
+#define STR_NAV_DIGI_GROUP_DECODERS_EN "Decoders"
+#define STR_NAV_DIGI_GROUP_DATA_EN "Data and links"
+#define STR_NAV_DIGI_GROUP_FIELD_EN "Maps and field"
+#define STR_NAV_DIGI_GROUP_TOOLS_EN "Tools"
+#define STR_NAV_DIGI_TILE_WLGW_EN "WL GW"
+#define STR_NAV_DIGI_TILE_VMEM_EN "VOICE MEM"
 #define STR_NAV_REGION_JAPAN_LOCKED_EN "Japan (locked)"
 #define STR_NAV_REGION_TX_BAND_PLAN_LOCKED_EN "TX Band Plan: locked\na J radio keeps Japan's"
 #define STR_NAV_REGION_US_EN "US"
@@ -2176,6 +2725,13 @@ enum str_id {
 #define STR_RADIO_NOTCH_EN "NOTCH"
 #define STR_RADIO_CALL_EN "CALL"
 #define STR_RADIO_HISTORY_EN "HISTORY"
+#define STR_RADIO_BK_IN_EN "BK-IN"
+#define STR_RADIO_BK_IN_DELAY_EN "BK-IN DELAY"
+#define STR_RADIO_DC_POWER_EN "DC POWER"
+#define STR_RADIO_USB_POWER_EN "USB POWER"
+#define STR_RADIO_ON_BATTERY_EN "ON BATTERY"
+#define STR_RADIO_BATTERY_EMPTY_EN "BATTERY EMPTY: charge it"
+#define STR_RADIO_BATTERY_LOW_EN "BATTERY LOW  %d%%"
 #define STR_RADIO_DSP_STARTING_EN "DSP starting ..."
 #define STR_BATT_UNKNOWN_EN "Unknown"
 #define STR_BATT_USB_PORT_EN "USB port"
@@ -2201,6 +2757,22 @@ enum str_id {
 #define STR_BATT_MA_SET_MA_EN "%d mA  (set %d mA)"
 #define STR_BATT_AT_ITS_LIMIT_EN "  (at its limit)"
 #define STR_BATT_NONE_EN "none"
+#define STR_BATT_DISPLAY_EN "Battery Display"
+#define STR_BATT_PERCENT_BARS_EN "Percent\nBars"
+#define STR_BATT_POWER_SOURCE_EN "Power Source"
+#define STR_BATT_CURRENT_EN "Current"
+#define STR_BATT_INPUT_EN "Input"
+#define STR_BATT_USB_PORT_ROW_EN "USB Port"
+#define STR_BATT_DC_V_EN "DC  %d.%d V"
+#define STR_BATT_USB_V_EN "USB  %d.%d V"
+#define STR_BATT_MA_IN_SET_EN "%d mA in  (set %d mA)"
+#define STR_BATT_MA_OUT_EN "%d mA out"
+#define STR_BATT_KIND_NOTHING_EN "nothing"
+#define STR_BATT_KIND_PC_EN "PC port"
+#define STR_BATT_KIND_PC_CHARGING_EN "PC port, charging"
+#define STR_BATT_KIND_CHARGER_EN "USB charger"
+#define STR_BATT_KIND_APPLE_EN "Apple"
+#define STR_BATT_KIND_SPECIAL_EN "special"
 #define STR_BT_AUTO_EN "AUTO"
 #define STR_BT_SPK_EN "SPK"
 #define STR_BT_HEADSET_EN "HEADSET"
@@ -2344,6 +2916,24 @@ enum str_id {
 #define STR_TONE_SSB_RX_HPF_EN "SSB RX HPF"
 #define STR_TONE_SSB_RX_LPF_EN "SSB RX LPF"
 #define STR_TONE_PASSBAND_NOW_EN "Passband now"
+#define STR_VOICE_MODE_EN "Mode"
+#define STR_VOICE_AGC_EN "AGC"
+#define STR_VOICE_FILTER_EN "Filter"
+#define STR_VOICE_FIXED_EN "FAST (fixed)"
+#define STR_VOICE_NO_CHOICE_EN "--"
+#define STR_VOICE_NOW_EN "< now"
+#define STR_VOICE_FUNCS_AT_START_EN "NB/NR/Notch at start"
+#define STR_VOICE_AS_LEFT_EN "AS LEFT"
+#define STR_VOICE_START_OFF_EN "OFF"
+#define STR_VOICE_NO_FILTER_EN "no other filter to choose in this mode"
+#define STR_VOICE_MONITOR_EN "Monitor"
+#define STR_VOICE_NOT_YET_MONITOR_EN "not yet: kept, nothing reads it"
+#define STR_VOICE_TONES_EN "CTCSS/DCS, offset"
+#define STR_VOICE_NOT_YET_TONES_EN "not yet: no tone path"
+#define STR_VOICE_VOX_EQ_EN "VOX, TX EQ"
+#define STR_VOICE_NOT_YET_TX_EN "not yet: TX not bench-checked"
+#define STR_VOICE_DV_EN "Digital voice"
+#define STR_VOICE_DV_WHERE_EN "in SET > DV Modes, DV Set"
 #define STR_TONE_OFF_EN "OFF"
 #define STR_TONE_LSB_EN "LSB: "
 #define STR_TONE_USB_EN "USB: "
@@ -2455,6 +3045,30 @@ enum str_id {
 #define STR_SWR_AT_ITS_END_EN "at its end"
 #define STR_SWR_GENE_NO_BAND_HERE_EN "GENE: no band here"
 #define STR_SWR_NOT_ON_THIS_BAND_EN "not on this band"
+#define STR_SWR_STOP_EN "STOP"
+#define STR_SWR_SWEEP_LOCKED_EN "Sweep transmits: locked, bench check first"
+#define STR_SWR_SWEEP_READY_EN "Sweep: a low-power carrier step by step, then the CW ID"
+#define STR_SWR_SWEEPING_EN "Sweeping: step %d of %d"
+#define STR_SWR_SWEEP_DONE_EN "Sweep done"
+#define STR_SWR_END_STOPPED_EN "Sweep stopped"
+#define STR_SWR_END_TX_OFF_EN "Sweep stopped: Transmit is OFF"
+#define STR_SWR_END_LOCKED_EN "Sweep stopped: locked"
+#define STR_SWR_END_REFUSED_EN "Sweep refused: %s"
+#define STR_SWR_END_CUT_EN "Sweep stopped: cut by a safeguard"
+#define STR_SWR_END_FAULT_EN "Sweep stopped: watchdog"
+#define STR_SWR_END_NO_CAL_EN "Sweep stopped: no SWR calibration on this band"
+#define STR_SWR_END_LOW_EN "Sweep stopped: too little power to read"
+#define STR_SWR_END_TUNE_EN "Sweep stopped: the radio did not tune"
+#define STR_SWR_END_BUSY_EN "Sweep stopped: another transmission"
+#define STR_SWR_END_ID_EN "Sweep: the CW ID was refused or cut"
+#define STR_SWR_END_NO_ID_EN "Sweep done: every step over 5:1, so no CW ID"
+#define STR_SWR_SWEEP_MIN_EN "min %s at %s MHz"
+#define STR_SWR_SWEEP_BW2_EN "2:1 %s%d kHz"
+#define STR_SWR_SWEEP_BW2_NONE_EN "2:1 none"
+#define STR_SWR_SWEEP_OVER5_EN "over 5:1: %d"
+#define STR_SWR_SWEEP_NO_CALL_EN "Sweep: set MY CALL first (SET > My Station)"
+#define STR_SWR_SWEEP_NOT_BAND_EN "Sweep: the radio is not in an amateur band"
+#define STR_SWR_SWEEP_LOCKED_NOTE_EN "Sweep locked: bench check first"
 #define STR_SCAN_SCAN_NO_RANGE_HERE_EN "SCAN: no range here"
 #define STR_SCAN_SCAN_NO_MEMORY_CHANNELS_EN "SCAN: no memory channels"
 #define STR_SCAN_SQL_OPEN_SCAN_STOPS_EN "SQL open: SCAN stops at once"
@@ -2729,7 +3343,7 @@ enum str_id {
 #define STR_DVM_ALL_EN "ALL"
 #define STR_DVM_ANY_EN "ANY"
 #define STR_DVM_USE_HEARD_EN "USE HEARD"
-#define STR_DVM_TX_LOCKED_BENCH_CHECK_EN "%s: TX locked (bench check first)"
+#define STR_DVM_TX_SENDS_EN "TX: %s (set in DV My Station)"
 #define STR_DVM_ID_EN "ID"
 #define STR_DVM_NOW_CALLS_PLAYED_HELD_EN "Now: %s; %lu calls played, %lu held back"
 #define STR_DVM_RECEIVING_NXDN96_EN "receiving NXDN96"
@@ -2761,6 +3375,11 @@ enum str_id {
 #define STR_DTMF_SEND_EN "SEND"
 #define STR_DTMF_SEND_TX_LOCKED_BENCH_EN "SEND: TX locked (bench check first)"
 #define STR_DTMF_SPEED_MS_EN "SPEED\n%d ms"
+#define STR_DTMF_TX_EMPTY_EN "DTMF: the channel is empty"
+#define STR_DTMF_TX_FM_ONLY_EN "DTMF: FM only (the radio in FM)"
+#define STR_DTMF_TX_FM_NOTE_EN "SEND: FM only. NOT bench-checked (unlocked from the console)"
+#define STR_DTMF_TX_SENDING_EN "SEND: sending (SEND again stops)"
+#define STR_DTMF_TX_STOP_EN "STOP"
 #define STR_HOTSPOT_REFLECTOR_XRF_AND_THREE_EN "Reflector: XRF and three digits (XRF012)"
 #define STR_HOTSPOT_HOST_A_NAME_OR_EN "Host: a name or IPv4; empty: XRFnnn.xreflector.net"
 #define STR_HOTSPOT_LINK_EN "LINK"
@@ -2770,6 +3389,9 @@ enum str_id {
 #define STR_HOTSPOT_RECEIVE_ONLY_NOTHING_IS_EN "Receive only: nothing is sent but the link and"
 #define STR_HOTSPOT_KEEP_ALIVE_PACKETS_NO_EN "keep-alive packets. No voice, no header, no RF."
 #define STR_HOTSPOT_HOST_EN "HOST"
+#define STR_HOTSPOT_SETUP_EN "SETUP"
+#define STR_HOTSPOT_SETUP_TITLE_EN "Hotspot network. My Call, DMR ID: SET > My Station"
+#define STR_HOTSPOT_SETUP_TYPE_EN "%s, then OK"
 #define STR_HOTSPOT_NOT_LINKED_EN "not linked"
 #define STR_HOTSPOT_SET_MY_CALL_FIRST_EN "Set My Call first (SET > My Station)"
 #define STR_HOTSPOT_CHOOSE_A_REFLECTOR_EN "choose a reflector"
@@ -2834,7 +3456,9 @@ enum str_id {
 #define STR_FT8_MHZ_USB_EN "%s: %lu.%04lu MHz USB"
 #define STR_FT8_FT4_EN "FT4"
 #define STR_FT8_FT8_EN "FT8"
-#define STR_FT8_FT4_RECEIVE_ONLY_EN "FT4: receive only"
+#define STR_FT8_JT65_EN "JT65"
+#define STR_FT8_JT65_60_S_EN "JT65: 60 s periods, decoded 52 s in"
+#define STR_FT8_JT65_CAN_T_TUNE_EN "JT65: can't tune there"
 #define STR_FT8_FT4_7_5_S_EN "FT4: 7.5 s cycles, receive only"
 #define STR_FT8_FT8_PICK_A_CALL_EN "FT8: pick a call first (MULTI)"
 #define STR_FT8_FT8_IS_OFF_THE_EN "FT8: %s is off the list"
@@ -2868,6 +3492,7 @@ enum str_id {
 #define STR_RTTY_CLEAR_EN "CLEAR"
 #define STR_RTTY_TX_EN "TX"
 #define STR_RTTY_TX_LINE_EN "RTTY TX: the line to send (OK sends, 63 at most)"
+#define STR_RTTY_TX_LOCKED_EN "RTTY TX: locked (bench check first)"
 #define STR_RTTY_ON_EN "ON"
 #define STR_RTTY_OFF_EN "OFF"
 #define STR_RTTY_BD_MARK_HZ_SPACE_EN "%s Bd    mark %d Hz    space %d Hz    %s"
@@ -2880,6 +3505,8 @@ enum str_id {
 #define STR_PSK_AFC_EN "AFC"
 #define STR_PSK_SQL_EN "SQL"
 #define STR_PSK_CLEAR_EN "CLEAR"
+#define STR_PSK_TX_EN "TX"
+#define STR_PSK_TX_LINE_EN "PSK TX: the line to send (OK sends, 48 at most)"
 #define STR_PSK_PSK63_EN "PSK63"
 #define STR_PSK_PSK31_EN "PSK31"
 #define STR_PSK_ON_EN "ON"
@@ -2899,6 +3526,10 @@ enum str_id {
 #define STR_APRS_IN_EN "IN"
 #define STR_APRS_OUT_EN "OUT"
 #define STR_APRS_TUNE_EN "TUNE"
+#define STR_APRS_BEACON_EN "BEACON"
+#define STR_APRS_TIMER_EN "TIMER"
+#define STR_APRS_TIMER_STOP_EN "STOP"
+#define STR_APRS_TIMER_MINUTES_EN "BEACON EVERY (5-60 MIN)"
 #define STR_APRS_DIRECT_EN "direct"
 #define STR_APRS_AUDIO_LOST_EN ", audio lost %lu"
 #define STR_APRS_APRS_IS_FM_ON_EN "APRS is FM on 144.390: press TUNE"
@@ -2918,6 +3549,7 @@ enum str_id {
 #define STR_WSPR_MARSCHAT_EN "MarsChat"
 #define STR_WSPR_NOT_ENOUGH_MEMORY_FOR_EN "Not enough memory for the waterfall"
 #define STR_WSPR_TUNE_EN "TUNE"
+#define STR_WSPR_TX_EN "TX"
 #define STR_WSPR_LAST_MARSCHAT_IN_S_EN "; last %d + %d MarsChat in %lu.%lu s"
 #define STR_WSPR_LAST_IN_S_EN "; last %d in %lu.%lu s"
 #define STR_WSPR_FT8_IN_BACKGROUND_GIVING_EN "FT8 in background giving way..."
@@ -2950,7 +3582,35 @@ enum str_id {
 #define STR_BBS_BBS_MESSAGE_DELETED_EN "BBS: message %u deleted"
 #define STR_BBS_BBS_TX_LOCKED_BENCH_EN "BBS: TX locked (bench check first)"
 #define STR_BBS_ROWS_OPEN_IN_THE_EN "Rows open in the MAIL view"
-#define STR_BBS_BBS_OFF_EN "BBS OFF"
+#define STR_BBS_BBS_OFF_EN "AUTO OFF"
+#define STR_BBS_AUTO_ON_EN "AUTO ON"
+#define STR_BBS_AUTO_WITH_EN "AUTO: %s connected"
+#define STR_BBS_TERM_EN "TERM"
+#define STR_BBS_CONN_EN "CONN"
+#define STR_BBS_BYE_EN "BYE"
+#define STR_BBS_SEND_EN "SEND"
+#define STR_BBS_CONNECT_TO_EN "CONNECT TO (attended)"
+#define STR_BBS_SEND_LINE_EN "SEND A LINE"
+#define STR_BBS_LINE_NOT_SENT_EN "BBS: a line is still waiting"
+#define STR_BBS_LINK_IN_USE_EN "BBS: the link is in use (AUTO)"
+#define STR_BBS_NOT_CONNECTED_EN "BBS: not connected (CONN first)"
+#define STR_BBS_TERM_EMPTY_EN "CONN: connect to a station yourself (attended)"
+#define STR_BBS_LINK_DOWN_EN "down"
+#define STR_BBS_LINK_CONNECTING_EN "connecting"
+#define STR_BBS_LINK_UP_EN "connected"
+#define STR_BBS_LINK_CLOSING_EN "closing"
+#define STR_BBS_LINK_STATUS_EN "%s %s %s  sent %lu  AUTO %lus/%ds  %d/%d an hour"
+#define STR_BBS_LIMITS_EN "AUTO LIMITS"
+#define STR_BBS_LIM_CONNS_EN "Connections an hour"
+#define STR_BBS_LIM_CONN_EN "Minutes a connection"
+#define STR_BBS_LIM_IDLE_EN "Idle minutes"
+#define STR_BBS_LIM_KEYED_EN "Seconds keyed an hour"
+#define STR_BBS_LIM_REST_EN "Rest seconds after one"
+#define STR_BBS_LIM_FRAME_EN "Frame length"
+#define STR_BBS_LIM_WINDOW_EN "Window (frames)"
+#define STR_BBS_LIM_REFUSED_EN "Refused: %u-%u only (nothing changed)"
+#define STR_BBS_LIM_TOUCH_EN "Touch a limit to change it"
+#define STR_BBS_LIM_STATUS_EN "Kept on the card (BBS.CFG); amber: not the default"
 #define STR_BBS_TX_LOCKED_BENCH_CHECK_EN "TX locked (bench check first)"
 #define STR_BBS_VIEW_EN "VIEW"
 #define STR_BBS_DEL_EN "DEL"
@@ -3079,6 +3739,10 @@ enum str_id {
 #define STR_HELL_CLEAR_EN "CLEAR"
 #define STR_HELL_FSK_EN "FSK"
 #define STR_HELL_FSK_R_EN "FSK-R"
+#define STR_HELL_TX_EN "TX"
+#define STR_HELL_TX_LINE_EN "FSK Hell TX: the line to send (OK sends, 48 at most)"
+#define STR_HELL_TX_LOCKED_EN "FSK Hell TX: locked (bench check first)"
+#define STR_HELL_TX_FSK_ONLY_EN "HELL TX: FSK or FSK-R only (Feld Hell needs the ARM's transmit audio)"
 #define STR_HELL_FELD_EN "FELD"
 #define STR_HELL_ON_EN "ON"
 #define STR_HELL_OFF_EN "OFF"
@@ -3094,6 +3758,11 @@ enum str_id {
 #define STR_HELL_SIGNAL_AUTO_STANDS_THE_EN "Signal: AUTO stands the letters up after a few seconds of text"
 #define STR_HELL_SIGNAL_SLIP_UNTIL_THE_EN "Signal: SLIP until the letters stand upright, or AUTO"
 #define STR_HELL_LISTENING_TOUCH_THE_SIGNAL_EN "Listening: touch the signal on the waterfall, or MULTI"
+#define STR_HELL_FELD_TX_EN "TX"
+#define STR_HELL_FELD_TX_LINE_EN "Feld Hell TX: the line to send (OK sends, 48 at most)"
+#define STR_HELL_FELD_TX_LOCKED_EN "Feld Hell TX: locked (bench check first)"
+#define STR_HELL_FELD_TX_NO_AUDIO_EN "Feld Hell TX: refused (the radio's own transmit audio is not enabled yet, or busy)"
+#define STR_HELL_FELD_TX_FELD_ONLY_EN "HELL TX: Feld Hell only here (MODE to FELD)"
 #define STR_SSTV_WAITING_EN "WAITING"
 #define STR_SSTV_RECEIVING_EN "RECEIVING"
 #define STR_SSTV_DONE_EN "DONE"
@@ -3585,7 +4254,16 @@ enum str_id {
 #define STR_VMEM_RECORDING_EN "Recording %d: %s (%d s at most)"
 #define STR_VMEM_PLAYING_EN "Playing %d: %s of %s"
 #define STR_VMEM_CARD_BUSY_EN "The card..."
-#define STR_VMEM_IDLE_EN "Pick a memory: REC records what you hear"
+#define STR_VMEM_IDLE_EN "Pick a memory: REC records what you hear, MIC your microphone"
+#define STR_VMEM_SENDING_EN "Sending %d: %s of %s"
+#define STR_VMEM_SEND_BENCH_EN "SEND: locked (bench check first)"
+#define STR_VMEM_SEND_BUSY_EN "SEND: not now (something else is on the air, or the page's memory is not there)"
+#define STR_VMEM_SEND_MODE_EN "SEND: USB, LSB, AM or FM only"
+#define STR_VMEM_MIC_EN "MIC"
+#define STR_VMEM_SRC_MIC_EN "MIC"
+#define STR_VMEM_SRC_RX_EN "RX"
+#define STR_VMEM_RECORDING_MIC_EN "Recording the mic to %d: %s (%d s at most)"
+#define STR_VMEM_SEND_RX_CLIP_EN "SEND: received audio is not sent (97.113); only your MIC recordings go on the air"
 #define STR_DR_CQ_EN "CQ"
 #define STR_DR_GW_CQ_EN "GW CQ"
 #define STR_DR_CALL_EN "CALL"
@@ -3647,6 +4325,326 @@ enum str_id {
 #define STR_MENU_KEYER_EN "KEYER"
 #define STR_NAV_DIGI_KEYER_EN "KEYER"
 #define STR_NAV_DIGI_KEYER_CW_MEMORIES_EN "CW keyer memories M1-M8, contest fields"
+#define STR_FD_NODE_EN "NODE"
+#define STR_FD_CHECK_EN "CHECK"
+#define STR_FD_LOG_EN "LOG"
+#define STR_FD_STRIKE_EN "STRIKE"
+#define STR_FD_NODE_TITLE_EN "THIS STATION'S NODE (1-255)"
+#define STR_FD_CALL_TITLE_EN "THEIR CALL SIGN"
+#define STR_FD_EXCH_TITLE_EN "CLASS SECTION (2A CT)"
+#define STR_FD_INFO_EN "NODE %d   %lu.%03lu %s   %s"
+#define STR_FD_TALLY_EN "QSOs %u  CW %u  PH %u  DG %u  dupes %u  struck %u  points %u"
+#define STR_FD_NONE_YET_EN "No contacts yet"
+#define STR_FD_READY_EN "ready"
+#define STR_FD_NO_NETWORK_EN "no network"
+#define STR_FD_SET_NODE_EN "Set this station's NODE first: a number each station has to itself"
+#define STR_FD_NODE_SET_EN "Node set: the others send the log"
+#define STR_FD_NODE_RANGE_EN "A node is 1 to 255"
+#define STR_FD_RECEIVE_ONLY_EN "Logs the radio's frequency and mode; never keys or tunes it"
+#define STR_FD_LOGGED_EN "Logged"
+#define STR_FD_LOGGED_DUPE_EN "Logged, but a DUPE: no points"
+#define STR_FD_DUPE_EN "DUPE on this band and mode"
+#define STR_FD_NEW_EN "Not worked on this band and mode"
+#define STR_FD_FULL_EN "The log is full"
+#define STR_FD_NONE_TO_STRIKE_EN "None of this station's contacts to strike out"
+#define STR_FD_NOT_VALID_EN "Not logged: the call sign, band or mode is not one"
+#define STR_FD_EXCH_BAD_EN "Class and section, as 2A CT"
+#define STR_FD_MODE_NOT_LOGGED_EN "Not logged in this mode (CW, phone or RTTY)"
+#define STR_GEN_TX_WHY_NOT_ARMED_EN "TX: not armed (press the mode's TX key)"
+#define STR_GEN_TX_WHY_NOT_READY_EN "TX: the radio is not ready (starting, or the DSP program loading)"
+#define STR_GEN_TX_WHY_BUSY_EN "TX: another transmission is on"
+#define STR_GEN_TX_WHY_NO_SOUND_EN "TX: no transmit audio from the ARM in this build"
+#define STR_GEN_TX_WHY_LOCKED_EN "TX: locked (bench check first)"
+#define STR_GEN_TX_WHY_TX_OFF_EN "TX: transmit is off (SET > Function > Transmit)"
+#define STR_APRS_TX_SENDING_AS_EN "APRS TX: %s, sending"
+#define STR_APRS_TX_SENDING_EN "APRS TX: sending"
+#define STR_APRS_TX_SENT_EN "APRS TX: sent"
+#define STR_APRS_TX_REFUSED_EN "APRS TX: refused (the log says why)"
+#define STR_APRS_TX_CUT_EN "APRS TX: cut (SWR, TOT or its time)"
+#define STR_APRS_TX_STOPPED_EN "APRS TX: stopped"
+#define STR_APRS_TX_OFF_EN "APRS TX: transmit is off (SET > Function)"
+#define STR_APRS_TX_LOCKED_EN "APRS TX: locked (bench check first)"
+#define STR_APRS_TX_BUSY_EN "APRS TX: not now (another transmission is on)"
+#define STR_APRS_TX_NOT_READY_EN "APRS TX: not now (the radio is not ready)"
+#define STR_APRS_TX_NO_OPERATOR_EN "APRS TX: touch the screen to transmit"
+#define STR_APRS_TX_NO_CALL_EN "APRS TX: no call (console: ft8 call)"
+#define STR_APRS_TX_NO_GPS_EN "APRS TX: no GPS position"
+#define STR_APRS_TX_FM_ONLY_EN "APRS TX: FM only"
+#define STR_APRS_TX_WHY_EN "APRS TX: %s"
+#define STR_SSTV_SEND_EN "SEND"
+#define STR_SSTV_SEND_NOW_EN "SEND\nagain: go"
+#define STR_SSTV_STOP_EN "STOP"
+#define STR_SSTV_TX_PICK_EN "SEND: %s, %d s. MULTI: the mode; SEND again sends; EXIT: no"
+#define STR_SSTV_TX_SENDING_EN "SSTV TX: %s, sending, about %d s left (SEND: stop)"
+#define STR_SSTV_TX_SENT_EN "SSTV TX: sent"
+#define STR_SSTV_TX_STOPPED_EN "SSTV TX: stopped"
+#define STR_SSTV_TX_REFUSED_EN "SSTV TX: refused (the log says why)"
+#define STR_SSTV_TX_CUT_EN "SSTV TX: cut (SWR, TOT or its time)"
+#define STR_SSTV_TX_LOCKED_EN "SSTV TX: locked (bench check first)"
+#define STR_SSTV_TX_NO_PICTURE_EN "SSTV TX: no picture to send (receive one, or VIEW a saved one)"
+#define STR_SSTV_TX_USB_ONLY_EN "SSTV TX: USB only"
+#define STR_MENU_OLIVIA_EN "OLIVIA"
+#define STR_NAV_DIGI_OLIVIA_EN "OLIVIA"
+#define STR_NAV_DIGI_OLIVIA_RECEIVE_SEND_EN "Olivia receive; send TX-locked"
+#define STR_OLIVIA_MODE_EN "MODE"
+#define STR_OLIVIA_CENTRE_EN "CENTRE"
+#define STR_OLIVIA_CLEAR_EN "CLEAR"
+#define STR_OLIVIA_TX_EN "TX"
+#define STR_OLIVIA_STOP_EN "STOP"
+#define STR_OLIVIA_TX_LINE_EN "Olivia TX: the line to send (OK sends, 48 at most)"
+#define STR_OLIVIA_TX_LOCKED_EN "Olivia TX: locked (bench check first)"
+#define STR_OLIVIA_TX_USB_ONLY_EN "Olivia TX: USB only"
+#define STR_OLIVIA_TX_BAND_EN "Olivia TX: the band must be inside 300..2700 Hz (move the centre)"
+#define STR_OLIVIA_TX_REFUSED_EN "Olivia TX: the transmitter refused these settings"
+#define STR_OLIVIA_TX_STOPPED_EN "Olivia TX: stopped"
+#define STR_OLIVIA_SENDING_EN "Sending (STOP ends it)"
+#define STR_OLIVIA_INFO_EN "Olivia %d/%d   %d..%d Hz   %s   Q %d"
+#define STR_OLIVIA_LOCKED_EN "LOCKED"
+#define STR_OLIVIA_SEARCHING_EN "searching"
+#define STR_OLIVIA_THE_RADIO_IN_EN "OLIVIA: the radio in USB"
+#define STR_OLIVIA_BUSY_EN "Waiting: WSPR or FT8 holds the decoders' memory"
+#define STR_OLIVIA_BAD_EN "The receiver refused this mode or centre"
+#define STR_OLIVIA_STARTING_EN "Starting the receiver"
+#define STR_OLIVIA_LISTENING_EN "Listening (our own Olivia: untested with other programs)"
+#define STR_DVTX_F_TG_EN "TG"
+#define STR_DVTX_F_CONTACT_EN "Contact"
+#define STR_DVTX_F_CC_EN "CC"
+#define STR_DVTX_F_DGID_EN "DG-ID"
+#define STR_DVTX_F_TO_EN "To"
+#define STR_DVTX_F_NAC_EN "NAC"
+#define STR_DVTX_F_GROUP_EN "Group"
+#define STR_DVTX_F_RAN_EN "RAN"
+#define STR_DVTX_F_CAN_EN "CAN"
+#define STR_DVTX_LOCKED_EN "TX: bench lock on; a PTT sends the fixed %s"
+#define STR_DVTX_UNLOCKED_EN "TX: UNLOCKED (console, not bench-checked); a PTT sends %s"
+#define STR_DVTX_SAVED_EN "Saved; a PTT sends it from now"
+#define STR_DVTX_SAVED_LOCKED_EN "Saved; sent once this mode's bench lock is off"
+#define STR_DVTX_REFUSED_EN "%s: not taken (%s)"
+#define STR_DVTX_ENTRY_EN "%s TX %s (%s)"
+#define STR_DVTX_RANGE_ALL_EN "ALL or a call sign"
+#define STR_DVS_BADGE_EN "AUTO REPLY ON"
+#define STR_DVS_REPLY_KEY_EN "REPLY TX"
+#define STR_DVS_REPLY_ARMED_EN "ON: answers calls to us heard direct; OFF after %lu min without a touch"
+#define STR_DVS_REPLY_REFUSED_EN "Not ON: %s"
+#define STR_DVS_REPLY_WENT_OFF_EN "OFF by itself: %s"
+#define STR_DVS_REPLY_OFF_EN "OFF. ON for this session only (Transmit ON, Auto Reply ON, a touch)"
+#define STR_ARDOP_CALL_EN "CALL"
+#define STR_ARDOP_CONNECT_EN "CONNECT"
+#define STR_ARDOP_DISCONNECT_EN "DISC"
+#define STR_ARDOP_STOP_EN "STOP"
+#define STR_ARDOP_CALL_LINE_EN "The station to call (CALL or CALL-SSID)"
+#define STR_ARDOP_NO_TARGET_EN "CALL first: the station to call"
+#define STR_ARDOP_LOCKED_EN "CONNECT: locked (bench check first)"
+#define STR_ARDOP_NO_CALL_EN "No call of your own set (console: ft8 call): receive only"
+#define STR_ARDOP_NOT_NOW_EN "CONNECT: not now (a session running, or a bad call or bandwidth)"
+#define STR_ARDOP_ST_OFF_EN "ARDOP: off"
+#define STR_ARDOP_ST_IDLE_EN "ARDOP: idle, receiving (never answers calls)"
+#define STR_ARDOP_ST_CALLING_EN "ARDOP: calling"
+#define STR_ARDOP_ST_CONNECTED_EN "ARDOP: connected"
+#define STR_ARDOP_ST_ENDING_EN "ARDOP: ending (DISC, then the ID)"
+#define STR_ARDOP_TARGET_EN "Called %s, answered by %s"
+#define STR_ARDOP_BANDWIDTH_EN "Bandwidth %d Hz"
+#define STR_ARDOP_FRAMES_EN "Heard %d frames (quality %d, SNR %d dB), sent %d"
+#define STR_ARDOP_ON_AIR_EN "ON THE AIR"
+#define STR_ARDOP_RECEIVING_EN "Receiving"
+#define STR_ARDOP_LIMIT_SESSION_EN "Your session: up to 240 frames an hour"
+#define STR_ARDOP_LIMIT_HOUR_EN "Up to 60 frames an hour (240 in your own session)"
+#define STR_ARDOP_ID_BY_HAND_EN "Stopped without the station ID: identify by hand"
+#define STR_WL_INBOX_EN "INBOX"
+#define STR_WL_OUTBOX_EN "OUTBOX"
+#define STR_WL_SENT_EN "SENT"
+#define STR_WL_NEW_EN "NEW"
+#define STR_WL_ROUTE_EN "ROUTE"
+#define STR_WL_PASS_EN "PASS"
+#define STR_WL_CONNECT_EN "CONNECT"
+#define STR_WL_STOP_EN "STOP"
+#define STR_WL_TO_EN "TO"
+#define STR_WL_SUBJ_EN "SUBJ"
+#define STR_WL_TEXT_EN "TEXT"
+#define STR_WL_REQ_EN "REQ"
+#define STR_WL_SEND_EN "SEND"
+#define STR_WL_DELETE_EN "DELETE"
+#define STR_WL_LIST_EN "LIST"
+#define STR_WL_EMPTY_EN "No messages in this box"
+#define STR_WL_TO_LINE_EN "To: call signs or addresses (; between)"
+#define STR_WL_SUBJ_LINE_EN "Subject"
+#define STR_WL_BODY_LINE_EN "The message"
+#define STR_WL_PASS_LINE_EN "Your Winlink password (kept in memory only; empty forgets it)"
+#define STR_WL_GW_LINE_EN "The ARDOP gateway to call (CALL or CALL-SSID)"
+#define STR_WL_NEW_TO_EN "New message to %s"
+#define STR_WL_NEW_SUBJ_EN "Subject: %s (%d characters of text)"
+#define STR_WL_COUNTS_EN "Inbox %d, outbox %d, sent %d"
+#define STR_WL_PROGRESS_EN "Message %u of %u bytes; sent %d, received %d"
+#define STR_WL_ROUTE_LINE_EN "Route: %s%s; password %s"
+#define STR_WL_ROUTE_CMS_EN "CMS over Wi-Fi"
+#define STR_WL_ROUTE_ARDOP_EN "ARDOP to "
+#define STR_WL_PASS_SET_EN "typed"
+#define STR_WL_PASS_NONE_EN "not typed"
+#define STR_WL_X_IDLE_EN "Winlink"
+#define STR_WL_X_CONNECTING_EN "Connecting"
+#define STR_WL_X_LOGIN_EN "Logging in"
+#define STR_WL_X_MAIL_EN "Mail"
+#define STR_WL_X_DONE_EN "Done"
+#define STR_WL_X_FAILED_EN "Failed"
+#define STR_WL_LIST_READING_EN "Reading the gateway list from this message"
+#define STR_WL_LIST_DONE_EN "%d gateways into WL GATEWAYS"
+#define STR_WL_R_OK_EN "Done"
+#define STR_WL_R_BUSY_EN "Busy: try again in a moment"
+#define STR_WL_R_NOCARD_EN "No SD card"
+#define STR_WL_R_CARD_EN "The SD card said no"
+#define STR_WL_R_NOMEM_EN "Not enough memory: close the page, try again"
+#define STR_WL_R_BAD_TO_EN "TO: a call sign or name@domain, up to 4"
+#define STR_WL_R_BAD_SUBJECT_EN "SUBJ: 1 to 60 characters"
+#define STR_WL_R_TOO_LONG_EN "The text is too long"
+#define STR_WL_R_NO_CLOCK_EN "No GPS time yet: a message needs its date"
+#define STR_WL_R_NO_CALL_EN "No call of your own set (console: ft8 call)"
+#define STR_WL_R_NO_PASS_EN "PASS first: your Winlink password"
+#define STR_WL_R_FULL_EN "The list is full: delete some messages"
+#define STR_WL_R_NOT_FOUND_EN "Message not found"
+#define STR_WL_R_DAMAGED_EN "The message is damaged"
+#define STR_WL_R_BIG_EN "The message is too big to show"
+#define STR_WLGW_ALL_EN "ALL"
+#define STR_WLGW_BAND_EN "BAND"
+#define STR_WLGW_MODE_EN "MODE"
+#define STR_WLGW_80M_EN "80m"
+#define STR_WLGW_40M_EN "40m"
+#define STR_WLGW_30M_EN "30m"
+#define STR_WLGW_20M_EN "20m"
+#define STR_WLGW_17M_EN "17m"
+#define STR_WLGW_15M_EN "15m"
+#define STR_WLGW_10M_EN "10m"
+#define STR_WLGW_2M_EN "2m"
+#define STR_WLGW_70CM_EN "70cm"
+#define STR_WLGW_REFRESH_EN "REFRESH"
+#define STR_WLGW_STOP_EN "STOP"
+#define STR_WLGW_IMPORT_EN "IMPORT"
+#define STR_WLGW_SETUP_EN "SETUP"
+#define STR_WLGW_KEY_EN "KEY"
+#define STR_WLGW_AUTO_ON_EN "AUTO ON"
+#define STR_WLGW_AUTO_OFF_EN "AUTO OFF"
+#define STR_WLGW_FORGET_EN "FORGET"
+#define STR_WLGW_DONE_EN "DONE"
+#define STR_WLGW_KEY_LINE_EN "Your own Winlink API key (saved on the card, never shown)"
+#define STR_WLGW_KEY_SET_EN "set"
+#define STR_WLGW_KEY_NONE_EN "not set"
+#define STR_WLGW_SETUP_LINE_EN "API key %s; %s, every %d hours"
+#define STR_WLGW_SETUP_NOTE_EN "AUTO: over Wi-Fi, while this page is open"
+#define STR_WLGW_WORKING_EN "%s (%u KB)"
+#define STR_WLGW_NO_POS_EN "No position: GPS, or set your grid"
+#define STR_WLGW_FROM_EN "Nearest to %s"
+#define STR_WLGW_GPS_EN "the GPS's position"
+#define STR_WLGW_NO_LIST_EN "No gateway list: REFRESH or IMPORT"
+#define STR_WLGW_NONE_NEAR_EN "No gateway matches"
+#define STR_WLGW_AGE_EN "List of %s (%u h old), %s, %d channels"
+#define STR_WLGW_AGE_UNKNOWN_EN "List of %s, %s, %d channels"
+#define STR_WLGW_SRC_WEB_EN "from the web"
+#define STR_WLGW_SRC_CAT_EN "from a catalog reply"
+#define STR_WLGW_CANNOT_TUNE_EN "The radio cannot tune there"
+#define STR_WLGW_TUNED_EN "Listening to %s on %u.%03u kHz %s"
+#define STR_WLGW_SAVED_EN "Saved"
+#define STR_WLGW_GOT_EN "Gateway list: %d gateways"
+#define STR_PCTX_TRANSMIT_EN "TX"
+#define STR_PCTX_STOP_EN "STOP"
+#define STR_PCTX_IDLE_EN "PC TX: receiving"
+#define STR_PCTX_ON_AIR_EN "PC TX: ON THE AIR (the PC's sound)"
+#define STR_PCTX_LEVEL_EN "The PC's level: %d %% of full scale"
+#define STR_PCTX_HOW_EN "Start the PC's sound, then touch TX: one touch, one transmission (USB or LSB, 30 s at most). It ends when the PC stops."
+#define STR_PCTX_LOCKED_EN "PC TX: locked (bench check first)"
+#define STR_PCTX_NOT_NOW_EN "PC TX: not now (the transmit source is off in this build, or something else is on the air)"
+#define STR_PCTX_MODE_EN "PC TX: USB or LSB only"
+#define STR_PCTX_END_QUIET_EN "PC TX: the PC stopped, transmission over"
+#define STR_PCTX_END_LOUD_EN "PC TX: ended, the PC's sound at full scale: turn its level down"
+#define STR_PCTX_END_NO_PROBE_EN "PC TX: ended, the PC's level could not be watched"
+#define STR_PCTX_END_LINK_EN "PC TX: ended, the PC's USB link went"
+#define STR_PCTX_CAT_ON_EN "CAT ON"
+#define STR_PCTX_CAT_OFF_EN "CAT OFF"
+#define STR_PCTX_CAT_HOW_EN "CAT ON: the PC's PTT (CI-V) keys PC TX, USB or LSB, 30 s at most each. PTT off, the PC quiet or the USB link gone: off at once."
+#define STR_APPS_START_EN "START"
+#define STR_APPS_RELOAD_EN "RELOAD"
+#define STR_APPS_READING_EN "Reading the card..."
+#define STR_APPS_NONE_EN "No apps on the card. With a PC, copy one (XARA.BIN) into the APPS folder in IC-705."
+#define STR_APPS_PICK_EN "Touch an app, then START. EXIT in the app comes back here."
+#define STR_APPS_STARTING_EN "Starting %s..."
+#define STR_APPS_NOT_STARTED_EN "%s not started: %s"
+#define STR_APPS_REFUSED_EN "refused: %s"
+#define STR_APPS_TX_EN "may transmit (locked until bench-checked)"
+#define STR_MORSE_TAB_GEN_EN "GEN"
+#define STR_MORSE_TAB_ECHO_EN "ECHO"
+#define STR_MORSE_TAB_KOCH_EN "KOCH"
+#define STR_MORSE_TAB_GAME_EN "GAME"
+#define STR_MORSE_TAB_SET_EN "SET"
+#define STR_MORSE_START_EN "START"
+#define STR_MORSE_STOP_EN "STOP"
+#define STR_MORSE_KIND_EN "KIND"
+#define STR_MORSE_FILE_EN "FILE"
+#define STR_MORSE_LESSON_EN "LESSON"
+#define STR_MORSE_DIT_EN "DIT"
+#define STR_MORSE_DAH_EN "DAH"
+#define STR_MORSE_KEY_EN "KEY"
+#define STR_MORSE_KEYED_EN "keyed:"
+#define STR_MORSE_LEARNED_EN "Learned:"
+#define STR_MORSE_KIND_GROUPS_EN "GROUPS"
+#define STR_MORSE_KIND_KOCH_EN "KOCH"
+#define STR_MORSE_KIND_CALLS_EN "CALLS"
+#define STR_MORSE_KIND_WORDS_EN "WORDS"
+#define STR_MORSE_KIND_ABBREVS_EN "ABBREV"
+#define STR_MORSE_KIND_FILE_EN "FILE"
+#define STR_MORSE_INFO_GEN_EN "%s  %d WPM"
+#define STR_MORSE_INFO_FARNS_EN "%s  %d WPM (characters %d)"
+#define STR_MORSE_INFO_ECHO_EN "ECHO  %d WPM   right %d of %d"
+#define STR_MORSE_INFO_KOCH_EN "Lesson %d: new %s   level %d"
+#define STR_MORSE_INFO_GAME_EN "Score %d  lives %d  level %d  best %d"
+#define STR_MORSE_ECHO_RIGHT_EN "Right"
+#define STR_MORSE_ECHO_AGAIN_EN "Not quite: listen again"
+#define STR_MORSE_SPEAKER_ONLY_EN "Practice: speaker only, the radio never keys"
+#define STR_MORSE_SET_HINT_EN "Touch a row; MULTI or + - changes it"
+#define STR_MORSE_SET_CONFLICT_EN "Not with the other settings (speeds, group lengths)"
+#define STR_MORSE_SET_DAMAGED_EN "TRAINER.SET was damaged: defaults"
+#define STR_MORSE_DONE_EN "Done"
+#define STR_MORSE_PICK_FILE_EN "Pick a file: FILE"
+#define STR_MORSE_READING_EN "Reading the card..."
+#define STR_MORSE_NO_FILES_EN "No training files in SHACKBOX MORSE"
+#define STR_MORSE_NO_CARD_EN "No card"
+#define STR_MORSE_NO_MEM_EN "No memory for that now"
+#define STR_MORSE_CARD_ERROR_EN "The card could not do that"
+#define STR_MORSE_FILE_ITEMS_EN "%s: %d items"
+#define STR_MORSE_FILE_REFUSED_EN "%s refused, line %d: %s"
+#define STR_MORSE_FILE_BAD_EN "not usable"
+#define STR_MORSE_FILE_TOO_BIG_EN "too big"
+#define STR_MORSE_FILE_EMPTY_EN "The file is empty"
+#define STR_MORSE_FILE_TOO_MANY_EN "too many lines (1024 at most)"
+#define STR_MORSE_FILE_LONG_LINE_EN "a line too long (120 at most)"
+#define STR_MORSE_FILE_NOT_TEXT_EN "not plain text"
+#define STR_MORSE_FILE_NO_MORSE_EN "a character with no Morse code"
+#define STR_MORSE_FILE_PROSIGN_EN "an unknown prosign"
+#define STR_MORSE_FILE_TOO_BIG_CARD_EN "File too big: 32 KB at most"
+#define STR_MORSE_GAME_OVER_EN "Game over"
+#define STR_MORSE_GAME_BEST_EN "Game over: a new best"
+#define STR_MORSE_NOT_TRANSMITTING_EN "Not while transmitting"
+#define STR_MORSE_REPLAY_PLAYING_EN "Instant replay is playing"
+#define STR_MORSE_ROW_KEYER_EN "Keyer"
+#define STR_MORSE_ROW_WPM_EN "Speed"
+#define STR_MORSE_ROW_FARNSWORTH_EN "Farnsworth (characters)"
+#define STR_MORSE_ROW_WEIGHT_EN "Weight"
+#define STR_MORSE_ROW_PITCH_EN "Pitch"
+#define STR_MORSE_ROW_VOLUME_EN "Tone volume"
+#define STR_MORSE_ROW_KOCH_EN "Koch lesson"
+#define STR_MORSE_ROW_GROUP_MIN_EN "Group length, shortest"
+#define STR_MORSE_ROW_GROUP_MAX_EN "Group length, longest"
+#define STR_MORSE_ROW_CHARSET_EN "Characters"
+#define STR_MORSE_ROW_ECHO_REPEATS_EN "Echo repeats"
+#define STR_MORSE_ROW_ECHO_SPEEDUP_EN "Echo speeds up"
+#define STR_MORSE_ROW_ECHO_STEP_EN "Echo step"
+#define STR_MORSE_ROW_ECHO_AFTER_EN "Echo: right in a row to step"
+#define STR_MORSE_ROW_GAME_SPEED_EN "Game speed"
+#define STR_MORSE_KEYER_IAMBIC_A_EN "IAMBIC A"
+#define STR_MORSE_KEYER_IAMBIC_B_EN "IAMBIC B"
+#define STR_MORSE_KEYER_ULTIMATIC_EN "ULTIMATIC"
+#define STR_MORSE_KEYER_NON_SQUEEZE_EN "NON-SQUEEZE"
+#define STR_MORSE_KEYER_STRAIGHT_EN "STRAIGHT"
+#define STR_MORSE_ON_EN "ON"
+#define STR_MORSE_OFF_EN "OFF"
+#define STR_MORSE_UNTIL_RIGHT_EN "until right"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -3654,6 +4652,12 @@ static const char *const lang_key_names[STR_N] = {
     "",
     "LANG_NAME",
     "BANDPOP_BAND",
+    "BANDPOP_F_INP",
+    "BANDPOP_MHZ",
+    "BANDPOP_KHZ",
+    "BANDPOP_CLR",
+    "LOWBATT_WARN",
+    "LOWBATT_OFF",
     "ENTRY_DEL",
     "ENTRY_ENT",
     "ENTRY_SPACE",
@@ -3745,6 +4749,13 @@ static const char *const lang_key_names[STR_N] = {
     "DVM_DPMR_WHAT",
     "MENU_RPTDIR",
     "MENU_VMEM",
+    "MENU_FIELD_DAY",
+    "MENU_ARDOP",
+    "MENU_WINLINK",
+    "MENU_WLGW",
+    "MENU_PCTX",
+    "MENU_APPS",
+    "MENU_MORSE",
     "MENU_CLOCK",
     "MENU_AUDIO",
     "MENU_RECORD",
@@ -3765,6 +4776,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_DV_AUTO_REPLY",
     "MENU_DTMF",
     "MENU_BATTERY",
+    "MENU_VOICE_MODES",
     "MENU_MENU",
     "MENU_RX_HISTORY",
     "MENU_CALL_DISPLAY",
@@ -3859,6 +4871,21 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_TILE_MPAD",
     "MENU_TILE_RECORD",
     "MENU_TILE_SET",
+    "MENU_TILE_KEYER",
+    "MENU_KEYER_SET",
+    "MENU_KEY_TYPE",
+    "MENU_PADDLE_POLARITY",
+    "MENU_KEYER_TYPE",
+    "MENU_DOT_DASH_RATIO",
+    "MENU_RISE_TIME",
+    "MENU_SIDE_TONE_LEVEL",
+    "MENU_KEY_ELEC",
+    "MENU_KEY_BUG",
+    "MENU_KEY_STRAIGHT",
+    "MENU_PADDLE_NORMAL",
+    "MENU_PADDLE_REVERSE",
+    "MENU_IAMBIC_A",
+    "MENU_IAMBIC_B",
     "MENU_TILE_DV_MEMORY",
     "MENU_TILE_CS",
     "MENU_TILE_CD",
@@ -3884,6 +4911,7 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_SET_BATTERY",
     "NAV_SET_DV_MODES",
     "NAV_SET_DV_MY_STATION",
+    "NAV_SET_VOICE_MODES",
     "NAV_DIGI_FT8",
     "NAV_DIGI_FT8_RECEIVE_SEND_LOCKED",
     "NAV_DIGI_CW",
@@ -3932,6 +4960,26 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_RPTDIR_NEARBY_FROM_YOUR_LIST",
     "NAV_DIGI_VMEM",
     "NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD",
+    "NAV_DIGI_FIELD_DAY",
+    "NAV_DIGI_FIELD_DAY_SHARED_LOG",
+    "NAV_DIGI_ARDOP",
+    "NAV_DIGI_ARDOP_ARQ_SESSION",
+    "NAV_DIGI_WINLINK",
+    "NAV_DIGI_WINLINK_MAIL",
+    "NAV_DIGI_WLGW",
+    "NAV_DIGI_WLGW_NEAREST",
+    "NAV_DIGI_PCTX",
+    "NAV_DIGI_PCTX_PC_SOUND",
+    "NAV_DIGI_APPS",
+    "NAV_DIGI_APPS_PROGRAMS",
+    "NAV_DIGI_MORSE",
+    "NAV_DIGI_MORSE_TRAINER_AND_GAME",
+    "NAV_DIGI_GROUP_DECODERS",
+    "NAV_DIGI_GROUP_DATA",
+    "NAV_DIGI_GROUP_FIELD",
+    "NAV_DIGI_GROUP_TOOLS",
+    "NAV_DIGI_TILE_WLGW",
+    "NAV_DIGI_TILE_VMEM",
     "NAV_REGION_JAPAN_LOCKED",
     "NAV_REGION_TX_BAND_PLAN_LOCKED",
     "NAV_REGION_US",
@@ -3999,6 +5047,13 @@ static const char *const lang_key_names[STR_N] = {
     "RADIO_NOTCH",
     "RADIO_CALL",
     "RADIO_HISTORY",
+    "RADIO_BK_IN",
+    "RADIO_BK_IN_DELAY",
+    "RADIO_DC_POWER",
+    "RADIO_USB_POWER",
+    "RADIO_ON_BATTERY",
+    "RADIO_BATTERY_EMPTY",
+    "RADIO_BATTERY_LOW",
     "RADIO_DSP_STARTING",
     "BATT_UNKNOWN",
     "BATT_USB_PORT",
@@ -4024,6 +5079,22 @@ static const char *const lang_key_names[STR_N] = {
     "BATT_MA_SET_MA",
     "BATT_AT_ITS_LIMIT",
     "BATT_NONE",
+    "BATT_DISPLAY",
+    "BATT_PERCENT_BARS",
+    "BATT_POWER_SOURCE",
+    "BATT_CURRENT",
+    "BATT_INPUT",
+    "BATT_USB_PORT_ROW",
+    "BATT_DC_V",
+    "BATT_USB_V",
+    "BATT_MA_IN_SET",
+    "BATT_MA_OUT",
+    "BATT_KIND_NOTHING",
+    "BATT_KIND_PC",
+    "BATT_KIND_PC_CHARGING",
+    "BATT_KIND_CHARGER",
+    "BATT_KIND_APPLE",
+    "BATT_KIND_SPECIAL",
     "BT_AUTO",
     "BT_SPK",
     "BT_HEADSET",
@@ -4167,6 +5238,24 @@ static const char *const lang_key_names[STR_N] = {
     "TONE_SSB_RX_HPF",
     "TONE_SSB_RX_LPF",
     "TONE_PASSBAND_NOW",
+    "VOICE_MODE",
+    "VOICE_AGC",
+    "VOICE_FILTER",
+    "VOICE_FIXED",
+    "VOICE_NO_CHOICE",
+    "VOICE_NOW",
+    "VOICE_FUNCS_AT_START",
+    "VOICE_AS_LEFT",
+    "VOICE_START_OFF",
+    "VOICE_NO_FILTER",
+    "VOICE_MONITOR",
+    "VOICE_NOT_YET_MONITOR",
+    "VOICE_TONES",
+    "VOICE_NOT_YET_TONES",
+    "VOICE_VOX_EQ",
+    "VOICE_NOT_YET_TX",
+    "VOICE_DV",
+    "VOICE_DV_WHERE",
     "TONE_OFF",
     "TONE_LSB",
     "TONE_USB",
@@ -4278,6 +5367,30 @@ static const char *const lang_key_names[STR_N] = {
     "SWR_AT_ITS_END",
     "SWR_GENE_NO_BAND_HERE",
     "SWR_NOT_ON_THIS_BAND",
+    "SWR_STOP",
+    "SWR_SWEEP_LOCKED",
+    "SWR_SWEEP_READY",
+    "SWR_SWEEPING",
+    "SWR_SWEEP_DONE",
+    "SWR_END_STOPPED",
+    "SWR_END_TX_OFF",
+    "SWR_END_LOCKED",
+    "SWR_END_REFUSED",
+    "SWR_END_CUT",
+    "SWR_END_FAULT",
+    "SWR_END_NO_CAL",
+    "SWR_END_LOW",
+    "SWR_END_TUNE",
+    "SWR_END_BUSY",
+    "SWR_END_ID",
+    "SWR_END_NO_ID",
+    "SWR_SWEEP_MIN",
+    "SWR_SWEEP_BW2",
+    "SWR_SWEEP_BW2_NONE",
+    "SWR_SWEEP_OVER5",
+    "SWR_SWEEP_NO_CALL",
+    "SWR_SWEEP_NOT_BAND",
+    "SWR_SWEEP_LOCKED_NOTE",
     "SCAN_SCAN_NO_RANGE_HERE",
     "SCAN_SCAN_NO_MEMORY_CHANNELS",
     "SCAN_SQL_OPEN_SCAN_STOPS",
@@ -4552,7 +5665,7 @@ static const char *const lang_key_names[STR_N] = {
     "DVM_ALL",
     "DVM_ANY",
     "DVM_USE_HEARD",
-    "DVM_TX_LOCKED_BENCH_CHECK",
+    "DVM_TX_SENDS",
     "DVM_ID",
     "DVM_NOW_CALLS_PLAYED_HELD",
     "DVM_RECEIVING_NXDN96",
@@ -4584,6 +5697,11 @@ static const char *const lang_key_names[STR_N] = {
     "DTMF_SEND",
     "DTMF_SEND_TX_LOCKED_BENCH",
     "DTMF_SPEED_MS",
+    "DTMF_TX_EMPTY",
+    "DTMF_TX_FM_ONLY",
+    "DTMF_TX_FM_NOTE",
+    "DTMF_TX_SENDING",
+    "DTMF_TX_STOP",
     "HOTSPOT_REFLECTOR_XRF_AND_THREE",
     "HOTSPOT_HOST_A_NAME_OR",
     "HOTSPOT_LINK",
@@ -4593,6 +5711,9 @@ static const char *const lang_key_names[STR_N] = {
     "HOTSPOT_RECEIVE_ONLY_NOTHING_IS",
     "HOTSPOT_KEEP_ALIVE_PACKETS_NO",
     "HOTSPOT_HOST",
+    "HOTSPOT_SETUP",
+    "HOTSPOT_SETUP_TITLE",
+    "HOTSPOT_SETUP_TYPE",
     "HOTSPOT_NOT_LINKED",
     "HOTSPOT_SET_MY_CALL_FIRST",
     "HOTSPOT_CHOOSE_A_REFLECTOR",
@@ -4657,7 +5778,9 @@ static const char *const lang_key_names[STR_N] = {
     "FT8_MHZ_USB",
     "FT8_FT4",
     "FT8_FT8",
-    "FT8_FT4_RECEIVE_ONLY",
+    "FT8_JT65",
+    "FT8_JT65_60_S",
+    "FT8_JT65_CAN_T_TUNE",
     "FT8_FT4_7_5_S",
     "FT8_FT8_PICK_A_CALL",
     "FT8_FT8_IS_OFF_THE",
@@ -4691,6 +5814,7 @@ static const char *const lang_key_names[STR_N] = {
     "RTTY_CLEAR",
     "RTTY_TX",
     "RTTY_TX_LINE",
+    "RTTY_TX_LOCKED",
     "RTTY_ON",
     "RTTY_OFF",
     "RTTY_BD_MARK_HZ_SPACE",
@@ -4703,6 +5827,8 @@ static const char *const lang_key_names[STR_N] = {
     "PSK_AFC",
     "PSK_SQL",
     "PSK_CLEAR",
+    "PSK_TX",
+    "PSK_TX_LINE",
     "PSK_PSK63",
     "PSK_PSK31",
     "PSK_ON",
@@ -4722,6 +5848,10 @@ static const char *const lang_key_names[STR_N] = {
     "APRS_IN",
     "APRS_OUT",
     "APRS_TUNE",
+    "APRS_BEACON",
+    "APRS_TIMER",
+    "APRS_TIMER_STOP",
+    "APRS_TIMER_MINUTES",
     "APRS_DIRECT",
     "APRS_AUDIO_LOST",
     "APRS_APRS_IS_FM_ON",
@@ -4741,6 +5871,7 @@ static const char *const lang_key_names[STR_N] = {
     "WSPR_MARSCHAT",
     "WSPR_NOT_ENOUGH_MEMORY_FOR",
     "WSPR_TUNE",
+    "WSPR_TX",
     "WSPR_LAST_MARSCHAT_IN_S",
     "WSPR_LAST_IN_S",
     "WSPR_FT8_IN_BACKGROUND_GIVING",
@@ -4774,6 +5905,34 @@ static const char *const lang_key_names[STR_N] = {
     "BBS_BBS_TX_LOCKED_BENCH",
     "BBS_ROWS_OPEN_IN_THE",
     "BBS_BBS_OFF",
+    "BBS_AUTO_ON",
+    "BBS_AUTO_WITH",
+    "BBS_TERM",
+    "BBS_CONN",
+    "BBS_BYE",
+    "BBS_SEND",
+    "BBS_CONNECT_TO",
+    "BBS_SEND_LINE",
+    "BBS_LINE_NOT_SENT",
+    "BBS_LINK_IN_USE",
+    "BBS_NOT_CONNECTED",
+    "BBS_TERM_EMPTY",
+    "BBS_LINK_DOWN",
+    "BBS_LINK_CONNECTING",
+    "BBS_LINK_UP",
+    "BBS_LINK_CLOSING",
+    "BBS_LINK_STATUS",
+    "BBS_LIMITS",
+    "BBS_LIM_CONNS",
+    "BBS_LIM_CONN",
+    "BBS_LIM_IDLE",
+    "BBS_LIM_KEYED",
+    "BBS_LIM_REST",
+    "BBS_LIM_FRAME",
+    "BBS_LIM_WINDOW",
+    "BBS_LIM_REFUSED",
+    "BBS_LIM_TOUCH",
+    "BBS_LIM_STATUS",
     "BBS_TX_LOCKED_BENCH_CHECK",
     "BBS_VIEW",
     "BBS_DEL",
@@ -4902,6 +6061,10 @@ static const char *const lang_key_names[STR_N] = {
     "HELL_CLEAR",
     "HELL_FSK",
     "HELL_FSK_R",
+    "HELL_TX",
+    "HELL_TX_LINE",
+    "HELL_TX_LOCKED",
+    "HELL_TX_FSK_ONLY",
     "HELL_FELD",
     "HELL_ON",
     "HELL_OFF",
@@ -4917,6 +6080,11 @@ static const char *const lang_key_names[STR_N] = {
     "HELL_SIGNAL_AUTO_STANDS_THE",
     "HELL_SIGNAL_SLIP_UNTIL_THE",
     "HELL_LISTENING_TOUCH_THE_SIGNAL",
+    "HELL_FELD_TX",
+    "HELL_FELD_TX_LINE",
+    "HELL_FELD_TX_LOCKED",
+    "HELL_FELD_TX_NO_AUDIO",
+    "HELL_FELD_TX_FELD_ONLY",
     "SSTV_WAITING",
     "SSTV_RECEIVING",
     "SSTV_DONE",
@@ -5409,6 +6577,15 @@ static const char *const lang_key_names[STR_N] = {
     "VMEM_PLAYING",
     "VMEM_CARD_BUSY",
     "VMEM_IDLE",
+    "VMEM_SENDING",
+    "VMEM_SEND_BENCH",
+    "VMEM_SEND_BUSY",
+    "VMEM_SEND_MODE",
+    "VMEM_MIC",
+    "VMEM_SRC_MIC",
+    "VMEM_SRC_RX",
+    "VMEM_RECORDING_MIC",
+    "VMEM_SEND_RX_CLIP",
     "DR_CQ",
     "DR_GW_CQ",
     "DR_CALL",
@@ -5470,6 +6647,326 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_KEYER",
     "NAV_DIGI_KEYER",
     "NAV_DIGI_KEYER_CW_MEMORIES",
+    "FD_NODE",
+    "FD_CHECK",
+    "FD_LOG",
+    "FD_STRIKE",
+    "FD_NODE_TITLE",
+    "FD_CALL_TITLE",
+    "FD_EXCH_TITLE",
+    "FD_INFO",
+    "FD_TALLY",
+    "FD_NONE_YET",
+    "FD_READY",
+    "FD_NO_NETWORK",
+    "FD_SET_NODE",
+    "FD_NODE_SET",
+    "FD_NODE_RANGE",
+    "FD_RECEIVE_ONLY",
+    "FD_LOGGED",
+    "FD_LOGGED_DUPE",
+    "FD_DUPE",
+    "FD_NEW",
+    "FD_FULL",
+    "FD_NONE_TO_STRIKE",
+    "FD_NOT_VALID",
+    "FD_EXCH_BAD",
+    "FD_MODE_NOT_LOGGED",
+    "GEN_TX_WHY_NOT_ARMED",
+    "GEN_TX_WHY_NOT_READY",
+    "GEN_TX_WHY_BUSY",
+    "GEN_TX_WHY_NO_SOUND",
+    "GEN_TX_WHY_LOCKED",
+    "GEN_TX_WHY_TX_OFF",
+    "APRS_TX_SENDING_AS",
+    "APRS_TX_SENDING",
+    "APRS_TX_SENT",
+    "APRS_TX_REFUSED",
+    "APRS_TX_CUT",
+    "APRS_TX_STOPPED",
+    "APRS_TX_OFF",
+    "APRS_TX_LOCKED",
+    "APRS_TX_BUSY",
+    "APRS_TX_NOT_READY",
+    "APRS_TX_NO_OPERATOR",
+    "APRS_TX_NO_CALL",
+    "APRS_TX_NO_GPS",
+    "APRS_TX_FM_ONLY",
+    "APRS_TX_WHY",
+    "SSTV_SEND",
+    "SSTV_SEND_NOW",
+    "SSTV_STOP",
+    "SSTV_TX_PICK",
+    "SSTV_TX_SENDING",
+    "SSTV_TX_SENT",
+    "SSTV_TX_STOPPED",
+    "SSTV_TX_REFUSED",
+    "SSTV_TX_CUT",
+    "SSTV_TX_LOCKED",
+    "SSTV_TX_NO_PICTURE",
+    "SSTV_TX_USB_ONLY",
+    "MENU_OLIVIA",
+    "NAV_DIGI_OLIVIA",
+    "NAV_DIGI_OLIVIA_RECEIVE_SEND",
+    "OLIVIA_MODE",
+    "OLIVIA_CENTRE",
+    "OLIVIA_CLEAR",
+    "OLIVIA_TX",
+    "OLIVIA_STOP",
+    "OLIVIA_TX_LINE",
+    "OLIVIA_TX_LOCKED",
+    "OLIVIA_TX_USB_ONLY",
+    "OLIVIA_TX_BAND",
+    "OLIVIA_TX_REFUSED",
+    "OLIVIA_TX_STOPPED",
+    "OLIVIA_SENDING",
+    "OLIVIA_INFO",
+    "OLIVIA_LOCKED",
+    "OLIVIA_SEARCHING",
+    "OLIVIA_THE_RADIO_IN",
+    "OLIVIA_BUSY",
+    "OLIVIA_BAD",
+    "OLIVIA_STARTING",
+    "OLIVIA_LISTENING",
+    "DVTX_F_TG",
+    "DVTX_F_CONTACT",
+    "DVTX_F_CC",
+    "DVTX_F_DGID",
+    "DVTX_F_TO",
+    "DVTX_F_NAC",
+    "DVTX_F_GROUP",
+    "DVTX_F_RAN",
+    "DVTX_F_CAN",
+    "DVTX_LOCKED",
+    "DVTX_UNLOCKED",
+    "DVTX_SAVED",
+    "DVTX_SAVED_LOCKED",
+    "DVTX_REFUSED",
+    "DVTX_ENTRY",
+    "DVTX_RANGE_ALL",
+    "DVS_BADGE",
+    "DVS_REPLY_KEY",
+    "DVS_REPLY_ARMED",
+    "DVS_REPLY_REFUSED",
+    "DVS_REPLY_WENT_OFF",
+    "DVS_REPLY_OFF",
+    "ARDOP_CALL",
+    "ARDOP_CONNECT",
+    "ARDOP_DISCONNECT",
+    "ARDOP_STOP",
+    "ARDOP_CALL_LINE",
+    "ARDOP_NO_TARGET",
+    "ARDOP_LOCKED",
+    "ARDOP_NO_CALL",
+    "ARDOP_NOT_NOW",
+    "ARDOP_ST_OFF",
+    "ARDOP_ST_IDLE",
+    "ARDOP_ST_CALLING",
+    "ARDOP_ST_CONNECTED",
+    "ARDOP_ST_ENDING",
+    "ARDOP_TARGET",
+    "ARDOP_BANDWIDTH",
+    "ARDOP_FRAMES",
+    "ARDOP_ON_AIR",
+    "ARDOP_RECEIVING",
+    "ARDOP_LIMIT_SESSION",
+    "ARDOP_LIMIT_HOUR",
+    "ARDOP_ID_BY_HAND",
+    "WL_INBOX",
+    "WL_OUTBOX",
+    "WL_SENT",
+    "WL_NEW",
+    "WL_ROUTE",
+    "WL_PASS",
+    "WL_CONNECT",
+    "WL_STOP",
+    "WL_TO",
+    "WL_SUBJ",
+    "WL_TEXT",
+    "WL_REQ",
+    "WL_SEND",
+    "WL_DELETE",
+    "WL_LIST",
+    "WL_EMPTY",
+    "WL_TO_LINE",
+    "WL_SUBJ_LINE",
+    "WL_BODY_LINE",
+    "WL_PASS_LINE",
+    "WL_GW_LINE",
+    "WL_NEW_TO",
+    "WL_NEW_SUBJ",
+    "WL_COUNTS",
+    "WL_PROGRESS",
+    "WL_ROUTE_LINE",
+    "WL_ROUTE_CMS",
+    "WL_ROUTE_ARDOP",
+    "WL_PASS_SET",
+    "WL_PASS_NONE",
+    "WL_X_IDLE",
+    "WL_X_CONNECTING",
+    "WL_X_LOGIN",
+    "WL_X_MAIL",
+    "WL_X_DONE",
+    "WL_X_FAILED",
+    "WL_LIST_READING",
+    "WL_LIST_DONE",
+    "WL_R_OK",
+    "WL_R_BUSY",
+    "WL_R_NOCARD",
+    "WL_R_CARD",
+    "WL_R_NOMEM",
+    "WL_R_BAD_TO",
+    "WL_R_BAD_SUBJECT",
+    "WL_R_TOO_LONG",
+    "WL_R_NO_CLOCK",
+    "WL_R_NO_CALL",
+    "WL_R_NO_PASS",
+    "WL_R_FULL",
+    "WL_R_NOT_FOUND",
+    "WL_R_DAMAGED",
+    "WL_R_BIG",
+    "WLGW_ALL",
+    "WLGW_BAND",
+    "WLGW_MODE",
+    "WLGW_80M",
+    "WLGW_40M",
+    "WLGW_30M",
+    "WLGW_20M",
+    "WLGW_17M",
+    "WLGW_15M",
+    "WLGW_10M",
+    "WLGW_2M",
+    "WLGW_70CM",
+    "WLGW_REFRESH",
+    "WLGW_STOP",
+    "WLGW_IMPORT",
+    "WLGW_SETUP",
+    "WLGW_KEY",
+    "WLGW_AUTO_ON",
+    "WLGW_AUTO_OFF",
+    "WLGW_FORGET",
+    "WLGW_DONE",
+    "WLGW_KEY_LINE",
+    "WLGW_KEY_SET",
+    "WLGW_KEY_NONE",
+    "WLGW_SETUP_LINE",
+    "WLGW_SETUP_NOTE",
+    "WLGW_WORKING",
+    "WLGW_NO_POS",
+    "WLGW_FROM",
+    "WLGW_GPS",
+    "WLGW_NO_LIST",
+    "WLGW_NONE_NEAR",
+    "WLGW_AGE",
+    "WLGW_AGE_UNKNOWN",
+    "WLGW_SRC_WEB",
+    "WLGW_SRC_CAT",
+    "WLGW_CANNOT_TUNE",
+    "WLGW_TUNED",
+    "WLGW_SAVED",
+    "WLGW_GOT",
+    "PCTX_TRANSMIT",
+    "PCTX_STOP",
+    "PCTX_IDLE",
+    "PCTX_ON_AIR",
+    "PCTX_LEVEL",
+    "PCTX_HOW",
+    "PCTX_LOCKED",
+    "PCTX_NOT_NOW",
+    "PCTX_MODE",
+    "PCTX_END_QUIET",
+    "PCTX_END_LOUD",
+    "PCTX_END_NO_PROBE",
+    "PCTX_END_LINK",
+    "PCTX_CAT_ON",
+    "PCTX_CAT_OFF",
+    "PCTX_CAT_HOW",
+    "APPS_START",
+    "APPS_RELOAD",
+    "APPS_READING",
+    "APPS_NONE",
+    "APPS_PICK",
+    "APPS_STARTING",
+    "APPS_NOT_STARTED",
+    "APPS_REFUSED",
+    "APPS_TX",
+    "MORSE_TAB_GEN",
+    "MORSE_TAB_ECHO",
+    "MORSE_TAB_KOCH",
+    "MORSE_TAB_GAME",
+    "MORSE_TAB_SET",
+    "MORSE_START",
+    "MORSE_STOP",
+    "MORSE_KIND",
+    "MORSE_FILE",
+    "MORSE_LESSON",
+    "MORSE_DIT",
+    "MORSE_DAH",
+    "MORSE_KEY",
+    "MORSE_KEYED",
+    "MORSE_LEARNED",
+    "MORSE_KIND_GROUPS",
+    "MORSE_KIND_KOCH",
+    "MORSE_KIND_CALLS",
+    "MORSE_KIND_WORDS",
+    "MORSE_KIND_ABBREVS",
+    "MORSE_KIND_FILE",
+    "MORSE_INFO_GEN",
+    "MORSE_INFO_FARNS",
+    "MORSE_INFO_ECHO",
+    "MORSE_INFO_KOCH",
+    "MORSE_INFO_GAME",
+    "MORSE_ECHO_RIGHT",
+    "MORSE_ECHO_AGAIN",
+    "MORSE_SPEAKER_ONLY",
+    "MORSE_SET_HINT",
+    "MORSE_SET_CONFLICT",
+    "MORSE_SET_DAMAGED",
+    "MORSE_DONE",
+    "MORSE_PICK_FILE",
+    "MORSE_READING",
+    "MORSE_NO_FILES",
+    "MORSE_NO_CARD",
+    "MORSE_NO_MEM",
+    "MORSE_CARD_ERROR",
+    "MORSE_FILE_ITEMS",
+    "MORSE_FILE_REFUSED",
+    "MORSE_FILE_BAD",
+    "MORSE_FILE_TOO_BIG",
+    "MORSE_FILE_EMPTY",
+    "MORSE_FILE_TOO_MANY",
+    "MORSE_FILE_LONG_LINE",
+    "MORSE_FILE_NOT_TEXT",
+    "MORSE_FILE_NO_MORSE",
+    "MORSE_FILE_PROSIGN",
+    "MORSE_FILE_TOO_BIG_CARD",
+    "MORSE_GAME_OVER",
+    "MORSE_GAME_BEST",
+    "MORSE_NOT_TRANSMITTING",
+    "MORSE_REPLAY_PLAYING",
+    "MORSE_ROW_KEYER",
+    "MORSE_ROW_WPM",
+    "MORSE_ROW_FARNSWORTH",
+    "MORSE_ROW_WEIGHT",
+    "MORSE_ROW_PITCH",
+    "MORSE_ROW_VOLUME",
+    "MORSE_ROW_KOCH",
+    "MORSE_ROW_GROUP_MIN",
+    "MORSE_ROW_GROUP_MAX",
+    "MORSE_ROW_CHARSET",
+    "MORSE_ROW_ECHO_REPEATS",
+    "MORSE_ROW_ECHO_SPEEDUP",
+    "MORSE_ROW_ECHO_STEP",
+    "MORSE_ROW_ECHO_AFTER",
+    "MORSE_ROW_GAME_SPEED",
+    "MORSE_KEYER_IAMBIC_A",
+    "MORSE_KEYER_IAMBIC_B",
+    "MORSE_KEYER_ULTIMATIC",
+    "MORSE_KEYER_NON_SQUEEZE",
+    "MORSE_KEYER_STRAIGHT",
+    "MORSE_ON",
+    "MORSE_OFF",
+    "MORSE_UNTIL_RIGHT",
 };
 #endif
 

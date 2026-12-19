@@ -42,6 +42,12 @@ uint32_t sbx_sstv_rx_modes(uint32_t mask);
 int      sbx_sstv_tx_start(int mode, uint32_t rate, void (*picture)(int y, uint8_t *rgb));
 /* Up to n samples; 0 when finished. */
 uint32_t sbx_sstv_tx_read(int16_t *out, uint32_t n);
+/* As sbx_sstv_tx_read, but frequency samples for Open705's transmit path
+ * (start at rate 24000): Q15 of 4000 Hz, the tone the audio would have
+ * (1100..2300 Hz). SSTV is constant-envelope FM, so this needs no SSB
+ * audio path. Use this or sbx_sstv_tx_read for a picture, not both.
+ * Samples only: whether they go out is the firmware's transmit check. */
+uint32_t sbx_sstv_tx_read_freq(int16_t *out, uint32_t n);
 
 /* Receive in memory the caller gives (from its heap while the SSTV page is
  * open, say) instead of this library's static state: a program that

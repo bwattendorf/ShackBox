@@ -53,6 +53,7 @@
 #include "hell_rx.h"
 #include "home.h"
 #include "ids.h"
+#include "hs_card.h"
 #include "chirp_file.h"
 #include "scanner_file.h"
 #include "memory.h"
@@ -98,6 +99,11 @@
 #include "../modes/dstar.h"
 #include "sd_paths.h"
 #include "theme_card.h"
+#include "wl_run.h"
+#include "wlgw_run.h"
+#include "apps.h"
+#include "morse_card.h"
+#include "morse_play.h"
 
 uint16_t *sim_fb;
 static char out_dir[512] = "sim/out";
@@ -189,6 +195,14 @@ void remote_task_restart(void)
     printf("restart asked\n");
 }
 
+/* MENU > DIGITAL > APPS's START (app/apps.c): no BOOT.BIN here, so it
+ * says so and stays, as the radio does when BOOT.BIN cannot be loaded */
+struct handover sim_handover;
+void remote_task_run_app(const char *file)
+{
+    printf("app %s asked\n", file);
+}
+
 /* script "fpga ours|stock": as if the start had ended on that FPGA
  * (app/main.c dsp_task), with its note */
 static void fpga_started(int ours)
@@ -209,10 +223,12 @@ static void card_poll(void)
 {
     settings_poll();
     ids_poll();
+    hs_card_poll();                     /* the hotspot map's STATIONS.CSV and LOOKUP.CSV, when asked (hs_card.h) */
     call_log_poll();
     memory_poll();
     chirp_file_poll();
     theme_card_poll();
+    morse_card_poll();
     scanner_file_poll(sim_ms);
     mpad_poll();
     rpt_file_poll();
@@ -237,6 +253,9 @@ static void card_poll(void)
     sat_file_poll();
     pota_card_poll();
     contest_card_poll();
+    wl_poll();
+    wlgw_poll();
+    apps_card_poll();
 }
 
 /* ------------------------------------------------------------ the loop */
@@ -326,12 +345,15 @@ void sim_step(void)
 {
     inputs();
     lv_timer_handler();
+    if (sim_ms % 2 == 0)
+        morse_play_tick();              /* as main.c's dsp_task, every 2 ms */
     if (sim_ms % 10 == 0) {
         struct settings set;
 
         sim_radio_poll();
         settings_get(&set);
         replay_poll(set.replay_len);    /* as main.c's dsp_task */
+        morse_play_poll();
         vmem_poll();
     }
     if (sim_ms % 20 == 0)
@@ -445,6 +467,10 @@ int sim_command(char *line)
     }
     if (same_text(argv[0], "shot") && argc == 2)
         return sim_shot(argv[1]);
+    if (same_text(argv[0], "fit") && argc == 1) {     /* fit: the layout now checked (fit.c) */
+        sim_fit();
+        return 0;
+    }
     if (same_text(argv[0], "utc") && argc == 3) {     /* utc 2026-12-16 14:46:55 */
         struct tm tm = { 0 };
 

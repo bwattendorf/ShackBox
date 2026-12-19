@@ -24,7 +24,11 @@
 #include "netcon.h"
 #include "web.h"
 #include "udp_peer.h"
+#include "udp_bcast.h"
 #include "tcp_client.h"
+#include "tcp_stream.h"
+#include "tci.h"
+#include "tci_server.h"
 #include "nwp.h"
 #include "wifi.h"
 #include <ti/drivers/net/wifi/simplelink.h>
@@ -45,6 +49,7 @@ static struct {
     char console_pass[WIFI_PASS_MAX + 1];
     char name[WIFI_NAME_MAX + 1];
     int power_save;
+    int tci;                            /* off unless asked for: TCI has no password */
 } cfg = { .console = 1, .name = WIFI_NAME };
 static volatile int file_dirty;         /* cfg changed on the radio: to the card */
 static volatile int connect_asked, scan_asked;
@@ -85,6 +90,20 @@ static void say_msg(const char *fmt, ...)
     LOGI("%s", st.msg);
 }
 
+/* the same with a network's name in it, between @before and @after: on
+ * the screen as it is, in the log only its first character and length
+ * (log_mask_name): the log goes off the radio (LOG.TXT, "get") */
+static void say_net(const char *before, const char *ssid, const char *after)
+{
+    char masked[LOG_MASKED_MAX];
+
+    taskENTER_CRITICAL();
+    format(st.msg, sizeof st.msg, "%s%s%s", before, ssid, after);
+    changed();
+    taskEXIT_CRITICAL();
+    LOGI("%s%s%s", before, log_mask_name(masked, sizeof masked, ssid), after);
+}
+
 static void set_state(enum wifi_state s)
 {
     taskENTER_CRITICAL();
@@ -118,7 +137,7 @@ void wifi_wlan_event(SlWlanEvent_t *e)
         taskEXIT_CRITICAL();
         set_state(WIFI_NO_IP);
         lost_at = 0;
-        say_msg("joined %s", st.ssid);
+        say_net("joined ", st.ssid, "");
         break;
     case SL_WLAN_EVENT_DISCONNECT:
         if (st.state == WIFI_OFF)
@@ -196,7 +215,9 @@ static void stop(int keep_power)
     }
     netcon_lost();
     udp_peer_lost();
+    udp_bcast_lost();
     tcp_client_lost();
+    tcp_stream_lost();
     if (!keep_power)
         nwp_power(0);
     rx_stat_on = 0;
@@ -231,10 +252,13 @@ static void join(void)
     set_state(WIFI_CONNECTING);
     r = sl_WlanConnect((const _i8 *)ssid, (_i16)strlen(ssid), 0, pass[0] ? &sp : 0, 0);
     if (r < 0) {
-        say_msg("could not ask to join %s (%d), again in 10 s", ssid, r);
+        char tail[40];
+
+        format(tail, sizeof tail, " (%d), again in 10 s", r);
+        say_net("could not ask to join ", ssid, tail);
         lost_at = now_ms();
     } else {
-        say_msg("joining %s", ssid);
+        say_net("joining ", ssid, "");
     }
 }
 
@@ -418,15 +442,16 @@ static void scan(void)
         if (!e[i].SsidLen || !e[i].Ssid[0])
             continue;                   /* a hidden network */
         {
-            char name[WIFI_SSID_MAX + 1];
+            char ssid[WIFI_SSID_MAX + 1], masked[LOG_MASKED_MAX];
             unsigned sec = (uint16_t)e[i].SecurityInfo;
 
-            copy_ssid(name, e[i].Ssid, e[i].SsidLen);
+            copy_ssid(ssid, e[i].Ssid, e[i].SsidLen);
             /* wlan.h's SL_WLAN_SCAN_RESULT_*: type 0 open, 1 WEP, 2 WPA,
              * 4 WPA2, 5 WPA3, 6 WPA/WPA2; keys 0 PSK256, 1 802.1X, 2 PSK,
-             * 3 SAE; ciphers 4 TKIP, 8 CCMP */
+             * 3 SAE; ciphers 4 TKIP, 8 CCMP. The neighbours' names masked
+             * too: together they say where the radio is. */
             LOGD("scan: %s ch %d %d dBm: type %u, keys %u, group %u, pairwise %u, PMF %u/%u",
-                 name, e[i].Channel, e[i].Rssi, sec >> 8 & 7, sec >> 11 & 3, sec & 15,
+                 log_mask_name(masked, sizeof masked, ssid), e[i].Channel, e[i].Rssi, sec >> 8 & 7, sec >> 11 & 3, sec & 15,
                  sec >> 4 & 15, sec >> 14 & 1, sec >> 15 & 1);
         }
         copy_ssid(w.ssid, e[i].Ssid, e[i].SsidLen);
@@ -462,7 +487,7 @@ static void wifi_task(void *arg)
         vTaskDelay(pdMS_TO_TICKS(50));
     cfg.loaded = 1;
     for (;;) {
-        int want = cfg.on && !off_asked, busy;
+        int want = cfg.on && !off_asked, busy, tci;
 
         if (want && !running && st.state != WIFI_FAILED)
             start();
@@ -498,13 +523,17 @@ static void wifi_task(void *arg)
         }
         taskENTER_CRITICAL();
         netcon_config(cfg.console, cfg.console_pass);
+        tci = cfg.tci;
         taskEXIT_CRITICAL();
+        tci_server_config(tci);         /* outside: switching off closes sockets */
         if (running && cfg.power_save != ps_set)
             set_power_save(cfg.power_save);
         /* serving the network console: its sl_Select is the wait */
         busy = netcon_poll(st.state == WIFI_CONNECTED);
         busy |= udp_peer_poll(st.state == WIFI_CONNECTED);      /* the hotspot (udp_peer.h) */
+        busy |= udp_bcast_poll(st.state == WIFI_CONNECTED);     /* MENU > DIGITAL > FIELD DAY (udp_bcast.h) */
         busy |= tcp_client_poll(st.state == WIFI_CONNECTED);    /* MENU > DIGITAL > HOME (tcp_client.h) */
+        busy |= tcp_stream_poll(st.state == WIFI_CONNECTED);   /* Winlink: the CMS and the gateway list (tcp_stream.h) */
         if (netcon_listening() != con_listening || netcon_client() != con_client) {
             con_listening = netcon_listening();     /* for the WLAN page */
             con_client = netcon_client();
@@ -551,6 +580,9 @@ void wifi_status(struct wifi_status *s)
     s->power_save = cfg.power_save;
     s->console_listening = netcon_listening();
     s->console_client = netcon_client();
+    s->tci_on = cfg.tci;
+    s->tci_listening = tci_server_listening();
+    s->tci_clients = tci_server_clients();
     taskEXIT_CRITICAL();
 }
 
@@ -576,6 +608,7 @@ void wifi_set_network(const char *ssid, const char *pass)
     format(cfg.ssid, sizeof cfg.ssid, "%s", ssid ? ssid : "");
     format(cfg.pass, sizeof cfg.pass, "%s", pass ? pass : "");
     log_secret(0, cfg.pass);            /* never into the log (log.h) */
+    log_secret(LOG_SECRET_SSID, cfg.ssid);
     file_dirty = 1;
     connect_asked = 1;
     changed();
@@ -612,6 +645,15 @@ void wifi_set_console(int on, const char *pass)
     taskEXIT_CRITICAL();
 }
 
+void wifi_set_tci(int on)
+{
+    taskENTER_CRITICAL();
+    cfg.tci = !!on;
+    file_dirty = 1;
+    changed();
+    taskEXIT_CRITICAL();
+}
+
 void wifi_set_power_save(int on)
 {
     taskENTER_CRITICAL();
@@ -640,7 +682,9 @@ void wifi_leave_wait(uint32_t ms)
 
 /* ------------------------------------------------------------ WIFI.TXT */
 
-static uint8_t text[512] __attribute__((aligned(4)));
+/* WIFI.TXT read and written: the file with every value at its longest
+ * (SSID 32, the passwords 63, NAME 32, TCI) is about 740 bytes (issue #35) */
+static uint8_t text[1024] __attribute__((aligned(4)));
 
 /* @line's value after "KEY=", or 0 */
 static const char *value_of(const char *line, const char *key)
@@ -670,7 +714,7 @@ void wifi_file_load(void)
     int on = 0, console = 1;
     char ssid[WIFI_SSID_MAX + 1] = "", pass[WIFI_PASS_MAX + 1] = "";
     char cpass[WIFI_PASS_MAX + 1] = "", name[WIFI_NAME_MAX + 1] = WIFI_NAME;
-    int power_save = 0;
+    int power_save = 0, tci = 0;
 
     if (ic705_dir && !fat_find_in(ic705_dir, WIFI_FILE, 0, &cluster, &size) &&
         size < sizeof text && !fat_load(cluster, size, text, sizeof text)) {
@@ -701,12 +745,16 @@ void wifi_file_load(void)
                 format(cpass, sizeof cpass, "%s", v);
             else if ((v = value_of(line, "POWER_SAVE")))
                 power_save = !strcmp(v, "ON");
+            else if ((v = value_of(line, "TCI")))
+                tci = !strcmp(v, "ON");
             else if ((v = value_of(line, "NAME")) && good_name(v))
                 format(name, sizeof name, "%s", v);
         }
-        LOGI("%s: WLAN %s, SSID \"%s\"%s; console %s%s", WIFI_FILE, on ? "ON" : "OFF", ssid,
-             pass[0] ? ", with a password" : "", console ? "ON" : "OFF",
-             cpass[0] ? ", with a password" : "");
+        char masked[LOG_MASKED_MAX];
+
+        LOGI("%s: WLAN %s, SSID %s%s; console %s%s; TCI %s", WIFI_FILE, on ? "ON" : "OFF",
+             log_mask_name(masked, sizeof masked, ssid), pass[0] ? ", with a password" : "",
+             console ? "ON" : "OFF", cpass[0] ? ", with a password" : "", tci ? "ON" : "OFF");
     } else {
         LOGI("no %s: Wi-Fi off", WIFI_FILE);
     }
@@ -718,8 +766,10 @@ void wifi_file_load(void)
     memcpy(cfg.console_pass, cpass, sizeof cpass);
     log_secret(0, cfg.pass);            /* never into the log (log.h) */
     log_secret(1, cfg.console_pass);
+    log_secret(LOG_SECRET_SSID, cfg.ssid);
     memcpy(cfg.name, name, sizeof name);
     cfg.power_save = power_save;
+    cfg.tci = tci;
     st.have_pass = pass[0] != 0;
     memcpy(st.ssid, ssid, sizeof ssid);
     cfg.loaded = 1;
@@ -741,13 +791,18 @@ void wifi_file_poll(void)
                "# CONSOLE_PASSWORD empty: none asked for.\r\n"
                "# NAME: the radio on the network is NAME.local (letters, digits, '-').\r\n"
                "# POWER_SAVE ON: less current, but slower and NAME.local not found.\r\n"
+               "# TCI ON: receive-only TCI on TCP port %d, with the console; no password.\r\n"
                "# The radio rewrites this file when they are changed on it.\r\n"
                "WLAN=%s\r\nSSID=%s\r\nPASSWORD=%s\r\nCONSOLE=%s\r\nCONSOLE_PASSWORD=%s\r\n"
-               "NAME=%s\r\nPOWER_SAVE=%s\r\n",
-               NETCON_PORT, cfg.on ? "ON" : "OFF", cfg.ssid, cfg.pass,
+               "NAME=%s\r\nPOWER_SAVE=%s\r\nTCI=%s\r\n",
+               NETCON_PORT, TCI_PORT, cfg.on ? "ON" : "OFF", cfg.ssid, cfg.pass,
                cfg.console ? "ON" : "OFF", cfg.console_pass, cfg.name,
-               cfg.power_save ? "ON" : "OFF");
+               cfg.power_save ? "ON" : "OFF", cfg.tci ? "ON" : "OFF");
     taskEXIT_CRITICAL();
+    if (n >= (int)sizeof text) {        /* format() says how long it would be: never past the buffer */
+        LOGW("%s not saved: too long", WIFI_FILE);
+        return;
+    }
     if ((r = fat_done(fat_write(ic705_dir, WIFI_FILE, text, n, FILE_DATE, 0))))
         LOGW("%s not saved: %s", WIFI_FILE, error_name(r));
 }
@@ -797,6 +852,13 @@ void wifi_say_status(void)
     if (s.console_on && s.console_listening)
         say("web page: http://%s.local/ or http://%lu.%lu.%lu.%lu/, %d browser(s)\n", s.name,
             s.ip >> 24 & 255, s.ip >> 16 & 255, s.ip >> 8 & 255, s.ip & 255, web_browsers());
+    if (!s.tci_on)
+        say("TCI: off\n");
+    else if (s.console_on && s.tci_listening)
+        say("TCI: ws://%s.local:%d/, receive only, %d client(s)\n", s.name, TCI_PORT,
+            s.tci_clients);
+    else
+        say("TCI: on, port %d once connected and with the console\n", TCI_PORT);
     if (s.version[0])
         say("module: %s", s.version);
     if (s.have_mac)

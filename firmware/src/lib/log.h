@@ -20,8 +20,8 @@
  * card. The console prints it ("log"), and as it is written ("log on");
  * log_card.c writes it to the SD card.
  *
- * Secrets (the Wi-Fi and console passwords) given to log_secret() never
- * go in: each occurrence in a line becomes stars.
+ * Secrets (the Wi-Fi and console passwords, the network's name) given to
+ * log_secret() never go in: each occurrence in a line becomes stars.
  *
  * Safe from any task and from interrupts; no FreeRTOS. */
 #ifndef LOG_H
@@ -73,10 +73,21 @@ int log_urgent(void);
  * occurrence of it in a line is written as stars. LOG_SECRET_MIN bytes
  * at least, else ignored (a shorter one would mask ordinary words; never
  * written by our own lines anyway). */
-#define LOG_SECRETS    2                /* the Wi-Fi password, the console's */
+#define LOG_SECRETS    6                /* the Wi-Fi password, the console's, the network's name, Winlink's two, the hotspot's */
+#define LOG_SECRET_SSID 2               /* the Wi-Fi network's name (wifi.c) */
+#define LOG_SECRET_WLKEY 3              /* the operator's own Winlink API key (wl_cfg.c, WINLINK.TXT) */
+#define LOG_SECRET_WLPASS 4             /* the operator's Winlink password, typed on the radio, in RAM only (wl_run.c) */
+#define LOG_SECRET_HOTSPOT 5            /* the DMR network password (app/hs_net.c) */
 #define LOG_SECRET_MAX 64
 #define LOG_SECRET_MIN 4
 void log_secret(int slot, const char *text);
+
+/* A network's name for a log line without spelling it: its first
+ * character and its length ("M... (12 characters)"), "(none)" for none;
+ * into @out (@size bytes, cut to fit), which it returns. wifi.c logs SSIDs
+ * only this way (tools/test_log_secrets.py checks). */
+#define LOG_MASKED_MAX 32
+const char *log_mask_name(char *out, int size, const char *name);
 
 /* The clock's count wraps every 12 minutes; something must look at it
  * more often than that to keep the time right (the remote poll does). */

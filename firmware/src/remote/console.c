@@ -6,7 +6,7 @@
  * A second link (remote_add_link: the network in APP.BIN) is served the
  * same way: each link has its own line, and its own log following, and
  * the output of a command goes back on the link it came from ("cur").
- * A transfer (put, load, shot) belongs to its link: while it runs, the
+ * A transfer (put, load, shot, get) belongs to its link: while it runs, the
  * other link waits.
  *
  * The commands are two tables: the common ones below, then the program's
@@ -44,18 +44,20 @@ static const struct remote_command common[] = {
     { "echo", "TEXT",                      0, "print TEXT",                        cmd_echo },
     { "ls",   "",                          0, "the files in " SDP_OLD_PATH,        cmd_ls },
     { "put",  "NAME SIZE CRC [DATE TIME]", 3, "a file to " SDP_OLD_PATH " (or " SDP_SAT_DIR "\\" SDP_SAT_TLE ", "
-      SDP_SAT_DIR "\\" SDP_SAT_SATS "): SIZE bytes after \"ready\"", cmd_put },
+      SDP_SAT_DIR "\\" SDP_SAT_SATS ", " SDP_APPS_DIR "\\NAME.BIN): SIZE bytes after \"ready\"", cmd_put },
     { "rm",   "NAME",                      1, "delete a file from " SDP_OLD_PATH,  cmd_rm },
     { "boot", "",                          0, "start BOOT.BIN, in remote mode",    cmd_boot },
     { "shot", "",                          0, "the screen: \"shot 480 272 RGB565 N\", N bytes", cmd_shot },
+    { "get",  "NAME [OFFSET [LEN]]",       1, "a file of " SDP_OLD_PATH " or FOLDER\\NAME (LOGS, POTA, ...): \"get NAME SIZE OFFSET N\","
+      " N bytes, \"crc C\"; over the network only the log; never " WIFI_FILE, cmd_get },
     { "load", "ADDR SIZE CRC",             3, "into RAM: SIZE bytes after \"ready\"", cmd_load },
     { "go",   "ADDR",                      1, "call the code at ADDR",             cmd_go },
     { "md",   "ADDR [COUNT] [8|16|32]",    1, "show memory or registers",          cmd_md },
     { "mw",   "ADDR VALUE [8|16|32]",      2, "write memory or a register",        cmd_mw },
-    { "dsp",  "pins|fpga|boot|ver|st|up|id|rd A|fl N B..|bb N B..|w W..|img [OFF [N]]|tr", 1, "the main DSP by hand (remote/dsp_cmd.c)", cmd_dsp },
+    { "dsp",  "pins|fpga|boot|ver|st|load [clear]|up|id|rd A|fl N B..|bb N B..|w W..|img [OFF [N]]|tr", 1, "the main DSP by hand (remote/dsp_cmd.c)", cmd_dsp },
     { "fpga", "try [NAME]|read [MS]|frm [MS]|sharc|check [S]|snap|stock", 1, "our FPGA design on trial: configure " SDP_IN_OLD("NAME") " (" SDP_FPGATEST "), read what it counts, FRM's rate, boot the SHARC through it, check its test words, ADC samples, back to stock's (drivers/fpga_test.c)", cmd_fpga },
     { "fm",   "[MHZ] [VOL|MODE]|status on|off|sql N", 0, "receive: tune, mode (lsb usb cw rtty am fm wfm dmr), AF gain; the DSP's status words (drivers/radio.c)", cmd_fm },
-    { "tx",   "on [S]|off|power PCT|drive HEX|ref HEX|bias F D|cal|level HEX|sub REG HEX|subcmd HEX|flash|st|expert on|off|guard|clear|lock [on]|tot [MIN]|region [us|jp]", 0, "transmit S seconds (2, at most 30) where it receives; the drive DAC; the reference trim; stock's SHARC from the flash (drivers/radio.c)", cmd_tx },
+    { "tx",   "on [S]|off|power PCT|comp off|N|drive HEX|ref HEX|bias F D|cal|level HEX|sub REG HEX|subcmd HEX|flash|st|expert on|off|guard|clear|lock [on]|tot [MIN]|region [us|jp]", 0, "transmit S seconds (2, at most 30) where it receives; the drive DAC; the reference trim; stock's SHARC from the flash (drivers/radio.c)", cmd_tx },
     { "bt",   "on|off|st|log on|off|link on|off|out auto|spk|bt|both|send HEX..", 1, "the Bluetooth module: on (again: reconnects), off, its state, its frames in the log (off by default), a frame FE F1 HEX.. FD (drivers/bt.c)", cmd_bt },
     { "gps",  "[on|off|raw on|off|send CMD..|cold]", 0, "the GNSS receiver: its state; on or off; its NMEA to the log; \"@CMD\" to it; a cold start (drivers/gps.c)", cmd_gps },
     { "scope", "[raw N]|cap|ssif 3|5|dv N|play on|off|st|lag",   0, "the band scope's data from the SHARC (drivers/scope_rx.c); dv N: the DSP's probe (its 7C word, src/dsp/main.c)", cmd_scope },
@@ -282,6 +284,9 @@ static int cmd_info(int argc, char **argv)
     say("put: big BOOT.BIN, APP.BIN streamed (checked as they arrive)\n");  /* for ic705_update.py */
     say("put: " SDP_SAT_DIR "\\" SDP_SAT_TLE " and " SDP_SAT_DIR "\\" SDP_SAT_SATS
         " to their folder\n");          /* for ic705_update.py too */
+    say("put: " SDP_APPS_DIR "\\NAME.BIN, an app, checked before it is named\n");  /* ic705_update.py --card */
+    say("put: " SDP_NEW_HOME "\\" SDP_D_MORSE "\\NAME.TXT, a Morse training file, text only\n");  /* ... too */
+    say("get: a file in parts, its CRC-32 at the end\n");   /* for ic705_update.py --get */
     if (cfg && cfg->info)
         cfg->info();
     return CMD_OK;
@@ -316,6 +321,8 @@ static int cmd_ls(int argc, char **argv)
 
 static int cmd_boot(int argc, char **argv)
 {
+    if (!remote_may_leave("boot"))
+        return CMD_OK;
     if (cfg && cfg->leaving)
         cfg->leaving();
     start_boot(0);                      /* back here only if it cannot */

@@ -1,5 +1,6 @@
 /* The RTTY receive page: see rtty_ui.h */
 #include <string.h>
+#include "dig_cfg.h"
 #include "dig_rx.h"
 #include "dig_tune.h"
 #include "dig_ui.h"
@@ -10,6 +11,7 @@
 #include "tx_guard.h"
 #include "menu_ui.h"
 #include "theme.h"
+#include "gen_tx_text.h"
 #include "lang.h"
 
 #define SPAN_HZ  3000                   /* across the waterfall */
@@ -19,8 +21,9 @@
 #define KEY_H    28                     /* six keys over the return key */
 #define KEY_DY   31
 
-/* kept while the radio is on (not saved): as last left. 2125 Hz mark,
- * 170 Hz shift, space above: the amateur custom, in LSB */
+/* as last left, kept in the settings file (app/dig_cfg.h, bytes 640..645)
+ * and read again when the page opens. At first 2125 Hz mark, 170 Hz
+ * shift, space above: the amateur custom, in LSB */
 static int mark = 2125, shift_i, baud_i, rev, usos = 1;
 
 static struct {
@@ -29,6 +32,34 @@ static struct {
     lv_obj_t *kbd_panel, *kbd_ta;       /* the TX line, while open */
     int mark_shown, space_shown, keys_shown, sig_shown;
 } r;
+
+/* the choices as last saved (every change is saved, so the settings are
+ * never behind these) */
+static void load(void)
+{
+    struct dig_cfg d;
+
+    dig_cfg_load(&d);
+    mark = d.rtty.mark;
+    shift_i = d.rtty.shift_i;
+    baud_i = d.rtty.baud_i;
+    rev = d.rtty.rev;
+    usos = d.rtty.usos;
+}
+
+/* the page's choices into the settings (saved a few seconds later) */
+static void save(void)
+{
+    struct dig_cfg d;
+
+    dig_cfg_load(&d);
+    d.rtty.mark = mark;
+    d.rtty.shift_i = shift_i;
+    d.rtty.baud_i = baud_i;
+    d.rtty.rev = rev;
+    d.rtty.usos = usos;
+    dig_cfg_store(&d);
+}
 
 static void start(void)
 {
@@ -41,6 +72,7 @@ static void start(void)
     cfg.reverse = rev;
     cfg.usos = usos;
     dig_rx_rtty(&cfg);
+    save();
 }
 
 static void on_shift(lv_event_t *e)
@@ -79,7 +111,8 @@ static void on_clear(lv_event_t *e)
 
 /* The TX line: Baudot's characters (the keyboard's own upper case, the
  * rest refused), sent with the page's tones and speed (rtty_tx.h:
- * Transmit OFF and the rest refuse, the note says why) */
+ * locked until its bench check; Transmit OFF and the rest refuse, the
+ * note says why) */
 static void close_line(void)
 {
     if (r.kbd_panel)
@@ -95,7 +128,7 @@ static void on_line(lv_event_t *e)
         why = rtty_tx_send(lv_textarea_get_text(r.kbd_ta), baud_i, mark, dig_shift_hz[shift_i], rev,
                            radio.hz, radio.mode);
         if (why != TXG_OK) {
-            menu_ui_note(tx_guard_why_text(why));
+            menu_ui_note(why == TXG_LOCKED && rtty_tx_locked() ? tr(STR_RTTY_TX_LOCKED) : gen_tx_why_tr(why));
             return;                     /* the line kept: try again */
         }
     }
@@ -143,6 +176,7 @@ void rtty_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
     static const char *const scale[4] = { "0", "1 kHz", "2 kHz", "3 kHz" };
 
+    load();                             /* as last saved */
     memset(&r, 0, sizeof r);
     dig_page_build(&r.p, root, top, exit, SPAN_HZ, scale, DIG_RTTY_LO);
     lv_obj_add_event_cb(r.p.wf, on_wf, LV_EVENT_CLICKED, 0);
@@ -238,11 +272,15 @@ void rtty_ui_closed(void)
 
 void rtty_ui_tune(int mark_hz, int shift_hz, int reverse)
 {
+    if (!r.p.root)
+        load();                         /* the rest as saved: the page opens with these */
     for (int i = 0; i < DIG_SHIFTS; i++)
         if (dig_shift_hz[i] == shift_hz)
             shift_i = i;
     mark = mark_hz;
     rev = !!reverse;
     if (r.p.root)
-        start();
+        start();                        /* saved there */
+    else
+        save();                         /* read again when the page opens */
 }

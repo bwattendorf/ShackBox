@@ -42,6 +42,9 @@ void sim_step(void);                    /* 5 ms of the radio */
 void sim_run(uint32_t ms);              /* that many ms of it */
 int sim_command(char *line);            /* a script line: 0, or -1 (said why) */
 int sim_shot(const char *name);         /* a PNG into the output folder: 0, or -1 */
+/* the script's "fit" (fit.c): keys off the screen, texts covered; the
+ * faults said on stdout, their number returned */
+int sim_fit(void);
 
 /* PNG of the frame buffer (png.c): 0, or -1 */
 int sim_png_write(const char *file, const uint16_t *fb, int w, int h);

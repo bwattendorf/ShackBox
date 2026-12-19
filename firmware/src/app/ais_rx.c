@@ -23,7 +23,11 @@
 #define POLL_MS 20
 #define DATE    0x5D91                  /* 2026-12-17: a file's date without the GPS's */
 #define DRAIN_PASSES 50                 /* at the end: a second at most for the card */
-#define STACK   2048                    /* words: as POCSAG's and ACARS's (the decoder's state is in .data) */
+/* words: 12 kB, from the heap while the page has the task.
+ * sbx_ais_init builds the receiver on the stack first: 10160 bytes deep
+ * (tools/stack_depth.py); 8 kB overflowed ("stack overflow in task ais",
+ * 2026-12-19) */
+#define STACK   3072
 
 /* the page's block, from the heap while the task runs */
 struct ais_blk {

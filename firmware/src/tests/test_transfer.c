@@ -11,7 +11,16 @@
  * write, the free count only a hint, not: nothing is); rm the same.
  * Then the SAT page's files (SAT\TLE.TXT, SAT\SATS.TXT): only those two
  * names in only that folder, each up to its size; the folder made once the
- * data are right; a bad CRC or a power cut leaves the old file. */
+ * data are right; a bad CRC or a power cut leaves the old file. Then the
+ * apps, APPS\NAME.BIN: only an app's name, only with its header, app
+ * block and image CRC right (small, or streamed when big), the folder
+ * made once they are; a bad one or a power cut leaves the old app. Then
+ * Icom's files refused, by name (FPGA.BIN, *.DAT) and by content (an
+ * update package's start, Icom's files' SHA-256), and FPGATEST.BIN and
+ * DSPPROG.BIN by the size dsp_files.c reads. Then the Morse trainer's
+ * training files, SHACKBOX\MORSE\NAME.TXT: only a training file's name
+ * (never its own TRAINER.SET, PROGRESS.BIN, SCORES.TXT), not empty, at
+ * most what it reads, only text (printable ASCII, CR, LF). */
 #include <stdio.h>
 #include <stdlib.h>
 #include "host.h"
@@ -22,13 +31,29 @@ static uint8_t stage[STAGE_MAX] __attribute__((aligned(4)));
 #undef STAGE
 #define STAGE stage
 
+/* one of Icom's files' SHA-256, in transfer.c's list for this test only:
+ * the test's own text (make_text(.., 20000, 99)), as no Icom file may be
+ * here; the real ones are tools/release.py's (test_release.py checks) */
+#define ICOM_SHA_TEST "b96c86b912162be96f558cc008a5ee80403816d02cd72d4851b3641c52ff40d8"
+
 #include "../fs/fat.c"
+#include "../fs/sd_paths.c"
 #include "../remote/card.c"
+#include "morse_card.h"              /* MORSE_FILE_MAX: the most a training file holds */
+#include "app_image.h"               /* the apps' check (APPS\NAME.BIN): lib/app_image.c, TEST_SRC_transfer */
 /* its RAM addresses as 32-bit numbers: not pointers on a 64-bit PC, and
  * not used here (load, shot) */
 #pragma GCC diagnostic ignored "-Wpointer-to-int-cast"
 #pragma GCC diagnostic ignored "-Wint-to-pointer-cast"
 #include "../remote/transfer.c"
+
+/* remote/guard.c (upstream's ee4b374): the radio receiving here; the
+ * refusal while it transmits is test_guard's */
+int remote_may_leave(const char *what)
+{
+    (void)what;
+    return 1;
+}
 
 #define BIG    1698496u                 /* beta.2's APP.BIN */
 #define SMALL  100000u
@@ -55,8 +80,18 @@ int sd_is_sdhc(void)
     return 1;
 }
 
+static long reads;                      /* sd_read calls so far */
+static uint32_t most_read;              /* the most sectors one of them read */
+static long fail_read = -1;             /* this read, and every one after, fails */
+
 int sd_read(uint32_t sector, uint32_t count, void *buffer)
 {
+    long r = reads++;
+
+    if (count > most_read)
+        most_read = count;
+    if (fail_read >= 0 && r >= fail_read)
+        return E_CARD;
     if (!image || (sector + count) * 512 > (uint32_t)image_size)
         return E_CARD;
     memcpy(buffer, image + sector * 512, count * 512);
@@ -94,13 +129,43 @@ int remote_read(void *p, int n)
     return (int)k;
 }
 
+/* the host on the port: there, the cable (USB) or the network; what it
+ * took of the bytes sent (a get's, a shot's), at most @send_cap a call
+ * (0: all) */
+static int host_there = 1, host_local = 1, send_cap;
+static uint8_t *took;
+static uint32_t took_n, took_room;
+static uint32_t tx_from = 0xFFFFFFFFu;  /* a transmission begins once this many were taken */
+static long reads_at_tx;                /* sd_read calls when it began */
+static uint32_t gone_from = 0xFFFFFFFFu;    /* the host goes once this many were taken */
+
+struct radio_tx_state radio_tx;
+
 int remote_open(void)
 {
-    return 1;
+    return host_there;
+}
+
+int remote_local(void)
+{
+    return host_local;
 }
 
 int remote_send(const void *p, int n)
 {
+    if (!host_there)
+        return 0;
+    if (send_cap && n > send_cap)
+        n = send_cap;
+    if (took && took_n + n <= took_room)
+        memcpy(took + took_n, p, n);
+    took_n += n;
+    if (took_n >= tx_from && !radio_tx.on) {
+        radio_tx.on = 1;
+        reads_at_tx = reads;
+    }
+    if (took_n >= gone_from)
+        host_there = 0;                 /* the cable pulled, the client gone */
     return n;
 }
 
@@ -647,11 +712,677 @@ static void test_sat(const char *file, const char *mkfs, int kbytes)
     restart();
 }
 
+/* ------------------------------------------- the apps: APPS\NAME.BIN */
+
+/* an app as mkboot.py --app makes it: a program loaded at 0x20010400,
+ * @n bytes, with its app block (name @name, version 0.1) */
+static void make_app(uint8_t *f, uint32_t n, const char *name, unsigned seed)
+{
+    make_prog(f, n, 0x20010400, seed);
+    CHECK_EQ(app_block_make(f + APP_BLOCK_AT, name, "0.1", 0), 0);
+}
+
+/* \IC-705\APPS\@name on the card, @n bytes, the same as @want */
+static int app_holds(const char *name, const uint8_t *want, uint32_t n)
+{
+    uint32_t dir, cluster, size;
+
+    if (fat_find_in(ic705_dir, "APPS", 1, &dir, &size))
+        return 0;
+    if (fat_find_in(dir, name, 0, &cluster, &size) || size != n)
+        return 0;
+    if (fat_load(cluster, size, back, sizeof back))
+        return 0;
+    return memcmp(back, want, n) == 0;
+}
+
+/* \IC-705\@name on the card, @n bytes, the same as @want */
+static int card_file_is(const char *name, const uint8_t *want, uint32_t n)
+{
+    uint32_t cluster, size;
+
+    if (fat_find_in(ic705_dir, name, 0, &cluster, &size) || size != n)
+        return 0;
+    if (fat_load(cluster, size, back, sizeof back))
+        return 0;
+    return memcmp(back, want, n) == 0;
+}
+
+/* \IC-705\APPS there (as a folder) */
+static int apps_dir_there(void)
+{
+    uint32_t dir, size;
+
+    return fat_find_in(ic705_dir, "APPS", 1, &dir, &size) == 0;
+}
+
+/* a put taken in whole (after "ready") but not written: @why said,
+ * nothing on the card changed, no clusters lost */
+static void not_written(const char *name, const uint8_t *d, uint32_t n, const char *why)
+{
+    uint32_t free0 = free_now();
+
+    put(name, d, n, 0);
+    CHECK(host_text_has("ready"));
+    CHECK(host_text_has(why));
+    CHECK(host_text_has("not written"));
+    CHECK(!host_text_has("ok "));
+    CHECK_EQ(feed_left, 0);
+    CHECK_EQ(free_now(), free0);
+    if (!host_text_has(why))
+        printf("  not_written %s: wanted \"%s\"\n", name, why);
+}
+
+static void test_apps(const char *file, const char *mkfs, int kbytes)
+{
+    /* not an app's name in APPS: an error, before "ready", the folder not made */
+    static const char *const names[] = {
+        "APPS\\APP.BIN", "APPS\\BOOT.BIN", "APPS\\XARA.TXT", "APPS\\XARA", "APPS\\TOOLONGNM.BIN",
+        "APPS\\SUB\\XARA.BIN", "APPS\\..\\APP.BIN", "APPS\\.BIN", "APPS\\XA RA.BIN", "APPS\\",
+        "APPS\\XARA.BIN.", "APPS\\X.Y.BIN", "APPS\\\\XARA.BIN", "APPS/../APP.BIN",
+    };
+    /* other folders, and the folder's name spelled wrong: usage, as any
+     * folder put does not know */
+    static const char *const usage[] = {
+        "APP\\XARA.BIN", "APPSX\\XARA.BIN", "\\APPS\\XARA.BIN", "..\\APPS\\XARA.BIN",
+        "IC-705\\APPS\\XARA.BIN",
+    };
+    uint32_t d, free0;
+
+    restart();
+    if (!make_image(file, mkfs, kbytes)) {
+        CHECK(!"mkfs.vfat made an image");
+        return;
+    }
+    CHECK_EQ(fat_mount(), 0);
+    CHECK_EQ(fat_mkdir(0, "IC-705", 0x5B87, 0, &d), 0);
+    CHECK_EQ(card_open(), 0);
+
+    make_app(file_a, SMALL, "XARA", 1);
+    for (unsigned i = 0; i < sizeof names / sizeof names[0]; i++) {
+        refused(names[i], file_a, SMALL, 0);
+        CHECK(host_text_has("not an app's file name"));
+    }
+    for (unsigned i = 0; i < sizeof usage / sizeof usage[0]; i++)
+        refused(usage[i], file_a, SMALL, 1);
+    CHECK(!apps_dir_there());
+
+    /* while an app has the staging area: refused */
+    remote_stage_lent = 1;
+    refused("APPS\\XARA.BIN", file_a, SMALL, 0);
+    CHECK(host_text_has("not while an app runs"));
+    remote_stage_lent = 0;
+    CHECK(!apps_dir_there());
+
+    /* a small app: the folder made, the app there; lower case and a slash too */
+    CHECK_EQ(put("APPS\\XARA.BIN", file_a, SMALL, 0), CMD_OK);
+    CHECK(host_text_has("ok APPS\\XARA.BIN 100000 bytes written"));
+    CHECK(app_holds("XARA.BIN", file_a, SMALL));
+    CHECK_EQ(fat_find_in(ic705_dir, "XARA.BIN", 0, &d, &free0), E_NOFILE);  /* not in \IC-705 */
+    make_app(file_b, SMALL + 512, "HAMCLOCK", 2);
+    put("apps/hamclock.bin", file_b, SMALL + 512, 0);
+    CHECK(host_text_has("ok APPS\\HAMCLOCK.BIN 100512 bytes written"));
+    CHECK(app_holds("HAMCLOCK.BIN", file_b, SMALL + 512));
+    CHECK(app_holds("XARA.BIN", file_a, SMALL));
+    CHECK(fsck(file));
+
+    /* small and wrong: not written, the old app kept */
+    make_prog(bad, SMALL, 0x20010400, 3);           /* a program, no app block */
+    not_written("APPS\\XARA.BIN", bad, SMALL, "not a ShackBox app");
+    make_app(bad, SMALL, "XARA", 4);
+    bad[SMALL - 7] ^= 0x10;                         /* its image damaged */
+    not_written("APPS\\XARA.BIN", bad, SMALL, "image CRC wrong");
+    make_app(bad, SMALL, "XARA", 5);
+    bad[APP_BLOCK_AT + 9] ^= 0x01;                  /* its app block damaged */
+    not_written("APPS\\XARA.BIN", bad, SMALL, "app block damaged");
+    make_app(bad, SMALL, "XARA", 6);
+    bad[0] = 'X';                                   /* no header at all */
+    not_written("APPS\\XARA.BIN", bad, SMALL, "no IC705SDB header");
+    make_prog(bad, SMALL, 0x206F0000, 7);           /* its end past APP_MAX */
+    CHECK_EQ(app_block_make(bad + APP_BLOCK_AT, "XARA", "0.1", 0), 0);
+    not_written("APPS\\XARA.BIN", bad, SMALL, "load address out of range");
+    CHECK(app_holds("XARA.BIN", file_a, SMALL));
+
+    /* the transfer's CRC wrong: nothing written */
+    free0 = free_now();
+    make_app(bad, SMALL, "XARA", 8);
+    put("APPS\\XARA.BIN", bad, SMALL, 0x12345678);
+    CHECK(host_text_has("CRC"));
+    CHECK(!host_text_has("ok "));
+    CHECK(app_holds("XARA.BIN", file_a, SMALL));
+    CHECK_EQ(free_now(), free0);
+
+    /* a big app (more than the staging area): streamed, checked as it
+     * comes, named only at the end */
+    make_app(file_b, BIG, "XARA", 9);
+    put("APPS\\XARA.BIN", file_b, BIG, 0);
+    CHECK(host_text_has("ok APPS\\XARA.BIN 1698496 bytes written"));
+    CHECK(app_holds("XARA.BIN", file_b, BIG));
+    CHECK_EQ(feed_left, 0);
+    CHECK(fsck(file));
+
+    /* big and wrong: refused at the first piece or at the end, the old one kept */
+    make_prog(bad, BIG, 0x20010400, 10);            /* no app block */
+    writes = 0;
+    not_written("APPS\\XARA.BIN", bad, BIG, "not a ShackBox app");
+    CHECK(writes < 10);                             /* nothing of it to the card */
+    make_app(bad, BIG, "XARA", 11);
+    bad[BIG - 1000] ^= 0x40;
+    not_written("APPS\\XARA.BIN", bad, BIG, "image CRC wrong");
+    make_app(bad, BIG, "XARA", 12);
+    bad[APP_BLOCK_AT + 44] = 2;                     /* a flag not known */
+    not_written("APPS\\XARA.BIN", bad, BIG, "app block damaged");
+    CHECK(app_holds("XARA.BIN", file_b, BIG));
+    CHECK(fsck(file));
+
+    /* a power cut at each write of a small app put: the old one or the
+     * new one, never a part */
+    {
+        uint8_t *base = malloc(image_size);
+        long k, olds = 0, news = 0, broken = 0;
+        int done = 0;
+
+        make_app(file_a, 300000, "XARA", 13);
+        memcpy(base, image, image_size);
+        for (k = 0; !done && k < 10000; k++) {
+            memcpy(image, base, image_size);
+            restart();
+            CHECK_EQ(card_open(), 0);
+            writes = 0;
+            cut_at = k;
+            put("APPS\\XARA.BIN", file_a, 300000, 0);
+            done = writes <= cut_at;
+            restart();
+            if (card_open())
+                broken++;
+            else if (app_holds("XARA.BIN", file_b, BIG))
+                olds++;
+            else if (app_holds("XARA.BIN", file_a, 300000))
+                news++;
+            else
+                broken++;
+        }
+        printf("test_transfer: %s: a power cut at each write of an APPS\\XARA.BIN put: "
+               "old %ld, new %ld, neither %ld\n", file, olds, news, broken);
+        CHECK(done);
+        CHECK_EQ(broken, 0);
+        CHECK(olds > 0);
+        CHECK(news > 0);
+        memcpy(image, base, image_size);
+        restart();
+        free(base);
+    }
+
+    /* a file called APPS where the folder goes: an error, that file kept */
+    {
+        uint32_t c, size;
+
+        restart();
+        CHECK(make_image(file, mkfs, kbytes));
+        CHECK_EQ(fat_mount(), 0);
+        CHECK_EQ(fat_mkdir(0, "IC-705", 0x5B87, 0, &d), 0);
+        CHECK_EQ(card_open(), 0);
+        make_text(file_b, 100, 7);
+        CHECK_EQ(fat_write(ic705_dir, "APPS", file_b, 100, 0x5B87, 0), 0);
+        make_app(file_a, SMALL, "XARA", 14);
+        free0 = free_now();
+        put("APPS\\XARA.BIN", file_a, SMALL, 0);
+        CHECK(host_text_has("a file has that name; APPS\\XARA.BIN not written"));
+        CHECK(!host_text_has("ok "));
+        CHECK_EQ(fat_find_in(ic705_dir, "APPS", 0, &c, &size), 0);
+        CHECK_EQ(size, 100);
+        CHECK_EQ(free_now(), free0);
+        make_app(file_a, BIG, "XARA", 15);
+        put("APPS\\XARA.BIN", file_a, BIG, 0);
+        CHECK(host_text_has("a file has that name; APPS\\XARA.BIN not written"));
+        CHECK_EQ(free_now(), free0);
+        CHECK(fsck(file));
+    }
+    restart();
+}
+
+/* --------------------------------- never Icom's; ShackBox's by size */
+
+static void test_refusals(const char *file, const char *mkfs, int kbytes)
+{
+    /* Icom's by name (tools/release.py ICOM_NAMES: those a put could name) */
+    static const char *const icom[] = {
+        "FPGA.BIN", "fpga.bin", "705E140.DAT", "705sdb40.dat", "705J141.DAT", "X.DAT",
+    };
+    uint32_t d, free0;
+
+    restart();
+    if (!make_image(file, mkfs, kbytes)) {
+        CHECK(!"mkfs.vfat made an image");
+        return;
+    }
+    CHECK_EQ(fat_mount(), 0);
+    CHECK_EQ(fat_mkdir(0, "IC-705", 0x5B87, 0, &d), 0);
+    CHECK_EQ(card_open(), 0);
+
+    make_text(file_a, SMALL, 1);
+    for (unsigned i = 0; i < sizeof icom / sizeof icom[0]; i++) {
+        refused(icom[i], file_a, SMALL, 0);
+        CHECK(host_text_has("Icom"));
+    }
+
+    /* FPGATEST.BIN (VA3BPF's FPGA, not ours to read) and DSPPROG.BIN: by
+     * the size dsp_files.c reads; empty refused too */
+    refused("FPGATEST.BIN", file_a, SDP_FPGA_MAX + 1, 0);
+    CHECK(host_text_has("at most 524288"));
+    refused("fpgatest.bin", file_a, 0, 0);
+    CHECK(host_text_has("empty"));
+    refused("DSPPROG.BIN", file_a, SDP_DSPPROG_MAX + 1, 0);
+    CHECK(host_text_has("at most 262144"));
+    refused("DSPPROG.BIN", file_a, 0, 0);
+    CHECK(host_text_has("empty"));
+    make_text(file_a, SDP_FPGA_MAX, 2);
+    put("FPGATEST.BIN", file_a, SDP_FPGA_MAX, 0);
+    CHECK(host_text_has("ok FPGATEST.BIN 524288 bytes written"));
+    CHECK(card_file_is("FPGATEST.BIN", file_a, SDP_FPGA_MAX));
+    make_text(file_b, SDP_DSPPROG_MAX, 3);
+    put("dspprog.bin", file_b, SDP_DSPPROG_MAX, 0);
+    CHECK(host_text_has("ok DSPPROG.BIN 262144 bytes written"));
+    CHECK(card_file_is("DSPPROG.BIN", file_b, SDP_DSPPROG_MAX));
+
+    /* Icom's by content, any name: an update package's start (small and
+     * big), one of Icom's files' SHA-256 (the test's stand-in) */
+    make_text(bad, SMALL, 4);
+    memcpy(bad, "D\0wU", 4);
+    not_written("X.BIN", bad, SMALL, "Icom update package");
+    make_text(bad, BIG, 5);
+    memcpy(bad, "D\0wU", 4);
+    writes = 0;
+    not_written("X.BIN", bad, BIG, "Icom update package");
+    CHECK(writes < 10);                 /* nothing of it to the card */
+    make_text(bad, 20000, 99);
+    not_written("DSPPROG.BIN", bad, 20000, "Icom's");
+    CHECK(card_file_is("DSPPROG.BIN", file_b, SDP_DSPPROG_MAX));
+    bad[0] ^= 1;                        /* any other file */
+    put("DSPPROG.BIN", bad, 20000, 0);
+    CHECK(host_text_has("ok DSPPROG.BIN 20000 bytes written"));
+
+    /* the rest of \IC-705 as before (the ID database, WORLD.MAP, ...) */
+    make_text(file_a, SMALL, 6);
+    put("WORLD.MAP", file_a, SMALL, 0);
+    CHECK(host_text_has("ok WORLD.MAP 100000 bytes written"));
+    free0 = free_now();
+    CHECK(free0 != 0xFFFFFFFFu);
+    CHECK(fsck(file));
+    restart();
+}
+
+/* ------------------------ the Morse trainer's files: SHACKBOX\MORSE\NAME.TXT */
+
+/* \SHACKBOX\MORSE\@name on the card, @n bytes, the same as @want */
+static int morse_holds(const char *name, const uint8_t *want, uint32_t n)
+{
+    uint32_t dir, cluster, size;
+
+    if (sdp_new_dir(SDP_MORSE, &dir))
+        return 0;
+    if (fat_find_in(dir, name, 0, &cluster, &size) || size != n)
+        return 0;
+    if (fat_load(cluster, size, back, sizeof back))
+        return 0;
+    return memcmp(back, want, n) == 0;
+}
+
+static void test_morse(const char *file, const char *mkfs, int kbytes)
+{
+    /* in the folder, but not a training file's name: an error before "ready"
+     * (the trainer's own files among them: never put) */
+    static const char *const names[] = {
+        "SHACKBOX\\MORSE\\SCORES.TXT", "SHACKBOX\\MORSE\\TRAINER.SET", "SHACKBOX\\MORSE\\PROGRESS.BIN",
+        "SHACKBOX\\MORSE\\MORSE.TMP", "SHACKBOX\\MORSE\\TOOLONGNM.TXT", "SHACKBOX\\MORSE\\CALLS",
+        "SHACKBOX\\MORSE\\CALLS.TXT.", "SHACKBOX\\MORSE\\A.B.TXT", "SHACKBOX\\MORSE\\SUB\\CALLS.TXT",
+        "SHACKBOX\\MORSE\\..\\CALLS.TXT", "SHACKBOX\\MORSE\\", "SHACKBOX\\MORSE\\CA LS.TXT",
+        "SHACKBOX\\MORSE\\.TXT", "SHACKBOX\\MORSE\\CALLS.BIN", "\\SHACKBOX\\MORSE\\scores.txt",
+        "SHACKBOX\\MORSE\\\\CALLS.TXT", "SHACKBOX/MORSE/../../IC-705/APP.BIN",
+    };
+    /* other folders, or the folder spelled wrong: usage */
+    static const char *const usage[] = {
+        "SHACKBOX\\CALLS.TXT", "MORSE\\CALLS.TXT", "SHACKBOX\\MORSEX\\CALLS.TXT",
+        "SHACKBOX\\CONFIG\\CALLS.TXT", "\\\\SHACKBOX\\MORSE\\CALLS.TXT", "IC-705\\MORSE\\CALLS.TXT",
+        "..\\SHACKBOX\\MORSE\\CALLS.TXT", "SHACKBOXMORSE\\CALLS.TXT",
+    };
+    uint32_t d, dir, size, free0;
+
+    restart();
+    if (!make_image(file, mkfs, kbytes)) {
+        CHECK(!"mkfs.vfat made an image");
+        return;
+    }
+    CHECK_EQ(fat_mount(), 0);
+    CHECK_EQ(fat_mkdir(0, "IC-705", 0x5B87, 0, &d), 0);
+    CHECK_EQ(card_open(), 0);
+    CHECK_EQ(sdp_start(), 0);           /* \SHACKBOX and its folders, MORSE among them */
+
+    make_text(file_a, 20000, 1);
+    for (unsigned i = 0; i < sizeof names / sizeof names[0]; i++) {
+        refused(names[i], file_a, 20000, 0);
+        CHECK(host_text_has("not a Morse training file's name"));
+    }
+    for (unsigned i = 0; i < sizeof usage / sizeof usage[0]; i++)
+        refused(usage[i], file_a, 20000, 1);
+
+    /* bigger than the trainer reads, or empty: refused before "ready" */
+    refused("SHACKBOX\\MORSE\\CALLS.TXT", file_a, MORSE_FILE_MAX + 1, 0);
+    CHECK(host_text_has("at most 32768"));
+    refused("SHACKBOX\\MORSE\\CALLS.TXT", file_a, 0, 0);
+    CHECK(host_text_has("empty"));
+    CHECK(!morse_holds("CALLS.TXT", file_a, 20000));
+
+    /* a training file: written in \SHACKBOX\MORSE; any case, either slash,
+     * a leading one; the most the trainer reads; CR LF lines */
+    CHECK_EQ(put("SHACKBOX\\MORSE\\CALLS.TXT", file_a, 20000, 0), CMD_OK);
+    CHECK(host_text_has("ok SHACKBOX\\MORSE\\CALLS.TXT 20000 bytes written"));
+    CHECK(morse_holds("CALLS.TXT", file_a, 20000));
+    make_text(file_b, MORSE_FILE_MAX, 2);
+    for (uint32_t i = 68; i < MORSE_FILE_MAX; i += 70)
+        file_b[i] = '\r';
+    put("/shackbox/morse/qso_1.txt", file_b, MORSE_FILE_MAX, 0);
+    CHECK(host_text_has("ok SHACKBOX\\MORSE\\QSO_1.TXT 32768 bytes written"));
+    CHECK(morse_holds("QSO_1.TXT", file_b, MORSE_FILE_MAX));
+    put("\\SHACKBOX\\MORSE\\W-1.TXT", file_a, 100, 0);
+    CHECK(host_text_has("ok SHACKBOX\\MORSE\\W-1.TXT 100 bytes written"));
+    CHECK(morse_holds("W-1.TXT", file_a, 100));
+
+    /* not text (a NUL, a tab, a byte over 126, Icom's package start): taken
+     * in, not written, the old file kept */
+    memcpy(bad, file_a, 20000);
+    bad[5000] = 0;
+    not_written("SHACKBOX\\MORSE\\CALLS.TXT", bad, 20000, "not text");
+    bad[5000] = '\t';
+    not_written("SHACKBOX\\MORSE\\CALLS.TXT", bad, 20000, "byte 5000");
+    bad[5000] = 0xC3;
+    not_written("SHACKBOX\\MORSE\\CALLS.TXT", bad, 20000, "not text");
+    memcpy(bad, "D\0wU", 4);
+    not_written("SHACKBOX\\MORSE\\NEW.TXT", bad, 20000, "Icom update package");
+    CHECK(morse_holds("CALLS.TXT", file_a, 20000));
+    CHECK(sdp_find(SDP_MORSE, "NEW.TXT", &dir, &d, &size) != 0);
+
+    /* the transfer's CRC wrong: not written, the old file kept */
+    free0 = free_now();
+    put("SHACKBOX\\MORSE\\CALLS.TXT", file_b, 20000, 0x12345678);
+    CHECK(host_text_has("CRC"));
+    CHECK(!host_text_has("ok "));
+    CHECK(morse_holds("CALLS.TXT", file_a, 20000));
+    CHECK_EQ(free_now(), free0);
+
+    /* a new one replaces the old */
+    put("SHACKBOX\\MORSE\\CALLS.TXT", file_b, 20000, 0);
+    CHECK(host_text_has("ok SHACKBOX\\MORSE\\CALLS.TXT 20000 bytes written"));
+    CHECK(morse_holds("CALLS.TXT", file_b, 20000));
+    CHECK(fsck(file));
+    restart();
+}
+
+/* ------------------------------------------- get: files off the card */
+
+#define LOGN 300000u                    /* LOG.TXT here: more than a part, not a whole number of them */
+static uint8_t took_buf[LOGN + 4096];
+
+/* "get" with the words of @line, polled to the end as the console does;
+ * its return. The host's bytes in took_buf/took_n; the card's reads
+ * counted from 0. */
+static int get_cmd(const char *line)
+{
+    char buf[100], *argv[8], *s = buf;
+    int argc = 0, r;
+
+    format(buf, sizeof buf, "%s", line);
+    while (*s && argc < 8) {
+        while (*s == ' ')
+            *s++ = 0;
+        if (!*s)
+            break;
+        argv[argc++] = s;
+        while (*s && *s != ' ')
+            s++;
+    }
+    host_text_clear();
+    took = took_buf;
+    took_n = 0;
+    took_room = sizeof took_buf;
+    reads = 0;
+    most_read = 0;
+    r = cmd_get(argc, argv);
+    for (long i = 0; transfer_busy() && i < 10000000L; i++)
+        transfer_poll();
+    return r;
+}
+
+/* the last get sent @shown (as the header names it), @size bytes long,
+ * from @off: @want's @n bytes, their CRC, the prompt; and is over */
+static int sent(const char *shown, uint32_t size, uint32_t off, const uint8_t *want, uint32_t n)
+{
+    char head[80], crc[24];
+
+    format(head, sizeof head, "get %s %u %u %u\n", shown, (unsigned)size, (unsigned)off, (unsigned)n);
+    format(crc, sizeof crc, "crc %08x\n", (unsigned)crc32(want, n));
+    return host_text_has(head) && host_text_has(crc) && host_text_has(PROMPT) &&
+           !host_text_has("error") && took_n == n && !memcmp(took_buf, want, n) && !transfer_busy();
+}
+
+/* a get refused before any card read: @usage (CMD_USAGE) or an error
+ * said, nothing sent, nothing left running */
+static void get_refused_ok(const char *line, int usage)
+{
+    int r = get_cmd(line);
+
+    if (usage)
+        CHECK_EQ(r, CMD_USAGE);
+    else
+        CHECK(r == CMD_OK && host_text_has("error: "));
+    CHECK_EQ(took_n, 0);
+    CHECK_EQ(reads, 0);
+    CHECK(!transfer_busy());
+    if (r != (usage ? CMD_USAGE : CMD_OK) || took_n || reads)
+        printf("  refused? get %s\n", line);
+}
+
+/* a file @name in @dir, @n bytes of @d */
+static void card_file(uint32_t dir, const char *name, const uint8_t *d, uint32_t n)
+{
+    CHECK_EQ(fat_write(dir, name, d, n, 0x5B87, 0), 0);
+}
+
+static void test_get(const char *file, const char *mkfs, int kbytes)
+{
+    static const char *const bad_names[] = {
+        "..\\LOG.TXT", "LOGS\\..\\WIFI.TXT", "IC-705\\LOG.TXT", "\\IC-705\\LOG.TXT",
+        "LOGS\\POTA\\A261217.ADI", "NOPE\\X.TXT", "REC\\X.WAV", "LOG.TXT.", "TOOLONGNAME.TXT",
+        "LOGS\\", "\\LOG.TXT", "C:\\LOG.TXT", "LOG.TXT x", "LOG.TXT 1 y", "LOG.TXT 1 2 3",
+        "SHACKBOX\\LOGS\\SCANLOG.CSV", "LOGS\\\\SCANLOG.CSV", "LOG*.TXT",
+    };
+    static const char *const not_on_network[] = {
+        "WIFI.TXT", "SETTINGS.BIN", "EEPR705.BIN", "APP.BIN", "MEMORY.CSV", "LOGS\\SCANLOG.CSV",
+        "LOGS\\LOG.TXT", "POTA\\A261217.ADI", "SAT\\TLE.TXT", "CONFIG\\MEMORY.CSV",
+        "CONFIG\\WIFI.TXT", "LOG4.TXT", "LOG.BAK", "NOPE.TXT",
+    };
+    static const char *const wifi_names[] = {
+        "WIFI.TXT", "wifi.txt", "Wifi.Txt", "CONFIG\\WIFI.TXT", "logs/wifi.txt", "SAT\\WIFI.TXT",
+        "WIFI.TXT 0 10",
+    };
+    uint32_t d, sat, logs, pota;
+
+    restart();
+    memset(&get, 0, sizeof get);
+    memset(&tx, 0, sizeof tx);
+    if (!make_image(file, mkfs, kbytes)) {
+        CHECK(!"mkfs.vfat made an image");
+        return;
+    }
+    CHECK_EQ(fat_mount(), 0);
+    CHECK_EQ(fat_mkdir(0, "IC-705", 0x5B87, 0, &d), 0);
+    CHECK_EQ(card_open(), 0);
+    CHECK_EQ(sdp_start(), 0);           /* \SHACKBOX and its folders */
+    make_text(file_a, LOGN, 11);
+    make_text(file_b, 64 * 1024, 12);
+    card_file(ic705_dir, "LOG.TXT", file_a, LOGN);
+    card_file(ic705_dir, "LOG1.TXT", file_b, 5000);
+    card_file(ic705_dir, "LOG2.TXT", file_b, 0);
+    card_file(ic705_dir, "WIFI.TXT", (const uint8_t *)"SSID=x\r\nPASSWORD=y\r\n", 20);
+    card_file(ic705_dir, "SETTINGS.BIN", file_b + 1, 1000);
+    card_file(ic705_dir, "MEMORY.CSV", file_b + 2, 700);
+    CHECK_EQ(fat_mkdir(ic705_dir, "SAT", 0x5B87, 0, &sat), 0);
+    card_file(sat, "TLE.TXT", file_b + 3, 20000);
+    CHECK_EQ(sdp_new_dir(SDP_LOGS, &logs), 0);
+    card_file(logs, "SCANLOG.CSV", file_b + 4, 9000);
+    CHECK_EQ(sdp_new_dir(SDP_POTA, &pota), 0);
+    card_file(pota, "A261217.ADI", file_b + 5, 4097);
+
+    /* the log, whole, over the cable: its size, the bytes, their CRC; read
+     * a part at a time (never the whole file in RAM) */
+    get_cmd("LOG.TXT");
+    CHECK(sent("LOG.TXT", LOGN, 0, file_a, LOGN));
+    CHECK(most_read <= GET_PART / 512);
+    CHECK(reads >= LOGN / GET_PART);
+    /* a part: from an odd byte, to the end, nothing at the end */
+    get_cmd("log.txt 1000 5000");
+    CHECK(sent("LOG.TXT", LOGN, 1000, file_a + 1000, 5000));
+    get_cmd("LOG.TXT 299990");
+    CHECK(sent("LOG.TXT", LOGN, 299990, file_a + 299990, 10));
+    get_cmd("LOG.TXT 4095 99999999");
+    CHECK(sent("LOG.TXT", LOGN, 4095, file_a + 4095, LOGN - 4095));
+    get_cmd("LOG.TXT 300000");
+    CHECK(sent("LOG.TXT", LOGN, LOGN, file_a, 0));
+    get_cmd("LOG2.TXT");                /* empty */
+    CHECK(sent("LOG2.TXT", 0, 0, file_b, 0));
+    get_cmd("LOG.TXT 300001");
+    CHECK(host_text_has("error: LOG.TXT is 300000 bytes: no byte 300001"));
+    CHECK_EQ(took_n, 0);
+    CHECK(!transfer_busy());
+    /* a host that takes a little at a time: all of it, right */
+    send_cap = 100;
+    get_cmd("LOG1.TXT");
+    CHECK(sent("LOG1.TXT", 5000, 0, file_b, 5000));
+    send_cap = 0;
+
+    /* the card layout's folders, by name (\SHACKBOX's, then the old place) */
+    get_cmd("LOGS\\SCANLOG.CSV");
+    CHECK(sent("LOGS\\SCANLOG.CSV", 9000, 0, file_b + 4, 9000));
+    get_cmd("pota/a261217.adi");
+    CHECK(sent("POTA\\A261217.ADI", 4097, 0, file_b + 5, 4097));
+    get_cmd("SAT\\TLE.TXT");
+    CHECK(sent("SAT\\TLE.TXT", 20000, 0, file_b + 3, 20000));
+    get_cmd("CONFIG\\MEMORY.CSV");      /* not moved yet: \IC-705's */
+    CHECK(sent("CONFIG\\MEMORY.CSV", 700, 0, file_b + 2, 700));
+    get_cmd("SETTINGS.BIN");
+    CHECK(sent("SETTINGS.BIN", 1000, 0, file_b + 1, 1000));
+
+    /* not there, or a folder: an error, nothing sent */
+    get_cmd("NOPE.TXT");
+    CHECK(host_text_has("error: NOPE.TXT: "));
+    CHECK_EQ(took_n, 0);
+    get_cmd("SAT");
+    CHECK(host_text_has("error: SAT: "));
+    CHECK_EQ(took_n, 0);
+    get_cmd("LOGS\\NOPE.CSV");
+    CHECK(host_text_has("error: LOGS\\NOPE.CSV: "));
+    CHECK(!transfer_busy());
+
+    /* WIFI.TXT: never, over the cable either, in any folder or case (the
+     * CONFIG one would be \IC-705's) */
+    for (unsigned i = 0; i < sizeof wifi_names / sizeof wifi_names[0]; i++) {
+        get_refused_ok(wifi_names[i], 0);
+        CHECK(host_text_has("passwords"));
+    }
+    /* not a name of the layout: usage, nothing read */
+    for (unsigned i = 0; i < sizeof bad_names / sizeof bad_names[0]; i++)
+        get_refused_ok(bad_names[i], 1);
+
+    /* over the network: the log only */
+    host_local = 0;
+    get_cmd("LOG.TXT");
+    CHECK(sent("LOG.TXT", LOGN, 0, file_a, LOGN));
+    get_cmd("log1.txt 10 20");
+    CHECK(sent("LOG1.TXT", 5000, 10, file_b + 10, 20));
+    get_cmd("LOG3.TXT");                /* allowed, not there */
+    CHECK(host_text_has("error: LOG3.TXT: "));
+    CHECK(!host_text_has("network"));
+    for (unsigned i = 0; i < sizeof not_on_network / sizeof not_on_network[0]; i++)
+        get_refused_ok(not_on_network[i], 0);
+    get_cmd("SETTINGS.BIN");
+    CHECK(host_text_has("over the network only the log"));
+    host_local = 1;
+
+    /* transmitting: refused before the card is read */
+    radio_tx.on = 1;
+    get_refused_ok("LOG.TXT", 0);
+    CHECK(host_text_has("not while transmitting"));
+    host_local = 0;
+    get_refused_ok("LOG.TXT", 0);
+    host_local = 1;
+    radio_tx.on = 0;
+
+    /* a transmission begins part way: no card read after it, the rest
+     * zeros (the stream whole for the host), then the error, no CRC */
+    tx_from = 10000;
+    get_cmd("LOG.TXT");
+    CHECK_EQ(took_n, LOGN);
+    CHECK(!memcmp(took_buf, file_a, 3 * GET_PART));
+    {
+        int zeros = 1;
+
+        for (uint32_t i = 3 * GET_PART; i < LOGN; i++)
+            zeros &= took_buf[i] == 0;
+        CHECK(zeros);
+    }
+    CHECK_EQ(reads, reads_at_tx);
+    CHECK(host_text_has("error: transmitting at byte 12288"));
+    CHECK(!host_text_has("crc "));
+    CHECK(host_text_has(PROMPT));
+    CHECK(!transfer_busy());
+    tx_from = 0xFFFFFFFFu;
+    radio_tx.on = 0;
+
+    /* a card error part way: the same; then again, right */
+    {
+        get_cmd("LOG.TXT");
+        fail_read = reads / 2;
+        get_cmd("LOG.TXT");
+        fail_read = -1;
+        CHECK_EQ(took_n, LOGN);
+        CHECK(host_text_has("error: "));
+        CHECK(host_text_has(" at byte "));
+        CHECK(!host_text_has("crc "));
+        CHECK(!transfer_busy());
+        get_cmd("LOG.TXT");
+        CHECK(sent("LOG.TXT", LOGN, 0, file_a, LOGN));
+    }
+
+    /* the host gone part way: it stops, nothing left running */
+    gone_from = 50000;
+    get_cmd("LOG.TXT");
+    CHECK(took_n < LOGN);
+    CHECK(!host_text_has("crc "));
+    CHECK(!transfer_busy());
+    gone_from = 0xFFFFFFFFu;
+    host_there = 1;
+    get_cmd("LOG.TXT");
+    CHECK(sent("LOG.TXT", LOGN, 0, file_a, LOGN));
+
+    /* nothing on the card changed */
+    CHECK(fsck(file));
+    took = 0;
+    restart();
+}
+
 int main(void)
 {
+    test_get("xget16.img", "mkfs.vfat -C -F 16", 32768);
+    test_get("xget32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     test_volume("xfer16.img", "mkfs.vfat -C -F 16", 32768);
     test_volume("xfer32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     test_sat("xsat16.img", "mkfs.vfat -C -F 16", 32768);
     test_sat("xsat32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
+    test_apps("xapps16.img", "mkfs.vfat -C -F 16", 32768);
+    test_apps("xapps32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
+    test_refusals("xicom16.img", "mkfs.vfat -C -F 16", 32768);
+    test_refusals("xicom32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
+    test_morse("xmorse16.img", "mkfs.vfat -C -F 16", 32768);
+    test_morse("xmorse32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     return check_done("test_transfer");
 }

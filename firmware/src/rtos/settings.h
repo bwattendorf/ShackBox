@@ -272,7 +272,170 @@ struct settings {
      * it is 399 bytes or shorter or holds 0 there, so it reads 0: OFF; so
      * does a reset */
     uint8_t web_ptt;
+    /* MENU > DIGITAL > FIELD DAY (app/fd_net.h, docs/FIELDDAY.md): the
+     * node last set (1..255; 0 none) and its highest own entry number, so
+     * a restarted radio numbers its next contact after those the others
+     * hold (sbx_fdnet_resume). Every file before them is 400 bytes or
+     * shorter, so they are not there and read 0: none; so does a reset */
+    uint8_t fd_node;
+    uint8_t pad401[3];
+    uint32_t fd_last;
+    /* FUNCTION > COMP (SSB's speech compressor, upstream's; its level is
+     * MULTI's comp): exactly 1 ON; anything else OFF, the default. Byte 408,
+     * past Field Day's bytes 400..407 (the upstream-alc branch alone had it
+     * at 400). Every file before it is 408 bytes or shorter, so
+     * the byte is not there and reads 0: OFF; so does a reset */
+    uint8_t comp_on;
+    uint8_t pad409[3];                  /* to the struct's 4-byte end: saved as 0 */
+    /* Upstream's (va3bpf/Open705 9bd89ef) CW keyer and status-bar battery
+     * bytes. Upstream appends them to its own struct right after its
+     * comp_on, where ShackBox has other fields: here they are renumbered
+     * to bytes 412..421, past ShackBox's. Every file before them is 412
+     * bytes or shorter, so they are not there and read 0: keyer_saved 0,
+     * the keyer's defaults (radio_key's), and the battery as a
+     * percentage; so does a reset.
+     * the CW keyer (MENU > KEYER SET, FUNCTION BK-IN, MULTI BK-IN DELAY;
+     * drivers/radio.c radio_key): used once keyer_saved is 1, else the
+     * defaults (radio_key's) */
+    uint8_t keyer_saved;                /* byte 412 */
+    uint8_t key_type;                   /* 0 ELEC-KEY, 1 BUG-KEY, 2 STRAIGHT */
+    uint8_t key_reverse;                /* 1: the paddle reversed */
+    uint8_t key_iambic_a;               /* 1: Iambic A, 0 B */
+    uint8_t key_ratio;                  /* the dash, dots x 10: 28..45 */
+    uint8_t key_rise;                   /* the rise time, ms: 2, 4, 6, 8 */
+    uint8_t key_side;                   /* the side tone's level, 0..100 % */
+    uint8_t key_bkin;                   /* 1: BK-IN (semi break-in) */
+    uint8_t key_delay;                  /* BK-IN's delay, dots x 10: 20..130 */
+    uint8_t batt_bars;                  /* byte 421: the status bar's battery: 1 four bars, 0 the percentage */
+    uint8_t pad422[2];                  /* to the struct's 4-byte end: saved as 0 */
+    /* SET > DV Modes' transmit settings (modes/dv_tx.h), bytes 424..463
+     * (412..451 on branch tx-dv; renumbered past upstream's keyer bytes in
+     * int16, docs/SETTINGS_MAP.md): what a PTT sends once the mode's bench
+     * lock is off. Every file before them is 424 bytes or shorter, so
+     * they read 0: "not saved", the values upstream always sent (DMR TG
+     * 91 CC 1, no contact; YSF DG-ID 0 to ALL; P25 NAC 293 TG 1; NXDN RAN
+     * 1 group 1; M17 CAN 0 to ALL); so does a reset. Those marked + 1 keep
+     * the value + 1; a value out of its range reads as the fixed one too
+     * (dv_tx_load) */
+    uint32_t dvtx_dmr_tg;               /* byte 424: DMR talk group 1..16776415; 0: 91 */
+    uint32_t dvtx_dmr_contact;          /* DMR private call to this ID; 0: none, the group call */
+    uint16_t dvtx_p25_nac;              /* P25 NAC + 1; 0: 0x293 */
+    uint16_t dvtx_p25_tg;               /* P25 talk group 1..65535; 0: 1 */
+    uint16_t dvtx_nxdn_grp;             /* NXDN group 1..65519; 0: 1 */
+    uint8_t dvtx_dmr_cc;                /* DMR colour code + 1; 0: 1 */
+    uint8_t dvtx_ysf_dgid;              /* YSF DG-ID + 1; 0: 0 */
+    uint8_t dvtx_nxdn_ran;              /* NXDN RAN + 1; 0: 1 */
+    uint8_t dvtx_m17_can;               /* M17 CAN + 1; 0: 0 */
+    uint8_t pad442[2];                  /* saved as 0; a field added later may use them */
+    char dvtx_ysf_dst[10];              /* YSF destination, NUL padded; all 0: ALL */
+    char dvtx_m17_dst[9];               /* M17 destination, NUL padded; all 0: ALL */
+    uint8_t pad463;                     /* byte 463, to the struct's 4-byte end: saved as 0 */
+    /* MENU > DV GW, the hotspot (app/hotspot.c, app/hs_core.h,
+     * docs/HOTSPOT.md), bytes 464..615 (412..563 on branch hotspot;
+     * renumbered past the keyer and DV TX bytes in int16,
+     * docs/SETTINGS_MAP.md). Every file before them is 464 bytes or
+     * shorter, so they are not there and read 0, as a reset does:
+     * the network DExtra (what DV GW was before), no RF mode answered,
+     * RELAY off, RF transmit off; nothing goes to a network or on the air
+     * until the operator sets it. On/off bytes are on only when exactly 1. */
+    uint8_t hsx_net;                    /* 464: hs_core.h HSN_*; 0: HSN_DEXTRA */
+    uint8_t hsx_rf_modes;               /* 465: HSM_BIT()s the hotspot answers on RF; 0 none */
+    uint8_t hsx_relay;                  /* 466: exactly 1: RF calls to the network */
+    uint8_t hsx_rf_tx;                  /* 467: exactly 1: network calls asked on the air (bench lock still holds) */
+    uint32_t hsx_rx_hz;                 /* 468: the simplex frequency the handheld uses; 0 not set */
+    uint32_t hsx_tg;                    /* 472: DMR talk group for calls from other modes; 0 none */
+    uint8_t hsx_cc;                     /* 476: DMR colour code 1..15; else 1 */
+    uint8_t hsx_essid;                  /* 477: the DMR hotspot ID's suffix 0..99; else 0 */
+    uint8_t hsx_tx_mode;                /* 478: HSM_* network calls go on the air in; else DMR */
+    uint8_t hsx_tot_min;                /* 479: RF transmit time-out, minutes 1..2; else 2 (tx_guard cuts at 2 min) */
+    char hsx_host[40];                  /* 480: the DMR master, YSF or M17 reflector; NUL-ended, "" none */
+    uint16_t hsx_port;                  /* 520: 0: the protocol's own port */
+    uint8_t hsx_mod;                    /* 522: M17 module 'A'..'Z'; else 'A' */
+    uint8_t hsx_slot;                   /* 523: DMR network slot 1 or 2; else 2 */
+    char hsx_pass[24];                  /* 524: DMR Homebrew password; NUL-ended; never logged or shown */
+    char hsx_opts[64];                  /* 548: DMR Homebrew options (RPTO), as the network takes them */
+    uint8_t hsx_hang_s;                 /* 612: hang time 1..20 s; else 3 */
+    /* 613: exactly 1: the radio's GPS position goes to the DMR network
+     * (its login's RPTC, rounded to 0.0001 degree), when the GPS has a fix;
+     * anything else, the default and every older file: none (0, 0) */
+    uint8_t hsx_pos;
+    uint8_t pad614[2];                  /* to the struct's 4-byte end: saved as 0 */
+    /* SET > Voice Modes (app/voice_set.h, docs/SETTINGS_VOICE.md), bytes
+     * 616..634 (450..468 on cloud/settings-voice, with named padding
+     * 400..449 there; renumbered past the hotspot's bytes in int16,
+     * docs/SETTINGS_MAP.md). Every file before them is 616 bytes or
+     * shorter, so they read 0: each mode's default, as before they were
+     * kept. Receive side only: none of them reaches the transmit path.
+     * 616..621: each mode's AGC in LSB, USB, CW, CW-R, RTTY, AM (RADIO_LSB
+     * .. RADIO_AM): RADIO_AGC_* + 1; 0 or out of range: MID, the default */
+    uint8_t vs_agc[6];
+    /* 622..629: each mode's filter, LSB .. WFM (RADIO_LSB .. RADIO_WFM):
+     * its index (0 the widest) + 1; 0, or one the radio cannot take: the
+     * mode's default (radio.c filter_of) */
+    uint8_t vs_filter[8];
+    /* 630: NB, NR and auto notch as last left (VOICE_FUNC_* bits), put
+     * back at the next start unless vs_funcs_start says OFF */
+    uint8_t vs_funcs;
+    /* 631: VOICE_START_OFF (1): NB, NR and notch OFF at every start;
+     * anything else (0, the default): as they were left */
+    uint8_t vs_funcs_start;
+    /* 632..634: SET > DV Modes > dPMR (app/dpmr_ui.c): 1 voice muted (0,
+     * the default: voice on); 1 inverted polarity (0 normal); the channel
+     * 1..16 of dPMR446 (0 or out of range: as before, the frequency the
+     * radio was on, else 1) */
+    uint8_t dpmr_voice_off;
+    uint8_t dpmr_invert;
+    uint8_t dpmr_chan;
+    /* bytes 635..639: padding, named so files saved from now hold 0 there */
+    uint8_t pad635[5];
+    /* bytes 640..727: the data-mode pages' own choices (app/dig_cfg.h,
+     * docs/SETTINGS_DIGITAL.md; 600..687 on cloud/settings-digital, after
+     * its named padding 400..599, renumbered past the voice modes' bytes
+     * in int16, docs/SETTINGS_MAP.md), read and written only through
+     * dig_cfg.c. 0 in every field: the page's default, as every older file
+     * (640 bytes or shorter) and a reset read. Small numbers are an index + 1 or
+     * DIG_CFG tri-states (0 default, 1 OFF, 2 ON) */
+    uint16_t rtty_mark;                 /* 640 RTTY: the mark tone, Hz; 0 2125 */
+    uint8_t rtty_shift;                 /* 642 .. dig_shift_hz[] index + 1; 0 170 Hz */
+    uint8_t rtty_baud;                  /* 643 .. dig_baud_name[] index + 1; 0 45.45 */
+    uint8_t rtty_rev;                   /* 644 .. REV, tri-state; 0 OFF */
+    uint8_t rtty_usos;                  /* 645 .. unshift on space, tri-state; 0 ON */
+    uint16_t cwd_pitch;                 /* 646 CW decoder: its pitch, Hz; 0 SET's CW pitch or 600 */
+    uint8_t cwd_auto;                   /* 648 .. PITCH AUTO, tri-state; 0 ON */
+    uint8_t psk_mode;                   /* 649 PSK: 1 PSK31, 2 PSK63; 0 PSK31 */
+    uint16_t psk_hz;                    /* 650 .. the carrier, Hz; 0 1000 */
+    uint8_t psk_afc;                    /* 652 .. AFC, tri-state; 0 ON */
+    uint8_t psk_sql;                    /* 653 .. the squelch step + 1; 0 the decoder's own */
+    uint16_t hell_tone;                 /* 654 Hell: the ink tone, Hz; 0 980 */
+    uint8_t hell_mode;                  /* 656 .. HELL_FELD (1), HELL_FSK, HELL_FSKR; 0 Feld */
+    uint8_t hell_contrast;              /* 657 .. contrast + 1; 0 1 */
+    uint8_t hell_auto;                  /* 658 .. AUTO (hell_rx_auto), tri-state; 0 ON */
+    uint8_t navtex_auto;                /* 659 NAVTEX: AUTO SAVE, tri-state; 0 as the receiver starts */
+    uint32_t navtex_st_off;             /* 660 .. the stations hidden (bit 0 A); 0 none */
+    uint32_t navtex_su_off;             /* 664 .. the subjects hidden (bit 0 A); 0 none */
+    uint8_t sstv_auto;                  /* 668 SSTV: AUTO SAVE, tri-state; 0 as the receiver starts */
+    uint8_t acars_chan;                 /* 669 ACARS: acars_chan_hz[] index + 1; 0 the first */
+    uint8_t acars_save;                 /* 670 .. SAVE to the card, tri-state; 0 as it starts */
+    uint8_t ais_chan;                   /* 671 AIS: 2 channel B; anything else A */
+    uint8_t ais_save;                   /* 672 .. SAVE, tri-state */
+    uint8_t pocsag_baud;                /* 673 POCSAG: pocsag_bauds[] index + 1; 0 the first */
+    uint8_t pocsag_save;                /* 674 .. SAVE, tri-state */
+    uint8_t pad675;                     /* 675: padding, saved as 0 */
+    uint32_t pocsag_ric;                /* 676 .. the RIC filter, 1..POCSAG_RIC_MAX; 0 every page */
+    uint8_t pota_prog;                  /* 680 POTA: 2 SOTA; anything else POTA */
+    uint8_t pota_side;                  /* 681 .. 2 the hunter's side; anything else the activator's */
+    char pota_park[17];                 /* 682 .. our park, POTA_REF_MAX + 1, NUL-ended; "" none */
+    char pota_summit[17];               /* 699 .. our summit, the same */
+    uint8_t pad716[4];                  /* 716..719: padding, saved as 0 */
+    uint8_t rptdir_range;               /* 720 RPT DIR: RANGE index + 1; 0 50 km */
+    uint8_t rptdir_band;                /* 721 .. BAND index + 1; 0 all */
+    uint8_t rptdir_ahead;               /* 722 .. AHEAD, tri-state; 0 OFF */
+    uint8_t scout_slots;                /* 723 SCOUT: slots a band, 1..4; 0 its default */
+    uint16_t scout_off;                 /* 724 .. the bands not ticked (bit i: band i); 0 all ticked */
+    uint8_t kmem_cut;                   /* 726 KEYER: cut numbers + 1 (none, T/N, all); 0 none */
+    uint8_t pad727;                     /* 727: padding, saved as 0 */
 };
+
 
 /* the chip's watchdog asked for: byte 349 exactly 1, like Transmit (byte
  * 344); any other value (a damaged byte) leaves it off, so it cannot

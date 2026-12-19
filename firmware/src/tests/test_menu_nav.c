@@ -28,6 +28,7 @@ static void back_to_where_it_came_from(void)
 {
     CHECK_EQ(menu_nav_back(P_MENU1), P_NONE);
     CHECK_EQ(menu_nav_back(P_MENU2), P_NONE);
+    CHECK_EQ(menu_nav_back(P_MENU3), P_NONE);
     CHECK_EQ(menu_nav_back(P_QUICK), P_NONE);
     CHECK_EQ(menu_nav_back(P_SET), P_MENU1);
     CHECK_EQ(menu_nav_back(P_DIGI), P_MENU2);
@@ -70,10 +71,11 @@ static void back_to_where_it_came_from(void)
  * tile or a DV MODES row (these, in menu_ui.c), or it is a list itself */
 static void every_page_opens(void)
 {
-    static const enum page tiles[] = { P_MENU1, P_MENU2, P_SET, P_QUICK, P_DIGI, P_GPS, P_MEM, P_SCAN,
+    static const enum page tiles[] = { P_MENU1, P_MENU2, P_MENU3, P_SET, P_QUICK, P_DIGI, P_GPS, P_MEM, P_SCAN,
                                        P_METER, P_SWR, P_MPAD, P_AUDIO, P_REC, P_CS, P_DVMEM, P_REPLY,
                                        P_DTMF, P_PIC, P_HOTSPOT, P_REF, P_DVMODE,
-                                       P_DPMR };        /* DV MODES's last row (menu_ui.c) */
+                                       P_DPMR,          /* DV MODES's last row (menu_ui.c) */
+                                       P_KEYSET };      /* MENU 1's VOICE tile in CW (upstream's KEYER) */
 
     for (int p = P_NONE + 1; p < P_N; p++) {
         int found = 0;
@@ -110,6 +112,10 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back_row(P_FUNC), SET_FUNC);
     CHECK_EQ(menu_nav_back_row(P_MYST), SET_MYST);
     CHECK_EQ(menu_nav_back_row(P_DVM), SET_DVM);
+    CHECK_EQ(menu_nav_set_page(SET_VOICE), P_VOICE);   /* SET > Voice Modes, the last group */
+    CHECK_EQ(SET_VOICE, MENU_SET_N - 1);
+    CHECK_EQ(menu_nav_back(P_VOICE), P_SET);
+    CHECK_EQ(menu_nav_back_row(P_VOICE), SET_VOICE);
     CHECK_EQ(menu_nav_back_row(P_DMM), 11);         /* DIGITAL's DMM row */
     CHECK_EQ(menu_nav_back_row(P_PSK), 3);          /* .. PSK's, after RTTY */
     CHECK_EQ(menu_nav_back_row(P_NAVTEX), 12);      /* ... NAVTEX's */
@@ -136,15 +142,49 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back(P_VMEM), P_DIGI);
     CHECK_EQ(menu_nav_back_row(P_DR), 24);      /* and DR's */
     CHECK_EQ(menu_nav_back(P_DR), P_DIGI);
-    CHECK_EQ(menu_nav_back_row(P_KEYER), 25);   /* and KEYER's, the last */
+    CHECK_EQ(menu_nav_back_row(P_KEYER), 25);   /* and KEYER's */
     CHECK_EQ(menu_nav_back(P_KEYER), P_DIGI);
-    CHECK_EQ(MENU_DIGI_N, 26);
+    CHECK_EQ(menu_nav_back_row(P_FD), 26);      /* and FIELD DAY's */
+    CHECK_EQ(menu_nav_back(P_FD), P_DIGI);
+    CHECK_EQ(menu_nav_back_row(P_OLIVIA), 27);  /* and OLIVIA's */
+    CHECK_EQ(menu_nav_back(P_OLIVIA), P_DIGI);
+    CHECK_EQ(menu_nav_back_row(P_ARDOP), 28);   /* and ARDOP's */
+    CHECK_EQ(menu_nav_back(P_ARDOP), P_DIGI);
+    CHECK_EQ(menu_nav_back_row(P_PCTX), 29);    /* and PC TX's */
+    CHECK_EQ(menu_nav_back(P_PCTX), P_DIGI);
+    CHECK_EQ(menu_nav_back_row(P_WINLINK), 30); /* and WINLINK's */
+    CHECK_EQ(menu_nav_back(P_WINLINK), P_DIGI);
+    CHECK_EQ(menu_nav_back_row(P_WLGW), 31);    /* and WL GATEWAYS' */
+    CHECK_EQ(menu_nav_back(P_WLGW), P_DIGI);
+    CHECK_EQ(menu_nav_back_row(P_APPS), 32);    /* and APPS' */
+    CHECK_EQ(menu_nav_back(P_APPS), P_DIGI);
+    CHECK_EQ(menu_nav_back_row(P_MORSE), 33);   /* and MORSE's, the last */
+    CHECK_EQ(menu_nav_back(P_MORSE), P_DIGI);
+    CHECK_EQ(MENU_DIGI_N, 34);
     CHECK_EQ(menu_nav_back(P_DPMR), P_DVM);         /* dPMR: SET > DV MODES's last row */
     CHECK_EQ(menu_nav_back(P_DVM), P_SET);
     CHECK_EQ(menu_nav_back_row(P_WORLD), -1);       /* to the radio: no list */
     CHECK_EQ(menu_nav_back_row(P_MENU1), -1);
     CHECK_EQ(menu_nav_back_row(P_MEM), -1);         /* to MENU: tiles, no row */
     CHECK_EQ(menu_nav_back_row(P_NONE), -1);
+}
+
+/* MENU 3's tiles open DIGITAL's modes straight away: their way back is
+ * MENU 3, as MENU 1's pages go back to MENU 1; CLOCK still to the radio;
+ * opened from DIGITAL (or anywhere else) the way back is as it was */
+static void back_to_menu3(void)
+{
+    for (int i = 0; i < MENU_DIGI_N; i++) {
+        enum page p = menu_digi_modes[i].page;
+
+        CHECK_EQ(menu_nav_back_via(p, P_MENU3), p == P_WORLD ? P_NONE : P_MENU3);
+        CHECK_EQ(menu_nav_back_via(p, P_DIGI), menu_nav_back(p));
+        CHECK_EQ(menu_nav_back_via(p, P_NONE), menu_nav_back(p));
+    }
+    for (int p = P_NONE; p < P_N; p++)          /* the others: as they always were */
+        if (menu_nav_back((enum page)p) != P_DIGI)
+            CHECK_EQ(menu_nav_back_via((enum page)p, P_MENU3), menu_nav_back((enum page)p));
+    CHECK_STR(menu_nav_name(P_MENU3), "MENU 3");
 }
 
 static void names(void)
@@ -159,6 +199,8 @@ static void names(void)
     }
     CHECK_STR(tr_id(menu_set_groups[SET_BT]), "Bluetooth Set");
     CHECK_STR(tr_id(menu_set_groups[SET_MYST]), "DV My Station");
+    CHECK_STR(tr_id(menu_set_groups[SET_VOICE]), "Voice Modes");
+    CHECK_STR(menu_nav_name(P_VOICE), "VOICE MODES");
     CHECK_STR(tr_id(menu_digi_modes[3].name), "PSK");
     CHECK_STR(tr_id(menu_digi_modes[10].name), "CLOCK");
     CHECK_STR(tr_id(menu_digi_modes[11].name), "DMM");
@@ -176,6 +218,10 @@ static void names(void)
     CHECK_STR(menu_nav_name(P_ACARS), "ACARS");
     CHECK_STR(tr_id(menu_digi_modes[18].name), "CONTEST");
     CHECK_STR(menu_nav_name(P_CONTEST), "CONTEST");
+    CHECK_STR(tr_id(menu_digi_modes[26].name), "FIELD DAY");
+    CHECK_STR(menu_nav_name(P_FD), "FIELD DAY");
+    CHECK_STR(tr_id(menu_digi_modes[33].name), "MORSE");
+    CHECK_STR(menu_nav_name(P_MORSE), "MORSE");
     CHECK_STR(tr_id(menu_digi_modes[16].name), "FOX");
     CHECK_STR(menu_nav_name(P_FOX), "FOX");
     CHECK_STR(tr_id(menu_digi_modes[19].name), "EMERGENCY");
@@ -195,6 +241,136 @@ static void names(void)
     CHECK_STR(menu_nav_name(P_DR), "DR");
     CHECK_STR(tr_id(menu_digi_modes[25].name), "KEYER");
     CHECK_STR(menu_nav_name(P_KEYER), "KEYER");
+    CHECK_STR(menu_nav_name(P_KEYSET), "KEYER SET");
+    CHECK_EQ(menu_nav_back(P_KEYSET), P_MENU1);         /* upstream's: back to MENU */
+    CHECK_EQ(menu_nav_back_row(P_KEYSET), -1);
+    CHECK_STR(tr_id(menu_digi_modes[28].name), "ARDOP");
+    CHECK_STR(menu_nav_name(P_ARDOP), "ARDOP");
+    CHECK_STR(tr_id(menu_digi_modes[29].name), "PC TX");
+    CHECK_STR(menu_nav_name(P_PCTX), "PC TX");
+    CHECK_STR(tr_id(menu_digi_modes[30].name), "WINLINK");
+    CHECK_STR(menu_nav_name(P_WINLINK), "WINLINK");
+    CHECK_STR(tr_id(menu_digi_modes[31].name), "WL GATEWAYS");
+    CHECK_STR(menu_nav_name(P_WLGW), "WL GATEWAYS");
+}
+
+/* MENU > DIGITAL's tiles: every mode the list had is on exactly one tile
+ * (none lost, none twice), a tile is only ever one of DIGITAL's modes, each
+ * page has a name, and the way back lands on the mode's own tile page */
+static void digital_tiles(void)
+{
+    int on_tiles = 0;
+
+    for (int i = 0; i < MENU_DIGI_N; i++) {
+        enum page p = menu_digi_modes[i].page;
+        int seen = 0;
+
+        for (int g = 0; g < MENU_DIGI_PAGES; g++)
+            for (int t = 0; t < MENU_TILES; t++)
+                seen += menu_digi_tiles[g][t] == p;
+        CHECK_EQ(seen, 1);
+        CHECK(menu_nav_digi_page(p) >= 0 && menu_nav_digi_page(p) < MENU_DIGI_PAGES);
+        CHECK(tr_id(menu_digi_modes[i].what)[0] != 0);  /* its status text, held on its tile */
+    }
+    for (int g = 0; g < MENU_DIGI_PAGES; g++) {
+        int n = 0;
+
+        CHECK(tr_id(menu_digi_groups[g])[0] != 0);
+        for (int t = 0; t < MENU_TILES; t++) {
+            enum page p = (enum page)menu_digi_tiles[g][t];
+
+            if (p == P_NONE)
+                continue;
+            n++;
+            CHECK(digi_row(p) >= 0);    /* a DIGITAL mode, its back is DIGITAL (or CLOCK's radio) */
+            CHECK_EQ(menu_nav_digi_page(p), g);
+        }
+        CHECK(n > 0);                   /* no empty page */
+        on_tiles += n;
+    }
+    CHECK_EQ(on_tiles, MENU_DIGI_N);
+    CHECK_EQ(menu_nav_digi_page(P_NONE), -1);
+    CHECK_EQ(menu_nav_digi_page(P_SET), -1);
+    CHECK_EQ(menu_nav_digi_page(P_FT8), 0);             /* the decoders first */
+    CHECK_EQ(menu_nav_digi_page(P_KEYER), MENU_DIGI_PAGES - 1);   /* KEYER: two touches from DIGITAL */
+    CHECK_STR(tr_id(menu_digi_groups[0]), "Decoders");
+}
+
+/* the console's `ui open NAME`: every page by the name `ui page` gives
+ * it, and by its tile's name, in any case; unknown names refused; the
+ * names it lists are all ones it takes. It only names a page: what it
+ * can open is what a touch can (every_page_opens' pages), and a word that
+ * would send or start anything opens nothing. */
+static void open_by_name(void)
+{
+    static const enum page touchable[] = { P_MENU1, P_MENU2, P_MENU3, P_SET, P_QUICK, P_DIGI, P_GPS, P_MEM,
+                                           P_SCAN, P_METER, P_SWR, P_MPAD, P_AUDIO, P_REC, P_CS, P_DVMEM,
+                                           P_REPLY, P_DTMF, P_PIC, P_HOTSPOT, P_REF, P_DVMODE, P_DPMR, P_KEYSET };
+    char low[48];
+    int digi, n = 0;
+
+    for (int p = P_NONE + 1; p < P_N; p++) {
+        const char *name = menu_nav_name((enum page)p);
+        unsigned i;
+
+        CHECK_EQ(menu_nav_find(name, &digi), p);
+        CHECK_EQ(digi, 0);
+        for (i = 0; name[i] && i < sizeof low - 1; i++)     /* in small letters, '_' for a space */
+            low[i] = name[i] == ' ' ? '_' : name[i] >= 'A' && name[i] <= 'Z' ? (char)(name[i] + 32) : name[i];
+        low[i] = 0;
+        CHECK_EQ(menu_nav_find(low, &digi), p);
+    }
+    for (int i = 0; i < MENU_DIGI_N; i++)       /* DIGITAL's tiles by their (English) names */
+        CHECK_EQ(menu_nav_find(tr_id(menu_digi_modes[i].name), &digi), menu_digi_modes[i].page);
+    CHECK_EQ(menu_nav_find("KEYER", &digi), P_KEYER);  /* DIGITAL's KEYER; KEYER SET by its own name */
+    CHECK_EQ(menu_nav_find("keyer set", &digi), P_KEYSET);
+    CHECK_EQ(menu_nav_find("MENU", &digi), P_MENU1);
+    CHECK_EQ(menu_nav_find("Menu 3", &digi), P_MENU3);
+    CHECK_EQ(menu_nav_find("DV GW", &digi), P_HOTSPOT);   /* MENU 2's tiles' names */
+    CHECK_EQ(menu_nav_find("dv_a-rply", &digi), P_REPLY);
+    CHECK_EQ(menu_nav_find("WL GW", &digi), P_WLGW);
+    CHECK_EQ(menu_nav_find("CLOCK", &digi), P_WORLD);
+    CHECK_EQ(menu_nav_find("digital", &digi), P_DIGI);
+    CHECK_EQ(digi, 0);
+    for (int g = 0; g < MENU_DIGI_PAGES; g++) {   /* "DIGITAL 1" .. "DIGITAL 4": a tile page */
+        char t[16] = "DIGITAL 1";
+
+        t[8] = (char)('1' + g);
+        CHECK_EQ(menu_nav_find(t, &digi), P_DIGI);
+        CHECK_EQ(digi, g);
+    }
+    /* refused: unknown, half a name, a page past the last, a key's or an action's word */
+    {
+        static const char *const bad[] = { "", "x", "FT", "FT8 ", " FT8", "FT88", "none", "?", "DIGITAL 0",
+                                           "DIGITAL 5", "DIGITAL 12", "DIGITAL1", "DIGITAL x", "MENU 4", "SEND",
+                                           "START", "TX", "PTT", "TRANSMIT", "TUNE", "CQ", "REPLY", "FT8 CQ",
+                                           "PC TX START", "SCOPE", "CD", "VOICE", "history" };
+
+        for (unsigned i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+            digi = 7;
+            CHECK_EQ(menu_nav_find(bad[i], &digi), P_NONE);
+            CHECK_EQ(digi, 0);
+        }
+        CHECK_EQ(menu_nav_find(0, &digi), P_NONE);
+    }
+    /* the list: each name taken, every page in it once */
+    for (const char *name; (name = menu_nav_open_name(n)) != 0 && n < 200; n++) {
+        enum page p = menu_nav_find(name, &digi);
+        int touch = 0;
+
+        CHECK(p != P_NONE);
+        for (int i = 0; i < MENU_DIGI_N; i++)
+            touch |= menu_digi_modes[i].page == p;
+        for (int g = 0; g < MENU_SET_N; g++)
+            touch |= menu_nav_set_page(g) == p;
+        for (unsigned i = 0; i < sizeof touchable / sizeof touchable[0]; i++)
+            touch |= touchable[i] == p;
+        CHECK(touch);                   /* a page a touch opens too: nothing more */
+        for (int j = 0; j < n; j++)     /* and no name twice */
+            CHECK(strcmp(menu_nav_open_name(j), name) != 0);
+    }
+    CHECK_EQ(n, P_N - 1 + 4 + MENU_DIGI_PAGES);     /* the pages, MENU 2's / DIGITAL's tile names, DIGITAL's pages */
+    CHECK(menu_nav_open_name(-1) == 0);
 }
 
 /* SET > Function > TX Band Plan: narrowing to Japan's plan from the
@@ -256,6 +432,9 @@ int main(void)
     every_page_opens();
     back_on_its_row();
     names();
+    digital_tiles();
+    back_to_menu3();
+    open_by_name();
     band_plan_row();
     af_knob_is_the_radios();
     return check_done("test_menu_nav");

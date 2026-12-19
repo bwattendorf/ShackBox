@@ -8,7 +8,7 @@
 #include "udp_peer.h"
 #include <ti/drivers/net/wifi/simplelink.h>
 
-#define OUT_N        4                  /* datagrams queued to send */
+#define OUT_N        8                  /* datagrams queued to send: the relay sends voice */
 #define RETRY_MS     5000               /* the first wait after a failure; doubles */
 #define RETRY_MAX_MS 60000
 #define HOST_MAX     40
@@ -24,7 +24,7 @@ static struct {
 } req;
 
 static struct {
-    uint8_t n;
+    uint16_t n;
     uint8_t b[UDP_PEER_MAX_OUT];
 } out[OUT_N];
 static volatile uint32_t out_wr, out_rd;
@@ -89,7 +89,7 @@ int udp_peer_send(const void *p, int n)
 
     taskENTER_CRITICAL();
     if (req.want && n > 0 && n <= UDP_PEER_MAX_OUT && out_wr - out_rd < OUT_N) {
-        out[out_wr % OUT_N].n = (uint8_t)n;
+        out[out_wr % OUT_N].n = (uint16_t)n;
         memcpy(out[out_wr % OUT_N].b, p, (unsigned)n);
         out_wr++;
         ok = 1;

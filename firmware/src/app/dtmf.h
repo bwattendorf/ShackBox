@@ -1,6 +1,7 @@
 /* The DTMF memory (dtmf.c): DTMF_N channels of up to DTMF_LEN digits
- * (0-9, A-D, *, #), for MENU > DTMF. Kept in \IC-705\DTMF.CSV on the
- * card, a text file as MPAD.CSV (mpad.h):
+ * (0-9, A-D, *, #), for MENU > DTMF. Kept in \SHACKBOX\CONFIG\DTMF.CSV
+ * on the card (moved there once from \IC-705 at start; sd_paths.h
+ * SDF_DTMF), a text file as MPAD.CSV (mpad.h):
  *
  *   # comments, and the header line, are skipped
  *   CH,CODE
@@ -11,8 +12,8 @@
  * that is not right is skipped (and said in the log); a channel given
  * twice keeps the last. Lower-case a-d are taken as A-D.
  *
- * Nothing is sent: sending DTMF transmits (TX locked, bench check
- * first). Open705 has no DTMF decoder for receive either.
+ * Sending is the DTMF page's SEND (dtmf_tx.h: FM only, locked until its
+ * bench check). Open705 has no DTMF decoder for receive either.
  *
  * The GUI task reads and changes the channels; the remote task, the
  * card's owner, loads the file at start-up and writes it a while after a

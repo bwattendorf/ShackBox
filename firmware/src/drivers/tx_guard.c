@@ -22,6 +22,7 @@ static const char *const why_text[TXG_WHY_N] = {
     [TXG_TEST_FPGA] = "test FPGA, not allowed yet",
     [TXG_RX_ONLY] = "mode is receive only (DSB/ISB)",
     [TXG_RX_PAGE] = "a receive-only page is open",
+    [TXG_BATTERY] = "the battery is empty (no DC)",
 };
 
 const char *tx_guard_why_text(int why)
@@ -153,6 +154,7 @@ int tx_guard_radio_jp(void)
 static volatile int tx_enabled;         /* SET > Function > Transmit: OFF at power-on */
 static volatile int max_pct = TX_GUARD_MAX_POWER_DEFAULT;      /* ... > Max TX Power */
 static void note_set(const char *head, const char *why);
+static void sess_end_all(void);
 
 int tx_guard_enabled(void)
 {
@@ -164,6 +166,8 @@ void tx_guard_set_enabled(int on)
     int was = tx_enabled;
 
     tx_enabled = on == 1;
+    if (!tx_enabled)
+        sess_end_all();                 /* Transmit OFF ends the three sessions' exceptions too */
     if (was && !tx_enabled && tx_guard_keyed_now())
         note_set("TX off:", why_text[TXG_TX_OFF]);  /* the radio task cuts it */
 }
@@ -228,7 +232,8 @@ int tx_guard_held(void)
  *   FM and the digital voice modes: 5 kHz deviation, 3 kHz audio
  *     (Carson: 16 kHz), +-8000; DMR/P25/NXDN/YSF/M17/D-STAR fit in that;
  *   the digital modulator in a non-DV mode (FT8): the tones 300..2650 Hz
- *     above the carrier in USB, taken as SSB. */
+ *     above the carrier in USB, taken as SSB; in FM (APRS's AFSK as the
+ *     deviation) FM's, both sides of the carrier. */
 #define SSB_W   3000
 #define CW_W    1000
 #define AM_W    5000
@@ -239,7 +244,7 @@ int tx_guard_emission(int mode, int digital, uint32_t hz, int32_t *lo, int32_t *
 {
     int both = !TX_GUARD_HF_SIDEBAND_CHECKED && hz < HF_TOP;
 
-    if (digital && !RADIO_MODE_DV(mode) && mode != RADIO_WFM)
+    if (digital && !RADIO_MODE_DV(mode) && mode != RADIO_WFM && mode != RADIO_FM)
         mode = mode == RADIO_LSB ? RADIO_LSB : RADIO_USB;
     switch (mode) {
     case RADIO_USB:
@@ -302,6 +307,70 @@ int tx_guard_freq(uint32_t hz, int mode, int digital)
     return TXG_OK;
 }
 
+/* ------------------------------------------- automatic control (97.221) */
+
+/* tx_guard.h has the reading and its sources */
+const struct tx_guard_seg tx_guard_auto_segs[] = {
+    {  50100000,  54000000, "6 m (97.305(c) data from 50.1)" },
+    { 144100000, 148000000, "2 m (97.305(c) data from 144.1)" },
+#if TX_GUARD_70CM_FROM_420
+    { 420000000, 450000000, "70 cm" },
+#else
+    { 430000000, 450000000, "70 cm" },
+#endif
+};
+const int tx_guard_n_auto_segs = (int)(sizeof tx_guard_auto_segs / sizeof tx_guard_auto_segs[0]);
+
+const struct tx_guard_seg tx_guard_auto_keepout[] = {
+    {  50000000,  50300000, "6 m CW, SSB, beacons" },
+    { 144000000, 144300000, "2 m weak signal, beacons" },
+    { 144380000, 144400000, "APRS 144.39" },
+    { 145800000, 146000000, "2 m satellites" },
+    { 432000000, 433000000, "70 cm weak signal, EME" },
+    { 435000000, 438000000, "70 cm satellites" },
+};
+const int tx_guard_n_auto_keepout = (int)(sizeof tx_guard_auto_keepout / sizeof tx_guard_auto_keepout[0]);
+
+static const char *const auto_text[TXG_AUTO_N] = {
+    [TXG_AUTO_OK] = "automatic control allowed (97.221)",
+    [TXG_AUTO_BELOW_6M] = "below 6 m: no automatic control",
+    [TXG_AUTO_MODE] = "FM only",
+    [TXG_AUTO_REGION] = "not in Japan's plan",
+    [TXG_AUTO_OUTSIDE] = "outside the 97.221 segments",
+    [TXG_AUTO_KEEPOUT] = "band plan keep-out (APRS, satellites, weak signal)",
+};
+
+const char *tx_guard_auto_text(int why)
+{
+    return why >= 0 && why < TXG_AUTO_N && auto_text[why] ? auto_text[why] : "?";
+}
+
+int tx_guard_auto_digital(uint32_t hz, int mode)
+{
+    int32_t lo, hi;
+    uint32_t elo, ehi;
+    int in = 0;
+
+    if (hz < 50000000u)
+        return TXG_AUTO_BELOW_6M;
+    if (mode != RADIO_FM)
+        return TXG_AUTO_MODE;
+    if (region == TXG_REGION_JP || radio_jp)
+        return TXG_AUTO_REGION;
+    if (tx_guard_freq(hz, mode, 1) != TXG_OK || tx_guard_emission(mode, 1, hz, &lo, &hi))
+        return TXG_AUTO_OUTSIDE;
+    elo = hz - (uint32_t)-lo;           /* tx_guard_freq: no wrap */
+    ehi = hz + (uint32_t)hi;
+    for (int i = 0; i < tx_guard_n_auto_segs; i++)
+        in |= elo >= tx_guard_auto_segs[i].lo && ehi <= tx_guard_auto_segs[i].hi;
+    if (!in)
+        return TXG_AUTO_OUTSIDE;
+    for (int i = 0; i < tx_guard_n_auto_keepout; i++)
+        if (elo < tx_guard_auto_keepout[i].hi && ehi > tx_guard_auto_keepout[i].lo)
+            return TXG_AUTO_KEEPOUT;
+    return TXG_AUTO_OK;
+}
+
 /* ------------------------------------------------------------ the notes */
 
 static struct {
@@ -342,9 +411,13 @@ static volatile struct {
     uint32_t keyed_ms;                  /* this transmission so far */
     int tot_latch;                      /* the time-out timer stopped one */
     int temp_down, temp_stop;           /* stock's power-down and inhibit flags */
+    int swr_src;                        /* whose keying the SWR latch stopped */
 } st;
 static volatile int tot_min = TX_GUARD_TOT_DEFAULT;
-static volatile int ptt_lock = 1;       /* on at power-on */
+/* off at power-on (Bruce 2026-12-19: PTT Lock OFF by default; Transmit OFF
+ * remains the master switch, and the 1 % Max TX Power stays) */
+static volatile int ptt_lock = 0;
+
 
 /* the automatic-transmit watchdog: the radio task's alone, but for
  * @touch and @replied, written by any task (one word or byte each, so no
@@ -360,7 +433,35 @@ static volatile struct {
     uint8_t replied[TXG_SRC_N];         /* tx_guard_auto_reply, not taken yet */
     uint32_t since_ms[TXG_SRC_N];       /* since the last key-up */
     uint32_t hour_ms[TXG_SRC_N];        /* since this hour's first key-up */
+    /* the three named session exceptions (tx_guard_exceptions): running;
+       since its start or its last key-up */
+    int sess[TXG_EXC_N];
+    uint32_t sess_ms[TXG_EXC_N];
 } au;
+
+/* THE THREE NAMED SESSION EXCEPTIONS (tx_guard.h), and no others */
+const struct tx_guard_exception tx_guard_exceptions[TXG_EXC_N] = {
+    [TXG_EXC_ARDOP] = { "ARDOP", TXG_SRC_ARDOP, TX_GUARD_ARDOP_SESSION_PER_HOUR, 0,
+                        TX_GUARD_ARDOP_TOUCH_MS, TX_GUARD_ARDOP_SESSION_IDLE_MS },
+    [TXG_EXC_PCTX]  = { "PC TX via CAT", TXG_SRC_USBAUDIO, TX_GUARD_PCTX_SESSION_PER_HOUR, 1,
+                        TX_GUARD_PCTX_TOUCH_MS, TX_GUARD_PCTX_SESSION_IDLE_MS },
+    [TXG_EXC_XARA]  = { "XARA", TXG_SRC_XARA, TX_GUARD_XARA_SESSION_PER_HOUR, 0,
+                        TX_GUARD_XARA_TOUCH_MS, TX_GUARD_XARA_SESSION_IDLE_MS },
+};
+
+/* the exception rule @k has (tx_guard_exceptions' index), -1 none */
+static int exc_of(int k)
+{
+    for (int i = 0; i < TXG_EXC_N; i++)
+        if (tx_guard_exceptions[i].src == k)
+            return i;
+    return -1;
+}
+
+int tx_guard_exception_of(int src)
+{
+    return src >= 0 && src < TXG_SRC_N ? exc_of(src) : -1;
+}
 
 /* docs/TX_WATCHDOG.md: the table, and why these numbers.
  *                      key_s tries /hour gap_s */
@@ -368,6 +469,7 @@ const struct tx_guard_rule tx_guard_rules[TXG_SRC_N] = {
     [TXG_SRC_MIC]    = {   0,  0,  0,   0 },    /* the TOT alone */
     [TXG_SRC_BT]     = {   0,  0,  0,   0 },
     [TXG_SRC_ASKED]  = {  31,  0,  0,   0 },    /* radio.c asks 30 at most */
+    [TXG_SRC_KEY]    = {   0,  0,  0,   0 },    /* BK-IN, the paddle: the operator's, the TOT alone */
     [TXG_SRC_AUTO]   = {  16,  3, 12,  60 },    /* not said: the strictest */
     [TXG_SRC_FT8]    = {  16,  5, 60,  14 },    /* 12.64 s of symbols; radio.c 14 s + 0.8 s tail */
     [TXG_SRC_WSPR]   = { 120,  5,  6, 230 },    /* 110.6 s; a slot free between, 20 % at most */
@@ -377,13 +479,51 @@ const struct tx_guard_rule tx_guard_rules[TXG_SRC_N] = {
     [TXG_SRC_CW]     = {  60,  5, 12,  60 },
     [TXG_SRC_WEB]    = {  31, 10, 60,   0 },    /* web PTT: web_ptt.c asks 30 at most; a person, so no gap */
     [TXG_SRC_RTTY]   = {  31,  5, 30,   3 },    /* a line of 63 at most; radio.c asks 30 at most */
+    [TXG_SRC_PSK]    = {  31,  5, 30,   3 },    /* a line of 48 at most (PSK31 ~25 s); radio.c asks 30 at most */
+    [TXG_SRC_HELL]   = {  31,  5, 30,   3 },    /* a line of 48 at most (~19 s at 2.5 a second); radio.c asks 30 */
+    /* the antenna sweep: a step 1 s at most (sweep_tx.c lets go by 0.6 s);
+       tries, the hour and the gap count SWEEPS (tx_guard_sweep_begin),
+       the gap from the last one's end: 6 an hour, a minute's rest */
+    [TXG_SRC_SWEEP]  = {   1,  5,  6,  60 },
+    /* its ID: an 11-character call at 20 WPM is about 9 s; once a sweep */
+    [TXG_SRC_SWEEP_ID] = { 20, 5,  6,   0 },
+    [TXG_SRC_TBEACON] = {  5, 10, 12, 290 },    /* the timed beacon: every 5 min at most, 12 an hour, 10 without a touch */
+    [TXG_SRC_FT4]    = {   8,  5, 60,   7 },    /* 5.04 s of symbols; asks 7 s; every other 7.5 s cycle */
+    [TXG_SRC_SSTV]   = { 120,  5,  8, 240 },    /* Martin M1 115.2 s at most; asks 118; 4 min apart, 8 an hour */
+    [TXG_SRC_JT65]   = {  51,  5, 30, 115 },    /* 46.8 s of symbols; asks 50; every other minute at most */
+    [TXG_SRC_OLIVIA] = {  41,  5, 30,   3 },    /* a line in 8/250 about 33 s; asks 40; as FSK Hell's lines */
+    [TXG_SRC_DVMEM]  = {  22,  3, 20,   5 },    /* a 20 s memory at most + the header and end; a press each */
+    [TXG_SRC_DVREPLY] = {  4,  3, 10,  30 },    /* a header and ~1 s; armed only with the operator there */
+    [TXG_SRC_FELD]   = {  31,  5, 30,   3 },    /* a line of 48 at most (~20 s at 2.5 a second); radio.c asks 30 */
+    [TXG_SRC_DTMF]   = {  27,  5, 30,   3 },    /* 24 digits at 500 ms and 500 ms, lead and tail: 24.4 s; asks 26 */
+    [TXG_SRC_VMEM]   = {  23,  5, 60,   3 },    /* a clip of 20 s at most, lead and tail; asks 22 */
+    [TXG_SRC_ARDOP]  = {   9, 10, 60,   1 },    /* a frame: a 2 s leader and ~4 s at most; asks 8. 60/h as every automatic source,
+                                                   240 in the operator's ARQ session (tx_guard_ardop_session) */
+    [TXG_SRC_USBAUDIO] = { 31, 5, 60, 1 },  /* the PC's sound: one touch, one; asks 30 at most.
+                                               240/h, no tries, in the operator's CAT session (tx_guard_pctx_session) */
+    [TXG_SRC_XARA]   = {   9, 10, 60,   1 },    /* a frame; asks 8. As ARDOP's: 60/h, 240 in the operator's
+                                                   XARA session (tx_guard_xara_session) */
+    [TXG_SRC_HOTSPOT] = { 120, 10, 60, 0 },    /* a relayed call, 2 min at most; a reply is a call heard on RF; 60 an hour */
 };
+
+/* the antenna sweep: open between tx_guard_sweep_begin and _end */
+static volatile struct {
+    int open;
+    int id_done;                        /* its ID granted */
+    uint32_t air_ms;                    /* its key-down so far */
+} sw;
+
+static int sweep_src(int src)
+{
+    return src == TXG_SRC_SWEEP || src == TXG_SRC_SWEEP_ID;
+}
 
 static int rule_of(int src)
 {
     return src >= 0 && src < TXG_SRC_N ? src : TXG_SRC_AUTO;
 }
 static volatile int auto_min = TX_GUARD_AUTO_MIN_DEFAULT;
+static volatile int bbs_auto;           /* the BBS's AUTO ON: its answers need no touch (tx_guard.h) */
 
 static uint32_t add_sat(uint32_t a, uint32_t b)
 {
@@ -403,6 +543,86 @@ void tx_guard_set_auto_min(int min)
 void tx_guard_operator(void)
 {
     au.touch++;
+}
+
+void tx_guard_auto_used(int src, int *tries, int *hour_n)
+{
+    int ok = src >= 0 && src < TXG_SRC_N && TXG_SRC_AUTOMATIC(src);
+
+    if (tries)
+        *tries = ok ? au.tries[src] : 0;
+    if (hour_n)
+        *hour_n = ok ? au.hour_n[src] : 0;
+}
+
+static void sess_end_all(void)
+{
+    for (int i = 0; i < TXG_EXC_N; i++)
+        au.sess[i] = 0;
+}
+
+/* exception @i's session: (1) begun by the operator's touch, (0) over */
+static int exc_session(int i, int on)
+{
+    if (!on) {
+        au.sess[i] = 0;
+        return TXG_OK;
+    }
+    if (!tx_enabled)
+        return TXG_TX_OFF;
+    if (!tx_guard_touched_within(tx_guard_exceptions[i].touch_ms))
+        return TXG_NO_OPERATOR;         /* the operator's own CONNECT or CAT ON, a hand on the panel */
+    au.sess_ms[i] = 0;
+    au.sess[i] = 1;
+    return TXG_OK;
+}
+
+int tx_guard_ardop_session(int on)
+{
+    return exc_session(TXG_EXC_ARDOP, on);
+}
+
+int tx_guard_pctx_session(int on)
+{
+    return exc_session(TXG_EXC_PCTX, on);
+}
+
+int tx_guard_xara_session(int on)
+{
+    return exc_session(TXG_EXC_XARA, on);
+}
+
+int tx_guard_ardop_in_session(void)
+{
+    return au.sess[TXG_EXC_ARDOP] && tx_enabled;
+}
+
+int tx_guard_pctx_in_session(void)
+{
+    return au.sess[TXG_EXC_PCTX] && tx_enabled;
+}
+
+int tx_guard_xara_in_session(void)
+{
+    return au.sess[TXG_EXC_XARA] && tx_enabled;
+}
+
+int tx_guard_per_hour(int src)
+{
+    int k = rule_of(src);
+
+    if (exc_of(k) >= 0 && au.sess[exc_of(k)] && tx_enabled)
+        return tx_guard_exceptions[exc_of(k)].per_hour;     /* a named exception (tx_guard.h) */
+    return tx_guard_rules[k].per_hour;
+}
+
+int tx_guard_tries(int src)
+{
+    int k = rule_of(src);
+
+    if (exc_of(k) >= 0 && tx_guard_exceptions[exc_of(k)].no_tries && au.sess[exc_of(k)] && tx_enabled)
+        return 0;                       /* PC TX via CAT in its session: no touch a frame */
+    return tx_guard_rules[k].tries;
 }
 
 void tx_guard_auto_reply(int src)
@@ -435,6 +655,13 @@ void tx_guard_clock(uint32_t ms)
 {
     take_touch();
     au.idle_ms = add_sat(au.idle_ms, ms);
+    for (int i = 0; i < TXG_EXC_N; i++) {
+        if (!au.sess[i])
+            continue;
+        au.sess_ms[i] = add_sat(au.sess_ms[i], ms);     /* a session never ended: over by itself */
+        if (au.sess_ms[i] >= tx_guard_exceptions[i].idle_ms || !tx_enabled)
+            au.sess[i] = 0;
+    }
     for (int k = 0; k < TXG_SRC_N; k++) {
         au.since_ms[k] = add_sat(au.since_ms[k], ms);
         if (!au.hour_n[k])
@@ -450,22 +677,65 @@ uint32_t tx_guard_idle_ms(void)
     return au.idle_ms;
 }
 
-/* TXG_OK, or why the automatic source @src may not key now */
-static int auto_check(int src)
+int tx_guard_ask_max(int src)
+{
+    return src == TXG_SRC_WSPR || src == TXG_SRC_SSTV || src == TXG_SRC_JT65 || src == TXG_SRC_OLIVIA
+               ? tx_guard_rules[src].key_s : TX_GUARD_ASK_MAX_S;
+}
+
+int tx_guard_touched_within(uint32_t ms)
+{
+    return au.touch != au.touch_seen || au.idle_ms <= ms;
+}
+
+void tx_guard_bbs_auto(int on)
+{
+    bbs_auto = on != 0;
+}
+
+int tx_guard_bbs_auto_on(void)
+{
+    return bbs_auto;
+}
+
+/* the watchdog's one exception (tx_guard.h): the BBS answering under
+ * AUTO, inside the 97.221 segments, 6 m and up, FM */
+static int bbs_auto_excepted(int src, uint32_t hz, int mode)
+{
+    return src == TXG_SRC_BBS && bbs_auto && tx_guard_auto_digital(hz, mode) == TXG_AUTO_OK;
+}
+
+/* TXG_OK, or why the automatic source @src may not key now on @hz in @mode */
+static int auto_check(int src, uint32_t hz, int mode)
 {
     int k = rule_of(src);
     const struct tx_guard_rule *r = &tx_guard_rules[k];
 
     take_touch();
-    if (au.stopped || au.idle_ms >= (uint32_t)auto_min * 60000u)
+    if (au.stopped || (au.idle_ms >= (uint32_t)auto_min * 60000u && !bbs_auto_excepted(src, hz, mode)))
         return TXG_NO_OPERATOR;
-    if (r->tries && au.tries[k] >= r->tries)
+    if (tx_guard_tries(k) && au.tries[k] >= tx_guard_tries(k))
         return TXG_NO_REPLY;
-    if (r->per_hour && au.hour_n[k] >= r->per_hour)
+    if (r->per_hour && au.hour_n[k] >= tx_guard_per_hour(k))
         return TXG_BUDGET;
     if (au.since_ms[k] < r->gap_s * 1000u)
         return TXG_TOO_SOON;
     return TXG_OK;
+}
+
+/* TXG_OK, or why the sweep's @src may not key now: the watchdog's
+ * operator first, as auto_check; then inside an open sweep only, its air
+ * time (the steps), its ID once */
+static int sweep_check(int src)
+{
+    take_touch();
+    if (au.stopped || au.idle_ms >= (uint32_t)auto_min * 60000u)
+        return TXG_NO_OPERATOR;
+    if (!sw.open)
+        return TXG_LOCKED;
+    if (src == TXG_SRC_SWEEP_ID)
+        return sw.id_done ? TXG_LOCKED : TXG_OK;
+    return sw.air_ms >= TX_GUARD_SWEEP_AIR_MS ? TXG_BUDGET : TXG_OK;
 }
 
 /* automatic source @src keys: counted */
@@ -480,6 +750,8 @@ static void auto_count(int src)
     if (au.hour_n[k] < 0xFF)
         au.hour_n[k]++;
     au.since_ms[k] = 0;
+    if (exc_of(k) >= 0)
+        au.sess_ms[exc_of(k)] = 0;      /* the session alive */
 }
 
 int tx_guard_latched(void)
@@ -582,6 +854,8 @@ int tx_guard_elapse(uint32_t ms)
     if (own && own < limit)
         limit = own;                    /* the source's own key-down limit */
     st.keyed_ms = add_sat(st.keyed_ms, ms);
+    if (sw.open && sweep_src(au.keyed_src))
+        sw.air_ms = add_sat(sw.air_ms, ms);     /* the sweep's time on the air */
     if (st.keyed_ms < limit)
         return TXG_OK;
     if (!st.tot_latch) {
@@ -621,20 +895,28 @@ int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
               : test_fpga && !test_fpga_ok ? TXG_TEST_FPGA
               : tx_guard_rx_only_mode(mode) ? TXG_RX_ONLY       /* DSB, ISB: receive only */
               : rx_page ? TXG_RX_PAGE                           /* POCSAG, AIS, dPMR: receive only */
-              : (src == TXG_SRC_MIC || src == TXG_SRC_BT) && ptt_lock ? TXG_PTT_LOCK : tx_guard_latched();
+              : (src == TXG_SRC_MIC || src == TXG_SRC_BT || src == TXG_SRC_KEY) && ptt_lock ? TXG_PTT_LOCK
+              : tx_guard_latched();
 
     if (why == TXG_OK && TXG_SRC_AUTOMATIC(src))
-        why = auto_check(src);
+        why = sweep_src(src) ? sweep_check(src) : auto_check(src, hz, mode);
     if (why == TXG_OK)
         why = tx_guard_freq(hz, mode, digital);
     if (why != TXG_OK) {
         note_set("TX refused:", tx_guard_why_text(why));
     } else {
         au.granted = src;               /* the next key-up's */
-        if (TXG_SRC_AUTOMATIC(src))
-            auto_count(src);
+        if (src == TXG_SRC_SWEEP_ID)
+            sw.id_done = 1;             /* once a sweep */
+        else if (TXG_SRC_AUTOMATIC(src) && !sweep_src(src))
+            auto_count(src);            /* the sweep's steps: counted as one sweep, at its begin */
     }
     return why;
+}
+
+int tx_guard_keyed_src(void)
+{
+    return st.keyed ? au.keyed_src : -1;
 }
 
 void tx_guard_keyed(int on)
@@ -745,6 +1027,7 @@ int tx_guard_swr(int gamma, int forl)
     st.hi_trip = gamma > tx_guard_gamma_of(TX_GUARD_TRIP_SWR10) ? st.hi_trip + 1 : 0;
     if (st.hi_trip >= TX_GUARD_TRIP_PASSES && !st.swr_latch) {
         st.swr_latch = 1;
+        st.swr_src = au.keyed_src;
         st.folded = 1;
         note_set("TX off:", tx_guard_why_text(TXG_HIGH_SWR));
         return TXG_SWR_TRIP;
@@ -772,6 +1055,7 @@ int tx_guard_swr_fast(int gamma, int forl)
     if (st.fast_hi < TX_GUARD_FAST_SAMPLES || st.swr_latch)
         return 0;
     st.swr_latch = 1;
+    st.swr_src = au.keyed_src;
     st.folded = 1;
     note_set("TX off:", tx_guard_why_text(TXG_HIGH_SWR));
     return 1;
@@ -818,6 +1102,74 @@ uint8_t tx_guard_drive_target(const uint8_t *t, int pct, int by_hand)
     else
         d = tx_guard_drive_of(t, tx_guard_power(pct));
     return d > cap ? cap : d;
+}
+
+/* ---------------------------------------------------------- the sweep */
+
+int tx_guard_sweep_begin(void)
+{
+    int why = !tx_enabled ? TXG_TX_OFF
+              : sw.open || st.keyed ? TXG_LOCKED
+              : auto_check(TXG_SRC_SWEEP, 0, 0);    /* no frequency: never the BBS exception */
+
+    if (why != TXG_OK) {
+        note_set("Sweep refused:", tx_guard_why_text(why));
+        return why;
+    }
+    auto_count(TXG_SRC_SWEEP);          /* a sweep: one against its tries, hour and gap */
+    sw.air_ms = 0;
+    sw.id_done = 0;
+    sw.open = 1;
+    return TXG_OK;
+}
+
+void tx_guard_sweep_end(void)
+{
+    if (!sw.open)
+        return;
+    sw.open = 0;
+    au.since_ms[TXG_SRC_SWEEP] = 0;     /* the rest between sweeps, from now */
+}
+
+int tx_guard_sweep_open(void)
+{
+    return sw.open;
+}
+
+uint32_t tx_guard_sweep_air_ms(void)
+{
+    return sw.air_ms;
+}
+
+int tx_guard_sweep_ceiling(void)
+{
+    return TX_GUARD_SWEEP_MAX_PCT < TX_GUARD_POWER_MAX_PCT ? TX_GUARD_SWEEP_MAX_PCT : TX_GUARD_POWER_MAX_PCT;
+}
+
+int tx_guard_sweep_keyed(void)
+{
+    return st.keyed && sw.open && sweep_src(au.keyed_src);
+}
+
+uint8_t tx_guard_sweep_drive(const uint8_t *t)
+{
+    if (!t)
+        return 0;
+    if (!tx_guard_sweep_keyed() || st.folded || st.temp_down)
+        return t[0];                    /* not the sweep's: MIN; folded back: MIN */
+    return tx_guard_drive_of(t, tx_guard_sweep_ceiling());
+}
+
+int tx_guard_sweep_clear_swr(void)
+{
+    if (st.keyed || st.ptt || !sw.open)
+        return -1;
+    if (!st.swr_latch)
+        return 0;
+    if (!sweep_src(st.swr_src) || st.fault)
+        return -1;                      /* anyone else's trip stays latched */
+    st.swr_latch = 0;
+    return 0;
 }
 
 uint8_t tx_guard_slew(uint8_t now, uint8_t target)
@@ -886,9 +1238,13 @@ void tx_guard_init(void)
     st.keyed_ms = 0;
     st.tot_latch = 0;
     st.temp_down = st.temp_stop = 0;
+    st.swr_src = TXG_SRC_MIC;
+    sw.open = sw.id_done = 0;
+    sw.air_ms = 0;
     tot_min = TX_GUARD_TOT_DEFAULT;
     st.seen = st.beats;
-    ptt_lock = 1;
+    ptt_lock = 0;                       /* off at every start (Bruce 2026-12-19) */
+    bbs_auto = 0;                      /* the BBS's AUTO OFF at every start */
     au.touch_seen = au.touch;           /* power-on: a press of POWER, a touch */
     au.idle_ms = 0;
     au.stopped = 0;
@@ -897,6 +1253,10 @@ void tx_guard_init(void)
         au.tries[k] = au.hour_n[k] = au.replied[k] = 0;
         au.since_ms[k] = 0xFFFFFFFFu;   /* none yet: no gap to wait */
         au.hour_ms[k] = 0;
+    }
+    for (int i = 0; i < TXG_EXC_N; i++) {
+        au.sess[i] = 0;
+        au.sess_ms[i] = 0;
     }
     auto_min = TX_GUARD_AUTO_MIN_DEFAULT;
     radio_jp = TX_GUARD_RADIO_JP;
