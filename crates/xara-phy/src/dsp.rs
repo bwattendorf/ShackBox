@@ -126,6 +126,7 @@ impl<T: Clone + Default> Track<T> {
     pub fn fill(&self, a: i64, b: i64, out: &mut Vec<T>) {
         out.clear();
         let b = b.max(a);
+        out.reserve_exact((b - a) as usize);
         // Kept items in a..b, then copied a run of the ring at a time.
         let (lo, hi) = (a.max(self.base), b.min(self.end()));
         if lo >= hi {
