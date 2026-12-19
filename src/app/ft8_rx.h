@@ -14,6 +14,9 @@
  * work area up to WSPR and never tells the contact's sequencer (ft8_tx.h)
  * what it heard.
  *
+ * While the OLIVIA page is open the task runs Olivia's receiver instead
+ * (olivia_rx.h): FT8 of every kind gives way until it closes.
+ *
  * The time is the GPS's: without it nothing is decoded. The audio is what
  * the speaker gets before its volume, so the squelch must be open (SQL 0
  * in SSB). Receive only. */

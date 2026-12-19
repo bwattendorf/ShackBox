@@ -232,6 +232,7 @@ Each of these goes back to DIGITAL, landing on its own row, except CLOCK.
 | DR | 24 | bottom right | DIGITAL; a call or reflector being typed first | sets MENU > CS's route; the PTT keys as before (through tx_guard); a repeater with an input offset is refused (no duplex transmit yet, docs/DR.md) |
 | KEYER | 25 | bottom right | DIGITAL; a call or number being typed first | SEND keys CW in CW and CW-R through `cw_key_send()` and tx_guard (refused while Transmit is OFF; not yet bench-checked on the air, docs/KEYER.md); memories edited in KEYER.TXT |
 | FIELD DAY | 26 | bottom right | DIGITAL; a call or exchange being typed first; the network stops with the page and its log's memory is given back (the others send it again) | logging only, never keys or tunes (docs/FIELDDAY.md); the node and last entry number in SETTINGS.BIN |
+| OLIVIA | 27 | right column | DIGITAL; the TX line closes first; a line being sent stopped, FT8 receive back | TX line locked until its bench check (GEN_TX_BENCH_OLIVIA); our own waveform, untested against other Olivia programs; FT8 (page, Scout, Background) gives way while it is open |
 
 ## Keys on the radio's screen
 

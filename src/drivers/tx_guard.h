@@ -242,6 +242,7 @@ enum tx_guard_src {
     TXG_SRC_FT4,                        /* FT4 (app/ft8_tx.c, the FT8 page's FT4) */
     TXG_SRC_SSTV,                       /* SSTV send, one picture a press (app/sstv_tx.c) */
     TXG_SRC_JT65,                       /* JT65 (app/ft8_tx.c, the FT8 page's JT65) */
+    TXG_SRC_OLIVIA,                     /* Olivia, one typed line a press (app/olivia_tx.c) */
     TXG_SRC_N
 };
 /* anything not the operator's own, an unknown number included */
@@ -272,7 +273,8 @@ extern const struct tx_guard_rule tx_guard_rules[TXG_SRC_N];
  * seconds to it): TX_GUARD_ASK_MAX_S for every source, but WSPR, whose
  * 162 symbols take 110.6 s, gets its own key-down limit (its rule, 120 s),
  * and so does SSTV (a picture up to Martin M1's 115.2 s; its rule, 120 s),
- * and JT65 (126 symbols, 46.8 s from 1 s into the minute; its rule). An
+ * JT65 (126 symbols, 46.8 s from 1 s into the minute; its rule) and
+ * Olivia (a 48-character line in 8/250, about 33 s; its rule). An
  * unknown source: TX_GUARD_ASK_MAX_S. */
 #define TX_GUARD_ASK_MAX_S 30
 int tx_guard_ask_max(int src);

@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 1989 strings, 34801 bytes (the same text kept once) */
+/* 2012 strings, 35338 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -1671,7 +1671,24 @@ const char lang_en_pool[] =
     "SSTV TX: cut (SWR, TOT or its time)" "\0"
     "SSTV TX: locked (bench check first)" "\0"
     "SSTV TX: no picture to send (receive one, or VIEW a saved one)" "\0"
-    "SSTV TX: USB only" "\0";
+    "SSTV TX: USB only" "\0"
+    "OLIVIA" "\0"
+    "Olivia receive; send TX-locked" "\0"
+    "CENTRE" "\0"
+    "Olivia TX: the line to send (OK sends, 48 at most)" "\0"
+    "Olivia TX: locked (bench check first)" "\0"
+    "Olivia TX: USB only" "\0"
+    "Olivia TX: the band must be inside 300..2700 Hz (move the centre)" "\0"
+    "Olivia TX: the transmitter refused these settings" "\0"
+    "Olivia TX: stopped" "\0"
+    "Sending (STOP ends it)" "\0"
+    "Olivia %d/%d   %d..%d Hz   %s   Q %d" "\0"
+    "LOCKED" "\0"
+    "searching" "\0"
+    "OLIVIA: the radio in USB" "\0"
+    "Waiting: WSPR or FT8 holds the decoders' memory" "\0"
+    "The receiver refused this mode or centre" "\0"
+    "Listening (our own Olivia: untested with other programs)" "\0";
 
 const uint16_t lang_en_at[STR_N] = {
     0, 1, 9, 14, 20, 24, 28, 32, 87, 157, 161, 165,
@@ -1839,7 +1856,9 @@ const uint16_t lang_en_at[STR_N] = {
     33292, 33359, 33393, 33412, 33472, 33479, 33509, 33536, 33569, 33585, 33631, 33682,
     33710, 33754, 33794, 33860, 33891, 33940, 33971, 34019, 34040, 34057, 34071, 34107,
     34143, 34160, 34202, 34238, 34284, 34326, 34364, 34401, 34426, 34443, 14434, 34455,
-    385, 34470, 34530, 34581, 34595, 34612, 34648, 34684, 34720, 34783,
+    385, 34470, 34530, 34581, 34595, 34612, 34648, 34684, 34720, 34783, 34801, 34801,
+    34808, 191, 34839, 10070, 401, 385, 34846, 34897, 34935, 34955, 35021, 35071,
+    35090, 35113, 35150, 35157, 35167, 35192, 35240, 20438, 35281,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -2092,5 +2111,8 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0x9297a92a, 0xfb94c9ca, 0x2220bcfe, 0xa28bad89, 0xa5ae1b5f, 0xb5899ce3, 0x1ec49203, 0x6f89cb8e,
     0xd3a8ee4a, 0xf8c533b3, 0x1b3301e0, 0xca233e3e, 0xef74563f, 0xcd45662f, 0x141ab581, 0xaa161293,
     0x42004339, 0xbdfb7b00, 0x0a67dd4f, 0xc46b4c2a, 0x00b91e06, 0x0af2879b, 0x96e63675, 0x5428bb68,
-    0xa68a1879, 0xf468c7b1, 0x07ea31cd, 0x2c2f5589, 0x1f70edce,
+    0xa68a1879, 0xf468c7b1, 0x07ea31cd, 0x2c2f5589, 0x1f70edce, 0x3539774d, 0xf81ef32f, 0x463d846c,
+    0x8b16400f, 0x456e8a3f, 0xcb76a761, 0x5cb8eb90, 0x329951a4, 0xbb45ee8f, 0xf9a461bb, 0x3a4e4c64,
+    0x9470de2e, 0x9e33b88b, 0x57b01fc6, 0x69435e8e, 0x81c23a10, 0xe2030682, 0xd4286938, 0x2d174aab,
+    0x111d4ef9, 0xcd434fef, 0x06ab5068, 0xc7319961,
 };

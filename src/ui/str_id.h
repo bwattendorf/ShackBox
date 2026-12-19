@@ -1995,6 +1995,29 @@ enum str_id {
     STR_SSTV_TX_LOCKED,
     STR_SSTV_TX_NO_PICTURE,
     STR_SSTV_TX_USB_ONLY,
+    STR_MENU_OLIVIA,
+    STR_NAV_DIGI_OLIVIA,
+    STR_NAV_DIGI_OLIVIA_RECEIVE_SEND,
+    STR_OLIVIA_MODE,
+    STR_OLIVIA_CENTRE,
+    STR_OLIVIA_CLEAR,
+    STR_OLIVIA_TX,
+    STR_OLIVIA_STOP,
+    STR_OLIVIA_TX_LINE,
+    STR_OLIVIA_TX_LOCKED,
+    STR_OLIVIA_TX_USB_ONLY,
+    STR_OLIVIA_TX_BAND,
+    STR_OLIVIA_TX_REFUSED,
+    STR_OLIVIA_TX_STOPPED,
+    STR_OLIVIA_SENDING,
+    STR_OLIVIA_INFO,
+    STR_OLIVIA_LOCKED,
+    STR_OLIVIA_SEARCHING,
+    STR_OLIVIA_THE_RADIO_IN,
+    STR_OLIVIA_BUSY,
+    STR_OLIVIA_BAD,
+    STR_OLIVIA_STARTING,
+    STR_OLIVIA_LISTENING,
     STR_N
 };
 
@@ -3989,6 +4012,29 @@ enum str_id {
 #define STR_SSTV_TX_LOCKED_EN "SSTV TX: locked (bench check first)"
 #define STR_SSTV_TX_NO_PICTURE_EN "SSTV TX: no picture to send (receive one, or VIEW a saved one)"
 #define STR_SSTV_TX_USB_ONLY_EN "SSTV TX: USB only"
+#define STR_MENU_OLIVIA_EN "OLIVIA"
+#define STR_NAV_DIGI_OLIVIA_EN "OLIVIA"
+#define STR_NAV_DIGI_OLIVIA_RECEIVE_SEND_EN "Olivia receive; send TX-locked"
+#define STR_OLIVIA_MODE_EN "MODE"
+#define STR_OLIVIA_CENTRE_EN "CENTRE"
+#define STR_OLIVIA_CLEAR_EN "CLEAR"
+#define STR_OLIVIA_TX_EN "TX"
+#define STR_OLIVIA_STOP_EN "STOP"
+#define STR_OLIVIA_TX_LINE_EN "Olivia TX: the line to send (OK sends, 48 at most)"
+#define STR_OLIVIA_TX_LOCKED_EN "Olivia TX: locked (bench check first)"
+#define STR_OLIVIA_TX_USB_ONLY_EN "Olivia TX: USB only"
+#define STR_OLIVIA_TX_BAND_EN "Olivia TX: the band must be inside 300..2700 Hz (move the centre)"
+#define STR_OLIVIA_TX_REFUSED_EN "Olivia TX: the transmitter refused these settings"
+#define STR_OLIVIA_TX_STOPPED_EN "Olivia TX: stopped"
+#define STR_OLIVIA_SENDING_EN "Sending (STOP ends it)"
+#define STR_OLIVIA_INFO_EN "Olivia %d/%d   %d..%d Hz   %s   Q %d"
+#define STR_OLIVIA_LOCKED_EN "LOCKED"
+#define STR_OLIVIA_SEARCHING_EN "searching"
+#define STR_OLIVIA_THE_RADIO_IN_EN "OLIVIA: the radio in USB"
+#define STR_OLIVIA_BUSY_EN "Waiting: WSPR or FT8 holds the decoders' memory"
+#define STR_OLIVIA_BAD_EN "The receiver refused this mode or centre"
+#define STR_OLIVIA_STARTING_EN "Starting the receiver"
+#define STR_OLIVIA_LISTENING_EN "Listening (our own Olivia: untested with other programs)"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -5983,6 +6029,29 @@ static const char *const lang_key_names[STR_N] = {
     "SSTV_TX_LOCKED",
     "SSTV_TX_NO_PICTURE",
     "SSTV_TX_USB_ONLY",
+    "MENU_OLIVIA",
+    "NAV_DIGI_OLIVIA",
+    "NAV_DIGI_OLIVIA_RECEIVE_SEND",
+    "OLIVIA_MODE",
+    "OLIVIA_CENTRE",
+    "OLIVIA_CLEAR",
+    "OLIVIA_TX",
+    "OLIVIA_STOP",
+    "OLIVIA_TX_LINE",
+    "OLIVIA_TX_LOCKED",
+    "OLIVIA_TX_USB_ONLY",
+    "OLIVIA_TX_BAND",
+    "OLIVIA_TX_REFUSED",
+    "OLIVIA_TX_STOPPED",
+    "OLIVIA_SENDING",
+    "OLIVIA_INFO",
+    "OLIVIA_LOCKED",
+    "OLIVIA_SEARCHING",
+    "OLIVIA_THE_RADIO_IN",
+    "OLIVIA_BUSY",
+    "OLIVIA_BAD",
+    "OLIVIA_STARTING",
+    "OLIVIA_LISTENING",
 };
 #endif
 

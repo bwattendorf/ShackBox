@@ -1893,6 +1893,24 @@ static void jt65_source(void)
     CHECK(tx_guard_ask_max(TXG_SRC_JT65) <= r->key_s);
 }
 
+/* Olivia (app/olivia_tx.c): its own limits, automatic like FSK Hell's
+ * lines; a 48-character line in 8/250 (16 blocks of 64 symbols at 31.25 a
+ * second, 32.8 s, and the fade) needs an ask over radio.c's 30 s */
+static void olivia_source(void)
+{
+    const struct tx_guard_rule *r = &tx_guard_rules[TXG_SRC_OLIVIA];
+
+    CHECK(TXG_SRC_OLIVIA > TXG_SRC_JT65 && TXG_SRC_OLIVIA < TXG_SRC_N);
+    CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_OLIVIA));
+    CHECK(r->key_s * 1000 > 32768 + 2000);
+    CHECK(r->key_s <= 45);
+    CHECK(r->tries > 0 && r->tries <= 5);
+    CHECK(r->per_hour > 0 && r->per_hour <= 30);
+    CHECK(r->gap_s >= 3);
+    CHECK(tx_guard_ask_max(TXG_SRC_OLIVIA) * 1000 > 32768 + 2000);
+    CHECK(tx_guard_ask_max(TXG_SRC_OLIVIA) <= r->key_s);
+}
+
 static void ask_caps(void)
 {
     for (int s = -2; s <= TXG_SRC_N + 1; s++) {
@@ -1907,6 +1925,9 @@ static void ask_caps(void)
         } else if (s == TXG_SRC_JT65) {
             CHECK(c * 1000 > 46811 + 900);
             CHECK(c <= tx_guard_rules[TXG_SRC_JT65].key_s);
+        } else if (s == TXG_SRC_OLIVIA) {
+            CHECK(c * 1000 > 32768 + 2000);
+            CHECK(c <= tx_guard_rules[TXG_SRC_OLIVIA].key_s);
         } else {
             CHECK_EQ(c, 30);
         }
@@ -1985,6 +2006,7 @@ int main(void)
     ft4_source();
     sstv_source();
     jt65_source();
+    olivia_source();
     ask_caps();
     touched_within();
     rx_only_modes();

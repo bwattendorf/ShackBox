@@ -5,7 +5,8 @@
  * first stations), WSPR spots and MarsChat
  * messages, APRS stations around the GPS's position, CW, RTTY and NAVTEX
  * text, ACARS messages, POCSAG pages, AIS ships and dPMR calls (made up), and the mode detector the answer a script sets (sim_detect: the
- * script's "detect" line; it does not look at the audio). Hellschreiber,
+ * script's "detect" line; it does not look at the audio), Olivia a made-up
+ * line every few seconds while it holds the work area. Hellschreiber,
  * SSTV and transmitting give nothing.
  *
  * To change what is heard: the tables below (FT8_HEARD, WSPR_HEARD,
@@ -39,6 +40,7 @@
 #include "shackbox_hellt.h"
 #include "shackbox_marschat.h"
 #include "shackbox_navtex.h"
+#include "shackbox_olivia.h"
 #include "shackbox_radar.h"
 #include "shackbox_rtty.h"
 #include "shackbox_rxmode.h"
@@ -272,7 +274,81 @@ int sbx_jt65_decode(int i, struct sbx_jt65_decode *out)
     return 0;
 }
 
+/* Olivia: a made-up line, a character each 64 pushes (about a third of
+   a second at 12 kHz), while it holds the work area */
+static const char olivia_heard[] = "CQ CQ DE K1ABC K1ABC FN42 PSE K\n";
+static uint32_t olivia_pushes, olivia_read;
+
+int sbx_olivia_rx_init(int tones, int bandwidth_hz, int centre_hz)
+{
+    if (rxmode != SBX_RXMODE_OLIVIA)
+        return -1;
+    olivia_pushes = olivia_read = 0;
+    return 0;
+}
+
+void sbx_olivia_rx_push(const int16_t *x, int n)
+{
+    if (rxmode == SBX_RXMODE_OLIVIA)
+        olivia_pushes++;
+}
+
+int sbx_olivia_rx_read(char *out, int cap)
+{
+    int n = 0;
+
+    if (rxmode != SBX_RXMODE_OLIVIA)
+        return 0;
+    while (n < cap && olivia_read < olivia_pushes / 64) {
+        out[n++] = olivia_heard[olivia_read % (sizeof olivia_heard - 1)];
+        olivia_read++;
+    }
+    return n;
+}
+
+int sbx_olivia_rx_locked(void)
+{
+    return rxmode == SBX_RXMODE_OLIVIA && olivia_pushes > 64;
+}
+
+int sbx_olivia_rx_quality(void)
+{
+    return sbx_olivia_rx_locked() ? 72 : 33;
+}
+
+int sbx_olivia_rx_offset_dhz(void)
+{
+    return 0;
+}
+
 /* transmitting: never (the simulator has no transmitter) */
+int sbx_olivia_tx_config(int tones, int bandwidth_hz, int rate_hz, int centre_hz, int level)
+{
+    return -1;
+}
+
+int sbx_olivia_tx_send(const char *text)
+{
+    return -1;
+}
+
+void sbx_olivia_tx_start(void)
+{
+}
+
+void sbx_olivia_tx_finish(void)
+{
+}
+
+void sbx_olivia_tx_stop(void)
+{
+}
+
+int sbx_olivia_tx_freq(int16_t *out, int n)
+{
+    return 0;
+}
+
 int sbx_jt65_check(const char *text, char *out, int cap)
 {
     snprintf(out, (size_t)cap, "%s", text);
@@ -293,6 +369,7 @@ void sbx_jt65_tx_abort(void)
 {
 }
 
+/* transmitting: never (the simulator has no transmitter) */
 int sbx_ft8_encode(const char *text, uint8_t *symbols79)
 {
     return text && text[0] ? 0 : -1;     /* ft8_tx.c checks a message with it */

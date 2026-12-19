@@ -729,6 +729,15 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
   10.138, 14.076, 18.102, 21.076, 24.917, 28.076, 50.310 MHz) are the
   usual ones written from memory, NOT checked against a published table.
   No WSJT-X source was read. Test fixtures: K1ABC, N0CALL.
+- **Olivia (olivia_rx.c, olivia_tx.c, olivia_ui.c, branch tx3c-olivia):**
+  the receiver and transmitter are the library's (`sbx_olivia_*`,
+  `src/include/shackbox_olivia.h` copied from shackbox-modes 8bb0840a,
+  MIT). The modes offered (tones / bandwidth: 8/250, 8/500, 16/500,
+  32/1000, 4/250, 16/1000) are the usual ones the header lists. What goes
+  on air is the library's frequency output: our own constant-envelope
+  waveform (one tone at a time, gliding), NOT the usual Olivia audio, and
+  NOT checked against any other Olivia program. No fldigi or other GPL
+  source was read. Test fixtures: K1ABC, N0CALL.
 - **SSTV send (sstv_tx.c, branch tx3b):** the encoder is the library's
   (`sbx_sstv_tx_*`, `src/include/shackbox_sstv.h` copied from
   shackbox-modes c3d72402, MIT); its seconds a picture are the library's

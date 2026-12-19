@@ -24,6 +24,7 @@
 #include "wspr_ui.h"
 #include "bbs_ui.h"
 #include "hell_ui.h"
+#include "olivia_ui.h"
 #include "sstv_ui.h"
 #include "navtex_ui.h"
 #include "dmm_ui.h"
@@ -717,6 +718,13 @@ static void build_fd(void)
 {
     pg.root = frame(0, tr(STR_MENU_FIELD_DAY));
     fd_ui_build(pg.root, BAR_H, go_back);     /* back to the DIGITAL list */
+}
+
+/* MENU > DIGITAL > OLIVIA: receive, and a typed line sent (TX-locked) */
+static void build_olivia(void)
+{
+    pg.root = frame(0, tr(STR_MENU_OLIVIA));
+    olivia_ui_build(pg.root, BAR_H, go_back);  /* back to the DIGITAL list */
 }
 
 /* MENU > DIGITAL > ACARS: aircraft messages on the airband (receive only) */
@@ -2017,6 +2025,10 @@ int menu_ui_input(const struct input_event *e)
         hell_ui_dial(e->value);         /* MULTI: the tone, 10 Hz a step */
         return 1;
     }
+    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_OLIVIA) {
+        olivia_ui_dial(e->value);       /* MULTI: the centre, 10 Hz a step */
+        return 1;
+    }
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_SSTV) {
         sstv_ui_dial(e->value);         /* MULTI: the saved pictures, when viewing */
         return 1;
@@ -2211,6 +2223,8 @@ void menu_ui_update(int dv)
             kmem_ui_closed();
         if (pg.at == P_FD)
             fd_ui_closed();             /* the network closed, the log kept */
+        if (pg.at == P_OLIVIA)
+            olivia_ui_closed();         /* a line being sent stopped, the work area let go */
         pg.root = 0;
         pg.at = P_NONE;
         pg.edit = 0;
@@ -2332,6 +2346,8 @@ void menu_ui_update(int dv)
                 build_kmem();
             else if (pg.at == P_FD)
                 build_fd();
+            else if (pg.at == P_OLIVIA)
+                build_olivia();
             else
                 build_list(pg.at);
         }
@@ -2452,5 +2468,7 @@ void menu_ui_update(int dv)
         kmem_ui_update();
     if (pg.at == P_FD)
         fd_ui_update();
+    if (pg.at == P_OLIVIA)
+        olivia_ui_update();
     dmm_ui_tick();                      /* the DMM alarm's bubble, the page open or not */
 }

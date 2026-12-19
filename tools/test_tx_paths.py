@@ -1568,6 +1568,61 @@ def main():
         if rel != "app/sstv_tx.c" and "sim" not in p.parts:
             ok(not re.search(r"\bsbx_sstv_tx_\w+\(", s2), "%s runs SSTV's encoder (sstv_tx.c only)" % rel)
 
+    # -- Olivia send (app/olivia_tx.c, branch tx3c): on gen_tx's FREQ
+    #    carrier, USB only; armed and started only in olivia_tx_send (the
+    #    OLIVIA page's typed line, its OK), Transmit OFF first,
+    #    TXG_SRC_OLIVIA's limits; disarmed after each line; the
+    #    transmitter loaded and run in the voc task; only the OLIVIA page
+    #    sends; Olivia's receiver only in olivia_rx.c (the ft8 task's)
+    op = root / "app/olivia_tx.c"
+    ok(op.exists(), "app/olivia_tx.c is there")
+    os_ = strip_comments(op.read_text()) if op.exists() else ""
+    osend = body(os_, "olivia_tx_send")
+    ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", os_) == ["&olivia_mode, hz, radio_mode"]
+       and "gen_tx_start(" in osend, "olivia_tx.c starts only by gen_tx_start(&olivia_mode, ...) in olivia_tx_send")
+    ok(re.findall(r"\bgen_tx_arm\(([^)]*)\)", os_) == ["GEN_TX_OLIVIA"] and "gen_tx_arm(" in osend,
+       "olivia_tx.c arms Olivia only in olivia_tx_send() (the line's OK)")
+    ok(0 <= osend.find("tx_guard_enabled()") < osend.find("TXG_TX_OFF") < osend.find("gen_tx_arm("),
+       "olivia_tx_send(): Transmit OFF refused first")
+    ok(0 <= osend.find("radio_mode != RADIO_USB") < osend.find("gen_tx_arm("),
+       "olivia_tx_send(): USB only, refused before arming")
+    ok(0 <= osend.find("olivia_tx_fits(") < osend.find("gen_tx_arm("),
+       "olivia_tx_send(): the band inside 300..2700 Hz, refused before arming")
+    ok(not re.search(r"\bradio_tx_ask\(|\bradio_tx_digital\b|\bradio_want_tx\s*=|\bradio_tx_audio_\w+\(", os_),
+       "olivia_tx.c asks, stops and switches the modulator only through gen_tx")
+    ok(re.search(r"olivia_mode = \{[^}]*\.carrier\s*=\s*GEN_TX_FREQ,[^}]*\}", os_) is not None
+       and re.search(r"olivia_mode = \{[^}]*\.src\s*=\s*TXG_SRC_OLIVIA,[^}]*\}", os_) is not None
+       and re.search(r"olivia_mode = \{[^}]*\.kind\s*=\s*GEN_TX_OLIVIA,[^}]*\}", os_) is not None
+       and re.search(r"olivia_mode = \{[^}]*\.modes\s*=\s*1u << RADIO_USB,[^}]*\}", os_) is not None
+       and re.search(r"olivia_mode = \{[^}]*\.ask_s\s*=\s*OLIVIA_TX_ASK_S,[^}]*\}", os_) is not None
+       and re.search(r"olivia_mode = \{[^}]*\.stop\s*=\s*sbx_olivia_tx_stop,[^}]*\}", os_) is not None,
+       "olivia_tx.c: FREQ, Olivia's lock and limits, USB only, the transmitter stopped by the mode's stop")
+    o_rate = re.search(r"#define OLIVIA_TX_RATE\s+(\d+)", (root / "app/olivia_tx.h").read_text()) \
+        if (root / "app/olivia_tx.h").exists() else None
+    o_high = re.search(r"#define OLIVIA_TX_HIGH_HZ\s+(\d+)", (root / "app/olivia_tx.h").read_text()) \
+        if (root / "app/olivia_tx.h").exists() else None
+    ok(o_rate is not None and o_rate.group(1) == "24000" and o_high is not None and int(o_high.group(1)) <= 3900,
+       "olivia_tx.h: the library's FREQ output at 24 kHz, the band's top under 3900 Hz")
+    ok("gen_tx_disarm(GEN_TX_OLIVIA)" in body(os_, "olivia_tx_poll"), "olivia_tx_poll(): disarmed after each line")
+    ok("gen_tx_disarm(GEN_TX_OLIVIA)" in body(os_, "olivia_tx_stop"), "olivia_tx_stop(): STOP and closing disarm")
+    ok(not re.search(r"\bsbx_olivia_\w+\(", osend) and "sbx_olivia_tx_start(" in body(os_, "start")
+       and "sbx_olivia_tx_config(" in body(os_, "start")
+       and re.findall(r"\bsbx_olivia_tx_freq\(", os_) == ["sbx_olivia_tx_freq("]
+       and "sbx_olivia_tx_freq(" in body(os_, "freq") and "sbx_olivia_tx_audio" not in os_,
+       "olivia_tx.c: the transmitter loaded by the voc task (start), its frequency output only (freq)")
+    oui = (root / "app/olivia_ui.c").read_text() if (root / "app/olivia_ui.c").exists() else ""
+    ok("olivia_tx_stop()" in body(strip_comments(oui), "olivia_ui_closed")
+       and "olivia_tx_stop()" in body(strip_comments(oui), "on_stop"),
+       "olivia_ui.c: STOP and closing the page stop a line being sent")
+    for p, s2 in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/olivia_tx.c", "app/olivia_ui.c") and "sim" not in p.parts:
+            ok(not re.search(r"\bolivia_tx_send\(", s2), "%s sends Olivia (the OLIVIA page's line only)" % rel)
+        if rel != "app/olivia_tx.c" and "sim" not in p.parts:
+            ok(not re.search(r"\bsbx_olivia_tx_\w+\b", s2), "%s runs Olivia's transmitter (olivia_tx.c only)" % rel)
+        if rel != "app/olivia_rx.c" and "sim" not in p.parts:
+            ok(not re.search(r"\bsbx_olivia_rx_\w+\(", s2), "%s runs Olivia's receiver (olivia_rx.c only)" % rel)
+
     # -- the APRS beacon (app/aprs_tx.c): on gen_tx's FREQ carrier in FM
     #    only; armed and started only in aprs_tx_beacon (the BEACON key),
     #    Transmit OFF first, TXG_SRC_BEACON's limits; disarmed after each
