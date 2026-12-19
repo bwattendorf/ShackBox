@@ -7,6 +7,14 @@
 #include <stdio.h>
 #include "host.h"
 #include "../remote/console.c"
+
+/* remote/guard.c (upstream's ee4b374): the radio receiving here; the
+ * refusal while it transmits is test_guard's */
+int remote_may_leave(const char *what)
+{
+    (void)what;
+    return 1;
+}
 #include "watchdog.h"
 
 /* ------------------------------------------------- the host on the port */
