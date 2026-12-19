@@ -2,7 +2,7 @@ use crate::fx::F64Ext;
 use crate::prelude::*;
 pub mod code;
 
-use crate::dsp::sine;
+use crate::dsp::sine_at;
 use crate::hf::level::Bandwidth;
 use crate::hf::tx;
 use crate::rnd::VbRnd;
@@ -323,8 +323,8 @@ pub fn synth(lead: &[Symbol], codeword: &[Symbol]) -> Vec<f64> {
     lead.iter()
         .chain(codeword)
         .flat_map(|tones| {
-            let rows: Vec<&[f64]> = tones.iter().map(|&k| sine(k, SYMBOL_SAMPLES)).collect();
-            (0..SYMBOL_SAMPLES).map(move |n| rows.iter().map(|r| r[n]).sum::<f64>() / tones.len() as f64)
+            (0..SYMBOL_SAMPLES)
+                .map(move |n| tones.iter().map(|&k| sine_at(k, SYMBOL_SAMPLES, n)).sum::<f64>() / tones.len() as f64)
         })
         .collect()
 }

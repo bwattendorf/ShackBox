@@ -1,5 +1,5 @@
 use crate::prelude::*;
-use crate::dsp::sine;
+use crate::dsp::sine_at;
 
 pub const UNIT: usize = 2048;
 
@@ -60,7 +60,7 @@ pub fn units(text: &str) -> Vec<bool> {
 
 pub fn synth(call: &str, blanks: u32, ra_board: bool) -> Vec<f64> {
     let text = " ".repeat(blanks as usize) + call;
-    let tone = |k: u32, a: f64| sine(k, UNIT)[1..].iter().map(move |&s| a * s);
+    let tone = |k: u32, a: f64| (1..=UNIT).map(move |n| a * sine_at(k, UNIT, n));
     let mut keyed = false;
     let mut out = Vec::new();
     for u in units(&text) {

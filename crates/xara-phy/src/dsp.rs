@@ -3,7 +3,6 @@ use crate::prelude::*;
 use num_complex::Complex64;
 use crate::fft::{Fft, FftPlanner};
 use core::f64::consts::PI;
-use crate::sync::OnceLock;
 
 #[derive(Clone, Debug)]
 pub struct Track<T> {
@@ -85,17 +84,13 @@ pub fn quantise(x: f64) -> f64 {
     ((y.abs() + ULP_ONE) - ULP_ONE).copysign(y) / 32767.0
 }
 
-pub(crate) fn sine(k: u32, period: usize) -> &'static [f64] {
-    static TABLES: [[OnceLock<Vec<f64>>; 128]; 3] = [const { [const { OnceLock::new() }; 128] }; 3];
-    let p = match period {
-        512 => 0,
-        1024 => 1,
-        2048 => 2,
-        // ShackBox port: no table is an empty slice, not a panic.
-        _ => return &[],
-    };
-    let Some(cell) = TABLES[p].get(k as usize) else { return &[] };
-    cell.get_or_init(|| (0..=period).map(|n| (2.0 * PI * f64::from(k) * n as f64 / period as f64).fsin()).collect())
+/// `sin(2 pi k n / period)`, computed as XARA computed the entries of its
+/// sine tables, so the values are the same to the bit. ShackBox port:
+/// XARA kept a 2 049-entry `f64` table for every tone number it had sent
+/// (16 kB each, up to 128 of them a period); only the transmitter uses
+/// them, so the port works each value out as it is sent.
+pub(crate) fn sine_at(k: u32, period: usize, n: usize) -> f64 {
+    (2.0 * PI * f64::from(k) * n as f64 / period as f64).fsin()
 }
 
 pub fn db_amp(db: f64) -> f64 {
@@ -221,6 +216,21 @@ pub(crate) fn par_map<T, R>(items: &[T], f: impl Fn(&T) -> R) -> Vec<R> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// XARA's sine tables, built as it built them.
+    fn xara_sine_table(k: u32, period: usize) -> Vec<f64> {
+        (0..=period).map(|n| (2.0 * PI * f64::from(k) * n as f64 / period as f64).fsin()).collect()
+    }
+
+    #[test]
+    fn sine_at_gives_xara_table_values_to_the_bit() {
+        for period in [512, 1024, 2048] {
+            for k in 0..128 {
+                let t = xara_sine_table(k, period);
+                assert!(t.iter().enumerate().all(|(n, v)| sine_at(k, period, n).to_bits() == v.to_bits()), "{k}/{period}");
+            }
+        }
+    }
 
     #[test]
     fn quantise_matches_round_ties_even() {
