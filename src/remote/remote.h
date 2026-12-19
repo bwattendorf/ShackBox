@@ -120,6 +120,11 @@ void start_boot_app(const char *file);
  * screen of its own; returns only if BOOT.BIN cannot be loaded */
 void start_boot_home(void);
 
+/* 1 while a program uses the staging area and the RAM around it as its
+ * own (an app, apps/kit/app_kit.h app_kit_spans: lent to the app's heap,
+ * its first part holding the DSP's images): put, get and load, which
+ * write there, are refused. 0 in ShackBox. */
+extern volatile int remote_stage_lent;
 
 /* the common commands, for programs that make their own table */
 int cmd_put(int argc, char **argv);
