@@ -76,6 +76,11 @@ void civ_feed(struct civ *c, const uint8_t *p, int n);
 /* an address a radio may have: 01..DF (00 is everyone, E0 and up the
  * controllers' and the framing bytes) */
 int civ_addr_ok(int a);
+/* 1 if command @cmd with first data byte @sub (-1: none) is one of stock's
+ * undocumented service commands, 1A D0..EF (factory reset with no password,
+ * service mode, ...; sq6emm's UNDOCUMENTED_CIV): refused with NG before
+ * anything else looks at the frame, whatever 1A may answer some day */
+int civ_service_sub(int cmd, int sub);
 /* the saved byte (settings civ_addr) as the address: 0 (older files, a
  * reset) or not valid, CIV_ADDR_DEFAULT */
 uint8_t civ_addr_of(int saved);

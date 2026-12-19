@@ -190,11 +190,20 @@ static int set_mode(const uint8_t *d, int n)
     return 0;
 }
 
+int civ_service_sub(int cmd, int sub)
+{
+    return cmd == 0x1A && sub >= 0xD0 && sub <= 0xEF;
+}
+
 static void command(struct civ *c, uint8_t from, uint8_t cmd, const uint8_t *d, int n)
 {
     uint8_t b[CIV_MAX_REPLY];
 
     c->stats.frames++;
+    if (civ_service_sub(cmd, n > 0 ? d[0] : -1)) {
+        ng(c, from);                    /* stock's service commands: never, first of all */
+        return;
+    }
     switch (cmd) {
     case 0x00:                          /* the frequency, as a transceive frame: no reply */
         set_freq(d, n);

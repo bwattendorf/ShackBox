@@ -605,6 +605,44 @@ static void test_transmit_refused(void)
     }
 }
 
+/* stock's undocumented service commands, 1A D0..EF (factory reset with no
+ * password, service mode): every one NG, with no data after the sub and
+ * with some, nothing asked, transmit untouched; and civ_service_sub()
+ * names exactly them */
+static void test_service_refused(void)
+{
+    for (int sub = 0; sub <= 0xFF; sub++)
+        CHECK_EQ(civ_service_sub(0x1A, sub), sub >= 0xD0 && sub <= 0xEF);
+    CHECK_EQ(civ_service_sub(0x1A, -1), 0);
+    for (int cmd = 0; cmd <= 0xFF; cmd++)
+        if (cmd != 0x1A)
+            CHECK_EQ(civ_service_sub(cmd, 0xD0) | civ_service_sub(cmd, 0xE0) | civ_service_sub(cmd, 0xE1), 0);
+    for (int sub = 0xD0; sub <= 0xEF; sub++)
+        for (int extra = 0; extra <= 4; extra++) {
+            uint8_t f[16];
+            int n = 0;
+
+            fresh();
+            tx_snap();
+            f[n++] = 0xFE;
+            f[n++] = 0xFE;
+            f[n++] = 0xA4;
+            f[n++] = 0xE0;
+            f[n++] = 0x1A;
+            f[n++] = (uint8_t)sub;
+            for (int k = 0; k < extra; k++)
+                f[n++] = (uint8_t)(k == 0 ? 0x00 : 0x01 + k);   /* 1A E1 00 .., 1A D0 00 01 .. */
+            f[n++] = 0xFD;
+            feed(f, n);
+            REPLIED(NG_FRAME);
+            CHECK_EQ((int)c.stats.ng, 1);
+            CHECK_EQ((int)c.stats.ok, 0);
+            CHECK_EQ(requests, 0);
+            CHECK_EQ(radio_want_filter, -1);
+            CHECK(tx_same());
+        }
+}
+
 /* every command and sub-command, with no data and with some; then random
  * bytes: nothing tuned outside the radio's range, nothing but 00/01/05/06
  * asks anything, the transmit state untouched, every reply whole */
@@ -867,6 +905,7 @@ int main(void)
     test_read();
     test_set();
     test_transmit_refused();
+    test_service_refused();
     test_cat_ptt();
     test_sweep();
     test_civ_usb();
