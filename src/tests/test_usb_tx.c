@@ -194,12 +194,12 @@ static void refusals(void)
     reset();
     unlock();
     audio_enabled = 0;                          /* TX_AUDIO_ARM_ENABLED 0: as built */
-    CHECK_EQ(usb_tx_key(), TXG_LOCKED);
+    CHECK_EQ(usb_tx_key(), GEN_TX_NO_SOUND);
     nothing_asked();
     CHECK_EQ(gen_tx_state(), GEN_TX_IDLE);
     CHECK_EQ(src_calls, 1);
     tx_guard_operator();
-    CHECK_EQ(usb_tx_key(), TXG_LOCKED);         /* and again: the path let go */
+    CHECK_EQ(usb_tx_key(), GEN_TX_NO_SOUND);    /* and again: the path let go */
     CHECK_EQ(src_calls, 2);
 
     reset();

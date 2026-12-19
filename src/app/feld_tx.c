@@ -1,5 +1,4 @@
 /* Feld Hell transmit: see feld_tx.h */
-#include <string.h>
 #include "gen_tx.h"
 #include "lib.h"
 #include "feld_tx.h"

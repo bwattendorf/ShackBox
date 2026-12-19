@@ -48,12 +48,13 @@ void usb_tx_probe_sample(int16_t s)
 
 /* ------------------------------------------------------------ the gen_tx mode */
 
-static void start(void)                 /* the task starting it, before it is asked */
+/* gen_tx's poll (the radio task), before it is keyed: w.cat is set by
+   begin() already, as gen_tx_start takes it */
+static void start(void)
 {
     w.probing = 0;
     w.end = USB_TX_END_NONE;
     w.last_peak = 0;
-    w.cat = cat_starting;
 }
 
 /* the radio task, at the end (finish) */
@@ -126,6 +127,8 @@ static int begin(int cat)
     cat_starting = cat;
     taskEXIT_CRITICAL();
     why = gen_tx_start(&usb_mode, radio.hz, radio.mode);
+    if (why == TXG_OK)
+        w.cat = cat;                    /* this transmission's: start() runs later, in gen_tx's poll */
     cat_starting = 0;
     starting = 0;
     return why;

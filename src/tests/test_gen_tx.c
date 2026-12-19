@@ -305,7 +305,7 @@ static void refusals(void)
     CHECK(gen_tx_now() == 0);
     /* and the path's claim let go: idle, another start not held off */
     CHECK_EQ(gen_tx_state(), GEN_TX_IDLE);
-    CHECK_EQ(gen_tx_start(&am, 14070000u, RADIO_USB), TXG_LOCKED);
+    CHECK_EQ(gen_tx_start(&am, 14070000u, RADIO_USB), GEN_TX_NO_SOUND);
     CHECK_EQ(src_calls, 2);             /* refused by the sound again, not by a claim left */
     CHECK_EQ(gen_tx_state(), GEN_TX_IDLE);
 }
