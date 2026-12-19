@@ -11,17 +11,11 @@ utc 2026-06-27 18:01:00
 radio 14025000 CW
 wait 1500
 
-# MENU, page 2, DIGITAL, its last row (CONTEST, the 19th: four MAIN clicks a row)
-ui key MENU
-wait 300
-ui touch 287 247
-wait 300
-ui touch 331 180
-wait 300
-ui dial MAIN 72
+# MENU > DIGITAL (its third page) and CONTEST, by their names (ui open)
+ui open DIGITAL 3
 wait 300
 shot contest_0_digital.png
-ui key MULTI_push
+ui open CONTEST
 wait 1500
 shot contest_1_open.png
 

@@ -29,35 +29,37 @@ ui touch 287 247
 wait 300
 shot 03_menu2.png
 
-# DIGITAL: the list
+# DIGITAL: its first page of tiles, the decoders
 ui touch 331 180
 wait 300
 shot 04_digital.png
 
-# FT8: two slots of decodes (the canned ones, sim/fake_modes.c)
-ui touch 200 72
+# FT8: two slots of decodes (the canned ones, sim/fake_modes.c); the
+# first tile
+ui touch 50 90
 wait 32000
 shot 05_ft8.png
 
-# DMM: the last row of DIGITAL (EXIT leaves FT8 for the list, on FT8 row);
-# no bridge here, so the page shows its connection state only
+# DMM: DIGITAL's fourth page, the tools (EXIT leaves FT8 for DIGITAL's
+# first page; three MAIN clicks on); its third tile. No bridge here, so
+# the page shows its connection state only
 ui key EXIT
 wait 300
-ui dial MAIN 40
+ui dial MAIN 12
 wait 300
-ui key MULTI_push
+ui touch 238 90
 wait 2000
 shot 05a_dmm.png
 
-# EXIT from DMM: back to DIGITAL with the DMM row picked (menu_nav.c)
+# EXIT from DMM: back to DIGITAL on DMM's page, the tools (menu_nav.c)
 ui key EXIT
 wait 300
 shot 05b_digital_back.png
 
-# CLOCK: the row above DMM
+# CLOCK: the first tile of the page before (maps and field)
 ui dial MAIN -4
 wait 300
-ui key MULTI_push
+ui touch 50 90
 wait 2000
 shot 06_clock.png
 

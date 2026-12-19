@@ -12,122 +12,93 @@ utc 2026-12-18 21:00:00
 radio 14080000 USB
 wait 1500
 
-# MENU, page 2, DIGITAL (rows: FT8, CW, RTTY, PSK, ...; four MAIN clicks a row)
-ui key MENU
-wait 300
-ui touch 287 247
-wait 300
-ui touch 331 180
-wait 300
+# each page opened by its name (the console's "ui open", docs/MENUS.md);
+# EXIT goes back to DIGITAL, the next "ui open" from there
 
-# CW (row 1)
-ui dial MAIN 4
-wait 300
-ui key MULTI_push
+# CW
+ui open CW
 wait 1500
 shot dig_cw.png
 ui key EXIT
 wait 300
 
-# RTTY (row 2)
-ui dial MAIN 4
-wait 300
-ui key MULTI_push
+# RTTY
+ui open RTTY
 wait 1500
 shot dig_rtty.png
 ui key EXIT
 wait 300
 
-# PSK (row 3)
-ui dial MAIN 4
-wait 300
-ui key MULTI_push
+# PSK
+ui open PSK
 wait 1500
 shot dig_psk.png
 ui key EXIT
 wait 300
 
-# HELL (row 7)
-ui dial MAIN 16
-wait 300
-ui key MULTI_push
+# HELL
+ui open HELL
 wait 1500
 shot dig_hell.png
 ui key EXIT
 wait 300
 
-# NAVTEX (row 12), then its FILTER view
+# NAVTEX, then its FILTER view
 radio 518000 USB
 wait 300
-ui dial MAIN 20
-wait 300
-ui key MULTI_push
+ui open NAVTEX
 wait 1500
 shot dig_navtex.png
 ui key EXIT
 wait 300
 
-# POTA (row 14): SOTA, our summit W1/AA-001
-ui dial MAIN 8
-wait 300
-ui key MULTI_push
+# POTA: SOTA, our summit W1/AA-001
+ui open POTA
 wait 1500
 shot dig_pota.png
 ui key EXIT
 wait 300
 
-# SCOUT (row 15): 3 slots a band, the first two bands not ticked
-ui dial MAIN 4
-wait 300
-ui key MULTI_push
+# SCOUT: 3 slots a band, the first two bands not ticked
+ui open SCOUT
 wait 1500
 shot dig_scout.png
 ui key EXIT
 wait 300
 
-# ACARS (row 17)
-ui dial MAIN 8
-wait 300
-ui key MULTI_push
+# ACARS
+ui open ACARS
 wait 1500
 shot dig_acars.png
 ui key EXIT
 wait 1000
 
-# POCSAG (row 20)
+# POCSAG
 radio 439987500 FM
 wait 300
-ui dial MAIN 12
-wait 300
-ui key MULTI_push
+ui open POCSAG
 wait 1500
 shot dig_pocsag.png
 ui key EXIT
 wait 1000
 
-# AIS (row 21)
-ui dial MAIN 4
-wait 300
-ui key MULTI_push
+# AIS
+ui open AIS
 wait 1500
 shot dig_ais.png
 ui key EXIT
 wait 1000
 shot dig_back.png
 
-# RPT DIR (row 22): 250 km, 2 m, AHEAD ON
-ui dial MAIN 4
-wait 300
-ui key MULTI_push
+# RPT DIR: 250 km, 2 m, AHEAD ON
+ui open RPT_DIR
 wait 1500
 shot dig_rptdir.png
 ui key EXIT
 wait 300
 
-# KEYER (row 25): cut numbers ALL
-ui dial MAIN 12
-wait 300
-ui key MULTI_push
+# KEYER: cut numbers ALL
+ui open KEYER
 wait 1500
 shot dig_keyer.png
 ui key EXIT

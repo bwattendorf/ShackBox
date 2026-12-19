@@ -9,17 +9,11 @@ utc 2026-12-17 15:04:00
 radio 7074000 USB
 wait 1500
 
-# MENU, page 2, DIGITAL, its last row (ACARS, the 18th: four MAIN clicks a row)
-ui key MENU
-wait 300
-ui touch 287 247
-wait 300
-ui touch 331 180
-wait 300
-ui dial MAIN 68
+# MENU > DIGITAL (its first page) and ACARS, by their names (ui open)
+ui open DIGITAL 1
 wait 300
 shot acars_0_digital.png
-ui key MULTI_push
+ui open ACARS
 wait 1000
 shot acars_1_open.png
 

@@ -11,17 +11,11 @@ utc 2026-12-17 15:53:00
 radio 7074000 USB
 wait 1500
 
-# MENU, page 2, DIGITAL, EMERGENCY (row 19 counting from 0: four MAIN clicks a row)
-ui key MENU
-wait 300
-ui touch 287 247
-wait 300
-ui touch 331 180
-wait 300
-ui dial MAIN 76
+# MENU > DIGITAL (its third page) and EMERGENCY, by their names (ui open)
+ui open DIGITAL 3
 wait 300
 shot emergency_0_digital.png
-ui key MULTI_push
+ui open EMERGENCY
 wait 400
 shot emergency_1_confirm.png
 

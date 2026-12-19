@@ -10,16 +10,8 @@ wait 300
 ui touch 432 255 1200
 wait 3000
 
-# MENU, page 2, DIGITAL, its 16th row (SCOUT, after POTA: four MAIN clicks a row)
-ui key MENU
-wait 300
-ui touch 287 247
-wait 300
-ui touch 331 180
-wait 300
-ui dial MAIN 60
-wait 300
-ui key MULTI_push
+# MENU > DIGITAL > SCOUT, by its name (ui open)
+ui open SCOUT
 wait 1000
 shot scout_1_page.png
 
@@ -42,15 +34,7 @@ shot scout_4_map.png
 # back (CLOCK goes to the radio's screen), SCOUT again, STOP: LSB 7.200 given back
 ui key EXIT
 wait 500
-ui key MENU
-wait 300
-ui touch 287 247
-wait 300
-ui touch 331 180
-wait 300
-ui dial MAIN 60
-wait 300
-ui key MULTI_push
+ui open SCOUT
 wait 1000
 ui touch 442 70
 wait 2000

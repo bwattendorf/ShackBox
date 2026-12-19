@@ -10,17 +10,11 @@ utc 2026-12-19 15:00:00
 radio 7030000 CW
 wait 1500
 
-# MENU, page 2, DIGITAL, its last row (MORSE, the 28th: four MAIN clicks a row)
-ui key MENU
-wait 300
-ui touch 287 247
-wait 300
-ui touch 331 180
-wait 300
-ui dial MAIN 108
+# MENU > DIGITAL (its fourth page, the tools) and MORSE, by their names (ui open)
+ui open DIGITAL 4
 wait 300
 shot morse_0_digital.png
-ui key MULTI_push
+ui open MORSE
 wait 1500
 shot morse_1_gen.png
 

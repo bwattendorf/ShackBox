@@ -22,16 +22,7 @@ wait 1100
 dvheard G4XYZ
 wait 1100
 
-# MENU, its second page, DIGITAL, CLOCK (its 11th row, after PSK came in
-# at the 4th; four MAIN clicks a row)
-ui key MENU
-wait 300
-ui touch 287 247
-wait 300
-ui touch 331 180
-wait 300
-ui dial MAIN 40
-wait 300
-ui key MULTI_push
+# MENU > DIGITAL > CLOCK, by its name (ui open)
+ui open CLOCK
 wait 2000
 shot dprs_clock.png
