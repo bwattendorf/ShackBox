@@ -435,7 +435,9 @@ src/
   wifi/        the Wi-Fi module: nwp.c (pins, RSPI1), wifi.c (the task, WIFI.TXT),
                netcon.c (the command line on TCP port 7050), web.c and
                web_page.html (the web page on port 80: front panel, screen,
-               receive audio, console),
+               receive audio, console; kept and sent gzip-compressed, made by
+               tools/web_gz.py at build time; a request without gzip in its
+               Accept-Encoding gets 406 and a line saying why),
                port/ (TI's host driver's porting header)
   third_party/ FreeRTOS-Kernel, LVGL, TI SimpleLink host driver, fetched by make
 tools/

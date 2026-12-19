@@ -2,6 +2,12 @@
  * "Connection: close", the Wi-Fi task alone calling SimpleLink.
  *
  *   GET  /                    the page (web_page.html, in APP.BIN)
+ *                             The pages (/, /hotspot, /bbs) are kept and
+ *                             sent gzip-compressed (tools/web_gz.py,
+ *                             "Content-Encoding: gzip"); a request whose
+ *                             Accept-Encoding does not take gzip (every
+ *                             browser's does; curl or wget without options
+ *                             send none) gets 406 and a line saying so
  *   GET  /stream?p=PW         the console's output as server-sent events;
  *                             the first, "hello", says "BROWSER TOKEN"
  *   GET  /screen?s=B&t=T&p=PW the tiles drawn since this browser's last
@@ -65,6 +71,7 @@
 #include "ring.h"
 #include "tiles.h"
 #include "web_server.h"
+#include "web_enc.h"
 #include "radio.h"
 #include "bt.h"
 #include "charger.h"
@@ -118,6 +125,7 @@ struct conn {
     uint8_t out[OUT_MAX];               /* going: out[out_off..out_len) */
     int out_len, out_off;
     enum body body;                     /* what comes after out */
+    int gzip;                           /* its Accept-Encoding takes gzip (web_enc.h) */
     const uint8_t *src;                 /* B_PAGE */
     uint32_t src_left;
     uint32_t tiles[TILE_WORDS];         /* B_SCREEN: the tiles left to send */
@@ -298,14 +306,17 @@ static void accept_one(void)
 
 /* ------------------------------------------------------------ answers */
 
-/* the status line and header into out; @len < 0: no length (a stream) */
-static void reply_start(struct conn *c, const char *status, const char *type, long len)
+/* the status line and header into out; @len < 0: no length (a stream);
+ * @more: further header lines, each ending "\r\n" (0: none) */
+static void reply_head(struct conn *c, const char *status, const char *type, long len, const char *more)
 {
     char *o = (char *)c->out;
     int n = format(o, OUT_MAX, "HTTP/1.1 %s\r\n", status);
 
     if (type)
         n += format(o + n, OUT_MAX - n, "Content-Type: %s\r\n", type);
+    if (more)
+        n += format(o + n, OUT_MAX - n, "%s", more);
     if (len >= 0)
         n += format(o + n, OUT_MAX - n, "Content-Length: %lu\r\n", (unsigned long)len);
     n += format(o + n, OUT_MAX - n, "Cache-Control: no-store\r\nConnection: close\r\n\r\n");
@@ -313,6 +324,11 @@ static void reply_start(struct conn *c, const char *status, const char *type, lo
     c->out_off = 0;
     c->st = C_REPLY;
     c->body = B_NONE;
+}
+
+static void reply_start(struct conn *c, const char *status, const char *type, long len)
+{
+    reply_head(c, status, type, len, 0);
 }
 
 static void reply_short(struct conn *c, const char *status)
@@ -324,6 +340,28 @@ static void reply_short(struct conn *c, const char *status)
 static void reply_page(struct conn *c, const char *page, long len)
 {
     reply_start(c, "200 OK", "text/html; charset=utf-8", len);
+    c->body = B_PAGE;
+    c->src = (const uint8_t *)page;
+    c->src_left = (uint32_t)len;
+}
+
+static const char gzip_needed[] =
+    "This page is sent gzip-compressed, and this request does not take gzip "
+    "(Accept-Encoding). Every web browser does; curl needs --compressed.\n";
+
+/* an HTML page kept gzip-compressed in APP.BIN (web_page.S, bbs_page.S),
+ * sent as it is; 406 and why to a request that does not take gzip */
+static void reply_gz_page(struct conn *c, const char *page, long len)
+{
+    if (!c->gzip) {
+        reply_head(c, "406 Not Acceptable", "text/plain; charset=utf-8", sizeof gzip_needed - 1,
+                   "Vary: Accept-Encoding\r\n");
+        page = gzip_needed;
+        len = sizeof gzip_needed - 1;
+    } else {
+        reply_head(c, "200 OK", "text/html; charset=utf-8", len,
+                   "Content-Encoding: gzip\r\nVary: Accept-Encoding\r\n");
+    }
     c->body = B_PAGE;
     c->src = (const uint8_t *)page;
     c->src_left = (uint32_t)len;
@@ -626,13 +664,10 @@ static int serve_bbs(struct conn *c, const char *path, const char *q, int author
     uint32_t num;
 
     if (!strcmp(path, "/bbs")) {
-        const char *p = bbs_started() ? bbs_page : bbs_off_page;
-        uint32_t len = bbs_started() ? (uint32_t)(bbs_page_end - bbs_page) : sizeof bbs_off_page - 1;
-
-        reply_start(c, "200 OK", "text/html; charset=utf-8", len);
-        c->body = B_PAGE;
-        c->src = (const uint8_t *)p;
-        c->src_left = len;
+        if (bbs_started())
+            reply_gz_page(c, bbs_page, bbs_page_end - bbs_page);
+        else
+            reply_page(c, bbs_off_page, sizeof bbs_off_page - 1);
         return 1;
     }
     if (strcmp(path, "/bbs.json") && strcmp(path, "/bbs/msg"))
@@ -782,12 +817,12 @@ static void serve(struct conn *c, char *body, int body_len)
     if ((q = strchr(path, '?')))
         *q++ = 0;
     if (!strcmp(path, "/") || !strcmp(path, "/index.html")) {
-        reply_page(c, web_page, web_page_end - web_page);
+        reply_gz_page(c, web_page, web_page_end - web_page);
         return;
     }
     if (!strcmp(path, "/hotspot")) {
         if (hotspot_json)
-            reply_page(c, hotspot_page, hotspot_page_end - hotspot_page);
+            reply_gz_page(c, hotspot_page, hotspot_page_end - hotspot_page);
         else
             reply_page(c, hotspot_none, sizeof hotspot_none - 1);
         return;
@@ -908,6 +943,7 @@ static void request_in(struct conn *c)
         return;
     }
     end[4 + body_len] = 0;
+    c->gzip = web_takes_gzip(header(c->req, "Accept-Encoding"));
     serve(c, end + 4, (int)body_len);
 }
 
