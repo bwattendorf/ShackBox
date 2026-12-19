@@ -22,6 +22,7 @@
 #include "flash_wait.h"
 #include "pins.h"
 #include "power.h"
+#include "sublink.h"
 #include "log.h"
 #include "ui_cmd.h"
 #include "call_rx.h"
