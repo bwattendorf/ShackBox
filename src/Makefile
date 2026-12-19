@@ -24,6 +24,7 @@ CROSS   ?= arm-none-eabi-
 CC      := $(CROSS)gcc
 OBJCOPY := $(CROSS)objcopy
 NM      := $(CROSS)nm
+OBJDUMP := $(CROSS)objdump
 MKBOOT  := python3 ../tools/mkboot.py
 OUT     := build
 
@@ -172,13 +173,19 @@ $(OUT)/app/APP.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
 # (rtos/heap.c): the build fails if the BOOT.BIN built here ends past it, or
 # if its start no longer reads back as rtos/boot_gap.c reads it
 RAM_MARGIN := 32768
+# the dig task's stack (app/dig_rx.c STACK) against the deepest it can go in
+# any of its modes, the decoders' callbacks on top, with room for the
+# context a switch or an interrupt saves on it (tools/stack_depth.py):
+# NAVTEX's receiver, built on the stack, overflowed 12 kB (2026-12-19)
+DIG_STACK_CHECK := dig_task app/dig_rx.c:STACK 2048 --via cw_text,psk_text
 # the web pages APP.BIN must serve whole (tools/web_gz.py check; their .gz below)
 WEB_GZ_CHECK := web_page=wifi/web_page.html hotspot_page=wifi/hotspot_page.html bbs_page=wifi/bbs_page.html \
                 hamclock_page=wifi/hamclock_page.html hamclock_js=wifi/hamclock.js
 $(eval $(call image,app/APP.BIN,$(call objs,$(APP_SRC)),$(APP_LINK),$(APP_LOAD),\
     @python3 ../tools/ram_margin.py $(NM) $(OUT)/app/APP.elf $(RAM_MARGIN) && \
      python3 ../tools/boot_gap.py $(NM) $(OUT)/BOOT.elf $(OUT)/BOOT.raw $(OUT)/app/APP.elf && \
-     python3 ../tools/web_gz.py check $(NM) $(OUT)/app/APP.elf $(WEB_GZ_CHECK)))
+     python3 ../tools/web_gz.py check $(NM) $(OUT)/app/APP.elf $(WEB_GZ_CHECK) && \
+     python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/app/APP.elf $(DIG_STACK_CHECK)))
 $(OUT)/app/APP.BIN: $(OUT)/BOOT.BIN
 
 # -Os, for room in RAM (the code is in the 6 MB with everything else),
@@ -448,6 +455,8 @@ test:
 	[ $$s -le 1 ] || echo "test_boot_gap.py: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_web_gz.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_web_gz.py: stopped (status $$s), 1 checks, 1 failed"; \
+	python3 ../tools/test_stack_depth.py; s=$$?; \
+	[ $$s -le 1 ] || echo "test_stack_depth.py: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_lang.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_lang.py: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_lang_font.py; s=$$?; \

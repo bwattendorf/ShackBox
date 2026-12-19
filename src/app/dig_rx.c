@@ -21,7 +21,11 @@
 #define KEEP_N  (RING_N / 2)            /* fallen behind: this much kept */
 #define WF_N    1024u                   /* 8 kHz audio for the waterfall */
 #define BLK     160                     /* 20 ms at 8 kHz to the decoder at a time */
-#define STACK   3072                    /* words: 12 kB; the decoders' state is static */
+/* words: 24 kB, from the heap while a page has the task. The decoders'
+ * state is static, but NAVTEX's sbx_navtex_rx_init builds its receiver
+ * on the stack first (about 21 kB deep; 12 kB overflowed, 2026-12-19):
+ * the build checks the deepest any mode goes (Makefile DIG_STACK_CHECK) */
+#define STACK   6144
 #define POLL_MS 20
 
 /* in .highram (rtos/app.ld), not cleared at start: the task reads only
