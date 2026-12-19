@@ -24,13 +24,13 @@ ui touch 287 247
 wait 300
 shot ja_menu2.png
 
-# DIGITAL: the list of modes
+# DIGITAL: its first page of tiles
 ui touch 331 180
 wait 300
 shot ja_digital.png
 
-# FT8: one page of a digital mode
-ui touch 200 72
+# FT8: one page of a digital mode, the first tile
+ui touch 50 90
 wait 3000
 shot ja_ft8.png
 

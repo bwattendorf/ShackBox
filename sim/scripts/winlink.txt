@@ -5,16 +5,8 @@
 #   src/build/sim/shackbox-sim -o OUT sim/scripts/winlink.txt
 utc 2026-12-16 14:30:00
 
-# MENU, page 2, DIGITAL, its 30th row (WINLINK: four MAIN clicks a row)
-ui key MENU
-wait 300
-ui touch 287 247
-wait 300
-ui touch 331 180
-wait 300
-ui dial MAIN 116
-wait 300
-ui key MULTI_push
+# MENU > DIGITAL > WINLINK, by its name (ui open)
+ui open WINLINK
 wait 1500
 shot winlink_1_inbox.png
 
@@ -39,16 +31,8 @@ wait 300
 ui key EXIT
 wait 500
 
-# WL GATEWAYS, the next row
-ui key MENU
-wait 300
-ui touch 287 247
-wait 300
-ui touch 331 180
-wait 300
-ui dial MAIN 120
-wait 300
-ui key MULTI_push
+# WL GATEWAYS, by its name
+ui open WL_GATEWAYS
 wait 2000
 shot winlink_5_gateways.png
 

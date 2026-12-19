@@ -7,15 +7,7 @@ radio 145500000 FM
 wait 1500
 
 # MENU > DIGITAL > EMERGENCY (its confirm held twice): the same
-ui key MENU
-wait 300
-ui touch 287 247
-wait 300
-ui touch 331 180
-wait 300
-ui dial MAIN 76
-wait 300
-ui key MULTI_push
+ui open EMERGENCY
 wait 400
 ui touch 348 228
 wait 1200
@@ -34,15 +26,7 @@ ui key EXIT
 wait 800
 
 # MENU > DIGITAL > RPT DIR: its return key (2026-12-18: cut off)
-ui key MENU
-wait 300
-ui touch 287 247
-wait 300
-ui touch 331 180
-wait 300
-ui dial MAIN 88
-wait 300
-ui key MULTI_push
+ui open RPT_DIR
 wait 3000
 echo page rptdir
 fit
@@ -57,15 +41,7 @@ ui key EXIT
 wait 800
 
 # MENU > DIGITAL > FOX: the same return key
-ui key MENU
-wait 300
-ui touch 287 247
-wait 300
-ui touch 331 180
-wait 300
-ui dial MAIN 64
-wait 300
-ui key MULTI_push
+ui open FOX
 wait 1500
 echo page fox
 fit
@@ -80,15 +56,7 @@ ui key EXIT
 wait 800
 
 # MENU > DIGITAL > ACARS: the same
-ui key MENU
-wait 300
-ui touch 287 247
-wait 300
-ui touch 331 180
-wait 300
-ui dial MAIN 68
-wait 300
-ui key MULTI_push
+ui open ACARS
 wait 1500
 echo page acars
 fit
@@ -103,15 +71,7 @@ ui key EXIT
 wait 800
 
 # MENU > DIGITAL > POCSAG: the same
-ui key MENU
-wait 300
-ui touch 287 247
-wait 300
-ui touch 331 180
-wait 300
-ui dial MAIN 80
-wait 300
-ui key MULTI_push
+ui open POCSAG
 wait 1500
 echo page pocsag
 fit
@@ -126,15 +86,7 @@ ui key EXIT
 wait 800
 
 # MENU > DIGITAL > AIS: the same
-ui key MENU
-wait 300
-ui touch 287 247
-wait 300
-ui touch 331 180
-wait 300
-ui dial MAIN 84
-wait 300
-ui key MULTI_push
+ui open AIS
 wait 1500
 echo page ais
 fit
@@ -149,15 +101,7 @@ ui key EXIT
 wait 800
 
 # MENU > DIGITAL > VOICE MEM: the same
-ui key MENU
-wait 300
-ui touch 287 247
-wait 300
-ui touch 331 180
-wait 300
-ui dial MAIN 92
-wait 300
-ui key MULTI_push
+ui open VOICE_MEM
 wait 1500
 echo page voicemem
 fit
@@ -172,15 +116,7 @@ ui key EXIT
 wait 800
 
 # MENU > DIGITAL > FIELD DAY: the same
-ui key MENU
-wait 300
-ui touch 287 247
-wait 300
-ui touch 331 180
-wait 300
-ui dial MAIN 104
-wait 300
-ui key MULTI_push
+ui open FIELD_DAY
 wait 1500
 echo page fieldday
 fit
@@ -220,15 +156,7 @@ ui key EXIT
 wait 800
 
 # MENU > DIGITAL > FIELD DAY, NODE: the entry's title (2026-12-18: clipped)
-ui key MENU
-wait 300
-ui touch 287 247
-wait 300
-ui touch 331 180
-wait 300
-ui dial MAIN 104
-wait 300
-ui key MULTI_push
+ui open FIELD_DAY
 wait 1500
 ui touch 442 66
 wait 800

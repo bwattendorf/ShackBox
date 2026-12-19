@@ -24,6 +24,10 @@ void menu_ui_quick(void);               /* the QUICK key */
 /* page @p open, from a key (SCAN, MPAD); EXIT goes back as from MENU */
 void menu_ui_show(enum page p);
 int menu_ui_is_open(void);
+/* the console's `ui open` (any task): page @p opened at the next update,
+ * as a touch on its tile would (@digi: DIGITAL's tile page), popups over
+ * the screen closed; nothing on it pressed */
+void menu_ui_ask(enum page p, int digi);
 /* MENU > DIGITAL > EMERGENCY's confirm screen, asked by the quick
  * presses (emg_ui_key): its CANCEL closes the menu */
 void menu_ui_emergency(void);

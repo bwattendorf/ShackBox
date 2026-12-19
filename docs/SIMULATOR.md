@@ -104,6 +104,7 @@ pictures every time.
 | `ui key NAME` | a key pressed and let go: `MENU`, `FUNCTION`, `M.SCOPE`, `QUICK`, `EXIT`, `AUTO_TUNE`, `XFC`, `SPEECH`, `VOX`, `CALL`, `RIT/dTX`, `MPAD`, `SCAN`, `TWIN_PBT_push`, `MULTI_push`, `AF/RF-SQL_push`, `MIC_UP`, `MIC_DN`, `MIC_V/M`, `MIC_4th_level` (`_` for a space, case ignored) |
 | `ui touch X Y [MS]` | a touch at X, Y (0..479, 0..271); held MS ms of the radio's time |
 | `ui dial NAME N` | `MAIN`, `PBT`, `AF` or `MULTI` turned N counts (minus: anticlockwise); a detent is 4 counts, a list moves a row a detent |
+| `ui open NAME` | the page called NAME opened, as its tile's touch would (`ui open KEYER`, `ui open DIGITAL 3`, `ui open RPT_DIR`; docs/MENUS.md); the scripts open DIGITAL's pages this way, so a page moved to another tile leaves them as they are |
 | `ui main`, `ui demo`, `ui nodemo`, `ui history`, `ui reload [NAME]`, `ui default`, `ui warn` | as on the radio's console (`ui demo`: made-up scope lines) |
 | `call ...`, `ft8 ...` and the rest of `app/ui_cmd.c`'s table | as on the console; their answers with `-v` |
 | `wait MS` | the radio runs MS ms |

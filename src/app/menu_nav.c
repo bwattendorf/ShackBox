@@ -53,6 +53,32 @@ const struct menu_digi menu_digi_modes[MENU_DIGI_N] = {
     { STR_NAV_DIGI_MORSE, STR_NAV_DIGI_MORSE_TRAINER_AND_GAME, P_MORSE },
 };
 
+/* DIGITAL's tile pages: what each mode is for, so the one wanted is a
+ * touch or two away (Bruce, 2026-12-19: the 34-row list took up to 33
+ * steps of the MAIN dial) */
+const uint8_t menu_digi_tiles[MENU_DIGI_PAGES][MENU_TILES] = {
+    /* the decoders: receive (and the keyboard modes' TX lines, locked) */
+    { P_FT8, P_CW, P_RTTY, P_PSK, P_OLIVIA, P_WSPR, P_HELL, P_SSTV, P_NAVTEX, P_ACARS },
+    /* data, packet and digital voice links */
+    { P_APRS, P_AIS, P_POCSAG, P_BBS, P_ARDOP, P_WINLINK, P_WLGW, P_PCTX, P_DR, P_HOME },
+    /* maps, the sky and logs out in the field */
+    { P_WORLD, P_SAT, P_POTA, P_SCOUT, P_FOX, P_RPTDIR, P_CONTEST, P_FD, P_EMG, P_NONE },
+    /* the operator's tools */
+    { P_KEYER, P_MORSE, P_VMEM, P_DMM, P_APPS, P_NONE, P_NONE, P_NONE, P_NONE, P_NONE },
+};
+const uint16_t menu_digi_groups[MENU_DIGI_PAGES] = {
+    STR_NAV_DIGI_GROUP_DECODERS, STR_NAV_DIGI_GROUP_DATA, STR_NAV_DIGI_GROUP_FIELD, STR_NAV_DIGI_GROUP_TOOLS,
+};
+
+int menu_nav_digi_page(enum page p)
+{
+    for (int g = 0; g < MENU_DIGI_PAGES; g++)
+        for (int i = 0; i < MENU_TILES; i++)
+            if (p != P_NONE && menu_digi_tiles[g][i] == p)
+                return g;
+    return -1;
+}
+
 /* SET's groups and what each opens */
 static const enum page set_opens[MENU_SET_N] = {
     [SET_TONE] = P_TONE, [SET_FUNC] = P_FUNC, [SET_STATION] = P_STATION, [SET_DVSET] = P_DVSET,
@@ -107,6 +133,13 @@ enum page menu_nav_back(enum page p)
     default:                            /* MENU's two pages, QUICK MENU: closed */
         return P_NONE;
     }
+}
+
+enum page menu_nav_back_via(enum page p, enum page from)
+{
+    enum page to = menu_nav_back(p);
+
+    return from == P_MENU3 && to == P_DIGI ? P_MENU3 : to;
 }
 
 int menu_nav_back_row(enum page p)
@@ -166,9 +199,69 @@ const char *menu_nav_name(enum page p)
         [P_FD] = "FIELD DAY", [P_KEYSET] = "KEYER SET", [P_OLIVIA] = "OLIVIA", [P_ARDOP] = "ARDOP", [P_PCTX] = "PC TX",
         [P_WINLINK] = "WINLINK", [P_WLGW] = "WL GATEWAYS", [P_APPS] = "APPS", [P_VOICE] = "VOICE MODES",
         [P_MORSE] = "MORSE",
+        [P_MENU3] = "MENU 3",
     };
 
     return (unsigned)p < P_N && names[p] ? names[p] : "?";
+}
+
+/* `ui open`'s names besides menu_nav_name's: MENU 2's and DIGITAL's tiles
+ * that say it another way */
+static const struct {
+    const char *name;
+    enum page page;
+} open_alias[] = {
+    { "MENU", P_MENU1 }, { "DV A-RPLY", P_REPLY }, { "DV GW", P_HOTSPOT }, { "WL GW", P_WLGW },
+};
+#define OPEN_ALIAS_N (int)(sizeof open_alias / sizeof open_alias[0])
+static const char *const digi_page_names[MENU_DIGI_PAGES] = { "DIGITAL 1", "DIGITAL 2", "DIGITAL 3", "DIGITAL 4" };
+
+/* @typed is @name, case ignored, '_' for a space */
+static int same_page_name(const char *typed, const char *name)
+{
+    for (; *typed && *name; typed++, name++) {
+        char a = *typed == '_' ? ' ' : *typed, b = *name;
+
+        if (a >= 'a' && a <= 'z')
+            a = (char)(a - 32);
+        if (b >= 'a' && b <= 'z')
+            b = (char)(b - 32);
+        if (a != b)
+            return 0;
+    }
+    return !*typed && !*name;
+}
+
+enum page menu_nav_find(const char *name, int *digi)
+{
+    *digi = 0;
+    if (!name)
+        return P_NONE;
+    for (int p = P_NONE + 1; p < P_N; p++)
+        if (same_page_name(name, menu_nav_name((enum page)p)))
+            return (enum page)p;
+    for (int i = 0; i < OPEN_ALIAS_N; i++)
+        if (same_page_name(name, open_alias[i].name))
+            return open_alias[i].page;
+    for (int g = 0; g < MENU_DIGI_PAGES; g++)
+        if (same_page_name(name, digi_page_names[g])) {
+            *digi = g;
+            return P_DIGI;
+        }
+    return P_NONE;
+}
+
+const char *menu_nav_open_name(int i)
+{
+    if (i < 0)
+        return 0;
+    if (i < P_N - 1)
+        return menu_nav_name((enum page)(i + 1));
+    i -= P_N - 1;
+    if (i < OPEN_ALIAS_N)
+        return open_alias[i].name;
+    i -= OPEN_ALIAS_N;
+    return i < MENU_DIGI_PAGES ? digi_page_names[i] : 0;
 }
 
 int menu_nav_radios(int type, int id)

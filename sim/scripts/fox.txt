@@ -13,17 +13,11 @@ wait 300
 ui touch 432 255 1200
 wait 3000
 
-# MENU, page 2, DIGITAL, its last row (FOX, the 17th: four MAIN clicks a row)
-ui key MENU
-wait 300
-ui touch 287 247
-wait 300
-ui touch 331 180
-wait 300
-ui dial MAIN 64
+# MENU > DIGITAL (its third page) and FOX, by their names (ui open)
+ui open DIGITAL 3
 wait 300
 shot fox_0_digital.png
-ui key MULTI_push
+ui open FOX
 wait 1500
 shot fox_1_open.png
 

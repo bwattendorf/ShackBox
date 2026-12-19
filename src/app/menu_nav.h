@@ -21,6 +21,7 @@ enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_R
             P_KEYSET,                   /* MENU > KEYER in CW: KEYER SET (upstream's keyer, 9bd89ef) */
             P_OLIVIA, P_ARDOP, P_PCTX, P_WINLINK, P_WLGW, P_APPS, P_VOICE,
             P_MORSE,                    /* MENU > DIGITAL > MORSE: the Morse trainer (speaker only, never keys) */
+            P_MENU3,                    /* MENU's third page: ShackBox's most used pages, a touch each */
             P_N };
 
 /* SET's groups: stock's, in its order, then ours (menu_nav.c) */
@@ -52,14 +53,36 @@ struct menu_digi {
 extern const struct menu_digi menu_digi_modes[];
 #define MENU_DIGI_N 34
 
+/* MENU > DIGITAL's tiles: MENU_DIGI_PAGES pages of MENU_TILES (5 x 2, as
+ * MENU's), each a page of menu_digi_modes (P_NONE: an empty place), a
+ * group a page; every mode on one tile (tests/test_menu_nav.c) */
+#define MENU_TILES 10
+#define MENU_DIGI_PAGES 4
+extern const uint8_t menu_digi_tiles[MENU_DIGI_PAGES][MENU_TILES];     /* enum page */
+extern const uint16_t menu_digi_groups[MENU_DIGI_PAGES];               /* the pages' names: tr_id() */
+/* the DIGITAL tile page with @p's tile, -1 none */
+int menu_nav_digi_page(enum page p);
+
 /* SET's group @group: the page or list it opens, P_NONE: none yet */
 enum page menu_nav_set_page(int group);
 /* EXIT on page @p, and its return key: the page it goes back to (P_NONE:
  * the radio's screen). A keyboard, list or viewer over the page closes
  * first (menu_ui.c), before this. */
 enum page menu_nav_back(enum page p);
+/* EXIT on page @p opened from MENU page @from's tile (P_MENU3's: straight
+ * to a DIGITAL mode), else P_NONE: back to that MENU page, not DIGITAL */
+enum page menu_nav_back_via(enum page p, enum page from);
 /* the row to pick on the list menu_nav_back(@p) goes to, -1: as it was */
 int menu_nav_back_row(enum page p);
+/* The console's `ui open NAME` (ui_cmd.c): the page called @name, as `ui
+ * page` names it, or as its tile does ("DV GW", "DV A-RPLY", "WL GW";
+ * "MENU": MENU 1; "DIGITAL N": DIGITAL's tile page N), case ignored, '_'
+ * for a space. P_NONE: no such page. *@digi: the DIGITAL tile page (0 ..),
+ * else 0. It only names a page: opening it (menu_ui_ask) is what a touch
+ * on its tile does, and nothing on it is pressed. */
+enum page menu_nav_find(const char *name, int *digi);
+/* the names menu_nav_find takes, @i from 0; 0 past the last */
+const char *menu_nav_open_name(int i);
 /* the page's name, as its title bar says ("SET", "CLOCK"); "none": P_NONE */
 const char *menu_nav_name(enum page p);
 /* 1: an input (@type an enum input_type, @id its enum dial or enum key)
