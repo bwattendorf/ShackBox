@@ -367,6 +367,7 @@ dependencies = [
  "logbook",
  "mapfile",
  "marschat",
+ "morse_trainer",
  "navtex",
  "nmea",
  "olivia",
