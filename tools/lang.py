@@ -31,7 +31,7 @@ OUT_C = os.path.join(REPO, "src", "ui", "str_en.c")
 
 LINE_MAX = 480          # lang.h LANG_LINE_MAX: a line's bytes, its end not counted
 KEY_MAX = 40            # lang.h LANG_KEY_MAX
-ARENA = 48 * 1024       # lang.h LANG_ARENA: the translation's text, each string's NUL counted
+ARENA = 63 * 1024       # lang.h LANG_ARENA: the translation's text, each string's NUL counted
 EN_LINE_MAX = 300       # an English line, so a translation has room to be longer
 
 KEY = re.compile(r"[A-Z0-9_]+")
