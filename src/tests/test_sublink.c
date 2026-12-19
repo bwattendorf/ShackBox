@@ -52,5 +52,24 @@ int main(void)
         CHECK(host_ticks - t0 >= 20 * TICKS_PER_MS);
         CHECK(stats.sent > 0);                      /* the start frames after it */
     }
+
+    /* the radio init asked again (the V/UHF LO after a cold start): one
+     * frame, register 13 = 01 (SUBCPU.md 2.7: bit 0 the radio init alone,
+     * not the report header of the start's 03), no reset of the sub-CPU */
+    {
+        unsigned sent = stats.sent, resets = stats.resets;
+        unsigned k;
+
+        sublink_radio_init();
+        CHECK_EQ(stats.sent, sent + 1);
+        CHECK_EQ(stats.resets, resets);
+        CHECK_EQ(stats.radio_inits, 1);
+        k = (recent_i - 1) % NRECENT;
+        CHECK_EQ(recent[k].n, 4);
+        CHECK_EQ(recent[k].b[0], 0xFC);
+        CHECK_EQ(recent[k].b[1], 13);
+        CHECK_EQ(recent[k].b[2], 0x01);
+        CHECK_EQ(recent[k].b[3], 0xFE);
+    }
     return check_done("test_sublink");
 }

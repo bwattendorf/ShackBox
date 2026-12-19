@@ -428,6 +428,8 @@ test:
 	[ $$s -le 1 ] || echo "test_log_secrets: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_fpga_link.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_fpga_link: stopped (status $$s), 1 checks, 1 failed"; \
+	python3 ../tools/test_lmx_start.py; s=$$?; \
+	[ $$s -le 1 ] || echo "test_lmx_start: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/check_fpga_pins.py; s=$$?; \
 	[ $$s -le 1 ] || echo "check_fpga_pins: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_mkboot_app.py; s=$$?; \

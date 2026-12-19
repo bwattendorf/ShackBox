@@ -476,6 +476,9 @@ static void info(void)
         (unsigned long)xPortGetFreeHeapSize(), (unsigned long)xPortGetMinimumEverFreeHeapSize());
     say("LVGL: the whole screen in %lu us; %lu rounds, the slowest %lu ms, %lu ms copying to the LCD\n",
         stats.first_us, stats.frames, stats.worst_ms, stats.flush_ms);
+    say("V/UHF LO: UNLK (P0_4) %s at %lu Hz%s; sub-CPU radio inits asked %u\n",
+        radio_pll_unlk() ? "high" : "low", (unsigned long)radio.hz,
+        radio.hz < 25000000 ? " (LO off below 25 MHz)" : "", sublink_stats()->radio_inits);
     eebackup_info();                    /* the EEPROM backup this boot (eebackup.h) */
     log_card_info();                    /* the log on the card (log_card.h) */
     {
@@ -691,6 +694,12 @@ static void dsp_task(void *arg)
             voice_radio_keep(&s);       /* each mode's AGC and filter as saved (SET > Voice Modes) */
             radio_set(hz, mode);
             voice_radio_funcs(&s);      /* NB, NR, notch as left */
+            if (radio.hz >= 25000000) { /* the V/UHF LO in use: its lock line, once it had time */
+                vTaskDelay(pdMS_TO_TICKS(300));
+                LOGI("V/UHF LO at the start: UNLK (P0_4) %s, %lu Hz, sub-CPU radio inits asked %u",
+                     radio_pll_unlk() ? "high" : "low", (unsigned long)radio.hz,
+                     sublink_stats()->radio_inits);
+            }
         }
         scope_start();
         /* the span left, else stock's in WFM: +-25 kHz */

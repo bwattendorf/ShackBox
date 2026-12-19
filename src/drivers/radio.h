@@ -96,6 +96,10 @@ int radio_mode_filter(int mode);       /* the filter @mode is on, or will be (-1
 void radio_mode_keep(int mode, int filter, int agc);
 int radio_func_ok(int func, int mode);  /* RADIO_FUNC_* there, on the band it is on */
 void radio_sub_apply(void);             /* from the task that owns the sub-CPU link */
+/* UNLK (P0_4) as the pin reads, 0 or 1: the V/UHF LO's lock line. Stock
+ * transmitted from 25 MHz up only with it high [VM, DSP.md]: high locked,
+ * low not [inferred]. Read from 25 MHz up (below, the LO is off). */
+int radio_pll_unlk(void);
 void radio_sub_resend(void);            /* the frequency to FP_* again (a new FPGA) */
 
 /* what other tasks ask for; radio_poll() (the RSPI3 owner) does it */
