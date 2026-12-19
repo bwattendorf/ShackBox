@@ -54,7 +54,7 @@ static const struct remote_command common[] = {
     { "go",   "ADDR",                      1, "call the code at ADDR",             cmd_go },
     { "md",   "ADDR [COUNT] [8|16|32]",    1, "show memory or registers",          cmd_md },
     { "mw",   "ADDR VALUE [8|16|32]",      2, "write memory or a register",        cmd_mw },
-    { "dsp",  "pins|fpga|boot|ver|st|up|id|rd A|fl N B..|bb N B..|w W..|img [OFF [N]]|tr", 1, "the main DSP by hand (remote/dsp_cmd.c)", cmd_dsp },
+    { "dsp",  "pins|fpga|boot|ver|st|load [clear]|up|id|rd A|fl N B..|bb N B..|w W..|img [OFF [N]]|tr", 1, "the main DSP by hand (remote/dsp_cmd.c)", cmd_dsp },
     { "fpga", "try [NAME]|read [MS]|frm [MS]|sharc|check [S]|snap|stock", 1, "our FPGA design on trial: configure " SDP_IN_OLD("NAME") " (" SDP_FPGATEST "), read what it counts, FRM's rate, boot the SHARC through it, check its test words, ADC samples, back to stock's (drivers/fpga_test.c)", cmd_fpga },
     { "fm",   "[MHZ] [VOL|MODE]|status on|off|sql N", 0, "receive: tune, mode (lsb usb cw rtty am fm wfm dmr), AF gain; the DSP's status words (drivers/radio.c)", cmd_fm },
     { "tx",   "on [S]|off|power PCT|comp off|N|drive HEX|ref HEX|bias F D|cal|level HEX|sub REG HEX|subcmd HEX|flash|st|expert on|off|guard|clear|lock [on]|tot [MIN]|region [us|jp]", 0, "transmit S seconds (2, at most 30) where it receives; the drive DAC; the reference trim; stock's SHARC from the flash (drivers/radio.c)", cmd_tx },
