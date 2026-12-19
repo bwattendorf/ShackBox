@@ -698,23 +698,29 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   home position, address, email, serial numbers, BT addresses, USB IDs,
   Wi-Fi name and IPs. The W1BCD fixture swap was cancelled.
 
-- Fix: NAVTEX crashes the radio (2026-12-19, int16.1 + menu-tiles, APP
+- Fixed: NAVTEX crashes the radio (2026-12-19, int16.1 + menu-tiles, APP
   4b54bae4, found by the UI test, retested 3 times incl. right after start):
   opening NAVTEX ("ui open NAVTEX" or its tile) -> "APP.BIN stopped: stack
   overflow in task dig", back to BOOT.BIN. Fixing in int16.2.
+  Fixed in int16.2 (dig task stack from the heap; tools/stack_depth.py); UI
+  test on the radio 214/0; on master in int16.3 (a9b11087).
 - int16.2 on the radio (2026-12-19 ~13:00, APP eac4e0cd, loaded over USB
   incl. APPS\XARA.BIN): full UI test 214 passed, 0 failed, 1 skipped (FT8
   quiet band), no crashes. NAVTEX, AIS, POCSAG open and close; APRS return
   works. Those three Fix items and APRS return: retested on the radio, Added
   once int16.2 is pushed to master.
-- Fix: AIS crashes the radio (UI test 2026-12-19 12:29, int16.1 + tiles):
+- Fixed: AIS crashes the radio (UI test 2026-12-19 12:29, int16.1 + tiles):
   opening AIS -> "APP.BIN stopped: stack overflow in task ais". Same class
   as NAVTEX (dig task: library receiver built on the stack, ~21 kB deep in
   a 12 kB stack; int16.2 747bf53 gives dig 24 kB from the heap while open
   and tools/stack_depth.py fails the build if a task cannot fit). Fixing in
   int16.2 by checking every task.
-- Fix: APRS page: return does not go back to DIGITAL (UI test 2026-12-19,
+  Fixed in int16.2 (every task's stack checked); UI test on the radio
+  214/0; on master in int16.3 (a9b11087).
+- Fixed: APRS page: return does not go back to DIGITAL (UI test 2026-12-19,
   int16.1). Fixing in int16.2.
+  Fixed in int16.2; UI test on the radio 214/0; on master in int16.3
+  (a9b11087).
 - Seen again 2026-12-19 on int16 (~4300 s up): console `log` returns
   nothing (twice; log head word unchanged; `info` fine). See the log-all
   Fix item below.
@@ -775,14 +781,16 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
 - Cause found 2026-12-19: kmem_ui.c:183 passed s.key_wpm (0 when KEY SPEED
   was never turned); fixed on keyer-wpm 962d3f8 (kmem_wpm() = radio_key.wpm),
   test_kmem test_send_speed fails first. Radio retest pending (int16.3).
-- Fix: KEYER SEND still refused on int16.2 (2026-12-19 15:22, dummy load,
+- Fixed: KEYER SEND still refused on int16.2 (2026-12-19 15:22, dummy load,
   1 %, 28.050 CW, Transmit ON, first SEND after start): "TX refused: a
   message still going out, or KEY SPEED outside 5..40 WPM"; console keyer
   says 20 WPM. Likely: kmem_ui.c:183 passes the settings field s.key_wpm,
   but main.c:661 uses 20 when no keyer settings were saved (multi_saved 0),
   so s.key_wpm is not a valid speed. Being fixed on branch keyer-wpm. (The
   0189426 fix below is a different bug.)
-- Fix: KEYER memories SEND never keys and then blocks (found 2026-12-19 on
+  Fixed in int16.3 (kmem_wpm(), test_kmem fails without it): KEYER M1
+  SEND keyed 13.4 s into the dummy load on the radio; on master (a9b11087).
+- Fixed: KEYER memories SEND never keys and then blocks (found 2026-12-19 on
   the radio, int16 APP e3fd6718, stock FPGA, 28.050 CW, Transmit ON, 1 %,
   dummy load; seen twice). The first SEND is accepted (cw_key_send loads
   the keyer, sets ready, radio_tx_ask(TXG_SRC_CW)) but the radio neither
@@ -792,6 +800,8 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   VA3BPF #49 (his keyer, TXG_SRC_KEY) in radio.c. Fixing in int16.1 with
   failing-first tests. Also seen: the KEYER memories use the FT8 call
   (`ft8 call`) or SET > My Station for {MYCALL}.
+  Fixed in int16.1/int16.3: SEND keys on the radio (int16.3, dummy load);
+  on master (a9b11087).
 
 - Fix: every key-up cut after 0 ms by the 3-minute time-out timer (found
   2026-12-19 on the radio, int15 APP 982f6e99, dummy load, 1 %, console
@@ -830,7 +840,7 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   in WSL (apt hackrf 2026.01.3) for an off-air sniff test (HackRF on its own
   antenna about 1 m away, NEVER cabled until the 50 dB attenuator exists).
 
-- Fix: the DSP never starts after a COLD start on int16.2 (2026-12-19,
+- Fixed: the DSP never starts after a COLD start on int16.2 (2026-12-19,
   APP eac4e0cd, stock FPGA, seen on BOTH cold starts this afternoon: battery
   off 10 s, short press): "Flash ID 00 00 00", "FPGA nSTATUS never high",
   "the DSP did not start" 120 ms after app start; debugging screen, no
@@ -838,7 +848,10 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   HF then fine but V/UHF still dead (NOAA 162.55 static, field 0x1a), i.e.
   worse than the morning (int14 cold start: DSP fine). Being fixed on
   branch cold-dsp (from int162).
-- Fix: V/UHF receive dead after a COLD start, back after a warm `restart`
+  Fixed in int16.3 (rails on in main, dsp_start waits for them,
+  flash_wait_id): fresh-card cold start on the radio, flash ID at the
+  first read, FPGA ok; on master (a9b11087).
+- Fixed: V/UHF receive dead after a COLD start, back after a warm `restart`
   (2026-12-19 on the radio, card-rx800: int14 APP/BOOT with int13's good
   DSPPROG 715e28f5). After battery-off + short press: HF fine (14.074 S-meter
   field 163) but 146/446/162.40/162.55 read field 0 and the scope is empty
@@ -848,6 +861,9 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   have been a cold start too). Suspect start-up order (sub-CPU reset/radio
   init vs FPGA/SHARC), branch vhf-order. Retest: cold start, `rx800 tune
   162.55`, then `restart`, again.
+  Fixed in int16.3 (a192584: the LO init again after a later sub-CPU
+  reset): after a cold start NOAA 162.55 heard, 146.52 ~S9, 446 heard;
+  on master (a9b11087).
 - Fix (rx800 test build only): the console `rx800` status and `rx800 plan`
   sometimes never answer (seen 3 times 2026-12-19: after tuning 300 MHz
   UNLOCK and once while locked); `echo` and the other commands still work.
@@ -858,7 +874,7 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   heard nothing (field 0, one point 1). Not conclusive: no known local tower
   and no attenuator for a HackRF test yet.
 
-- Fix: V/UHF receive dead with int14's DSP program (found 2026-12-18 on
+- Fixed: V/UHF receive dead with int14's DSP program (found 2026-12-18 on
   the radio, same antenna, on DC; retested by swapping): int14 reads
   nothing on WFM 102.1, FM 162.55/146.52, AM 131.55 (field 000, -54 dB);
   HF USB 14.074 normal. int13 (DSPPROG 715e28f5) on the same antenna: WFM
@@ -868,6 +884,8 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   the program's growth. Branch vhf-fix (agent bisecting). The radio runs
   int14 APP/BOOT with int13 DSPPROG until fixed (CW keying and COMP
   inactive; transmit OFF anyway).
+  Resolved by the int16.3 cold-start fix (the earlier reading was a cold
+  start): V/UHF receives on int16.3's DSP program; on master (a9b11087).
 - Fix: the radio dropped to stock 36 min into the int14 screen self-test
   (2026-12-18 05:17, after the FUNCTION popup, at the SCAN key); SCAN alone
   retested fine. Battery was at ~6.8 V falling to 6.5 V on USB power only
