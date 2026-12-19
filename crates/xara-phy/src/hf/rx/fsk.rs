@@ -80,7 +80,7 @@ impl FskEngine {
             pilot_tones,
             fft: FftPlanner::new().plan_fft_forward(sps),
             win: Window::new(sps),
-            sums: Sums::new(dmax(super::receiver::SEARCH_HZ_MAX, FS3 / sps as f64)),
+            sums: Sums::new(dmax(super::receiver::SEARCH_HZ_MAX, FS3 / sps as f64), nrow * hop_rows as usize + 64),
             rows_base: 0,
             rows_end: 0,
             rows_keep: nrow * hop_rows as usize + 64 * hop_rows as usize,
@@ -140,19 +140,25 @@ impl FskEngine {
             let (Some(&pb), Some(tones)) = (self.pilot_bins.get(n), self.pilot_tones.get(n)) else { continue };
             let Some(at) = self.sums.slot(j) else { continue };
             for di in 0..self.sums.width() {
-                let Some(a) = self.sums.v.get_mut(at + di) else { break };
                 let d = di as i64 - w;
                 let clip = |k: usize| (k as i64 + d).clamp(0, last) as usize;
                 let p = row.get(clip(pb)).copied().unwrap_or(0.0);
                 let mut cmax = f64::NEG_INFINITY;
-                for &k in tones {
-                    let v = row.get(clip(k)).copied().unwrap_or(0.0);
-                    a.ce += v;
-                    cmax = cmax.max(v);
+                if let Some(ce) = self.sums.ce.get_mut(at + di) {
+                    for &k in tones {
+                        let v = row.get(clip(k)).copied().unwrap_or(0.0);
+                        *ce += v;
+                        cmax = cmax.max(v);
+                    }
                 }
-                a.pe += p;
-                if p >= cmax && p > 1e-9 {
-                    a.hits += 1;
+                if let Some(pe) = self.sums.pe.get_mut(at + di) {
+                    *pe += p;
+                }
+                if p >= cmax
+                    && p > 1e-9
+                    && let Some(h) = self.sums.hits.get_mut(at + di)
+                {
+                    *h = h.saturating_add(1);
                 }
             }
         }
@@ -160,7 +166,7 @@ impl FskEngine {
 
     fn metric(&self, j: i64, d: i64) -> (f64, usize) {
         match self.sums.get(j, d) {
-            Some(a) => (a.pe / (a.ce + 1e-30), a.hits),
+            Some((pe, ce, hits)) => (pe / (ce + 1e-30), usize::from(hits)),
             None => (0.0, 0),
         }
     }
@@ -317,25 +323,31 @@ fn dmax(search_hz: f64, binhz: f64) -> i64 {
     ((search_hz / binhz).fceil() as i64).max(1)
 }
 
-#[derive(Clone, Copy, Default)]
-struct Acc {
-    pe: f64,
-    ce: f64,
-    hits: usize,
-}
-
 /// Running pilot sums for each candidate start row still to be searched,
-/// for every offset -w..=w.
+/// for every offset -w..=w: pilot energy, comb energy and hits, each in
+/// its own queue (18 bytes a sum, not 24 as one struct).
 struct Sums {
     w: usize,
     /// Candidate of the first entry; candidates before it are done.
     first: i64,
-    v: VecDeque<Acc>,
+    pe: VecDeque<f64>,
+    ce: VecDeque<f64>,
+    hits: VecDeque<u16>,
 }
 
 impl Sums {
-    fn new(w: i64) -> Self {
-        Self { w: w.max(0) as usize, first: i64::MIN, v: VecDeque::new() }
+    /// `pending`: how many candidates usually wait (room is kept for them
+    /// once, so the queues do not grow by doubling).
+    fn new(w: i64, pending: usize) -> Self {
+        let w = w.max(0) as usize;
+        let n = pending * (2 * w + 1);
+        Self {
+            w,
+            first: i64::MIN,
+            pe: VecDeque::with_capacity(n),
+            ce: VecDeque::with_capacity(n),
+            hits: VecDeque::with_capacity(n),
+        }
     }
 
     fn started(&self) -> bool {
@@ -348,7 +360,9 @@ impl Sums {
 
     /// The rows start (again) at `first`: no earlier candidate is searched.
     fn restart(&mut self, first: i64) {
-        self.v.clear();
+        self.pe.clear();
+        self.ce.clear();
+        self.hits.clear();
         self.first = first;
     }
 
@@ -356,16 +370,20 @@ impl Sums {
     fn slot(&mut self, j: i64) -> Option<usize> {
         let k = usize::try_from(j - self.first).ok()?;
         let width = self.width();
-        if self.v.len() < (k + 1) * width {
-            self.v.resize((k + 1) * width, Acc::default());
+        let n = (k + 1) * width;
+        if self.pe.len() < n {
+            self.pe.resize(n, 0.0);
+            self.ce.resize(n, 0.0);
+            self.hits.resize(n, 0);
         }
         Some(k * width)
     }
 
-    fn get(&self, j: i64, d: i64) -> Option<Acc> {
+    fn get(&self, j: i64, d: i64) -> Option<(f64, f64, u16)> {
         let k = usize::try_from(j - self.first).ok()?;
         let di = usize::try_from(d + self.w as i64).ok().filter(|&di| di < self.width())?;
-        self.v.get(k * self.width() + di).copied()
+        let i = k * self.width() + di;
+        Some((*self.pe.get(i)?, *self.ce.get(i)?, *self.hits.get(i)?))
     }
 
     /// Candidates before `j` are done.
@@ -374,10 +392,14 @@ impl Sums {
             return;
         }
         let n = usize::try_from(j - self.first).unwrap_or(0).saturating_mul(self.width());
-        if n >= self.v.len() {
-            self.v.clear();
+        if n >= self.pe.len() {
+            self.pe.clear();
+            self.ce.clear();
+            self.hits.clear();
         } else {
-            self.v.drain(..n);
+            self.pe.drain(..n);
+            self.ce.drain(..n);
+            self.hits.drain(..n);
         }
         self.first = j;
     }
