@@ -112,6 +112,8 @@
 #include "../modes/rds.h"     /* (no -Imodes here: not the VFP's) */
 #include "sd_paths.h"
 #include "theme_card.h"
+#include "morse_card.h"
+#include "morse_play.h"
 #include "civ_usb.h"
 #include "usb_audio.h"
 
@@ -608,6 +610,7 @@ static void dsp_task(void *arg)
             for (int k = 0; k < 5; k++) {      /* the paddle every 2 ms */
                 vTaskDelay(pdMS_TO_TICKS(2));
                 radio_key_poll();
+                morse_play_tick();  /* MENU > DIGITAL > MORSE: the paddle and touch keys sampled */
             }
             radio_poll();
             scope_poll();
@@ -617,6 +620,7 @@ static void dsp_task(void *arg)
              * after the last change (settings_poll) */
             settings_get(&s);
             replay_poll(s.replay_len);  /* instant replay: its store as set, its playback fed */
+            morse_play_poll();          /* MENU > DIGITAL > MORSE: its side tone fed (speaker only) */
             vmem_poll();                /* voice memories: recorded, played (while the page is open) */
             if (radio.hz && (s.hz != radio.hz || s.mode != radio.mode + 1 || s.af != radio.volume ||
                              s.bt_af != radio.bt_volume || s.rf != radio.rf_gain || s.sql != radio.sql ||
@@ -698,6 +702,7 @@ static void card_poll(void)
     memory_poll();
     chirp_file_poll();                  /* MENU > MEMORY: CHIRP.CSV IMPORT and EXPORT, when asked */
     theme_card_poll();                  /* SET > Display > Theme: the card's themes, when asked */
+    morse_card_poll();                  /* MENU > DIGITAL > MORSE: its files, when asked */
     scanner_file_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);   /* SCAN > SCANNER: its list and log (nothing until opened) */
     mpad_poll();
     rpt_file_poll();                    /* MENU > DV MEMORY: RPT.CSV, when asked */

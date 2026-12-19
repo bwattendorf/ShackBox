@@ -70,6 +70,7 @@
 #include "dr_ui.h"
 #include "kmem_ui.h"
 #include "fd_ui.h"
+#include "morse_ui.h"
 #include "keys.h"
 #include "menu_nav.h"
 #include "radio_ui.h"
@@ -773,6 +774,13 @@ static void build_dr(void)
 {
     pg.root = frame(0, tr(STR_MENU_DR));
     dr_ui_build(pg.root, BAR_H, go_back);
+}
+
+/* MENU > DIGITAL > MORSE: the Morse trainer and its game (the speaker's side tone; never keys) */
+static void build_morse(void)
+{
+    pg.root = frame(0, tr(STR_MENU_MORSE));
+    morse_ui_build(pg.root, BAR_H, go_back);    /* back to the DIGITAL list */
 }
 
 /* MENU > DIGITAL > KEYER: the CW keyer's memories (SEND locked: no CW keying path yet) */
@@ -1997,6 +2005,10 @@ int menu_ui_input(const struct input_event *e)
         kmem_ui_dial(e->value);
         return 1;
     }
+    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_MORSE) {
+        morse_ui_dial(e->value);        /* MULTI: SET's value, KOCH's lesson */
+        return 1;
+    }
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_ACARS) {
         acars_ui_dial(e->value);        /* MULTI: the message picked */
         return 1;
@@ -2209,6 +2221,8 @@ void menu_ui_update(int dv)
             dr_ui_closed();
         if (pg.at == P_KEYER)
             kmem_ui_closed();
+        if (pg.at == P_MORSE)
+            morse_ui_closed();          /* saved, the paddle back to the keyer */
         if (pg.at == P_FD)
             fd_ui_closed();             /* the network closed, the log kept */
         pg.root = 0;
@@ -2330,6 +2344,8 @@ void menu_ui_update(int dv)
                 build_dr();
             else if (pg.at == P_KEYER)
                 build_kmem();
+            else if (pg.at == P_MORSE)
+                build_morse();
             else if (pg.at == P_FD)
                 build_fd();
             else
@@ -2450,6 +2466,8 @@ void menu_ui_update(int dv)
         dr_ui_update();
     if (pg.at == P_KEYER)
         kmem_ui_update();
+    if (pg.at == P_MORSE)
+        morse_ui_update();
     if (pg.at == P_FD)
         fd_ui_update();
     dmm_ui_tick();                      /* the DMM alarm's bubble, the page open or not */

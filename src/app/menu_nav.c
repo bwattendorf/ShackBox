@@ -43,6 +43,7 @@ const struct menu_digi menu_digi_modes[MENU_DIGI_N] = {
     { STR_NAV_DIGI_DR, STR_NAV_DIGI_DR_D_STAR_FROM_TO_ROUTES, P_DR },
     { STR_NAV_DIGI_KEYER, STR_NAV_DIGI_KEYER_CW_MEMORIES, P_KEYER },
     { STR_NAV_DIGI_FIELD_DAY, STR_NAV_DIGI_FIELD_DAY_SHARED_LOG, P_FD },
+    { STR_NAV_DIGI_MORSE, STR_NAV_DIGI_MORSE_TRAINER_AND_GAME, P_MORSE },
 };
 
 /* SET's groups and what each opens */
@@ -155,7 +156,7 @@ const char *menu_nav_name(enum page p)
         [P_FOX] = "FOX", [P_ACARS] = "ACARS", [P_CONTEST] = "CONTEST", [P_EMG] = "EMERGENCY",
         [P_POCSAG] = "POCSAG", [P_AIS] = "AIS", [P_DPMR] = "dPMR", [P_RPTDIR] = "RPT DIR",
         [P_VMEM] = "VOICE MEM", [P_DR] = "DR", [P_KEYER] = "KEYER",
-        [P_FD] = "FIELD DAY", [P_KEYSET] = "KEYER SET",
+        [P_FD] = "FIELD DAY", [P_KEYSET] = "KEYER SET", [P_MORSE] = "MORSE",
     };
 
     return (unsigned)p < P_N && names[p] ? names[p] : "?";

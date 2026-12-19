@@ -38,6 +38,7 @@
 #include "alc_peak.h"
 #include "cw_key.h"
 #include "ssb_rx.h"
+#include "../app/morse_play.h"
 
 static void cmd(uint32_t w);            /* below, with the status words */
 static void status_words(void);
@@ -1861,22 +1862,30 @@ static void phones_word(void)
 
 void radio_key_poll(void)
 {
-    int on = dsp_from_sd && radio.rx && is_cw(radio.mode) && !radio_hold, p = 0;
+    int on = dsp_from_sd && radio.rx && is_cw(radio.mode) && !radio_hold, p = 0, raw = 0;
 
-    if (!dsp_from_sd || !radio.rx || radio_hold)
+    if (!dsp_from_sd || !radio.rx || radio_hold) {
+        morse_play_paddle(0, 0);        /* (the trainer: no paddle either) */
         return;                         /* no DSP of ours to tell */
+    }
     phones_word();                      /* before key_words() clears key_resend */
     key_words(on);
-    if (on) {
+    if (on || morse_play_practice()) {
         int dot = adc_read(4) < KEY_PRESSED, dash = adc_read(5) < KEY_PRESSED;
 
+        raw = dot | dash << 1;          /* as wired: the trainer reverses by its own setting */
         if (radio_key.reverse && radio_key.type != 2) {
             int t = dot;
 
             dot = dash, dash = t;
         }
-        p = dot | dash << 1;
+        p = on ? dot | dash << 1 : 0;
     }
+    /* MENU > DIGITAL > MORSE practising (app/morse_play.h): the paddle is
+     * the trainer's alone and the DSP's keyer gets 0, so it makes no side
+     * tone or key envelope of its own and nothing below asks for a
+     * transmission (BK-IN needs p). NEVER TRANSMITS. */
+    p = morse_play_paddle(raw, p);
     if (p != paddle_sent) {
         cmd(0x69000000 | (uint32_t)p);
         paddle_sent = p;

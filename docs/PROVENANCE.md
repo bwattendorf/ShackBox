@@ -667,3 +667,27 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
   Power (`alc_peak`); COMP on the microphone only and OFF by default;
   instant replay's word moved from 6F to 69 so upstream's numbers win.
 - **Licence:** MIT (Open705), as ShackBox.
+
+## The Morse trainer (`src/app/morse_*.c`, docs/MORSE.md)
+
+- **What it is:** a thin screen over shackbox-modes' Morse trainer
+  (`crates/morse_trainer`, `crates/cw` paddle, key decoder and side tone,
+  `include/shackbox_morse.h`), which has the practice text, the Koch
+  lessons, the echo scoring, the game and the settings file. The firmware
+  adds the page, the sound line, the paddle hand-off and the card files.
+- **The Koch method:** the idea (start at full character speed with two
+  characters and add one at a time once you copy about 90 %) is Ludwig
+  Koch's, published in "Arbeitspsychologische Untersuchung der Taetigkeit
+  bei der Aufnahme von Morsezeichen, zugleich ein neues Ausbildungsverfahren
+  fuer Funker", Zeitschrift fuer angewandte Psychologie 51 (1936). The
+  lesson ORDER is ShackBox's own, chosen in shackbox-modes (its
+  docs/PROVENANCE.md, `crates/morse_trainer/src/chars.rs`); no club's or
+  other trainer's order was copied. `src/tests/test_morse.c` checks the
+  method's rules on it (two to start, one new character a lesson, none
+  twice, every letter and digit by the last lesson), not a list.
+- **What a trainer offers:** the feature list only, from public user
+  manuals and feature lists of stand-alone trainers, in our own words; no
+  firmware source (GPL or other), menu wording, tables or word lists read
+  or copied. The test's Morse code table is the international standard
+  (ITU-R M.1677-1).
+- **Licence:** MIT, as ShackBox.

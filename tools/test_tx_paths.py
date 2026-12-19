@@ -399,6 +399,45 @@ def main():
         ok(not re.search(r"\bradio_tx\s*\.\s*on\s*=[^=]", s), "%s writes radio_tx.on" % name)
         ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on)\s*\(", s), "%s keys or drives the transmitter" % name)
 
+    # -- MENU > DIGITAL > MORSE (app/morse_*, docs/MORSE.md): the Morse
+    # trainer plays to the speaker only, through the replay's line
+    # (radio_replay_audio, play_audio_*), and NEVER keys: its files name no
+    # keying entry point, no transmit audio and nothing with "tx" or "ptt"
+    # in it but radio_tx, of which they read .on only (to stop and refuse).
+    # The files must be there, so the check cannot pass by their being gone.
+    for name in ("app/morse_play.c", "app/morse_play.h", "app/morse_card.c", "app/morse_card.h",
+                 "app/morse_run.c", "app/morse_run.h", "app/morse_ui.c", "app/morse_ui.h"):
+        p = root / name
+        ok(p.exists(), "%s is there" % name)
+        if not p.exists():
+            continue
+        s = strip_comments(p.read_text(errors="replace"))
+        s = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s)
+        names = set(re.findall(r"\b[A-Za-z_]\w*\b", s))
+        bad = sorted(n for n in names if re.search(r"tx|ptt", n, flags=re.I) and n != "radio_tx")
+        ok(not bad, "%s (the Morse trainer: speaker only) names transmit: %s" % (name, ", ".join(bad)))
+        ok(not re.search(r"\bradio_tx\s*\.\s*(?!on\b)\w+", s), "%s reads more of radio_tx than .on" % name)
+        ok(not re.search(r"\bradio_tx\s*\.\s*on\s*=[^=]", s), "%s writes radio_tx.on" % name)
+        ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on|sbx_cw_send|sbx_cw_tick)\s*\(", s),
+           "%s keys or drives the transmitter" % name)
+        ok(not re.search(r"\bradio_(request|set|tune|restart)\w*\s*\(|\bradio_want_\w+\s*=[^=]", s),
+           "%s tunes nothing (practice only)" % name)
+    mp = strip_comments((root / "app/morse_play.c").read_text())
+    ok(re.search(r"radio_tx\.on", body(mp, "morse_play_refused")) is not None,
+       "morse_play.c morse_play_refused(): not while transmitting")
+    mpoll = body(mp, "morse_play_poll")
+    ok(re.search(r"morse_play_refused\(\)", mpoll) is not None and "quiet()" in mpoll,
+       "morse_play_poll(): quiet once it may not sound (transmitting)")
+    ok(re.search(r"if\s*\(\s*!practice\s*\)\s*\{[^}]*return\s+p\s*;\s*\}[^}]*return\s+0\s*;",
+                 body(mp, "morse_play_paddle"), flags=re.S) is not None,
+       "morse_play_paddle(): practising, the DSP's keyer gets 0")
+    # radio.c: the paddle goes through morse_play_paddle() before the DSP
+    # and BK-IN see it, so practice can never ask for a transmission
+    kp = body(radio, "radio_key_poll")
+    i_mp, i_want = kp.find("p = morse_play_paddle(raw, p);"), kp.find("key_tx_want = 1")
+    ok(0 <= i_mp < i_want and kp.find("cmd(0x69000000") > i_mp,
+       "radio.c radio_key_poll(): the paddle through morse_play_paddle() before the DSP and BK-IN see it")
+
     # -- the APRS page and its notices (app/aprs_rx.*, app/aprs_ui.*,
     # app/aprs_note.*) are receive only: a message to my call is shown,
     # never acknowledged or answered; a frequency heard is offered (QSY),
@@ -830,7 +869,7 @@ def main():
        "radio.c radio_replay_audio(): the 65 word and nothing else (69 is upstream's keyer's)")
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
-        if rel not in ("app/replay.c", "app/vmem.c", "drivers/radio.c") and "sim" not in p.parts:
+        if rel not in ("app/replay.c", "app/vmem.c", "app/morse_play.c", "drivers/radio.c") and "sim" not in p.parts:
             ok(not re.search(r"\bradio_replay_audio\(", s), "%s sends the replay's 65 word" % rel)
     # voice memories play through the same line (app/vmem.c): the same
     # rules as replay.c's, refused and ended while transmitting
