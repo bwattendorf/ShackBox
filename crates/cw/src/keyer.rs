@@ -36,6 +36,10 @@ pub struct Keyer {
     left: u32,
     hang_ticks: u32,
     hang_left: u32,
+    /// Extra dits added to every character gap and every word gap (trainer
+    /// spacing, set with [`Keyer::set_extra_gaps`]).
+    extra_char: u8,
+    extra_word: u8,
 }
 
 impl Keyer {
@@ -61,6 +65,8 @@ impl Keyer {
             left: 0,
             hang_ticks: ticks_per_sec / 5, // 200 ms
             hang_left: 0,
+            extra_char: 0,
+            extra_word: 0,
         };
         // Can't call the float maths in a const fn; `set_speed` fills these.
         k.dit = ticks_per_sec * 6 / 100;
@@ -92,6 +98,23 @@ impl Keyer {
             self.char_gap = (3.0 * dit - w) as u32;
             self.word_gap = (7.0 * dit - w) as u32;
         }
+        let dit_ticks = dit as u32;
+        self.char_gap += self.extra_char as u32 * dit_ticks;
+        self.word_gap += (self.extra_char as u32 + self.extra_word as u32) * dit_ticks;
+    }
+
+    /// Stretch the spacing for copying practice: `char_dits` more dits in
+    /// every gap between characters (0..=42, so 3..=45 in all) and
+    /// `word_dits` more in every gap between words on top of that (0..=98).
+    /// Dits at the character speed. Takes effect at the next
+    /// [`Keyer::set_speed`]; values above the ranges are refused (false).
+    pub fn set_extra_gaps(&mut self, char_dits: u8, word_dits: u8) -> bool {
+        if char_dits > 42 || word_dits > 98 {
+            return false;
+        }
+        self.extra_char = char_dits;
+        self.extra_word = word_dits;
+        true
     }
 
     /// How long the transmit/receive switching stays on after the key goes
@@ -323,6 +346,27 @@ mod tests {
         assert!(k.ptt());
         k.abort();
         assert!(!k.ptt() && !k.busy());
+    }
+
+    #[test]
+    fn extra_gaps_stretch_only_the_gaps() {
+        let mut k = Keyer::new(1000);
+        assert!(!k.set_extra_gaps(43, 0));
+        assert!(!k.set_extra_gaps(0, 99));
+        assert!(k.set_extra_gaps(2, 4));
+        k.set_speed(20.0, 20.0, 50);
+        k.send("EE E");
+        let r = runs(&mut k);
+        // Marks unchanged; character gap 3 + 2 dits; word gap 7 + 2 + 4.
+        assert_eq!(
+            r,
+            vec![(true, 60), (false, 300), (true, 60), (false, 780), (true, 60), (false, 300)]
+        );
+        // Plain spacing again.
+        assert!(k.set_extra_gaps(0, 0));
+        k.set_speed(20.0, 20.0, 50);
+        k.send("PARIS ");
+        assert_eq!(runs(&mut k).iter().map(|x| x.1).sum::<u32>(), 3000);
     }
 
     #[test]

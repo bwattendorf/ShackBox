@@ -58,6 +58,36 @@ impl Sidetone {
         Some(s)
     }
 
+    /// Trainer timing: overall `wpm` (5..=60), characters at `char_wpm`
+    /// (Farnsworth when higher; at least `wpm`), `weight` 25..=75 (50
+    /// standard), and extra dits in the character and word gaps (see
+    /// [`Keyer::set_extra_gaps`]). Anything out of range is refused (false)
+    /// and nothing changes. Applies to text queued from now on.
+    pub fn set_timing(
+        &mut self,
+        wpm: u32,
+        char_wpm: u32,
+        weight: u32,
+        extra_char_dits: u32,
+        extra_word_dits: u32,
+    ) -> bool {
+        let ok = (5..=60).contains(&wpm)
+            && (wpm..=60).contains(&char_wpm)
+            && (25..=75).contains(&weight)
+            && extra_char_dits <= 42
+            && extra_word_dits <= 98;
+        if !ok {
+            return false;
+        }
+        // In range, so these cannot fail.
+        let _ = self
+            .keyer
+            .set_extra_gaps(extra_char_dits as u8, extra_word_dits as u8);
+        self.keyer
+            .set_speed(wpm as f32, char_wpm as f32, weight as u8);
+        true
+    }
+
     /// Edge time, ms (0..=20; 0 is hard keying, which clicks: for tests and
     /// comparisons only).
     pub fn set_rise_ms(&mut self, ms: u32) {
@@ -258,6 +288,43 @@ mod tests {
         let mut b = [1i16; 2000];
         assert!(s.fill(&mut b) > 0);
         assert!(b.iter().all(|&x| x == 0));
+    }
+
+    #[test]
+    fn timing_farnsworth_and_spacing() {
+        let mut s = Sidetone::new(8000, 700, 20, 10000).unwrap();
+        assert!(!s.set_timing(10, 9, 50, 0, 0), "char speed below overall");
+        assert!(!s.set_timing(4, 20, 50, 0, 0));
+        assert!(!s.set_timing(10, 20, 80, 0, 0));
+        assert!(!s.set_timing(10, 20, 50, 43, 0));
+        assert!(s.set_timing(10, 20, 50, 0, 0));
+        s.send("PARIS ");
+        let mut n = 0usize;
+        let mut b = [0i16; 800];
+        loop {
+            let k = s.fill(&mut b);
+            n += k;
+            if k < b.len() {
+                break;
+            }
+        }
+        // Farnsworth 20/10: PARIS plus its word gap takes 6 s (10 WPM).
+        assert!((n as i64 - 48000).abs() < 400, "{n} samples");
+        // Extra spacing lengthens it by exactly the added dits (at 20 WPM
+        // characters, 60 ms each): 4 character gaps x 2 + word (2 + 5).
+        let mut s2 = Sidetone::new(8000, 700, 20, 10000).unwrap();
+        assert!(s2.set_timing(20, 20, 50, 2, 5));
+        s2.send("PARIS ");
+        let mut n2 = 0usize;
+        loop {
+            let k = s2.fill(&mut b);
+            n2 += k;
+            if k < b.len() {
+                break;
+            }
+        }
+        let want = (50 + 4 * 2 + 7) * 480; // dits x 480 samples
+        assert!((n2 as i64 - want as i64).abs() < 100, "{n2} samples, want {want}");
     }
 
     #[test]
