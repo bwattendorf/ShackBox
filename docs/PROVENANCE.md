@@ -788,3 +788,26 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
 - No program's source (WSJT-X, fldigi and the other GPL programs included)
   was read.
 - **Licence:** MIT, as ShackBox.
+
+## Winlink (`src/app/wl_*.c`, `src/app/wlgw_*.c`, `src/wifi/tcp_stream.c`, docs/WINLINK.md)
+
+- **The protocol** (B2F: proposals, LZHUF, the ;PQ:/;PR: challenge, the
+  session's turns) and **the gateway list's reader and card file**
+  (SBXWLGW1, distances, bearings, the catalog request's body) are the
+  library's (shackbox-modes `crates/winlink`, `crates/wlgw`, MIT; its
+  PROVENANCE: written from Winlink's public protocol notes, with Pat and
+  wl2k-go, both MIT, as the reference for behaviour).
+- **The web request** (`wl_http.c`): Winlink's GatewayStatus call with the
+  fields Pat sends (MIT); **the user's own key**, never Pat's or any
+  other program's.
+- **The CMS telnet login** (`Callsign :`, `Password :` answered with
+  `CMSTelnet`): Winlink's public telnet route, as Pat and wl2k-go use it.
+- **The catalog reply reader** (`wl_cat.c`): ours, written without a
+  sample (Winlink does not publish the reply's format); untested against
+  a real reply.
+- **The rest** (the card files and their head, the remote-task jobs, the
+  TCP/TLS stream on SimpleLink, the ARDOP byte stream, the pages) is ours.
+- No GPL, LGPL or AGPL source (LinBPQ, JNOS, the RMS programs) was read.
+- **Fixtures**: N0CALL and K1ABC, made-up grids and positions, made-up
+  gateways; no password or key anywhere.
+- **Licence:** MIT, as ShackBox.

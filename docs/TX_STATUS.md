@@ -223,6 +223,13 @@ has been on a radio.
   the library's part before its first call; the link fails if a new
   library's section name misses it). dig_rx's 16 KB ring moved there too,
   to keep the 6 MB's floor with the library's ARDOP code (about 41 KB).
+- **Winlink over ARDOP** (docs/WINLINK.md): MENU > DIGITAL > WINLINK's
+  CONNECT with the ARDOP route calls the same `ardop_connect()` (the
+  operator's touch; every lock and limit here) and reads and writes the
+  session's data through `ardop_data_*`; it ends the session with
+  `ardop_disconnect()` when the mail is over. Nothing else keys; while
+  `GEN_TX_BENCH_ARDOP` is 0 it is refused. The CMS route is Wi-Fi only (no
+  RF), and WL GATEWAYS' TUNE sets the receiver only.
 - **Only the operator's own sessions.** CONNECT (a touch, Transmit ON,
   the bench lock off) calls; the library's LISTEN is off, so nothing
   answers a call by itself (no automatic control, 97.221). CONNECT starts
