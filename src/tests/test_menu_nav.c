@@ -142,9 +142,11 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back(P_FD), P_DIGI);
     CHECK_EQ(menu_nav_back_row(P_ARDOP), 27);   /* and ARDOP's */
     CHECK_EQ(menu_nav_back(P_ARDOP), P_DIGI);
-    CHECK_EQ(menu_nav_back_row(P_PCTX), 28);    /* and PC TX's, the last */
+    CHECK_EQ(menu_nav_back_row(P_PCTX), 28);    /* and PC TX's */
     CHECK_EQ(menu_nav_back(P_PCTX), P_DIGI);
-    CHECK_EQ(MENU_DIGI_N, 29);
+    CHECK_EQ(menu_nav_back_row(P_APPS), 29);    /* and APPS', the last */
+    CHECK_EQ(menu_nav_back(P_APPS), P_DIGI);
+    CHECK_EQ(MENU_DIGI_N, 30);
     CHECK_EQ(menu_nav_back(P_DPMR), P_DVM);         /* dPMR: SET > DV MODES's last row */
     CHECK_EQ(menu_nav_back(P_DVM), P_SET);
     CHECK_EQ(menu_nav_back_row(P_WORLD), -1);       /* to the radio: no list */

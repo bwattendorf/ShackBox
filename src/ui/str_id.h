@@ -102,6 +102,7 @@ enum str_id {
     STR_MENU_FIELD_DAY,
     STR_MENU_ARDOP,
     STR_MENU_PCTX,
+    STR_MENU_APPS,
     STR_MENU_CLOCK,
     STR_MENU_AUDIO,
     STR_MENU_RECORD,
@@ -295,6 +296,8 @@ enum str_id {
     STR_NAV_DIGI_ARDOP_ARQ_SESSION,
     STR_NAV_DIGI_PCTX,
     STR_NAV_DIGI_PCTX_PC_SOUND,
+    STR_NAV_DIGI_APPS,
+    STR_NAV_DIGI_APPS_PROGRAMS,
     STR_NAV_REGION_JAPAN_LOCKED,
     STR_NAV_REGION_TX_BAND_PLAN_LOCKED,
     STR_NAV_REGION_US,
@@ -1915,6 +1918,15 @@ enum str_id {
     STR_PCTX_END_QUIET,
     STR_PCTX_END_LOUD,
     STR_PCTX_END_NO_PROBE,
+    STR_APPS_START,
+    STR_APPS_RELOAD,
+    STR_APPS_READING,
+    STR_APPS_NONE,
+    STR_APPS_PICK,
+    STR_APPS_STARTING,
+    STR_APPS_NOT_STARTED,
+    STR_APPS_REFUSED,
+    STR_APPS_TX,
     STR_N
 };
 
@@ -2016,6 +2028,7 @@ enum str_id {
 #define STR_MENU_FIELD_DAY_EN "FIELD DAY"
 #define STR_MENU_ARDOP_EN "ARDOP"
 #define STR_MENU_PCTX_EN "PC TX"
+#define STR_MENU_APPS_EN "APPS"
 #define STR_MENU_CLOCK_EN "CLOCK"
 #define STR_MENU_AUDIO_EN "AUDIO"
 #define STR_MENU_RECORD_EN "RECORD"
@@ -2209,6 +2222,8 @@ enum str_id {
 #define STR_NAV_DIGI_ARDOP_ARQ_SESSION_EN "ARQ data session (locked)"
 #define STR_NAV_DIGI_PCTX_EN "PC TX"
 #define STR_NAV_DIGI_PCTX_PC_SOUND_EN "the PC's USB sound on the air (locked)"
+#define STR_NAV_DIGI_APPS_EN "APPS"
+#define STR_NAV_DIGI_APPS_PROGRAMS_EN "XARA and other programs on the card"
 #define STR_NAV_REGION_JAPAN_LOCKED_EN "Japan (locked)"
 #define STR_NAV_REGION_TX_BAND_PLAN_LOCKED_EN "TX Band Plan: locked\na J radio keeps Japan's"
 #define STR_NAV_REGION_US_EN "US"
@@ -3829,6 +3844,15 @@ enum str_id {
 #define STR_PCTX_END_QUIET_EN "PC TX: the PC stopped, transmission over"
 #define STR_PCTX_END_LOUD_EN "PC TX: ended, the PC's sound at full scale: turn its level down"
 #define STR_PCTX_END_NO_PROBE_EN "PC TX: ended, the PC's level could not be watched"
+#define STR_APPS_START_EN "START"
+#define STR_APPS_RELOAD_EN "RELOAD"
+#define STR_APPS_READING_EN "Reading the card..."
+#define STR_APPS_NONE_EN "No apps on the card. With a PC, copy one (XARA.BIN) into the APPS folder in IC-705."
+#define STR_APPS_PICK_EN "Touch an app, then START. EXIT in the app comes back here."
+#define STR_APPS_STARTING_EN "Starting %s..."
+#define STR_APPS_NOT_STARTED_EN "%s not started: %s"
+#define STR_APPS_REFUSED_EN "refused: %s"
+#define STR_APPS_TX_EN "may transmit (locked until bench-checked)"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -3930,6 +3954,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_FIELD_DAY",
     "MENU_ARDOP",
     "MENU_PCTX",
+    "MENU_APPS",
     "MENU_CLOCK",
     "MENU_AUDIO",
     "MENU_RECORD",
@@ -4123,6 +4148,8 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_ARDOP_ARQ_SESSION",
     "NAV_DIGI_PCTX",
     "NAV_DIGI_PCTX_PC_SOUND",
+    "NAV_DIGI_APPS",
+    "NAV_DIGI_APPS_PROGRAMS",
     "NAV_REGION_JAPAN_LOCKED",
     "NAV_REGION_TX_BAND_PLAN_LOCKED",
     "NAV_REGION_US",
@@ -5743,6 +5770,15 @@ static const char *const lang_key_names[STR_N] = {
     "PCTX_END_QUIET",
     "PCTX_END_LOUD",
     "PCTX_END_NO_PROBE",
+    "APPS_START",
+    "APPS_RELOAD",
+    "APPS_READING",
+    "APPS_NONE",
+    "APPS_PICK",
+    "APPS_STARTING",
+    "APPS_NOT_STARTED",
+    "APPS_REFUSED",
+    "APPS_TX",
 };
 #endif
 

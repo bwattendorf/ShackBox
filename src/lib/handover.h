@@ -36,7 +36,12 @@ struct handover {
 };
 
 /* the block on the radio */
+#ifdef SIM
+extern struct handover sim_handover;    /* sim/sim_main.c: no RAM_HANDOVER on a PC */
+#define HANDOVER (&sim_handover)
+#else
 #define HANDOVER ((struct handover *)RAM_HANDOVER)
+#endif
 
 /* fill @h: ShackBox at @hz in @mode (RADIO_* + 1, 0 none) on @page, going
  * to @app. 0, or -1 (nothing written) if @app is not an app's file name

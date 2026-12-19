@@ -1,0 +1,162 @@
+# ShackBox apps
+
+An app is a program of its own that ShackBox starts in its place, from
+the card, when you pick it in **MENU > DIGITAL > APPS**. It gets the
+whole radio and nearly all of its RAM; **EXIT** in the app brings
+ShackBox back on the band, frequency, mode and page you left. Nothing
+is written to the radio's flash, ever: an app is loaded from the card
+into RAM each time, as APP.BIN is.
+
+The first app is **XARA.BIN** (docs/XARA_APP.md): the XARA ARQ modem of
+shackbox-modes, which needs about 6 MB of heap, more than ShackBox can
+spare beside everything else it runs. The next one planned is a
+full-screen HamClock (HAMCLOCK.BIN) that also runs the hotspot.
+
+## On the card
+
+    \IC-705\APPS\XARA.BIN      one file per app, NAME.BIN
+
+The page lists every `*.BIN` in `\IC-705\APPS` whose header checks
+(below), with its name, version and size, and says why for any it
+refuses. Copy an app there with a PC (or the console's `put`, which
+writes `\IC-705` only, so a PC for now). `build.py` puts each app it
+builds in `build/card/IC-705/APPS/`.
+
+## What happens
+
+1. **START** (a touch on the APPS page): ShackBox checks the file again
+   (header, app block, the whole image's CRC). If it fails, it says why
+   and stays.
+2. ShackBox writes the **hand-over** (`lib/handover.h`, 64 bytes at
+   `RAM_HANDOVER`, 0x209C0200, which nothing clears at a restart): the
+   frequency, the mode, the page open and the app's file name, with a
+   CRC. It saves its settings and stops its work as the console's
+   `restart` does (`remote_task_run_app`), and loads BOOT.BIN from the
+   card into the staging area (`start_boot_app`, the same path as the
+   console's `boot`). If BOOT.BIN cannot be loaded it wipes the
+   hand-over, says why on the page, and stays. The card side is
+   `app/apps.c` (tested by `tests/test_apps.c`), the page `app/apps_ui.c`.
+3. BOOT.BIN sees the "APP!" word (`REMOTE_APP_MAGIC`) and the file name
+   (`REMOTE_WHY`), loads `\IC-705\APPS\NAME.BIN` with the same checks it
+   gives APP.BIN (`start_program`), and starts it. **It shows nothing**:
+   the last frame ShackBox drew stays on the screen until the app draws
+   its own. If the app cannot be loaded, BOOT.BIN starts APP.BIN again
+   at once (the hand-over brings you back where you were) and the log
+   says why.
+4. **EXIT** in the app: the app stops its work (`app_def.leaving`), then
+   `start_boot_home`: BOOT.BIN again, with "HOME", which starts APP.BIN
+   quietly. ShackBox takes the hand-over at its start (`handover_take`,
+   which also wipes it, so a later power-on starts as usual): the band,
+   frequency and mode go back to the radio, and the page opens again.
+
+Settings are ShackBox's: an app reads them (`settings_get`: our call,
+the Transmit switch, Max TX Power, the time-out timer, the region) and
+does not change them.
+
+## The image
+
+The file is BOOT.BIN's own image format (`tools/mkboot.py`): a 512-byte
+header, then the program, loaded at the header's `load` address. An app
+adds its **app block** at byte 64 of the header (`lib/app_image.h`):
+
+| Bytes | Field | |
+|---|---|---|
+| 0-7 | `IC705SDB` | the header's magic |
+| 8-11 | version | 1 |
+| 12-15 | load | where the program goes: 0x20010400 for an app |
+| 16-19 | size | the program's bytes after the header |
+| 20-23 | entry | where it starts |
+| 24-27 | image CRC | CRC-32 of the program |
+| 28-31 | header CRC | CRC-32 of bytes 0-27 |
+| 64-71 | `SBXAPP1\0` | the app block's magic |
+| 72-87 | name | up to 15 characters, NUL-padded: shown on the page |
+| 88-103 | version | up to 15 characters, NUL-padded |
+| 104-107 | flags | 1: the app may transmit (`APP_F_TX`); others: refused ("made for a newer ShackBox") |
+| 108-111 | block CRC | CRC-32 of bytes 64-107 |
+
+(Little-endian; the CRC is the usual CRC-32, as `zlib.crc32`.) Refused:
+a header or image CRC that does not match, a load address outside
+0x20010400..0x20700000 or not 512-aligned, a file shorter than the
+header says, no app block or a bad one, a name or version not printable,
+an unknown flag, a file name that is not 1-8 of A-Z 0-9 _ - then `.BIN`,
+and APP.BIN and BOOT.BIN themselves.
+
+Make one with
+
+    python3 tools/mkboot.py PROGRAM.raw NAME.BIN --load 0x20010400 \
+        --app NAME --app-version 0.1 [--app-tx]
+
+## The RAM an app has
+
+| Range | |
+|---|---|
+| 0x20010200-0x200103FF | the header |
+| 0x20010400-... | the program: code, data, .bss, the MMU table (`apps/kit/app.ld`) |
+| ...-0x206FFFFF | free: the app's to lend (`app_kit_spans`, "below BOOT.BIN") |
+| 0x20700000-0x2074FFFF | BOOT.BIN, as it was loaded (it brings you back) |
+| 0x20750000-0x207FFFFF | free once BOOT.BIN is known to end below it (`rtos/boot_gap.h`) |
+| 0x20800000-0x2083FFFF | the frame buffer |
+| 0x20840000-0x208FFFFF | uncached: the FPGA's and the SHARC's images as read from the card |
+| 0x20900000-0x209BFFFF | free: the staging area's cached part (BOOT.BIN is copied below it on the way back) |
+| 0x209C0000-0x209C02FF | the trampoline, BOOT.BIN's words, the hand-over |
+| 0x209C8000-0x209D0FFF | the log (BOOT.BIN's, the app's, ShackBox's: one log) |
+| 0x209D1000-0x209E7FFF | free: APP.BIN's .highram, unused by an app |
+| 0x209F0000-0x209FFFFF | the stacks |
+
+`app_kit_spans` hands the four free spans to the app, once: XARA.BIN
+lends them all to its library's heap (6.75 MiB). While they are lent the
+console's `put`, `get` and `load` are refused (`remote_stage_lent`).
+`tools/app_room.py` prints the room at each build and fails the build if
+an app leaves less than it needs.
+
+## The app kit (`src/apps/kit`)
+
+An app is `app_kit.c` plus one `struct app_def` (`app_kit.h`): its name,
+its console commands, and the hooks the kit calls:
+
+- `start`: before the scheduler, its own tasks.
+- `card_ready`, `card_poll`: the remote task, the card's owner.
+- `gui_build`, `gui_tick`, `input`: the gui task (LVGL).
+- `radio_up`, `radio_poll`: the dsp task, once the radio runs, then every
+  10 ms.
+- `audio_sample`: the receive audio, 16 kHz (`radio_audio_use` asks for it).
+- `leaving`: before BOOT.BIN starts again (EXIT, `boot`, `restart`).
+- `info`: more lines for the console's `info`.
+
+The kit starts the radio exactly as ShackBox does (the FPGA, the SHARC,
+`radio_init`, then the frequency and mode in the settings, which the
+hand-over left as ShackBox had them), runs the console over USB (every
+common command, plus `exit`), the power key, the screen and its
+backlight, the log, and the shared transmit path's poll. A second app is
+a second `app_def` and a build target in `src/Makefile` (`XARA_SRC` is
+the example); it shares nothing else with the first.
+
+What an app can include: anything in `src/` that does not need
+ShackBox's pages: the drivers, `app/gen_tx.c`, the receivers of
+`shackbox-modes`, the Wi-Fi driver and the web server (`wifi/`), the
+D-STAR and DMR vocoders and modes (`vocoder/`, `modes/`). A HamClock with
+the hotspot inside is such an app: its own screen, the hotspot's code
+from `app/hotspot.c` and `wifi/`, the DV modes, under the same rules.
+
+## The rules
+
+- **MIT only.** No GPL or LGPL code in an app, nor anything ported from
+  it (CLAUDE.md lists them; MMDVM is GPL: never read or ported).
+- **Transmit only through tx_guard and gen_tx.** An app keys the radio
+  only by `gen_tx_start` (`app/gen_tx.h`) with a source of its own in
+  `tx_guard` (`TXG_SRC_*`) and its rule there, so the Transmit switch
+  (OFF at power-on), Max TX Power (1 % unless saved), the band plan, the
+  SWR trip, the time-out timer and the automatic-transmit watchdog hold
+  as in ShackBox. No `radio_tx_ask`, no `radio_want_tx`, no CAT PTT of
+  its own.
+- **Locked until bench-checked.** Each app's transmit kind has its
+  bench switch in `gen_tx.h` (`GEN_TX_BENCH_XARA 0`), and AUDIO needs
+  `TX_AUDIO_ARM_ENABLED` 1 (`radio.h`, 0): until both are set after the
+  bench checks in docs/TX_STATUS.md, the app receives only.
+- **Never unattended.** An app transmits only in what the operator
+  started by a touch on the panel; nothing answers calls by itself.
+- **The FPGA only through `drivers/fpga_link.c`.** No writes to the
+  radio's flash or EEPROM.
+- **The way back always works.** `app_def.leaving` must stop the app's
+  work at once (nothing keyed), and an app must not write the RAM of
+  BOOT.BIN (0x20700000-0x2074FFFF), the log or the hand-over.

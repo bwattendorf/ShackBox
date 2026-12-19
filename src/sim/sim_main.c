@@ -98,6 +98,7 @@
 #include "../modes/dstar.h"
 #include "sd_paths.h"
 #include "theme_card.h"
+#include "apps.h"
 
 uint16_t *sim_fb;
 static char out_dir[512] = "sim/out";
@@ -189,6 +190,14 @@ void remote_task_restart(void)
     printf("restart asked\n");
 }
 
+/* MENU > DIGITAL > APPS's START (app/apps.c): no BOOT.BIN here, so it
+ * says so and stays, as the radio does when BOOT.BIN cannot be loaded */
+struct handover sim_handover;
+void remote_task_run_app(const char *file)
+{
+    printf("app %s asked\n", file);
+}
+
 /* script "fpga ours|stock": as if the start had ended on that FPGA
  * (app/main.c dsp_task), with its note */
 static void fpga_started(int ours)
@@ -237,6 +246,7 @@ static void card_poll(void)
     sat_file_poll();
     pota_card_poll();
     contest_card_poll();
+    apps_card_poll();
 }
 
 /* ------------------------------------------------------------ the loop */
