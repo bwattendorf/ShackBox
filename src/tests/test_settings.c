@@ -415,7 +415,26 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, dvtx_ysf_dst), 444);
     CHECK_EQ((int)offsetof(struct settings, dvtx_m17_dst), 454);
     CHECK_EQ((int)offsetof(struct settings, pad463), 463);
-    CHECK_EQ((int)sizeof(struct settings), 464);
+    /* the hotspot's bytes (MENU > DV GW, docs/HOTSPOT.md), renumbered past them */
+    CHECK_EQ((int)offsetof(struct settings, hsx_net), 464);
+    CHECK_EQ((int)offsetof(struct settings, hsx_rf_modes), 465);
+    CHECK_EQ((int)offsetof(struct settings, hsx_relay), 466);
+    CHECK_EQ((int)offsetof(struct settings, hsx_rf_tx), 467);
+    CHECK_EQ((int)offsetof(struct settings, hsx_rx_hz), 468);
+    CHECK_EQ((int)offsetof(struct settings, hsx_tg), 472);
+    CHECK_EQ((int)offsetof(struct settings, hsx_cc), 476);
+    CHECK_EQ((int)offsetof(struct settings, hsx_essid), 477);
+    CHECK_EQ((int)offsetof(struct settings, hsx_tx_mode), 478);
+    CHECK_EQ((int)offsetof(struct settings, hsx_tot_min), 479);
+    CHECK_EQ((int)offsetof(struct settings, hsx_host), 480);
+    CHECK_EQ((int)offsetof(struct settings, hsx_port), 520);
+    CHECK_EQ((int)offsetof(struct settings, hsx_mod), 522);
+    CHECK_EQ((int)offsetof(struct settings, hsx_slot), 523);
+    CHECK_EQ((int)offsetof(struct settings, hsx_pass), 524);
+    CHECK_EQ((int)offsetof(struct settings, hsx_opts), 548);
+    CHECK_EQ((int)offsetof(struct settings, hsx_hang_s), 612);
+    CHECK_EQ((int)offsetof(struct settings, pad613), 613);
+    CHECK_EQ((int)sizeof(struct settings), 616);
     {
         uint8_t old[280];
         struct settings s;
@@ -1461,7 +1480,7 @@ static int dvtx_zero(const struct settings *s)
     const uint8_t *p = (const uint8_t *)s;
     int z = 1;
 
-    for (int i = (int)offsetof(struct settings, dvtx_dmr_tg); i < (int)sizeof *s; i++)
+    for (int i = (int)offsetof(struct settings, dvtx_dmr_tg); i < (int)offsetof(struct settings, hsx_net); i++)
         z &= p[i] == 0;
     return z;
 }
@@ -1524,6 +1543,71 @@ static void test_dvtx(void)
     CHECK_EQ(s.tx_enable | s.tx_max_pct, 0);
 }
 
+/* the hotspot's bytes (464..615; 412..563 on branch hotspot): an older
+ * file reads them as 0, and they are saved and read back. Last: its
+ * files are the newest. */
+static void test_hotspot_bytes(void)
+{
+    /* a file from before the hotspot's bytes (412, 424 and 464 bytes,
+     * every byte 0xFF): they read 0, so no RF mode, RELAY off and RF
+     * transmit off; the file's own bytes kept */
+    static const int sizes[] = { 412, 424, 464 };
+
+    for (int i = 0; i < 3; i++) {
+        uint8_t old[464];
+        struct settings s;
+
+        memset(old, 0xFF, sizeof old);
+        put_file("SETTINGS.BIN", 71 + i, old, sizes[i], 1);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.comp_on, 0xFF);      /* the file's */
+        if (sizes[i] == 464)
+            CHECK_EQ(s.pad463, 0xFF);   /* the DV TX bytes the file's too */
+        CHECK_EQ(s.hsx_net, 0);
+        CHECK_EQ(s.hsx_rf_modes, 0);
+        CHECK_EQ(s.hsx_relay, 0);
+        CHECK_EQ(s.hsx_rf_tx, 0);
+        CHECK_EQ((int)s.hsx_rx_hz, 0);
+        CHECK_EQ(s.hsx_host[0], 0);
+        CHECK_EQ(s.hsx_pass[0], 0);
+        CHECK_EQ(s.hsx_opts[0], 0);
+    }
+    /* the hotspot's bytes saved and read back */
+    {
+        struct settings s;
+
+        restart();
+        settings_load();
+        settings_get(&s);
+        s.hsx_net = 1;
+        s.hsx_rf_modes = 0x07;
+        s.hsx_relay = 1;
+        s.hsx_rx_hz = 446500000;
+        s.hsx_tg = 91;
+        memcpy(s.hsx_host, "dmr.example.net", 16);
+        memcpy(s.hsx_pass, "passw0rd", 9);
+        memcpy(s.hsx_opts, "TS2=91;", 8);
+        s.hsx_hang_s = 5;
+        settings_set(&s);
+        CHECK_EQ(settings_save(), 0);
+        restart();
+        settings_load();
+        memset(&s, 0, sizeof s);
+        settings_get(&s);
+        CHECK_EQ(s.hsx_net, 1);
+        CHECK_EQ(s.hsx_rf_modes, 0x07);
+        CHECK_EQ(s.hsx_relay, 1);
+        CHECK_EQ((int)s.hsx_rx_hz, 446500000);
+        CHECK_EQ((int)s.hsx_tg, 91);
+        CHECK_STR(s.hsx_host, "dmr.example.net");
+        CHECK_STR(s.hsx_pass, "passw0rd");
+        CHECK_STR(s.hsx_opts, "TS2=91;");
+        CHECK_EQ(s.hsx_hang_s, 5);
+    }
+}
+
 int main(void)
 {
     make_card();
@@ -1564,5 +1648,7 @@ int main(void)
     test_keyer_bytes();
     make_card();
     test_dvtx();
+    make_card();
+    test_hotspot_bytes();
     return check_done("test_settings");
 }

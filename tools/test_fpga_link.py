@@ -46,6 +46,9 @@ ALLOWED = [
     ("lib/lib.c", "0x1DB71064"),            # the CRC-32's table
     ("modes/dsp_math.c", "0x1FC00000"),     # a float's bits
     ("vocoder/vmath.c", "0x1FC00000"),      # a float's bits
+    ("app/sha256.c", "0x19a4c116, 0x1e376c08"),     # SHA-256's round constants (FIPS 180-4 4.2.2)
+    ("app/sha256.c", "0x1f83d9ab"),         # SHA-256's initial hash value (FIPS 180-4 5.3.3)
+
 ]
 
 HEX8 = re.compile(r"\b0[xX]([0-9A-Fa-f]{8})[uUlL]*\b")

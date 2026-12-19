@@ -42,6 +42,7 @@
 #include "dextra.h"
 #include "dvstream.h"
 #include "hotspot.h"
+#include "hs_net.h"
 #include "scout_run.h"
 
 #define HS_STACK    1024                /* words: 4 KB */
@@ -58,7 +59,7 @@
 
 struct rx_pkt {
     uint8_t n;
-    uint8_t b[DSVT_HEADER_LEN];         /* the longest DExtra datagram */
+    uint8_t b[HS_NET_PKT_MAX];          /* the longest datagram of any network (YSFD) */
 };
 
 static TaskHandle_t task;
@@ -76,6 +77,9 @@ static uint32_t alive_at, ended_at, unlink_at;
 static uint8_t pending;                 /* call fields still to post (bits CALL_T_*) */
 static int sock_open;
 static uint32_t linked_at, published_at;
+static int cur_net = HSN_DEXTRA;        /* hs_net.h: the network the settings ask for */
+static const char *net_why = "";        /* hs_net_configure's: why LINK cannot go */
+static uint8_t out_pkt[HS_NET_OUT_MAX]; /* a packet to send: static, not on the stack */
 
 /* what the page sees */
 static struct hs_status shown;
@@ -96,7 +100,7 @@ static void publish(void)
 /* the Wi-Fi task: a datagram from the reflector */
 static void rx_in(const uint8_t *p, int n)
 {
-    struct rx_pkt k;
+    static struct rx_pkt k;             /* the Wi-Fi task's alone: not on its stack */
 
     if (n <= 0 || n > (int)sizeof k.b) {
         rx_dropped++;
@@ -241,8 +245,13 @@ static void stream_events(uint32_t now)
 static void datagram(const struct rx_pkt *k, uint32_t now)
 {
     struct dsvt v;
-    enum dextra_kind kind = dextra_parse(k->b, k->n, lk.call8, lk.mod, &v);
+    enum dextra_kind kind;
 
+    if (cur_net != HSN_DEXTRA) {
+        hs_net_datagram(k->b, k->n, now);
+        return;
+    }
+    kind = dextra_parse(k->b, k->n, lk.call8, lk.mod, &v);
     if (lk.state != DXL_LINKED && lk.state != DXL_LINKING && kind != DX_UNLINKED)
         return;                         /* not linked: nothing of the reflector's is played */
     dxl_heard(&lk, now, kind);
@@ -275,6 +284,16 @@ static enum hs_link link_state(const struct udp_peer_info *u)
         return HS_RESOLVING;
     if (u->state == UDPP_NO_ADDRESS)
         return HS_NO_ADDRESS;
+    if (cur_net != HSN_DEXTRA) {
+        const char *why;
+        uint32_t at;
+
+        switch (hs_net_link(&why, &at)) {
+        case 2: return HS_LINKED;
+        case 3: return HS_WAITING;
+        default: return HS_LINKING;
+        }
+    }
     switch (lk.state) {
     case DXL_LINKING: return HS_LINKING;
     case DXL_LINKED: return HS_LINKED;
@@ -308,7 +327,51 @@ static void configure(uint32_t now)
         host[0] = 0;
     if (!dextra_ipv4(host, &ip))
         ip = 0;
+    cur_net = hs_net_of(&s);
+    if (cur_net != HSN_DEXTRA) {
+        /* DMR / YSF / M17 (hs_net.h): the host is SET's hotspot server */
+        uint16_t port;
+        const char *why;
+        uint32_t at;
+
+        s.hsx_host[sizeof s.hsx_host - 1] = 0;
+        format(host, sizeof host, "%s", s.hsx_host);
+        if (!dextra_ipv4(host, &ip))
+            ip = 0;
+        port = s.hsx_port ? s.hsx_port : hs_net_port(cur_net);
+        want = link_on && ok_call && host[0] && !off_asked;
+        dxl_want(&lk, 0, "", mod);
+        hs_net_configure(cur_net, &s, ok_call ? call : "", want, &net_why);
+        want = want && !net_why[0];
+        work.ref[0] = 0;
+        hs_net_where(work.ref, sizeof work.ref);
+        work.mod = ' ';
+        format(work.host, sizeof work.host, "%s", host);
+        work.link_on = link_on;
+        if (want) {
+            udp_peer_open(ip ? "" : host, ip, port, port, rx_in);
+            sock_open = 1;
+            unlink_at = 0;
+        } else if (sock_open && !hs_net_link(&why, &at)) {
+            if (!unlink_at)
+                unlink_at = now | 1;
+            if (udp_peer_idle() || now - unlink_at > UNLINK_MS) {
+                udp_peer_close();
+                sock_open = 0;
+                unlink_at = 0;
+                LOGI("unlinked; socket closed");
+            }
+        }
+        if (!link_on)
+            work.link = HS_OFF;
+        else if (!ok_call)
+            work.link = HS_NO_CALL;
+        else if (!host[0] || net_why[0])
+            work.link = HS_NO_REF;
+        return;
+    }
     want = link_on && ok_call && ok_ref && !off_asked;
+    hs_net_configure(HSN_DEXTRA, &s, "", 0, &net_why);     /* the others let go */
     memcpy(work.ref, s.hs_ref, sizeof work.ref);
     work.mod = mod;
     format(work.host, sizeof work.host, "%s", host);
@@ -344,6 +407,14 @@ static void switch_off(uint32_t now)
     uint8_t out[DEXTRA_LINK_LEN];
     int n = dxl_unlink_now(&lk, out);
 
+    if (cur_net != HSN_DEXTRA && (n = hs_net_close_now(out_pkt)) > 0) {
+        udp_peer_send(out_pkt, n);
+        udp_peer_send(out_pkt, n);
+        for (uint32_t t0 = now_ms(); !udp_peer_idle() && now_ms() - t0 < UNLINK_MS;)
+            vTaskDelay(pdMS_TO_TICKS(10));
+        LOGI("unlinked (switching off)");
+        n = 0;
+    }
     if (n) {
         udp_peer_send(out, n);
         udp_peer_send(out, n);
@@ -376,7 +447,7 @@ static void hotspot_task(void *arg)
         struct udp_peer_info u;
         uint8_t out[DEXTRA_LINK_LEN];
         uint32_t now;
-        int n, busy = lk.want || ds.active;
+        int n, busy = lk.want || ds.active || (cur_net != HSN_DEXTRA && (link_on || hs_net_active()));
 
         if (xQueueReceive(rxq, &k, pdMS_TO_TICKS(busy ? HS_TICK_MS : HS_IDLE_MS)) == pdTRUE) {
             now = now_ms();
@@ -411,15 +482,32 @@ static void hotspot_task(void *arg)
         }
         play(now);
         stream_events(now);
+        if (cur_net != HSN_DEXTRA) {    /* DMR / YSF / M17 (hs_net.h) */
+            const char *why;
+            uint32_t at;
+            int st;
+
+            while ((n = hs_net_step(now, u.state == UDPP_OPEN, out_pkt)) > 0)
+                if (!udp_peer_send(out_pkt, n))
+                    LOGW("a packet not queued");
+            hs_net_play(now);
+            st = hs_net_link(&why, &at);
+            if (st && link_on)
+                work.link = link_state(&u);
+            work.why = why[0] ? why : net_why;
+            work.retry_s = st == 3 && (int32_t)(at - now) > 0 ? (at - now + 999) / 1000 : u.retry_ms / 1000;
+        }
         /* the page's copy */
         if (lk.want)
             work.link = link_state(&u);
         work.ip = u.ip;
         work.my_ip = wifi_address(&work.wifi_on);
         work.web = work.my_ip && web_listening();
-        work.why = lk.why ? lk.why : "";
-        work.retry_s = lk.state == DXL_WAITING && (int32_t)(lk.retry_at - now) > 0 ? (lk.retry_at - now + 999) / 1000
-                       : u.retry_ms / 1000;
+        if (cur_net == HSN_DEXTRA) {
+            work.why = lk.why ? lk.why : "";
+            work.retry_s = lk.state == DXL_WAITING && (int32_t)(lk.retry_at - now) > 0
+                           ? (lk.retry_at - now + 999) / 1000 : u.retry_ms / 1000;
+        }
         work.lost = ds.lost;
         work.polls = lk.polls;
         work.stack_free = (uint32_t)(uxTaskGetStackHighWaterMark(0) * sizeof(StackType_t));
@@ -460,6 +548,7 @@ void hotspot_open(void)
     }
     dxl_init(&lk);
     dvs_init(&ds);
+    hs_net_init();
     if (!heap_room(HEAP_TASK(HS_STACK)) ||
         xTaskCreate(hotspot_task, "hotspot", HS_STACK, 0, tskIDLE_PRIORITY + 1, &task) != pdPASS) {
         task = 0;

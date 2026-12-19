@@ -501,6 +501,7 @@ const struct tx_guard_rule tx_guard_rules[TXG_SRC_N] = {
                                                240/h, no tries, in the operator's CAT session (tx_guard_pctx_session) */
     [TXG_SRC_XARA]   = {   9, 10, 60,   1 },    /* a frame; asks 8. As ARDOP's: 60/h, 240 in the operator's
                                                    XARA session (tx_guard_xara_session) */
+    [TXG_SRC_HOTSPOT] = { 120, 10, 60, 0 },    /* a relayed call, 2 min at most; a reply is a call heard on RF; 60 an hour */
 };
 
 /* the antenna sweep: open between tx_guard_sweep_begin and _end */

@@ -35,7 +35,7 @@ static struct settings now = {
 static int loaded;                      /* the card was read: saving is possible */
 static int from = -1;                   /* names[] it came from; -1 the defaults */
 static uint32_t counts[2];              /* each file's count, 0 if none or bad */
-static uint8_t buf[512] __attribute__((aligned(4)));   /* one file */
+static uint8_t buf[1024] __attribute__((aligned(4)));  /* one file (the header and the struct, 584): whole sectors */
 static int held;                        /* the copy loaded: no change taken until the next start */
 static int dirty;                       /* changed since the last save */
 static TickType_t changed;              /* when, the last time */

@@ -1038,6 +1038,9 @@ enum str_id {
     STR_HOTSPOT_RECEIVE_ONLY_NOTHING_IS,
     STR_HOTSPOT_KEEP_ALIVE_PACKETS_NO,
     STR_HOTSPOT_HOST,
+    STR_HOTSPOT_SETUP,
+    STR_HOTSPOT_SETUP_TITLE,
+    STR_HOTSPOT_SETUP_TYPE,
     STR_HOTSPOT_NOT_LINKED,
     STR_HOTSPOT_SET_MY_CALL_FIRST,
     STR_HOTSPOT_CHOOSE_A_REFLECTOR,
@@ -3251,6 +3254,9 @@ enum str_id {
 #define STR_HOTSPOT_RECEIVE_ONLY_NOTHING_IS_EN "Receive only: nothing is sent but the link and"
 #define STR_HOTSPOT_KEEP_ALIVE_PACKETS_NO_EN "keep-alive packets. No voice, no header, no RF."
 #define STR_HOTSPOT_HOST_EN "HOST"
+#define STR_HOTSPOT_SETUP_EN "SETUP"
+#define STR_HOTSPOT_SETUP_TITLE_EN "Hotspot network. My Call, DMR ID: SET > My Station"
+#define STR_HOTSPOT_SETUP_TYPE_EN "%s, then OK"
 #define STR_HOTSPOT_NOT_LINKED_EN "not linked"
 #define STR_HOTSPOT_SET_MY_CALL_FIRST_EN "Set My Call first (SET > My Station)"
 #define STR_HOTSPOT_CHOOSE_A_REFLECTOR_EN "choose a reflector"
@@ -5464,6 +5470,9 @@ static const char *const lang_key_names[STR_N] = {
     "HOTSPOT_RECEIVE_ONLY_NOTHING_IS",
     "HOTSPOT_KEEP_ALIVE_PACKETS_NO",
     "HOTSPOT_HOST",
+    "HOTSPOT_SETUP",
+    "HOTSPOT_SETUP_TITLE",
+    "HOTSPOT_SETUP_TYPE",
     "HOTSPOT_NOT_LINKED",
     "HOTSPOT_SET_MY_CALL_FIRST",
     "HOTSPOT_CHOOSE_A_REFLECTOR",

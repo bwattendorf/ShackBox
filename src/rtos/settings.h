@@ -330,7 +330,34 @@ struct settings {
     char dvtx_ysf_dst[10];              /* YSF destination, NUL padded; all 0: ALL */
     char dvtx_m17_dst[9];               /* M17 destination, NUL padded; all 0: ALL */
     uint8_t pad463;                     /* byte 463, to the struct's 4-byte end: saved as 0 */
+    /* MENU > DV GW, the hotspot (app/hotspot.c, app/hs_core.h,
+     * docs/HOTSPOT.md), bytes 464..615 (412..563 on branch hotspot;
+     * renumbered past the keyer and DV TX bytes in int16,
+     * docs/SETTINGS_MAP.md). Every file before them is 464 bytes or
+     * shorter, so they are not there and read 0, as a reset does:
+     * the network DExtra (what DV GW was before), no RF mode answered,
+     * RELAY off, RF transmit off; nothing goes to a network or on the air
+     * until the operator sets it. On/off bytes are on only when exactly 1. */
+    uint8_t hsx_net;                    /* 464: hs_core.h HSN_*; 0: HSN_DEXTRA */
+    uint8_t hsx_rf_modes;               /* 465: HSM_BIT()s the hotspot answers on RF; 0 none */
+    uint8_t hsx_relay;                  /* 466: exactly 1: RF calls to the network */
+    uint8_t hsx_rf_tx;                  /* 467: exactly 1: network calls asked on the air (bench lock still holds) */
+    uint32_t hsx_rx_hz;                 /* 468: the simplex frequency the handheld uses; 0 not set */
+    uint32_t hsx_tg;                    /* 472: DMR talk group for calls from other modes; 0 none */
+    uint8_t hsx_cc;                     /* 476: DMR colour code 1..15; else 1 */
+    uint8_t hsx_essid;                  /* 477: the DMR hotspot ID's suffix 0..99; else 0 */
+    uint8_t hsx_tx_mode;                /* 478: HSM_* network calls go on the air in; else DMR */
+    uint8_t hsx_tot_min;                /* 479: RF transmit time-out, minutes 1..2; else 2 (tx_guard cuts at 2 min) */
+    char hsx_host[40];                  /* 480: the DMR master, YSF or M17 reflector; NUL-ended, "" none */
+    uint16_t hsx_port;                  /* 520: 0: the protocol's own port */
+    uint8_t hsx_mod;                    /* 522: M17 module 'A'..'Z'; else 'A' */
+    uint8_t hsx_slot;                   /* 523: DMR network slot 1 or 2; else 2 */
+    char hsx_pass[24];                  /* 524: DMR Homebrew password; NUL-ended; never logged or shown */
+    char hsx_opts[64];                  /* 548: DMR Homebrew options (RPTO), as the network takes them */
+    uint8_t hsx_hang_s;                 /* 612: hang time 1..20 s; else 3 */
+    uint8_t pad613[3];                  /* to the struct's 4-byte end: saved as 0 */
 };
+
 
 /* the chip's watchdog asked for: byte 349 exactly 1, like Transmit (byte
  * 344); any other value (a damaged byte) leaves it off, so it cannot

@@ -1,6 +1,8 @@
 /* DExtra, receive only: see dextra.h (the sources of every layout there) */
 #include "lib.h"
+#include "dstar_core.h"
 #include "dextra.h"
+
 
 static int up(int c)
 {
@@ -128,8 +130,58 @@ int dextra_poll_packet(uint8_t out[DEXTRA_POLL_LEN], const char call8[DEXTRA_CAL
     return DEXTRA_POLL_LEN;
 }
 
+/* [K]: the bytes both DSVT packets start with, past the type at 4 */
+static void dsvt_start(uint8_t *out, uint8_t type, uint16_t id)
+{
+    memcpy(out, "DSVT", 4);
+    out[4] = type;
+    out[5] = 0x00;
+    out[6] = 0x00;
+    out[7] = 0x00;
+    out[8] = 0x20;                      /* a voice stream */
+    out[9] = 0x00;
+    out[10] = 0x01;
+    out[11] = 0x01;
+    out[12] = (uint8_t)id;
+    out[13] = (uint8_t)(id >> 8);
+}
+
+int dsvt_header_packet(uint8_t out[DSVT_HEADER_LEN], uint16_t id, const uint8_t hdr41[41])
+{
+    dsvt_start(out, 0x10, id);
+    out[14] = 0x80;
+    memcpy(out + DSVT_HDR_AT, hdr41, 41);
+    return DSVT_HEADER_LEN;
+}
+
+int dsvt_voice_packet(uint8_t out[DSVT_VOICE_LEN], uint16_t id, int seq, int last, const uint8_t ambe9[9],
+                      const uint8_t slow3[3])
+{
+    dsvt_start(out, 0x20, id);
+    out[14] = (uint8_t)((seq >= 0 && seq <= 20 ? seq : 0) | (last ? DSVT_LAST : 0));
+    memcpy(out + 15, ambe9, 9);
+    memcpy(out + 24, slow3, 3);
+    return DSVT_VOICE_LEN;
+}
+
+int dextra_relay_header(uint8_t out41[41], const char *ref, char ref_mod, const char call8[DEXTRA_CALL_LEN],
+                        const char *my1, const char *my2)
+{
+    char rpt1[9], rpt2[9], r[DEXTRA_REF_LEN + 1];
+
+    if (dextra_ref(ref, r) || ref_mod < 'A' || ref_mod > 'Z' || !call8 || call8[0] == ' ' || !call8[0])
+        return -1;
+    format(rpt2, sizeof rpt2, "%s %c", r, ref_mod);
+    memcpy(rpt1, call8, 7);
+    rpt1[7] = DEXTRA_LOCAL_MOD;
+    rpt1[8] = 0;
+    dstar_header_make(out41, my1 ? my1 : "", my2 ? my2 : "", "CQCQCQ", rpt1, rpt2);
+    return 0;
+}
+
 enum dextra_kind dextra_parse(const uint8_t *p, int n, const char call8[DEXTRA_CALL_LEN], char ref_mod,
                               struct dsvt *v)
+
 {
     if (!p || n <= 0)
         return DX_JUNK;

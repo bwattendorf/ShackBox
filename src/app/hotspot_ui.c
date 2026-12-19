@@ -5,6 +5,10 @@
 #include "task.h"
 #include "hotspot.h"
 #include "hotspot_ui.h"
+#include "hs_set.h"
+#include "hs_net.h"
+#include "hs_pos.h"
+#include "ids.h"
 #include "scout_run.h"
 #include "lib.h"
 #include "menu_ui.h"
@@ -21,7 +25,7 @@
 #define KEY_Y0  26                      /* LINK; then REFL, MOD, HOST KEY_STEP apart */
 #define KEY_STEP 38
 
-enum kbd_for { KBD_NONE, KBD_REF, KBD_HOST };
+enum kbd_for { KBD_NONE, KBD_REF, KBD_HOST, KBD_FIELD };
 
 static struct {
     lv_obj_t *root;
@@ -30,6 +34,8 @@ static struct {
     lv_obj_t *k_link, *k_link_t, *k_ref_t, *k_mod_t;
     lv_obj_t *kbd_panel, *kbd_ta;
     enum kbd_for kbd_for;
+    int field;                          /* KBD_FIELD: hs_set.h HSF_* */
+    lv_obj_t *set_panel, *set_val[HSF_N];
     void (*exit)(void);
     uint32_t shown;                     /* status.changes drawn; 0 none */
     uint32_t shown_s;                   /* the second drawn (durations) */
@@ -54,6 +60,7 @@ static const lv_buttonmatrix_ctrl_t kb_ctrl[] = {
 };
 
 static void close_keyboard(void);
+static void setup_values(void);
 
 static uint32_t now_ms(void)
 {
@@ -99,13 +106,26 @@ static void on_kbd(lv_event_t *e)
     }
     if (c != LV_EVENT_READY || !p.kbd_ta)
         return;
-    why = p.kbd_for == KBD_REF ? hotspot_set_ref(lv_textarea_get_text(p.kbd_ta))
-                               : hotspot_set_host(lv_textarea_get_text(p.kbd_ta));
+    if (p.kbd_for == KBD_FIELD) {       /* SETUP's typed fields (hs_set.h) */
+        struct settings s;
+
+        settings_get(&s);
+        why = hs_set_field(&s, p.field, lv_textarea_get_text(p.kbd_ta));
+        if (!why)
+            settings_set(&s);
+        memset(&s, 0, sizeof s);        /* no copy of the password left on the stack */
+        if (p.field == HSF_PASS)
+            lv_textarea_set_text(p.kbd_ta, "");
+    } else {
+        why = p.kbd_for == KBD_REF ? hotspot_set_ref(lv_textarea_get_text(p.kbd_ta))
+                                   : hotspot_set_host(lv_textarea_get_text(p.kbd_ta));
+    }
     if (why) {
         menu_ui_note(why);              /* the keyboard stays: correct it */
         return;
     }
     close_keyboard();
+    setup_values();
     p.shown = 0;
 }
 
@@ -113,35 +133,56 @@ static void open_keyboard(enum kbd_for what)
 {
     lv_obj_t *t, *kb;
     struct settings s;
-    char v[40];
+    char v[72];                         /* the longest field: OPTIONS, 63 */
     int ph = p.h - p.top - 4;
+
+    int free_text = what == KBD_FIELD && (p.field == HSF_PASS || p.field == HSF_OPTS || p.field == HSF_SERVER);
+    char prompt[64];
 
     close_keyboard();
     settings_get(&s);
     memset(v, 0, sizeof v);
     if (what == KBD_REF)
         memcpy(v, s.hs_ref, sizeof s.hs_ref - 1);
-    else
+    else if (what == KBD_HOST)
         memcpy(v, s.hs_host, sizeof s.hs_host - 1);
+    else if (p.field != HSF_PASS) {     /* the password is never put back on the screen */
+        hs_set_text(&s, p.field, v, sizeof v);
+        if (v[0] == '(')                /* "(none)", "(its own)": empty */
+            v[0] = 0;
+    }
+    memset(&s, 0, sizeof s);
     p.kbd_for = what;
     p.kbd_panel = ui_box(p.root, 0, p.top, LV_HOR_RES, ph);
     ui_panel_style(p.kbd_panel, 0, UI_PANEL, UI_PANEL_HI, UI_EDGE);
     lv_obj_add_flag(p.kbd_panel, LV_OBJ_FLAG_CLICKABLE);        /* touches stop here */
+    if (what == KBD_FIELD)
+        lv_snprintf(prompt, sizeof prompt, tr(STR_HOTSPOT_SETUP_TYPE), hs_set_name(p.field));
     t = ui_text(p.kbd_panel, &ui_font_semi_14, UI_DIM,
-                what == KBD_REF ? tr(STR_HOTSPOT_REFLECTOR_XRF_AND_THREE)
-                                : tr(STR_HOTSPOT_HOST_A_NAME_OR));
+                what == KBD_FIELD ? prompt
+                : what == KBD_REF ? tr(STR_HOTSPOT_REFLECTOR_XRF_AND_THREE)
+                                  : tr(STR_HOTSPOT_HOST_A_NAME_OR));
     lv_obj_set_pos(t, 10, 4);
     p.kbd_ta = lv_textarea_create(p.kbd_panel);
     lv_textarea_set_one_line(p.kbd_ta, true);
-    lv_textarea_set_accepted_chars(p.kbd_ta, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-");
-    lv_textarea_set_max_length(p.kbd_ta, what == KBD_REF ? 6 : 39);
+    if (!free_text)
+        lv_textarea_set_accepted_chars(p.kbd_ta, what == KBD_FIELD ? "0123456789." :
+                                       "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-");
+    lv_textarea_set_max_length(p.kbd_ta, what == KBD_REF ? 6 : what == KBD_FIELD && p.field == HSF_PASS ? 23 :
+                                         what == KBD_FIELD && p.field == HSF_OPTS ? 63 : 39);
+    if (what == KBD_FIELD && p.field == HSF_PASS)
+        lv_textarea_set_password_mode(p.kbd_ta, true);          /* stars as it is typed */
     lv_textarea_set_text(p.kbd_ta, v);
     lv_obj_set_style_text_font(p.kbd_ta, &ui_font_bold_16, 0);
     lv_obj_set_size(p.kbd_ta, LV_HOR_RES - 20, 36);
     lv_obj_set_pos(p.kbd_ta, 10, 24);
     kb = lv_keyboard_create(p.kbd_panel);
-    lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_USER_1, kb_map, kb_ctrl);
-    lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_USER_1);
+    if (free_text) {
+        lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_TEXT_LOWER);   /* LVGL's: letters both cases, signs */
+    } else {
+        lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_USER_1, kb_map, kb_ctrl);
+        lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_USER_1);
+    }
     lv_obj_set_size(kb, LV_HOR_RES, ph - 66);
     lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);
     lv_keyboard_set_textarea(kb, p.kbd_ta);
@@ -160,6 +201,92 @@ static void close_keyboard(void)
 static void on_edit(lv_event_t *e)
 {
     open_keyboard((enum kbd_for)(intptr_t)lv_event_get_user_data(e));
+}
+
+/* ---------------------------------------------------------------- SETUP
+ * The hotspot's network (hs_set.h): one row a field, its value; a tap
+ * cycles it (NET, SLOT, CC, MODULE) or opens the keyboard. The password is
+ * shown as stars only. Changes take effect at the next LINK. */
+static void setup_values(void)
+{
+    struct settings s;
+    char v[72];
+
+    if (!p.set_panel)
+        return;
+    settings_get(&s);
+    for (int f = 0; f < HSF_N; f++) {
+        hs_set_text(&s, f, v, sizeof v);
+        lv_label_set_text(p.set_val[f], v);
+    }
+    memset(&s, 0, sizeof s);
+}
+
+static void close_setup(void)
+{
+    if (p.set_panel)
+        lv_obj_delete_async(p.set_panel);
+    p.set_panel = 0;
+}
+
+static void on_setup_row(lv_event_t *e)
+{
+    int f = (int)(intptr_t)lv_event_get_user_data(e);
+
+    if (f == HSF_NET || f == HSF_SLOT || f == HSF_CC || f == HSF_MOD) {
+        struct settings s;
+
+        settings_get(&s);
+        hs_set_next(&s, f);
+        settings_set(&s);
+        memset(&s, 0, sizeof s);
+        setup_values();
+        p.shown = 0;
+        return;
+    }
+    p.field = f;
+    open_keyboard(KBD_FIELD);
+}
+
+static void on_setup_close(lv_event_t *e)
+{
+    (void)e;
+    close_setup();
+    p.shown = 0;
+}
+
+static void on_setup(lv_event_t *e)
+{
+    int ph = p.h - p.top - 4, row_h = 22, col = (LV_HOR_RES - 30) / 2;
+    lv_obj_t *t, *b;
+
+    (void)e;
+    close_setup();
+    p.set_panel = ui_box(p.root, 0, p.top, LV_HOR_RES, ph);
+    ui_panel_style(p.set_panel, 0, UI_PANEL, UI_PANEL_HI, UI_EDGE);
+    lv_obj_add_flag(p.set_panel, LV_OBJ_FLAG_CLICKABLE);        /* touches stop here */
+    t = ui_text(p.set_panel, &ui_font_semi_12, UI_DIM, tr(STR_HOTSPOT_SETUP_TITLE));
+    lv_obj_set_pos(t, 10, 4);
+    for (int f = 0; f < HSF_N; f++) {
+        int x = 10 + (f / 5) * (col + 10), y = 24 + (f % 5) * (row_h + 6);
+
+        b = ui_box(p.set_panel, x, y, col, row_h);
+        ui_tile_style(b, UI_TILE_NORMAL);
+        lv_obj_set_style_bg_color(b, ui_c(UI_PRESSED), LV_STATE_PRESSED);
+        lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(b, on_setup_row, LV_EVENT_CLICKED, (void *)(intptr_t)f);
+        t = ui_text(b, &ui_font_semi_12, UI_DIM, hs_set_name(f));
+        lv_obj_align(t, LV_ALIGN_LEFT_MID, 4, 0);
+        p.set_val[f] = ui_text(b, &ui_font_semi_12, UI_FG, "");
+        lv_obj_align(p.set_val[f], LV_ALIGN_RIGHT_MID, -4, 0);
+    }
+    b = ui_box(p.set_panel, KEY_X, ph - UI_POPUP_RETURN_H - 4, UI_POPUP_RETURN_W, UI_POPUP_RETURN_H);
+    ui_tile_style(b, UI_TILE_NORMAL);
+    lv_obj_set_style_bg_color(b, ui_c(UI_PRESSED), LV_STATE_PRESSED);
+    lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(b, on_setup_close, LV_EVENT_CLICKED, 0);
+    ui_return_icon(b);
+    setup_values();
 }
 
 /* a key in the right column, row @row; its label returned */
@@ -216,6 +343,7 @@ void hotspot_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     p.k_ref_t = key(1, on_edit, KBD_REF, 0);
     p.k_mod_t = key(2, on_mod, 0, 0);
     lv_label_set_text(key(3, on_edit, KBD_HOST, 0), tr(STR_HOTSPOT_HOST));
+    lv_label_set_text(key(4, on_setup, 0, 0), tr(STR_HOTSPOT_SETUP));
     k = ui_box(root, KEY_X, p.h - UI_POPUP_RETURN_H - 4, UI_POPUP_RETURN_W, UI_POPUP_RETURN_H);
     ui_tile_style(k, UI_TILE_NORMAL);
     lv_obj_set_style_bg_color(k, ui_c(UI_PRESSED), LV_STATE_PRESSED);
@@ -325,6 +453,39 @@ void hotspot_ui_update(void)
         }
         lv_label_set_text(p.recent[i], t);
     }
+    /* DMR / YSF / M17 (hs_net.h): who is talking (call, IDS.BIN's name,
+     * talk group or room, mode, RF or NET) and the last heard */
+    {
+        static struct hs_heard_list hl;
+        static struct ids_info id;
+
+        hs_net_heard(&hl);
+        for (int i = 0; i < hl.n && i <= HOTSPOT_RECENT; i++) {
+            const struct hs_heard *h = &hl.h[i];
+            char who[40], note[WST_NOTE];
+            int r;
+
+            hs_heard_label(h, who, sizeof who);
+            if (!h->call[0] && h->id) {                     /* DMR: IDS.BIN's call and name */
+                if ((r = ids_get(h->id, &id)) < 0)
+                    ids_want(h->id);
+                else if (r == 1)
+                    lv_snprintf(who, sizeof who, "%s %.16s", id.callsign, id.name);
+            }
+            hs_pos_note(h, note, sizeof note);
+            lv_snprintf(t, sizeof t, "%s  %s %s", who, note, h->mode < HSM_N ? hs_set_net_name(
+                        h->mode == HSM_DMR ? HSN_DMR : h->mode == HSM_YSF ? HSN_YSF : HSN_M17) : "");
+            if (i == 0) {
+                lv_label_set_text(p.heard, t);
+                lv_obj_set_style_text_color(p.heard, ui_c(h->active ? UI_GREEN : UI_FG), 0);
+                lv_label_set_text(p.ur, "");
+                lv_label_set_text(p.rpts, "");
+                lv_label_set_text(p.msg, "");
+            } else {
+                lv_label_set_text(p.recent[i - 1], t);
+            }
+        }
+    }
     /* the web page: only with Wi-Fi on, connected and the server up */
     if (!s.wifi_on)
         lv_snprintf(t, sizeof t, tr(STR_HOTSPOT_WI_FI_IS_OFF));
@@ -346,6 +507,11 @@ void hotspot_ui_closed(void)
 
 int hotspot_ui_back(void)
 {
+    if (!p.kbd_panel && p.set_panel) {  /* SETUP open: back to the page */
+        close_setup();
+        p.shown = 0;
+        return 1;
+    }
     if (!p.kbd_panel)
         return 0;
     close_keyboard();

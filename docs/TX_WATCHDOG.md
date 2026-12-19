@@ -211,11 +211,6 @@ watchdog_bbs_auto_exception checks each).
 | Olivia TX line (branch tx3c-olivia) | 41 s | 5 | 30 | 3 s |
 | Antenna sweep (a step) | 1 s | 5 sweeps (one sweep counts one) | 6 sweeps | 60 s from a sweep's end |
 | Antenna sweep (CW ID) | 20 s | once a sweep | (the sweep's) | 0 |
-
-The sweep's steps are not counted one by one: `tx_guard_sweep_begin`
-counts the sweep once against its rule, and the steps (each its own
-key-up) are refused unless a sweep is open and while its 20 s on the air
-are left. docs/ANTENNA_SWEEP.md has the rest.
 | D-STAR DV memory send | 22 s | 3 | 20 | 5 s |
 | D-STAR automatic reply | 4 s | 3 | 10 | 30 s |
 | Feld Hell TX line | 31 s | 5 | 30 | 3 s |
@@ -223,6 +218,12 @@ are left. docs/ANTENNA_SWEEP.md has the rest.
 | Voice memory SEND | 23 s | 5 | 60 | 3 s |
 | ARDOP frames | 9 s | 10 | 60; **240 in the operator's ARQ session** (below) | 1 s |
 | PC sound (USB) | 31 s | 5; **none in the operator's CAT session** | 60; **240 in the operator's CAT session** (below) | 1 s |
+| Hotspot relay (HS_TX_LOCKED: not keyed in this firmware) | 120 s | 10 | 60 | 0 s |
+
+The sweep's steps are not counted one by one: `tx_guard_sweep_begin`
+counts the sweep once against its rule, and the steps (each its own
+key-up) are refused unless a sweep is open and while its 20 s on the air
+are left. docs/ANTENNA_SWEEP.md has the rest.
 
 - **Tries**: every key-up granted counts one. `tx_guard_auto_reply(src)`
   (the far station answered: FT8's sequencer moved on, a BBS ack) or any
