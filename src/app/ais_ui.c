@@ -4,6 +4,7 @@
 #include "ais_rx.h"
 #include "ais_ui.h"
 #include "aprs_view.h"
+#include "dig_cfg.h"
 #include "dig_ui.h"
 #include "gps.h"
 #include "heap_room.h"
@@ -32,7 +33,9 @@
 static const uint16_t col_x[COLS] = { 4, 78, 166, 316, 378 };
 static const uint8_t col_w[COLS] = { 72, 86, 146, 58, 24 };
 
-/* kept while the radio is on (not saved) */
+/* kept while the radio is on (not saved), but chan_b and SAVE: those in
+ * the settings file (app/dig_cfg.h, bytes 671..672), read again when the
+ * page opens */
 static int chan_b;                      /* channel B, not A */
 static int radar_on;
 static uint32_t scale = SCALE0;
@@ -81,6 +84,19 @@ static void on_return(lv_event_t *e)
         u.exit();
 }
 
+/* CHAN and SAVE into the settings (saved a few seconds later) */
+static void save_cfg(void)
+{
+    struct dig_cfg d;
+    struct ais_rx_status s;
+
+    dig_cfg_load(&d);
+    ais_rx_status(&s);
+    d.ais.chan_b = chan_b;
+    d.ais.save = !!s.save;
+    dig_cfg_store(&d);
+}
+
 static void on_chan(lv_event_t *e)
 {
     (void)e;
@@ -88,6 +104,7 @@ static void on_chan(lv_event_t *e)
     if (tune(chan_hz()))
         chan_b = !chan_b;
     ais_rx_chan(chan_b ? 'B' : 'A');
+    save_cfg();
 }
 
 static void show_view(void)
@@ -132,6 +149,7 @@ static void on_save(lv_event_t *e)
     (void)e;
     ais_rx_status(&s);
     ais_rx_save(!s.save);
+    save_cfg();
 }
 
 static void set_reading(int on)
@@ -249,7 +267,10 @@ void ais_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
     static const uint16_t heads[COLS] = { STR_AIS_H_MMSI, STR_AIS_H_NAME, STR_AIS_H_POS, STR_AIS_H_COURSE,
                                           STR_AIS_H_AGE };
+    struct dig_cfg d;
 
+    dig_cfg_load(&d);                   /* CHAN and SAVE as last saved */
+    chan_b = d.ais.chan_b;
     memset(&u, 0, sizeof u);
     u.root = root;
     u.exit = exit;
@@ -290,6 +311,8 @@ void ais_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     u.listening = !ais_rx_want(1);
     if (u.listening)
         tune(chan_hz());
+    if (d.ais.save >= 0)
+        ais_rx_save(d.ais.save);        /* else as the receiver has it */
     ais_ui_update();
 }
 

@@ -2,6 +2,7 @@
 #include <string.h>
 #include "FreeRTOS.h"
 #include "task.h"
+#include "dig_cfg.h"
 #include "dig_ui.h"
 #include "gps.h"
 #include "heap_room.h"
@@ -28,10 +29,25 @@
 #define LOOK_MS  5000                   /* how often the position is looked at */
 #define MOVING_CMS 200                  /* AHEAD: the course only above 2 m/s (7 km/h) */
 
-/* kept while the radio is on (not saved) */
+/* kept in the settings file (app/dig_cfg.h, bytes 720..722) and read
+ * again when the page opens */
 static int range_i = 1;                 /* 50 km */
 static int band_i;                      /* all */
 static int ahead;
+_Static_assert(RPTDIR_N_RANGES == DIG_CFG_RPT_RANGES && RPTDIR_N_BANDS == DIG_CFG_RPT_BANDS,
+               "dig_cfg.h keeps what this page can take");
+
+/* RANGE, BAND and AHEAD into the settings (saved a few seconds later) */
+static void save_cfg(void)
+{
+    struct dig_cfg d;
+
+    dig_cfg_load(&d);
+    d.rptdir.range_i = range_i;
+    d.rptdir.band_i = band_i;
+    d.rptdir.ahead = ahead;
+    dig_cfg_store(&d);
+}
 
 enum { POS_NONE, POS_GPS, POS_GRID };
 
@@ -108,6 +124,7 @@ static void on_range(lv_event_t *e)
 {
     (void)e;
     range_i = (range_i + 1) % RPTDIR_N_RANGES;
+    save_cfg();
     search();
 }
 
@@ -115,6 +132,7 @@ static void on_band(lv_event_t *e)
 {
     (void)e;
     band_i = (band_i + 1) % RPTDIR_N_BANDS;
+    save_cfg();
     search();
 }
 
@@ -122,6 +140,7 @@ static void on_ahead(lv_event_t *e)
 {
     (void)e;
     ahead = !ahead;
+    save_cfg();
     search();
 }
 
@@ -218,6 +237,12 @@ static lv_obj_t *clipped(lv_obj_t *parent, int x, int y, int w, const lv_font_t 
 
 void rptdir_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
+    struct dig_cfg d;
+
+    dig_cfg_load(&d);                   /* RANGE, BAND and AHEAD as last saved */
+    range_i = d.rptdir.range_i;
+    band_i = d.rptdir.band_i;
+    ahead = d.rptdir.ahead;
     memset(&u, 0, sizeof u);
     u.root = root;
     u.exit = exit;

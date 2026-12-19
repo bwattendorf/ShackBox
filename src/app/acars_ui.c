@@ -3,6 +3,7 @@
 #include "acars_msg.h"
 #include "acars_rx.h"
 #include "acars_ui.h"
+#include "dig_cfg.h"
 #include "dig_ui.h"
 #include "heap_room.h"
 #include "lang.h"
@@ -22,8 +23,22 @@
 #define BODY_LINES 6                    /* semi_12 lines in the reader at once */
 #define SEL_BG   UI_SELECT               /* the row picked, as MEMORY's */
 
-/* kept while the radio is on (not saved) */
+/* kept in the settings file (app/dig_cfg.h, bytes 669..670) with SAVE,
+ * and read again when the page opens */
 static int chan;                        /* acars_chan_hz[]'s: the one CHAN chose */
+
+/* CHAN and SAVE into the settings (saved a few seconds later) */
+static void save_cfg(void)
+{
+    struct dig_cfg d;
+    struct acars_rx_status s;
+
+    dig_cfg_load(&d);
+    acars_rx_status(&s);
+    d.acars.chan = chan;
+    d.acars.save = !!s.save;
+    dig_cfg_store(&d);
+}
 
 static struct {
     lv_obj_t *root, *info, *heads, *row[ROWS], *row_l[ROWS], *status, *note;
@@ -90,8 +105,10 @@ static void on_chan(lv_event_t *e)
 
     (void)e;
     c = c < 0 ? chan : (c + 1) % ACARS_CHANS;
-    if (!tune(c))
+    if (!tune(c)) {
         chan = c;
+        save_cfg();
+    }
 }
 
 static void on_save(lv_event_t *e)
@@ -101,6 +118,7 @@ static void on_save(lv_event_t *e)
     (void)e;
     acars_rx_status(&s);
     acars_rx_save(!s.save);
+    save_cfg();
 }
 
 static void set_reading(int on)
@@ -203,6 +221,10 @@ static void build_reader(int top)
 
 void acars_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
+    struct dig_cfg d;
+
+    dig_cfg_load(&d);                   /* CHAN and SAVE as last saved */
+    chan = d.acars.chan;
     memset(&u, 0, sizeof u);
     u.root = root;
     u.exit = exit;
@@ -236,6 +258,8 @@ void acars_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         chan = 0;
     tune(chan);
     acars_rx_want(1);
+    if (d.acars.save >= 0)
+        acars_rx_save(d.acars.save);    /* else as the receiver has it */
     acars_ui_update();
 }
 

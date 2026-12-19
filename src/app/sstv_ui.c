@@ -2,6 +2,7 @@
 #include <string.h>
 #include "FreeRTOS.h"
 #include "task.h"
+#include "dig_cfg.h"
 #include "heap_room.h"
 #include "menu_ui.h"
 #include "popup.h"
@@ -89,10 +90,16 @@ static void on_save(lv_event_t *e)
         sstv_rx_ask(SSTV_J_SAVE, 0);
 }
 
+/* AUTO SAVE: kept in the settings file (app/dig_cfg.h, byte 668) */
 static void on_auto(lv_event_t *e)
 {
+    struct dig_cfg d;
+
     (void)e;
     sstv_rx_auto(!sstv_rx_auto_on());
+    dig_cfg_load(&d);
+    d.sstv.autosave = !!sstv_rx_auto_on();
+    dig_cfg_store(&d);
 }
 
 static void on_clear(lv_event_t *e)
@@ -232,8 +239,12 @@ static lv_obj_t *text_at(const lv_font_t *font, uint32_t colour, int x, int y)
 void sstv_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
     lv_obj_t *k, *l, *frame;
+    struct dig_cfg d;
 
     (void)top;
+    dig_cfg_load(&d);
+    if (d.sstv.autosave >= 0)
+        sstv_rx_auto(d.sstv.autosave);  /* AUTO SAVE as last saved; else as the receiver has it */
     lv_image_cache_drop(&v.dsc);
     memset(&v, 0, sizeof v);
     v.root = root;

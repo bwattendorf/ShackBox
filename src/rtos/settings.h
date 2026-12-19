@@ -384,6 +384,52 @@ struct settings {
     uint8_t dpmr_chan;
     /* bytes 635..639: padding, named so files saved from now hold 0 there */
     uint8_t pad635[5];
+    /* bytes 640..727: the data-mode pages' own choices (app/dig_cfg.h,
+     * docs/SETTINGS_DIGITAL.md; 600..687 on cloud/settings-digital, after
+     * its named padding 400..599, renumbered past the voice modes' bytes
+     * in int16, docs/SETTINGS_MAP.md), read and written only through
+     * dig_cfg.c. 0 in every field: the page's default, as every older file
+     * (640 bytes or shorter) and a reset read. Small numbers are an index + 1 or
+     * DIG_CFG tri-states (0 default, 1 OFF, 2 ON) */
+    uint16_t rtty_mark;                 /* 640 RTTY: the mark tone, Hz; 0 2125 */
+    uint8_t rtty_shift;                 /* 642 .. dig_shift_hz[] index + 1; 0 170 Hz */
+    uint8_t rtty_baud;                  /* 643 .. dig_baud_name[] index + 1; 0 45.45 */
+    uint8_t rtty_rev;                   /* 644 .. REV, tri-state; 0 OFF */
+    uint8_t rtty_usos;                  /* 645 .. unshift on space, tri-state; 0 ON */
+    uint16_t cwd_pitch;                 /* 646 CW decoder: its pitch, Hz; 0 SET's CW pitch or 600 */
+    uint8_t cwd_auto;                   /* 648 .. PITCH AUTO, tri-state; 0 ON */
+    uint8_t psk_mode;                   /* 649 PSK: 1 PSK31, 2 PSK63; 0 PSK31 */
+    uint16_t psk_hz;                    /* 650 .. the carrier, Hz; 0 1000 */
+    uint8_t psk_afc;                    /* 652 .. AFC, tri-state; 0 ON */
+    uint8_t psk_sql;                    /* 653 .. the squelch step + 1; 0 the decoder's own */
+    uint16_t hell_tone;                 /* 654 Hell: the ink tone, Hz; 0 980 */
+    uint8_t hell_mode;                  /* 656 .. HELL_FELD (1), HELL_FSK, HELL_FSKR; 0 Feld */
+    uint8_t hell_contrast;              /* 657 .. contrast + 1; 0 1 */
+    uint8_t hell_auto;                  /* 658 .. AUTO (hell_rx_auto), tri-state; 0 ON */
+    uint8_t navtex_auto;                /* 659 NAVTEX: AUTO SAVE, tri-state; 0 as the receiver starts */
+    uint32_t navtex_st_off;             /* 660 .. the stations hidden (bit 0 A); 0 none */
+    uint32_t navtex_su_off;             /* 664 .. the subjects hidden (bit 0 A); 0 none */
+    uint8_t sstv_auto;                  /* 668 SSTV: AUTO SAVE, tri-state; 0 as the receiver starts */
+    uint8_t acars_chan;                 /* 669 ACARS: acars_chan_hz[] index + 1; 0 the first */
+    uint8_t acars_save;                 /* 670 .. SAVE to the card, tri-state; 0 as it starts */
+    uint8_t ais_chan;                   /* 671 AIS: 2 channel B; anything else A */
+    uint8_t ais_save;                   /* 672 .. SAVE, tri-state */
+    uint8_t pocsag_baud;                /* 673 POCSAG: pocsag_bauds[] index + 1; 0 the first */
+    uint8_t pocsag_save;                /* 674 .. SAVE, tri-state */
+    uint8_t pad675;                     /* 675: padding, saved as 0 */
+    uint32_t pocsag_ric;                /* 676 .. the RIC filter, 1..POCSAG_RIC_MAX; 0 every page */
+    uint8_t pota_prog;                  /* 680 POTA: 2 SOTA; anything else POTA */
+    uint8_t pota_side;                  /* 681 .. 2 the hunter's side; anything else the activator's */
+    char pota_park[17];                 /* 682 .. our park, POTA_REF_MAX + 1, NUL-ended; "" none */
+    char pota_summit[17];               /* 699 .. our summit, the same */
+    uint8_t pad716[4];                  /* 716..719: padding, saved as 0 */
+    uint8_t rptdir_range;               /* 720 RPT DIR: RANGE index + 1; 0 50 km */
+    uint8_t rptdir_band;                /* 721 .. BAND index + 1; 0 all */
+    uint8_t rptdir_ahead;               /* 722 .. AHEAD, tri-state; 0 OFF */
+    uint8_t scout_slots;                /* 723 SCOUT: slots a band, 1..4; 0 its default */
+    uint16_t scout_off;                 /* 724 .. the bands not ticked (bit i: band i); 0 all ticked */
+    uint8_t kmem_cut;                   /* 726 KEYER: cut numbers + 1 (none, T/N, all); 0 none */
+    uint8_t pad727;                     /* 727: padding, saved as 0 */
 };
 
 

@@ -2,6 +2,7 @@
 #include <string.h>
 #include "FreeRTOS.h"
 #include "task.h"
+#include "dig_cfg.h"
 #include "dig_ui.h"
 #include "ft8_rx.h"
 #include "lang.h"
@@ -53,6 +54,38 @@ static void on_map(lv_event_t *e)
         u.map();
 }
 
+_Static_assert(SCOUT_SLOTS_MAX == DIG_CFG_SCOUT_SLOTS && SCOUT_BANDS <= 16, "dig_cfg.h keeps what this page can take");
+
+/* the bands ticked and the slots a band into the settings (app/dig_cfg.h,
+ * bytes 723..725; saved a few seconds later) */
+static void save_cfg(void)
+{
+    const struct scout *s = scout_run_get();
+    struct dig_cfg d;
+
+    dig_cfg_load(&d);
+    d.scout.slots = s->slots;
+    d.scout.off = (uint16_t)(~s->ticked & ((1u << scout_n_bands()) - 1u));
+    dig_cfg_store(&d);
+}
+
+/* once a start, before the first scan: the bands and slots as last saved */
+static void load_cfg(void)
+{
+    static int done;
+    struct dig_cfg d;
+
+    if (done || scout_run_running())
+        return;
+    done = 1;
+    dig_cfg_load(&d);
+    if (d.scout.slots)
+        scout_run_set_slots(d.scout.slots);
+    for (int i = 0; i < scout_n_bands(); i++)
+        if (d.scout.off >> i & 1u)
+            scout_run_tick_band(i, 0);  /* refused for the last band left: one at least */
+}
+
 static void on_row(lv_event_t *e)
 {
     int i = (int)(intptr_t)lv_event_get_user_data(e);
@@ -60,6 +93,7 @@ static void on_row(lv_event_t *e)
 
     if (scout_run_tick_band(i, !(s->ticked >> i & 1u)))
         menu_ui_note(tr(STR_SCOUT_ONE_BAND_AT_LEAST));
+    save_cfg();
     u.seq = 0xFFFFFFFFu;
 }
 
@@ -83,6 +117,7 @@ static void on_slots(lv_event_t *e)
 
     (void)e;
     scout_run_set_slots(s->slots >= SCOUT_SLOTS_MAX ? 1 : s->slots + 1);
+    save_cfg();
     u.seq = 0xFFFFFFFFu;
 }
 
@@ -112,6 +147,7 @@ void scout_ui_build(lv_obj_t *root, int top, void (*exit)(void), void (*map)(voi
     lv_obj_t *k, *l;
     int y = top + 16;
 
+    load_cfg();
     memset(&u, 0, sizeof u);
     u.root = root;
     u.exit = exit;

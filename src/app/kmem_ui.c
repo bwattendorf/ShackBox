@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include "FreeRTOS.h"
 #include "task.h"
+#include "dig_cfg.h"
 #include "entry.h"
 #include "kmem.h"
 #include "kmem_file.h"
@@ -21,6 +22,9 @@
 
 _Static_assert(KMEM_RET_W == UI_POPUP_RETURN_W && KMEM_RET_H == UI_POPUP_RETURN_H, "kmem_layout.h: the return key");
 _Static_assert(KMEM_STATUS_H == UI_STATUS_HEIGHT, "kmem_layout.h: the status bar");
+
+_Static_assert(SBX_KMEM_CUT_NONE == 0 && SBX_KMEM_CUT_ALL == DIG_CFG_KMEM_CUTS - 1,
+               "dig_cfg.h keeps what this page can take");
 
 static const char *const rsts[] = { "599", "579", "559", "339" };
 #define RST_N 4
@@ -157,8 +161,13 @@ static void on_rst(lv_event_t *e)
 static void on_cut(lv_event_t *e)
 {
     (void)e;
+    struct dig_cfg c;
+
     d.cut = d.cut == SBX_KMEM_CUT_ALL ? SBX_KMEM_CUT_NONE : d.cut + 1;
     d.dirty = 1;
+    dig_cfg_load(&c);                   /* kept in the settings file (app/dig_cfg.h, byte 726) */
+    c.kmem.cut = d.cut;
+    dig_cfg_store(&c);
 }
 
 /* SEND: kmem_send only (kmem.h), at KEY SPEED in the radio's mode; the note says what came of it */
@@ -207,8 +216,11 @@ static void on_save(lv_event_t *e)
 void kmem_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
     int y = kmem_rows_y(top);
+    struct dig_cfg c;
 
     memset(&d, 0, sizeof d);
+    dig_cfg_load(&c);
+    d.cut = c.kmem.cut;                 /* cut numbers as last saved */
     d.root = root;
     d.exit = exit;
     d.state_shown = -1;
