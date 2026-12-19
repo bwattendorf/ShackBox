@@ -724,6 +724,17 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   the report head names each crash. PTT Lock is ON at every start by design
   in int16 (not saved); int16.1 makes it OFF at every start (Bruce).
 
+- Fresh SD card test PASSED 2026-12-19 ~16:20 (int16.3): card formatted
+  FAT32, made by the SD maker page (local copy of site/ serving int16.3 on
+  127.0.0.1, not published), zip from the page checked (8 files) and written
+  to the card, read back OK. COLD start (battery off 10 s) on it: rails off
+  -> switched on by main, flash ID 9d 60 15 at the first read, FPGA ok
+  1869 ms, SHARC running; the sub-CPU reset DID land after the V/UHF LO init
+  (LO init 8847 ms, sub-CPU start 9220 ms) and the re-init fired. Bands
+  (antenna): 14.074 field 0x95-0x9d, NOAA 162.55 0xe7-0xe9 (S9+5), 146.52
+  0xde-0xe0, 446 0x6e-0x71. EEPR705/706 saved on first start. So both
+  cold-start Fix items (DSP and V/UHF) are retested once on the radio;
+  mark Added when int16.3 is on master.
 - int16.3 on the radio 2026-12-19 15:58 (USB, APP 213acc53, BOOT 9d6e3efe;
   cold-dsp e0d7b88 = int162 + rails-first start, flash_wait_id, V/UHF LO
   re-init after a sub-CPU reset, `coldstart`, + keyer-wpm): KEYER M1 SEND
