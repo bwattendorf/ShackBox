@@ -31,6 +31,10 @@ int main(void)
     int16_t rx[BLK] = {0}, tx[BLK];
     if (sbx_xara_state() != -1) return 1;
     if (heap_spans()) return 30 + heap_spans();
+    if (sbx_xara_heap_need(2300) < sbx_xara_heap_min()) return 40;
+    if (sbx_xara_heap_need(500) < sbx_xara_heap_need(2300)) return 41;
+    if (sbx_xara_heap_need(SBX_XARA_FM_NARROW) < sbx_xara_heap_need(500)) return 42;
+    if (sbx_xara_heap_need(1000) != 0) return 43;
     if (sbx_xara_init("N0CALL", 1000) == 0) return 2;          /* refused */
     if (sbx_xara_init("N0 CALL", 2300) == 0) return 3;
     if (sbx_xara_init("N0CALL", 2300)) return 4;

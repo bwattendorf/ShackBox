@@ -7,16 +7,16 @@
 //! two-word header and rounding to two words. Each block is charged to
 //! the station whose call made it, so each station's own high-water mark
 //! is known (the radio runs one); tables built once and shared are
-//! charged to the station that made them first, the caller. Sizes here
-//! are 64-bit, so for the 32-bit radio the figures are on the high side
-//! (pointers and `usize` are half the size there). The test fails if a
-//! station's high-water mark reaches its mode's ceiling below, or
-//! `HEAP_MIN`, the size the firmware is told to lend.
+//! charged to the station that made them first, the caller. Sizes on a
+//! 64-bit PC are on the high side for the 32-bit radio (pointers and
+//! `usize` are half the size there; run it for i686 to see those). The
+//! test fails if a station's high-water mark reaches its mode's
+//! `heap_need`, the heap the firmware must lend for that mode.
 //!
 //! The time is wall time on this PC for the receiving and transmitting
 //! station work per second of audio; docs/XARA_PORT.md scales it to the
 //! radio.
-use shackbox_modes::xara_if::{HEAP_MIN, Link, MODE_FM_NARROW, MODE_FM_WIDE, ST_CONNECTED};
+use shackbox_modes::xara_if::{HEAP_MIN, Link, MODE_FM_NARROW, MODE_FM_WIDE, ST_CONNECTED, heap_need};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -171,26 +171,19 @@ fn run(mode: i32, n: usize, ms: usize) -> Cost {
     Cost { peak, secs_audio: blocks as f64 * blk as f64 / rate, secs_cpu: cpu / 2.0, delivered: got == msg }
 }
 
-// Ceilings for one station (64-bit sizes), from the high-water marks
-// measured on 2026-12-18 (docs/XARA_PORT.md) with about 1 MB to spare.
-const CEIL_HF500: usize = 9 << 20;
-const CEIL_HF2300: usize = 7 << 20;
-const CEIL_HF2750: usize = 7 << 20;
-const CEIL_FMN: usize = 9 << 20;
-const CEIL_FMW: usize = 9 << 20;
-
 #[test]
 fn heap_high_water_and_time_per_mode() {
     const KB: usize = 1024;
     let modes = [
-        ("HF 500", 500, CEIL_HF500),
-        ("HF 2300", 2300, CEIL_HF2300),
-        ("HF 2750", 2750, CEIL_HF2750),
-        ("FM narrow", MODE_FM_NARROW, CEIL_FMN),
-        ("FM wide", MODE_FM_WIDE, CEIL_FMW),
+        ("HF 500", 500),
+        ("HF 2300", 2300),
+        ("HF 2750", 2750),
+        ("FM narrow", MODE_FM_NARROW),
+        ("FM wide", MODE_FM_WIDE),
     ];
     let mut worst = 0;
-    for (name, mode, ceiling) in modes {
+    for (name, mode) in modes {
+        let ceiling = heap_need(mode).expect("a mode");
         let c = run(mode, 4000, 600_000);
         let station = c.peak[0].max(c.peak[1]);
         eprintln!(
@@ -205,9 +198,8 @@ fn heap_high_water_and_time_per_mode() {
         );
         assert!(c.delivered, "{name}: 4000 bytes not delivered");
         assert!(station < ceiling, "{name}: a station's heap peak {station} reaches its ceiling {ceiling}");
-        assert!(ceiling <= HEAP_MIN, "{name}: ceiling {ceiling} above HEAP_MIN {HEAP_MIN}");
+        assert!(ceiling >= HEAP_MIN, "{name}: needs {ceiling}, less than the least lent {HEAP_MIN}");
         worst = worst.max(station);
     }
-    eprintln!("xara cost: worst station heap peak {} kB of {} kB lent", worst / KB, HEAP_MIN / KB);
-    assert!(worst < HEAP_MIN, "heap peak {worst} reaches HEAP_MIN {HEAP_MIN}");
+    eprintln!("xara cost: worst station heap peak {} kB", worst / KB);
 }

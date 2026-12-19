@@ -32,12 +32,25 @@ use xara_phy::fm::level::FmBandwidth;
 use xara_phy::fx::F64Ext;
 use xara_phy::hf::level::Bandwidth;
 
-/// Heap to lend before `sbx_xara_init` (bytes). `tests/xara_cost.rs`
-/// measured one station's high-water mark at 7.8 MB at most (HF 500 and
-/// FM, 64-bit PC sizes; 6.2 MB at HF 2300/2750) and fails if a station
-/// reaches its mode's ceiling (7-9 MiB) or this. Far more than the
-/// radio's other modes use: see docs/XARA_PORT.md.
-pub const HEAP_MIN: usize = 10 << 20;
+/// Heap a session in `mode` needs (bytes), or None for no such mode.
+/// `tests/xara_cost.rs` fails if a station's high-water mark reaches
+/// its mode's need, and `tests/xara_arena.rs` runs each mode in the
+/// radio's own heap code lent exactly this, as two spans. Measured
+/// high-water marks (docs/XARA_PORT.md): HF 2300/2750 1.6 MB, HF 500
+/// 3.0 MB, FM 7.2 MB (64-bit PC sizes; the 32-bit radio's are lower).
+pub const fn heap_need(mode: c_int) -> Option<usize> {
+    match mode {
+        2300 | 2750 => Some(2 << 20),
+        500 => Some(7 << 19),
+        MODE_FM_NARROW | MODE_FM_WIDE => Some(15 << 19),
+        _ => None,
+    }
+}
+
+/// The least heap `sbx_xara_heap` takes (bytes): what HF 2300/2750
+/// need. A session in a mode that needs more is refused at
+/// `sbx_xara_init` unless that much was lent.
+pub const HEAP_MIN: usize = 2 << 20;
 
 /// Receive data kept for `sbx_xara_read` (bytes) and events queued.
 const RX_KEEP: usize = 16 * 1024;
@@ -542,10 +555,17 @@ fn heap_spans(mem: *mut u8, len: u32, mem2: *mut u8, len2: u32) -> Option<Vec<(*
     Some(spans)
 }
 
-/// Bytes the heap must have.
+/// The least heap `sbx_xara_heap` takes (bytes).
 #[no_mangle]
 pub extern "C" fn sbx_xara_heap_min() -> u32 {
     HEAP_MIN as u32
+}
+
+/// Heap a session in `mode` needs (bytes; as `sbx_xara_init`'s mode),
+/// 0 for no such mode.
+#[no_mangle]
+pub extern "C" fn sbx_xara_heap_need(mode: c_int) -> u32 {
+    heap_need(mode).map_or(0, |n| n as u32)
 }
 
 /// Heap bytes in use now and at most since lent (0 on a PC).
@@ -562,24 +582,22 @@ pub unsafe extern "C" fn sbx_xara_heap_used(peak: *mut u32) -> u32 {
     used as u32
 }
 
-fn heap_ready() -> bool {
-    if cfg!(target_os = "none") {
-        xara_heap::stats().2 >= HEAP_MIN
-    } else {
-        true
-    }
+/// Whether the heap lent is enough for `mode` (always on a PC).
+fn heap_ready(mode: c_int) -> bool {
+    let Some(need) = heap_need(mode) else { return false };
+    !cfg!(target_os = "none") || xara_heap::stats().2 >= need
 }
 
 /// Starts the modem: `mycall` (letters, digits, '-'), `mode` 500, 2300 or
 /// 2750 (HF bandwidth, Hz) or SBX_XARA_FM_NARROW / SBX_XARA_FM_WIDE.
 /// Answers calls until `sbx_xara_listen(0)`. 0, or -1 (bad call or mode,
-/// or no heap lent on the radio).
+/// or on the radio less heap lent than `sbx_xara_heap_need(mode)`).
 ///
 /// # Safety
 /// `mycall` is null or a NUL-terminated string.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_xara_init(mycall: *const c_char, mode: c_int) -> c_int {
-    if !heap_ready() {
+    if !heap_ready(mode) {
         return -1;
     }
     // SAFETY: as documented.
@@ -786,6 +804,17 @@ pub extern "C" fn sbx_xara_fm_deviation(hz: c_int) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn heap_min_is_what_the_smallest_mode_needs_and_no_mode_needs_less() {
+        let modes = [500, 2300, 2750, MODE_FM_NARROW, MODE_FM_WIDE];
+        let needs: Vec<usize> = modes.iter().filter_map(|&m| heap_need(m)).collect();
+        assert_eq!(needs.len(), modes.len());
+        assert_eq!(needs.iter().min(), Some(&HEAP_MIN));
+        assert_eq!(heap_need(1000), None);
+        assert_eq!(sbx_xara_heap_need(1000), 0);
+        assert!(modes.iter().all(|&m| sbx_xara_heap_need(m) as usize == heap_need(m).unwrap_or(0)));
+    }
 
     #[test]
     fn heap_spans_take_two_apart_and_refuse_overlap_or_too_little() {

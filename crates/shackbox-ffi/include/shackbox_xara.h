@@ -16,11 +16,14 @@
  * trip, watchdog). VARA's paid (registered) speed levels are not ported:
  * HF stays at levels 1-4, FM at 1-2.
  *
- * XARA allocates memory, and a lot of it: on the PC one modem's high-water
- * mark is 5.7-6.2 MB on HF 2300/2750 and up to 7.8 MB on HF 500 and FM.
- * On the radio, lend it a heap first with sbx_xara_heap() (at least
- * sbx_xara_heap_min() bytes, now 10 MiB, for good); running out of it
- * stops the library (the panic handler). On
+ * XARA allocates memory: on the PC one modem's high-water mark is about
+ * 1.6 MB on HF 2300/2750, 3.0 MB on HF 500 and 7.2 MB on FM.
+ * On the radio, lend it a heap first with sbx_xara_heap() or
+ * sbx_xara_heap2() (at least sbx_xara_heap_min() bytes, now 2 MiB, for
+ * good); sbx_xara_init() refuses a mode that needs more than was lent
+ * (sbx_xara_heap_need(mode): 2 MiB for HF 2300/2750, 3.5 MiB for HF 500,
+ * 7.5 MiB for FM). Running out of it stops the library (the panic
+ * handler). On
  * a PC the system heap is used. See docs/XARA_PORT.md before wiring this
  * into the firmware.
  *
@@ -65,6 +68,7 @@ int      sbx_xara_heap(void *mem, uint32_t len);   /* radio: lend the heap once;
  * one span. 0 or -1. */
 int      sbx_xara_heap2(void *mem, uint32_t len, void *mem2, uint32_t len2);
 uint32_t sbx_xara_heap_min(void);
+uint32_t sbx_xara_heap_need(int mode);             /* bytes sbx_xara_init(mode) needs lent; 0 bad mode */
 uint32_t sbx_xara_heap_used(uint32_t *peak);       /* 0 on a PC */
 
 int  sbx_xara_init(const char *mycall, int mode);  /* 500/2300/2750 or SBX_XARA_FM_*; 0 or -1 */

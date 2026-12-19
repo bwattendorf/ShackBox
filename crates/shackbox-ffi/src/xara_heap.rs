@@ -16,8 +16,8 @@
 //!
 //! **Out of memory:** Rust's `alloc` cannot report a failed allocation to
 //! the code that asked; it calls the panic handler, which on the radio
-//! stops in a loop. Lend at least `SBX_XARA_HEAP_MIN` bytes (measured
-//! high-water plus margin, see `xara_if`).
+//! stops in a loop. Lend at least `sbx_xara_heap_need(mode)` bytes for
+//! the mode to be run (measured high-water plus margin, see `xara_if`).
 
 use core::alloc::Layout;
 use core::ptr;
@@ -245,6 +245,11 @@ impl Heap {
     /// Bytes lent, both spans together.
     pub fn size(&self) -> usize {
         self.arenas.iter().map(Arena::size).sum()
+    }
+
+    /// Whether `p` lies in one of the spans lent.
+    pub fn holds(&self, p: *const u8) -> bool {
+        self.arenas.iter().any(|a| a.holds(p))
     }
 
     /// Null when nothing fits in any span.
