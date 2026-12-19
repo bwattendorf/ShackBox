@@ -23,10 +23,11 @@ static uint32_t ticks_us(void)
 
 int main(int argc, char **argv)
 {
+    static struct voc_bench_work w;
     struct voc_bench_result r;
     int n = argc > 1 ? atoi(argv[1]) : 250;
 
-    voc_bench(n, ticks_us, &r);
+    voc_bench(n, ticks_us, &w, &r);
     printf("%d frames: bits %08x, sound %08x; encoder %u us a frame (most %u), decoder %u (most %u)\n",
            r.frames, r.crc_bits, r.crc_pcm, r.enc_total / r.frames, r.enc_max,
            r.dec_total / r.frames, r.dec_max);

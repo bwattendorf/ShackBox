@@ -72,18 +72,15 @@ static void synth_frame(struct synth *s, long k, int16_t out[AMBE_N])
     }
 }
 
-static ambe_encoder enc;
-static ambe_decoder dec;
-
-void voc_bench(int frames, voc_ticks_fn ticks, struct voc_bench_result *r)
+void voc_bench(int frames, voc_ticks_fn ticks, struct voc_bench_work *w, struct voc_bench_result *r)
 {
     struct synth s = { 0.0f, 12345u };
     int16_t pcm[AMBE_N];
     uint8_t bits[9];
 
     memset(r, 0, sizeof *r);
-    ambe_enc_init(&enc);
-    ambe_dec_init(&dec);
+    ambe_enc_init(&w->enc);
+    ambe_dec_init(&w->dec);
     for (long k = 0; k < frames + AMBE_ENC_DELAY; k++) {
         uint32_t t0, t1;
         int got;
@@ -93,7 +90,7 @@ void voc_bench(int frames, voc_ticks_fn ticks, struct voc_bench_result *r)
         else
             memset(pcm, 0, sizeof pcm);
         t0 = ticks();
-        got = ambe_enc_frame(&enc, pcm, bits);
+        got = ambe_enc_frame(&w->enc, pcm, bits);
         t1 = ticks() - t0;
         r->enc_total += t1;
         if (t1 > r->enc_max)
@@ -103,7 +100,7 @@ void voc_bench(int frames, voc_ticks_fn ticks, struct voc_bench_result *r)
         r->frames++;
         r->crc_bits = crc_more(r->crc_bits, bits, 9);
         t0 = ticks();
-        ambe_dec_frame(&dec, bits, pcm);
+        ambe_dec_frame(&w->dec, bits, pcm);
         t1 = ticks() - t0;
         r->dec_total += t1;
         if (t1 > r->dec_max)
