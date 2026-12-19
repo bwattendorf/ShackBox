@@ -9,9 +9,12 @@ Prints "test_release: N checks, M failed" as the C tests do (src/Makefile).
 import contextlib
 import hashlib
 import io
+import re
+import struct
 import sys
 import tempfile
 import zipfile
+import zlib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -49,6 +52,21 @@ def tree(root):
     return card, tools, docs, readme
 
 
+def app_bytes(n, load=0x20010400, block=True, damage=None):
+    """an app as tools/mkboot.py --app makes it (docs/APPS.md): @n bytes, a
+    program at @load, its app block at byte 64; one byte flipped at @damage"""
+    image = bytes((i * 13 + 7) & 0xFF for i in range(n - 512))
+    head = struct.pack("<8sIIIII", b"IC705SDB", 1, load, len(image), load, zlib.crc32(image))
+    head += struct.pack("<I", zlib.crc32(head))
+    data = bytearray(head + bytes(512 - len(head)) + image)
+    if block:
+        b = b"SBXAPP1\0" + b"XARA".ljust(16, b"\0") + b"0.1".ljust(16, b"\0") + struct.pack("<I", 0)
+        data[64:112] = b + struct.pack("<I", zlib.crc32(b))
+    if damage is not None:
+        data[damage] ^= 0x40
+    return bytes(data)
+
+
 def items_of(card, tools, docs):
     return ([(n, p, True) for n, p in card.items()] + [(n, p, False) for n, p in tools.items()]
             + [(n, p, False) for n, p in docs.items()])
@@ -68,7 +86,10 @@ def using(card, tools, docs, readme):
 def run(argv):
     err = io.StringIO()
     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
-        status = release.main(argv)
+        try:
+            status = release.main(argv)
+        except SystemExit as e:         # argparse's usage error
+            status = e.code
     return status, err.getvalue()
 
 
@@ -104,6 +125,54 @@ def main():
             app = hashlib.sha256(card["APP.BIN"].read_bytes()).hexdigest()
             ok("%s  IC-705/APP.BIN\n" % app in sums, "SHA256SUMS.txt: APP.BIN's line")
 
+        # an app: --app FILE (or APPS/ in --card) to IC-705/APPS/, in SHA256SUMS.txt
+        xara = write(root / "src/build/apps/XARA.BIN", app_bytes(20000))
+        with using(card, tools, docs, readme):
+            status, err = run(["--version", "0.4.1", "--out", str(out), "--app", str(xara)])
+        z = out / "ShackBox-0.4.1-sdcard.zip"
+        ok(status == 0 and z.is_file(), "--app: archive written (%s %s)" % (status, err))
+        if z.is_file():
+            zf = zipfile.ZipFile(z)
+            ok(zf.read("ShackBox-0.4.1/IC-705/APPS/XARA.BIN") == xara.read_bytes(), "--app: IC-705/APPS/XARA.BIN")
+            ok("%s  IC-705/APPS/XARA.BIN\n" % hashlib.sha256(xara.read_bytes()).hexdigest()
+               in zf.read("ShackBox-0.4.1/SHA256SUMS.txt").decode(), "--app: its SHA256SUMS.txt line")
+        # a card folder with APPS/ (build.py's build/card/IC-705, its DSPPROG.BIN a copy of the
+        # build's, no dsp.dump beside it): every file, the app in APPS/
+        cf = root / "cardfolder/IC-705"
+        for n, p in card.items():
+            write(cf / n, p.read_bytes())
+        write(cf / "APPS/XARA.BIN", xara.read_bytes())
+        with using(card, tools, docs, readme):
+            status, err = run(["--version", "0.4.2", "--out", str(out), "--card", str(cf)])
+        z = out / "ShackBox-0.4.2-sdcard.zip"
+        ok(status == 0 and z.is_file(), "--card with APPS/ and the build's DSPPROG.BIN: written (%s %s)"
+           % (status, err))
+        if z.is_file():
+            ok("ShackBox-0.4.2/IC-705/APPS/XARA.BIN" in zipfile.ZipFile(z).namelist(), "--card: APPS/XARA.BIN in it")
+        write(cf / "DSPPROG.BIN", b"\xa5" + bytes(699) + b"x")    # not the build's, no dsp.dump
+        with using(card, tools, docs, readme):
+            status, err = run(["--version", "0.4.3", "--out", str(out), "--card", str(cf)])
+        ok(status == 2 and "no dsp.dump" in err, "--card: a DSPPROG.BIN not the build's: refused (%s)" % err)
+        write(cf / "DSPPROG.BIN", card["DSPPROG.BIN"].read_bytes())
+        # apps that are not right: refused, whichever way they come
+        appn = [i for i in good] + [("APPS/XARA.BIN", xara, True)]
+        ok(release.check(appn) == [], "a good app passes: %s" % release.check(appn))
+        for data, why in ((app_bytes(20000, block=False), "no app block"),
+                          (app_bytes(20000, damage=19000), "image CRC is wrong"),
+                          (app_bytes(20000, damage=80), "app block is damaged"),
+                          (app_bytes(20000, damage=10), "header is damaged"),
+                          (app_bytes(20000, load=0x206FFE00), "load address is out of range"),
+                          (app_bytes(20000)[:-1], "size differs"),
+                          (b"IC705SDB" + bytes(600), "header is damaged")):
+            f = write(root / "bad/XARA.BIN", data)
+            refused(good + [("APPS/XARA.BIN", f, True)], "an app: " + why, why)
+        for name in ("APPS/APP.BIN", "APPS/BOOT.BIN", "APPS/xara.bin", "APPS/TOOLONGNM.BIN", "APPS/X.TXT",
+                     "APPS/SUB/X.BIN"):
+            refused(good + [(name, xara, True)], name, "not an app's file name")
+        refused(good + [("OTHER/XARA.BIN", xara, True)], "an app outside APPS/", "not a file ShackBox puts")
+        pkgapp = write(root / "bad/PKG.BIN", release.ICOM_PACKAGE_MAGIC + bytes(600))
+        refused(good + [("APPS/PKG.BIN", pkgapp, True)], "a package as an app", "starts as an Icom update package")
+
         # Icom's files, by name, whatever is in them
         fpga = write(root / "x/FPGA.BIN", b"\xff" * 64)
         refused(good + [("FPGA.BIN", fpga, True)], "FPGA.BIN", "Icom's")
@@ -136,6 +205,13 @@ def main():
         release.ICOM_SHA256.update(saved)
         ok("723e9067ac935e7d73299377912a5f04b4f18525837e3b3cabea482c96cda240" in release.ICOM_SHA256,
            "the hash of Icom's FPGA.BIN (705E140) is known")
+        # the radio's put refuses the same files by their hash (src/remote/transfer.c icom_sha)
+        put_c = (release.REPO / "src" / "remote" / "transfer.c").read_text()
+        table = put_c.split("icom_sha[][2] = {", 1)[-1].split("};", 1)[0]
+        put_sha = set(re.findall(r'"([0-9a-f]{64})"', table))
+        ok(put_sha == set(release.ICOM_SHA256),
+           "the console's put refuses Icom's files by the same SHA-256s as release.py "
+           "(transfer.c %s, release.py %s)" % (sorted(put_sha), sorted(release.ICOM_SHA256)))
 
         # build.py's card folder holds FPGA.BIN and the patched package: refused, no archive
         bc = root / "build/card/IC-705"
@@ -200,6 +276,15 @@ def main():
         with using(card, tools, docs, readme):
             status, _ = run(["--out", str(out2)])
         ok(status == 1, "no --version: usage error")
+        # versions: a pre-release tag may hold hyphens, as semver's does (0.5.0-beta2.int16-appsput)
+        for v in ("0.5.0", "0.5.0-beta2", "0.5.0-beta2.int16", "0.5.0-beta2.int16-appsput", "1.2.3+b.7"):
+            ok(release.VERSION.fullmatch(v) is not None, "version %s: taken" % v)
+        for v in ("0.5", "v0.5.0", "0.5.0-", "0.5.0 beta", "0.5.0/../x", "0.5.0-beta_2"):
+            ok(release.VERSION.fullmatch(v) is None, "version %s: refused" % v)
+        with using(card, tools, docs, readme):
+            status, err = run(["--version", "0.5.0-beta2.int16-appsput", "--out", str(out2)])
+        ok(status == 0 and (out2 / "ShackBox-0.5.0-beta2.int16-appsput-sdcard.zip").is_file(),
+           "--version 0.5.0-beta2.int16-appsput: archive written (%s %s)" % (status, err))
 
     print("test_release: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0

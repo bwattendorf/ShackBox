@@ -2,7 +2,8 @@
  * remote_poll(), so that nothing waits:
  *
  *   put NAME SIZE CRC [DATE TIME]   SIZE bytes after "ready" to \IC-705\NAME
- *                                   (or a file of in_dir[], below: SAT\TLE.TXT)
+ *                                   (or a file of in_dir[], below: SAT\TLE.TXT;
+ *                                   or APPS\NAME.BIN, an app: docs/APPS.md)
  *   load ADDR SIZE CRC              SIZE bytes after "ready" into RAM at ADDR
  *   shot                            "shot 480 272 RGB565 N", then N bytes
  *   get NAME [OFFSET [LEN]]         "get NAME SIZE OFFSET N", then N bytes of
@@ -28,7 +29,23 @@
  * directory sector written, so that the old file stays whole until then.
  * A big BOOT.BIN or APP.BIN is checked as it goes, its header in the first
  * piece and its image CRC piece by piece; with a bad header the rest is
- * taken in (not left for the command line) but not written. */
+ * taken in (not left for the command line) but not written.
+ *
+ * An app, APPS\NAME.BIN (docs/APPS.md: 1 to 8 of A-Z 0-9 _ -, then .BIN,
+ * not APP.BIN or BOOT.BIN), goes to \IC-705\APPS (made if missing) only
+ * if all of it checks as the APPS page and BOOT.BIN check it
+ * (app_image_check: the header and the app block; the image's CRC): a
+ * small one in the staging area, a big one streamed like a big APP.BIN,
+ * so never a half-written or unchecked app under its name.
+ *
+ * Never Icom's files (tools/release.py's rules, docs/LICENSES.md): not by
+ * name (FPGA.BIN, made from Icom's package on the user's computer; any
+ * *.DAT, an update package), refused before "ready"; not by content, any
+ * name (an update package's first bytes; the SHA-256 of Icom's FPGA.BIN
+ * and DSPPROG.BIN), taken in but not written. FPGATEST.BIN (VA3BPF's FPGA
+ * design: not ours to read) and DSPPROG.BIN only by the size dsp_files.c
+ * reads, and not empty. */
+#include "app_image.h"
 #include "board.h"
 #include "errors.h"
 #include "fat.h"
@@ -36,6 +53,7 @@
 #include "radio.h"
 #include "remote.h"
 #include "sd_paths.h"
+#include "../app/sha256.h"
 
 #define GIVE_UP  (5 * TICKS_PER_SEC)    /* no data for this long: the host left */
 #define GET_PART 4096u                  /* get: read from the card this much at a time */
@@ -47,13 +65,13 @@ static struct {
     int active;
     int to_card;                        /* put: to the card; load: RAM only */
     uint8_t *dest;
-    char name[13];                      /* "APP.BIN", or "SAT\TLE.TXT" (in_dir) */
-    int sub;                            /* put: in_dir[sub]'s file; -1: in \IC-705 itself */
+    char name[24];                      /* "APP.BIN", "SAT\TLE.TXT" (in_dir), "APPS\XARA.BIN" */
+    int sub;                            /* put: in_dir[sub]'s file; PUT_HOME, PUT_APPS */
     uint32_t size, crc, got, last;
     uint16_t date, time;
     int big;                            /* bigger than the staging area */
     uint32_t fill, run;                 /* big: in STAGE now; the CRC so far */
-    uint32_t limit;                     /* big BOOT.BIN, APP.BIN: where it must end; else 0 */
+    uint32_t limit;                     /* big BOOT.BIN, APP.BIN, app: where it must end; else 0 */
     uint32_t image;                     /* big, limit: the image's CRC so far */
     const char *why;                    /* big, limit: what is wrong with its header */
     struct header head;                 /* big, limit: its header */
@@ -161,6 +179,92 @@ static int in_dir_file(const char *s, char *out)
     return -1;
 }
 
+enum { PUT_HOME = -1, PUT_APPS = -2 };  /* rx.sub: \IC-705 itself; \IC-705\APPS */
+#define APPS_AT ((int)sizeof SDP_APPS_DIR)  /* rx.name + this: an app's own name */
+
+static char upper(char c)
+{
+    return c >= 'a' && c <= 'z' ? c - 32 : c;
+}
+
+/* @s in folder APPS (APPS\NAME or APPS/NAME, any case): "APPS\NAME" in
+ * upper case into @out (24 bytes, a longer one cut), and 1 if NAME is an
+ * app's file name (app_image_name_ok), -1 if not; 0 if @s is not in APPS */
+static int apps_file(const char *s, char *out)
+{
+    int i;
+
+    for (i = 0; i < APPS_AT - 1; i++)
+        if (upper(s[i]) != SDP_APPS_DIR[i])
+            return 0;
+    if (s[i] != '\\' && s[i] != '/')
+        return 0;
+    for (i = 0; s[i] && i < 23; i++)
+        out[i] = s[i] == '/' ? '\\' : upper(s[i]);
+    out[i] = 0;
+    return !s[i] && app_image_name_ok(out + APPS_AT) ? 1 : -1;
+}
+
+/* ---------------------------------------------- never Icom's files */
+
+#define ICOM_PACKAGE "D\0wU"            /* the first bytes of 705E140.dat (release.py ICOM_PACKAGE_MAGIC) */
+
+/* the SHA-256 of what tools/dsp_split.py cuts from 705E140.dat
+ * (release.py ICOM_SHA256; tools/test_release.py checks the two agree) */
+static const char *const icom_sha[][2] = {
+    { "723e9067ac935e7d73299377912a5f04b4f18525837e3b3cabea482c96cda240", "Icom's FPGA.BIN (705E140)" },
+    { "00ff825b4fccbe3793020d003db910aa27ade0e3e568c85ec41db1f8b108fe47", "Icom's DSPPROG.BIN (705E140)" },
+#ifdef ICOM_SHA_TEST
+    { ICOM_SHA_TEST, "Icom's (the test's stand-in)" },
+#endif
+};
+
+/* why \IC-705\@name (upper case), @size bytes, is never put: 0 if it may be */
+static const char *home_refused(const char *name, uint32_t size)
+{
+    static char why[96];
+    uint32_t n = strlen(name), max = 0;
+
+    if (same_text(name, SDP_FPGA))
+        return "made from Icom's firmware (shackbox-setup makes it on your computer from your own "
+               "package): never put; copy it with a card reader";
+    if (n >= 4 && same_text(name + n - 4, ".DAT"))
+        return "an Icom update package's name (*.DAT): never put; ShackBox's package for the "
+               "updater goes in " SDP_OLD_PATH "\\Firmware with a card reader";
+    if (same_text(name, SDP_FPGATEST))
+        max = SDP_FPGA_MAX;
+    else if (same_text(name, SDP_DSPPROG))
+        max = SDP_DSPPROG_MAX;
+    if (max && !size)
+        return "empty";
+    if (max && size > max) {
+        format(why, sizeof why, "%lu bytes; it takes at most %lu (what ShackBox reads)", size, max);
+        return why;
+    }
+    return 0;
+}
+
+/* why @n bytes of @d are Icom's, whatever their name: 0 if not seen to be */
+static const char *icom_data(const uint8_t *d, uint32_t n)
+{
+    static const char hexd[] = "0123456789abcdef";
+    uint8_t h[32];
+    char hex[65];
+
+    if (n >= 4 && !memcmp(d, ICOM_PACKAGE, 4))
+        return "it starts as an Icom update package does";
+    sha256(d, n, h);
+    for (int i = 0; i < 32; i++) {
+        hex[2 * i] = hexd[h[i] >> 4];
+        hex[2 * i + 1] = hexd[h[i] & 15];
+    }
+    hex[64] = 0;
+    for (int i = 0; i < (int)(sizeof icom_sha / sizeof icom_sha[0]); i++)
+        if (same_text(hex, icom_sha[i][0]))
+            return icom_sha[i][1];
+    return 0;
+}
+
 /* a card error after the new entry (or the deletion) was written: the
  * file is right, its old clusters lost until a PC's disk check */
 static void not_freed(const char *name)
@@ -201,7 +305,8 @@ static int stage_refused(void)
 
 int cmd_put(int argc, char **argv)
 {
-    int ok1, ok2, ok3 = 1, ok4 = 1, i;
+    int ok1, ok2, ok3 = 1, ok4 = 1, i, app;
+    const char *why;
 
     if (stage_refused())
         return CMD_OK;
@@ -214,9 +319,15 @@ int cmd_put(int argc, char **argv)
         rx.date = parse_number(argv[3], 16, &ok3);
         rx.time = parse_number(argv[4], 16, &ok4);
     }
-    rx.sub = good_name(argv[0]) ? -1 : in_dir_file(argv[0], rx.name);
-    if ((rx.sub < 0 && !good_name(argv[0])) || !ok1 || !ok2 || !ok3 || !ok4)
+    app = apps_file(argv[0], rx.name);
+    rx.sub = good_name(argv[0]) ? PUT_HOME : app ? PUT_APPS : in_dir_file(argv[0], rx.name);
+    if ((rx.sub == PUT_HOME && !good_name(argv[0])) || !ok1 || !ok2 || !ok3 || !ok4)
         return CMD_USAGE;
+    if (app < 0) {
+        say("error: %s: not an app's file name (APPS\\NAME.BIN, NAME 1 to 8 of A-Z 0-9 _ -;"
+            " not APP.BIN or BOOT.BIN)\n", rx.name);
+        return CMD_OK;
+    }
     if (rx.sub >= 0 && rx.size > in_dir[rx.sub].max) {
         say("error: %s: %lu bytes; it takes at most %lu\n", rx.name, rx.size, in_dir[rx.sub].max);
         return CMD_OK;
@@ -228,12 +339,16 @@ int cmd_put(int argc, char **argv)
         say("error: card: %s\n", card_info);
         return CMD_OK;
     }
-    for (i = 0; rx.sub < 0 && argv[0][i]; i++)
-        rx.name[i] = argv[0][i] >= 'a' && argv[0][i] <= 'z' ? argv[0][i] - 32 : argv[0][i];
-    if (rx.sub < 0)
+    for (i = 0; rx.sub == PUT_HOME && argv[0][i]; i++)
+        rx.name[i] = upper(argv[0][i]);
+    if (rx.sub == PUT_HOME)
         rx.name[i] = 0;
-    rx.limit = !rx.big ? 0 : same_text(rx.name, SDP_BOOT) ? BOOT_MAX :
-               same_text(rx.name, SDP_APP) ? APP_MAX : 0;
+    if (rx.sub == PUT_HOME && (why = home_refused(rx.name, rx.size))) {
+        say("error: %s: %s\n", rx.name, why);
+        return CMD_OK;
+    }
+    rx.limit = !rx.big ? 0 : rx.sub == PUT_APPS ? APP_MAX :
+               same_text(rx.name, SDP_BOOT) ? BOOT_MAX : same_text(rx.name, SDP_APP) ? APP_MAX : 0;
     rx.to_card = 1;
     remote_event(REMOTE_PROGRESS, "Receiving %s, %lu bytes", rx.name, rx.size);
     receive_start(STAGE);
@@ -283,11 +398,39 @@ int cmd_load(int argc, char **argv)
     return CMD_OK;
 }
 
+/* what is wrong with @head (the first 512 bytes of a @size-byte file) as
+ * an app: its header and app block (not the image's CRC); 0 if nothing */
+static const char *app_why(const uint8_t *head, uint32_t size)
+{
+    struct app_info info;
+
+    return app_image_check(head, size, APP_MAX, &info);
+}
+
+/* the folder the put's file goes in into *@dir: \IC-705 itself, or its
+ * SAT or APPS, found or made; the file's name there. 0 (and fail()ed) if
+ * the folder can be neither found nor made. */
+static const char *put_target(uint32_t *dir)
+{
+    const char *folder = rx.sub >= 0 ? in_dir[rx.sub].dir : rx.sub == PUT_APPS ? SDP_APPS_DIR : 0;
+    int r;
+
+    *dir = ic705_dir;
+    if (!folder)
+        return rx.name;
+    if ((r = fat_mkdir(ic705_dir, folder, rx.date, rx.time, dir))) {
+        fail("%s\\%s: %s; %s not written", SDP_OLD_PATH, folder,
+             r == E_UNUSABLE ? "a file has that name" : error_name(r), rx.name);
+        return 0;
+    }
+    return rx.sub >= 0 ? in_dir[rx.sub].name : rx.name + APPS_AT;
+}
+
 /* all of it has arrived */
 static void receive_done(void)
 {
-    uint32_t crc = rx.big ? rx.run : crc32(rx.dest, rx.size);
-    const char *why = 0;
+    uint32_t crc = rx.big ? rx.run : crc32(rx.dest, rx.size), dir;
+    const char *why = 0, *leaf;
     int r;
 
     rx.active = 0;
@@ -300,7 +443,9 @@ static void receive_done(void)
         } else if (rx.limit && rx.image != rx.head.image_crc) {
             fat_stream_cancel(&rx.stream);
             fail("%s: image CRC wrong; not written", rx.name);
-        } else if ((r = fat_stream_end(&rx.stream, ic705_dir, rx.name, rx.date, rx.time)) &&
+        } else if (!(leaf = put_target(&dir))) {
+            fat_stream_cancel(&rx.stream);
+        } else if ((r = fat_stream_end(&rx.stream, dir, leaf, rx.date, rx.time)) &&
                    r != E_NOTFREED) {
             fail("writing %s: %s", rx.name, error_name(r));
         } else {
@@ -319,26 +464,21 @@ static void receive_done(void)
         say("ok %lu bytes at %08lx\n", rx.size, (uint32_t)rx.dest);
         return;
     }
-    if (same_text(rx.name, SDP_BOOT))
+    if ((why = icom_data(STAGE, rx.size)))
+        ;                               /* never written, whatever its name */
+    else if (same_text(rx.name, SDP_BOOT))
         why = check_header(STAGE, rx.size, BOOT_MAX);
     else if (same_text(rx.name, SDP_APP))
         why = check_header(STAGE, rx.size, APP_MAX);
+    else if (rx.sub == PUT_APPS && !(why = app_why(STAGE, rx.size)))
+        why = check_header(STAGE, rx.size, APP_MAX);    /* and the image's CRC */
     if (why) {
         fail("%s: %s; not written", rx.name, why);
         return;
     }
-    if (rx.sub >= 0) {                  /* SAT\TLE.TXT: its folder found, or made */
-        uint32_t dir;
-
-        if ((r = fat_mkdir(ic705_dir, in_dir[rx.sub].dir, rx.date, rx.time, &dir))) {
-            fail("%s\\%s: %s; %s not written", SDP_OLD_PATH, in_dir[rx.sub].dir,
-                 r == E_UNUSABLE ? "a file has that name" : error_name(r), rx.name);
-            return;
-        }
-        r = fat_write(dir, in_dir[rx.sub].name, STAGE, rx.size, rx.date, rx.time);
-    } else {
-        r = fat_write(ic705_dir, rx.name, STAGE, rx.size, rx.date, rx.time);
-    }
+    if (!(leaf = put_target(&dir)))     /* SAT\TLE.TXT, APPS\XARA.BIN: the folder found, or made */
+        return;
+    r = fat_write(dir, leaf, STAGE, rx.size, rx.date, rx.time);
     if (r && r != E_NOTFREED) {
         fail("writing %s: %s", rx.name, error_name(r));
         return;
@@ -352,6 +492,8 @@ static void receive_done(void)
                      rx.name, rx.size);
         return;
     }
+    if (rx.sub == PUT_APPS)             /* apps_ui.c reads the folder as the page opens */
+        say("note: MENU > DIGITAL > APPS lists it the next time the page opens\n");
     remote_event(REMOTE_DONE, "%s updated, %lu bytes", rx.name, rx.size);
 }
 
@@ -363,9 +505,15 @@ static int piece_out(void)
     int r;
 
     rx.run = crc32_more(rx.run, STAGE, rx.fill);
+    if (rx.got == rx.fill && rx.fill >= 4 && !memcmp(STAGE, ICOM_PACKAGE, 4))
+        rx.why = "it starts as an Icom update package does";    /* nothing of it written */
     if (rx.limit) {
         if (rx.got == rx.fill) {        /* the first piece (a MB): the header */
-            rx.why = check_head(STAGE, rx.size, rx.limit);
+            const char *why = rx.sub == PUT_APPS ? app_why(STAGE, rx.size) :
+                              check_head(STAGE, rx.size, rx.limit);
+
+            if (!rx.why)
+                rx.why = why;
             memcpy(&rx.head, STAGE, sizeof rx.head);
             image += 512;
             n -= 512;

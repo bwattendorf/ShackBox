@@ -9,6 +9,7 @@ outputs and puts in the archive only what ShackBox may pass on
 
     IC-705/BOOT.BIN, APP.BIN, DSPPROG.BIN, WORLD.MAP   copy to \IC-705\ on the card
     IC-705/SPLASH.BMP                                  only with --splash (your own picture)
+    IC-705/APPS/NAME.BIN                               ShackBox's apps (docs/APPS.md): --app, or APPS/ in --card
     tools/dsp_split.py, tools/decoder/                 to make FPGA.BIN from your own package
     tools/hook/make_dat.py, tools/hook/hook.bin        to make 705SDB40.dat from your own package
     README-INSTALL.txt, THIRD_PARTY_NOTICES.txt, LICENSE.txt, SHA256SUMS.txt
@@ -21,11 +22,13 @@ Icom's FPGA.BIN or DSPPROG.BIN. It refuses the user's private files
 from a card (EEPROM backups, settings, WIFI.TXT, logs, recordings) the
 same way. It also refuses card files it does not know, and card files
 that are not what our build makes (BOOT.BIN and APP.BIN with mkboot's header, DSPPROG.BIN with the build's dsp.dump next
-to it, WORLD.MAP with its header, SPLASH.BMP a BMP).
+to it or the same bytes as the build's DSPPROG.BIN that has one, WORLD.MAP with its header, SPLASH.BMP a BMP,
+an app in APPS/ with an app's name and its header, app block and image CRC right, as the radio checks them).
 
     --card DIR      take every file in DIR as the card's (e.g. build/card/IC-705);
                     refused if DIR holds FPGA.BIN or Firmware/*.dat, as build.py's has
     --add FILE      one more card file (checked the same way)
+    --app FILE      an app (e.g. src/build/apps/XARA.BIN), to IC-705/APPS/ (checked the same way)
     --self-check    check the refusals on made-up files (tools/test_release.py)
 
 Exit status: 0 written, 1 usage, 2 refused.
@@ -34,8 +37,10 @@ import argparse
 import hashlib
 import io
 import re
+import struct
 import sys
 import zipfile
+import zlib
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -48,6 +53,9 @@ CARD_DEFAULT = {
     "WORLD.MAP": REPO / "card" / "WORLD.MAP",
 }
 CARD_ALLOWED = set(CARD_DEFAULT) | {"SPLASH.BMP"}
+APPS_DIR = "APPS"                       # IC-705/APPS/NAME.BIN: the apps (src/lib/app_image.h, docs/APPS.md)
+APP_NAME = re.compile(r"[A-Z0-9_-]{1,8}\.BIN")
+APP_MIN, APP_MAX = 0x20010200, 0x20700000   # src/board/ic705/board.h: where an app may load
 
 # tools for the user's own computer: archive name -> source
 TOOLS = {
@@ -105,7 +113,7 @@ PRIVATE_NAMES = [
 PRIVATE_DIRS = {"DMM", "REC", "RECORD", "BBS", "SSTV", "NAVTEX", "ACARS", "POTA", "FOX", "TRACK", "PICTURE", "LOG", "LOGS", "SAT",
                 "CONFIG"}
 
-VERSION = re.compile(r"\d+\.\d+\.\d+([-+.][0-9A-Za-z.]+)?")
+VERSION = re.compile(r"\d+\.\d+\.\d+([-+.][0-9A-Za-z][0-9A-Za-z.-]*)?")
 ZIP_TIME = (2026, 1, 1, 0, 0, 0)        # fixed, so the same inputs make the same archive
 
 
@@ -133,10 +141,48 @@ def private_reasons(name):
     return []
 
 
+def app_reasons(data):
+    """Why @data is not an app as the radio takes one (src/lib/app_image.c
+    app_image_check, src/remote/card.c check_header): [] if it is."""
+    if len(data) < 512 + 4:
+        return ["too short for an app"]
+    magic, version, load, size, entry, image_crc, header_crc = struct.unpack_from("<8s6I", data)
+    if magic != b"IC705SDB":
+        return ["no mkboot header (IC705SDB): not our build's"]
+    if version != 1 or zlib.crc32(data[:28]) != header_crc:
+        return ["its header is damaged"]
+    if size != len(data) - 512:
+        return ["its size differs from its header's"]
+    if (load & 511 or load < APP_MIN or load > APP_MAX or size > APP_MAX - load
+            or entry < load or entry >= load + size or entry & 3):
+        return ["its load address is out of range for an app"]
+    block = data[64:112]
+    if block[:8] != b"SBXAPP1\0":
+        return ["not a ShackBox app (no app block)"]
+    if zlib.crc32(block[:44]) != struct.unpack_from("<I", block, 44)[0]:
+        return ["its app block is damaged"]
+    for text in (block[8:24], block[24:40]):
+        t = text.rstrip(b"\0")
+        if not t or len(t) > 15 or b"\0" in t or any(c < 0x20 or c > 0x7E for c in t):
+            return ["its app name or version is not readable"]
+    if struct.unpack_from("<I", block, 40)[0] & ~1:
+        return ["its app block has flags this ShackBox does not know"]
+    if zlib.crc32(data[512:]) != image_crc:
+        return ["its image CRC is wrong"]
+    return []
+
+
 def card_reasons(name, path, data):
     """Why the card file @name (from @path) is not one our build makes: [] if it is."""
+    if name.startswith(APPS_DIR + "/"):
+        leaf = name[len(APPS_DIR) + 1:]
+        if not APP_NAME.fullmatch(leaf) or leaf in ("APP.BIN", "BOOT.BIN"):
+            return ["not an app's file name (APPS/NAME.BIN, NAME 1 to 8 of A-Z 0-9 _ -; not APP.BIN or "
+                    "BOOT.BIN)"]
+        return app_reasons(data)
     if name not in CARD_ALLOWED:
-        return ["not a file ShackBox puts on the card (%s)" % ", ".join(sorted(CARD_ALLOWED))]
+        return ["not a file ShackBox puts on the card (%s, %s/NAME.BIN)"
+                % (", ".join(sorted(CARD_ALLOWED)), APPS_DIR)]
     if name in ("BOOT.BIN", "APP.BIN") and data[:8] != b"IC705SDB":
         return ["no mkboot header (IC705SDB): not our build's"]
     if name == "WORLD.MAP" and data[:8] != b"SBWMAP1\n":
@@ -145,7 +191,10 @@ def card_reasons(name, path, data):
         return ["not a BMP"]
     if name == "DSPPROG.BIN":
         dump = path.parent / "dsp.dump"
-        if not dump.is_file() or "___sharc_entry" not in dump.read_text(errors="replace"):
+        built = CARD_DEFAULT["DSPPROG.BIN"]     # a card folder's copy of the build's own (build/card)
+        if not (dump.is_file() and "___sharc_entry" in dump.read_text(errors="replace")) and not (
+                built.is_file() and built.read_bytes() == data and (built.parent / "dsp.dump").is_file()
+                and "___sharc_entry" in (built.parent / "dsp.dump").read_text(errors="replace")):
             return ["no dsp.dump from tools/sharc/build_dsp.py next to it: not shown to be our SHARC program"]
     return []
 
@@ -166,6 +215,8 @@ def collect(args):
         items.append(("SPLASH.BMP", Path(args.splash), True))
     for a in args.add or []:
         items.append((Path(a).name, Path(a), True))
+    for a in getattr(args, "app", None) or []:
+        items.append((APPS_DIR + "/" + Path(a).name, Path(a), True))
     items += [(n, p, False) for n, p in TOOLS.items()]
     items += [(n, p, False) for n, p in DOCS.items()]
     return items
@@ -221,6 +272,7 @@ def main(argv=None):
     ap.add_argument("--version", help="the release's version, e.g. 0.4.0")
     ap.add_argument("--card", help="take the card files from this folder")
     ap.add_argument("--add", action="append", help="one more card file")
+    ap.add_argument("--app", action="append", help="an app, to IC-705/APPS/ (src/build/apps/XARA.BIN)")
     ap.add_argument("--splash", help="SPLASH.BMP to include (your own picture)")
     ap.add_argument("--out", default=str(REPO / "dist"), help="where the archive goes (dist/)")
     ap.add_argument("--self-check", action="store_true", help="run tools/test_release.py")

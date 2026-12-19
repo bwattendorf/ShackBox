@@ -23,6 +23,8 @@
 #define SDP_DSPPROG     "DSPPROG.BIN"   /* the SHARC's program (dsp_files.c) */
 #define SDP_FPGA        "FPGA.BIN"      /* the FPGA's design, cut from the radio's flash */
 #define SDP_FPGATEST    "FPGATEST.BIN"  /* Open705's FPGA design, on trial */
+#define SDP_FPGA_MAX    (512u * 1024u)  /* FPGA.BIN, FPGATEST.BIN: read at most (dsp_files.c); the flash keeps 0x80000 */
+#define SDP_DSPPROG_MAX (256u * 1024u)  /* DSPPROG.BIN: read at most (dsp_files.c); the flash keeps 0x40000 */
 #define SDP_APPS_DIR    "APPS"          /* the apps BOOT.BIN starts for ShackBox (lib/app_image.h, docs/APPS.md), read only */
 /* XARA.BIN's card queue (apps/xara/xara_q.h): its own folder in \SHACKBOX,
  * made by the app (not a kind of sdp_start's: ShackBox does not make it) */

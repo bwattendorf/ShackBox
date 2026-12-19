@@ -16,6 +16,7 @@ import importlib.util
 import io
 import os
 import random
+import shutil
 import struct
 import sys
 import tempfile
@@ -615,6 +616,61 @@ def main():
         notbmp = write(root / "splash.png", b"\x89PNG")
         status, out, _ = go(args(package=str(pkg), card=str(card2), splash=str(notbmp), yes=True))
         ok(status == 2 and "not a BMP" in out, "a SPLASH.BMP that is not a BMP: refused")
+
+        # the release's apps (IC-705/APPS/*.BIN, each in its SHA256SUMS.txt): on the card in
+        # \IC-705\APPS, sorted, after the release's other files, in the card's SHA256SUMS.txt
+        import test_release as TR
+
+        def apps_release(name, apps, unlisted=()):
+            r2 = root / name
+            shutil.copytree(str(tools["top"]), str(r2))
+            for n, d in apps.items():
+                write(r2 / "IC-705" / "APPS" / n, d)
+            listed = dict(files)
+            listed.update({"APPS/" + n: d for n, d in apps.items() if n not in unlisted})
+            write(r2 / "SHA256SUMS.txt", "".join("%s  IC-705/%s\n" % (hashlib.sha256(d).hexdigest(), n)
+                                                  for n, d in listed.items()).encode())
+            return dict(tools, card=r2 / "IC-705", sums=r2 / "SHA256SUMS.txt", top=r2)
+
+        def go_with(t, a):
+            ui = QuietUi()
+            try:
+                return S.run(a, ui, tools=t, known=known, runner=runner, detect=fat32, usage=Usage()), \
+                    "\n".join(ui.lines)
+            except S.SetupError as e:
+                return 2, str(e)
+        good_apps = {"XARA.BIN": TR.app_bytes(20000), "HAMCLOCK.BIN": TR.app_bytes(9000)}
+        card4 = root / "card4"
+        card4.mkdir()
+        status, out = go_with(apps_release("rel-apps", good_apps), args(package=str(pkg), card=str(card4)))
+        ok(status == 0 and all((card4 / "IC-705/APPS" / n).is_file() and (card4 / "IC-705/APPS" / n).read_bytes() == d for n, d in good_apps.items()),
+           "the release's apps: on the card in IC-705/APPS (%s %s)" % (status, out[-300:]))
+        sums4 = (card4 / "IC-705/SHA256SUMS.txt").read_text() if status == 0 else ""
+        ok([ln.split("  ", 1)[1] for ln in sums4.splitlines()][:6] ==
+           ["BOOT.BIN", "APP.BIN", "DSPPROG.BIN", "WORLD.MAP", "APPS/HAMCLOCK.BIN", "APPS/XARA.BIN"],
+           "the apps after the release's files, sorted, in the card's SHA256SUMS.txt: %r" % sums4[:400])
+        ok("%s  APPS/XARA.BIN\n" % hashlib.sha256(good_apps["XARA.BIN"]).hexdigest() in sums4,
+           "APPS/XARA.BIN's line in the card's SHA256SUMS.txt")
+        for i, (what, apps, unlisted, why) in enumerate((
+                ("a damaged app", {"XARA.BIN": TR.app_bytes(20000, damage=19000)}, (), "image CRC is wrong"),
+                ("not an app", {"XARA.BIN": TR.app_bytes(20000, block=False)}, (), "no app block"),
+                ("an app's block damaged", {"XARA.BIN": TR.app_bytes(20000, damage=80)}, (), "app block is damaged"),
+                ("APPS/APP.BIN", {"APP.BIN": TR.app_bytes(20000)}, (), "not an app's file name"),
+                ("APPS/README.TXT", {"README.TXT": b"hi"}, (), "not an app's file name"),
+                ("an app not in SHA256SUMS.txt", {"XARA.BIN": good_apps["XARA.BIN"]}, ("XARA.BIN",),
+                 "SHA256SUMS.txt"))):
+            card5 = root / ("card5-%d" % i)
+            card5.mkdir()
+            status, out = go_with(apps_release("rel-bad-%d" % i, apps, unlisted), args(package=str(pkg), card=str(card5)))
+            ok(status == 2 and why in out and everything(card5) == [],
+               "%s: refused before the card is touched (%s %r)" % (what, status, out[-300:]))
+        t6 = apps_release("rel-changed", good_apps)
+        write(t6["card"] / "APPS" / "XARA.BIN", TR.app_bytes(20001))
+        card6 = root / "card6"
+        card6.mkdir()
+        status, out = go_with(t6, args(package=str(pkg), card=str(card6)))
+        ok(status == 2 and "does not match" in out and everything(card6) == [],
+           "an app changed since the release was made: refused (%r)" % out[-200:])
 
         # refusals stop before the card is touched
         card3 = root / "card3"
