@@ -1171,7 +1171,6 @@ FT8_FT8_CAN_T_TUNE=FT8: can't tune there
 FT8_MHZ_USB=%s: %lu.%04lu MHz USB
 FT8_FT4=FT4
 FT8_FT8=FT8
-FT8_FT4_RECEIVE_ONLY=FT4: receive only
 FT8_FT4_7_5_S=FT4: 7.5 s cycles, receive only
 FT8_FT8_PICK_A_CALL=FT8: pick a call first (MULTI)
 FT8_FT8_IS_OFF_THE=FT8: %s is off the list
@@ -2102,3 +2101,42 @@ FD_NONE_TO_STRIKE=None of this station's contacts to strike out
 FD_NOT_VALID=Not logged: the call sign, band or mode is not one
 FD_EXCH_BAD=Class and section, as 2A CT
 FD_MODE_NOT_LOGGED=Not logged in this mode (CW, phone or RTTY)
+
+# src/app/gen_tx_text.h: why a mode on the shared transmit path did not send
+GEN_TX_WHY_NOT_ARMED=TX: not armed (press the mode's TX key)
+GEN_TX_WHY_NOT_READY=TX: the radio is not ready (starting, or the DSP program loading)
+GEN_TX_WHY_BUSY=TX: another transmission is on
+GEN_TX_WHY_NO_SOUND=TX: no transmit audio from the ARM in this build
+GEN_TX_WHY_LOCKED=TX: locked (bench check first)
+GEN_TX_WHY_TX_OFF=TX: transmit is off (SET > Function > Transmit)
+
+# src/app/aprs_tx.c: the APRS page's beacon, its status line
+APRS_TX_SENDING_AS=APRS TX: %s, sending
+APRS_TX_SENDING=APRS TX: sending
+APRS_TX_SENT=APRS TX: sent
+APRS_TX_REFUSED=APRS TX: refused (the log says why)
+APRS_TX_CUT=APRS TX: cut (SWR, TOT or its time)
+APRS_TX_STOPPED=APRS TX: stopped
+APRS_TX_OFF=APRS TX: transmit is off (SET > Function)
+APRS_TX_LOCKED=APRS TX: locked (bench check first)
+APRS_TX_BUSY=APRS TX: not now (another transmission is on)
+APRS_TX_NOT_READY=APRS TX: not now (the radio is not ready)
+APRS_TX_NO_OPERATOR=APRS TX: touch the screen to transmit
+APRS_TX_NO_CALL=APRS TX: no call (console: ft8 call)
+APRS_TX_NO_GPS=APRS TX: no GPS position
+APRS_TX_FM_ONLY=APRS TX: FM only
+APRS_TX_WHY=APRS TX: %s
+
+# src/app/sstv_ui.c: SEND, the picture sent as SSTV (sstv_tx.h)
+SSTV_SEND=SEND
+SSTV_SEND_NOW=SEND\nagain: go
+SSTV_STOP=STOP
+SSTV_TX_PICK=SEND: %s, %d s. MULTI: the mode; SEND again sends; EXIT: no
+SSTV_TX_SENDING=SSTV TX: %s, sending, about %d s left (SEND: stop)
+SSTV_TX_SENT=SSTV TX: sent
+SSTV_TX_STOPPED=SSTV TX: stopped
+SSTV_TX_REFUSED=SSTV TX: refused (the log says why)
+SSTV_TX_CUT=SSTV TX: cut (SWR, TOT or its time)
+SSTV_TX_LOCKED=SSTV TX: locked (bench check first)
+SSTV_TX_NO_PICTURE=SSTV TX: no picture to send (receive one, or VIEW a saved one)
+SSTV_TX_USB_ONLY=SSTV TX: USB only

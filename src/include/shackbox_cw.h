@@ -24,6 +24,19 @@ void sbx_cw_rx_samples(const short *x, int n);
 void sbx_cw_on_text(sbx_cw_text_cb cb);   /* '*' unknown pattern, ' ' word gap */
 int  sbx_cw_rx_wpm(void);                  /* sender's speed as judged */
 
+/* ---- sidetone: text to keyed sine audio for the SPEAKER only ----
+ * Receive-side audio (e.g. the start-up "MERRY CHRISTMAS 73"). Its own
+ * state: it never touches the keyer above, a key line, PTT or tx_guard. */
+int  sbx_cw_sidetone_start(int sample_rate, int pitch_hz, int wpm, int level);
+                                /* 8000/12000/16000/24000/48000 Hz, 200..1500 Hz,
+                                   5..60 WPM, peak 0..32767; 0 ok, -1 bad rate */
+void sbx_cw_sidetone_set_rise_ms(int ms);   /* edge time 0..20 ms, default 5 */
+int  sbx_cw_sidetone_send(const char *text); /* bytes queued, or -1 */
+int  sbx_cw_sidetone_read(short *out, int n);/* samples before quiet (n while
+                                               sounding, 0 idle), rest zero */
+int  sbx_cw_sidetone_busy(void);             /* 1 while queued or sounding */
+void sbx_cw_sidetone_stop(void);             /* drop the queue, fade out */
+
 #ifdef __cplusplus
 }
 #endif

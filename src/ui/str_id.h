@@ -1082,7 +1082,6 @@ enum str_id {
     STR_FT8_MHZ_USB,
     STR_FT8_FT4,
     STR_FT8_FT8,
-    STR_FT8_FT4_RECEIVE_ONLY,
     STR_FT8_FT4_7_5_S,
     STR_FT8_FT8_PICK_A_CALL,
     STR_FT8_FT8_IS_OFF_THE,
@@ -1960,6 +1959,39 @@ enum str_id {
     STR_FD_NOT_VALID,
     STR_FD_EXCH_BAD,
     STR_FD_MODE_NOT_LOGGED,
+    STR_GEN_TX_WHY_NOT_ARMED,
+    STR_GEN_TX_WHY_NOT_READY,
+    STR_GEN_TX_WHY_BUSY,
+    STR_GEN_TX_WHY_NO_SOUND,
+    STR_GEN_TX_WHY_LOCKED,
+    STR_GEN_TX_WHY_TX_OFF,
+    STR_APRS_TX_SENDING_AS,
+    STR_APRS_TX_SENDING,
+    STR_APRS_TX_SENT,
+    STR_APRS_TX_REFUSED,
+    STR_APRS_TX_CUT,
+    STR_APRS_TX_STOPPED,
+    STR_APRS_TX_OFF,
+    STR_APRS_TX_LOCKED,
+    STR_APRS_TX_BUSY,
+    STR_APRS_TX_NOT_READY,
+    STR_APRS_TX_NO_OPERATOR,
+    STR_APRS_TX_NO_CALL,
+    STR_APRS_TX_NO_GPS,
+    STR_APRS_TX_FM_ONLY,
+    STR_APRS_TX_WHY,
+    STR_SSTV_SEND,
+    STR_SSTV_SEND_NOW,
+    STR_SSTV_STOP,
+    STR_SSTV_TX_PICK,
+    STR_SSTV_TX_SENDING,
+    STR_SSTV_TX_SENT,
+    STR_SSTV_TX_STOPPED,
+    STR_SSTV_TX_REFUSED,
+    STR_SSTV_TX_CUT,
+    STR_SSTV_TX_LOCKED,
+    STR_SSTV_TX_NO_PICTURE,
+    STR_SSTV_TX_USB_ONLY,
     STR_N
 };
 
@@ -3041,7 +3073,6 @@ enum str_id {
 #define STR_FT8_MHZ_USB_EN "%s: %lu.%04lu MHz USB"
 #define STR_FT8_FT4_EN "FT4"
 #define STR_FT8_FT8_EN "FT8"
-#define STR_FT8_FT4_RECEIVE_ONLY_EN "FT4: receive only"
 #define STR_FT8_FT4_7_5_S_EN "FT4: 7.5 s cycles, receive only"
 #define STR_FT8_FT8_PICK_A_CALL_EN "FT8: pick a call first (MULTI)"
 #define STR_FT8_FT8_IS_OFF_THE_EN "FT8: %s is off the list"
@@ -3919,6 +3950,39 @@ enum str_id {
 #define STR_FD_NOT_VALID_EN "Not logged: the call sign, band or mode is not one"
 #define STR_FD_EXCH_BAD_EN "Class and section, as 2A CT"
 #define STR_FD_MODE_NOT_LOGGED_EN "Not logged in this mode (CW, phone or RTTY)"
+#define STR_GEN_TX_WHY_NOT_ARMED_EN "TX: not armed (press the mode's TX key)"
+#define STR_GEN_TX_WHY_NOT_READY_EN "TX: the radio is not ready (starting, or the DSP program loading)"
+#define STR_GEN_TX_WHY_BUSY_EN "TX: another transmission is on"
+#define STR_GEN_TX_WHY_NO_SOUND_EN "TX: no transmit audio from the ARM in this build"
+#define STR_GEN_TX_WHY_LOCKED_EN "TX: locked (bench check first)"
+#define STR_GEN_TX_WHY_TX_OFF_EN "TX: transmit is off (SET > Function > Transmit)"
+#define STR_APRS_TX_SENDING_AS_EN "APRS TX: %s, sending"
+#define STR_APRS_TX_SENDING_EN "APRS TX: sending"
+#define STR_APRS_TX_SENT_EN "APRS TX: sent"
+#define STR_APRS_TX_REFUSED_EN "APRS TX: refused (the log says why)"
+#define STR_APRS_TX_CUT_EN "APRS TX: cut (SWR, TOT or its time)"
+#define STR_APRS_TX_STOPPED_EN "APRS TX: stopped"
+#define STR_APRS_TX_OFF_EN "APRS TX: transmit is off (SET > Function)"
+#define STR_APRS_TX_LOCKED_EN "APRS TX: locked (bench check first)"
+#define STR_APRS_TX_BUSY_EN "APRS TX: not now (another transmission is on)"
+#define STR_APRS_TX_NOT_READY_EN "APRS TX: not now (the radio is not ready)"
+#define STR_APRS_TX_NO_OPERATOR_EN "APRS TX: touch the screen to transmit"
+#define STR_APRS_TX_NO_CALL_EN "APRS TX: no call (console: ft8 call)"
+#define STR_APRS_TX_NO_GPS_EN "APRS TX: no GPS position"
+#define STR_APRS_TX_FM_ONLY_EN "APRS TX: FM only"
+#define STR_APRS_TX_WHY_EN "APRS TX: %s"
+#define STR_SSTV_SEND_EN "SEND"
+#define STR_SSTV_SEND_NOW_EN "SEND\nagain: go"
+#define STR_SSTV_STOP_EN "STOP"
+#define STR_SSTV_TX_PICK_EN "SEND: %s, %d s. MULTI: the mode; SEND again sends; EXIT: no"
+#define STR_SSTV_TX_SENDING_EN "SSTV TX: %s, sending, about %d s left (SEND: stop)"
+#define STR_SSTV_TX_SENT_EN "SSTV TX: sent"
+#define STR_SSTV_TX_STOPPED_EN "SSTV TX: stopped"
+#define STR_SSTV_TX_REFUSED_EN "SSTV TX: refused (the log says why)"
+#define STR_SSTV_TX_CUT_EN "SSTV TX: cut (SWR, TOT or its time)"
+#define STR_SSTV_TX_LOCKED_EN "SSTV TX: locked (bench check first)"
+#define STR_SSTV_TX_NO_PICTURE_EN "SSTV TX: no picture to send (receive one, or VIEW a saved one)"
+#define STR_SSTV_TX_USB_ONLY_EN "SSTV TX: USB only"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -5000,7 +5064,6 @@ static const char *const lang_key_names[STR_N] = {
     "FT8_MHZ_USB",
     "FT8_FT4",
     "FT8_FT8",
-    "FT8_FT4_RECEIVE_ONLY",
     "FT8_FT4_7_5_S",
     "FT8_FT8_PICK_A_CALL",
     "FT8_FT8_IS_OFF_THE",
@@ -5878,6 +5941,39 @@ static const char *const lang_key_names[STR_N] = {
     "FD_NOT_VALID",
     "FD_EXCH_BAD",
     "FD_MODE_NOT_LOGGED",
+    "GEN_TX_WHY_NOT_ARMED",
+    "GEN_TX_WHY_NOT_READY",
+    "GEN_TX_WHY_BUSY",
+    "GEN_TX_WHY_NO_SOUND",
+    "GEN_TX_WHY_LOCKED",
+    "GEN_TX_WHY_TX_OFF",
+    "APRS_TX_SENDING_AS",
+    "APRS_TX_SENDING",
+    "APRS_TX_SENT",
+    "APRS_TX_REFUSED",
+    "APRS_TX_CUT",
+    "APRS_TX_STOPPED",
+    "APRS_TX_OFF",
+    "APRS_TX_LOCKED",
+    "APRS_TX_BUSY",
+    "APRS_TX_NOT_READY",
+    "APRS_TX_NO_OPERATOR",
+    "APRS_TX_NO_CALL",
+    "APRS_TX_NO_GPS",
+    "APRS_TX_FM_ONLY",
+    "APRS_TX_WHY",
+    "SSTV_SEND",
+    "SSTV_SEND_NOW",
+    "SSTV_STOP",
+    "SSTV_TX_PICK",
+    "SSTV_TX_SENDING",
+    "SSTV_TX_SENT",
+    "SSTV_TX_STOPPED",
+    "SSTV_TX_REFUSED",
+    "SSTV_TX_CUT",
+    "SSTV_TX_LOCKED",
+    "SSTV_TX_NO_PICTURE",
+    "SSTV_TX_USB_ONLY",
 };
 #endif
 

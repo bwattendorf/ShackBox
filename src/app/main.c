@@ -554,7 +554,12 @@ static void dsp_task(void *arg)
     const struct dsp_image *fpga, *prog;
     int started;
 
-    bt_init();                          /* Bluetooth: its task, at the same time as */
+    /* its loop runs gen_tx_poll: the AUDIO modes' start and samples and
+       every mode's stop, shackbox-modes' code, built hard-float (VFP,
+       NEON); without this its registers are not saved on a switch
+       (tools/test_tx_fp.py) */
+    portTASK_USES_FLOATING_POINT();
+    bt_init();                         /* Bluetooth: its task, at the same time as */
     bt_start();                         /* the DSP's start (it needs nothing of it) */
     gps_init();                         /* the GNSS receiver: the same */
     wifi_init();                        /* Wi-Fi: as WIFI.TXT says, once the card is read */

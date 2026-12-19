@@ -29,14 +29,17 @@
  * the automatic-transmit watchdog all hold, as for every other path.
  *
  * Who calls what: the gui task arms and starts (a page's key, a mode's
- * slot timer) and asks to stop; main.c's radio loop polls every 10 ms
- * (gen_tx_poll), the one place a transmission moves on or ends; the voc
- * task asks for the FREQ mode (gen_tx_voc_mode); the console locks and
- * unlocks. */
+ * slot timer) and asks to stop; main.c's radio loop (the dsp task, which
+ * has the VFP) polls every 10 ms (gen_tx_poll), the one place a
+ * transmission moves on or ends; the voc task asks for the FREQ mode
+ * (gen_tx_voc_mode); the console locks and unlocks. The gui task never
+ * runs a mode's callbacks: it has no VFP context, and the library's code
+ * may use the VFP and NEON registers anywhere. */
 #ifndef GEN_TX_H
 #define GEN_TX_H
 
 #include <stdint.h>
+#include "tx_guard.h"
 
 /* The modes on this path; each has its own lock and arming */
 enum gen_tx_kind {
@@ -49,6 +52,8 @@ enum gen_tx_kind {
     GEN_TX_SWEEP,                       /* the antenna sweep (sweep_tx.c): its lock and arming only */
     GEN_TX_BBS,                         /* the packet link and BBS (pkt_link.h) */
     GEN_TX_TBEACON,                     /* the timed APRS beacon (aprs_timer.h, aprs_tx.c) */
+    GEN_TX_FT4,
+    GEN_TX_SSTV,
     GEN_TX_KINDS
 };
 
@@ -91,6 +96,12 @@ enum gen_tx_kind {
 #ifndef GEN_TX_BENCH_TBEACON
 #define GEN_TX_BENCH_TBEACON 0
 #endif
+#ifndef GEN_TX_BENCH_FT4
+#define GEN_TX_BENCH_FT4  0
+#endif
+#ifndef GEN_TX_BENCH_SSTV
+#define GEN_TX_BENCH_SSTV 0
+#endif
 
 enum gen_tx_carrier { GEN_TX_FREQ, GEN_TX_AUDIO };
 
@@ -108,8 +119,12 @@ struct gen_tx_mode {
     uint16_t modes;                     /* the radio modes it may use: bit (1 << RADIO_x) */
     uint16_t ask_s;                     /* radio_tx_ask()'s seconds: the most one may last */
     uint16_t lead_ms, tail_ms;          /* AUDIO: silence before and after the signal */
-    /* both carriers: the signal from its start (gui task for AUDIO, the
-       voc task for FREQ), and dropped (any task, after it is off) */
+    /* both carriers: the signal from its start (AUDIO: main.c's radio
+       loop, at the first gen_tx_poll after gen_tx_start; FREQ: the voc
+       task, once keyed), and dropped (the radio loop or the voc task,
+       after it is off). Only these callbacks may call the library
+       (shackbox-modes is built hard-float): those tasks have the VFP, the
+       gui task has not (tools/test_tx_fp.py) */
     void (*start)(void);
     void (*stop)(void);
     /* FREQ: as struct dv_mode's tx_sample (LINK_TX_PER out); 0 once all
@@ -141,16 +156,32 @@ int gen_tx_arm(int kind);
 void gen_tx_disarm(int kind);
 int gen_tx_armed(int kind);
 
+/* gen_tx's own refusals, numbered on from tx_guard's (TXG_WHY_N) */
+enum gen_tx_why {
+    GEN_TX_NOT_ARMED = TXG_WHY_N,       /* no press on the mode's key for this */
+    GEN_TX_NOT_READY,                   /* the radio starting, the DSP loading or held, stock's DSP program */
+    GEN_TX_BUSY,                        /* another transmission on or asked for */
+    GEN_TX_NO_SOUND,                    /* AUDIO: the ARM's transmit sound compiled off */
+    GEN_TX_WHY_END
+};
+/* @why in English (the log, the console, English-only notes): tx_guard's
+ * (tx_guard_why_text), or gen_tx's own; "?" for anything else. The pages
+ * show the screen's words: app/gen_tx_text.h gen_tx_why_tr */
+const char *gen_tx_why_text(int why);
+
 /* -- one transmission: the gui task. TXG_OK: asked for (radio.c may
  * still refuse; gen_tx_result then says GEN_TX_REFUSED); else why not,
- * nothing asked and nothing changed:
- *   TXG_TX_OFF       Transmit OFF (first)
- *   TXG_LOCKED       the mode locked, or not armed, or the radio not
- *                    ready (starting, the DSP loading or held, stock's
- *                    DSP program), or another transmission on or asked
- *                    for, or AUDIO with the ARM's sound compiled off
+ * nothing asked and nothing changed, in this order:
+ *   TXG_TX_OFF       Transmit OFF
+ *   TXG_LOCKED       the mode locked (its bench switch)
+ *   GEN_TX_NOT_ARMED not armed (no press on its key)
+ *   GEN_TX_NOT_READY the radio not ready (starting, the DSP loading or
+ *                    held, stock's DSP program)
+ *   GEN_TX_BUSY      another transmission on or asked for
  *   TXG_NO_MODE      @mode is not one of m->modes
- *   TXG_OUT_OF_BAND  tx_guard_freq refuses @hz in @mode */
+ *   TXG_OUT_OF_BAND  tx_guard_freq refuses @hz in @mode
+ *   TXG_LOCKED       the mode has no signal for its carrier
+ *   GEN_TX_NO_SOUND  AUDIO with the ARM's sound compiled off */
 int gen_tx_start(const struct gen_tx_mode *m, uint32_t hz, int mode);
 /* main.c's radio loop, every 10 ms (AUDIO needs one at least every 20 ms) */
 void gen_tx_poll(void);

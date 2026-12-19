@@ -11,6 +11,7 @@
 #include "tx_guard.h"
 #include "psk_ui.h"
 #include "theme.h"
+#include "gen_tx_text.h"
 #include "lang.h"
 
 #define SPAN_HZ  3000                   /* across the waterfall */
@@ -101,7 +102,7 @@ static void on_line(lv_event_t *e)
     if (lv_event_get_code(e) == LV_EVENT_READY && r.kbd_ta) {
         why = psk_tx_send(lv_textarea_get_text(r.kbd_ta), mode, hz, radio.hz, radio.mode);
         if (why != TXG_OK) {
-            menu_ui_note(why == TXG_NO_MODE ? "PSK TX: USB or LSB only" : tx_guard_why_text(why));
+            menu_ui_note(why == TXG_NO_MODE ? "PSK TX: USB or LSB only" : gen_tx_why_tr(why));
             return;                     /* the line kept: try again */
         }
     }

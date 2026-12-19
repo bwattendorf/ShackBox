@@ -711,6 +711,21 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
   peak deviation is the usual narrow-FM data level. No TNC or decoder
   source (Dire Wolf, multimon-ng and the other GPL programs included)
   was read.
+- **FT4 (ft8_tx.c, branch tx3b):** the transmitter is the library's
+  (`sbx_ft4_tx_*`, `src/include/shackbox_ft4.h` copied from
+  shackbox-modes c3d72402, MIT). The 7.5 s cycle, the start about 0.5 s
+  in and the 105 symbols of 48 ms are FT4's as its public description
+  gives them (Franke, Somerville and Taylor, "The FT4 and FT8
+  Communication Protocols", QEX July/August 2020). tests/test_ft8_tx.c's
+  fixtures: made-up calls (K1ABC, N0CALL) and grids (FN42, FN31).
+- **SSTV send (sstv_tx.c, branch tx3b):** the encoder is the library's
+  (`sbx_sstv_tx_*`, `src/include/shackbox_sstv.h` copied from
+  shackbox-modes c3d72402, MIT); its seconds a picture are the library's
+  (`sbx_sstv_seconds`, checked by tests/test_sstv_tx.c). The firmware
+  scales the page's 320 x 256 picture to the mode's by the nearest pixel
+  (ours). tests/test_sstv_tx.c's picture is eight colour bars made by the
+  test. No SSTV program's source (QSSTV, slowrx, MMSSTV and the others)
+  was read.
 - No program's source (WSJT-X, fldigi and the other GPL programs included)
   was read.
 - **Licence:** MIT, as ShackBox.

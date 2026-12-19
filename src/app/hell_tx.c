@@ -81,9 +81,10 @@ int hell_tx_send(const char *text, int mode, int tone_hz, uint32_t hz, int radio
     if (hz >= HELL_TX_HF_TOP)
         return TXG_OUT_OF_BAND;
     n = text ? (int)strlen(text) : 0;
-    if (n == 0 || n >= HELL_TX_TEXT || hell_tx_pair(mode, tone_hz, &centre, &ink_low) || t.sending ||
-        gen_tx_now() || radio_tx.on)
-        return TXG_LOCKED;              /* arming now would stop another mode's transmission */
+    if (n == 0 || n >= HELL_TX_TEXT || hell_tx_pair(mode, tone_hz, &centre, &ink_low))
+        return TXG_LOCKED;
+    if (t.sending || gen_tx_now() || radio_tx.on)
+        return GEN_TX_BUSY;             /* arming now would stop another mode's transmission */
     why = gen_tx_arm(GEN_TX_FSKHELL);
     if (why != TXG_OK)
         return why;

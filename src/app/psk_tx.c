@@ -8,12 +8,36 @@
 
 static uint8_t sending;
 
-/* the modulator's start: fade in, reversals, the queue; then its end
-   once the queue is out (carrier tail, fade out) */
+/* the line, kept by the gui task before the start and read by gen_tx's
+   poll (main.c's radio loop) at its first poll after it */
+static struct {
+    uint8_t mode;
+    volatile uint8_t bad;               /* the poll: the modulator refused the settings */
+    int16_t audio_hz;
+    char text[PSK_TX_TEXT];
+} l;
+
+/* gen_tx's poll, before anything is fed: the modulator loaded (12 kHz,
+   the page's mode and carrier, PSK_TX_LEVEL) with the line and its end,
+   then started: fade in, reversals, the queue; then its end once the
+   queue is out (carrier tail, fade out). The library is built hard-float:
+   the gui task, which has no VFP, never calls it. Settings it refuses
+   (checked by psk_tx_send, so not expected) leave nothing to send */
 static void start(void)
 {
+    sbx_psk_tx_stop();                  /* anything left from before: dropped */
+    l.bad = sbx_psk_tx_config(l.mode, GEN_TX_RATE, l.audio_hz, PSK_TX_LEVEL) != 0;
+    if (l.bad)
+        return;
+    sbx_psk_tx_send(l.text);
+    sbx_psk_tx_send("\n");
     sbx_psk_tx_start();
     sbx_psk_tx_finish();
+}
+
+static int audio(int16_t *out, int n)
+{
+    return l.bad ? 0 : sbx_psk_tx_audio(out, n);
 }
 
 static const struct gen_tx_mode psk_mode = {
@@ -27,7 +51,7 @@ static const struct gen_tx_mode psk_mode = {
     .tail_ms = PSK_TX_TAIL_MS,
     .start   = start,
     .stop    = sbx_psk_tx_stop,
-    .audio   = sbx_psk_tx_audio,
+    .audio   = audio,
 };
 
 int psk_tx_send(const char *text, int mode, int audio_hz, uint32_t hz, int radio_mode)
@@ -36,23 +60,24 @@ int psk_tx_send(const char *text, int mode, int audio_hz, uint32_t hz, int radio
 
     if (!tx_guard_enabled())
         return TXG_TX_OFF;              /* the master switch first */
-    if (n == 0 || n >= PSK_TX_TEXT || sending || (mode != SBX_PSK31 && mode != SBX_PSK63) ||
-        audio_hz < 200 || audio_hz > 3000)
+    psk_tx_poll();                      /* the last line over (the page may have been closed) */
+    if (n == 0 || n >= PSK_TX_TEXT || (mode != SBX_PSK31 && mode != SBX_PSK63) || audio_hz < 200 ||
+        audio_hz > 3000)
         return TXG_LOCKED;
+    if (sending)
+        return GEN_TX_BUSY;
     why = gen_tx_arm(GEN_TX_PSK);
     if (why != TXG_OK)
         return why;
     /* the audio's carrier where the page has it: LSB puts it below the
-       dial, as the receive audio has it there too */
-    if (sbx_psk_tx_config(mode, GEN_TX_RATE, audio_hz, PSK_TX_LEVEL)) {
-        gen_tx_disarm(GEN_TX_PSK);
-        return TXG_LOCKED;
-    }
-    sbx_psk_tx_send(text);
-    sbx_psk_tx_send("\n");
+       dial, as the receive audio has it there too. The modulator is
+       loaded by the mode's start, in gen_tx's poll */
+    l.mode = (uint8_t)mode;
+    l.audio_hz = (int16_t)audio_hz;
+    l.bad = 0;
+    memcpy(l.text, text, (unsigned)n + 1);
     why = gen_tx_start(&psk_mode, hz, radio_mode);
     if (why != TXG_OK) {
-        sbx_psk_tx_stop();              /* the queue dropped */
         gen_tx_disarm(GEN_TX_PSK);
         return why;
     }
@@ -75,5 +100,6 @@ void psk_tx_stop(void)
 
 int psk_tx_on_air(void)
 {
+    psk_tx_poll();                      /* over while nobody polled (the page closed): not sending */
     return sending;
 }

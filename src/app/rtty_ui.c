@@ -10,6 +10,7 @@
 #include "tx_guard.h"
 #include "menu_ui.h"
 #include "theme.h"
+#include "gen_tx_text.h"
 #include "lang.h"
 
 #define SPAN_HZ  3000                   /* across the waterfall */
@@ -96,7 +97,7 @@ static void on_line(lv_event_t *e)
         why = rtty_tx_send(lv_textarea_get_text(r.kbd_ta), baud_i, mark, dig_shift_hz[shift_i], rev,
                            radio.hz, radio.mode);
         if (why != TXG_OK) {
-            menu_ui_note(why == TXG_LOCKED && rtty_tx_locked() ? tr(STR_RTTY_TX_LOCKED) : tx_guard_why_text(why));
+            menu_ui_note(why == TXG_LOCKED && rtty_tx_locked() ? tr(STR_RTTY_TX_LOCKED) : gen_tx_why_tr(why));
             return;                     /* the line kept: try again */
         }
     }

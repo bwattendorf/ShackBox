@@ -454,6 +454,8 @@ const struct tx_guard_rule tx_guard_rules[TXG_SRC_N] = {
     /* its ID: an 11-character call at 20 WPM is about 9 s; once a sweep */
     [TXG_SRC_SWEEP_ID] = { 20, 5,  6,   0 },
     [TXG_SRC_TBEACON] = {  5, 10, 12, 290 },    /* the timed beacon: every 5 min at most, 12 an hour, 10 without a touch */
+    [TXG_SRC_FT4]    = {   8,  5, 60,   7 },    /* 5.04 s of symbols; asks 7 s; every other 7.5 s cycle */
+    [TXG_SRC_SSTV]   = { 120,  5,  8, 240 },    /* Martin M1 115.2 s at most; asks 118; 4 min apart, 8 an hour */
 };
 
 /* the antenna sweep: open between tx_guard_sweep_begin and _end */
@@ -542,7 +544,7 @@ uint32_t tx_guard_idle_ms(void)
 
 int tx_guard_ask_max(int src)
 {
-    return src == TXG_SRC_WSPR ? tx_guard_rules[TXG_SRC_WSPR].key_s : TX_GUARD_ASK_MAX_S;
+    return src == TXG_SRC_WSPR || src == TXG_SRC_SSTV ? tx_guard_rules[src].key_s : TX_GUARD_ASK_MAX_S;
 }
 
 int tx_guard_touched_within(uint32_t ms)

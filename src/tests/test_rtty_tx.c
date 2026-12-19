@@ -173,21 +173,21 @@ static void refusals(void)
         CHECK_EQ(rtty_tx_send(longer + 1, 0, 2125, 10, 0, HZ_14, RADIO_USB), TXG_LOCKED);
     }
     radio_tx_digital = 1;               /* the modulator someone else's */
-    CHECK_EQ(rtty_tx_send("CQ", 0, 2125, 170, 0, HZ_14, RADIO_USB), TXG_LOCKED);
+    CHECK_EQ(rtty_tx_send("CQ", 0, 2125, 170, 0, HZ_14, RADIO_USB), GEN_TX_BUSY);
     radio_tx_digital = 0;
     radio_tx.on = 1;                    /* the PTT, say */
-    CHECK_EQ(rtty_tx_send("CQ", 0, 2125, 170, 0, HZ_14, RADIO_USB), TXG_LOCKED);
+    CHECK_EQ(rtty_tx_send("CQ", 0, 2125, 170, 0, HZ_14, RADIO_USB), GEN_TX_BUSY);
     radio_tx.on = 0;
     /* stock's DSP program running (from flash): it has no digital
        modulator, so keyed it would send the microphone's USB */
     dsp_from_sd = 0;
-    CHECK_EQ(rtty_tx_send("CQ", 0, 2125, 170, 0, HZ_14, RADIO_USB), TXG_LOCKED);
+    CHECK_EQ(rtty_tx_send("CQ", 0, 2125, 170, 0, HZ_14, RADIO_USB), GEN_TX_NOT_READY);
     dsp_from_sd = 1;
     radio_hold = 1;                     /* an FPGA on trial: the radio task held */
-    CHECK_EQ(rtty_tx_send("CQ", 0, 2125, 170, 0, HZ_14, RADIO_USB), TXG_LOCKED);
+    CHECK_EQ(rtty_tx_send("CQ", 0, 2125, 170, 0, HZ_14, RADIO_USB), GEN_TX_NOT_READY);
     radio_hold = 0;
     radio.rx = 0;                       /* starting */
-    CHECK_EQ(rtty_tx_send("CQ", 0, 2125, 170, 0, HZ_14, RADIO_USB), TXG_LOCKED);
+    CHECK_EQ(rtty_tx_send("CQ", 0, 2125, 170, 0, HZ_14, RADIO_USB), GEN_TX_NOT_READY);
     radio.rx = 1;
     CHECK_EQ(asks, 0);
     CHECK_EQ(radio_tx_digital, 0);
@@ -201,7 +201,7 @@ static void refusals(void)
     CHECK_EQ(asked_s, RTTY_TX_ASK_S);
     CHECK_EQ(radio_tx_digital, 1);
     CHECK(gen_tx_now() == &rtty_mode);
-    CHECK_EQ(rtty_tx_send("CQ", 0, 2125, 170, 0, HZ_14, RADIO_USB), TXG_LOCKED);
+    CHECK_EQ(rtty_tx_send("CQ", 0, 2125, 170, 0, HZ_14, RADIO_USB), GEN_TX_BUSY);
     CHECK_EQ(asks, 1);
     sbx_rtty_tx_stop();
 }

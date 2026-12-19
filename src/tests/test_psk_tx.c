@@ -214,7 +214,7 @@ static void refusals(void)
     /* as the firmware is built: the ARM's sound compiled off */
     reset();
     unlock_psk();
-    CHECK_EQ(psk_tx_send("CQ CQ", SBX_PSK31, 1000, HZ_20, RADIO_USB), TXG_LOCKED);
+    CHECK_EQ(psk_tx_send("CQ CQ", SBX_PSK31, 1000, HZ_20, RADIO_USB), GEN_TX_NO_SOUND);
     nothing_left();
     CHECK_EQ(audio_src, RADIO_TX_AUDIO_AUTO);
 }
@@ -235,7 +235,7 @@ static long run_line(const char *text, int m, int hz, int radio_mode, long *on_m
     CHECK(psk_tx_on_air());
     CHECK_EQ(audio_src, RADIO_TX_AUDIO_ARM);
     /* a second OK while it sends: refused, the first goes on */
-    CHECK_EQ(psk_tx_send("NO", m, hz, HZ_20, radio_mode), TXG_LOCKED);
+    CHECK_EQ(psk_tx_send("NO", m, hz, HZ_20, radio_mode), GEN_TX_BUSY);
     CHECK_EQ(asks, 1);
     radio_takes(1);
     for (i = 0; i < 4000 && gen_tx_state() != GEN_TX_ENDING; i++) {
@@ -369,6 +369,27 @@ static void page_closed(void)
     CHECK_EQ(gen_tx_result(), GEN_TX_STOPPED);
     CHECK(!psk_tx_on_air());
     CHECK_EQ(asks, 1);
+
+    /* the page closed and the transmission over before psk_tx_poll ran
+     * again (the page polls it, and it is gone): not still "sending", and
+     * the next OK (the page open again) is taken */
+    reset();
+    unlock_psk();
+    audio_enabled = 1;
+    CHECK_EQ(psk_tx_send("CQ CQ CQ", SBX_PSK31, 1000, HZ_20, RADIO_USB), TXG_OK);
+    radio_takes(1);
+    host_rtos_ticks += 10;
+    gen_tx_poll();
+    psk_tx_stop();                      /* the page closed: no psk_tx_poll after this */
+    gen_tx_poll();
+    radio_takes(0);
+    gen_tx_poll();
+    CHECK(gen_tx_now() == 0);
+    CHECK(!psk_tx_on_air());
+    tx_guard_clock(10000);              /* past TXG_SRC_PSK's gap */
+    tx_guard_operator();
+    CHECK_EQ(psk_tx_send("TEST", SBX_PSK31, 1000, HZ_20, RADIO_USB), TXG_OK);
+    CHECK_EQ(asks, 2);
 
     /* Transmit OFF while it sends: stopped too */
     reset();

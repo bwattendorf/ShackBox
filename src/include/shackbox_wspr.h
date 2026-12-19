@@ -22,6 +22,9 @@ void sbx_wspr_tx_stop(void);
 
 /* ---- message and timing ---- */
 int  sbx_wspr_set_message(const char *call, const char *grid, int dbm); /* 0 or -1 */
+/* the 162 channel symbols (0..3) as they are, for formats on WSPR's
+ * channel (MarsChat: sbx_marschat_beacon_next); 0, or -1 (previous kept) */
+int  sbx_wspr_set_symbols(const uint8_t sym[162]);
 int  sbx_wspr_symbol(int i);               /* channel symbol 0..3 of 162, -1 if none */
 void sbx_wspr_set_offset_hz(int hz);       /* tones above the dial frequency, +-3000 */
 /* seconds from UTC unix time to the next start (1 s into an even minute) */

@@ -6,6 +6,7 @@
 #include "gps.h"
 #include "lib.h"
 #include "log.h"
+#include "modes.h"
 #include "radio.h"
 #include "settings.h"
 #include "shackbox_wspr.h"
@@ -17,6 +18,38 @@
 
 #define NOTE_MS 15000                   /* a note shown this long */
 
+static struct {
+    uint8_t waiting, sending;
+    volatile uint8_t bad;               /* the voc task: the transmitter refused the message */
+    int dbm;
+    char call[12], grid[5];
+    char note[56];
+    TickType_t note_at;
+} w;
+
+/* the voc task, once keyed: the message (checked by wspr_tx_message_ok
+   at the press) and the offset loaded, the symbols started. The library
+   is built hard-float: the gui task, which has no VFP, never calls it.
+   A message it refuses anyway leaves nothing to send: it ends at once */
+static void start(void)
+{
+    w.bad = sbx_wspr_set_message(w.call, w.grid, w.dbm) != 0;
+    if (w.bad)
+        return;
+    sbx_wspr_set_offset_hz(WSPR_TX_HZ_DEF);
+    sbx_wspr_tx_start();
+}
+
+static int freq(int16_t mic, int16_t *out)
+{
+    if (w.bad) {
+        for (int k = 0; k < LINK_TX_PER; k++)
+            out[k] = 0;
+        return 0;
+    }
+    return sbx_wspr_tx_sample(mic, out);
+}
+
 static const struct gen_tx_mode wspr_mode = {
     .name    = "WSPR",
     .kind    = GEN_TX_WSPR,
@@ -24,18 +57,41 @@ static const struct gen_tx_mode wspr_mode = {
     .carrier = GEN_TX_FREQ,
     .modes   = 1u << RADIO_USB,
     .ask_s   = WSPR_TX_ASK_S,
-    .start   = sbx_wspr_tx_start,
+    .start   = start,
     .stop    = sbx_wspr_tx_stop,
-    .freq    = sbx_wspr_tx_sample,
+    .freq    = freq,
 };
 
-static struct {
-    uint8_t waiting, sending;
-    int dbm;
-    char call[12], grid[5];
-    char note[56];
-    TickType_t note_at;
-} w;
+static int is_letter(char c)
+{
+    return c >= 'A' && c <= 'Z';
+}
+
+static int is_digit(char c)
+{
+    return c >= '0' && c <= '9';
+}
+
+int wspr_tx_message_ok(const char *call, const char *grid)
+{
+    char c[6];
+    int n = call ? (int)strlen(call) : 0, k;
+
+    if (!grid || strlen(grid) != 4 || grid[0] < 'A' || grid[0] > 'R' || grid[1] < 'A' || grid[1] > 'R' ||
+        !is_digit(grid[2]) || !is_digit(grid[3]))
+        return 0;
+    /* the standard call, its digit third: "K1ABC" as " K1ABC" */
+    if (n < 3 || n > 6)
+        return 0;
+    k = is_digit(call[1]) && !is_digit(call[2]) ? 1 : 0;
+    if (n + k > 6)
+        return 0;
+    for (int i = 0; i < 6; i++)
+        c[i] = i < k || i >= n + k ? ' ' : call[i - k];
+    return (c[0] == ' ' || is_letter(c[0]) || is_digit(c[0])) && (is_letter(c[1]) || is_digit(c[1])) &&
+           is_digit(c[2]) && (c[3] == ' ' || is_letter(c[3])) && (c[4] == ' ' || is_letter(c[4])) &&
+           (c[5] == ' ' || is_letter(c[5])) && !(c[3] == ' ' && c[4] != ' ') && !(c[4] == ' ' && c[5] != ' ');
+}
 
 int wspr_tx_dbm_of(int pct)
 {
@@ -107,9 +163,14 @@ int wspr_tx_request(void)
         return why;
     }
     w.dbm = wspr_tx_dbm_of(tx_guard_ceiling());
-    if (me(w.call, w.grid) || sbx_wspr_set_message(w.call, w.grid, w.dbm)) {
+    if (me(w.call, w.grid)) {
         gen_tx_disarm(GEN_TX_WSPR);
         note("no call or grid (console: ft8 call, ft8 grid)");
+        return TXG_LOCKED;
+    }
+    if (!wspr_tx_message_ok(w.call, w.grid)) {
+        gen_tx_disarm(GEN_TX_WSPR);
+        note("WSPR takes a plain call (no /) and a 4-character grid");
         return TXG_LOCKED;
     }
     if (ft8_rx_utc_ms() < 0) {
@@ -117,7 +178,7 @@ int wspr_tx_request(void)
         note("no UTC time: the GPS on");
         return TXG_LOCKED;
     }
-    sbx_wspr_set_offset_hz(WSPR_TX_HZ_DEF);
+    w.bad = 0;
     w.waiting = 1;
     w.note[0] = 0;
     return TXG_OK;
@@ -133,7 +194,7 @@ void wspr_tx_poll(void)
             return;
         w.sending = 0;
         switch (gen_tx_result()) {
-        case GEN_TX_DONE: note("sent"); break;
+        case GEN_TX_DONE: note(w.bad ? "not sent: the transmitter refused the message" : "sent"); break;
         case GEN_TX_REFUSED: note("refused (the log says why)"); break;
         case GEN_TX_CUT: note("cut (SWR, TOT or its time)"); break;
         default: note("stopped"); break;
@@ -155,8 +216,7 @@ void wspr_tx_poll(void)
     why = gen_tx_start(&wspr_mode, radio.hz, radio.mode);
     if (why != TXG_OK) {
         gen_tx_disarm(GEN_TX_WSPR);
-        note(why == TXG_NO_MODE ? "USB only" : why == TXG_LOCKED ? "not now (the radio busy or locked)"
-                                                                : tx_guard_why_text(why));
+        note(why == TXG_NO_MODE ? "USB only" : gen_tx_why_text(why));
         return;
     }
     w.sending = 1;

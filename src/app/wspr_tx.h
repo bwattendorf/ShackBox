@@ -38,9 +38,18 @@ int wspr_tx_dbm_of(int pct);
  * minute + WSPR_TX_KEY_MS); 0 inside [KEY_MS, LATE_MS) of an even minute */
 int32_t wspr_tx_wait_ms(int32_t utc_ms);
 
+/* 1 if WSPR's transmitter takes @call and @grid as a message (a type 1
+ * message: a standard call of up to 6 characters with a digit third once
+ * a leading space is put before a call whose digit is second, letters or
+ * spaces after it; a 4-character grid AA00..RR99), 0 not. The press
+ * checks it so the gui task never calls the library (it has no VFP);
+ * tests/test_wspr_tx.c compares it with the library's own answer. */
+int wspr_tx_message_ok(const char *call, const char *grid);
+
 /* The TX key. Idle: arm, load the message, wait for the even minute;
  * TXG_OK, or why not (nothing armed, the note says why): TXG_TX_OFF,
- * TXG_LOCKED (the bench switch; no call or grid; no UTC time),
+ * TXG_LOCKED (the bench switch; no call or grid, or ones WSPR does not
+ * take; no UTC time),
  * TXG_NO_OPERATOR. Waiting or sending: stopped (TXG_OK). */
 int wspr_tx_request(void);
 void wspr_tx_cancel(void);              /* the page closed: stopped, disarmed */

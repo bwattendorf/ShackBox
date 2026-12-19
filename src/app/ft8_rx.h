@@ -30,7 +30,7 @@ void ft8_rx_on(int on);                 /* the page: decode from the next slot; 
  * the list as any (ft8_rx_line), never to the contact's sequencer. */
 void ft8_rx_scout(int on);
 int ft8_rx_background(void);            /* 1: FT8 in background running (the page closed) */
-/* FT4 (7.5 s cycles, shackbox_ft4.h, receive only) instead of FT8, from the
+/* FT4 (7.5 s cycles, shackbox_ft4.h; CQ and answer as FT8, ft8_tx.h) instead of FT8, from the
  * next cycle; 0 FT8 again. Kept while the page is closed. */
 void ft8_rx_set_ft4(int on);
 int ft8_rx_ft4(void);                   /* the mode asked for: 1 FT4 */

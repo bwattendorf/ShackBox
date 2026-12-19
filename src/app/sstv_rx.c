@@ -44,6 +44,12 @@ static TaskHandle_t task;
 static SemaphoreHandle_t lock;          /* pic[]'s pixels: the task's lines, the card's jobs */
 static uint8_t *pic;                    /* the task's (made, given back); the card's under the lock */
 static int clear_pending;               /* the task's: the picture to blank when the lock is free */
+/* the picture lent to SSTV send (sstv_tx.c): not written (lines, CLEAR,
+   VIEW) nor freed while lent, nor for LEND_GRACE_MS after it is given
+   back (the voc task may be finishing a line from it then) */
+static volatile uint8_t lent, grace;   /* lent; given back LEND_GRACE_MS ago at most */
+static volatile TickType_t unlent_at;
+#define LEND_GRACE_MS 100
 static volatile int auto_save = 1;
 static int seconds[3];                  /* a picture of each mode (1, 2) takes: asked outside the callbacks */
 /* our modes' receiver (sstv_pd.h: PD, Scottie, Robot), the task's, from the heap with the
@@ -85,10 +91,23 @@ void sstv_rx_sample(int16_t s)
 
 /* ------------------------------------------------------------ the decoder's side */
 
-/* the picture blanked, if the card does not have it now */
+/* the picture lent now, or given back too lately to touch */
+static int kept_lent(void)
+{
+    int k;
+
+    taskENTER_CRITICAL();
+    k = lent || (grace && xTaskGetTickCount() - unlent_at < pdMS_TO_TICKS(LEND_GRACE_MS));
+    if (!k)
+        grace = 0;
+    taskEXIT_CRITICAL();
+    return k;
+}
+
+/* the picture blanked, if the card does not have it now (nor SSTV send) */
 static void try_clear(void)
 {
-    if (!clear_pending || xSemaphoreTake(lock, 0) != pdTRUE)
+    if (!clear_pending || kept_lent() || xSemaphoreTake(lock, 0) != pdTRUE)
         return;
     if (pic)
         sstv_bmp_blank(pic);
@@ -153,7 +172,7 @@ static void on_line(int y, const uint8_t *rgb)
 
     if (y < 0 || y >= SSTV_H)
         return;
-    if (xSemaphoreTake(lock, 0) == pdTRUE) {
+    if (!kept_lent() && xSemaphoreTake(lock, 0) == pdTRUE) {      /* lent: the line is not kept */
         if (pic) {
             if (clear_pending) {
                 sstv_bmp_blank(pic);
@@ -264,7 +283,7 @@ static void give_memory(void)
     if (!pic)
         return;
     taskENTER_CRITICAL();
-    keep = want.on || (asked & SSTV_J_SAVE) || (st.busy & SSTV_J_SAVE);
+    keep = want.on || (asked & SSTV_J_SAVE) || (st.busy & SSTV_J_SAVE) || kept_lent();
     if (!keep)
         shown = 0;
     taskEXIT_CRITICAL();
@@ -481,6 +500,31 @@ int sstv_rx_auto_on(void)
     return auto_save;
 }
 
+const uint8_t *sstv_rx_lend(void)
+{
+    const uint8_t *p = 0;
+
+    taskENTER_CRITICAL();
+    if (want.on && shown && st.has && st.state != SSTV_S_RX && !lent && !((asked | st.busy) & SSTV_J_VIEW)) {
+        lent = 1;
+        grace = 0;
+        p = shown;
+    }
+    taskEXIT_CRITICAL();
+    return p;
+}
+
+void sstv_rx_unlend(void)
+{
+    taskENTER_CRITICAL();
+    if (lent) {
+        lent = 0;
+        grace = 1;
+        unlent_at = xTaskGetTickCount();
+    }
+    taskEXIT_CRITICAL();
+}
+
 const uint8_t *sstv_rx_pixels(void)
 {
     const uint8_t *p;
@@ -664,6 +708,10 @@ static void view(const char *name)
     taskEXIT_CRITICAL();
     if (k) {
         note(0, "A picture is coming in: VIEW after it");
+        return;
+    }
+    if (kept_lent()) {
+        note(0, "Sending the picture: VIEW after it");
         return;
     }
     if (sstv_number(name) < 0 || sdp_find(SDP_SSTV, name, &dir, &cluster, &size)) {

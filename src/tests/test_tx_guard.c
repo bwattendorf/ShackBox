@@ -1844,6 +1844,37 @@ static void sweep_source(void)
     tx_guard_init();
 }
 
+/* FT4 (app/ft8_tx.c): its own limits, automatic; 105 symbols of 48 ms
+ * (5.04 s) in a 7.5 s cycle, in every other cycle at most */
+static void ft4_source(void)
+{
+    const struct tx_guard_rule *r = &tx_guard_rules[TXG_SRC_FT4];
+
+    CHECK(TXG_SRC_FT4 > TXG_SRC_HELL && TXG_SRC_FT4 < TXG_SRC_N);
+    CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_FT4));
+    CHECK(r->key_s * 1000 > 5040 + 800);        /* the symbols and radio.c's tail */
+    CHECK(r->key_s * 1000 < 2 * 7500);          /* never into our next turn */
+    CHECK(r->tries > 0 && r->tries <= 5);
+    CHECK(r->per_hour > 0 && r->per_hour <= tx_guard_rules[TXG_SRC_FT8].per_hour);
+    CHECK(r->gap_s >= 7 && r->gap_s < 15);      /* a cycle free between, and the next turn still ours */
+    CHECK_EQ(tx_guard_ask_max(TXG_SRC_FT4), 30);
+}
+
+/* SSTV send (app/sstv_tx.c): one picture a press, up to Martin M1's 115.2 s:
+ * its own ask cap above radio.c's 30 s, as WSPR's, and few an hour */
+static void sstv_source(void)
+{
+    const struct tx_guard_rule *r = &tx_guard_rules[TXG_SRC_SSTV];
+
+    CHECK(TXG_SRC_SSTV > TXG_SRC_FT4 && TXG_SRC_SSTV < TXG_SRC_N);
+    CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_SSTV));
+    CHECK(r->key_s * 1000 > 115200 + 800 && r->key_s <= 120);  /* Martin M1 whole, radio.c's tail; 2 min at most */
+    CHECK(r->tries > 0 && r->tries <= 5);
+    CHECK(r->per_hour > 0 && r->per_hour <= 10);
+    CHECK(r->gap_s >= 2 * 60);
+    CHECK(r->per_hour * r->key_s <= 3600 / 3);  /* a third of the hour at most */
+}
+
 static void ask_caps(void)
 {
     for (int s = -2; s <= TXG_SRC_N + 1; s++) {
@@ -1852,6 +1883,9 @@ static void ask_caps(void)
         if (s == TXG_SRC_WSPR) {
             CHECK(c * 1000 > 110600 + 1000);
             CHECK(c <= tx_guard_rules[TXG_SRC_WSPR].key_s);
+        } else if (s == TXG_SRC_SSTV) {
+            CHECK(c * 1000 > 115200 + 800);
+            CHECK(c <= tx_guard_rules[TXG_SRC_SSTV].key_s);
         } else {
             CHECK_EQ(c, 30);
         }
@@ -1925,6 +1959,10 @@ int main(void)
     psk_source();
     hell_source();
     sweep_source();
+}
+
+    ft4_source();
+    sstv_source();
     ask_caps();
     touched_within();
     rx_only_modes();

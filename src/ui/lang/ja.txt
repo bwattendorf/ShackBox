@@ -1179,7 +1179,6 @@ FT8_FT8_CAN_T_TUNE=FT8: そこには同調できません
 FT8_MHZ_USB=%s: %lu.%04lu MHz USB
 FT8_FT4=FT4
 FT8_FT8=FT8
-FT8_FT4_RECEIVE_ONLY=FT4: 受信のみ
 FT8_FT4_7_5_S=FT4: 7.5秒周期、受信のみ
 FT8_FT8_PICK_A_CALL=FT8: 先にコールを選択 (MULTI)
 FT8_FT8_IS_OFF_THE=FT8: %s はリストにありません
@@ -2108,3 +2107,42 @@ FD_NONE_TO_STRIKE=取り消せるこの局の交信はありません
 FD_NOT_VALID=記録しません: コールサイン、バンドまたはモードが不正です
 FD_EXCH_BAD=クラスとセクションを 2A CT のように
 FD_MODE_NOT_LOGGED=このモードでは記録しません (CW、電話、RTTY)
+
+# src/app/gen_tx_text.h: why a mode on the shared transmit path did not send
+GEN_TX_WHY_NOT_ARMED=送信: 未準備 (モードの送信キーを押してください)
+GEN_TX_WHY_NOT_READY=送信: 無線機の準備ができていません (起動中、またはDSPプログラム読込中)
+GEN_TX_WHY_BUSY=送信: 他の送信が行われています
+GEN_TX_WHY_NO_SOUND=送信: このビルドではARMの送信音声がありません
+GEN_TX_WHY_LOCKED=送信: ロック中 (要ベンチ確認)
+GEN_TX_WHY_TX_OFF=送信: Transmit OFF (SET > Function > Transmit)
+
+# src/app/aprs_tx.c: the APRS page's beacon, its status line
+APRS_TX_SENDING_AS=APRS送信: %s 送信中
+APRS_TX_SENDING=APRS送信: 送信中
+APRS_TX_SENT=APRS送信: 送信完了
+APRS_TX_REFUSED=APRS送信: 拒否されました (理由はログに)
+APRS_TX_CUT=APRS送信: 中断 (SWR、TOTまたは時間制限)
+APRS_TX_STOPPED=APRS送信: 停止
+APRS_TX_OFF=APRS送信: Transmit OFF (SET > Function)
+APRS_TX_LOCKED=APRS送信: 送信ロック中 (要ベンチ確認)
+APRS_TX_BUSY=APRS送信: 今は不可 (他の送信中)
+APRS_TX_NOT_READY=APRS送信: 今は不可 (無線機の準備ができていません)
+APRS_TX_NO_OPERATOR=APRS送信: 送信するには画面に触れてください
+APRS_TX_NO_CALL=APRS送信: コールサインなし (コンソール: ft8 call)
+APRS_TX_NO_GPS=APRS送信: GPS位置なし
+APRS_TX_FM_ONLY=APRS送信: FMのみ
+APRS_TX_WHY=APRS送信: %s
+
+# src/app/sstv_ui.c: SEND, the picture sent as SSTV (sstv_tx.h)
+SSTV_SEND=送信
+SSTV_SEND_NOW=もう一度\nで送信
+SSTV_STOP=停止
+SSTV_TX_PICK=送信: %s、%d秒。MULTI: モード選択、もう一度SENDで送信、EXIT: 中止
+SSTV_TX_SENDING=SSTV送信: %s 送信中、残り約%d秒 (SEND: 停止)
+SSTV_TX_SENT=SSTV送信: 送信完了
+SSTV_TX_STOPPED=SSTV送信: 停止
+SSTV_TX_REFUSED=SSTV送信: 拒否されました (理由はログに)
+SSTV_TX_CUT=SSTV送信: 中断 (SWR、TOTまたは時間制限)
+SSTV_TX_LOCKED=SSTV送信: ロック中 (要ベンチ確認)
+SSTV_TX_NO_PICTURE=SSTV送信: 送る画像がありません (受信するか、保存画像をVIEW)
+SSTV_TX_USB_ONLY=SSTV送信: USBのみ

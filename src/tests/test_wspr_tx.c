@@ -298,9 +298,55 @@ static void one_press(void)
     CHECK_EQ(asks, 1);
 }
 
+/* the press checks the message itself (the gui task never calls the
+ * library: no VFP there); its answer is the transmitter's own, and a call
+ * WSPR does not take is refused at the press, nothing armed or asked */
+static void message_check(void)
+{
+    static const char *const calls[] = {
+        "K1ABC", "N0CALL", "W1AW", "G4ABC", "2E0ABC", "K1A", "VE3XYZ", "JA1AB", "AB1CD", "1A2B",
+        "K1ABC/P", "VE3/K1ABC", "KK1ABCD", "K", "K1", "KA", "K12AB", "K1AB2", "", "K1 AB", "A12",
+    };
+    static const char *const grids[] = { "FN42", "AA00", "RR99", "SA00", "FN4", "FN42ab", "fn42", "F142" };
+    char t[80];
+
+    for (unsigned i = 0; i < sizeof calls / sizeof calls[0]; i++)
+        for (unsigned j = 0; j < sizeof grids / sizeof grids[0]; j++) {
+            int ours = wspr_tx_message_ok(calls[i], grids[j]);
+#ifndef WSPR_FAKE_LIB
+            int lib = sbx_wspr_set_message(calls[i], grids[j], 20) == 0;
+
+            if (ours && !lib)           /* never one the transmitter would refuse */
+                printf("wspr_tx_message_ok takes %s %s, the library does not\n", calls[i], grids[j]);
+            CHECK(!ours || lib);
+#endif
+            (void)ours;
+        }
+    CHECK_EQ(wspr_tx_message_ok("K1ABC", "FN42"), 1);
+    CHECK_EQ(wspr_tx_message_ok("W1AW", "FN31"), 1);
+    CHECK_EQ(wspr_tx_message_ok("2E0ABC", "IO91"), 1);
+    CHECK_EQ(wspr_tx_message_ok("K1ABC/P", "FN42"), 0);
+    CHECK_EQ(wspr_tx_message_ok("VE3/K1ABC", "FN42"), 0);
+    CHECK_EQ(wspr_tx_message_ok("K1ABC", "SA00"), 0);
+    CHECK_EQ(wspr_tx_message_ok(0, "FN42"), 0);
+    CHECK_EQ(wspr_tx_message_ok("K1ABC", 0), 0);
+
+    reset();
+    CHECK_EQ(gen_tx_unlock(GEN_TX_WSPR, 1, 1), 0);
+    memcpy(set.ft8_call, "K1ABC/P", 8);
+    CHECK_EQ(wspr_tx_request(), TXG_LOCKED);
+    CHECK_EQ(gen_tx_armed(GEN_TX_WSPR), 0);
+    CHECK_EQ(wspr_tx_busy(), 0);
+    CHECK(wspr_tx_status(t, sizeof t) && has(t, "plain call"));
+    utc = 120000 + WSPR_TX_KEY_MS;
+    wspr_tx_poll();
+    CHECK_EQ(asks, 0);
+}
+
 int main(void)
 {
     power_and_time();
+    message_check();
     refusals();
     one_press();
     return check_done("test_wspr_tx");

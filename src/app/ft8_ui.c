@@ -129,21 +129,12 @@ static void on_tune(lv_event_t *e)
     menu_ui_note(t);
 }
 
-/* FT4 is receive only: no CQ, no answer */
-static int ft4_refused(void)
-{
-    if (!ft8_rx_ft4())
-        return 0;
-    menu_ui_note(tr(STR_FT8_FT4_RECEIVE_ONLY));
-    return 1;
-}
-
-/* the key: FT8 or FT4, from the next slot */
+/* the key: FT8 or FT4, from the next slot. A contact (either) stops: its
+   timing is not the other mode's */
 static void on_mode(lv_event_t *e)
 {
     (void)e;
-    if (!ft8_rx_ft4())
-        ft8_tx_stop();                  /* no FT8 contact left running under FT4 */
+    ft8_tx_stop();
     ft8_rx_set_ft4(!ft8_rx_ft4());
     menu_ui_note(ft8_rx_ft4() ? tr(STR_FT8_FT4_7_5_S) : tr(STR_FT8_FT8));
 }
@@ -151,16 +142,13 @@ static void on_mode(lv_event_t *e)
 static void on_cq(lv_event_t *e)
 {
     (void)e;
-    if (!ft4_refused())
-        ft8_tx_cq();
+    ft8_tx_cq();                        /* in the page's mode, FT8 or FT4 */
 }
 
 static void reply(void)
 {
     struct ft8_line l;
 
-    if (ft4_refused())
-        return;
     if (!f.sel || ft8_rx_line(f.sel - 1, &l)) {
         menu_ui_note(tr(STR_FT8_FT8_PICK_A_CALL));
         return;

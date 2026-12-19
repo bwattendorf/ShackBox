@@ -13,7 +13,7 @@ limits, the operator-idle stop, and the heartbeat.
 | Path | What it carries | How it is keyed | State |
 |---|---|---|---|
 | **MIC** | microphone (or BT headset) speech, SSB/AM/FM; SSB through the limiter, TBW, COMP and the ALC (docs/HF_TX_SSB.md) | PTT (PTT Lock on at every start) | upstream + ShackBox, PC-tested; bench list in HF_TX_SSB.md |
-| **FREQ** (the digital modes' modulator) | the ARM's *frequency*, 24 kHz, Q15 of 4000 Hz: one constant-envelope tone that moves. In USB/LSB it lands at dial + f (what USB with that audio tone makes); in FM it is the deviation | `radio_tx_digital` + the SHARC's 74 word; the voc task runs a `struct dv_mode`'s tx side | used only by gen_tx (FT8, WSPR, RTTY, FSK Hell, the APRS beacon); PC-tested only |
+| **FREQ** (the digital modes' modulator) | the ARM's *frequency*, 24 kHz, Q15 of 4000 Hz: one constant-envelope tone that moves. In USB/LSB it lands at dial + f (what USB with that audio tone makes); in FM it is the deviation | `radio_tx_digital` + the SHARC's 74 word; the voc task runs a `struct dv_mode`'s tx side | used only by gen_tx (FT8, FT4, WSPR, RTTY, FSK Hell, SSTV, the APRS beacon); PC-tested only |
 | **AUDIO** (source 4, the ARM's sound) | 48 kHz audio from the ARM in place of the microphone, any mode (SSB, AM, FM: the SHARC's 7B source) at a fixed data level, SSB through the limiter | 7B word = 4, sound on DCR_PLAY (`radio_tx_audio_source`, `radio_tx_audio_feed`) | **compiled off** (`TX_AUDIO_ARM_ENABLED` 0) until src/dsp/TX_AUDIO.md's B0-B11 pass |
 | **CW** | keyed CW, per element | `cw_key_send` (KEYER memories) | PC-tested; HF_TX.md |
 | **DV** | DMR, D-STAR, YSF, P25, NXDN, M17 voice frames | PTT, the voc task's DV modes | upstream's, bench-tested by upstream at low power |
@@ -35,18 +35,18 @@ path whose spectrum depends on unchecked linearity.
 | Mode | Page | What exists | What's missing | Path | Risk |
 |---|---|---|---|---|---|
 | FT8 | DIGITAL > FT8 | sequencer (ft8q), modulator, slot timing (ft8_tx.c), TXG_SRC_FT8's limits | **moved onto gen_tx here** (keys only by `gen_tx_start`; CQ/answer arm it; new refusals: radio not ready, LSB/FM, anything else on the air). Bench check left. Lock: `GEN_TX_BENCH_FT8` 0; `ft8 unlock` (USB console) for the bench | FREQ (USB) via gen_tx | low |
-| FT4 | FT8 page (FT4 cycles) | receive only (`sbx_ft4_*`) | **library**: an FT4 modulator (77-bit message, CRC-14, LDPC(174,91) as FT8; 4-GFSK, 20.833 Bd, 103 symbols with ramp, own Costas and scrambling, per the QEX 2020 paper) giving FREQ samples; then the same wiring as FT8 with 7.5 s cycles | FREQ (USB) via gen_tx | low |
+| FT4 | FT8 page, its FT4 mode (the key under RETURN) | receive; library transmitter `sbx_ft4_tx_*` (FREQ: 4-GFSK, 105 symbols of 48 ms, 5.04 s, tones 20.833 Hz apart); FT8's sequencer (the same 77-bit texts) | **built here (branch tx3b)**: CQ and REPLY in FT4 as in FT8, on 7.5 s cycles (our turn every other one, keyed 0.4 s in, skipped if later than 1 s); decoded at 5.8 s while a contact is on; a line heard in FT8 is not answered in FT4 (nor the reverse), switching the mode stops the contact. Its own lock `GEN_TX_BENCH_FT4` 0 (console `gen_tx unlock ft4`), its own limits TXG_SRC_FT4 (8 s, 5 tries, 60/h, 7 s gap; asks 7 s). Bench check left | FREQ (USB) via gen_tx | low |
 | WSPR | DIGITAL > WSPR | receive; library transmitter `sbx_wspr_*` (FREQ); TXG_SRC_WSPR's rules (120 s, 5 tries, 6/h, 230 s gap) | **built here**: the page's TX key (one transmission at the next even minute per press; again: stop), call/grid from settings (GPS grid first), dBm from Max TX Power, UTC from the FT8 clock, 116 s key-down (radio.c's 30 s cap lifted for WSPR only, `tx_guard_ask_max`). Bench check left. Locked by `GEN_TX_BENCH_WSPR` 0 | FREQ (USB) via gen_tx | low |
-| MarsChat | WSPR page, MARS | receive | library: MarsChat frames as WSPR symbols; then WSPR's path | FREQ | low |
+| MarsChat beacon | WSPR page, MARS view (receive) | receive; library beacon frames as WSPR symbols (`sbx_marschat_beacon_start/next` into `sbx_wspr_set_symbols`, c3d72402; header in src/include) | **not wired (branch tx3b), documented**: the MARS view has no text entry or send key; a beacon is several frames, one per 2-minute WSPR slot, so it needs a press that starts a run (each frame a WSPR transmission: TXG_SRC_WSPR's 230 s gap means every other slot, the run several minutes long, which is unattended-looking and wants its own source and tries), a CW callsign ID after the frames (97.119: the frames do not carry the call in the clear), and a bench check of a frame decoded by a second MarsChat receiver. Then WSPR's path (FREQ via gen_tx) | FREQ (USB) | low-med |
 | PSK31 / PSK63 | DIGITAL > PSK | receive; library transmitter `sbx_psk_tx_*` (audio, any rate) | **built here**: the page's TX key opens a line (48 at most); OK sends it in the page's mode at its carrier; TXG_SRC_PSK (31 s, 5, 30/h). On gen_tx's AUDIO carrier, so refused until `TX_AUDIO_ARM_ENABLED` is 1, then locked by `GEN_TX_BENCH_PSK` 0 | AUDIO (USB, LSB) via gen_tx | med (IMD: needs B6 two-tone) |
 | RTTY | DIGITAL > RTTY | FSK on FREQ, TX line, TXG_SRC_RTTY | **moved onto gen_tx here** (its own keying gone: an ask radio.c had not taken was left standing and could key the microphone later; stock's DSP was not refused). One line per OK, armed by the touch. Bench check left (docs/HF_TX_RTTY.md). Lock: `GEN_TX_BENCH_RTTY` 0 | FREQ (USB, LSB) via gen_tx | low |
 | CW memories | DIGITAL > KEYER | keyed per element | bench check only (docs/HF_TX.md) | CW | low |
 | Feld Hell | DIGITAL > HELL | receive; library `sbx_hell_tx_*` (audio, on-off keyed) | page key; AUDIO carrier | AUDIO | med |
 | FSK Hell (the library's "FM Hell") | DIGITAL > HELL, TX key | library `sbx_fmhell_tx_*` (FREQ); TXG_SRC_HELL (31 s, 5, 30/h, 3 s) | **built here**: the HELL page's TX key opens a line (48 at most, ~19 s); OK sends it as IZ8BLY FSK-Hell on the page's pair (FSK: ink on the tone, blank 245 Hz above; FSK-R: blank 245 Hz below), USB or LSB, HF; Feld refused (AUDIO). Bench check left. Lock: `GEN_TX_BENCH_FSKHELL` 0 | FREQ (USB, LSB) via gen_tx | low |
-| SSTV (Martin, Scottie, Robot, PD) | DIGITAL > SSTV ("TX locked (bench first)") | receive; library encoder (`sbx_sstv_tx_*`, audio) | **library**: the encoder's frequency instead of audio (SSTV is one tone at a time) so it can ride FREQ; a picture picker; key-down 36 s to over 4 min, so a TXG_SRC_SSTV rule and radio.c's ask cap; duty cycle (B10) | FREQ (or AUDIO) | med |
-| WEFAX transmit | none | library `sbx_wefax_tx_*` | page; FREQ fits (FM fax is frequency) once the library gives frequency; long key-down | FREQ | med |
-| Olivia | none | library `sbx_olivia_tx_*` (audio) | page; MFSK is one tone at a time: library frequency output for FREQ, else AUDIO | FREQ/AUDIO | low |
-| JT65 / JT9 | none | library encoders (`sbx_jt65_tx_*`, `sbx_jt9_tx_*`: symbols) | page, a symbol-to-frequency modulator (FREQ), slot timing; 47.7 s / 49 s key-down | FREQ | low |
+| SSTV send (Robot 36/72, Martin M1/M2, Scottie S1/S2, PD90) | DIGITAL > SSTV, SEND | receive; library encoder with frequency output (`sbx_sstv_tx_read_freq`, shackbox-modes c3d72402) | **built here (branch tx3b)**: SEND sends the page's picture (received, or a saved one from the card's SSTV folder shown by VIEW): the first press picks the mode (MULTI), the second sends one picture in USB at dial + 1100..2300 Hz; a press while sending, or closing the page, stops it. The picture is lent by the receiver (not written, cleared or freed while sent). Modes up to 2 minutes only (Martin M1 115 s the longest; PD120 and longer are over automatic transmit's 2-minute cap). Own lock `GEN_TX_BENCH_SSTV` 0 (`gen_tx unlock sstv`), own limits TXG_SRC_SSTV (120 s, 5 tries, 8/h, 240 s gap; asks 118 s, radio.c's cap lifted for it as for WSPR). Bench check left (the PA's duty cycle at 1 %: B10) | FREQ (USB) via gen_tx | med |
+| WEFAX transmit | none | library `sbx_wefax_tx_*` (audio only at c3d72402) | page; FREQ fits (FM fax is frequency) once the library gives frequency; long key-down (over automatic transmit's 2 minutes: an operator-attended rule first) | FREQ | med |
+| Olivia | none | library `sbx_olivia_tx_*` (audio only at c3d72402) | page; MFSK is one tone at a time: library frequency output for FREQ, else AUDIO | FREQ/AUDIO | low |
+| JT65 / JT9 | none | library transmitters with frequency samples (`sbx_jt65_tx_*`, `sbx_jt9_tx_start/next`, c3d72402; headers not yet in src/include) | a page (no JT65/JT9 receive page either), the 60 s slot timing, a 47.7 s / 49 s ask (over radio.c's 30 s: a tx_guard_ask_max entry and a source each) | FREQ | low |
 | APRS beacon (one per press) | DIGITAL > APRS, BEACON key | library AFSK modulator (`sbx_aprs_*`: Bell 202 as FM deviation, AX.25 UI frame); TXG_SRC_BEACON (5 s, 10, 30/h, 60 s gap) | **built here**: BEACON sends one position beacon (call from `ft8 call`, SSID -7 unless given, path WIDE1-1,WIDE2-1, GPS position, symbol `/[`, comment ShackBox), FM only, 3 kHz deviation, 4 s at most (~1 s); never again by itself. test_tx_paths' receive-only check of the page changed on purpose (BEACON only). Bench check left. Lock: `GEN_TX_BENCH_APRS` 0 | FREQ (FM) via gen_tx | med |
 | APRS timed beacon | DIGITAL > APRS, TIMER key (STOP while it runs) | the one-press beacon's frame and modulator; app/aprs_timer.c (the clock); TXG_SRC_TBEACON (5 s, 10 without a touch, 12/h, 290 s gap) | **built here** (tx-bbs): N minutes typed (5..60) start it with a touch; the beacon at once, then every N minutes; stopped for good by TIMER, the page closed, Transmit OFF, the dial or mode moved, another mode armed, a beacon refused or cut (its limits, or the automatic-transmit watchdog: no touch for Auto TX minutes, 10 by default, 60 at most), or no beacon possible for 30 s. Bench check left. Lock: `GEN_TX_BENCH_TBEACON` 0 | FREQ (FM) via gen_tx | med-high (automatic) |
 | APRS SmartBeaconing | none | library smartbeacon | speed/turn-driven beacons; its own source and bench check | FREQ (FM) via gen_tx | med-high (automatic) |
@@ -78,11 +78,15 @@ One way for any program-made signal to reach the transmitter:
    one press = one WSPR transmission, or one FT8 contact (whose further
    slots tx_guard's FT8 watchdog holds).
 2. **The start** (`gen_tx_start(m, hz, mode)`): refused, nothing asked,
-   in this order: Transmit OFF; the mode locked; not armed; the radio not
-   ready (booting, the DSP being loaded or held, stock's DSP program from
-   flash); the radio mode not one the signal may use; outside the band
-   plan (tx_guard_freq); anything else transmitting or asked; AUDIO with
-   the ARM's sound compiled off (`radio_tx_audio_source` refuses). Then
+   in this order, each with its own reason (gen_tx.h; the pages' words
+   in app/gen_tx_text.h, English and Japanese): Transmit OFF
+   (`TXG_TX_OFF`); the mode locked (`TXG_LOCKED`, its bench switch
+   only); not armed (`GEN_TX_NOT_ARMED`); the radio not ready, booting,
+   the DSP being loaded or held, stock's DSP program from flash
+   (`GEN_TX_NOT_READY`); anything else transmitting or asked
+   (`GEN_TX_BUSY`); the radio mode not one the signal may use; outside
+   the band plan (tx_guard_freq); AUDIO with the ARM's sound compiled
+   off (`GEN_TX_NO_SOUND`). Then
    it asks `radio_tx_ask(m->ask_s, m->src)` once, so radio.c's checks
    (tx_guard_may_key: the switch, the region hold, latches, the band
    plan again, the source's limits and the watchdog) decide.
@@ -108,10 +112,13 @@ Each mode's lock is one line in app/gen_tx.h:
 #define GEN_TX_BENCH_FSKHELL 0
 #define GEN_TX_BENCH_APRS    0
 #define GEN_TX_BENCH_SWEEP   0   /* the antenna sweep (app/sweep_tx.c): gen_tx's lock and arming only */
+#define GEN_TX_BENCH_FT4     0
+#define GEN_TX_BENCH_SSTV    0
 ```
 
 The console names for `gen_tx unlock` are `ft8`, `wspr`, `psk`, `rtty`,
-`fskhell`, `aprs` and `sweep`. The antenna sweep's bench checks are in
+`fskhell`, `aprs`, `sweep`, `bbs`, `tbeacon`, `ft4` and `sstv`. (`ft8
+unlock` unlocks FT8 only.) The antenna sweep's bench checks are in
 docs/ANTENNA_SWEEP.md (a dummy load, a known mismatch, then an antenna in
 a ham band); it is the one path allowed above Max TX Power (5 % at most),
 so its first check is the wattmeter.
@@ -139,8 +146,9 @@ General, for the gen_tx path (once, before any mode):
       the page ends it; `gen_tx` on the console shows each mode's lock,
       arming and state.
 - [ ] While the radio starts (power on, the DSP program loading) the
-      start is refused (WSPR: "WSPR TX: not now ..."; FT8: "transmit
-      refused ..."); nothing keys.
+      start is refused with its own reason, not "locked" (WSPR: "WSPR
+      TX: the radio is not ready ..."; FT8: "transmit refused: the radio
+      is not ready ..."); nothing keys.
 
 WSPR (`GEN_TX_BENCH_WSPR`), 20 m (14.0956 MHz USB) and 2 m (144.489 USB):
 
@@ -172,6 +180,66 @@ step 7 and 8 (`ft8 unlock` is now gen_tx's unlock), plus:
 - [ ] In LSB, or with the DSP program loading: CQ is accepted but the
       key-up is refused ("transmit refused: ...") and the contact stops.
 
+FT4 (`GEN_TX_BENCH_FT4`), 20 m (14.080 MHz USB), the FT8 page in FT4
+(the key under RETURN shows FT4), the UTC from the GPS:
+
+- [ ] FT8 unlocked but FT4 not (`ft8 unlock` only): CQ in FT4 says "FT4
+      TX locked: bench check first"; nothing keys. Then `gen_tx unlock
+      ft4`.
+- [ ] CQ: keyed about 0.4 s into a 7.5 s cycle (log "TX FT4 CQ ... ms
+      into the slot", "TX on: ..., 7 s"), off by itself about 5.2 s later
+      (log "TX off after ~5100 ms"), no "TX cut"; the next CQ two cycles
+      (15 s) later; after 5 unanswered CQs "CQ 5 times, no answer" and
+      nothing more.
+- [ ] The SDR: four tones 20.833 Hz apart (about 83 Hz wide, the
+      lowest at dial + offset, default 1500 Hz); no carrier at the dial;
+      nothing else above the noise more than 50 dB down. Every
+      transmission ends before the cycle's 7.5 s.
+- [ ] A second receiver running an FT4 decoder decodes "CQ CALL GRID",
+      with DT within +-0.5 s.
+- [ ] Answering: a second station (or a second radio on the dummy load's
+      sampler) calls CQ in FT4; REPLY on its line: our answer goes in the
+      opposite cycle, and the contact runs to RR73/73 in the turns that
+      follow (the decode at 5.8 s leaves time for the next turn: note it
+      if a turn is skipped "too late for the slot").
+- [ ] A line heard in FT8 (switch back after decoding one), REPLY in
+      FT4: refused "FT4: that line was heard in FT8"; the mode key during
+      a contact stops it (transmitter off at once).
+- [ ] In LSB: CQ is accepted, the key-up refused ("transmit refused: USB
+      only") and the contact stops.
+
+SSTV send (`GEN_TX_BENCH_SSTV`), 20 m (14.230 MHz USB), the SSTV page,
+a picture on it (VIEW a saved one, or received):
+
+- [ ] Still locked: the key shows "TX locked (bench first)" and a press
+      says "SSTV TX: locked (bench check first)"; nothing keys. Then
+      `gen_tx unlock sstv`.
+- [ ] No picture (CLEAR, then SEND): "SSTV TX: no picture to send ...";
+      nothing keys. In LSB or FM: SEND twice gives "SSTV TX: USB only".
+- [ ] SEND: the status line "SEND: Robot 36, 37 s ..."; MULTI turns the
+      mode (Robot 36, Martin M2, Scottie S2, Robot 72, PD90, Scottie S1,
+      Martin M1); EXIT drops it, nothing keys.
+- [ ] Robot 36, SEND twice: keyed at once (log "TX on: ..., 118 s"), off
+      by itself after about 37 s (log "SSTV: sent"), no "TX cut"; "SSTV TX:
+      sent", nothing more by itself.
+- [ ] The SDR: one constant-amplitude tone moving between dial + 1100 and
+      dial + 2300 Hz (the VIS at the start: 1900, 1200, 1100/1300 Hz),
+      about 2.5 kHz wide in all; no carrier at the dial; nothing else above
+      the noise more than 50 dB down.
+- [ ] A second receiver with an SSTV decoder (the SDR's audio, or a
+      second radio's SSTV page) shows the picture the right way round, its
+      colours right, the mode read from the VIS. Then Martin M1 (115 s,
+      the longest), Scottie S1 and PD90 the same.
+- [ ] Martin M1 at 1 %: the power steady over the 115 s, the PA not warm
+      (src/dsp/TX_AUDIO.md's B10, the duty cycle); a second SEND within
+      240 s of the end refused (tx_guard's gap, "SSTV TX: refused").
+- [ ] While sending: a picture coming in is not drawn over the one sent
+      (the line counter says lost), VIEW says "Sending the picture: VIEW
+      after it"; SEND stops it at once ("SSTV TX: stopped"); closing the
+      page stops it at once; Transmit OFF stops it at once.
+- [ ] SET > Function > TOT at 1 minute: Martin M1 is cut at 60 s ("TX
+      cut"), the picture given back.
+
 PSK31 (`GEN_TX_BENCH_PSK`): only after src/dsp/TX_AUDIO.md's B0-B11 have
 passed and `TX_AUDIO_ARM_ENABLED` is 1:
 
@@ -193,9 +261,9 @@ RTTY (`GEN_TX_BENCH_RTTY`): docs/HF_TX_RTTY.md's bench checklist
 - [ ] Still locked (no `unlock`): the line's OK says "RTTY TX: locked
       (bench check first)"; nothing keys.
 - [ ] Stock's DSP program running (the RTTY page open after a boot from
-      flash, before the SD card's DSP is loaded): OK refused ("locked
-      until bench-checked", gen_tx's answer for a radio not ready);
-      nothing keys, and nothing keys later either.
+      flash, before the SD card's DSP is loaded): OK refused ("TX: the
+      radio is not ready ...", gen_tx's GEN_TX_NOT_READY); nothing keys,
+      and nothing keys later either.
 - [ ] Two lines: each needs its own OK; the second is not sent by itself.
 
 FSK Hell (`GEN_TX_BENCH_FSKHELL`), 20 m (14.063 MHz USB):
@@ -269,13 +337,16 @@ click.
 
 ## What the library (shackbox-modes) needs
 
-- **FT4**: a modulator (FREQ samples, as FT8's), then FT4 is FT8's wiring
-  with 7.5 s cycles.
-- **SSTV, WEFAX, Olivia**: frequency output (FREQ samples) beside the
-  audio, so they ride the FREQ carrier without TX_AUDIO's checks.
-- **MarsChat**: its frames as WSPR symbols for `sbx_wspr_*`.
-- **JT65/JT9**: a symbol-to-frequency modulator (or done in the firmware);
-  then a 47-49 s ask (tx_guard_ask_max) and their slot timing.
+- **FT4**: done (`sbx_ft4_tx_*`, shackbox-modes c3d72402); wired on
+  branch tx3b.
+- **SSTV**: done (`sbx_sstv_tx_read_freq`, c3d72402); wired on branch
+  tx3b. **WEFAX, Olivia**: transmit audio only in c3d72402
+  (`sbx_wefax_tx_*`, `sbx_olivia_tx_*`); frequency output (FREQ samples)
+  would let them ride the FREQ carrier without TX_AUDIO's checks.
+- **MarsChat**: done (beacon frames as WSPR symbols, c3d72402); the
+  firmware side is left (see its row).
+- **JT65/JT9**: done (frequency samples, c3d72402); the firmware side is
+  left: pages, a 47-49 s ask (tx_guard_ask_max) and their slot timing.
 - **Packet/BBS**: built (tx-bbs); the bench check against a second TNC
   (docs/BBS.md) is left.
 - **Antenna sweep**: the `antenna` crate's sweep stops at its trip;
@@ -286,15 +357,20 @@ click.
 
 ## Later phases (separate tasks)
 
-SSTV and WEFAX (library frequency output first), Feld Hell (AUDIO),
+WEFAX (library frequency output first), Feld Hell (AUDIO),
 APRS SmartBeaconing, DTMF, voice memory SEND,
-ARDOP, JT65/JT9, Olivia, the DV-mode items, the satellite uplink. FT4
-needs its library modulator first. (The antenna sweep, the timed APRS
-beacon and packet/BBS transmit are built: branches `tx-sweep` and
-`tx-bbs`, docs/ANTENNA_SWEEP.md, docs/BBS.md.)
+ARDOP, JT65/JT9, Olivia, the DV-mode items, the satellite uplink. (The
+antenna sweep, the timed APRS beacon and packet/BBS transmit are built:
+branches `tx-sweep` and `tx-bbs`, docs/ANTENNA_SWEEP.md, docs/BBS.md.)
 
-Noted, not changed here: wspr_tx and psk_tx load their library
-transmitters (`sbx_wspr_set_message`, `sbx_psk_tx_config`/`send`) in the
-gui task, which has no FPU context; RTTY, FSK Hell and APRS load theirs
-in the mode's start (the voc task). psk_tx's "sending" flag stays set if
-the page closes before psk_tx_poll runs.
+Where the library runs (branch `tx3b`): shackbox-modes is built
+hard-float, so its code may use the VFP and NEON registers anywhere, and
+the gui task has no VFP context. Every library call of a mode on gen_tx
+is now in a task that has one: FREQ modes load and start their
+transmitter in the mode's start (the voc task); AUDIO modes in the
+mode's start, which gen_tx now runs from its poll (main.c's radio loop,
+the dsp task, which now says `portTASK_USES_FLOATING_POINT()`), not from
+`gen_tx_start` in the gui task; FT8 checks a scheduled message in the
+ft8 task (`sbx_ft8_encode`) and WSPR checks its call and grid in C
+(`wspr_tx_message_ok`, compared with the library's answer by
+test_wspr_tx). `tools/test_tx_fp.py` checks the sources for it.

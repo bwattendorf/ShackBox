@@ -463,7 +463,7 @@ void pkt_link_poll(void)
             P.hold_until = 0;
         } else {
             P.hold_until = (now + PKT_HOLD_MS) | 1;
-            LOGW("not sent: %s", tx_guard_why_text(r));
+            LOGW("not sent: %s", gen_tx_why_text(r));    /* tx_guard's or gen_tx's own (tx3b) */
         }
     }
 

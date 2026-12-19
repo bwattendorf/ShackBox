@@ -239,6 +239,11 @@ int sbx_ft4_spot(int i, struct sbx_ft8_spot *out)
 }
 
 /* transmitting: never (the simulator has no transmitter) */
+int sbx_ft8_encode(const char *text, uint8_t *symbols79)
+{
+    return text && text[0] ? 0 : -1;     /* ft8_tx.c checks a message with it */
+}
+
 int sbx_ft8_set_message(const char *text)
 {
     return 0;
@@ -292,6 +297,53 @@ void sbx_psk_tx_stop(void)
 int sbx_psk_tx_audio(int16_t *out, int n)
 {
     return 0;
+}
+
+/* SSTV send (sstv_tx.c): nothing to send in the simulator; the sizes as
+   the library's (Robot 240 lines, PD90 and the rest 256, 320 wide) */
+uint32_t sbx_sstv_width(int mode)
+{
+    return mode >= 1 && mode <= 10 ? (mode == 9 || mode == 10 ? 640 : 320) : 0;
+}
+
+uint32_t sbx_sstv_height(int mode)
+{
+    return mode == 6 || mode == 7 ? 240 : mode == 9 || mode == 10 ? 496 : mode >= 1 && mode <= 10 ? 256 : 0;
+}
+
+int sbx_sstv_tx_start(int mode, uint32_t rate, void (*picture)(int y, uint8_t *rgb))
+{
+    return 0;                           /* nothing: the mode's start sees it refused, nothing sent */
+}
+
+uint32_t sbx_sstv_tx_read_freq(int16_t *out, uint32_t n)
+{
+    return 0;
+}
+
+/* FT4 transmit (ft8_tx.c, the FT8 page in FT4): nothing to send in the
+   simulator */
+int sbx_ft4_set_message(const char *text)
+{
+    return text && text[0] ? 0 : -1;
+}
+
+void sbx_ft4_set_offset_hz(int hz)
+{
+}
+
+void sbx_ft4_tx_start(void)
+{
+}
+
+int sbx_ft4_tx_sample(int16_t mic, int16_t out[3])
+{
+    out[0] = out[1] = out[2] = 0;
+    return 0;
+}
+
+void sbx_ft4_tx_stop(void)
+{
 }
 
 /* WSPR transmit (wspr_tx.c): nothing to send in the simulator */

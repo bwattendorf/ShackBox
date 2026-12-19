@@ -35,7 +35,10 @@
  * VIEW reads a file back into the picture (not while one is being
  * received; a picture starting replaces it).
  *
- * Receive only: nothing here keys or transmits. */
+ * SSTV send (sstv_tx.c) borrows the picture (sstv_rx_lend): while it has
+ * it, and 100 ms after, no line is kept (counted missed), CLEAR waits,
+ * VIEW is refused, and closing the page does not give it back to the heap.
+ * Nothing here keys or transmits. */
 #ifndef SSTV_RX_H
 #define SSTV_RX_H
 
@@ -94,6 +97,12 @@ int sstv_rx_list(int i, struct sstv_file *out);    /* the @i-th, newest first: 0
 /* the picture's buffer (SSTV_BMP_BYTES, the pixels at SSTV_BMP_OFF), or 0:
  * the gui task's, valid while the page it opened is open */
 const uint8_t *sstv_rx_pixels(void);
+/* the gui task: the picture (as sstv_rx_pixels) lent to SSTV send, or 0:
+ * the page closed, nothing in it, one coming in, the card about to read
+ * one into it, or lent already. Until sstv_rx_unlend (any task) it is not
+ * written or freed. */
+const uint8_t *sstv_rx_lend(void);
+void sstv_rx_unlend(void);
 void sstv_rx_poll(void);                /* the remote task */
 const char *sstv_rx_mode_name(int mode);    /* "Martin M1", "Scottie S1", "PD120"; "" none */
 

@@ -4,6 +4,8 @@
 #include "aprs_timer.h"
 #include "aprs_tx.h"
 #include "gen_tx.h"
+#include "gen_tx_text.h"
+#include "lang.h"
 #include "gps.h"
 #include "lib.h"
 #include "log.h"
@@ -16,6 +18,7 @@
 #define LOG_TAG "aprs"
 
 #define NOTE_MS 15000                   /* a note shown this long */
+#define NOTE_TEXT 0xFFFFu               /* b.note: the timer's words in b.text, not a screen word */
 
 /* The beacon, kept by the gui task before the start and read by the voc
  * task once keyed (gen_tx_start publishes the mode after) */
@@ -24,7 +27,9 @@ static struct {
     const struct gen_tx_mode *mode;     /* which: the press's or the timer's */
     char call[APRS_TX_CALL];
     int32_t lat_e6, lon_e6;
-    char note[56];
+    uint16_t note;                      /* the last thing that happened: a screen word (ui/lang.h), 0 none */
+    int8_t why;                         /* ... and the reason, for STR_APRS_TX_WHY */
+    char text[56];                      /* ... or the timer's words (English), note NOTE_TEXT */
     TickType_t note_at;
 } b;
 
@@ -69,11 +74,43 @@ int aprs_tx_call(const char *call, char *out)
     return 0;
 }
 
-static void note(const char *what)
+/* the status line's next words: @id, with @why for STR_APRS_TX_WHY; the
+   log has them in English */
+static void note(unsigned id, int why)
 {
-    format(b.note, sizeof b.note, "APRS TX: %s", what);
+    b.note = (uint16_t)id;
+    b.why = (int8_t)why;
     b.note_at = xTaskGetTickCount();
-    LOGI("%s", b.note);
+    if (id == STR_APRS_TX_WHY)
+        LOGI("APRS TX: %s", gen_tx_why_text(why));
+    else
+        LOGI("%s", lang_en(id));
+}
+
+/* the timed beacon's own words (English only, as tx-bbs made them; not
+   yet in the screen words) */
+static void note_text(const char *what)
+{
+    format(b.text, sizeof b.text, "APRS TX: %s", what);
+    b.note = NOTE_TEXT;
+    b.why = 0;
+    b.note_at = xTaskGetTickCount();
+    LOGI("%s", b.text);
+}
+
+/* a refusal's words: the beacon's own for the usual ones, else "APRS TX:"
+   and the reason (tx_guard's, English) */
+static void refused(int why)
+{
+    switch (why) {
+    case TXG_TX_OFF: note(STR_APRS_TX_OFF, why); break;
+    case TXG_LOCKED: note(STR_APRS_TX_LOCKED, why); break;
+    case TXG_NO_MODE: note(STR_APRS_TX_FM_ONLY, why); break;
+    case TXG_NO_OPERATOR: note(STR_APRS_TX_NO_OPERATOR, why); break;
+    case GEN_TX_BUSY: note(STR_APRS_TX_BUSY, why); break;
+    case GEN_TX_NOT_READY: note(STR_APRS_TX_NOT_READY, why); break;
+    default: note(STR_APRS_TX_WHY, why); break;
+    }
 }
 
 /* the voc task, once keyed: the station set and the frame queued (the
@@ -150,40 +187,40 @@ int aprs_tx_beacon(void)
     int why;
 
     if (!tx_guard_enabled()) {
-        note(tx_guard_why_text(TXG_TX_OFF));
+        refused(TXG_TX_OFF);
         return TXG_TX_OFF;              /* the master switch first */
     }
     aprs_tx_poll();                     /* the last one over (the page may have been closed) */
     if (b.sending || gen_tx_now() || radio_tx.on) {
-        note("not now (sending)");      /* arming now would stop another mode's transmission */
-        return TXG_LOCKED;
+        refused(GEN_TX_BUSY);           /* arming now would stop another mode's transmission */
+        return GEN_TX_BUSY;
     }
     why = gen_tx_arm(GEN_TX_APRS);
     if (why != TXG_OK) {
-        note(why == TXG_LOCKED ? "locked (bench check first)" : tx_guard_why_text(why));
+        refused(why);
         return why;
     }
     settings_get(&s);
     s.ft8_call[sizeof s.ft8_call - 1] = 0;
     if (aprs_tx_call(s.ft8_call, b.call)) {
         gen_tx_disarm(GEN_TX_APRS);
-        note("no call (console: ft8 call)");
+        note(STR_APRS_TX_NO_CALL, 0);
         return TXG_LOCKED;
     }
     if (where(&b.lat_e6, &b.lon_e6)) {
         gen_tx_disarm(GEN_TX_APRS);
-        note("no GPS position");
+        note(STR_APRS_TX_NO_GPS, 0);
         return TXG_LOCKED;
     }
     why = gen_tx_start(&aprs_mode, radio.hz, radio.mode);
     if (why != TXG_OK) {
         gen_tx_disarm(GEN_TX_APRS);
-        note(why == TXG_NO_MODE ? "FM only" : why == TXG_LOCKED ? "not now (the radio busy)" : tx_guard_why_text(why));
+        refused(why);
         return why;
     }
     b.sending = 1;
     b.mode = &aprs_mode;
-    note("sending");
+    note(STR_APRS_TX_SENDING, 0);
     return TXG_OK;
 }
 
@@ -191,7 +228,7 @@ int aprs_tx_beacon(void)
 static void timer_stopped(void)
 {
     gen_tx_disarm(GEN_TX_TBEACON);
-    note(aprs_timer_why_text(tm.why));
+    note_text(aprs_timer_why_text(tm.why));
     tm.state = APRS_TIMER_OFF;
 }
 
@@ -208,15 +245,15 @@ static int timer_send(void)
     if (aprs_tx_call(s.ft8_call, b.call) || where(&b.lat_e6, &b.lon_e6))
         return 0;                       /* no call or no fix just now: late, then stopped */
     why = gen_tx_start(&timer_mode, radio.hz, radio.mode);
-    if (why == TXG_LOCKED)
-        return 0;                       /* the radio not ready */
+    if (why == TXG_LOCKED || why == GEN_TX_NOT_READY || why == GEN_TX_BUSY)
+        return 0;                       /* the radio not ready or busy (gen_tx's own reasons since tx3b) */
     if (why != TXG_OK) {
-        LOGI("timer: %s", tx_guard_why_text(why));
+        LOGI("timer: %s", gen_tx_why_text(why));
         return -1;
     }
     b.sending = 1;
     b.mode = &timer_mode;
-    note("timer: sending");
+    note_text("timer: sending");
     return 1;
 }
 
@@ -239,29 +276,32 @@ int aprs_tx_timer_start(int minutes)
     int why;
 
     if (!tx_guard_enabled()) {
-        note(tx_guard_why_text(TXG_TX_OFF));
+        refused(TXG_TX_OFF);
         return TXG_TX_OFF;              /* the master switch first */
     }
     aprs_tx_poll();
     if (b.sending || gen_tx_now() || radio_tx.on) {
-        note("not now (sending)");
+        refused(GEN_TX_BUSY);
         return TXG_LOCKED;
     }
     why = gen_tx_arm(GEN_TX_TBEACON);
     if (why != TXG_OK) {
-        note(why == TXG_LOCKED ? "timer locked (bench check first)" : tx_guard_why_text(why));
+        if (why == TXG_LOCKED)
+            note_text("timer locked (bench check first)");
+        else
+            refused(why);
         return why;
     }
     settings_get(&s);
     s.ft8_call[sizeof s.ft8_call - 1] = 0;
     if (aprs_tx_call(s.ft8_call, b.call)) {
         gen_tx_disarm(GEN_TX_TBEACON);
-        note("no call (console: ft8 call)");
+        note(STR_APRS_TX_NO_CALL, 0);
         return TXG_LOCKED;
     }
     if (radio.mode != RADIO_FM) {
         gen_tx_disarm(GEN_TX_TBEACON);
-        note("FM only");
+        refused(TXG_NO_MODE);
         return TXG_NO_MODE;
     }
     tm_min = aprs_timer_minutes(minutes);
@@ -295,10 +335,10 @@ void aprs_tx_poll(void)
 
         b.sending = 0;
         switch (r) {
-        case GEN_TX_DONE: note("sent"); break;
-        case GEN_TX_REFUSED: note("refused (the log says why)"); break;
-        case GEN_TX_CUT: note("cut (SWR, TOT or its time)"); break;
-        default: note("stopped"); break;
+        case GEN_TX_DONE: note(STR_APRS_TX_SENT, 0); break;
+        case GEN_TX_REFUSED: note(STR_APRS_TX_REFUSED, 0); break;
+        case GEN_TX_CUT: note(STR_APRS_TX_CUT, 0); break;
+        default: note(STR_APRS_TX_STOPPED, 0); break;
         }
         if (b.mode == &timer_mode)
             aprs_timer_done(&tm, now_s(), r == GEN_TX_DONE);    /* refused or cut: stopped */
@@ -323,10 +363,10 @@ int aprs_tx_on_air(void)
 int aprs_tx_status(char *out, int size)
 {
     if (b.sending) {
-        format(out, size, "APRS TX: %s, sending", b.call);
+        format(out, size, tr(STR_APRS_TX_SENDING_AS), b.call);
         return 1;
     }
-    if (aprs_timer_running(&tm) && !(b.note[0] && xTaskGetTickCount() - b.note_at < pdMS_TO_TICKS(3000))) {
+    if (aprs_timer_running(&tm) && !(b.note && xTaskGetTickCount() - b.note_at < pdMS_TO_TICKS(3000))) {
         int32_t left = (int32_t)(tm.next_s - now_s());
 
         if (left < 0)
@@ -335,8 +375,13 @@ int aprs_tx_status(char *out, int size)
                (long)(left / 60), (long)(left % 60), (unsigned long)tm.sent);
         return 1;
     }
-    if (b.note[0] && xTaskGetTickCount() - b.note_at < pdMS_TO_TICKS(NOTE_MS)) {
-        format(out, size, "%s", b.note);
+    if (b.note && xTaskGetTickCount() - b.note_at < pdMS_TO_TICKS(NOTE_MS)) {
+        if (b.note == STR_APRS_TX_WHY)
+            format(out, size, tr(STR_APRS_TX_WHY), gen_tx_why_tr(b.why));
+        else if (b.note == NOTE_TEXT)
+            format(out, size, "%s", b.text);
+        else
+            format(out, size, "%s", tr_id(b.note));
         return 1;
     }
     return 0;

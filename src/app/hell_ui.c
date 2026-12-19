@@ -15,6 +15,7 @@
 #include "radio.h"
 #include "theme.h"
 #include "tx_guard.h"
+#include "gen_tx_text.h"
 #include "lang.h"
 
 #undef LOG_TAG
@@ -180,7 +181,7 @@ static void on_line(lv_event_t *e)
         if (why != TXG_OK) {
             menu_ui_note(why == TXG_LOCKED && hell_tx_locked() ? tr(STR_HELL_TX_LOCKED)
                          : why == TXG_LOCKED && mode == HELL_FELD ? tr(STR_HELL_TX_FSK_ONLY)
-                         : why == TXG_NO_MODE ? tr(STR_HELL_HELL_THE_RADIO_IN) : tx_guard_why_text(why));
+                         : why == TXG_NO_MODE ? tr(STR_HELL_HELL_THE_RADIO_IN) : gen_tx_why_tr(why));
             return;                     /* the line kept: try again */
         }
     }

@@ -190,7 +190,7 @@ static void refused(int why)
     if (why == TXG_LOCKED)
         format(t, sizeof t, "%s", tr(STR_BBS_BBS_TX_LOCKED_BENCH));
     else
-        format(t, sizeof t, "BBS: %s", tx_guard_why_text(why));
+        format(t, sizeof t, "BBS: %s", gen_tx_why_text(why));   /* tx_guard's or gen_tx's own */
     menu_ui_note(t);
 }
 
