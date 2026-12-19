@@ -36,7 +36,15 @@
  * if all of it checks as the APPS page and BOOT.BIN check it
  * (app_image_check: the header and the app block; the image's CRC): a
  * small one in the staging area, a big one streamed like a big APP.BIN,
- * so never a half-written or unchecked app under its name. */
+ * so never a half-written or unchecked app under its name.
+ *
+ * Never Icom's files (tools/release.py's rules, docs/LICENSES.md): not by
+ * name (FPGA.BIN, made from Icom's package on the user's computer; any
+ * *.DAT, an update package), refused before "ready"; not by content, any
+ * name (an update package's first bytes; the SHA-256 of Icom's FPGA.BIN
+ * and DSPPROG.BIN), taken in but not written. FPGATEST.BIN (VA3BPF's FPGA
+ * design: not ours to read) and DSPPROG.BIN only by the size dsp_files.c
+ * reads, and not empty. */
 #include "app_image.h"
 #include "board.h"
 #include "errors.h"
@@ -45,6 +53,7 @@
 #include "radio.h"
 #include "remote.h"
 #include "sd_paths.h"
+#include "../app/sha256.h"
 
 #define GIVE_UP  (5 * TICKS_PER_SEC)    /* no data for this long: the host left */
 #define GET_PART 4096u                  /* get: read from the card this much at a time */
@@ -196,6 +205,66 @@ static int apps_file(const char *s, char *out)
     return !s[i] && app_image_name_ok(out + APPS_AT) ? 1 : -1;
 }
 
+/* ---------------------------------------------- never Icom's files */
+
+#define ICOM_PACKAGE "D\0wU"            /* the first bytes of 705E140.dat (release.py ICOM_PACKAGE_MAGIC) */
+
+/* the SHA-256 of what tools/dsp_split.py cuts from 705E140.dat
+ * (release.py ICOM_SHA256; tools/test_release.py checks the two agree) */
+static const char *const icom_sha[][2] = {
+    { "723e9067ac935e7d73299377912a5f04b4f18525837e3b3cabea482c96cda240", "Icom's FPGA.BIN (705E140)" },
+    { "00ff825b4fccbe3793020d003db910aa27ade0e3e568c85ec41db1f8b108fe47", "Icom's DSPPROG.BIN (705E140)" },
+#ifdef ICOM_SHA_TEST
+    { ICOM_SHA_TEST, "Icom's (the test's stand-in)" },
+#endif
+};
+
+/* why \IC-705\@name (upper case), @size bytes, is never put: 0 if it may be */
+static const char *home_refused(const char *name, uint32_t size)
+{
+    static char why[96];
+    uint32_t n = strlen(name), max = 0;
+
+    if (same_text(name, SDP_FPGA))
+        return "made from Icom's firmware (shackbox-setup makes it on your computer from your own "
+               "package): never put; copy it with a card reader";
+    if (n >= 4 && same_text(name + n - 4, ".DAT"))
+        return "an Icom update package's name (*.DAT): never put; ShackBox's package for the "
+               "updater goes in " SDP_OLD_PATH "\\Firmware with a card reader";
+    if (same_text(name, SDP_FPGATEST))
+        max = SDP_FPGA_MAX;
+    else if (same_text(name, SDP_DSPPROG))
+        max = SDP_DSPPROG_MAX;
+    if (max && !size)
+        return "empty";
+    if (max && size > max) {
+        format(why, sizeof why, "%lu bytes; it takes at most %lu (what ShackBox reads)", size, max);
+        return why;
+    }
+    return 0;
+}
+
+/* why @n bytes of @d are Icom's, whatever their name: 0 if not seen to be */
+static const char *icom_data(const uint8_t *d, uint32_t n)
+{
+    static const char hexd[] = "0123456789abcdef";
+    uint8_t h[32];
+    char hex[65];
+
+    if (n >= 4 && !memcmp(d, ICOM_PACKAGE, 4))
+        return "it starts as an Icom update package does";
+    sha256(d, n, h);
+    for (int i = 0; i < 32; i++) {
+        hex[2 * i] = hexd[h[i] >> 4];
+        hex[2 * i + 1] = hexd[h[i] & 15];
+    }
+    hex[64] = 0;
+    for (int i = 0; i < (int)(sizeof icom_sha / sizeof icom_sha[0]); i++)
+        if (same_text(hex, icom_sha[i][0]))
+            return icom_sha[i][1];
+    return 0;
+}
+
 /* a card error after the new entry (or the deletion) was written: the
  * file is right, its old clusters lost until a PC's disk check */
 static void not_freed(const char *name)
@@ -237,6 +306,7 @@ static int stage_refused(void)
 int cmd_put(int argc, char **argv)
 {
     int ok1, ok2, ok3 = 1, ok4 = 1, i, app;
+    const char *why;
 
     if (stage_refused())
         return CMD_OK;
@@ -273,6 +343,10 @@ int cmd_put(int argc, char **argv)
         rx.name[i] = upper(argv[0][i]);
     if (rx.sub == PUT_HOME)
         rx.name[i] = 0;
+    if (rx.sub == PUT_HOME && (why = home_refused(rx.name, rx.size))) {
+        say("error: %s: %s\n", rx.name, why);
+        return CMD_OK;
+    }
     rx.limit = !rx.big ? 0 : rx.sub == PUT_APPS ? APP_MAX :
                same_text(rx.name, SDP_BOOT) ? BOOT_MAX : same_text(rx.name, SDP_APP) ? APP_MAX : 0;
     rx.to_card = 1;
@@ -390,7 +464,9 @@ static void receive_done(void)
         say("ok %lu bytes at %08lx\n", rx.size, (uint32_t)rx.dest);
         return;
     }
-    if (same_text(rx.name, SDP_BOOT))
+    if ((why = icom_data(STAGE, rx.size)))
+        ;                               /* never written, whatever its name */
+    else if (same_text(rx.name, SDP_BOOT))
         why = check_header(STAGE, rx.size, BOOT_MAX);
     else if (same_text(rx.name, SDP_APP))
         why = check_header(STAGE, rx.size, APP_MAX);
@@ -429,9 +505,15 @@ static int piece_out(void)
     int r;
 
     rx.run = crc32_more(rx.run, STAGE, rx.fill);
+    if (rx.got == rx.fill && rx.fill >= 4 && !memcmp(STAGE, ICOM_PACKAGE, 4))
+        rx.why = "it starts as an Icom update package does";    /* nothing of it written */
     if (rx.limit) {
         if (rx.got == rx.fill) {        /* the first piece (a MB): the header */
-            rx.why = rx.sub == PUT_APPS ? app_why(STAGE, rx.size) : check_head(STAGE, rx.size, rx.limit);
+            const char *why = rx.sub == PUT_APPS ? app_why(STAGE, rx.size) :
+                              check_head(STAGE, rx.size, rx.limit);
+
+            if (!rx.why)
+                rx.why = why;
             memcpy(&rx.head, STAGE, sizeof rx.head);
             image += 512;
             n -= 512;

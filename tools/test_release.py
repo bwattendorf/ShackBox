@@ -9,6 +9,7 @@ Prints "test_release: N checks, M failed" as the C tests do (src/Makefile).
 import contextlib
 import hashlib
 import io
+import re
 import sys
 import tempfile
 import zipfile
@@ -136,6 +137,13 @@ def main():
         release.ICOM_SHA256.update(saved)
         ok("723e9067ac935e7d73299377912a5f04b4f18525837e3b3cabea482c96cda240" in release.ICOM_SHA256,
            "the hash of Icom's FPGA.BIN (705E140) is known")
+        # the radio's put refuses the same files by their hash (src/remote/transfer.c icom_sha)
+        put_c = (release.REPO / "src" / "remote" / "transfer.c").read_text()
+        table = put_c.split("icom_sha[][2] = {", 1)[-1].split("};", 1)[0]
+        put_sha = set(re.findall(r'"([0-9a-f]{64})"', table))
+        ok(put_sha == set(release.ICOM_SHA256),
+           "the console's put refuses Icom's files by the same SHA-256s as release.py "
+           "(transfer.c %s, release.py %s)" % (sorted(put_sha), sorted(release.ICOM_SHA256)))
 
         # build.py's card folder holds FPGA.BIN and the patched package: refused, no archive
         bc = root / "build/card/IC-705"

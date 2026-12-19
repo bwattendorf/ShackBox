@@ -14,7 +14,10 @@
  * data are right; a bad CRC or a power cut leaves the old file. Then the
  * apps, APPS\NAME.BIN: only an app's name, only with its header, app
  * block and image CRC right (small, or streamed when big), the folder
- * made once they are; a bad one or a power cut leaves the old app. */
+ * made once they are; a bad one or a power cut leaves the old app. Then
+ * Icom's files refused, by name (FPGA.BIN, *.DAT) and by content (an
+ * update package's start, Icom's files' SHA-256), and FPGATEST.BIN and
+ * DSPPROG.BIN by the size dsp_files.c reads. */
 #include <stdio.h>
 #include <stdlib.h>
 #include "host.h"
@@ -24,6 +27,11 @@
 static uint8_t stage[STAGE_MAX] __attribute__((aligned(4)));
 #undef STAGE
 #define STAGE stage
+
+/* one of Icom's files' SHA-256, in transfer.c's list for this test only:
+ * the test's own text (make_text(.., 20000, 99)), as no Icom file may be
+ * here; the real ones are tools/release.py's (test_release.py checks) */
+#define ICOM_SHA_TEST "b96c86b912162be96f558cc008a5ee80403816d02cd72d4851b3641c52ff40d8"
 
 #include "../fs/fat.c"
 #include "../fs/sd_paths.c"
@@ -724,6 +732,18 @@ static int app_holds(const char *name, const uint8_t *want, uint32_t n)
     return memcmp(back, want, n) == 0;
 }
 
+/* \IC-705\@name on the card, @n bytes, the same as @want */
+static int card_file_is(const char *name, const uint8_t *want, uint32_t n)
+{
+    uint32_t cluster, size;
+
+    if (fat_find_in(ic705_dir, name, 0, &cluster, &size) || size != n)
+        return 0;
+    if (fat_load(cluster, size, back, sizeof back))
+        return 0;
+    return memcmp(back, want, n) == 0;
+}
+
 /* \IC-705\APPS there (as a folder) */
 static int apps_dir_there(void)
 {
@@ -914,6 +934,77 @@ static void test_apps(const char *file, const char *mkfs, int kbytes)
         CHECK_EQ(free_now(), free0);
         CHECK(fsck(file));
     }
+    restart();
+}
+
+/* --------------------------------- never Icom's; ShackBox's by size */
+
+static void test_refusals(const char *file, const char *mkfs, int kbytes)
+{
+    /* Icom's by name (tools/release.py ICOM_NAMES: those a put could name) */
+    static const char *const icom[] = {
+        "FPGA.BIN", "fpga.bin", "705E140.DAT", "705sdb40.dat", "705J141.DAT", "X.DAT",
+    };
+    uint32_t d, free0;
+
+    restart();
+    if (!make_image(file, mkfs, kbytes)) {
+        CHECK(!"mkfs.vfat made an image");
+        return;
+    }
+    CHECK_EQ(fat_mount(), 0);
+    CHECK_EQ(fat_mkdir(0, "IC-705", 0x5B87, 0, &d), 0);
+    CHECK_EQ(card_open(), 0);
+
+    make_text(file_a, SMALL, 1);
+    for (unsigned i = 0; i < sizeof icom / sizeof icom[0]; i++) {
+        refused(icom[i], file_a, SMALL, 0);
+        CHECK(host_text_has("Icom"));
+    }
+
+    /* FPGATEST.BIN (VA3BPF's FPGA, not ours to read) and DSPPROG.BIN: by
+     * the size dsp_files.c reads; empty refused too */
+    refused("FPGATEST.BIN", file_a, SDP_FPGA_MAX + 1, 0);
+    CHECK(host_text_has("at most 524288"));
+    refused("fpgatest.bin", file_a, 0, 0);
+    CHECK(host_text_has("empty"));
+    refused("DSPPROG.BIN", file_a, SDP_DSPPROG_MAX + 1, 0);
+    CHECK(host_text_has("at most 262144"));
+    refused("DSPPROG.BIN", file_a, 0, 0);
+    CHECK(host_text_has("empty"));
+    make_text(file_a, SDP_FPGA_MAX, 2);
+    put("FPGATEST.BIN", file_a, SDP_FPGA_MAX, 0);
+    CHECK(host_text_has("ok FPGATEST.BIN 524288 bytes written"));
+    CHECK(card_file_is("FPGATEST.BIN", file_a, SDP_FPGA_MAX));
+    make_text(file_b, SDP_DSPPROG_MAX, 3);
+    put("dspprog.bin", file_b, SDP_DSPPROG_MAX, 0);
+    CHECK(host_text_has("ok DSPPROG.BIN 262144 bytes written"));
+    CHECK(card_file_is("DSPPROG.BIN", file_b, SDP_DSPPROG_MAX));
+
+    /* Icom's by content, any name: an update package's start (small and
+     * big), one of Icom's files' SHA-256 (the test's stand-in) */
+    make_text(bad, SMALL, 4);
+    memcpy(bad, "D\0wU", 4);
+    not_written("X.BIN", bad, SMALL, "Icom update package");
+    make_text(bad, BIG, 5);
+    memcpy(bad, "D\0wU", 4);
+    writes = 0;
+    not_written("X.BIN", bad, BIG, "Icom update package");
+    CHECK(writes < 10);                 /* nothing of it to the card */
+    make_text(bad, 20000, 99);
+    not_written("DSPPROG.BIN", bad, 20000, "Icom's");
+    CHECK(card_file_is("DSPPROG.BIN", file_b, SDP_DSPPROG_MAX));
+    bad[0] ^= 1;                        /* any other file */
+    put("DSPPROG.BIN", bad, 20000, 0);
+    CHECK(host_text_has("ok DSPPROG.BIN 20000 bytes written"));
+
+    /* the rest of \IC-705 as before (the ID database, WORLD.MAP, ...) */
+    make_text(file_a, SMALL, 6);
+    put("WORLD.MAP", file_a, SMALL, 0);
+    CHECK(host_text_has("ok WORLD.MAP 100000 bytes written"));
+    free0 = free_now();
+    CHECK(free0 != 0xFFFFFFFFu);
+    CHECK(fsck(file));
     restart();
 }
 
@@ -1179,5 +1270,7 @@ int main(void)
     test_sat("xsat32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     test_apps("xapps16.img", "mkfs.vfat -C -F 16", 32768);
     test_apps("xapps32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
+    test_refusals("xicom16.img", "mkfs.vfat -C -F 16", 32768);
+    test_refusals("xicom32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     return check_done("test_transfer");
 }
