@@ -25,11 +25,22 @@ static volatile int state = MORSE_C_IDLE;
 static volatile int asked = JOB_NONE;
 static char job_name[MORSE_NAME_MAX + 1];
 
-static uint8_t set_b[MORSE_BLOB_MAX] __attribute__((aligned(4)));
-static uint8_t prog_b[MORSE_BLOB_MAX] __attribute__((aligned(4)));
+/* the settings and progress files, JOB_LOAD's or JOB_SAVE's: the heap's
+ * only while a job has them (MORSE_BLOB_MAX each, then the scores' text
+ * for JOB_SAVE), given back after the save or once the GUI took the load */
+static uint8_t *blobs;
+#define set_b (blobs)
+#define prog_b (blobs + MORSE_BLOB_MAX)
+#define scores_text ((char *)blobs + 2 * MORSE_BLOB_MAX)
 static int set_n, prog_n;
-static char *scores_text;               /* JOB_SAVE: the heap's */
 static int scores_n;
+
+static void blobs_free(void)
+{
+    vPortFree(blobs);
+    blobs = 0;
+    set_n = prog_n = scores_n = 0;
+}
 
 static char names[MORSE_NAMES][MORSE_NAME_MAX + 1];
 static int n_names;
@@ -75,8 +86,11 @@ int morse_card_save(const uint8_t *set, int sn, const uint8_t *prog, int pn, con
     if (state == MORSE_C_BUSY || sn < 0 || pn < 0 || sn > MORSE_BLOB_MAX || pn > MORSE_BLOB_MAX ||
         n > MORSE_SCORES_MAX)
         return -1;
-    if (!heap_room((unsigned)n + 1) || !(scores_text = pvPortMalloc((unsigned)n + 1))) {
-        scores_text = 0;
+    if (blobs)                          /* (a load the GUI never took) */
+        blobs_free();
+    if (!heap_room(2 * MORSE_BLOB_MAX + (unsigned)n + 1) ||
+        !(blobs = pvPortMalloc(2 * MORSE_BLOB_MAX + (unsigned)n + 1))) {
+        blobs = 0;
         state = MORSE_C_NOMEM;
         return -1;
     }
@@ -114,14 +128,14 @@ int morse_card_state(void)
 
 const uint8_t *morse_card_settings(int *n)
 {
-    *n = state == MORSE_C_LOADED ? set_n : 0;
-    return set_b;
+    *n = state == MORSE_C_LOADED && blobs ? set_n : 0;
+    return blobs ? set_b : (const uint8_t *)"";
 }
 
 const uint8_t *morse_card_progress(int *n)
 {
-    *n = state == MORSE_C_LOADED ? prog_n : 0;
-    return prog_b;
+    *n = state == MORSE_C_LOADED && blobs ? prog_n : 0;
+    return blobs ? prog_b : (const uint8_t *)"";
 }
 
 int morse_card_count(void)
@@ -151,8 +165,11 @@ void morse_card_release(void)
 
 void morse_card_done(void)
 {
-    if (state != MORSE_C_BUSY)
+    if (state != MORSE_C_BUSY) {
+        if (blobs)                      /* the load taken: its memory back */
+            blobs_free();
         state = MORSE_C_IDLE;
+    }
 }
 
 /* one line into @out at @n (whole, or not at all): the new length */
@@ -258,6 +275,10 @@ static int load(void)
     set_n = prog_n = 0;
     if (!card_ok())
         return MORSE_C_NOCARD;
+    if (blobs)
+        blobs_free();
+    if (!heap_room(2 * MORSE_BLOB_MAX) || !(blobs = pvPortMalloc(2 * MORSE_BLOB_MAX)))
+        return blobs = 0, MORSE_C_NOMEM;
     set_n = blob(SDP_MORSE_SET, set_b);
     prog_n = blob(SDP_MORSE_PROG, prog_b);
     return MORSE_C_LOADED;
@@ -335,8 +356,7 @@ void morse_card_poll(void)
     case JOB_LOAD: s = load(); break;
     case JOB_SAVE:
         s = write_files();
-        vPortFree(scores_text);
-        scores_text = 0;
+        blobs_free();
         break;
     case JOB_LIST: s = list(); break;
     case JOB_READ: s = read_file(job_name); break;

@@ -1,6 +1,8 @@
 /* MENU > DIGITAL > MORSE's workings: see morse_run.h. NEVER TRANSMITS:
  * sound through morse_play.h (the speaker's side tone) only; nothing here
  * names a transmit entry point (tools/test_tx_paths.py checks). */
+#include "FreeRTOS.h"
+#include "heap_room.h"
 #include "lang.h"
 #include "lib.h"
 #include "morse_card.h"
@@ -120,15 +122,26 @@ void morse_run_open(uint32_t now)
     note_id(STR_MORSE_SPEAKER_ONLY);
 }
 
+#define SAVE_ROOM (2 * MORSE_BLOB_MAX + MORSE_SCORES_MAX + 1)
+
 static void save_all(void)
 {
-    static uint8_t set[MORSE_BLOB_MAX], prog[MORSE_BLOB_MAX];
-    static char scores[MORSE_SCORES_MAX + 1];
-    int sn = sbx_morse_settings_save(set, sizeof set), pn = sbx_morse_progress_save(prog, sizeof prog);
+    /* the heap's for the moment: morse_card_save() copies them */
+    uint8_t *b = heap_room(SAVE_ROOM) ? pvPortMalloc(SAVE_ROOM) : 0;
+    uint8_t *set = b, *prog = b + MORSE_BLOB_MAX;
+    char *scores = (char *)b + 2 * MORSE_BLOB_MAX;
+    int sn, pn;
 
-    morse_scores_text(scores, sizeof scores);
+    if (!b) {
+        note_id(STR_MORSE_NO_MEM);
+        return;
+    }
+    sn = sbx_morse_settings_save(set, MORSE_BLOB_MAX);
+    pn = sbx_morse_progress_save(prog, MORSE_BLOB_MAX);
+    morse_scores_text(scores, MORSE_SCORES_MAX + 1);
     if (sn > 0 && pn > 0 && !morse_card_save(set, sn, prog, pn, scores))
         M.dirty = 0;
+    vPortFree(b);
 }
 
 void morse_run_close(uint32_t now)
