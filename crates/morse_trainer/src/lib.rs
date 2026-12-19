@@ -23,6 +23,7 @@
 //! `no_std`, no allocation, no floating point; every part is tested on a PC.
 #![cfg_attr(not(test), no_std)]
 
+pub mod book;
 pub mod chain;
 pub mod chars;
 pub mod content;

@@ -3,11 +3,20 @@
 
 /// ASCII text in a fixed buffer of `N` bytes. Pushing past the end is
 /// refused (returns false) rather than truncating silently.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy)]
 pub struct Text<const N: usize> {
     buf: [u8; N],
     len: usize,
 }
+
+/// Equal when the text is equal (bytes past the end do not count).
+impl<const N: usize> PartialEq for Text<N> {
+    fn eq(&self, other: &Self) -> bool {
+        self.as_bytes() == other.as_bytes()
+    }
+}
+
+impl<const N: usize> Eq for Text<N> {}
 
 impl<const N: usize> Default for Text<N> {
     fn default() -> Self {
@@ -208,6 +217,10 @@ mod tests {
         assert!(u.push_num(1234, 0));
         assert_eq!(u.as_str(), "0071234");
         assert!(!u.push_num(56, 0));
+        // Equality ignores what is left past the end.
+        let mut a = Text::<8>::of("ABCD").unwrap();
+        a.truncate(2);
+        assert_eq!(a, Text::<8>::of("AB").unwrap());
     }
 
     #[test]
