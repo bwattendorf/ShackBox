@@ -3,6 +3,7 @@ use crate::crc::crc16_genibus;
 use crate::fm::level::{FmBandwidth, Layout, Record};
 use crate::hf::level::{Bandwidth, FSK_PILOTS, Level, Waveform};
 use crate::rnd::VbRnd;
+use crate::sync::OnceLock;
 
 const HF_PP: u32 = crate::hf::ofdm::PILOT_PERIOD;
 const FM_PP: u32 = crate::fm::level::PILOT_PERIOD;
@@ -152,6 +153,138 @@ pub fn fm_tables(bw: FmBandwidth) -> Vec<RecordTables> {
         .collect()
 }
 
+/// Runs `perm`'s draws without keeping the permutation: one bit per value
+/// instead of four bytes (ShackBox port).
+fn skip_perm(r: &mut VbRnd, n: u32) {
+    let mut used = vec![0u64; (n as usize).div_ceil(64)];
+    let mut left = n as usize;
+    while left > 0 {
+        let v = r.draw(n) as usize;
+        let Some(w) = used.get_mut(v / 64) else { continue };
+        let bit = 1u64 << (v % 64);
+        if *w & bit == 0 {
+            *w |= bit;
+            left -= 1;
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Family {
+    Hf(Bandwidth),
+    Fm(FmBandwidth),
+}
+
+impl Family {
+    /// The generator's state where each record's draws begin: the same
+    /// draws as [`hf_tables`] / [`fm_tables`], with nothing kept.
+    fn starts(self) -> Vec<VbRnd> {
+        let mut r = VbRnd::stream(TABLE_SEED);
+        let mut out = Vec::with_capacity(RECORDS);
+        for i in 0..RECORDS {
+            match self {
+                Family::Hf(bw) => {
+                    out.push(r);
+                    let l = &bw.table()[i];
+                    skip_perm(&mut r, l.n());
+                    skip_perm(&mut r, l.k);
+                    let _ = if l.is_fsk() { fsk_other(&mut r, l) } else { psk_other(&mut r, l) };
+                }
+                Family::Fm(bw) => {
+                    if i == Record::Broadcast.index() {
+                        r = VbRnd::stream(FM_RECORD16_SEED);
+                    }
+                    out.push(r);
+                    let f = &bw.layouts()[i];
+                    skip_perm(&mut r, f.n());
+                    skip_perm(&mut r, f.k);
+                    let _ = fm_other(&mut r, f);
+                }
+            }
+        }
+        out
+    }
+
+    fn make(self, i: usize, mut r: VbRnd) -> RecordTables {
+        match self {
+            Family::Hf(bw) => {
+                let l = &bw.table()[i];
+                let chan = perm(&mut r, l.n());
+                let turbo = perm(&mut r, l.k);
+                let other = if l.is_fsk() { fsk_other(&mut r, l) } else { psk_other(&mut r, l) };
+                RecordTables { chan, turbo, other }
+            }
+            Family::Fm(bw) => {
+                let f = &bw.layouts()[i];
+                let chan = perm(&mut r, f.n());
+                let turbo = perm(&mut r, f.k);
+                let other = fm_other(&mut r, f);
+                RecordTables { chan, turbo, other }
+            }
+        }
+    }
+}
+
+const RECORDS: usize = crate::hf::level::RECORDS;
+static NO_TABLES: RecordTables = RecordTables { chan: Vec::new(), turbo: Vec::new(), other: Vec::new() };
+
+/// One bandwidth's record tables, each made the first time it is asked for
+/// (ShackBox port). XARA made all 17 records' tables at once and kept them;
+/// a session only ever uses a few (the free levels and the control
+/// records), and the paid levels' tables are the biggest. Indexing gives
+/// the same tables as [`hf_tables`] / [`fm_tables`] (an index past the
+/// last record gives empty tables, not a panic).
+pub struct LazyTables {
+    family: Family,
+    starts: OnceLock<Vec<VbRnd>>,
+    cells: [OnceLock<RecordTables>; RECORDS],
+}
+
+impl LazyTables {
+    const fn new(family: Family) -> Self {
+        Self { family, starts: OnceLock::new(), cells: [const { OnceLock::new() }; RECORDS] }
+    }
+
+    pub fn get(&self, i: usize) -> &RecordTables {
+        let Some(cell) = self.cells.get(i) else { return &NO_TABLES };
+        cell.get_or_init(|| {
+            let starts = self.starts.get_or_init(|| self.family.starts());
+            starts.get(i).map_or_else(|| NO_TABLES.clone(), |&r| self.family.make(i, r))
+        })
+    }
+
+    /// How many records' tables have been made (for tests).
+    pub fn made(&self) -> usize {
+        self.cells.iter().filter(|c| c.get().is_some()).count()
+    }
+}
+
+impl core::ops::Index<usize> for LazyTables {
+    type Output = RecordTables;
+
+    fn index(&self, i: usize) -> &RecordTables {
+        self.get(i)
+    }
+}
+
+static HF_LAZY: [LazyTables; 3] = [
+    LazyTables::new(Family::Hf(Bandwidth::Hz500)),
+    LazyTables::new(Family::Hf(Bandwidth::Hz2300)),
+    LazyTables::new(Family::Hf(Bandwidth::Hz2750)),
+];
+static FM_LAZY: [LazyTables; 2] =
+    [LazyTables::new(Family::Fm(FmBandwidth::Narrow)), LazyTables::new(Family::Fm(FmBandwidth::Wide))];
+
+/// The HF tables for `bw`, made record by record as used.
+pub fn hf_lazy(bw: Bandwidth) -> &'static LazyTables {
+    &HF_LAZY[bw as usize]
+}
+
+/// The FM tables for `bw`, made record by record as used.
+pub fn fm_lazy(bw: FmBandwidth) -> &'static LazyTables {
+    &FM_LAZY[bw as usize]
+}
+
 fn put_perm(out: &mut Vec<u8>, p: &[u32]) {
     if p.len() > 65536 {
         out.extend(p.iter().flat_map(|v| v.to_be_bytes()[1..].to_vec()));
@@ -178,4 +311,30 @@ pub fn hf_dat(bw: Bandwidth) -> Vec<u8> {
 
 pub fn fm_dat(bw: FmBandwidth) -> Vec<u8> {
     serialize(&fm_tables(bw))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lazy_tables_match_the_whole_set_record_by_record() {
+        for bw in Bandwidth::ALL {
+            let all = hf_tables(bw);
+            let lazy = LazyTables::new(Family::Hf(bw));
+            for i in [3, 0, 16, 1] {
+                assert_eq!(lazy[i], all[i], "HF {bw:?} record {i}");
+            }
+            assert_eq!(lazy.made(), 4, "only the records asked for are made");
+            assert!(lazy[RECORDS].chan.is_empty());
+        }
+        for bw in [FmBandwidth::Narrow, FmBandwidth::Wide] {
+            let all = fm_tables(bw);
+            let lazy = LazyTables::new(Family::Fm(bw));
+            for i in [16, 2, 0, 15, 14] {
+                assert_eq!(lazy[i], all[i], "FM {bw:?} record {i}");
+            }
+            assert_eq!(lazy.made(), 5);
+        }
+    }
 }

@@ -86,8 +86,8 @@ impl Receiver {
             bw,
             key,
             fe: FrontEnd::new(),
-            buf: Track::new((BUF_SECONDS * FS6) as usize),
-            stft: Stft::new(MAX_SPF as usize + 1),
+            buf: Track::exact((BUF_SECONDS * FS6) as usize),
+            stft: Stft::new(MAX_SPF as usize + 1, few_carrier_bins(bw)),
             engines: BTreeMap::new(),
             asm: Assembly::new(nframes),
             muted: Muted::default(),
@@ -104,11 +104,12 @@ impl Receiver {
         self.key
     }
 
-    fn engine(&self, record: Record) -> OfdmEngine {
+    fn engine(&mut self, record: Record) -> OfdmEngine {
         let l = self.bw.level(record);
+        self.stft.keep_bins(l.bins());
         let mut e = OfdmEngine::new(l, &tables(self.bw)[record.index()].other, &phasors(record_key(record, self.key)));
         let span_hops = e.span / HOP;
-        e.start_at(self.stft.diff.base.max(self.stft.diff.end() - span_hops - (FS6 as i64) / HOP));
+        e.start_at(self.stft.diff_base().max(self.stft.diff_end() - span_hops - (FS6 as i64) / HOP));
         e
     }
 
@@ -272,7 +273,7 @@ impl Assemble for Receiver {
         &mut self.asm
     }
 
-    fn track(&self) -> &Track<Complex64> {
+    fn track(&self) -> &dyn crate::dsp::Baseband {
         &self.buf
     }
 
@@ -328,4 +329,19 @@ impl Assemble for Receiver {
     fn finished(&mut self, _: &[FrameRx]) {
         self.stats.tx += 1;
     }
+}
+
+/// The bins of every record with at most 29 carriers: the connect, short
+/// and start records and data levels 1-2, all the free FM levels use
+/// (ShackBox port: see `Stft::keep_bins`).
+fn few_carrier_bins(bw: FmBandwidth) -> Vec<usize> {
+    let mut bins: Vec<usize> = (0..crate::fm::level::RECORDS)
+        .filter_map(Record::from_index)
+        .map(|r| bw.level(r))
+        .filter(|l| l.nc() <= 29)
+        .flat_map(|l| l.bins().collect::<Vec<_>>())
+        .collect();
+    bins.sort_unstable();
+    bins.dedup();
+    bins
 }

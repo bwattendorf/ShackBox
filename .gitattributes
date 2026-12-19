@@ -1,1 +1,4 @@
+# Golden transcripts are compared byte for byte: keep them LF on every
+# checkout (core.autocrlf would turn them into CRLF on Windows).
 crates/xara-arq/tests/golden/*.txt text eol=lf
+crates/xara-phy/tests/vectors/*.txt text eol=lf

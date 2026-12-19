@@ -49,3 +49,7 @@ crates/shackbox-ffi/c/test_ft4tx
 crates/shackbox-ffi/c/test_winlink
 crates/shackbox-ffi/c/test_xara
 crates/shackbox-ffi/c/test_tx_only
+crates/shackbox-ffi/c/test_morse
+crates/shackbox-ffi/c/test_hamclock
+crates/shackbox-ffi/c/test_wlcms
+crates/shackbox-ffi/c/test_wlgw

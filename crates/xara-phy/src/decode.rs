@@ -1,6 +1,6 @@
 use crate::prelude::*;
 use crate::crc::crc_ok;
-use crate::dat::RecordTables;
+use crate::dat::{LazyTables, RecordTables};
 use crate::hf;
 use crate::hf::level::{Bandwidth, Record};
 use crate::turbo::{CrcCheck, Decoder, split, used_len};
@@ -18,7 +18,7 @@ pub struct FrameOut {
 
 pub struct FrameDecoder {
     pub bw: Bandwidth,
-    pub tables: &'static [RecordTables],
+    pub tables: &'static LazyTables,
     pub white: &'static [u8],
     turbo: Decoder,
     pub early: bool,

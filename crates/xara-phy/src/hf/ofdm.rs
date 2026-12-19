@@ -3,6 +3,7 @@ use crate::constellation::constellation;
 use crate::hf::level::{Level, Waveform};
 use crate::hf::psk::symbol_map;
 use crate::ofdm::{self, Layout};
+use crate::phasor::Phasors;
 use num_complex::Complex64;
 
 pub use crate::ofdm::{NCP, NFFT, NWIN, fall};
@@ -18,7 +19,7 @@ fn bins(l: &Level) -> Option<(u32, usize)> {
     Some((first, nc as usize))
 }
 
-pub fn frame_rows(l: &Level, other: &[u16], phasors: &[Vec<Complex64>], tx: &[u8]) -> Vec<Vec<Complex64>> {
+pub fn frame_rows(l: &Level, other: &[u16], phasors: &Phasors, tx: &[u8]) -> Vec<Vec<Complex64>> {
     let Some((first, nc)) = bins(l) else { return Vec::new() };
     let map = symbol_map(l, other);
     let layout = Layout {
@@ -32,7 +33,7 @@ pub fn frame_rows(l: &Level, other: &[u16], phasors: &[Vec<Complex64>], tx: &[u8
     let mut rows = vec![vec![Complex64::default(); nc]; layout.spf - 1];
     let bins = (0..nc).map(|bi| first as usize + bi);
     let pilot = |b: usize, s: usize| qam_pilot(b as u32, s as u32);
-    layout.cells(bins, pilot, tx, |bi, b, r, cell| rows[r][bi] = cell * phasors[b][r].conj());
+    layout.cells(bins, pilot, tx, |bi, b, r, cell| rows[r][bi] = cell * phasors.at(b, r).conj());
     rows
 }
 
@@ -43,7 +44,7 @@ pub fn synth(first: u32, rows: &[Vec<Complex64>]) -> Vec<f64> {
 pub fn modulate(
     l: &Level,
     other: &[u16],
-    phasors: &[Vec<Complex64>],
+    phasors: &Phasors,
     txs: &[Vec<u8>],
     rand: &mut dyn FnMut(u32) -> u32,
 ) -> Vec<f64> {

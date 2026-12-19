@@ -251,6 +251,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "morse_trainer"
+version = "0.1.0"
+dependencies = [
+ "cw",
+]
+
+[[package]]
 name = "navtex"
 version = "0.1.0"
 dependencies = [
@@ -360,6 +367,7 @@ dependencies = [
  "logbook",
  "mapfile",
  "marschat",
+ "morse_trainer",
  "navtex",
  "nmea",
  "olivia",
