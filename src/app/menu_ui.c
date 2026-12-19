@@ -1602,7 +1602,7 @@ static int func_row(int i, const char **name, char *t, int size)
         *name = tr(STR_MENU_MAX_TX_POWER);
         tx_enable_max_text(t, size);
         return 0;
-    case F_PTT_LOCK:                    /* the mic and BT PTT: on at every start (tx_guard.h) */
+    case F_PTT_LOCK:                    /* the mic and BT PTT: off at every start, this session's only (tx_guard.h; Bruce 2026-12-19) */
         *name = tr(STR_MENU_PTT_LOCK);
         lv_snprintf(t, size, "%s", tx_guard_ptt_lock() ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
         return 0;
