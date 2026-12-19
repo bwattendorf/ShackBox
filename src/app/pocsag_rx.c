@@ -26,8 +26,9 @@
 #define DRAIN_PASSES 50                 /* at the end: a second at most for the card to take the last pages */
 /* words: 8 kB, as ACARS's. The decoder keeps its state in the library's
  * .data, not on the stack; not measured on the radio: the status keeps
- * what was never used. */
-#define STACK   2048
+ * what was never used. sbx_pocsag_init builds the receiver on the stack
+ * first: 10560 bytes deep (tools/stack_depth.py), over the 8 kB it had. */
+#define STACK   3200
 
 /* the page's block, from the heap while the task runs */
 struct pocsag_blk {
