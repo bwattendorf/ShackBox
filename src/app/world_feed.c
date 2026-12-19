@@ -7,10 +7,13 @@
 #include "../modes/dstar.h"         /* (no -Imodes here: not the VFP's) */
 #include "ft8_rx.h"
 #include "ft8_view.h"
+#include "hc_feed.h"
 #include "ids.h"
 #include "maiden.h"
 #include "prefix.h"
+#include "radio.h"
 #include "settings.h"
+#include "shackbox_hamclock.h"
 #include "world_feed.h"
 #include "wspr_rx.h"
 
@@ -81,6 +84,13 @@ static void dv_call(const char *call, int mode, int place, uint32_t now)
     d.at_s = now;
     d.placed = place && !prefix_pos(call, &lat, &lon) &&
                !wst_put(&list, call, lat, lon, WST_DV, 1, mode, now);
+    if (d.placed) {                     /* the web page too: where the map has it */
+        const struct wst *s = wst_find(&list, call);
+
+        if (s)
+            hc_feed_spot(call, SBX_HC_DV, s->approx ? SBX_HC_AT_PREFIX : SBX_HC_AT_POS, 0, s->lat_e6,
+                         s->lon_e6, world_feed_mode_name(mode), 0, SBX_HC_NO_SNR);
+    }
     for (int i = (dv_n < WORLD_DV_RECENT ? dv_n : WORLD_DV_RECENT - 1); i > 0; i--)
         dv[i] = dv[i - 1];
     dv[0] = d;
@@ -116,8 +126,11 @@ static void ft8_poll(uint32_t now)
 
         if (ft8_rx_line(ft8_seen, &l) || ft8_msg_grid(l.text, grid) || ft8_sender(l.text, call, sizeof call))
             continue;
-        if (!maiden_pos(grid, &lat, &lon))
+        if (!maiden_pos(grid, &lat, &lon)) {
             (void)wst_put(&list, call, lat, lon, src, 0, 0, now);
+            hc_feed_spot(call, l.ft4 ? SBX_HC_FT4 : SBX_HC_FT8, SBX_HC_AT_GRID, grid, 0, 0, 0,
+                         l.dial_hz ? (l.dial_hz + l.hz) / 1000u : 0, l.snr_db);
+        }
     }
 }
 
@@ -131,8 +144,12 @@ static void wspr_poll(uint32_t now)
         struct wspr_spot s;
         int32_t lat, lon;
 
-        if (!wspr_rx_spot(wspr_seen, &s) && !maiden_pos(s.grid, &lat, &lon))
+        if (!wspr_rx_spot(wspr_seen, &s) && !maiden_pos(s.grid, &lat, &lon)) {
             (void)wst_put(&list, s.call, lat, lon, WST_WSPR, 0, 0, now);
+            hc_feed_spot(s.call, SBX_HC_WSPR, SBX_HC_AT_GRID, s.grid, 0, 0, 0,
+                         s.dial_hz && s.freq_dhz >= 0 ? (s.dial_hz + (uint32_t)s.freq_dhz / 10u) / 1000u : 0,
+                         s.snr_db);
+        }
     }
 }
 
@@ -145,8 +162,12 @@ static void aprs_poll(uint32_t now)
     for (; aprs_seen != seq; aprs_seen++) {
         struct aprs_pos p;
 
-        if (!aprs_rx_pos(aprs_seen, &p))
+        if (!aprs_rx_pos(aprs_seen, &p)) {
             (void)wst_put(&list, p.call, p.lat_e6, p.lon_e6, WST_APRS, 0, 0, now);
+            /* heard on the receiver: the frequency it is tuned to */
+            hc_feed_spot(p.call, SBX_HC_APRS, SBX_HC_AT_POS, 0, p.lat_e6, p.lon_e6, 0, radio.hz / 1000u,
+                         SBX_HC_NO_SNR);
+        }
     }
 }
 
@@ -163,8 +184,10 @@ static void dprs_poll(uint32_t now)
     for (; dprs_seen != seq; dprs_seen++) {
         struct dprs_pos p;
 
-        if (!dstar_pos_get(dprs_seen, &p))
+        if (!dstar_pos_get(dprs_seen, &p)) {
             (void)wst_put(&list, p.call, p.lat_e6, p.lon_e6, WST_DV, 0, CALL_DSTAR, now);
+            hc_feed_spot(p.call, SBX_HC_DV, SBX_HC_AT_POS, 0, p.lat_e6, p.lon_e6, "D-STAR", 0, SBX_HC_NO_SNR);
+        }
     }
 }
 
@@ -247,4 +270,5 @@ void world_feed_poll(void)
     log_poll(now);
     ids_poll_list(now);
     wst_expire(&list, now);
+    hc_feed_poll();                     /* the HamClock web page's head, its old stations off */
 }
