@@ -2744,7 +2744,8 @@ static int tx_poll(void)
             LOGI("TX on: %lu.%06lu MHz, mode %d, drive %02x, %d s", (unsigned long)(radio.hz / 1000000),
                  (unsigned long)(radio.hz % 1000000), radio.mode, tx_drive_of(radio.band, radio_tx_power), want);
             tx_guard_keyed(1);
-            tot_at = ticks();
+            tot_at = now;                /* this poll's time, as the time-out block below takes it:
+                                           a later ticks() made now - tot_at wrap, a time-out at once */
             tot_frac = 0;
             if (cw_want)
                 cmd(CW_KEY_GATE_ON);    /* the SHARC's CW keyed by our words, before the transmit bit */

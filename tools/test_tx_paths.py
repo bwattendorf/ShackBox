@@ -238,6 +238,14 @@ def main():
     ok(len(calls) == 1, "tx_on() called exactly once in radio.c (found %d)" % len(calls))
     tx_poll = body(radio, "tx_poll")
     ok(re.search(r"\btx_on\(\)\s*;", tx_poll) is not None, "tx_on() is called from tx_poll()")
+    # -- the time-out timer's clocks: every one tx_poll() keeps is set from its
+    # own `now` (taken once at its top), never a later ticks(): a later one
+    # made `now - tot_at` wrap in the same poll and the time-out cut every
+    # key-up at once (seen on the radio, int15)
+    for clk in ("tot_at", "radio_tx.t0", "radio_tx.until"):
+        sets = re.findall(r"\b%s\s*=\s*([^;]+);" % re.escape(clk), tx_poll)
+        ok(sets != [] and all(re.search(r"\bnow\b", v) and "ticks(" not in v for v in sets),
+           "tx_poll(): %s set from its own now only: %s" % (clk, sets))
     for p, s in files.items():
         if p.name != "radio.c":
             ok(not re.search(r"\btx_on\(\)", s), "%s calls tx_on()" % p.relative_to(root))
