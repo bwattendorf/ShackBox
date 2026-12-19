@@ -31,6 +31,16 @@ void power_init(void)
     PIBC8 |= PWRK;
 }
 
+uint16_t power_wake_factor(void)
+{
+    return DSFR;
+}
+
+uint16_t power_wake_sources(void)
+{
+    return DSSSR;
+}
+
 int power_key(void)
 {
     return !(PPR8 & PWRK);

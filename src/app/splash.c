@@ -23,6 +23,7 @@ static uint16_t *volatile ready;        /* the picture read: the gui task shows 
 static lv_obj_t *canvas;
 static TickType_t shown_at;
 static volatile int touched;
+static volatile int settled;            /* splash_load has finished (splash_settled) */
 
 /* @size bytes of the file at @cluster into @px; 0, or -1 (said in the log) */
 static int read_into(uint32_t cluster, uint32_t size, uint16_t *px, struct sstv_rd *rd, uint32_t *lba,
@@ -61,7 +62,12 @@ static int read_into(uint32_t cluster, uint32_t size, uint16_t *px, struct sstv_
     return 0;
 }
 
-void splash_load(void)
+int splash_settled(void)
+{
+    return settled;
+}
+
+static void load(void)
 {
     struct settings set;
     uint32_t dir, cluster, size, need;
@@ -98,6 +104,12 @@ void splash_load(void)
     vPortFree(lba);
     vPortFree(rd);
     vPortFree(px);
+}
+
+void splash_load(void)
+{
+    load();
+    settled = 1;                        /* read, missing, OFF or not read: the screen may light */
 }
 
 static void on_touch(lv_event_t *e)

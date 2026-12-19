@@ -419,7 +419,7 @@ void emg_ui_build(lv_obj_t *root, int top, void (*exit)(void), void (*close)(voi
     key(root, DIG_UI_KEYS_X, top + 4, DIG_UI_KEY_W, 40, on_tune, tr(STR_EMG_TUNE), 0);
     key(root, DIG_UI_KEYS_X, top + 48, DIG_UI_KEY_W, 40, on_log, tr(STR_EMG_LOG), 0);
     key(root, DIG_UI_KEYS_X, top + 92, DIG_UI_KEY_W, 40, on_kind, tr(STR_EMG_KIND), &u.kind_val);
-    ui_return_icon(key(root, DIG_UI_KEYS_X, LV_VER_RES - 6 - UI_POPUP_RETURN_H, DIG_UI_KEY_W, UI_POPUP_RETURN_H,
+    ui_return_icon(key(root, DIG_UI_KEYS_X, UI_PAGE_RETURN_Y, DIG_UI_KEY_W, UI_POPUP_RETURN_H,
                        on_return, 0, 0));
     u.built = 1;
     u.dirty = 1;

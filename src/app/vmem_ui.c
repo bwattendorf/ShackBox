@@ -138,7 +138,7 @@ void vmem_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     key(top + 80, 34, on_delete, tr(STR_VMEM_DELETE), &u.del_l);
     k = key(top + 118, 34, on_send, tr(STR_VMEM_SEND), 0);
     lv_obj_set_style_bg_opa(k, LV_OPA_40, 0);  /* locked: dimmed */
-    ui_return_icon(key(LV_VER_RES - 6 - UI_POPUP_RETURN_H, UI_POPUP_RETURN_H, on_return, 0, 0));
+    ui_return_icon(key(UI_PAGE_RETURN_Y, UI_POPUP_RETURN_H, on_return, 0, 0));
     if (picked < 0 || picked >= SBX_VM_SLOTS)
         picked = 0;
     u.waiting = vmem_m != 0;

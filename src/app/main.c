@@ -61,6 +61,8 @@
 #include "dtmf.h"
 #include "sdcard.h"
 #include "splash.h"
+#include "start_why.h"
+#include "wdt.h"
 #include "lang_card.h"
 #include "audio_ui.h"
 #include "rec.h"
@@ -83,6 +85,8 @@
 #include "display_ui.h"
 #include "dv_set_ui.h"
 #include "apo.h"
+#include "batt_low.h"
+#include "lang.h"
 #include "dvmode_ui.h"
 #include "filpreset.h"
 #include "passband.h"
@@ -149,6 +153,9 @@ static lv_obj_t *label(lv_obj_t *parent, int x, int y, const lv_font_t *font, ui
  * gui task); 1 asks power_task for the POWER key's power-off */
 static uint32_t apo_last;
 static volatile int apo_off;
+/* the battery nearly empty (batt_low.h): 1 asks power_task for the same
+ * power-off, before the chip browns out */
+static volatile int batt_off;
 /* what the FPGA's start says to the operator (fpga_choice.h), for the gui
  * task to show once; 0 none */
 static const char *volatile fpga_start_note;
@@ -241,6 +248,17 @@ static void gui_task(void *arg)
     fm = label(scr, 24, 236, &lv_font_montserrat_28, C_GREY, "");
     radio_ui_create();
     radio_ui_show();                    /* the first frame is the radio's screen */
+    {   /* dark until the start screen is read, or known not to be there
+         * (splash.h): the picture is then the first thing lit, never
+         * after the main screen; SPLASH_WAIT_MS at most */
+        TickType_t from = xTaskGetTickCount();
+
+        while (splash_hold(splash_settled(), (uint32_t)(xTaskGetTickCount() - from) * portTICK_PERIOD_MS))
+            vTaskDelay(pdMS_TO_TICKS(20));
+        if (!splash_settled())
+            LOGW("the start screen not read within %d ms: the screen lit without it", SPLASH_WAIT_MS);
+        splash_poll();                  /* the picture, if read, over the first frame */
+    }
 
     {
         uint32_t t = ticks();
@@ -294,6 +312,28 @@ static void gui_task(void *arg)
                 settings_get(&set);     /* charging while on, as SET (or "charger") says */
                 charger.enabled = !set.charge_off;
                 charger_poll();         /* the source, the charger's limits, the CHARGE LED */
+                {   /* the battery (batt_low.h): said when low, switched off before it browns out */
+                    static struct batt_low batt;
+                    int mv = radio_vd_mv;
+
+                    switch (batt_low_step(&batt, mv, radio_tx.on)) {
+                    case BATT_WARN:
+                        LOGW("battery low: %d.%02d V", mv / 1000, mv % 1000 / 10);
+                        radio_ui_toast(tr(STR_LOWBATT_WARN));
+                        break;
+                    case BATT_CLEAR:
+                        LOGI("battery no longer low: %d.%02d V", mv / 1000, mv % 1000 / 10);
+                        break;
+                    case BATT_OFF:
+                        LOGE("battery %d.%02d V: switching off before it is too low to run",
+                             mv / 1000, mv % 1000 / 10);
+                        radio_ui_toast(tr(STR_LOWBATT_OFF));
+                        batt_off = 1;   /* power_task: the POWER key's power-off */
+                        break;
+                    default:
+                        break;
+                    }
+                }
                 dv_set_ui_apply(&set);  /* SET > DV Set's squelch and our call, to the D-STAR receiver */
                 world_feed_poll();      /* the stations heard, for the world map (world_feed.h) */
 
@@ -467,6 +507,8 @@ static void power_task(void *arg)
         else if (xTaskGetTickCount() - held >= pdMS_TO_TICKS(1000))
             app_switch_off();
         if (apo_off)                    /* SET > Function > Auto Power OFF: as the key */
+            app_switch_off();
+        if (batt_off)                   /* the battery nearly empty (batt_low.h): the same */
             app_switch_off();
     }
 }
@@ -690,6 +732,12 @@ int main(void)
     ticks_start();
     log_init(0);                        /* first: BOOT.BIN's log goes on */
     LOGI("%s", APP_NAME);
+    {   /* why it started, in words (start_why.h): read only, nothing cleared */
+        char why[256];
+
+        start_why_text(why, sizeof why, power_wake_factor(), power_wake_sources(), wdt_flags());
+        LOGI("%s", why);
+    }
     power_init();
     power_led(1);
     irq_init();

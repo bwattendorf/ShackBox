@@ -8,6 +8,8 @@ enum str_id {
     STR_NONE,
     STR_LANG_NAME,
     STR_BANDPOP_BAND,
+    STR_LOWBATT_WARN,
+    STR_LOWBATT_OFF,
     STR_ENTRY_DEL,
     STR_ENTRY_ENT,
     STR_ENTRY_SPACE,
@@ -1859,6 +1861,8 @@ enum str_id {
 #define STR_NONE_EN ""
 #define STR_LANG_NAME_EN "English"
 #define STR_BANDPOP_BAND_EN "BAND"
+#define STR_LOWBATT_WARN_EN "Battery low: charge it or connect external power soon."
+#define STR_LOWBATT_OFF_EN "Battery nearly empty: saving the settings and the log, switching off."
 #define STR_ENTRY_DEL_EN "DEL"
 #define STR_ENTRY_ENT_EN "ENT"
 #define STR_ENTRY_SPACE_EN "SPACE"
@@ -3710,6 +3714,8 @@ static const char *const lang_key_names[STR_N] = {
     "",
     "LANG_NAME",
     "BANDPOP_BAND",
+    "LOWBATT_WARN",
+    "LOWBATT_OFF",
     "ENTRY_DEL",
     "ENTRY_ENT",
     "ENTRY_SPACE",

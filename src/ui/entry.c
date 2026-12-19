@@ -1,6 +1,7 @@
 /* The entry popup (entry.h): keys in the tiles' style, the text so far at
  * the top right, amber, with a '_' where the next character goes. */
 #include "entry.h"
+#include "lib.h"
 #include "popup.h"
 #include "theme.h"
 #include "lang.h"
@@ -15,6 +16,9 @@
 #define GY 40
 #define TOP 36                          /* the first row */
 #define LEFT 12                         /* the first column: ten keys, about centred */
+#define FIELD_X 170                     /* the field's left edge, when the title leaves room */
+#define FIELD_MIN_W 80                  /* its least width: UI_ENTRY_MAX's end and the '_' in sight */
+#define TITLE_X 12                      /* popup.c's title, its left edge in the card */
 _Static_assert(LEFT + 9 * GX + KW <= W - 10, "the keys inside the card");
 
 static char text[UI_ENTRY_MAX + 1];
@@ -112,7 +116,21 @@ void ui_entry_open(const char *title, enum ui_entry_kind kind, const char *initi
     title_lbl = lv_obj_get_child(card, 0);  /* the title: popup.c makes it first */
     lv_snprintf(title_text, sizeof title_text, "%s", title ? title : "");
 
-    box = ui_box(card, 170, 4, W - 182, 24);
+    {   /* the field right of the title, never over it (Field Day's NODE
+         * title was cut by it, 2026-12-18); a title too long for both is
+         * cut short with dots instead */
+        int title_w = title ? (int)lv_text_get_width(title, (uint32_t)strlen(title), &ui_font_bold_18, 0) : 0;
+        int x = TITLE_X + title_w + 10;
+
+        if (x < FIELD_X)
+            x = FIELD_X;
+        if (x > W - 12 - FIELD_MIN_W) {
+            x = W - 12 - FIELD_MIN_W;
+            lv_obj_set_width(title_lbl, x - 8 - TITLE_X);
+            lv_label_set_long_mode(title_lbl, LV_LABEL_LONG_DOT);
+        }
+        box = ui_box(card, x, 4, W - 12 - x, 24);
+    }
     ui_panel_style(box, 4, 0x0A0E14, 0x0A0E14, UI_EDGE);
     field = ui_text(box, &ui_font_bold_16, UI_AMBER, "");
     lv_obj_align(field, LV_ALIGN_RIGHT_MID, -8, 0);

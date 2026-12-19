@@ -445,6 +445,10 @@ int sim_command(char *line)
     }
     if (same_text(argv[0], "shot") && argc == 2)
         return sim_shot(argv[1]);
+    if (same_text(argv[0], "fit") && argc == 1) {     /* fit: the layout now checked (fit.c) */
+        sim_fit();
+        return 0;
+    }
     if (same_text(argv[0], "utc") && argc == 3) {     /* utc 2026-12-16 14:46:55 */
         struct tm tm = { 0 };
 

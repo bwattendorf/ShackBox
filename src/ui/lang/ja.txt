@@ -16,6 +16,10 @@ LANG_NAME=日本語
 # src/ui/band_popup.c
 BANDPOP_BAND=バンド
 
+# src/app/main.c: the low battery (app/batt_low.h)
+LOWBATT_WARN=バッテリー残量低下: 早めに充電するか外部電源を接続してください。
+LOWBATT_OFF=バッテリー残量がほとんどありません: 設定とログを保存して電源を切ります。
+
 # src/ui/entry.c
 ENTRY_DEL=削除
 ENTRY_ENT=決定

@@ -45,6 +45,11 @@ int wdt_running(void)
     return running;
 }
 
+uint8_t wdt_flags(void)
+{
+    return WRCSR_R;
+}
+
 int wdt_was_reset(void)
 {
     if (!(WRCSR_R & WOVF))

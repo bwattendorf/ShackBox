@@ -240,12 +240,13 @@ void rptdir_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_label_set_long_mode(u.note, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(u.note, LIST_W - 8);
     lv_obj_set_pos(u.note, LIST_X + 4, top + LIST_Y + ROWS * ROW_H + 20);
-    key(top + 4, 40, on_range, tr(STR_RPTDIR_RANGE), &u.range_val);
-    key(top + 48, 40, on_band, tr(STR_RPTDIR_BAND), &u.band_val);
-    key(top + 92, 40, on_ahead, tr(STR_RPTDIR_AHEAD), &u.ahead_val);
-    key(top + 136, 34, on_reload, tr(STR_RPTDIR_RELOAD), 0);
-    key(top + 174, 34, on_save, tr(STR_RPTDIR_SAVE), 0);
-    ui_return_icon(key(LV_VER_RES - 6 - UI_POPUP_RETURN_H, UI_POPUP_RETURN_H, on_return, 0, 0));
+    /* AIS's heights, so that all six fit above the screen's bottom */
+    key(top + 4, 36, on_range, tr(STR_RPTDIR_RANGE), &u.range_val);
+    key(top + 42, 36, on_band, tr(STR_RPTDIR_BAND), &u.band_val);
+    key(top + 80, 36, on_ahead, tr(STR_RPTDIR_AHEAD), &u.ahead_val);
+    key(top + 118, 30, on_reload, tr(STR_RPTDIR_RELOAD), 0);
+    key(top + 150, 30, on_save, tr(STR_RPTDIR_SAVE), 0);
+    ui_return_icon(key(UI_PAGE_RETURN_Y, UI_POPUP_RETURN_H, on_return, 0, 0));
     u.a = page_mem_take(sizeof *u.a, "repeater list");
     u.built = 1;
     if (u.a)
