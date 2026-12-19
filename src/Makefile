@@ -284,6 +284,9 @@ export TEST_SRC_dvstream := $(TEST_SRC_dextra)
 export TEST_SRC_hs_pos := app/world_st.c
 export TEST_SRC_ysfnet := modes/ysf_core.c modes/crc.c modes/p25_fec.c vocoder/ambe_frame.c vocoder/imbe_frame.c
 export TEST_SRC_hs_frame := app/ysfnet.c modes/dmr_l2.c modes/m17_core.c modes/dstar_core.c $(TEST_SRC_ysfnet)
+# Network Terminal mode (docs/NET_TERMINAL.md): its decisions and the PTT's way
+TESTS += nt_core
+export TEST_SRC_nt_core := app/hs_core.c
 
 
 # test_lang: its fuzzing under the address and undefined-behaviour checks
