@@ -35,8 +35,11 @@ struct Carrier {
     filtered: Track<Complex64>,
     y_base: i64,
     y_end: i64,
+    /// The unit differences one symbol apart. ShackBox port: XARA also
+    /// kept their `order`th powers in a track as long (about 1 MB at
+    /// 500 Hz); the power of the same value is the same bits, so the
+    /// search takes it when it reads a difference.
     diff: Track<Complex64>,
-    diff_pow: Track<Complex64>,
 }
 
 pub(crate) struct PskEngine {
@@ -100,7 +103,6 @@ impl PskEngine {
                     y_base: 0,
                     y_end: 0,
                     diff: Track::new(nsym * SPS as usize + 4096),
-                    diff_pow: Track::new(nsym * SPS as usize + 4096),
                 }
             })
             .collect();
@@ -130,7 +132,6 @@ impl PskEngine {
             c.filtered.restart(self.filter_next);
             (c.y_base, c.y_end) = (self.filter_next, self.filter_next);
             c.diff.restart(self.filter_next);
-            c.diff_pow.restart(self.filter_next);
         }
     }
 
@@ -144,7 +145,6 @@ impl PskEngine {
         }
         let a = self.filter_next - self.delay;
         let seg = buf.get(a, m_hi + self.delay + 1);
-        let order = self.order;
         let keep = self.nsym * SPS as usize + 4096;
         for c in &mut self.carriers {
             let v: Vec<Complex64> = super::rot(a, seg.len(), c.fc).zip(&seg).map(|(r, &s)| r * s).collect();
@@ -166,7 +166,6 @@ impl PskEngine {
                 c.filtered.append(n, [y]);
                 diff.push(if n - SPS >= c.y_base { unit(y * c.filtered.at(n - SPS).conj()) } else { Complex64::default() });
             }
-            c.diff_pow.append(self.filter_next, diff.iter().map(|p| p.powi(order)));
             c.diff.append(self.filter_next, diff);
         }
         self.filter_next = m_hi + 1;
@@ -181,7 +180,7 @@ impl PskEngine {
                 a += *c.diff.at(base + SPS * s as i64) * q;
             }
             for (&s, &q) in c.data.iter().zip(&c.data_ref) {
-                b += *c.diff_pow.at(base + SPS * s as i64) * q;
+                b += c.diff.at(base + SPS * s as i64).powi(self.order) * q;
             }
         }
         let mut chi = a.norm_sqr() / self.pilot_count as f64;
@@ -354,6 +353,28 @@ mod tests {
         }
     }
 
+    impl Xara {
+        /// XARA's search metric, from its held differences and powers.
+        fn chi(&self, e: &PskEngine, t: i64) -> (f64, Complex64) {
+            let mut a = Complex64::default();
+            let mut b = Complex64::default();
+            for (i, c) in e.carriers.iter().enumerate() {
+                let base = t + c.stagger;
+                for (&s, &q) in c.pilots.iter().zip(&c.pilot_ref) {
+                    a += *self.d[i].at(base + SPS * s as i64) * q;
+                }
+                for (&s, &q) in c.data.iter().zip(&c.data_ref) {
+                    b += *self.dp[i].at(base + SPS * s as i64) * q;
+                }
+            }
+            let mut chi = a.norm_sqr() / e.pilot_count as f64;
+            if e.data_count > 0 {
+                chi += b.norm_sqr() / e.data_count as f64;
+            }
+            (chi, a)
+        }
+    }
+
     fn same(a: &Track<Complex64>, b: &Track<Complex64>) -> bool {
         a.base == b.base
             && a.end() == b.end()
@@ -384,10 +405,20 @@ mod tests {
                     e.filter(&buf);
                     x.filter(&e, &buf);
                     for (i, c) in e.carriers.iter().enumerate() {
-                        assert!(same(&c.diff, &x.d[i]) && same(&c.diff_pow, &x.dp[i]), "{bw:?} {rec} chunk {k}");
+                        assert!(same(&c.diff, &x.d[i]), "{bw:?} {rec} chunk {k}");
+                        let pow_same = (c.diff.base..c.diff.end()).all(|n| {
+                            let (u, v) = (c.diff.at(n).powi(e.order), *x.dp[i].at(n));
+                            u.re.to_bits() == v.re.to_bits() && u.im.to_bits() == v.im.to_bits()
+                        });
+                        assert!(pow_same && x.dp[i].base == c.diff.base, "{bw:?} {rec} chunk {k}");
                         assert_eq!((c.y_base, c.y_end), (x.y[i].base, x.y[i].end()), "{bw:?} {rec} chunk {k}");
                     }
                     let lo = x.y[0].base + SPS + 3;
+                    let hi_chi = x.y[0].end() - 1 - e.max_stagger - SPS * (e.nsym as i64 - 1);
+                    for t in (lo - 3..=hi_chi + 3).step_by(97) {
+                        let ((u, a), (v, b)) = (e.chi(t), x.chi(&e, t));
+                        assert!(u.to_bits() == v.to_bits() && a.re.to_bits() == b.re.to_bits() && a.im.to_bits() == b.im.to_bits());
+                    }
                     let hi = x.y[0].end() - 1 - e.max_stagger - SPS * (e.nsym as i64 - 1) - 3;
                     for t in [lo, (lo + hi) / 2, hi].into_iter().filter(|_| lo <= hi) {
                         let z = e.symbols(&buf, t, 0.0);
