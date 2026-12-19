@@ -231,7 +231,7 @@ impl Receiver {
         let mut rx = Self {
             bw,
             fe: FrontEnd::new(),
-            buf: Track::new((BUF_SECONDS * FS3) as usize),
+            buf: Track::exact((BUF_SECONDS * FS3) as usize),
             afc_hz: 0.0,
             ph: 0.0,
             linked: false,

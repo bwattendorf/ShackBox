@@ -86,7 +86,7 @@ impl Receiver {
             bw,
             key,
             fe: FrontEnd::new(),
-            buf: Track::new((BUF_SECONDS * FS6) as usize),
+            buf: Track::exact((BUF_SECONDS * FS6) as usize),
             stft: Stft::new(MAX_SPF as usize + 1),
             engines: BTreeMap::new(),
             asm: Assembly::new(nframes),

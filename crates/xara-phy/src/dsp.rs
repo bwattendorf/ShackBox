@@ -18,16 +18,31 @@ pub struct Track<T> {
     head: usize,
     len: usize,
     keep: usize,
+    /// Keep exactly `keep` (see [`Track::exact`]).
+    exact: bool,
     outside: T,
 }
 
 impl<T: Clone + Default> Track<T> {
     pub fn new(keep: usize) -> Self {
-        Self { base: 0, ring: Vec::new(), head: 0, len: 0, keep, outside: T::default() }
+        Self { base: 0, ring: Vec::new(), head: 0, len: 0, keep, exact: false, outside: T::default() }
+    }
+
+    /// A track that always holds the last `keep` items (once it has had
+    /// them), not between `keep` and `2 * keep` as XARA's did. ShackBox
+    /// port, for the receivers' sample histories only (half the memory):
+    /// a read less than `keep` back finds the same item in either kind of
+    /// track. The receivers look back at most a few frame spans; over all
+    /// the link tests the furthest read measured was 57 445 of the 72 000
+    /// samples kept (HF 24 s, FM 12 s), and the link transcripts are
+    /// unchanged. A read further back than `keep` would find nothing here
+    /// where XARA's track might still have held it.
+    pub fn exact(keep: usize) -> Self {
+        Self { exact: true, ..Self::new(keep) }
     }
 
     fn cap(&self) -> usize {
-        2 * self.keep
+        if self.exact { self.keep } else { 2 * self.keep }
     }
 
     pub fn end(&self) -> i64 {
@@ -77,7 +92,7 @@ impl<T: Clone + Default> Track<T> {
             self.push(x);
             total += 1;
         }
-        if total > self.cap() {
+        if !self.exact && total > self.cap() {
             let end = self.end();
             let drop = self.len.saturating_sub(self.keep);
             self.head = (self.head + drop) % self.cap().max(1);
@@ -336,6 +351,19 @@ mod tests {
                 assert!(t.ring.capacity() <= 2 * keep);
             }
         }
+    }
+
+    #[test]
+    fn exact_track_holds_the_last_keep_items() {
+        let mut t = Track::<u32>::exact(5);
+        t.append(0, 0..3);
+        assert_eq!((t.base, t.end(), t.get(0, 3)), (0, 3, vec![0, 1, 2]));
+        t.append(3, 3..12);
+        assert_eq!((t.base, t.end(), t.get(7, 12)), (7, 12, vec![7, 8, 9, 10, 11]));
+        assert_eq!(*t.at(6), 0);
+        assert!(t.ring.capacity() <= 5);
+        t.append(40, [40]);
+        assert_eq!((t.base, t.end(), *t.at(40)), (40, 41, 40));
     }
 
     #[test]
