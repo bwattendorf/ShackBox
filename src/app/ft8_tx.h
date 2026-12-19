@@ -1,18 +1,23 @@
 /* FT8 transmit (ft8_tx.c): calling CQ and answering, one contact at a
  * time, with shackbox-modes' contact sequencer (include/shackbox_ft8q.h)
- * and its transmitter (shackbox_ft8.h, as the digital mode dv_ft8 in the
- * voc task: app/voc_cmd.c).
+ * and its transmitter (shackbox_ft8.h), on the shared transmit path
+ * (gen_tx.h: its FREQ carrier, run by the voc task).
  *
- * NOT BENCH-TESTED. Locked at every start: nothing is sent until the
- * console's "ft8 unlock" (not saved). Check power, the tones and the
- * spectrum at low power into a dummy load before it goes on an antenna.
+ * NOT BENCH-TESTED. Locked by GEN_TX_BENCH_FT8 (gen_tx.h) until the bench
+ * check in docs/TX_STATUS.md; the USB console's "ft8 unlock" (or "gen_tx
+ * unlock ft8") unlocks it for that check, not saved. Check power, the
+ * tones and the spectrum at low power into a dummy load before it goes
+ * on an antenna.
  *
- * How it sends: in USB the SHARC is told to use the digital modes' FM
- * modulator (radio.c radio_tx_digital: the 74 word), which puts the
- * carrier at the dial plus the transmitter's frequency, Gaussian-smoothed
- * tones 6.25 Hz apart from the TX offset: the same signal USB with those
- * audio tones makes. The transmitter is keyed (radio_want_tx) 0.4 s into
- * our slot and let go once the 79 symbols are out.
+ * How it sends: CQ or an answer (the operator's touch) arms FT8 for the
+ * contact (gen_tx_arm); the contact's end disarms it. In USB only, the
+ * SHARC uses the digital modes' modulator (gen_tx: radio_tx_digital, the
+ * 74 word), which puts the carrier at the dial plus the transmitter's
+ * frequency, Gaussian-smoothed tones 6.25 Hz apart from the TX offset:
+ * the same signal USB with those audio tones makes. gen_tx_start() asks
+ * 0.4 s into our slot (TXG_SRC_FT8's limits) and gen_tx lets go once the
+ * 79 symbols are out. A start refused, or a transmission refused or cut
+ * by radio.c, ends the contact.
  *
  * Who does what: the gui task asks (CQ, answer, stop) and keys at the
  * slot's start (ft8_tx_poll, often); the ft8 task (ft8_rx.c) runs the
@@ -47,10 +52,6 @@ int ft8_tx_ours(uint32_t slot_s);       /* the slot is one we send in: no decode
 /* the decodes of slot @slot_s (not ours), each in turn, then done */
 void ft8_tx_heard(const char *text, int snr_db);
 void ft8_tx_heard_done(uint32_t slot_s);
-
-/* the voc task: the mode to run while keyed for FT8 (0: none) */
-struct dv_mode;
-const struct dv_mode *ft8_tx_mode(void);
 
 /* the console: "ft8 [call CALL|grid GRID|unlock|lock|offset HZ]" */
 int ft8_cmd(int argc, char **argv);

@@ -38,15 +38,20 @@ Automatic paths (keyed with no one at the PTT):
 
 | Path | File:function | Trigger | Try limit (no reply) | Key-down max | Locked today | SWR / TOT / heartbeat |
 |---|---|---|---|---|---|---|
-| FT8 auto-sequence | app/ft8_tx.c `ft8_tx_poll` → `radio_tx_ask(14, TXG_SRC_FT8)`; sequencer in the ft8 task | slot timer, after the operator's CQ or answer | 5 sends without a reply (tx_guard), CQ 5 times (ft8_tx.c), the sequencer's own repeat limit (shackbox-modes, not re-checked here) | 14 s (ft8_tx.c, radio.c), 16 s (tx_guard) | yes: `ft8 unlock` on the console, not saved | yes / yes / yes |
-| WSPR beacon | not in the firmware (wspr_rx.c receives only) | — | 5 transmissions without an operator touch (rule ready) | 120 s (rule ready) | no code | would go through tx_poll |
+| FT8 auto-sequence | app/ft8_tx.c `ft8_tx_poll` → gen_tx_start (app/gen_tx.c) → `radio_tx_ask(14, TXG_SRC_FT8)`; sequencer in the ft8 task | slot timer, after the operator's CQ or answer (which arms FT8 for the contact; its end disarms) | 5 sends without a reply (tx_guard), CQ 5 times (ft8_tx.c), the sequencer's own repeat limit (shackbox-modes, not re-checked here) | 14 s (ft8_tx.c, radio.c), 16 s (tx_guard) | yes: GEN_TX_BENCH_FT8 0; `ft8 unlock` (USB console, not saved) for the bench | yes / yes / yes |
+| WSPR transmission | app/wspr_tx.c → gen_tx_start (app/gen_tx.c) → `radio_tx_ask(116, TXG_SRC_WSPR)`; the library transmitter run by the voc task (docs/TX_STATUS.md) | the WSPR page TX key: ONE transmission at the next even minute per press (a touch on the panel arms it) | 5 without an operator touch, 6 an hour, 230 s apart (tx_guard) | 116 s asked (radio.c lets WSPR ask up to its 120 s: tx_guard_ask_max), 120 s (tx_guard) | yes: GEN_TX_BENCH_WSPR 0; `gen_tx unlock wspr` (USB console, not saved) for the bench | yes / yes / yes |
 | APRS beacon, SmartBeaconing | not in the firmware (aprs_rx.c receives only; the library's `sbx_aprs_send_*` is never called) | — | 10 beacons without an operator touch (rule ready) | 5 s (rule ready) | no code | would go through tx_poll |
 | APRS digipeater | not in the firmware | — | per-hour budget 30 (rule ready) | 5 s (rule ready) | no code | would go through tx_poll |
 | Packet BBS | app/bbs.c (receive and store only; `BBS_TX_LOCKED` 1 with an `#error` if 0) | — | 5 without a reply, 30 an hour (rule ready) | 10 s (rule ready) | yes, cannot be built unlocked | would go through tx_poll |
 | CW memory / beacon | drivers/cw_key.c `cw_key_send` → `radio_tx_ask(30, TXG_SRC_CW)`; the keyer (sbx_cw_*) run by radio.c `tx_poll` while keyed (docs/HF_TX.md); its only caller the keyer memories' `kmem_send` (MENU > DIGITAL > KEYER, SEND; docs/KEYER.md) | KEYER's SEND (a touch) | 5 sends without an operator touch (tx_guard) | 60 s (tx_guard); a key down over 1.5 s cuts it (cw_key.c, and the SHARC on its own count) | Transmit OFF refuses first; no unlock of its own | yes / yes / yes |
 | Web page PTT | app/web_ptt.c (wifi/web.c /ptt/*; docs/WEB_PTT.md) | the web page, behind SET > Function > Web PTT (OFF by default), the console password and the gate's signed login and heartbeat | 10 key-ups without an operator touch, 60 an hour; no touch on the radio for the watchdog's minutes: refused | 31 s (asks 30) | Web PTT OFF: the gate has no key | radio_tx_ask(30, TXG_SRC_WEB) → tx_poll |
-| RTTY TX line | app/rtty_tx.c `rtty_tx_send` → `radio_tx_ask(30, TXG_SRC_RTTY)`; the transmitter (sbx_rtty_tx_*) run by the voc task as dv_rtty (docs/HF_TX_RTTY.md) | the operator's OK on the RTTY page's TX line, HF, USB or LSB | 5 lines without an operator touch | 30 s (radio.c), 31 s (tx_guard); ends when the text is out | no (Transmit OFF, 1 % by default, as every path) | yes / yes / yes |
-| ARDOP | not in the firmware | — | would use TXG_SRC_AUTO until it has a rule | 16 s (TXG_SRC_AUTO) | no code | — |
+| RTTY TX line | app/rtty_tx.c `rtty_tx_send` → gen_tx_start (app/gen_tx.c) → `radio_tx_ask(30, TXG_SRC_RTTY)`; the transmitter (sbx_rtty_tx_*) run by the voc task on gen_tx's FREQ carrier (docs/HF_TX_RTTY.md) | the operator's OK on the RTTY page's TX line (a touch on the panel arms it), HF, USB or LSB; one line per OK | 5 lines without an operator touch | 30 s (radio.c), 31 s (tx_guard); ends when the text is out | yes: GEN_TX_BENCH_RTTY 0; `gen_tx unlock rtty` (USB console, not saved) for the bench | yes / yes / yes |
+| PSK31/63 TX line | app/psk_tx.c `psk_tx_send` → gen_tx_start (app/gen_tx.c, AUDIO) → `radio_tx_ask(30, TXG_SRC_PSK)`; the modulator (sbx_psk_tx_*) fed as the ARM's transmit audio | the operator's OK on the PSK page's TX line, USB or LSB | 5 lines without an operator touch | 30 s (radio.c), 31 s (tx_guard); ends when the text is out | yes: GEN_TX_BENCH_PSK 0, and refused while TX_AUDIO_ARM_ENABLED is 0 | yes / yes / yes |
+| Feld Hell TX line | app/feld_tx.c `feld_tx_send` → gen_tx_start (app/gen_tx.c, AUDIO) → `radio_tx_ask(30, TXG_SRC_FELD)`; the transmitter (sbx_hell_tx_*) fed as the ARM's transmit audio | the operator's OK on the HELL page's TX line (FELD mode), USB or LSB | 5 lines without an operator touch | 30 s (radio.c), 31 s (tx_guard); ends when the text is out | yes: GEN_TX_BENCH_FELD 0, and refused while TX_AUDIO_ARM_ENABLED is 0 | yes / yes / yes |
+| DTMF send | app/dtmf_tx.c `dtmf_tx_send` → gen_tx_start (app/gen_tx.c, FREQ) → `radio_tx_ask(26, TXG_SRC_DTMF)`; the tones made in dtmf_tx.c as the FM deviation, run by the voc task | the operator's SEND on the DTMF page, FM only | 5 codes without an operator touch | 26 s (radio.c), 27 s (tx_guard); ends when the code is out | yes: GEN_TX_BENCH_DTMF 0 | yes / yes / yes |
+| Voice memory SEND | app/vmem_send.c `vmem_send_key` (vmem.c reads and checks the clip) → `vmem_send_poll` → gen_tx_start (app/gen_tx.c, AUDIO) → `radio_tx_ask(22, TXG_SRC_VMEM)`; the clip (vmem_send_pcm) at 12 kHz as the ARM's transmit audio | the operator's SEND on the VOICE MEM page; USB, LSB, AM, FM | 5 clips without an operator touch | 22 s (radio.c), 23 s (tx_guard); ends when the clip is out | yes: GEN_TX_BENCH_VMEM 0, and refused while TX_AUDIO_ARM_ENABLED is 0 | yes / yes / yes |
+| ARDOP | app/ardop.c (the session's own task) → app/ardop_tx.c `ardop_tx_poll` → gen_tx_start (AUDIO) → `radio_tx_ask(8, TXG_SRC_ARDOP)` for each frame the library's session has ready (`sbx_ardop_tx_poll`), its 12 kHz audio (the CW ID in front when due) as the ARM's transmit audio | armed by the operator's CONNECT on the ARDOP page (`ardop_connect`: Transmit ON, a touch, the bench lock), which starts the 240-an-hour session; then each frame automatic (ARQ), USB or LSB; never answers a call | 10 frames with no frame heard back | 8 s (radio.c), 9 s (tx_guard) a frame | yes: GEN_TX_BENCH_ARDOP 0, refused while TX_AUDIO_ARM_ENABLED is 0 | yes / yes / yes |
+| PC sound (USB) | app/usb_tx.c `usb_tx_key` → gen_tx_start (app/gen_tx.c, PC carrier: the SHARC's source 3, the PC's USB sound) → `radio_tx_ask(30, TXG_SRC_USBAUDIO)`; ends by usb_tx.c `live` (the PC quiet, at full scale, no probe) | the operator's TX on the PC TX page: one touch, one transmission; USB or LSB; the PC's CAT PTT keys nothing | 5 without an operator touch | 30 s (radio.c), 31 s (tx_guard) | yes: GEN_TX_BENCH_USBAUDIO 0, and refused while TX_AUDIO_ARM_ENABLED is 0 | yes / yes / yes |
 | Hotspot, HOME | app/hotspot.c, app/home.c | — | receive only: no keying call | — | — | — |
 | AUTO TUNE, XFC, VOX | app/radio_ui.c `no_transmit` → `tx_guard_feature` | screen keys | always refused (TXG_LOCKED) | — | yes | — |
 
@@ -164,6 +169,13 @@ console's `tx on`, unknown numbers included).
 | CW memory / beacon | 60 s | 5 | 12 | 60 s |
 | Web page PTT | 31 s | 10 | 60 | 0 |
 | RTTY TX line | 31 s | 5 | 30 | 3 s |
+| PSK TX line | 31 s | 5 | 30 | 3 s |
+| FSK Hell TX line | 31 s | 5 | 30 | 3 s |
+| Feld Hell TX line | 31 s | 5 | 30 | 3 s |
+| DTMF send | 27 s | 5 | 30 | 3 s |
+| Voice memory SEND | 23 s | 5 | 60 | 3 s |
+| ARDOP frames | 9 s | 10 | 60; **240 in the operator's ARQ session** (below) | 1 s |
+| PC sound (USB) | 31 s | 5 | 60 | 1 s |
 
 - **Tries**: every key-up granted counts one. `tx_guard_auto_reply(src)`
   (the far station answered: FT8's sequencer moved on, a BBS ack) or any
@@ -174,6 +186,17 @@ console's `tx on`, unknown numbers included).
   two windows.)
 - **Gap**: TXG_TOO_SOON if the last key-up of the same source was nearer.
 - Refusals are not latched and do not count as tries.
+- **The one exception to 60 an hour** (Bruce, 2026-12-18): ARDOP frames
+  may key up to 240 an hour (`TX_GUARD_ARDOP_SESSION_PER_HOUR`), each
+  still 9 s at most, **only while an ARQ session the operator started by
+  a touch is running**. `tx_guard_ardop_session(1)` is accepted only with
+  Transmit ON and the panel touched in the last 3 s (the CONNECT key);
+  the session's end, Transmit OFF, or 10 minutes with no ARDOP key-up end
+  it, and then the 60 holds again (the frames already sent in the hour
+  counted). The tries, the gap, the key-down, the operator-idle stop and
+  the band plan are unchanged. `test_tx_guard` (auto_limits,
+  ardop_session) checks that this is the only per-hour limit above 60 and
+  that no other source moves while a session runs.
 
 ### (b) Key-down per transmission, central
 

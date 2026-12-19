@@ -79,7 +79,8 @@ static void on_clear(lv_event_t *e)
 
 /* The TX line: Baudot's characters (the keyboard's own upper case, the
  * rest refused), sent with the page's tones and speed (rtty_tx.h:
- * Transmit OFF and the rest refuse, the note says why) */
+ * locked until its bench check; Transmit OFF and the rest refuse, the
+ * note says why) */
 static void close_line(void)
 {
     if (r.kbd_panel)
@@ -95,7 +96,7 @@ static void on_line(lv_event_t *e)
         why = rtty_tx_send(lv_textarea_get_text(r.kbd_ta), baud_i, mark, dig_shift_hz[shift_i], rev,
                            radio.hz, radio.mode);
         if (why != TXG_OK) {
-            menu_ui_note(tx_guard_why_text(why));
+            menu_ui_note(why == TXG_LOCKED && rtty_tx_locked() ? tr(STR_RTTY_TX_LOCKED) : tx_guard_why_text(why));
             return;                     /* the line kept: try again */
         }
     }

@@ -55,6 +55,8 @@ static inline void delay_ms(uint32_t ms)
  *   0x20840000 - 0x209BFFFF   BOOT.BIN: files as they arrive
  *   0x209C0000 - 0x209C01FF   BOOT.BIN: the copy loop that starts a new one
  *   0x209C8000 - 0x209D003F   the log (lib/log.c), kept from program to program
+ *   0x209D1000 - 0x209E7FFF   APP.BIN's .highram (rtos/app.ld HIGH): ARDOP's session
+ *                             and rings, not cleared at start; then 32 KB unused
  *   0x209F0000 - 0x209FFFFF   the stack, from the top down
  *
  * The hook loads BOOT.BIN anywhere from 0x20010200 to 0x207FFFFF. */

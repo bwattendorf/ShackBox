@@ -87,7 +87,7 @@ MODES      := modes/m17.c modes/m17_core.c modes/m17_demod.c modes/fsk4.c modes/
 WIFI       := wifi/nwp.c wifi/wifi.c wifi/netcon.c wifi/web.c wifi/web_enc.c wifi/web_page.S wifi/udp_peer.c wifi/udp_bcast.c wifi/tcp_client.c \
               $(addprefix $(SL_SRC)/,device.c driver.c flowcont.c fs.c netapp.c netcfg.c netutil.c nonos.c \
                                      sl_socket.c wlan.c)
-APP_SRC := app/main.c fs/sd_move.c app/eebackup.c app/radio_region.c app/tx_enable.c app/radio_ui.c app/ui_cmd.c app/dsp_files.c app/fpga_choice.c app/ids.c app/call_log.c app/call_ui.c app/menu_ui.c app/menu_nav.c app/gps_ui.c app/track_log.c app/track_card.c app/refcal.c app/refcal_ui.c app/wifi_ui.c app/battery_ui.c app/memory.c app/memory_ui.c app/chirp_csv.c app/chirp_file.c app/scan.c app/scanner.c app/scanner_log.c app/scanner_file.c app/scanner_ui.c app/scan_ui.c app/ft8_slot.c app/ft8_rx.c app/ft8_ui.c app/audio_spec.c app/ft8_tx.c app/ft8_mode.c app/dig_text.c app/dig_half.c app/dig_tune.c app/dig_rx.c app/psk_dec.c app/dig_ui.c app/cw_ui.c app/rtty_ui.c app/rtty_tx.c app/navtex_msg.c app/navtex_rx.c app/navtex_ui.c app/psk_ui.c app/bt_ui.c app/others.c app/others_ui.c app/display.c app/display_ui.c app/meters.c app/meter_ui.c app/swr_ui.c app/sd_text.c app/sdcard.c app/sdcard_ui.c app/aprs_view.c app/aprs_note.c app/aprs_rx.c app/aprs_ui.c app/log_ui.c app/mpad.c app/mpad_ui.c app/station.c app/station_ui.c app/tone_ui.c app/conn.c app/conn_ui.c app/apo.c app/timeset.c app/tz.c app/tz_tab.c app/tz_clock.c app/dv_cs.c app/rpt.c app/kmem.c app/kmem_file.c app/kmem_ui.c app/dr.c app/dr_ui.c app/cs_ui.c app/rpt_file.c app/dvmem_ui.c app/dv_set.c app/dv_set_ui.c app/dv_rpt_ui.c app/dv_reply_ui.c app/dtmf.c app/dtmf_ui.c app/picfile.c app/pic.c app/pic_ui.c app/dextra.c app/dvstream.c app/hotspot.c app/hotspot_json.c app/hotspot_ui.c wifi/bbs_page.S app/bbs_msg.c app/bbs_card.c app/bbs_mon.c app/bbs.c app/bbs_ui.c app/bbs_json.c app/voc_cmd.c $(WIFI) $(VOCODER) $(MODES) $(GUI) $(RTOS) $(COMMON) app/af_scope.c app/audio_ui.c app/recfile.c app/rec.c app/rec_ui.c app/dvmode_ui.c app/hell_strip.c app/hell_rx.c app/hell_ui.c app/sstv_pic.c app/sstv_pd.c app/sstv_rx.c app/sstv_ui.c app/ft8_view.c app/ft8_bg.c app/maiden.c app/dtmf_det.c app/home_cfg.c app/home_seq.c app/http_req.c app/mqtt_pkt.c app/home.c app/home_ui.c app/wspr_slot.c app/wspr_rx.c app/wspr_ui.c app/splash.c app/lang_card.c app/sun.c app/world_map.c app/prefix.c app/prefix_tab.c app/world_st.c app/world_feed.c app/world_file.c app/world_ui.c app/dmm_line.c app/dmm_stat.c app/dmm.c app/dmm_ui.c app/sat_math.c app/sat_sgp4.c app/sat_look.c app/sat_list.c app/sat_tune.c app/sat_sky.c app/sat_trk.c app/sat_ui.c app/pota.c app/pota_spot.c app/pota_tune.c app/pota_card.c app/pota_ui.c app/scout.c app/scout_run.c app/scout_ui.c app/fox_log.c app/fox_card.c app/fox_ui.c app/rptdir.c app/rptdir_file.c app/rptdir_ui.c app/acars_msg.c app/acars_rx.c app/acars_ui.c app/fd_net.c app/fd_ui.c app/dpmr_rx.c app/dpmr_ui.c app/ais_msg.c app/ais_rx.c app/ais_ui.c app/pocsag_msg.c app/pocsag_rx.c app/pocsag_ui.c app/autoid.c app/autoid_rx.c app/page_mem.c app/replay_buf.c app/replay.c app/vmem.c app/vmem_card.c app/vmem_ui.c app/civ.c app/civ_usb.c app/uac_rate.c app/usb_audio.c app/web_ptt.c app/theme_card.c app/contest.c app/contest_lib.c app/contest_card.c app/contest_ui.c app/emg.c app/emg_card.c app/emg_ui.c
+APP_SRC := app/main.c fs/sd_move.c app/eebackup.c app/radio_region.c app/tx_enable.c app/radio_ui.c app/ui_cmd.c app/dsp_files.c app/fpga_choice.c app/ids.c app/call_log.c app/call_ui.c app/menu_ui.c app/menu_nav.c app/gps_ui.c app/track_log.c app/track_card.c app/refcal.c app/refcal_ui.c app/wifi_ui.c app/battery_ui.c app/memory.c app/memory_ui.c app/chirp_csv.c app/chirp_file.c app/scan.c app/scanner.c app/scanner_log.c app/scanner_file.c app/scanner_ui.c app/scan_ui.c app/ft8_slot.c app/ft8_rx.c app/ft8_ui.c app/audio_spec.c app/ft8_tx.c app/dig_text.c app/dig_half.c app/dig_tune.c app/dig_rx.c app/psk_dec.c app/psk_tx.c app/dig_ui.c app/cw_ui.c app/rtty_ui.c app/rtty_tx.c app/gen_tx.c app/navtex_msg.c app/navtex_rx.c app/navtex_ui.c app/psk_ui.c app/bt_ui.c app/others.c app/others_ui.c app/display.c app/display_ui.c app/meters.c app/meter_ui.c app/swr_ui.c app/sd_text.c app/sdcard.c app/sdcard_ui.c app/aprs_view.c app/aprs_note.c app/aprs_rx.c app/aprs_ui.c app/log_ui.c app/mpad.c app/mpad_ui.c app/station.c app/station_ui.c app/tone_ui.c app/conn.c app/conn_ui.c app/apo.c app/timeset.c app/tz.c app/tz_tab.c app/tz_clock.c app/dv_cs.c app/rpt.c app/kmem.c app/kmem_file.c app/kmem_ui.c app/dr.c app/dr_ui.c app/cs_ui.c app/rpt_file.c app/dvmem_ui.c app/dv_set.c app/dv_set_ui.c app/dv_rpt_ui.c app/dv_reply_ui.c app/dtmf.c app/dtmf_ui.c app/picfile.c app/pic.c app/pic_ui.c app/dextra.c app/dvstream.c app/hotspot.c app/hotspot_json.c app/hotspot_ui.c wifi/bbs_page.S app/bbs_msg.c app/bbs_card.c app/bbs_mon.c app/bbs.c app/bbs_ui.c app/bbs_json.c app/voc_cmd.c $(WIFI) $(VOCODER) $(MODES) $(GUI) $(RTOS) $(COMMON) app/af_scope.c app/audio_ui.c app/recfile.c app/rec.c app/rec_ui.c app/dvmode_ui.c app/hell_strip.c app/hell_rx.c app/hell_ui.c app/sstv_pic.c app/sstv_pd.c app/sstv_rx.c app/sstv_ui.c app/ft8_view.c app/ft8_bg.c app/maiden.c app/dtmf_det.c app/home_cfg.c app/home_seq.c app/http_req.c app/mqtt_pkt.c app/home.c app/home_ui.c app/wspr_slot.c app/wspr_rx.c app/wspr_tx.c app/wspr_ui.c app/splash.c app/lang_card.c app/sun.c app/world_map.c app/prefix.c app/prefix_tab.c app/world_st.c app/world_feed.c app/world_file.c app/world_ui.c app/dmm_line.c app/dmm_stat.c app/dmm.c app/dmm_ui.c app/sat_math.c app/sat_sgp4.c app/sat_look.c app/sat_list.c app/sat_tune.c app/sat_sky.c app/sat_trk.c app/sat_ui.c app/pota.c app/pota_spot.c app/pota_tune.c app/pota_card.c app/pota_ui.c app/scout.c app/scout_run.c app/scout_ui.c app/fox_log.c app/fox_card.c app/fox_ui.c app/rptdir.c app/rptdir_file.c app/rptdir_ui.c app/acars_msg.c app/acars_rx.c app/acars_ui.c app/fd_net.c app/fd_ui.c app/dpmr_rx.c app/dpmr_ui.c app/ais_msg.c app/ais_rx.c app/ais_ui.c app/pocsag_msg.c app/pocsag_rx.c app/pocsag_ui.c app/autoid.c app/autoid_rx.c app/page_mem.c app/replay_buf.c app/replay.c app/vmem.c app/vmem_card.c app/vmem_ui.c app/civ.c app/civ_usb.c app/uac_rate.c app/usb_audio.c app/web_ptt.c app/theme_card.c app/contest.c app/contest_lib.c app/contest_card.c app/contest_ui.c app/emg.c app/emg_card.c app/emg_ui.c
 
 objs = $(patsubst %,$(OUT)/obj/%.o,$(basename $(1)))
 
@@ -105,6 +105,14 @@ $(OUT)/$(1): $(2) $(3)
 	$(MKBOOT) $$(basename $$@).raw $$@ --load $(4)
 endef
 $(eval $(call image,BOOT.BIN,$(call objs,$(BOOT_SRC)),boot/link.ld,0x20700000))
+# transmit phase 3 (docs/TX_STATUS.md), on the shared path (app/gen_tx.c)
+APP_SRC += app/feld_tx.c app/dtmf_tx.c app/vmem_send.c
+# ARDOP (app/ardop.h): the session task, its frames and its CW ID; the
+# library's session in .highram (rtos/app.ld, ardop_mem.c)
+APP_SRC += app/ardop.c app/ardop_tx.c app/ardop_id.c app/ardop_mem.c app/ardop_ui.c
+# the PC's sound on the air (app/usb_tx.h): the PC carrier, its page
+APP_SRC += app/usb_tx.c app/usb_tx_ui.c
+$(OUT)/obj/app/dtmf_tx.o: CFLAGS += -Imodes
 # shackbox-modes (MIT; docs/INTEGRATION.md there): FT8 and APRS receive, built
 # hard-float with integers and pointers only across, so the softfp
 # objects here link with it once ld is told not to mind the tag
@@ -130,7 +138,7 @@ $(OUT)/app/APP.BIN: $(OUT)/BOOT.BIN
 # drivers, the receivers and the per-sample feeds, the DSP and its scopes,
 # the vocoders and the modes, LVGL's drawing and core, FreeRTOS and lib;
 # and for remote/, whose objects BOOT.BIN links too (BOOT.BIN as it was).
-APP_HOT := app/main.c app/ft8_rx.c app/ft8_slot.c app/ft8_tx.c app/ft8_mode.c app/wspr_rx.c \
+APP_HOT := app/main.c app/ft8_rx.c app/ft8_slot.c app/ft8_tx.c app/gen_tx.c app/wspr_rx.c \
            app/wspr_slot.c app/dig_rx.c app/psk_dec.c app/aprs_rx.c app/hell_rx.c app/hell_strip.c app/rec.c \
            app/sstv_rx.c app/sstv_pic.c app/sstv_pd.c app/home.c app/audio_ui.c app/af_scope.c app/audio_spec.c \
            app/dtmf_det.c app/refcal.c app/voc_cmd.c app/dvstream.c app/dextra.c app/hotspot.c \
@@ -159,8 +167,8 @@ $(patsubst %,$(OUT)/obj/%.o,$(basename $(VOCODER) $(MODES)) app/voc_cmd app/refc
 # -fsingle-precision-constant would cut the constants to float.
 SAT_FP_CFLAGS := -mfloat-abi=softfp -mfpu=vfpv3-d16 -ffp-contract=off
 $(OUT)/obj/app/sat_math.o $(OUT)/obj/app/sat_sgp4.o $(OUT)/obj/app/sat_look.o: CFLAGS += $(SAT_FP_CFLAGS)
-$(OUT)/obj/app/ft8_mode.o: CFLAGS += -Imodes
 $(OUT)/obj/app/rtty_tx.o: CFLAGS += -Imodes
+$(OUT)/obj/app/gen_tx.o: CFLAGS += -Imodes
 $(OUT)/obj/app/dvmode_ui.o: CFLAGS += -Imodes
 $(OUT)/obj/app/pocsag_rx.o: CFLAGS += -Imodes
 $(OUT)/obj/app/ais_rx.o: CFLAGS += -Imodes
@@ -181,7 +189,7 @@ $(OUT)/obj/%.o: %.S
 # names kept apart from the C library's; no format checks, as uint32_t is
 # unsigned long on ARM (%lu) and unsigned int here
 HOSTCC ?= gcc
-TESTS := lib log boot_gap web_enc voc_bench log_card nwp wdt sd divsi3 fat settings touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec others display meters sd_text dig_text dig_half dig_tune aprs_view station mpad passband conn apo timeset af_scope recfile dv_filter dv_cs rpt dv_set dtmf picfile pic dextra dvstream hotspot_json bbs_msg bbs_mon bbs_json hell_strip sstv_pic sstv_pd sstv_modes ft8_view maiden dtmf_det home_cfg home_seq http_req mqtt_pkt ssb_tx codec_detect tx_guard tx_guard_jp tx_enable radio_region wspr_slot dsp_files wspr_rx dig_rx hell_rx sstv_rx aprs_rx scope_view sun world_map prefix world_st ft8_bg fpga_choice dv_area eebackup menu_nav dmm_line dmm_stat console transfer navtex_msg navtex_rx tz autoid psk_dec dprs dstar_pos rx_filt filpreset sat_sgp4 sat_list sat_sky page_mem log_all pack sd_layout lang lang_card pota pota_spot pota_card scout replay fox_log fox_card chirp_csv scanner acars_msg acars_rx dpmr_rx ais_msg ais_rx pocsag_msg pocsag_rx lang_font civ usb_desc uac_rate usb_audio fpga_link dsb_isb ssb_rx web_ptt kmem dr aprs_note vmem rptdir track themes theme_card contest contest_card rtty_tx ssb_comp cw_key emg rptdir_sim rptdir_lib meter_draw fd_net fd_net_sim
+TESTS := lib log boot_gap web_enc voc_bench log_card nwp wdt sd divsi3 fat settings touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec others display meters sd_text dig_text dig_half dig_tune aprs_view station mpad passband conn apo timeset af_scope recfile dv_filter dv_cs rpt dv_set dtmf picfile pic dextra dvstream hotspot_json bbs_msg bbs_mon bbs_json hell_strip sstv_pic sstv_pd sstv_modes ft8_view maiden dtmf_det home_cfg home_seq http_req mqtt_pkt ssb_tx codec_detect tx_guard tx_guard_jp tx_enable radio_region wspr_slot dsp_files wspr_rx dig_rx hell_rx sstv_rx aprs_rx scope_view sun world_map prefix world_st ft8_bg fpga_choice dv_area eebackup menu_nav dmm_line dmm_stat console transfer navtex_msg navtex_rx tz autoid psk_dec dprs dstar_pos rx_filt filpreset sat_sgp4 sat_list sat_sky page_mem log_all pack sd_layout lang lang_card pota pota_spot pota_card scout replay fox_log fox_card chirp_csv scanner acars_msg acars_rx dpmr_rx ais_msg ais_rx pocsag_msg pocsag_rx lang_font civ usb_desc uac_rate usb_audio fpga_link dsb_isb ssb_rx web_ptt kmem dr aprs_note vmem rptdir track themes theme_card contest contest_card rtty_tx gen_tx wspr_tx psk_tx ssb_comp cw_key emg rptdir_sim rptdir_lib meter_draw fd_net fd_net_sim
 # a test's sources besides its own, lib.c and the stubs: TEST_SRC_name
 export TEST_SRC_boot_gap := rtos/boot_gap.c
 export TEST_SRC_web_enc := -Iwifi wifi/web_enc.c
@@ -254,6 +262,16 @@ export TEST_SRC_ais_rx := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOS
 # checks on the library's PC build (as test_acars_rx), else the stand-in
 export TEST_SRC_rptdir_sim := sim/fake_rptdir.c
 export TEST_SRC_rptdir_lib := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,sim/fake_rptdir.c -DRPTDIR_NO_LIB)
+# test_gen_tx: the shared transmit path with tx_guard's own decisions
+export TEST_SRC_gen_tx := drivers/tx_guard.c
+# test_wspr_tx: WSPR on the shared path, with shackbox-modes' own
+# transmitter when its PC build is there (as test_acars_rx), else a stand-in
+# test_psk_tx: PSK on the shared path's AUDIO carrier, with the library's
+# modulator when its PC build is there, else a stand-in
+export TEST_SRC_psk_tx := drivers/tx_guard.c \
+    $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DPSK_FAKE_LIB)
+export TEST_SRC_wspr_tx := drivers/tx_guard.c \
+    $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DWSPR_FAKE_LIB)
 export TEST_SRC_rtty_tx := drivers/tx_guard.c \
     $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DRTTY_FAKE_LIB)
 TEST_CFLAGS := -O1 -g -Wall -Wextra -Wno-unused-parameter -Wno-format -fno-builtin \
@@ -337,3 +355,29 @@ $(OUT)/obj/wifi/web_page.o: $(GZ)/web_page.html.gz $(GZ)/hotspot_page.html.gz
 $(OUT)/obj/wifi/bbs_page.o: $(GZ)/bbs_page.html.gz
 $(OUT)/obj/wifi/web_page.o $(OUT)/obj/wifi/bbs_page.o: CFLAGS += -Wa,-I$(GZ)
 -include $(shell find $(OUT) -path $(OUT)/sim -prune -o -name '*.d' -print 2>/dev/null)
+
+# transmit phase 3's host tests (docs/TX_STATUS.md), each on the shared
+# path with tx_guard's own decisions and, when its PC build is there,
+# shackbox-modes' own transmitter (as test_psk_tx), else a stand-in.
+# test_feld_tx: Feld Hell on the AUDIO carrier
+TESTS += feld_tx
+export TEST_SRC_feld_tx := drivers/tx_guard.c \
+    $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DFELD_FAKE_LIB)
+# test_dtmf_tx: DTMF send on the FREQ carrier (FM), the tones made here
+TESTS += dtmf_tx
+export TEST_SRC_dtmf_tx := drivers/tx_guard.c
+# test_vmem_send: voice memory SEND on the AUDIO carrier, vmem.c stood in for
+TESTS += vmem_send
+export TEST_SRC_vmem_send := drivers/tx_guard.c
+# test_ardop_tx: ARDOP's frames on the AUDIO carrier, the library's session
+# stood in for
+TESTS += ardop_tx
+export TEST_SRC_ardop_tx := drivers/tx_guard.c
+# test_ardop_id: ARDOP's CW station ID (97.119) read back from its audio
+TESTS += ardop_id
+# test_ardop: ARDOP's session task (app/ardop.c), the library stood in for
+TESTS += ardop
+# test_usb_tx: the PC's sound on the PC carrier, its level watched
+TESTS += usb_tx
+export TEST_SRC_usb_tx := drivers/tx_guard.c
+export TEST_SRC_ardop := drivers/tx_guard.c app/sstv_pic.c

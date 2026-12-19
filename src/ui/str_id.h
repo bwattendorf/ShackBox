@@ -100,6 +100,8 @@ enum str_id {
     STR_MENU_RPTDIR,
     STR_MENU_VMEM,
     STR_MENU_FIELD_DAY,
+    STR_MENU_ARDOP,
+    STR_MENU_PCTX,
     STR_MENU_CLOCK,
     STR_MENU_AUDIO,
     STR_MENU_RECORD,
@@ -289,6 +291,10 @@ enum str_id {
     STR_NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD,
     STR_NAV_DIGI_FIELD_DAY,
     STR_NAV_DIGI_FIELD_DAY_SHARED_LOG,
+    STR_NAV_DIGI_ARDOP,
+    STR_NAV_DIGI_ARDOP_ARQ_SESSION,
+    STR_NAV_DIGI_PCTX,
+    STR_NAV_DIGI_PCTX_PC_SOUND,
     STR_NAV_REGION_JAPAN_LOCKED,
     STR_NAV_REGION_TX_BAND_PLAN_LOCKED,
     STR_NAV_REGION_US,
@@ -941,6 +947,11 @@ enum str_id {
     STR_DTMF_SEND,
     STR_DTMF_SEND_TX_LOCKED_BENCH,
     STR_DTMF_SPEED_MS,
+    STR_DTMF_TX_EMPTY,
+    STR_DTMF_TX_FM_ONLY,
+    STR_DTMF_TX_FM_NOTE,
+    STR_DTMF_TX_SENDING,
+    STR_DTMF_TX_STOP,
     STR_HOTSPOT_REFLECTOR_XRF_AND_THREE,
     STR_HOTSPOT_HOST_A_NAME_OR,
     STR_HOTSPOT_LINK,
@@ -1048,6 +1059,7 @@ enum str_id {
     STR_RTTY_CLEAR,
     STR_RTTY_TX,
     STR_RTTY_TX_LINE,
+    STR_RTTY_TX_LOCKED,
     STR_RTTY_ON,
     STR_RTTY_OFF,
     STR_RTTY_BD_MARK_HZ_SPACE,
@@ -1060,6 +1072,8 @@ enum str_id {
     STR_PSK_AFC,
     STR_PSK_SQL,
     STR_PSK_CLEAR,
+    STR_PSK_TX,
+    STR_PSK_TX_LINE,
     STR_PSK_PSK63,
     STR_PSK_PSK31,
     STR_PSK_ON,
@@ -1098,6 +1112,7 @@ enum str_id {
     STR_WSPR_MARSCHAT,
     STR_WSPR_NOT_ENOUGH_MEMORY_FOR,
     STR_WSPR_TUNE,
+    STR_WSPR_TX,
     STR_WSPR_LAST_MARSCHAT_IN_S,
     STR_WSPR_LAST_IN_S,
     STR_WSPR_FT8_IN_BACKGROUND_GIVING,
@@ -1274,6 +1289,11 @@ enum str_id {
     STR_HELL_SIGNAL_AUTO_STANDS_THE,
     STR_HELL_SIGNAL_SLIP_UNTIL_THE,
     STR_HELL_LISTENING_TOUCH_THE_SIGNAL,
+    STR_HELL_FELD_TX,
+    STR_HELL_FELD_TX_LINE,
+    STR_HELL_FELD_TX_LOCKED,
+    STR_HELL_FELD_TX_NO_AUDIO,
+    STR_HELL_FELD_TX_FELD_ONLY,
     STR_SSTV_WAITING,
     STR_SSTV_RECEIVING,
     STR_SSTV_DONE,
@@ -1766,6 +1786,15 @@ enum str_id {
     STR_VMEM_PLAYING,
     STR_VMEM_CARD_BUSY,
     STR_VMEM_IDLE,
+    STR_VMEM_SENDING,
+    STR_VMEM_SEND_BENCH,
+    STR_VMEM_SEND_BUSY,
+    STR_VMEM_SEND_MODE,
+    STR_VMEM_MIC,
+    STR_VMEM_SRC_MIC,
+    STR_VMEM_SRC_RX,
+    STR_VMEM_RECORDING_MIC,
+    STR_VMEM_SEND_RX_CLIP,
     STR_DR_CQ,
     STR_DR_GW_CQ,
     STR_DR_CALL,
@@ -1852,6 +1881,40 @@ enum str_id {
     STR_FD_NOT_VALID,
     STR_FD_EXCH_BAD,
     STR_FD_MODE_NOT_LOGGED,
+    STR_ARDOP_CALL,
+    STR_ARDOP_CONNECT,
+    STR_ARDOP_DISCONNECT,
+    STR_ARDOP_STOP,
+    STR_ARDOP_CALL_LINE,
+    STR_ARDOP_NO_TARGET,
+    STR_ARDOP_LOCKED,
+    STR_ARDOP_NO_CALL,
+    STR_ARDOP_NOT_NOW,
+    STR_ARDOP_ST_OFF,
+    STR_ARDOP_ST_IDLE,
+    STR_ARDOP_ST_CALLING,
+    STR_ARDOP_ST_CONNECTED,
+    STR_ARDOP_ST_ENDING,
+    STR_ARDOP_TARGET,
+    STR_ARDOP_BANDWIDTH,
+    STR_ARDOP_FRAMES,
+    STR_ARDOP_ON_AIR,
+    STR_ARDOP_RECEIVING,
+    STR_ARDOP_LIMIT_SESSION,
+    STR_ARDOP_LIMIT_HOUR,
+    STR_ARDOP_ID_BY_HAND,
+    STR_PCTX_TRANSMIT,
+    STR_PCTX_STOP,
+    STR_PCTX_IDLE,
+    STR_PCTX_ON_AIR,
+    STR_PCTX_LEVEL,
+    STR_PCTX_HOW,
+    STR_PCTX_LOCKED,
+    STR_PCTX_NOT_NOW,
+    STR_PCTX_MODE,
+    STR_PCTX_END_QUIET,
+    STR_PCTX_END_LOUD,
+    STR_PCTX_END_NO_PROBE,
     STR_N
 };
 
@@ -1951,6 +2014,8 @@ enum str_id {
 #define STR_MENU_RPTDIR_EN "RPT DIR"
 #define STR_MENU_VMEM_EN "VOICE MEM"
 #define STR_MENU_FIELD_DAY_EN "FIELD DAY"
+#define STR_MENU_ARDOP_EN "ARDOP"
+#define STR_MENU_PCTX_EN "PC TX"
 #define STR_MENU_CLOCK_EN "CLOCK"
 #define STR_MENU_AUDIO_EN "AUDIO"
 #define STR_MENU_RECORD_EN "RECORD"
@@ -2137,9 +2202,13 @@ enum str_id {
 #define STR_NAV_DIGI_RPTDIR_EN "RPT DIR"
 #define STR_NAV_DIGI_RPTDIR_NEARBY_FROM_YOUR_LIST_EN "nearby repeaters from your list; RX only"
 #define STR_NAV_DIGI_VMEM_EN "VOICE MEM"
-#define STR_NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD_EN "receive audio clips on the card"
+#define STR_NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD_EN "receive and mic audio clips on the card"
 #define STR_NAV_DIGI_FIELD_DAY_EN "FIELD DAY"
 #define STR_NAV_DIGI_FIELD_DAY_SHARED_LOG_EN "Field Day log shared over Wi-Fi"
+#define STR_NAV_DIGI_ARDOP_EN "ARDOP"
+#define STR_NAV_DIGI_ARDOP_ARQ_SESSION_EN "ARQ data session (locked)"
+#define STR_NAV_DIGI_PCTX_EN "PC TX"
+#define STR_NAV_DIGI_PCTX_PC_SOUND_EN "the PC's USB sound on the air (locked)"
 #define STR_NAV_REGION_JAPAN_LOCKED_EN "Japan (locked)"
 #define STR_NAV_REGION_TX_BAND_PLAN_LOCKED_EN "TX Band Plan: locked\na J radio keeps Japan's"
 #define STR_NAV_REGION_US_EN "US"
@@ -2792,6 +2861,11 @@ enum str_id {
 #define STR_DTMF_SEND_EN "SEND"
 #define STR_DTMF_SEND_TX_LOCKED_BENCH_EN "SEND: TX locked (bench check first)"
 #define STR_DTMF_SPEED_MS_EN "SPEED\n%d ms"
+#define STR_DTMF_TX_EMPTY_EN "DTMF: the channel is empty"
+#define STR_DTMF_TX_FM_ONLY_EN "DTMF: FM only (the radio in FM)"
+#define STR_DTMF_TX_FM_NOTE_EN "SEND: FM only. NOT bench-checked (unlocked from the console)"
+#define STR_DTMF_TX_SENDING_EN "SEND: sending (SEND again stops)"
+#define STR_DTMF_TX_STOP_EN "STOP"
 #define STR_HOTSPOT_REFLECTOR_XRF_AND_THREE_EN "Reflector: XRF and three digits (XRF012)"
 #define STR_HOTSPOT_HOST_A_NAME_OR_EN "Host: a name or IPv4; empty: XRFnnn.xreflector.net"
 #define STR_HOTSPOT_LINK_EN "LINK"
@@ -2899,6 +2973,7 @@ enum str_id {
 #define STR_RTTY_CLEAR_EN "CLEAR"
 #define STR_RTTY_TX_EN "TX"
 #define STR_RTTY_TX_LINE_EN "RTTY TX: the line to send (OK sends, 63 at most)"
+#define STR_RTTY_TX_LOCKED_EN "RTTY TX: locked (bench check first)"
 #define STR_RTTY_ON_EN "ON"
 #define STR_RTTY_OFF_EN "OFF"
 #define STR_RTTY_BD_MARK_HZ_SPACE_EN "%s Bd    mark %d Hz    space %d Hz    %s"
@@ -2911,6 +2986,8 @@ enum str_id {
 #define STR_PSK_AFC_EN "AFC"
 #define STR_PSK_SQL_EN "SQL"
 #define STR_PSK_CLEAR_EN "CLEAR"
+#define STR_PSK_TX_EN "TX"
+#define STR_PSK_TX_LINE_EN "PSK TX: the line to send (OK sends, 48 at most)"
 #define STR_PSK_PSK63_EN "PSK63"
 #define STR_PSK_PSK31_EN "PSK31"
 #define STR_PSK_ON_EN "ON"
@@ -2949,6 +3026,7 @@ enum str_id {
 #define STR_WSPR_MARSCHAT_EN "MarsChat"
 #define STR_WSPR_NOT_ENOUGH_MEMORY_FOR_EN "Not enough memory for the waterfall"
 #define STR_WSPR_TUNE_EN "TUNE"
+#define STR_WSPR_TX_EN "TX"
 #define STR_WSPR_LAST_MARSCHAT_IN_S_EN "; last %d + %d MarsChat in %lu.%lu s"
 #define STR_WSPR_LAST_IN_S_EN "; last %d in %lu.%lu s"
 #define STR_WSPR_FT8_IN_BACKGROUND_GIVING_EN "FT8 in background giving way..."
@@ -3125,6 +3203,11 @@ enum str_id {
 #define STR_HELL_SIGNAL_AUTO_STANDS_THE_EN "Signal: AUTO stands the letters up after a few seconds of text"
 #define STR_HELL_SIGNAL_SLIP_UNTIL_THE_EN "Signal: SLIP until the letters stand upright, or AUTO"
 #define STR_HELL_LISTENING_TOUCH_THE_SIGNAL_EN "Listening: touch the signal on the waterfall, or MULTI"
+#define STR_HELL_FELD_TX_EN "TX"
+#define STR_HELL_FELD_TX_LINE_EN "Feld Hell TX: the line to send (OK sends, 48 at most)"
+#define STR_HELL_FELD_TX_LOCKED_EN "Feld Hell TX: locked (bench check first)"
+#define STR_HELL_FELD_TX_NO_AUDIO_EN "Feld Hell TX: refused (the radio's own transmit audio is not enabled yet, or busy)"
+#define STR_HELL_FELD_TX_FELD_ONLY_EN "HELL TX: Feld Hell only here (MODE to FELD)"
 #define STR_SSTV_WAITING_EN "WAITING"
 #define STR_SSTV_RECEIVING_EN "RECEIVING"
 #define STR_SSTV_DONE_EN "DONE"
@@ -3616,7 +3699,16 @@ enum str_id {
 #define STR_VMEM_RECORDING_EN "Recording %d: %s (%d s at most)"
 #define STR_VMEM_PLAYING_EN "Playing %d: %s of %s"
 #define STR_VMEM_CARD_BUSY_EN "The card..."
-#define STR_VMEM_IDLE_EN "Pick a memory: REC records what you hear"
+#define STR_VMEM_IDLE_EN "Pick a memory: REC records what you hear, MIC your microphone"
+#define STR_VMEM_SENDING_EN "Sending %d: %s of %s"
+#define STR_VMEM_SEND_BENCH_EN "SEND: locked (bench check first)"
+#define STR_VMEM_SEND_BUSY_EN "SEND: not now (something else is on the air, or the page's memory is not there)"
+#define STR_VMEM_SEND_MODE_EN "SEND: USB, LSB, AM or FM only"
+#define STR_VMEM_MIC_EN "MIC"
+#define STR_VMEM_SRC_MIC_EN "MIC"
+#define STR_VMEM_SRC_RX_EN "RX"
+#define STR_VMEM_RECORDING_MIC_EN "Recording the mic to %d: %s (%d s at most)"
+#define STR_VMEM_SEND_RX_CLIP_EN "SEND: received audio is not sent (97.113); only your MIC recordings go on the air"
 #define STR_DR_CQ_EN "CQ"
 #define STR_DR_GW_CQ_EN "GW CQ"
 #define STR_DR_CALL_EN "CALL"
@@ -3703,6 +3795,40 @@ enum str_id {
 #define STR_FD_NOT_VALID_EN "Not logged: the call sign, band or mode is not one"
 #define STR_FD_EXCH_BAD_EN "Class and section, as 2A CT"
 #define STR_FD_MODE_NOT_LOGGED_EN "Not logged in this mode (CW, phone or RTTY)"
+#define STR_ARDOP_CALL_EN "CALL"
+#define STR_ARDOP_CONNECT_EN "CONNECT"
+#define STR_ARDOP_DISCONNECT_EN "DISC"
+#define STR_ARDOP_STOP_EN "STOP"
+#define STR_ARDOP_CALL_LINE_EN "The station to call (CALL or CALL-SSID)"
+#define STR_ARDOP_NO_TARGET_EN "CALL first: the station to call"
+#define STR_ARDOP_LOCKED_EN "CONNECT: locked (bench check first)"
+#define STR_ARDOP_NO_CALL_EN "No call of your own set (console: ft8 call): receive only"
+#define STR_ARDOP_NOT_NOW_EN "CONNECT: not now (a session running, or a bad call or bandwidth)"
+#define STR_ARDOP_ST_OFF_EN "ARDOP: off"
+#define STR_ARDOP_ST_IDLE_EN "ARDOP: idle, receiving (never answers calls)"
+#define STR_ARDOP_ST_CALLING_EN "ARDOP: calling"
+#define STR_ARDOP_ST_CONNECTED_EN "ARDOP: connected"
+#define STR_ARDOP_ST_ENDING_EN "ARDOP: ending (DISC, then the ID)"
+#define STR_ARDOP_TARGET_EN "Called %s, answered by %s"
+#define STR_ARDOP_BANDWIDTH_EN "Bandwidth %d Hz"
+#define STR_ARDOP_FRAMES_EN "Heard %d frames (quality %d, SNR %d dB), sent %d"
+#define STR_ARDOP_ON_AIR_EN "ON THE AIR"
+#define STR_ARDOP_RECEIVING_EN "Receiving"
+#define STR_ARDOP_LIMIT_SESSION_EN "Your session: up to 240 frames an hour"
+#define STR_ARDOP_LIMIT_HOUR_EN "Up to 60 frames an hour (240 in your own session)"
+#define STR_ARDOP_ID_BY_HAND_EN "Stopped without the station ID: identify by hand"
+#define STR_PCTX_TRANSMIT_EN "TX"
+#define STR_PCTX_STOP_EN "STOP"
+#define STR_PCTX_IDLE_EN "PC TX: receiving"
+#define STR_PCTX_ON_AIR_EN "PC TX: ON THE AIR (the PC's sound)"
+#define STR_PCTX_LEVEL_EN "The PC's level: %d %% of full scale"
+#define STR_PCTX_HOW_EN "Start the PC's sound, then touch TX: one touch, one transmission (USB or LSB, 30 s at most). It ends when the PC stops."
+#define STR_PCTX_LOCKED_EN "PC TX: locked (bench check first)"
+#define STR_PCTX_NOT_NOW_EN "PC TX: not now (the transmit source is off in this build, or something else is on the air)"
+#define STR_PCTX_MODE_EN "PC TX: USB or LSB only"
+#define STR_PCTX_END_QUIET_EN "PC TX: the PC stopped, transmission over"
+#define STR_PCTX_END_LOUD_EN "PC TX: ended, the PC's sound at full scale: turn its level down"
+#define STR_PCTX_END_NO_PROBE_EN "PC TX: ended, the PC's level could not be watched"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -3802,6 +3928,8 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_RPTDIR",
     "MENU_VMEM",
     "MENU_FIELD_DAY",
+    "MENU_ARDOP",
+    "MENU_PCTX",
     "MENU_CLOCK",
     "MENU_AUDIO",
     "MENU_RECORD",
@@ -3991,6 +4119,10 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD",
     "NAV_DIGI_FIELD_DAY",
     "NAV_DIGI_FIELD_DAY_SHARED_LOG",
+    "NAV_DIGI_ARDOP",
+    "NAV_DIGI_ARDOP_ARQ_SESSION",
+    "NAV_DIGI_PCTX",
+    "NAV_DIGI_PCTX_PC_SOUND",
     "NAV_REGION_JAPAN_LOCKED",
     "NAV_REGION_TX_BAND_PLAN_LOCKED",
     "NAV_REGION_US",
@@ -4643,6 +4775,11 @@ static const char *const lang_key_names[STR_N] = {
     "DTMF_SEND",
     "DTMF_SEND_TX_LOCKED_BENCH",
     "DTMF_SPEED_MS",
+    "DTMF_TX_EMPTY",
+    "DTMF_TX_FM_ONLY",
+    "DTMF_TX_FM_NOTE",
+    "DTMF_TX_SENDING",
+    "DTMF_TX_STOP",
     "HOTSPOT_REFLECTOR_XRF_AND_THREE",
     "HOTSPOT_HOST_A_NAME_OR",
     "HOTSPOT_LINK",
@@ -4750,6 +4887,7 @@ static const char *const lang_key_names[STR_N] = {
     "RTTY_CLEAR",
     "RTTY_TX",
     "RTTY_TX_LINE",
+    "RTTY_TX_LOCKED",
     "RTTY_ON",
     "RTTY_OFF",
     "RTTY_BD_MARK_HZ_SPACE",
@@ -4762,6 +4900,8 @@ static const char *const lang_key_names[STR_N] = {
     "PSK_AFC",
     "PSK_SQL",
     "PSK_CLEAR",
+    "PSK_TX",
+    "PSK_TX_LINE",
     "PSK_PSK63",
     "PSK_PSK31",
     "PSK_ON",
@@ -4800,6 +4940,7 @@ static const char *const lang_key_names[STR_N] = {
     "WSPR_MARSCHAT",
     "WSPR_NOT_ENOUGH_MEMORY_FOR",
     "WSPR_TUNE",
+    "WSPR_TX",
     "WSPR_LAST_MARSCHAT_IN_S",
     "WSPR_LAST_IN_S",
     "WSPR_FT8_IN_BACKGROUND_GIVING",
@@ -4976,6 +5117,11 @@ static const char *const lang_key_names[STR_N] = {
     "HELL_SIGNAL_AUTO_STANDS_THE",
     "HELL_SIGNAL_SLIP_UNTIL_THE",
     "HELL_LISTENING_TOUCH_THE_SIGNAL",
+    "HELL_FELD_TX",
+    "HELL_FELD_TX_LINE",
+    "HELL_FELD_TX_LOCKED",
+    "HELL_FELD_TX_NO_AUDIO",
+    "HELL_FELD_TX_FELD_ONLY",
     "SSTV_WAITING",
     "SSTV_RECEIVING",
     "SSTV_DONE",
@@ -5468,6 +5614,15 @@ static const char *const lang_key_names[STR_N] = {
     "VMEM_PLAYING",
     "VMEM_CARD_BUSY",
     "VMEM_IDLE",
+    "VMEM_SENDING",
+    "VMEM_SEND_BENCH",
+    "VMEM_SEND_BUSY",
+    "VMEM_SEND_MODE",
+    "VMEM_MIC",
+    "VMEM_SRC_MIC",
+    "VMEM_SRC_RX",
+    "VMEM_RECORDING_MIC",
+    "VMEM_SEND_RX_CLIP",
     "DR_CQ",
     "DR_GW_CQ",
     "DR_CALL",
@@ -5554,6 +5709,40 @@ static const char *const lang_key_names[STR_N] = {
     "FD_NOT_VALID",
     "FD_EXCH_BAD",
     "FD_MODE_NOT_LOGGED",
+    "ARDOP_CALL",
+    "ARDOP_CONNECT",
+    "ARDOP_DISCONNECT",
+    "ARDOP_STOP",
+    "ARDOP_CALL_LINE",
+    "ARDOP_NO_TARGET",
+    "ARDOP_LOCKED",
+    "ARDOP_NO_CALL",
+    "ARDOP_NOT_NOW",
+    "ARDOP_ST_OFF",
+    "ARDOP_ST_IDLE",
+    "ARDOP_ST_CALLING",
+    "ARDOP_ST_CONNECTED",
+    "ARDOP_ST_ENDING",
+    "ARDOP_TARGET",
+    "ARDOP_BANDWIDTH",
+    "ARDOP_FRAMES",
+    "ARDOP_ON_AIR",
+    "ARDOP_RECEIVING",
+    "ARDOP_LIMIT_SESSION",
+    "ARDOP_LIMIT_HOUR",
+    "ARDOP_ID_BY_HAND",
+    "PCTX_TRANSMIT",
+    "PCTX_STOP",
+    "PCTX_IDLE",
+    "PCTX_ON_AIR",
+    "PCTX_LEVEL",
+    "PCTX_HOW",
+    "PCTX_LOCKED",
+    "PCTX_NOT_NOW",
+    "PCTX_MODE",
+    "PCTX_END_QUIET",
+    "PCTX_END_LOUD",
+    "PCTX_END_NO_PROBE",
 };
 #endif
 

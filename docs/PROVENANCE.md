@@ -649,6 +649,109 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
   `src/wifi/udp_bcast.c`) is ours, written from the library's header and
   TI's SimpleLink socket calls already used in `src/wifi/udp_peer.c`.
 
+## Feld Hell transmit (`src/app/feld_tx.c`, `src/tests/test_feld_tx.c`)
+
+- **The signal:** ShackBox's library's Feld Hell transmitter
+  (`sbx_hell_tx_*`, shackbox-modes crates/hell, MIT; its own provenance
+  there: ZL1BPU's description of Feld Hell). feld_tx.c only takes its
+  24 kHz audio to 12 kHz (each pair of samples averaged: our own, the
+  simplest two-tap filter, measured by the test: nothing 2 kHz or more
+  from the tone above -79 dB) and to the transmit level.
+- No program's source (fldigi and the other GPL programs included) was read.
+- **Licence:** MIT, as ShackBox.
+
+## DTMF send (`src/app/dtmf_tx.c`, `src/tests/test_dtmf_tx.c`)
+
+- **The tones:** the 4 x 4 frequencies (rows 697, 770, 852, 941 Hz;
+  columns 1209, 1336, 1477, 1633 Hz) and their keypad layout, from ITU-T
+  Recommendation Q.23, "Technical features of push-button telephone sets"
+  (public, free from itu.int). **Timing:** ITU-T Q.24, "Multifrequency
+  push-button signal reception", tabulates the shortest tone and pause
+  each administration's receivers accept; 40 ms each is the figure most
+  of them give and the one dtmf_tx.c refuses to go under (check it
+  against the document before using speeds that short). The page's
+  speeds (100 to 500 ms) are the IC-705's own DTMF speed choices, well
+  over it.
+- **Levels:** our own design: each tone's FM deviation in proportion to
+  its frequency (what a 6 dB an octave pre-emphasis does to equal tones,
+  so a receiver's de-emphasis gives them back equal), the column tone a
+  further 2 dB up (the usual "high group louder" twist, inside Q.24's
+  limits), 3 kHz peak for the pair and 0.5 kHz for a CTCSS tone under it
+  (common amateur FM practice, to be measured on the bench). The 256-point
+  sine table was computed for this file.
+- No program's source was read.
+- **Licence:** MIT, as ShackBox.
+
+## Voice memory SEND (`src/app/vmem_send.c`, `src/app/vmem.c`, `src/tests/test_vmem_send.c`)
+
+- **The 8 to 12 kHz resampler:** our own: a 3/2 polyphase interpolator
+  over a 60-tap Kaiser-windowed sinc (beta 6, cut-off 3700 Hz at 24 kHz),
+  the textbook design (e.g. Smith, "The Scientist and Engineer's Guide to
+  Digital Signal Processing", ch. 16; Kaiser's window as in Oppenheim and
+  Schafer, "Discrete-Time Signal Processing", 7.6). The taps were computed
+  for this file; tests/test_vmem_send.c measures them (flat to 0.2 dB from
+  300 to 2700 Hz, images 60 dB down).
+- **The level:** our own: the clip's loudest sample raised (at most 8x) or
+  lowered to 26000 of 32767, so the SHARC's data level and ALC see the same
+  peak whatever the clip; silence under 256 is refused.
+- No program's source was read.
+- **Licence:** MIT, as ShackBox.
+
+## ARDOP transmit (`src/app/ardop_tx.c`, `src/tests/test_ardop_tx.c`, `src/include/shackbox_ardop.h`)
+
+- **The signal and the session:** ShackBox's library's ARDOP ARQ
+  (`sbx_ardop_*`, shackbox-modes crates/ardop, MIT; its own provenance
+  there). `shackbox_ardop.h` is that library's header, copied unchanged as
+  the others in src/include are. ardop_tx.c only keys each frame the
+  session has ready on gen_tx; its limits (8 s a frame: the library's
+  longest leader, 2 s, and its longest frame, about 4 s) are from the
+  library's header and its frame tables.
+- No program's source (ardopc, ardopcf and the other ARDOP programs
+  included) was read for these files.
+- **Licence:** MIT, as ShackBox.
+
+## ARDOP on the radio (`src/app/ardop.c`, `ardop_id.c`, `ardop_ui.c`, `ardop_mem.c`, `src/tests/test_ardop.c`, `test_ardop_id.c`)
+
+- **The session:** the library's (above); ardop.c drives its C API only.
+  The frame and event names are the library header's.
+- **The station ID:** 47 CFR 97.119(a) (identify at the end of each
+  communication and at least every 10 minutes; CW is an accepted means) and
+  97.119(b)(1) (CW at no more than 20 words a minute). The Morse code and
+  its timing (dot 1, dash 3, gaps 1, 3 and 7 units; PARIS = 50 units) are
+  ITU-R M.1677-1 (10/2009), sections 1 and 2. 20 wpm: 1.2 s / 20 = 60 ms a
+  unit, 720 samples at 12 kHz. 1500 Hz is the middle of ARDOP's passband
+  (the library's centre frequency). The 8-minute and 9.5-minute times are
+  ours: margins inside the 10 minutes.
+- **47 CFR 97.221** (automatically controlled digital stations): the
+  reason LISTEN is off; this build never answers a call by itself.
+- **Test fixtures:** the calls N0CALL and K1ABC (made up; N0CALL is the
+  usual placeholder), "VE3ABC/P" and "0000000000" (lengths only).
+- No program's source (ardopc, ardopcf, ARDOP_Win or others) was read;
+  the ARDOP specification was not needed for these files.
+- **Licence:** MIT, as ShackBox.
+
+## Voice memories from the microphone (`src/app/vmem.c`, `src/tests/test_vmem.c`)
+
+- **The source mark:** byte 7 of the library's voice-memory header
+  (shackbox-modes crates/voicemem: "`7` 0", reserved; its CRC-32 runs over
+  the header bytes as stored, so the mark is covered). `'M'` (0x4D) is
+  ours. The CRC is zlib's CRC-32 (the test checks its own bitwise CRC
+  against the standard check value: "123456789" gives 0xCBF43926).
+- **47 CFR 97.113(e) and (f)** (retransmission of other stations' signals
+  limited): why only microphone clips are sent.
+- **The probe:** the DSP's 7C word (src/dsp/main.c probe_word(), slot 1:
+  the transmit source), ours.
+- **Licence:** MIT, as ShackBox.
+
+## PC sound on the air (`src/app/usb_tx.c`, `src/tests/test_usb_tx.c`)
+
+- **Limits:** ours (30 s a transmission as radio.c's cap; 600 ms of quiet
+  under 300 of 32767, about -40 dBFS, as "the PC stopped"; 300 ms at full
+  scale as "too loud"; 300 ms with no probe word). The SHARC's source 3
+  as the PC's USB sound is [inferred] (src/drivers/radio.h), to be
+  confirmed by the bench check.
+- **Licence:** MIT, as ShackBox.
+
 ## SSB and AM's ALC, SSB's COMP (`src/drivers/alc_peak.c`, `src/dsp/tx.c`, docs/HF_TX_SSB.md)
 
 - **Source:** va3bpf's Open705, develop commit bf75c78 ("TX: an ALC for
@@ -667,3 +770,21 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
   Power (`alc_peak`); COMP on the microphone only and OFF by default;
   instant replay's word moved from 6F to 69 so upstream's numbers win.
 - **Licence:** MIT (Open705), as ShackBox.
+
+## The shared transmit path (`src/app/gen_tx.c`, `wspr_tx.c`, `psk_tx.c`, docs/TX_STATUS.md)
+
+- **gen_tx.c:** our own. Its 12-to-48 kHz interpolator is a 48-tap
+  windowed-sinc low-pass (Blackman window, cut-off 6 kHz, gain 4: the
+  textbook design, e.g. Smith, "The Scientist and Engineer's Guide to
+  Digital Signal Processing", ch. 16), split into four phases; the taps
+  were computed for this file and are checked by tests/test_gen_tx.c
+  (flat to 0.2 dB at 1 and 3 kHz, images over 70 dB down).
+- **The signals:** WSPR's tones (`sbx_wspr_*`), FT8's (`sbx_ft8_tx_*`)
+  and PSK31/63's audio (`sbx_psk_tx_*`) are ShackBox's library's
+  (shackbox-modes, MIT; its own provenance there). wspr_tx.c's power
+  levels are WSPR's legal dBm values (0, 3, 7 and 10 a decade), from the
+  WSPR protocol's public description (K1JT, "WSPR 2.0 User's Guide");
+  the even-minute start is the same description's.
+- No program's source (WSJT-X, fldigi and the other GPL programs included)
+  was read.
+- **Licence:** MIT, as ShackBox.

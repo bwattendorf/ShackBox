@@ -158,7 +158,8 @@ int tx_guard_raw_ok(int local);
 
 /* Where the emission of @mode (radio.h RADIO_*) at @hz lies, Hz from @hz:
  * *lo <= 0 <= *hi. @digital: the digital modes' modulator in a non-DV
- * mode (radio_tx_digital: FT8). 0, or -1 for a mode with no transmit. */
+ * mode (radio_tx_digital: FT8 as SSB; in FM, FM's width). 0, or -1 for a
+ * mode with no transmit. */
 int tx_guard_emission(int mode, int digital, uint32_t hz, int32_t *lo, int32_t *hi);
 /* the allocation holding all of @lo..@hi Hz in the region's plan: its
  * index there (tx_guard_bands or tx_guard_bands_jp), -1 none */
@@ -177,13 +178,20 @@ enum tx_guard_src {
     TXG_SRC_ASKED,                      /* the console's "tx on" (radio_tx_ask) */
     TXG_SRC_AUTO,                       /* automatic, its kind not said: the strictest */
     TXG_SRC_FT8,                        /* FT8 (app/ft8_tx.c) */
-    TXG_SRC_WSPR,                       /* WSPR beacon (not in the firmware yet) */
+    TXG_SRC_WSPR,                       /* WSPR (app/wspr_tx.c, on gen_tx) */
     TXG_SRC_BEACON,                     /* APRS beacon, SmartBeaconing (not yet) */
     TXG_SRC_DIGI,                       /* APRS digipeater (not yet) */
     TXG_SRC_BBS,                        /* the packet BBS (BBS_TX_LOCKED) */
     TXG_SRC_CW,                         /* CW sent by the program: memory, beacon (not yet) */
     TXG_SRC_WEB,                        /* the web page's PTT (app/web_ptt.c): remote, so held as automatic */
     TXG_SRC_RTTY,                       /* RTTY's TX line (app/rtty_tx.c) */
+    TXG_SRC_PSK,                        /* PSK31/63's TX line (app/psk_tx.c) */
+    TXG_SRC_HELL,                       /* FSK Hell's TX line (app/hell_tx.c) */
+    TXG_SRC_FELD,                       /* Feld Hell's TX line (app/feld_tx.c, on gen_tx) */
+    TXG_SRC_DTMF,                       /* DTMF send (app/dtmf_tx.c, on gen_tx) */
+    TXG_SRC_VMEM,                       /* voice memory SEND (app/vmem_send.c, on gen_tx) */
+    TXG_SRC_ARDOP,                      /* ARDOP's ARQ frames (app/ardop_tx.c, on gen_tx) */
+    TXG_SRC_USBAUDIO,                   /* the PC's sound by USB (app/usb_tx.c, on gen_tx: one touch, one) */
     TXG_SRC_N
 };
 /* anything not the operator's own, an unknown number included */
@@ -210,9 +218,42 @@ struct tx_guard_rule {
     uint16_t gap_s;
 };
 extern const struct tx_guard_rule tx_guard_rules[TXG_SRC_N];
+/* The longest a request may ask (radio.c tx_poll holds radio_tx_ask()'s
+ * seconds to it): TX_GUARD_ASK_MAX_S for every source, but WSPR, whose
+ * 162 symbols take 110.6 s, gets its own key-down limit (its rule, 120 s).
+ * An unknown source: TX_GUARD_ASK_MAX_S. */
+#define TX_GUARD_ASK_MAX_S 30
+int tx_guard_ask_max(int src);
 /* the far station answered automatic source @src (FT8's sequencer moved
  * on, a BBS's acknowledgement): its tries start again. Any task. */
 void tx_guard_auto_reply(int src);
+/* What @src's limits have used (read only, for a mode that wants to know
+ * which key-up will be its last, as ARDOP's station ID): its tries and
+ * its key-ups this hour. An unknown or the operator's own source: 0. */
+void tx_guard_auto_used(int src, int *tries, int *hour_n);
+
+/* THE ONE EXCEPTION to the automatic sources' hourly ceiling of 60 (Bruce,
+ * 2026-12-18; test_tx_guard auto_limits checks it is the only one): ARDOP
+ * frames (TXG_SRC_ARDOP) may key up to TX_GUARD_ARDOP_SESSION_PER_HOUR
+ * an hour, each still at most its rule's key_s (9 s), ONLY while an ARQ
+ * session the operator started by a touch is running; otherwise its
+ * rule's 60, as every automatic source. Every other limit (the switch,
+ * tries, gap, key-down, the operator-idle stop, the band plan) holds as
+ * before.
+ * tx_guard_ardop_session(1): the gui task, at the operator's CONNECT:
+ * TXG_OK and the session's limit on, only with Transmit ON and the panel
+ * touched in the last TX_GUARD_ARDOP_TOUCH_MS (console input is no
+ * touch); else why not, nothing changed. (0): the session over (any
+ * task), always TXG_OK. It also ends by itself: Transmit OFF, and no
+ * ARDOP key-up for TX_GUARD_ARDOP_SESSION_IDLE_MS (a session that was
+ * never ended). */
+#define TX_GUARD_ARDOP_SESSION_PER_HOUR 240
+#define TX_GUARD_ARDOP_TOUCH_MS         3000    /* as gen_tx's GEN_TX_PRESS_MS */
+#define TX_GUARD_ARDOP_SESSION_IDLE_MS  600000u /* 10 min: past ARQ's longest timeout */
+int tx_guard_ardop_session(int on);
+int tx_guard_ardop_in_session(void);
+/* the key-ups an hour @src may have now: its rule's, or the exception's */
+int tx_guard_per_hour(int src);
 /* The radio task, before it keys: TXG_OK, or why not (also made the
  * screen's note). TXG_OK also makes @src the next key-up's
  * (tx_guard_keyed), for its key-down limit. */
@@ -341,6 +382,10 @@ void tx_guard_operator(void);
 void tx_guard_clock(uint32_t ms);
 /* ms since the last touch, as last taken (for the console) */
 uint32_t tx_guard_idle_ms(void);
+/* 1: the panel was touched in the last @ms, a touch not yet taken by the
+ * radio task's clock included (gen_tx.c: a mode armed only by a hand on
+ * the radio, just now). Any task. */
+int tx_guard_touched_within(uint32_t ms);
 
 /* -- power. Nothing here measures watts well enough to control them (Po
  * is a meter made from FORL with the radio's own calibration), so the

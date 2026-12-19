@@ -182,6 +182,20 @@ None of this has run on the radio. To check, with USB Audio ON:
 6. **Turning it on and off** from the menu: the console comes back by
    itself, the radio stays up; with the PC streaming, too.
 
+## Transmitting the PC's sound (MENU > DIGITAL > PC TX)
+
+The other way, the PC's sound on the air, goes through the radio's own
+USB sound card (the PCM2901 codec, the SHARC's transmit source 3), not
+through this receive-only function: app/usb_tx.c puts it on the shared
+transmit path's PC carrier. One touch of TX on the PC TX page (Transmit
+ON, USB or LSB) is one transmission; it ends when the PC goes quiet, when
+the PC's sound is at full scale (turn it down), with no level to watch,
+on STOP, or at 30 s. The PC's own PTT (CAT) does not key: CI-V's TX is
+answered NG (docs/CIV.md), and a new keying path needs Bruce's decision
+first. NOT BENCH-TESTED; locked by `GEN_TX_BENCH_USBAUDIO` 0 and off at
+compile time with the ARM's transmit audio (`TX_AUDIO_ARM_ENABLED` 0).
+docs/TX_STATUS.md has the bench checks.
+
 ## Not done
 
 - The PC-to-radio direction (transmit audio, stock's "USB MOD"):

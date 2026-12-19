@@ -68,6 +68,9 @@
 #include "rec.h"
 #include "replay.h"
 #include "vmem.h"
+#include "ardop.h"
+#include "usb_tx.h"
+#include "gen_tx.h"
 #include "pic.h"
 #include "sstv_rx.h"
 #include "navtex_rx.h"
@@ -378,6 +381,15 @@ static void audio_sample(int16_t s)
     acars_rx_sample(s);                 /* MENU > DIGITAL > ACARS (nothing until opened) */
     usb_audio_sample(s);                /* SET > Function > USB Audio, while ON (usb_audio.h) */
     vmem_sample(s);                     /* MENU > DIGITAL > VOICE MEM, recording */
+    ardop_rx_sample(s);                 /* MENU > DIGITAL > ARDOP, while open */
+}
+
+/* the DSP's probe (radio_src_stream), 48 kHz, the radio task: a voice
+ * memory from the microphone; the PC's level while its sound is on the air */
+static void probe_sample(int16_t s)
+{
+    vmem_mic_sample(s);
+    usb_tx_probe_sample(s);
 }
 
 static void info(void)
@@ -579,6 +591,7 @@ static void dsp_task(void *arg)
             settings_get(&s);
             replay_poll(s.replay_len);  /* instant replay: its store as set, its playback fed */
             vmem_poll();                /* voice memories: recorded, played (while the page is open) */
+            gen_tx_poll();              /* the shared transmit path (gen_tx.h): moved on, fed, ended */
             if (radio.hz && (s.hz != radio.hz || s.mode != radio.mode + 1 || s.af != radio.volume ||
                              s.bt_af != radio.bt_volume || s.rf != radio.rf_gain || s.sql != radio.sql ||
                              s.scope_khz != radio.scope_khz || s.scope_fix != radio.scope_fix ||
@@ -717,6 +730,7 @@ int main(void)
         remote_add_link(&web_links[i]); /* and on the web page */
     web_set_input(ui_remote_input);
     scope_audio_sample = audio_sample;  /* the receive audio: the web page, FT8, APRS */
+    scope_probe_sample = probe_sample;  /* the DSP's probe: the microphone, the PC's level */
     rds_start();                        /* WFM's RDS (modes/rds.c) */
     scope_rds_sample = rds_sample;
     remote_task_start(APP_NAME, info);

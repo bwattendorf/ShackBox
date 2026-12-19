@@ -3,14 +3,21 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "dtmf.h"
+#include "dtmf_tx.h"
 #include "dtmf_ui.h"
 #include "lib.h"
 #include "menu_ui.h"
 #include "popup.h"
+#include "radio.h"
 #include "settings.h"
 #include "theme.h"
 #include "sd_paths.h"
+#include "tx_guard.h"
 #include "lang.h"
+
+#if DTMF_LEN + 1 != DTMF_TX_CODE
+#error "dtmf_tx.h: a code as long as the memory's"
+#endif
 
 #define ROWS    (DTMF_N / 2)
 #define CELL_W  184
@@ -25,10 +32,10 @@ static const uint16_t side_names[4] = { STR_DTMF_DEL, STR_DTMF_CLEAR, STR_DTMF_O
 
 static struct {
     lv_obj_t *root;
-    lv_obj_t *cell[DTMF_N], *code[DTMF_N], *speed, *pad, *pad_code;
+    lv_obj_t *cell[DTMF_N], *code[DTMF_N], *speed, *pad, *pad_code, *send_l, *tx_l;
     void (*exit)(void);
     int top;                            /* under the title bar */
-    int sel, sel_shown, speed_shown;
+    int sel, sel_shown, speed_shown, tx_shown;
     uint32_t seq_shown;
     char edit[DTMF_LEN + 1];            /* the keypad's code */
     int edit_n;
@@ -67,10 +74,27 @@ static void on_speed(lv_event_t *e)
     settings_set(&s);
 }
 
+/* SEND: the picked channel's code, in FM, at the page's SPEED (dtmf_tx.h:
+ * locked until its bench check; Transmit OFF and the rest refuse, the note
+ * says why); again while it sends: stopped */
 static void on_send(lv_event_t *e)
 {
+    char code[DTMF_LEN + 1];
+    int why;
+
     (void)e;
-    menu_ui_note(tr(STR_DTMF_SEND_TX_LOCKED));
+    if (dtmf_tx_on_air()) {
+        dtmf_tx_stop();
+        return;
+    }
+    if (!dtmf_get(d.sel, code) || !code[0]) {
+        menu_ui_note(tr(STR_DTMF_TX_EMPTY));
+        return;
+    }
+    why = dtmf_tx_send(code, dtmf_speed_ms[speed_now()], 0, radio.hz, radio.mode);
+    if (why != TXG_OK)
+        menu_ui_note(why == TXG_LOCKED && dtmf_tx_locked() ? tr(STR_DTMF_SEND_TX_LOCKED)
+                     : why == TXG_NO_MODE ? tr(STR_DTMF_TX_FM_ONLY) : tx_guard_why_text(why));
 }
 
 static void pad_show_code(void)
@@ -179,7 +203,7 @@ void dtmf_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     d.top = top;
     d.exit = exit;
     d.pad = 0;
-    d.sel_shown = d.speed_shown = -1;
+    d.sel_shown = d.speed_shown = d.tx_shown = -1;
     d.seq_shown = 0;
     if (d.sel < 0 || d.sel >= DTMF_N)
         d.sel = 0;
@@ -201,13 +225,11 @@ void dtmf_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     k = key(root, SIDE_X, top + 50, 82, 40, on_speed, 0, 0, 0);
     d.speed = ui_text(k, &ui_font_semi_14, UI_FG, "");
     lv_obj_center(d.speed);
-    k = ui_box(root, SIDE_X, top + 96, 82, 40);         /* SEND: greyed, TX locked */
-    ui_tile_style(k, UI_TILE_OFF);
-    lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_event_cb(k, on_send, LV_EVENT_CLICKED, 0);
-    lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FAINT, tr(STR_DTMF_SEND)));
-    l = ui_text(root, &ui_font_semi_12, UI_AMBER, tr(STR_DTMF_SEND_TX_LOCKED_BENCH));
-    lv_obj_set_pos(l, 8, top + 4 + ROWS * CELL_DY + 2);
+    k = key(root, SIDE_X, top + 96, 82, 40, on_send, 0, 0, 0);     /* SEND (STOP while it sends) */
+    d.send_l = ui_text(k, &ui_font_bold_16, UI_FG, tr(STR_DTMF_SEND));
+    lv_obj_center(d.send_l);
+    d.tx_l = ui_text(root, &ui_font_semi_12, UI_AMBER, "");
+    lv_obj_set_pos(d.tx_l, 8, top + 4 + ROWS * CELL_DY + 2);
     {
         char path[40], t[96];
 
@@ -227,8 +249,17 @@ void dtmf_ui_update(void)
     char t[DTMF_LEN + 1];
     int sp;
 
+    dtmf_tx_poll();                     /* the code's transmission ended when it is out */
     if (!d.root)
         return;
+    sp = dtmf_tx_on_air() ? 2 : dtmf_tx_locked() ? 0 : 1;
+    if (sp != d.tx_shown) {
+        d.tx_shown = sp;
+        lv_label_set_text(d.tx_l, sp == 2 ? tr(STR_DTMF_TX_SENDING) : sp ? tr(STR_DTMF_TX_FM_NOTE)
+                                                                : tr(STR_DTMF_SEND_TX_LOCKED_BENCH));
+        lv_label_set_text(d.send_l, sp == 2 ? tr(STR_DTMF_TX_STOP) : tr(STR_DTMF_SEND));
+        lv_obj_center(d.send_l);
+    }
     sp = speed_now();
     if (sp != d.speed_shown) {
         char s[24];
@@ -255,6 +286,7 @@ void dtmf_ui_update(void)
 
 void dtmf_ui_closed(void)
 {
+    dtmf_tx_stop();                     /* nobody left to end it: now */
     d.root = 0;
     d.pad = 0;                          /* deleted with the page */
 }

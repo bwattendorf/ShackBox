@@ -17,6 +17,9 @@ SDL ?= $(if $(shell command -v sdl2-config 2>/dev/null),1,0)
 # the app's files, but main.c (sim/sim_main.c has its loop) and what the
 # simulator stands in for (sim/stubs.c, sim/feeds.c)
 SIM_NOT := app/main.c
+# the library's ARDOP memory, by the firmware's linker script (sim/fake_modes.c
+# clears nothing)
+SIM_NOT += app/ardop_mem.c
 SIM_SRC := $(filter-out $(SIM_NOT),$(wildcard app/*.c)) \
            $(wildcard ui/*.c ui/fonts/*.c) gui/lv_port.c gui/tiles.c \
            lib/lib.c lib/json.c fs/fat.c fs/sd_paths.c tests/host/host.c tests/host/psk_gen.c \
