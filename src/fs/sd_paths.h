@@ -24,6 +24,13 @@
 #define SDP_FPGA        "FPGA.BIN"      /* the FPGA's design, cut from the radio's flash */
 #define SDP_FPGATEST    "FPGATEST.BIN"  /* Open705's FPGA design, on trial */
 #define SDP_APPS_DIR    "APPS"          /* the apps BOOT.BIN starts for ShackBox (lib/app_image.h, docs/APPS.md), read only */
+/* XARA.BIN's card queue (apps/xara/xara_q.h): its own folder in \SHACKBOX,
+ * made by the app (not a kind of sdp_start's: ShackBox does not make it) */
+#define SDP_D_XARA      "XARA"
+#define XARA_CFG_FILE   "XARA.TXT"      /* TARGET=, MODE= */
+#define XARA_SEND_FILE  "SEND.BIN"      /* to send in the next connected session */
+#define XARA_SENT_FILE  "SENT.BIN"      /* ... once given to it */
+#define XARA_RECV_FILE  "RECV.BIN"      /* received, appended */
 #define SDP_SETTINGS    "SETTINGS.BIN"  /* settings.c: written in turn with SETTINGS.BAK */
 #define SDP_SETTINGS_B  "SETTINGS.BAK"
 #define SETTINGS_COPY   "SETBAK.BIN"    /* SET > SD Card's copy */

@@ -1,0 +1,375 @@
+/* The base of a ShackBox app (app_kit.h, docs/APPS.md): main(), the fixed
+ * tasks, the radio started as ShackBox starts it, the way back. */
+#define LOG_TAG "app"
+#include "FreeRTOS.h"
+#include "task.h"
+#include "app_kit.h"
+#include "board.h"
+#include "boot_gap.h"
+#include "dials.h"
+#include "dsp.h"
+#include "dsp_files.h"
+#include "fpga_choice.h"
+#include "gen_tx.h"
+#include "heap.h"
+#include "irq.h"
+#include "lcd.h"
+#include "lib.h"
+#include "log.h"
+#include "log_card.h"
+#include "lv_port.h"
+#include "power.h"
+#include "radio.h"
+#include "radio_region.h"
+#include "remote.h"
+#include "remote_task.h"
+#include "scope_rx.h"
+#include "settings.h"
+#include "tx_enable.h"
+#include "tx_guard.h"
+#include "usb.h"
+#include "watchdog.h"
+
+#define KIT_COMMANDS 24                 /* the app's console commands at most, ours besides */
+
+/* ------------------------------------------------------------- the heap */
+
+/* FreeRTOS's heap: the tasks' stacks and the little the drivers take; an
+ * app's megabytes come from app_kit_spans, not from here */
+#ifndef APP_KIT_HEAP
+#define APP_KIT_HEAP (160 * 1024)
+#endif
+static uint8_t rtos_heap[APP_KIT_HEAP] __attribute__((aligned(8)));
+
+void heap_start(void)
+{
+    HeapRegion_t parts[2] = { { rtos_heap, sizeof rtos_heap }, { 0, 0 } };
+
+    vPortDefineHeapRegions(parts);
+}
+
+size_t heap_total(void)
+{
+    return sizeof rtos_heap;
+}
+
+size_t heap_in_gap(void)
+{
+    return 0;
+}
+
+/* app.ld: past the program, below BOOT.BIN; APP.BIN's .highram; the end
+ * of BOOT.BIN's megabyte */
+extern uint8_t __kit_free_start[], __kit_free_end[], __kit_high_start[], __kit_high_end[];
+static uint8_t gap[RAM_FB - 0x20750000u] __attribute__((section(".bootgap"), aligned(8)));
+/* the staging area's cached part (lib/mmu.c: its first part shares the
+ * frame buffer's uncached megabyte) */
+#define STAGE_CACHED     0x20900000u
+static int spans_given;
+
+int app_kit_spans(struct app_kit_span *out, int max)
+{
+    uint32_t end;
+    const char *why;
+    int n = 0;
+
+    if (spans_given || max < 1)
+        return 0;
+    spans_given = 1;
+    out[n].at = __kit_free_start;
+    out[n].len = (uint32_t)(__kit_free_end - __kit_free_start);
+    out[n++].what = "below BOOT.BIN";
+    if (n < max) {
+        remote_stage_lent = 1;          /* put, get and load refused from now on (remote.h) */
+        out[n].at = (uint8_t *)STAGE_CACHED;
+        out[n].len = RAM_TRAMP - STAGE_CACHED;
+        out[n++].what = "BOOT.BIN's staging area";
+    }
+    if (n < max && boot_gap_usable((const uint32_t *)RAM_BOOT, (uint32_t)gap, (uint32_t)gap + sizeof gap,
+                                   &end, &why)) {
+        out[n].at = gap;
+        out[n].len = sizeof gap;
+        out[n++].what = "after BOOT.BIN";
+    } else if (n < max) {
+        LOGW("the %lu bytes after BOOT.BIN not lent: %s", (unsigned long)sizeof gap, why);
+    }
+    if (n < max) {
+        out[n].at = __kit_high_start;
+        out[n].len = (uint32_t)(__kit_high_end - __kit_high_start);
+        out[n++].what = "APP.BIN's high RAM";
+    }
+    return n;
+}
+
+/* ------------------------------------------------------------ the state */
+
+static volatile int radio_state;        /* app_kit_radio_up */
+static volatile int exit_asked;
+static volatile uint32_t last_input_ms;
+
+static uint32_t now_ms(void)
+{
+    return (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
+}
+
+void app_kit_exit(void)
+{
+    exit_asked = 1;
+}
+
+int app_kit_radio_up(void)
+{
+    return radio_state;
+}
+
+uint32_t app_kit_now_ms(void)
+{
+    return last_input_ms;
+}
+
+/* ------------------------------------------------------------------ gui */
+
+static void gui_task(void *arg)
+{
+    TickType_t last = xTaskGetTickCount();
+    struct input_event e;
+
+    lv_port_init();
+    lv_obj_set_style_bg_color(lv_screen_active(), lv_color_hex(0x10141C), 0);
+    if (app_def.gui_build)
+        app_def.gui_build(lv_screen_active());
+    lv_refr_now(0);                     /* the first frame in place, then light */
+    lcd_on((const void *)FB);
+    lcd_auto_backlight(1);
+    for (;;) {
+        while (input_get(&e)) {
+            tx_guard_operator();        /* a hand on the radio (tx_guard.h): not the console's */
+            last_input_ms = now_ms();
+            if (e.type == INPUT_TOUCH)
+                lv_port_touch(e.id != TOUCH_UP, e.x, e.y);
+            if (app_def.input)
+                app_def.input(&e);
+        }
+        lv_timer_handler();
+        if (xTaskGetTickCount() - last >= pdMS_TO_TICKS(100)) {
+            last += pdMS_TO_TICKS(100);
+            lcd_auto_backlight(0);      /* the light sensor, as BOOT.BIN */
+            radio_sub_apply();          /* the sub-CPU's part of tuning */
+            radio_region_poll(now_ms());    /* E or J, once the sub-CPU has reported */
+            if (app_def.gui_tick)
+                app_def.gui_tick();
+        }
+        vTaskDelay(pdMS_TO_TICKS(5));
+    }
+}
+
+/* ---------------------------------------------------------------- power */
+
+void app_switch_off(void)
+{
+    vTaskSuspendAll();                  /* nobody else draws or touches USB now */
+    watchdog_stop();
+    if (!remote_busy()) {
+        log_write(LOG_INFO, "power", "switching off");
+        log_card_save_all(2000);
+    }
+    for (int i = 0; i < LCD_W * LCD_H; i++)
+        FB[i] = 0;
+    usb_stop();
+    power_off();
+}
+
+/* "boot", "restart", going back: the app's work stopped first */
+void app_leaving(void)
+{
+    if (app_def.leaving)
+        app_def.leaving();
+    log_card_save_all(2000);            /* the log's last lines (log_card.h) */
+}
+
+static void power_task(void *arg)
+{
+    TickType_t held = 0;
+
+    while (power_key())                 /* still held from the press that started ShackBox */
+        vTaskDelay(pdMS_TO_TICKS(20));
+    for (;;) {
+        vTaskDelay(1);                  /* 1 ms: the encoders' every step */
+        dials_sample();
+        if (!power_key())
+            held = 0;
+        else if (!held)
+            held = xTaskGetTickCount();
+        else if (xTaskGetTickCount() - held >= pdMS_TO_TICKS(1000))
+            app_switch_off();
+    }
+}
+
+/* ------------------------------------------------------------------ dsp */
+
+static volatile int fpga_choice_now;
+
+/* the FPGA and the DSP as ShackBox starts them (app/main.c dsp_task), then
+ * the radio where ShackBox left it */
+static void dsp_task(void *arg)
+{
+    const struct dsp_image *fpga, *prog;
+    struct settings s;
+    int e = -1;
+
+    dsp_files_wait(5000, &fpga, &prog);
+    settings_get(&s);
+    if (s.ref_trim)
+        radio_ref_trim(s.ref_trim - 1);
+    {
+        const struct dsp_image *ours = dsp_files_ours();
+        const char *note;
+        int choice = fpga_choice_now, file = dsp_files_ours_present(), ok = 0;
+
+        if (fpga_choice_try(choice, file)) {
+            radio_fpga_ours = 1;
+            tx_guard_test_fpga(1);
+            if (ours)
+                e = dsp_start(ours, prog);
+            ok = e == DSP_OK;
+            if (!ok) {
+                radio_fpga_ours = 0;
+                tx_guard_test_fpga(0);
+            }
+        }
+        if (fpga_choice_start(choice, file, ok, &note) == FPGA_STOCK && e != DSP_OK)
+            e = dsp_start(fpga, prog);
+        if (note)
+            LOGW("%s", note);
+    }
+    if (e != DSP_OK) {
+        LOGE("the DSP did not start: %s", dsp_error(e));
+        radio_state = -1;
+        for (;;)
+            vTaskDelay(portMAX_DELAY);
+    }
+    radio_init();
+    radio_volume(s.rx_saved ? s.af : 0x36);
+    radio_tx_power = s.multi_saved ? s.rf_power : 100;
+    if (s.rx_saved) {
+        radio.rf_gain = s.rf;
+        radio_sql(s.sql);
+    }
+    {
+        uint32_t hz = s.hz && radio_can_tune(s.hz) ? s.hz : 14105000u;
+        int mode = s.mode && radio_mode_ok(s.mode - 1, hz) ? s.mode - 1 : RADIO_USB;
+
+        radio_set(hz, mode);            /* where ShackBox was */
+    }
+    scope_start();
+    radio_state = 1;
+    LOGI("the radio is up");
+    if (app_def.radio_up)
+        app_def.radio_up();
+    for (;;) {
+        vTaskDelay(pdMS_TO_TICKS(10));
+        radio_poll();
+        scope_poll();
+        gen_tx_poll();                  /* the shared transmit path (gen_tx.h) */
+        if (app_def.radio_poll)
+            app_def.radio_poll();
+    }
+}
+
+/* --------------------------------------------------------------- remote */
+
+static void card_ready(void)
+{
+    struct settings s;
+
+    settings_get(&s);
+    tx_guard_set_tot(s.tx_tot_min);     /* SET > Function > Time-Out Timer */
+    tx_guard_set_region(s.tx_region, 1);    /* whose band plan */
+    tx_enable_load(&s);                 /* Transmit, Max TX Power: OFF, 1 % unless saved */
+    fpga_choice_now = fpga_choice_decode(s.fpga_choice);
+    dsp_files_load(fpga_choice_try(fpga_choice_now, 1));
+    if (app_def.card_ready)
+        app_def.card_ready();
+}
+
+/* the remote task's turn, the card's owner: the app's, then going back */
+static void card_poll(void)
+{
+    log_card_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);
+    if (app_def.card_poll)
+        app_def.card_poll();
+    if (exit_asked && !remote_busy()) {
+        exit_asked = 0;
+        LOGI("%s over: back to ShackBox", app_def.name);
+        app_leaving();
+        radio_tx_force_off(0);
+        start_boot_home();              /* back here only if BOOT.BIN cannot be loaded */
+        LOGE("BOOT.BIN could not be loaded: still in %s", app_def.name);
+    }
+}
+
+static int cmd_exit(int argc, char **argv)
+{
+    say("back to ShackBox (APP.BIN)\n");
+    app_kit_exit();
+    return CMD_OK;
+}
+
+static struct remote_command commands[KIT_COMMANDS + 1];
+
+static void info(void)
+{
+    say("Heap (FreeRTOS): %lu bytes, %lu free, at least %lu free since the start\n",
+        (unsigned long)heap_total(), (unsigned long)xPortGetFreeHeapSize(),
+        (unsigned long)xPortGetMinimumEverFreeHeapSize());
+    if (app_def.info)
+        app_def.info();
+}
+
+static void audio_sample(int16_t s)
+{
+    if (app_def.audio_sample)
+        app_def.audio_sample(s);
+}
+
+/* The library is built with panic=abort: nothing unwinds. Its tables name
+ * the ARM EABI personality routine all the same; this one, so that
+ * libgcc's unwinder (and the C library it wants) is not linked. Never
+ * called: if it were, the program has gone wrong. */
+void __aeabi_unwind_cpp_pr0(void);
+void __aeabi_unwind_cpp_pr0(void)
+{
+    vAssertCalled(__FILE__, __LINE__);
+}
+
+/* ----------------------------------------------------------------- main */
+
+int main(void)
+{
+    int n = app_def.n_commands < KIT_COMMANDS ? app_def.n_commands : KIT_COMMANDS;
+
+    ticks_start();
+    log_init(0);                        /* BOOT.BIN's log goes on */
+    LOGI("%s, a ShackBox app", app_def.name);
+    heap_start();
+    power_init();
+    power_led(1);
+    irq_init();
+    radio_region_begin();               /* no keying until the region is known */
+    input_start();
+    xTaskCreate(gui_task, "gui", 4096, 0, 2, 0);
+    xTaskCreate(power_task, "power", 512, 0, 3, 0);
+    xTaskCreate(dsp_task, "dsp", 1024, 0, 1, 0);
+    if (app_def.start)
+        app_def.start();
+    commands[0] = (struct remote_command){ "exit", "", 0, "back to ShackBox (APP.BIN)", cmd_exit };
+    for (int i = 0; i < n; i++)
+        commands[1 + i] = app_def.commands[i];
+    remote_task_extend(commands, 1 + n, card_ready);
+    remote_task_poll(card_poll);
+    scope_audio_sample = audio_sample;
+    remote_task_start(app_def.name, info);
+    vTaskStartScheduler();
+    vAssertCalled(__FILE__, __LINE__);
+    return 0;
+}

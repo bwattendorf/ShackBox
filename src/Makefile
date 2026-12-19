@@ -103,7 +103,7 @@ $(OUT)/$(1): $(2) $(3)
 	$(CC) $(CFLAGS) -T $(3) $(2) $$(LDLIBS) -o $$(basename $$@).elf
 	$(5)
 	$(OBJCOPY) -O binary $$(basename $$@).elf $$(basename $$@).raw
-	$(MKBOOT) $$(basename $$@).raw $$@ --load $(4)
+	$(MKBOOT) $$(basename $$@).raw $$@ --load $(4) $(6)
 endef
 $(eval $(call image,BOOT.BIN,$(call objs,$(BOOT_SRC)),boot/link.ld,0x20700000))
 # transmit phase 3 (docs/TX_STATUS.md), on the shared path (app/gen_tx.c)
@@ -114,6 +114,32 @@ APP_SRC += app/ardop.c app/ardop_tx.c app/ardop_id.c app/ardop_mem.c app/ardop_u
 # the PC's sound on the air (app/usb_tx.h): the PC carrier, its page
 APP_SRC += app/usb_tx.c app/usb_tx_ui.c
 $(OUT)/obj/app/dtmf_tx.o: CFLAGS += -Imodes
+# ShackBox apps (docs/APPS.md): programs BOOT.BIN starts from \IC-705\APPS
+# in ShackBox's place, each its own image from apps/kit (app_kit.h): the
+# start, the radio as ShackBox starts it, the console, the screen, the
+# shared transmit path and the way back. Not in "all": "make apps" (build.py
+# makes them when the library has what they need). APP.BIN is not changed
+# by them.
+KIT_SRC  := apps/kit/app_kit.c app/gen_tx.c app/dsp_files.c app/fpga_choice.c app/radio_region.c \
+            app/tx_enable.c gui/lv_port.c gui/tiles.c $(shell find $(LVGL)/src -name '*.c' 2>/dev/null) \
+            $(filter-out rtos/heap.c,$(RTOS)) $(COMMON)
+# XARA (apps/xara/xara.h): the ARQ modem of shackbox-modes, its heap the
+# app's free RAM (about 7 MB)
+XARA_SRC := apps/xara/xara.c apps/xara/xara_tx.c apps/xara/xara_q.c apps/xara/xara_app.c app/sstv_pic.c \
+            $(KIT_SRC)
+APPS     := $(OUT)/apps/XARA.BIN
+apps: $(APPS)
+$(OUT)/obj/apps/%.o: CFLAGS += -Iapps/kit -Iapps/xara -Iapp
+$(OUT)/apps/XARA.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
+$(eval $(call image,apps/XARA.BIN,$(call objs,$(XARA_SRC)),apps/kit/app.ld,0x20010400,\
+    @python3 ../tools/app_room.py $(NM) $(OUT)/apps/XARA.elf,\
+    --app XARA --app-version 0.1 --app-tx))
+# XARA.BIN's "xara bench" on the PC, for comparison (docs/XARA_APP.md): the
+# host library (SBX_MODES_HOST_LIB, below), the same noise
+xara-bench-pc: $(OUT)/test/xara_bench_pc
+$(OUT)/test/xara_bench_pc: tests/xara_bench_pc.c
+	@mkdir -p $(dir $@)
+	$(HOSTCC) -O2 -Wall -Wextra -Iinclude $< $(SBX_MODES_HOST_LIB) -lm -lpthread -ldl -o $@
 # shackbox-modes (MIT; docs/INTEGRATION.md there): FT8 and APRS receive, built
 # hard-float with integers and pointers only across, so the softfp
 # objects here link with it once ld is told not to mind the tag
@@ -343,7 +369,7 @@ clean:
 sim:
 	$(MAKE) -f sim/sim.mk sim
 
-.PHONY: all boot app clean test sim
+.PHONY: all boot app apps xara-bench-pc clean test sim
 
 # the default layout file goes in by .incbin, which -MMD does not see
 $(OUT)/obj/ui/layout_default.o: ui/layout/main.jsonc
