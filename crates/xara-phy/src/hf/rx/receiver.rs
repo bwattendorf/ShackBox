@@ -12,6 +12,7 @@ use crate::dsp::Track;
 use crate::hf;
 use crate::hf::level::{Bandwidth, Record, Waveform};
 use crate::receiver::{Assemble, Assembly, Muted, Pending, continues};
+use crate::phasor::Phasors;
 use num_complex::Complex64;
 use alloc::collections::BTreeMap;
 use core::f64::consts::PI;
@@ -131,8 +132,8 @@ impl Engine {
         bw: Bandwidth,
         record: Record,
         t: &RecordTables,
-        psk: &[Vec<Complex64>],
-        ofdm: &[Vec<Complex64>],
+        psk: &Phasors,
+        ofdm: &Phasors,
     ) -> Option<Self> {
         match bw.level(record).waveform {
             Waveform::Fsk { .. } => FskEngine::new(bw, record, &t.other).map(Engine::Fsk),

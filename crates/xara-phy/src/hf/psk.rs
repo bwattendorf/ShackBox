@@ -4,6 +4,7 @@ use crate::constellation::{constellation, take_bits};
 use crate::dat::marker_map;
 use crate::dsp::par_map;
 use crate::hf::level::{Level, Pulse, Waveform};
+use crate::phasor::Phasors;
 use num_complex::Complex64;
 use core::f32::consts::TAU;
 use core::f64::consts::PI;
@@ -136,7 +137,7 @@ pub fn symbol_map(l: &Level, other: &[u16]) -> Vec<Vec<bool>> {
 pub fn modulate(
     l: &Level,
     other: &[u16],
-    phasors: &[Vec<Complex64>],
+    phasors: &Phasors,
     txs: &[Vec<u8>],
     rand: &mut dyn FnMut(u32) -> u32,
 ) -> Vec<f64> {
@@ -154,15 +155,15 @@ pub fn modulate(
     let xs: Vec<(usize, Vec<Complex64>)> = (0..nc)
         .map(|c| {
             let mut x: Vec<Complex64> =
-                lead.iter().enumerate().map(|(k, v)| v[c] * phasors[c][k].conj() * SCALE).collect();
+                lead.iter().enumerate().map(|(k, v)| v[c] * phasors.at(c, k).conj() * SCALE).collect();
             for ((tx, ptr), d0) in txs.iter().zip(ptrs.iter_mut()).zip(&refs) {
                 let mut d = d0[c];
-                x.push(d * phasors[c][0].conj() * SCALE);
+                x.push(d * phasors.at(c, 0).conj() * SCALE);
                 for s in 1..nsym {
                     if !(s >= 2 && map[c][s - 2]) {
                         d *= cst[take_bits(tx, ptr, l.bps)];
                     }
-                    x.push(d * phasors[c][s].conj() * SCALE);
+                    x.push(d * phasors.at(c, s).conj() * SCALE);
                 }
             }
             x.push(Complex64::default());

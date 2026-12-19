@@ -8,6 +8,7 @@ use crate::dsp::{CHI_MIN, Hold, Track, argmax, thin, unit};
 use crate::eq::dpsk_nvar;
 use crate::hf::level::{Bandwidth, Level, Record, Waveform};
 use crate::hf::psk::{pulse_taps, stagger, symbol_map};
+use crate::phasor::Phasors;
 use num_complex::Complex64;
 use core::f64::consts::PI;
 
@@ -49,7 +50,7 @@ pub(crate) struct PskEngine {
 }
 
 impl PskEngine {
-    pub fn new(bw: Bandwidth, record: Record, other: &[u16], phasors: &[Vec<Complex64>]) -> Option<Self> {
+    pub fn new(bw: Bandwidth, record: Record, other: &[u16], phasors: &Phasors) -> Option<Self> {
         let l = bw.level(record);
         let Waveform::Psk { carriers_hz, pulse, markers, .. } = l.waveform else { return None };
         let nc = carriers_hz.len();
@@ -68,7 +69,7 @@ impl PskEngine {
             .iter()
             .enumerate()
             .map(|(c, &fc)| {
-                let p = phasors[c][..nsym].to_vec();
+                let p: Vec<Complex64> = (0..nsym).map(|k| phasors.at(c, k)).collect();
                 let pilots: Vec<usize> = (1..nsym).filter(|&s| pilot(c, s)).collect();
                 let data_all: Vec<usize> = (1..nsym).filter(|&s| !pilot(c, s)).collect();
                 let n = ((data_all.len() as f64 * keep) as usize).max(1);

@@ -32,7 +32,7 @@ pub fn frame_rows(l: &Level, other: &[u16], p: &Phasors, tx: &[u8]) -> Vec<Row> 
         map: &map,
     };
     let mut rows = vec![[Complex64::default(); BINS]; l.nsym()];
-    layout.cells(l.bins(), qam_pilot, tx, |_, b, r, cell| rows[r][b] = cell * p[b][r].conj());
+    layout.cells(l.bins(), qam_pilot, tx, |_, b, r, cell| rows[r][b] = cell * p.at(b, r).conj());
     rows
 }
 

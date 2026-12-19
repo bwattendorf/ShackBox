@@ -11,6 +11,7 @@ use crate::hf::level::{Bandwidth, Level, Record, Waveform};
 use crate::hf::ofdm::{PILOT_PERIOD, qam_pilot};
 use crate::hf::psk::symbol_map;
 use crate::ofdm::{NCP, NFFT};
+use crate::phasor::Phasors;
 use num_complex::Complex64;
 use crate::fft::{Fft, FftPlanner};
 use alloc::collections::VecDeque;
@@ -168,7 +169,7 @@ pub(crate) struct OfdmEngine {
 }
 
 impl OfdmEngine {
-    pub fn new(bw: Bandwidth, record: Record, other: &[u16], phasors: &[Vec<Complex64>]) -> Option<Self> {
+    pub fn new(bw: Bandwidth, record: Record, other: &[u16], phasors: &Phasors) -> Option<Self> {
         let l = bw.level(record);
         let Waveform::Ofdm { first, nc, spf, .. } = l.waveform else { return None };
         let (fb, nb, spf) = (first as usize, nc as usize, spf as usize);
@@ -176,7 +177,7 @@ impl OfdmEngine {
         let qam = l.is_qam();
         let order = 1i32 << l.bps;
         let map = symbol_map(l, other);
-        let p: Vec<Vec<Complex64>> = (0..nsy).map(|r| (0..nb).map(|bi| phasors[fb + bi][r]).collect()).collect();
+        let p: Vec<Vec<Complex64>> = (0..nsy).map(|r| (0..nb).map(|bi| phasors.at(fb + bi, r)).collect()).collect();
         let mut markers = Vec::new();
         let mut data = Vec::new();
         let mut qam_pilots = Vec::new();

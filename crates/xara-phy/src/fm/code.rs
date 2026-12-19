@@ -14,7 +14,7 @@ use crate::sync::{LazyLock, Mutex, OnceLock};
 pub const PHASOR_ROWS: usize = 201;
 pub const BINS: usize = 128;
 
-pub type Phasors = Vec<[Complex64; PHASOR_ROWS]>;
+pub use crate::phasor::Phasors;
 
 static NARROW: OnceLock<Vec<RecordTables>> = OnceLock::new();
 static WIDE: OnceLock<Vec<RecordTables>> = OnceLock::new();
@@ -56,9 +56,8 @@ pub fn phasors(key: Option<u32>) -> Arc<Phasors> {
     if let Some((_, p)) = c.iter().find(|(k, _)| *k == key) {
         return p.clone();
     }
-    let p: Arc<Phasors> = Arc::new(
-        phase_indices(key).iter().map(|r| r.map(|d| Complex64::from_polar(1.0, PI * f64::from(d) / 15.0))).collect(),
-    );
+    let p: Arc<Phasors> =
+        Arc::new(Phasors::new(&phase_indices(key), |d| Complex64::from_polar(1.0, PI * f64::from(d) / 15.0)));
     if c.len() >= 8 {
         c.remove(0);
     }

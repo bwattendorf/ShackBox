@@ -39,6 +39,7 @@ pub mod fec;
 pub mod fm;
 pub mod hf;
 mod ofdm;
+pub mod phasor;
 mod receiver;
 pub mod rnd;
 pub mod seq;

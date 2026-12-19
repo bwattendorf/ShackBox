@@ -11,11 +11,10 @@ pub mod tx;
 use crate::dat::{RecordTables, hf_tables};
 use crate::seq;
 use level::Bandwidth;
-use num_complex::Complex64;
 use core::f64::consts::PI;
 use crate::sync::{LazyLock, OnceLock};
 
-type Phasors = Vec<Vec<Complex64>>;
+pub use crate::phasor::Phasors;
 
 static TABLES: [OnceLock<Vec<RecordTables>>; 3] = [OnceLock::new(), OnceLock::new(), OnceLock::new()];
 static WHITE: LazyLock<Vec<u8>> = LazyLock::new(|| seq::whitening(seq::HF_SEED));
@@ -23,9 +22,7 @@ static PSK_PHASORS: LazyLock<Phasors> = LazyLock::new(|| phasors(seq::psk_phasor
 static OFDM_PHASORS: LazyLock<Phasors> = LazyLock::new(|| phasors(seq::ofdm_phasor_index()));
 
 fn phasors<const N: usize>(idx: Vec<[u8; N]>) -> Phasors {
-    idx.iter()
-        .map(|r| r.iter().map(|&d| Complex64::from_polar(1.0, 2.0 * PI * f64::from(d) / 128.0)).collect())
-        .collect()
+    Phasors::new(&idx, |d| num_complex::Complex64::from_polar(1.0, 2.0 * PI * f64::from(d) / 128.0))
 }
 
 pub fn tables(bw: Bandwidth) -> &'static [RecordTables] {
@@ -43,10 +40,10 @@ pub fn warm(bw: Bandwidth) {
     ofdm_phasors();
 }
 
-pub fn psk_phasors() -> &'static [Vec<Complex64>] {
+pub fn psk_phasors() -> &'static Phasors {
     &PSK_PHASORS
 }
 
-pub fn ofdm_phasors() -> &'static [Vec<Complex64>] {
+pub fn ofdm_phasors() -> &'static Phasors {
     &OFDM_PHASORS
 }

@@ -120,7 +120,7 @@ impl OfdmEngine {
     pub fn new(l: Level, other: &[u16], phasors: &Phasors) -> Self {
         let map = symbol_map(&l, other);
         let bins: Vec<usize> = l.bins().collect();
-        let p: Vec<Vec<Complex64>> = (0..l.nsym()).map(|r| bins.iter().map(|&b| phasors[b][r]).collect()).collect();
+        let p: Vec<Vec<Complex64>> = (0..l.nsym()).map(|r| bins.iter().map(|&b| phasors.at(b, r)).collect()).collect();
         let q32 = |z: Complex64| Complex32::new(z.re as f32, z.im as f32);
         let (mut markers, mut data) = (Vec::new(), Vec::new());
         for (c, &bin) in bins.iter().enumerate() {
