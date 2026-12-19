@@ -112,6 +112,25 @@ int main(void)
     CHECK(hs_set_field(&s, HSF_NET, "DMR") != 0);
     CHECK_STR(hs_set_name(HSF_PASS), "PASSWORD");
     CHECK_STR(hs_set_name(HSF_N), "");
+    /* TG: Network Terminal's DMR talk group; none until typed */
+    CHECK_STR(hs_set_name(HSF_TG), "TG");
+    s.hsx_tg = 0;
+    hs_set_text(&s, HSF_TG, t, sizeof t);
+    CHECK_STR(t, "(none)");
+    CHECK(hs_set_field(&s, HSF_TG, "91") == 0);
+    CHECK_EQ((int)s.hsx_tg, 91);
+    hs_set_text(&s, HSF_TG, t, sizeof t);
+    CHECK_STR(t, "91");
+    CHECK(hs_set_field(&s, HSF_TG, "16776415") == 0);
+    CHECK(hs_set_field(&s, HSF_TG, "16776416") != 0);
+    CHECK_EQ((int)s.hsx_tg, 16776415);
+    CHECK(hs_set_field(&s, HSF_TG, "3100a") != 0);
+    CHECK(hs_set_field(&s, HSF_TG, "") == 0);
+    CHECK_EQ((int)s.hsx_tg, 0);
+    s.hsx_tg = 0xFFFFFFFFu;             /* out of range in the file: none */
+    hs_set_text(&s, HSF_TG, t, sizeof t);
+    CHECK_STR(t, "(none)");
+    s.hsx_tg = 0;
     /* POSITION: NONE by default (and for any byte but 1), GPS when chosen;
        the GPS's position only with a fix, in range */
     {

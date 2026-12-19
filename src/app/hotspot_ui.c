@@ -268,7 +268,7 @@ static void on_setup(lv_event_t *e)
     t = ui_text(p.set_panel, &ui_font_semi_12, UI_DIM, tr(STR_HOTSPOT_SETUP_TITLE));
     lv_obj_set_pos(t, 10, 4);
     for (int f = 0; f < HSF_N; f++) {
-        int x = 10 + (f / 6) * (col + 10), y = 24 + (f % 6) * (row_h + 6);   /* 6 a column: 11 fields, the return key under the second */
+        int x = 10 + (f / 6) * (col + 10), y = 24 + (f % 6) * (row_h + 6);   /* 6 a column: 12 fields, the return key under them */
 
         b = ui_box(p.set_panel, x, y, col, row_h);
         ui_tile_style(b, UI_TILE_NORMAL);

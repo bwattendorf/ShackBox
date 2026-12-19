@@ -19,10 +19,11 @@ enum hs_field {
     HSF_FREQ,           /* MHz, the simplex frequency told to the DMR network */
     HSF_MOD,            /* cycles: the M17 module A..Z */
     HSF_POS,            /* cycles: the position told to the DMR network, NONE (the default) or GPS */
+    HSF_TG,             /* DMR: the talk group Network Terminal talks to (hsx_tg); "" none */
     HSF_N
 };
 
-/* a typed field (SERVER .. FREQ) into @s: 0, or why not (shown) */
+/* a typed field (SERVER .. FREQ, TG) into @s: 0, or why not (shown) */
 const char *hs_set_field(struct settings *s, int f, const char *text);
 /* a cycling field (NET, SLOT, CC, MOD) to its next value */
 void hs_set_next(struct settings *s, int f);
