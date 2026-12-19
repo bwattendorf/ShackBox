@@ -80,7 +80,7 @@ impl FskEngine {
             pilot_tones,
             fft: FftPlanner::new().plan_fft_forward(sps),
             win: Window::new(sps),
-            sums: Sums::new(dmax(super::receiver::SEARCH_HZ_MAX, FS3 / sps as f64), nrow * hop_rows as usize + 64),
+            sums: Sums::new(dmax(super::receiver::SEARCH_HZ_MAX, FS3 / sps as f64)),
             rows_base: 0,
             rows_end: 0,
             rows_keep: nrow * hop_rows as usize + 64 * hop_rows as usize,
@@ -336,18 +336,8 @@ struct Sums {
 }
 
 impl Sums {
-    /// `pending`: how many candidates usually wait (room is kept for them
-    /// once, so the queues do not grow by doubling).
-    fn new(w: i64, pending: usize) -> Self {
-        let w = w.max(0) as usize;
-        let n = pending * (2 * w + 1);
-        Self {
-            w,
-            first: i64::MIN,
-            pe: VecDeque::with_capacity(n),
-            ce: VecDeque::with_capacity(n),
-            hits: VecDeque::with_capacity(n),
-        }
+    fn new(w: i64) -> Self {
+        Self { w: w.max(0) as usize, first: i64::MIN, pe: VecDeque::new(), ce: VecDeque::new(), hits: VecDeque::new() }
     }
 
     fn started(&self) -> bool {
