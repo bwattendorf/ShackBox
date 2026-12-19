@@ -198,6 +198,7 @@ export TEST_SRC_dv_area := $(filter-out modes/rds.c,$(MODES)) app/dr.c tests/hos
                                imbe_frame.c imbe_parms.c imbe_tables.c)
 export TEST_SRC_dprs := modes/dprs.c modes/crc.c
 export TEST_SRC_dextra := modes/dstar_core.c modes/crc.c
+export TEST_SRC_dvstream := $(TEST_SRC_dextra)
 export TEST_SRC_ysfnet := modes/ysf_core.c modes/crc.c modes/p25_fec.c vocoder/ambe_frame.c vocoder/imbe_frame.c
 export TEST_SRC_hs_frame := app/ysfnet.c modes/dmr_l2.c modes/m17_core.c modes/dstar_core.c $(TEST_SRC_ysfnet)
 
