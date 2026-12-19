@@ -1,7 +1,8 @@
 /* The screen simulator's decoders (docs/SIMULATOR.md): shackbox-modes'
  * functions (include/open705_*.h), with canned answers. The app's tasks
  * run as on the radio (sim_rtos.c) and call these, so the pages show
- * what they would: FT8 / FT4 decodes each slot, WSPR spots and MarsChat
+ * what they would: FT8 / FT4 decodes each slot (JT65's minutes: FT8's
+ * first stations), WSPR spots and MarsChat
  * messages, APRS stations around the GPS's position, CW, RTTY and NAVTEX
  * text, ACARS messages, POCSAG pages, AIS ships and dPMR calls (made up), and the mode detector the answer a script sets (sim_detect: the
  * script's "detect" line; it does not look at the audio). Hellschreiber,
@@ -30,6 +31,7 @@
 #include "shackbox_ft4.h"
 #include "shackbox_ft8.h"
 #include "shackbox_ft8q.h"
+#include "shackbox_jt65.h"
 #include "shackbox_wspr.h"
 #include "shackbox_psk.h"
 #include "shackbox_fmhell.h"
@@ -238,7 +240,59 @@ int sbx_ft4_spot(int i, struct sbx_ft8_spot *out)
     return i < FT8_N / 2 ? ft8_spot_of(i, out) : -1;
 }
 
+/* JT65 (the FT8 page's third mode): FT8's first stations each minute */
+int sbx_jt65_start(int submode, int fmin_hz, int fmax_hz)
+{
+    if (rxmode != SBX_RXMODE_JT65)
+        return -1;
+    ft8_slots++;
+    ft8_band();
+    return 0;
+}
+
+void sbx_jt65_push(const int16_t *samples, uint32_t n)
+{
+}
+
+int sbx_jt65_finish(void)
+{
+    return rxmode == SBX_RXMODE_JT65 ? FT8_N / 3 : -1;
+}
+
+int sbx_jt65_decode(int i, struct sbx_jt65_decode *out)
+{
+    struct sbx_ft8_spot sp;
+
+    if (i >= FT8_N / 3 || ft8_spot_of(i, &sp))
+        return -1;
+    memset(out, 0, sizeof *out);
+    memcpy(out->text, sp.text, sizeof out->text - 1);
+    out->freq_dhz = sp.freq_dhz;
+    out->snr_db = sp.snr_db < -1 ? sp.snr_db : -1;
+    return 0;
+}
+
 /* transmitting: never (the simulator has no transmitter) */
+int sbx_jt65_check(const char *text, char *out, int cap)
+{
+    snprintf(out, (size_t)cap, "%s", text);
+    return 1;
+}
+
+int sbx_jt65_tx_start(const char *text, int submode, int offset_hz)
+{
+    return -1;
+}
+
+int sbx_jt65_tx_next(int16_t *out, int n)
+{
+    return 0;
+}
+
+void sbx_jt65_tx_abort(void)
+{
+}
+
 int sbx_ft8_encode(const char *text, uint8_t *symbols79)
 {
     return text && text[0] ? 0 : -1;     /* ft8_tx.c checks a message with it */

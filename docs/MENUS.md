@@ -205,7 +205,7 @@ Each of these goes back to DIGITAL, landing on its own row, except CLOCK.
 
 | Page | DIGITAL row | Return key | EXIT | Rows/keys not there yet |
 |---|---|---|---|---|
-| FT8 | 0 | right column | DIGITAL | CQ / REPLY TX-locked (note) |
+| FT8 | 0 | right column | DIGITAL | CQ / REPLY TX-locked (note); the mode key (under RETURN) cycles FT8, FT4 and JT65 (60 s periods); JT9 not yet (RAM) |
 | CW | 1 | right column | DIGITAL | |
 | RTTY | 2 | right column | DIGITAL | |
 | PSK | 3 | right column | DIGITAL (also opened tuned by `psk_ui_open_tuned`) | |

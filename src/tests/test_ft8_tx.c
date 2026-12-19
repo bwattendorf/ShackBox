@@ -7,7 +7,10 @@
  * host build of shackbox-modes (SBX_MODES_HOST_LIB) its own sequencer and
  * transmitters: FT4's 105 symbols of 48 ms, four tones 20.833 Hz apart at
  * the offset, and FT8's 79 of 160 ms 6.25 Hz apart; without, a stand-in
- * (FT8TX_FAKE_LIB) for the rest. Fixture calls: K1ABC, N0CALL. */
+ * (FT8TX_FAKE_LIB) for the rest. JT65 (the page's third mode): its 60 s
+ * periods keyed 0.9 s in, its own lock and limits, the sequencer's texts
+ * made JT65's, 126 symbols (46.8 s) 2.69 Hz apart. Fixture calls:
+ * K1ABC, N0CALL. */
 #include <stdio.h>
 #include <stdlib.h>
 #include "host.h"
@@ -52,6 +55,8 @@ static int32_t utc = -1;
 static int page_ft4;
 int32_t ft8_rx_utc_ms(void) { return utc; }
 int ft8_rx_ft4(void) { return page_ft4; }
+static int page_jt65;
+int ft8_rx_mode(void) { return page_jt65 ? FT8_M_JT65 : page_ft4 ? FT8_M_FT4 : FT8_M_FT8; }
 void gps_grid(char *out) { out[0] = 0; }
 static struct settings set;
 void settings_get(struct settings *s) { *s = set; }
@@ -93,6 +98,10 @@ void sbx_ft4_set_offset_hz(int hz) { (void)hz; }
 void sbx_ft4_tx_start(void) { fk_left = 105 * 1152 / 3; }
 int sbx_ft4_tx_sample(int16_t mic, int16_t out[3]) { (void)mic; for (int k = 0; k < 3; k++) out[k] = 12288; return fk_left-- > 0; }
 void sbx_ft4_tx_stop(void) { fk_left = 0; }
+int sbx_jt65_check(const char *text, char *out, int cap) { format(out, cap, "%s", text); return text[0] ? 1 : -1; }
+int sbx_jt65_tx_start(const char *text, int submode, int offset_hz) { (void)submode; (void)offset_hz; fk_left = 126 * 8916 / 3; return text[0] ? 0 : -1; }
+int sbx_jt65_tx_next(int16_t *out, int n) { if (fk_left-- <= 0) return 0; for (int k = 0; k < n; k++) out[k] = 12288; return n; }
+void sbx_jt65_tx_abort(void) { fk_left = 0; }
 #endif
 
 #include "../app/gen_tx.c"
@@ -134,6 +143,7 @@ static void reset(void)
     asked_src = -1;
     utc = 10000;
     page_ft4 = 0;
+    page_jt65 = 0;
     last_note[0] = 0;
     memset(&set, 0, sizeof set);
     memcpy(set.ft8_call, "K1ABC", 6);
@@ -177,6 +187,20 @@ static void cycles(void)
     CHECK(FT4_KEY_LATE_MS + 5040 + 800 < 7500); /* keyed late, its symbols and radio.c's tail end before their turn */
     CHECK(host_same(gen_tx_kind_name(GEN_TX_FT4), "ft4"));
     CHECK_EQ(gen_tx_kind_of("FT4"), GEN_TX_FT4);
+    /* JT65: the minute, its own mode, lock and limits; keyed late, its
+       symbols and radio.c's tail inside our minute */
+    CHECK_EQ(cycles_a_day(FT8_M_JT65), 1440);
+    CHECK_EQ(cycle_of(FT8_M_JT65, 119), 1);
+    CHECK_EQ(cycle_of(FT8_M_JT65, 120), 2);
+    CHECK(mode_of(FT8_M_JT65) == &jt65_mode);
+    CHECK_EQ(kind_of(FT8_M_JT65), GEN_TX_JT65);
+    CHECK_EQ(jt65_mode.src, TXG_SRC_JT65);
+    CHECK_EQ(jt65_mode.modes, 1u << RADIO_USB);
+    CHECK_EQ(jt65_mode.carrier, GEN_TX_FREQ);
+    CHECK(jt65_mode.ask_s * 1000 > 46811 + 100 && jt65_mode.ask_s <= tx_guard_ask_max(TXG_SRC_JT65));
+    CHECK(key_late_ms(FT8_M_JT65) + 46811 + 800 < 60000);
+    CHECK(key_at_ms(FT8_M_JT65) < 1000 && key_at_ms(FT8_M_JT65) > key_at_ms(FT8_M_FT8));   /* the symbols start 1 s in */
+    CHECK(host_same(gen_tx_kind_name(GEN_TX_JT65), "jt65"));
 }
 
 /* the page's mode's lock: FT8 unlocked leaves FT4 locked, and back */
@@ -232,7 +256,7 @@ static long voc_run(long *lo, long *hi)
     d->tx_start();
     radio_tx_hold = 1;                  /* the voc task: sending */
     gen_tx_poll();
-    while (n < 24000L * 20) {
+    while (n < 24000L * 60) {           /* JT65's 46.8 s the longest */
         int r = d->tx_sample(0, out);
 
         if (!r)
@@ -261,7 +285,7 @@ static void cq_ft4(void)
     utc = 10000;                        /* cycle 1, 2.5 s in */
     CHECK_EQ(ft8_tx_cq(), 0);
     ft8_tx_work();                      /* the ft8 task */
-    CHECK_EQ(t.ft4, 1);
+    CHECK_EQ(t.mode, FT8_M_FT4);
     CHECK_EQ(t.active, 1);
     CHECK_EQ(t.slot, 2);                /* 15.0 s */
     CHECK_EQ(t.parity, 0);
@@ -329,7 +353,7 @@ static void cq_ft8(void)
     utc = 10000;                        /* slot 0, 10 s in: the next is slot 1 */
     CHECK_EQ(ft8_tx_cq(), 0);
     ft8_tx_work();
-    CHECK_EQ(t.ft4, 0);
+    CHECK_EQ(t.mode, FT8_M_FT8);
     CHECK_EQ(t.slot, 1);
     CHECK_EQ(ft8_tx_ours(15), 1);
     CHECK_EQ(ft8_tx_ours(30), 0);
@@ -368,19 +392,19 @@ static void answer(void)
     memset(&l, 0, sizeof l);
     strcpy(l.text, "CQ N0CALL FN31");
     l.snr_db = -5;
-    l.ft4 = 0;                          /* heard in FT8 */
+    l.mode = FT8_M_FT8;                  /* heard in FT8 */
     l.slot_s = 15;
     page_ft4 = 1;                       /* the page now in FT4 */
     CHECK_EQ(ft8_tx_answer(&l), -1);
     CHECK(has(last_note, "heard in FT8"));
     CHECK_EQ(gen_tx_armed(GEN_TX_FT4) | gen_tx_armed(GEN_TX_FT8), 0);
-    l.ft4 = 1;
+    l.mode = FT8_M_FT4;
     l.slot_s = 22;                      /* their cycle 3, odd: ours even */
     utc = 30000 - 2000;
     CHECK_EQ(ft8_tx_answer(&l), 0);
     CHECK_EQ(gen_tx_armed(GEN_TX_FT4), 1);
     ft8_tx_work();
-    CHECK_EQ(t.ft4, 1);
+    CHECK_EQ(t.mode, FT8_M_FT4);
     CHECK_EQ(t.parity, 0);              /* the turn opposite theirs */
 #ifndef FT8TX_FAKE_LIB
     /* N0CALL is no standard call (four letters after the digit): FT8's
@@ -402,19 +426,182 @@ static void answer(void)
     CHECK_EQ(ft8_tx_cq(), 0);
     ft8_tx_work();
     CHECK_EQ(t.active, 1);
-    CHECK_EQ(t.ft4, 1);
+    CHECK_EQ(t.mode, FT8_M_FT4);
     CHECK_EQ(t.slot, 4);                /* 30.0 s */
     page_ft4 = 0;
     CHECK_EQ(ft8_tx_cq(), -1);
     CHECK(has(last_note, "an FT4 contact is on"));
     CHECK_EQ(gen_tx_armed(GEN_TX_FT8), 0);
-    l.ft4 = 0;
+    l.mode = FT8_M_FT8;
     CHECK_EQ(ft8_tx_answer(&l), -1);
     CHECK_EQ(gen_tx_armed(GEN_TX_FT8), 0);
     page_ft4 = 1;
     ft8_tx_stop();
     ft8_tx_work();
     CHECK_EQ(gen_tx_armed(GEN_TX_FT4), 0);
+    CHECK_EQ(asks, 0);
+}
+
+/* the sequencer's FT8 texts made JT65's: reports clamped to -01..-30, RR73
+   as RRR; JT65 then reads each back as sent (the library's check) */
+static void jt65_text(void)
+{
+    char o[40];
+
+    CHECK_EQ(ft8_tx_jt65_text("CQ K1ABC FN42", o, sizeof o), 0);
+    CHECK(host_same(o, "CQ K1ABC FN42"));
+    CHECK_EQ(ft8_tx_jt65_text("N0CALL K1ABC +05", o, sizeof o), 0);
+    CHECK(host_same(o, "N0CALL K1ABC -01"));
+    CHECK_EQ(ft8_tx_jt65_text("N0CALL K1ABC -07", o, sizeof o), 0);
+    CHECK(host_same(o, "N0CALL K1ABC -07"));
+    CHECK_EQ(ft8_tx_jt65_text("N0CALL K1ABC R-24", o, sizeof o), 0);
+    CHECK(host_same(o, "N0CALL K1ABC R-24"));
+    CHECK_EQ(ft8_tx_jt65_text("N0CALL K1ABC R+00", o, sizeof o), 0);
+    CHECK(host_same(o, "N0CALL K1ABC R-01"));
+    CHECK_EQ(ft8_tx_jt65_text("N0CALL K1ABC -35", o, sizeof o), 0);
+    CHECK(host_same(o, "N0CALL K1ABC -30"));
+    CHECK_EQ(ft8_tx_jt65_text("N0CALL K1ABC RR73", o, sizeof o), 0);
+    CHECK(host_same(o, "N0CALL K1ABC RRR"));
+    CHECK_EQ(ft8_tx_jt65_text("N0CALL K1ABC 73", o, sizeof o), 0);
+    CHECK(host_same(o, "N0CALL K1ABC 73"));
+    CHECK_EQ(ft8_tx_jt65_text("K1ABC  N0CALL   FN31", o, sizeof o), 0);    /* one space between */
+    CHECK(host_same(o, "K1ABC N0CALL FN31"));
+    CHECK_EQ(ft8_tx_jt65_text("CQ K1ABC FN42", o, 13), -1);   /* does not fit */
+    CHECK_EQ(ft8_tx_jt65_text("CQ K1ABC FN42", o, 14), 0);
+#ifndef FT8TX_FAKE_LIB
+    {
+        char back[40];
+
+        CHECK_EQ(sbx_jt65_check("CQ K1ABC FN42", back, sizeof back), 1);
+        CHECK(host_same(back, "CQ K1ABC FN42"));
+        CHECK_EQ(ft8_tx_jt65_text("K1ABC K1ABC R+12", o, sizeof o), 0);
+        CHECK_EQ(sbx_jt65_check(o, back, sizeof back), 1);      /* a report JT65 has */
+        CHECK(host_same(back, o));
+        CHECK(sbx_jt65_check("K1ABC K1ABC R+12", back, sizeof back) != 1 || !host_same(back, "K1ABC K1ABC R+12"));
+    }
+#endif
+}
+
+/* CQ in JT65: the next minute, keyed 0.9 s in with JT65's limits and its
+   50 s ask, 126 symbols from the sync tone at the offset; then the minute
+   after next, skipped if later than 2 s */
+static void cq_jt65(void)
+{
+    char s[64];
+    long lo, hi, n;
+
+    reset();
+    CHECK_EQ(gen_tx_unlock(GEN_TX_FT8, 1, 1), 0);
+    page_jt65 = 1;
+    CHECK_EQ(ft8_tx_locked(), 1);       /* FT8's unlock is not JT65's */
+    CHECK_EQ(ft8_tx_cq(), -1);
+    CHECK(has(last_note, "JT65 TX locked"));
+    CHECK_EQ(gen_tx_armed(GEN_TX_JT65) | gen_tx_armed(GEN_TX_FT8), 0);
+    CHECK_EQ(gen_tx_unlock(GEN_TX_JT65, 1, 1), 0);
+    tx_guard_set_enabled(0);
+    CHECK_EQ(ft8_tx_cq(), -1);          /* Transmit OFF first */
+    CHECK_EQ(gen_tx_armed(GEN_TX_JT65), 0);
+    tx_guard_set_enabled(1);
+    tx_guard_operator();
+    utc = 10000;                        /* minute 0, 10 s in */
+    CHECK_EQ(ft8_tx_cq(), 0);
+    CHECK_EQ(gen_tx_armed(GEN_TX_JT65), 1);
+    ft8_tx_work();
+    CHECK_EQ(t.mode, FT8_M_JT65);
+    CHECK_EQ(t.active, 1);
+    CHECK_EQ(t.slot, 1);                /* 00:01:00 */
+    CHECK_EQ(t.parity, 1);
+    CHECK(has(t.text, "CQ K1ABC FN42"));
+    ft8_tx_status(s, sizeof s);
+    CHECK(has(s, "next 01:00 CQ K1ABC FN42"));
+    CHECK_EQ(ft8_tx_ours(60), 1);
+    CHECK_EQ(ft8_tx_ours(119), 1);
+    CHECK_EQ(ft8_tx_ours(120), 0);
+    utc = 60000 + JT65_KEY_AT_MS - 1;
+    ft8_tx_poll();
+    CHECK_EQ(asks, 0);
+    utc = 60000 + JT65_KEY_AT_MS;
+    ft8_tx_poll();
+    CHECK_EQ(asks, 1);
+    CHECK_EQ(asked_src, TXG_SRC_JT65);
+    CHECK_EQ(asked_s, JT65_TX_MAX_S);
+    CHECK_EQ(radio_tx_digital, 1);
+    radio_takes(1);
+    gen_tx_poll();
+    CHECK_EQ(gen_tx_state(), GEN_TX_ON);
+    CHECK(gen_tx_now() == &jt65_mode);
+    n = voc_run(&lo, &hi);
+#ifndef FT8TX_FAKE_LIB
+    /* 126 symbols of 4096/11025 s (46.81 s): the sync tone at the offset,
+       the data 2..65 steps of 2.6917 Hz above it */
+    CHECK(labs(n - (long)SBX_JT65_TX_SAMPLES) < 100);
+    CHECK(lo > (FT8_TX_HZ_DEF - 1) * 1000L && lo < (FT8_TX_HZ_DEF + 1) * 1000L);
+    CHECK(hi > lo + 2 * 2691 && hi < lo + 66 * 2692);
+    printf("JT65: %ld samples (%.3f s), tones %.3f..%.3f Hz\n", n, n / 24000.0, lo / 1000.0, hi / 1000.0);
+#else
+    printf("JT65: the stand-in transmitter (no SBX_MODES_HOST_LIB): tones not checked (%ld samples)\n", n);
+#endif
+    radio_tx_hold = 0;
+    gen_tx_poll();
+    radio_takes(0);
+    gen_tx_poll();
+    CHECK_EQ(gen_tx_result(), GEN_TX_DONE);
+    ft8_tx_poll();
+    CHECK(!ft8_tx_on_air());
+    CHECK_EQ(gen_tx_armed(GEN_TX_JT65), 1);     /* the contact goes on */
+    /* minute 2 heard, nobody answered: CQ again in minute 3 */
+    ft8_tx_heard_done(120);
+    CHECK_EQ(t.slot, 3);
+    utc = 180000 + KEY_LATE_MS + 1;     /* 2.001 s late: skipped */
+    ft8_tx_poll();
+    CHECK_EQ(asks, 1);
+    CHECK_EQ(t.slot, -1);
+    CHECK(has(t.note, "too late"));
+    ft8_tx_stop();
+    ft8_tx_work();
+    CHECK_EQ(t.active, 0);
+    CHECK_EQ(gen_tx_armed(GEN_TX_JT65), 0);
+}
+
+/* answering in JT65: only a JT65 line on a JT65 page, the minute opposite
+   theirs; a text JT65 cannot carry ends the contact unkeyed */
+static void answer_jt65(void)
+{
+    struct ft8_line l;
+
+    reset();
+    CHECK_EQ(gen_tx_unlock(GEN_TX_JT65, 1, 1), 0);
+    memset(&l, 0, sizeof l);
+    strcpy(l.text, "CQ N0CALL FN31");
+    l.snr_db = -18;
+    l.mode = FT8_M_FT8;                 /* heard in FT8 */
+    l.slot_s = 120;
+    page_jt65 = 1;
+    CHECK_EQ(ft8_tx_answer(&l), -1);
+    CHECK(has(last_note, "JT65: that line was heard in FT8"));
+    l.mode = FT8_M_JT65;
+    page_jt65 = 0;
+    CHECK_EQ(ft8_tx_answer(&l), -1);    /* the page in FT8 */
+    CHECK(has(last_note, "FT8: that line was heard in JT65"));
+    CHECK_EQ(gen_tx_armed(GEN_TX_JT65) | gen_tx_armed(GEN_TX_FT8), 0);
+    page_jt65 = 1;
+    utc = 170000;                       /* minute 2 heard, minute 3 next */
+    CHECK_EQ(ft8_tx_answer(&l), 0);
+    ft8_tx_work();
+    CHECK_EQ(t.mode, FT8_M_JT65);
+    CHECK_EQ(t.parity, 1);              /* minute 2 theirs, even: ours odd */
+#ifndef FT8TX_FAKE_LIB
+    /* "N0CALL K1ABC FN42": N0CALL is no standard call, which JT65's 72
+       bits need: refused at the scheduling, nothing keyed */
+    CHECK_EQ(t.slot, -1);
+    CHECK_EQ(t.active, 0);
+    CHECK(has(t.note, "in JT65"));
+    CHECK_EQ(gen_tx_armed(GEN_TX_JT65), 0);
+#else
+    CHECK_EQ(t.slot, 3);
+#endif
+    ft8_tx_stop();
+    ft8_tx_work();
     CHECK_EQ(asks, 0);
 }
 
@@ -430,5 +617,8 @@ int main(void)
     cq_ft4();
     cq_ft8();
     answer();
+    jt65_text();
+    cq_jt65();
+    answer_jt65();
     return check_done("test_ft8_tx");
 }

@@ -1875,6 +1875,24 @@ static void sstv_source(void)
     CHECK(r->per_hour * r->key_s <= 3600 / 3);  /* a third of the hour at most */
 }
 
+/* JT65 (app/ft8_tx.c): its own limits, automatic; 126 symbols of
+ * 4096/11025 s (46.8 s) from 1 s into the minute, every other minute at
+ * most: its own ask cap above radio.c's 30 s, inside the minute */
+static void jt65_source(void)
+{
+    const struct tx_guard_rule *r = &tx_guard_rules[TXG_SRC_JT65];
+
+    CHECK(TXG_SRC_JT65 > TXG_SRC_SSTV && TXG_SRC_JT65 < TXG_SRC_N);
+    CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_JT65));
+    CHECK(r->key_s * 1000 > 46811 + 800);       /* the symbols and radio.c's tail */
+    CHECK(r->key_s * 1000 < 60000 - 1000);      /* inside our minute */
+    CHECK(r->tries > 0 && r->tries <= 5);
+    CHECK(r->per_hour > 0 && r->per_hour <= 30);        /* every other minute at most */
+    CHECK(r->gap_s >= 60 && r->gap_s < 120);    /* a minute free between, and the next turn still ours */
+    CHECK(tx_guard_ask_max(TXG_SRC_JT65) * 1000 > 46811 + 900);
+    CHECK(tx_guard_ask_max(TXG_SRC_JT65) <= r->key_s);
+}
+
 static void ask_caps(void)
 {
     for (int s = -2; s <= TXG_SRC_N + 1; s++) {
@@ -1886,6 +1904,9 @@ static void ask_caps(void)
         } else if (s == TXG_SRC_SSTV) {
             CHECK(c * 1000 > 115200 + 800);
             CHECK(c <= tx_guard_rules[TXG_SRC_SSTV].key_s);
+        } else if (s == TXG_SRC_JT65) {
+            CHECK(c * 1000 > 46811 + 900);
+            CHECK(c <= tx_guard_rules[TXG_SRC_JT65].key_s);
         } else {
             CHECK_EQ(c, 30);
         }
@@ -1963,6 +1984,7 @@ int main(void)
 
     ft4_source();
     sstv_source();
+    jt65_source();
     ask_caps();
     touched_within();
     rx_only_modes();

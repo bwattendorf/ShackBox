@@ -1,4 +1,4 @@
-/* FT8's 15 s UTC slots (and FT4's 7.5 s ones) against the receive audio
+/* FT8's 15 s UTC slots (FT4's 7.5 s cycles, JT65's minutes) against the receive audio
  * (ft8_slot.c): which sample a slot starts at, and the decodes kept for the
  * screen. No RTOS and no radio, for the host tests. */
 #ifndef FT8_SLOT_H
@@ -8,6 +8,7 @@
 
 #define FT8_SLOT_MS    15000
 #define FT4_SLOT_MS    7500             /* FT4's cycle: a day holds 11520 */
+#define JT65_SLOT_MS   60000            /* JT65's period: a UTC minute */
 #define FT8_LATE_MS    1000             /* a slot joined up to this late, from the audio kept */
 #define FT8_LINES      64               /* the decodes kept */
 #define FT8_TEXT       41
@@ -29,11 +30,18 @@ uint32_t ft8_slot_next(uint32_t start_ms, int slot_ms);
  * into the slot */
 uint32_t ft8_slot_first(uint32_t w, int late_ms, uint32_t rate);
 
+/* the FT8 page's modes (its key under RETURN) */
+enum ft8_mode { FT8_M_FT8, FT8_M_FT4, FT8_M_JT65, FT8_MODES };
+
+/* @mode's period, ms: FT8_SLOT_MS, FT4_SLOT_MS or JT65_SLOT_MS (anything
+ * else FT8's) */
+int ft8_mode_slot_ms(int mode);
+
 struct ft8_line {
     char text[FT8_TEXT];
     int16_t snr_db;
     uint16_t hz;                        /* audio Hz of the lowest tone */
-    uint8_t ft4;                        /* 1: an FT4 decode (7.5 s cycles), 0 FT8 */
+    uint8_t mode;                       /* the mode it was heard in: FT8_M_* */
     uint32_t slot_s;                    /* the slot's start, UTC seconds of the day */
     /* the dial (USB) all through the slot, Hz: the signal is at RF dial +
      * hz; 0 the dial moved during the slot (not known) */
@@ -53,6 +61,8 @@ struct ft8_lines {
 /* FT4's 7.5 s cycle (0..11519) starting at UTC second @s (whole: a cycle
    starting on the half second has the second before) */
 #define FT4_SLOT_OF(s)   (((s) * 2u + 1u) / 15u)
+/* JT65's period (0..1439): the minute */
+#define JT65_SLOT_OF(s)  ((s) / 60u)
 
 /* Who sent @text into @call (at most @size - 1 characters): "CQ [DX|POTA|NA..]
  * CALL GRID" its CALL; "TO FROM ..." FROM. 0, or -1 (none: free text, a

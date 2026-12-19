@@ -718,6 +718,17 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
   gives them (Franke, Somerville and Taylor, "The FT4 and FT8
   Communication Protocols", QEX July/August 2020). tests/test_ft8_tx.c's
   fixtures: made-up calls (K1ABC, N0CALL) and grids (FN42, FN31).
+- **JT65 (ft8_rx.c, ft8_tx.c, ft8_view.c, branch tx3c):** the receiver
+  and transmitter are the library's (`sbx_jt65_*`, `src/include/
+  shackbox_jt65.h` copied from shackbox-modes c062563a, MIT). The UTC
+  minute, the start 1 s in, the 126 symbols of 4096/11025 s and JT65's
+  reports (-01..-30, R-NN, RRR, 73) are JT65's as its public description
+  gives them (Taylor, "The JT65 Communications Protocol", QEX
+  September/October 2005). Turning FT8's sequencer texts into JT65's
+  (ft8_tx_jt65_text) is ours. TUNE's JT65 dials (1.838, 3.570, 7.076,
+  10.138, 14.076, 18.102, 21.076, 24.917, 28.076, 50.310 MHz) are the
+  usual ones written from memory, NOT checked against a published table.
+  No WSJT-X source was read. Test fixtures: K1ABC, N0CALL.
 - **SSTV send (sstv_tx.c, branch tx3b):** the encoder is the library's
   (`sbx_sstv_tx_*`, `src/include/shackbox_sstv.h` copied from
   shackbox-modes c3d72402, MIT); its seconds a picture are the library's
