@@ -92,7 +92,7 @@ fn snapshot(book: &mut Book, owner: usize, live_bytes: usize) {
         *by.entry(b.site).or_default() += b.bytes;
     }
     let mut v: Vec<(usize, usize)> = by.into_iter().collect();
-    v.sort_by(|a, b| b.1.cmp(&a.1));
+    v.sort_by_key(|b| std::cmp::Reverse(b.1));
     book.at_peak[owner] = (live_bytes, v);
 }
 
@@ -120,7 +120,7 @@ unsafe impl GlobalAlloc for Profiler {
         let new_peak = now > PEAK[owner].fetch_max(now, Ordering::Relaxed);
         let weight = if l.size() >= BIG {
             1
-        } else if COUNT.fetch_add(1, Ordering::Relaxed) % SAMPLE == 0 {
+        } else if COUNT.fetch_add(1, Ordering::Relaxed).is_multiple_of(SAMPLE) {
             SAMPLE
         } else {
             0
