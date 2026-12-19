@@ -553,32 +553,52 @@ static void on_icon_draw(lv_event_t *e)
 /* ------------------------------------------------------------ what the pages hold */
 
 enum act { A_NONE, A_SCOPE, A_SET, A_HISTORY, A_GPS, A_MEMORY, A_SCAN, A_FT8, A_METER, A_SWR, A_DIGI, A_MPAD, A_AUDIO, A_RECORD, A_CS, A_DVMEM, A_REPLY, A_DTMF, A_PICTURE, A_HOTSPOT,
-           A_MYST, A_KEYSET };
+           A_MYST, A_KEYSET, A_OPEN };
 
 struct tile_def {
     uint16_t name;                      /* lang.h */
     enum icon icon;
     enum act act;
+    uint8_t page;                       /* A_OPEN: the page it opens (enum page) */
 };
 
-static const struct tile_def menu_tiles[2][10] = {
-    { { STR_MENU_TILE_SCOPE, I_SCOPE, A_SCOPE }, { STR_MENU_TILE_AUDIO, I_AUDIO, A_AUDIO }, { STR_MENU_TILE_VOICE, I_VOICE, A_NONE },
-      { STR_MENU_TILE_METER, I_METER, A_METER }, { STR_MENU_TILE_SWR, I_SWR, A_SWR }, { STR_MENU_TILE_MEMORY, I_MEMORY, A_MEMORY },
-      { STR_MENU_TILE_SCAN, I_SCAN, A_SCAN }, { STR_MENU_TILE_MPAD, I_MPAD, A_MPAD }, { STR_MENU_TILE_RECORD, I_RECORD, A_RECORD },
-      { STR_MENU_TILE_SET, I_SET, A_SET } },
-    { { STR_MENU_TILE_DV_MEMORY, I_DVMEM, A_DVMEM }, { STR_MENU_TILE_CS, I_CS, A_CS }, { STR_MENU_TILE_CD, I_CD, A_HISTORY },
-      { STR_MENU_TILE_DV_A_RPLY, I_REPLY, A_REPLY }, { STR_MENU_TILE_DV_GW, I_GW, A_HOTSPOT }, { STR_MENU_TILE_PICTURE, I_PICTURE, A_PICTURE },
-      { STR_MENU_TILE_GPS, I_GPS, A_GPS }, { STR_MENU_TILE_DTMF, I_DTMF, A_DTMF }, { STR_MENU_TILE_DIGITAL, I_PRESET, A_DIGI },
-      { STR_MENU_TILE_SET, I_SET, A_SET } },
+#define MENU_PAGES 3
+static const struct tile_def menu_tiles[MENU_PAGES][10] = {
+    { { STR_MENU_TILE_SCOPE, I_SCOPE, A_SCOPE, 0 }, { STR_MENU_TILE_AUDIO, I_AUDIO, A_AUDIO, 0 }, { STR_MENU_TILE_VOICE, I_VOICE, A_NONE, 0 },
+      { STR_MENU_TILE_METER, I_METER, A_METER, 0 }, { STR_MENU_TILE_SWR, I_SWR, A_SWR, 0 }, { STR_MENU_TILE_MEMORY, I_MEMORY, A_MEMORY, 0 },
+      { STR_MENU_TILE_SCAN, I_SCAN, A_SCAN, 0 }, { STR_MENU_TILE_MPAD, I_MPAD, A_MPAD, 0 }, { STR_MENU_TILE_RECORD, I_RECORD, A_RECORD, 0 },
+      { STR_MENU_TILE_SET, I_SET, A_SET, 0 } },
+    { { STR_MENU_TILE_DV_MEMORY, I_DVMEM, A_DVMEM, 0 }, { STR_MENU_TILE_CS, I_CS, A_CS, 0 }, { STR_MENU_TILE_CD, I_CD, A_HISTORY, 0 },
+      { STR_MENU_TILE_DV_A_RPLY, I_REPLY, A_REPLY, 0 }, { STR_MENU_TILE_DV_GW, I_GW, A_HOTSPOT, 0 }, { STR_MENU_TILE_PICTURE, I_PICTURE, A_PICTURE, 0 },
+      { STR_MENU_TILE_GPS, I_GPS, A_GPS, 0 }, { STR_MENU_TILE_DTMF, I_DTMF, A_DTMF, 0 }, { STR_MENU_TILE_DIGITAL, I_PRESET, A_DIGI, 0 },
+      { STR_MENU_TILE_SET, I_SET, A_SET, 0 } },
+    /* ShackBox's: the DIGITAL modes used most, a touch each (back: here) */
+    { { STR_NAV_DIGI_FT8, I_FT8, A_OPEN, P_FT8 }, { STR_NAV_DIGI_APRS, I_PIN, A_OPEN, P_APRS },
+      { STR_NAV_DIGI_CW, I_CW, A_OPEN, P_CW }, { STR_NAV_DIGI_KEYER, I_KEYER, A_OPEN, P_KEYER },
+      { STR_NAV_DIGI_MORSE, I_MORSE, A_OPEN, P_MORSE }, { STR_NAV_DIGI_CLOCK, I_CLOCK, A_OPEN, P_WORLD },
+      { STR_NAV_DIGI_SCOUT, I_LENS, A_OPEN, P_SCOUT }, { STR_NAV_DIGI_POTA, I_TREE, A_OPEN, P_POTA },
+      { STR_NAV_DIGI_SAT, I_SAT, A_OPEN, P_SAT }, { STR_MENU_TILE_SET, I_SET, A_SET, 0 } },
 };
 /* in CW, in VOICE's place (stock's: CW has no voice memories, KEYER there) */
-static const struct tile_def keyer_tile = { STR_MENU_TILE_KEYER, I_KEYER, A_KEYSET };
+static const struct tile_def keyer_tile = { STR_MENU_TILE_KEYER, I_KEYER, A_KEYSET, 0 };
 
-static const struct tile_def *tile_at(int second, int i)
+/* MENU page @m's (0 1 2) tile @i */
+static const struct tile_def *tile_at(int m, int i)
 {
-    if (!second && i == 2 && (radio.mode == RADIO_CW || radio.mode == RADIO_CWR))
+    if (!m && i == 2 && (radio.mode == RADIO_CW || radio.mode == RADIO_CWR))
         return &keyer_tile;
-    return &menu_tiles[second][i];
+    return &menu_tiles[m < 0 ? 0 : m >= MENU_PAGES ? MENU_PAGES - 1 : m][i];
+}
+
+/* MENU's pages, P_MENU1 .. P_MENU3: their number 0 .. 2, -1 not one */
+static int menu_no(enum page p)
+{
+    return p == P_MENU1 ? 0 : p == P_MENU2 ? 1 : p == P_MENU3 ? 2 : -1;
+}
+
+static enum page menu_page(int m)
+{
+    return m <= 0 ? P_MENU1 : m == 1 ? P_MENU2 : P_MENU3;
 }
 
 /* FUNCTION's rows */
@@ -624,6 +644,7 @@ static struct {
     int dv_mode;                        /* DV MODES: the mode whose page is open (DVMODE_*) */
     int digi;                           /* DIGITAL: its tile page shown (menu_digi_tiles) */
     int held;                           /* DIGITAL: a tile held (its status shown), not opened */
+    enum page via;                      /* the page MENU 3's tile opened (its way back: MENU 3) */
 } pg;
 
 static lv_obj_t *note;
@@ -656,11 +677,11 @@ static void close_all(void)
     pg.close = 1;
 }
 
-static void act(enum act a, const char *name)
+static void act(const struct tile_def *d, const char *name)
 {
     char t[40];
 
-    switch (a) {
+    switch (d->act) {
     case A_SCOPE: close_all(); break;   /* the scope is on the main screen */
     case A_SET: pg.sel = pg.top = 0; want(P_SET); break;
     case A_HISTORY: close_all(); call_ui_history_open(); break;
@@ -682,6 +703,7 @@ static void act(enum act a, const char *name)
     case A_HOTSPOT: want(P_HOTSPOT); break;
     case A_MYST: pg.sel = pg.top = 0; want(P_MYST); break;
     case A_KEYSET: pg.sel = pg.top = 0; want(P_KEYSET); break;
+    case A_OPEN: want((enum page)d->page); pg.via = (enum page)d->page; break;
     default:
         lv_snprintf(t, sizeof t, tr(STR_MENU_NOT_YET), name);
         menu_ui_note(t);
@@ -692,9 +714,9 @@ static void act(enum act a, const char *name)
 static void on_tile(lv_event_t *e)
 {
     int i = (int)(intptr_t)lv_event_get_user_data(e);
-    const struct tile_def *d = tile_at(pg.at == P_MENU2, i);
+    const struct tile_def *d = tile_at(menu_no(pg.at), i);
 
-    act(d->act, tr_id(d->name));
+    act(d, tr_id(d->name));
 }
 
 static void on_page_no(lv_event_t *e)
@@ -706,16 +728,17 @@ static void on_page_no(lv_event_t *e)
         want(P_DIGI);
         return;
     }
-    want(p ? P_MENU2 : P_MENU1);
+    want(menu_page(p));
 }
 
 /* EXIT, and every page's return key: back where menu_nav.c says, on the
  * row the page was opened from */
 static void go_back(void)
 {
-    enum page to = menu_nav_back(pg.at);
+    enum page to = menu_nav_back_via(pg.at, pg.at == pg.via ? P_MENU3 : P_NONE);
     int row = pg.at == P_DVMODE ? pg.dv_mode : pg.at == P_DPMR ? DVMODE_N : menu_nav_back_row(pg.at);
 
+    pg.via = P_NONE;
     if (to == P_NONE) {
         close_all();
         return;
@@ -1292,11 +1315,11 @@ static lv_obj_t *page_tile(int i, const char *name, enum icon icon, int off, lv_
 }
 
 /* the page numbers under the tiles, @n of them, @at the one shown, a touch
- * each; and the return key. MENU's two where they always were. */
+ * each, 75 px apart, the last by the return key; and the return key */
 static void page_dots(int n, int at)
 {
     for (int p = 0; p < n; p++) {
-        int x = n == 2 ? 170 + p * 100 : 333 - (n - 1 - p) * 75;
+        int x = 333 - (n - 1 - p) * 75;
         lv_obj_t *c = ui_box(pg.root, x, 210, 34, 34), *l;
         char t[4];
 
@@ -1314,15 +1337,15 @@ static void page_dots(int n, int at)
                        UI_POPUP_RETURN_H, on_return, 0));
 }
 
-static void build_menu(int second)
+static void build_menu(int m)
 {
     pg.root = frame(0, tr(STR_MENU_MENU));
     for (int i = 0; i < 10; i++) {
-        const struct tile_def *d = tile_at(second, i);
+        const struct tile_def *d = tile_at(m, i);
 
         page_tile(i, tr_id(d->name), d->icon, d->act == A_NONE, on_tile);
     }
-    page_dots(2, second);
+    page_dots(MENU_PAGES, m);
 }
 
 /* ---- MENU > DIGITAL: its modes as tiles, a page a group (menu_nav.c) */
@@ -2310,8 +2333,8 @@ static void list_update(void)
 
 void menu_ui_open(void)
 {
-    /* the MENU key: open, or the other page */
-    want(pg.at == P_MENU1 ? P_MENU2 : P_MENU1);
+    /* the MENU key: open, or the next page (after the last: the first) */
+    want(menu_no(pg.at) >= 0 ? menu_page((menu_no(pg.at) + 1) % MENU_PAGES) : P_MENU1);
 }
 
 void menu_ui_quick(void)
@@ -2358,8 +2381,8 @@ int menu_ui_input(const struct input_event *e)
 
         counts += e->value;
         if (counts / 4) {
-            if (pg.at == P_MENU1 || pg.at == P_MENU2)
-                want(counts > 0 ? P_MENU2 : P_MENU1);
+            if (menu_no(pg.at) >= 0)        /* a page a detent, the first and last staying */
+                want(menu_page(menu_no(pg.at) + counts / 4 < 0 ? 0 : menu_no(pg.at) + counts / 4));
             else if (pg.at == P_DIGI)
                 digi_turn(counts / 4);  /* a tile page a detent, as MENU's */
             else if (pg.at == P_TIME && pg.edit)
@@ -2692,8 +2715,10 @@ void menu_ui_update(int dv)
             if (ui_popup_is_open())
                 ui_popup_close();
             pg.at = pg.want;
-            if (pg.at == P_MENU1 || pg.at == P_MENU2)
-                build_menu(pg.at == P_MENU2);
+            if (pg.at != pg.via)
+                pg.via = P_NONE;        /* MENU 3's way back for its own page only */
+            if (menu_no(pg.at) >= 0)
+                build_menu(menu_no(pg.at));
             else if (pg.at == P_GPS)
                 build_gps();
             else if (pg.at == P_REF)
@@ -2827,6 +2852,8 @@ void menu_ui_update(int dv)
             else
                 build_list(pg.at);
         }
+        if (pg.close)
+            pg.via = P_NONE;            /* closed: opened again, it is not MENU 3's */
         pg.close = 0;
         pg.want = P_NONE;
     }

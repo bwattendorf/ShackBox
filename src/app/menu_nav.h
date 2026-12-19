@@ -21,6 +21,7 @@ enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_R
             P_KEYSET,                   /* MENU > KEYER in CW: KEYER SET (upstream's keyer, 9bd89ef) */
             P_OLIVIA, P_ARDOP, P_PCTX, P_WINLINK, P_WLGW, P_APPS, P_VOICE,
             P_MORSE,                    /* MENU > DIGITAL > MORSE: the Morse trainer (speaker only, never keys) */
+            P_MENU3,                    /* MENU's third page: ShackBox's most used pages, a touch each */
             P_N };
 
 /* SET's groups: stock's, in its order, then ours (menu_nav.c) */
@@ -68,6 +69,9 @@ enum page menu_nav_set_page(int group);
  * the radio's screen). A keyboard, list or viewer over the page closes
  * first (menu_ui.c), before this. */
 enum page menu_nav_back(enum page p);
+/* EXIT on page @p opened from MENU page @from's tile (P_MENU3's: straight
+ * to a DIGITAL mode), else P_NONE: back to that MENU page, not DIGITAL */
+enum page menu_nav_back_via(enum page p, enum page from);
 /* the row to pick on the list menu_nav_back(@p) goes to, -1: as it was */
 int menu_nav_back_row(enum page p);
 /* the page's name, as its title bar says ("SET", "CLOCK"); "none": P_NONE */

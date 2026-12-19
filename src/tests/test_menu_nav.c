@@ -28,6 +28,7 @@ static void back_to_where_it_came_from(void)
 {
     CHECK_EQ(menu_nav_back(P_MENU1), P_NONE);
     CHECK_EQ(menu_nav_back(P_MENU2), P_NONE);
+    CHECK_EQ(menu_nav_back(P_MENU3), P_NONE);
     CHECK_EQ(menu_nav_back(P_QUICK), P_NONE);
     CHECK_EQ(menu_nav_back(P_SET), P_MENU1);
     CHECK_EQ(menu_nav_back(P_DIGI), P_MENU2);
@@ -70,7 +71,7 @@ static void back_to_where_it_came_from(void)
  * tile or a DV MODES row (these, in menu_ui.c), or it is a list itself */
 static void every_page_opens(void)
 {
-    static const enum page tiles[] = { P_MENU1, P_MENU2, P_SET, P_QUICK, P_DIGI, P_GPS, P_MEM, P_SCAN,
+    static const enum page tiles[] = { P_MENU1, P_MENU2, P_MENU3, P_SET, P_QUICK, P_DIGI, P_GPS, P_MEM, P_SCAN,
                                        P_METER, P_SWR, P_MPAD, P_AUDIO, P_REC, P_CS, P_DVMEM, P_REPLY,
                                        P_DTMF, P_PIC, P_HOTSPOT, P_REF, P_DVMODE,
                                        P_DPMR,          /* DV MODES's last row (menu_ui.c) */
@@ -166,6 +167,24 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back_row(P_MENU1), -1);
     CHECK_EQ(menu_nav_back_row(P_MEM), -1);         /* to MENU: tiles, no row */
     CHECK_EQ(menu_nav_back_row(P_NONE), -1);
+}
+
+/* MENU 3's tiles open DIGITAL's modes straight away: their way back is
+ * MENU 3, as MENU 1's pages go back to MENU 1; CLOCK still to the radio;
+ * opened from DIGITAL (or anywhere else) the way back is as it was */
+static void back_to_menu3(void)
+{
+    for (int i = 0; i < MENU_DIGI_N; i++) {
+        enum page p = menu_digi_modes[i].page;
+
+        CHECK_EQ(menu_nav_back_via(p, P_MENU3), p == P_WORLD ? P_NONE : P_MENU3);
+        CHECK_EQ(menu_nav_back_via(p, P_DIGI), menu_nav_back(p));
+        CHECK_EQ(menu_nav_back_via(p, P_NONE), menu_nav_back(p));
+    }
+    for (int p = P_NONE; p < P_N; p++)          /* the others: as they always were */
+        if (menu_nav_back((enum page)p) != P_DIGI)
+            CHECK_EQ(menu_nav_back_via((enum page)p, P_MENU3), menu_nav_back((enum page)p));
+    CHECK_STR(menu_nav_name(P_MENU3), "MENU 3");
 }
 
 static void names(void)
@@ -337,6 +356,7 @@ int main(void)
     back_on_its_row();
     names();
     digital_tiles();
+    back_to_menu3();
     band_plan_row();
     af_knob_is_the_radios();
     return check_done("test_menu_nav");

@@ -135,6 +135,13 @@ enum page menu_nav_back(enum page p)
     }
 }
 
+enum page menu_nav_back_via(enum page p, enum page from)
+{
+    enum page to = menu_nav_back(p);
+
+    return from == P_MENU3 && to == P_DIGI ? P_MENU3 : to;
+}
+
 int menu_nav_back_row(enum page p)
 {
     enum page to = menu_nav_back(p);
@@ -192,6 +199,7 @@ const char *menu_nav_name(enum page p)
         [P_FD] = "FIELD DAY", [P_KEYSET] = "KEYER SET", [P_OLIVIA] = "OLIVIA", [P_ARDOP] = "ARDOP", [P_PCTX] = "PC TX",
         [P_WINLINK] = "WINLINK", [P_WLGW] = "WL GATEWAYS", [P_APPS] = "APPS", [P_VOICE] = "VOICE MODES",
         [P_MORSE] = "MORSE",
+        [P_MENU3] = "MENU 3",
     };
 
     return (unsigned)p < P_N && names[p] ? names[p] : "?";

@@ -34,7 +34,7 @@ Keys marked "not yet" or "locked" give a short note when touched. As of
 
 | Page | How it opens | Return key | EXIT | Rows/keys not there yet |
 |---|---|---|---|---|
-| MENU 1 / 2 | MENU key; MENU or the dial: the other page | bottom right | radio | VOICE tile (dim, "not yet") |
+| MENU 1 / 2 / 3 | MENU key; MENU: the next page (after 3: 1); the MAIN dial a page a detent; a page number's touch | bottom right | radio | VOICE tile (dim, "not yet") |
 | SET | MENU > SET (either page); MENU key on QUICK | right column, bottom | MENU 1 | none: every group opens something |
 | QUICK MENU | QUICK key (again: closed) | right column | radio | in LSB and USB: SSB RX (SSB, DSB, ISB) and ISB Listen (Both, USB, LSB), a touch steps each, greyed without ShackBox's DSP program, refused while transmitting (docs/DSB_ISB.md); in the other non-DV modes: one row, "not yet in this mode" |
 | FUNCTION | SET > Function | right column | SET (Function row) | Beep Level, Screen Capture (greyed, "not yet") |
@@ -200,6 +200,14 @@ Each of these goes back to SET, landing on its own row.
 | REF ADJUST | SET > Function > REF Adjust | bottom left | FUNCTION | |
 | DV MODE (a mode) | SET > DV Modes > a mode | right | DV MODES (its row) | |
 | dPMR | SET > DV Modes > dPMR (the last row) | right | DV MODES (its row); the radio back on the frequency and mode it had | receive only: every keying refused while open; voice untested (docs/DPMR.md) |
+
+## MENU 3
+
+ShackBox's own page of MENU: the DIGITAL modes used most, a touch each
+instead of MENU 2 > DIGITAL > a page > the tile: FT8, APRS, CW, KEYER,
+MORSE / CLOCK, SCOUT, POTA, SAT, SET. A page opened here goes back to
+MENU 3 (`menu_nav_back_via`), CLOCK still to the radio's screen; the same
+page opened from DIGITAL goes back to DIGITAL.
 
 ## MENU 2 > DIGITAL
 
