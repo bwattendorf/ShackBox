@@ -54,6 +54,7 @@ static inline void delay_ms(uint32_t ms)
  *   0x20800000 - 0x2083FBFF   the LCD frame buffer, 480 x 272 RGB565
  *   0x20840000 - 0x209BFFFF   BOOT.BIN: files as they arrive
  *   0x209C0000 - 0x209C01FF   BOOT.BIN: the copy loop that starts a new one
+ *   0x209C0200 - 0x209C02FF   the hand-over between ShackBox and an app (lib/handover.h)
  *   0x209C8000 - 0x209D003F   the log (lib/log.c), kept from program to program
  *   0x209D1000 - 0x209E7FFF   APP.BIN's .highram (rtos/app.ld HIGH): ARDOP's session
  *                             and rings, not cleared at start; then 32 KB unused
@@ -65,6 +66,7 @@ static inline void delay_ms(uint32_t ms)
 #define RAM_FB      0x20800000UL
 #define RAM_STAGE   0x20840000UL
 #define RAM_TRAMP   0x209C0000UL
+#define RAM_HANDOVER 0x209C0200UL       /* lib/handover.h: kept from program to program */
 #define RAM_LOG     0x209C8000UL        /* a 64-byte header, then LOG_SIZE bytes */
 #define LOG_SIZE    32768u
 #define RAM_STACK   0x209F0000UL

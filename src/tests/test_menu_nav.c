@@ -149,9 +149,11 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back(P_PCTX), P_DIGI);
     CHECK_EQ(menu_nav_back_row(P_WINLINK), 30); /* and WINLINK's */
     CHECK_EQ(menu_nav_back(P_WINLINK), P_DIGI);
-    CHECK_EQ(menu_nav_back_row(P_WLGW), 31);    /* and WL GATEWAYS', the last */
+    CHECK_EQ(menu_nav_back_row(P_WLGW), 31);    /* and WL GATEWAYS' */
     CHECK_EQ(menu_nav_back(P_WLGW), P_DIGI);
-    CHECK_EQ(MENU_DIGI_N, 32);
+    CHECK_EQ(menu_nav_back_row(P_APPS), 32);    /* and APPS', the last */
+    CHECK_EQ(menu_nav_back(P_APPS), P_DIGI);
+    CHECK_EQ(MENU_DIGI_N, 33);
     CHECK_EQ(menu_nav_back(P_DPMR), P_DVM);         /* dPMR: SET > DV MODES's last row */
     CHECK_EQ(menu_nav_back(P_DVM), P_SET);
     CHECK_EQ(menu_nav_back_row(P_WORLD), -1);       /* to the radio: no list */

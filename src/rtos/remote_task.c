@@ -99,6 +99,13 @@ static int cmd_restart(int argc, char **argv)
     return CMD_OK;
 }
 
+/* START on MENU > DIGITAL > APPS (app/apps.h): as "restart", to an app */
+void remote_task_run_app(const char *file)
+{
+    leaving();
+    start_boot_app(file);               /* back here only if it cannot */
+}
+
 static int cmd_off(int argc, char **argv)
 {
     say("switching off\n");

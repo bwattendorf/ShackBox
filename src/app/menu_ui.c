@@ -72,6 +72,7 @@
 #include "wl_ui.h"
 #include "wlgw_ui.h"
 #include "usb_tx_ui.h"
+#include "apps_ui.h"
 #include "dr_ui.h"
 #include "kmem_ui.h"
 #include "fd_ui.h"
@@ -746,6 +747,13 @@ static void build_wlgw(void)
 {
     pg.root = frame(0, tr(STR_MENU_WLGW));
     wlgw_ui_build(pg.root, BAR_H, go_back);     /* back to the DIGITAL list */
+}
+
+/* MENU > DIGITAL > APPS: the programs in \IC-705\APPS, START hands over */
+static void build_apps(void)
+{
+    pg.root = frame(0, tr(STR_MENU_APPS));
+    apps_ui_build(pg.root, BAR_H, go_back);     /* back to the DIGITAL list */
 }
 
 /* MENU > DIGITAL > FIELD DAY: the log shared over Wi-Fi (never keys or tunes) */
@@ -2250,6 +2258,8 @@ void menu_ui_update(int dv)
             wlgw_ui_closed();           /* a download stopped, the memory back */
         if (pg.at == P_PCTX)
             usb_tx_ui_closed();         /* stopped */
+        if (pg.at == P_APPS)
+            apps_ui_closed();
         if (pg.at == P_ACARS)
             acars_ui_closed();          /* the decoder stopped, the radio back */
         if (pg.at == P_CONTEST)
@@ -2391,6 +2401,8 @@ void menu_ui_update(int dv)
                 build_wlgw();
             else if (pg.at == P_PCTX)
                 build_pctx();
+            else if (pg.at == P_APPS)
+                build_apps();
             else if (pg.at == P_DR)
                 build_dr();
             else if (pg.at == P_KEYER)
@@ -2521,6 +2533,8 @@ void menu_ui_update(int dv)
         wlgw_ui_update();
     if (pg.at == P_PCTX)
         usb_tx_ui_update();
+    if (pg.at == P_APPS)
+        apps_ui_update();
     if (pg.at == P_DR)
         dr_ui_update();
     if (pg.at == P_KEYER)

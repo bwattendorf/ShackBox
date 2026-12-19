@@ -51,7 +51,8 @@ CFLAGS := -mcpu=cortex-a9 -marm -O2 -ffreestanding -nostdlib \
           -Igui -Iui -I$(LVGL) -DLV_CONF_INCLUDE_SIMPLE -Iwifi
 LDLIBS := -Wl,--gc-sections -lgcc
 
-LIB     := lib/lib.c lib/draw.c lib/log.c lib/log_card.c lib/mmu.c lib/json.c lib/mmu_off.S
+LIB     := lib/lib.c lib/draw.c lib/log.c lib/log_card.c lib/mmu.c lib/json.c lib/mmu_off.S \
+           lib/app_image.c lib/handover.c
 DRIVERS := drivers/sd.c drivers/usb.c drivers/usb_desc.c drivers/lcd.c drivers/power.c drivers/sublink.c \
            drivers/keys.c drivers/dials.c drivers/adc.c drivers/touch.c \
            drivers/eeprom.c drivers/i2c.c drivers/charger.c drivers/input.c drivers/dsp.c drivers/rf.c drivers/radio.c drivers/fpga_link.c \
@@ -102,7 +103,7 @@ $(OUT)/$(1): $(2) $(3)
 	$(CC) $(CFLAGS) -T $(3) $(2) $$(LDLIBS) -o $$(basename $$@).elf
 	$(5)
 	$(OBJCOPY) -O binary $$(basename $$@).elf $$(basename $$@).raw
-	$(MKBOOT) $$(basename $$@).raw $$@ --load $(4)
+	$(MKBOOT) $$(basename $$@).raw $$@ --load $(4) $(6)
 endef
 $(eval $(call image,BOOT.BIN,$(call objs,$(BOOT_SRC)),boot/link.ld,0x20700000))
 # transmit phase 3 (docs/TX_STATUS.md), on the shared path (app/gen_tx.c)
@@ -115,7 +116,35 @@ APP_SRC += app/ardop.c app/ardop_tx.c app/ardop_id.c app/ardop_mem.c app/ardop_u
 APP_SRC += app/wl_msg.c app/wl_run.c app/wl_cfg.c app/wl_http.c app/wl_cat.c app/wlgw_run.c app/wl_ui.c app/wlgw_ui.c
 # the PC's sound on the air (app/usb_tx.h): the PC carrier, its page
 APP_SRC += app/usb_tx.c app/usb_tx_ui.c
+# the apps on the card (app/apps.h, docs/APPS.md): MENU > DIGITAL > APPS, the way back
+APP_SRC += app/apps.c app/apps_ui.c
 $(OUT)/obj/app/dtmf_tx.o: CFLAGS += -Imodes
+# ShackBox apps (docs/APPS.md): programs BOOT.BIN starts from \IC-705\APPS
+# in ShackBox's place, each its own image from apps/kit (app_kit.h): the
+# start, the radio as ShackBox starts it, the console, the screen, the
+# shared transmit path and the way back. Not in "all": "make apps" (build.py
+# makes them when the library has what they need). APP.BIN is not changed
+# by them.
+KIT_SRC  := apps/kit/app_kit.c app/gen_tx.c app/dsp_files.c app/fpga_choice.c app/radio_region.c \
+            app/tx_enable.c gui/lv_port.c gui/tiles.c $(shell find $(LVGL)/src -name '*.c' 2>/dev/null) \
+            $(filter-out rtos/heap.c,$(RTOS)) $(COMMON)
+# XARA (apps/xara/xara.h): the ARQ modem of shackbox-modes, its heap the
+# app's free RAM (about 7 MB)
+XARA_SRC := apps/xara/xara.c apps/xara/xara_tx.c apps/xara/xara_q.c apps/xara/xara_app.c app/sstv_pic.c \
+            $(KIT_SRC)
+APPS     := $(OUT)/apps/XARA.BIN
+apps: $(APPS)
+$(OUT)/obj/apps/%.o: CFLAGS += -Iapps/kit -Iapps/xara -Iapp
+$(OUT)/apps/XARA.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
+$(eval $(call image,apps/XARA.BIN,$(call objs,$(XARA_SRC)),apps/kit/app.ld,0x20010400,\
+    @python3 ../tools/app_room.py $(NM) $(OUT)/apps/XARA.elf,\
+    --app XARA --app-version 0.1 --app-tx))
+# XARA.BIN's "xara bench" on the PC, for comparison (docs/XARA_APP.md): the
+# host library (SBX_MODES_HOST_LIB, below), the same noise
+xara-bench-pc: $(OUT)/test/xara_bench_pc
+$(OUT)/test/xara_bench_pc: tests/xara_bench_pc.c
+	@mkdir -p $(dir $@)
+	$(HOSTCC) -O2 -Wall -Wextra -Iinclude $< $(SBX_MODES_HOST_LIB) -lm -lpthread -ldl -o $@
 # shackbox-modes (MIT; docs/INTEGRATION.md there): FT8 and APRS receive, built
 # hard-float with integers and pointers only across, so the softfp
 # objects here link with it once ld is told not to mind the tag
@@ -193,7 +222,7 @@ $(OUT)/obj/%.o: %.S
 # names kept apart from the C library's; no format checks, as uint32_t is
 # unsigned long on ARM (%lu) and unsigned int here
 HOSTCC ?= gcc
-TESTS := lib log boot_gap web_enc voc_bench log_card nwp wdt sd divsi3 fat settings touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec others display meters sd_text dig_text dig_half dig_tune aprs_view station mpad passband conn apo timeset af_scope recfile dv_filter dv_cs rpt dv_set dtmf picfile pic dextra dvstream hotspot_json bbs_msg bbs_mon bbs_json hell_strip sstv_pic sstv_pd sstv_modes ft8_view maiden dtmf_det home_cfg home_seq http_req mqtt_pkt ssb_tx codec_detect dsp_load tx_guard tx_guard_jp tx_enable radio_region wspr_slot dsp_files wspr_rx dig_rx hell_rx sstv_rx aprs_rx scope_view sun world_map prefix world_st ft8_bg fpga_choice dv_area eebackup menu_nav dmm_line dmm_stat console transfer navtex_msg navtex_rx tz autoid psk_dec dprs dstar_pos rx_filt filpreset sat_sgp4 sat_list sat_sky page_mem log_all pack sd_layout lang lang_card pota pota_spot pota_card scout replay fox_log fox_card chirp_csv scanner acars_msg acars_rx dpmr_rx ais_msg ais_rx pocsag_msg pocsag_rx lang_font civ usb_desc uac_rate usb_audio fpga_link dsb_isb ssb_rx web_ptt kmem dr aprs_note vmem rptdir track themes theme_card contest contest_card rtty_tx hell_tx aprs_tx gen_tx sweep_tx wspr_tx ft8_tx sstv_tx psk_tx ssb_comp cw_key emg rptdir_sim rptdir_lib meter_draw fd_net fd_net_sim hc_feed hc_card sdcard refcal wl_text tcp_stream wl_run wlgw_run dv_tx dv_tx_air dv_send olivia_tx tx_auto pkt_csma pkt_auto bbs_cmd pkt_link aprs_timer pkt_cfg guard audio_pair splash start_why batt_low
+TESTS := lib log boot_gap app_image apps web_enc voc_bench log_card nwp wdt sd divsi3 fat settings touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec others display meters sd_text dig_text dig_half dig_tune aprs_view station mpad passband conn apo timeset af_scope recfile dv_filter dv_cs rpt dv_set dtmf picfile pic dextra dvstream hotspot_json bbs_msg bbs_mon bbs_json hell_strip sstv_pic sstv_pd sstv_modes ft8_view maiden dtmf_det home_cfg home_seq http_req mqtt_pkt ssb_tx codec_detect dsp_load tx_guard tx_guard_jp tx_enable radio_region wspr_slot dsp_files wspr_rx dig_rx hell_rx sstv_rx aprs_rx scope_view sun world_map prefix world_st ft8_bg fpga_choice dv_area eebackup menu_nav dmm_line dmm_stat console transfer navtex_msg navtex_rx tz autoid psk_dec dprs dstar_pos rx_filt filpreset sat_sgp4 sat_list sat_sky page_mem log_all pack sd_layout lang lang_card pota pota_spot pota_card scout replay fox_log fox_card chirp_csv scanner acars_msg acars_rx dpmr_rx ais_msg ais_rx pocsag_msg pocsag_rx lang_font civ usb_desc uac_rate usb_audio fpga_link dsb_isb ssb_rx web_ptt kmem dr aprs_note vmem rptdir track themes theme_card contest contest_card rtty_tx hell_tx aprs_tx gen_tx sweep_tx wspr_tx ft8_tx sstv_tx psk_tx ssb_comp cw_key emg rptdir_sim rptdir_lib meter_draw fd_net fd_net_sim hc_feed hc_card sdcard refcal wl_text tcp_stream wl_run wlgw_run dv_tx dv_tx_air dv_send olivia_tx tx_auto pkt_csma pkt_auto bbs_cmd pkt_link aprs_timer pkt_cfg guard audio_pair splash start_why batt_low
 # a test's sources besides its own, lib.c and the stubs: TEST_SRC_name
 export TEST_SRC_boot_gap := rtos/boot_gap.c
 export TEST_SRC_web_enc := -Iwifi wifi/web_enc.c
@@ -375,6 +404,8 @@ test:
 	[ $$s -le 1 ] || echo "test_fpga_link: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/check_fpga_pins.py; s=$$?; \
 	[ $$s -le 1 ] || echo "check_fpga_pins: stopped (status $$s), 1 checks, 1 failed"; \
+	python3 ../tools/test_mkboot_app.py; s=$$?; \
+	[ $$s -le 1 ] || echo "test_mkboot_app: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_boot_gap.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_boot_gap.py: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_web_gz.py; s=$$?; \
@@ -399,7 +430,7 @@ clean:
 sim:
 	$(MAKE) -f sim/sim.mk sim
 
-.PHONY: all boot app clean test sim
+.PHONY: all boot app apps xara-bench-pc clean test sim
 
 # the default layout file goes in by .incbin, which -MMD does not see
 $(OUT)/obj/ui/layout_default.o: ui/layout/main.jsonc

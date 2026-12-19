@@ -129,6 +129,7 @@
 #include "theme_card.h"
 #include "civ_usb.h"
 #include "usb_audio.h"
+#include "apps.h"
 
 #define APP_NAME "IC-705 LVGL 0.2 (FreeRTOS " tskKERNEL_VERSION_NUMBER ", LVGL 9.2.2)"
 const char app_name[] = APP_NAME;      /* SET > Others (others_ui.h) */
@@ -270,6 +271,12 @@ static void gui_task(void *arg)
         if (!splash_settled())
             LOGW("the start screen not read within %d ms: the screen lit without it", SPLASH_WAIT_MS);
         splash_poll();                  /* the picture, if read, over the first frame */
+    }
+    {
+        struct handover h;
+
+        if (apps_back(&h) && h.page > P_NONE && h.page < P_N)
+            menu_ui_show((enum page)h.page);    /* back from an app: the page it was started from */
     }
 
     {
@@ -668,7 +675,19 @@ static void dsp_task(void *arg)
             radio.rf_gain = s.rf;       /* goes out with radio_set() */
             radio_sql(s.sql);
         }
-        radio_set(radio_ui_start_hz(), radio_ui_start_mode());
+        {
+            struct handover h;
+            uint32_t hz = radio_ui_start_hz();
+            int mode = radio_ui_start_mode();
+
+            /* back from an app: the frequency and mode left (the settings
+               have them too, unless their save failed) */
+            if (apps_back(&h) && radio_can_tune(h.hz) && h.mode && radio_mode_ok(h.mode - 1, h.hz)) {
+                hz = h.hz;
+                mode = h.mode - 1;
+            }
+            radio_set(hz, mode);
+        }
         scope_start();
         /* the span left, else stock's in WFM: +-25 kHz */
         radio_scope_span(s.scope_khz ? s.scope_khz : 50);
@@ -802,6 +821,7 @@ static void card_poll(void)
     civ_usb_poll();                     /* the CI-V port, when ON (civ_usb.h) */
     usb_audio_poll();                   /* USB audio: the feed while the PC streams (usb_audio.h) */
     contest_card_poll();                /* MENU > DIGITAL > CONTEST: the log read, appended, exported */
+    apps_card_poll();                   /* MENU > DIGITAL > APPS: the list, START (nothing until opened) */
     eebackup_poll();                    /* the EEPROMs to \IC-705, once the radio is up (eebackup.h) */
 }
 
@@ -818,6 +838,7 @@ int main(void)
         start_why_text(why, sizeof why, power_wake_factor(), power_wake_sources(), wdt_flags());
         LOGI("%s", why);
     }
+    apps_back_take();                   /* back from an app (apps.h): where we were, taken once */
     power_init();
     power_led(1);
     irq_init();

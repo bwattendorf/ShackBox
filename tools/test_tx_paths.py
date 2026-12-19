@@ -1447,6 +1447,8 @@ def main():
        "gen_tx_poll(): stops on the operator's stop, Transmit OFF, the lock or disarming")
     main_c2 = strip_comments((root / "app/main.c").read_text())
     ok("gen_tx_poll();" in main_c2, "main.c: the radio loop polls gen_tx")
+    kit = files.get(root / "apps/kit/app_kit.c", "")
+    ok("gen_tx_poll();" in kit, "apps/kit/app_kit.c: an app's radio loop polls gen_tx")
     voc2 = strip_comments((root / "app/voc_cmd.c").read_text())
     mo2 = body(voc2, "mode_of")
     ok(mo2.find("gen_tx_voc_mode()") >= 0 and "ft8_tx_mode" not in mo2,
@@ -1502,8 +1504,9 @@ def main():
             ok(not re.search(r"\bgen_tx_voc_mode\(", s2), "%s runs gen_tx's transmitter" % rel)
         if rel != "app/ft8_tx.c" and "sim" not in p.parts:
             ok(not re.search(r"\bsbx_jt65_tx_\w+\b", s2), "%s runs JT65's modulator (ft8_tx.c only)" % rel)
-        if rel not in ("app/gen_tx.c", "app/main.c") and "sim" not in p.parts:
-            ok(not re.search(r"\bgen_tx_poll\(", s2), "%s polls gen_tx (main.c's radio loop only)" % rel)
+        if rel not in ("app/gen_tx.c", "app/main.c", "apps/kit/app_kit.c") and "sim" not in p.parts:
+            ok(not re.search(r"\bgen_tx_poll\(", s2),
+               "%s polls gen_tx (main.c's radio loop only, or an app's: apps/kit)" % rel)
 
     # -- WSPR (app/wspr_tx.c): on gen_tx only; armed only by the page's TX
     #    key (wspr_tx_request), started only by gen_tx_start(&wspr_mode,
@@ -1893,6 +1896,50 @@ def main():
     sim = (root / "sim/sim.mk").read_text()
     ok(re.search(r"^SIM_NOT\s*\+?=.*\bapp/ardop_mem\.c", sim, flags=re.M) is not None,
        "sim.mk: ardop_mem.c (the linker's symbols) left out of the simulator")
+
+    # XARA.BIN (apps/xara, docs/XARA_APP.md): on gen_tx's AUDIO carrier
+    #    only, its own source and bench switch (0); armed only by the
+    #    operator's CONNECT after Transmit OFF; the 240-an-hour session
+    #    started only there, after the arming; the session task the only
+    #    caller of the library, never answering calls
+    xt = files.get(root / "apps/xara/xara_tx.c", "")
+    xa = files.get(root / "apps/xara/xara.c", "")
+    ok(xt != "" and xa != "", "apps/xara/xara.c and xara_tx.c are there")
+    gh = (root / "app/gen_tx.h").read_text()
+    ok(re.search(r"#define GEN_TX_BENCH_XARA\s+0\b", gh) is not None,
+       "gen_tx.h: GEN_TX_BENCH_XARA 0 (locked until its bench check)")
+    ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", xt) == ["&xara_mode, radio.hz, radio.mode"]
+       and "gen_tx_start(" in body(xt, "xara_tx_audio"),
+       "xara_tx.c starts only by gen_tx_start(&xara_mode, ...) in xara_tx_audio()")
+    ok(re.findall(r"\bgen_tx_arm\(([^)]*)\)", xt) == ["GEN_TX_XARA"] and "gen_tx_arm(" in body(xt, "xara_tx_arm"),
+       "xara_tx.c arms only in xara_tx_arm()")
+    ok(0 <= body(xt, "xara_tx_arm").find("tx_guard_enabled()") < body(xt, "xara_tx_arm").find("gen_tx_arm("),
+       "xara_tx_arm(): Transmit OFF refused first")
+    ok(re.search(r"\.carrier\s*=\s*GEN_TX_AUDIO,", xt) is not None
+       and re.search(r"\.src\s*=\s*TXG_SRC_XARA,", xt) is not None
+       and re.search(r"\.modes\s*=\s*1u << RADIO_USB \| 1u << RADIO_LSB,", xt) is not None
+       and re.search(r"\.kind\s*=\s*GEN_TX_XARA,", xt) is not None,
+       "xara_tx.c: AUDIO, XARA's limits, USB or LSB, its own kind")
+    ok("gen_tx_disarm(GEN_TX_XARA)" in body(xt, "give_up") and "gen_tx_disarm(GEN_TX_XARA)" in body(xt, "xara_tx_end"),
+       "xara_tx.c: disarmed when a frame fails and when the session ends")
+    for p, s2 in files.items():
+        r = p.relative_to(root).as_posix()
+        if "sim" in p.parts:
+            continue
+        ok(not re.search(r"\bradio_tx_ask\(|\bradio_tx_digital\b|\bradio_want_tx\s*=|\bradio_tx_audio_\w+\(|"
+                         r"\btx_guard_may_key\(", s2) or not r.startswith("apps/"),
+           "%s: an app asks, stops and feeds only through gen_tx" % r)
+        if r not in ("apps/xara/xara.c", "apps/xara/xara_tx.c"):
+            ok(not re.search(r"\bsbx_xara_\w+\(", s2), "%s calls the XARA library (xara.c's task only)" % r)
+            ok(not re.search(r"\bxara_tx_(?:arm|audio|poll|end)\(", s2), "%s drives xara_tx (xara.c only)" % r)
+        if r not in ("apps/xara/xara.c", "drivers/tx_guard.c"):
+            ok(not re.search(r"\btx_guard_xara_session\(\s*1", s2), "%s starts the XARA session limit" % r)
+    ok(re.findall(r"\bsbx_xara_listen\(([^)]*)\)", xa) == ["0", "0"], "xara.c: listen off only, never answering calls")
+    c = body(xa, "xara_connect")
+    ok(0 <= c.find("tx_guard_enabled()") < c.find("xara_tx_arm()") < c.find("tx_guard_xara_session(1)")
+       and len(re.findall(r"\btx_guard_xara_session\(\s*1\s*\)", xa)) == 1,
+       "xara_connect(): Transmit OFF first, then the arming (bench lock, touch), then the session")
+    ok(not re.search(r"\btx_guard_xara_session\(\s*1", xt), "xara_tx.c only ends the session limit")
 
     print("test_tx_paths: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0

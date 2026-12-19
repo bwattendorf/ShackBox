@@ -68,6 +68,7 @@ enum gen_tx_kind {
     GEN_TX_VMEM,
     GEN_TX_ARDOP,
     GEN_TX_USBAUDIO,
+    GEN_TX_XARA,                        /* XARA.BIN's frames (apps/xara/xara_tx.c) */
     GEN_TX_KINDS
 };
 
@@ -136,6 +137,9 @@ enum gen_tx_kind {
 #endif
 #ifndef GEN_TX_BENCH_USBAUDIO
 #define GEN_TX_BENCH_USBAUDIO 0
+#endif
+#ifndef GEN_TX_BENCH_XARA
+#define GEN_TX_BENCH_XARA 0
 #endif
 
 enum gen_tx_carrier { GEN_TX_FREQ, GEN_TX_AUDIO, GEN_TX_PC };

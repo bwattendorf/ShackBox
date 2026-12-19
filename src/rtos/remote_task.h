@@ -23,6 +23,10 @@ int remote_note(char *text, int size);
  * the modules told, then BOOT.BIN starts APP.BIN again), from any task:
  * the remote task does it once the card is free. Returns at once. */
 void remote_task_restart(void);
+/* the remote task: the settings saved and the program's work stopped, as
+ * "restart", then BOOT.BIN, which starts the app \IC-705\APPS\@file
+ * (app/apps.h, docs/APPS.md); returns only if BOOT.BIN cannot be loaded */
+void remote_task_run_app(const char *file);
 
 /* the program provides it: switch off, from any task ("off") */
 void __attribute__((noreturn)) app_switch_off(void);

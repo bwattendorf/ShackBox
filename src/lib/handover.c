@@ -1,0 +1,40 @@
+/* The hand-over between ShackBox and an app: see handover.h */
+#include "app_image.h"
+#include "handover.h"
+#include "lib.h"
+
+int handover_put(struct handover *h, uint32_t hz, int mode, int page, const char *app)
+{
+    struct handover t;
+    unsigned n = strlen(app);
+
+    if (!app_image_name_ok(app) || n > HANDOVER_APP_MAX || mode < 0 || mode > 255 || page < 0 ||
+        page > 255)
+        return -1;
+    memset(&t, 0, sizeof t);
+    t.magic = HANDOVER_MAGIC;
+    t.version = HANDOVER_VERSION;
+    t.size = sizeof t;
+    t.hz = hz;
+    t.mode = (uint8_t)mode;
+    t.page = (uint8_t)page;
+    memcpy(t.app, app, n);
+    t.crc = crc32(&t, (uint32_t)((const uint8_t *)&t.crc - (const uint8_t *)&t));
+    memcpy(h, &t, sizeof t);
+    return 0;
+}
+
+int handover_take(struct handover *h, struct handover *out)
+{
+    struct handover t;
+    int ok;
+
+    memcpy(&t, h, sizeof t);
+    memset(h, 0, sizeof *h);
+    ok = t.magic == HANDOVER_MAGIC && t.version == HANDOVER_VERSION && t.size == sizeof t &&
+         t.crc == crc32(&t, (uint32_t)((const uint8_t *)&t.crc - (const uint8_t *)&t)) &&
+         t.app[HANDOVER_APP_MAX] == 0 && app_image_name_ok(t.app);
+    if (ok)
+        memcpy(out, &t, sizeof t);
+    return ok;
+}

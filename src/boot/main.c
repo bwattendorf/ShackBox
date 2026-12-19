@@ -14,6 +14,13 @@
  *     remote mode, at once, with why it stopped on the screen;
  *   - started again by APP.BIN's "restart" (REMOTE_RUN_MAGIC): APP.BIN
  *     again, at once, whatever the cable;
+ *   - started again by APP.BIN for an app (REMOTE_APP_MAGIC, its file
+ *     name at REMOTE_WHY): \IC-705\APPS\<name> at once, whatever the
+ *     cable, with no screen of ours (the LCD shows what the program left
+ *     until the app takes it); APP.BIN instead if the app cannot be
+ *     started (docs/APPS.md);
+ *   - started again by an app that ended (REMOTE_HOME_MAGIC): APP.BIN at
+ *     once, the same way;
  *   - APP.BIN missing or damaged: remote mode, with why on the screen.
  *
  * APP.BIN gets the radio to itself, always in the same state: USB stopped,
@@ -36,6 +43,7 @@
 #include "usb.h"
 #include "wdt.h"
 #include "sd_paths.h"
+#include "app_image.h"
 
 #define WAIT_CONFIGURED (5 * TICKS_PER_SEC)
 #define WAIT_OPEN       (2 * TICKS_PER_SEC)
@@ -62,40 +70,69 @@ static void forget_old_code(void)
                      "dsb\n\tisb" :: "r"(0) : "memory");
 }
 
-/* APP.BIN, loaded and checked where it goes; returns only if it cannot */
-static void start_app(void)
+/* \IC-705\@name (APP.BIN), or with @app \IC-705\APPS\@name, loaded and
+ * checked where it goes; returns only if it cannot. @quiet: the LCD as
+ * the last program left it until now, then off (an app and the way
+ * back: no screen of ours), else ours off. */
+static void start_program(const char *name, int app, int quiet)
 {
     const struct header *h;
-    uint32_t size, cluster, load;
+    uint32_t size, cluster, load, dir;
 
     if (!ic705_dir && card_open()) {
         fail("card: %s", card_info);
         return;
     }
-    if (fat_find_in(ic705_dir, SDP_APP, 0, &cluster, &size)) {
-        fail("no APP.BIN");
+    dir = ic705_dir;
+    if (app && fat_find_in(ic705_dir, SDP_APPS_DIR, 1, &dir, &size)) {
+        fail("no " SDP_APPS_DIR " folder");
+        return;
+    }
+    if (fat_find_in(dir, name, 0, &cluster, &size)) {
+        fail("no %s", name);
         return;
     }
     if (size < 516 || fat_load(cluster, 512, STAGE, 512)) {
-        fail("APP.BIN unreadable");
+        fail("%s unreadable", name);
         return;
     }
     load = ((const struct header *)STAGE)->load;
     if (load < APP_MIN + 512 || load >= APP_MAX) {
-        fail("APP.BIN loads at %08lx, outside %08lx..%08lx", load, APP_MIN + 512, APP_MAX - 1);
+        fail("%s loads at %08lx, outside %08lx..%08lx", name, load, APP_MIN + 512, APP_MAX - 1);
         return;
     }
-    if (!(h = load_file(SDP_APP, (uint8_t *)(load - 512), APP_MAX - (load - 512), APP_MAX)))
+    if (fat_find_in(dir, name, 0, &cluster, &size) ||
+        fat_load(cluster, size, (uint8_t *)(load - 512), APP_MAX - (load - 512))) {
+        fail("%s unreadable", name);
         return;
-    say("starting APP.BIN, %lu bytes at %08lx\n", h->size, h->load);
+    }
+    h = (const struct header *)(load - 512);
+    {
+        const char *why = check_header((const uint8_t *)h, size, APP_MAX);
+
+        if (why) {
+            fail("%s: %s", name, why);
+            return;
+        }
+    }
+    say("starting %s, %lu bytes at %08lx\n", name, h->size, h->load);
     remote_leave_usb();
-    screen_off();                       /* the hand-over state, whatever came before */
+    if (quiet)
+        lcd_off();                      /* the hand-over state: the LCD off */
+    else
+        screen_off();                   /* the hand-over state, whatever came before */
     power_led(0);
     __asm__ volatile("cpsid if");
     forget_old_code();
     ((void (*)(void))h->entry)();
     for (;;)                            /* it should not return */
         __asm__ volatile("wfi");
+}
+
+/* APP.BIN; returns only if it cannot */
+static void start_app(void)
+{
+    start_program(SDP_APP, 0, 0);
 }
 
 static void __attribute__((noreturn)) switch_off(void)
@@ -225,6 +262,20 @@ int main(void)
 {
     int stay = REMOTE_STAY == REMOTE_STAY_MAGIC;
     int run = REMOTE_STAY == REMOTE_RUN_MAGIC;
+    int app = REMOTE_STAY == REMOTE_APP_MAGIC;
+    int home = REMOTE_STAY == REMOTE_HOME_MAGIC;
+    char app_file[APP_FILE_MAX + 1];
+
+    app_file[0] = 0;
+    if (app) {                          /* the app's file name, as ShackBox put it */
+        int i = 0;
+
+        for (; i < APP_FILE_MAX && REMOTE_WHY[i]; i++)
+            app_file[i] = REMOTE_WHY[i];
+        app_file[i] = 0;
+        if (!app_image_name_ok(app_file))
+            app_file[0] = 0;
+    }
 
     if (stay)                           /* from APP.BIN's watchdog or a fault */
         for (int i = 0; i < REMOTE_WHY_SIZE - 1 && REMOTE_WHY[i]; i++) {
@@ -238,8 +289,9 @@ int main(void)
     ticks_start();
     /* the log first: a new one after power-on; after a restart ("boot", a
      * crash, the watchdog) the old one goes on, with what led to it */
-    log_init(!stay && !run);
+    log_init(!stay && !run && !app && !home);
     LOGI("BOOT.BIN %s", stay ? "started again" : run ? "started again, for APP.BIN" :
+         app ? "started again, for an app" : home ? "started again, an app over" :
          "after power-on");
     if (app_stopped[0])                 /* the watchdog's or a fault's reason, into the log */
         LOGE("APP.BIN stopped: %s", app_stopped);
@@ -261,7 +313,26 @@ int main(void)
         usb_poll();                     /* the cable, its VBUS input settled */
     int auto_run = 0;
 
-    if (run) {
+    if (app || home) {
+        /* an app asked for by ShackBox, or ShackBox again after one: no
+         * screen of ours, APP.BIN if the app cannot be started. The
+         * LCD is still on from the last program: on here too (as for
+         * "restart"), showing its last frame, and off just before the
+         * next program starts (start_program), as the hand-over wants */
+        lcd_on((const void *)FB);
+        usb_stop();
+        if (app && app_file[0]) {
+            LOGI("starting the app %s", app_file);
+            start_program(app_file, 1, 1);  /* returns only if it cannot */
+            LOGE("the app %s did not start: APP.BIN instead", app_file);
+        } else if (app) {
+            LOGE("an app asked for with no good file name: APP.BIN instead");
+        }
+        start_program(SDP_APP, 0, 1);   /* returns only if it cannot */
+        usb_init();
+        screen_on();
+        screen_note(C_RED, "APP.BIN did not start: see the log");
+    } else if (run) {
         /* the LCD is still on from APP.BIN: on here too, so that
          * start_app() leaves it off, as the hand-over wants */
         screen_on();

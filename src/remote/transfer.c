@@ -188,9 +188,23 @@ int cmd_rm(int argc, char **argv)
     return CMD_OK;
 }
 
+volatile int remote_stage_lent;
+
+/* put and load write the staging area or RAM a program may have lent */
+static int stage_refused(void)
+{
+    if (!remote_stage_lent)
+        return 0;
+    say("error: not while an app runs: its memory is in the staging area (\"exit\" first)\n");
+    return 1;
+}
+
 int cmd_put(int argc, char **argv)
 {
     int ok1, ok2, ok3 = 1, ok4 = 1, i;
+
+    if (stage_refused())
+        return CMD_OK;
 
     rx.size = parse_number(argv[1], 10, &ok1);
     rx.crc = parse_number(argv[2], 16, &ok2);
@@ -247,6 +261,8 @@ int cmd_load(int argc, char **argv)
     int ok1, ok2, ok3;
     uint32_t a = parse_number(argv[0], 16, &ok1);
 
+    if (stage_refused())
+        return CMD_OK;
     rx.size = parse_number(argv[1], 10, &ok2);
     rx.crc = parse_number(argv[2], 16, &ok3);
     if (!ok1 || !ok2 || !ok3 || !rx.size)
@@ -476,6 +492,8 @@ int cmd_get(int argc, char **argv)
     int kind, ok1 = 1, ok2 = 1, r;
     const char *why;
 
+    if (stage_refused())
+        return CMD_OK;
     if (argc > 3 || !get_name(argv[0], &kind, name, shown))
         return CMD_USAGE;
     if (argc > 1)

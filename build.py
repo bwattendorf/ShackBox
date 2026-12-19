@@ -141,6 +141,20 @@ def build_sim():
     print("  a tour of the screens into sim/out/: src/build/sim/shackbox-sim sim/scripts/tour.txt")
 
 
+def app_images(env):
+    """The apps src/Makefile can build ("make apps", docs/APPS.md): XARA.BIN
+    when shackbox-modes' library (SBX_MODES_LIB) has XARA's heap calls."""
+    lib = env.get("SBX_MODES_LIB") or str(Path.home() / "shackbox-modes" / "target" / "armv7a-none-eabihf"
+                                           / "release" / "libshackbox_modes.a")
+    if not Path(lib).exists():
+        return []
+    nm = subprocess.run(["arm-none-eabi-nm", "--defined-only", lib], env=env, capture_output=True, text=True)
+    if " T sbx_xara_heap_add" not in nm.stdout:
+        print("build: the library has no XARA heap (sbx_xara_heap_add): XARA.BIN not built")
+        return []
+    return ["XARA.BIN"]
+
+
 def build_linux(args):
     if args.sim:
         build_sim()
@@ -153,6 +167,10 @@ def build_linux(args):
     jobs = str(os.cpu_count() or 1)
 
     run(["make", "-C", REPO / "src", "-j" + jobs, "all"], env=env)
+    # the apps (docs/APPS.md), when the library has what they need
+    apps = app_images(env)
+    if apps:
+        run(["make", "-C", REPO / "src", "-j" + jobs, "apps"], env=env)
     if args.test:
         run(["make", "-C", REPO / "src", "test"], env=env)
 
@@ -165,6 +183,10 @@ def build_linux(args):
     CARD.mkdir(parents=True)
     for f in ("BOOT.BIN", "app/APP.BIN", "dsp/DSPPROG.BIN"):
         shutil.copy2(REPO / "src" / "build" / f, CARD)
+    if apps:
+        (CARD / "APPS").mkdir()
+        for f in apps:
+            shutil.copy2(REPO / "src" / "build" / "apps" / f, CARD / "APPS")
     # data files made once and committed (docs/PROVENANCE.md): the world map
     for f in ("WORLD.MAP",):
         shutil.copy2(REPO / "card" / f, CARD)

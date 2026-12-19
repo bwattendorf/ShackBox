@@ -250,6 +250,7 @@ enum tx_guard_src {
     TXG_SRC_VMEM,                       /* voice memory SEND (app/vmem_send.c, on gen_tx) */
     TXG_SRC_ARDOP,                      /* ARDOP's ARQ frames (app/ardop_tx.c, on gen_tx) */
     TXG_SRC_USBAUDIO,                   /* the PC's sound by USB (app/usb_tx.c, on gen_tx: one touch, one) */
+    TXG_SRC_XARA,                       /* XARA's ARQ frames (XARA.BIN, apps/xara/xara_tx.c, on gen_tx) */
     TXG_SRC_N
 };
 /* anything not the operator's own, an unknown number included */
@@ -293,12 +294,18 @@ void tx_guard_auto_reply(int src);
  * its key-ups this hour. An unknown or the operator's own source: 0. */
 void tx_guard_auto_used(int src, int *tries, int *hour_n);
 
-/* THE FIRST EXCEPTION to the automatic sources' hourly ceiling of 60 (Bruce,
- * 2026-12-18; test_tx_guard auto_limits checks the two are the only ones): ARDOP
- * frames (TXG_SRC_ARDOP) may key up to TX_GUARD_ARDOP_SESSION_PER_HOUR
- * an hour, each still at most its rule's key_s (9 s), ONLY while an ARQ
- * session the operator started by a touch is running; otherwise its
- * rule's 60, as every automatic source. Every other limit (the switch,
+/* THE THREE NAMED SESSION EXCEPTIONS to the automatic sources' limits
+ * (Bruce, 2026-12-18; int16: these three and no others, each named, each
+ * 240 an hour and only inside a session the operator started by a touch;
+ * tx_guard_exceptions below, and test_tx_guard auto_limits and
+ * named_exceptions check there are exactly these three). Outside its
+ * session each source has its rule's 60 an hour and its tries, as every
+ * automatic source.
+ *
+ * THE FIRST, ARDOP: ARDOP frames (TXG_SRC_ARDOP) may key up to
+ * TX_GUARD_ARDOP_SESSION_PER_HOUR an hour, each still at most its rule's
+ * key_s (9 s), ONLY while an ARQ session the operator started by a touch
+ * is running. Every other limit (the switch,
  * tries, gap, key-down, the operator-idle stop, the band plan) holds as
  * before.
  * tx_guard_ardop_session(1): the gui task, at the operator's CONNECT:
@@ -314,15 +321,14 @@ void tx_guard_auto_used(int src, int *tries, int *hour_n);
 int tx_guard_ardop_session(int on);
 int tx_guard_ardop_in_session(void);
 
-/* THE SECOND, AND LAST, EXCEPTION (Bruce, 2026-12-18; test_tx_guard
- * auto_limits checks these two are the only ones): PC TX (TXG_SRC_USBAUDIO,
- * app/usb_tx.c) keyed a frame at a time by the PC's CAT PTT (VARA) may key
- * up to TX_GUARD_PCTX_SESSION_PER_HOUR an hour, each still at most its
- * rule's key_s (31 s), with no touch a frame (its tries do not count),
- * ONLY while a CAT session the operator started by a touch (CAT ON on the
- * PC TX page) is running; otherwise its rule's 5 tries and 60 an hour.
- * Every other limit (the switch, the gap, key-down, the operator-idle
- * stop, the band plan, the power cap, the SWR trip) holds as before.
+/* THE SECOND, PC TX VIA CAT: PC TX (TXG_SRC_USBAUDIO, app/usb_tx.c) keyed
+ * a frame at a time by the PC's CAT PTT (VARA) may key up to
+ * TX_GUARD_PCTX_SESSION_PER_HOUR an hour, each still at most its rule's
+ * key_s (31 s), with no touch a frame (its tries do not count), ONLY while
+ * a CAT session the operator started by a touch (CAT ON on the PC TX page)
+ * is running; otherwise its rule's 5 tries and 60 an hour. Every other
+ * limit (the switch, the gap, key-down, the operator-idle stop, the band
+ * plan, the power cap, the SWR trip) holds as before.
  * tx_guard_pctx_session(1): the gui task, at CAT ON: TXG_OK and the
  * session on, only with Transmit ON and the panel touched in the last
  * TX_GUARD_PCTX_TOUCH_MS; else why not, nothing changed. (0): over (any
@@ -334,6 +340,26 @@ int tx_guard_ardop_in_session(void);
 #define TX_GUARD_PCTX_SESSION_IDLE_MS  600000u  /* 10 min, as ARDOP's */
 int tx_guard_pctx_session(int on);
 int tx_guard_pctx_in_session(void);
+/* THE THIRD, AND LAST, XARA (XARA.BIN, apps/xara/xara.c): as ARDOP's, its
+ * own session (ARDOP's is not XARA's), the same numbers; its tries hold */
+#define TX_GUARD_XARA_SESSION_PER_HOUR TX_GUARD_ARDOP_SESSION_PER_HOUR
+#define TX_GUARD_XARA_TOUCH_MS         TX_GUARD_ARDOP_TOUCH_MS
+#define TX_GUARD_XARA_SESSION_IDLE_MS  TX_GUARD_ARDOP_SESSION_IDLE_MS
+int tx_guard_xara_session(int on);
+int tx_guard_xara_in_session(void);
+/* The three, by name: the source each covers and its numbers */
+enum tx_guard_exc { TXG_EXC_ARDOP, TXG_EXC_PCTX, TXG_EXC_XARA, TXG_EXC_N };
+struct tx_guard_exception {
+    const char *name;                   /* "ARDOP", "PC TX via CAT", "XARA" */
+    int src;                            /* TXG_SRC_ARDOP, _USBAUDIO, _XARA */
+    uint16_t per_hour;                  /* in its session: 240 */
+    uint8_t no_tries;                   /* 1: no touch a frame in its session (PC TX's) */
+    uint32_t touch_ms;                  /* its session begun only with a touch this recent */
+    uint32_t idle_ms;                   /* its session over with no key-up this long */
+};
+extern const struct tx_guard_exception tx_guard_exceptions[TXG_EXC_N];
+/* the exception @src has (TXG_EXC_*), -1 none */
+int tx_guard_exception_of(int src);
 /* the key-ups an hour @src may have now: its rule's, or an exception's */
 int tx_guard_per_hour(int src);
 /* the key-ups with no reply and no touch @src may have now: its rule's, or
