@@ -18,6 +18,7 @@ enum hs_field {
     HSF_ESSID,          /* 0..99: the DMR hotspot ID's suffix */
     HSF_FREQ,           /* MHz, the simplex frequency told to the DMR network */
     HSF_MOD,            /* cycles: the M17 module A..Z */
+    HSF_POS,            /* cycles: the position told to the DMR network, NONE (the default) or GPS */
     HSF_N
 };
 
@@ -29,6 +30,11 @@ void hs_set_next(struct settings *s, int f);
 void hs_set_text(const struct settings *s, int f, char *out, int size);
 /* the field's name on the key ("NET", "SERVER", ...) */
 const char *hs_set_name(int f);
+/* the position the DMR network is told (hbp.h hbp_config lat_e6, lon_e6):
+ * the GPS's (@fix, @lat_e6, @lon_e6) only when the operator chose GPS
+ * (hsx_pos exactly 1) and it has a fix; else 0, 0. 1 if it is the GPS's */
+int hs_set_position(const struct settings *s, int fix, int32_t lat_e6, int32_t lon_e6,
+                    int32_t *out_lat_e6, int32_t *out_lon_e6);
 /* the network's name for hsx_net (0: DExtra) */
 const char *hs_set_net_name(int net);
 

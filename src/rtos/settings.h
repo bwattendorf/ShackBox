@@ -355,7 +355,11 @@ struct settings {
     char hsx_pass[24];                  /* 524: DMR Homebrew password; NUL-ended; never logged or shown */
     char hsx_opts[64];                  /* 548: DMR Homebrew options (RPTO), as the network takes them */
     uint8_t hsx_hang_s;                 /* 612: hang time 1..20 s; else 3 */
-    uint8_t pad613[3];                  /* to the struct's 4-byte end: saved as 0 */
+    /* 613: exactly 1: the radio's GPS position goes to the DMR network
+     * (its login's RPTC, rounded to 0.0001 degree), when the GPS has a fix;
+     * anything else, the default and every older file: none (0, 0) */
+    uint8_t hsx_pos;
+    uint8_t pad614[2];                  /* to the struct's 4-byte end: saved as 0 */
     /* SET > Voice Modes (app/voice_set.h, docs/SETTINGS_VOICE.md), bytes
      * 616..634 (450..468 on cloud/settings-voice, with named padding
      * 400..449 there; renumbered past the hotspot's bytes in int16,

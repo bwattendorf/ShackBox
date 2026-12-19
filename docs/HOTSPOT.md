@@ -112,12 +112,15 @@ per 20 ms frame on the radio; a transcode is about one decode plus one
 encode a frame, with 20 ms of delay added at least. The router says why
 it refuses such a call: `HSW_CODEC` (hs_core.h).
 
-## Settings (MENU > DV GW > SETUP; settings bytes 412..563)
+## Settings (MENU > DV GW > SETUP; settings bytes 464..615, 412..563 on branch hotspot; docs/SETTINGS_MAP.md)
 
 NET (DExtra, DMR, YSF, M17), SERVER, PORT, PASSWORD (stars; never shown,
 never logged: log.h's LOG_SECRET_HOTSPOT), OPTIONS (DMR talk groups as
 the network takes them, e.g. BrandMeister's `TS2=91;`), SLOT, CC, ESSID,
-FREQ (told to the DMR network), MODULE (M17). My Call and the DMR ID are
+FREQ (told to the DMR network), MODULE (M17), POSITION (NONE, the
+default, or GPS: the radio's GPS position, when it has a fix, in the DMR
+login's RPTC at 0.0001 degree; never logged; byte 613, hsx_pos, on only
+when exactly 1). My Call and the DMR ID are
 SET > My Station's. A settings file from before these bytes loads with
 them all 0: NET DExtra (DV GW as it was), RELAY off, RF transmit off.
 RELAY and RF TX have bytes (hsx_relay, hsx_rf_tx) but no keys yet: the

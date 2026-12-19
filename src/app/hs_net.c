@@ -11,6 +11,8 @@
 #include "m17net.h"
 #include "hs_frame.h"
 #include "hs_net.h"
+#include "hs_set.h"
+#include "gps.h"
 
 #define ALIVE_MS   500                  /* as hotspot.c: call_rx.c ends a call after 1.5 s without */
 #define CI_ALIVE   1                    /* call_rx.c's message types */
@@ -366,6 +368,9 @@ void hs_net_configure(int n, const struct settings *s, const char *call, int wan
         format(cfg.call, sizeof cfg.call, "%s", call);
         cfg.rx_hz = cfg.tx_hz = s->hsx_rx_hz;
         cfg.cc = s->hsx_cc >= 1 && s->hsx_cc <= 15 ? s->hsx_cc : 1;
+        /* the position: none unless the operator chose GPS (SETUP POSITION);
+           never logged */
+        hs_set_position(s, gps.fix, gps.lat_e6, gps.lon_e6, &cfg.lat_e6, &cfg.lon_e6);
         cfg.description = "ShackBox hotspot";
         dmr_slot = s->hsx_slot == 1 ? 1 : 2;
         hbl_want(&hb, want, id, pass, opts, &cfg);

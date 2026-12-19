@@ -16,7 +16,7 @@ const char *hs_set_net_name(int net)
 const char *hs_set_name(int f)
 {
     static const char *const names[HSF_N] = {
-        "NET", "SERVER", "PORT", "PASSWORD", "OPTIONS", "SLOT", "CC", "ESSID", "FREQ", "MODULE",
+        "NET", "SERVER", "PORT", "PASSWORD", "OPTIONS", "SLOT", "CC", "ESSID", "FREQ", "MODULE", "POSITION",
     };
 
     return f >= 0 && f < HSF_N ? names[f] : "";
@@ -135,7 +135,21 @@ void hs_set_next(struct settings *s, int f)
         s->hsx_mod = s->hsx_mod >= 'A' && s->hsx_mod < 'Z' ? (uint8_t)(s->hsx_mod + 1) :
                      s->hsx_mod == 'Z' ? 'A' : 'B';
         break;
+    case HSF_POS:       /* NONE (anything but 1), GPS (1) */
+        s->hsx_pos = s->hsx_pos == 1 ? 0 : 1;
+        break;
     }
+}
+
+int hs_set_position(const struct settings *s, int fix, int32_t lat_e6, int32_t lon_e6,
+                    int32_t *out_lat_e6, int32_t *out_lon_e6)
+{
+    int ok = s->hsx_pos == 1 && fix && lat_e6 >= -90000000 && lat_e6 <= 90000000 &&
+             lon_e6 >= -180000000 && lon_e6 <= 180000000;
+
+    *out_lat_e6 = ok ? lat_e6 : 0;
+    *out_lon_e6 = ok ? lon_e6 : 0;
+    return ok;
 }
 
 void hs_set_text(const struct settings *s, int f, char *out, int size)
@@ -183,6 +197,9 @@ void hs_set_text(const struct settings *s, int f, char *out, int size)
         return;
     case HSF_MOD:
         format(out, size, "%c", s->hsx_mod >= 'A' && s->hsx_mod <= 'Z' ? s->hsx_mod : 'A');
+        return;
+    case HSF_POS:
+        format(out, size, "%s", s->hsx_pos == 1 ? "GPS" : "NONE");
         return;
     }
     format(out, size, "%s", "");

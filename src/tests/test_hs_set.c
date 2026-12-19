@@ -112,6 +112,37 @@ int main(void)
     CHECK(hs_set_field(&s, HSF_NET, "DMR") != 0);
     CHECK_STR(hs_set_name(HSF_PASS), "PASSWORD");
     CHECK_STR(hs_set_name(HSF_N), "");
+    /* POSITION: NONE by default (and for any byte but 1), GPS when chosen;
+       the GPS's position only with a fix, in range */
+    {
+        int32_t la = 1, lo = 1;
+
+        CHECK_STR(hs_set_name(HSF_POS), "POSITION");
+        s.hsx_pos = 0;
+        hs_set_text(&s, HSF_POS, t, sizeof t);
+        CHECK_STR(t, "NONE");
+        CHECK_EQ(hs_set_position(&s, 1, 45500000, -73600000, &la, &lo), 0);
+        CHECK_EQ(la, 0);
+        CHECK_EQ(lo, 0);
+        s.hsx_pos = 0xFF;               /* an older file's padding */
+        hs_set_text(&s, HSF_POS, t, sizeof t);
+        CHECK_STR(t, "NONE");
+        CHECK_EQ(hs_set_position(&s, 1, 45500000, -73600000, &la, &lo), 0);
+        hs_set_next(&s, HSF_POS);       /* 0xFF -> GPS: the press chose it */
+        CHECK_EQ(s.hsx_pos, 1);
+        hs_set_text(&s, HSF_POS, t, sizeof t);
+        CHECK_STR(t, "GPS");
+        CHECK_EQ(hs_set_position(&s, 1, 45500000, -73600000, &la, &lo), 1);
+        CHECK_EQ(la, 45500000);
+        CHECK_EQ(lo, -73600000);
+        CHECK_EQ(hs_set_position(&s, 0, 45500000, -73600000, &la, &lo), 0);   /* no fix: none */
+        CHECK_EQ(la, 0);
+        CHECK_EQ(lo, 0);
+        CHECK_EQ(hs_set_position(&s, 1, 95000000, 0, &la, &lo), 0);           /* out of range: none */
+        hs_set_next(&s, HSF_POS);
+        CHECK_EQ(s.hsx_pos, 0);
+        CHECK(hs_set_field(&s, HSF_POS, "GPS") != 0);                         /* cycled, not typed */
+    }
     /* nothing here turns RF transmit or RELAY on */
     CHECK_EQ(s.hsx_rf_tx, 0);
     CHECK_EQ(s.hsx_relay, 0);

@@ -435,7 +435,8 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, hsx_pass), 524);
     CHECK_EQ((int)offsetof(struct settings, hsx_opts), 548);
     CHECK_EQ((int)offsetof(struct settings, hsx_hang_s), 612);
-    CHECK_EQ((int)offsetof(struct settings, pad613), 613);
+    CHECK_EQ((int)offsetof(struct settings, hsx_pos), 613);
+    CHECK_EQ((int)offsetof(struct settings, pad614), 614);
     /* SET > Voice Modes' bytes (cloud/settings-voice 450..468), renumbered past them */
     CHECK_EQ((int)offsetof(struct settings, vs_agc), 616);
     CHECK_EQ((int)offsetof(struct settings, vs_filter), 622);
@@ -1648,7 +1649,8 @@ static void test_voice_fields(void)
         if (sizes[i] == 0)
             CHECK_EQ(s.tx_enable | s.tx_max_pct, 0);
         if (sizes[i] == 616) {
-            CHECK_EQ(s.pad613[2], 0xFF);    /* the file's own, read */
+            CHECK_EQ(s.pad614[1], 0xFF);    /* the file's own, read */
+            CHECK(s.hsx_pos != 1);          /* 0xFF: no position sent */
             CHECK_EQ(s.hsx_hang_s, 0xFF);
         }
     }
@@ -1702,6 +1704,7 @@ static void test_hotspot_bytes(void)
         if (sizes[i] == 464)
             CHECK_EQ(s.pad463, 0xFF);   /* the DV TX bytes the file's too */
         CHECK_EQ(s.hsx_net, 0);
+        CHECK_EQ(s.hsx_pos, 0);         /* no position to the DMR network */
         CHECK_EQ(s.hsx_rf_modes, 0);
         CHECK_EQ(s.hsx_relay, 0);
         CHECK_EQ(s.hsx_rf_tx, 0);

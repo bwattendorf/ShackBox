@@ -205,7 +205,7 @@ static void on_edit(lv_event_t *e)
 
 /* ---------------------------------------------------------------- SETUP
  * The hotspot's network (hs_set.h): one row a field, its value; a tap
- * cycles it (NET, SLOT, CC, MODULE) or opens the keyboard. The password is
+ * cycles it (NET, SLOT, CC, MODULE, POSITION) or opens the keyboard. The password is
  * shown as stars only. Changes take effect at the next LINK. */
 static void setup_values(void)
 {
@@ -233,7 +233,7 @@ static void on_setup_row(lv_event_t *e)
 {
     int f = (int)(intptr_t)lv_event_get_user_data(e);
 
-    if (f == HSF_NET || f == HSF_SLOT || f == HSF_CC || f == HSF_MOD) {
+    if (f == HSF_NET || f == HSF_SLOT || f == HSF_CC || f == HSF_MOD || f == HSF_POS) {
         struct settings s;
 
         settings_get(&s);
@@ -268,7 +268,7 @@ static void on_setup(lv_event_t *e)
     t = ui_text(p.set_panel, &ui_font_semi_12, UI_DIM, tr(STR_HOTSPOT_SETUP_TITLE));
     lv_obj_set_pos(t, 10, 4);
     for (int f = 0; f < HSF_N; f++) {
-        int x = 10 + (f / 5) * (col + 10), y = 24 + (f % 5) * (row_h + 6);
+        int x = 10 + (f / 6) * (col + 10), y = 24 + (f % 6) * (row_h + 6);   /* 6 a column: 11 fields, the return key under the second */
 
         b = ui_box(p.set_panel, x, y, col, row_h);
         ui_tile_style(b, UI_TILE_NORMAL);
