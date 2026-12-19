@@ -45,7 +45,7 @@
 #include "hs_net.h"
 #include "scout_run.h"
 
-#define HS_STACK    1024                /* words: 4 KB */
+#define HS_STACK    1280                /* words: 5 KB; 2368 bytes deep (tools/stack_depth.py) */
 #define HS_TICK_MS  5                   /* the frames are 20 ms apart */
 #define HS_IDLE_MS  50                  /* LINK off: a slower look */
 #define RXQ_N       24                  /* datagrams waiting: ~0.5 s of voice */
