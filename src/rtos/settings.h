@@ -308,6 +308,28 @@ struct settings {
     uint8_t key_delay;                  /* BK-IN's delay, dots x 10: 20..130 */
     uint8_t batt_bars;                  /* byte 421: the status bar's battery: 1 four bars, 0 the percentage */
     uint8_t pad422[2];                  /* to the struct's 4-byte end: saved as 0 */
+    /* SET > DV Modes' transmit settings (modes/dv_tx.h), bytes 424..463
+     * (412..451 on branch tx-dv; renumbered past upstream's keyer bytes in
+     * int16, docs/SETTINGS_MAP.md): what a PTT sends once the mode's bench
+     * lock is off. Every file before them is 424 bytes or shorter, so
+     * they read 0: "not saved", the values upstream always sent (DMR TG
+     * 91 CC 1, no contact; YSF DG-ID 0 to ALL; P25 NAC 293 TG 1; NXDN RAN
+     * 1 group 1; M17 CAN 0 to ALL); so does a reset. Those marked + 1 keep
+     * the value + 1; a value out of its range reads as the fixed one too
+     * (dv_tx_load) */
+    uint32_t dvtx_dmr_tg;               /* byte 424: DMR talk group 1..16776415; 0: 91 */
+    uint32_t dvtx_dmr_contact;          /* DMR private call to this ID; 0: none, the group call */
+    uint16_t dvtx_p25_nac;              /* P25 NAC + 1; 0: 0x293 */
+    uint16_t dvtx_p25_tg;               /* P25 talk group 1..65535; 0: 1 */
+    uint16_t dvtx_nxdn_grp;             /* NXDN group 1..65519; 0: 1 */
+    uint8_t dvtx_dmr_cc;                /* DMR colour code + 1; 0: 1 */
+    uint8_t dvtx_ysf_dgid;              /* YSF DG-ID + 1; 0: 0 */
+    uint8_t dvtx_nxdn_ran;              /* NXDN RAN + 1; 0: 1 */
+    uint8_t dvtx_m17_can;               /* M17 CAN + 1; 0: 0 */
+    uint8_t pad442[2];                  /* saved as 0; a field added later may use them */
+    char dvtx_ysf_dst[10];              /* YSF destination, NUL padded; all 0: ALL */
+    char dvtx_m17_dst[9];               /* M17 destination, NUL padded; all 0: ALL */
+    uint8_t pad463;                     /* byte 463, to the struct's 4-byte end: saved as 0 */
 };
 
 /* the chip's watchdog asked for: byte 349 exactly 1, like Transmit (byte

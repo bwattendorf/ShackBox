@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 2012 strings, 35338 bytes (the same text kept once) */
+/* 2034 strings, 35776 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -1688,7 +1688,22 @@ const char lang_en_pool[] =
     "OLIVIA: the radio in USB" "\0"
     "Waiting: WSPR or FT8 holds the decoders' memory" "\0"
     "The receiver refused this mode or centre" "\0"
-    "Listening (our own Olivia: untested with other programs)" "\0";
+    "Listening (our own Olivia: untested with other programs)" "\0"
+    "Contact" "\0"
+    "Group" "\0"
+    "TX: bench lock on; a PTT sends the fixed %s" "\0"
+    "TX: UNLOCKED (console, not bench-checked); a PTT sends %s" "\0"
+    "Saved; a PTT sends it from now" "\0"
+    "Saved; sent once this mode's bench lock is off" "\0"
+    "%s: not taken (%s)" "\0"
+    "%s TX %s (%s)" "\0"
+    "ALL or a call sign" "\0"
+    "AUTO REPLY ON" "\0"
+    "REPLY TX" "\0"
+    "ON: answers calls to us heard direct; OFF after %lu min without a touch" "\0"
+    "Not ON: %s" "\0"
+    "OFF by itself: %s" "\0"
+    "OFF. ON for this session only (Transmit ON, Auto Reply ON, a touch)" "\0";
 
 const uint16_t lang_en_at[STR_N] = {
     0, 1, 9, 14, 20, 24, 28, 32, 87, 157, 161, 165,
@@ -1858,7 +1873,9 @@ const uint16_t lang_en_at[STR_N] = {
     34143, 34160, 34202, 34238, 34284, 34326, 34364, 34401, 34426, 34443, 14434, 34455,
     385, 34470, 34530, 34581, 34595, 34612, 34648, 34684, 34720, 34783, 34801, 34801,
     34808, 191, 34839, 10070, 401, 385, 34846, 34897, 34935, 34955, 35021, 35071,
-    35090, 35113, 35150, 35157, 35167, 35192, 35240, 20438, 35281,
+    35090, 35113, 35150, 35157, 35167, 35192, 35240, 20438, 35281, 13730, 35338, 13724,
+    13706, 15212, 13712, 35346, 13716, 13720, 35352, 35396, 35454, 35485, 35532, 35551,
+    35565, 35584, 35598, 35607, 35679, 35690, 35708,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -2114,5 +2131,8 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0xa68a1879, 0xf468c7b1, 0x07ea31cd, 0x2c2f5589, 0x1f70edce, 0x3539774d, 0xf81ef32f, 0x463d846c,
     0x8b16400f, 0x456e8a3f, 0xcb76a761, 0x5cb8eb90, 0x329951a4, 0xbb45ee8f, 0xf9a461bb, 0x3a4e4c64,
     0x9470de2e, 0x9e33b88b, 0x57b01fc6, 0x69435e8e, 0x81c23a10, 0xe2030682, 0xd4286938, 0x2d174aab,
-    0x111d4ef9, 0xcd434fef, 0x06ab5068, 0xc7319961,
+    0x111d4ef9, 0xcd434fef, 0x06ab5068, 0xc7319961, 0xbf8f6a56, 0x32cadfb5, 0xdb573dd9, 0x05395f9b,
+    0xc78f76ee, 0x7c032773, 0x8980d11a, 0xf9618e58, 0x2151dc47, 0xfde3fdb2, 0x289208b9, 0xaca76fa7,
+    0x7cc063fe, 0x15ba5144, 0xba8cfc90, 0x7a9351e1, 0xdd013fd4, 0xa0e6adcb, 0xde2c90e7, 0x5f391b64,
+    0xd8486bf8, 0xcda39601,
 };

@@ -15,6 +15,8 @@
  * If it hangs or faults, BOOT.BIN comes back in remote mode with why on
  * its screen (src/rtos/watchdog.c). */
 #define LOG_TAG "app"
+#include "dv_send.h"
+#include "dv_send_ui.h"
 #include "FreeRTOS.h"
 #include "task.h"
 #include "board.h"
@@ -674,6 +676,8 @@ static void dsp_task(void *arg)
             vmem_poll();                /* voice memories: recorded, played (while the page is open) */
             gen_tx_poll();              /* the shared transmit path (gen_tx.h): moved on, fed, ended */
             sweep_poll();               /* the antenna sweep (sweep_tx.h): a step on, or its end */
+            dv_send_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);    /* D-STAR's memory send, auto reply */
+            dv_send_badge();            /* the auto reply's ON badge, on every screen */
             if (radio.hz && (s.hz != radio.hz || s.mode != radio.mode + 1 || s.af != radio.volume ||
                              s.bt_af != radio.bt_volume || s.rf != radio.rf_gain || s.sql != radio.sql ||
                              s.scope_khz != radio.scope_khz || s.scope_fix != radio.scope_fix ||

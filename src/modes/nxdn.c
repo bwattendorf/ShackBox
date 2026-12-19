@@ -43,6 +43,7 @@
 #include "ambe.h"
 #include "settings.h"
 #include "dv_area.h"
+#include "dv_tx.h"
 
 #define RATE LINK_RATE
 #define CALL_TIMEOUT (320 * (RATE / 1000))     /* samples: 4 NXDN48 frames */
@@ -179,10 +180,14 @@ static void nxdn_rx_samples_(const int16_t *x, int n)
 
 /* ---- transmitting ---- */
 
-#define TX_RAN  1
+/* the RAN and the group called, at each start: SET > DV Modes' TX
+   settings once NXDN's bench lock is off, else 1 and 1, as always (dv_tx.h) */
+static uint8_t tx_ran;
+static uint16_t tx_dst;
+#define TX_RAN  tx_ran
 static uint16_t tx_src;          /* our ID (SET > My Station), at each start */
 #define TX_SRC  tx_src
-#define TX_DST  1               /* the group called */
+#define TX_DST  tx_dst
 #define TX_LEAD 144             /* symbols of +3 -3 before the preamble (nxdn_radio.c's) */
 #define QN 12                   /* AMBE frames queued at most */
 /* the frames' symbols: the FSW (10), LICH (8) and SACCH (30), then the 4
@@ -293,8 +298,13 @@ static void tx_start(void)
 {
     struct settings s;
 
+    struct dv_tx_cfg t;
+
     settings_get(&s);
     tx_src = s.nxdn_id;
+    dv_tx_effective(DVTX_NXDN, &s, &t);
+    tx_ran = t.nxdn_ran;
+    tx_dst = t.nxdn_grp;
     int16_t zero[AMBE_N];
 
     if (nxdn96)

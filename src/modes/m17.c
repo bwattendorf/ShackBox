@@ -41,6 +41,7 @@
 #include "dv_filter.h"
 #include "settings.h"
 #include "dv_area.h"
+#include "dv_tx.h"
 
 void (*dv_voice)(int codec, const uint8_t *b, int n);
 
@@ -58,7 +59,6 @@ void (*dv_voice)(int codec, const uint8_t *b, int n);
 #define ALIVE_EVERY (500 * RATE / 1000)        /* CI_ALIVE again (call_rx.c ends a call after 1.5 s) */
 #define VOICE_METRIC 64         /* a stream frame with more coded bits wrong: silence (m17_radio.c:
                                    noise has some 130, a frame has no CRC) */
-#define TX_CAN 0
 /* the transmit audio (about +-1 at full FM deviation, int16 Q15 here) to
  * the encoder's int16 scale: as the SHARC's tx_m17.c */
 #define PCM_SCALE (8000.0f / 32768.0f)
@@ -341,9 +341,12 @@ static void m17_tx_start(void)
     txmod_rrc(&mod, M17_RATE, 4800, 0.5f, 800.0f);
     {
         struct settings s;              /* who we are: SET > My Station */
+        struct dv_tx_cfg t;             /* to whom, the CAN: SET > DV Modes once M17's
+                                           bench lock is off, else ALL and 0, as always */
 
         settings_get(&s);
-        m17_lsf_make(lsf, 0, s.my_call, TX_CAN);
+        dv_tx_effective(DVTX_M17, &s, &t);
+        m17_lsf_make(lsf, t.m17_dst[0] ? t.m17_dst : 0, s.my_call, t.m17_can);
     }
     m17_tx_preamble(cur);
     pos = 0;

@@ -1010,6 +1010,42 @@ def main():
     ok(0 <= chain2.find("!tx_guard_enabled()") < chain2.find("missing && !radio_tx.on"),
        "tx_poll(): Transmit OFF before the D-STAR route's refusal")
 
+    # -- D-STAR's auto reply and DV memory send (app/dv_send.c): asked only
+    # by radio_tx_ask with their own sources; started (or the reply armed)
+    # only after Transmit ON, the bench lock and a touch; their pages key
+    # nothing themselves; the voc task puts their audio in place of the
+    # microphone only while their own source is keyed
+    dvs = strip_comments((root / "app/dv_send.c").read_text()) if (root / "app/dv_send.c").exists() else ""
+    ok(dvs != "", "app/dv_send.c is there")
+    asks = re.findall(r"\bradio_tx_ask\(([^;]*)\)\s*;", dvs)
+    ok(sorted(set(asks)) == ["0, src", "seconds, srcs[kind]"],
+       "dv_send.c: radio_tx_ask(seconds, srcs[kind]) in ask(), else only stops (got %s)" % asks)
+    ok(re.search(r"srcs\[DVS_KINDS\]\s*=\s*\{\s*TXG_SRC_DVMEM,\s*TXG_SRC_DVREPLY\s*\}", dvs) is not None,
+       "dv_send.c: its sources are TXG_SRC_DVMEM and TXG_SRC_DVREPLY")
+    mayb = body(dvs, "may")
+    ok(0 <= mayb.find("tx_guard_enabled()") < mayb.find("dv_send_locked(kind)") < mayb.find("tx_guard_touched_within("),
+       "dv_send.c may(): Transmit OFF first, then the bench lock, then the touch")
+    ok(re.search(r"why\s*=\s*may\(DVS_REPLY,\s*1\)", body(dvs, "dv_reply_arm")) is not None,
+       "dv_reply_arm(): armed only with a touch (may(DVS_REPLY, 1))")
+    ok(re.search(r"may\(DVS_MEM,\s*1\)", body(dvs, "dv_send_mem_start")) is not None,
+       "dv_send_mem_start(): only with a touch (may(DVS_MEM, 1))")
+    rp = body(dvs, "reply_poll")
+    ok(all(w in rp for w in ("tx_guard_enabled()", "dv_send_locked(DVS_REPLY)", "radio.mode != RADIO_DV",
+                             "tx_guard_touched_within(DV_REPLY_IDLE_MS)")),
+       "reply_poll(): OFF with Transmit OFF, the lock, out of DV, and the idle time")
+    ok(re.search(r"#define\s+DV_SEND_BENCH_REPLY\s+0\b", (root / "app/dv_send.h").read_text()) is not None
+       and re.search(r"#define\s+DV_SEND_BENCH_MEM\s+0\b", (root / "app/dv_send.h").read_text()) is not None,
+       "dv_send.h: both bench locks at 0")
+    mic = body(dvs, "dv_send_mic")
+    ok(re.search(r"if\s*\(src != TXG_SRC_DVMEM && src != TXG_SRC_DVREPLY\)\s*return mic;", mic) is not None,
+       "dv_send_mic(): the microphone unless our own source is keyed")
+    for name in ("app/dv_send_ui.c", "app/dv_reply_ui.c"):
+        q = root / name
+        t = strip_comments(q.read_text(errors="replace")) if q.exists() else ""
+        hit = re.search(entry, t)
+        ok(q.exists() and hit is None, "%s names a transmit entry point (%s)" % (name, hit.group(0) if hit else ""))
+    ok("dv_send_mic(ring_mic.x[" in voc, "voc_cmd.c: the DV encoder's sample through dv_send_mic()")
+
     # -- MENU > DIGITAL > KEYER: one way out, kmem_send(), through tx_guard
     entry = (r"\b(radio_tx_ask|radio_want_tx|tx_guard_may_key|tx_guard_keyed|tx_guard_ptt|tx_guard_set_\w+|"
              r"tx_guard_clear|tx_guard_test_fpga_allow|tx_enable_\w+|radio_tx_hold|radio_tx_end|radio_tx_digital|"

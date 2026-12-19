@@ -2,15 +2,17 @@
  *
  *                          DV AUTO REPLY
  *   Auto Reply  [ OFF ] [ ON ] [ VOICE ] [ POSITION ]
- *   TX locked (bench check first): kept, nothing is sent
+ *   [REPLY TX]  OFF (this session only; needs Transmit ON, a touch)
  *   Calls to N0CALL in the RX HISTORY: 2
  *     W1AW    /705   via W1AW  B    145.250   12 min ago
  *     ...
  *                                                         [return]
  *
  * Stock answers a call addressed to our call (its UR is MY) by sending
- * our call, a recorded voice or our position. A reply transmits, so the
- * choice is only kept (settings.dv_reply). What is useful now: the calls
+ * our call, a recorded voice or our position. The choice is kept
+ * (settings.dv_reply); REPLY TX (dv_send_ui.c, dv_send.h) arms "ON" for
+ * this session only, with the operator at the radio, behind its bench
+ * lock; VOICE and POSITION send nothing. Also useful: the calls
  * that would have been answered, from the RX HISTORY (dv_reply_due), so
  * the operator sees who called. */
 #ifndef DV_REPLY_UI_H

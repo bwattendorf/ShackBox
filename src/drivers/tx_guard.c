@@ -458,6 +458,8 @@ const struct tx_guard_rule tx_guard_rules[TXG_SRC_N] = {
     [TXG_SRC_SSTV]   = { 120,  5,  8, 240 },    /* Martin M1 115.2 s at most; asks 118; 4 min apart, 8 an hour */
     [TXG_SRC_JT65]   = {  51,  5, 30, 115 },    /* 46.8 s of symbols; asks 50; every other minute at most */
     [TXG_SRC_OLIVIA] = {  41,  5, 30,   3 },    /* a line in 8/250 about 33 s; asks 40; as FSK Hell's lines */
+    [TXG_SRC_DVMEM]  = {  22,  3, 20,   5 },    /* a 20 s memory at most + the header and end; a press each */
+    [TXG_SRC_DVREPLY] = {  4,  3, 10,  30 },    /* a header and ~1 s; armed only with the operator there */
 };
 
 /* the antenna sweep: open between tx_guard_sweep_begin and _end */
@@ -777,6 +779,11 @@ int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
             auto_count(src);            /* the sweep's steps: counted as one sweep, at its begin */
     }
     return why;
+}
+
+int tx_guard_keyed_src(void)
+{
+    return st.keyed ? au.keyed_src : -1;
 }
 
 void tx_guard_keyed(int on)

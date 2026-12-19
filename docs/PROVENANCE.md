@@ -782,3 +782,41 @@ like) was read or copied.
   MBL-style single-letter mailbox convention, as described in public
   operating guides; the text and code are ShackBox's own.
 
+## DV transmit settings, auto reply and memory send (`src/modes/dv_tx.c`, `src/app/dv_send.c`, `src/app/dv_send_ui.c`, `src/app/dv_tx_cmd.c`, tests `test_dv_tx`, `test_dv_tx_air`, `test_dv_send`)
+
+- **Ranges in modes/dv_tx.h**, each from the mode's public document:
+  - DMR: ETSI TS 102 361-1 (the colour code, 4 bits, 0..15) and
+    TS 102 361-2 (24-bit IDs; 16776415 = 0xFFFCDF the last ordinary ID,
+    the ones above it the standard's special and "all" IDs). The
+    private-call/group-call choice is the full LC's FLCO, TS 102 361-2.
+  - YSF: Yaesu's published C4FM System Fusion manuals (FT-70D, FTM-300D:
+    DG-ID 00..99) and the 10-character destination of the frame's CSD1,
+    as upstream's ysf_core.c already has it ("**********" = ALL).
+  - P25: TIA-102.BAAA-A (the NAC, 12 bits; 0xF7E "receive any" and 0xF7F
+    "repeat any" are receiver values, not for a transmitter) and
+    TIA-102.AABF (talkgroup 16 bits, 0 "no one", 0xFFFF "everyone").
+  - NXDN: NXDN Technical Specifications Part 1-A (RAN 6 bits, 0..63;
+    group 16 bits, 65520..65535 reserved).
+  - M17: the M17 protocol specification (m17-protocol-specification,
+    spec.m17project.org): CAN 4 bits, 0..15; callsigns of 9 base-40
+    characters A-Z 0-9 - / . ; ALL as the broadcast address.
+- **The fixed values** (DMR TG 91 CC 1, YSF to ALL, P25 NAC 0x293 TG 1,
+  NXDN RAN 1 group 1, M17 CAN 0 to ALL) are upstream Open705's, as its
+  modes sent them before this branch.
+- **The test fixtures**: N0CALL, K1ABC, K1XYZ, K1ABD..K1ABJ, K1AA0..5,
+  K1AB0..2, K1ACC are made-up callsigns; DMR 3100 / 3125555, P25 0x123 /
+  10100, NXDN 23 / 4321, YSF DG-ID 42, M17 CAN 9 are arbitrary values
+  inside the ranges.
+- **The auto reply** follows the IC-705's own Auto Reply as its manual
+  describes it (Icom, IC-705 Advanced Manual, "Auto Reply": answers a
+  call to MY with our call, a voice or a position); the timings (1.5 s
+  after the call, 2 s key, 5 min per caller, 3 min idle OFF) and the
+  rules are ours. The Part 97 reasoning (97.103, 97.105, 97.109, 97.119,
+  97.201, 97.205, 97.213, 97.115) is from 47 CFR Part 97 as published
+  (eCFR); docs/TX_STATUS.md has it.
+- **The picture send**: JARL STD 6.0 (English edition), 6.1 and 7.1-7.4,
+  as picfile.h already cites; nothing was built from it here.
+- No program's source was read: not ircDDBGateway, MMDVMHost or its
+  tools, DSD, OP25, SDRTrunk, codec2's GPL parts, or any other GPL/LGPL/
+  AGPL program.
+- **Licence:** MIT, as ShackBox.

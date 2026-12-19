@@ -52,6 +52,7 @@
  * and TX_DRAIN_MS more (the SHARC's own ring, txmod's filter), then the
  * hold is let go and radio.c switches the transmitter off.
  * "voc link [clear]": the samples, the mode's counters and its times. */
+#include "dv_send.h"
 #include "FreeRTOS.h"
 #include "heap_room.h"
 #include "task.h"
@@ -307,7 +308,7 @@ static void link_run(void)
                 n = 256;
             t0 = ticks();
             for (int i = 0; i < n; i++)
-                if (!m->tx_sample(ring_mic.x[(ring_mic.rd + (uint32_t)i) & (LINK_RING - 1)],
+                if (!m->tx_sample(dv_send_mic(ring_mic.x[(ring_mic.rd + (uint32_t)i) & (LINK_RING - 1)]),
                                   out + i * LINK_TX_PER) && !tx_sent)
                     tx_sent = 1;
             ring_mic.rd += (uint32_t)n;
@@ -536,6 +537,7 @@ void voc_start(void)
     call_rx_frame = frame_in;
     dv_voice = voice_in;
     scope_rx_sample = link_sample;
+    dstar_tx_ur = dv_send_ur;           /* a D-STAR auto reply's header (dv_send.c) */
 }
 
 /* ticks (6 MHz) to microseconds */

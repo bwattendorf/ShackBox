@@ -401,7 +401,21 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, key_delay), 420);
     CHECK_EQ((int)offsetof(struct settings, batt_bars), 421);
     CHECK_EQ((int)offsetof(struct settings, pad422), 422);
-    CHECK_EQ((int)sizeof(struct settings), 424);
+    /* the DV TX settings (tx-dv), renumbered past them */
+    CHECK_EQ((int)offsetof(struct settings, dvtx_dmr_tg), 424);
+    CHECK_EQ((int)offsetof(struct settings, dvtx_dmr_contact), 428);
+    CHECK_EQ((int)offsetof(struct settings, dvtx_p25_nac), 432);
+    CHECK_EQ((int)offsetof(struct settings, dvtx_p25_tg), 434);
+    CHECK_EQ((int)offsetof(struct settings, dvtx_nxdn_grp), 436);
+    CHECK_EQ((int)offsetof(struct settings, dvtx_dmr_cc), 438);
+    CHECK_EQ((int)offsetof(struct settings, dvtx_ysf_dgid), 439);
+    CHECK_EQ((int)offsetof(struct settings, dvtx_nxdn_ran), 440);
+    CHECK_EQ((int)offsetof(struct settings, dvtx_m17_can), 441);
+    CHECK_EQ((int)offsetof(struct settings, pad442), 442);
+    CHECK_EQ((int)offsetof(struct settings, dvtx_ysf_dst), 444);
+    CHECK_EQ((int)offsetof(struct settings, dvtx_m17_dst), 454);
+    CHECK_EQ((int)offsetof(struct settings, pad463), 463);
+    CHECK_EQ((int)sizeof(struct settings), 464);
     {
         uint8_t old[280];
         struct settings s;
@@ -1437,6 +1451,79 @@ static void test_keyer_bytes(void)
     CHECK_EQ(s.comp_on, 0);
 }
 
+/* SET > DV Modes' transmit settings (bytes 424..463, modes/dv_tx.h;
+ * 412..451 on branch tx-dv):
+ * every older file, even one full of 0xFF, reads them all 0, "not
+ * saved" (the values upstream always sent); so does a reset; saved and
+ * read back; nothing before them moved */
+static int dvtx_zero(const struct settings *s)
+{
+    const uint8_t *p = (const uint8_t *)s;
+    int z = 1;
+
+    for (int i = (int)offsetof(struct settings, dvtx_dmr_tg); i < (int)sizeof *s; i++)
+        z &= p[i] == 0;
+    return z;
+}
+
+static void test_dvtx(void)
+{
+    static const int sizes[] = { 0, 116, 344, 408, 409, 412, 424 };
+    struct settings s;
+    uint8_t old[424];
+
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        memset(old, 0xFF, sizeof old);
+        put_file("SETTINGS.BIN", 1450 + i, old, sizes[i], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(dvtx_zero(&s), 1);
+        if (sizes[i] >= 412)
+            CHECK_EQ(s.comp_on, 0xFF);      /* the file's own, read */
+        if (sizes[i] == 424)
+            CHECK_EQ(s.batt_bars, 0xFF);    /* the keyer bytes the file's own too */
+    }
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(dvtx_zero(&s), 1);
+    s.dvtx_dmr_tg = 3100;
+    s.dvtx_dmr_contact = 1234567;
+    s.dvtx_p25_nac = 0x123 + 1;
+    s.dvtx_p25_tg = 10100;
+    s.dvtx_nxdn_grp = 65519;
+    s.dvtx_dmr_cc = 7 + 1;
+    s.dvtx_ysf_dgid = 99 + 1;
+    s.dvtx_nxdn_ran = 63 + 1;
+    s.dvtx_m17_can = 15 + 1;
+    memcpy(s.dvtx_ysf_dst, "K1ABC", 5);
+    memcpy(s.dvtx_m17_dst, "N0CALL", 6);
+    s.comp_on = 1;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.dvtx_dmr_tg, 3100u);
+    CHECK_EQ(s.dvtx_dmr_contact, 1234567u);
+    CHECK_EQ(s.dvtx_p25_nac, 0x124);
+    CHECK_EQ(s.dvtx_p25_tg, 10100);
+    CHECK_EQ(s.dvtx_nxdn_grp, 65519);
+    CHECK_EQ(s.dvtx_dmr_cc, 8);
+    CHECK_EQ(s.dvtx_ysf_dgid, 100);
+    CHECK_EQ(s.dvtx_nxdn_ran, 64);
+    CHECK_EQ(s.dvtx_m17_can, 16);
+    CHECK_STR(s.dvtx_ysf_dst, "K1ABC");
+    CHECK_STR(s.dvtx_m17_dst, "N0CALL");
+    CHECK_EQ(s.pad442[0] | s.pad442[1] | s.pad463, 0);
+    CHECK_EQ(s.comp_on, 1);
+    CHECK_EQ(s.keyer_saved | s.batt_bars, 0);   /* the bytes before them untouched */
+    CHECK_EQ(s.tx_enable | s.tx_max_pct, 0);
+}
+
 int main(void)
 {
     make_card();
@@ -1475,5 +1562,7 @@ int main(void)
     test_comp_on();
     make_card();
     test_keyer_bytes();
+    make_card();
+    test_dvtx();
     return check_done("test_settings");
 }

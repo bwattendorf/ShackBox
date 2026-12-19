@@ -6,7 +6,8 @@
  *   Colour Code  [ANY] [-] [  1  ] [+] [USE HEARD]
  *   Time Slot    [ANY] [-] [ BOTH] [+] [USE HEARD]
  *   Talk Group   [ANY] [-] [ ANY ] [+] [USE HEARD]
- *   TX Talkgroup, TX Contact, Radio ID: TX locked (bench check first)
+ *   [ TG 91       ] [ Contact -   ] [ CC 1        ]
+ *   TX: bench lock on; a PTT sends the fixed TG 91, contact -, CC 1
  *   Private call filter, data, SMS: not yet
  *   Now: receiving DMR; 4 calls played, 12 held back
  *   Heard: CC 1, TS 2, 1234567 > TG 3100
@@ -18,8 +19,16 @@
  * of the row touched last (amber; the first at the start); USE HEARD takes
  * what the receiver last heard. Each change is saved in the settings
  * (dv_*). The others have one filter row each: YSF the DG-ID, P25 the
- * NAC, NXDN the RAN, M17 the CAN. Transmit's settings are shown greyed:
- * transmitting in these modes is not to be used before its bench check. */
+ * NAC, NXDN the RAN, M17 the CAN.
+ *
+ * Transmit's settings (modes/dv_tx.h) have a key each: DMR's talk group,
+ * contact (a private call; "-" none, the group call) and colour code;
+ * YSF's DG-ID and destination; P25's NAC (hex) and talk group; NXDN's RAN
+ * and group; M17's CAN and destination. A touch opens the entry; a value
+ * out of the mode's range is refused and said. The line under them says
+ * what a PTT sends now: while the mode's bench lock is on (DV_TX_BENCH_*
+ * 0, not unlocked from the USB console) the fixed values upstream always
+ * sent, whatever is saved; the saved choice once unlocked (in amber). */
 #ifndef DVMODE_UI_H
 #define DVMODE_UI_H
 
