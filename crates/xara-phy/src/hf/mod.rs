@@ -8,15 +8,14 @@ pub mod psk;
 pub mod rx;
 pub mod tx;
 
-use crate::dat::{RecordTables, hf_tables};
+use crate::dat::{LazyTables, hf_lazy};
 use crate::seq;
 use level::Bandwidth;
 use core::f64::consts::PI;
-use crate::sync::{LazyLock, OnceLock};
+use crate::sync::LazyLock;
 
 pub use crate::phasor::Phasors;
 
-static TABLES: [OnceLock<Vec<RecordTables>>; 3] = [OnceLock::new(), OnceLock::new(), OnceLock::new()];
 static WHITE: LazyLock<Vec<u8>> = LazyLock::new(|| seq::whitening(seq::HF_SEED));
 static PSK_PHASORS: LazyLock<Phasors> = LazyLock::new(|| phasors(seq::psk_phasor_index()));
 static OFDM_PHASORS: LazyLock<Phasors> = LazyLock::new(|| phasors(seq::ofdm_phasor_index()));
@@ -25,16 +24,19 @@ fn phasors<const N: usize>(idx: Vec<[u8; N]>) -> Phasors {
     Phasors::new(&idx, |d| num_complex::Complex64::from_polar(1.0, 2.0 * PI * f64::from(d) / 128.0))
 }
 
-pub fn tables(bw: Bandwidth) -> &'static [RecordTables] {
-    TABLES[bw as usize].get_or_init(|| hf_tables(bw))
+/// The record tables for `bw`; each record's are made when first used
+/// (ShackBox port, see [`LazyTables`]).
+pub fn tables(bw: Bandwidth) -> &'static LazyTables {
+    hf_lazy(bw)
 }
 
 pub fn whitening() -> &'static [u8] {
     &WHITE
 }
 
-pub fn warm(bw: Bandwidth) {
-    tables(bw);
+/// Makes the tables every session needs (the record tables are made as
+/// each record is first used).
+pub fn warm(_bw: Bandwidth) {
     whitening();
     psk_phasors();
     ofdm_phasors();

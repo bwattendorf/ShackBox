@@ -1,6 +1,6 @@
 use crate::fx::F64Ext;
 use crate::prelude::*;
-use crate::dat::RecordTables;
+use crate::dat::LazyTables;
 use crate::dsp::db_amp;
 use crate::fec::{frame_bits, interleave, turbo_encode, whiten};
 use crate::hf::level::{Bandwidth, Record, Waveform};
@@ -26,7 +26,7 @@ pub fn tune_symbol(drive_db: f64) -> Vec<f64> {
 
 pub struct Modulator {
     pub bw: Bandwidth,
-    pub tables: &'static [RecordTables],
+    pub tables: &'static LazyTables,
 }
 
 impl Modulator {

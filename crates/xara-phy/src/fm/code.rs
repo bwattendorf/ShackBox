@@ -1,6 +1,6 @@
 use crate::prelude::*;
 use super::level::{Level, Record};
-use crate::dat::{RecordTables, fm_tables};
+use crate::dat::{LazyTables, RecordTables, fm_lazy};
 use crate::decode::{FrameOut, decode_frame};
 use crate::fec::{frame_bits, interleave, turbo_encode, whiten};
 use crate::fm::level::FmBandwidth;
@@ -9,32 +9,28 @@ use crate::seq;
 use crate::turbo::Decoder;
 use num_complex::Complex64;
 use core::f64::consts::PI;
-use crate::sync::{LazyLock, Mutex, OnceLock};
+use crate::sync::{LazyLock, Mutex};
 
 pub const PHASOR_ROWS: usize = 201;
 pub const BINS: usize = 128;
 
 pub use crate::phasor::Phasors;
 
-static NARROW: OnceLock<Vec<RecordTables>> = OnceLock::new();
-static WIDE: OnceLock<Vec<RecordTables>> = OnceLock::new();
 static WHITE: LazyLock<Vec<u8>> = LazyLock::new(|| seq::whitening(seq::FM_SEED));
 
-pub fn tables(bw: FmBandwidth) -> &'static [RecordTables] {
-    match bw {
-        FmBandwidth::Narrow => NARROW.get_or_init(|| fm_tables(bw)),
-        FmBandwidth::Wide => WIDE.get_or_init(|| fm_tables(bw)),
-    }
+/// The record tables for `bw`; each record's are made when first used
+/// (ShackBox port, see [`LazyTables`]).
+pub fn tables(bw: FmBandwidth) -> &'static LazyTables {
+    fm_lazy(bw)
 }
 
 pub fn whitening() -> &'static [u8] {
     &WHITE
 }
 
+/// Makes the tables every session needs (the record tables are made as
+/// each record is first used, for the bandwidth in use only).
 pub fn warm() {
-    for bw in [FmBandwidth::Narrow, FmBandwidth::Wide] {
-        tables(bw);
-    }
     whitening();
 }
 
