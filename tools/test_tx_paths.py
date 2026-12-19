@@ -1142,6 +1142,18 @@ def main():
             ok(not re.search(r"\bkmem_send\(", s), "%s sends a keyer memory (the KEYER page only)" % rel)
     kui = strip_comments((root / "app/kmem_ui.c").read_text())
     ok(re.search(r"\bsbx_kmem_expand\(", kui) is None, "kmem_ui.c makes messages through kmem.c only")
+    # SEND keys at the keyer's speed now (kmem_wpm(): radio_key.wpm), never
+    # the settings' key_wpm, which holds no speed on a card with none saved
+    # (multi_saved 0) [HW 2026-12-19: the first SEND refused, TXG_LOCKED]
+    ok(re.search(r"\bwpm\s*=\s*kmem_wpm\(\)[^}]*\bkmem_send\([^;]*\bwpm\b", body(kui, "on_send")) is not None,
+       "kmem_ui.c: SEND at kmem_wpm(), the keyer's speed now")
+    ok(re.search(r"\bradio_key\.wpm\b", body(kmc, "kmem_wpm")) is not None,
+       "kmem_wpm() is the keyer's own speed, radio_key.wpm")
+    for p, s in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/main.c", "app/radio_ui.c", "rtos/settings.h"):
+            ok(not re.search(r"\bkey_wpm\b", s),
+               "%s reads the settings' key_wpm (a sender's speed is kmem_wpm(), radio_key.wpm)" % rel)
 
     # -- the web page's PTT (app/web_ptt.c, docs/WEB_PTT.md): keys only by
     # radio_tx_ask(WEB_PTT_ASK_S, TXG_SRC_WEB), once, in web_ptt_poll(),

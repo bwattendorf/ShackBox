@@ -170,21 +170,21 @@ static void on_cut(lv_event_t *e)
     dig_cfg_store(&c);
 }
 
-/* SEND: kmem_send only (kmem.h), at KEY SPEED in the radio's mode; the note says what came of it */
+/* SEND: kmem_send only (kmem.h), at the keyer's speed (kmem_wpm) in the radio's mode; the note says what came of it */
 static void on_send(lv_event_t *e)
 {
     static struct settings s;
     struct sbx_kmem_ctx c;
     char t[KMEM_LEN * 2], line[160];
-    int r;
+    int r, wpm = kmem_wpm();            /* the keyer's speed now, not the settings' field (kmem.h) */
 
     (void)e;
     ctx(&c, &s);
-    r = kmem_send(d.sel, &c, d.cut, s.key_wpm, radio.mode, t, sizeof t);
+    r = kmem_send(d.sel, &c, d.cut, wpm, radio.mode, t, sizeof t);
     if (r < 0)
         format(line, sizeof line, "M%d: %s", d.sel + 1, why_text(r));
     else if (r == TXG_OK)
-        format(line, sizeof line, tr(STR_KMEM_SENDING), d.sel + 1, s.key_wpm);
+        format(line, sizeof line, tr(STR_KMEM_SENDING), d.sel + 1, wpm);
     else if (r == TXG_TX_OFF)
         format(line, sizeof line, "%s", tr(STR_KMEM_TX_OFF));
     else if (r == TXG_LOCKED)
