@@ -101,6 +101,8 @@ int cmd_go(int argc, char **argv)
         say("go: refused; the USB console only\n");
         return CMD_OK;
     }
+    if (!remote_may_leave("go"))
+        return CMD_OK;
     say("go %08lx\n", a);
     usb_flush(100);
     cache_code_written();               /* the code "load" wrote is what runs */

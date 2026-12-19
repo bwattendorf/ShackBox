@@ -31,6 +31,14 @@ static uint8_t stage[STAGE_MAX] __attribute__((aligned(4)));
 #pragma GCC diagnostic ignored "-Wint-to-pointer-cast"
 #include "../remote/transfer.c"
 
+/* remote/guard.c (upstream's ee4b374): the radio receiving here; the
+ * refusal while it transmits is test_guard's */
+int remote_may_leave(const char *what)
+{
+    (void)what;
+    return 1;
+}
+
 #define BIG    1698496u                 /* beta.2's APP.BIN */
 #define SMALL  100000u
 

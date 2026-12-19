@@ -8,7 +8,9 @@
    - The USB codec (IC301 on the service manual's p81) feeds the radio's
      USB sound card from its right slot [HW: left-only audio gave silence
      on USB]. Reset: FLAG12.
-   - The speaker codec (IC251) plays its left slot. Reset: FLAG11. Its
+   - The speaker codec (IC251) plays its left slot on the speaker and the
+     headphones' left channel, its right slot on their right channel
+     (ours; stock leaves the right one silent). Reset: FLAG11. Its
      outputs must be set up for the speaker as the stock program does it
      when bits 9..8 of the ARM's 02 word are 1 (020001A6, as our ARM sends
      it), and FLAG13, the speaker amplifier's enable, must be high. Without
@@ -23,10 +25,18 @@
    both read high: with the AK4951 set-up it plays on both [HW]. (twi_last
    was 00700144 there with either set-up: not a sign of which is right.)
    codec_kinds() reads the pins the same way, and the tables have both
-   set-ups (T_IF). Then, as each codec leaves reset, codec_probe() asks
-   the bus which of 0x12 and 0x18 answers, and follows the answer where
-   it is clear (codec_pick.c); DB000025 reports the pins, the answers and
-   the choice, and the ARM logs them (drivers/radio.c codec_report()).
+   set-ups (T_IF): the pins decide, as stock and upstream's Open705 do
+   (va3bpf/Open705 92e8208, "AK4951 codecs, picked at start as stock
+   does", from pcpackrat's patch in issue #59, tried on an AK4951 radio;
+   its tables are these). Then, as each codec leaves reset, codec_probe()
+   asks the bus which of 0x12 and 0x18 answers, for the report only
+   (codec_pick.c): DB000025 has the pins, the answers and the choice, and
+   the ARM logs them, a warning where the probe found the other kind
+   (drivers/radio.c codec_report()). Upstream's DB000025 is codec_ak
+   alone, its bit 0 the speaker codec; ours is codec_pick.h's.
+   The stereo headphones (upstream's 8898a61, below) are the 0x18
+   codec's only so far: an AK4951 gets stock's set-up, the left channel
+   alone.
 
    The devices on the SHARC's own SPI port (chip selects SCS_ADC,
    SCS_DAC, SCS_ATT on p81: the receive ADC, the transmit DAC, the
@@ -214,6 +224,15 @@ static const int init_board[] = {
      gain on the audio (main.c), as stock. */
   T_CODEC, 0x25A0, T_CODEC, 0x3306, T_CODEC, 0x3A6F, T_CODEC, 0x4106,
   T_CODEC, 0x486F,
+  /* ours: the headphones' right channel. Stock leaves it silent: the
+     right DAC off (25 A0) and muted (2C 80), HPROUT muted and fed from the
+     left DAC. Tried with the 67 test word [HW, 2026-12-18]: the left slot
+     plays in the left ear and the speaker (HPLCOM), the right slot only in
+     the right ear (HPROUT); the speaker stays on the left. So: the right
+     DAC on at 0 dB, HPROUT from it, on and not muted at +6 dB, as stock
+     sets HPLCOM (3A 6F), so both ears are as loud. */
+  T_CODEC, 0x25E0, T_CODEC, 0x2C00, T_CODEC, 0x3D00, T_CODEC, 0x4080,
+  T_CODEC, 0x416F,
   /* an AK4951: stock's set-up for it (its function 0x1276DB: power
      management 1 = C3, the ADCs (the microphone) without the DAC), then
      the speaker's writes of 0x127AA8 for it: the DAC on (C7), the line
@@ -364,8 +383,9 @@ static int twi_probe(int a)
 
 /* Codec which's kind (CS_USB, CS_SPK), once it is out of reset and the
    TWI is routed to it: its pin (codec_ak's bit, from codec_kinds()) and
-   which of 0x12 and 0x18 acknowledge, put together by codec_pick(); its
-   bits in codec_ak (codec_pick.h, status.c DB000025). If neither answers
+   which of 0x12 and 0x18 acknowledge, put together by codec_pick() (the
+   pin's kind, the probe's answers reported); its bits in codec_ak
+   (codec_pick.h, status.c DB000025). If neither answers
    both are asked once more after a pause, in case a codec ignores its
    first access after reset (no data sheet says so: a precaution). The
    probe runs just after the routing, where the set-up's first write ran
@@ -496,7 +516,7 @@ static void codec_kinds(void)
   int f;
 
   REG(SYSCTL) = (sys & ~0x100000) | 0x600000;
-  delay(100);
+  delay(1000);                  /* upstream's pause (92e8208); ours was 100 */
   asm volatile ("%0 = flags;" : "=d" (f));
   REG(SYSCTL) = sys;
   codec_ak = (f >> 24 & 1 ? AK_USB : 0) | (f >> 22 & 1 ? AK_SPK : 0);

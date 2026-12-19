@@ -826,12 +826,12 @@ def main():
        "replay_poll(): a replay playing ends once it may not go on (transmitting)")
     ok(re.search(r"refusal\(\)", body(rp, "play_begin")) is not None, "replay.c play_begin(): asks refusal() first")
     rra = body(radio, "radio_replay_audio")
-    ok(re.fullmatch(r"\{\s*cmd\(0x69000000u \| \(on \? 1u : 0u\)\);\s*\}", rra) is not None,
-       "radio.c radio_replay_audio(): the 69 word and nothing else")
+    ok(re.fullmatch(r"\{\s*cmd\(0x65000000u \| \(on \? 1u : 0u\)\);\s*\}", rra) is not None,
+       "radio.c radio_replay_audio(): the 65 word and nothing else (69 is upstream's keyer's)")
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
         if rel not in ("app/replay.c", "app/vmem.c", "drivers/radio.c") and "sim" not in p.parts:
-            ok(not re.search(r"\bradio_replay_audio\(", s), "%s sends the replay's 69 word" % rel)
+            ok(not re.search(r"\bradio_replay_audio\(", s), "%s sends the replay's 65 word" % rel)
     # voice memories play through the same line (app/vmem.c): the same
     # rules as replay.c's, refused and ended while transmitting
     vm = strip_comments((root / "app/vmem.c").read_text())
@@ -1126,8 +1126,19 @@ def main():
         n_all = len(re.findall(r"\b" + fn + r"\b", radio))
         ok(n_all >= 1 and n_all == len(re.findall(r"\b" + fn + r"\b", tx_poll)),
            "radio.c: %s only in tx_poll()" % fn)
-    ok(re.search(r"if\s*\(want >= 0 && !by_ptt\)\s*cw_want\s*=\s*cw_key_take\(asked_src\)", tx_poll) is not None,
-       "tx_poll(): CW's text taken with every request but the PTT's (kept only for CW's own)")
+    ok(re.search(r"if\s*\(want >= 0 && !by_ptt && !by_key\)\s*cw_want\s*=\s*cw_key_take\(asked_src\)", tx_poll) is not None,
+       "tx_poll(): CW's text taken with every request but the PTT's and BK-IN's (kept only for CW's own)")
+    # upstream's keyer (9bd89ef): BK-IN's keying asks tx_guard as the paddle's
+    # own source, and a refusal is not asked again until the paddle is let go
+    ok(len(re.findall(r"tx_guard_may_key\(by_key \? TXG_SRC_KEY : !by_ptt \? asked_src : ptt_src == 2 \? TXG_SRC_BT : TXG_SRC_MIC,",
+                      tx_poll)) == 2,
+       "tx_poll(): BK-IN's keying asks tx_guard (TXG_SRC_KEY), with Transmit OFF and before keying")
+    ok(re.search(r"if\s*\(by_key && !radio_tx\.on\)\s*key_refused\s*=\s*1;", tx_poll) is not None and
+       re.search(r"!key_refused\)\s*key_tx_want\s*=\s*1;", body(radio, "radio_key_poll")) is not None,
+       "radio_key_poll(): BK-IN refused is not asked again until the paddle is let go")
+    kp = body(radio, "radio_key_poll")
+    ok("radio_want_tx" not in kp and "tx_on(" not in kp and "radio_tx_ask" not in kp,
+       "radio_key_poll(): BK-IN only asks tx_poll (key_tx_want), never keys or asks round it")
     take = body(cwk, "cw_key_take")
     ok(re.search(r"if\s*\(src == TXG_SRC_CW\)\s*return 1;\s*cw_key_stop\(\);", take) is not None,
        "cw_key_take(): the text kept for TXG_SRC_CW's request only, else dropped")
@@ -1147,8 +1158,13 @@ def main():
        "tx_poll(): CW's request without its text, or outside CW, refused")
     txc_p = root / "dsp/tx.c"
     txc = strip_comments(txc_p.read_text()) if txc_p.exists() else ""
-    ok(re.search(r"key\s*=\s*on;\s*if\s*\(on && cwkey_gate\(\)", txc) is not None,
-       "dsp/tx.c: the CW key is down only while the transmit bit is on")
+    kyc_p = root / "dsp/keyer.c"
+    kyc = strip_comments(kyc_p.read_text()) if kyc_p.exists() else ""
+    ok(re.search(r"key\s*=\s*on;", txc) is not None and
+       re.search(r"if\s*\(cwkey_gate\(\)\)\s*\{\s*key\s*=\s*transmitting\s*&&\s*settle\s*==\s*0\s*\?\s*cwkey_step\(\)\s*:\s*0;", kyc) is not None,
+       "dsp/tx.c, keyer.c: the CW key is down only while the transmit bit is on (the memories' runs too)")
+    ok(re.search(r"zi\s*=\s*keyer_on\(\)\s*\|\|\s*cwkey_gate\(\)\s*\?\s*FM_LEVEL \* keyer_env\(\)\s*:\s*FM_LEVEL;", txc) is not None,
+       "dsp/tx.c CW: the carrier the keyer's envelope while the keyer or a memory has it")
     # -- SSB's COMP and the ALC (upstream's, va3bpf/Open705 bf75c78; dsp/tx.c,
     #    docs/HF_TX_SSB.md): shaping only, never keying. COMP on the
     #    microphone's speech only, before the TBW's filter and the peak

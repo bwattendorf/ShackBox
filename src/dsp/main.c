@@ -49,6 +49,8 @@
 #include "scope.h"
 #include "rf.h"
 #include "tx.h"
+#include "keyer.h"
+#include "filt.h"
 #include "status.h"
 #include "armlink.h"
 #include "fcal.h"
@@ -71,6 +73,12 @@ int rx_ours;
 /* How close the loop came to losing frames (board.h), for debugging:
    status.c answers DB000020 and DB000021 with them, DB0001F0 clears them */
 volatile int backlog_max;       /* the most input words waiting */
+/* ours, debugging: the most cycles a frame took, by part (DB00008k):
+   0 the whole frame, 1 before the receiver (words, scope), 2 the
+   receiver (as frame_max), 3 after it to the transmitter, 4 the
+   transmitter and the rest */
+volatile int prof_max[5];
+volatile int prof_avg;          /* the whole frame's, averaged over about 64 (DB000085) */
 volatile int frame_max;         /* the most cycles a machine took a frame */
 volatile int resyncs;           /* times the loop jumped to the newest input */
 /* How busy the loop is (status.c DB000026, DB000027): the cycles from the
@@ -309,6 +317,22 @@ static float src_gain(void)
    output [inferred]). The USB codec's right slot, the PC's, always. */
 static int audio_out = 3;
 
+/* The word 67 00 00 0m (ours, a test): a 1 kHz tone, at the AF gain (a
+   fifth of full scale was too loud in headphones [HW]), on the web page
+   too, in place of the speaker codec's sound in its first slot (m bit 0)
+   and its second (bit 1); 0 the sound again. To hear the headphones'
+   left and right channels apart: slot 0 the left ear (and the speaker),
+   slot 1 the right ear [HW]. */
+static int side_test;
+
+/* The word 66 00 00 0m (ours): bit 0 headphones in the [SP] jack (the
+   sub-CPU's EXTSPK, as the ARM reads it), bit 1 WFM in mono only. With
+   headphones the speaker codec's slots are L and R; without, its left
+   slot, the speaker's, is the sum (L+R)/2: the speaker plays only that
+   slot, and L alone would lose what is only on the right. */
+static int phones;
+static struct nco test_tone = { 1.0f, 0.0f, 0.99144486f, 0.13052619f }; /* 1 kHz */
+
 static int probe_word(void)
 {
   static int n;
@@ -381,6 +405,16 @@ static void command(int w)
     tx_comp(w);                 /* ours: COMP (tx.c) */
   else if (top == 0x6F)
     tx_peak(w);                 /* ours: SSB's and AM's peak, the ALC (tx.c) */
+  else if (top == 0x67)
+    side_test = w & 3;          /* upstream's, a test: the speaker codec's slots */
+  else if (top == 0x66) {       /* upstream's: headphones in; WFM mono */
+    phones = w & 1;
+    wfm_mono = (w >> 1) & 1;
+  }
+  else if (top == 0x68)
+    keyer_config(w);            /* ours: the CW keyer's settings (keyer.c) */
+  else if (top == 0x69)
+    keyer_paddle(w);            /* ours: the paddle (keyer.c) */
   else if (top == 0x6E)
     rf_adc(w);                  /* ours, debugging: an ADC register (rf.h) */
   else if (top == 0x6D)
@@ -389,10 +423,10 @@ static void command(int w)
     rf_dac3(w);                 /* ours, debugging: three bytes to the DAC (rf.h) */
   else if (top == 0x6B)
     rf_read(w);                 /* ours, debugging: a register read back (rf.h) */
-  else if (top == 0x69)
-    replay_word(w);             /* ours: instant replay (replay.h) */
-  else if (top == 0x71)
-    cwkey_word(w);              /* ours: CW keying (cwkey.h) */
+  else if (top == 0x65)
+    replay_word(w);             /* ShackBox: instant replay (replay.h; 69 until upstream's keyer took it) */
+  else if (top == 0x64)
+    cwkey_word(w);              /* ShackBox: the keyer memories' runs, into keyer.c (cwkey.h; was 71) */
   else if (top == 0x00) {
     transmitting = (w >> 23) & 1;
     rf_txrx(w);
@@ -530,9 +564,9 @@ int main(void)
 
   for (;;) {
     struct rx_frame f;
-    float a;
-    int t;
-    int t0 = cycles(), words = 0;       /* for load_avg, load_max */
+    float a, side, d, l, r;
+    int t, t0, t1, t2, t3;
+    int l0 = cycles(), lt, words = 0;   /* for load_avg, load_max (sharc-load) */
 
     while (arm_word(frames, &w)) {
       command(w);
@@ -542,10 +576,11 @@ int main(void)
       pick_machine();           /* after all the words of a change */
     if (board_rx_ready(rd) < 2) {
       if (words)
-        load_sum += cycles() - t0;
+        load_sum += cycles() - l0;
       continue;                 /* no whole frame yet */
     }
 
+    t0 = cycles();
     f.i = buf_a[rd];
     f.q = buf_a[rd + 1];
     f.fm = buf_b[rd];
@@ -570,15 +605,13 @@ int main(void)
     link_out = fcal_out = 0;
     if (!t)
       t = rds_word();             /* or RDS's baseband (rds.c), in WFM */
-    if (!t) {
-      t = link_audio_out;       /* or the remote audio, in a frame they left free */
-      link_audio_out = 0;
-    }
+    if (!t)
+      t = link_audio_take();    /* or the remote audio, in a frame they left free */
     buf_t[wr] = play_echo ? play_dbg[3] : probe ? probe_word() : t;
     buf_t[wr + 1] = scope_frame(buf_sc[(rd - 8) & (NBUF - 1)],
                                 buf_sc[(rd - 7) & (NBUF - 1)]);
     rd = (rd + 2) & (NBUF - 1);
-    t = cycles();
+    t = t1 = cycles();
     /* while a digital mode transmits, its transmitter has the time
        (tx.c): no receiving */
     if (loopback && !transmitting) {
@@ -590,29 +623,54 @@ int main(void)
       f.q = to_word(clamp(lq));
     }
     a = transmitting && RX_LINK(setup.mode) ? 0.0f : clamp(rx->frame(&f));
+    d = setup.mode == RX_WFM && !transmitting ? wfm_side() : 0.0f;   /* stereo's L-R */
+    l = a;
     a = play_out(a, setup.mode);
+    if (a != l)
+      d = 0.0f;                 /* a recording plays: mono */
     if (!transmitting)
       fcal_out = fcal_frame(&f);
-    t = cycles() - t;
+    t2 = cycles();
+    t = t2 - t;
     if (t > frame_max)
       frame_max = t;
     status_frame(rx->power());  /* the S-meter */
     if (!squelch_open)
-      a = 0.0f;
-    link_audio(a);              /* the web page's (armlink.h) */
-    /* instant replay: the ARM's sound to the speaker instead (replay.h);
-       after link_audio, so the receive audio is still kept meanwhile */
-    a = replay_out(a, transmitting, play_dbg[1]);
+      a = d = 0.0f;
+    l = clamp(a + d);           /* stereo's left and right; both a in mono */
+    r = clamp(a - d);
+    if (side_test) {            /* the test tone (the 67 word) in their place */
+      nco_step(&test_tone);
+      if (side_test & 1)
+        l = 0.1f * test_tone.c;
+      if (side_test & 2)
+        r = 0.1f * test_tone.c;
+    }
+    link_audio(l, r, (setup.mode == RX_WFM && wfm_stereo()) || side_test);  /* the web page's (armlink.h) */
+    /* instant replay (ShackBox): the ARM's sound to the speaker instead
+       (replay.h), mono; after link_audio, so the receive audio is still
+       kept meanwhile */
+    if (replay_on && !transmitting)
+      l = r = a = replay_out(a, transmitting, play_dbg[1]);
+    keyer_frame(transmitting);  /* the CW key (keyer.c): tx.c's envelope, the side tone */
+    side = keyer_side();
 
-    /* both slots the same (mono): the USB codec plays the right one, the
-       speaker codec the left */
+    /* the USB codec: both slots the same, mono (its right one is the
+       PC's, its left the headset's; neither can be stereo, board.c) */
     /* the headset at its own AF gain (bt_af), or the AF gain with the
        speaker on too: at the USB codec's fixed level it was too quiet
        [HW, the user] */
-    buf_o[wr] = to_word(audio_out & 2 ? clamp(a * (audio_out & 1 ? speaker_gain : bt_af_gain))
+    /* the side tone into both, not the PC's */
+    buf_o[wr] = to_word(audio_out & 2 ? clamp(a * (audio_out & 1 ? speaker_gain : bt_af_gain) + side)
                         : 0.0f);
     buf_o[wr + 1] = to_word(a);
-    buf_s[wr] = buf_s[wr + 1] = to_word(audio_out & 1 ? clamp(a * speaker_gain) : 0.0f);
+    /* the speaker codec: L and R with headphones; the sum on the left,
+       the speaker's, without (the 66 word) */
+    if (!phones)
+      l = 0.5f * (l + r);
+    buf_s[wr] = to_word(audio_out & 1 ? clamp(l * speaker_gain + side) : 0.0f);
+    buf_s[wr + 1] = to_word(audio_out & 1 ? clamp(r * speaker_gain + side) : 0.0f);
+    t3 = cycles();
     {
       float xi, xq;
 
@@ -626,10 +684,17 @@ int main(void)
     }
     wr = (wr + 2) & (NBUF - 1);
     frames++;
-    t = cycles() - t0;
-    load_sum += t;
-    if (t > load_max)
-      load_max = t;
+    t = cycles();
+    if (t - t0 > prof_max[0]) prof_max[0] = t - t0;
+    if (t1 - t0 > prof_max[1]) prof_max[1] = t1 - t0;
+    if (t2 - t1 > prof_max[2]) prof_max[2] = t2 - t1;
+    if (t3 - t2 > prof_max[3]) prof_max[3] = t3 - t2;
+    if (t - t3 > prof_max[4]) prof_max[4] = t - t3;
+    prof_avg += ((t - t0) - prof_avg) >> 6;
+    lt = t - l0;                /* the whole iteration, its words included */
+    load_sum += lt;
+    if (lt > load_max)
+      load_max = lt;
     if (++load_n == LOAD_FRAMES) {
       load_avg = load_sum / LOAD_FRAMES;
       load_sum = load_n = 0;

@@ -16,7 +16,10 @@
 
    Bits 27..26 of the type-1 word are a subtype: the stock program sends
    3 in WFM [HW, 1C6A0000]; so do we. Ours: subtype 1 while transmitting
-   with COMP, its meter in dB x 10 in bits 25..16 (tx.c) instead. */
+   with COMP, its meter in dB x 10 in bits 25..16 (tx.c) instead;
+   subtype 2 while transmitting with BK-IN, bit 16 keyer_hold(): 1 the
+   keyer still wants the transmitter, 0 done (keyer.c). In the S-meter's
+   word, bit 15 (ours): WFM stereo, the pilot locked (wfm.c). */
 
 #include "board.h"
 #include "arm.h"
@@ -27,6 +30,7 @@
 #include "txlim.h"
 #include "txsrc.h"
 #include "cwkey.h"
+#include "keyer.h"
 
 #define SM_FRAMES 480           /* frames per reading: 10 ms */
 #define SM_PER_DB 5.184f        /* 103.68 per decade of amplitude [stock] */
@@ -98,9 +102,9 @@ int status_command(int w)
                      bits 9..4   the USB codec: bit 4 its pin (FLAG12)
                                  read high, 5 0x12 answered, 6 0x18
                                  answered, 7 the pin and the probe
-                                 disagree (the probe was followed), 8 no
-                                 answer at either (the pin was), 9 an
-                                 answer at both (the pin was)
+                                 disagree, 8 no answer at either, 9 an
+                                 answer at both (the pin decides always:
+                                 upstream's rule, 92e8208)
                      bits 15..10 the speaker codec (FLAG11) the same
                    0x10C37 on an AK4951 radio, 0x11044 on a 0x18 one when
                    the pins and the probe agree. The ARM asks once after
@@ -121,6 +125,9 @@ int status_command(int w)
                    their frame clocks are one (main.c play_take())
          DB000067  the core's cycles over 128 input frames, >> 4: 0xA000
                    at 245.76 MHz, 0x800 with the PLL in bypass (CLKIN)
+         DB00008k  main.c's prof_max[k], the most cycles a frame took by
+                   part (k 0..4, main.c), + 0x10000; DB000085 the whole
+                   frame's average: under 5120 or the input falls behind
          DB000069  main.c's audio_state() + 0x40000000: audio_out (bits
                    1..0), squelch open (bit 4), speaker gain x 1000
                    (bits 23..8)
@@ -189,6 +196,12 @@ int status_command(int w)
     } else if (k == 0x64 || k == 0x65) {
       play_audio = k == 0x64;
       dbg_word = play_audio ? 1 : 0x10000;
+    } else if (k == 0x85) {       /* main.c's prof_avg */
+      extern volatile int prof_avg;
+      dbg_word = prof_avg | 0x10000;
+    } else if (k >= 0x80 && k <= 0x84) {   /* main.c's prof_max[k - 0x80] */
+      extern volatile int prof_max[5];
+      dbg_word = prof_max[k - 0x80] | 0x10000;
     } else if (k == 0x63) {
       dbg_word = (frames & 0x0FFFFFFF) | 0x10000000;
     } else if (k == 0x69) {
@@ -225,6 +238,11 @@ int status_command(int w)
     return 1;
   }
   if (w == (int)0xDB0001F0) {
+    extern volatile int prof_max[5];
+    int i;
+
+    for (i = 0; i < 5; i++)
+      prof_max[i] = 0;
     backlog_max = frame_max = load_max = 0;
     return 1;
   }
@@ -245,11 +263,14 @@ int status_command(int w)
       dbg_left--;
       f[0] = dbg_word;
       arm_send(f, 1);
+    } else if (keyer_hold() >= 0) {
+      f[0] = 0x18000000 | keyer_hold() << 16;
+      arm_send(f, 1);
     } else if (tx_comp_meter() >= 0) {
       f[0] = 0x14000000 | tx_comp_meter() << 16;
       arm_send(f, 1);
     } else {
-      f[0] = 0x1C000000 | smeter << 16;
+      f[0] = 0x1C000000 | smeter << 16 | (wfm_stereo() ? 0x8000 : 0);
       arm_send(f, 1);
     }
     status_frames++;

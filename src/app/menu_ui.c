@@ -72,6 +72,7 @@
 #include "fd_ui.h"
 #include "keys.h"
 #include "menu_nav.h"
+#include "radio_ui.h"
 #include "menu_ui.h"
 #include "entry.h"
 #include "popup.h"
@@ -104,7 +105,7 @@
 
 enum icon {
     I_SCOPE, I_AUDIO, I_VOICE, I_METER, I_SWR, I_MEMORY, I_SCAN, I_MPAD, I_RECORD, I_SET,
-    I_DVMEM, I_CS, I_CD, I_REPLY, I_GW, I_PICTURE, I_GPS, I_DTMF, I_PRESET,
+    I_DVMEM, I_CS, I_CD, I_REPLY, I_GW, I_PICTURE, I_GPS, I_DTMF, I_PRESET, I_KEYER,
 };
 
 static lv_layer_t *ilayer;
@@ -289,6 +290,11 @@ static void draw_icon(enum icon ic)
         rect(6, 6, 26, 18, 2, 0);
         rect(2, 12, 26, 18, 2, 1);
         break;
+    case I_KEYER:                       /* a paddle from above: two levers, a base */
+        rect(4, 20, 32, 10, 2, 1);
+        ln(17, 20, 13, 2, 3);
+        ln(23, 20, 27, 2, 3);
+        break;
     }
 }
 
@@ -309,7 +315,7 @@ static void on_icon_draw(lv_event_t *e)
 /* ------------------------------------------------------------ what the pages hold */
 
 enum act { A_NONE, A_SCOPE, A_SET, A_HISTORY, A_GPS, A_MEMORY, A_SCAN, A_FT8, A_METER, A_SWR, A_DIGI, A_MPAD, A_AUDIO, A_RECORD, A_CS, A_DVMEM, A_REPLY, A_DTMF, A_PICTURE, A_HOTSPOT,
-           A_MYST };
+           A_MYST, A_KEYSET };
 
 struct tile_def {
     uint16_t name;                      /* lang.h */
@@ -327,6 +333,15 @@ static const struct tile_def menu_tiles[2][10] = {
       { STR_MENU_TILE_GPS, I_GPS, A_GPS }, { STR_MENU_TILE_DTMF, I_DTMF, A_DTMF }, { STR_MENU_TILE_DIGITAL, I_PRESET, A_DIGI },
       { STR_MENU_TILE_SET, I_SET, A_SET } },
 };
+/* in CW, in VOICE's place (stock's: CW has no voice memories, KEYER there) */
+static const struct tile_def keyer_tile = { STR_MENU_TILE_KEYER, I_KEYER, A_KEYSET };
+
+static const struct tile_def *tile_at(int second, int i)
+{
+    if (!second && i == 2 && (radio.mode == RADIO_CW || radio.mode == RADIO_CWR))
+        return &keyer_tile;
+    return &menu_tiles[second][i];
+}
 
 /* FUNCTION's rows */
 enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_PTT_LOCK, F_TOT, F_TXPROT, F_REGION, F_RDS, F_FT8_BG, F_SCOPE_ID,
@@ -351,7 +366,10 @@ enum { Q_HISTORY, Q_CALL, Q_N };
 
 /* the pages that are lists */
 #define IS_LIST(p) ((p) == P_SET || (p) == P_QUICK || (p) == P_TIME || (p) == P_FUNC || (p) == P_DIGI \
-                    || (p) == P_DVM || (p) == P_MYST)
+                    || (p) == P_DVM || (p) == P_MYST || (p) == P_KEYSET)
+/* the lists whose rows' values the MAIN dial changes (a second touch: on,
+ * again: off; TIME SET's UTC Offset alone, its own way: list_open) */
+#define IS_EDIT(p) ((p) == P_TIME || (p) == P_KEYSET)
 
 #define ROWS 4
 
@@ -373,10 +391,15 @@ static TickType_t note_at;
 
 void menu_ui_note(const char *t)
 {
+    menu_ui_note_in(t, UI_CYAN);
+}
+
+void menu_ui_note_in(const char *t, uint32_t colour)
+{
     if (note)
         lv_obj_delete(note);
-    note = ui_box(lv_layer_top(), 0, 0, 260, 44);
-    ui_panel_style(note, 8, UI_PANEL, UI_PANEL_HI, UI_CYAN);
+    note = ui_box(lv_layer_top(), 0, 0, 280, 44);
+    ui_panel_style(note, 8, UI_PANEL, UI_PANEL_HI, colour);
     lv_obj_t *l = ui_text(note, &ui_font_bold_16, UI_FG, t);
     lv_obj_center(l);
     lv_obj_align(note, LV_ALIGN_CENTER, 0, 0);
@@ -418,6 +441,7 @@ static void act(enum act a, const char *name)
     case A_PICTURE: want(P_PIC); break;
     case A_HOTSPOT: want(P_HOTSPOT); break;
     case A_MYST: pg.sel = pg.top = 0; want(P_MYST); break;
+    case A_KEYSET: pg.sel = pg.top = 0; want(P_KEYSET); break;
     default:
         lv_snprintf(t, sizeof t, tr(STR_MENU_NOT_YET), name);
         menu_ui_note(t);
@@ -428,7 +452,7 @@ static void act(enum act a, const char *name)
 static void on_tile(lv_event_t *e)
 {
     int i = (int)(intptr_t)lv_event_get_user_data(e);
-    const struct tile_def *d = &menu_tiles[pg.at == P_MENU2][i];
+    const struct tile_def *d = tile_at(pg.at == P_MENU2, i);
 
     act(d->act, tr_id(d->name));
 }
@@ -947,7 +971,7 @@ static void build_menu(int second)
 {
     pg.root = frame(0, tr(STR_MENU_MENU));
     for (int i = 0; i < 10; i++) {
-        const struct tile_def *d = &menu_tiles[second][i];
+        const struct tile_def *d = tile_at(second, i);
         lv_obj_t *t = key(pg.root, 6 + (i % 5) * 94, BAR_H + 6 + (i / 5) * 88, 88, 82, on_tile,
                           (void *)(intptr_t)i), *l;
 
@@ -1511,10 +1535,63 @@ const char *menu_ui_tx_missing(int mode)
     }
 }
 
+/* ------------------------------------------------------------ KEYER SET */
+
+/* MENU > KEYER (CW; P_KEYSET, ShackBox's MENU > DIGITAL > KEYER, the
+ * memories, being P_KEYER): the keyer's settings (drivers/radio.c radio_key, our
+ * DSP's dsp/keyer.c), as stock's KEYER SET; the MAIN dial changes the
+ * chosen one, saved at once. KEY SPEED and CW PITCH are MULTI's, BK-IN
+ * FUNCTION's, its delay MULTI's. */
+enum { K_TYPE, K_POLARITY, K_MODE, K_RATIO, K_RISE, K_SIDE, K_N };
+static const uint16_t key_names[K_N] = {
+    STR_MENU_KEY_TYPE, STR_MENU_PADDLE_POLARITY, STR_MENU_KEYER_TYPE, STR_MENU_DOT_DASH_RATIO, STR_MENU_RISE_TIME,
+    STR_MENU_SIDE_TONE_LEVEL,
+};
+
+static void key_value(char *t, int size, int i)
+{
+    static const uint16_t types[] = { STR_MENU_KEY_ELEC, STR_MENU_KEY_BUG, STR_MENU_KEY_STRAIGHT };
+    const struct radio_keyer *k = &radio_key;
+
+    switch (i) {
+    case K_TYPE: lv_snprintf(t, size, "%s", tr_id(types[k->type])); break;
+    case K_POLARITY: lv_snprintf(t, size, "%s", k->reverse ? tr(STR_MENU_PADDLE_REVERSE) : tr(STR_MENU_PADDLE_NORMAL)); break;
+    case K_MODE: lv_snprintf(t, size, "%s", k->iambic_a ? tr(STR_MENU_IAMBIC_A) : tr(STR_MENU_IAMBIC_B)); break;
+    case K_RATIO: lv_snprintf(t, size, "1:1:%d.%d", k->ratio10 / 10, k->ratio10 % 10); break;
+    case K_RISE: lv_snprintf(t, size, "%dms", k->rise_ms); break;
+    default: lv_snprintf(t, size, "%d%%", k->side); break;
+    }
+}
+
+static int keep(int v, int lo, int hi)
+{
+    return v < lo ? lo : v > hi ? hi : v;
+}
+
+/* the MAIN dial on row @i: @steps */
+static void key_move(int i, int steps)
+{
+    struct radio_keyer *k = &radio_key;
+
+    switch (i) {
+    case K_TYPE: k->type = keep(k->type + steps, 0, 2); break;
+    case K_POLARITY: k->reverse = steps > 0; break;
+    case K_MODE: k->iambic_a = steps < 0; break;
+    case K_RATIO: k->ratio10 = keep(k->ratio10 + steps, 28, 45); break;
+    case K_RISE: k->rise_ms = keep(k->rise_ms + 2 * steps, 2, 8); break;
+    default: k->side = keep(k->side + steps, 0, 100); break;
+    }
+    radio_ui_keyer_save();
+}
+
 static void list_open(int i)
 {
     char t[48];
 
+    if (pg.at == P_KEYSET) {            /* KEYER SET (upstream's): the MAIN dial changes the value, or stops */
+        pg.edit = !pg.edit;
+        return;
+    }
     if (pg.at == P_TIME) {
         if (i == T_MODE) {              /* UTC Offset Mode: Manual <-> Auto (GPS), in place */
             tz_clock_set_auto(!tz_clock_auto());
@@ -1620,9 +1697,11 @@ static void build_list(enum page p)
     pg.list_x = x;
     pg.root = frame(x, p == P_QUICK ? tr(STR_MENU_QUICK_MENU) : p == P_TIME ? tr(STR_MENU_TIME_SET)
                        : p == P_FUNC ? tr(STR_MENU_FUNCTION) : p == P_DIGI ? tr(STR_MENU_DIGITAL)
-                       : p == P_DVM ? tr(STR_MENU_DV_MODES) : p == P_MYST ? tr(STR_MENU_DV_MY_STATION) : tr(STR_MENU_SET));
+                       : p == P_DVM ? tr(STR_MENU_DV_MODES) : p == P_MYST ? tr(STR_MENU_DV_MY_STATION)
+                       : p == P_KEYSET ? tr(STR_MENU_KEYER_SET) : tr(STR_MENU_SET));
     pg.n = p == P_QUICK ? (pg.dv ? Q_N : quick_ssb() ? SSBRX_ROWS : 0) : p == P_TIME ? T_N : p == P_FUNC ? F_N
-           : p == P_DIGI ? MENU_DIGI_N : p == P_DVM ? DVMODE_N + 1 : p == P_MYST ? MY_N : MENU_SET_N;
+           : p == P_DIGI ? MENU_DIGI_N : p == P_DVM ? DVMODE_N + 1 : p == P_MYST ? MY_N
+           : p == P_KEYSET ? K_N : MENU_SET_N;
     for (int r = 0; r < ROWS; r++) {
         lv_obj_t *b;
 
@@ -1725,6 +1804,10 @@ static void list_update(void)
             } else if (pg.at == P_FUNC) {
                 grey = func_row(i, &name, t, sizeof t);
                 value = t;
+            } else if (pg.at == P_KEYSET) {
+                name = tr_id(key_names[i]);
+                key_value(t, sizeof t, i);
+                value = t;
             } else if (pg.at == P_MYST) {
                 name = tr_id(my_names[i]);
                 my_value(t, sizeof t, i);
@@ -1755,7 +1838,7 @@ static void list_update(void)
         lv_label_set_text(pg.row_text[r], name);
         lv_obj_set_style_text_color(pg.row_text[r], ui_c(grey ? UI_FAINT : i < pg.n ? UI_FG : UI_DIM), 0);
         lv_label_set_text(pg.row_value[r], value);
-        editing = pg.at == P_TIME && pg.edit && i == T_OFFSET;
+        editing = (pg.at == P_TIME && pg.edit && i == T_OFFSET) || (pg.at == P_KEYSET && pg.edit && i == pg.sel);
         lv_obj_set_style_text_color(pg.row_value[r], ui_c(grey ? UI_FAINT : editing ? UI_AMBER : UI_CYAN), 0);
         if (ui_th_list == UI_LIST_TILES) {      /* a tile a row: the picked one in the select colour */
             lv_obj_set_style_bg_color(pg.row[r], ui_c(i == pg.sel && i < pg.n ? UI_SELECT : UI_KEY), 0);
@@ -1831,6 +1914,8 @@ int menu_ui_input(const struct input_event *e)
                 want(counts > 0 ? P_MENU2 : P_MENU1);
             else if (pg.at == P_TIME && pg.edit)
                 offset_move(counts / 4);
+            else if (pg.at == P_KEYSET && pg.edit)
+                key_move(pg.sel, counts / 4);
             else if (pg.at == P_REF)
                 refcal_ui_dial(counts / 4);
             else if (pg.at == P_MEM)
@@ -1944,7 +2029,7 @@ int menu_ui_input(const struct input_event *e)
         return 1;                       /* acts on the key going down */
     switch (e->id) {
     case KEY_EXIT:
-        if (pg.at == P_TIME && pg.edit)
+        if (IS_EDIT(pg.at) && pg.edit)
             pg.edit = 0;
         else if (pg.at == P_STATION && station_ui_back())
             ;                           /* the keyboard closed first */

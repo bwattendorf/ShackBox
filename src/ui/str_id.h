@@ -8,6 +8,10 @@ enum str_id {
     STR_NONE,
     STR_LANG_NAME,
     STR_BANDPOP_BAND,
+    STR_BANDPOP_F_INP,
+    STR_BANDPOP_MHZ,
+    STR_BANDPOP_KHZ,
+    STR_BANDPOP_CLR,
     STR_LOWBATT_WARN,
     STR_LOWBATT_OFF,
     STR_ENTRY_DEL,
@@ -216,6 +220,21 @@ enum str_id {
     STR_MENU_TILE_MPAD,
     STR_MENU_TILE_RECORD,
     STR_MENU_TILE_SET,
+    STR_MENU_TILE_KEYER,
+    STR_MENU_KEYER_SET,
+    STR_MENU_KEY_TYPE,
+    STR_MENU_PADDLE_POLARITY,
+    STR_MENU_KEYER_TYPE,
+    STR_MENU_DOT_DASH_RATIO,
+    STR_MENU_RISE_TIME,
+    STR_MENU_SIDE_TONE_LEVEL,
+    STR_MENU_KEY_ELEC,
+    STR_MENU_KEY_BUG,
+    STR_MENU_KEY_STRAIGHT,
+    STR_MENU_PADDLE_NORMAL,
+    STR_MENU_PADDLE_REVERSE,
+    STR_MENU_IAMBIC_A,
+    STR_MENU_IAMBIC_B,
     STR_MENU_TILE_DV_MEMORY,
     STR_MENU_TILE_CS,
     STR_MENU_TILE_CD,
@@ -358,6 +377,13 @@ enum str_id {
     STR_RADIO_NOTCH,
     STR_RADIO_CALL,
     STR_RADIO_HISTORY,
+    STR_RADIO_BK_IN,
+    STR_RADIO_BK_IN_DELAY,
+    STR_RADIO_DC_POWER,
+    STR_RADIO_USB_POWER,
+    STR_RADIO_ON_BATTERY,
+    STR_RADIO_BATTERY_EMPTY,
+    STR_RADIO_BATTERY_LOW,
     STR_RADIO_DSP_STARTING,
     STR_BATT_UNKNOWN,
     STR_BATT_USB_PORT,
@@ -383,6 +409,22 @@ enum str_id {
     STR_BATT_MA_SET_MA,
     STR_BATT_AT_ITS_LIMIT,
     STR_BATT_NONE,
+    STR_BATT_DISPLAY,
+    STR_BATT_PERCENT_BARS,
+    STR_BATT_POWER_SOURCE,
+    STR_BATT_CURRENT,
+    STR_BATT_INPUT,
+    STR_BATT_USB_PORT_ROW,
+    STR_BATT_DC_V,
+    STR_BATT_USB_V,
+    STR_BATT_MA_IN_SET,
+    STR_BATT_MA_OUT,
+    STR_BATT_KIND_NOTHING,
+    STR_BATT_KIND_PC,
+    STR_BATT_KIND_PC_CHARGING,
+    STR_BATT_KIND_CHARGER,
+    STR_BATT_KIND_APPLE,
+    STR_BATT_KIND_SPECIAL,
     STR_BT_AUTO,
     STR_BT_SPK,
     STR_BT_HEADSET,
@@ -1861,6 +1903,10 @@ enum str_id {
 #define STR_NONE_EN ""
 #define STR_LANG_NAME_EN "English"
 #define STR_BANDPOP_BAND_EN "BAND"
+#define STR_BANDPOP_F_INP_EN "F-INP"
+#define STR_BANDPOP_MHZ_EN "MHz"
+#define STR_BANDPOP_KHZ_EN "kHz"
+#define STR_BANDPOP_CLR_EN "CLR"
 #define STR_LOWBATT_WARN_EN "Battery low: charge it or connect external power soon."
 #define STR_LOWBATT_OFF_EN "Battery nearly empty: saving the settings and the log, switching off."
 #define STR_ENTRY_DEL_EN "DEL"
@@ -2069,6 +2115,21 @@ enum str_id {
 #define STR_MENU_TILE_MPAD_EN "MPAD"
 #define STR_MENU_TILE_RECORD_EN "RECORD"
 #define STR_MENU_TILE_SET_EN "SET"
+#define STR_MENU_TILE_KEYER_EN "KEYER"
+#define STR_MENU_KEYER_SET_EN "KEYER SET"
+#define STR_MENU_KEY_TYPE_EN "Key Type"
+#define STR_MENU_PADDLE_POLARITY_EN "Paddle Polarity"
+#define STR_MENU_KEYER_TYPE_EN "Keyer Type"
+#define STR_MENU_DOT_DASH_RATIO_EN "Dot/Dash Ratio"
+#define STR_MENU_RISE_TIME_EN "Rise Time"
+#define STR_MENU_SIDE_TONE_LEVEL_EN "Side Tone Level"
+#define STR_MENU_KEY_ELEC_EN "ELEC-KEY"
+#define STR_MENU_KEY_BUG_EN "BUG-KEY"
+#define STR_MENU_KEY_STRAIGHT_EN "STRAIGHT"
+#define STR_MENU_PADDLE_NORMAL_EN "Normal"
+#define STR_MENU_PADDLE_REVERSE_EN "Reverse"
+#define STR_MENU_IAMBIC_A_EN "Iambic A"
+#define STR_MENU_IAMBIC_B_EN "Iambic B"
 #define STR_MENU_TILE_DV_MEMORY_EN "DV MEMORY"
 #define STR_MENU_TILE_CS_EN "CS"
 #define STR_MENU_TILE_CD_EN "CD"
@@ -2211,6 +2272,13 @@ enum str_id {
 #define STR_RADIO_NOTCH_EN "NOTCH"
 #define STR_RADIO_CALL_EN "CALL"
 #define STR_RADIO_HISTORY_EN "HISTORY"
+#define STR_RADIO_BK_IN_EN "BK-IN"
+#define STR_RADIO_BK_IN_DELAY_EN "BK-IN DELAY"
+#define STR_RADIO_DC_POWER_EN "DC POWER"
+#define STR_RADIO_USB_POWER_EN "USB POWER"
+#define STR_RADIO_ON_BATTERY_EN "ON BATTERY"
+#define STR_RADIO_BATTERY_EMPTY_EN "BATTERY EMPTY: charge it"
+#define STR_RADIO_BATTERY_LOW_EN "BATTERY LOW  %d%%"
 #define STR_RADIO_DSP_STARTING_EN "DSP starting ..."
 #define STR_BATT_UNKNOWN_EN "Unknown"
 #define STR_BATT_USB_PORT_EN "USB port"
@@ -2236,6 +2304,22 @@ enum str_id {
 #define STR_BATT_MA_SET_MA_EN "%d mA  (set %d mA)"
 #define STR_BATT_AT_ITS_LIMIT_EN "  (at its limit)"
 #define STR_BATT_NONE_EN "none"
+#define STR_BATT_DISPLAY_EN "Battery Display"
+#define STR_BATT_PERCENT_BARS_EN "Percent\nBars"
+#define STR_BATT_POWER_SOURCE_EN "Power Source"
+#define STR_BATT_CURRENT_EN "Current"
+#define STR_BATT_INPUT_EN "Input"
+#define STR_BATT_USB_PORT_ROW_EN "USB Port"
+#define STR_BATT_DC_V_EN "DC  %d.%d V"
+#define STR_BATT_USB_V_EN "USB  %d.%d V"
+#define STR_BATT_MA_IN_SET_EN "%d mA in  (set %d mA)"
+#define STR_BATT_MA_OUT_EN "%d mA out"
+#define STR_BATT_KIND_NOTHING_EN "nothing"
+#define STR_BATT_KIND_PC_EN "PC port"
+#define STR_BATT_KIND_PC_CHARGING_EN "PC port, charging"
+#define STR_BATT_KIND_CHARGER_EN "USB charger"
+#define STR_BATT_KIND_APPLE_EN "Apple"
+#define STR_BATT_KIND_SPECIAL_EN "special"
 #define STR_BT_AUTO_EN "AUTO"
 #define STR_BT_SPK_EN "SPK"
 #define STR_BT_HEADSET_EN "HEADSET"
@@ -3714,6 +3798,10 @@ static const char *const lang_key_names[STR_N] = {
     "",
     "LANG_NAME",
     "BANDPOP_BAND",
+    "BANDPOP_F_INP",
+    "BANDPOP_MHZ",
+    "BANDPOP_KHZ",
+    "BANDPOP_CLR",
     "LOWBATT_WARN",
     "LOWBATT_OFF",
     "ENTRY_DEL",
@@ -3922,6 +4010,21 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_TILE_MPAD",
     "MENU_TILE_RECORD",
     "MENU_TILE_SET",
+    "MENU_TILE_KEYER",
+    "MENU_KEYER_SET",
+    "MENU_KEY_TYPE",
+    "MENU_PADDLE_POLARITY",
+    "MENU_KEYER_TYPE",
+    "MENU_DOT_DASH_RATIO",
+    "MENU_RISE_TIME",
+    "MENU_SIDE_TONE_LEVEL",
+    "MENU_KEY_ELEC",
+    "MENU_KEY_BUG",
+    "MENU_KEY_STRAIGHT",
+    "MENU_PADDLE_NORMAL",
+    "MENU_PADDLE_REVERSE",
+    "MENU_IAMBIC_A",
+    "MENU_IAMBIC_B",
     "MENU_TILE_DV_MEMORY",
     "MENU_TILE_CS",
     "MENU_TILE_CD",
@@ -4064,6 +4167,13 @@ static const char *const lang_key_names[STR_N] = {
     "RADIO_NOTCH",
     "RADIO_CALL",
     "RADIO_HISTORY",
+    "RADIO_BK_IN",
+    "RADIO_BK_IN_DELAY",
+    "RADIO_DC_POWER",
+    "RADIO_USB_POWER",
+    "RADIO_ON_BATTERY",
+    "RADIO_BATTERY_EMPTY",
+    "RADIO_BATTERY_LOW",
     "RADIO_DSP_STARTING",
     "BATT_UNKNOWN",
     "BATT_USB_PORT",
@@ -4089,6 +4199,22 @@ static const char *const lang_key_names[STR_N] = {
     "BATT_MA_SET_MA",
     "BATT_AT_ITS_LIMIT",
     "BATT_NONE",
+    "BATT_DISPLAY",
+    "BATT_PERCENT_BARS",
+    "BATT_POWER_SOURCE",
+    "BATT_CURRENT",
+    "BATT_INPUT",
+    "BATT_USB_PORT_ROW",
+    "BATT_DC_V",
+    "BATT_USB_V",
+    "BATT_MA_IN_SET",
+    "BATT_MA_OUT",
+    "BATT_KIND_NOTHING",
+    "BATT_KIND_PC",
+    "BATT_KIND_PC_CHARGING",
+    "BATT_KIND_CHARGER",
+    "BATT_KIND_APPLE",
+    "BATT_KIND_SPECIAL",
     "BT_AUTO",
     "BT_SPK",
     "BT_HEADSET",

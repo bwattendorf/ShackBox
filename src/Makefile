@@ -57,10 +57,10 @@ DRIVERS := drivers/sd.c drivers/usb.c drivers/usb_desc.c drivers/lcd.c drivers/p
            drivers/eeprom.c drivers/i2c.c drivers/charger.c drivers/input.c drivers/dsp.c drivers/rf.c drivers/radio.c drivers/fpga_link.c \
            drivers/scope_rx.c drivers/call_rx.c drivers/bt.c drivers/gps.c \
            drivers/play_tx.c drivers/passband.c drivers/filpreset.c drivers/codec_info.c drivers/dsp_load.c drivers/tx_guard.c drivers/ssb_rx.c \
-           drivers/fpga_test.c drivers/wdt.c drivers/cw_key.c drivers/alc_peak.c
+           drivers/fpga_test.c drivers/wdt.c drivers/cw_key.c drivers/alc_peak.c drivers/audio_pair.c
 FS      := fs/fat.c fs/pack.c fs/sd_paths.c
 REMOTE  := remote/console.c remote/transfer.c remote/debug.c remote/card.c \
-           remote/restart.c remote/dsp_cmd.c remote/tramp.S
+           remote/restart.c remote/dsp_cmd.c remote/guard.c remote/tramp.S
 COMMON  := $(REMOTE) $(LIB) $(DRIVERS) $(FS)
 RTOS    := rtos/start.S rtos/irq.c rtos/tick.c rtos/hooks.c rtos/locks.c rtos/watchdog.c \
            rtos/remote_task.c rtos/settings.c \
@@ -174,7 +174,7 @@ $(OUT)/obj/%.o: %.S
 # names kept apart from the C library's; no format checks, as uint32_t is
 # unsigned long on ARM (%lu) and unsigned int here
 HOSTCC ?= gcc
-TESTS := lib log log_card nwp wdt sd divsi3 fat settings touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec others display meters sd_text dig_text dig_half dig_tune aprs_view station mpad passband conn apo timeset af_scope recfile dv_filter dv_cs rpt dv_set dtmf picfile pic dextra dvstream hotspot_json bbs_msg bbs_mon bbs_json hell_strip sstv_pic sstv_pd sstv_modes ft8_view maiden dtmf_det home_cfg home_seq http_req mqtt_pkt ssb_tx codec_detect dsp_load tx_guard tx_guard_jp tx_enable radio_region wspr_slot dsp_files wspr_rx dig_rx hell_rx sstv_rx aprs_rx scope_view sun world_map prefix world_st ft8_bg fpga_choice dv_area eebackup menu_nav dmm_line dmm_stat console transfer navtex_msg navtex_rx tz autoid psk_dec dprs dstar_pos rx_filt filpreset sat_sgp4 sat_list sat_sky page_mem log_all pack sd_layout lang lang_card pota pota_spot pota_card scout replay fox_log fox_card chirp_csv scanner acars_msg acars_rx dpmr_rx ais_msg ais_rx pocsag_msg pocsag_rx lang_font civ usb_desc uac_rate usb_audio fpga_link dsb_isb ssb_rx web_ptt kmem dr aprs_note vmem rptdir track themes theme_card contest contest_card rtty_tx ssb_comp cw_key emg rptdir_sim rptdir_lib meter_draw fd_net fd_net_sim splash start_why batt_low
+TESTS := lib log log_card nwp wdt sd divsi3 fat settings touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec others display meters sd_text dig_text dig_half dig_tune aprs_view station mpad passband conn apo timeset af_scope recfile dv_filter dv_cs rpt dv_set dtmf picfile pic dextra dvstream hotspot_json bbs_msg bbs_mon bbs_json hell_strip sstv_pic sstv_pd sstv_modes ft8_view maiden dtmf_det home_cfg home_seq http_req mqtt_pkt ssb_tx codec_detect dsp_load tx_guard tx_guard_jp tx_enable radio_region wspr_slot dsp_files wspr_rx dig_rx hell_rx sstv_rx aprs_rx scope_view sun world_map prefix world_st ft8_bg fpga_choice dv_area eebackup menu_nav dmm_line dmm_stat console transfer navtex_msg navtex_rx tz autoid psk_dec dprs dstar_pos rx_filt filpreset sat_sgp4 sat_list sat_sky page_mem log_all pack sd_layout lang lang_card pota pota_spot pota_card scout replay fox_log fox_card chirp_csv scanner acars_msg acars_rx dpmr_rx ais_msg ais_rx pocsag_msg pocsag_rx lang_font civ usb_desc uac_rate usb_audio fpga_link dsb_isb ssb_rx web_ptt kmem dr aprs_note vmem rptdir track themes theme_card contest contest_card rtty_tx ssb_comp cw_key emg rptdir_sim rptdir_lib meter_draw fd_net fd_net_sim guard audio_pair splash start_why batt_low
 # a test's sources besides its own, lib.c and the stubs: TEST_SRC_name
 export TEST_SRC_psk_dec := app/psk_dec.c vocoder/vmath.c tests/host/psk_gen.c
 export TEST_SRC_dig_rx := app/psk_dec.c vocoder/vmath.c
@@ -222,7 +222,7 @@ export TEST_SRC_contest := app/contest.c app/contest_lib.c app/pota.c $(LANG_SRC
     $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,sim/fake_contest.c -DCONTEST_FAKE_LIB)
 # test_cw_key: the keyer's timing through shackbox-modes' host build when
 # it is there (as test_acars_rx), else the test's stand-in, and says so
-export TEST_SRC_cw_key := drivers/tx_guard.c \
+export TEST_SRC_cw_key := drivers/tx_guard.c dsp/keyer.c \
     $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DCW_FAKE_LIB)
 export TEST_SRC_contest_card := app/contest.c app/pota.c $(LANG_SRC)
 # test_emg: emergency mode's logic on shackbox-modes' own emergency
@@ -244,6 +244,10 @@ export TEST_SRC_ais_rx := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOS
 # checks on the library's PC build (as test_acars_rx), else the stand-in
 export TEST_SRC_rptdir_sim := sim/fake_rptdir.c
 export TEST_SRC_rptdir_lib := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,sim/fake_rptdir.c -DRPTDIR_NO_LIB)
+# test_ssb_tx, test_ssb_comp: the SHARC's transmitter (dsp/tx.c) takes
+# CW's envelope from upstream's keyer (dsp/keyer.c), its own unit here
+export TEST_SRC_ssb_tx := dsp/keyer.c
+export TEST_SRC_ssb_comp := dsp/keyer.c
 export TEST_SRC_rtty_tx := drivers/tx_guard.c \
     $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DRTTY_FAKE_LIB)
 TEST_CFLAGS := -O1 -g -Wall -Wextra -Wno-unused-parameter -Wno-format -fno-builtin \
@@ -282,6 +286,8 @@ test:
 	[ $$s -le 1 ] || echo "test_dsp_words: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_start_order.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_start_order: stopped (status $$s), 1 checks, 1 failed"; \
+	python3 ../tools/test_audio_mono.py; s=$$?; \
+	[ $$s -le 1 ] || echo "test_audio_mono: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_sd_paths.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_sd_paths: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_log_secrets.py; s=$$?; \

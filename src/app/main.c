@@ -45,6 +45,7 @@
 #include "remote.h"
 #include "remote_task.h"
 #include "scope_rx.h"
+#include "audio_pair.h"
 #include "play_tx.h"
 #include "voc_cmd.h"
 #include "ui_cmd.h"
@@ -399,10 +400,13 @@ static void gui_task(void *arg)
 }
 
 /* the receive audio (scope_rx.h), every 16 kHz sample, the radio task:
- * to the web page, to FT8 and to APRS */
-static void audio_sample(int16_t s)
+ * to the web page as it comes (left and right in WFM stereo, web.c), and
+ * one mono sample per 1A word to FT8, APRS and the rest (audio_pair.h:
+ * in stereo (L + R) / 2, the right channel never a sample of its own) */
+static struct audio_pair audio_lr;
+
+static void audio_mono(int16_t s)
 {
-    web_audio_sample(s);
     ft8_rx_sample(s);                   /* FT8's ring: WSPR reads it too (ft8_rx.h) */
     dig_rx_sample(s);
     aprs_rx_sample(s);
@@ -416,6 +420,24 @@ static void audio_sample(int16_t s)
     acars_rx_sample(s);                 /* MENU > DIGITAL > ACARS (nothing until opened) */
     usb_audio_sample(s);                /* SET > Function > USB Audio, while ON (usb_audio.h) */
     vmem_sample(s);                     /* MENU > DIGITAL > VOICE MEM, recording */
+}
+
+static void audio_sample(int16_t s)     /* a 1A word: mono, or stereo's left */
+{
+    int16_t m;
+
+    web_audio_sample(s);
+    if (audio_pair_left(&audio_lr, s, &m))
+        audio_mono(m);
+}
+
+static void audio_right(int16_t s)      /* a 17 word: stereo's right */
+{
+    int16_t m;
+
+    web_audio_right(s);
+    if (audio_pair_right(&audio_lr, s, &m))
+        audio_mono(m);
 }
 
 static void info(void)
@@ -594,6 +616,25 @@ static void dsp_task(void *arg)
         radio_mic_gain = s.multi_saved ? s.mic_gain : 50;
         radio_comp_level = s.multi_saved ? s.comp : 5;
         radio_comp_on = s.comp_on == 1;         /* OFF unless turned on in FUNCTION */
+        radio_key.wpm = s.multi_saved ? s.key_wpm : 20;
+        radio_key.pitch = s.multi_saved ? s.cw_pitch : 600;
+        /* each in its range, else radio_key's default: a file saved by an
+         * older program can hold keyer_saved (then its padding) and not
+         * the rest [HW: ratio, rise, side tone, delay all 0] */
+        if (s.keyer_saved) {
+            radio_key.type = s.key_type <= 2 ? s.key_type : 0;
+            radio_key.reverse = s.key_reverse & 1;
+            radio_key.iambic_a = s.key_iambic_a & 1;
+            if (s.key_ratio >= 28 && s.key_ratio <= 45)
+                radio_key.ratio10 = s.key_ratio;
+            if (s.key_rise >= 2 && s.key_rise <= 8)
+                radio_key.rise_ms = s.key_rise;
+            if (s.key_side <= 100 && (s.key_side || s.key_ratio))
+                radio_key.side = s.key_side;    /* 0 a choice only with the rest there */
+            radio_key.bkin = s.key_bkin & 1;
+            if (s.key_delay >= 20 && s.key_delay <= 130)
+                radio_key.delay10 = s.key_delay;
+        }
         radio_tx_power = s.multi_saved ? s.rf_power : 100;  /* RF POWER as the MULTI popup shows it */
         if (s.rx_saved) {
             radio.rf_gain = s.rf;       /* goes out with radio_set() */
@@ -606,7 +647,10 @@ static void dsp_task(void *arg)
         radio_scope_fix(s.scope_fix);
         eebackup_hold = 0;              /* the radio is up: the EEPROM backup may start */
         for (;;) {
-            vTaskDelay(pdMS_TO_TICKS(10));
+            for (int k = 0; k < 5; k++) {      /* the paddle every 2 ms */
+                vTaskDelay(pdMS_TO_TICKS(2));
+                radio_key_poll();
+            }
             radio_poll();
             scope_poll();
             play_poll();                /* experiment: DCR_PLAY (play_tx.c) */
@@ -759,6 +803,7 @@ int main(void)
         remote_add_link(&web_links[i]); /* and on the web page */
     web_set_input(ui_remote_input);
     scope_audio_sample = audio_sample;  /* the receive audio: the web page, FT8, APRS */
+    scope_audio_right = audio_right;    /* WFM stereo's right channel (upstream's 17 word) */
     rds_start();                        /* WFM's RDS (modes/rds.c) */
     scope_rds_sample = rds_sample;
     remote_task_start(APP_NAME, info);

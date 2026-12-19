@@ -17,12 +17,12 @@
 
 /* every source there is, and two numbers that are none */
 static const int sources[] = {
-    TXG_SRC_MIC, TXG_SRC_BT, TXG_SRC_ASKED, TXG_SRC_AUTO, TXG_SRC_FT8, TXG_SRC_WSPR,
+    TXG_SRC_MIC, TXG_SRC_BT, TXG_SRC_ASKED, TXG_SRC_KEY, TXG_SRC_AUTO, TXG_SRC_FT8, TXG_SRC_WSPR,
     TXG_SRC_BEACON, TXG_SRC_DIGI, TXG_SRC_BBS, TXG_SRC_CW, TXG_SRC_WEB, TXG_SRC_RTTY, TXG_SRC_N, -1,
 };
 #define N_SOURCES (int)(sizeof sources / sizeof sources[0])
 static const char *const source_names[] = {
-    "mic PTT", "BT PTT", "console tx on", "automatic", "FT8", "WSPR",
+    "mic PTT", "BT PTT", "console tx on", "BK-IN paddle", "automatic", "FT8", "WSPR",
     "APRS beacon", "digipeater", "BBS", "CW", "web PTT", "unknown", "negative",
 };
 
@@ -382,6 +382,39 @@ static void alc_peak_capped(void)
     fresh(1);
 }
 
+/* Upstream's keyer (va3bpf/Open705 9bd89ef): BK-IN keys from the paddle
+ * (radio.c radio_key_poll -> tx_poll, TXG_SRC_KEY). tx_guard sees it and
+ * can refuse it like every source: Transmit OFF first, PTT Lock, the
+ * region hold, the test FPGA, the latches, the band plan; the operator's
+ * own, so the automatic watchdog does not hold it, and the TOT does. */
+static void bkin_key_guarded(void)
+{
+    fresh(0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_KEY, MHZ(7.03), RADIO_CW, 0), TXG_TX_OFF);
+    fresh(1);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_KEY, MHZ(7.03), RADIO_CW, 0), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_KEY, MHZ(7.5), RADIO_CW, 0), TXG_OUT_OF_BAND);
+    tx_guard_set_ptt_lock(1);           /* on at every power-on: the paddle held as the PTTs */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_KEY, MHZ(7.03), RADIO_CW, 0), TXG_PTT_LOCK);
+    tx_guard_set_ptt_lock(0);
+    tx_guard_hold(TXG_HOLD_WAIT);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_KEY, MHZ(7.03), RADIO_CW, 0), TXG_REGION);
+    tx_guard_hold(TXG_HOLD_NONE);
+    tx_guard_test_fpga(1);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_KEY, MHZ(7.03), RADIO_CW, 0), TXG_TEST_FPGA);
+    tx_guard_test_fpga(0);
+    CHECK(!TXG_SRC_AUTOMATIC(TXG_SRC_KEY));
+    tx_guard_clock(3600000);            /* an hour with no touch: not the paddle's limit */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_KEY, MHZ(7.03), RADIO_CW, 0), TXG_OK);
+    tx_guard_keyed(1);
+    CHECK_EQ(tx_guard_elapse(tx_guard_tot_min() * 60000u - 1), TXG_OK);
+    CHECK_EQ(tx_guard_elapse(2), TXG_TIME_OUT);     /* the TOT holds it */
+    tx_guard_keyed(0);
+    fresh(1);
+    tx_guard_set_enabled(0);            /* turned OFF: refused again at once */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_KEY, MHZ(7.03), RADIO_CW, 0), TXG_TX_OFF);
+}
+
 int main(void)
 {
     power_on();
@@ -394,5 +427,6 @@ int main(void)
     alc_peak_capped();
     load_bytes();
     menu_rows();
+    bkin_key_guarded();
     return check_done("test_tx_enable");
 }

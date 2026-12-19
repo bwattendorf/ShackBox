@@ -1,5 +1,5 @@
 /* CW keying: shackbox-modes' keyer (shackbox_cw.h, sbx_cw_*, a tick a
- * ms) turned into the SHARC's 71 words (dsp/cwkey.h), which turn the
+ * ms) turned into the SHARC's 64 words (dsp/cwkey.h), which turn the
  * carrier on and off per element with the transmitter's own 5 ms
  * raised-cosine ramp (dsp/tx.c). No hardware here: radio.c sends the
  * words; the host tests run it (tests/test_cw_key.c).
@@ -43,16 +43,16 @@
 #define CW_KEY_LEAD_MS     60           /* the keyer ahead of the air */
 #define CW_KEY_HANG_MS     200          /* T/R held after the last element: the library's (> the lead) */
 #define CW_KEY_MAX_DOWN_MS 1500         /* longest key-down; the SHARC's CWKEY_MAX_DOWN_MS */
-#define CW_KEY_WORDS       8            /* 71 words a poll at most */
+#define CW_KEY_WORDS       8            /* 64 words a poll at most */
 #define CW_KEY_RAMP_MS     5            /* dsp/tx.c RAMP_N */
 #define CW_KEY_SLACK_MS    10           /* the words on their way, and a margin */
 #define CW_KEY_ASK_S       30           /* radio_tx_ask's seconds (radio.c's most) */
 
 /* the SHARC's words (dsp/cwkey.h) */
-#define CW_KEY_GATE_ON  0x71C00000u     /* before the transmit bit goes on */
-#define CW_KEY_GATE_OFF 0x71800000u     /* after it is off again */
+#define CW_KEY_GATE_ON  0x64C00000u     /* before the transmit bit goes on */
+#define CW_KEY_GATE_OFF 0x64800000u     /* after it is off again */
 /* a run: the key @down for @ms (1..65535) */
-#define CW_KEY_WORD(down, ms) (0x71000000u | ((down) ? 0x10000u : 0) | ((uint32_t)(ms) & 0xFFFF))
+#define CW_KEY_WORD(down, ms) (0x64000000u | ((down) ? 0x10000u : 0) | ((uint32_t)(ms) & 0xFFFF))
 
 /* Any task but the radio task: send @text (A-Z, 0-9, punctuation,
  * "<AR>" prosigns: the library's) at @wpm (5..40) in @mode (radio.h: the

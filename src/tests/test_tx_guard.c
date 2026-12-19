@@ -789,6 +789,8 @@ static void operator_budget(void)
     CHECK(!TXG_SRC_AUTOMATIC(TXG_SRC_MIC));
     CHECK(!TXG_SRC_AUTOMATIC(TXG_SRC_BT));
     CHECK(!TXG_SRC_AUTOMATIC(TXG_SRC_ASKED));
+    CHECK(!TXG_SRC_AUTOMATIC(TXG_SRC_KEY));     /* BK-IN, the paddle (upstream's keyer) */
+    CHECK_EQ(TXG_SRC_KEY + 1, TXG_SRC_AUTO);    /* the operator's all before the automatic ones */
     for (int s = TXG_SRC_AUTO; s < TXG_SRC_N; s++)
         CHECK(TXG_SRC_AUTOMATIC(s));
     CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_N + 3));    /* not known: automatic */
@@ -888,6 +890,7 @@ static void key_caps(void)
     CHECK_EQ(tx_guard_rules[TXG_SRC_MIC].key_s, 0);
     CHECK_EQ(tx_guard_rules[TXG_SRC_BT].key_s, 0);
     CHECK_EQ(tx_guard_rules[TXG_SRC_ASKED].key_s, 31);
+    CHECK_EQ(tx_guard_rules[TXG_SRC_KEY].key_s, 0);     /* the paddle: the TOT alone, as the PTTs */
     for (int s = TXG_SRC_AUTO; s < TXG_SRC_N; s++) {
         CHECK(TXG_SRC_AUTOMATIC(s));
         CHECK(tx_guard_rules[s].key_s > 0);
@@ -974,7 +977,7 @@ static void auto_limits(void)
     /* the table: the operator's own have none of these; every automatic
      * kind an hourly budget, and a try limit but the digipeater's (no
      * reply to wait for: its budget alone) */
-    for (int s = TXG_SRC_MIC; s <= TXG_SRC_ASKED; s++) {
+    for (int s = TXG_SRC_MIC; s <= TXG_SRC_KEY; s++) {
         CHECK_EQ(tx_guard_rules[s].tries, 0);
         CHECK_EQ(tx_guard_rules[s].per_hour, 0);
         CHECK_EQ(tx_guard_rules[s].gap_s, 0);

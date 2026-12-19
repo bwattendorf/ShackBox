@@ -70,6 +70,20 @@ volatile int radio_tx_swr = -1;
 volatile int radio_status_on = 1;
 int radio_ref = 0x100;
 int radio_fpga_ours;
+/* upstream's keyer (9bd89ef), as radio.c starts it; no paddle */
+struct radio_keyer radio_key = { 0, 0, 0, 30, 4, 50, 0, 75, 20, 600 };
+volatile int radio_key_paddle;
+int radio_wfm_mono;
+
+int radio_phones(void)                  /* no headphones in the simulator */
+{
+    return 0;
+}
+
+int radio_tx_possible(void)             /* the simulator never transmits: the TX frame grey */
+{
+    return 0;
+}
 const char *(*radio_tx_check)(int mode);
 int dsp_from_sd = 1;                    /* our DSP program from the card: the digital voice modes */
 struct dsp_status dsp_status;
@@ -504,6 +518,7 @@ static uint8_t line[SCOPE_BINS];
 void (*scope_rx_sample)(int tag, int16_t s);
 void (*scope_fcal_sample)(int tag, int16_t s);
 void (*scope_audio_sample)(int16_t s);
+void (*scope_audio_right)(int16_t s);
 void (*scope_rds_sample)(int tag, int16_t s);
 
 const uint8_t *scope_line(void)

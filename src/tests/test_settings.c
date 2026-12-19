@@ -396,7 +396,12 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, fd_last), 404);
     CHECK_EQ((int)offsetof(struct settings, comp_on), 408);
     CHECK_EQ((int)offsetof(struct settings, pad409), 409);
-    CHECK_EQ((int)sizeof(struct settings), 412);
+    /* upstream's keyer and battery bytes (9bd89ef), renumbered past ours */
+    CHECK_EQ((int)offsetof(struct settings, keyer_saved), 412);
+    CHECK_EQ((int)offsetof(struct settings, key_delay), 420);
+    CHECK_EQ((int)offsetof(struct settings, batt_bars), 421);
+    CHECK_EQ((int)offsetof(struct settings, pad422), 422);
+    CHECK_EQ((int)sizeof(struct settings), 424);
     {
         uint8_t old[280];
         struct settings s;
@@ -1375,6 +1380,63 @@ static void test_comp_on(void)
     CHECK_EQ(s.tx_enable | s.tx_max_pct, 0);
 }
 
+/* Upstream's keyer and battery bytes (412..421): every older file (412
+ * bytes or shorter, whatever it holds) reads them 0 (the keyer's defaults,
+ * the battery as a percentage) and still loads; Transmit stays OFF and
+ * 1 %, whatever the old file held at 344..345 but exactly 1; the bytes
+ * saved and read back. */
+static void test_keyer_bytes(void)
+{
+    static const int sizes[] = { 0, 116, 344, 345, 408, 412 };
+    struct settings s;
+    uint8_t old[412];
+
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        for (int fill = 0; fill < 3; fill++) {
+            memset(old, fill == 0 ? 0 : fill == 1 ? 0xFF : 0x02, sizeof old);
+            put_file("SETTINGS.BIN", 1400 + 3 * i + fill, old, sizes[i], 1);
+            put_file("SETTINGS.BAK", 0, "", 0, 0);
+            restart();
+            settings_load();
+            settings_get(&s);
+            CHECK_EQ(s.keyer_saved | s.key_type | s.key_reverse | s.key_iambic_a | s.key_ratio, 0);
+            CHECK_EQ(s.key_rise | s.key_side | s.key_bkin | s.key_delay | s.batt_bars, 0);
+            CHECK_EQ(s.pad422[0] | s.pad422[1], 0);
+            if (sizes[i] == 412)
+                CHECK_EQ(s.comp_on, fill == 0 ? 0 : fill == 1 ? 0xFF : 0x02);    /* the file's own, read */
+            tx_guard_init();
+            tx_guard_set_enabled(1);    /* whatever was on before */
+            tx_guard_set_max_power(100);
+            tx_enable_load(&s);
+            CHECK_EQ(tx_guard_enabled(), 0);    /* 0x00, 0xFF, 0x02 at 344: OFF */
+            CHECK_EQ(tx_guard_max_power(), sizes[i] > 345 && fill == 2 ? 2 : 1);
+        }
+    }
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    s.keyer_saved = 1;
+    s.key_type = 2;
+    s.key_ratio = 33;
+    s.key_bkin = 1;
+    s.key_delay = 75;
+    s.batt_bars = 1;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.keyer_saved, 1);
+    CHECK_EQ(s.key_type, 2);
+    CHECK_EQ(s.key_ratio, 33);
+    CHECK_EQ(s.key_bkin, 1);
+    CHECK_EQ(s.key_delay, 75);
+    CHECK_EQ(s.batt_bars, 1);
+    CHECK_EQ(s.tx_enable | s.tx_max_pct, 0);    /* none of ours touched */
+    CHECK_EQ(s.comp_on, 0);
+}
+
 int main(void)
 {
     make_card();
@@ -1411,5 +1473,7 @@ int main(void)
     test_fd_last();
     make_card();
     test_comp_on();
+    make_card();
+    test_keyer_bytes();
     return check_done("test_settings");
 }

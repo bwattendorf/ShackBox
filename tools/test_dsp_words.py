@@ -31,11 +31,19 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent / "src"
 OWNERS = {
     0x6A: "tx_comp",            # COMP (upstream's, bf75c78)
     0x6F: "tx_peak",            # the ALC's peak (upstream's, bf75c78)
-    0x69: "replay_word",        # instant replay (ours; moved off 0x6F)
+    0x68: "keyer_config",       # the CW keyer's settings (upstream's, 9bd89ef)
+    0x69: "keyer_paddle",       # the paddle (upstream's, 9bd89ef)
+    0x65: "replay_word",        # instant replay (ours; off 0x6F, then off 0x69 for the keyer)
 }
+# ours, sent through a macro (drivers/cw_key.h), so only the SHARC's side
+# is checked here: the keyer memories' runs (off 0x71, upstream's PBT word)
+SHARC_ONLY = {
+    0x64: "cwkey_word",
+}
+CWKEY_WORD = 0x64
 # upstream's numbers (va3bpf/Open705): free here, or taken by its handler
 UPSTREAM = {}
-REPLAY_WORD = 0x69
+REPLAY_WORD = 0x65
 
 checks = failed = 0
 
@@ -89,6 +97,14 @@ def main():
         ok(seen.get(n) == want, "dsp/main.c: word %02X goes to %s (it goes to %s)" % (n, want, seen.get(n)))
     for n, want in UPSTREAM.items():
         ok(seen.get(n) in (None, want), "dsp/main.c: upstream's word %02X goes to %s" % (n, seen.get(n)))
+    for n, want in SHARC_ONLY.items():
+        ok(seen.get(n) == want, "dsp/main.c: word %02X goes to %s (it goes to %s)" % (n, want, seen.get(n)))
+    for n, call in seen.items():
+        if call in SHARC_ONLY.values():
+            ok(SHARC_ONLY.get(n) == call, "dsp/main.c: %s takes word %02X, not its own" % (call, n))
+    cwh = strip_comments((ROOT / "drivers/cw_key.h").read_text())
+    for m in re.finditer(r"0x([0-9A-Fa-f]{2})[0-9A-Fa-f]{6}u", cwh):
+        ok(int(m.group(1), 16) == CWKEY_WORD, "drivers/cw_key.h: a word %s, not %02X" % (m.group(0), CWKEY_WORD))
     for n, call in seen.items():
         if call in OWNERS.values():
             ok(OWNERS.get(n) == call, "dsp/main.c: %s takes word %02X, not its own" % (call, n))
@@ -119,14 +135,18 @@ def main():
     ok(len(stock) > 20, "drivers/dsp.c: startup_words found")
     ok(REPLAY_WORD not in stock, "the replay word %02X is one stock sends at start" % REPLAY_WORD)
     up = None
-    try:
-        up = subprocess.run(["git", "show", "upclone/develop:src/dsp/main.c"], cwd=ROOT,
-                            capture_output=True, text=True).stdout
-    except OSError:
-        up = None
+    for ref in ("upclone/develop", "up/develop"):
+        try:
+            up = subprocess.run(["git", "show", ref + ":src/dsp/main.c"], cwd=ROOT,
+                                capture_output=True, text=True).stdout
+        except OSError:
+            up = None
+        if up:
+            break
     if up:                              # only where upstream's tree was fetched
         up_tops = {n for n, _ in tops(strip_comments(up))}
         ok(REPLAY_WORD not in up_tops, "the replay word %02X is taken by upstream's SHARC program" % REPLAY_WORD)
+        ok(CWKEY_WORD not in up_tops, "the keyer memories' word %02X is taken by upstream's SHARC program" % CWKEY_WORD)
 
     print("test_dsp_words: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0
