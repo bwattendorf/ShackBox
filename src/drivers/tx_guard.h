@@ -184,6 +184,7 @@ enum tx_guard_src {
     TXG_SRC_CW,                         /* CW sent by the program: memory, beacon (not yet) */
     TXG_SRC_WEB,                        /* the web page's PTT (app/web_ptt.c): remote, so held as automatic */
     TXG_SRC_RTTY,                       /* RTTY's TX line (app/rtty_tx.c) */
+    TXG_SRC_HOTSPOT,                    /* the hotspot: a network call relayed on the air (HS_TX_LOCKED, app/hotspot_tx.h) */
     TXG_SRC_N
 };
 /* anything not the operator's own, an unknown number included */

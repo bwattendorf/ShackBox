@@ -990,6 +990,11 @@ static void auto_limits(void)
     CHECK_EQ(tx_guard_rules[TXG_SRC_FT8].tries, 5);
     CHECK_EQ(tx_guard_rules[TXG_SRC_DIGI].tries, 0);
     CHECK_EQ(tx_guard_rules[TXG_SRC_WSPR].gap_s, 230);
+    /* the hotspot (hs_tx.h): automatic, 2 min a call, 10 with no call heard on RF, 60 an hour */
+    CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_HOTSPOT));
+    CHECK_EQ(tx_guard_rules[TXG_SRC_HOTSPOT].key_s, 120);
+    CHECK_EQ(tx_guard_rules[TXG_SRC_HOTSPOT].tries, 10);
+    CHECK_EQ(tx_guard_rules[TXG_SRC_HOTSPOT].per_hour, 60);
 
     /* FT8: 5 sends with no reply, then refused */
     for (int i = 0; i < 5; i++) {

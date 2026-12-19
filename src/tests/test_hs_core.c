@@ -2,6 +2,7 @@
  * the DMR IDs. Callsigns and IDs are placeholders. */
 #include "host.h"
 #include "../app/hs_core.c"
+#include "../app/hotspot_tx.h"
 
 static struct hs_cfg cfg(int net, unsigned modes)
 {
@@ -111,6 +112,18 @@ static void net_routes(void)
     r = hs_route_net(&c);
     CHECK_EQ(r.why, HSW_TX_LOCKED);
     CHECK_EQ(r.how, HSR_NONE);
+    /* the firmware's own lock (hotspot_tx.h): shut, so asked for, never on the air */
+    CHECK_EQ(GEN_TX_BENCH_HOTSPOT, 0);
+    CHECK(HS_TX_LOCKED);
+    c.tx_unlocked = (uint8_t)hotspot_tx_unlocked();
+    CHECK_EQ(hs_route_net(&c).why, HSW_TX_LOCKED);
+    for (int n = HSN_DMR; n < HSN_N; n++) {
+        struct hs_cfg d = cfg(n, HSM_ALL);
+
+        d.rf_tx = 1;
+        d.tx_unlocked = (uint8_t)hotspot_tx_unlocked();
+        CHECK_EQ(hs_route_net(&d).how, HSR_NONE);
+    }
     c.tx_unlocked = 2;                  /* only exactly 1 opens it */
     CHECK_EQ(hs_route_net(&c).why, HSW_TX_LOCKED);
     /* unlocked (a bench build): DMR to DMR, YSF reframed */

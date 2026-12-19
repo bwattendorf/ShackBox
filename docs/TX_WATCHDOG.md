@@ -164,6 +164,7 @@ console's `tx on`, unknown numbers included).
 | CW memory / beacon | 60 s | 5 | 12 | 60 s |
 | Web page PTT | 31 s | 10 | 60 | 0 |
 | RTTY TX line | 31 s | 5 | 30 | 3 s |
+| Hotspot relay (HS_TX_LOCKED: not keyed in this firmware) | 120 s | 10 | 60 | 0 s |
 
 - **Tries**: every key-up granted counts one. `tx_guard_auto_reply(src)`
   (the far station answered: FT8's sequencer moved on, a BBS ack) or any
