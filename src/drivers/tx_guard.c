@@ -414,7 +414,9 @@ static volatile struct {
     int swr_src;                        /* whose keying the SWR latch stopped */
 } st;
 static volatile int tot_min = TX_GUARD_TOT_DEFAULT;
-static volatile int ptt_lock = 1;       /* on at power-on */
+/* off at power-on (Bruce 2026-12-19: PTT Lock OFF by default; Transmit OFF
+ * remains the master switch, and the 1 % Max TX Power stays) */
+static volatile int ptt_lock = 0;
 
 
 /* the automatic-transmit watchdog: the radio task's alone, but for
@@ -1241,8 +1243,8 @@ void tx_guard_init(void)
     sw.air_ms = 0;
     tot_min = TX_GUARD_TOT_DEFAULT;
     st.seen = st.beats;
-    ptt_lock = 1;
-    bbs_auto = 0;                       /* the BBS's AUTO OFF at every start */
+    ptt_lock = 0;                       /* off at every start (Bruce 2026-12-19) */
+    bbs_auto = 0;                      /* the BBS's AUTO OFF at every start */
     au.touch_seen = au.touch;           /* power-on: a press of POWER, a touch */
     au.idle_ms = 0;
     au.stopped = 0;

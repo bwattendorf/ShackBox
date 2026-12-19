@@ -150,8 +150,9 @@ and spurs against stock's.
 1. Test first into a dummy load at 1 %, with an SDR or spectrum analyser
    (attenuated) watching. Never leave it transmitting unattended.
 2. SET > Function > Transmit: touch the row so it reads ON.
-3. SET > Function > PTT Lock is ON at every power-up: touch it to OFF to
-   use the microphone's PTT.
+3. SET > Function > PTT Lock is OFF at every power-up (since int16.1);
+   touch it to ON to keep the microphone's PTT from keying. Transmit OFF
+   (step 2) is still the master switch.
 4. SET > Function > Max TX Power starts at 1 % (see above). On the test
    FPGA, also allow SET > Function > TX on Test FPGA (asked again at
    every start).

@@ -386,11 +386,13 @@ int tx_guard_clear(void);
 /* why transmit is latched off now, TXG_OK if it is not */
 int tx_guard_latched(void);
 
-/* PTT Lock: on at every power-on (never saved), so the microphone's and a
- * Bluetooth headset's PTT, and the KEY jack's paddle with BK-IN on
- * (TXG_SRC_KEY, upstream's keyer), key nothing until the operator turns it off on
- * the screen (SET > Function > PTT Lock). The console may turn it on, not
- * off. Console "tx on" and FT8 are not PTTs and are not held by it. */
+/* PTT Lock: off at every power-on (never saved; Bruce 2026-12-19: OFF by
+ * default, Transmit OFF remains the master switch). Turned on (SET >
+ * Function > PTT Lock, or the console), the microphone's and a Bluetooth
+ * headset's PTT, and the KEY jack's paddle with BK-IN on (TXG_SRC_KEY,
+ * upstream's keyer), key nothing until it is turned off on the screen. The
+ * console may turn it on, not off. Console "tx on" and FT8 are not PTTs
+ * and are not held by it. */
 int tx_guard_ptt_lock(void);
 void tx_guard_set_ptt_lock(int on);
 

@@ -537,7 +537,20 @@ static void lock_test(void)
     char t[64];
 
     tx_guard_init();
-    CHECK(tx_guard_ptt_lock());                 /* on at power-on */
+    /* Bruce 2026-12-19: PTT Lock OFF by default; Transmit OFF remains the master switch */
+    CHECK(!tx_guard_ptt_lock());                /* off at power-on */
+    {
+        int was = tx_guard_enabled();
+
+        tx_guard_set_enabled(0);                /* Transmit OFF: the mic and BT PTT still key nothing */
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_TX_OFF);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_BT, MHZ(146.52), RADIO_FM, 0), TXG_TX_OFF);
+        tx_guard_set_enabled(1);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+        tx_guard_set_enabled(was);
+    }
+    /* set ON, it still refuses the PTTs */
+    tx_guard_set_ptt_lock(1);
     CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_PTT_LOCK);
     CHECK(tx_guard_note(t, sizeof t));
     CHECK_STR(t, "TX refused:\nPTT Lock is on");
@@ -549,8 +562,9 @@ static void lock_test(void)
     CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_OK);
     CHECK_EQ(tx_guard_may_key(TXG_SRC_BT, MHZ(146.52), RADIO_FM, 0), TXG_OK);
     CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(151.0), RADIO_FM, 0), TXG_OUT_OF_BAND);
-    tx_guard_init();                            /* the next power-on */
-    CHECK(tx_guard_ptt_lock());
+    tx_guard_set_ptt_lock(1);
+    tx_guard_init();                            /* the next power-on: off again */
+    CHECK(!tx_guard_ptt_lock());                /* Bruce 2026-12-19: PTT Lock OFF by default */
 }
 
 /* @ms in polls of 10 ms; the first poll that answered TXG_TIME_OUT, in ms

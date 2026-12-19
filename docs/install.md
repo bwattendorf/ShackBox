@@ -290,8 +290,9 @@ default.
 **How to turn it on**
 
 1. MENU > SET > Function > **Transmit**: touch the row so it reads ON.
-2. SET > Function > **PTT Lock** is ON at every power-up. Touch it to OFF
-   to use the microphone's or a Bluetooth headset's PTT.
+2. SET > Function > **PTT Lock** is OFF at every power-up (since int16.1).
+   Touch it to ON to keep the microphone's and a Bluetooth headset's PTT
+   from keying; Transmit OFF stays the master switch.
 3. SET > Function > **Max TX Power** starts at 1 %. It is a ceiling for
    every feature and for the RF POWER knob. Touch the row to step it: 1,
    2, 5, 10, 25, 50, 100 %, then round to 1 % again. Above 10 % is
