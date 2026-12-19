@@ -2,6 +2,7 @@
 #include "kmem.h"
 #include "lib.h"
 #include "cw_key.h"
+#include "radio.h"
 #include "tx_guard.h"
 
 int kmem_parse(const char *text, int n, int *bad)
@@ -81,4 +82,9 @@ int kmem_send(int i, const struct sbx_kmem_ctx *c, int cut, int wpm, int mode, c
     /* CW's one way out (drivers/cw_key.h): Transmit OFF refused there
        too, then radio_tx_ask(CW_KEY_ASK_S, TXG_SRC_CW) only */
     return cw_key_send(out, wpm, mode);
+}
+
+int kmem_wpm(void)
+{
+    return radio_key.wpm;
 }
