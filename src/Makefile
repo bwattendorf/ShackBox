@@ -173,11 +173,13 @@ $(OUT)/app/APP.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
 # (rtos/heap.c): the build fails if the BOOT.BIN built here ends past it, or
 # if its start no longer reads back as rtos/boot_gap.c reads it
 RAM_MARGIN := 32768
-# the dig task's stack (app/dig_rx.c STACK) against the deepest it can go in
-# any of its modes, the decoders' callbacks on top, with room for the
-# context a switch or an interrupt saves on it (tools/stack_depth.py):
-# NAVTEX's receiver, built on the stack, overflowed 12 kB (2026-12-19)
-DIG_STACK_CHECK := dig_task app/dig_rx.c:STACK 2048 --via cw_text,psk_text
+# every task's stack (each xTaskCreate's size) against the deepest it can
+# go, with 2 kB for the context a switch or an interrupt saves on it
+# (tools/stack_depth.py --all): NAVTEX's receiver and AIS's, built on the
+# stack, overflowed the dig and ais tasks (2026-12-19). The dig task's
+# decoders' callbacks on top; LVGL draws objects inside objects (refr_obj,
+# taken 16 deep) and lib/json.c nests up to its MAX_DEPTH 32
+STACK_CHECK := --all . 2048 --via dig_task=cw_text,psk_text --deep refr_obj=16,value=33
 # the web pages APP.BIN must serve whole (tools/web_gz.py check; their .gz below)
 WEB_GZ_CHECK := web_page=wifi/web_page.html hotspot_page=wifi/hotspot_page.html bbs_page=wifi/bbs_page.html \
                 hamclock_page=wifi/hamclock_page.html hamclock_js=wifi/hamclock.js
@@ -185,7 +187,7 @@ $(eval $(call image,app/APP.BIN,$(call objs,$(APP_SRC)),$(APP_LINK),$(APP_LOAD),
     @python3 ../tools/ram_margin.py $(NM) $(OUT)/app/APP.elf $(RAM_MARGIN) && \
      python3 ../tools/boot_gap.py $(NM) $(OUT)/BOOT.elf $(OUT)/BOOT.raw $(OUT)/app/APP.elf && \
      python3 ../tools/web_gz.py check $(NM) $(OUT)/app/APP.elf $(WEB_GZ_CHECK) && \
-     python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/app/APP.elf $(DIG_STACK_CHECK)))
+     python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/app/APP.elf $(STACK_CHECK)))
 $(OUT)/app/APP.BIN: $(OUT)/BOOT.BIN
 
 # -Os, for room in RAM (the code is in the 6 MB with everything else),
