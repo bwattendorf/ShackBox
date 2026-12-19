@@ -89,6 +89,14 @@ int fat_mkdir(uint32_t dir, const char *name, uint16_t date, uint16_t time, uint
     return 0;
 }
 
+/* sd_paths.c makes \SHACKBOX with it: the stand-in's folder as above */
+int fat_mkdir_n(uint32_t dir, const char *name, uint32_t entries, uint16_t date, uint16_t time,
+                uint32_t *cluster)
+{
+    (void)entries;
+    return fat_mkdir(dir, name, date, time, cluster);
+}
+
 int fat_append(uint32_t dir, const char *name, const uint8_t *data, uint32_t n, uint16_t date, uint16_t time)
 {
     int i = find(dir, name);
