@@ -26,8 +26,9 @@
 /* words: 12 KB. The library's ARQ and demodulator want about 4.5 KB of
  * stack (shackbox-modes' ARM frame sizes); the rest for libm and us. Not
  * measured on the radio: the status keeps what was never used (console
- * "ardop"). */
-#define STACK   3072
+ * "ardop"). 10500 bytes deep by tools/stack_depth.py (sbx_ardop_init's
+ * Arq::new): 12 kB left less than its 2 kB margin. */
+#define STACK   3200
 
 /* the receive ring: in .highram (rtos/app.ld), not cleared at start:
  * ring_w and the task's own count say what is in it */
