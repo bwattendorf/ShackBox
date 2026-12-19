@@ -724,6 +724,16 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   the report head names each crash. PTT Lock is ON at every start by design
   in int16 (not saved); int16.1 makes it OFF at every start (Bruce).
 
+- int16.3 on the radio 2026-12-19 15:58 (USB, APP 213acc53, BOOT 9d6e3efe;
+  cold-dsp e0d7b88 = int162 + rails-first start, flash_wait_id, V/UHF LO
+  re-init after a sub-CPU reset, `coldstart`, + keyer-wpm): KEYER M1 SEND
+  KEYED on 28.050 CW, dummy load, 1 %: TX 13427 ms, FORL max 82, REFL max 1.
+  Keyer speed fix confirmed on the radio. Cold start + V/UHF not yet retested.
+- Fix: KEYER page shows "TX refused: a message still going out..." while the
+  message IS going out (2026-12-19, int16.3, one `ui touch` on SEND; seen
+  twice). Likely the SEND handler runs twice per tap (press and click) and
+  the second, refused, overwrites the "sending" note. Nothing extra is sent.
+  Check on a real finger tap too.
 - Fix: KEY SPEED goes to 6..48 WPM (radio_ui.c:663, console `keyer`) but
   cw_key accepts 5..40 (cw_key.h CW_KEY_WPM_MAX), so KEYER SEND is refused
   at 41..48 WPM (found by reading, 2026-12-19). Pick one range (stock is
