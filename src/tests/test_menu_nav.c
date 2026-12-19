@@ -235,6 +235,48 @@ static void names(void)
     CHECK_STR(menu_nav_name(P_WLGW), "WL GATEWAYS");
 }
 
+/* MENU > DIGITAL's tiles: every mode the list had is on exactly one tile
+ * (none lost, none twice), a tile is only ever one of DIGITAL's modes, each
+ * page has a name, and the way back lands on the mode's own tile page */
+static void digital_tiles(void)
+{
+    int on_tiles = 0;
+
+    for (int i = 0; i < MENU_DIGI_N; i++) {
+        enum page p = menu_digi_modes[i].page;
+        int seen = 0;
+
+        for (int g = 0; g < MENU_DIGI_PAGES; g++)
+            for (int t = 0; t < MENU_TILES; t++)
+                seen += menu_digi_tiles[g][t] == p;
+        CHECK_EQ(seen, 1);
+        CHECK(menu_nav_digi_page(p) >= 0 && menu_nav_digi_page(p) < MENU_DIGI_PAGES);
+        CHECK(tr_id(menu_digi_modes[i].what)[0] != 0);  /* its status text, held on its tile */
+    }
+    for (int g = 0; g < MENU_DIGI_PAGES; g++) {
+        int n = 0;
+
+        CHECK(tr_id(menu_digi_groups[g])[0] != 0);
+        for (int t = 0; t < MENU_TILES; t++) {
+            enum page p = (enum page)menu_digi_tiles[g][t];
+
+            if (p == P_NONE)
+                continue;
+            n++;
+            CHECK(digi_row(p) >= 0);    /* a DIGITAL mode, its back is DIGITAL (or CLOCK's radio) */
+            CHECK_EQ(menu_nav_digi_page(p), g);
+        }
+        CHECK(n > 0);                   /* no empty page */
+        on_tiles += n;
+    }
+    CHECK_EQ(on_tiles, MENU_DIGI_N);
+    CHECK_EQ(menu_nav_digi_page(P_NONE), -1);
+    CHECK_EQ(menu_nav_digi_page(P_SET), -1);
+    CHECK_EQ(menu_nav_digi_page(P_FT8), 0);             /* the decoders first */
+    CHECK_EQ(menu_nav_digi_page(P_KEYER), MENU_DIGI_PAGES - 1);   /* KEYER: two touches from DIGITAL */
+    CHECK_STR(tr_id(menu_digi_groups[0]), "Decoders");
+}
+
 /* SET > Function > TX Band Plan: narrowing to Japan's plan from the
  * screen; widening back to the US plan only as tx_guard allows it from
  * there (the USB console otherwise); a J radio locked */
@@ -294,6 +336,7 @@ int main(void)
     every_page_opens();
     back_on_its_row();
     names();
+    digital_tiles();
     band_plan_row();
     af_knob_is_the_radios();
     return check_done("test_menu_nav");

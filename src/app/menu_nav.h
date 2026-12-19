@@ -52,6 +52,16 @@ struct menu_digi {
 extern const struct menu_digi menu_digi_modes[];
 #define MENU_DIGI_N 34
 
+/* MENU > DIGITAL's tiles: MENU_DIGI_PAGES pages of MENU_TILES (5 x 2, as
+ * MENU's), each a page of menu_digi_modes (P_NONE: an empty place), a
+ * group a page; every mode on one tile (tests/test_menu_nav.c) */
+#define MENU_TILES 10
+#define MENU_DIGI_PAGES 4
+extern const uint8_t menu_digi_tiles[MENU_DIGI_PAGES][MENU_TILES];     /* enum page */
+extern const uint16_t menu_digi_groups[MENU_DIGI_PAGES];               /* the pages' names: tr_id() */
+/* the DIGITAL tile page with @p's tile, -1 none */
+int menu_nav_digi_page(enum page p);
+
 /* SET's group @group: the page or list it opens, P_NONE: none yet */
 enum page menu_nav_set_page(int group);
 /* EXIT on page @p, and its return key: the page it goes back to (P_NONE:

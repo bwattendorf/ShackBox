@@ -53,6 +53,32 @@ const struct menu_digi menu_digi_modes[MENU_DIGI_N] = {
     { STR_NAV_DIGI_MORSE, STR_NAV_DIGI_MORSE_TRAINER_AND_GAME, P_MORSE },
 };
 
+/* DIGITAL's tile pages: what each mode is for, so the one wanted is a
+ * touch or two away (Bruce, 2026-12-19: the 34-row list took up to 33
+ * steps of the MAIN dial) */
+const uint8_t menu_digi_tiles[MENU_DIGI_PAGES][MENU_TILES] = {
+    /* the decoders: receive (and the keyboard modes' TX lines, locked) */
+    { P_FT8, P_CW, P_RTTY, P_PSK, P_OLIVIA, P_WSPR, P_HELL, P_SSTV, P_NAVTEX, P_ACARS },
+    /* data, packet and digital voice links */
+    { P_APRS, P_AIS, P_POCSAG, P_BBS, P_ARDOP, P_WINLINK, P_WLGW, P_PCTX, P_DR, P_HOME },
+    /* maps, the sky and logs out in the field */
+    { P_WORLD, P_SAT, P_POTA, P_SCOUT, P_FOX, P_RPTDIR, P_CONTEST, P_FD, P_EMG, P_NONE },
+    /* the operator's tools */
+    { P_KEYER, P_MORSE, P_VMEM, P_DMM, P_APPS, P_NONE, P_NONE, P_NONE, P_NONE, P_NONE },
+};
+const uint16_t menu_digi_groups[MENU_DIGI_PAGES] = {
+    STR_NAV_DIGI_GROUP_DECODERS, STR_NAV_DIGI_GROUP_DATA, STR_NAV_DIGI_GROUP_FIELD, STR_NAV_DIGI_GROUP_TOOLS,
+};
+
+int menu_nav_digi_page(enum page p)
+{
+    for (int g = 0; g < MENU_DIGI_PAGES; g++)
+        for (int i = 0; i < MENU_TILES; i++)
+            if (p != P_NONE && menu_digi_tiles[g][i] == p)
+                return g;
+    return -1;
+}
+
 /* SET's groups and what each opens */
 static const enum page set_opens[MENU_SET_N] = {
     [SET_TONE] = P_TONE, [SET_FUNC] = P_FUNC, [SET_STATION] = P_STATION, [SET_DVSET] = P_DVSET,

@@ -11,7 +11,9 @@ table and checks:
 - from every page, EXIT reaches the radio's screen without going round in a
   circle;
 - every SET group and DIGITAL mode opens a page, and that page goes back to
-  its list, landing on the row it was opened from;
+  its list (SET's row it was opened from; DIGITAL's tile page with its
+  tile);
+- every DIGITAL mode is on exactly one of DIGITAL's tiles;
 - every page can be opened from somewhere and has a name.
 
 On the radio, the console's `ui page` reports which page is open (and
@@ -39,7 +41,7 @@ Keys marked "not yet" or "locked" give a short note when touched. As of
 | TIME SET | SET > Time Set | right column | SET (Time Set row); while editing: stops editing | NTP ("not yet"); UTC Offset Mode switches Manual / Auto (GPS) in place; UTC Offset is set with the MAIN dial in Manual only (a note in Auto); Time Zone and the clock rows are read-only (note) |
 | DV MODES | SET > DV Modes | right column | SET (DV Modes row) | |
 | DV MY STATION | SET > DV My Station | right column | SET (its row); entry open: closes it | |
-| DIGITAL | MENU 2 > DIGITAL | right column | MENU 2 | |
+| DIGITAL | MENU 2 > DIGITAL: four pages of tiles (below); the MAIN dial or a page number: another page | bottom right | MENU 2 | |
 | Popups on the radio's screen (MODE, FILTER, SPAN, TS, BAND, FUNCTION, MULTI, SCOPE VIEW) | their keys or touches | card bottom right | closes it | |
 
 FUNCTION's rows, top to bottom: REF Adjust, MAIN Dial Auto TS, Auto Power
@@ -201,38 +203,54 @@ Each of these goes back to SET, landing on its own row.
 
 ## MENU 2 > DIGITAL
 
-Each of these goes back to DIGITAL, landing on its own row, except CLOCK.
+DIGITAL is four pages of tiles, laid out as MENU's (5 x 2, the page
+numbers and the return key under them), a group a page
+(`menu_digi_tiles` in `src/app/menu_nav.c`):
 
-| Page | DIGITAL row | Return key | EXIT | Rows/keys not there yet |
+| Page | Tiles |
+|---|---|
+| 1 Decoders | FT8, CW, RTTY, PSK, OLIVIA / WSPR, HELL, SSTV, NAVTEX, ACARS |
+| 2 Data and links | APRS, AIS, POCSAG, BBS, ARDOP / WINLINK, WL GW (WL GATEWAYS), PC TX, DR, HOME |
+| 3 Maps and field | CLOCK, SAT, POTA, SCOUT, FOX / RPT DIR, CONTEST, FIELD DAY, EMERGENCY |
+| 4 Tools | KEYER, MORSE, VOICE MEM, DMM, APPS |
+
+A touch opens the mode's page; a tile held shows what the mode is (the
+list's old second column: "receive; send locked" and so on) and opens
+nothing. The MAIN dial, a detent a page, or a page number's touch goes to
+another page. Each mode's page goes back to DIGITAL on its own tile
+page, except CLOCK (the radio's screen).
+
+| Page | DIGITAL page, tile | Return key | EXIT | Rows/keys not there yet |
 |---|---|---|---|---|
-| FT8 | 0 | right column | DIGITAL | CQ / REPLY TX-locked (note); the mode key (under RETURN) cycles FT8, FT4 and JT65 (60 s periods); JT9 not yet (RAM) |
-| CW | 1 | right column | DIGITAL | |
-| RTTY | 2 | right column | DIGITAL | |
-| PSK | 3 | right column | DIGITAL (also opened tuned by `psk_ui_open_tuned`) | |
-| WSPR | 4 | right column | DIGITAL | |
-| APRS | 5 | right column | DIGITAL | receive only; TUNE becomes QSY for 2 minutes when a frequency is heard (docs/APRS_NOTICES.md); messages to my call shown, never answered |
-| BBS | 6 | right column | DIGITAL | "BBS OFF" TX-locked |
-| HELL | 7 | right column | DIGITAL | TX-locked text |
-| SSTV | 8 | right column | DIGITAL; saved pictures first (EXIT also drops a SEND being picked) | SEND key: "TX locked" until its bench check (GEN_TX_BENCH_SSTV) |
-| HOME | 9 | bottom right | DIGITAL | |
-| CLOCK | 10 | bottom right | the radio (straight back, by design) | |
-| DMM | 11 | bottom right | DIGITAL; a picked alarm limit let go first | |
-| NAVTEX | 12 | bottom right | DIGITAL | receive only |
-| SAT | 13 | bottom right | DIGITAL; TRACK goes off with the page | receive only: no uplink, no transmit (docs/SAT.md) |
-| POTA | 14 | bottom right | DIGITAL; a call or reference being typed first | receive and logging only: SPOT only queues on the card, spot lists from the card (Wi-Fi is phase 2, docs/POTA_SOTA.md) |
-| SCOUT | 15 | bottom right | DIGITAL (Scout runs on with the page closed); MAP opens CLOCK | receive only: FT8 band watch, the scan on the CLOCK map (docs/SCOUT.md) |
-| FOX | 16 | bottom right | DIGITAL; the run ends with the page (the track on the card is kept) | receive only (docs/FOX.md); ATT on V/UHF: a note (HF only so far) |
-| ACARS | 17 | bottom right | DIGITAL; the reader closes first; the radio back on the frequency and mode it had | receive only (docs/ACARS.md); positions as text, not on the map |
-| CONTEST | 18 | bottom right | DIGITAL; the keyboard closes first | logging only: no keyer, never tunes (docs/CONTEST.md); the log is on the card, read back when it opens |
-| EMERGENCY | 19 | bottom right | DIGITAL (the confirm screen: CANCEL; opened by the Emergency Key: the radio); the backlight, the screen saver and the frequency and mode put back | receive and logging only (docs/EMERGENCY_MODE.md); ICS-213 entry not yet |
-| POCSAG | 20 | bottom right | DIGITAL; the reader closes first; the radio back on the frequency and mode it had | receive only: every keying refused while open (docs/POCSAG.md) |
-| AIS | 21 | bottom right | DIGITAL; the reader closes first; the radio back on the frequency and mode it had | receive only: every keying refused while open; needs a wider DSP channel to hear any but near ships (docs/AIS.md) |
-| RPT DIR | 22 | bottom right | DIGITAL; a search under way stopped | receive only (docs/RPTDIR.md): your own REPEATER.CSV; a touch tunes to the output, shift and tone shown, not set (no duplex or CTCSS yet) |
-| VOICE MEM | 23 | bottom right | DIGITAL; a recording stopped unsaved, a clip playing stopped | receive audio only, played to the speaker (docs/VMEM.md); SEND locked (no ARM transmit audio yet); no microphone recording |
-| DR | 24 | bottom right | DIGITAL; a call or reflector being typed first | sets MENU > CS's route; the PTT keys as before (through tx_guard); a repeater with an input offset is refused (no duplex transmit yet, docs/DR.md) |
-| KEYER | 25 | bottom right | DIGITAL; a call or number being typed first | SEND keys CW in CW and CW-R through `cw_key_send()` and tx_guard (refused while Transmit is OFF; not yet bench-checked on the air, docs/KEYER.md); memories edited in KEYER.TXT |
-| FIELD DAY | 26 | bottom right | DIGITAL; a call or exchange being typed first; the network stops with the page and its log's memory is given back (the others send it again) | logging only, never keys or tunes (docs/FIELDDAY.md); the node and last entry number in SETTINGS.BIN |
-| OLIVIA | 27 | right column | DIGITAL; the TX line closes first; a line being sent stopped, FT8 receive back | TX line locked until its bench check (GEN_TX_BENCH_OLIVIA); our own waveform, untested against other Olivia programs; FT8 (page, Scout, Background) gives way while it is open |
+| FT8 | 1, tile 1 | right column | DIGITAL | CQ / REPLY TX-locked (note); the mode key (under RETURN) cycles FT8, FT4 and JT65 (60 s periods); JT9 not yet (RAM) |
+| CW | 1, tile 2 | right column | DIGITAL | |
+| RTTY | 1, tile 3 | right column | DIGITAL | |
+| PSK | 1, tile 4 | right column | DIGITAL (also opened tuned by `psk_ui_open_tuned`) | |
+| WSPR | 1, tile 6 | right column | DIGITAL | |
+| APRS | 2, tile 1 | right column | DIGITAL | receive only; TUNE becomes QSY for 2 minutes when a frequency is heard (docs/APRS_NOTICES.md); messages to my call shown, never answered |
+| BBS | 2, tile 4 | right column | DIGITAL | "BBS OFF" TX-locked |
+| HELL | 1, tile 7 | right column | DIGITAL | TX-locked text |
+| SSTV | 1, tile 8 | right column | DIGITAL; saved pictures first (EXIT also drops a SEND being picked) | SEND key: "TX locked" until its bench check (GEN_TX_BENCH_SSTV) |
+| HOME | 2, tile 10 | bottom right | DIGITAL | |
+| CLOCK | 3, tile 1 | bottom right | the radio (straight back, by design) | |
+| DMM | 4, tile 3 | bottom right | DIGITAL; a picked alarm limit let go first | |
+| NAVTEX | 1, tile 9 | bottom right | DIGITAL | receive only |
+| SAT | 3, tile 2 | bottom right | DIGITAL; TRACK goes off with the page | receive only: no uplink, no transmit (docs/SAT.md) |
+| POTA | 3, tile 3 | bottom right | DIGITAL; a call or reference being typed first | receive and logging only: SPOT only queues on the card, spot lists from the card (Wi-Fi is phase 2, docs/POTA_SOTA.md) |
+| SCOUT | 3, tile 4 | bottom right | DIGITAL (Scout runs on with the page closed); MAP opens CLOCK | receive only: FT8 band watch, the scan on the CLOCK map (docs/SCOUT.md) |
+| FOX | 3, tile 5 | bottom right | DIGITAL; the run ends with the page (the track on the card is kept) | receive only (docs/FOX.md); ATT on V/UHF: a note (HF only so far) |
+| ACARS | 1, tile 10 | bottom right | DIGITAL; the reader closes first; the radio back on the frequency and mode it had | receive only (docs/ACARS.md); positions as text, not on the map |
+| CONTEST | 3, tile 7 | bottom right | DIGITAL; the keyboard closes first | logging only: no keyer, never tunes (docs/CONTEST.md); the log is on the card, read back when it opens |
+| EMERGENCY | 3, tile 9 | bottom right | DIGITAL (the confirm screen: CANCEL; opened by the Emergency Key: the radio); the backlight, the screen saver and the frequency and mode put back | receive and logging only (docs/EMERGENCY_MODE.md); ICS-213 entry not yet |
+| POCSAG | 2, tile 3 | bottom right | DIGITAL; the reader closes first; the radio back on the frequency and mode it had | receive only: every keying refused while open (docs/POCSAG.md) |
+| AIS | 2, tile 2 | bottom right | DIGITAL; the reader closes first; the radio back on the frequency and mode it had | receive only: every keying refused while open; needs a wider DSP channel to hear any but near ships (docs/AIS.md) |
+| RPT DIR | 3, tile 6 | bottom right | DIGITAL; a search under way stopped | receive only (docs/RPTDIR.md): your own REPEATER.CSV; a touch tunes to the output, shift and tone shown, not set (no duplex or CTCSS yet) |
+| VOICE MEM | 4, tile 2 | bottom right | DIGITAL; a recording stopped unsaved, a clip playing stopped | receive audio only, played to the speaker (docs/VMEM.md); SEND locked (no ARM transmit audio yet); no microphone recording |
+| DR | 2, tile 9 | bottom right | DIGITAL; a call or reflector being typed first | sets MENU > CS's route; the PTT keys as before (through tx_guard); a repeater with an input offset is refused (no duplex transmit yet, docs/DR.md) |
+| KEYER | 4, tile 1 | bottom right | DIGITAL; a call or number being typed first | SEND keys CW in CW and CW-R through `cw_key_send()` and tx_guard (refused while Transmit is OFF; not yet bench-checked on the air, docs/KEYER.md); memories edited in KEYER.TXT |
+| FIELD DAY | 3, tile 8 | bottom right | DIGITAL; a call or exchange being typed first; the network stops with the page and its log's memory is given back (the others send it again) | logging only, never keys or tunes (docs/FIELDDAY.md); the node and last entry number in SETTINGS.BIN |
+| OLIVIA | 1, tile 5 | right column | DIGITAL; the TX line closes first; a line being sent stopped, FT8 receive back | TX line locked until its bench check (GEN_TX_BENCH_OLIVIA); our own waveform, untested against other Olivia programs; FT8 (page, Scout, Background) gives way while it is open |
+| MORSE | 4, tile 2 | its return key | DIGITAL; settings saved, the paddle back to the keyer | the Morse trainer and its game: the speaker's side tone only, never keys (docs/MORSE.md) |
 
 ## Keys on the radio's screen
 
