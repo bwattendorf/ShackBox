@@ -51,7 +51,7 @@ Automatic paths (keyed with no one at the PTT):
 | DTMF send | app/dtmf_tx.c `dtmf_tx_send` → gen_tx_start (app/gen_tx.c, FREQ) → `radio_tx_ask(26, TXG_SRC_DTMF)`; the tones made in dtmf_tx.c as the FM deviation, run by the voc task | the operator's SEND on the DTMF page, FM only | 5 codes without an operator touch | 26 s (radio.c), 27 s (tx_guard); ends when the code is out | yes: GEN_TX_BENCH_DTMF 0 | yes / yes / yes |
 | Voice memory SEND | app/vmem_send.c `vmem_send_key` (vmem.c reads and checks the clip) → `vmem_send_poll` → gen_tx_start (app/gen_tx.c, AUDIO) → `radio_tx_ask(22, TXG_SRC_VMEM)`; the clip (vmem_send_pcm) at 12 kHz as the ARM's transmit audio | the operator's SEND on the VOICE MEM page; USB, LSB, AM, FM | 5 clips without an operator touch | 22 s (radio.c), 23 s (tx_guard); ends when the clip is out | yes: GEN_TX_BENCH_VMEM 0, and refused while TX_AUDIO_ARM_ENABLED is 0 | yes / yes / yes |
 | ARDOP | app/ardop.c (the session's own task) → app/ardop_tx.c `ardop_tx_poll` → gen_tx_start (AUDIO) → `radio_tx_ask(8, TXG_SRC_ARDOP)` for each frame the library's session has ready (`sbx_ardop_tx_poll`), its 12 kHz audio (the CW ID in front when due) as the ARM's transmit audio | armed by the operator's CONNECT on the ARDOP page (`ardop_connect`: Transmit ON, a touch, the bench lock), which starts the 240-an-hour session; then each frame automatic (ARQ), USB or LSB; never answers a call | 10 frames with no frame heard back | 8 s (radio.c), 9 s (tx_guard) a frame | yes: GEN_TX_BENCH_ARDOP 0, refused while TX_AUDIO_ARM_ENABLED is 0 | yes / yes / yes |
-| PC sound (USB) | app/usb_tx.c `usb_tx_key` → gen_tx_start (app/gen_tx.c, PC carrier: the SHARC's source 3, the PC's USB sound) → `radio_tx_ask(30, TXG_SRC_USBAUDIO)`; ends by usb_tx.c `live` (the PC quiet, at full scale, no probe) | the operator's TX on the PC TX page: one touch, one transmission; USB or LSB; the PC's CAT PTT keys nothing | 5 without an operator touch | 30 s (radio.c), 31 s (tx_guard) | yes: GEN_TX_BENCH_USBAUDIO 0, and refused while TX_AUDIO_ARM_ENABLED is 0 | yes / yes / yes |
+| PC sound (USB) | app/usb_tx.c `usb_tx_key`, or `usb_tx_cat_ptt` (CI-V 1C 00 01/00 from civ.c) → gen_tx_start (app/gen_tx.c, PC carrier: the SHARC's source 3, the PC's USB sound) → `radio_tx_ask(30, TXG_SRC_USBAUDIO)`; ends by usb_tx.c `live` (the PC quiet, at full scale, no probe, the USB link gone) or the PTT off | the operator's TX on the PC TX page: one touch, one transmission; or, with CAT ON (a touch, which starts the CAT session), the PC's CAT PTT a frame at a time; USB or LSB | 5 without an operator touch; none in the CAT session | 30 s (radio.c), 31 s (tx_guard) | yes: GEN_TX_BENCH_USBAUDIO 0, and refused while TX_AUDIO_ARM_ENABLED is 0 | yes / yes / yes |
 | Hotspot, HOME | app/hotspot.c, app/home.c | — | receive only: no keying call | — | — | — |
 | AUTO TUNE, XFC, VOX | app/radio_ui.c `no_transmit` → `tx_guard_feature` | screen keys | always refused (TXG_LOCKED) | — | yes | — |
 
@@ -175,7 +175,7 @@ console's `tx on`, unknown numbers included).
 | DTMF send | 27 s | 5 | 30 | 3 s |
 | Voice memory SEND | 23 s | 5 | 60 | 3 s |
 | ARDOP frames | 9 s | 10 | 60; **240 in the operator's ARQ session** (below) | 1 s |
-| PC sound (USB) | 31 s | 5 | 60 | 1 s |
+| PC sound (USB) | 31 s | 5; **none in the operator's CAT session** | 60; **240 in the operator's CAT session** (below) | 1 s |
 
 - **Tries**: every key-up granted counts one. `tx_guard_auto_reply(src)`
   (the far station answered: FT8's sequencer moved on, a BBS ack) or any
@@ -186,7 +186,7 @@ console's `tx on`, unknown numbers included).
   two windows.)
 - **Gap**: TXG_TOO_SOON if the last key-up of the same source was nearer.
 - Refusals are not latched and do not count as tries.
-- **The one exception to 60 an hour** (Bruce, 2026-12-18): ARDOP frames
+- **The first exception to 60 an hour** (Bruce, 2026-12-18): ARDOP frames
   may key up to 240 an hour (`TX_GUARD_ARDOP_SESSION_PER_HOUR`), each
   still 9 s at most, **only while an ARQ session the operator started by
   a touch is running**. `tx_guard_ardop_session(1)` is accepted only with
@@ -195,8 +195,28 @@ console's `tx on`, unknown numbers included).
   it, and then the 60 holds again (the frames already sent in the hour
   counted). The tries, the gap, the key-down, the operator-idle stop and
   the band plan are unchanged. `test_tx_guard` (auto_limits,
-  ardop_session) checks that this is the only per-hour limit above 60 and
-  that no other source moves while a session runs.
+  ardop_session) checks that this is one of only two per-hour limits
+  above 60 and that no other source moves while a session runs.
+- **The second, and last, exception** (Bruce, 2026-12-18): PC TX
+  (TXG_SRC_USBAUDIO) keyed by the PC's CAT PTT (VARA keys a frame at a
+  time) may key up to 240 an hour (`TX_GUARD_PCTX_SESSION_PER_HOUR`), each
+  still 31 s at most, **with no touch a frame** (its 5 tries do not
+  count), **only while a CAT session the operator started by a touch is
+  running**: CAT ON on the PC TX page calls `tx_guard_pctx_session(1)`,
+  accepted only with Transmit ON and the panel touched in the last 3 s.
+  CAT OFF, STOP, closing the page, the USB link going (app/usb_tx.c),
+  Transmit OFF, or 10 minutes with no PC TX key-up end it; then its 5
+  tries and 60 an hour hold again (the key-ups already sent in the hour
+  counted). The gap, the key-down, the operator-idle stop (10 minutes
+  with no touch: a VARA session needs a touch on the radio within every
+  10 minutes, or SET's longer limit), the band plan, the power cap and
+  the SWR trip are unchanged. `tx_guard_tries()` gives the tries in
+  force. `test_tx_guard` (auto_limits, pctx_session) checks that these
+  two are the only exceptions, that each moves only its own source, and
+  it fails on eleven broken versions of the rule (the exception outside a
+  session, for every source, tries lifted outside a session or kept in
+  one or lifted for all, a session with no touch or with Transmit OFF,
+  Transmit OFF or its end not ending it, no idle end, 241 an hour).
 
 ### (b) Key-down per transmission, central
 

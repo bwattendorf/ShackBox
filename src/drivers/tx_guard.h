@@ -232,8 +232,8 @@ void tx_guard_auto_reply(int src);
  * its key-ups this hour. An unknown or the operator's own source: 0. */
 void tx_guard_auto_used(int src, int *tries, int *hour_n);
 
-/* THE ONE EXCEPTION to the automatic sources' hourly ceiling of 60 (Bruce,
- * 2026-12-18; test_tx_guard auto_limits checks it is the only one): ARDOP
+/* THE FIRST EXCEPTION to the automatic sources' hourly ceiling of 60 (Bruce,
+ * 2026-12-18; test_tx_guard auto_limits checks the two are the only ones): ARDOP
  * frames (TXG_SRC_ARDOP) may key up to TX_GUARD_ARDOP_SESSION_PER_HOUR
  * an hour, each still at most its rule's key_s (9 s), ONLY while an ARQ
  * session the operator started by a touch is running; otherwise its
@@ -252,8 +252,32 @@ void tx_guard_auto_used(int src, int *tries, int *hour_n);
 #define TX_GUARD_ARDOP_SESSION_IDLE_MS  600000u /* 10 min: past ARQ's longest timeout */
 int tx_guard_ardop_session(int on);
 int tx_guard_ardop_in_session(void);
-/* the key-ups an hour @src may have now: its rule's, or the exception's */
+
+/* THE SECOND, AND LAST, EXCEPTION (Bruce, 2026-12-18; test_tx_guard
+ * auto_limits checks these two are the only ones): PC TX (TXG_SRC_USBAUDIO,
+ * app/usb_tx.c) keyed a frame at a time by the PC's CAT PTT (VARA) may key
+ * up to TX_GUARD_PCTX_SESSION_PER_HOUR an hour, each still at most its
+ * rule's key_s (31 s), with no touch a frame (its tries do not count),
+ * ONLY while a CAT session the operator started by a touch (CAT ON on the
+ * PC TX page) is running; otherwise its rule's 5 tries and 60 an hour.
+ * Every other limit (the switch, the gap, key-down, the operator-idle
+ * stop, the band plan, the power cap, the SWR trip) holds as before.
+ * tx_guard_pctx_session(1): the gui task, at CAT ON: TXG_OK and the
+ * session on, only with Transmit ON and the panel touched in the last
+ * TX_GUARD_PCTX_TOUCH_MS; else why not, nothing changed. (0): over (any
+ * task: CAT OFF, the page closed, STOP, the USB link gone), always TXG_OK.
+ * It also ends by itself: Transmit OFF, and no PC TX key-up for
+ * TX_GUARD_PCTX_SESSION_IDLE_MS. */
+#define TX_GUARD_PCTX_SESSION_PER_HOUR 240
+#define TX_GUARD_PCTX_TOUCH_MS         3000     /* as gen_tx's GEN_TX_PRESS_MS */
+#define TX_GUARD_PCTX_SESSION_IDLE_MS  600000u  /* 10 min, as ARDOP's */
+int tx_guard_pctx_session(int on);
+int tx_guard_pctx_in_session(void);
+/* the key-ups an hour @src may have now: its rule's, or an exception's */
 int tx_guard_per_hour(int src);
+/* the key-ups with no reply and no touch @src may have now: its rule's, or
+ * 0 (no limit) for PC TX in its CAT session */
+int tx_guard_tries(int src);
 /* The radio task, before it keys: TXG_OK, or why not (also made the
  * screen's note). TXG_OK also makes @src the next key-up's
  * (tx_guard_keyed), for its key-down limit. */

@@ -78,8 +78,11 @@ static int live(void)
         radio_src_stream(1);
         return 1;
     }
-    if (w.cat && !usb_civ_ready())
+    if (w.cat && !usb_civ_ready()) {
         w.end = USB_TX_END_LINK;        /* the PC's PTT gone with its link: off at once */
+        cat_allowed = 0;                /* and the CAT session over */
+        tx_guard_pctx_session(0);
+    }
     else if (now - w.last_blk_at >= USB_TX_NO_PROBE_MS)
         w.end = USB_TX_END_NO_PROBE;    /* its level cannot be watched */
     else if (w.loud_ms >= USB_TX_LOUD_MS)
@@ -152,6 +155,13 @@ int usb_tx_key(void)
 
 int usb_tx_poll(void)
 {
+    if (cat_allowed && gen_tx_now() != &usb_mode && (!usb_civ_ready() || !tx_guard_pctx_in_session())) {
+        int link = !usb_civ_ready();
+
+        usb_tx_stop();                  /* the USB link gone, Transmit OFF, or the session over by itself */
+        cat_on = 0;
+        return link ? USB_TX_END_LINK : USB_TX_END_NONE;
+    }
     if (cat_on && gen_tx_now() != &usb_mode && !on) {
         cat_on = 0;                     /* a CAT one over: armed still while CAT is on */
         return w.end;
@@ -167,6 +177,7 @@ int usb_tx_poll(void)
 void usb_tx_stop(void)
 {
     cat_allowed = 0;                    /* STOP or the page closed: the PC's PTT too */
+    tx_guard_pctx_session(0);           /* and tx_guard's CAT session */
     if (on || cat_on || gen_tx_armed(GEN_TX_USBAUDIO))
         gen_tx_disarm(GEN_TX_USBAUDIO); /* gen_tx ends it at its next poll; usb_tx_poll the rest */
 }
@@ -187,18 +198,23 @@ int usb_tx_cat_allow(int allow)
     if (!tx_guard_enabled())
         return TXG_TX_OFF;              /* the master switch first */
     usb_tx_poll();
-    if (on || gen_tx_now() || radio_tx.on)
-        return TXG_LOCKED;              /* something on the air */
+    if (on || gen_tx_now() || radio_tx.on || !usb_civ_ready())
+        return TXG_LOCKED;              /* something on the air, or no PC on the CI-V port */
     why = gen_tx_arm(GEN_TX_USBAUDIO);  /* the bench lock, a touch just now: the operator's choice */
     if (why != TXG_OK)
         return why;
+    why = tx_guard_pctx_session(1);     /* the session's limits (tx_guard.h): the same touch */
+    if (why != TXG_OK) {
+        gen_tx_disarm(GEN_TX_USBAUDIO);
+        return why;
+    }
     cat_allowed = 1;
     return TXG_OK;
 }
 
 int usb_tx_cat_allowed(void)
 {
-    return cat_allowed && gen_tx_armed(GEN_TX_USBAUDIO);
+    return cat_allowed && gen_tx_armed(GEN_TX_USBAUDIO) && tx_guard_pctx_in_session();
 }
 
 int usb_tx_cat_ptt(int ptt)

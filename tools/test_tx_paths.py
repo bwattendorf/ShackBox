@@ -1422,6 +1422,16 @@ def main():
             continue
         if r2 not in ("app/usb_tx.c", "app/civ.c"):
             ok(not re.search(r"\busb_tx_cat_ptt\(", s2), "%s calls usb_tx_cat_ptt() (civ.c's PTT only)" % r2)
+        if r2 not in ("app/usb_tx.c", "drivers/tx_guard.c"):
+            ok(not re.search(r"\btx_guard_pctx_session\(", s2), "%s starts or ends PC TX's session limit" % r2)
+    # the session (tx_guard's second exception) starts only at CAT ON, after
+    # gen_tx_arm (the operator's touch), and every end of CAT ends it
+    ok(re.findall(r"\btx_guard_pctx_session\(([^)]*)\)", ca) == ["1"]
+       and 0 <= ca.find("gen_tx_arm(") < ca.find("tx_guard_pctx_session(1)") < ca.find("cat_allowed = 1"),
+       "usb_tx_cat_allow(): PC TX's session started only there, after gen_tx_arm, before CAT is on")
+    ok("tx_guard_pctx_session(0)" in body(us, "usb_tx_stop") and "tx_guard_pctx_session(0)" in body(us, "live")
+       and "tx_guard_pctx_in_session()" in body(us, "usb_tx_cat_allowed"),
+       "usb_tx.c: STOP, CAT OFF and the USB link going end PC TX's session; CAT only while it runs")
     # the PC carrier: the USB sound chosen only in gen_tx_start, only for
     # GEN_TX_PC, after the ARM's (the same compile switch); given back in
     # finish(); its end only by the mode's live()

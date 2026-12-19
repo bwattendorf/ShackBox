@@ -213,16 +213,18 @@ than USB or LSB, out of band; and while `GEN_TX_BENCH_USBAUDIO` or
 `TX_AUDIO_ARM_ENABLED` is 0 (both are, in this build). A PTT off never
 ends a transmission TX started.
 
-**What holds a VARA session today.** TXG_SRC_USBAUDIO is an automatic
-source with its rule as it was (31 s, 5 tries, 60 an hour, 1 s apart;
-docs/TX_WATCHDOG.md). `src/tests/test_usb_tx.c` runs a VARA-paced session
-(a 3 s frame every 4.5 s) on CAT PTT: with no touch it keys **5 frames,
-then tx_guard refuses (TXG_NO_REPLY, its tries)**; touched every 4 frames
-it keys **60, then TXG_BUDGET** (about 4.5 minutes); and the
-operator-idle stop (10 minutes) holds as for every automatic source. So a
-normal VARA session cannot run on these limits. They were not changed:
-that is Bruce's decision (an exception like ARDOP's session limit, or
-not).
+**The CAT session's limits** (Bruce, 2026-12-18; docs/TX_WATCHDOG.md, the
+second exception). CAT ON also starts tx_guard's PC TX session: up to 240
+key-ups an hour, each 31 s at most, with no touch a frame. CAT OFF, STOP,
+closing the page, Transmit OFF and the USB link going end it (CAT ON
+needs the PC on the CI-V port). Outside it PC TX keeps its own limits (5
+key-ups with no touch, 60 an hour), and with CAT OFF the PC's PTT keys
+nothing at all. The operator-idle stop still holds: with nobody touching
+the radio for 10 minutes (SET's limit) every automatic transmission
+stops, a VARA session included; a touch on the radio carries on.
+`src/tests/test_usb_tx.c` runs a VARA-paced session (a 3 s frame every
+4.5 s): 240 frames keyed (18 minutes, a touch every 7.5 minutes), the
+241st refused; with no touch at all, the idle stop at 10 minutes.
 
 ## Not done
 

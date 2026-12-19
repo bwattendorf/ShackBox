@@ -205,7 +205,7 @@ has been on a radio.
 | DTMF send | DIGITAL > DTMF: SEND | `app/dtmf_tx.c`: Q.23 tone pairs made as FM deviation (3 kHz peak, 2 dB twist, 5 ms edges, 300 ms lead), FM only, the page's speed; optional CTCSS (0.5 kHz) in the code, not yet on the page; tests/test_dtmf_tx.c | FREQ (FM) via gen_tx: no AUDIO gate | TXG_SRC_DTMF: 27 s, 5, 30/h, 3 s; asks 26 s | `GEN_TX_BENCH_DTMF` 0 | bench check; a CTCSS choice on the page |
 | Voice memory SEND | DIGITAL > VOICE MEM: MIC records, SEND sends | `app/vmem_send.c` and vmem.c's VM_SEND: the clip read and checked, raised to a fixed peak, 8 kHz to 12 kHz, USB/LSB/AM/FM; **only clips recorded from the microphone** (MIC: the DSP's probe of the transmit source, `radio_src_stream`, 48 kHz to 8 kHz; header byte 7 `M`, CRC made again); clips of the receive audio refused at the key and again when read (47 CFR 97.113); tests/test_vmem_send.c, test_vmem.c | AUDIO via gen_tx | TXG_SRC_VMEM: 23 s, 5, 60/h, 3 s; asks 22 s | `GEN_TX_BENCH_VMEM` 0, and TX_AUDIO's B0-B11 | bench checks (below): the microphone's ADC live while receiving, then SEND |
 | ARDOP | DIGITAL > ARDOP: CALL, BW, CONNECT/DISC, STOP | `app/ardop.c` (the session in a task of its own: receive feed at 12 kHz, events, the operator's CONNECT only, never answering: listen off), `app/ardop_tx.c` (frames through a 0.5 s ring onto gen_tx), `app/ardop_id.c` (the CW ID, 97.119), `app/ardop_ui.c`; the library's session in .highram (rtos/app.ld); tests/test_ardop.c, test_ardop_tx.c, test_ardop_id.c | AUDIO via gen_tx (USB/LSB) | TXG_SRC_ARDOP: 9 s, 10, 60/h, 1 s; **240/h in the operator's session**; asks 8 s | `GEN_TX_BENCH_ARDOP` 0, TX_AUDIO's B0-B11 (B6 for 4/8PSK, 16QAM) | bench checks (below); a host interface for Winlink programs; the data typed or sent (the page only counts what arrives) |
-| PC sound (VARA and the like) | DIGITAL > PC TX: TX | `app/usb_tx.c`: the PC's sound through the radio's USB sound card (SHARC source 3) on gen_tx's new PC carrier (nothing fed by the ARM); one touch, one transmission, USB/LSB; ends when the PC goes quiet, at full scale, or with no level to watch (the DSP's probe); `app/usb_tx_ui.c`; tests/test_usb_tx.c | PC via gen_tx (source 3, chosen behind the same compile switch as AUDIO) | TXG_SRC_USBAUDIO: 31 s, 5, 60/h, 1 s; asks 30 s | `GEN_TX_BENCH_USBAUDIO` 0, and refused while `TX_AUDIO_ARM_ENABLED` is 0 | bench checks (below); **CAT PTT** (Bruce, 2026-12-18): with CAT ON on the page, CI-V's 1C 00 01/00 starts and ends PC TX through the same gen_tx_start (`usb_tx_cat_ptt`, civ.c; tests/test_usb_tx.c, test_civ.c); refused otherwise; PTT off and the USB link going unkey at once. TXG_SRC_USBAUDIO's limits (5 tries, 60/h) stop a VARA session after 5 frames: Bruce's decision |
+| PC sound (VARA and the like) | DIGITAL > PC TX: TX | `app/usb_tx.c`: the PC's sound through the radio's USB sound card (SHARC source 3) on gen_tx's new PC carrier (nothing fed by the ARM); one touch, one transmission, USB/LSB; ends when the PC goes quiet, at full scale, or with no level to watch (the DSP's probe); `app/usb_tx_ui.c`; tests/test_usb_tx.c | PC via gen_tx (source 3, chosen behind the same compile switch as AUDIO) | TXG_SRC_USBAUDIO: 31 s, 5, 60/h, 1 s; asks 30 s | `GEN_TX_BENCH_USBAUDIO` 0, and refused while `TX_AUDIO_ARM_ENABLED` is 0 | bench checks (below); **CAT PTT** (Bruce, 2026-12-18): with CAT ON on the page, CI-V's 1C 00 01/00 starts and ends PC TX through the same gen_tx_start (`usb_tx_cat_ptt`, civ.c; tests/test_usb_tx.c, test_civ.c); refused otherwise; PTT off and the USB link going unkey at once. CAT ON starts tx_guard's PC TX session (Bruce's second exception): 240 key-ups an hour, no touch a frame; outside it 5 tries and 60/h |
 | Satellite FM uplink | DIGITAL > SAT | nothing: **design only**, docs/SAT_UPLINK.md (no split TX, no CTCSS encoder, tx_guard checks the receive frequency) | MIC (planned) | TXG_SRC_SAT_UP (planned) | `SAT_UPLINK_BENCH` (planned) | all of docs/SAT_UPLINK.md |
 
 ### ARDOP: how the session is built
@@ -372,9 +372,13 @@ output the radio's USB codec (USB AUDIO CODEC) at a moderate level:
 - [ ] CAT ON, keyed: the USB cable pulled: off at once ("the PC's USB link
       went"); the program closed: the same; the PC's sound stopping with
       the PTT left on: off within about 0.6 s ("the PC stopped").
-- [ ] A VARA session on CAT PTT: expected to stop after 5 frames
-      (TXG_NO_REPLY) under TXG_SRC_USBAUDIO's limits as they are; note it
-      for Bruce's decision on the limits.
+- [ ] A VARA session on CAT PTT, CAT ON: frames keep keying with no
+      touch a frame (the log: a "PC sound: asked" line a frame, well past
+      5 and on past 60, none refused); a touch within every 10 minutes keeps it
+      going, none for 10 minutes stops it (the operator-idle stop).
+- [ ] The session ends: CAT OFF, STOP, closing the page, Transmit OFF and
+      the USB cable out each end it (the PC's next PTT answered NG,
+      nothing keys); CAT ON again with a touch starts a new one.
 - [ ] 30 s at most: a longer PC sound is cut by radio.c at 30 s.
 - [ ] STOP half way, and closing the page half way: the transmitter off
       at once.

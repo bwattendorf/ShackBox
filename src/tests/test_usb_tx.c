@@ -18,9 +18,13 @@
  * each refusal with nothing asked. Keyed through the same gen_tx_start
  * with TXG_SRC_USBAUDIO's limits; PTT off, the USB link going and the PC
  * going quiet unkey it at once (within gen_tx's next polls); PTT off
- * never ends a transmission TX started; and a VARA-paced session (a frame
- * of 3 s every 4.5 s) is held by TXG_SRC_USBAUDIO's limits as they are:
- * five key-ups with no touch (its tries), sixty an hour (its budget). */
+ * never ends a transmission TX started. CAT ON starts tx_guard's PC TX
+ * session (Bruce's exception, 2026-12-18): a VARA-paced session (a frame
+ * of 3 s every 4.5 s, no touch a frame) keys 240 frames in the hour and
+ * is refused at the 241st; CAT OFF, STOP, the page closing, Transmit OFF
+ * and the USB link going end the session; with CAT OFF the PC's PTT keys
+ * nothing at all, and outside a session (tx_guard's own test) PC TX's 5
+ * tries and 60 an hour hold. */
 #include <stdio.h>
 #include <stdlib.h>
 #include "rtos.h"
@@ -338,6 +342,7 @@ static void cat_on_ok(void)
     CHECK_EQ(usb_tx_cat_allow(1), TXG_OK);
     CHECK(usb_tx_cat_allowed());
     CHECK(gen_tx_armed(GEN_TX_USBAUDIO));
+    CHECK(tx_guard_pctx_in_session());          /* tx_guard's PC TX session */
 }
 
 static void cat_nothing_asked(void)
@@ -476,7 +481,13 @@ static void cat_off_within(int ticks, int end)
     CHECK_EQ(audio_src, RADIO_TX_AUDIO_AUTO);
     CHECK_EQ(usb_tx_poll(), end);
     CHECK(!usb_tx_busy());
-    CHECK(usb_tx_cat_allowed());                /* armed while CAT is on */
+    if (end == USB_TX_END_LINK) {
+        CHECK(!usb_tx_cat_allowed());           /* the link gone: CAT and its session over */
+        CHECK(!tx_guard_pctx_in_session());
+    } else {
+        CHECK(usb_tx_cat_allowed());            /* armed while CAT is on */
+        CHECK(tx_guard_pctx_in_session());
+    }
 }
 
 static void cat_keys(void)
@@ -578,25 +589,77 @@ static void cat_vara_limits(void)
 {
     int why, n;
 
-    /* no touch: five frames, then TXG_NO_REPLY (its tries) */
+    /* CAT ON: 240 frames in the hour with no touch a frame (a touch every
+       100 frames, 7.5 minutes, for the operator-idle stop, which still
+       holds), the 241st refused by the budget */
     cat_on_ok();
-    n = vara_frames(40, 0, &why);
-    CHECK_EQ(n, tx_guard_rules[TXG_SRC_USBAUDIO].tries);
-    CHECK_EQ(why, TXG_NO_REPLY);
+    n = vara_frames(300, 100, &why);
+    CHECK_EQ(n, TX_GUARD_PCTX_SESSION_PER_HOUR);
+    CHECK_EQ(n, 240);
+    CHECK_EQ(why, TXG_BUDGET);
     CHECK_EQ(gen_tx_result(), GEN_TX_REFUSED);
     CHECK(!radio_tx.on);
-    printf("CAT PTT, a VARA-paced session with no touch: %d frames keyed, then refused (%s)\n", n,
-           why == TXG_NO_REPLY ? "TXG_NO_REPLY, its tries" : "?");
+    printf("CAT PTT, a VARA-paced session: %d frames keyed (%d min), the next refused (%s)\n", n, n * 45 / 600,
+           why == TXG_BUDGET ? "TXG_BUDGET, 240 an hour in the session" : "?");
 
-    /* a touch every four frames: sixty in the hour, then TXG_BUDGET */
+    /* no touch at all: the operator-idle stop after 10 minutes */
     cat_on_ok();
-    n = vara_frames(200, 4, &why);
-    CHECK_EQ(n, tx_guard_per_hour(TXG_SRC_USBAUDIO));
-    CHECK_EQ(n, 60);
-    CHECK_EQ(why, TXG_BUDGET);
-    CHECK(!radio_tx.on);
-    printf("CAT PTT, a VARA-paced session touched every 4 frames: %d frames keyed (%d min), then refused (%s)\n",
-           n, n * 45 / 600, why == TXG_BUDGET ? "TXG_BUDGET, 60 an hour" : "?");
+    n = vara_frames(300, 0, &why);
+    CHECK_EQ(why, TXG_NO_OPERATOR);
+    CHECK(n * 4500 >= tx_guard_auto_min() * 60000 - 4500 && n * 4500 <= tx_guard_auto_min() * 60000 + 4500);
+    printf("CAT PTT, no touch at all: %d frames, then the operator-idle stop (%d min)\n", n, tx_guard_auto_min());
+
+    /* CAT OFF: the PC's PTT keys nothing, from the first frame */
+    cat_on_ok();
+    CHECK_EQ(usb_tx_cat_allow(0), TXG_OK);
+    CHECK(!tx_guard_pctx_in_session());
+    n = vara_frames(10, 0, &why);
+    CHECK_EQ(n, 0);
+    CHECK_EQ(why, -1);
+    CHECK_EQ(asks, 0);
+
+    /* the session ended by tx_guard (Transmit OFF and ON again, or its
+       idle end): CAT is over too, nothing keys */
+    cat_on_ok();
+    tx_guard_set_enabled(0);
+    tx_guard_set_enabled(1);
+    CHECK(!usb_tx_cat_allowed());
+    CHECK_EQ(usb_tx_cat_ptt(1), -1);
+    CHECK_EQ(usb_tx_poll(), USB_TX_END_NONE);
+    CHECK(!gen_tx_armed(GEN_TX_USBAUDIO));      /* cleaned up by the page's poll */
+    CHECK_EQ(asks, 0);
+}
+
+/* what ends the session: CAT OFF, STOP (and the page closing), the USB link
+   going while idle; CAT ON needs the PC on the CI-V port */
+static void cat_session_ends(void)
+{
+    cat_on_ok();
+    usb_tx_cat_allow(0);
+    CHECK(!tx_guard_pctx_in_session());
+    cat_on_ok();
+    usb_tx_stop();
+    CHECK(!tx_guard_pctx_in_session());
+    CHECK(!gen_tx_armed(GEN_TX_USBAUDIO));
+    cat_on_ok();
+    civ_ready = 0;                      /* unplugged, nothing on the air */
+    CHECK_EQ(usb_tx_poll(), USB_TX_END_LINK);
+    CHECK(!tx_guard_pctx_in_session());
+    CHECK(!usb_tx_cat_allowed());
+    CHECK(!gen_tx_armed(GEN_TX_USBAUDIO));
+    civ_ready = 1;
+    CHECK_EQ(usb_tx_cat_ptt(1), -1);
+    /* CAT ON with no PC on the CI-V port: refused, no session */
+    reset();
+    unlock();
+    civ_ready = 0;
+    CHECK_EQ(usb_tx_cat_allow(1), TXG_LOCKED);
+    CHECK(!tx_guard_pctx_in_session());
+    CHECK(!gen_tx_armed(GEN_TX_USBAUDIO));
+    /* the bench lock: no session either */
+    reset();
+    CHECK_EQ(usb_tx_cat_allow(1), TXG_LOCKED);
+    CHECK(!tx_guard_pctx_in_session());
 }
 
 int main(void)
@@ -606,5 +669,6 @@ int main(void)
     cat_refusals();
     cat_keys();
     cat_vara_limits();
+    cat_session_ends();
     return check_done("test_usb_tx");
 }

@@ -1003,31 +1003,51 @@ static void auto_limits(void)
     CHECK_EQ(tx_guard_rules[TXG_SRC_FT8].tries, 5);
     CHECK_EQ(tx_guard_rules[TXG_SRC_DIGI].tries, 0);
     CHECK_EQ(tx_guard_rules[TXG_SRC_WSPR].gap_s, 230);
-    /* the hourly limit in force: 60 at most for every automatic source,
-     * with ONE exception (Bruce, 2026-12-18): ARDOP frames while an ARQ
-     * session the operator started by a touch runs, 240. Checked with no
-     * session and with one: nothing else moves. */
-    for (int sess = 0; sess < 2; sess++) {
-        if (sess) {
-            tx_guard_operator();
+    /* the limits in force: 60 an hour at most and the rule's tries for
+     * every automatic source, with TWO exceptions (Bruce, 2026-12-18):
+     * ARDOP frames while an ARQ session the operator started by a touch
+     * runs, 240 an hour; PC TX while a CAT session the operator started by
+     * a touch runs, 240 an hour and no tries. Checked with no session,
+     * each one alone and both: nothing else moves. */
+    for (int sess = 0; sess < 4; sess++) {
+        int ard = sess & 1, pc = sess >> 1;
+
+        tx_guard_ardop_session(0);
+        tx_guard_pctx_session(0);
+        tx_guard_operator();
+        if (ard)
             CHECK_EQ(tx_guard_ardop_session(1), TXG_OK);
-        }
-        CHECK_EQ(tx_guard_ardop_in_session(), sess);
+        if (pc)
+            CHECK_EQ(tx_guard_pctx_session(1), TXG_OK);
+        CHECK_EQ(tx_guard_ardop_in_session(), ard);
+        CHECK_EQ(tx_guard_pctx_in_session(), pc);
         for (int s = TXG_SRC_AUTO; s < TXG_SRC_N; s++) {
-            if (sess && s == TXG_SRC_ARDOP) {
+            if (ard && s == TXG_SRC_ARDOP) {
                 CHECK_EQ(tx_guard_per_hour(s), TX_GUARD_ARDOP_SESSION_PER_HOUR);
                 CHECK_EQ(TX_GUARD_ARDOP_SESSION_PER_HOUR, 240);
                 CHECK_EQ(tx_guard_rules[s].key_s, 9);   /* 9 s a frame still */
+                CHECK_EQ(tx_guard_tries(s), tx_guard_rules[s].tries);
+            } else if (pc && s == TXG_SRC_USBAUDIO) {
+                CHECK_EQ(tx_guard_per_hour(s), TX_GUARD_PCTX_SESSION_PER_HOUR);
+                CHECK_EQ(TX_GUARD_PCTX_SESSION_PER_HOUR, 240);
+                CHECK_EQ(tx_guard_rules[s].key_s, 31);  /* 31 s a frame still */
+                CHECK_EQ(tx_guard_tries(s), 0);         /* no touch a frame */
             } else {
                 CHECK_EQ(tx_guard_per_hour(s), tx_guard_rules[s].per_hour);
                 CHECK(tx_guard_per_hour(s) <= 60);
+                CHECK_EQ(tx_guard_tries(s), tx_guard_rules[s].tries);
             }
         }
         CHECK_EQ(tx_guard_per_hour(-1), tx_guard_rules[TXG_SRC_AUTO].per_hour);
         CHECK_EQ(tx_guard_per_hour(TXG_SRC_N), tx_guard_rules[TXG_SRC_AUTO].per_hour);
+        CHECK_EQ(tx_guard_tries(-1), tx_guard_rules[TXG_SRC_AUTO].tries);
+        CHECK_EQ(tx_guard_tries(TXG_SRC_N), tx_guard_rules[TXG_SRC_AUTO].tries);
     }
     tx_guard_ardop_session(0);
+    tx_guard_pctx_session(0);
     CHECK_EQ(tx_guard_per_hour(TXG_SRC_ARDOP), 60);
+    CHECK_EQ(tx_guard_per_hour(TXG_SRC_USBAUDIO), 60);
+    CHECK_EQ(tx_guard_tries(TXG_SRC_USBAUDIO), 5);
 
     /* FT8: 5 sends with no reply, then refused */
     for (int i = 0; i < 5; i++) {
@@ -1890,6 +1910,163 @@ static void ardop_session(void)
     tx_guard_init();
 }
 
+/* the PC TX frame (CAT PTT) at TXG_SRC_USBAUDIO's gap plus @gap_ms, a
+ * touch first when @touch */
+static int pctx_frame(int touch, uint32_t gap_ms)
+{
+    tx_guard_clock(tx_guard_rules[TXG_SRC_USBAUDIO].gap_s * 1000u + gap_ms);
+    if (touch)
+        tx_guard_operator();
+    return tx_guard_may_key(TXG_SRC_USBAUDIO, MHZ(14.105), RADIO_USB, 1);
+}
+
+/* PC TX's exception (tx_guard.h): 240 key-ups an hour and no tries, only
+ * in a CAT session the operator started by a touch; 5 tries and 60
+ * otherwise. Frames 14 s apart: 240 fit in the hour (56 minutes), the
+ * operator-idle stop is held off by a touch every 8.4 minutes (it still
+ * holds) */
+static int pctx_hour(int touch_each, int n_max)
+{
+    int n;
+
+    for (n = 0; n < n_max; n++) {
+        if (n && n % 36 == 0)
+            tx_guard_operator();        /* every 9 minutes: the operator-idle stop */
+        if (pctx_frame(touch_each, 13000) != TXG_OK)
+            break;
+    }
+    return n;
+}
+
+static void pctx_session(void)
+{
+    int n, tries, hour;
+
+    CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_USBAUDIO));
+    CHECK_EQ(tx_guard_rules[TXG_SRC_USBAUDIO].key_s, 31);
+    CHECK_EQ(tx_guard_rules[TXG_SRC_USBAUDIO].tries, 5);
+    CHECK_EQ(tx_guard_rules[TXG_SRC_USBAUDIO].per_hour, 60);
+    CHECK_EQ(tx_guard_rules[TXG_SRC_USBAUDIO].gap_s, 1);
+
+    /* no session: 5 with no touch, then TXG_NO_REPLY */
+    tx_guard_init();
+    tx_guard_operator();
+    for (n = 0; n < 50 && pctx_frame(0, 0) == TXG_OK; n++)
+        ;
+    CHECK_EQ(n, 5);
+    CHECK_EQ(pctx_frame(0, 0), TXG_NO_REPLY);
+    /* no session, touched each: 60, then the budget */
+    tx_guard_init();
+    CHECK_EQ(pctx_hour(1, 300), 60);
+    CHECK_EQ(pctx_frame(1, 0), TXG_BUDGET);
+
+    /* a session needs Transmit ON and a hand on the panel just now */
+    tx_guard_init();
+    tx_guard_set_enabled(0);
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_pctx_session(1), TXG_TX_OFF);
+    CHECK(!tx_guard_pctx_in_session());
+    tx_guard_set_enabled(1);
+    tx_guard_clock(TX_GUARD_PCTX_TOUCH_MS + 10);
+    CHECK_EQ(tx_guard_pctx_session(1), TXG_NO_OPERATOR);
+    CHECK(!tx_guard_pctx_in_session());
+    CHECK_EQ(tx_guard_per_hour(TXG_SRC_USBAUDIO), 60);
+    CHECK_EQ(tx_guard_tries(TXG_SRC_USBAUDIO), 5);
+
+    /* in the session, no touch a frame: 240 in the hour, the 241st refused */
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_pctx_session(1), TXG_OK);
+    CHECK_EQ(pctx_hour(0, 300), 240);
+    CHECK_EQ(pctx_frame(0, 0), TXG_BUDGET);
+    tx_guard_auto_used(TXG_SRC_USBAUDIO, &tries, &hour);
+    CHECK_EQ(hour, 240);
+    /* each still cut at 31 s */
+    tx_guard_init();
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_pctx_session(1), TXG_OK);
+    CHECK_EQ(pctx_frame(0, 0), TXG_OK);
+    tx_guard_keyed(1);
+    CHECK_EQ(tx_guard_elapse(30999), TXG_OK);
+    CHECK_EQ(tx_guard_elapse(2), TXG_TIME_OUT);
+    tx_guard_keyed(0);
+    /* the gap holds in a session */
+    tx_guard_init();
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_pctx_session(1), TXG_OK);
+    CHECK_EQ(pctx_frame(0, 0), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_USBAUDIO, MHZ(14.105), RADIO_USB, 1), TXG_TOO_SOON);
+    /* and the operator-idle stop */
+    tx_guard_init();
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_pctx_session(1), TXG_OK);
+    tx_guard_clock((uint32_t)tx_guard_auto_min() * 60000u);
+    CHECK_EQ(pctx_frame(0, 0), TXG_NO_OPERATOR);
+    /* and the band plan */
+    tx_guard_init();
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_pctx_session(1), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_USBAUDIO, MHZ(14.400), RADIO_USB, 1), TXG_OUT_OF_BAND);
+
+    /* the session over (CAT OFF): 5 tries and 60 again, frames counted */
+    tx_guard_init();
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_pctx_session(1), TXG_OK);
+    for (n = 0; n < 100; n++)
+        CHECK_EQ(pctx_frame(0, 0), TXG_OK);
+    CHECK_EQ(tx_guard_pctx_session(0), TXG_OK);
+    CHECK(!tx_guard_pctx_in_session());
+    CHECK_EQ(pctx_frame(1, 0), TXG_BUDGET);
+    tx_guard_init();
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_pctx_session(1), TXG_OK);
+    for (n = 0; n < 8; n++)
+        CHECK_EQ(pctx_frame(0, 0), TXG_OK);
+    tx_guard_pctx_session(0);
+    CHECK_EQ(pctx_frame(0, 0), TXG_NO_REPLY);   /* its tries again */
+    /* ended by Transmit OFF (and not back by itself when ON again) */
+    tx_guard_init();
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_pctx_session(1), TXG_OK);
+    tx_guard_set_enabled(0);
+    tx_guard_set_enabled(1);
+    CHECK(!tx_guard_pctx_in_session());
+    /* ended by itself: no PC TX key-up for TX_GUARD_PCTX_SESSION_IDLE_MS */
+    tx_guard_init();
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_pctx_session(1), TXG_OK);
+    tx_guard_clock(TX_GUARD_PCTX_SESSION_IDLE_MS / 2);
+    tx_guard_operator();
+    CHECK_EQ(pctx_frame(0, 0), TXG_OK);
+    tx_guard_clock(TX_GUARD_PCTX_SESSION_IDLE_MS - 1000);
+    CHECK(tx_guard_pctx_in_session());  /* the key-up kept it alive */
+    tx_guard_clock(1000);
+    CHECK(!tx_guard_pctx_in_session());
+    /* the session is PC TX's alone: ARDOP and FT8 in it keep their limits */
+    tx_guard_init();
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_pctx_session(1), TXG_OK);
+    for (n = 0; n < 100 && ardop_frame(1) == TXG_OK; n++)
+        ;
+    CHECK_EQ(n, 60);
+    tx_guard_init();
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_pctx_session(1), TXG_OK);
+    for (n = 0; n < 20; n++) {
+        tx_guard_clock(tx_guard_rules[TXG_SRC_FT8].gap_s * 1000u);
+        if (tx_guard_may_key(TXG_SRC_FT8, FT8_HZ, RADIO_USB, 1) != TXG_OK)
+            break;
+    }
+    CHECK_EQ(n, tx_guard_rules[TXG_SRC_FT8].tries);
+    /* and ARDOP's session does not lift PC TX's limits */
+    tx_guard_init();
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_ardop_session(1), TXG_OK);
+    for (n = 0; n < 50 && pctx_frame(0, 0) == TXG_OK; n++)
+        ;
+    CHECK_EQ(n, 5);
+    tx_guard_init();
+}
+
 static void ask_caps(void)
 {
     for (int s = -2; s <= TXG_SRC_N + 1; s++) {
@@ -1913,6 +2090,7 @@ int main(void)
     vmem_source();
     ardop_source();
     ardop_session();
+    pctx_session();
     ask_caps();
     touched_within();
     rx_only_modes();
