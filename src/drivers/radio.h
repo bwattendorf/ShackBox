@@ -101,6 +101,19 @@ void radio_sub_apply(void);             /* from the task that owns the sub-CPU l
  * low not [inferred]. Read from 25 MHz up (below, the LO is off). */
 int radio_pll_unlk(void);
 void radio_sub_resend(void);            /* the frequency to FP_* again (a new FPGA) */
+/* The start's order, for the console's "coldstart" (Fix 2026-12-19, V/UHF
+ * dead after a start): when lcd_on() started the sub-CPU (reset, power-on
+ * frames), when radio_init() asked for the V/UHF LO's init, when it was
+ * asked again after a later reset (and how often), when the first
+ * frequency went to the sub-CPU; ms since power-on, 0 not yet */
+struct radio_start_times {
+    uint32_t sub_start_ms, lmx_ms, again_ms, freq_ms, freq_hz;
+    unsigned again_n;
+};
+extern struct radio_start_times radio_start_times;
+/* the gui task, after lcd_on() (begun at @from_ms): the sub-CPU started */
+void radio_note_sub_start(uint32_t from_ms);
+uint32_t radio_sub_sent_hz(void);       /* the frequency last sent to it (0xFFFFFFFF none) */
 
 /* what other tasks ask for; radio_poll() (the RSPI3 owner) does it */
 extern volatile uint32_t radio_want_hz;

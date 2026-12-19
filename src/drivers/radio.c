@@ -1097,11 +1097,55 @@ int radio_pll_unlk(void)
     return PPR(0) >> 4 & 1;
 }
 
+/* The sub-CPU's resets (sublink_stats) when the LO's init was last asked;
+ * LMX_NOT_YET before radio_init(). lcd_on()'s sublink_start() resets the
+ * sub-CPU, which undoes the init; in ShackBox it runs in the gui task once
+ * the start screen is read (splash.h), which can be after radio_init() in
+ * the dsp task: then radio_sub_apply() (the gui task, after lcd_on) asks
+ * again (Fix 2026-12-19: V/UHF dead after a start, HF fine). */
+#define LMX_NOT_YET 0xFFFFFFFFu
+static volatile uint32_t lmx_resets = LMX_NOT_YET;
+
+struct radio_start_times radio_start_times;
+
+static uint32_t start_ms(void)          /* since power-on (ticks(): wraps after 716 s) */
+{
+    return ticks() / TICKS_PER_MS;
+}
+
 static void sub_lmx_init(void)
 {
     delay_ms(LMX_SETTLE_MS);
+    lmx_resets = sublink_stats()->resets;
     sublink_radio_init();
     sub_sent = 0xFFFFFFFF;
+    radio_start_times.lmx_ms = start_ms();
+    LOGI("V/UHF LO init asked (radio_init), the sub-CPU reset %u times so far",
+         (unsigned)lmx_resets);
+}
+
+/* the sub-CPU reset after the LO's init: the init and the frequency again
+ * (the gui task, the link's owner, right after the reset's frames) */
+static void sub_lmx_again(void)
+{
+    lmx_resets = sublink_stats()->resets;
+    sublink_radio_init();
+    sub_sent = 0xFFFFFFFF;
+    radio_start_times.again_ms = start_ms();
+    radio_start_times.again_n++;
+    LOGW("the sub-CPU was reset after the V/UHF LO's init: init asked again, the frequency sent again");
+}
+
+void radio_note_sub_start(uint32_t from_ms)
+{
+    radio_start_times.sub_start_ms = from_ms;
+    LOGI("sub-CPU started (lcd_on, its reset %u) at %lu ms; V/UHF LO init %s", sublink_stats()->resets,
+         (unsigned long)from_ms, lmx_resets == LMX_NOT_YET ? "not asked yet: in order" : "asked before it");
+}
+
+uint32_t radio_sub_sent_hz(void)
+{
+    return sub_sent;
 }
 
 /* Sub-CPU register 2: TEMP_PWS always, TDS (the TX LED, bit 1) while
@@ -1657,6 +1701,8 @@ void radio_sub_apply(void)
     uint8_t bcd[5];
     uint32_t v = hz;
 
+    if (lmx_resets != LMX_NOT_YET && sublink_stats()->resets != lmx_resets)
+        sub_lmx_again();                /* reset since the init (lcd_on after radio_init) */
     if (radio_sub_cmd >= 0) {           /* by hand (console "tx subcmd") */
         sublink_command((uint8_t)radio_sub_cmd);
         radio_sub_cmd = -1;
@@ -1715,6 +1761,11 @@ void radio_sub_apply(void)
     }
     sublink_write(6, bcd, 5);
     sub_sent = hz;
+    if (!radio_start_times.freq_ms) {
+        radio_start_times.freq_ms = start_ms();
+        radio_start_times.freq_hz = hz;
+        LOGI("first frequency to the sub-CPU: %lu Hz", (unsigned long)hz);
+    }
 }
 
 /* Requests from other tasks (console, dials); the task that owns RSPI3

@@ -289,7 +289,12 @@ static void gui_task(void *arg)
         lv_refr_now(0);                 /* the first frame in place, then light */
         stats.first_us = (ticks() - t) / (TICKS_PER_MS / 1000);
     }
-    lcd_on((const void *)FB);
+    {
+        uint32_t from = ticks() / TICKS_PER_MS;
+
+        lcd_on((const void *)FB);       /* the sub-CPU reset and started too (sublink_start) */
+        radio_note_sub_start(from);     /* when, against radio_init's LO init (radio.h) */
+    }
     lv_label_set_text_fmt(link, "Sub-CPU link: %u/%u frames acknowledged",
                           sublink_stats()->acked, sublink_stats()->sent);
     if (!sublink_stats()->acked) {      /* reset and started, and still silent */

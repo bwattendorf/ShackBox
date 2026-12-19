@@ -527,6 +527,27 @@ static int cmd_coldstart(int argc, char **argv)
                 (unsigned long)flash_wait_rails_ms, FLASH_RAILS_SETTLE_MS);
     }
     say("rails now: P7_15 %s\n", P(7) >> 15 & 1 ? "high" : "low");
+    {   /* the sub-CPU's start against the V/UHF LO's init (radio.h) */
+        const struct radio_start_times *t = &radio_start_times;
+        uint32_t sent = radio_sub_sent_hz();
+
+        say("ms since power-on: sub-CPU started (lcd_on) %lu, V/UHF LO init (radio_init) %lu, "
+            "first frequency %lu (%lu Hz)\n", (unsigned long)t->sub_start_ms, (unsigned long)t->lmx_ms,
+            (unsigned long)t->freq_ms, (unsigned long)t->freq_hz);
+        say("order: %s\n", !t->sub_start_ms || !t->lmx_ms ? "not both yet"
+            : t->sub_start_ms <= t->lmx_ms ? "sub-CPU first, then the LO init (as stock)"
+            : "LO init first, then the sub-CPU reset");
+        if (t->again_n)
+            say("LO init asked again after a sub-CPU reset: %u time%s, last at %lu ms\n", t->again_n,
+                t->again_n == 1 ? "" : "s", (unsigned long)t->again_ms);
+        say("sub-CPU: %u resets, %u LO inits asked, %u whole blocks; frequency last sent %s",
+            sublink_stats()->resets, sublink_stats()->radio_inits, sublink_stats()->blocks,
+            sent == 0xFFFFFFFFu ? "none\n" : "");
+        if (sent != 0xFFFFFFFFu)
+            say("%lu Hz\n", (unsigned long)sent);
+        say("V/UHF LO: UNLK (P0_4) %s at %lu Hz%s\n", radio_pll_unlk() ? "high" : "low",
+            (unsigned long)radio.hz, radio.hz < 25000000 ? " (LO off below 25 MHz)" : "");
+    }
     return CMD_OK;
 }
 
