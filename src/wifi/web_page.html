@@ -6,6 +6,7 @@ body{margin:0;background:#10141c;color:#ebebeb;font:13px/1.35 Consolas,monospace
 #bar{padding:4px 8px;background:#1c2230;color:#96a0af;display:flex;gap:12px;align-items:center}
 #bar .t{flex:1}
 #bar button{background:#2a3242;color:#ebebeb;border:1px solid #3a4456;border-radius:3px;padding:1px 10px;font:inherit;cursor:pointer}
+#bar a{color:#8fc3ff;text-decoration:none}
 #wrap{flex:none;padding-top:8px;overflow:hidden}
 #panel{position:relative;width:1000px;height:444px;transform-origin:0 0;background:linear-gradient(#2a2b2e,#202124);border-radius:18px;
   box-shadow:inset 0 0 0 2px #3a3b3f;font-family:Arial,Helvetica,sans-serif;user-select:none;-webkit-user-select:none}
@@ -31,6 +32,7 @@ body{margin:0;background:#10141c;color:#ebebeb;font:13px/1.35 Consolas,monospace
 #cur{display:inline-block;width:.6em;height:1.1em;vertical-align:text-bottom;border:1px solid #ebebeb}
 </style></head><body>
 <div id="bar"><span class="t">IC-705 &mdash; <span id="st">connecting</span> &mdash; knobs: drag or wheel, click = push</span>
+<a href="/hamclock" target="_blank" title="World map, grey line and the stations heard, in a new tab">HamClock</a>
 <label><input type="checkbox" id="auto" checked> auto-scroll</label><button id="clear">Clear</button></div>
 <div id="wrap"><div id="panel">
 <div id="bezel"></div><canvas id="scr" width="480" height="272"></canvas>
