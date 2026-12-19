@@ -11,8 +11,10 @@
  * and is built hard-float): the page reads a copy, struct aprs_snap, made
  * once a second and on each frame. Nothing here sends: no call, beacon,
  * digipeater or message is ever set up, and the library's transmitter
- * (dv_aprs) is not given to the modes' task; sbx_aprs_tx_pending(), the
- * only way a frame reaches the modulator, is called nowhere. */
+ * (dv_aprs) is not given to the modes' task. The packet link
+ * (pkt_link.c, the BBS's hook here) is the one exception: it runs the
+ * library's AX.25 link in this task and hands its frames to the modulator
+ * by sbx_aprs_tx_pending() (pkt_link_fast), under gen_tx and tx_guard. */
 #ifndef APRS_RX_H
 #define APRS_RX_H
 
@@ -79,6 +81,9 @@ int aprs_rx_no_mem(void);               /* the last use found not the room in th
 struct aprs_rx_hook {
     void (*frame)(const char *tnc2, int len);
     void (*poll)(void);
+    /* every pass of the task's loop (about every 20 ms), as @poll: the
+     * packet link's frames handed to the modulator (pkt_link.h); 0 none */
+    void (*fast)(void);
 };
 void aprs_rx_hook(const struct aprs_rx_hook *h);
 /* the radar's window, pixels, and scale, metres a pixel (aprs_scale_step) */

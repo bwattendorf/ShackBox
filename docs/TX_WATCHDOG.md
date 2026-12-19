@@ -42,11 +42,12 @@ Automatic paths (keyed with no one at the PTT):
 | WSPR transmission | app/wspr_tx.c → gen_tx_start (app/gen_tx.c) → `radio_tx_ask(116, TXG_SRC_WSPR)`; the library transmitter run by the voc task (docs/TX_STATUS.md) | the WSPR page TX key: ONE transmission at the next even minute per press (a touch on the panel arms it) | 5 without an operator touch, 6 an hour, 230 s apart (tx_guard) | 116 s asked (radio.c lets WSPR ask up to its 120 s: tx_guard_ask_max), 120 s (tx_guard) | yes: GEN_TX_BENCH_WSPR 0; `gen_tx unlock wspr` (USB console, not saved) for the bench | yes / yes / yes |
 | APRS beacon, SmartBeaconing | not in the firmware (aprs_rx.c receives only; the library's `sbx_aprs_send_*` is never called) | — | 10 beacons without an operator touch (rule ready) | 5 s (rule ready) | no code | would go through tx_poll |
 | APRS digipeater | not in the firmware | — | per-hour budget 30 (rule ready) | 5 s (rule ready) | no code | would go through tx_poll |
-| Packet BBS | app/bbs.c (receive and store only; `BBS_TX_LOCKED` 1 with an `#error` if 0) | — | 5 without a reply, 30 an hour (rule ready) | 10 s (rule ready) | yes, cannot be built unlocked | would go through tx_poll |
+| Packet link and BBS | app/pkt_link.c `pkt_link_poll` (the aprs task) → after the channel access (pkt_csma: never while the squelch is open or a frame was heard in 300 ms) gen_tx_start (FREQ, FM) → `radio_tx_ask(6, TXG_SRC_BBS)`; the library's AFSK modulator run by the voc task, the link's next frame handed over by the aprs task (pkt_link_fast) | AUTO (a touch on the BBS page; OFF at every start, and when Transmit goes OFF or the arming is lost): answers a connect by itself only 6 m and up inside tx_guard's 97.221 segments and pkt_auto's limits (4 connections/h, 60 s rest, 10 min a connection, 2 min idle, 60 s keyed/h); or the operator's CONN (attended) | 5 key-ups with no frame from the far station; NOT the no-touch watchdog while AUTO is ON, inside the 97.221 segments (its one exception, below) (tx_guard_auto_reply on each frame heard from it); the link gives up after 4 retries | 6 s (radio.c), 10 s (tx_guard); at most 4 frames a transmission; 3 s between key-ups, 30 an hour | yes: GEN_TX_BENCH_BBS 0; `gen_tx unlock bbs` (USB console, not saved) for the bench | yes / yes / yes |
 | CW memory / beacon | drivers/cw_key.c `cw_key_send` → `radio_tx_ask(30, TXG_SRC_CW)`; the keyer (sbx_cw_*) run by radio.c `tx_poll` while keyed (docs/HF_TX.md); its only caller the keyer memories' `kmem_send` (MENU > DIGITAL > KEYER, SEND; docs/KEYER.md) | KEYER's SEND (a touch) | 5 sends without an operator touch (tx_guard) | 60 s (tx_guard); a key down over 1.5 s cuts it (cw_key.c, and the SHARC on its own count) | Transmit OFF refuses first; no unlock of its own | yes / yes / yes |
 | Web page PTT | app/web_ptt.c (wifi/web.c /ptt/*; docs/WEB_PTT.md) | the web page, behind SET > Function > Web PTT (OFF by default), the console password and the gate's signed login and heartbeat | 10 key-ups without an operator touch, 60 an hour; no touch on the radio for the watchdog's minutes: refused | 31 s (asks 30) | Web PTT OFF: the gate has no key | radio_tx_ask(30, TXG_SRC_WEB) → tx_poll |
 | RTTY TX line | app/rtty_tx.c `rtty_tx_send` → gen_tx_start (app/gen_tx.c) → `radio_tx_ask(30, TXG_SRC_RTTY)`; the transmitter (sbx_rtty_tx_*) run by the voc task on gen_tx's FREQ carrier (docs/HF_TX_RTTY.md) | the operator's OK on the RTTY page's TX line (a touch on the panel arms it), HF, USB or LSB; one line per OK | 5 lines without an operator touch | 30 s (radio.c), 31 s (tx_guard); ends when the text is out | yes: GEN_TX_BENCH_RTTY 0; `gen_tx unlock rtty` (USB console, not saved) for the bench | yes / yes / yes |
 | APRS beacon | app/aprs_tx.c `aprs_tx_beacon` → gen_tx_start (app/gen_tx.c, FREQ, FM) → `radio_tx_ask(4, TXG_SRC_BEACON)`; the AFSK modulator (sbx_aprs_*) run by the voc task | the operator's press of the APRS page's BEACON key (a touch on the panel arms it), FM only, a call and a GPS fix; one beacon per press, never again by itself | 10 beacons without an operator touch | 4 s (radio.c), 5 s (tx_guard); ends when the frame is out (~0.7 s); 60 s between beacons | yes: GEN_TX_BENCH_APRS 0; `gen_tx unlock aprs` (USB console, not saved) for the bench | yes / yes / yes |
+| APRS timed beacon | app/aprs_tx.c `timer_poll` → `timer_send` → gen_tx_start (FREQ, FM) → `radio_tx_ask(4, TXG_SRC_TBEACON)`; the clock app/aprs_timer.c | the operator's TIMER key and N minutes typed (5..60; the ENT key's touch arms GEN_TX_TBEACON); then by itself every N minutes until TIMER, the page closed, Transmit OFF, the dial or mode moved, another mode armed, a refusal or cut, or 30 s with no beacon possible; never again by itself | 10 beacons without an operator touch (and the watchdog: Auto TX minutes, 10 by default) | 4 s (radio.c), 5 s (tx_guard); 290 s between beacons, 12 an hour | yes: GEN_TX_BENCH_TBEACON 0; `gen_tx unlock tbeacon` (USB console, not saved) for the bench | yes / yes / yes |
 | FSK Hell TX line | app/hell_tx.c `hell_tx_send` → gen_tx_start (app/gen_tx.c, FREQ) → `radio_tx_ask(30, TXG_SRC_HELL)`; the modulator (sbx_fmhell_tx_*) run by the voc task | the operator's OK on the HELL page's TX line (a touch on the panel arms it), FSK or FSK-R, HF, USB or LSB; one line per OK | 5 lines without an operator touch | 30 s (radio.c), 31 s (tx_guard); ends when the text is out (~19 s for 48) | yes: GEN_TX_BENCH_FSKHELL 0; `gen_tx unlock fskhell` (USB console, not saved) for the bench | yes / yes / yes |
 | PSK31/63 TX line | app/psk_tx.c `psk_tx_send` → gen_tx_start (app/gen_tx.c, AUDIO) → `radio_tx_ask(30, TXG_SRC_PSK)`; the modulator (sbx_psk_tx_*) fed as the ARM's transmit audio | the operator's OK on the PSK page's TX line, USB or LSB | 5 lines without an operator touch | 30 s (radio.c), 31 s (tx_guard); ends when the text is out | yes: GEN_TX_BENCH_PSK 0, and refused while TX_AUDIO_ARM_ENABLED is 0 | yes / yes / yes |
 | Antenna sweep (steps) | app/sweep_tx.c `sweep_poll` (radio loop) → `radio_tx_ask(1, TXG_SRC_SWEEP)` per step; radio.c keys a CW carrier (refused outside CW); drive from `tx_guard_sweep_drive` (up to 5 %, the sweep only) | the operator's START on the SWR page (Transmit ON, a touch in the last 3 s arms GEN_TX_SWEEP, a callsign, the dial inside an amateur allocation); 25 steps, then the ID; never again by itself | one sweep counts one try; 6 sweeps an hour, 60 s from one's end to the next; 20 s on the air a sweep (`TX_GUARD_SWEEP_AIR_MS`); a step outside the band plan refused; refused outside an open sweep | 1 s a step (tx_guard), let go at 0.6 s or when steady (sweep_tx.c) | yes: GEN_TX_BENCH_SWEEP 0; `gen_tx unlock sweep` (USB console, not saved) for the bench | yes / its own 5 % (min with the build's ceiling) / yes |
@@ -163,6 +164,20 @@ All in `tx_guard.c`; `tx_guard_may_key()` applies it to every automatic
 source (`TXG_SRC_AUTOMATIC`: everything but the mic PTT, the BT PTT and the
 console's `tx on`, unknown numbers included).
 
+### The watchdog's one exception: the packet BBS under AUTO
+
+Bruce, 2026-12-18: while the BBS page's AUTO is ON, the BBS may answer
+without a panel touch. `tx_guard_bbs_auto(1)` (app/pkt_link.c, each
+poll: AUTO ON and not the operator's own connection) lets TXG_SRC_BBS
+past the no-touch check, and only on a dial inside the 97.221 segments
+on 6 m and up in FM (tx_guard_auto_digital). Nothing else changes:
+Transmit OFF, the region hold, a cut (TXG_NO_OPERATOR until a touch),
+TXG_SRC_BBS's tries, hour and gap, the band plan and the TOT all hold;
+the flag is off at tx_guard_init (every start) and AUTO with it. Every
+other automatic source, the timed APRS beacon included, still stops at
+Auto TX minutes without a touch (test_tx_guard's
+watchdog_bbs_auto_exception checks each).
+
 ### (a) Tries, budgets, gaps (per source)
 
 | Source | Key-down max | Tries without a reply | Per hour | Key-up to key-up at least |
@@ -171,6 +186,7 @@ console's `tx on`, unknown numbers included).
 | FT8 | 16 s | 5 | 60 | 14 s |
 | WSPR | 120 s | 5 | 6 | 230 s |
 | APRS beacon | 5 s | 10 | 30 | 60 s |
+| APRS timed beacon | 5 s | 10 | 12 | 290 s |
 | APRS digipeater | 5 s | — (budget only) | 30 | 0 |
 | BBS | 10 s | 5 | 30 | 3 s |
 | CW memory / beacon | 60 s | 5 | 12 | 60 s |

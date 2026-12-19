@@ -169,6 +169,52 @@ int tx_guard_band_of(uint32_t lo, uint32_t hi);
  * TXG_OUT_OF_BAND or TXG_NO_MODE */
 int tx_guard_freq(uint32_t hz, int mode, int digital);
 
+/* -- automatic control of a digital station (47 CFR 97.221; Bruce,
+ * 2026-12-18): where a station sending RTTY or data may answer by itself
+ * (the packet BBS, app/pkt_link.h). 97.221(b) allows it "on the 6 m or
+ * shorter wavelength bands" and on nine HF segments (28.120-28.189,
+ * 24.925-24.930, 21.090-21.100, 18.105-18.110, 14.0950-14.0995,
+ * 14.1005-14.112, 10.140-10.150, 7.100-7.105, 3.585-3.600 MHz); 97.221(c)
+ * elsewhere only when answering a station under local or remote control
+ * with 500 Hz or less. Bruce's decision: 6 m and up ONLY, the HF segments
+ * refused too. On 6 m and up the segments are where 97.305(c) authorizes
+ * RTTY and data at all: 6 m 50.1-54.0 MHz, 2 m 144.1-148.0 MHz, 70 cm the
+ * whole band (here from 430 MHz, or 420 with TX_GUARD_70CM_FROM_420, as
+ * the band plan). Read 2026-12-18 (law.cornell.edu's copy of the eCFR
+ * text; amended 72 FR 3082, 77 FR 5412). A programmer's reading, not
+ * legal advice.
+ * ShackBox's own keep-outs inside those (band plans, not the rule; the
+ * ARRL's 6 m, 2 m and 70 cm plans): 50.0-50.3 MHz (CW, SSB, beacons, the
+ * DX window), 144.0-144.3 (weak signal, beacons), 144.38-144.40 (APRS,
+ * 144.39), 145.8-146.0 and 435-438 (satellites), 432.0-433.0 (weak
+ * signal, EME). The whole emission (FM's width, tx_guard_emission) must
+ * lie inside one segment and touch no keep-out. FM only (AFSK as FM
+ * deviation). Japan's rules for unattended stations are not modelled:
+ * with Japan's plan (tx_guard_region, a J radio) always refused. Attended
+ * operation (the operator's own connect) is not held by this: the band
+ * plan alone (tx_guard_freq). Any task (constant tables). */
+struct tx_guard_seg {
+    uint32_t lo, hi;                    /* Hz, both inside */
+    const char *name;
+};
+extern const struct tx_guard_seg tx_guard_auto_segs[];
+extern const int tx_guard_n_auto_segs;
+extern const struct tx_guard_seg tx_guard_auto_keepout[];
+extern const int tx_guard_n_auto_keepout;
+enum {
+    TXG_AUTO_OK,                        /* allowed */
+    TXG_AUTO_BELOW_6M,                  /* under 50 MHz (or not known: 0) */
+    TXG_AUTO_MODE,                      /* not FM */
+    TXG_AUTO_REGION,                    /* Japan's plan: not modelled */
+    TXG_AUTO_OUTSIDE,                   /* not inside a 97.221 segment (or the band plan) */
+    TXG_AUTO_KEEPOUT,                   /* in ShackBox's keep-outs */
+    TXG_AUTO_N
+};
+/* TXG_AUTO_* for a station at @hz in @mode answering by itself */
+int tx_guard_auto_digital(uint32_t hz, int mode);
+/* "automatic control allowed (97.221)" and so on; "?" for anything else */
+const char *tx_guard_auto_text(int why);
+
 /* -- keying */
 /* Who keys. The first four are the operator's own; from TXG_SRC_AUTO on
  * the transmitter is keyed with no one at the PTT (docs/TX_WATCHDOG.md):
@@ -184,7 +230,7 @@ enum tx_guard_src {
     TXG_SRC_WSPR,                       /* WSPR (app/wspr_tx.c, on gen_tx) */
     TXG_SRC_BEACON,                     /* APRS beacon, SmartBeaconing (not yet) */
     TXG_SRC_DIGI,                       /* APRS digipeater (not yet) */
-    TXG_SRC_BBS,                        /* the packet BBS (BBS_TX_LOCKED) */
+    TXG_SRC_BBS,                        /* the packet link and BBS (app/pkt_link.c, on gen_tx) */
     TXG_SRC_CW,                         /* CW sent by the program: memory, beacon (not yet) */
     TXG_SRC_WEB,                        /* the web page's PTT (app/web_ptt.c): remote, so held as automatic */
     TXG_SRC_RTTY,                       /* RTTY's TX line (app/rtty_tx.c) */
@@ -192,6 +238,7 @@ enum tx_guard_src {
     TXG_SRC_HELL,                       /* FSK Hell's TX line (app/hell_tx.c) */
     TXG_SRC_SWEEP,                      /* the antenna sweep's steps (app/sweep_tx.c): inside a sweep only */
     TXG_SRC_SWEEP_ID,                   /* ... its CW ID at the end, once a sweep */
+    TXG_SRC_TBEACON,                    /* the timed APRS beacon (app/aprs_timer.h), every 5..60 min */
     TXG_SRC_N
 };
 /* anything not the operator's own, an unknown number included */
@@ -350,6 +397,17 @@ int tx_guard_feature(const char *what);
 #define TX_GUARD_AUTO_MIN_MAX     60
 int tx_guard_auto_min(void);
 void tx_guard_set_auto_min(int min);    /* 1..60; 0 or less: the default */
+/* Its ONE exception (Bruce, 2026-12-18): while the packet BBS's AUTO is ON
+ * (pkt_link.c says so each poll; off at tx_guard_init, so at every start),
+ * TXG_SRC_BBS answering under AUTO is not refused for want of a touch,
+ * and only on a dial inside the 97.221 segments on 6 m and up in FM
+ * (tx_guard_auto_digital). Everything else still holds it: Transmit OFF,
+ * the region hold, a cut (TXG_NO_OPERATOR until a touch), TXG_SRC_BBS's
+ * tries, hour and gap, the band plan, the TOT. No other source, the
+ * timed APRS beacon included, and not the operator's own BBS connection
+ * (AUTO's flag is off then), is excepted. */
+void tx_guard_bbs_auto(int on);
+int tx_guard_bbs_auto_on(void);
 /* a touch, from any task */
 void tx_guard_operator(void);
 /* The radio task, every poll: @ms since its last call (keyed or not) */

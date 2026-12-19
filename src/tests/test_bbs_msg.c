@@ -13,6 +13,7 @@
 #include "../fs/sd_paths.c"
 #include "../app/bbs_msg.c"
 #include "../app/bbs_card.c"
+#include "../app/pkt_cfg.c"
 
 extern uint32_t ic705_dir;              /* host.c's (remote/card.c's on the radio) */
 
@@ -455,6 +456,51 @@ static void test_folders(void)
     CHECK_EQ(file_count(nw, &other), 0);
 }
 
+/* the BBS's AUTO limits file (BBS\BBS.CFG, pkt_cfg.h): none at first;
+ * written beside the mail and read back; damaged: the defaults; no card */
+static void test_cfg_file(void)
+{
+    struct pkt_cfg c, d, def;
+    uint8_t b[PKT_CFG_BYTES];
+    int n;
+
+    make_card();
+    pkt_cfg_defaults(&def);
+    CHECK(bbs_card_cfg_read(ic705_dir, buf, sizeof buf) < 0);          /* none yet */
+    CHECK_EQ(bbs_card_cfg_read(0, buf, sizeof buf), E_NOCARD);
+    pkt_cfg_defaults(&c);
+    CHECK_EQ(pkt_cfg_set(&c, PKT_CFG_CONNS, 1), 0);
+    CHECK_EQ(pkt_cfg_set(&c, PKT_CFG_REST_S, 600), 0);
+    pkt_cfg_encode(&c, b);
+    CHECK_EQ(bbs_card_cfg_write(ic705_dir, b, PKT_CFG_BYTES, buf), 0);
+    n = bbs_card_cfg_read(ic705_dir, buf, sizeof buf);
+    CHECK_EQ(n, PKT_CFG_BYTES);
+    CHECK_EQ(pkt_cfg_decode(buf, n, &d), 0);
+    CHECK(!memcmp(&c, &d, sizeof c));
+    /* rewritten in place: the newer values */
+    CHECK_EQ(pkt_cfg_set(&c, PKT_CFG_CONNS, 9), 0);
+    pkt_cfg_encode(&c, b);
+    CHECK_EQ(bbs_card_cfg_write(ic705_dir, b, PKT_CFG_BYTES, buf), 0);
+    n = bbs_card_cfg_read(ic705_dir, buf, sizeof buf);
+    CHECK_EQ(pkt_cfg_decode(buf, n, &d), 0);
+    CHECK_EQ(d.v[PKT_CFG_CONNS], 9);
+    /* damaged on the card: the defaults */
+    b[8] ^= 1;
+    CHECK_EQ(bbs_card_cfg_write(ic705_dir, b, PKT_CFG_BYTES, buf), 0);
+    n = bbs_card_cfg_read(ic705_dir, buf, sizeof buf);
+    CHECK_EQ(pkt_cfg_decode(buf, n, &d), -1);
+    CHECK(!memcmp(&d, &def, sizeof d));
+    CHECK_EQ(bbs_card_cfg_write(0, b, PKT_CFG_BYTES, buf), E_NOCARD);
+    /* the mail beside it is not taken for a message, nor it for mail */
+    bbs_box_init(&box);
+    {
+        int bad = -1;
+
+        CHECK_EQ(bbs_card_load(ic705_dir, buf, &tmp, put_box, &box, &bad), 0);
+        CHECK_EQ(bad, 0);
+    }
+}
+
 int main(void)
 {
     test_names();
@@ -464,5 +510,6 @@ int main(void)
     test_box();
     test_card();
     test_folders();
+    test_cfg_file();
     return check_done("test_bbs_msg");
 }

@@ -37,6 +37,7 @@
 #include "watchdog.h"
 #include "ft8_tx.h"
 #include "gen_tx.h"
+#include "pkt_link.h"
 #include "autoid_rx.h"
 #include "wifi.h"
 #include "replay.h"
@@ -613,6 +614,8 @@ const struct remote_command ui_commands[] = {
     { "ids", "[ID]", 0, "the ID database, " IDS_FILE ", or an ID in it (ids.c)", cmd_ids },
     { "ft8", "[call CALL|grid GRID|unlock|lock|offset HZ]", 0,
       "FT8 transmit: our call and grid, the TX offset; unlock (not saved, NOT bench-tested) (ft8_tx.c)", ft8_cmd },
+    { "bbs", "[set conns|conn|idle|keyed|rest|frame|window VALUE]", 0,
+      "the packet BBS's AUTO limits, each with its range; set one (USB only; kept on the card, BBS\\BBS.CFG) (pkt_link.c, pkt_cfg.h)", pkt_link_cmd },
     { "gen_tx", "[unlock|lock ft8|wspr|psk]", 0,
       "the shared transmit path: each mode locked, armed, transmitting; unlock for the bench (USB only, not saved, NOT bench-tested) (gen_tx.c)", gen_tx_cmd },
     { "replay", "[play|stop|save]", 0, "instant replay (SET > Function, the SPEECH key): play, stop or save the last seconds heard; its state (replay.c)", cmd_replay },

@@ -304,6 +304,70 @@ int tx_guard_freq(uint32_t hz, int mode, int digital)
     return TXG_OK;
 }
 
+/* ------------------------------------------- automatic control (97.221) */
+
+/* tx_guard.h has the reading and its sources */
+const struct tx_guard_seg tx_guard_auto_segs[] = {
+    {  50100000,  54000000, "6 m (97.305(c) data from 50.1)" },
+    { 144100000, 148000000, "2 m (97.305(c) data from 144.1)" },
+#if TX_GUARD_70CM_FROM_420
+    { 420000000, 450000000, "70 cm" },
+#else
+    { 430000000, 450000000, "70 cm" },
+#endif
+};
+const int tx_guard_n_auto_segs = (int)(sizeof tx_guard_auto_segs / sizeof tx_guard_auto_segs[0]);
+
+const struct tx_guard_seg tx_guard_auto_keepout[] = {
+    {  50000000,  50300000, "6 m CW, SSB, beacons" },
+    { 144000000, 144300000, "2 m weak signal, beacons" },
+    { 144380000, 144400000, "APRS 144.39" },
+    { 145800000, 146000000, "2 m satellites" },
+    { 432000000, 433000000, "70 cm weak signal, EME" },
+    { 435000000, 438000000, "70 cm satellites" },
+};
+const int tx_guard_n_auto_keepout = (int)(sizeof tx_guard_auto_keepout / sizeof tx_guard_auto_keepout[0]);
+
+static const char *const auto_text[TXG_AUTO_N] = {
+    [TXG_AUTO_OK] = "automatic control allowed (97.221)",
+    [TXG_AUTO_BELOW_6M] = "below 6 m: no automatic control",
+    [TXG_AUTO_MODE] = "FM only",
+    [TXG_AUTO_REGION] = "not in Japan's plan",
+    [TXG_AUTO_OUTSIDE] = "outside the 97.221 segments",
+    [TXG_AUTO_KEEPOUT] = "band plan keep-out (APRS, satellites, weak signal)",
+};
+
+const char *tx_guard_auto_text(int why)
+{
+    return why >= 0 && why < TXG_AUTO_N && auto_text[why] ? auto_text[why] : "?";
+}
+
+int tx_guard_auto_digital(uint32_t hz, int mode)
+{
+    int32_t lo, hi;
+    uint32_t elo, ehi;
+    int in = 0;
+
+    if (hz < 50000000u)
+        return TXG_AUTO_BELOW_6M;
+    if (mode != RADIO_FM)
+        return TXG_AUTO_MODE;
+    if (region == TXG_REGION_JP || radio_jp)
+        return TXG_AUTO_REGION;
+    if (tx_guard_freq(hz, mode, 1) != TXG_OK || tx_guard_emission(mode, 1, hz, &lo, &hi))
+        return TXG_AUTO_OUTSIDE;
+    elo = hz - (uint32_t)-lo;           /* tx_guard_freq: no wrap */
+    ehi = hz + (uint32_t)hi;
+    for (int i = 0; i < tx_guard_n_auto_segs; i++)
+        in |= elo >= tx_guard_auto_segs[i].lo && ehi <= tx_guard_auto_segs[i].hi;
+    if (!in)
+        return TXG_AUTO_OUTSIDE;
+    for (int i = 0; i < tx_guard_n_auto_keepout; i++)
+        if (elo < tx_guard_auto_keepout[i].hi && ehi > tx_guard_auto_keepout[i].lo)
+            return TXG_AUTO_KEEPOUT;
+    return TXG_AUTO_OK;
+}
+
 /* ------------------------------------------------------------ the notes */
 
 static struct {
@@ -389,6 +453,7 @@ const struct tx_guard_rule tx_guard_rules[TXG_SRC_N] = {
     [TXG_SRC_SWEEP]  = {   1,  5,  6,  60 },
     /* its ID: an 11-character call at 20 WPM is about 9 s; once a sweep */
     [TXG_SRC_SWEEP_ID] = { 20, 5,  6,   0 },
+    [TXG_SRC_TBEACON] = {  5, 10, 12, 290 },    /* the timed beacon: every 5 min at most, 12 an hour, 10 without a touch */
 };
 
 /* the antenna sweep: open between tx_guard_sweep_begin and _end */
@@ -408,6 +473,7 @@ static int rule_of(int src)
     return src >= 0 && src < TXG_SRC_N ? src : TXG_SRC_AUTO;
 }
 static volatile int auto_min = TX_GUARD_AUTO_MIN_DEFAULT;
+static volatile int bbs_auto;           /* the BBS's AUTO ON: its answers need no touch (tx_guard.h) */
 
 static uint32_t add_sat(uint32_t a, uint32_t b)
 {
@@ -484,14 +550,31 @@ int tx_guard_touched_within(uint32_t ms)
     return au.touch != au.touch_seen || au.idle_ms <= ms;
 }
 
-/* TXG_OK, or why the automatic source @src may not key now */
-static int auto_check(int src)
+void tx_guard_bbs_auto(int on)
+{
+    bbs_auto = on != 0;
+}
+
+int tx_guard_bbs_auto_on(void)
+{
+    return bbs_auto;
+}
+
+/* the watchdog's one exception (tx_guard.h): the BBS answering under
+ * AUTO, inside the 97.221 segments, 6 m and up, FM */
+static int bbs_auto_excepted(int src, uint32_t hz, int mode)
+{
+    return src == TXG_SRC_BBS && bbs_auto && tx_guard_auto_digital(hz, mode) == TXG_AUTO_OK;
+}
+
+/* TXG_OK, or why the automatic source @src may not key now on @hz in @mode */
+static int auto_check(int src, uint32_t hz, int mode)
 {
     int k = rule_of(src);
     const struct tx_guard_rule *r = &tx_guard_rules[k];
 
     take_touch();
-    if (au.stopped || au.idle_ms >= (uint32_t)auto_min * 60000u)
+    if (au.stopped || (au.idle_ms >= (uint32_t)auto_min * 60000u && !bbs_auto_excepted(src, hz, mode)))
         return TXG_NO_OPERATOR;
     if (r->tries && au.tries[k] >= r->tries)
         return TXG_NO_REPLY;
@@ -676,7 +759,7 @@ int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
               : tx_guard_latched();
 
     if (why == TXG_OK && TXG_SRC_AUTOMATIC(src))
-        why = sweep_src(src) ? sweep_check(src) : auto_check(src);
+        why = sweep_src(src) ? sweep_check(src) : auto_check(src, hz, mode);
     if (why == TXG_OK)
         why = tx_guard_freq(hz, mode, digital);
     if (why != TXG_OK) {
@@ -882,7 +965,7 @@ int tx_guard_sweep_begin(void)
 {
     int why = !tx_enabled ? TXG_TX_OFF
               : sw.open || st.keyed ? TXG_LOCKED
-              : auto_check(TXG_SRC_SWEEP);
+              : auto_check(TXG_SRC_SWEEP, 0, 0);    /* no frequency: never the BBS exception */
 
     if (why != TXG_OK) {
         note_set("Sweep refused:", tx_guard_why_text(why));
@@ -1016,6 +1099,7 @@ void tx_guard_init(void)
     tot_min = TX_GUARD_TOT_DEFAULT;
     st.seen = st.beats;
     ptt_lock = 1;
+    bbs_auto = 0;                       /* the BBS's AUTO OFF at every start */
     au.touch_seen = au.touch;           /* power-on: a press of POWER, a touch */
     au.idle_ms = 0;
     au.stopped = 0;

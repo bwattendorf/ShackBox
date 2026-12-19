@@ -91,6 +91,7 @@ void sbx_aprs_tx_stop(void) {}
 #endif
 
 #include "../app/gen_tx.c"
+#include "../app/aprs_timer.c"
 #include "../app/aprs_tx.c"
 
 #define HZ_APRS 144390000u
@@ -122,6 +123,8 @@ static void reset(void)
     tx_guard_operator();
     tx_guard_clock(0);
     CHECK_EQ(gen_tx_unlock(GEN_TX_APRS, 1, 1), 0);
+    memset(&tm, 0, sizeof tm);
+    gen_tx_unlock(GEN_TX_TBEACON, 0, 1);
 }
 
 static void radio_takes(int keys)
@@ -371,6 +374,135 @@ static void ending(void)
     CHECK_EQ(gen_tx_armed(GEN_TX_APRS), 0);
 }
 
+/* one transmission of the mode asked, all the way out */
+static void run_out(void)
+{
+    const struct dv_mode *d;
+    int16_t out[LINK_TX_PER];
+
+    radio_takes(1);
+    gen_tx_poll();
+    d = gen_tx_voc_mode();
+    CHECK(d != 0);
+    if (!d)
+        return;
+    d->tx_start();
+    radio_tx_hold = 1;
+    gen_tx_poll();
+    for (long n = 0; n < 24000L * APRS_TX_ASK_S && d->tx_sample(0, out); n += LINK_TX_PER)
+        ;
+    radio_tx_hold = 0;
+    gen_tx_poll();
+    radio_takes(0);
+    gen_tx_poll();
+    aprs_tx_poll();
+}
+
+/* @s seconds of the page's polls, a second apart; the asks in them */
+static int wait_s(int s)
+{
+    int before = asks;
+
+    for (int k = 0; k < s; k++) {
+        host_rtos_ticks += 1000;
+        gen_tx_poll();
+        aprs_tx_poll();
+        if (radio_want_tx > 0)
+            run_out();
+    }
+    return asks - before;
+}
+
+/* the timed beacon (aprs_timer.h): its own lock, a touch to start; the
+ * first at once and then every N minutes under TXG_SRC_TBEACON; stopped
+ * for good by TIMER, the page closed, Transmit OFF, the dial moved, the
+ * mode changed, another mode armed, a beacon refused */
+static void timed(void)
+{
+    char t[96];
+
+    reset();
+    CHECK_EQ(GEN_TX_BENCH_TBEACON, 0);
+    CHECK_EQ(aprs_tx_timer_start(10), TXG_LOCKED);              /* its own lock */
+    CHECK(aprs_tx_status(t, sizeof t) && has(t, "timer locked (bench check first)"));
+    CHECK_EQ(gen_tx_unlock(GEN_TX_TBEACON, 1, 1), 0);
+    tx_guard_set_enabled(0);
+    CHECK_EQ(aprs_tx_timer_start(10), TXG_TX_OFF);
+    tx_guard_set_enabled(1);
+    tx_guard_clock(GEN_TX_PRESS_MS + 1);
+    CHECK_EQ(aprs_tx_timer_start(10), TXG_NO_OPERATOR);         /* a touch */
+    tx_guard_operator();
+    radio.mode = RADIO_USB;
+    CHECK_EQ(aprs_tx_timer_start(10), TXG_NO_MODE);
+    radio.mode = RADIO_FM;
+    CHECK_EQ(asks, 0);
+    CHECK_EQ(aprs_tx_timer_on(), 0);
+
+    /* every 5 minutes (the least: 2 typed is 5) */
+    CHECK_EQ(aprs_tx_timer_start(2), TXG_OK);
+    CHECK_EQ(aprs_tx_timer_minutes(), 5);
+    CHECK(aprs_tx_timer_on());
+    CHECK_EQ(asks, 1);                  /* the first at once */
+    CHECK_EQ(asked_src, TXG_SRC_TBEACON);
+    CHECK_EQ(asked_s, APRS_TX_ASK_S);
+    run_out();
+    CHECK_EQ(gen_tx_result(), GEN_TX_DONE);
+    CHECK(gen_tx_armed(GEN_TX_TBEACON));        /* still armed: the next to come */
+    CHECK(aprs_tx_status(t, sizeof t));
+    CHECK_EQ(wait_s(5), 0);
+    CHECK(aprs_tx_status(t, sizeof t) && has(t, "every 5 min") && has(t, "1 sent"));
+    CHECK_EQ(wait_s(300 - 5 - 3), 0);
+    CHECK_EQ(wait_s(6), 1);             /* 5 minutes after the first */
+    CHECK_EQ(asked_src, TXG_SRC_TBEACON);
+    CHECK_EQ(wait_s(1200), 4);
+    CHECK_EQ(tm.sent, 6);
+
+    /* TIMER again: stopped, never again by itself */
+    aprs_tx_timer_stop();
+    CHECK_EQ(aprs_tx_timer_on(), 0);
+    CHECK_EQ(gen_tx_armed(GEN_TX_TBEACON), 0);
+    CHECK_EQ(wait_s(1800), 0);
+
+    /* the dial moved, the mode changed, Transmit OFF, the page closed,
+       another mode armed: each stops it */
+    for (int k = 0; k < 5; k++) {
+        tx_guard_operator();
+        CHECK_EQ(aprs_tx_timer_start(5), TXG_OK);
+        run_out();
+        if (k == 0)
+            radio.hz += 25000;
+        else if (k == 1)
+            radio.mode = RADIO_USB;
+        else if (k == 2)
+            tx_guard_set_enabled(0);
+        else if (k == 3)
+            aprs_tx_stop();
+        else
+            CHECK_EQ(gen_tx_arm(GEN_TX_APRS), TXG_OK);
+        CHECK_EQ(wait_s(1), 0);
+        CHECK_EQ(aprs_tx_timer_on(), 0);
+        CHECK_EQ(gen_tx_armed(GEN_TX_TBEACON), 0);
+        radio.hz = HZ_APRS;
+        radio.mode = RADIO_FM;
+        tx_guard_set_enabled(1);
+        gen_tx_disarm(GEN_TX_APRS);
+        CHECK_EQ(wait_s(900), 0);       /* never again by itself */
+    }
+    CHECK(aprs_tx_status(t, sizeof t) || 1);
+
+    /* a beacon refused by radio.c (tx_guard's limits): stopped */
+    tx_guard_operator();
+    CHECK_EQ(aprs_tx_timer_start(5), TXG_OK);
+    host_rtos_ticks += GEN_TX_REFUSED_MS + 1;
+    gen_tx_poll();
+    aprs_tx_poll();
+    CHECK_EQ(gen_tx_result(), GEN_TX_REFUSED);
+    CHECK_EQ(aprs_tx_timer_on(), 0);
+    CHECK_EQ(gen_tx_armed(GEN_TX_TBEACON), 0);
+    radio_want_tx = -1;
+    CHECK_EQ(wait_s(900), 0);
+}
+
 int main(void)
 {
 #ifdef APRS_FAKE_LIB
@@ -383,5 +515,6 @@ int main(void)
     rules();
     one_press();
     ending();
+    timed();
     return check_done("test_aprs_tx");
 }

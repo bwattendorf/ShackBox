@@ -1858,6 +1858,68 @@ static void ask_caps(void)
     }
 }
 
+/* The watchdog's ONE named exception (Bruce, 2026-12-18): the packet
+ * BBS answering under AUTO (tx_guard_bbs_auto) needs no touch, but only
+ * as TXG_SRC_BBS, only inside the 97.221 segments on 6 m and up in FM.
+ * Every other automatic source, the timed APRS beacon included, still
+ * stops at Auto TX minutes with no touch; the flag is off at every start;
+ * Transmit OFF, a cut and the BBS's own rule still hold it. */
+static void watchdog_bbs_auto_exception(void)
+{
+    const uint32_t bbs_hz = MHZ(145.010);
+
+    tx_guard_init();
+    tx_guard_set_enabled(1);
+    tx_guard_set_auto_min(0);
+    CHECK_EQ(tx_guard_bbs_auto_on(), 0);                /* off at every start */
+    tx_guard_bbs_auto(1);
+    tx_guard_init();
+    CHECK_EQ(tx_guard_bbs_auto_on(), 0);
+    /* past Auto TX minutes with no touch */
+    tx_guard_clock(TX_GUARD_AUTO_MIN_DEFAULT * 60000u);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_BBS, bbs_hz, RADIO_FM, 1), TXG_NO_OPERATOR);   /* AUTO off: held */
+    tx_guard_bbs_auto(1);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_BBS, bbs_hz, RADIO_FM, 1), TXG_OK);   /* the exception */
+    /* every other automatic source still held, each, the flag on */
+    for (int s = TXG_SRC_AUTO; s < TXG_SRC_N; s++)
+        if (s != TXG_SRC_BBS)
+            CHECK_EQ(tx_guard_may_key(s, bbs_hz, RADIO_FM, 1), TXG_NO_OPERATOR);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_TBEACON, MHZ(144.39), RADIO_FM, 1), TXG_NO_OPERATOR);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_BEACON, MHZ(144.39), RADIO_FM, 1), TXG_NO_OPERATOR);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_N, bbs_hz, RADIO_FM, 1), TXG_NO_OPERATOR);
+    /* the BBS outside the segments, below 6 m, not FM: held */
+    tx_guard_clock(3000);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_BBS, MHZ(144.39), RADIO_FM, 1), TXG_NO_OPERATOR);    /* APRS keep-out */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_BBS, MHZ(145.9), RADIO_FM, 1), TXG_NO_OPERATOR);     /* satellites */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_BBS, MHZ(29.6), RADIO_FM, 1), TXG_NO_OPERATOR);      /* 10 m */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_BBS, MHZ(144.1), RADIO_USB, 1), TXG_NO_OPERATOR);    /* not FM */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_BBS, MHZ(52.1), RADIO_FM, 1), TXG_OK);               /* 6 m */
+    tx_guard_clock(3000);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_BBS, MHZ(446.1), RADIO_FM, 1), TXG_OK);              /* 70 cm */
+    /* its own rule still: 5 tries without a reply (3 granted so far) */
+    tx_guard_clock(3000);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_BBS, bbs_hz, RADIO_FM, 1), TXG_OK);
+    tx_guard_clock(3000);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_BBS, bbs_hz, RADIO_FM, 1), TXG_OK);
+    tx_guard_clock(3000);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_BBS, bbs_hz, RADIO_FM, 1), TXG_NO_REPLY);
+    tx_guard_auto_reply(TXG_SRC_BBS);                   /* the caller answered */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_BBS, bbs_hz, RADIO_FM, 1), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_BBS, bbs_hz, RADIO_FM, 1), TXG_TOO_SOON);    /* its gap */
+    /* Transmit OFF first, always */
+    tx_guard_set_enabled(0);
+    tx_guard_clock(3000);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_BBS, bbs_hz, RADIO_FM, 1), TXG_TX_OFF);
+    tx_guard_set_enabled(1);
+    /* AUTO OFF again: held at once */
+    tx_guard_bbs_auto(0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_BBS, bbs_hz, RADIO_FM, 1), TXG_NO_OPERATOR);
+    tx_guard_bbs_auto(1);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_BBS, bbs_hz, RADIO_FM, 1), TXG_OK);
+    tx_guard_bbs_auto(0);
+    tx_guard_init();
+}
+
 int main(void)
 {
     psk_source();
@@ -1887,5 +1949,6 @@ int main(void)
     operator_budget();
     key_caps();
     auto_limits();
+    watchdog_bbs_auto_exception();
     return check_done("test_tx_guard");
 }

@@ -1834,6 +1834,89 @@ void sbx_aprs_tx_stop(void)
 {
 }
 
+int sbx_aprs_tx_pending(void)
+{
+    return 0;                           /* no frame ever waits */
+}
+
+/* ---- the AX.25 connected-mode link (shackbox_ax25.h, app/pkt_link.c):
+ * the simulator hears nothing, so the link stays down and sends nothing */
+int sbx_ax25_set_call(const char *call)
+{
+    return call && call[0] ? 0 : -1;
+}
+
+int sbx_ax25_set_params(int window, int paclen, int n2, int t1_ms, int t3_ms)
+{
+    (void)window, (void)paclen, (void)n2, (void)t1_ms, (void)t3_ms;
+    return 0;
+}
+
+int sbx_ax25_set_extended(int on)
+{
+    (void)on;
+    return 0;
+}
+
+void sbx_ax25_listen(int on)
+{
+    (void)on;
+}
+
+int sbx_ax25_connect(const char *peer, const char *path)
+{
+    (void)peer, (void)path;
+    return -1;
+}
+
+void sbx_ax25_disconnect(void)
+{
+}
+
+int sbx_ax25_send(const uint8_t *data, int len)
+{
+    (void)data;
+    return len;
+}
+
+int sbx_ax25_read(uint8_t *out, int max)
+{
+    (void)out, (void)max;
+    return 0;
+}
+
+int sbx_ax25_state(void)
+{
+    return 0;
+}
+
+int sbx_ax25_idle(void)
+{
+    return 1;
+}
+
+int sbx_ax25_peer(char *out, int max)
+{
+    if (out && max > 0)
+        out[0] = 0;
+    return 0;
+}
+
+int sbx_ax25_poll_event(void)
+{
+    return 0;
+}
+
+void sbx_ax25_tick(int dt_ms)
+{
+    (void)dt_ms;
+}
+
+int sbx_ax25_has_tx(void)
+{
+    return 0;
+}
+
 /* ---- FSK Hell's modulator (shackbox_fmhell.h sbx_fmhell_tx_*): the
  * simulator has no transmitter, so the line is taken and nothing is sent */
 int sbx_fmhell_tx_config(int shift_hz, int centre_hz)
