@@ -30,6 +30,7 @@
 #include "log_card.h"
 #include "menu_ui.h"
 #include "lv_port.h"
+#include "theme.h"
 #include "power.h"
 #include "radio.h"
 #include "bt.h"
@@ -220,7 +221,7 @@ static void gui_task(void *arg)
     scr = debug_scr = lv_screen_active();
     lv_obj_set_style_bg_color(scr, lv_color_hex(C_BG), 0);
     /* a debugging screen: the board's state, then the DSP start-up */
-    label(scr, 24, 10, &lv_font_montserrat_28, C_WHITE, "IC-705  LVGL");
+    label(scr, 24, 10, &ui_font_bold_28, C_WHITE, "IC-705  LVGL");
     uptime = label(scr, 300, 18, &lv_font_montserrat_14, C_ACCENT, "Uptime:  00:00:00");
     rule = lv_obj_create(scr);
     lv_obj_set_pos(rule, 24, 48);
@@ -239,7 +240,7 @@ static void gui_task(void *arg)
     label(scr, 24, 150, &lv_font_montserrat_14, C_WHITE, "DSP start-up");
     for (int i = 0; i < DSP_LINES; i++)
         dsp[i] = label(scr, 30, 168 + 18 * i, &lv_font_montserrat_14, C_GREY, "");
-    fm = label(scr, 24, 236, &lv_font_montserrat_28, C_GREY, "");
+    fm = label(scr, 24, 236, &ui_font_bold_28, C_GREY, "");
     radio_ui_create();
     radio_ui_show();                    /* the first frame is the radio's screen */
 
