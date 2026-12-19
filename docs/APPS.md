@@ -18,9 +18,14 @@ full-screen HamClock (HAMCLOCK.BIN) that also runs the hotspot.
 
 The page lists every `*.BIN` in `\IC-705\APPS` whose header checks
 (below), with its name, version and size, and says why for any it
-refuses. Copy an app there with a PC (or the console's `put`, which
-writes `\IC-705` only, so a PC for now). `build.py` puts each app it
-builds in `build/card/IC-705/APPS/`.
+refuses. Copy an app there with a PC, or over the USB cable (or
+Wi-Fi) with the console's `put APPS\NAME.BIN ...`
+(`tools/ic705_update.py XARA.BIN=APPS\XARA.BIN`): the radio checks the
+header, the app block and the image's CRC before the file is named (a
+big one is streamed to the card and named only at the end), so a bad or
+half-sent app never replaces a good one. Not while an app runs (its
+memory is the staging area). `build.py` puts each app it builds in
+`build/card/IC-705/APPS/`.
 
 ## What happens
 

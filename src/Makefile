@@ -245,6 +245,8 @@ TESTS := lib log boot_gap app_image apps web_enc voc_bench log_card nwp wdt sd d
 export TEST_SRC_boot_gap := rtos/boot_gap.c
 export TEST_SRC_web_enc := -Iwifi wifi/web_enc.c
 export TEST_SRC_voc_bench := -ffp-contract=off -Ivocoder $(wildcard vocoder/ambe_*.c) vocoder/vmath.c vocoder/voc_bench.c
+# test_transfer: the apps' check, for put's APPS\NAME.BIN
+export TEST_SRC_transfer := lib/app_image.c
 export TEST_SRC_psk_dec := app/psk_dec.c vocoder/vmath.c tests/host/psk_gen.c
 export TEST_SRC_dig_cfg := app/dig_tune.c app/pota.c
 export TEST_SRC_dig_rx := app/psk_dec.c vocoder/vmath.c

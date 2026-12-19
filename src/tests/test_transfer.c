@@ -11,7 +11,10 @@
  * write, the free count only a hint, not: nothing is); rm the same.
  * Then the SAT page's files (SAT\TLE.TXT, SAT\SATS.TXT): only those two
  * names in only that folder, each up to its size; the folder made once the
- * data are right; a bad CRC or a power cut leaves the old file. */
+ * data are right; a bad CRC or a power cut leaves the old file. Then the
+ * apps, APPS\NAME.BIN: only an app's name, only with its header, app
+ * block and image CRC right (small, or streamed when big), the folder
+ * made once they are; a bad one or a power cut leaves the old app. */
 #include <stdio.h>
 #include <stdlib.h>
 #include "host.h"
@@ -25,6 +28,7 @@ static uint8_t stage[STAGE_MAX] __attribute__((aligned(4)));
 #include "../fs/fat.c"
 #include "../fs/sd_paths.c"
 #include "../remote/card.c"
+#include "app_image.h"               /* the apps' check (APPS\NAME.BIN): lib/app_image.c, TEST_SRC_transfer */
 /* its RAM addresses as 32-bit numbers: not pointers on a 64-bit PC, and
  * not used here (load, shot) */
 #pragma GCC diagnostic ignored "-Wpointer-to-int-cast"
@@ -696,6 +700,223 @@ static void test_sat(const char *file, const char *mkfs, int kbytes)
     restart();
 }
 
+/* ------------------------------------------- the apps: APPS\NAME.BIN */
+
+/* an app as mkboot.py --app makes it: a program loaded at 0x20010400,
+ * @n bytes, with its app block (name @name, version 0.1) */
+static void make_app(uint8_t *f, uint32_t n, const char *name, unsigned seed)
+{
+    make_prog(f, n, 0x20010400, seed);
+    CHECK_EQ(app_block_make(f + APP_BLOCK_AT, name, "0.1", 0), 0);
+}
+
+/* \IC-705\APPS\@name on the card, @n bytes, the same as @want */
+static int app_holds(const char *name, const uint8_t *want, uint32_t n)
+{
+    uint32_t dir, cluster, size;
+
+    if (fat_find_in(ic705_dir, "APPS", 1, &dir, &size))
+        return 0;
+    if (fat_find_in(dir, name, 0, &cluster, &size) || size != n)
+        return 0;
+    if (fat_load(cluster, size, back, sizeof back))
+        return 0;
+    return memcmp(back, want, n) == 0;
+}
+
+/* \IC-705\APPS there (as a folder) */
+static int apps_dir_there(void)
+{
+    uint32_t dir, size;
+
+    return fat_find_in(ic705_dir, "APPS", 1, &dir, &size) == 0;
+}
+
+/* a put taken in whole (after "ready") but not written: @why said,
+ * nothing on the card changed, no clusters lost */
+static void not_written(const char *name, const uint8_t *d, uint32_t n, const char *why)
+{
+    uint32_t free0 = free_now();
+
+    put(name, d, n, 0);
+    CHECK(host_text_has("ready"));
+    CHECK(host_text_has(why));
+    CHECK(host_text_has("not written"));
+    CHECK(!host_text_has("ok "));
+    CHECK_EQ(feed_left, 0);
+    CHECK_EQ(free_now(), free0);
+    if (!host_text_has(why))
+        printf("  not_written %s: wanted \"%s\"\n", name, why);
+}
+
+static void test_apps(const char *file, const char *mkfs, int kbytes)
+{
+    /* not an app's name in APPS: an error, before "ready", the folder not made */
+    static const char *const names[] = {
+        "APPS\\APP.BIN", "APPS\\BOOT.BIN", "APPS\\XARA.TXT", "APPS\\XARA", "APPS\\TOOLONGNM.BIN",
+        "APPS\\SUB\\XARA.BIN", "APPS\\..\\APP.BIN", "APPS\\.BIN", "APPS\\XA RA.BIN", "APPS\\",
+        "APPS\\XARA.BIN.", "APPS\\X.Y.BIN", "APPS\\\\XARA.BIN", "APPS/../APP.BIN",
+    };
+    /* other folders, and the folder's name spelled wrong: usage, as any
+     * folder put does not know */
+    static const char *const usage[] = {
+        "APP\\XARA.BIN", "APPSX\\XARA.BIN", "\\APPS\\XARA.BIN", "..\\APPS\\XARA.BIN",
+        "IC-705\\APPS\\XARA.BIN",
+    };
+    uint32_t d, free0;
+
+    restart();
+    if (!make_image(file, mkfs, kbytes)) {
+        CHECK(!"mkfs.vfat made an image");
+        return;
+    }
+    CHECK_EQ(fat_mount(), 0);
+    CHECK_EQ(fat_mkdir(0, "IC-705", 0x5B87, 0, &d), 0);
+    CHECK_EQ(card_open(), 0);
+
+    make_app(file_a, SMALL, "XARA", 1);
+    for (unsigned i = 0; i < sizeof names / sizeof names[0]; i++) {
+        refused(names[i], file_a, SMALL, 0);
+        CHECK(host_text_has("not an app's file name"));
+    }
+    for (unsigned i = 0; i < sizeof usage / sizeof usage[0]; i++)
+        refused(usage[i], file_a, SMALL, 1);
+    CHECK(!apps_dir_there());
+
+    /* while an app has the staging area: refused */
+    remote_stage_lent = 1;
+    refused("APPS\\XARA.BIN", file_a, SMALL, 0);
+    CHECK(host_text_has("not while an app runs"));
+    remote_stage_lent = 0;
+    CHECK(!apps_dir_there());
+
+    /* a small app: the folder made, the app there; lower case and a slash too */
+    CHECK_EQ(put("APPS\\XARA.BIN", file_a, SMALL, 0), CMD_OK);
+    CHECK(host_text_has("ok APPS\\XARA.BIN 100000 bytes written"));
+    CHECK(app_holds("XARA.BIN", file_a, SMALL));
+    CHECK_EQ(fat_find_in(ic705_dir, "XARA.BIN", 0, &d, &free0), E_NOFILE);  /* not in \IC-705 */
+    make_app(file_b, SMALL + 512, "HAMCLOCK", 2);
+    put("apps/hamclock.bin", file_b, SMALL + 512, 0);
+    CHECK(host_text_has("ok APPS\\HAMCLOCK.BIN 100512 bytes written"));
+    CHECK(app_holds("HAMCLOCK.BIN", file_b, SMALL + 512));
+    CHECK(app_holds("XARA.BIN", file_a, SMALL));
+    CHECK(fsck(file));
+
+    /* small and wrong: not written, the old app kept */
+    make_prog(bad, SMALL, 0x20010400, 3);           /* a program, no app block */
+    not_written("APPS\\XARA.BIN", bad, SMALL, "not a ShackBox app");
+    make_app(bad, SMALL, "XARA", 4);
+    bad[SMALL - 7] ^= 0x10;                         /* its image damaged */
+    not_written("APPS\\XARA.BIN", bad, SMALL, "image CRC wrong");
+    make_app(bad, SMALL, "XARA", 5);
+    bad[APP_BLOCK_AT + 9] ^= 0x01;                  /* its app block damaged */
+    not_written("APPS\\XARA.BIN", bad, SMALL, "app block damaged");
+    make_app(bad, SMALL, "XARA", 6);
+    bad[0] = 'X';                                   /* no header at all */
+    not_written("APPS\\XARA.BIN", bad, SMALL, "no IC705SDB header");
+    make_prog(bad, SMALL, 0x206F0000, 7);           /* its end past APP_MAX */
+    CHECK_EQ(app_block_make(bad + APP_BLOCK_AT, "XARA", "0.1", 0), 0);
+    not_written("APPS\\XARA.BIN", bad, SMALL, "load address out of range");
+    CHECK(app_holds("XARA.BIN", file_a, SMALL));
+
+    /* the transfer's CRC wrong: nothing written */
+    free0 = free_now();
+    make_app(bad, SMALL, "XARA", 8);
+    put("APPS\\XARA.BIN", bad, SMALL, 0x12345678);
+    CHECK(host_text_has("CRC"));
+    CHECK(!host_text_has("ok "));
+    CHECK(app_holds("XARA.BIN", file_a, SMALL));
+    CHECK_EQ(free_now(), free0);
+
+    /* a big app (more than the staging area): streamed, checked as it
+     * comes, named only at the end */
+    make_app(file_b, BIG, "XARA", 9);
+    put("APPS\\XARA.BIN", file_b, BIG, 0);
+    CHECK(host_text_has("ok APPS\\XARA.BIN 1698496 bytes written"));
+    CHECK(app_holds("XARA.BIN", file_b, BIG));
+    CHECK_EQ(feed_left, 0);
+    CHECK(fsck(file));
+
+    /* big and wrong: refused at the first piece or at the end, the old one kept */
+    make_prog(bad, BIG, 0x20010400, 10);            /* no app block */
+    writes = 0;
+    not_written("APPS\\XARA.BIN", bad, BIG, "not a ShackBox app");
+    CHECK(writes < 10);                             /* nothing of it to the card */
+    make_app(bad, BIG, "XARA", 11);
+    bad[BIG - 1000] ^= 0x40;
+    not_written("APPS\\XARA.BIN", bad, BIG, "image CRC wrong");
+    make_app(bad, BIG, "XARA", 12);
+    bad[APP_BLOCK_AT + 44] = 2;                     /* a flag not known */
+    not_written("APPS\\XARA.BIN", bad, BIG, "app block damaged");
+    CHECK(app_holds("XARA.BIN", file_b, BIG));
+    CHECK(fsck(file));
+
+    /* a power cut at each write of a small app put: the old one or the
+     * new one, never a part */
+    {
+        uint8_t *base = malloc(image_size);
+        long k, olds = 0, news = 0, broken = 0;
+        int done = 0;
+
+        make_app(file_a, 300000, "XARA", 13);
+        memcpy(base, image, image_size);
+        for (k = 0; !done && k < 10000; k++) {
+            memcpy(image, base, image_size);
+            restart();
+            CHECK_EQ(card_open(), 0);
+            writes = 0;
+            cut_at = k;
+            put("APPS\\XARA.BIN", file_a, 300000, 0);
+            done = writes <= cut_at;
+            restart();
+            if (card_open())
+                broken++;
+            else if (app_holds("XARA.BIN", file_b, BIG))
+                olds++;
+            else if (app_holds("XARA.BIN", file_a, 300000))
+                news++;
+            else
+                broken++;
+        }
+        printf("test_transfer: %s: a power cut at each write of an APPS\\XARA.BIN put: "
+               "old %ld, new %ld, neither %ld\n", file, olds, news, broken);
+        CHECK(done);
+        CHECK_EQ(broken, 0);
+        CHECK(olds > 0);
+        CHECK(news > 0);
+        memcpy(image, base, image_size);
+        restart();
+        free(base);
+    }
+
+    /* a file called APPS where the folder goes: an error, that file kept */
+    {
+        uint32_t c, size;
+
+        restart();
+        CHECK(make_image(file, mkfs, kbytes));
+        CHECK_EQ(fat_mount(), 0);
+        CHECK_EQ(fat_mkdir(0, "IC-705", 0x5B87, 0, &d), 0);
+        CHECK_EQ(card_open(), 0);
+        make_text(file_b, 100, 7);
+        CHECK_EQ(fat_write(ic705_dir, "APPS", file_b, 100, 0x5B87, 0), 0);
+        make_app(file_a, SMALL, "XARA", 14);
+        free0 = free_now();
+        put("APPS\\XARA.BIN", file_a, SMALL, 0);
+        CHECK(host_text_has("a file has that name; APPS\\XARA.BIN not written"));
+        CHECK(!host_text_has("ok "));
+        CHECK_EQ(fat_find_in(ic705_dir, "APPS", 0, &c, &size), 0);
+        CHECK_EQ(size, 100);
+        CHECK_EQ(free_now(), free0);
+        make_app(file_a, BIG, "XARA", 15);
+        put("APPS\\XARA.BIN", file_a, BIG, 0);
+        CHECK(host_text_has("a file has that name; APPS\\XARA.BIN not written"));
+        CHECK_EQ(free_now(), free0);
+        CHECK(fsck(file));
+    }
+    restart();
+}
+
 /* ------------------------------------------- get: files off the card */
 
 #define LOGN 300000u                    /* LOG.TXT here: more than a part, not a whole number of them */
@@ -956,5 +1177,7 @@ int main(void)
     test_volume("xfer32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     test_sat("xsat16.img", "mkfs.vfat -C -F 16", 32768);
     test_sat("xsat32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
+    test_apps("xapps16.img", "mkfs.vfat -C -F 16", 32768);
+    test_apps("xapps32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     return check_done("test_transfer");
 }
