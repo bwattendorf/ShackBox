@@ -290,6 +290,10 @@ export TEST_SRC_nt_core := app/hs_core.c
 # ... its voice frames into each network's packets, read back by each parser
 TESTS += nt_tx
 export TEST_SRC_nt_tx := $(TEST_SRC_hs_frame) app/hbp.c app/sha256.c app/m17net.c app/dextra.c
+# ... the microphone to 8 kHz and through each network's encoder
+TESTS += nt_mic
+export TEST_SRC_nt_mic := -ffp-contract=off -Ivocoder $(wildcard vocoder/ambe_*.c) vocoder/vmath.c modes/c2enc.c \
+    modes/dsp_math.c vocoder/c2dec.c
 
 
 # test_lang: its fuzzing under the address and undefined-behaviour checks
