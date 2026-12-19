@@ -1,5 +1,6 @@
 use crate::fx::F64Ext;
 use crate::prelude::*;
+use crate::dsp::Baseband;
 use super::ctrl::{CtrlDetection, CtrlDetector, CtrlEntry};
 use super::frontend::FrontEnd;
 use super::fsk::FskEngine;
@@ -13,7 +14,7 @@ use crate::hf;
 use crate::hf::level::{Bandwidth, Record, Waveform};
 use crate::receiver::{Assemble, Assembly, Muted, Pending, continues};
 use crate::phasor::Phasors;
-use num_complex::Complex64;
+use num_complex::{Complex32, Complex64};
 use alloc::collections::BTreeMap;
 use core::f64::consts::PI;
 
@@ -32,7 +33,7 @@ const CONFIRM_WINDOWS: i64 = 10;
 const FRAME2_LOOKAHEAD: i64 = 3 * 32 + 16;
 
 pub(crate) struct Ctx<'a> {
-    pub buf: &'a Track<Complex64>,
+    pub buf: &'a dyn Baseband,
     pub linked: bool,
     pub search_hz: f64,
     pub ofdm: &'a [Stft],
@@ -183,7 +184,7 @@ impl Engine {
         }
     }
 
-    fn decode(&self, buf: &Track<Complex64>, dec: &FrameDecoder, t: i64, index: usize, k: Hint) -> Option<Decoded> {
+    fn decode(&self, buf: &dyn Baseband, dec: &FrameDecoder, t: i64, index: usize, k: Hint) -> Option<Decoded> {
         match self {
             Engine::Fsk(e) => e.decode(buf, dec, t, if let Hint::Fsk(d) = k { d } else { 0 }, index),
             Engine::Psk(e) => e.decode(buf, dec, t, index),
@@ -209,7 +210,7 @@ pub struct Stats {
 pub struct Receiver {
     pub bw: Bandwidth,
     fe: FrontEnd,
-    buf: Track<Complex64>,
+    buf: Track<Complex32>,
     pub afc_hz: f64,
     ph: f64,
     pub linked: bool,
@@ -273,7 +274,7 @@ impl Receiver {
         }
     }
 
-    pub fn baseband(&self) -> &Track<Complex64> {
+    pub fn baseband(&self) -> &dyn Baseband {
         &self.buf
     }
 
@@ -309,7 +310,7 @@ impl Receiver {
             let v: Vec<Complex64> =
                 b3.iter().enumerate().map(|(n, &b)| b * Complex64::from_polar(1.0, ph0 + w * n as f64)).collect();
             self.ph = (ph0 + w * b3.len() as f64).frem_euclid(2.0 * PI);
-            self.buf.append(m0, v);
+            self.buf.append(m0, v.into_iter().map(|z| Complex32::new(z.re as f32, z.im as f32)));
         }
         let mut ev = Vec::new();
         let linked = self.linked;
@@ -434,7 +435,7 @@ impl Assemble for Receiver {
         &mut self.asm
     }
 
-    fn track(&self) -> &Track<Complex64> {
+    fn track(&self) -> &dyn Baseband {
         &self.buf
     }
 

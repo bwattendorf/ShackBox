@@ -1,10 +1,11 @@
 use crate::fx::F64Ext;
 use crate::prelude::*;
+use crate::dsp::Baseband;
 use super::receiver::{Ctx, Decoded, Detection, Hint};
 use super::{FS3, rot, snr};
 use crate::decode::FrameDecoder;
 use crate::demap::energy_llrs;
-use crate::dsp::{Hold, Track, Window, argmax, median};
+use crate::dsp::{Hold, Window, argmax, median};
 use crate::hf::fsk::{GRAY, Grid};
 use crate::hf::level::{Bandwidth, FSK_PILOTS, Level, Record};
 use num_complex::Complex64;
@@ -99,12 +100,12 @@ impl FskEngine {
         seg.iter().map(|v| v.norm_sqr()).collect()
     }
 
-    fn stft(&mut self, buf: &Track<Complex64>) {
+    fn stft(&mut self, buf: &dyn Baseband) {
         let j_hi = (buf.end() - self.sps as i64).div_euclid(HOP);
         if j_hi < self.stft_next {
             return;
         }
-        self.stft_next = self.stft_next.max((buf.base + HOP - 1).div_euclid(HOP));
+        self.stft_next = self.stft_next.max((buf.base() + HOP - 1).div_euclid(HOP));
         let m0 = self.stft_next;
         let n = (j_hi + 1 - m0) as usize;
         // XARA's Track::append, counted: a gap restarts the rows, and more
@@ -196,7 +197,7 @@ impl FskEngine {
         out
     }
 
-    fn rows_at(&self, buf: &Track<Complex64>, t: i64, shift_hz: f64) -> Vec<Vec<f64>> {
+    fn rows_at(&self, buf: &dyn Baseband, t: i64, shift_hz: f64) -> Vec<Vec<f64>> {
         let mut seg = buf.get(t, t + self.span);
         if shift_hz != 0.0 {
             for (v, r) in seg.iter_mut().zip(rot(t, self.span as usize, shift_hz)) {
@@ -252,9 +253,9 @@ impl FskEngine {
         10.0 * snr::lg(median(&ratios)) + 10.0 * snr::lg(64.0 / self.sps as f64) - snr::FSK_K_DB
     }
 
-    pub fn decode(&self, buf: &Track<Complex64>, dec: &FrameDecoder, t0: i64, d: i64, index: usize) -> Option<Decoded> {
+    pub fn decode(&self, buf: &dyn Baseband, dec: &FrameDecoder, t0: i64, d: i64, index: usize) -> Option<Decoded> {
         let refine = HOP;
-        if t0 + self.span + refine > buf.end() || t0 - refine < buf.base {
+        if t0 + self.span + refine > buf.end() || t0 - refine < buf.base() {
             return None;
         }
         let sh0 = d as f64 * self.binhz;

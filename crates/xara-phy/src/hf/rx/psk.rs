@@ -1,4 +1,5 @@
 use crate::prelude::*;
+use crate::dsp::Baseband;
 use super::receiver::{Ctx, Decoded, Detection, Hint};
 use super::{FS3, snr};
 use crate::constellation::constellation;
@@ -123,13 +124,13 @@ impl PskEngine {
         }
     }
 
-    fn filter(&mut self, buf: &Track<Complex64>) {
+    fn filter(&mut self, buf: &dyn Baseband) {
         let m_hi = buf.end() - 1 - self.delay;
         if m_hi < self.filter_next {
             return;
         }
-        if self.filter_next < buf.base + self.delay {
-            self.start_at(buf.base);
+        if self.filter_next < buf.base() + self.delay {
+            self.start_at(buf.base());
         }
         let a = self.filter_next - self.delay;
         let seg = buf.get(a, m_hi + self.delay + 1);
@@ -197,7 +198,7 @@ impl PskEngine {
         out
     }
 
-    fn symbols(&self, buf: &Track<Complex64>, t: i64, df: f64) -> Vec<Vec<Complex64>> {
+    fn symbols(&self, buf: &dyn Baseband, t: i64, df: f64) -> Vec<Vec<Complex64>> {
         let idx = |c: &Carrier, k: usize| t + c.stagger + SPS * k as i64;
         if df == 0.0 {
             return self
@@ -244,7 +245,7 @@ impl PskEngine {
         snr::phase_error_snr(&prods, self.l, snr::PSK_K_DB)
     }
 
-    pub fn decode(&self, buf: &Track<Complex64>, dec: &FrameDecoder, t0: i64, index: usize) -> Option<Decoded> {
+    pub fn decode(&self, buf: &dyn Baseband, dec: &FrameDecoder, t0: i64, index: usize) -> Option<Decoded> {
         let refine = 3;
         let y0 = &self.carriers[0].filtered;
         if t0 + self.max_stagger + SPS * (self.nsym as i64 - 1) + refine > y0.end() - 1 || t0 - refine - SPS < y0.base {

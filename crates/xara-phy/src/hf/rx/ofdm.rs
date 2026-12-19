@@ -1,4 +1,5 @@
 use crate::prelude::*;
+use crate::dsp::Baseband;
 
 use super::receiver::{Ctx, Decoded, Detection, Hint};
 use super::{DEC, FS3, rot, snr};
@@ -52,7 +53,7 @@ impl Stft {
         &self.rows[(j - self.base) as usize]
     }
 
-    fn compute(&self, buf: &Track<Complex64>, j: i64) -> Vec<Complex64> {
+    fn compute(&self, buf: &dyn Baseband, j: i64) -> Vec<Complex64> {
         let a = j * HOP;
         let mut seg = buf.get(a, a + NF as i64);
         if self.fh != 0.0 {
@@ -64,7 +65,7 @@ impl Stft {
         seg
     }
 
-    pub(crate) fn update(&mut self, buf: &Track<Complex64>, (lo, hi): (i64, i64)) {
+    pub(crate) fn update(&mut self, buf: &dyn Baseband, (lo, hi): (i64, i64)) {
         if self.rows.is_empty() || lo > self.end() {
             self.rows.clear();
             self.base = lo;
@@ -108,8 +109,8 @@ impl Scan {
         self.chi.restart(j);
     }
 
-    fn rows(&self, buf: &Track<Complex64>) -> (i64, i64) {
-        let j0 = self.stft_next.max((buf.base + HOP - 1).div_euclid(HOP));
+    fn rows(&self, buf: &dyn Baseband) -> (i64, i64) {
+        let j0 = self.stft_next.max((buf.base() + HOP - 1).div_euclid(HOP));
         (j0, (buf.end() - NF as i64).div_euclid(HOP))
     }
 }
@@ -238,7 +239,7 @@ impl OfdmEngine {
         seg[self.fb..self.fb + self.nb].to_vec()
     }
 
-    pub(crate) fn rows_needed(&self, i: usize, buf: &Track<Complex64>) -> Option<(i64, i64)> {
+    pub(crate) fn rows_needed(&self, i: usize, buf: &dyn Baseband) -> Option<(i64, i64)> {
         let sc = &self.scans[i];
         let (j0, j_hi) = sc.rows(buf);
         if j_hi < j0 {
@@ -252,7 +253,7 @@ impl OfdmEngine {
         sc.f_base.max(sc.stft_next - PILOT_ROWS * SYM)
     }
 
-    fn update(&mut self, i: usize, buf: &Track<Complex64>, st: &Stft) {
+    fn update(&mut self, i: usize, buf: &dyn Baseband, st: &Stft) {
         let (j0, j_hi) = self.scans[i].rows(buf);
         if j_hi < j0 {
             return;
@@ -327,7 +328,7 @@ impl OfdmEngine {
         out
     }
 
-    fn cells(&self, buf: &Track<Complex64>, t: i64, df: f64) -> Vec<Vec<Complex64>> {
+    fn cells(&self, buf: &dyn Baseband, t: i64, df: f64) -> Vec<Vec<Complex64>> {
         let mut seg = buf.get(t, t + self.span);
         if df != 0.0 {
             let n = seg.len();
@@ -357,14 +358,14 @@ impl OfdmEngine {
 
     pub fn decode(
         &self,
-        buf: &Track<Complex64>,
+        buf: &dyn Baseband,
         dec: &FrameDecoder,
         t0: i64,
         fh: f64,
         index: usize,
     ) -> Option<Decoded> {
         let refine = 3;
-        if t0 + self.span + refine > buf.end() || t0 - refine < buf.base {
+        if t0 + self.span + refine > buf.end() || t0 - refine < buf.base() {
             return None;
         }
         let res: Vec<(f64, Complex64)> =

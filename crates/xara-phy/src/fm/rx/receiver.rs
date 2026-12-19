@@ -273,7 +273,7 @@ impl Assemble for Receiver {
         &mut self.asm
     }
 
-    fn track(&self) -> &Track<Complex64> {
+    fn track(&self) -> &dyn crate::dsp::Baseband {
         &self.buf
     }
 

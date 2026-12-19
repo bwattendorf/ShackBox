@@ -1,11 +1,11 @@
 use crate::fx::F64Ext;
 use crate::prelude::*;
+use crate::dsp::Baseband;
 use super::FS3;
 use super::snr::SNR_REF_DB;
 use crate::dsp::{Hold, Track, Window};
 use crate::hf::ctrl::{COMB, Codeword, Fmt, family, family_comb};
 use crate::hf::level::Bandwidth;
-use num_complex::Complex64;
 
 pub const HOP: i64 = 16;
 pub const NS: usize = 128;
@@ -91,9 +91,9 @@ impl Stft {
         self.stft_next = start.div_euclid(HOP);
     }
 
-    pub fn update(&mut self, buf: &Track<Complex64>) {
+    pub fn update(&mut self, buf: &dyn Baseband) {
         let j_hi = (buf.end() - NS as i64).div_euclid(HOP);
-        self.stft_next = self.stft_next.max((buf.base + HOP - 1).div_euclid(HOP));
+        self.stft_next = self.stft_next.max((buf.base() + HOP - 1).div_euclid(HOP));
         if j_hi < self.stft_next {
             return;
         }
@@ -103,7 +103,7 @@ impl Stft {
     }
 }
 
-fn spectra(win: &mut Window, buf: &Track<Complex64>, j: i64) -> Spectra {
+fn spectra(win: &mut Window, buf: &dyn Baseband, j: i64) -> Spectra {
     let seg = win.at(buf, j * HOP, NS);
     let mut r = Spectra { power: core::array::from_fn(|k| seg[k].norm_sqr() as f32), ..Spectra::default() };
     for h in 0..NBLK {
@@ -163,9 +163,9 @@ impl Rows {
     }
 
     /// The rows still to make (`m0..m0 + n`), counted into XARA's range.
-    fn plan(&mut self, buf: &Track<Complex64>) -> (i64, usize) {
+    fn plan(&mut self, buf: &dyn Baseband) -> (i64, usize) {
         let j_hi = (buf.end() - NS as i64).div_euclid(HOP);
-        self.stft_next = self.stft_next.max((buf.base + HOP - 1).div_euclid(HOP));
+        self.stft_next = self.stft_next.max((buf.base() + HOP - 1).div_euclid(HOP));
         if j_hi < self.stft_next {
             return (self.stft_next, 0);
         }
@@ -182,7 +182,7 @@ impl Rows {
         (m0, n)
     }
 
-    fn make(&mut self, buf: &Track<Complex64>, j: i64) {
+    fn make(&mut self, buf: &dyn Baseband, j: i64) {
         let r = spectra(&mut self.win, buf, j);
         self.held.append(j, [r]);
     }
@@ -271,7 +271,7 @@ impl CtrlDetector {
     /// turn and reported the detections format by format. Here each format
     /// is searched up to each row as it is made (a search at row j reads
     /// no row after j); the detections come out in XARA's order.
-    pub fn step(&mut self, buf: &Track<Complex64>, linked: bool) -> Vec<CtrlDetection> {
+    pub fn step(&mut self, buf: &dyn Baseband, linked: bool) -> Vec<CtrlDetection> {
         let (m0, n) = self.rows.plan(buf);
         let hi = self.rows.end - 1;
         let mut lo = [None; 3];
@@ -439,6 +439,7 @@ mod tests {
     use crate::call::call_hash;
     use crate::hf::ctrl::{Codebook, Role, leadin_grids, leadin_symbols, synth};
     use crate::hf::rx::frontend::FrontEnd;
+    use num_complex::Complex64;
 
     /// XARA's search: every new row made and kept (`Stft`), then each
     /// format searched over its rows in turn.
@@ -462,7 +463,7 @@ mod tests {
             self.search_next = [None; 3];
         }
 
-        fn step(&mut self, tabs: &[Table], buf: &Track<Complex64>, linked: bool) -> Vec<CtrlDetection> {
+        fn step(&mut self, tabs: &[Table], buf: &dyn Baseband, linked: bool) -> Vec<CtrlDetection> {
             self.stft.update(buf);
             let max_offset = if linked { 3 } else { 10 };
             let mut found = Vec::new();
@@ -553,7 +554,7 @@ mod tests {
                     buf.append(m0 + gap, v);
                 }
                 if i == 180 {
-                    let start = buf.base.max(buf.end() - 40 * 128);
+                    let start = buf.base().max(buf.end() - 40 * 128);
                     new.start_at(start);
                     old.start_at(start);
                 }

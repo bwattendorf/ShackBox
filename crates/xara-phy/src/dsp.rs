@@ -1,6 +1,6 @@
 use crate::fx::F64Ext;
 use crate::prelude::*;
-use num_complex::Complex64;
+use num_complex::{Complex32, Complex64};
 use crate::fft::{Fft, FftPlanner};
 use core::f64::consts::PI;
 
@@ -124,29 +124,76 @@ impl<T: Clone + Default> Track<T> {
     }
 
     pub fn fill(&self, a: i64, b: i64, out: &mut Vec<T>) {
+        self.fill_with(a, b, out, T::clone);
+    }
+
+    /// [`Track::fill`], each item converted by `f`.
+    pub fn fill_with<U: Default + Clone>(&self, a: i64, b: i64, out: &mut Vec<U>, f: impl Fn(&T) -> U) {
         out.clear();
         let b = b.max(a);
         out.reserve_exact((b - a) as usize);
         // Kept items in a..b, then copied a run of the ring at a time.
         let (lo, hi) = (a.max(self.base), b.min(self.end()));
         if lo >= hi {
-            out.extend((a..b).map(|_| T::default()));
+            out.extend((a..b).map(|_| U::default()));
             return;
         }
-        out.extend((a..lo).map(|_| T::default()));
+        out.extend((a..lo).map(|_| U::default()));
         let cap = self.cap().max(1);
         let mut at = (self.head + (lo - self.base) as usize) % cap;
         let mut left = (hi - lo) as usize;
         while left > 0 {
             let run = left.min(cap - at);
             match self.ring.get(at..at + run) {
-                Some(s) => out.extend_from_slice(s),
-                None => out.extend((0..run).map(|_| T::default())),
+                Some(s) => out.extend(s.iter().map(&f)),
+                None => out.extend((0..run).map(|_| U::default())),
             }
             left -= run;
             at = 0;
         }
-        out.extend((hi..b).map(|_| T::default()));
+        out.extend((hi..b).map(|_| U::default()));
+    }
+}
+
+/// A receiver's sample history, read as f64 whatever it is kept in.
+pub trait Baseband {
+    fn base(&self) -> i64;
+    fn end(&self) -> i64;
+    /// The samples `a..b` (zero outside what is kept).
+    fn fill(&self, a: i64, b: i64, out: &mut Vec<Complex64>);
+
+    fn get(&self, a: i64, b: i64) -> Vec<Complex64> {
+        let mut v = Vec::new();
+        self.fill(a, b, &mut v);
+        v
+    }
+}
+
+impl Baseband for Track<Complex64> {
+    fn base(&self) -> i64 {
+        self.base
+    }
+    fn end(&self) -> i64 {
+        Track::end(self)
+    }
+    fn fill(&self, a: i64, b: i64, out: &mut Vec<Complex64>) {
+        Track::fill(self, a, b, out);
+    }
+}
+
+/// ShackBox port: the HF receiver keeps its history in f32 (half the
+/// memory; XARA kept f64). Read back as f64, so all the arithmetic after
+/// it is XARA's; tests/rx_decode_vectors.rs checks it decodes what the
+/// f64 history decoded.
+impl Baseband for Track<Complex32> {
+    fn base(&self) -> i64 {
+        self.base
+    }
+    fn end(&self) -> i64 {
+        Track::end(self)
+    }
+    fn fill(&self, a: i64, b: i64, out: &mut Vec<Complex64>) {
+        self.fill_with(a, b, out, |z| Complex64::new(f64::from(z.re), f64::from(z.im)));
     }
 }
 
@@ -163,7 +210,7 @@ impl Window {
         Self { fft, buf: Vec::with_capacity(n), scratch }
     }
 
-    pub fn at(&mut self, track: &Track<Complex64>, a: i64, len: usize) -> &[Complex64] {
+    pub fn at(&mut self, track: &dyn Baseband, a: i64, len: usize) -> &[Complex64] {
         track.fill(a, a + len as i64, &mut self.buf);
         self.buf.resize(self.fft.len(), Complex64::default());
         self.fft.process_with_scratch(&mut self.buf, &mut self.scratch);

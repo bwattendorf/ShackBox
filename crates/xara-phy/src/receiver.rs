@@ -1,6 +1,5 @@
 use crate::prelude::*;
-use crate::dsp::Track;
-use num_complex::Complex64;
+use crate::dsp::Baseband;
 
 #[derive(Clone, Debug, Default)]
 pub struct DecodeStats {
@@ -15,12 +14,12 @@ impl DecodeStats {
     }
 }
 
-fn mean_power(buf: &Track<Complex64>, (a, b): (i64, i64)) -> f64 {
+fn mean_power(buf: &dyn Baseband, (a, b): (i64, i64)) -> f64 {
     let v = buf.get(a, b);
     v.iter().map(|z| z.norm_sqr()).sum::<f64>() / v.len().max(1) as f64
 }
 
-pub(crate) fn continues(buf: &Track<Complex64>, after: (i64, i64), frame: (i64, i64), noise: f64) -> bool {
+pub(crate) fn continues(buf: &dyn Baseband, after: (i64, i64), frame: (i64, i64), noise: f64) -> bool {
     let (after, frame) = (mean_power(buf, after), mean_power(buf, frame));
     after - noise > 0.3 * (frame - noise).max(1e-30) && frame > 4.0 * noise
 }
@@ -29,7 +28,7 @@ pub(crate) fn continues(buf: &Track<Complex64>, after: (i64, i64), frame: (i64, 
 pub(crate) struct Muted(Vec<(i64, i64)>);
 
 impl Muted {
-    pub fn mute(&mut self, buf: &Track<Complex64>, fs: f64, a: i64, b: i64) {
+    pub fn mute(&mut self, buf: &dyn Baseband, fs: f64, a: i64, b: i64) {
         let keep = buf.end() - 8 * fs as i64;
         self.0.retain(|&(_, e)| e > keep);
         self.0.push((a - 64, b + 64));
@@ -39,8 +38,8 @@ impl Muted {
         self.0.iter().any(|&(ma, mb)| a < mb && b > ma)
     }
 
-    pub fn quiet_blocks(&self, buf: &Track<Complex64>, fs: f64, block: usize) -> Option<Vec<f64>> {
-        let from = buf.base.max(buf.end() - 6 * fs as i64);
+    pub fn quiet_blocks(&self, buf: &dyn Baseband, fs: f64, block: usize) -> Option<Vec<f64>> {
+        let from = buf.base().max(buf.end() - 6 * fs as i64);
         let nb = block as i64;
         let mut p: Vec<f64> = buf
             .get(from, buf.end())
@@ -123,7 +122,7 @@ pub(crate) trait Assemble: Sized {
 
     fn asm(&self) -> &Assembly<Self::Frame, Self::Wait>;
     fn asm_mut(&mut self) -> &mut Assembly<Self::Frame, Self::Wait>;
-    fn track(&self) -> &Track<Complex64>;
+    fn track(&self) -> &dyn Baseband;
     fn has(&self, record: Self::Record) -> bool;
     fn span(&self, record: Self::Record) -> i64;
     fn decode(&mut self, record: Self::Record, t: i64, index: usize, hint: Self::Hint) -> Option<Self::Frame>;
@@ -176,7 +175,7 @@ pub(crate) trait Assemble: Sized {
         }
         if self.asm().nframes == 2 {
             let back = t - span;
-            if back - 8 >= self.track().base
+            if back - 8 >= self.track().base()
                 && t > self.asm().done_until
                 && let Some(rb) = self.decode(record, back, 0, hint).filter(|r| r.ok())
             {
