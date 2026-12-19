@@ -48,20 +48,6 @@ static int n_names;
 static uint8_t *file_b;                 /* JOB_READ: the heap's, until released */
 static int file_n;
 
-int morse_name_ok(const char *name)
-{
-    int n = 0;
-
-    for (; name[n]; n++) {
-        char c = name[n];
-
-        if (n >= MORSE_NAME_MAX ||
-            !((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-'))
-            return 0;
-    }
-    return n > 0 && strcmp(name, "SCORES");
-}
-
 /* ------------------------------------------------------------ the GUI task */
 
 static void ask(int what, const char *name)

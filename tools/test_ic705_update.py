@@ -69,10 +69,11 @@ class FakeConsole:
     a new radio (its put takes a big BOOT.BIN or APP.BIN); else an older
     one, which refuses them as beta.2's did."""
 
-    def __init__(self, streams, sat=False, apps=False):
+    def __init__(self, streams, sat=False, apps=False, morse=False):
         self.streams = streams
         self.sat = sat                  # its put takes SAT\TLE.TXT and SAT\SATS.TXT
         self.apps = apps                # ... and APPS\NAME.BIN
+        self.morse = morse              # ... and SHACKBOX\MORSE\NAME.TXT
         self.order = []                 # the names put, in turn
         self.ls_short = None            # "ls" says this file is a byte shorter
         self.out = bytearray(b"\r\nIC-705 SD boot test\r\n" + U.PROMPT)
@@ -125,6 +126,8 @@ class FakeConsole:
                 text += b"put: SAT\\TLE.TXT and SAT\\SATS.TXT to their folder\r\n"
             if self.apps:
                 text += b"put: APPS\\NAME.BIN, an app, checked before it is named\r\n"
+            if self.morse:
+                text += b"put: SHACKBOX\\MORSE\\NAME.TXT, a Morse training file, text only\r\n"
             return text
         if words == ["ls"]:
             return b"".join(b"  %12s  %d\r\n" % (n.encode(), len(d) - (n == self.ls_short))
@@ -133,6 +136,11 @@ class FakeConsole:
             name, size = words[1], int(words[2])
             if self.apps and name.startswith("APPS\\") and U.app_name_ok(name[5:]):
                 pass                    # transfer.c: an app, checked as it comes
+            elif self.morse and name.startswith("SHACKBOX\\MORSE\\"):
+                if not U.morse_name_ok(name[15:]):
+                    return b"error: %s: not a Morse training file's name\r\n" % name.encode()
+                if not 0 < size <= 32768:
+                    return b"error: %s: %d bytes; it takes at most 32768\r\n" % (name.encode(), size)
             elif "\\" in name or "/" in name:     # transfer.c: only these, each to its limit
                 limits = {"SAT\\TLE.TXT": 49152, "SAT\\SATS.TXT": 8192} if self.sat else {}
                 if name not in limits:
@@ -187,9 +195,9 @@ class FakeConsole:
         pass
 
 
-def radio(streams, sat=False, apps=False):
+def radio(streams, sat=False, apps=False, morse=False):
     r = U.Radio.__new__(U.Radio)
-    r.s = FakeConsole(streams, sat, apps)
+    r.s = FakeConsole(streams, sat, apps, morse)
     r.buf = b""
     return r
 
@@ -204,11 +212,12 @@ def program(path, size, load=0x20100000, damage=None):
     Path(path).write_bytes(data)
 
 
-def send(streams, specs, sat=False, get=(), out=None, setup=None, apps=False, card=None, order=None):
+def send(streams, specs, sat=False, get=(), out=None, setup=None, apps=False, card=None, order=None,
+         morse=False):
     """The tool run with @specs (and --get each of @get, --out @out) on a
     fake radio, as from the command line; @setup(console) first: (what it
     wrote, the exit or None, what it printed)"""
-    r = radio(streams, sat, apps)
+    r = radio(streams, sat, apps, morse)
     if order is not None:
         r.s.order = order               # the caller's list, filled as it goes
     if setup:
@@ -351,6 +360,75 @@ def cards(d):
        "Icom's hashes and package header as tools/release.py has them")
 
 
+def morse_cards(d):
+    """--card with the Morse trainer's training files, \\SHACKBOX\\MORSE\\NAME.TXT
+    beside \\IC-705 (the card's top given, or its IC-705): sent, text only,
+    at most what the trainer reads; never its own TRAINER.SET, PROGRESS.BIN,
+    SCORES.TXT; nor the rest of \\SHACKBOX (your files)."""
+    if not (hasattr(U, "morse_name_ok") or ok(False, "the tool has no morse_name_ok")):
+        return
+    top = Path(d) / "card"
+    c = top / "IC-705"
+    m = top / "SHACKBOX" / "MORSE"
+    m.mkdir(parents=True)
+    c.mkdir(parents=True)
+    (c / "WORLD.MAP").write_bytes(b"SBWMAP1\n" + bytes(500))
+    calls = b"W1AW\r\nVE3ABC\r\n"
+    qso = b"CQ CQ DE VE3ABC K\n" * 100
+    (m / "CALLS.TXT").write_bytes(calls)
+    (m / "qso.txt").write_bytes(qso)
+    for own in ("TRAINER.SET", "PROGRESS.BIN", "SCORES.TXT", "MORSE.TMP"):
+        (m / own).write_bytes(b"MT\0\1")
+    (top / "SHACKBOX" / "CONFIG").mkdir()
+    (top / "SHACKBOX" / "CONFIG" / "STATION.TXT").write_bytes(b"x")
+    sent = {"WORLD.MAP": (c / "WORLD.MAP").read_bytes(), "SHACKBOX\\MORSE\\CALLS.TXT": calls,
+            "SHACKBOX\\MORSE\\QSO.TXT": qso}
+    for folder in (top, c):
+        card, stop, out = send(True, [], sat=True, apps=True, morse=True, card=str(folder))
+        ok(stop is None and card == sent, "--card %s with MORSE: %s (%r %r)"
+           % (folder.name, sorted(card), stop, out[-300:]))
+        ok(all(("not sent: SHACKBOX/MORSE/%s" % n) in out for n in ("TRAINER.SET", "PROGRESS.BIN",
+                                                                    "SCORES.TXT", "MORSE.TMP")),
+           "--card: the trainer's own files not sent, said (%r)" % out[-400:])
+        ok("STATION.TXT" not in out, "--card: the rest of \\SHACKBOX not looked at (%r)" % out[-300:])
+
+    def refused(what, why, **kw):
+        card, stop, out = send(True, [], sat=True, apps=True, card=str(top), **kw)
+        ok(card == {} and stop is not None and why in out,
+           "--card, %s: nothing written, \"%s\" (%r)" % (what, why, out[-300:]))
+    refused("an older radio (no Morse files)", "writes no Morse training files")
+    for rel, data, why in (("BAD.TXT", b"CQ\0DE", "not text"), ("BAD.TXT", b"CQ\tDE", "not text"),
+                           ("BAD.TXT", "\u00e9t\u00e9".encode(), "not text"), ("BAD.TXT", b"", "1 to 32768"),
+                           ("BAD.TXT", b"A" * 32769, "1 to 32768"),
+                           ("TOOLONGNAME.TXT", b"CQ", "not a Morse training file's name"),
+                           ("A.B.TXT", b"CQ", "not a Morse training file's name"),
+                           ("NOTES.DOC", b"CQ", "not a file ShackBox puts on the card")):
+        (m / rel).write_bytes(data)
+        refused("MORSE/" + rel, why, morse=True)
+        (m / rel).unlink()
+    (m / "SUB").mkdir()
+    (m / "SUB" / "X.TXT").write_bytes(b"CQ")
+    refused("MORSE/SUB/X.TXT", "not a file ShackBox puts on the card", morse=True)
+    (m / "SUB" / "X.TXT").unlink()
+    (m / "SUB").rmdir()
+    (m / "MAX.TXT").write_bytes(b"CQ\r\n" * 8192)
+    card, stop, out = send(True, [], sat=True, apps=True, morse=True, card=str(top))
+    ok(stop is None and card.get("SHACKBOX\\MORSE\\MAX.TXT") == b"CQ\r\n" * 8192,
+       "--card: a training file of 32768 bytes (%r)" % out[-200:])
+
+    # one as FILE=SHACKBOX\MORSE\NAME.TXT; the trainer's own refused
+    card, stop, out = send(True, [str(m / "CALLS.TXT") + "=shackbox/morse/calls.txt"], morse=True)
+    ok(stop is None and card == {"SHACKBOX\\MORSE\\CALLS.TXT": calls}, "CALLS.TXT=shackbox/morse/calls.txt (%r)"
+       % out[-200:])
+    card, stop, out = send(True, [str(m / "CALLS.TXT") + "=SHACKBOX\\MORSE\\SCORES.TXT"], morse=True)
+    ok(card == {} and "not a Morse training file's name" in out, "SCORES.TXT refused (%r)" % out[-200:])
+    ok(U.morse_name_ok("CALLS.TXT") and U.morse_name_ok("Q_1-2.TXT") and not U.morse_name_ok("SCORES.TXT")
+       and not U.morse_name_ok("TRAINER.SET") and not U.morse_name_ok("PROGRESS.BIN")
+       and not U.morse_name_ok("NINECHARS.TXT") and not U.morse_name_ok(".TXT")
+       and not U.morse_name_ok("A.B.TXT") and not U.morse_name_ok("CALLS"),
+       "training file names (morse_card.h morse_name_ok, .TXT)")
+
+
 def port(device, vid=0x1209, pid=0x0001, location=None, interface=None, description="n/a"):
     """a pyserial ListPortInfo as the tool reads it"""
     return types.SimpleNamespace(device=device, vid=vid, pid=pid, location=location,
@@ -455,6 +533,8 @@ def main():
         gets(d)
     with tempfile.TemporaryDirectory() as d:
         cards(d)
+    with tempfile.TemporaryDirectory() as d:
+        morse_cards(d)
     with tempfile.TemporaryDirectory() as d:
         dsp = os.path.join(d, "DSPPROG.BIN")
         Path(dsp).write_bytes(bytes(53700))

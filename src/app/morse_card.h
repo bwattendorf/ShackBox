@@ -48,8 +48,25 @@ enum {
     MORSE_C_ERROR,                      /* the card said no */
 };
 
-/* @name is a training file's NAME: 1 to 8 of A-Z 0-9 _ -, not SCORES */
-int morse_name_ok(const char *name);
+/* @name is a training file's NAME: 1 to 8 of A-Z 0-9 _ -, not SCORES.
+ * Here, not in morse_card.c, so that transfer.c's put (the remote task)
+ * checks a training file's name as the trainer does. */
+static inline int morse_name_ok(const char *name)
+{
+    static const char own[] = "SCORES";     /* SCORES.TXT: the trainer's own file */
+    int n = 0, same = 1;
+
+    for (; name[n]; n++) {
+        char c = name[n];
+
+        if (n >= MORSE_NAME_MAX ||
+            !((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-'))
+            return 0;
+        if (n >= (int)sizeof own - 1 || c != own[n])
+            same = 0;
+    }
+    return n > 0 && !(same && n == (int)sizeof own - 1);
+}
 
 /* ---- the GUI task */
 void morse_card_load(void);             /* TRAINER.SET and PROGRESS.BIN read */

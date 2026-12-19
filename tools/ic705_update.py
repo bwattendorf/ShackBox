@@ -54,7 +54,10 @@ refusal leaves the card as it was.
 (build/card/IC-705, a release's IC-705, a card made by shackbox-setup, or
 the card's top with IC-705 in it): ShackBox's files in it (BOOT.BIN,
 APP.BIN, DSPPROG.BIN, WORLD.MAP, SPLASH.BMP, FPGATEST.BIN, LANG.TXT,
-LANG.FNT, IDS.BIN), APPS/*.BIN and SAT/TLE.TXT, SAT/SATS.TXT, all checked
+LANG.FNT, IDS.BIN), APPS/*.BIN and SAT/TLE.TXT, SAT/SATS.TXT, and the
+Morse trainer's training files beside IC-705 (SHACKBOX/MORSE/NAME.TXT:
+text only, at most 32768 bytes; never its own TRAINER.SET, PROGRESS.BIN,
+SCORES.TXT, nor the rest of SHACKBOX, your files), all checked
 first (the radio's "info" asked), then sent with the programs last
 (BOOT.BIN the very last), then checked again on the radio (each put's
 "ok NAME SIZE", the sizes in "ls"). Not sent, and said: FPGA.BIN and
@@ -104,6 +107,14 @@ SAT_PUT = "put: SAT\\TLE.TXT and SAT\\SATS.TXT"
 # app block at byte 64; APPS\\NAME.BIN only to a radio whose "info" has APPS_PUT
 APPS_PUT = "put: APPS\\NAME.BIN"
 APP_BLOCK_AT, APP_MAGIC, APP_F_KNOWN = 64, b"SBXAPP1\0", 1
+# The Morse trainer's training files (docs/MORSE.md, src/app/morse_card.h):
+# \\SHACKBOX\\MORSE\\NAME.TXT, text only (printable ASCII, CR, LF), at most
+# MORSE_FILE_MAX bytes; only to a radio whose "info" has MORSE_PUT. Never the
+# trainer's own files (MORSE_OWN): it writes them, they are yours.
+MORSE_PUT = "put: SHACKBOX\\MORSE\\NAME.TXT"
+MORSE_DIR = "SHACKBOX\\MORSE\\"
+MORSE_FILE_MAX = 32768
+MORSE_OWN = {"TRAINER.SET", "PROGRESS.BIN", "SCORES.TXT", "MORSE.TMP"}
 # what ShackBox reads of these (src/fs/sd_paths.h SDP_FPGA_MAX, SDP_DSPPROG_MAX),
 # FPGATEST.BIN being VA3BPF's FPGA design: not ours to read, its size only
 SIZED = {"FPGATEST.BIN": 512 * 1024, "DSPPROG.BIN": 256 * 1024}
@@ -297,6 +308,23 @@ def app_name_ok(name):
             and all(c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for c in base))
 
 
+def morse_name_ok(name):
+    """@name (upper case) is a Morse training file's: 1 to 8 of A-Z 0-9 _ -,
+    not SCORES, then .TXT (src/app/morse_card.h morse_name_ok)."""
+    base, dot, ext = name.partition(".")
+    return (dot == "." and ext == "TXT" and 1 <= len(base) <= 8 and base != "SCORES"
+            and all(c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for c in base))
+
+
+def morse_text_why(data):
+    """What makes @data no training file's text (printable ASCII, CR, LF;
+    src/remote/transfer.c morse_text_why); None if nothing."""
+    for i, c in enumerate(data):
+        if not (0x20 <= c <= 0x7E or c in (0x0D, 0x0A)):
+            return "byte %d is %d: not text (printable ASCII, CR, LF)" % (i, c)
+    return None
+
+
 def check_app(data):
     """What is wrong with @data as an app (src/lib/app_image.c
     app_image_check, then the image's CRC); None if nothing."""
@@ -334,12 +362,12 @@ def icom_reasons(name, data):
     return why
 
 
-def check_files(files, streams, sat=False, apps=False):
+def check_files(files, streams, sat=False, apps=False, morse=False):
     """What would make the radio refuse any of @files ((path, NAME) pairs),
     before one is sent; @streams: its put takes a BOOT.BIN or APP.BIN
     bigger than the staging area; @sat: it takes SAT\\TLE.TXT and
-    SAT\\SATS.TXT; @apps: it takes APPS\\NAME.BIN. A list of problems,
-    empty if none."""
+    SAT\\SATS.TXT; @apps: it takes APPS\\NAME.BIN; @morse: it takes
+    SHACKBOX\\MORSE\\NAME.TXT. A list of problems, empty if none."""
     problems = []
     for path, name in files:
         try:
@@ -350,6 +378,21 @@ def check_files(files, streams, sat=False, apps=False):
         icom = icom_reasons(name.rsplit("\\", 1)[-1], data)
         if icom:
             problems.append("%s (%s): Icom's, never sent: %s" % (name, path, "; ".join(icom)))
+        elif name.startswith(MORSE_DIR):
+            why = None
+            if not morse_name_ok(name[len(MORSE_DIR):]):
+                why = ("not a Morse training file's name (SHACKBOX\\MORSE\\NAME.TXT, NAME 1 to 8 of "
+                       "A-Z 0-9 _ -; not the trainer's own TRAINER.SET, PROGRESS.BIN, SCORES.TXT)")
+            elif not 0 < len(data) <= MORSE_FILE_MAX:
+                why = "%d bytes; the trainer reads 1 to %d" % (len(data), MORSE_FILE_MAX)
+            else:
+                why = morse_text_why(data)
+            if why:
+                problems.append("%s (%s): %s" % (name, path, why))
+            elif not morse:
+                problems.append("%s: this radio's put writes no Morse training files (its BOOT.BIN "
+                                "or APP.BIN is older): send the new BOOT.BIN and APP.BIN first "
+                                "(--restart), or copy it to \\SHACKBOX\\MORSE with a card reader" % name)
         elif name.startswith("APPS\\") and app_name_ok(name[5:]):
             why = check_app(data)
             if why:
@@ -374,7 +417,8 @@ def check_files(files, streams, sat=False, apps=False):
                                 "\\IC-705\\SAT with a card reader" % name)
         elif not good_name(name):
             problems.append("%s: not an 8.3 name of letters, digits, _ and - (nor %s, nor "
-                            "APPS\\NAME.BIN)" % (name, " or ".join(sorted(SAT_FILES))))
+                            "APPS\\NAME.BIN, nor SHACKBOX\\MORSE\\NAME.TXT)"
+                            % (name, " or ".join(sorted(SAT_FILES))))
         elif name in PROGRAMS:
             why = check_program(data, PROGRAMS[name])
             if why:
@@ -405,13 +449,50 @@ NOT_SENT = [
 ]
 
 
+def sub_folder(folder, name):
+    """@folder's sub-folder called @name in any case, or None."""
+    try:
+        return next((os.path.join(folder, n) for n in sorted(os.listdir(folder))
+                     if n.upper() == name and os.path.isdir(os.path.join(folder, n))), None)
+    except OSError:
+        return None
+
+
+def morse_files(top, found, skipped, problems):
+    """--card: the Morse trainer's training files in the card's top @top
+    (SHACKBOX/MORSE/*.TXT) into @found, the trainer's own into @skipped,
+    anything else there into @problems; the rest of SHACKBOX is yours: not
+    looked at."""
+    home = sub_folder(top, "SHACKBOX")
+    mdir = home and sub_folder(home, "MORSE")
+    if not mdir:
+        return
+    for at, dirs, names in os.walk(mdir):
+        dirs.sort()
+        for n in sorted(names):
+            path = os.path.join(at, n)
+            rel = "SHACKBOX/MORSE/" + os.path.relpath(path, mdir).replace(os.sep, "/")
+            leaf = rel.upper()[len("SHACKBOX/MORSE/"):]
+            if leaf in MORSE_OWN:
+                skipped.append((rel, "the Morse trainer's own file (settings, progress, scores): "
+                                     "stays on the card, never sent"))
+            elif "/" not in leaf and leaf.endswith(".TXT"):
+                found.append((-1, path, card_name(rel)))   # its name and text: check_files
+            else:
+                problems.append("%s: not a file ShackBox puts on the card (SHACKBOX/MORSE/NAME.TXT, "
+                                "a Morse training file)" % rel)
+
+
 def card_files(folder):
     """The files of card folder @folder (its IC-705, or the card's top with
     IC-705 in it) for --card: ([(path, NAME)] in the order they go,
-    [(file, why not sent)], [problems])."""
-    root = folder
+    [(file, why not sent)], [problems]). The Morse trainer's training files
+    are in SHACKBOX/MORSE beside IC-705."""
+    root, card_top = folder, None
     if os.path.isdir(os.path.join(folder, "IC-705")):
-        root = os.path.join(folder, "IC-705")
+        root, card_top = os.path.join(folder, "IC-705"), folder
+    elif os.path.basename(os.path.normpath(folder)).upper() == "IC-705":
+        card_top = os.path.dirname(os.path.abspath(folder))
     if not os.path.isdir(root):
         return [], [], ["%s: not a folder" % folder]
     found, skipped, problems = [], [], []
@@ -434,6 +515,8 @@ def card_files(folder):
             else:
                 problems.append("%s: not a file ShackBox puts on the card (%s, APPS/NAME.BIN, %s)"
                                 % (rel, ", ".join(CARD_TOP), ", ".join(sorted(SAT_FILES))))
+    if card_top:
+        morse_files(card_top, found, skipped, problems)
     found.sort(key=lambda f: f[0])
     return [(p, n) for _, p, n in found], skipped, problems
 
@@ -448,7 +531,8 @@ def put_card(r, folder):
     if not files and not problems:
         problems.append("%s: no ShackBox files in it" % folder)
     info = r.command("info")
-    problems += check_files(files, STREAMS in info, SAT_PUT in info, APPS_PUT in info)
+    problems += check_files(files, STREAMS in info, SAT_PUT in info, APPS_PUT in info,
+                            MORSE_PUT in info)
     if problems:
         for p in problems:
             print(p, file=sys.stderr)
@@ -643,7 +727,8 @@ def args():
     ap.add_argument("files", nargs="*", help="FILE or FILE=NAME (an 8.3 name in \\IC-705, or "
                     "SAT\\TLE.TXT or SAT\\SATS.TXT for the SAT page)")
     ap.add_argument("--card", metavar="FOLDER", help="install a card folder over the cable: its "
-                    "IC-705 (or the card's top), ShackBox's files and APPS/*.BIN, all checked first")
+                    "IC-705 (or the card's top), ShackBox's files, APPS/*.BIN and "
+                    "SHACKBOX/MORSE/*.TXT, all checked first")
     ap.add_argument("--port", help="serial port or pyserial URL; found by USB ID if not given")
     ap.add_argument("--host", help="the radio's IP address: its command line over Wi-Fi, "
                     "TCP port %d" % NET_PORT)
@@ -692,7 +777,8 @@ def put_all(r, specs):
     if not files:
         return
     info = r.command("info")
-    problems = check_files(files, STREAMS in info, SAT_PUT in info, APPS_PUT in info)
+    problems = check_files(files, STREAMS in info, SAT_PUT in info, APPS_PUT in info,
+                            MORSE_PUT in info)
     if problems:
         for p in problems:
             print(p, file=sys.stderr)

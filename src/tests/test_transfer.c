@@ -17,7 +17,10 @@
  * made once they are; a bad one or a power cut leaves the old app. Then
  * Icom's files refused, by name (FPGA.BIN, *.DAT) and by content (an
  * update package's start, Icom's files' SHA-256), and FPGATEST.BIN and
- * DSPPROG.BIN by the size dsp_files.c reads. */
+ * DSPPROG.BIN by the size dsp_files.c reads. Then the Morse trainer's
+ * training files, SHACKBOX\MORSE\NAME.TXT: only a training file's name
+ * (never its own TRAINER.SET, PROGRESS.BIN, SCORES.TXT), not empty, at
+ * most what it reads, only text (printable ASCII, CR, LF). */
 #include <stdio.h>
 #include <stdlib.h>
 #include "host.h"
@@ -36,6 +39,7 @@ static uint8_t stage[STAGE_MAX] __attribute__((aligned(4)));
 #include "../fs/fat.c"
 #include "../fs/sd_paths.c"
 #include "../remote/card.c"
+#include "morse_card.h"              /* MORSE_FILE_MAX: the most a training file holds */
 #include "app_image.h"               /* the apps' check (APPS\NAME.BIN): lib/app_image.c, TEST_SRC_transfer */
 /* its RAM addresses as 32-bit numbers: not pointers on a 64-bit PC, and
  * not used here (load, shot) */
@@ -1008,6 +1012,112 @@ static void test_refusals(const char *file, const char *mkfs, int kbytes)
     restart();
 }
 
+/* ------------------------ the Morse trainer's files: SHACKBOX\MORSE\NAME.TXT */
+
+/* \SHACKBOX\MORSE\@name on the card, @n bytes, the same as @want */
+static int morse_holds(const char *name, const uint8_t *want, uint32_t n)
+{
+    uint32_t dir, cluster, size;
+
+    if (sdp_new_dir(SDP_MORSE, &dir))
+        return 0;
+    if (fat_find_in(dir, name, 0, &cluster, &size) || size != n)
+        return 0;
+    if (fat_load(cluster, size, back, sizeof back))
+        return 0;
+    return memcmp(back, want, n) == 0;
+}
+
+static void test_morse(const char *file, const char *mkfs, int kbytes)
+{
+    /* in the folder, but not a training file's name: an error before "ready"
+     * (the trainer's own files among them: never put) */
+    static const char *const names[] = {
+        "SHACKBOX\\MORSE\\SCORES.TXT", "SHACKBOX\\MORSE\\TRAINER.SET", "SHACKBOX\\MORSE\\PROGRESS.BIN",
+        "SHACKBOX\\MORSE\\MORSE.TMP", "SHACKBOX\\MORSE\\TOOLONGNM.TXT", "SHACKBOX\\MORSE\\CALLS",
+        "SHACKBOX\\MORSE\\CALLS.TXT.", "SHACKBOX\\MORSE\\A.B.TXT", "SHACKBOX\\MORSE\\SUB\\CALLS.TXT",
+        "SHACKBOX\\MORSE\\..\\CALLS.TXT", "SHACKBOX\\MORSE\\", "SHACKBOX\\MORSE\\CA LS.TXT",
+        "SHACKBOX\\MORSE\\.TXT", "SHACKBOX\\MORSE\\CALLS.BIN", "\\SHACKBOX\\MORSE\\scores.txt",
+        "SHACKBOX\\MORSE\\\\CALLS.TXT", "SHACKBOX/MORSE/../../IC-705/APP.BIN",
+    };
+    /* other folders, or the folder spelled wrong: usage */
+    static const char *const usage[] = {
+        "SHACKBOX\\CALLS.TXT", "MORSE\\CALLS.TXT", "SHACKBOX\\MORSEX\\CALLS.TXT",
+        "SHACKBOX\\CONFIG\\CALLS.TXT", "\\\\SHACKBOX\\MORSE\\CALLS.TXT", "IC-705\\MORSE\\CALLS.TXT",
+        "..\\SHACKBOX\\MORSE\\CALLS.TXT", "SHACKBOXMORSE\\CALLS.TXT",
+    };
+    uint32_t d, dir, size, free0;
+
+    restart();
+    if (!make_image(file, mkfs, kbytes)) {
+        CHECK(!"mkfs.vfat made an image");
+        return;
+    }
+    CHECK_EQ(fat_mount(), 0);
+    CHECK_EQ(fat_mkdir(0, "IC-705", 0x5B87, 0, &d), 0);
+    CHECK_EQ(card_open(), 0);
+    CHECK_EQ(sdp_start(), 0);           /* \SHACKBOX and its folders, MORSE among them */
+
+    make_text(file_a, 20000, 1);
+    for (unsigned i = 0; i < sizeof names / sizeof names[0]; i++) {
+        refused(names[i], file_a, 20000, 0);
+        CHECK(host_text_has("not a Morse training file's name"));
+    }
+    for (unsigned i = 0; i < sizeof usage / sizeof usage[0]; i++)
+        refused(usage[i], file_a, 20000, 1);
+
+    /* bigger than the trainer reads, or empty: refused before "ready" */
+    refused("SHACKBOX\\MORSE\\CALLS.TXT", file_a, MORSE_FILE_MAX + 1, 0);
+    CHECK(host_text_has("at most 32768"));
+    refused("SHACKBOX\\MORSE\\CALLS.TXT", file_a, 0, 0);
+    CHECK(host_text_has("empty"));
+    CHECK(!morse_holds("CALLS.TXT", file_a, 20000));
+
+    /* a training file: written in \SHACKBOX\MORSE; any case, either slash,
+     * a leading one; the most the trainer reads; CR LF lines */
+    CHECK_EQ(put("SHACKBOX\\MORSE\\CALLS.TXT", file_a, 20000, 0), CMD_OK);
+    CHECK(host_text_has("ok SHACKBOX\\MORSE\\CALLS.TXT 20000 bytes written"));
+    CHECK(morse_holds("CALLS.TXT", file_a, 20000));
+    make_text(file_b, MORSE_FILE_MAX, 2);
+    for (uint32_t i = 68; i < MORSE_FILE_MAX; i += 70)
+        file_b[i] = '\r';
+    put("/shackbox/morse/qso_1.txt", file_b, MORSE_FILE_MAX, 0);
+    CHECK(host_text_has("ok SHACKBOX\\MORSE\\QSO_1.TXT 32768 bytes written"));
+    CHECK(morse_holds("QSO_1.TXT", file_b, MORSE_FILE_MAX));
+    put("\\SHACKBOX\\MORSE\\W-1.TXT", file_a, 100, 0);
+    CHECK(host_text_has("ok SHACKBOX\\MORSE\\W-1.TXT 100 bytes written"));
+    CHECK(morse_holds("W-1.TXT", file_a, 100));
+
+    /* not text (a NUL, a tab, a byte over 126, Icom's package start): taken
+     * in, not written, the old file kept */
+    memcpy(bad, file_a, 20000);
+    bad[5000] = 0;
+    not_written("SHACKBOX\\MORSE\\CALLS.TXT", bad, 20000, "not text");
+    bad[5000] = '\t';
+    not_written("SHACKBOX\\MORSE\\CALLS.TXT", bad, 20000, "byte 5000");
+    bad[5000] = 0xC3;
+    not_written("SHACKBOX\\MORSE\\CALLS.TXT", bad, 20000, "not text");
+    memcpy(bad, "D\0wU", 4);
+    not_written("SHACKBOX\\MORSE\\NEW.TXT", bad, 20000, "Icom update package");
+    CHECK(morse_holds("CALLS.TXT", file_a, 20000));
+    CHECK(sdp_find(SDP_MORSE, "NEW.TXT", &dir, &d, &size) != 0);
+
+    /* the transfer's CRC wrong: not written, the old file kept */
+    free0 = free_now();
+    put("SHACKBOX\\MORSE\\CALLS.TXT", file_b, 20000, 0x12345678);
+    CHECK(host_text_has("CRC"));
+    CHECK(!host_text_has("ok "));
+    CHECK(morse_holds("CALLS.TXT", file_a, 20000));
+    CHECK_EQ(free_now(), free0);
+
+    /* a new one replaces the old */
+    put("SHACKBOX\\MORSE\\CALLS.TXT", file_b, 20000, 0);
+    CHECK(host_text_has("ok SHACKBOX\\MORSE\\CALLS.TXT 20000 bytes written"));
+    CHECK(morse_holds("CALLS.TXT", file_b, 20000));
+    CHECK(fsck(file));
+    restart();
+}
+
 /* ------------------------------------------- get: files off the card */
 
 #define LOGN 300000u                    /* LOG.TXT here: more than a part, not a whole number of them */
@@ -1272,5 +1382,7 @@ int main(void)
     test_apps("xapps32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     test_refusals("xicom16.img", "mkfs.vfat -C -F 16", 32768);
     test_refusals("xicom32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
+    test_morse("xmorse16.img", "mkfs.vfat -C -F 16", 32768);
+    test_morse("xmorse32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     return check_done("test_transfer");
 }

@@ -3,7 +3,8 @@
  *
  *   put NAME SIZE CRC [DATE TIME]   SIZE bytes after "ready" to \IC-705\NAME
  *                                   (or a file of in_dir[], below: SAT\TLE.TXT;
- *                                   or APPS\NAME.BIN, an app: docs/APPS.md)
+ *                                   or APPS\NAME.BIN, an app: docs/APPS.md;
+ *                                   or SHACKBOX\MORSE\NAME.TXT, docs/MORSE.md)
  *   load ADDR SIZE CRC              SIZE bytes after "ready" into RAM at ADDR
  *   shot                            "shot 480 272 RGB565 N", then N bytes
  *   get NAME [OFFSET [LEN]]         "get NAME SIZE OFFSET N", then N bytes of
@@ -38,6 +39,14 @@
  * small one in the staging area, a big one streamed like a big APP.BIN,
  * so never a half-written or unchecked app under its name.
  *
+ * A Morse trainer's training file, SHACKBOX\MORSE\NAME.TXT (\ or /, any
+ * case, a leading one or not; NAME as morse_name_ok: 1 to 8 of A-Z 0-9 _
+ * -, not SCORES), goes where the trainer reads it (sdp_write_dir: in
+ * \SHACKBOX\MORSE, or \IC-705\MORSE on a card without \SHACKBOX): .TXT
+ * only, so never the trainer's own TRAINER.SET, PROGRESS.BIN or
+ * SCORES.TXT; not empty, at most MORSE_FILE_MAX bytes (what it reads),
+ * and only text (printable ASCII, CR, LF), else taken in but not written.
+ *
  * Never Icom's files (tools/release.py's rules, docs/LICENSES.md): not by
  * name (FPGA.BIN, made from Icom's package on the user's computer; any
  * *.DAT, an update package), refused before "ready"; not by content, any
@@ -53,6 +62,7 @@
 #include "radio.h"
 #include "remote.h"
 #include "sd_paths.h"
+#include "../app/morse_card.h"
 #include "../app/sha256.h"
 
 #define GIVE_UP  (5 * TICKS_PER_SEC)    /* no data for this long: the host left */
@@ -65,8 +75,8 @@ static struct {
     int active;
     int to_card;                        /* put: to the card; load: RAM only */
     uint8_t *dest;
-    char name[24];                      /* "APP.BIN", "SAT\TLE.TXT" (in_dir), "APPS\XARA.BIN" */
-    int sub;                            /* put: in_dir[sub]'s file; PUT_HOME, PUT_APPS */
+    char name[32];                      /* "APP.BIN", "SAT\TLE.TXT" (in_dir), "APPS\XARA.BIN", "SHACKBOX\MORSE\CALLS.TXT" */
+    int sub;                            /* put: in_dir[sub]'s file; PUT_HOME, PUT_APPS, PUT_MORSE */
     uint32_t size, crc, got, last;
     uint16_t date, time;
     int big;                            /* bigger than the staging area */
@@ -179,8 +189,10 @@ static int in_dir_file(const char *s, char *out)
     return -1;
 }
 
-enum { PUT_HOME = -1, PUT_APPS = -2 };  /* rx.sub: \IC-705 itself; \IC-705\APPS */
+enum { PUT_HOME = -1, PUT_APPS = -2, PUT_MORSE = -3 };  /* rx.sub: \IC-705 itself; \IC-705\APPS; the trainer's */
 #define APPS_AT ((int)sizeof SDP_APPS_DIR)  /* rx.name + this: an app's own name */
+#define MORSE_PUT SDP_NEW_HOME "\\" SDP_D_MORSE   /* "SHACKBOX\MORSE" */
+#define MORSE_AT ((int)sizeof MORSE_PUT)    /* rx.name + this: a training file's own name */
 
 static char upper(char c)
 {
@@ -203,6 +215,49 @@ static int apps_file(const char *s, char *out)
         out[i] = s[i] == '/' ? '\\' : upper(s[i]);
     out[i] = 0;
     return !s[i] && app_image_name_ok(out + APPS_AT) ? 1 : -1;
+}
+
+/* @s in folder SHACKBOX\MORSE (\ or /, any case, one leading or not):
+ * "SHACKBOX\MORSE\NAME.TXT" in upper case into @out (rx.name's size, a
+ * longer one cut), and 1 if NAME.TXT is a training file's (morse_name_ok,
+ * .TXT), -1 if not; 0 if @s is not in SHACKBOX\MORSE */
+static int morse_file(const char *s, char *out)
+{
+    char base[MORSE_NAME_MAX + 1];
+    const char *leaf;
+    int i, n;
+
+    if (*s == '\\' || *s == '/')
+        s++;
+    for (i = 0; i < MORSE_AT - 1; i++)
+        if ((s[i] == '/' ? '\\' : upper(s[i])) != MORSE_PUT[i])
+            return 0;
+    if (s[i] != '\\' && s[i] != '/')
+        return 0;
+    for (i = 0; s[i] && i < (int)sizeof rx.name - 1; i++)
+        out[i] = s[i] == '/' ? '\\' : upper(s[i]);
+    out[i] = 0;
+    if (s[i])
+        return -1;
+    leaf = out + MORSE_AT;
+    for (n = 0; leaf[n] && leaf[n] != '.' && n < MORSE_NAME_MAX; n++)
+        base[n] = leaf[n];
+    base[n] = 0;
+    return leaf[n] == '.' && same_text(leaf + n + 1, SDP_MORSE_EXT) && morse_name_ok(base) ? 1 : -1;
+}
+
+/* why @n bytes of @d are not a training file's text (printable ASCII,
+ * CR, LF): 0 if they are */
+static const char *morse_text_why(const uint8_t *d, uint32_t n)
+{
+    static char why[80];
+
+    for (uint32_t i = 0; i < n; i++)
+        if ((d[i] < 0x20 || d[i] > 0x7E) && d[i] != '\r' && d[i] != '\n') {
+            format(why, sizeof why, "byte %lu is %u: not text (printable ASCII, CR, LF)", i, d[i]);
+            return why;
+        }
+    return 0;
 }
 
 /* ---------------------------------------------- never Icom's files */
@@ -305,7 +360,7 @@ static int stage_refused(void)
 
 int cmd_put(int argc, char **argv)
 {
-    int ok1, ok2, ok3 = 1, ok4 = 1, i, app;
+    int ok1, ok2, ok3 = 1, ok4 = 1, i, app, morse;
     const char *why;
 
     if (stage_refused())
@@ -320,12 +375,28 @@ int cmd_put(int argc, char **argv)
         rx.time = parse_number(argv[4], 16, &ok4);
     }
     app = apps_file(argv[0], rx.name);
-    rx.sub = good_name(argv[0]) ? PUT_HOME : app ? PUT_APPS : in_dir_file(argv[0], rx.name);
+    morse = app ? 0 : morse_file(argv[0], rx.name);
+    rx.sub = good_name(argv[0]) ? PUT_HOME : app ? PUT_APPS : morse ? PUT_MORSE :
+             in_dir_file(argv[0], rx.name);
     if ((rx.sub == PUT_HOME && !good_name(argv[0])) || !ok1 || !ok2 || !ok3 || !ok4)
         return CMD_USAGE;
     if (app < 0) {
         say("error: %s: not an app's file name (APPS\\NAME.BIN, NAME 1 to 8 of A-Z 0-9 _ -;"
             " not APP.BIN or BOOT.BIN)\n", rx.name);
+        return CMD_OK;
+    }
+    if (morse < 0) {
+        say("error: %s: not a Morse training file's name (SHACKBOX\\MORSE\\NAME.TXT, NAME 1 to 8"
+            " of A-Z 0-9 _ -; not the trainer's own TRAINER.SET, PROGRESS.BIN, SCORES.TXT)\n", rx.name);
+        return CMD_OK;
+    }
+    if (rx.sub == PUT_MORSE && !rx.size) {
+        say("error: %s: empty\n", rx.name);
+        return CMD_OK;
+    }
+    if (rx.sub == PUT_MORSE && rx.size > MORSE_FILE_MAX) {
+        say("error: %s: %lu bytes; it takes at most %lu (what the trainer reads)\n",
+            rx.name, rx.size, (uint32_t)MORSE_FILE_MAX);
         return CMD_OK;
     }
     if (rx.sub >= 0 && rx.size > in_dir[rx.sub].max) {
@@ -408,14 +479,23 @@ static const char *app_why(const uint8_t *head, uint32_t size)
 }
 
 /* the folder the put's file goes in into *@dir: \IC-705 itself, or its
- * SAT or APPS, found or made; the file's name there. 0 (and fail()ed) if
- * the folder can be neither found nor made. */
+ * SAT or APPS, or the trainer's (sdp_write_dir), found or made; the
+ * file's name there. 0 (and fail()ed) if the folder can be neither found
+ * nor made. */
 static const char *put_target(uint32_t *dir)
 {
     const char *folder = rx.sub >= 0 ? in_dir[rx.sub].dir : rx.sub == PUT_APPS ? SDP_APPS_DIR : 0;
     int r;
 
     *dir = ic705_dir;
+    if (rx.sub == PUT_MORSE) {
+        if ((r = sdp_write_dir(SDP_MORSE, rx.date, rx.time, dir))) {
+            fail("the Morse trainer's folder: %s; %s not written",
+                 r == E_UNUSABLE ? "a file has that name" : error_name(r), rx.name);
+            return 0;
+        }
+        return rx.name + MORSE_AT;
+    }
     if (!folder)
         return rx.name;
     if ((r = fat_mkdir(ic705_dir, folder, rx.date, rx.time, dir))) {
@@ -472,6 +552,8 @@ static void receive_done(void)
         why = check_header(STAGE, rx.size, APP_MAX);
     else if (rx.sub == PUT_APPS && !(why = app_why(STAGE, rx.size)))
         why = check_header(STAGE, rx.size, APP_MAX);    /* and the image's CRC */
+    else if (rx.sub == PUT_MORSE)
+        why = morse_text_why(STAGE, rx.size);
     if (why) {
         fail("%s: %s; not written", rx.name, why);
         return;
@@ -494,6 +576,8 @@ static void receive_done(void)
     }
     if (rx.sub == PUT_APPS)             /* apps_ui.c reads the folder as the page opens */
         say("note: MENU > DIGITAL > APPS lists it the next time the page opens\n");
+    if (rx.sub == PUT_MORSE)            /* morse_run.c lists the folder as the page opens */
+        say("note: MENU > DIGITAL > MORSE lists it the next time the page opens\n");
     remote_event(REMOTE_DONE, "%s updated, %lu bytes", rx.name, rx.size);
 }
 
