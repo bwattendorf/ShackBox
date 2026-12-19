@@ -16,10 +16,11 @@
  * trip, watchdog). VARA's paid (registered) speed levels are not ported:
  * HF stays at levels 1-4, FM at 1-2.
  *
- * XARA allocates memory, and a lot of it: on the PC its high-water mark was
- * 25-36 MB on HF and 41-51 MB on FM. On the radio, lend it a heap first
- * with sbx_xara_heap() (at least sbx_xara_heap_min() bytes, now 64 MiB,
- * for good); running out of it stops the library (the panic handler). On
+ * XARA allocates memory, and a lot of it: on the PC one modem's high-water
+ * mark is 5.7-6.2 MB on HF 2300/2750 and up to 7.8 MB on HF 500 and FM.
+ * On the radio, lend it a heap first with sbx_xara_heap() (at least
+ * sbx_xara_heap_min() bytes, now 10 MiB, for good); running out of it
+ * stops the library (the panic handler). On
  * a PC the system heap is used. See docs/XARA_PORT.md before wiring this
  * into the firmware.
  *

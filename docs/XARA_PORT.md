@@ -156,25 +156,32 @@ Never tested against VARA itself, over the air, or on the radio.
 ## Cost on the radio
 
 **Static RAM** (the `armv7a-none-eabihf` release build of shackbox-ffi,
-symbols of the XARA crates, `xara_if` and `xara_heap`): 11.6 kB, of which
-6.7 kB is `.bss` and 4.9 kB `.data`, in 20 symbols. The biggest are the
-session slot with its resampler state (4.2 kB) and the cells of the sine
-tables (6.1 kB). The tables themselves are allocated when first used.
+symbols of the XARA crates, `xara_if` and `xara_heap`), as first ported:
+11.6 kB, of which 6.7 kB is `.bss` and 4.9 kB `.data`, in 20 symbols. The
+biggest were the session slot with its resampler state (4.2 kB) and the
+cells of the sine tables (6.1 kB); the sine tables are gone since
+(2026-12-18), the rest was not re-measured.
 
-**Heap:** this is the problem. `tests/xara_cost.rs` counts every
-allocation, plus what the radio's arena would add per block, while two
-modems carry 4000 bytes. High-water marks:
+**Heap.** `tests/xara_cost.rs` counts every allocation, plus what the
+radio's arena would add per block, while two modems carry 4000 bytes,
+and charges each block to the station whose call made it (tables made
+once and shared go to the station that made them first, the caller A).
+The radio runs one station. High-water marks per station, 64-bit PC
+sizes (the radio's 32-bit pointers make them somewhat less), measured
+on 2026-12-18 with the same test before (branch `xara-port`) and after
+the cuts below (branch `xara-diet`):
 
-| Mode | Heap high-water |
-|---|---|
-| HF 500 | 35.7 MB |
-| HF 2300 | 25.6 MB |
-| HF 2750 | 25.4 MB |
-| FM narrow | 51.1 MB |
-| FM wide | 41.4 MB |
+| Mode | Before, A / B | After, A / B | Ceiling the test asserts |
+|---|---|---|---|
+| HF 500 | 22.2 / 15.3 MB | 7.8 / 7.6 MB | 9 MiB |
+| HF 2300 | 15.6 / 11.0 MB | 5.7 / 6.2 MB | 7 MiB |
+| HF 2750 | 15.6 / 10.8 MB | 5.7 / 6.2 MB | 7 MiB |
+| FM narrow | 32.1 / 19.0 MB | 6.7 / 7.2 MB | 9 MiB |
+| FM wide | 22.3 / 19.0 MB | 6.5 / 7.2 MB | 9 MiB |
 
-These are 64-bit PC sizes, for the two modems of the test together. The
-radio's 32-bit pointers make it somewhat less.
+(The two modems together, as the table here used to give: 25-36 MB on
+HF and 41-51 MB on FM before.) The goal was under 2 MB at HF 2300/2750;
+**it is not reached** (see "What is left" below).
 
 ### Where the heap goes (profiled 2026-12-18)
 
@@ -241,45 +248,121 @@ What the peaks are made of, biggest first:
 So most of the memory is not the modem's working set but buffers that
 are bigger than needed or built ahead of time.
 
-The C interface asks for `SBX_XARA_HEAP_MIN` = 64 MiB
-and refuses to start without it. The RZ/A1H's own on-chip RAM is 10 MB
+### What was cut (branch `xara-diet`, 2026-12-18)
+
+Every cut but two gives the same samples to the bit as XARA's code (each
+has a test against XARA's code or a model of it, and the parity tests
+and golden link transcripts pass unchanged), so no decode-equivalence
+vectors were needed:
+
+1. Phasors kept as one-byte indices into the distinct unit values
+   (`phasor::Phasors`).
+2. Record tables made per record when first used (`dat::LazyTables`);
+   FM no longer builds both bandwidths.
+3. Transmit sines computed per sample with XARA's expression
+   (`dsp::sine_at`), no tables.
+4. `dsp::Track` is a ring of exactly `2 * keep` (XARA's `Vec` could
+   reach four times `keep`), holding the same items; reading outside it
+   gives the default value instead of panicking.
+5. Transmit audio made as it is sent (`stream`): HF FSK by symbol, PSK
+   by block (each carrier's filtered symbols made in rising order, same
+   sums in the same order), HF control frames and CW ID by symbol and
+   unit, FM data by OFDM row (frames encoded when queued, rows made a
+   frame at a time), FM control frames by symbol. The drive gain, 16-bit
+   rounding and FM clip are done per sample as XARA did to the whole
+   burst. HF OFDM (paid levels only, never sent) is still made whole.
+6. Not bit-identical by construction, checked by the tests: the HF and FM
+   baseband histories keep exactly their 24 s / 12 s instead of between
+   that and twice it (`Track::exact`). A read less than that far back
+   finds the same sample either way; across all the link tests the
+   furthest read was 57 445 of the 72 000 samples kept.
+7. Not bit-identical in one case: the FM receiver keeps differential
+   spectra only for the bins its records use (29 of 128 for the free
+   levels: the even bins 10..66). Kept bins are computed as before
+   (test against an all-bin receiver). A record with other bins, asked
+   for in the middle of a run, sees zeros in the rows made before it;
+   only paid levels have other bins, and ShackBox never asks for them.
+
+No sample buffer was moved to 12 kHz, `f32` or `i16`: the receivers work
+at 3 kHz (HF) and 6 kHz (FM) complex already, and storing their history
+in `f32` would change the samples (it would need the decode-equivalence
+vectors the task describes). Transmit no longer stores samples at all.
+
+### What is left
+
+Profiled after the cuts (`xara_heap_profile`; station peaks in that run
+HF 2300 5.8 / 6.1 MB, FM narrow 6.5 / 7.0 MB). Blocks under 16 kB are
+sampled, so the items marked "sampled" are rough:
+
+- HF, the biggest: the FSK search spectra (`hf::rx::fsk::FskEngine`, a
+  row of `sps` `f64` every 4 samples over a whole frame, for each level
+  expected, each row its own block; sampled, a few MB). The search sums
+  pilot energies row by row in pilot order, so it could keep running
+  sums per candidate instead of the rows, with the same additions in
+  the same order.
+- HF control-frame spectra (`hf::rx::ctrl::Stft`): 1.8 MB, rows of 2 864
+  bytes of which two comb sums (1 840 bytes) could be worked out when
+  read, with the same `f32` operations.
+- The baseband history (`Track::exact`): 1.1 MB (HF 24 s at 3 kHz, FM
+  12 s at 6 kHz, complex `f64`). In `f32` it would be half, but the
+  samples would change: that needs the decode-equivalence vectors.
+- HF control-frame codebooks (`hf::ctrl::Codebook`): 0.86 MB, a `Vec`
+  per codeword; a flat table would be a fraction.
+- HF FSK decoding work (`FskEngine::demap`): 0.7 MB while a frame is
+  decoded.
+- HF front end: 0.5 MB, two 8 192-sample tracks where the filters read
+  33 and 273 samples back.
+- FM, the biggest: the differential spectra, now 29 bins a row but still
+  a ring of twice `SYM * MAX_SPF` rows, each its own block (sampled;
+  about 3.6 MB by its sizes). Trimming the ring to exactly `keep` needs
+  the same proof as the baseband history (the engines' start depends on
+  how far back the ring reaches).
+- FM decoding work (`OfdmEngine::cells`, while a frame is decoded;
+  sampled) and the spectra (0.34 MB).
+
+The C interface asks for `SBX_XARA_HEAP_MIN` = 10 MiB (was 64 MiB) and
+refuses to start without it. The RZ/A1H's own on-chip RAM is 10 MB
 (from memory of Renesas's data, not checked here), and the library's
-other modes count their RAM in kB. **As ported, XARA does not fit on the
-radio unless the board has tens of MB of external RAM free.** Cutting it
-down (sample buffers at 12 kHz or in f32 or i16, streamed transmit audio,
-shorter receive history) is the next piece of work, and must keep the
-parity tests passing.
+other modes count their RAM in kB. **XARA still does not fit in the
+radio's free on-chip RAM**: a station needs 6-8 MB. How the arena's
+first-fit allocation fragments over a long session was not measured.
 
 **CPU:** PC time per station (`tests/xara_cost.rs`, both directions and
-the resamplers, i5-1035G4, release build, measured while other builds
-shared the machine):
+the resamplers, i5-1035G4, release build), before and after the cuts,
+measured back to back on 2026-12-18 with nothing else running (an
+earlier run while other builds shared the machine gave HF 2300 25 ms and
+FM narrow 114 ms):
 
-| Mode | PC time per second of audio |
-|---|---|
-| HF 2300 | 25 ms |
-| HF 2750 | 25 ms |
-| HF 500 | 41 ms |
-| FM narrow | 114 ms |
-| FM wide | 168 ms |
+| Mode | Before, per second of audio | After |
+|---|---|---|
+| HF 2300 | 23.2 ms | 21.2 ms |
+| HF 2750 | 22.4 ms | 25.3 ms |
+| HF 500 | 30.6 ms | 30.7 ms |
+| FM narrow | 65.1 ms | 66.3 ms |
+| FM wide | 64.1 ms | 73.7 ms |
+
+The differences are within run-to-run noise (the same build has varied by
+10-15 %): the cuts did not change the arithmetic, only where results are
+kept.
 
 **Scaling (rough).** The radio is a 400 MHz Cortex-A9 with double-precision
 VFP. Against this PC's single core (up to 3.7 GHz, wide vector units), I
 took a factor of about 30 for f64-heavy DSP, with a likely range of 20 to
 50. On that factor:
-- HF 2300 and 2750 would need about 0.75 s (0.5 to 1.2 s) per second of
+- HF 2300 and 2750 would need about 0.7 s (0.45 to 1.2 s) per second of
   audio, close to the limit.
-- HF 500 would need about 1.2 s.
-- FM would need 3.4 to 5 s.
+- HF 500 would need about 0.9 s.
+- FM would need about 2 s.
 
-So HF 500 and FM would not keep up in real time, and HF 2300/2750 might
+So FM would not keep up in real time, and HF (all three widths) might
 not. The figure is not measured on the radio. Time it there first, with
 the fixed-point turbo kernel now built for ARM.
 
 ## What the firmware needs next
 
-1. **Memory first.** Bring the heap down to what the radio can lend (see
-   above) before any wiring. Lend it with `sbx_xara_heap()` from RAM
-   nothing else uses.
+1. **Memory first.** A station still needs 6-8 MB (see above): bring it
+   down further, or find that much RAM the firmware can lend, before any
+   wiring. Lend it with `sbx_xara_heap()` from RAM nothing else uses.
 2. **Timing on the radio:** run `sbx_xara_hf_process` on recorded audio
    and measure; check the 10 ms blocks keep up.
 3. **Audio out bench checks** before any transmission (docs/TX_SAFETY.md):

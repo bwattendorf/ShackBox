@@ -33,10 +33,11 @@ use xara_phy::fx::F64Ext;
 use xara_phy::hf::level::Bandwidth;
 
 /// Heap to lend before `sbx_xara_init` (bytes). `tests/xara_cost.rs`
-/// measured a high-water mark of 51 MB (FM narrow, 64-bit PC sizes) and
-/// fails if it reaches this. Far more than the radio's other modes use:
-/// see docs/XARA_PORT.md.
-pub const HEAP_MIN: usize = 64 << 20;
+/// measured one station's high-water mark at 7.8 MB at most (HF 500 and
+/// FM, 64-bit PC sizes; 6.2 MB at HF 2300/2750) and fails if a station
+/// reaches its mode's ceiling (7-9 MiB) or this. Far more than the
+/// radio's other modes use: see docs/XARA_PORT.md.
+pub const HEAP_MIN: usize = 10 << 20;
 
 /// Receive data kept for `sbx_xara_read` (bytes) and events queued.
 const RX_KEEP: usize = 16 * 1024;
