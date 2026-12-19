@@ -59,14 +59,24 @@ pub fn units(text: &str) -> Vec<bool> {
 }
 
 pub fn synth(call: &str, blanks: u32, ra_board: bool) -> Vec<f64> {
+    crate::stream::collect(pieces(call, blanks, ra_board))
+}
+
+/// [`synth`] a Morse unit at a time (ShackBox port, see
+/// [`crate::stream`]).
+pub fn pieces(call: &str, blanks: u32, ra_board: bool) -> crate::stream::Each<impl FnMut(usize, &mut Vec<f64>) + 'static> {
     let text = " ".repeat(blanks as usize) + call;
-    let tone = |k: u32, a: f64| (1..=UNIT).map(move |n| a * sine_at(k, UNIT, n));
     let mut keyed = false;
-    let mut out = Vec::new();
-    for u in units(&text) {
-        keyed |= u;
-        let lo = keyed && !ra_board;
-        out.extend(tone(64, if u { 1.6 } else { 0.0 }).zip(tone(32, if lo { 0.8 } else { 0.0 })).map(|(a, b)| a + b));
-    }
-    out
+    let amps: Vec<(f64, f64)> = units(&text)
+        .into_iter()
+        .map(|u| {
+            keyed |= u;
+            let lo = keyed && !ra_board;
+            (if u { 1.6 } else { 0.0 }, if lo { 0.8 } else { 0.0 })
+        })
+        .collect();
+    crate::stream::Each::new(amps.len(), amps.len() * UNIT, move |i, out: &mut Vec<f64>| {
+        let Some(&(hi, lo)) = amps.get(i) else { return };
+        out.extend((1..=UNIT).map(|n| hi * sine_at(64, UNIT, n) + lo * sine_at(32, UNIT, n)));
+    })
 }

@@ -180,7 +180,7 @@ impl Modem for Station {
         for t in txs {
             let earliest = self.c.tx.next_start(now);
             if let Some((samples, tail, keyed)) = self.render(&t) {
-                self.c.tx.push(samples, tail, earliest, keyed, Kind::Session);
+                self.c.tx.push(xara_phy::stream::Audio::from_vec(samples), tail, earliest, keyed, Kind::Session);
             }
         }
     }

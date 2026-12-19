@@ -43,4 +43,5 @@ pub mod phasor;
 mod receiver;
 pub mod rnd;
 pub mod seq;
+pub mod stream;
 pub mod turbo;

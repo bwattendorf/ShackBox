@@ -334,12 +334,32 @@ pub fn gain(fmt: Fmt, drive_db: f64) -> f64 {
 }
 
 pub fn frame_audio(grids: &[Vec<Symbol>; 3], cb: &Codebook, fmt: Fmt, code: u32, extra: u32) -> Vec<f64> {
+    crate::stream::collect(frame_pieces(grids, cb, fmt, code, extra))
+}
+
+/// [`frame_audio`] a symbol at a time (ShackBox port, see
+/// [`crate::stream`]): each sample is XARA's `synth` value times the
+/// same scale.
+pub fn frame_pieces(
+    grids: &[Vec<Symbol>; 3],
+    cb: &Codebook,
+    fmt: Fmt,
+    code: u32,
+    extra: u32,
+) -> crate::stream::Each<impl FnMut(usize, &mut Vec<f64>) + 'static> {
     let f = fmt.params();
     let scale = 2.0 * f.ntones as f64 / f.norm();
-    synth(&grids[fmt.index()][..leadin_symbols(fmt, code, extra) as usize], cb.tx(fmt, code))
-        .iter()
-        .map(|v| v * scale)
-        .collect()
+    let grid = &grids[fmt.index()];
+    // ShackBox port: a lead-in longer than the grid is cut to the grid
+    // (XARA's slice panicked).
+    let lead = grid.get(..leadin_symbols(fmt, code, extra) as usize).unwrap_or(grid);
+    let symbols: Vec<Symbol> = lead.iter().chain(cb.tx(fmt, code)).copied().collect();
+    crate::stream::Each::new(symbols.len(), symbols.len() * SYMBOL_SAMPLES, move |i, out: &mut Vec<f64>| {
+        let Some(tones) = symbols.get(i) else { return };
+        out.extend((0..SYMBOL_SAMPLES).map(|n| {
+            tones.iter().map(|&k| sine_at(k, SYMBOL_SAMPLES, n)).sum::<f64>() / tones.len() as f64 * scale
+        }));
+    })
 }
 
 pub fn atu_tone(fmt: Fmt) -> Vec<f64> {
