@@ -724,6 +724,20 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   the report head names each crash. PTT Lock is ON at every start by design
   in int16 (not saved); int16.1 makes it OFF at every start (Bruce).
 
+- FT8 30 m, int16.3, antenna, 5 min each (2026-12-19 ~22:10-22:25 UTC):
+  stock FPGA 20/20 slots, 83 decodes, none lost (one round 1.8 s, all rounds
+  ~10.5 s); VA3BPF FPGATEST.BIN (put over USB, 6.3 s) 16 slots decoded, 60
+  decodes, 1 slot lost (7 decodes took 20.3 s), times ~7 % longer (1.9 /
+  11.1 s), one SNR shown as -56 (level scaling?), main S-meter reads 0 with
+  his FPGA (antenna on; same as the bench yesterday). Receive works on both.
+- Fix: SET > Function > FPGA "Open705 (test)" says "FPGATEST.BIN is not on
+  the card" when the file was put over USB after start (2026-12-19, int16.3);
+  after a restart it loads. The check uses a list read at start: look again
+  when the item is picked.
+- HackRF APRS cross-check 2026-12-19 (own antenna, receive only, amp off,
+  our aprs crate as decoder, scratch tool): 144.390 0 bursts / 0 frames in
+  5 min and at the noise floor (-14.8 dB vs empty 163.10 -15.3 dB, NOAA
+  162.55 -6.6 dB): the channel was quiet, not the radio.
 - Fix: V/UHF S-meter in FM reads a steady S9+ on an empty channel
   (2026-12-19, int16.3, antenna, 144.390 FM: field 0x102-0x116 steady for
   minutes, no packets heard by ear; same frequency in CW reads ~S3, field
