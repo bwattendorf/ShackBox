@@ -501,3 +501,18 @@ fn mutated_fields_with_good_checksums_never_panic() {
     }
     println!("mutated sentences: {fixes} fixes, counts {:?}", a.counts());
 }
+
+/// A speed so large that knots x 1852 passes i64::MAX is refused, not
+/// wrapped (in release it wrapped to a plausible 0 cm/s; with overflow
+/// checks it panicked).
+#[test]
+fn rmc_speed_past_i64_is_refused() {
+    let mut a = Assembler::new();
+    // 9960444964206.022 kn: x 1852 in milli-knots is 2^64 + 1128.
+    let rmc = RMC.replace(",10.0,", ",9960444964206.022,");
+    feed(&mut a, &s(&rmc));
+    assert_eq!(a.flush(), None);
+    // The same sentence with a sane speed still gives a fix.
+    feed(&mut a, &s(RMC));
+    assert!(a.flush().is_some());
+}
