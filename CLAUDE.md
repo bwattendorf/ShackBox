@@ -1184,6 +1184,22 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   path (switch, 1% cap, SWR trip, watchdog); check on the bench with the SDR
   that the EQ does not widen the signal or splatter. Matching receive EQ
   presets too.
+  Status (2026-12-20, branch cloud/presets, NOT merged, PC-tested only):
+  library done in crates/eq + shackbox_eq.h (sbx_eq_*): Flat, K9EID (300 Hz
+  cut, +6 dB at 2 kHz), Ragchew, User (5 bands, -12..+12 dB, refused
+  outside), Q2.28 biquads at 8/12/24/48 kHz, never above 0 dB from 3 kHz up
+  (1 Hz grid test). See docs/cloud/presets.md. Still to do: (1) merge
+  cloud/presets; (2) decide where the EQ runs: ARM (sbx_eq_run on the mic
+  samples before the modulator / USB audio) or the SHARC (send the Q2.28
+  coefficients; check what may change in DSPPROG first); (3) TX EQ and RX EQ
+  settings (preset + 5 user gains; bytes renumbered at the int16 merge) and
+  their SET page; (4) headroom: K9EID lifts 6 dB and User up to 12 dB, so
+  lower the mic gain or add a fixed -6 dB ahead, and check against the
+  compressor/ALC (VA3BPF #47); (5) measure the design time and CPU load on
+  the Cortex-A9; (6) bench check with Bruce (dummy load, 1 %, SDR through
+  the attenuator): each preset with voice and a 2-tone, no widening or
+  splatter; (7) "In memory of Bob Heil, K9EID" on the site/README once it
+  runs on a radio; (8) Bruce's courtesy note to Heil Sound before release.
 - One-tap activity presets (added 2026-12-18, Bruce's request): a preset
   such as "POTA 20 m CW", "FT8 40 m", "Winlink", "2 m APRS" or "local
   repeater" sets the frequency, mode, filter and that mode's settings at
@@ -1192,6 +1208,26 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   page; a few defaults ship. With GPS, offer the nearest repeaters from the
   repeater directory as presets. A preset only tunes and opens a page: it
   never turns transmit on and never keys up.
+  Status (2026-12-20, branch cloud/presets, NOT merged, PC-tested only):
+  library done in crates/presets + shackbox_presets.h (sbx_preset_*): file
+  format in docs/PRESETS.md (name;freq;mode;filter;page;key=value...), bad
+  lines skipped and reported by line number, 5 shipped defaults, band-limit
+  check (refused, never clamped), nearest repeaters as presets; no transmit,
+  PTT or power field exists. See docs/cloud/presets.md. Still to do: (1)
+  merge cloud/presets; (2) the preset page on the radio (a MENU tile or
+  FUNCTION key: buttons, refused lines shown with their numbers); (3) the
+  on-radio editor saving \SHACKBOX\CONFIG\PRESETS.TXT (add it to sd_paths;
+  write the defaults on first start); (4) applying a preset in the firmware:
+  sbx_preset_check with the region's band table, then mode, frequency,
+  filter, FT8 offset, keyer speed/pitch, APRS path, duplex, tone, DCS, then
+  open the page, with a firmware test that Transmit, Max TX Power, PTT and
+  RF POWER never change; (5) a "nearest repeaters as presets" key on the
+  repeater directory page (sbx_preset_add_nearest); (6) the web page editor
+  for the same file; (7) check the default frequencies against a band plan
+  and per region (APRS 144.800 EU, 145.175 AU; the Winlink 145.010 default
+  is only a placeholder); (8) the nightly UI test walking the preset page;
+  (9) workbench entry on the site moves to Added only after it runs on a
+  radio.
 - Morse trainer and games (added 2026-12-18, Bruce's request; after the
   release): the 705 as a full Morse trainer, close to everything the
   Morserino-32 does, so it can stay home. Build from its PUBLIC user manual
