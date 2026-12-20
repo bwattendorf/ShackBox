@@ -56,6 +56,17 @@ enum meters_last {
  * forward reading; @gamma radio_tx_gamma() of it (-1 no calibration) */
 enum meters_last meters_last(int on, uint32_t hz, int forl, int gamma);
 
+/* The S-meter field over a while, for the console's "smeter S" (ui_cmd.c):
+ * how many readings, the least, the most and the sum. Negative readings
+ * (no status word yet) are left out. */
+struct meters_stat {
+    int n, min, max;
+    int64_t sum;
+};
+void meters_stat_reset(struct meters_stat *s);
+void meters_stat_feed(struct meters_stat *s, int v);
+int meters_stat_avg(const struct meters_stat *s);  /* rounded; -1 with no reading */
+
 /* @hz's place across a graph @w wide from @lo to @hi Hz; -1 outside */
 int meters_graph_x(uint32_t hz, uint32_t lo, uint32_t hi, int w);
 

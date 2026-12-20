@@ -160,3 +160,29 @@ int meters_graph_x(uint32_t hz, uint32_t lo, uint32_t hi, int w)
         return -1;
     return (int)((hz - lo) / 1000 * (uint32_t)w / span);
 }
+
+void meters_stat_reset(struct meters_stat *s)
+{
+    s->n = 0;
+    s->min = s->max = -1;
+    s->sum = 0;
+}
+
+void meters_stat_feed(struct meters_stat *s, int v)
+{
+    if (v < 0)
+        return;
+    if (!s->n || v < s->min)
+        s->min = v;
+    if (!s->n || v > s->max)
+        s->max = v;
+    s->sum += v;
+    s->n++;
+}
+
+int meters_stat_avg(const struct meters_stat *s)
+{
+    if (s->n <= 0)
+        return -1;
+    return (int)((s->sum + s->n / 2) / s->n);
+}
