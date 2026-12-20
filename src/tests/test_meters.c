@@ -133,6 +133,39 @@ static void graph(void)
     CHECK_EQ(meters_graph_x(440000000, 430000000, 450000000, 0), -1);
 }
 
+/* the console's "smeter S": the field's least, most and average */
+static void stat(void)
+{
+    struct meters_stat s;
+
+    meters_stat_reset(&s);
+    CHECK_EQ(s.n, 0);
+    CHECK_EQ(meters_stat_avg(&s), -1);
+    CHECK_EQ(s.min, -1);
+    CHECK_EQ(s.max, -1);
+    meters_stat_feed(&s, -1);           /* no status word yet: left out */
+    CHECK_EQ(s.n, 0);
+    meters_stat_feed(&s, 0x102);
+    CHECK_EQ(s.n, 1);
+    CHECK_EQ(s.min, 0x102);
+    CHECK_EQ(s.max, 0x102);
+    CHECK_EQ(meters_stat_avg(&s), 0x102);
+    meters_stat_feed(&s, 0x116);
+    meters_stat_feed(&s, 0);            /* 0 is a reading (the floor) */
+    CHECK_EQ(s.n, 3);
+    CHECK_EQ(s.min, 0);
+    CHECK_EQ(s.max, 0x116);
+    CHECK_EQ(meters_stat_avg(&s), (0x102 + 0x116 + 1) / 3);
+    meters_stat_reset(&s);
+    meters_stat_feed(&s, 1);
+    meters_stat_feed(&s, 2);
+    CHECK_EQ(meters_stat_avg(&s), 2);   /* 1.5 rounded */
+    meters_stat_reset(&s);
+    for (int i = 0; i < 60 * 100; i++)  /* a minute at 100 a second, full scale */
+        meters_stat_feed(&s, 0x3FF);
+    CHECK_EQ(meters_stat_avg(&s), 0x3FF);
+}
+
 int main(void)
 {
     scales();
@@ -140,5 +173,6 @@ int main(void)
     peaks();
     last();
     graph();
+    stat();
     return check_done("test_meters");
 }

@@ -41,6 +41,7 @@
 #include "radio_region.h"
 #include "radio_ui.h"
 #include "refcal.h"
+#include "meters.h"
 #include "watchdog.h"
 #include "ft8_tx.h"
 #include "ardop.h"
@@ -463,19 +464,43 @@ static int cmd_keyer(int argc, char **argv)
     return CMD_OK;
 }
 
+/* "smeter [S]": with S (1..60), the field read every 20 ms for S seconds,
+ * its least, average and most, to compare a noise floor between modes,
+ * filters and FPGAs (the DSP sends a reading about every 10 ms) */
 static int cmd_smeter(int argc, char **argv)
 {
-    int m = radio.smeter;
+    int ok = 1, s = argc ? (int)parse_number(argv[0], 10, &ok) : 0;
+    int m = radio.smeter, lo = 0, hi = 0;
+    struct meters_stat st;
+    TickType_t end;
 
-    (void)argv;
-    if (argc)
+    if (argc > 1 || !ok || (argc && (s < 1 || s > 60)))
         return CMD_USAGE;
     if (!radio.rx || m < 0) {
         say("no S-meter (receiver not up)\n");
         return CMD_OK;
     }
-    say("field %03x, S %d, %d dB over S9; band %d, preamp %d, %lu Hz\n", m, radio_smeter_scaled(m),
-        radio_smeter_db(m), radio.band, radio.preamp, (unsigned long)radio.hz);
+    if (!radio_rx_passband(&lo, &hi))
+        lo = hi = 0;
+    say("field %03x, S %d, %d dB over S9; band %d, preamp %d, %lu Hz; mode %d, passband %d Hz, %s FPGA\n",
+        m, radio_smeter_scaled(m), radio_smeter_db(m), radio.band, radio.preamp, (unsigned long)radio.hz,
+        radio.mode, hi - lo, radio_fpga_ours ? "Open705's" : "stock's");
+    if (!s)
+        return CMD_OK;
+    meters_stat_reset(&st);
+    end = xTaskGetTickCount() + pdMS_TO_TICKS(s * 1000);
+    while ((int)(end - xTaskGetTickCount()) > 0) {
+        meters_stat_feed(&st, radio.smeter);
+        watchdog_feed();
+        vTaskDelay(pdMS_TO_TICKS(20));
+    }
+    if (!st.n) {
+        say("no readings in %d s\n", s);
+        return CMD_OK;
+    }
+    m = meters_stat_avg(&st);
+    say("%d readings in %d s: field least %03x, average %03x, most %03x; dB over S9 %d, %d, %d\n",
+        st.n, s, st.min, m, st.max, radio_smeter_db(st.min), radio_smeter_db(m), radio_smeter_db(st.max));
     return CMD_OK;
 }
 
@@ -720,7 +745,7 @@ const struct remote_command ui_commands[] = {
     { "region", "", 0, "E (export) or J (Japan) radio: the sub-CPU's version, the EEPROM tag, the destination code, the transmit lock (radio_region.c)", cmd_region },
     { "key", "[S]", 0, "the KEY jack's dot and dash ladders (AN4, AN5) for S seconds", cmd_key },
     { "keyer", "[type elec|bug|straight|mode a|b|rev|bkin on|off|wpm|pitch|ratio|rise|side|delay N]", 0, "the CW keyer's settings, not saved (radio.c radio_key)", cmd_keyer },
-    { "smeter", "", 0, "the S-meter: the DSP's field, stock's S value, dB over S9 (radio.c)", cmd_smeter },
+    { "smeter", "[S]", 0, "the S-meter: the DSP's field, stock's S value, dB over S9, mode, passband, FPGA (radio.c); S: least, average, most over S seconds", cmd_smeter },
     { "autoid", "", 0, "the mode detector behind the scope's mode labels: its state, last answer, time and stack (autoid_rx.c)", cmd_autoid },
     { "filter", "", 0, "the receive filter: FIL1..3's widths (* a FILTER popup preset), the shape, PBT, what the settings keep (radio_ui.c)", cmd_filter },
     { "rds", "[clear]", 0, "WFM's RDS: the station's PI, PTY, PS name, radio text, time; the decoder's state (modes/rds.c)", cmd_rds },
