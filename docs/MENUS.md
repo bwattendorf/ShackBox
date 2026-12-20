@@ -205,7 +205,7 @@ Each of these goes back to SET, landing on its own row.
 | QSO/RX LOG | SET > QSO/RX Log | bottom right | SET | |
 | CONNECTORS | SET > Connectors | right | SET | |
 | DISPLAY | SET > Display | bottom right | SET | |
-| BLUETOOTH SET | SET > Bluetooth Set | bottom right | SET | pairing new devices: "not yet" (pair in stock firmware) |
+| BLUETOOTH SET | SET > Bluetooth Set | bottom right | SET | SEARCH and PAIR follow stock's frames, not yet tried on the radio |
 | WLAN SET | SET > WLAN Set | bottom right | SET; list or keyboard first | |
 | SD CARD | SET > SD Card | bottom right | SET | keys greyed while busy or without a card (the status line says why) |
 | OTHERS | SET > Others | bottom right | SET | Touch Cal., Clone, Reset ("not yet" labels) |
@@ -298,6 +298,10 @@ page, except CLOCK (the radio's screen).
 - `bt st` now reports the AF Output choice.
 - A connect with no answer now logs one line instead of three.
 
+**Since (2026-12-19, branch bt-scan):** SEARCH, PAIR, FOUND/PAIRED, and YES /
+NO while the module asks for a PIN or passkey, from the frames stock 1.41
+builds and takes (docs/ic705/BT_FRAMES.md). Not yet tried on the radio.
+
 **Still open:**
-- Pairing new devices: the module's commands for it are not known.
+- Search and pairing on the radio: the frames are read from stock, never seen.
 - The Inrico mic's PTT is untested until it is paired in the stock firmware.
