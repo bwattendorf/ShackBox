@@ -49,6 +49,10 @@ static void check_in_range(const struct dig_cfg2 *c)
     CHECK(call_good_or_empty(c->wl.gw));
     CHECK(c->aprs.minutes >= DIG_CFG2_APRS_LO && c->aprs.minutes <= DIG_CFG2_APRS_HI);
     CHECK(c->kmem.nr >= 1 && c->kmem.nr <= DIG_CFG2_NR_MAX);
+    CHECK(c->aprs.ssid >= 0 && c->aprs.ssid <= 15);
+    CHECK(c->aprs.path_i >= 0 && c->aprs.path_i < DIG_CFG2_APRS_PATHS);
+    CHECK(c->aprs.sym_i >= 0 && c->aprs.sym_i < DIG_CFG2_APRS_SYMS);
+    CHECK(dig_cfg2_comment_ok(c->aprs.comment, sizeof c->aprs.comment));
 }
 
 /* the layout: the bytes the doc lists, right after the voice pass's
@@ -68,7 +72,11 @@ static void test_layout(void)
     CHECK_EQ((int)offsetof(struct settings, aprs_min), 807);
     CHECK_EQ((int)offsetof(struct settings, kmem_nr), 808);
     CHECK_EQ((int)sizeof(struct settings), DIG_CFG2_END);
-    CHECK_EQ(DIG_CFG2_END, 812);
+    CHECK_EQ((int)offsetof(struct settings, aprs_ssid), 812);
+    CHECK_EQ((int)offsetof(struct settings, aprs_path), 813);
+    CHECK_EQ((int)offsetof(struct settings, aprs_sym), 814);
+    CHECK_EQ((int)offsetof(struct settings, aprs_comment), 816);
+    CHECK_EQ(DIG_CFG2_END, 856);
     /* the transmit bytes are where they were */
     CHECK_EQ((int)offsetof(struct settings, tx_enable), 344);
     CHECK_EQ((int)offsetof(struct settings, tx_max_pct), 345);
@@ -184,6 +192,142 @@ static void test_refused(void)
     CHECK_STR(d.ardop.target, "");
 }
 
+/* @n in @s */
+static int has(const char *s, const char *n)
+{
+    for (; *s; s++) {
+        int k = 0;
+
+        while (n[k] && s[k] == n[k])
+            k++;
+        if (!n[k])
+            return 1;
+    }
+    return 0;
+}
+
+/* APRS's beacon words: the defaults are what it always sent; each choice
+ * reads back; a bad SSID, path, symbol or comment is refused (the
+ * default), never clamped or cut */
+static void test_aprs(void)
+{
+    struct settings s;
+    struct dig_cfg2 c, d;
+    char long37[38];
+
+    memset(&s, 0, sizeof s);
+    dig_cfg2_read(&s, &c);
+    CHECK_EQ(c.aprs.ssid, 7);
+    CHECK_STR(dig_cfg2_aprs_path(c.aprs.path_i), "WIDE1-1,WIDE2-1");
+    CHECK_STR(dig_cfg2_aprs_symbol(c.aprs.sym_i), "/[");
+    CHECK_STR(c.aprs.comment, "ShackBox");
+    for (int i = 0; i < DIG_CFG2_APRS_PATHS; i++) {
+        const char *p = dig_cfg2_aprs_path(i);
+
+        CHECK(strlen(p) > 0 && strlen(p) < 16);         /* aprs_tx.c's b.path */
+        CHECK(!has(p, "WIDE3") && !has(p, "WIDE7"));      /* only short paths */
+    }
+    for (int i = 0; i < DIG_CFG2_APRS_SYMS; i++) {
+        const char *y = dig_cfg2_aprs_symbol(i);
+
+        CHECK(strlen(y) == 2 && (y[0] == '/' || y[0] == '\\') && y[1] > 0x20 && y[1] < 0x7F);
+        CHECK(dig_cfg2_aprs_symbol_name(i)[0] != 0);
+    }
+    CHECK_STR(dig_cfg2_aprs_path(-1), "WIDE1-1,WIDE2-1");       /* out of range: the first */
+    CHECK_STR(dig_cfg2_aprs_symbol(DIG_CFG2_APRS_SYMS), "/[");
+
+    for (int ssid = 0; ssid <= 15; ssid++)
+        for (int p = 0; p < DIG_CFG2_APRS_PATHS; p++)
+            for (int y = 0; y < DIG_CFG2_APRS_SYMS; y++) {
+                c.aprs.ssid = ssid;
+                c.aprs.path_i = p;
+                c.aprs.sym_i = y;
+                dig_cfg2_write(&s, &c);
+                dig_cfg2_read(&s, &d);
+                CHECK_EQ(d.aprs.ssid, ssid);
+                CHECK_EQ(d.aprs.path_i, p);
+                CHECK_EQ(d.aprs.sym_i, y);
+            }
+    memcpy(c.aprs.comment, "73 from the road", 17);
+    dig_cfg2_write(&s, &c);
+    dig_cfg2_read(&s, &d);
+    CHECK_STR(d.aprs.comment, "73 from the road");
+    memset(long37, 'A', 36);
+    long37[36] = 0;
+    CHECK(dig_cfg2_comment_ok(long37, 37));     /* 36: the most */
+    memcpy(c.aprs.comment, long37, 37);
+    dig_cfg2_write(&s, &c);
+    dig_cfg2_read(&s, &d);
+    CHECK_STR(d.aprs.comment, long37);
+
+    /* refused: the default kept, nothing cut */
+    long37[36] = 'A';
+    long37[37] = 0;
+    CHECK(!dig_cfg2_comment_ok(long37, 38));
+    CHECK(!dig_cfg2_comment_ok("a|b", 4));
+    CHECK(!dig_cfg2_comment_ok("a~b", 4));
+    CHECK(!dig_cfg2_comment_ok("tab\there", 10));
+    CHECK(!dig_cfg2_comment_ok("", 1));
+    memcpy(c.aprs.comment, "bad|one", 8);
+    c.aprs.ssid = 16;
+    c.aprs.path_i = DIG_CFG2_APRS_PATHS;
+    c.aprs.sym_i = -1;
+    dig_cfg2_write(&s, &c);
+    CHECK_EQ(s.aprs_ssid | s.aprs_path | s.aprs_sym, 0);
+    CHECK_EQ(s.aprs_comment[0], 0);
+    dig_cfg2_read(&s, &d);
+    CHECK_EQ(d.aprs.ssid, 7);
+    CHECK_STR(d.aprs.comment, "ShackBox");
+}
+
+/* the console's "aprs set": each name and its values; anything else
+ * refused with nothing changed */
+static void test_aprs_set(void)
+{
+    struct settings s;
+    struct dig_cfg2 c, before;
+
+    memset(&s, 0, sizeof s);
+    dig_cfg2_read(&s, &c);
+    CHECK_EQ(dig_cfg2_aprs_set(&c, "ssid", "0"), 0);
+    CHECK_EQ(c.aprs.ssid, 0);
+    CHECK_EQ(dig_cfg2_aprs_set(&c, "SSID", "15"), 0);
+    CHECK_EQ(c.aprs.ssid, 15);
+    CHECK_EQ(dig_cfg2_aprs_set(&c, "path", "4"), 0);
+    CHECK_STR(dig_cfg2_aprs_path(c.aprs.path_i), "WIDE2-2");
+    CHECK_EQ(dig_cfg2_aprs_set(&c, "path", "wide1-1"), 0);
+    CHECK_STR(dig_cfg2_aprs_path(c.aprs.path_i), "WIDE1-1");
+    CHECK_EQ(dig_cfg2_aprs_set(&c, "symbol", "rv"), 0);
+    CHECK_STR(dig_cfg2_aprs_symbol(c.aprs.sym_i), "/R");
+    CHECK_EQ(dig_cfg2_aprs_set(&c, "symbol", "/>"), 0);
+    CHECK_STR(dig_cfg2_aprs_symbol_name(c.aprs.sym_i), "car");
+    CHECK_EQ(dig_cfg2_aprs_set(&c, "symbol", "1"), 0);
+    CHECK_STR(dig_cfg2_aprs_symbol(c.aprs.sym_i), "/[");
+    CHECK_EQ(dig_cfg2_aprs_set(&c, "comment", "QRV 146.52"), 0);
+    CHECK_STR(c.aprs.comment, "QRV 146.52");
+    CHECK_EQ(dig_cfg2_aprs_set(&c, "comment", "-"), 0);
+    CHECK_STR(c.aprs.comment, "ShackBox");
+
+    before = c;
+    CHECK_EQ(dig_cfg2_aprs_set(&c, "ssid", "16"), DIG_CFG2_SET_REFUSED);
+    CHECK_EQ(dig_cfg2_aprs_set(&c, "ssid", "-1"), DIG_CFG2_SET_REFUSED);
+    CHECK_EQ(dig_cfg2_aprs_set(&c, "ssid", ""), DIG_CFG2_SET_REFUSED);
+    CHECK_EQ(dig_cfg2_aprs_set(&c, "ssid", "0007"), DIG_CFG2_SET_REFUSED);
+    CHECK_EQ(dig_cfg2_aprs_set(&c, "path", "0"), DIG_CFG2_SET_REFUSED);
+    CHECK_EQ(dig_cfg2_aprs_set(&c, "path", "5"), DIG_CFG2_SET_REFUSED);
+    CHECK_EQ(dig_cfg2_aprs_set(&c, "path", "WIDE7-7"), DIG_CFG2_SET_REFUSED);
+    CHECK_EQ(dig_cfg2_aprs_set(&c, "symbol", "8"), DIG_CFG2_SET_REFUSED);
+    CHECK_EQ(dig_cfg2_aprs_set(&c, "symbol", "/r"), DIG_CFG2_SET_REFUSED);    /* codes as typed */
+    CHECK_EQ(dig_cfg2_aprs_set(&c, "comment", "a|b"), DIG_CFG2_SET_REFUSED);
+    CHECK_EQ(dig_cfg2_aprs_set(&c, "comment", "0123456789012345678901234567890123456"),
+             DIG_CFG2_SET_REFUSED);     /* 37: one too many, not cut */
+    CHECK_EQ(dig_cfg2_aprs_set(&c, "comment", ""), DIG_CFG2_SET_REFUSED);
+    CHECK_EQ(dig_cfg2_aprs_set(&c, "beacon", "on"), DIG_CFG2_SET_NONAME);   /* no such thing */
+    CHECK_EQ(dig_cfg2_aprs_set(&c, "transmit", "1"), DIG_CFG2_SET_NONAME);
+    CHECK_EQ(dig_cfg2_aprs_set(&c, 0, "1"), DIG_CFG2_SET_NONAME);
+    CHECK_EQ(memcmp(&c, &before, sizeof c), 0);
+}
+
 /* the call check itself */
 static void test_calls(void)
 {
@@ -276,6 +420,8 @@ int main(void)
     test_round_trip();
     test_refused();
     test_calls();
+    test_aprs();
+    test_aprs_set();
     test_damaged();
     test_only_ours();
     test_load_store();

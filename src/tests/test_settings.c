@@ -470,7 +470,8 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, wl_gw), 796);
     CHECK_EQ((int)offsetof(struct settings, aprs_min), 807);
     CHECK_EQ((int)offsetof(struct settings, kmem_nr), 808);
-    CHECK_EQ((int)sizeof(struct settings), 812);
+    CHECK_EQ((int)offsetof(struct settings, aprs_comment), 816);
+    CHECK_EQ((int)sizeof(struct settings), 856);
     CHECK(HEADER + sizeof(struct settings) <= sizeof buf);     /* a file still fits settings.c's buffer */
     {
         uint8_t old[280];

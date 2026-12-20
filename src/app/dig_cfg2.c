@@ -29,6 +29,109 @@ static void call_get(const char *saved, char *out)
         memcpy(out, saved, strlen(saved));
 }
 
+_Static_assert(sizeof(((struct settings *)0)->aprs_comment) == DIG_CFG2_COMMENT_MAX + 1, "a comment fits");
+
+#define APRS_COMMENT_DEF "ShackBox"     /* aprs_tx.h APRS_TX_COMMENT */
+
+/* APRS 1.0.1's primary symbol table, a few a station on the move uses */
+static const char *const paths[DIG_CFG2_APRS_PATHS] = {
+    "WIDE1-1,WIDE2-1", "WIDE1-1", "WIDE2-1", "WIDE2-2",
+};
+static const char *const symbols[DIG_CFG2_APRS_SYMS][2] = {
+    { "/[", "person" }, { "/>", "car" }, { "/R", "RV" }, { "/k", "truck" },
+    { "/j", "jeep" }, { "/;", "campground" }, { "/-", "house" },
+};
+
+const char *dig_cfg2_aprs_path(int i)
+{
+    return paths[i >= 0 && i < DIG_CFG2_APRS_PATHS ? i : 0];
+}
+
+const char *dig_cfg2_aprs_symbol(int i)
+{
+    return symbols[i >= 0 && i < DIG_CFG2_APRS_SYMS ? i : 0][0];
+}
+
+const char *dig_cfg2_aprs_symbol_name(int i)
+{
+    return symbols[i >= 0 && i < DIG_CFG2_APRS_SYMS ? i : 0][1];
+}
+
+int dig_cfg2_comment_ok(const char *text, int size)
+{
+    int n;
+
+    for (n = 0; n < size && text[n]; n++)
+        if (n >= DIG_CFG2_COMMENT_MAX || text[n] < 0x20 || text[n] > 0x7E || text[n] == '|' || text[n] == '~')
+            return 0;
+    return n > 0 && n < size;
+}
+
+/* the same text, case ignored */
+static int same(const char *a, const char *b)
+{
+    for (; *a && *b; a++, b++) {
+        char x = *a >= 'a' && *a <= 'z' ? (char)(*a - 32) : *a;
+        char y = *b >= 'a' && *b <= 'z' ? (char)(*b - 32) : *b;
+
+        if (x != y)
+            return 0;
+    }
+    return *a == *b;
+}
+
+/* 0..@hi typed as up to 3 digits: the number; else -1 */
+static int small_number(const char *t, int hi)
+{
+    int v = 0, n = 0;
+
+    for (; t[n]; n++) {
+        if (t[n] < '0' || t[n] > '9' || n >= 3)
+            return -1;
+        v = v * 10 + (t[n] - '0');
+    }
+    return n && v <= hi ? v : -1;
+}
+
+int dig_cfg2_aprs_set(struct dig_cfg2 *c, const char *name, const char *value)
+{
+    int v;
+
+    if (!name || !value)
+        return DIG_CFG2_SET_NONAME;
+    if (same(name, "ssid")) {
+        if ((v = small_number(value, 15)) < 0)
+            return DIG_CFG2_SET_REFUSED;
+        c->aprs.ssid = v;
+    } else if (same(name, "path")) {
+        v = small_number(value, DIG_CFG2_APRS_PATHS);
+        for (int i = 0; v < 1 && i < DIG_CFG2_APRS_PATHS; i++)
+            if (same(value, paths[i]))
+                v = i + 1;
+        if (v < 1)
+            return DIG_CFG2_SET_REFUSED;
+        c->aprs.path_i = v - 1;
+    } else if (same(name, "symbol")) {
+        v = small_number(value, DIG_CFG2_APRS_SYMS);
+        for (int i = 0; v < 1 && i < DIG_CFG2_APRS_SYMS; i++)
+            if (same(value, symbols[i][1]) || !strcmp(value, symbols[i][0]))
+                v = i + 1;
+        if (v < 1)
+            return DIG_CFG2_SET_REFUSED;
+        c->aprs.sym_i = v - 1;
+    } else if (same(name, "comment")) {
+        const char *t = !strcmp(value, "-") ? APRS_COMMENT_DEF : value;
+
+        if (!dig_cfg2_comment_ok(t, DIG_CFG2_COMMENT_MAX + 1))
+            return DIG_CFG2_SET_REFUSED;
+        memset(c->aprs.comment, 0, sizeof c->aprs.comment);
+        memcpy(c->aprs.comment, t, strlen(t));
+    } else {
+        return DIG_CFG2_SET_NONAME;
+    }
+    return 0;
+}
+
 static int in(int v, int lo, int hi)
 {
     return v >= lo && v <= hi;
@@ -53,6 +156,13 @@ void dig_cfg2_read(const struct settings *s, struct dig_cfg2 *c)
     call_get(s->wl_gw, c->wl.gw);
     c->aprs.minutes = in(s->aprs_min, DIG_CFG2_APRS_LO, DIG_CFG2_APRS_HI) ? s->aprs_min : DIG_CFG2_APRS_MIN;
     c->kmem.nr = s->kmem_nr >= 1 && s->kmem_nr <= DIG_CFG2_NR_MAX ? s->kmem_nr : 1;
+    c->aprs.ssid = in(s->aprs_ssid, 1, 16) ? s->aprs_ssid - 1 : DIG_CFG2_APRS_SSID;
+    c->aprs.path_i = in(s->aprs_path, 1, DIG_CFG2_APRS_PATHS) ? s->aprs_path - 1 : 0;
+    c->aprs.sym_i = in(s->aprs_sym, 1, DIG_CFG2_APRS_SYMS) ? s->aprs_sym - 1 : 0;
+    if (dig_cfg2_comment_ok(s->aprs_comment, sizeof s->aprs_comment))
+        memcpy(c->aprs.comment, s->aprs_comment, strlen(s->aprs_comment) + 1);
+    else
+        memcpy(c->aprs.comment, APRS_COMMENT_DEF, sizeof APRS_COMMENT_DEF);
 }
 
 /* @call into @saved if good, else all 0 */
@@ -75,6 +185,14 @@ void dig_cfg2_write(struct settings *s, const struct dig_cfg2 *c)
     call_put(s->wl_gw, c->wl.gw);
     s->aprs_min = in(c->aprs.minutes, DIG_CFG2_APRS_LO, DIG_CFG2_APRS_HI) ? (uint8_t)c->aprs.minutes : 0;
     s->kmem_nr = c->kmem.nr >= 1 && c->kmem.nr <= DIG_CFG2_NR_MAX ? c->kmem.nr : 0;
+    s->aprs_ssid = in(c->aprs.ssid, 0, 15) && c->aprs.ssid != DIG_CFG2_APRS_SSID ? (uint8_t)(c->aprs.ssid + 1) : 0;
+    s->aprs_path = in(c->aprs.path_i, 1, DIG_CFG2_APRS_PATHS - 1) ? (uint8_t)(c->aprs.path_i + 1) : 0;
+    s->aprs_sym = in(c->aprs.sym_i, 1, DIG_CFG2_APRS_SYMS - 1) ? (uint8_t)(c->aprs.sym_i + 1) : 0;
+    s->pad839 = 0;
+    memset(s->aprs_comment, 0, sizeof s->aprs_comment);
+    if (dig_cfg2_comment_ok(c->aprs.comment, sizeof c->aprs.comment) && strcmp(c->aprs.comment, APRS_COMMENT_DEF))
+        memcpy(s->aprs_comment, c->aprs.comment, strlen(c->aprs.comment));
+    memset(s->pad877, 0, sizeof s->pad877);
 }
 
 void dig_cfg2_load(struct dig_cfg2 *c)

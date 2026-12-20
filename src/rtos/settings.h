@@ -497,6 +497,16 @@ struct settings {
     char wl_gw[11];                     /* 796 .. the ARDOP gateway's call, NUL-ended; "" none */
     uint8_t aprs_min;                   /* 807 APRS: TIMER's minutes offered, 5..60; 0 10 (the timer itself never starts from it) */
     uint32_t kmem_nr;                   /* 808 KEYER: NR, the next serial, 1..9999; 0 1 */
+    /* 812..855 (836..879 on cloud/settings-digital2): APRS's beacon
+     * (app/aprs_tx.c), set with the console's "aprs set" (USB only): what
+     * a beacon says, never whether one is sent. 0 everywhere: what it
+     * always sent, "-7", WIDE1-1,WIDE2-1, "/[", "ShackBox" */
+    uint8_t aprs_ssid;                  /* 812 the SSID + 1 (0..15) when the call has none; 0 7 */
+    uint8_t aprs_path;                  /* 813 dig_cfg2's paths[] index + 1; 0 the first */
+    uint8_t aprs_sym;                   /* 814 dig_cfg2's symbols[] index + 1; 0 the first, "/[" */
+    uint8_t pad815;                     /* 815: padding, saved as 0 */
+    char aprs_comment[37];              /* 816 printable, NUL-ended, up to 36; "" "ShackBox" */
+    uint8_t pad853[3];                  /* 853..855: padding, saved as 0 */
 };
 
 
