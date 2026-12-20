@@ -35,6 +35,8 @@ FILES = {
     "tools/hook/hook.bin": b"\x00\x00\xa0\xe1" * 40,
     "INSTALL.md": b"# guide\n",
 }
+# Open705's FPGA as the site ships it (the pinned file in site/card/)
+FPGATEST = (Path(__file__).resolve().parents[1] / "site" / "card" / "IC-705" / "FPGATEST.BIN").read_bytes()
 
 
 def make_zip(path, files, version="9.9.9", sums_of=None, top=None):
@@ -59,14 +61,21 @@ def main():
         out = d / "card"
         out.mkdir()
         (out / "README.md").write_text("keep me")
+        # no FPGATEST.BIN anywhere (not in the zip, not given, none in card/): refused
         status, err = run(make_zip(d / "a.zip", FILES), "--out", out)
+        ok(status == 2 and "FPGATEST.BIN" in err and not (out / "SHA256SUMS.txt").exists(),
+           "no FPGATEST.BIN anywhere: refused, nothing written: %s" % err.strip())
+        fp = d / "FPGATEST.BIN"
+        fp.write_bytes(FPGATEST)
+        status, err = run(make_zip(d / "a.zip", FILES), "--out", out, "--fpgatest", fp)
         ok(status == 0, "a good release: copied (%s) %s" % (status, err))
+        ok((out / "IC-705/FPGATEST.BIN").read_bytes() == FPGATEST, "FPGATEST.BIN copied from --fpgatest")
         for n, data in FILES.items():
             if n != "INSTALL.md":
                 ok((out / n).read_bytes() == data, "%s copied" % n)
         ok(not (out / "INSTALL.md").exists(), "only the card files and the hook")
         sums = (out / "SHA256SUMS.txt").read_text()
-        ok(sums.count("\n") == 5 and all(("%s  %s" % (hashlib.sha256(FILES[n]).hexdigest(), n)) in sums
+        ok(sums.count("\n") == 6 and ("%s  IC-705/FPGATEST.BIN" % site_card.FPGATEST_SHA256) in sums and all(("%s  %s" % (hashlib.sha256(FILES[n]).hexdigest(), n)) in sums
                                          for n in FILES if n != "INSTALL.md"), "SHA256SUMS.txt lists them")
         ok((out / "VERSION.txt").read_text() == "9.9.9\n", "VERSION.txt")
         ok((out / "README.md").read_text() == "keep me", "other files in card/ left alone")
@@ -78,6 +87,12 @@ def main():
         ok(status == 0 and (out / "IC-705/SPLASH.BMP").is_file(), "a release with SPLASH.BMP: copied")
         status, _ = run(make_zip(d / "n.zip", FILES), "--out", out)
         ok(status == 0 and not (out / "IC-705/SPLASH.BMP").exists(), "the next release without one: the old one removed")
+        ok((out / "IC-705/FPGATEST.BIN").read_bytes() == FPGATEST
+           and ("%s  IC-705/FPGATEST.BIN" % site_card.FPGATEST_SHA256) in (out / "SHA256SUMS.txt").read_text(),
+           "a release without --fpgatest: card/'s FPGATEST.BIN kept and listed again")
+        # the pinned one in the release zip itself: taken
+        status, err = run(make_zip(d / "f.zip", dict(FILES, **{"IC-705/FPGATEST.BIN": FPGATEST})), "--out", out)
+        ok(status == 0, "the pinned FPGATEST.BIN in the zip: taken (%s) %s" % (status, err))
 
         before = {p: p.read_bytes() for p in out.rglob("*") if p.is_file()}
         for what, z, expect in [
@@ -90,8 +105,12 @@ def main():
                  "IC705SDB"),
                 ("a hook too big", make_zip(d / "b5.zip", dict(FILES, **{"tools/hook/hook.bin": bytes(0xFF00 - 0x5000 + 1)})),
                  "hook's room"),
-                ("not a release zip", make_zip(d / "b6.zip", FILES, top="something"), "not a make_release zip")]:
-            status, err = run(z, "--out", out)
+                ("not a release zip", make_zip(d / "b6.zip", FILES, top="something"), "not a make_release zip"),
+                ("another FPGATEST.BIN in the zip", make_zip(d / "b7.zip", dict(FILES, **{"IC-705/FPGATEST.BIN": FPGATEST + b"\0"})),
+                 "not the pinned"),
+                ("another FPGATEST.BIN given", (make_zip(d / "b8.zip", FILES), "--fpgatest", d / "other.bin"), "not the pinned")]:
+            (d / "other.bin").write_bytes(FPGATEST[:-1])
+            status, err = run(*(z if isinstance(z, tuple) else (z,)), "--out", out)
             ok(status == 2 and expect in err, "%s: refused ('%s'): %s" % (what, expect, err.strip()))
         ok({p: p.read_bytes() for p in out.rglob("*") if p.is_file()} == before, "refused: nothing written")
         status, err = run(d / "nothing.zip", "--out", out)
