@@ -358,9 +358,10 @@
         </ol>
       </div>
     </div>
-    <p class="small reveal">Icom's terms allow its firmware for your own radio. The files made from it
-    (<code>FPGA.BIN</code> and <code>705SDB40.dat</code>) contain Icom's code: keep them for your
-    radio, never share them, and never use ones someone else made.</p>
+    <p class="small reveal">Icom's terms allow its firmware for your own radio. The file made from it
+    (<code>705SDB40.dat</code>, the hook package) contains Icom's code: keep it for your radio,
+    never share it, and never use one someone else made. <code>FPGA.BIN</code> is no longer needed:
+    ShackBox starts on Open705's FPGA, and stock's is already in your radio.</p>
   </div>
 </section>
 
@@ -388,7 +389,9 @@
         licence and must keep to your country's bands and power limits. Test first into a dummy load
         at 1%, with an SDR watching, and never leave it transmitting unattended. Then SET &gt;
         Function &gt; Transmit: ON, and PTT Lock: OFF for the microphone. Power control above 10% is
-        not verified, and the test FPGA's harmonics and spurs are not checked yet.
+        not verified. ShackBox starts on Open705's FPGA, whose harmonics and spurs are not checked yet:
+        transmit on it is refused until you allow it at SET &gt; Function &gt; TX on Test FPGA, at
+        every start. To transmit on stock's FPGA instead, choose SET &gt; Function &gt; FPGA: Stock.
         <a href="https://github.com/bwattendorf/ShackBox/blob/master/docs/INSTALL.md#turning-transmit-on-at-your-own-risk">The full steps</a>.</p>
       </div>
       <div class="sbox reveal">
@@ -436,9 +439,15 @@
       </details>
       <details>
         <summary>Why do I need Icom's firmware file?</summary>
-        <p>The FPGA configuration (<code>FPGA.BIN</code>) and the hook package (<code>705SDB40.dat</code>)
-        are made from Icom's package. They contain Icom's code, so ShackBox cannot ship them: they are
-        made on your computer, from your own download, for your radio.</p>
+        <p>For the hook package (<code>705SDB40.dat</code>), which installs the SD-card start on the
+        first install. It is made from Icom's package and contains Icom's code, so ShackBox cannot
+        ship it: it is made on your computer, from your own download, for your radio.</p>
+        <p>You no longer need <code>FPGA.BIN</code>. ShackBox starts on Open705's own FPGA design
+        (<code>FPGATEST.BIN</code>, by VA3BPF, MIT licence), which comes with the card files. Stock's
+        FPGA is one touch away at SET &gt; Function &gt; FPGA: Stock, and it also runs by itself if
+        <code>FPGATEST.BIN</code> is missing or does not start: the radio loads it from its own flash
+        and says so. Transmit on Open705's FPGA is refused until you allow it (SET &gt; Function &gt;
+        TX on Test FPGA, at every start): it is not bench-checked yet.</p>
       </details>
       <details>
         <summary>Does the web installer upload my file?</summary>
@@ -495,7 +504,8 @@
         <summary>Is it free? Can I sell it?</summary>
         <p>It is free and open source. ShackBox's own code is MIT, but the firmware includes
         digital-voice files whose licence forbids commercial use without their author's permission,
-        so the card files may not be sold or used commercially.</p>
+        so the card files may not be sold or used commercially. The FPGA design on the card,
+        <code>FPGATEST.BIN</code>, is VA3BPF's Open705 FPGA (MIT licence), shipped unchanged.</p>
       </details>
       <details>
         <summary>I found a problem. Where do I report it?</summary>

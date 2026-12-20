@@ -196,6 +196,17 @@ The card then holds:
 `FPGA.BIN` and `705SDB40.dat` contain Icom's code: they are for your radio
 only. Do not pass them on, and do not use files someone else made.
 
+The web installer on shackbox.app makes a different card from the same
+package: no `FPGA.BIN` (stock's FPGA is in the radio's own flash, and the
+radio loads it from there when it needs it), and `\IC-705\FPGATEST.BIN`
+instead: Open705's FPGA by VA3BPF (MIT; Open705 v0.3.0, SHA-256
+`64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65`), which
+ShackBox starts on by default (from the firmware with that default; earlier
+builds start on Stock). Stock's FPGA is one touch away at SET > Function >
+FPGA: Stock, and runs by itself, with a note on screen and in the log, if
+`FPGATEST.BIN` is missing or does not start. A Stock choice already saved
+in your settings stays Stock.
+
 Optional: `--splash MYPIC.BMP` puts your own 480 x 272 BMP on the card as
 the start screen picture.
 
@@ -508,9 +519,12 @@ numbers, EEPROM files) and never paste WIFI.TXT or a password.
    2, 5, 10, 25, 50, 100 %, then round to 1 % again. Above 10 % is
    untested: the build holds it to 10 %, and the row then shows, for
    example, "50% (10% max)".
-4. On Open705's test FPGA (SET > Function > FPGA: Open705 (test)), every
-   keying is refused until you allow it at SET > Function > **TX on Test
-   FPGA** (with a confirm). It is refused again at every start.
+4. On Open705's FPGA (SET > Function > FPGA: Open705 (test), the default
+   with `FPGATEST.BIN` on the card), every keying is refused until you
+   allow it at SET > Function > **TX on Test FPGA** (with a confirm). It is
+   refused again at every start: its harmonics and spurs are not
+   bench-checked yet. To transmit on stock's FPGA, choose SET > Function >
+   FPGA: Stock and restart.
 
 Transmit goes back to OFF after a fresh install or a settings reset (no
 `SETTINGS.BIN` on the card, or one from an older version). Some transmit
