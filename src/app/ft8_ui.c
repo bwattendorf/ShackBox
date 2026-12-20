@@ -3,6 +3,8 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "audio_spec.h"
+#include "dig_cfg2.h"
+#include "ft8_slot.h"
 #include "ft8_rx.h"
 #include "ft8_tx.h"
 #include "ft8_ui.h"
@@ -138,6 +140,39 @@ static void on_tune(lv_event_t *e)
     menu_ui_note(t);
 }
 
+_Static_assert(DIG_CFG2_FT8_OFF == FT8_TX_HZ_DEF, "dig_cfg2's FT8 offset default is ft8_tx's");
+_Static_assert(DIG_CFG2_FT8_MODES == FT8_MODES, "dig_cfg2 keeps every FT8 page mode");
+
+/* the TX offset and the page's mode as saved (dig_cfg2.h), put back once
+ * a start, when the page first opens: until then FT8 in Background runs
+ * FT8, as it always did. Only the offset and the mode: nothing starts or
+ * transmits from them */
+static int cfg_restored;
+
+static void cfg_restore(void)
+{
+    struct dig_cfg2 c;
+
+    if (cfg_restored)
+        return;
+    cfg_restored = 1;
+    dig_cfg2_load(&c);
+    ft8_tx_set_offset(c.ft8.offset);
+    ft8_rx_set_mode(c.ft8.mode);
+}
+
+/* the offset (the page's or the console's "ft8 offset") and the mode now,
+ * into the settings */
+static void cfg_save(void)
+{
+    struct dig_cfg2 c;
+
+    dig_cfg2_load(&c);
+    c.ft8.offset = ft8_tx_offset();
+    c.ft8.mode = ft8_rx_mode();
+    dig_cfg2_store(&c);
+}
+
 /* the key: FT8, FT4, JT65 in turn, from the next period. A contact stops:
    its timing is not the next mode's */
 static void on_mode(lv_event_t *e)
@@ -148,6 +183,7 @@ static void on_mode(lv_event_t *e)
     ft8_tx_stop();
     m = m == FT8_M_FT8 ? FT8_M_FT4 : m == FT8_M_FT4 ? FT8_M_JT65 : FT8_M_FT8;
     ft8_rx_set_mode(m);
+    cfg_save();
     menu_ui_note(m == FT8_M_FT4 ? tr(STR_FT8_FT4_7_5_S) : m == FT8_M_JT65 ? tr(STR_FT8_JT65_60_S) : tr(STR_FT8_FT8));
 }
 
@@ -291,6 +327,7 @@ static void on_scale(lv_event_t *e)
 
     (void)e;
     ft8_tx_set_offset(touched_hz(lv_event_get_target_obj(e)));
+    cfg_save();
     lv_snprintf(t, sizeof t, tr(STR_FT8_FT8_TX_AT_HZ), ft8_tx_offset());
     menu_ui_note(t);
 }
@@ -495,6 +532,7 @@ void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 
     memset(&f, 0, sizeof f);
     lab.n = 0;
+    cfg_restore();                      /* before anything reads the mode */
     f.root = root;
     f.exit = exit;
     f.seq_shown = ft8_rx_seq() + 1;     /* draw at once */
@@ -836,6 +874,7 @@ void ft8_ui_push(void)
 void ft8_ui_closed(void)
 {
     f.root = 0;
+    cfg_save();                         /* a console "ft8 offset" while it was open too */
     ft8_tx_stop();                      /* no transmitting with the page gone */
     ft8_rx_on(0);
     vPortFree(wf_px);                   /* the canvas, gone with the root, no longer draws it */
