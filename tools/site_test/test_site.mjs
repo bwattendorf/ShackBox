@@ -641,7 +641,12 @@ import hashlib
 na, nanew = rd("na.dat"), rd("na-new.dat")
 print("no-aux listed", S.check_hook_package(na, nanew, hook, t, stock_md5=sys.argv[4], aux_omitted={hashlib.sha256(na).hexdigest()}))
 print("no-aux unlisted", any("container checks" in w for w in S.check_hook_package(na, nanew, hook, t, stock_md5=sys.argv[4])))
-print("lists", sorted(S.AUX_OMITTED_PACKAGES), sorted(S.UNTESTED_PACKAGES), sorted(S.KNOWN_PACKAGES))`, FW, tmp, stockMd5, naMd5], { encoding: 'utf8' });
+print("lists", sorted(S.AUX_OMITTED_PACKAGES), sorted(S.UNTESTED_PACKAGES), sorted(S.KNOWN_PACKAGES))
+import release, importlib.util
+spec = importlib.util.spec_from_file_location("site_card", os.path.join(sys.argv[1], "..", "tools", "site_card.py"))
+sc = importlib.util.module_from_spec(spec); spec.loader.exec_module(sc)
+print("card files", list(S.CARD_FILES))
+print("pins", S.FPGATEST_SHA256, release.FPGATEST_SHA256, sc.FPGATEST_SHA256)`, FW, tmp, stockMd5, naMd5], { encoding: 'utf8' });
     ok(r.status === 0, 'python: ran ' + r.stderr);
     ok(r.stdout.includes('check_hook_package []'), "python's check_hook_package passes the page's 705SDB40.dat: " + r.stdout.trim());
     ok(r.stdout.includes('make_fpga True 30001010'), "python's make_fpga makes the page's FPGA.BIN");
@@ -650,6 +655,13 @@ print("lists", sorted(S.AUX_OMITTED_PACKAGES), sorted(S.UNTESTED_PACKAGES), sort
     const lists = `lists ${JSON.stringify(P.AUX_OMITTED_PACKAGES)} ${JSON.stringify(Object.keys(P.UNTESTED_PACKAGES).sort())} ` +
       JSON.stringify(Object.keys(P.KNOWN_PACKAGES).sort());
     ok(r.stdout.includes(lists.replace(/"/g, "'").replace(/,/g, ', ')), "the page's package lists are shackbox-setup's: " + lists);
+    // the same card, the same order: shackbox-setup lays out the page's card files (FPGATEST.BIN
+    // among them, no FPGA.BIN), and every tool pins the same Open705 FPGA
+    const cf = `card files ${JSON.stringify(C.CARD_FILES)}`.replace(/"/g, "'").replace(/,/g, ', ');
+    ok(r.stdout.includes(cf) && C.CARD_FILES.includes('FPGATEST.BIN') && !C.CARD_FILES.includes('FPGA.BIN'),
+      "the page's card files are shackbox-setup's, with FPGATEST.BIN and no FPGA.BIN: " + cf);
+    ok(r.stdout.includes(`pins ${C.FPGATEST_SHA256} ${C.FPGATEST_SHA256} ${C.FPGATEST_SHA256}`),
+      'FPGATEST.BIN pinned alike in card.js, shackbox_setup.py, release.py and site_card.py');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

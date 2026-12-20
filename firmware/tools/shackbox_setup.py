@@ -15,18 +15,17 @@ firmware package (705E140.dat, from Icom's website):
      only with --untested (its old name --japanese-untested works too):
      they were checked on a computer, not yet installed on a radio with
      ShackBox;
-  2. makes FPGA.BIN from it (the FPGA bitstream, as tools/dsp_split.py
-     does) and checks it;
-  3. makes the hook package 705SDB40.dat from it with Open705's
+  2. makes the hook package 705SDB40.dat from it with Open705's
      tools/hook/make_dat.py and our hook.bin, then checks the result
      independently: only the four places of the bootstrap that the hook
      changes differ from your package, and the hook in it is ours;
-  4. checks the card (FAT32, size, not your system disk) and lays out:
+  3. checks the card (FAT32, size, not your system disk) and lays out:
          \IC-705\BOOT.BIN, APP.BIN, DSPPROG.BIN, WORLD.MAP   (from this release)
-         \IC-705\FPGA.BIN                                     (made in step 2)
+         \IC-705\FPGATEST.BIN                                 (from this release: Open705's
+                                                              FPGA by VA3BPF, MIT, pinned)
          \IC-705\APPS\NAME.BIN                                (the release's apps, each checked)
          \IC-705\SPLASH.BMP                                   (only with --splash)
-         \IC-705\Firmware\705SDB40.dat                        (made in step 3)
+         \IC-705\Firmware\705SDB40.dat                        (made in step 2)
          \IC-705\Firmware\705E140.dat                         (your package, to go back)
          \IC-705\SHA256SUMS.txt
      It asks before replacing a file that is already there and different,
@@ -35,9 +34,15 @@ firmware package (705E140.dat, from Icom's website):
      and reads every file back to check it.
 
 It writes nothing outside the card folder you choose, apart from a private
-temporary folder for make_dat.py's output, which it deletes. FPGA.BIN and
-705SDB40.dat contain Icom's code: they are for your radio only, do not
-pass them on. Python 3.8 or newer, standard library only.
+temporary folder for make_dat.py's output, which it deletes. 705SDB40.dat
+contains Icom's code: it is for your radio only, do not pass it on.
+
+No FPGA.BIN is made any more: the radio starts on Open705's FPGA
+(FPGATEST.BIN; transmit on it is refused until allowed at SET > Function >
+TX on Test FPGA), and stock's FPGA, for SET > Function > FPGA: Stock or
+when FPGATEST.BIN does not start, loads from the radio's own flash. An
+FPGA.BIN already on the card is left as it is. Python 3.8 or newer,
+standard library only.
 
 Exit status: 0 done (or dry run passed), 1 usage, 2 refused or failed.
 """
@@ -96,7 +101,11 @@ HOOK_AT, HOOK_END = 0x5000, 0xFF00       # hook/make_dat.py
 HOOK_PATCHES = ((0x0088, 4), (0x4944, 4), (0x49BC, 8))
 FLASH_IMAGE = 2 * 1024 * 1024            # the DSP/FPGA flash image (tools/dsp_split.py)
 FPGA_PART = ("FPGA.BIN", 0x180000, 0x200000)  # tools/dsp_split.py PARTS
-CARD_FILES = ("BOOT.BIN", "APP.BIN", "DSPPROG.BIN", "WORLD.MAP")
+CARD_FILES = ("BOOT.BIN", "APP.BIN", "DSPPROG.BIN", "WORLD.MAP", "FPGATEST.BIN")
+# Open705's FPGA, the radio's default (VA3BPF, MIT): the FPGATEST.BIN of Open705 v0.3.0
+# (commit 5c13e93; the same file in 0.4.0 to 0.6.0). The only FPGA bitstream setup puts on
+# a card; the same pin as tools/release.py, tools/site_card.py and site/install/js/card.js.
+FPGATEST_SHA256 = "64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65"
 MAX_CARD = 32 * 1000 ** 3                # the IC-705 takes microSD/SDHC cards up to 32 GB
 HOOK_DAT = {False: ("hook.bin", "705SDB40.dat"), True: ("hook_diag.bin", "705SDB4D.dat")}
 
@@ -242,7 +251,9 @@ def bootstrap_md5(data, tools):
 # ------------------------------------------------------------------ 2. FPGA.BIN
 
 def make_fpga(data, info, tools):
-    """FPGA.BIN from package @data: decode the DSP part to the 2 MiB flash image
+    """Not part of the run any more (FPGA.BIN is optional: stock's FPGA is in the
+    radio's flash); kept, with its checks, for whoever makes FPGA.BIN by hand.
+    FPGA.BIN from package @data: decode the DSP part to the 2 MiB flash image
     (as decoder/ic705_decode.py does) and cut the bitstream out (as tools/dsp_split.py does)."""
     extract_streams, d = decoder(tools)
     parts = {p["name"]: p for p in extract_streams.parse(data)["parts"]}
@@ -510,6 +521,9 @@ def release_files(tools, splash=None):
             raise SetupError("%s does not match the release's SHA256SUMS.txt: the download or unzip is "
                              "damaged. Download the release again" % n)
         files[n] = data
+    if hashlib.sha256(files["FPGATEST.BIN"]).hexdigest() != FPGATEST_SHA256:
+        raise SetupError("FPGATEST.BIN in this release is not the Open705 FPGA ShackBox ships (SHA-256 %s): "
+                         "refused. Download the release again" % FPGATEST_SHA256)
     apps = card / APPS_DIR
     names = set(p.name for p in apps.iterdir() if p.is_file()) if apps.is_dir() else set()
     if sums is not None:
@@ -668,7 +682,9 @@ Next steps (INSTALL.md has them in full, with pictures):
 
 After every update by card reader: power down fully and tap POWER again.
 Transmit starts OFF, Max TX Power 1 % (INSTALL.md, step 9, before you
-turn it on).
+turn it on). ShackBox starts on Open705's FPGA (FPGATEST.BIN): transmit on
+it is refused until you allow it at SET > Function > TX on Test FPGA. To
+transmit on stock's FPGA, choose SET > Function > FPGA: Stock and restart.
 
 To go back to stock completely: MENU > SET > SD Card > Firmware Update,
 choose {stock} (it is on the card in \IC-705\Firmware\).
@@ -697,11 +713,7 @@ def run(a, ui, tools=None, known=None, runner=run_make_dat, detect=detect_fs, us
             "a radio with ShackBox. SHA-256 %s" % (Path(package).name, info["version"], info["region"],
                                                    info["sha256"]))
 
-    log("\n2. Making FPGA.BIN")
-    fpga, tag = make_fpga(data, info, tools)
-    log("   FPGA.BIN, tag %s, %d bytes%s" % (tag, len(fpga), ", SHA-256 as expected" if info.get("fpga_sha256") else ""))
-
-    log("\n3. Making the hook package (this takes a minute or two)")
+    log("\n2. Making the hook package (this takes a minute or two)")
     dat_name, dat, line = make_hook_package(package, data, tools, a.diag, runner)
     log("   make_dat.py: " + line.splitlines()[-1] if line else "   make_dat.py: done")
     log("   check: only the hook's four places in the bootstrap differ from your package: OK")
@@ -713,11 +725,12 @@ def run(a, ui, tools=None, known=None, runner=run_make_dat, detect=detect_fs, us
     root = Path(root)
     if root.name.upper() == "IC-705":
         root = root.parent
-    log("\n4. The card: %s" % root)
+    log("\n3. The card: %s" % root)
     for w in check_card(root, a.any_folder, detect, usage):
         log("   warning: " + w)
     files = [("IC-705/" + n, d) for n, d in release_files(tools, a.splash).items()]
-    files.append(("IC-705/FPGA.BIN", fpga))
+    log("   FPGATEST.BIN: Open705's FPGA (VA3BPF), SHA-256 as pinned; no FPGA.BIN needed (stock's is in "
+        "the radio)")
     files.append(("IC-705/Firmware/" + dat_name, dat))
     stock_name = info["name"] if info["tested"] else Path(package).name
     if not a.no_stock_copy:
@@ -743,7 +756,7 @@ def run(a, ui, tools=None, known=None, runner=run_make_dat, detect=detect_fs, us
                           % (len(replace), ", ".join(replace))):
             raise SetupError("not replacing files already on the card; nothing written (add --yes "
                              "to replace them)")
-    log("\n5. Writing and reading back")
+    log("\n4. Writing and reading back")
     write_card(root, steps, log)
     log("   every file read back and matches; \\IC-705\\SHA256SUMS.txt lists them")
     log(NEXT_STEPS.format(dat=dat_name, stock=stock_name if not a.no_stock_copy else "705E140.dat (copy it there)"))
