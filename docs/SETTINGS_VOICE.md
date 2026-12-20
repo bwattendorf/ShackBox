@@ -148,7 +148,10 @@ New strings in en.txt and ja.txt (both, as test_lang_font requires).
 - `test_dig_cfg`, `test_fpga_choice`, `test_dv_tx`, `dv_area`, the lang
   checks (`test_lang`, `test_lang_font`, `test_tr_choice`,
   `test_format_subset`, `lang gen --check`): 0 failed.
-- The full host suite (`make -C src test`): see the result line below.
+- The full host suite (`make -C src test`, default build folder, with
+  dosfstools installed for the FAT tests): **2436418 checks, 0 failed**
+  (run after the DMR group list commit; the Tone Control string change
+  after it was checked with the lang tests and the simulator build).
 - The simulator built (`make -C src sim`, no SDL) and ran
   `sim/scripts/voice.txt` (updated touch points; the page with STEREO/MID,
   then MONO/NAR) and the new `sim/scripts/dmr_group.txt` (RX GRP entry,
