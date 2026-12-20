@@ -95,6 +95,26 @@ the settings pages itself; it merges those branches (renumbering their
 settings bytes if they clash with ones taken since) and walks the pages on
 the radio.
 
+**CLOUD WORK STARTED 2026-12-20 11:21 ET (Bruce):** cloud/weather
+(crates/weather: NWS and SWPC parsers, cache, units, why-no-data, fetch
+planner; no network code), cloud/presets (crates/presets: one-tap preset
+file and defaults, nearest repeaters, K9EID/Ragchew/Flat/user EQ biquads),
+cloud/settings-voice2 and cloud/settings-digital2 (the settings pass again,
+firmware/ allowed for this task; the 12-18 branches cloud/settings-voice and
+cloud/settings-digital never saved anything and are dead). Merge when they
+land; renumber settings bytes at the int16 merge.
+
+**CLOUD WORK STARTED 2026-12-20 12:24 ET (Bruce, 4 more):**
+cloud/web-mic-dv (11:24: web page mic to DV, via the radio or straight to
+the network; secure-page research first), cloud/online-update (signed
+manifest, Ed25519, SHA-256, delete-on-fail planner, rollback),
+cloud/map-pbf (OSM .osm.pbf to our map file in the browser, byte-identical
+to mapbake; page in web/ for the laptop to move to site/), cloud/pskreporter
+(spot encoder and queue, OFF by default; rules from PSKReporter's docs),
+cloud/civ-safety (refuse CI-V 1A D0..EF and other dangerous writes; band
+plan by region vs firmware's table, differences listed for Bruce). Merge
+when they land.
+
 **DO TONIGHT, AS SOON AS YOU CAN (Bruce, 2026-12-17 08:50, before Friday's
 transmit tests and the freeze; ahead of everything else, including ideas):**
 1. Transmit switch and power cap in the test build: confirm, in the build
@@ -851,8 +871,31 @@ here resolves to a heading in docs/IDEAS.md.
   D0-EF sub with NG (add a test), and our tools must never send them to a
   stock radio; (3) the DAT/flash docs to check our hook and setup tools; (4)
   their tip: NR off for APRS/AFSK; (5) ideas: Q65, JT4 and PI4 written from
-  published specs only, PSKReporter spotting, an APRS TX ssid/comment file.
+  published specs only, PSKReporter spotting (built on cloud/pskreporter,
+  see its Ideas item), an APRS TX ssid/comment file.
   Never write the bootloader/flash as their A/B scheme does.
+  Status (2026-12-20, branch cloud/civ-safety, not merged yet; PC-tested
+  only, nothing sent to a radio): crates/civ refuses the whole 1A D0..EF
+  service block (any data) plus every keying, setting-write, power-setting,
+  undocumented 24 xx and band-edge command from one list (guard::RULES);
+  tools/civ_guard.py is the same list for PC tools (check_frame before
+  sending; a test keeps the two equal); sbx_civ_forbidden in the ffi;
+  crates/civ/src/bandplan.rs holds the five stock TX plans and a test
+  compares firmware's tx_guard tables with them (docs/cloud/civ-safety.md).
+  STILL TO DO: (1) merge cloud/civ-safety; (2) the Fix item at the top of
+  this list (E radios with a European/UK plan get the US table);
+  (3) recheck the plan edges and the D0..EF sub list against sq6emm's raw
+  FREQUENCY_RANGES.md and UNDOCUMENTED_CIV.md (this session read them only
+  through a web summary; that repo was not in its GitHub access); (4) the
+  stock plan of a Japanese radio is unknown (not in the source): read a J
+  radio's destination code; (5) a firmware test that firmware/src/app/civ.c
+  and guard::RULES cannot drift (civ.c already refuses 1A D0..EF first;
+  24 xx is NG only by default deny); (6) TX_GUARD_70CM_FROM_420=1 would
+  transmit 420-430 MHz, which no stock plan allows: keep it off or say so;
+  (7) 60 m (stock allows 5.255-5.405 on plans 0-3) and 4 m on UK/EU radios
+  stay refused by ShackBox: Bruce decides if wanted; (8) any future tool
+  that writes CI-V must use tools/civ_guard.py; (9) site workbench entry
+  for the Fix moves to Added only after a radio retest.
 
 - Separate apps (Bruce, 2026-12-18): heavy programs run as standalone
   app images launched from ShackBox's menu (START), loaded by BOOT from
@@ -910,6 +953,47 @@ here resolves to a heading in docs/IDEAS.md.
   VA3BPF-FPGA card until his FPGA's transmit path is bench-checked.
 
 ### Fix items (open; newest at the top)
+
+- Fix (HIGH, found by reading, 2026-12-20, cloud/civ-safety; not on a
+  radio): an E radio with a European or UK stock plan gets ShackBox's US
+  transmit table. radio_region.c tells only E from J, so every E radio
+  uses tx_guard_bands (US). A European IC-705 (stock plan 0) could then
+  transmit on 146-148 and 440-450 MHz, and a UK one (plans 2/3) also
+  1.80-1.81, 3.8-4.0, 7.2-7.3, 52-54 MHz (plan 3 also 1.85-2.0), where
+  its own stock firmware would not. The US radio (plan 1) and the J table
+  are fine. Wanted: read the radio's stock plan number (the destination
+  code, already read for E/J) and refuse anything that plan refuses, on
+  top of tx_guard's legal table; an unknown E destination gets the most
+  restrictive plan (or a SET choice). Needs the destination code -> plan
+  0..4 mapping, checked on a US and ideally a European radio. Test: every
+  plan's edges +-1 Hz. Table: crates/civ/src/bandplan.rs; differences:
+  docs/cloud/civ-safety.md and `cargo test -p civ --test bandplan --
+  --nocapture`.
+
+- From the settings pass (cloud/settings-digital2, 2026-12-20; details in
+  that branch's firmware/docs/SETTINGS_DIGITAL.md "Remaining for the
+  laptop"). Found by reading the code, not on a radio:
+- Fix (hotspot): six hotspot settings are saved but have no menu and
+  nothing reads them: hsx_rf_modes (byte 465, per-DV-mode on/off),
+  hsx_relay (466), hsx_rf_tx (467), hsx_tx_mode (478), hsx_tot_min (479),
+  hsx_hang_s (612). hs_core's hs_route_rf/hs_route_net have no caller in
+  the firmware, so the hotspot's RF side is not wired. RF transmit work:
+  bench-locked, through tx_guard; RF relay stays receive-only.
+- Fix (decision for Bruce): two "my call" fields that nothing keeps in
+  step: ft8_call (SET > My Station) is used by FT8, WSPR, APRS, BBS,
+  ARDOP, Winlink, XARA, contest, hotspot, sweep ID and KEYER; my_call /
+  dv_my (DV My Station, MENU > CS) by DV. One call for everything, or a
+  copy-across prompt.
+  (The rest of that list: docs/IDEAS.md, "Settings pass for every mode".)
+
+- From the settings pass, voice side (cloud/settings-voice2, 2026-12-20;
+  details in that branch's firmware/docs/SETTINGS_VOICE.md "What
+  remains"). Found by reading the code, not on a radio:
+- Fix: MULTI > MONITOR (`monitor`) is saved but nothing reads it (no
+  monitor audio path in our SHARC program). Build the path, or take the
+  item out of MULTI.
+- Fix: MULTI > TPF (`tpf`, RTTY) is saved but nothing reads it.
+  (The rest of that list: docs/IDEAS.md, "Settings pass for every mode".)
 
 - Seen again 2026-12-19 on int16 (~4300 s up): console `log` returns
   nothing (twice; log head word unchanged; `info` fine). See the log-all
@@ -1099,7 +1183,7 @@ here resolves to a heading in docs/IDEAS.md.
 
 #### Radio basics
 
-- Planned: [Transmit audio EQ presets (K9EID)](docs/IDEAS.md#transmit-audio-eq-presets-k9eid)
+- In progress: [Transmit audio EQ presets (K9EID)](docs/IDEAS.md#transmit-audio-eq-presets-k9eid)
   - Bruce (2026-12-18): the punchy preset is named "K9EID" after Bob Heil's
     call sign (not "Heil", the company trademark). Bob Heil became a Silent
     Key on 2024-02-28, so it is a memorial: the site and docs say "In memory
@@ -1177,7 +1261,8 @@ here resolves to a heading in docs/IDEAS.md.
   - Licence check first: the codec2/FreeDV library is LGPL, so it cannot be
     read or copied; build from published specifications only (the Codec2 and
     FreeDV mode documents, if their licence allows reading) and check where
-    Open705's c2enc.c came from before reusing it.
+    Open705's c2enc.c came from before reusing it (answered 2026-12-20,
+    Bruce: the M17 code and c2enc.c are ShackBox's own, cleared for use).
   - ACELP voice per EN 300 395, whose ETSI reference code has its own
     licence: check before use).
   - Unencrypted traffic only; never attempt to decode encrypted calls.
@@ -1190,6 +1275,12 @@ here resolves to a heading in docs/IDEAS.md.
     watchdog.
   - Everything that keys goes through the transmit switch, power cap and
     watchdog.
+
+- In progress: [Talk DV from the web page's microphone](docs/IDEAS.md#talk-dv-from-the-web-pages-microphone)
+  - M17 is cleared (Bruce, 2026-12-20: the M17 code and firmware c2enc.c are
+    ShackBox's own; the LGPL codec2 library stays unread).
+  - Path A keyed only by radio_tx_ask(TXG_SRC_WEB) through tx_guard, radio
+    mic muted; bench (Bruce, dummy load, 1 %, SDR not cabled) first.
 
 #### Receive-only decoders
 
@@ -1231,7 +1322,7 @@ here resolves to a heading in docs/IDEAS.md.
 
 #### Operating (POTA/SOTA, contest, Field Day, fox, emergency)
 
-- Planned: [One-tap activity presets](docs/IDEAS.md#one-tap-activity-presets)
+- In progress: [One-tap activity presets](docs/IDEAS.md#one-tap-activity-presets)
   - A preset only tunes and opens a page: it never turns transmit on and
     never keys up.
 - In progress: [POTA/SOTA mode](docs/IDEAS.md#potasota-mode)
@@ -1295,7 +1386,7 @@ here resolves to a heading in docs/IDEAS.md.
     background (set OFF by default), with the source's rate limits and a
     User-Agent of ShackBox only (no call sign or e-mail sent);
 - Planned: [HamClock web page](docs/IDEAS.md#hamclock-web-page)
-- Planned: [APRS offline street map](docs/IDEAS.md#aprs-offline-street-map)
+- In progress: [APRS offline street map](docs/IDEAS.md#aprs-offline-street-map)
   - Roads, towns, coastline from OpenStreetMap (ODbL: credit "(c)
     OpenStreetMap contributors" on the map)
   - Our own compact vector tile format and drawer (no GPL code; BI1BIF's
@@ -1365,6 +1456,13 @@ here resolves to a heading in docs/IDEAS.md.
     and nothing is installed (the old version keeps running; offer a retry),
     refused on low battery or while transmitting, and a check only when
     asked or once a day (no background traffic otherwise; SET switch).
+
+- In progress: [PSKReporter spotting](docs/IDEAS.md#pskreporter-spotting)
+  - OFF by default; own call, typed 4/6 grid, antenna text, "ShackBox
+    <version>" only. Bruce decides whether to send at all; Bruce asks
+    Philip Gladstone before snr_template is turned on (no made-up IMD).
+  - Never from instant replay, voice memories or other recorded audio,
+    not while transmitting. Receive and Wi-Fi only, nothing transmits.
 
 #### PC tools & site
 

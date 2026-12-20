@@ -289,6 +289,21 @@ impl<const N: usize> Log<N> {
         self.own_used = self.own_used.max(last);
     }
 
+    /// One of this node's own numbers seen on the network (a STATUS or an
+    /// ENTRY): raise the number like `resume`, unless it is more than any
+    /// real one can be. Each own number is one above the highest before
+    /// it, and the others hold this node's entries in order in logs of N,
+    /// so a real one is at most about N; the margin of 2N leaves room. A
+    /// higher one is forged or damaged (the network has no sign-on) and is
+    /// ignored: taken, it would use up the numbers and stop `log` and
+    /// `void` for good, and `last_own` would carry it to the card.
+    pub fn heard_own(&mut self, seq: u32) {
+        let most = u32::try_from(N).unwrap_or(u32::MAX).saturating_mul(2);
+        if seq <= most {
+            self.resume(seq);
+        }
+    }
+
     /// The highest number of this node's own entries in use (held, seen on
     /// the network or given to `resume`); 0 if none. Keep it (on the card)
     /// to give to `resume` after a restart.
@@ -317,7 +332,7 @@ impl<const N: usize> Log<N> {
         if e.seq != have.saturating_add(1) {
             if e.node == self.me {
                 // One of this node's own numbers in use on the network.
-                self.resume(e.seq);
+                self.heard_own(e.seq);
             }
             return Ok(false);
         }

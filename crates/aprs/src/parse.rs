@@ -228,7 +228,11 @@ fn compressed(b: &[u8]) -> Option<(Position, &[u8])> {
         altitude_ft: None,
     };
     let (c, s, t) = (b[10], b[11], b[12]);
-    if c != b' ' && (33..=124).contains(&t) {
+    // c, s and t are base-91 digits ('!'..='|'); c = ' ' means none. Any
+    // other byte is not a valid csT: ignore it (no course, speed or
+    // altitude) rather than subtract below '!'.
+    let b91 = |x: u8| (33..=124).contains(&x);
+    if b91(c) && b91(s) && b91(t) {
         let t = t - 33;
         if (t >> 3) & 3 == 2 {
             let e = ((c - 33) as i32) * 91 + (s - 33) as i32;

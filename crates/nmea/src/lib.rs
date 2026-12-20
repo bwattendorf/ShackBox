@@ -300,7 +300,7 @@ fn parse(body: &[u8]) -> Option<Sentence> {
                 return None;
             }
             // 1 knot = 1852 m / 3600 s.
-            let speed_cms = u32::try_from((kn_milli * 1852 + 18_000) / 36_000).ok()?;
+            let speed_cms = u32::try_from(kn_milli.checked_mul(1852)?.checked_add(18_000)? / 36_000).ok()?;
             let cs = field(body, 8);
             let course = if cs.is_empty() {
                 None

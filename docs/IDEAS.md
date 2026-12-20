@@ -61,7 +61,7 @@ Status: Planned.
 
 ### Transmit audio EQ presets (K9EID)
 
-Status: Planned.
+Status: In progress.
 
 - Transmit audio EQ presets, with a tribute to Bob Heil, K9EID (added
   2026-12-18, Bruce's request): SSB/AM/FM mic EQ presets (e.g. "DX punch":
@@ -79,6 +79,22 @@ Status: Planned.
   path (switch, 1% cap, SWR trip, watchdog); check on the bench with the SDR
   that the EQ does not widen the signal or splatter. Matching receive EQ
   presets too.
+  Status (2026-12-20, branch cloud/presets, NOT merged, PC-tested only):
+  library done in crates/eq + shackbox_eq.h (sbx_eq_*): Flat, K9EID (300 Hz
+  cut, +6 dB at 2 kHz), Ragchew, User (5 bands, -12..+12 dB, refused
+  outside), Q2.28 biquads at 8/12/24/48 kHz, never above 0 dB from 3 kHz up
+  (1 Hz grid test). See docs/cloud/presets.md. Still to do: (1) merge
+  cloud/presets; (2) decide where the EQ runs: ARM (sbx_eq_run on the mic
+  samples before the modulator / USB audio) or the SHARC (send the Q2.28
+  coefficients; check what may change in DSPPROG first); (3) TX EQ and RX EQ
+  settings (preset + 5 user gains; bytes renumbered at the int16 merge) and
+  their SET page; (4) headroom: K9EID lifts 6 dB and User up to 12 dB, so
+  lower the mic gain or add a fixed -6 dB ahead, and check against the
+  compressor/ALC (VA3BPF #47); (5) measure the design time and CPU load on
+  the Cortex-A9; (6) bench check with Bruce (dummy load, 1 %, SDR through
+  the attenuator): each preset with voice and a 2-tone, no widening or
+  splatter; (7) "In memory of Bob Heil, K9EID" on the site/README once it
+  runs on a radio; (8) Bruce's courtesy note to Heil Sound before release.
 
 ### DSB and ISB
 
@@ -283,7 +299,9 @@ Status: Planned.
   first). Licence check first: the codec2/FreeDV library is LGPL, so it
   cannot be read or copied; build from published specifications only
   (the Codec2 and FreeDV mode documents, if their licence allows reading)
-  and check where Open705's c2enc.c came from before reusing it. Needs the
+  and check where Open705's c2enc.c came from before reusing it
+  (answered 2026-12-20, Bruce: the M17 code and c2enc.c are ShackBox's
+  own, cleared for use). Needs the
   SSB audio paths (receive exists; transmit needs SSB audio out).
   (2) dPMR (ETSI TS 102 658; 4FSK 2400 symbols/s, AMBE+2 like DMR, so the
   ARM vocoder and 4FSK demodulator may be shared). Receive first.
@@ -309,6 +327,41 @@ Status: Planned.
   network side is behind the same switch, cap and watchdog.
   Everything that keys goes through the transmit switch, power cap and
   watchdog. Add each to shackbox.app once tested on the radio.
+
+### Talk DV from the web page's microphone
+
+Status: In progress.
+
+- Web mic for DV (Bruce, 2026-12-20; cloud/web-mic-dv, docs/WEB_MIC_DV.md
+  and docs/cloud/web-mic-dv.md on that branch): talk digital voice with the
+  microphone of the phone or computer that has the radio's web page open,
+  (A) on RF like the hand mic, (B) straight to a network over Wi-Fi (no
+  RF). Built and PC-tested on the branch (NOT on a radio): crates/webmic
+  (8 kHz packets signed with the web PTT session; the over ends on PTT
+  drop, 300 ms gap, bad signature or 2 min), sbx_webmic_* (bound to the
+  webptt gate), webptt Gate::session, web/webmic.js + webmic.html. M17 is
+  cleared (Bruce, 2026-12-20: the M17 code and firmware c2enc.c are
+  ShackBox's own; the LGPL codec2 library stays unread). Still to do:
+  (1) merge cloud/web-mic-dv (1598 tests, 0 failed; clippy, ARM, C, node
+  tests pass); (2) firmware: POST /mic in wifi/web.c calling
+  sbx_webmic_push in the Wi-Fi task, and serve the page piece or fold the
+  TALK key into web_page.html (measure 10 requests/s with Connection:
+  close); (3) firmware: sbx_webmic_pull into an SPSC ring for the voc task
+  (silence while filling, stop when ended); (4) path A: the DV mode's
+  tx_sample gets the web sample instead of the SHARC mic while a web over
+  runs, keyed only by radio_tx_ask(TXG_SRC_WEB) through tx_guard, radio
+  mic muted; (5) path B: fill Network Terminal's 8 kHz ring from the web
+  ring (netterm unlock, Transmit ON, call/IDs as now); (6) the secure
+  page: browsers give the mic only to https or localhost. Bench/beta:
+  Chrome's insecure-origin-as-secure setting or a localhost relay on a
+  laptop; release: HTTPS from the NWP's TLS server socket with a
+  per-radio cert made by shackbox-setup, installed once on the phone
+  (prove the NWP's TLS server on the radio first); try iOS Safari and
+  Android Chrome; (7) RAM: 6.5 KB static (.data); lend it from the heap
+  if short; (8) bench (Bruce, dummy load, 1 %, SDR not cabled): web over
+  on FM/D-STAR/DMR decoded by a second radio, page closed or Wi-Fi lost
+  mid-over stops within 300 ms, Transmit OFF mid-over, far-end level and
+  delay; path B on DExtra, DMR, YSF, M17 with the radio never keying.
 
 ## Receive-only decoders
 
@@ -419,7 +472,7 @@ Status: In progress.
 
 ### One-tap activity presets
 
-Status: Planned.
+Status: In progress.
 
 - One-tap activity presets (added 2026-12-18, Bruce's request): a preset
   such as "POTA 20 m CW", "FT8 40 m", "Winlink", "2 m APRS" or "local
@@ -429,6 +482,26 @@ Status: Planned.
   page; a few defaults ship. With GPS, offer the nearest repeaters from the
   repeater directory as presets. A preset only tunes and opens a page: it
   never turns transmit on and never keys up.
+  Status (2026-12-20, branch cloud/presets, NOT merged, PC-tested only):
+  library done in crates/presets + shackbox_presets.h (sbx_preset_*): file
+  format in docs/PRESETS.md (name;freq;mode;filter;page;key=value...), bad
+  lines skipped and reported by line number, 5 shipped defaults, band-limit
+  check (refused, never clamped), nearest repeaters as presets; no transmit,
+  PTT or power field exists. See docs/cloud/presets.md. Still to do: (1)
+  merge cloud/presets; (2) the preset page on the radio (a MENU tile or
+  FUNCTION key: buttons, refused lines shown with their numbers); (3) the
+  on-radio editor saving \SHACKBOX\CONFIG\PRESETS.TXT (add it to sd_paths;
+  write the defaults on first start); (4) applying a preset in the firmware:
+  sbx_preset_check with the region's band table, then mode, frequency,
+  filter, FT8 offset, keyer speed/pitch, APRS path, duplex, tone, DCS, then
+  open the page, with a firmware test that Transmit, Max TX Power, PTT and
+  RF POWER never change; (5) a "nearest repeaters as presets" key on the
+  repeater directory page (sbx_preset_add_nearest); (6) the web page editor
+  for the same file; (7) check the default frequencies against a band plan
+  and per region (APRS 144.800 EU, 145.175 AU; the Winlink 145.010 default
+  is only a placeholder); (8) the nightly UI test walking the preset page;
+  (9) workbench entry on the site moves to Added only after it runs on a
+  radio.
 
 ### POTA/SOTA mode
 
@@ -656,6 +729,28 @@ Status: Planned.
   (g) RV use: the forecast follows the GPS as the RV moves. Tests: parser
   host tests on saved sample answers, every "why no data" case, unit
   conversions.
+  Status (2026-12-20, branch cloud/weather, not merged yet; PC-tested
+  only, never against a live NWS/SWPC answer or on a radio):
+  crates/weather + sbx_wx_* (include/shackbox_weather.h) give the NWS and
+  SWPC readers (incl. NOAA R/S/G scales), alerts sorted with red flags,
+  the units byte, a 3164-byte cache record, the why-no-data reasons and
+  the fetch planner (background OFF by default, User-Agent "ShackBox");
+  details in docs/cloud/weather.md. STILL TO DO: (1) merge cloud/weather;
+  (2) firmware HTTPS fetch (Wi-Fi TLS, shared with Winlink/POTA) calling
+  sbx_wx_next/sbx_wx_done, sbx_wx_set_net from the Wi-Fi state and
+  sbx_wx_set_position from GPS + My Station grid; (3) MENU WEATHER tile
+  and FUNCTION key; (4) the WEATHER page: alerts first in red, current
+  conditions, today + 3 days, place name, reason line + data age, "from
+  grid" note, credit "Weather: NWS. Space weather: NOAA SWPC."; (5) SET:
+  units byte and Background fetch switch (OFF), bytes renumbered at the
+  int16 merge; (6) cache file \SHACKBOX\CONFIG\WEATHER.BIN (sd_paths
+  entry), load at start, save after each good answer; (7) CLOCK page
+  solar panel from sbx_wx_space (flux, Kp, A, R/S/G); (8) first live check
+  of every NWS/SWPC answer on the radio (alerts?point= never tried live);
+  (9) measure ARM RAM, stack and code size; (10) nightly UI test and the
+  site workbench (In progress). Outside the US no source is chosen yet
+  (the page says "US only"); the radar/precip map is not built (needs a
+  source whose terms allow it).
 
 ### HamClock web page
 
@@ -675,7 +770,7 @@ Status: Planned.
 
 ### APRS offline street map
 
-Status: Planned.
+Status: In progress.
 
 - Idea (Bruce, 2026-12-19): APRS offline street map behind the radar.
   Roads, towns, coastline from OpenStreetMap (ODbL: credit "(c) OpenStreetMap
@@ -695,6 +790,28 @@ Status: Planned.
   maker) or send it with ic705_update.py over USB. Several regions merge
   into one file. Maybe later: ready-made maps per US state on the site
   (ODbL: credit and offer of the data). Docs: docs/MAPS.md + site guide.
+  Status (2026-12-20, branch cloud/map-pbf, NOT merged, NOT on a radio):
+  the "Getting maps" page is built in web/ (mapmake.html, mapmake.js,
+  osmpbf.js): .osm.pbf read in the browser, nothing uploaded, several
+  extracts merged, optional "(c) OpenStreetMap contributors" label. Its
+  output is byte-identical to tools/mapbake (fixture and random extracts,
+  5 encodings); 12 node tests, 1117 cargo tests 0 failed, clippy clean; a
+  4.6 MB made-up extract took 1.3 s, 30 MB JS heap in headless Chromium.
+  See docs/cloud/map-pbf.md. Still to do, in order:
+  (1) review and merge cloud/map-pbf; (2) try a real extract (a small
+  state, e.g. Rhode Island, from Geofabrik) on the page, in Chrome,
+  Firefox and Safari, and measure time and memory (a whole state is only
+  estimated at 250-500 MB; the page refuses over 20 million road nodes);
+  (3) move the page into site/ (e.g. site/maps/) and link it from the home
+  page; (4) ic705_update.py: accept SHACKBOX/MAPS/NAME.O7M (the page shows
+  that command marked "not yet"); (5) the radio's map screen: LVGL
+  drawing of crates/mapfile behind the APRS radar, pan by touch, zoom by
+  MAIN dial, recentre, the credit in a corner, files from \SHACKBOX\MAPS,
+  heap only while APRS is open (the big part; nothing built); (6) Bruce
+  decides: a separate attribution label kind (proposal in
+  docs/MAP_FORMAT.md; until then the credit is a kind 0 place label at the
+  area's south-west corner); (7) later: relations (big lakes; mapbake
+  lacks them too), ready-made maps per state on the site, docs/MAPS.md.
 
 ## Apps & UI
 
@@ -726,6 +843,99 @@ Status: Planned.
   nightly UI test walking every settings page. Old settings files must
   still load (new bytes default safely; transmit stays OFF). Add it to the
   site's workbench as In progress.
+
+Status (2026-12-20): the settings pass ran again on cloud/settings-digital2
+and cloud/settings-voice2 (not merged). Their notes, as they came in (the
+Fix items among them are also in CLAUDE.md's Fix items):
+
+- From the settings pass (cloud/settings-digital2, 2026-12-20; details in
+  that branch's firmware/docs/SETTINGS_DIGITAL.md "Remaining for the
+  laptop"). Found by reading the code, not on a radio:
+- Fix (hotspot): six hotspot settings are saved but have no menu and
+  nothing reads them: hsx_rf_modes (byte 465, per-DV-mode on/off),
+  hsx_relay (466), hsx_rf_tx (467), hsx_tx_mode (478), hsx_tot_min (479),
+  hsx_hang_s (612). hs_core's hs_route_rf/hs_route_net have no caller in
+  the firmware, so the hotspot's RF side is not wired. RF transmit work:
+  bench-locked, through tx_guard; RF relay stays receive-only.
+- Fix (decision for Bruce): two "my call" fields that nothing keeps in
+  step: ft8_call (SET > My Station) is used by FT8, WSPR, APRS, BBS,
+  ARDOP, Winlink, XARA, contest, hotspot, sweep ID and KEYER; my_call /
+  dv_my (DV My Station, MENU > CS) by DV. One call for everything, or a
+  copy-across prompt.
+- Merge cloud/settings-digital2 (20 commits, 2,725,637 host checks, 0
+  failed; simulator checked; NOT built for ARM, NOT on a radio): bytes
+  800..883 (app/dig_cfg2) keep FT8 TX offset and mode, Olivia mode and
+  centre, ARDOP bandwidth and target, Winlink route and gateway (never
+  the password), APRS TIMER minutes, KEYER NR, NAVTEX centre, WL
+  GATEWAYS filters; console `aprs set ssid|path|symbol|comment` (USB
+  only, fixed lists). Bytes 728..799 left for cloud/settings-voice2:
+  renumber both at the int16 merge. Then run the ARM build (RAM margin,
+  stack depth) and check each page after a warm and a cold restart.
+- Not built in the firmware yet (library only): the APRS digipeater (on/
+  off, alias, WIDEn-N limit, dedupe), the WEFAX page, Start-up Morse
+  (SET > Display > Start-up Morse OFF/ON + text; cloud/xmas-morse has
+  the sidetone).
+- Missing settings, most-used first: APRS beacon words on the radio (a
+  SET key or SET > APRS; console only today), a fixed APRS position when
+  there is no GPS fix, SmartBeaconing; FT8 manual even/odd slot and retry
+  count; WSPR TX offset and interval; hotspot TX frequency/offset (TX =
+  RX now), P25/NXDN networks, YSF room/DG-ID, static TG list, manual
+  location, Wi-Fi network choice; Wi-Fi on-radio editor (console
+  password, name, power save, TCI) and more than one network; POCSAG
+  typed frequency; ACARS user channels; ARDOP FEC/leader/CW ID; XARA
+  on-radio target; packet TXDELAY/persistence/slot/T3 (bench first);
+  scanner resume/priority/busy-skip times; SAT minimum elevation and
+  Doppler trim; voice memory names and repeat; KEYER text editing on the
+  radio; sweep range and steps; D-STAR DR duplex/offset; Cabrillo header
+  fields; DMM alarm limits; log level; CI-V transceive; USB audio level.
+  Also from the audit: RTTY TX macros and a CQ text; PSK125 (only
+  PSK31/63 on the page) and PSK TX macros; Hell FSK shift (fixed 245 Hz)
+  and Slow Hell; Olivia squelch / sync threshold; SSTV RX mode lock,
+  slant/clock trim, a call-sign overlay on TX pictures; BBS welcome text,
+  mailbox size, forwarding, a BBS call apart from the FT8 call; Winlink
+  CMS host choice and a separate Winlink call/SSID; Morse trainer KIND
+  and FILE pick saved (not confirmed either way); CLOCK station age
+  (fixed 1 h) and which sources show; SCOUT FT4/WSPR and dwell; FOX
+  reading period (fixed 1 s); AUDIO page span/ref/time/notch kept (RAM);
+  SET > Display's Meter Peak Hold and Opening Message (shown "not yet");
+  Network Terminal talk timeout (fixed 3 min); Field Day UDP port (fixed
+  52705); Emergency mode's dim level and screen saver (fixed); the DTMF
+  home page (HOME.CSV: PIN, lockout, frequency, MQTT host/user/password)
+  has no on-radio settings at all.
+
+- From the settings pass, voice side (cloud/settings-voice2, 2026-12-20;
+  details in that branch's firmware/docs/SETTINGS_VOICE.md "What
+  remains"). Found by reading the code, not on a radio:
+- Fix: MULTI > MONITOR (`monitor`) is saved but nothing reads it (no
+  monitor audio path in our SHARC program). Build the path, or take the
+  item out of MULTI.
+- Fix: MULTI > TPF (`tpf`, RTTY) is saved but nothing reads it.
+- Merge cloud/settings-voice2 (5 commits, 2,436,418 host checks, 0 failed;
+  simulator checked; NOT built for ARM, NOT on a radio): SET > Voice
+  Modes keeps WFM STEREO/MONO (byte 728) and SSB TX bandwidth WIDE/MID/
+  NAR (729, default MID as always sent; TX audio passband only); SET > DV
+  Modes > DMR's RX GRP key keeps an RX group list of 3 more talk groups
+  (732..743, idle while Talk Group is ANY). It took 728..743 (fits the
+  728..799 left for it); renumber at the int16 merge with
+  cloud/settings-digital2's 800..883. Then the ARM build (RAM, stack).
+- On the radio after that merge: WFM MONO with the phones in; TBW's 22
+  word low byte 13/19/1C for WIDE/MID/NAR in USB (console words); RX GRP
+  on a real DMR repeater (listed TGs play, others held back). Bench
+  (Bruce, dummy load, 1 %, SDR): no splatter at TBW WIDE. Add the new
+  keys to the nightly UI test.
+- Missing voice settings that need SHARC work first: NB level/depth/
+  width and NR level (stock's 24 and 46 words are known, docs/ic705/
+  DSP.md, but our DSP program ignores them), manual notch, WFM
+  de-emphasis 75/50 us.
+- Missing voice settings, receive side: P25 RX talk-group filter and NXDN
+  RX group filter (receivers already report the destination); D-STAR
+  DSQL with a code (only CSQL today); picking a DMR TX contact or RX talk
+  group from IDS.BIN on the page; tone squelch (CTCSS/DCS decode; the
+  decoder could be a PC-testable crate first).
+- Missing voice settings, transmit side (bench, tx_guard, never in a
+  cloud pass): VOX (on, gain, anti-VOX, delay), CTCSS/DCS encode,
+  repeater offset and duplex for FM, TX EQ hook (cloud/presets has the
+  K9EID/Ragchew/Flat/user biquads), RX EQ (needs a DSP EQ).
 
 ### Morse trainer and games
 
@@ -892,6 +1102,44 @@ Status: Planned.
   old version keeps running; offer a retry), refused on low battery or while transmitting, and a check only when
   asked or once a day (no background traffic otherwise; SET switch).
   Beta channel vs release channel later.
+
+### PSKReporter spotting
+
+Status: In progress.
+
+- PSKReporter spotting (Bruce, 2026-12-20; cloud/pskreporter,
+  docs/cloud/pskreporter.md on that branch): report what ShackBox's own
+  decoders hear to PSKReporter, as a receiving station, over Wi-Fi. Built
+  and PC-tested on the branch (NOT on a radio, nothing ever sent to the
+  server): crates/pskreport (IPFIX datagrams byte for byte as
+  pskreporter.info/pskdev.html shows; OFF by default; own call, typed 4/6
+  grid, antenna text, "ShackBox <version>" only; at most one datagram
+  every 5 min, random delays, never on the clock; a call once per 5 min,
+  same band once an hour; 128-spot queue; nothing while the time is
+  unknown), sbx_psk_rep_* (shackbox_pskreport.h), 10.9 KB .bss. Still to
+  do: (1) Bruce decides whether to send at all (the page asks for no
+  registration and has no sender terms); first try the test listener
+  pskreporter.info:14739 with the test flag and read its packet analysis
+  page; (2) SNR: the page's standard formats carry SNR only with IMD,
+  which we don't measure; it asks developers to contact its author for
+  other formats. Bruce asks Philip Gladstone before snr_template is
+  turned on (OFF by default; no made-up IMD); (3) merge cloud/pskreporter
+  (1610 tests, 0 failed; clippy, ARM, C tests pass); (4) firmware: one
+  UDP socket on the Wi-Fi chip kept for the session (same source port),
+  DNS for report.pskreporter.info, send each non-zero sbx_psk_rep_poll
+  as one datagram, poll about once a second only while Wi-Fi is joined,
+  sbx_psk_rep_force_templates after a new socket or network, unix time
+  from GPS/RTC (0 when unknown); (5) SET page (settings pass): OFF/ON
+  (OFF after a reset), call (default My Station), locator typed 4/6 or
+  "from GPS" (sbx_psk_rep_grid_from_e6, only if picked), antenna text,
+  test mode, a status line (counters, next report in N s); (6) hooks:
+  each decoder's results into sbx_psk_rep_add with dial + audio offset
+  and the SLOT START time: FT8/FT4, WSPR, JT65/JT9, PSK, CW skimmer,
+  Olivia, RTTY, Scout (FT8 on every band it hops); never from instant
+  replay, voice memories or other recorded audio, not while
+  transmitting; (7) on the radio: a real FT8 session reported to the test
+  port, then (with Bruce's OK) the real server; check the station shows
+  on the map with the right grid, mode and band.
 
 ## PC tools & site
 
