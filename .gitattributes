@@ -2,3 +2,7 @@
 # checkout (core.autocrlf would turn them into CRLF on Windows).
 crates/xara-arq/tests/golden/*.txt text eol=lf
 crates/xara-phy/tests/vectors/*.txt text eol=lf
+
+# Windows launchers in the release zip: CRLF on every checkout (cmd.exe reads them)
+tools/windows/*.bat text eol=crlf
+tools/windows/*.txt text eol=crlf
