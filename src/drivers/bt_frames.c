@@ -179,3 +179,34 @@ const char *bt_kind_name(enum bt_kind k)
 
     return (unsigned)k < BT_KINDS ? names[k] : names[0];
 }
+
+/* ------------------------------------------------------------ a pairing */
+
+int bt_ask_parse(const uint8_t *data, int n, struct bt_ask *a)
+{
+    int digits = 1, k = 0;
+
+    if (n < 7)
+        return 0;
+    memset(a, 0, sizeof *a);
+    memcpy(a->addr, data, 6);
+    a->type = data[6];
+    a->n = (uint8_t)(n - 7 > 6 ? 6 : n - 7);
+    memcpy(a->raw, data + 7, a->n);
+    for (int i = 0; i < a->n; i++)
+        digits &= a->raw[i] >= '0' && a->raw[i] <= '9';
+    for (int i = 0; i < a->n; i++)
+        k += format(a->digits + k, (int)sizeof a->digits - k, digits ? "%c" : "%02x", a->raw[i]);
+    return 1;
+}
+
+int bt_answer(uint8_t *out, int yes, const struct bt_ask *a, const char *pin)
+{
+    int n = 1;
+
+    out[0] = yes ? 0 : 1;
+    if (yes && a->type == 0 && pin)     /* a PIN asked: its digits after (stock: up to 16) */
+        for (int i = 0; pin[i] && n < 17; i++)
+            out[n++] = (uint8_t)pin[i];
+    return n;
+}

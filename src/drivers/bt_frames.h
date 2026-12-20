@@ -82,4 +82,18 @@ enum bt_kind {
 enum bt_kind bt_kind_of(const uint8_t cls[3]);
 const char *bt_kind_name(enum bt_kind k);      /* English, for the console and the log */
 
+/* ---- a pairing */
+/* What its "06" asks: a PIN (type 0) or to confirm a passkey */
+struct bt_ask {
+    uint8_t addr[6];
+    uint8_t type;
+    uint8_t n;                  /* bytes in raw */
+    uint8_t raw[6];
+    char digits[13];            /* raw as digits if they are ASCII digits, else hex */
+};
+int bt_ask_parse(const uint8_t *data, int n, struct bt_ask *a);
+/* the answer's data for "06" into @out (17 bytes at most): yes with
+ * @pin's digits when the question was a PIN, or no. Its length. */
+int bt_answer(uint8_t *out, int yes, const struct bt_ask *a, const char *pin);
+
 #endif

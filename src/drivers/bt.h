@@ -37,7 +37,16 @@ struct bt_state {
     int scanning;               /* a search runs: its "02 m" byte m, + 1 */
     int scans;                  /* searches ended (a page sees a new list) */
     int scan_end;               /* how the last ended: its 03's byte, BT_SCAN_* below */
+    int pairing;                /* a pairing runs (bt_pair) */
+    int pairs;                  /* pairings ended */
+    int pair_end;               /* how the last ended: its 05's first byte (0: paired
+                                 * [inferred]), or BT_PAIR_* below */
+    int pair_b1;                /* its 05's second byte */
+    int asking;                 /* its 06 came: an answer wanted (bt_pair_answer) */
+    struct bt_ask ask;          /* what it asks: a PIN (type 0) or a passkey's yes */
 };
+#define BT_PAIR_NO_ANSWER (-1)  /* no 05 in time */
+#define BT_PAIR_STOPPED (-2)    /* stopped (bt_pair_stop) */
 #define BT_SCAN_TIMED_OUT (-1)  /* our time ran out: we sent 04 */
 #define BT_SCAN_STOPPED (-2)    /* stopped (bt_scan_stop) */
 #define BT_SCAN_NO_ROOM (-3)    /* no room in the heap for the list */
@@ -71,5 +80,14 @@ void bt_scan_stop(void);
 int bt_found_get(int i, struct bt_found *f);
 int bt_found_count(int *dropped);       /* devices in it; *@dropped not kept (full) */
 void bt_found_forget(void);             /* its memory back (the page closed) */
+
+/* Pairing with the list's entry @i: "05 addr class" as stock sends it;
+ * the module may ask (06) for a PIN or to confirm a passkey (bt.asking,
+ * bt.ask), answered with bt_pair_answer (yes with the PIN's digits if a
+ * PIN was asked, or no); it ends with its 05. Then the paired list is
+ * read again. 0 asked; -1 off, or a search or pairing already runs. */
+int bt_pair(int i);
+void bt_pair_answer(int yes, const char *pin);
+void bt_pair_stop(void);
 
 #endif

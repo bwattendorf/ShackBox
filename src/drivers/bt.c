@@ -269,6 +269,14 @@ static volatile int scan_stop, forget_asked;
 static int scan_mode;                       /* the running search's "02 m" */
 static int scan_end_byte;                   /* its 03's byte */
 
+/* A pairing (bt_pair), the same way; its 06 answered from any wait
+ * (pump), asked or not */
+static volatile int pair_asked;             /* the entry + 1; 0 nothing */
+static volatile int pair_stop, answer_asked;    /* answer: 1 yes, 2 no */
+static char answer_pin[17];
+static int pair_b0;                         /* its 05's first byte */
+#define PAIR_MS 30000                       /* from the last question (stock 22.5 s from 05) */
+
 /* a frame asked for from another task (the console), sent by the BT task */
 static uint8_t req[40];
 static volatile int req_n;                  /* bytes in req: command, data */
@@ -374,6 +382,21 @@ static void handle(int n)
             }
         }
         break;
+    case 0x05:                              /* a pairing ended: s, x, addr, class.. */
+        if (n >= 3) {
+            pair_b0 = frame[2];
+            bt.pair_b1 = n >= 4 ? frame[3] : 0;
+        }
+        break;
+    case 0x06:                              /* it asks: addr, type, up to 6 bytes */
+        if (bt_ask_parse(frame + 2, n - 2, &bt.ask)) {
+            char a[18];
+
+            bt.asking = 1;
+            bt_addr_text(a, sizeof a, bt.ask.addr, 1);
+            LOGI("BT asks for %s: type %d, %s", a, bt.ask.type, bt.ask.type ? bt.ask.digits : "a PIN");
+        }
+        break;
     case 0x03:                              /* the search ended */
         scan_end_byte = n >= 3 ? frame[2] : 0;
         break;
@@ -465,6 +488,14 @@ static void pump(void)
     if (req_n) {
         bt_send(req[0], req + 1, req_n - 1);
         req_n = 0;
+    }
+    if (answer_asked) {                     /* 06 r [PIN]: bt_pair_answer */
+        uint8_t d[17];
+        int k = bt_answer(d, answer_asked == 1, &bt.ask, answer_pin);
+
+        answer_asked = 0;
+        bt.asking = 0;
+        bt_send(0x06, d, k);
     }
     if (asked != -1)
         quit = 1;
@@ -707,9 +738,87 @@ done:
     scan_modes = 0;
 }
 
+/* ---- a pairing (stock step 22 on: 05, then 06 answered, 05 its end) */
+
+static void pair(int i)
+{
+    struct bt_found f;
+    uint8_t c[9];
+    char a[18];
+    int end = BT_PAIR_NO_ANSWER;
+
+    if (!bt_found_get(i, &f))
+        return;
+    memcpy(c, f.addr, 6);
+    memcpy(c + 6, f.cls, 3);
+    bt.pairing = 1;
+    bt.asking = 0;
+    bt_addr_text(a, sizeof a, f.addr, 1);
+    LOGI("BT pairing with %s, \"%s\"", a, f.name);
+    (void)got(0x05);
+    (void)got(0x06);
+    bt_send(0x05, c, 9);
+    for (uint32_t t0 = ticks(); !quit; vTaskDelay(pdMS_TO_TICKS(5))) {
+        pump();
+        if (got(0x05)) {
+            end = pair_b0;
+            break;
+        }
+        if (got(0x06))                      /* asked: time to type a passkey */
+            t0 = ticks();
+        if (pair_stop) {
+            if (bt.asking)
+                bt_send(0x06, (const uint8_t[]){ 1 }, 1);
+            end = BT_PAIR_STOPPED;
+            break;
+        }
+        if (ticks() - t0 >= PAIR_MS * TICKS_PER_MS)
+            break;
+    }
+    bt.pairing = 0;
+    bt.asking = 0;
+    bt.pair_end = end;
+    bt.pairs++;
+    LOGI("BT pairing with %s: %s %d (%02x)", a, end >= 0 ? "it ended, 05" : end == BT_PAIR_STOPPED ?
+         "stopped" : "no answer", end, bt.pair_b1);
+    if (quit)
+        return;
+    bt.paired = 0;                          /* its paired list again: a new one shows */
+    list_done = 0;
+    send0(0x0C);
+    wait_flag(&list_done, 1000);
+    if (bt.paired)
+        choose();
+}
+
+int bt_pair(int i)
+{
+    if (!bt.on || !bt.booted || bt.scanning || scan_modes || bt.pairing || pair_asked ||
+        i < 0 || i >= bt_found_count(0))
+        return -1;
+    pair_stop = 0;
+    pair_asked = i + 1;
+    return 0;
+}
+
+void bt_pair_answer(int yes, const char *pin)
+{
+    int k = 0;
+
+    for (; pin && pin[k] && k < (int)sizeof answer_pin - 1; k++)
+        answer_pin[k] = pin[k];
+    answer_pin[k] = 0;
+    answer_asked = yes ? 1 : 2;
+}
+
+void bt_pair_stop(void)
+{
+    pair_stop = 1;
+}
+
 int bt_scan(int secs, int modes)
 {
-    if (!bt.on || !bt.booted || bt.scanning || scan_modes)
+    if (!bt.on || !bt.booted || bt.scanning || scan_modes || bt.pairing || pair_asked)
         return -1;
     scan_stop = 0;
     scan_secs = secs < 5 ? 5 : secs > 60 ? 60 : secs;
@@ -815,6 +924,13 @@ static void idle(void)
             scan();
             continue;
         }
+        if (pair_asked) {                   /* a pairing, the same */
+            int i = pair_asked - 1;
+
+            pair_asked = 0;
+            pair(i);
+            continue;
+        }
 
         if (bt.connected && !was_connected)
             LOGI("BT: headset connected, %lu ms after %s (%s)",
@@ -876,7 +992,8 @@ static void bt_task(void *arg)
 
         while (asked == -1) {               /* off: wait to be asked */
             forget_found();
-            scan_modes = 0;                 /* nothing to search with */
+            scan_modes = 0;                 /* nothing to search or pair with */
+            pair_asked = 0;
             vTaskDelay(pdMS_TO_TICKS(10));
         }
         on = asked;

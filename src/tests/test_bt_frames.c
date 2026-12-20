@@ -216,6 +216,62 @@ static void kinds(void)
     CHECK_STR(bt_kind_name((enum bt_kind)99), "other");
 }
 
+/* A pairing's question (06) and our answer to it */
+static void asking(void)
+{
+    struct bt_ask a;
+    uint8_t out[20];
+
+    /* a passkey to type on a keyboard: addr, type 1, six ASCII digits */
+    {
+        const uint8_t d[] = { 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x01, '1', '2', '3', '4', '5', '6' };
+
+        CHECK(bt_ask_parse(d, sizeof d, &a));
+        CHECK_EQ(a.type, 1);
+        CHECK_EQ(a.n, 6);
+        CHECK_STR(a.digits, "123456");
+        CHECK_EQ(a.addr[5], 0x55);
+        /* yes: "06 00" alone, no PIN after (stock adds one only for type 0) */
+        CHECK_EQ(bt_answer(out, 1, &a, "0000"), 1);
+        CHECK_EQ(out[0], 0);
+        CHECK_EQ(bt_answer(out, 0, &a, 0), 1);
+        CHECK_EQ(out[0], 1);
+    }
+    /* not ASCII digits: shown in hex */
+    {
+        const uint8_t d[] = { 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x02, 0x01, 0xE2, 0x40 };
+
+        CHECK(bt_ask_parse(d, sizeof d, &a));
+        CHECK_STR(a.digits, "01e240");
+    }
+    /* a PIN asked (type 0): yes with its digits, at most 16 */
+    {
+        const uint8_t d[] = { 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x00 };
+
+        CHECK(bt_ask_parse(d, sizeof d, &a));
+        CHECK_EQ(a.type, 0);
+        CHECK_EQ(a.n, 0);
+        CHECK_STR(a.digits, "");
+        CHECK_EQ(bt_answer(out, 1, &a, "1234"), 5);
+        CHECK_EQ(out[0], 0);
+        CHECK_EQ(out[1], '1');
+        CHECK_EQ(out[4], '4');
+        CHECK_EQ(bt_answer(out, 1, &a, "12345678901234567890"), 17);
+        CHECK_EQ(bt_answer(out, 1, &a, 0), 1);
+        CHECK_EQ(bt_answer(out, 0, &a, "1234"), 1);     /* no: no PIN */
+        CHECK_EQ(out[0], 1);
+    }
+    /* more than 6 after the type: 6 kept; too short: not a question */
+    {
+        const uint8_t d[] = { 0, 1, 2, 3, 4, 5, 1, '1', '2', '3', '4', '5', '6', '7', '8' };
+
+        CHECK(bt_ask_parse(d, sizeof d, &a));
+        CHECK_EQ(a.n, 6);
+        CHECK_STR(a.digits, "123456");
+        CHECK(!bt_ask_parse(d, 6, &a));
+    }
+}
+
 int main(void)
 {
     decoding();
@@ -223,5 +279,6 @@ int main(void)
     log_text();
     search();
     kinds();
+    asking();
     return check_done("test_bt_frames");
 }

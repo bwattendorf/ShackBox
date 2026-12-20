@@ -1042,7 +1042,8 @@ int cmd_scope(int argc, char **argv)
 /* "bt on|off|st|send HEX..": the Bluetooth module (drivers/bt.c). "on"
  * powers it (off first if on), and it reconnects what is paired with it;
  * "scan [S] [0|1|all]" has it search, "found" lists what it found (each
- * address masked to its last 2 bytes, as in the log);
+ * address masked to its last 2 bytes, as in the log), "pair N" pairs with
+ * the Nth, "accept [PIN]" / "reject" answer its question;
  * "send 07 01 ..." or "send 0701..." sends the frame FE F1 07 01 .. FD.
  * What the module answers goes to the log. */
 int cmd_bt(int argc, char **argv)
@@ -1139,6 +1140,28 @@ int cmd_bt(int argc, char **argv)
         }
         if (n)
             say("(no signal strength: the module does not give one)\n");
+        if (bt.pairing)
+            say("pairing%s\n", bt.asking ? "" : ": waiting for the module");
+        else if (bt.pairs)
+            say("last pairing: %s %d (%02x)\n", bt.pair_end >= 0 ? "the module ended it, 05" :
+                bt.pair_end == BT_PAIR_STOPPED ? "stopped" : "no answer", bt.pair_end, bt.pair_b1);
+        if (bt.asking)
+            say("it asks (type %d): %s%s; bt accept [PIN] or bt reject\n", bt.ask.type,
+                bt.ask.type ? "confirm or type the passkey " : "a PIN", bt.ask.type ? bt.ask.digits : "");
+    } else if (same_text(argv[0], "pair") && argc == 2) {
+        int ok = 1, i;
+
+        if (same_text(argv[1], "stop")) {
+            bt_pair_stop();
+            return CMD_OK;
+        }
+        i = (int)parse_number(argv[1], 10, &ok);
+        if (!ok)
+            return CMD_USAGE;
+        if (bt_pair(i - 1) < 0)
+            say("not now: Bluetooth off, a search or pairing running, or no entry %d in bt found\n", i);
+    } else if ((same_text(argv[0], "accept") && argc <= 2) || (same_text(argv[0], "reject") && argc == 1)) {
+        bt_pair_answer(same_text(argv[0], "accept"), argc == 2 ? argv[1] : 0);
     } else if (same_text(argv[0], "send") && argc >= 2) {
         uint8_t b[40];
         int n = 0;
