@@ -1354,6 +1354,13 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   addr) for one try; then the Wi-Fi web keyboard. Small bugs seen: `bt
   found` prints the name as "1"; the module retries an absent headset's
   link every 6 s (07 00 .. / 07 01 20).
+  `bt connect` try (2026-12-20, bt-scan 271c9ac, keyboard on and typed on
+  throughout): 07 P addr A to the keyboard with P/A = 1/1, 2/1, 0/1, 1/3,
+  2/3 all answered f1 07 01 20 (not connected, the same as an absent
+  headset); P 4 answered f1 07 01 01 at once. No 82 data frame and no frame
+  new to us. Verdict: this module will not connect to a Bluetooth keyboard
+  (no HID host). Keyboard input goes the Wi-Fi web keyboard way (branch
+  web-kbd); the scanner/pairing stays useful for headsets and data devices.
 
 - Fix: start-up order (Bruce, 2026-12-18): the main screen shows, then the
   splash, then the main screen again. Cause by reading: the gui task draws
