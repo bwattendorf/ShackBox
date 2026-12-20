@@ -12,6 +12,8 @@
  *                   it, transmit is refused until the operator confirms on
  *                   the radio (drivers/tx_guard.h TXG_TEST_FPGA)
  *
+ * Open705's is the default (settings.h FPGA_CHOICE_DEFAULT); a Stock
+ * saved in the settings stays Stock.
  * The choice is kept in the settings (fpga_choice) and used at the next
  * start: the FPGA is configured once, before the radio runs. Stock's runs
  * whenever ours cannot: FPGATEST.BIN missing, unreadable or not starting. */

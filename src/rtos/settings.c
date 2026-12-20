@@ -39,6 +39,7 @@ static const char *const names[2] = { SDP_SETTINGS, SDP_SETTINGS_B };
 static struct settings now = {
     .starts = 0,
     .bt_af = 0x33,                      /* stock's (its 52808033 at the start) */
+    .fpga_choice = FPGA_CHOICE_DEFAULT, /* Open705's FPGA; a file's own byte over it */
 };
 static int loaded;                      /* the card was read: saving is possible */
 static int from = -1;                   /* names[] it came from; -1 the defaults */
