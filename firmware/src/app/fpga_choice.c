@@ -1,5 +1,8 @@
 /* SET > Function > FPGA: see fpga_choice.h. No hardware here. */
 #include "fpga_choice.h"
+#include "settings.h"
+
+_Static_assert(FPGA_CHOICE_DEFAULT == FPGA_CHOICE_OURS, "the default is Open705's FPGA");
 
 int fpga_choice_decode(uint8_t saved)
 {

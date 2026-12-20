@@ -5,7 +5,9 @@
 #define LOG_TAG "tci"
 #include "FreeRTOS.h"
 #include "task.h"
-#include "lib.h"
+#include "heap_room.h"
+/* not lib.h: simplelink.h (tci_server.h) brings string.h (memset, strcmp),
+ * and the host test (tests/test_tci_server.c) sees one declaration of each */
 #include "log.h"
 #include "radio.h"
 #include "remote.h"
@@ -16,7 +18,11 @@
 #define RETRY_MS 5000                   /* the server socket again after a failure */
 #define SEGMENT  1460                   /* one TCP segment a send */
 
-static struct tci_client clients[TCI_CLIENTS];
+/* A client's state (17.7 KB: its 16 KB of frames to send) from the heap
+ * while its connection lasts, back when it closes: none in the 6 MB, and
+ * none taken while no program is connected (the RAM's room, 2026-12-20).
+ * clients[i] is set exactly while sds[i] >= 0. */
+static struct tci_client *clients[TCI_CLIENTS];
 static int sds[TCI_CLIENTS] = { -1, -1 };
 static int listen_sd = -1;
 static int enabled, failed;
@@ -132,14 +138,24 @@ static const struct tci_ops ops = {
 
 /* ------------------------------------------------------------ sockets */
 
+/* the client's state back to the heap (its socket already gone) */
+static void client_free(int i)
+{
+    struct tci_client *c = clients[i];
+
+    sds[i] = -1;
+    clients[i] = 0;
+    if (c)
+        vPortFree(c);
+}
+
 static void client_close(int i)
 {
     if (sds[i] >= 0) {
         sl_Close(sds[i]);
         LOGI("client gone (%d)", i);
     }
-    sds[i] = -1;
-    clients[i].active = 0;
+    client_free(i);
 }
 
 static void set_nonblocking(int sd)
@@ -162,6 +178,7 @@ static void accept_one(void)
     SlSockAddrIn_t from;
     SlSocklen_t len = sizeof from;
     int i = free_client(), sd;
+    struct tci_client *c;
     uint32_t ip;
 
     if (i < 0)
@@ -175,9 +192,17 @@ static void accept_one(void)
         }
         return;
     }
+    /* taken, so the server socket does not stay readable; refused at once
+     * without the room (the malloc-failed hook stops the program) */
+    if (!heap_room(sizeof *c) || !(c = pvPortMalloc(sizeof *c))) {
+        LOGW("client refused: not enough memory");
+        sl_Close(sd);
+        return;
+    }
     set_nonblocking(sd);
+    clients[i] = c;
     sds[i] = sd;
-    tci_start(&clients[i], now_ms());
+    tci_start(c, now_ms());
     ip = __builtin_bswap32(from.sin_addr.s_addr);
     LOGI("client %lu.%lu.%lu.%lu (%d)", ip >> 24 & 255, ip >> 16 & 255, ip >> 8 & 255, ip & 255, i);
 }
@@ -229,7 +254,7 @@ int tci_server_send(void)
     int left = 0;
 
     for (int i = 0; i < TCI_CLIENTS; i++) {
-        struct tci_client *c = &clients[i];
+        struct tci_client *c = clients[i];
 
         if (sds[i] < 0)
             continue;
@@ -285,11 +310,12 @@ void tci_server_reads(SlFdSet_t *rd)
 
             if (r == SL_ERROR_BSD_EAGAIN)
                 break;
-            if (r <= 0 || !tci_input(&clients[i], seg, (unsigned)r, now_ms())) {
+            struct tci_client *c = clients[i];
+
+            if (r <= 0 || !tci_input(c, seg, (unsigned)r, now_ms())) {
                 /* what it was answered (a close frame) goes first, if it will */
-                if (r > 0 && clients[i].out_off < clients[i].out_len)
-                    sl_Send(sds[i], clients[i].out + clients[i].out_off,
-                            (_i16)(clients[i].out_len - clients[i].out_off), 0);
+                if (r > 0 && c->out_off < c->out_len)
+                    sl_Send(sds[i], c->out + c->out_off, (_i16)(c->out_len - c->out_off), 0);
                 client_close(i);
                 break;
             }
@@ -312,10 +338,8 @@ void tci_server_stop(void)
 
 void tci_server_lost(void)
 {
-    for (int i = 0; i < TCI_CLIENTS; i++) {
-        sds[i] = -1;                    /* the module stopped: its sockets with it */
-        clients[i].active = 0;
-    }
+    for (int i = 0; i < TCI_CLIENTS; i++)
+        client_free(i);                 /* the module stopped: its sockets with it */
     listen_sd = -1;
     failed = 0;
 }
@@ -333,8 +357,11 @@ int tci_server_listeners(void)
 {
     int n = 0;
 
-    for (int i = 0; i < TCI_CLIENTS; i++)
-        n += sds[i] >= 0 && clients[i].audio;
+    for (int i = 0; i < TCI_CLIENTS; i++) {
+        const struct tci_client *c = clients[i];
+
+        n += sds[i] >= 0 && c && c->audio;
+    }
     return n;
 }
 

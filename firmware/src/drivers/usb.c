@@ -44,6 +44,7 @@
 #include "board.h"
 #include "usb.h"
 #include "usb_desc.h"
+#include "usb_pkt.h"
 
 
 #define STBCR7   REG8(0xFCFE0430)
@@ -164,6 +165,7 @@ struct chan {
     unsigned rx_size, tx_size;
     unsigned rx_head, rx_tail, tx_head, tx_tail;
     int tx_busy;                        /* a packet waits in the IN pipe's buffer */
+    int zlp_due;                        /* the last packet a full one: a zero-length one ends it */
     uint16_t line_state;
     uint8_t line_coding[7];
     uint32_t *rx_count, *tx_count;
@@ -418,6 +420,7 @@ static void pipe_setup(int n, uint16_t cfg, uint16_t buf, uint16_t maxp, uint16_
 static void chan_empty(struct chan *c)
 {
     c->rx_head = c->rx_tail = c->tx_head = c->tx_tail = 0;
+    c->zlp_due = 0;
     c->tx_busy = 0;
 }
 
@@ -668,7 +671,7 @@ static void move_chan(struct chan *c)
         BEMPSTS = (uint16_t)~in;
         c->tx_busy = 0;
     }
-    if (!c->tx_busy && c->tx_head != c->tx_tail) {
+    if (!c->tx_busy && usb_next_in_len(c->tx_head - c->tx_tail, c->zlp_due, MAXP) >= 0) {
         uint8_t p[MAXP];
         int n = 0;
 
@@ -677,7 +680,8 @@ static void move_chan(struct chan *c)
         while (n < MAXP && c->tx_tail != c->tx_head)
             p[n++] = c->txq[c->tx_tail++ & (c->tx_size - 1)];
         BEMPSTS = (uint16_t)~in;
-        fifo_put(p, n, MAXP);
+        fifo_put(p, n, MAXP);           /* n 0: BVAL alone, a zero-length packet */
+        c->zlp_due = n == MAXP;
         c->tx_busy = 1;
         *c->tx_count += n;
     }

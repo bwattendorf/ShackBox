@@ -137,9 +137,9 @@ void tx_guard_set_enabled(int on);
 int tx_guard_enabled_of(int saved);
 /* May the console write raw values to the transmit hardware ("mw", "dsp
  * dac", "dsp f40", "dsp f24", "dsp w", "tx sub", "tx subcmd")? Only from
- * the USB console (@local 1), and only while Transmit is ON: a raw
- * register or DAC write could key the transmitter round every check
- * here. 1 = yes. */
+ * the USB console (@local 1), and only while Transmit is ON and nothing
+ * is keyed: a raw register or DAC write could key the transmitter round
+ * every check here, or lift the drive over the cap while keyed. 1 = yes. */
 int tx_guard_raw_ok(int local);
 
 /* 70 cm from 420 MHz: 97.303(m)(1) takes 420-430 MHz away north of Line A

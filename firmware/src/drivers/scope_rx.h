@@ -28,7 +28,7 @@ void scope_expect_tag(int tag);         /* only sweeps of the `30` word tagged s
 extern uint32_t scope_cap[SCOPE_CAP];   /* "scope cap": one burst */
 extern volatile int scope_cap_n;
 #define SCOPE_DV 4096                   /* the DSP's probe's words at most */
-extern uint32_t scope_dv[SCOPE_DV];     /* "scope dv N": its words */
+extern uint32_t scope_dv[SCOPE_DV];     /* "scope dv N": its words; "scope raw N" borrows it */
 extern volatile int scope_dv_n;
 /* Slot 0 words with bits 31..24 a tag and bits 23..8 a 16-bit sample:
  * the DSP's digital modes' signals for the ARM (src/dsp/armlink.c): the

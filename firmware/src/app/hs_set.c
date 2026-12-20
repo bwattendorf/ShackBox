@@ -16,7 +16,7 @@ const char *hs_set_net_name(int net)
 const char *hs_set_name(int f)
 {
     static const char *const names[HSF_N] = {
-        "NET", "SERVER", "PORT", "PASSWORD", "OPTIONS", "SLOT", "CC", "ESSID", "FREQ", "MODULE", "POSITION",
+        "NET", "SERVER", "PORT", "PASSWORD", "OPTIONS", "SLOT", "CC", "ESSID", "FREQ", "MODULE", "POSITION", "TG",
     };
 
     return f >= 0 && f < HSF_N ? names[f] : "";
@@ -114,6 +114,11 @@ const char *hs_set_field(struct settings *s, int f, const char *t)
             return "MHz, as 446.5";
         s->hsx_rx_hz = v;
         return 0;
+    case HSF_TG:        /* a DMR talk group, 1..16776415 (hs_core.h hs_dmr_id_ok); "" none */
+        if (number(t, 16776415, &v))
+            return "a talk group: 1 to 16776415, or empty";
+        s->hsx_tg = v;
+        return 0;
     }
     return "not typed";
 }
@@ -200,6 +205,12 @@ void hs_set_text(const struct settings *s, int f, char *out, int size)
         return;
     case HSF_POS:
         format(out, size, "%s", s->hsx_pos == 1 ? "GPS" : "NONE");
+        return;
+    case HSF_TG:
+        if (s->hsx_tg && s->hsx_tg <= 16776415)
+            format(out, size, "%lu", (unsigned long)s->hsx_tg);
+        else
+            format(out, size, "%s", "(none)");
         return;
     }
     format(out, size, "%s", "");

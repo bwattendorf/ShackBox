@@ -44,6 +44,8 @@
 #include "hotspot.h"
 #include "hs_net.h"
 #include "scout_run.h"
+#include "nt.h"
+#include "hs_card.h"
 
 #define HS_STACK    1280                /* words: 5 KB; 2368 bytes deep (tools/stack_depth.py) */
 #define HS_TICK_MS  5                   /* the frames are 20 ms apart */
@@ -83,6 +85,10 @@ static uint8_t out_pkt[HS_NET_OUT_MAX]; /* a packet to send: static, not on the 
 
 /* what the page sees */
 static struct hs_status shown;
+
+/* Network Terminal (nt.h): who we are, for its PTT and its packets */
+static struct nt_ctx nt_x;
+static struct nt_tx_ctx nt_t;
 
 static uint32_t now_ms(void)
 {
@@ -268,8 +274,8 @@ static void play(uint32_t now)
     enum dvs_out r;
 
     while ((r = dvs_tick(&ds, now, f)) != DVS_NOTHING) {
-        if (r == DVS_MUTE || !posting)
-            continue;                   /* silence: no frame */
+        if (r == DVS_MUTE || !posting || nt_talking())
+            continue;                   /* silence: no frame (or we talk: half duplex) */
         if (call_rx_frame)
             call_rx_frame(2, f, 9);     /* D-STAR's AMBE, as the radio's receiver gives it */
         work.frames++;
@@ -302,6 +308,32 @@ static enum hs_link link_state(const struct udp_peer_info *u)
     }
 }
 
+/* Network Terminal's view of the settings (nt.h): our call and IDs,
+ * where a talk goes. @call "" when not valid. */
+static void nt_settings(const struct settings *s, const char *call)
+{
+    memset(&nt_x, 0, sizeof nt_x);
+    memset(&nt_t, 0, sizeof nt_t);
+    format(nt_x.call, sizeof nt_x.call, "%s", call);
+    nt_x.dmr_id = s->dmr_id;
+    nt_x.tg = s->hsx_tg;
+    format(nt_t.call, sizeof nt_t.call, "%s", call);
+    memcpy(nt_t.ref, s->hs_ref, sizeof nt_t.ref - 1);
+    nt_t.mod = s->hs_mod >= 'A' && s->hs_mod <= 'Z' ? (char)s->hs_mod : 'A';
+    nt_t.src = s->dmr_id;
+    nt_t.dst = s->hsx_tg;
+    nt_t.rptr = hs_dmr_hotspot_id(s->dmr_id, s->hsx_essid <= 99 ? s->hsx_essid : 0);   /* as hs_net's login */
+    nt_t.slot = s->hsx_slot == 1 ? 1 : 2;
+    nt_t.cc = s->hsx_cc >= 1 && s->hsx_cc <= 15 ? s->hsx_cc : 1;
+}
+
+static void nt_send(void *arg, const uint8_t *p, int n)
+{
+    (void)arg;
+    if (!udp_peer_send(p, n))
+        LOGW("a Terminal packet not queued");
+}
+
 /* the settings and LINK into the link and the socket */
 static void configure(uint32_t now)
 {
@@ -328,6 +360,7 @@ static void configure(uint32_t now)
     if (!dextra_ipv4(host, &ip))
         ip = 0;
     cur_net = hs_net_of(&s);
+    nt_settings(&s, ok_call ? call : "");
     if (cur_net != HSN_DEXTRA) {
         /* DMR / YSF / M17 (hs_net.h): the host is SET's hotspot server */
         uint16_t port;
@@ -527,6 +560,12 @@ static void hotspot_task(void *arg)
             published_at = 0;           /* at once */
         }
         work.linked_s = work.link == HS_LINKED ? (now - linked_at) / 1000 : 0;
+        /* Network Terminal (nt.h): the link for its PTT; what it said, out */
+        nt_x.net = (uint8_t)cur_net;
+        nt_x.linked = work.link == HS_LINKED;
+        nt_t.net = (uint8_t)cur_net;
+        nt_publish(&nt_x, &nt_t);
+        nt_net_run(nt_send, 0);
         if (!published_at || now - published_at >= PUBLISH_MS) {
             published_at = now | 1;
             publish();
@@ -549,6 +588,7 @@ void hotspot_open(void)
     dxl_init(&lk);
     dvs_init(&ds);
     hs_net_init();
+    hs_card_request();                  /* the card's HOTSPOT.TXT (the DMR password) with the map's files */
     if (!heap_room(HEAP_TASK(HS_STACK)) ||
         xTaskCreate(hotspot_task, "hotspot", HS_STACK, 0, tskIDLE_PRIORITY + 1, &task) != pdPASS) {
         task = 0;

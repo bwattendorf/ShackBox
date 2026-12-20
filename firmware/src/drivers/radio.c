@@ -39,6 +39,7 @@
 #include "cw_key.h"
 #include "ssb_rx.h"
 #include "../app/morse_play.h"
+#include "ptt_route.h"
 
 static void cmd(uint32_t w);            /* below, with the status words */
 static void status_words(void);
@@ -2509,6 +2510,8 @@ static int ptt_poll(uint32_t now)
  * Station: "MY CALL", "DMR ID" ...), 0 if nothing; 0 as a pointer: no
  * check (BOOT.BIN). A transmission asked for then is not started. */
 const char *(*radio_tx_check)(int mode);
+void (*volatile radio_net_ptt)(int edge);
+void (*volatile radio_net_poll)(void);
 volatile const char *radio_tx_refused;  /* the last thing missing */
 volatile unsigned radio_tx_refusals;    /* times a transmission was refused */
 volatile int radio_tx_refused_band;     /* 1: refused for the frequency, radio_tx_refused says why */
@@ -2704,6 +2707,19 @@ static int tx_poll(void)
         tx_ms += d / TICKS_PER_MS;
     }
 
+    /* Network Terminal mode has the PTT: its edges go to the network and
+       never key the transmitter (ptt_route.h, docs/NET_TERMINAL.md) */
+    {
+        void (*net_ptt)(int) = radio_net_ptt;
+        void (*net_poll)(void) = radio_net_poll;
+
+        if (net_poll)
+            net_poll();
+        if (ptt_route(ptt, net_ptt != 0, by_ptt) == PTTR_NET) {
+            net_ptt(ptt);
+            ptt = -1;                   /* taken: nothing below sees it */
+        }
+    }
     if (ptt == 1 && want < 0 && !radio_tx.on) {
         want = 1;                       /* kept going while held (tx_open) */
         by_ptt = 1;
@@ -2842,6 +2858,15 @@ static int tx_poll(void)
     }
     if (by_key && !radio_tx.on)
         key_refused = 1;                /* BK-IN refused (tx_guard or upstream's checks): not again till let go */
+    if (by_ptt && !radio_tx.on) {
+        /* the PTT's key-up refused (or its transmission over while held):
+           not the PTT's any more, so a request taken later while it is
+           still held is judged as its own source (its limits, not the
+           mic's) and not held open by the PTT; tx_guard_ptt keeps the TOT
+           latch till it is let go */
+        by_ptt = 0;
+        ptt_src = -1;
+    }
     if (cw_want)
         cw_key_stop();                  /* not keyed: its text dropped */
     if (!radio_tx.on) {
@@ -2972,6 +2997,11 @@ static int tx_poll(void)
         return 1;
     }
     radio_tx_end = 0;
+    if (by_key && tx_cut)
+        key_refused = 1;                /* BK-IN cut (the time-out timer, Transmit OFF, a latch):
+                                           not keyed again till the paddle is let go, as the PTT
+                                           (tx_guard_ptt clears the TOT latch: only the mic and
+                                           BT PTT feed it) */
     tx_cut = 0;
     tx_open = 0;
     memcpy(radio_tx.sub_tx, sublink_regs() + 0x20, sizeof radio_tx.sub_tx);

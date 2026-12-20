@@ -13,6 +13,7 @@
 #include "filpreset.h"
 #include "gps.h"
 #include "passband.h"
+#include "power.h"
 #include "play_tx.h"
 #include "radio.h"
 #include "tx_guard.h"
@@ -88,6 +89,21 @@ int radio_tx_possible(void)             /* the simulator never transmits: the TX
 const char *(*radio_tx_check)(int mode);
 int dsp_from_sd = 1;                    /* our DSP program from the card: the digital voice modes */
 struct dsp_status dsp_status;
+
+/* Network Terminal (app/nt.c) hands the PTT and the radio task's poll to
+ * itself through these (radio.h); the simulator's radio has no PTT task,
+ * so they are only held */
+void (*volatile radio_net_ptt)(int edge);
+void (*volatile radio_net_poll)(void);
+
+/* the console's "coldstart" (app/ui_cmd.c): the start's order and the LO,
+ * as a radio started warm would have them; the image flash's wait is
+ * drivers/flash_wait.c's own (its result all zero: "not read") */
+struct radio_start_times radio_start_times;
+int radio_pll_unlk(void) { return 0; }
+uint32_t radio_sub_sent_hz(void) { return radio.hz; }
+int power_rails_were_off(void) { return 0; }
+const char *dsp_error(int e) { return e ? "error (simulator)" : "ok"; }
 
 /* ------------------------------------------------------------ the bands */
 

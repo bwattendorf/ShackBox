@@ -9,12 +9,14 @@
 #include "remote.h"
 #include "sd_paths.h"
 #include "hs_card.h"
+#include "nt_core.h"
 
 enum { HCF_NONE, HCF_READING, HCF_DONE };
 
 static volatile int state = HCF_NONE;
 static char *stations;                  /* heap; 0 none */
 static struct hs_cache *cache;          /* heap; 0 none */
+static char dmr_pass[24];               /* HOTSPOT.TXT's DMR_PASSWORD; "" none (settings hsx_pass's size) */
 
 #define BARRIER() __asm__ volatile("" ::: "memory")
 
@@ -34,6 +36,11 @@ const char *hs_card_stations(void)
 const struct hs_cache *hs_card_cache(void)
 {
     return state == HCF_DONE ? cache : 0;
+}
+
+const char *hs_card_dmr_pass(void)
+{
+    return state == HCF_DONE ? dmr_pass : "";
 }
 
 /* @name in \SHACKBOX\CONFIG into a new heap buffer, NUL-ended: it, or 0 */
@@ -76,6 +83,17 @@ void hs_card_poll(void)
         }
         LOGI("map: %s %s, %s %d calls", STATIONS_FILE, stations ? "read" : "none", LOOKUP_FILE,
              cache ? cache->n : 0);
+        if ((text = load(dir, HOTSPOT_FILE, 1024)) != 0) {
+            /* never logged; hs_net_configure registers the password it
+               logs in with (this one or SETUP's) with log_secret within
+               100 ms: not here, where a file without one would unregister
+               SETUP's */
+            int n = nt_card_pass(text, (int)strlen(text), dmr_pass, sizeof dmr_pass);
+
+            memset(text, 0, strlen(text));
+            vPortFree(text);
+            LOGI("%s: DMR password %s", HOTSPOT_FILE, n > 0 ? "read" : n < 0 ? "not taken (too long or a control character)" : "none");
+        }
     }
     BARRIER();
     state = HCF_DONE;

@@ -246,6 +246,21 @@ def main():
         sets = re.findall(r"\b%s\s*=\s*([^;]+);" % re.escape(clk), tx_poll)
         ok(sets != [] and all(re.search(r"\bnow\b", v) and "ticks(" not in v for v in sets),
            "tx_poll(): %s set from its own now only: %s" % (clk, sets))
+    # -- BK-IN and the time-out timer: a cut BK-IN transmission is not keyed
+    # again while the paddle is held. tx_guard_ptt() clears the TOT latch
+    # whenever the mic/BT PTT is up, and radio_key_poll asks again while the
+    # paddle is held unless key_refused: a held or stuck paddle re-keyed
+    # about 10 ms after every TOT cut, for ever (review 2026-12-19)
+    end = tx_poll[tx_poll.find("radio_tx_end = 0;"):]
+    m = re.search(r"if\s*\(\s*by_key\s*&&\s*tx_cut\s*\)\s*key_refused\s*=\s*1\s*;", end)
+    ok(m is not None and m.start() < end.find("tx_cut = 0;"),
+       "tx_poll(): a BK-IN transmission cut (by_key && tx_cut) sets key_refused before tx_cut is cleared")
+    # -- a refused PTT key-up leaves no by_ptt behind: else an automatic
+    # request taken while the PTT is still held was judged as TXG_SRC_MIC
+    # (no ask_max, no automatic budget) and held open by tx_open = by_ptt
+    # (review 2026-12-19)
+    ok(re.search(r"if\s*\(\s*by_ptt\s*&&\s*!radio_tx\.on\s*\)\s*\{[^}]*\bby_ptt\s*=\s*0\s*;", tx_poll) is not None,
+       "tx_poll(): by_ptt cleared when nothing is keyed (a refused PTT key-up)")
     for p, s in files.items():
         if p.name != "radio.c":
             ok(not re.search(r"\btx_on\(\)", s), "%s calls tx_on()" % p.relative_to(root))
@@ -321,6 +336,14 @@ def main():
     go = body(debug, "cmd_go")
     ok(go.find("remote_local()") >= 0 and go.find("remote_local()") < go.find("cache_code_written"), "go: USB only")
     ok("tx_guard_raw_ok(remote_local())" in body(dsp, "raw_hw_ok"), "raw_hw_ok asks tx_guard_raw_ok")
+    # -- "fpga try" and "fpga stock" reconfigure the FPGA: never while keyed
+    # (radio_poll ignores radio_hold while radio_tx.on; review 2026-12-19)
+    fp = body(dsp, "cmd_fpga")
+    for what, call in (("try", "fpga_test_config("), ("stock", "fpga_test_stock(")):
+        at = fp.find(call)
+        chk = fp.rfind("if (radio_tx.on)", 0, at)
+        hold = fp.rfind("radio_hold = 1;", 0, chk)
+        ok(at > 0 and chk > 0 and hold >= 0, "fpga %s: held, then refused while radio_tx.on, before %s" % (what, call))
     for start, what in ((r'same_text\(c, "w"\) && argc > 1\)', "dsp w"),
                         (r'same_text\(c, "dac"\) && argc == 4\)', "dsp dac"),
                         (r'same_text\(c, "f40"\)', "dsp f40/f24"),
@@ -381,6 +404,27 @@ def main():
         bad = sorted({n for n in re.findall(r"\b[A-Za-z_]\w*\b", s) if re.search(r"tx|ptt", n, flags=re.I)})
         ok(not bad, "%s (receive only) names transmit: %s" % (name, ", ".join(bad)))
         ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on)\s*\(", s), "%s keys or drives the transmitter" % name)
+
+    # -- Network Terminal mode (docs/NET_TERMINAL.md): while it has the
+    # PTT, a PTT edge goes to the network and never keys. tx_poll() asks
+    # ptt_route() before the PTT's key-up and drops an edge Terminal took;
+    # Terminal's own files (app/nt*) name no keying entry point (they may
+    # read radio_tx.on and turn the DSP's microphone probe on and off)
+    i_route = tx_poll.find("ptt_route(")
+    i_key = tx_poll.find("if (ptt == 1 && want < 0")
+    ok(0 <= i_route < i_key, "tx_poll(): ptt_route() before the PTT's key-up")
+    ok(re.search(r"==\s*PTTR_NET\)\s*\{[^}]*\bptt\s*=\s*-1\s*;", tx_poll) is not None,
+       "tx_poll(): an edge Terminal took is dropped (ptt = -1)")
+    nt_files = sorted((root / "app").glob("nt*.[ch]"))
+    ok({"nt_core.c", "nt_tx.c", "nt_mic.c", "nt_enc.c", "nt.c"} <= {q.name for q in nt_files},
+       "Terminal's files are there")
+    for q in nt_files:
+        s = strip_comments(q.read_text(errors="replace"))
+        s = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s)
+        ok(not re.search(r"\b(radio_tx_ask|radio_want_tx|tx_guard_may_key|tx_guard_keyed|tx_on|play_tx_put|"
+                         r"play_audio_put|radio_tx_hold|radio_tx_end|radio_tx_digital|radio_tx_audio_\w+|gen_tx_\w+|"
+                         r"rf_dac|pin_set|dv_send_\w+)\b", s),
+           "%s (Network Terminal) names a transmit entry point" % q.relative_to(root))
 
     # -- the repeater directory (app/rptdir_*) tunes to a repeater's
     # output by radio_request() only, never radio_want_hz/mode, and sets
@@ -1026,6 +1070,13 @@ def main():
     i_l, i_m = lk.find("if (listen_run())"), lk.find("mode_of(radio.mode)")
     ok(0 <= i_l < i_m and re.search(r"if\s*\(listen_run\(\)\)\s*return\s*;", lk) is not None,
        "link_run(): a listener set, back before any mode (or its transmitter) is chosen")
+    # Network Terminal talking: its encoder has the microphone; link_run()
+    # goes back before any mode's transmitter, the transmit audio dropped,
+    # and never while an RF transmission is on
+    i_nt = lk.find("nt_voc_run()")
+    ok(0 <= i_nt < i_l and re.search(r"if\s*\(!transmitting\s*&&\s*nt_voc_run\(\)\)\s*\{[^}]*"
+                                     r"ring_mic\.rd\s*=\s*ring_mic\.wr\s*;[^}]*\breturn\s*;\s*\}", lk) is not None,
+       "link_run(): Network Terminal talking, back before any mode, the transmit audio dropped")
     # -- MENU > DIGITAL > DR: no keying of its own; the route only fills the
     # header, and a repeater route is refused before keying (the radio has
     # no duplex transmit: dr.h dr_tx_block)
@@ -1189,8 +1240,10 @@ def main():
     web_c = strip_comments((root / "wifi/web.c").read_text())
     ok(not re.search(r"\bradio_tx_ask\b|\bradio_want_tx\b|\btx_guard_\w+\s*\(", web_c), "wifi/web.c keys nothing itself")
     srv = body(web_c, "serve")
-    i_pw, i_ptt = srv.find("strcmp(pass, password)"), srv.find('"/ptt/"')
+    i_pw, i_ptt = srv.find("if (!authorised(q))"), srv.find('"/ptt/"')
     ok(0 <= i_pw < i_ptt, "web.c serve(): /ptt/ only after the console password check")
+    ok(re.search(r"web_guard_secret_eq\(pass, password\)", body(web_c, "authorised")) is not None,
+       "web.c authorised(): the request's p= against the console password")
     wsend = body(web_c, "web_send")
     ok(re.search(r"web_ptt_config\(web_ptt_on_of\(s\.web_ptt\),\s*password\)", wsend) is not None and
        wsend.find("web_ptt_config(") < wsend.find("web_ptt_poll("),
@@ -2014,6 +2067,101 @@ def main():
        and len(re.findall(r"\btx_guard_xara_session\(\s*1\s*\)", xa)) == 1,
        "xara_connect(): Transmit OFF first, then the arming (bench lock, touch), then the session")
     ok(not re.search(r"\btx_guard_xara_session\(\s*1", xt), "xara_tx.c only ends the session limit")
+
+    # -- the web keyboard (app/web_kbd*, Bruce 2026-12-19): typing on a
+    # phone or laptop never keys the radio by itself. Its files name no
+    # transmit entry point, no transmit switch, power cap or setting, and
+    # log nothing (what is typed may be a password). A web Enter reaches a
+    # field only when web_kbd.c finds WK_ENTER_OK; web_kbd_lv.c sends
+    # LV_EVENT_READY only for WK_ENTER, and sets WK_ENTER_OK only from the
+    # keyboard's own mark (web_kbd_enter_ok) or the entry popup's
+    # (ui_entry_web_enter_ok). The transmit lines (PSK, RTTY, Olivia,
+    # Hell), the BBS's send and connect, the APRS beacon timer, Emergency,
+    # Field Day and DR are never marked; every keyboard or popup that is
+    # marked has an Enter handler that names no transmit word.
+    def tx_word(n):
+        words = n.lower().split("_")
+        return any(w in ("tx", "ptt") or w.startswith("ptt") or (w.startswith("tx") and w != "txt") for w in words)
+
+    def names_tx(b):
+        return sorted(set(n for n in re.findall(r"\b[A-Za-z_]\w*\b", b) if tx_word(n) or n.endswith("_send")))
+
+    wk = {}
+    for name in ("app/web_kbd.c", "app/web_kbd.h", "app/web_kbd_lv.c", "app/web_kbd_lv.h"):
+        p = root / name
+        ok(p.exists(), "%s is there" % name)
+        if not p.exists():
+            continue
+        s2 = strip_comments(p.read_text(errors="replace"))
+        wk[name] = s2
+        s2 = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s2)       # not the texts it shows
+        idents = set(re.findall(r"\b[A-Za-z_]\w*\b", s2))
+        bad = sorted(n for n in idents
+                     if tx_word(n) or re.search(r"tx_guard|tx_enable|radio_want|_send$|^settings_|max_pct", n))
+        ok(not bad, "%s (web keyboard) names transmit, a send or the settings: %s" % (name, ", ".join(bad)))
+        ok(not re.search(r"\b(LOGE|LOGW|LOGI|LOGD|log_write|say|printf)\s*\(", s2),
+           "%s logs (what is typed may be secret)" % name)
+    run = body(wk.get("app/web_kbd.c", ""), "web_kbd_run")
+    ok(0 <= run.find("k == WK_ENTER && !(f->flags & WK_ENTER_OK)") < run.find("f->key(") and run.count("f->key(") == 1,
+       "web_kbd_run(): Enter held back unless WK_ENTER_OK, before the one call of the field's key")
+    lv = wk.get("app/web_kbd_lv.c", "")
+    ok(len(re.findall(r"LV_EVENT_READY", lv)) == 2 and re.search(r"case WK_ENTER:[^;]*LV_EVENT_READY", lv) is not None,
+       "web_kbd_lv.c: LV_EVENT_READY only for WK_ENTER (to the keyboard, then its text area)")
+    ok(len(re.findall(r"\bWK_ENTER_OK\b", lv)) == 2
+       and "ui_entry_web_enter_is_ok() ? WK_ENTER_OK" in lv
+       and "lv_obj_has_flag(kb, WEB_KBD_ENTER_OK_FLAG) ? WK_ENTER_OK" in lv,
+       "web_kbd_lv.c: WK_ENTER_OK only from the keyboard's mark or the popup's")
+    ent = strip_comments((root / "ui/entry.c").read_text(errors="replace")) if (root / "ui/entry.c").exists() else ""
+    wkey = body(ent, "ui_entry_web_key")
+    ok(0 <= wkey.find("k == '\\n' && !web_enter_ok") < wkey.find("press(k)"),
+       "entry.c ui_entry_web_key(): ENT refused unless the opener marked it")
+    ok("is_open = web_enter_ok = 0;" in body(ent, "closed") and "web_enter_ok = 0;" in body(ent, "ui_entry_open"),
+       "entry.c: the popup's mark cleared at every open and close")
+    for name in ("app/psk_ui.c", "app/rtty_ui.c", "app/olivia_ui.c", "app/hell_ui.c", "app/aprs_ui.c",
+                 "app/emg_ui.c", "app/fd_ui.c", "app/dr_ui.c"):
+        s2 = files.get(root / name, "")
+        ok(s2 != "", "%s is there" % name)
+        ok(not re.search(r"\b(web_kbd_enter_ok|ui_entry_web_enter_ok)\s*\(", s2),
+           "%s marks its Enter for the web keyboard (it transmits or starts something)" % name)
+    marked = 0
+    for p2, s2 in files.items():
+        r = p2.relative_to(root).as_posix()
+        if "sim" in p2.parts or "tests" in p2.parts:
+            continue
+        for m in re.finditer(r"\bweb_kbd_enter_ok\(\s*(\w+)\s*\)\s*;", s2):
+            h = re.search(r"lv_obj_add_event_cb\(\s*%s\s*,\s*(\w+)\s*,\s*LV_EVENT_READY" % m.group(1), s2[m.end():])
+            ok(h is not None, "%s: a marked keyboard with no READY handler after the mark" % r)
+            if h:
+                b = body(s2, h.group(1))
+                ok(b != "" and not names_tx(b), "%s: %s (a web-marked keyboard's OK) names transmit: %s"
+                   % (r, h.group(1), ", ".join(names_tx(b))))
+                marked += 1
+        for m in re.finditer(r"\bui_entry_open\(", s2):
+            depth, k = 1, m.end()
+            while depth and k < len(s2):
+                depth += {"(": 1, ")": -1}.get(s2[k], 0)
+                k += 1
+            if not re.match(r"\s*;\s*ui_entry_web_enter_ok\(\);", s2[k:]):
+                continue
+            cb = re.search(r"(\w+)\s*\)$", s2[m.start():k]).group(1)
+            b = body(s2, cb)
+            bad = names_tx(b)
+            if (r, cb) == ("app/dvmode_ui.c", "tx_done"):
+                # DV MODE's transmit SETTINGS (dv_tx_cmd.h's struct, saved
+                # with settings_set): stored, nothing keyed
+                bad = [n for n in bad if not re.match(r"dv_tx_(cfg|field_mode|field_text|load|locked|parse|set|"
+                                                      r"set_text|store)$|(show_tx|tx_editing|tx_mode|tx_name)$", n)]
+            ok(b != "" and not bad, "%s: %s (a web-marked popup's ENT) names transmit: %s" % (r, cb, ", ".join(bad)))
+            marked += 1
+        if r != "ui/entry.c":
+            for m in re.finditer(r"\bui_entry_web_enter_ok\(\);", s2):
+                ok(re.search(r"ui_entry_open\([^;]*\)\s*;\s*$", s2[:m.start()]) is not None,
+                   "%s: ui_entry_web_enter_ok() not right after ui_entry_open()" % r)
+    ok(marked >= 1, "the web keyboard: no field marked (the check found none)")
+    bb = files.get(root / "app/bbs_ui.c", "")
+    for cb in ("connect_typed", "line_typed"):
+        ok(re.search(r"ui_entry_open\([^;]*\b%s\)\s*;\s*ui_entry_web_enter_ok" % cb, bb) is None,
+           "bbs_ui.c: %s (it transmits) marked for the web keyboard" % cb)
 
     print("test_tx_paths: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0

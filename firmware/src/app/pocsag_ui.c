@@ -145,6 +145,7 @@ static void on_ric(lv_event_t *e)
     else
         t[0] = 0;
     ui_entry_open(tr(STR_POCSAG_RIC_TITLE), UI_ENTRY_DIGITS, t, 7, ric_typed);
+    ui_entry_web_enter_ok();        /* its ENT sends nothing (entry.h) */
 }
 
 static void on_save(lv_event_t *e)

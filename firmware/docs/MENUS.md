@@ -119,12 +119,14 @@ row says "30 s: no room" and a note says so, and nothing is kept until the
 row is touched again.
 
 FUNCTION's **FPGA** row chooses the FPGA design the radio starts on:
-Stock (the default, and what every older settings file reads) or Open705
-(test), `\IC-705\FPGATEST.BIN`. A touch switches it; it is saved in the
+Open705 (test), `\IC-705\FPGATEST.BIN` (the default: a new card, and
+every settings file older than the row, start on it), or Stock (a Stock
+saved in the settings stays Stock). A touch switches it; it is saved in the
 settings (byte 348) and used at the next start, and the screen asks
 whether to restart now. **FPGA Running** shows which one runs and whether
 a restart would change it (a touch offers the restart); stock's runs
-whenever FPGATEST.BIN is missing or does not start. While the radio runs
+whenever FPGATEST.BIN is missing or does not start (`FPGA.BIN` from the
+card, else the radio's own flash), and the screen and the log say so. While the radio runs
 on the test FPGA the status bar shows "TEST FPGA" and every keying is
 refused ("test FPGA, not allowed yet", tx_guard's TXG_TEST_FPGA) until
 **TX on Test FPGA** is touched and confirmed on the radio itself; that is
@@ -187,7 +189,7 @@ tests/test_autoid.c.
 | CS | MENU 2 > CS | right column | MENU 2; keyboard or RX>CS list first | |
 | CD (RX HISTORY) | MENU 2 > CD; QUICK > RX History | its own | radio | |
 | DV AUTO REPLY | MENU 2 > DV A-RPLY | bottom right | MENU 2 | TX-locked text |
-| HOTSPOT | MENU 2 > DV GW | right | MENU 2; keyboard first | TX-locked text; LINK refused while SCOUT runs (note) |
+| HOTSPOT | MENU 2 > DV GW | right | MENU 2; keyboard first | TX-locked text; LINK refused while SCOUT runs (note); TERM: Network Terminal, the radio's microphone to the linked network over Wi-Fi, never on the air, locked until `netterm unlock` on the USB console (docs/NET_TERMINAL.md) |
 | PICTURE | MENU 2 > PICTURE | right column | MENU 2; viewer first | "TX locked" tile |
 | GPS | MENU 2 > GPS | bottom left | MENU 2 | |
 | DTMF | MENU 2 > DTMF | bottom right | MENU 2; keypad first | SEND TX-locked (note). The return key stays visible with the keypad open and leaves without keeping the edit |
@@ -205,7 +207,7 @@ Each of these goes back to SET, landing on its own row.
 | QSO/RX LOG | SET > QSO/RX Log | bottom right | SET | |
 | CONNECTORS | SET > Connectors | right | SET | |
 | DISPLAY | SET > Display | bottom right | SET | |
-| BLUETOOTH SET | SET > Bluetooth Set | bottom right | SET | pairing new devices: "not yet" (pair in stock firmware) |
+| BLUETOOTH SET | SET > Bluetooth Set | bottom right | SET | SEARCH and PAIR follow stock's frames, not yet tried on the radio |
 | WLAN SET | SET > WLAN Set | bottom right | SET; list or keyboard first | |
 | SD CARD | SET > SD Card | bottom right | SET | keys greyed while busy or without a card (the status line says why) |
 | OTHERS | SET > Others | bottom right | SET | Touch Cal., Clone, Reset ("not yet" labels) |
@@ -298,6 +300,10 @@ page, except CLOCK (the radio's screen).
 - `bt st` now reports the AF Output choice.
 - A connect with no answer now logs one line instead of three.
 
+**Since (2026-12-19, branch bt-scan):** SEARCH, PAIR, FOUND/PAIRED, and YES /
+NO while the module asks for a PIN or passkey, from the frames stock 1.41
+builds and takes (docs/ic705/BT_FRAMES.md). Not yet tried on the radio.
+
 **Still open:**
-- Pairing new devices: the module's commands for it are not known.
+- Search and pairing on the radio: the frames are read from stock, never seen.
 - The Inrico mic's PTT is untested until it is paired in the stock firmware.

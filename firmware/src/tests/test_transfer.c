@@ -1012,6 +1012,60 @@ static void test_refusals(const char *file, const char *mkfs, int kbytes)
     restart();
 }
 
+/* put, rm and load over the network (Wi-Fi console, web page): refused
+ * without CONSOLE_PASSWORD, nothing written or deleted; as before with
+ * one; the cable always */
+static void test_network_writes(const char *file, const char *mkfs, int kbytes)
+{
+    char nm[16] = "WORLD.MAP", a0[16] = "20600000", a1[16] = "16", a2[16] = "0";
+    char *rm_argv[] = { nm }, *load_argv[] = { a0, a1, a2 };
+    uint32_t d;
+
+    restart();
+    if (!make_image(file, mkfs, kbytes)) {
+        CHECK(!"mkfs.vfat made an image");
+        return;
+    }
+    CHECK_EQ(fat_mount(), 0);
+    CHECK_EQ(fat_mkdir(0, "IC-705", 0x5B87, 0, &d), 0);
+    CHECK_EQ(card_open(), 0);
+    make_text(file_a, SMALL, 7);
+    make_text(file_b, SMALL, 8);
+    put("WORLD.MAP", file_a, SMALL, 0);     /* the cable */
+    CHECK(card_file_is("WORLD.MAP", file_a, SMALL));
+
+    host_local = 0;                         /* the network, no password */
+    remote_set_net_password(0);
+    put("WORLD.MAP", file_b, SMALL, 0);
+    CHECK(host_text_has("CONSOLE_PASSWORD"));
+    CHECK(card_file_is("WORLD.MAP", file_a, SMALL));
+    put("APP.BIN", file_b, SMALL, 0);
+    CHECK(host_text_has("CONSOLE_PASSWORD"));
+    host_text_clear();
+    cmd_rm(1, rm_argv);
+    CHECK(host_text_has("CONSOLE_PASSWORD"));
+    CHECK(card_file_is("WORLD.MAP", file_a, SMALL));
+    host_text_clear();
+    cmd_load(3, load_argv);
+    CHECK(host_text_has("CONSOLE_PASSWORD"));
+    CHECK(!transfer_busy());
+
+    remote_set_net_password(1);             /* with one: as before */
+    put("WORLD.MAP", file_b, SMALL, 0);
+    CHECK(host_text_has("ok WORLD.MAP 100000 bytes written"));
+    CHECK(card_file_is("WORLD.MAP", file_b, SMALL));
+    host_text_clear();
+    cmd_rm(1, rm_argv);
+    CHECK(host_text_has("ok WORLD.MAP deleted"));
+
+    remote_set_net_password(0);             /* the cable needs none */
+    host_local = 1;
+    put("WORLD.MAP", file_a, SMALL, 0);
+    CHECK(card_file_is("WORLD.MAP", file_a, SMALL));
+    CHECK(fsck(file));
+    restart();
+}
+
 /* ------------------------ the Morse trainer's files: SHACKBOX\MORSE\NAME.TXT */
 
 /* \SHACKBOX\MORSE\@name on the card, @n bytes, the same as @want */
@@ -1384,5 +1438,6 @@ int main(void)
     test_refusals("xicom32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     test_morse("xmorse16.img", "mkfs.vfat -C -F 16", 32768);
     test_morse("xmorse32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
+    test_network_writes("xnet16.img", "mkfs.vfat -C -F 16", 32768);
     return check_done("test_transfer");
 }

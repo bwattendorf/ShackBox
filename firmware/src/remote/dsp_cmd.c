@@ -12,6 +12,7 @@
  *   dsp id, dsp rd ADDR   the image flash's ID, 16 bytes at ADDR */
 #include "board.h"
 #include "bt.h"
+#include "bt_frames.h"
 #include "gps.h"
 #include "dsp.h"
 #include "dsp_load.h"
@@ -36,6 +37,10 @@ void watchdog_feed(void) __attribute__((weak));
 void dsp_files_wait(uint32_t ms, const struct dsp_image **fpga, const struct dsp_image **prog)
     __attribute__((weak));
 const struct dsp_image *dsp_files_fpga(const char *name) __attribute__((weak));
+
+/* app/bt_cmd.c, in the app only: the Bluetooth search and pairing
+ * (BOOT.BIN starts no BT task) */
+int bt_cmd_more(int argc, char **argv) __attribute__((weak));
 
 /* rtos/settings.c, in the app only (for "tx region": BOOT.BIN has none) */
 void settings_get(struct settings *s) __attribute__((weak));
@@ -455,6 +460,11 @@ int cmd_fpga(int argc, char **argv)
         radio_hold = 1;                 /* the dsp task lets go of the link */
         for (int i = 0; i < 100 && !radio_held; i++)
             delay_ms(10);
+        if (radio_tx.on) {              /* radio_poll ignores the hold while keyed */
+            radio_hold = 0;
+            say("fpga try: refused while transmitting\n");
+            return CMD_OK;
+        }
         if (!radio_held)
             say("(the receiver was not running)\n");
         e = fpga_test_config(img, &n);
@@ -582,6 +592,16 @@ int cmd_fpga(int argc, char **argv)
         const struct dsp_image *f = 0, *p = 0;
         int e;
 
+        int was_held = radio_hold;
+
+        radio_hold = 1;                 /* no key-up meanwhile: radio_poll waits */
+        for (int i = 0; i < 100 && !radio_held; i++)
+            delay_ms(10);
+        if (radio_tx.on) {              /* radio_poll ignores the hold while keyed */
+            radio_hold = was_held;
+            say("fpga stock: refused while transmitting\n");
+            return CMD_OK;
+        }
         if (dsp_files_wait)
             dsp_files_wait(0, &f, &p);  /* the SHARC program the radio started with */
         radio_fpga_ours = 0;
@@ -931,8 +951,6 @@ int cmd_fm(int argc, char **argv)
  * as they came, both slots. */
 int cmd_scope(int argc, char **argv)
 {
-    static uint32_t w[4096];
-
     if (!scope_stats.on) {
         say("scope not started (the DSP did not start)\n");
         return CMD_OK;
@@ -969,11 +987,18 @@ int cmd_scope(int argc, char **argv)
         return CMD_OK;
     }
     if (argc >= 1 && same_text(argv[0], "raw")) {
+        /* the words in "dv"'s buffer, idle between the console's commands:
+         * not 16 KB of .bss of their own */
+        uint32_t *w = scope_dv;
         int ok = 1, n = argc >= 2 ? parse_number(argv[1], 10, &ok) : 64;
 
         if (!ok || n < 1)
             return CMD_USAGE;
-        n = scope_newest(w, n > 4096 ? 4096 : n);
+        if (scope_dv_n >= 0) {
+            say("scope dv is capturing: try again after it\n");
+            return CMD_OK;
+        }
+        n = scope_newest(w, n > SCOPE_DV ? SCOPE_DV : n);
         for (int i = 0; i < n; i++)
             say("%08lx%s", (unsigned long)w[i], i % 8 == 7 || i == n - 1 ? "\n" : " ");
         return CMD_OK;
@@ -1040,6 +1065,7 @@ int cmd_scope(int argc, char **argv)
 
 /* "bt on|off|st|send HEX..": the Bluetooth module (drivers/bt.c). "on"
  * powers it (off first if on), and it reconnects what is paired with it;
+ * "scan", "found", "pair", "accept", "reject" in APP.BIN (app/bt_cmd.c);
  * "send 07 01 ..." or "send 0701..." sends the frame FE F1 07 01 .. FD.
  * What the module answers goes to the log. */
 int cmd_bt(int argc, char **argv)
@@ -1064,11 +1090,11 @@ int cmd_bt(int argc, char **argv)
                 ;
             say("AF output %s, headset picked %s\n", outs[radio_audio_out & 3], k < 6 ? "yes" : "none (the first)");
         }
-        if (bt.link_n) {
-            say("last link:");
-            for (int i = 0; i < bt.link_n; i++)
-                say(" %02x", bt.link[i]);
-            say("\n");
+        if (bt.link_n) {                   /* its address masked (bt_frames.h) */
+            char hex[3 * sizeof bt.link + 1];
+
+            bt_frame_text(hex, sizeof hex, 1, 0x16, bt.link, bt.link_n, 0, 0);
+            say("last link:%s\n", hex);
         }
     } else if (same_text(argv[0], "log") && argc == 2) {
         bt.log_frames = same_text(argv[1], "on");   /* every frame in and out */
@@ -1101,7 +1127,7 @@ int cmd_bt(int argc, char **argv)
         if (bt_request(b, n) < 0)
             say("busy\n");
     } else {
-        return CMD_USAGE;
+        return bt_cmd_more ? bt_cmd_more(argc, argv) : CMD_USAGE;
     }
     return CMD_OK;
 }

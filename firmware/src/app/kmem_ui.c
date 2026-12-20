@@ -143,12 +143,14 @@ static void on_call(lv_event_t *e)
 {
     (void)e;
     ui_entry_open(tr(STR_KMEM_TYPE_CALL), UI_ENTRY_CALL, call, 10, typed_call);
+    ui_entry_web_enter_ok();        /* its ENT sends nothing (entry.h) */
 }
 
 static void on_nr(lv_event_t *e)
 {
     (void)e;
     ui_entry_open(tr(STR_KMEM_TYPE_NR), UI_ENTRY_DIGITS, "", 4, typed_nr);
+    ui_entry_web_enter_ok();        /* its ENT sends nothing (entry.h) */
 }
 
 static void on_rst(lv_event_t *e)

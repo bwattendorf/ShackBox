@@ -524,7 +524,8 @@ static void test_layouts(void)
         CHECK_EQ(s.utc_auto, 0);        /* Manual, as before */
         CHECK_EQ(s.scope_labels, 0);    /* OFF, as before */
         CHECK_EQ(s.hw_wdt, 0);          /* the chip's watchdog off: the safe default */
-        CHECK_EQ(s.fpga_choice | s.replay_len | s.pad351, 0);
+        CHECK_EQ(s.replay_len | s.pad351, 0);
+        CHECK_EQ(s.fpga_choice, FPGA_CHOICE_OURS); /* not in the file: the default */
     }
     /* ON saved and read back */
     {
@@ -668,7 +669,8 @@ static void test_layouts(void)
         CHECK(!passband_shift_ok(-25 * PASSBAND_SHIFT_STEP));
     }
     /* SET > Function > FPGA (byte 348): every older size, the 344 of the
-     * filters and the 348 of the transmit switch included, reads Stock;
+     * filters and the 348 of the transmit switch included, has no byte
+     * there and starts on the default, Open705's FPGA (FPGA_CHOICE_OURS);
      * 344..347 come back as the file has them */
     {
         static const int sizes[] = { 0, 116, 272, 276, 280, 308, 312, 316, 320, 344, 348 };
@@ -687,8 +689,8 @@ static void test_layouts(void)
             restart();
             settings_load();
             settings_get(&s);
-            CHECK_EQ(s.fpga_choice, 0);
-            CHECK_EQ(fpga_choice_decode(s.fpga_choice), FPGA_STOCK);
+            CHECK_EQ(s.fpga_choice, FPGA_CHOICE_OURS);
+            CHECK_EQ(fpga_choice_decode(s.fpga_choice), FPGA_OURS);
             CHECK_EQ(s.hw_wdt | s.replay_len | s.pad351, 0);
             if (sizes[k] == 348) {
                 CHECK_EQ(s.tx_enable, 1);      /* kept, not ours to change */
@@ -697,6 +699,60 @@ static void test_layouts(void)
                 CHECK_EQ(s.tx_enable | s.tx_max_pct | s.pad346[0] | s.pad346[1], 0);
             }
         }
+    }
+    /* no settings file at all (a new card): Open705's FPGA, the default */
+    {
+        struct settings s;
+
+        make_card();                    /* no SETTINGS.BIN, no SETTINGS.BAK */
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.fpga_choice, FPGA_CHOICE_OURS);
+        CHECK_EQ(fpga_choice_decode(s.fpga_choice), FPGA_OURS);
+    }
+    /* Stock saved by an earlier build (a 352-byte file, 0 at 348) stays
+     * Stock, in both files and after saving again */
+    {
+        uint8_t full[352];
+        struct settings s;
+
+        memset(full, 0, sizeof full);
+        put_file("SETTINGS.BIN", 3001, full, sizeof full, 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.fpga_choice, 0);
+        CHECK_EQ(fpga_choice_decode(s.fpga_choice), FPGA_STOCK);
+        s.replay_len = 10;              /* any change, saved */
+        settings_set(&s);
+        CHECK_EQ(settings_save(), 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(fpga_choice_decode(s.fpga_choice), FPGA_STOCK);
+        CHECK_EQ(s.replay_len, 10);
+    }
+    /* Stock chosen on the default and saved: Stock at the next start */
+    {
+        struct settings s;
+        uint8_t saved;
+
+        make_card();                    /* no SETTINGS.BIN, no SETTINGS.BAK */
+        restart();
+        settings_load();
+        settings_get(&s);
+        saved = s.fpga_choice;
+        CHECK_EQ(fpga_choice_toggle(&saved), FPGA_STOCK);
+        s.fpga_choice = saved;
+        settings_set(&s);
+        CHECK_EQ(settings_save(), 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.fpga_choice, 0);
+        CHECK_EQ(fpga_choice_decode(s.fpga_choice), FPGA_STOCK);
     }
     /* a 352-byte file with something not 1 at 348: Stock */
     {
@@ -1051,7 +1107,8 @@ static void test_replay_len(void)
     settings_load();
     settings_get(&s);
     CHECK_EQ(s.replay_len, 30);
-    CHECK_EQ(s.hw_wdt | s.fpga_choice | s.pad351, 0);
+    CHECK_EQ(s.hw_wdt | s.pad351, 0);
+    CHECK_EQ(s.fpga_choice, FPGA_CHOICE_OURS); /* the default, Open705's FPGA */
 }
 
 /* SCAN > SCANNER's groups and lockouts (bytes 352..381, after the 352 of
@@ -1098,7 +1155,8 @@ static void test_scanner_saved(void)
     CHECK_EQ(s.scan_lock[0], 0x02);
     CHECK_EQ(s.scan_lock[24], 0x80);
     CHECK_EQ(s.scan_lock[1] | s.scan_lock[23], 0);
-    CHECK_EQ(s.replay_len | s.hw_wdt | s.fpga_choice | s.pad351, 0);
+    CHECK_EQ(s.replay_len | s.hw_wdt | s.pad351, 0);
+    CHECK_EQ(s.fpga_choice, FPGA_CHOICE_OURS); /* the default, Open705's FPGA */
     CHECK_EQ(s.emg_key | s.pad383, 0);
 }
 
@@ -1816,6 +1874,23 @@ static void test_hotspot_bytes(void)
     }
 }
 
+/* SETTINGS.BIN good at the first read (the counts) and a card error at
+ * the second (its data): read_file gave -1 and settings_load copied
+ * (size_t)-1 bytes over its struct (review 2026-12-19). The defaults now. */
+static void test_second_read_fails(void)
+{
+    uint32_t s7 = 7, cluster, size;
+
+    restart();
+    put_file("SETTINGS.BIN", 5, &s7, 4, 1);
+    CHECK_EQ(fat_find_in(ic705_dir, "SETTINGS.BIN", 0, &cluster, &size), 0);
+    host_card_fail_read(v.data_lba + (cluster - 2) * v.spc, 2);
+    settings_load();
+    CHECK(host_card_read_failed());
+    CHECK_EQ(starts(), 1);              /* the defaults' 0, this start counted */
+    host_card_fail_read(0, 0);
+}
+
 int main(void)
 {
     make_card();
@@ -1864,5 +1939,7 @@ int main(void)
     test_dig_bytes();
     make_card();
     test_versions();
+    make_card();
+    test_second_read_fails();
     return check_done("test_settings");
 }

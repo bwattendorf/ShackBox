@@ -1988,12 +1988,14 @@ static void my_open(int i)
     if (i == MY_CALL || i == MY_NOTE) {
         ui_entry_open(i == MY_CALL ? tr(STR_MENU_MY_CALL_SIGN_2) : tr(STR_MENU_MY_CALL_NOTE), UI_ENTRY_CALL,
                       i == MY_CALL ? s.my_call : s.my_note, i == MY_CALL ? 8 : 4, my_done);
+        ui_entry_web_enter_ok();        /* its ENT sends nothing (entry.h) */
     } else {
         if (my_id(&s, i))
             lv_snprintf(t, sizeof t, "%lu", (unsigned long)my_id(&s, i));
         else
             t[0] = 0;
         ui_entry_open(tr_id(my_names[i]), UI_ENTRY_DIGITS, t, i == MY_NXDN ? 5 : 8, my_done);
+        ui_entry_web_enter_ok();        /* its ENT sends nothing (entry.h) */
     }
 }
 
