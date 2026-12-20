@@ -1682,27 +1682,85 @@ static void test_versions(void)
         CHECK_EQ(((uint8_t *)&s)[b], 0);
     CHECK_EQ(s.tx_enable, 0);
 
-    /* version 2, int16's own: read whole */
+    /* version 2, int16's own (728 bytes): read whole */
     memset(old, 0, sizeof old);
     old[466] = 1;
     old[(int)offsetof(struct settings, hsx_hang_s)] = 9;
     old[(int)offsetof(struct settings, kmem_cut)] = 2;
     put_version = 2;
-    put_file("SETTINGS.BIN", 2102, old, (int)sizeof old, 1);
+    put_file("SETTINGS.BIN", 2102, old, 728, 1);
     restart();
     settings_load();
     settings_get(&s);
     CHECK_EQ(s.hsx_relay, 1);
     CHECK_EQ(s.hsx_hang_s, 9);
     CHECK_EQ(s.kmem_cut, 2);
+
+    /* version 2 files of the branches that appended their own bytes after
+       728 (cloud/settings-voice2 744, cloud/settings-digital2 884, and any
+       other size but xmas-morse's 760), full of 0xFF, Transmit OFF in
+       them: int16's 728 bytes read, every byte from 728 on the default
+       (0), so none of their bytes lands in a field it never meant */
+    {
+        static const int sizes[] = { 729, 744, 759, 761, 776, 812, 856, 860, 884 };
+        static uint8_t big[884];
+
+        for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+            memset(big, 0xFF, sizeof big);
+            big[344] = 0;               /* Transmit OFF, as the file has it */
+            big[345] = 1;               /* Max TX Power 1 % */
+            put_file("SETTINGS.BIN", 2110 + i, big, sizes[i], 1);
+            put_file("SETTINGS.BAK", 0, "", 0, 0);
+            restart();
+            settings_load();
+            settings_get(&s);
+            CHECK_EQ(s.kmem_cut, 0xFF);         /* int16's last field: read */
+            CHECK_EQ(s.tx_region, 0xFF);        /* byte 313 as the file has it (tx_guard: no choice) */
+            for (int b = 728; b < (int)sizeof s; b++)
+                CHECK_EQ(((uint8_t *)&s)[b], 0);
+            CHECK_EQ(s.tx_enable, 0);
+            CHECK_EQ(s.tx_max_pct, 1);
+        }
+    }
+
+    /* version 2, the xmas-morse branch's 760 bytes: the Start-up Morse
+       bytes are where they are here, so read; everything after them 0 */
+    memset(old, 0xFF, sizeof old);
+    old[344] = 0;
+    old[728] = 1;                       /* Start-up Morse OFF */
+    memcpy(old + 729, "CQ XMAS", 8);
+    put_file("SETTINGS.BIN", 2120, old, 760, 1);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.startup_cw, 1);
+    CHECK_STR(s.startup_cw_text, "CQ XMAS");
+    for (int b = 760; b < (int)sizeof s; b++)
+        CHECK_EQ(((uint8_t *)&s)[b], 0);
+    CHECK_EQ(s.tx_enable, 0);
+
+    /* version 3, int17's own: read whole, the last byte too */
+    memset(old, 0, sizeof old);
+    old[(int)offsetof(struct settings, kmem_cut)] = 2;
+    old[(int)offsetof(struct settings, vs_wfm_mono)] = 1;
+    old[(int)offsetof(struct settings, wlgw_fam)] = 2;
+    put_version = 3;
+    put_file("SETTINGS.BIN", 2121, old, (int)sizeof old, 1);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.kmem_cut, 2);
+    CHECK_EQ(s.vs_wfm_mono, 1);
+    CHECK_EQ(s.wlgw_fam, 2);
+    CHECK_EQ(s.tx_enable, 0);
     put_version = 1;
 
-    /* saved: version 2 */
+    /* saved: version 3 */
     make_card();
     restart();
     settings_load();
     CHECK_EQ(settings_save(), 0);
-    CHECK_EQ(buf[8] | buf[9] << 8, 2);
+    CHECK_EQ(buf[8] | buf[9] << 8, 3);
 }
 
 /* the data pages' bytes 640..727 (600..687 on cloud/settings-digital,
