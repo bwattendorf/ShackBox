@@ -759,6 +759,37 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   radio; sweep range and steps; D-STAR DR duplex/offset; Cabrillo header
   fields; DMM alarm limits; log level; CI-V transceive; USB audio level.
 
+- Web mic for DV (Bruce, 2026-12-20; cloud/web-mic-dv, docs/WEB_MIC_DV.md
+  and docs/cloud/web-mic-dv.md on that branch): talk digital voice with the
+  microphone of the phone or computer that has the radio's web page open,
+  (A) on RF like the hand mic, (B) straight to a network over Wi-Fi (no
+  RF). Built and PC-tested on the branch (NOT on a radio): crates/webmic
+  (8 kHz packets signed with the web PTT session; the over ends on PTT
+  drop, 300 ms gap, bad signature or 2 min), sbx_webmic_* (bound to the
+  webptt gate), webptt Gate::session, web/webmic.js + webmic.html. M17 is
+  cleared (Bruce, 2026-12-20: the M17 code and firmware c2enc.c are
+  ShackBox's own; the LGPL codec2 library stays unread). Still to do:
+  (1) merge cloud/web-mic-dv (1598 tests, 0 failed; clippy, ARM, C, node
+  tests pass); (2) firmware: POST /mic in wifi/web.c calling
+  sbx_webmic_push in the Wi-Fi task, and serve the page piece or fold the
+  TALK key into web_page.html (measure 10 requests/s with Connection:
+  close); (3) firmware: sbx_webmic_pull into an SPSC ring for the voc task
+  (silence while filling, stop when ended); (4) path A: the DV mode's
+  tx_sample gets the web sample instead of the SHARC mic while a web over
+  runs, keyed only by radio_tx_ask(TXG_SRC_WEB) through tx_guard, radio
+  mic muted; (5) path B: fill Network Terminal's 8 kHz ring from the web
+  ring (netterm unlock, Transmit ON, call/IDs as now); (6) the secure
+  page: browsers give the mic only to https or localhost. Bench/beta:
+  Chrome's insecure-origin-as-secure setting or a localhost relay on a
+  laptop; release: HTTPS from the NWP's TLS server socket with a
+  per-radio cert made by shackbox-setup, installed once on the phone
+  (prove the NWP's TLS server on the radio first); try iOS Safari and
+  Android Chrome; (7) RAM: 6.5 KB static (.data); lend it from the heap
+  if short; (8) bench (Bruce, dummy load, 1 %, SDR not cabled): web over
+  on FM/D-STAR/DMR decoded by a second radio, page closed or Wi-Fi lost
+  mid-over stops within 300 ms, Transmit OFF mid-over, far-end level and
+  delay; path B on DExtra, DMR, YSF, M17 with the radio never keying.
+
 - From the settings pass, voice side (cloud/settings-voice2, 2026-12-20;
   details in that branch's firmware/docs/SETTINGS_VOICE.md "What
   remains"). Found by reading the code, not on a radio:
@@ -2213,7 +2244,9 @@ Licensing and release:
   first). Licence check first: the codec2/FreeDV library is LGPL, so it
   cannot be read or copied; build from published specifications only
   (the Codec2 and FreeDV mode documents, if their licence allows reading)
-  and check where Open705's c2enc.c came from before reusing it. Needs the
+  and check where Open705's c2enc.c came from before reusing it
+  (answered 2026-12-20, Bruce: the M17 code and c2enc.c are ShackBox's
+  own, cleared for use). Needs the
   SSB audio paths (receive exists; transmit needs SSB audio out).
   (2) dPMR (ETSI TS 102 658; 4FSK 2400 symbols/s, AMBE+2 like DMR, so the
   ARM vocoder and 4FSK demodulator may be shared). Receive first.
