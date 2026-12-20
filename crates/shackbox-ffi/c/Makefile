@@ -241,7 +241,7 @@ test_pocsag: test_pocsag.c ../include/shackbox_pocsag.h $(LIB)
 		test_pocsag.c $(LIB) -lm -lpthread -ldl -o $@
 
 test_tonesq: test_tonesq.c ../include/shackbox_tonesq.h $(LIB)
-	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
+	$(CC) -std=c11 -D_DEFAULT_SOURCE -Wall -Wextra -Werror -O2 -I../include \
 		test_tonesq.c $(LIB) -lm -lpthread -ldl -o $@
 
 test_tz: test_tz.c ../include/shackbox_tz.h $(LIB)
