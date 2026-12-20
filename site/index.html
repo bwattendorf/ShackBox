@@ -557,6 +557,7 @@
     crossed off. Anything that transmits stays locked until it has been checked on the bench.</p>
     <p class="idea-count reveal" id="idea-count" aria-live="polite"></p>
     <ul class="ideas reveal" id="idea-list">
+      <li class="idea fix" data-status="fix"><span class="tag">Fixing</span> <span class="idea-t">Open705 FPGA transmit sideband</span> <span class="idea-d">On Open705&rsquo;s FPGA the transmit I and Q samples are one frame apart, so SSB and data leave the other sideband only 14&ndash;34 dB down. Transmit on that FPGA stays refused until the fix is built and bench-tested.</span></li>
       <li class="idea fix" data-status="fix"><span class="tag">Fixing</span> <span class="idea-t">Console commands missing</span> <span class="idea-d">Some console commands (hotspot, replay, voice tests, Terminal mode) answered &ldquo;unknown command&rdquo;: the command table was full.</span></li>
       <li class="idea fix" data-status="fix"><span class="tag">Fixing</span> <span class="idea-t">USB console stall</span> <span class="idea-d">An answer of exactly 64, 128, 192&hellip; bytes waited until the next command was typed.</span></li>
       <li class="idea fix" data-status="fix"><span class="tag">Fixing</span> <span class="idea-t">KEYER page refusal message</span> <span class="idea-d">When the keyer refuses to send, the page can show the wrong reason; it should show the real one from the transmit check.</span></li>

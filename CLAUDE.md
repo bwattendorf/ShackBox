@@ -784,6 +784,24 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   modulation/deviation and DV decoding.
 - UI self-test 2026-12-20 (int16.3 + bt-scan APP, VA3BPF FPGA): 213 passed,
   1 failed, 1 skipped; 102 new checks since 12-18 (MEMORY, BT ...).
+- Fix (FPGA, HIGH, upstream too): Open705's FPGA pairs each transmit I
+  sample with the previous frame's Q (fpga/rtl/sport_in.sv:34-37), so SSB
+  and data modes put out the opposite sideband only 14-34 dB down (FT8 at
+  1500 Hz: a ghost 3 kHz lower at about -20 dBc) and FM/DV carry a mirror
+  about 13 dB down. CW, AM carrier and plain FM carrier are fine (why bench
+  test 1 passed). Max-effort FPGA review 2026-12-20; branch
+  fpga-fix-sportpair 5f5b97c (sim: -14.0 dB before, -107.8 dB after; 40/40
+  sim tests). Needs a Quartus build and a bench check (1500 Hz USB tone,
+  look 3 kHz lower). Until then: TX on the Test FPGA stays refused; no
+  on-air use of this FPGA beyond the 12-19 1% DV tests already done.
+- Fix (firmware + FPGA, MEDIUM): radio_tx_force_off() does not send the 00
+  word, so after a forced off the FPGA and SHARC stay keyed until tx_off()
+  runs; the FPGA's 1 ms watchdog cannot see a stopped SHARC. Needs a
+  protocol decision (FPGA_REVIEW.md, 2026-12-20).
+- FPGA review 2026-12-20: FORL reads a few units lower on Open705's FPGA
+  because the real drive is 2.6 dB lower (TX IF scaled to 0.742 of the DAC),
+  not the meter; the FM S-meter's noise reading is ahead of the SHARC
+  (nfm.c measures before the discriminator), not the FPGA.
 - Not a bug (2026-12-20, code review): EXIT from EMERGENCY going to MENU 2.
   The page's confirm screen cancels itself after 10 s (EMG_CONFIRM_MS) and
   goes back to DIGITAL; an EXIT later than that moves on to MENU 2. The UI
