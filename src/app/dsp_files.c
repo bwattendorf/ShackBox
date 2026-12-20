@@ -28,8 +28,9 @@ static uint8_t fpga_data[FPGA_ROOM] __attribute__((section(".lowram"), aligned(4
 static uint8_t prog_data[PROG_ROOM] __attribute__((section(".lowram"), aligned(4)));
 static struct dsp_image fpga = { fpga_data, 0 }, prog = { prog_data, 0 };
 static int fpga_ours;                   /* fpga holds FPGATEST.BIN, not FPGA.BIN */
-static int ours_there;                  /* FPGATEST.BIN on the card at start */
+static volatile int ours_there;         /* FPGATEST.BIN on the card at start, or at the last look */
 static volatile int done;               /* dsp_files_load() has run */
+static volatile unsigned look_asked, looked;    /* dsp_files_look's last ask; the last looked for */
 
 /* \IC-705\@name into @img's buffer (@room bytes); its size, 0 if none */
 static void load(const char *name, struct dsp_image *img, uint32_t room)
@@ -91,6 +92,29 @@ const struct dsp_image *dsp_files_ours(void)
 int dsp_files_ours_present(void)
 {
     return done && ours_there;
+}
+
+unsigned dsp_files_look(void)
+{
+    return ++look_asked;                /* the gui task's alone */
+}
+
+void dsp_files_poll(void)
+{
+    uint32_t cluster, size;
+    unsigned want = look_asked;         /* the asks made before this look */
+
+    if (!done || want == looked)
+        return;
+    if (ic705_dir || !card_open())
+        ours_there = fat_find_in(ic705_dir, OURS_FILE, 0, &cluster, &size) == 0;
+    __asm__ volatile("" ::: "memory");  /* the answer before the count */
+    looked = want;
+}
+
+unsigned dsp_files_looked(void)
+{
+    return looked;
 }
 
 const struct dsp_image *dsp_files_fpga(const char *name)
