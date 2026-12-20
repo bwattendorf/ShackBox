@@ -57,8 +57,11 @@ impl Res {
             Res::Alerts => 5 * 60,
             Res::Forecast => 3600,
             Res::Obs => 20 * 60,
-            Res::Scales | Res::Kp => 30 * 60,
-            Res::F107 | Res::Geomag => 3 * 3600,
+            // SWPC: Kp changes every 3 hours, the flux once a day, the
+            // daily file is read for the A index (twice a day is plenty).
+            Res::Scales => 3600,
+            Res::Kp | Res::F107 => 3 * 3600,
+            Res::Geomag => 12 * 3600,
         }
     }
 
@@ -506,16 +509,17 @@ mod tests {
         let mut p = Planner::new();
         let long = Outcome::Ok { max_age: Some(3 * 3600) };
         run(&mut p, T0, 120, true, None, long);
-        // Kp's interval is 30 min, but its answer said 3 h.
+        // The scales' interval is an hour, but the answer said 3 h.
         let got = run(&mut p, T0 + 120, 3 * 3600 - 200, true, None, long);
-        assert_eq!(count(&got, Res::Kp), 0);
+        assert_eq!(count(&got, Res::Scales), 0);
         let got = run(&mut p, T0 + 3 * 3600 - 80, 200, true, None, OK);
-        assert_eq!(count(&got, Res::Kp), 1);
+        assert_eq!(count(&got, Res::Scales), 1);
         // A silly max-age is cut to a day.
         let mut q = Planner::new();
         run(&mut q, T0, 120, true, None, Outcome::Ok { max_age: Some(u32::MAX) });
+        assert!(run(&mut q, T0 + MAX_FRESH - 200, 120, true, None, OK).is_empty());
         let got = run(&mut q, T0 + MAX_FRESH, 120, true, None, OK);
-        assert_eq!(count(&got, Res::Kp), 1);
+        assert_eq!(count(&got, Res::Scales), 1);
     }
 
     #[test]
@@ -543,7 +547,7 @@ mod tests {
     fn failures_back_off_and_grow() {
         let mut p = Planner::new();
         let got = run(&mut p, T0, 3 * 3600, true, None, Outcome::NoAnswer);
-        let times: Vec<_> = got.iter().filter(|g| g.0 == Res::Kp).map(|g| g.1).collect();
+        let times: Vec<_> = got.iter().filter(|g| g.0 == Res::Scales).map(|g| g.1).collect();
         let gaps: Vec<_> = times.windows(2).map(|w| w[1] - w[0]).collect();
         assert!(gaps.len() >= 4);
         assert!(gaps.windows(2).all(|w| w[1] >= w[0]), "{gaps:?}");
