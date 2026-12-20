@@ -3,6 +3,8 @@
 #include "aprs_note.h"
 #include "aprs_rx.h"
 #include "aprs_tx.h"
+#include "aprs_timer.h"
+#include "dig_cfg2.h"
 #include "FreeRTOS.h"
 #include "task.h"
 #include "aprs_ui.h"
@@ -185,6 +187,9 @@ static void on_beacon(lv_event_t *e)
     a.dirty = 1;
 }
 
+_Static_assert(DIG_CFG2_APRS_LO == APRS_TIMER_MIN_MIN && DIG_CFG2_APRS_HI == APRS_TIMER_MAX_MIN,
+               "dig_cfg2 keeps TIMER's minutes in the timer's range");
+
 /* TIMER: the minutes typed (5..60) start the timed beacon (aprs_tx.h:
  * locked until its bench check; the ENT key is the touch that arms it);
  * TIMER again (STOP) stops it */
@@ -196,6 +201,13 @@ static void minutes_typed(const char *text)
         return;
     for (int i = 0; text[i] >= '0' && text[i] <= '9' && i < 3; i++)
         min = min * 10 + (text[i] - '0');
+    if (min >= APRS_TIMER_MIN_MIN && min <= APRS_TIMER_MAX_MIN) {
+        struct dig_cfg2 c;              /* the number offered next time, after a restart too */
+
+        dig_cfg2_load(&c);
+        c.aprs.minutes = min;
+        dig_cfg2_store(&c);
+    }
     aprs_tx_timer_start(min);
     a.dirty = 1;
 }
@@ -208,7 +220,10 @@ static void on_timer(lv_event_t *e)
     if (aprs_tx_timer_on()) {
         aprs_tx_timer_stop();
     } else {
-        format(t, sizeof t, "%d", aprs_tx_timer_minutes());
+        struct dig_cfg2 c;
+
+        dig_cfg2_load(&c);              /* only the number offered: ENT is still the operator's start */
+        format(t, sizeof t, "%d", c.aprs.minutes);
         ui_entry_open(tr(STR_APRS_TIMER_MINUTES), UI_ENTRY_DIGITS, t, 2, minutes_typed);
     }
     a.dirty = 1;
