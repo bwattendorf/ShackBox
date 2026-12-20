@@ -525,19 +525,21 @@ pub unsafe extern "C" fn sbx_xara_heap2(mem: *mut u8, len: u32, mem2: *mut u8, l
     #[cfg(target_os = "none")]
     {
         // SAFETY: the caller lends the spans for good.
-        if !unsafe { xara_heap::lend(&spans) } {
+        if !unsafe { xara_heap::lend(spans.as_slice()) } {
             return -1;
         }
     }
     #[cfg(not(target_os = "none"))]
-    let _ = spans;
+    let _ = spans.as_slice();
     0
 }
 
 /// The spans to lend, if they make a usable heap: at least `HEAP_MIN`
 /// together, the first non-null, the second both null and empty or
-/// neither, inside the address space, and no overlap.
-fn heap_spans(mem: *mut u8, len: u32, mem2: *mut u8, len2: u32) -> Option<Vec<(*mut u8, usize)>> {
+/// neither, inside the address space, and no overlap. Allocates nothing:
+/// it runs before the heap exists (on the radio every allocation fails
+/// until a heap is lent, and a failed one stops the program).
+fn heap_spans(mem: *mut u8, len: u32, mem2: *mut u8, len2: u32) -> Option<Spans> {
     let (len, len2) = (len as usize, len2 as usize);
     if mem.is_null() || len.checked_add(len2)? < HEAP_MIN || mem2.is_null() != (len2 == 0) {
         return None;
@@ -545,14 +547,33 @@ fn heap_spans(mem: *mut u8, len: u32, mem2: *mut u8, len2: u32) -> Option<Vec<(*
     // Neither span may run past the end of the address space.
     let (a, a_end) = (mem as usize, (mem as usize).checked_add(len)?);
     let (b, b_end) = (mem2 as usize, (mem2 as usize).checked_add(len2)?);
-    let mut spans = alloc::vec![(mem, len)];
+    let mut spans = Spans { list: [(mem, len), (core::ptr::null_mut(), 0)], n: 1 };
     if !mem2.is_null() {
         if a < b_end && b < a_end {
             return None;
         }
-        spans.push((mem2, len2));
+        spans.list[1] = (mem2, len2);
+        spans.n = 2;
     }
     Some(spans)
+}
+
+/// One or two spans to lend, held without the heap.
+#[derive(Clone, Copy)]
+struct Spans {
+    list: [(*mut u8, usize); 2],
+    n: usize,
+}
+
+impl Spans {
+    fn as_slice(&self) -> &[(*mut u8, usize)] {
+        self.list.get(..self.n).unwrap_or(&[])
+    }
+
+    #[cfg(test)]
+    fn len(&self) -> usize {
+        self.as_slice().len()
+    }
 }
 
 /// The smallest span `sbx_xara_heap_add` takes (bytes).
