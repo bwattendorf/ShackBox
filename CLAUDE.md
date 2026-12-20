@@ -752,6 +752,23 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   one capture it got (D-STAR, high gain) was overloaded (+70 dB, a 153.04
   MHz product not judged). Host decoder /root/dvdec (our own receivers)
   decodes all four modes on synthetic signals; not yet on a recording.
+- S-meter readings, both FPGAs (2026-12-19 ~02:00 local, antenna, int16.3 +
+  meter diag e713e8d, `smeter 10` averages of the 0..0x3FF field):
+  point        VA3BPF   stock
+  10.136 USB   000      000     (both 0: quiet band at night; the earlier
+  7.074 USB    012      021      "0 only on his FPGA" is NOT reproduced)
+  14.074 USB   079      074
+  10.000 AM    04e      039     (WWV)
+  144.39 CW    074      072
+  144.39 USB   090      092
+  144.39 FM    0f7 S9+8 0e8 S9+5  (empty channel)
+  162.55 FM    0dc S9+3 0d7 S9+2  (NOAA, a strong station)
+  The two FPGAs read alike (his a little higher). FM is far off on both:
+  the empty channel reads ~50 dB above CW at the same spot (15 kHz vs 500
+  Hz explains ~15 dB) and HIGHER than NOAA's strong carrier: the FM meter
+  behaves like a noise/quieting meter (more noise with no signal), not a
+  carrier-power meter. Look at where nfm.c takes the meter's power
+  (after the discriminator?) before any offset fix.
 - Fix: the KEYER page's refusal note names the wrong reason (2026-12-19,
   int16.3): a SEND from the laptop (`ui touch`) is refused by tx_guard with
   "no operator: touch a key" (log), but the page says "a message still
