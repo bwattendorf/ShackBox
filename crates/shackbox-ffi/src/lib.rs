@@ -80,6 +80,7 @@ pub mod kmem_if;
 pub mod cwassist_if;
 pub mod macro_if;
 pub mod pocsag_if;
+pub mod tonesq_if;
 pub mod tz_if;
 pub mod webptt_if;
 pub mod pskrep_if;
@@ -590,6 +591,7 @@ mod abi_guard {
             include_str!("cwassist_if.rs"),
             include_str!("macro_if.rs"),
             include_str!("pocsag_if.rs"),
+            include_str!("tonesq_if.rs"),
             include_str!("tz_if.rs"),
             include_str!("webptt_if.rs"),
             include_str!("pskrep_if.rs"),
@@ -687,6 +689,7 @@ mod abi_guard {
             include_str!("../include/shackbox_cwassist.h"),
             include_str!("../include/shackbox_macro.h"),
             include_str!("../include/shackbox_pocsag.h"),
+            include_str!("../include/shackbox_tonesq.h"),
             include_str!("../include/shackbox_tz.h"),
             include_str!("../include/shackbox_webptt.h"),
             include_str!("../include/shackbox_update.h"),
