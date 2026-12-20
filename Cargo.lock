@@ -106,6 +106,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "cwassist"
+version = "0.1.0"
+dependencies = [
+ "awards",
+ "kmem",
+ "skimmer",
+]
+
+[[package]]
 name = "detect"
 version = "0.1.0"
 dependencies = [
