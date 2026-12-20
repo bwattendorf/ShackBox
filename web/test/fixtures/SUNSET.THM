@@ -1,0 +1,34 @@
+# ShackBox theme: Sunset (an example card theme, docs/THEMES.md)
+# One role=#RRGGBB a line; roles left out keep Classic's.
+background=#120A1C
+background_top=#1E1030
+panel=#1C1028
+panel_top=#2A1840
+key=#24142E
+key_top=#321C44
+edge=#5A3468
+edge_off=#3A2048
+text=#FFE8D0
+text_dim=#C890A0
+text_off=#6A4860
+accent=#FF9A50
+adjust=#FFD060
+good=#A0E070
+tx=#FF3040
+select=#7A2C60
+pressed=#5A2C70
+popup=#1C1028
+popup_top=#2A1840
+tile_top=#5A3470
+tile_bottom=#24142E
+tile_light=#9A70B0
+tile_on_top=#E07040
+tile_on_bottom=#8A2C30
+tile_on_light=#FFC090
+scope_trace=#FFC0A0
+scope_peak=#FFD060
+waterfall=amber
+# a role this version does not know: skipped
+sparkle=#FFFFFF
+# a bad line, reported with its number
+this line is not a role

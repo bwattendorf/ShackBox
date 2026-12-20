@@ -2,3 +2,7 @@
 # checkout (core.autocrlf would turn them into CRLF on Windows).
 crates/xara-arq/tests/golden/*.txt text eol=lf
 crates/xara-phy/tests/vectors/*.txt text eol=lf
+# The theme editor's fixtures (copies of the firmware's) and the C reader's
+# golden answers are read byte for byte: never convert their line ends.
+web/test/fixtures/** -text
+web/test/theme_golden.txt text eol=lf
