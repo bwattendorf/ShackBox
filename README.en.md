@@ -217,6 +217,7 @@ when something goes wrong: `docs/install.md`
 - `docs/SIMULATOR.md`: the screen simulator, the UI on the PC for screenshots
 - `docs/LANGUAGES.md`: the screen in other languages: the translation file, its rules, fonts
 - `docs/ic705/BOARD.md`, `IO_MAP.md`: the hardware
+- `docs/ic705/BT_FRAMES.md`: the Bluetooth module's frames (search, pairing), and testing a keyboard with it
 - `docs/ic705/DSP_BOOT.md`, `DSP.md`: the DSP and FPGA, their start-up,
   the words between the ARM and the SHARC, and our SHARC program
 - `docs/fpga/PLAN.md`, `PINS.md`, `TOOLS.md`: our FPGA: the steps with

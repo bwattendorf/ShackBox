@@ -47,8 +47,10 @@
 
 #include "FreeRTOS.h"
 #include "task.h"
+#include "heap_room.h"
 #include "board.h"
 #include "bt.h"
+#include "bt_frames.h"
 #include "irq.h"
 #include "lib.h"
 #include "log.h"
@@ -152,12 +154,33 @@ static void put_byte(uint8_t c)
     SCFTDR = c;
 }
 
+/* the frames from it: bytes in (bt_frames.c), the one just read */
+static struct bt_rx rx = { .n = -1 };
+static uint8_t *const frame = rx.f;         /* address, command, data */
+
+/* A frame's data in the log ("BT >" to it, "BT <" from it), every
+ * address in it masked to its last 2 bytes (bt_frames.c): the paired
+ * devices' and the one we connect wherever they are */
+static void log_frame(int in, uint8_t cmd, const uint8_t *data, int n)
+{
+    const uint8_t *known[BT_DEVS + 2];
+    char hex[3 * BT_FRAME_MAX + 1];         /* the whole frame: an 82's data too */
+    int k = 0;
+
+    for (int i = 0; i < bt.paired && i < BT_DEVS; i++)
+        known[k++] = bt.dev[i].addr;
+    known[k++] = bt.addr;
+    known[k++] = bt_prefer;
+    bt_frame_text(hex, sizeof hex, in, cmd, data, n, known, k);
+    if (in)
+        LOGI("BT < %02x %02x%s", frame[0], cmd, hex);
+    else
+        LOGI("BT > %02x%s", cmd, hex);
+}
+
 /* A frame to the module: FE F1 @cmd @data FD, data escaped */
 void bt_send(uint8_t cmd, const uint8_t *data, int n)
 {
-    char hex[3 * 24 + 1];
-    int k = 0;
-
     if (!bt.on)                             /* off: its UART too */
         return;
     put_byte(0xFE);
@@ -170,60 +193,28 @@ void bt_send(uint8_t cmd, const uint8_t *data, int n)
         } else {
             put_byte(data[i]);
         }
-        if (k < (int)sizeof hex - 4)
-            k += format(hex + k, (int)sizeof hex - k, " %02x", data[i]);
     }
     put_byte(0xFD);
-    hex[k] = 0;
     if (bt.log_frames)
-        LOGI("BT > %02x%s", cmd, hex);
+        log_frame(0, cmd, data, n);
 }
 
 /* ------------------------------------------------------------ frames in */
 
-static uint8_t frame[80];
-static int frame_n = -1;                    /* -1: outside a frame */
-static int escaped;
-
-/* the next whole frame into frame[0..n): address, command, data; 0 if none */
+/* the next whole frame into frame[0..n) (bt_frames.c); 0 if none */
 static int next_frame(void)
 {
     while (rx_out != rx_in) {
         uint8_t c = rx_ring[rx_out];
+        int n;
 
         rx_out = (rx_out + 1) % sizeof rx_ring;
-        if (c == 0xFE) {                    /* a frame (re)starts */
-            frame_n = 0;
-            escaped = 0;
-        } else if (frame_n < 0) {
-            bt.stray++;
-        } else if (c == 0xFD) {
-            int n = frame_n;
-
-            frame_n = -1;
-            if (n >= 2)
-                return n;
-        } else if (c == 0xFF && !escaped) {
-            escaped = 1;
-        } else if (frame_n < (int)sizeof frame) {
-            frame[frame_n++] = escaped ? (uint8_t)(0xF0 | c) : c;
-            escaped = 0;
-        }
+        n = bt_rx_byte(&rx, c);
+        bt.stray = rx.stray;
+        if (n)
+            return n;
     }
     return 0;
-}
-
-static void log_frame(int n)
-{
-    char hex[3 * 40 + 1];
-    int k = 0;
-
-    if (!bt.log_frames)                     /* off by default: one every second */
-        return;
-    for (int i = 2; i < n && k < (int)sizeof hex - 4; i++)
-        k += format(hex + k, (int)sizeof hex - k, " %02x", frame[i]);
-    hex[k] = 0;
-    LOGI("BT < %02x %02x%s", frame[0], frame[1], hex);
 }
 
 /* ------------------------------------------------------------ the BT task */
@@ -236,10 +227,11 @@ static void log_frame(int n)
  *
  * It follows stock's step sequencer [stock FW: the step number at
  * 0x2038006f, its table 0x202d8d2c, run from 0x20013ba8; decoded with
- * re/bt_sm.py]; stock's step numbers are in the comments. Left out:
- * stock's steps for pairing, the data device and the menu's requests,
- * and its step 13, which writes the
- * module's name when it has none (ours has).
+ * re/bt_sm.py]; stock's step numbers are in the comments. Its search
+ * and pairing (scan(), pair()) follow its frames (docs/ic705/BT_FRAMES.md).
+ * Left out: stock's steps for the data device and the menu's other
+ * requests, and its step 13, which writes the module's name when it has
+ * none (ours has).
  *
  * bt_start() and bt_stop() only ask (asked); the task does it. Any wait
  * ends early when something was asked, or when the module switched itself
@@ -267,6 +259,34 @@ static int conn_tries;                      /* connects since start-up or the la
 static uint32_t conn_t0;                    /* the last connect sent, or the link lost */
 static int conn_lost;                       /* the link was lost (not a start-up) */
 static uint32_t audio_t0;                   /* the last 1A sent */
+
+/* A search (bt_scan): asked from another task, run by the BT task; the
+ * list from the heap at the first search, kept until bt_found_forget().
+ * Another task reads it with interrupts off (bt_found_get): no task
+ * switch while an entry is copied or the list given back. */
+static struct bt_found_list *found;
+static volatile int scan_secs, scan_modes;  /* asked; scan_modes 0: nothing */
+static volatile int scan_stop, forget_asked;
+static int scan_mode;                       /* the running search's "02 m" */
+static int scan_end_byte;                   /* its 03's byte */
+
+/* A pairing (bt_pair), the same way; its 06 answered from any wait
+ * (pump), asked or not */
+static volatile int pair_asked;             /* the entry + 1; 0 nothing */
+static volatile int pair_stop, answer_asked;    /* answer: 1 yes, 2 no */
+static char answer_pin[17];
+static int pair_b0;                         /* its 05's first byte */
+#define PAIR_MS 30000                       /* from the last question (stock 22.5 s from 05) */
+
+/* A console connect or disconnect (bt_connect_to, bt_disconnect_from),
+ * the same way: its frame's data, sent by the BT task */
+static volatile int conn_asked;             /* 0x07 or 0x08; 0 nothing */
+static uint8_t conn_data[8];
+#define CONSOLE_CONNECT_MS 15000            /* its answer (ours to the headset: ~5 s) */
+
+/* frames new to us still to log without "bt log" (handle) */
+#define LOUD_MAX 200
+static int loud;
 
 /* a frame asked for from another task (the console), sent by the BT task */
 static uint8_t req[40];
@@ -338,7 +358,23 @@ static void handle(int n)
 {
     uint8_t cmd = frame[1];
 
-    log_frame(n);
+    if (bt.log_frames) {                    /* off by default: one every second */
+        log_frame(1, cmd, frame + 2, n - 2);
+    } else if (frame[0] != 0xF1 || !bt_cmd_known(cmd) || bt.held) {
+        /* (bt.held: every frame, while a console connect is tried) */
+        /* new to us (82: a data device's data; a keyboard's report?):
+         * logged in full anyway, addresses masked, LOUD_MAX of them from
+         * each start or "bt connect" */
+        if (frame[0] != 0xF1 || !bt_cmd_known(cmd))
+            bt.unknown++;
+        if (loud > 0) {
+            log_frame(1, cmd, frame + 2, n - 2);
+            if (--loud == 0)
+                LOGI("BT: more frames new to us not logged (bt log on: every frame)");
+        }
+    }
+    if (cmd == 0x82 && frame[0] == 0xF1)
+        bt.data_frames++;
     if (frame[0] != 0xF1) {
         bt.other++;
         return;
@@ -353,6 +389,43 @@ static void handle(int n)
             asked = 1;
         }
         break;
+    case 0x02:                              /* a device found: addr, class, name */
+        if (found) {
+            struct bt_found f;
+
+            if (bt_found_parse(frame + 2, n - 2, scan_mode, &f)) {
+                uint32_t s = pins_irq_off();
+                int was = found->n, i = bt_found_add(found, &f);
+
+                pins_irq_restore(s);
+                if (i >= 0 && i >= was) {   /* a new one: its address masked */
+                    char a[18];
+
+                    bt_addr_text(a, sizeof a, f.addr, 1);
+                    LOGI("BT found %d: %s, class %02x %02x %02x (%s), \"%s\", search %d", i + 1, a,
+                         f.cls[0], f.cls[1], f.cls[2], bt_kind_name(bt_kind_of(f.cls)), f.name, scan_mode);
+                }
+            }
+        }
+        break;
+    case 0x05:                              /* a pairing ended: s, x, addr, class.. */
+        if (n >= 3) {
+            pair_b0 = frame[2];
+            bt.pair_b1 = n >= 4 ? frame[3] : 0;
+        }
+        break;
+    case 0x06:                              /* it asks: addr, type, up to 6 bytes */
+        if (bt_ask_parse(frame + 2, n - 2, &bt.ask)) {
+            char a[18];
+
+            bt.asking = 1;
+            bt_addr_text(a, sizeof a, bt.ask.addr, 1);
+            LOGI("BT asks for %s: type %d, %s", a, bt.ask.type, bt.ask.type ? bt.ask.digits : "a PIN");
+        }
+        break;
+    case 0x03:                              /* the search ended */
+        scan_end_byte = n >= 3 ? frame[2] : 0;
+        break;
     case 0x15:                              /* it has started */
         bt.booted = 1;
         break;
@@ -363,6 +436,7 @@ static void handle(int n)
 
             memset(d, 0, sizeof *d);
             memcpy(d->addr, frame + 2 + 3, 6);
+            d->kind = frame[4];
             if (n >= 14)
                 memcpy(d->cls, frame + 11, 3);
             if (len > (int)sizeof d->name - 1)
@@ -375,6 +449,8 @@ static void handle(int n)
         }
         break;
     case 0x07:                              /* our connect: 00 00 addr .. connected */
+        if (n >= 3)
+            bt.conn_answer = frame[2];
         if (n >= 4 && frame[2] == 0) {
             bt.connected = 1;
             conn_tries = 0;
@@ -441,6 +517,14 @@ static void pump(void)
     if (req_n) {
         bt_send(req[0], req + 1, req_n - 1);
         req_n = 0;
+    }
+    if (answer_asked) {                     /* 06 r [PIN]: bt_pair_answer */
+        uint8_t d[17];
+        int k = bt_answer(d, answer_asked == 1, &bt.ask, answer_pin);
+
+        answer_asked = 0;
+        bt.asking = 0;
+        bt_send(0x06, d, k);
     }
     if (asked != -1)
         quit = 1;
@@ -604,6 +688,264 @@ static void start_up(void)
     LOGI("BT ready: %d paired; connects %s", bt.paired, bt.paired ? chosen_name() : "none");
 }
 
+/* ---- a search (stock steps 35..37 [stock FW 1.41: 02 m, 20 s, 04 to
+ * stop it; docs/ic705/BT_FRAMES.md]) */
+
+/* the list's memory back, when asked (bt_found_forget) */
+static void forget_found(void)
+{
+    struct bt_found_list *p;
+    uint32_t s;
+
+    if (!forget_asked || bt.scanning)
+        return;
+    forget_asked = 0;
+    s = pins_irq_off();
+    p = found;
+    found = 0;
+    pins_irq_restore(s);
+    if (p)
+        vPortFree(p);
+}
+
+static void scan(void)
+{
+    int secs = scan_secs, modes = scan_modes;
+
+    if (!found) {
+        if (heap_room(sizeof *found))
+            found = pvPortMalloc(sizeof *found);
+        if (!found) {
+            LOGW("BT search: no room for its list");
+            bt.scan_end = BT_SCAN_NO_ROOM;
+            goto done;
+        }
+    }
+    {
+        uint32_t s = pins_irq_off();
+
+        memset(found, 0, sizeof *found);
+        pins_irq_restore(s);
+    }
+    for (int m = 0; m < 8 && !quit && !scan_stop; m++) {
+        uint8_t b = (uint8_t)m;
+        int end = BT_SCAN_TIMED_OUT;
+
+        if (!(modes >> m & 1))
+            continue;
+        scan_mode = m;
+        bt.scanning = m + 1;
+        (void)got(0x03);
+        LOGI("BT search %d: %d s", m, secs);
+        bt_send(0x02, &b, 1);
+        for (uint32_t t0 = ticks(); !quit; vTaskDelay(pdMS_TO_TICKS(5))) {
+            pump();
+            if (got(0x03)) {
+                end = scan_end_byte;
+                break;
+            }
+            if (scan_stop) {
+                end = BT_SCAN_STOPPED;
+                break;
+            }
+            if (ticks() - t0 >= (uint32_t)secs * 1000u * TICKS_PER_MS)
+                break;
+        }
+        if (end < 0 && !quit) {             /* still searching: stopped (stock waits 125 ms) */
+            send0(0x04);
+            if (wait_frame(0x03, 1000))
+                LOGI("BT search %d: 04 answered 03 %02x", m, scan_end_byte);
+        }
+        bt.scan_end = end;
+        LOGI("BT search %d: %s %d; %d devices, %d not kept, %d frames", m,
+             end >= 0 ? "it ended, 03" : end == BT_SCAN_STOPPED ? "stopped" : "time out", end,
+             found->n, found->dropped, found->frames);
+    }
+done:
+    bt.scanning = 0;
+    bt.scans++;
+    scan_modes = 0;
+}
+
+/* ---- a pairing (stock step 22 on: 05, then 06 answered, 05 its end) */
+
+static void pair(int i)
+{
+    struct bt_found f;
+    uint8_t c[9];
+    char a[18];
+    int end = BT_PAIR_NO_ANSWER;
+
+    if (!bt_found_get(i, &f))
+        return;
+    memcpy(c, f.addr, 6);
+    memcpy(c + 6, f.cls, 3);
+    bt.pairing = 1;
+    bt.asking = 0;
+    bt_addr_text(a, sizeof a, f.addr, 1);
+    LOGI("BT pairing with %s, \"%s\"", a, f.name);
+    (void)got(0x05);
+    (void)got(0x06);
+    bt_send(0x05, c, 9);
+    for (uint32_t t0 = ticks(); !quit; vTaskDelay(pdMS_TO_TICKS(5))) {
+        pump();
+        if (got(0x05)) {
+            end = pair_b0;
+            break;
+        }
+        if (got(0x06))                      /* asked: time to type a passkey */
+            t0 = ticks();
+        if (pair_stop) {
+            if (bt.asking)
+                bt_send(0x06, (const uint8_t[]){ 1 }, 1);
+            end = BT_PAIR_STOPPED;
+            break;
+        }
+        if (ticks() - t0 >= PAIR_MS * TICKS_PER_MS)
+            break;
+    }
+    bt.pairing = 0;
+    bt.asking = 0;
+    bt.pair_end = end;
+    bt.pairs++;
+    LOGI("BT pairing with %s: %s %d (%02x)", a, end >= 0 ? "it ended, 05" : end == BT_PAIR_STOPPED ?
+         "stopped" : "no answer", end, bt.pair_b1);
+    if (quit)
+        return;
+    bt.paired = 0;                          /* its paired list again: a new one shows */
+    list_done = 0;
+    send0(0x0C);
+    wait_flag(&list_done, 1000);
+    if (bt.paired)
+        choose();
+}
+
+/* "07 p addr auto" or "08 00 pp addr" (bt_connect_to, bt_disconnect_from):
+ * sent, its answer waited for; logged, frames and all (bt.held: handle) */
+static void console_connect(void)
+{
+    uint8_t cmd = (uint8_t)conn_asked, c[8];
+    int answered;
+    char a[18];
+
+    memcpy(c, conn_data, sizeof c);
+    conn_asked = 0;
+    bt.held = 1;                            /* till its 08 (below) or the next start */
+    loud = LOUD_MAX;
+    bt.conn_answer = -1;
+    bt.conns++;
+    bt_addr_text(a, sizeof a, c + (cmd == 0x07 ? 1 : 2), 1);
+    LOGI("BT: console %s %s, its frame:", cmd == 0x07 ? "connect to" : "disconnect from", a);
+    if (!bt.log_frames)                     /* bt_send logs it then */
+        log_frame(0, cmd, c, 8);
+    (void)got(cmd);
+    bt_send(cmd, c, 8);
+    answered = wait_frame(cmd, CONSOLE_CONNECT_MS);
+    if (!answered)
+        LOGI("BT: no %02x answer in %d s", cmd, CONSOLE_CONNECT_MS / 1000);
+    else if (cmd == 0x07)
+        LOGI("BT: its 07 answer %02x (00 connected, else not [stock]); connected %d", bt.conn_answer,
+             bt.connected);
+    if (cmd == 0x08) {                      /* undone: the headset's connects again */
+        bt.held = 0;
+        bt.connected = 0;
+        conn_tries = 0;
+        conn_t0 = ticks();
+    }
+}
+
+static int conn_ask(uint8_t cmd, const uint8_t *c)
+{
+    if (!bt.on || !bt.booted || bt.scanning || scan_modes || bt.pairing || pair_asked || conn_asked)
+        return -1;
+    memcpy(conn_data, c, sizeof conn_data);
+    conn_asked = cmd;                       /* last: the task looks at it */
+    return 0;
+}
+
+int bt_connect_to(const uint8_t addr[6], int p, int autob)
+{
+    uint8_t c[8];
+
+    bt_connect_data(c, p, addr, autob);
+    return conn_ask(0x07, c);
+}
+
+int bt_disconnect_from(const uint8_t addr[6], int kind)
+{
+    uint8_t c[8];
+
+    bt_disconnect_data(c, kind, addr);
+    return conn_ask(0x08, c);
+}
+
+int bt_pair(int i)
+{
+    if (!bt.on || !bt.booted || bt.scanning || scan_modes || bt.pairing || pair_asked ||
+        i < 0 || i >= bt_found_count(0))
+        return -1;
+    pair_stop = 0;
+    pair_asked = i + 1;
+    return 0;
+}
+
+void bt_pair_answer(int yes, const char *pin)
+{
+    int k = 0;
+
+    for (; pin && pin[k] && k < (int)sizeof answer_pin - 1; k++)
+        answer_pin[k] = pin[k];
+    answer_pin[k] = 0;
+    answer_asked = yes ? 1 : 2;
+}
+
+void bt_pair_stop(void)
+{
+    pair_stop = 1;
+}
+
+int bt_scan(int secs, int modes)
+{
+    if (!bt.on || !bt.booted || bt.scanning || scan_modes || bt.pairing || pair_asked)
+        return -1;
+    scan_stop = 0;
+    scan_secs = secs < 5 ? 5 : secs > 60 ? 60 : secs;
+    scan_modes = modes & 0xFF ? modes & 0xFF : BT_SCAN_MODES;  /* last: the task looks at it */
+    return 0;
+}
+
+void bt_scan_stop(void)
+{
+    scan_stop = 1;
+}
+
+int bt_found_get(int i, struct bt_found *f)
+{
+    uint32_t s = pins_irq_off();
+    int ok = found && i >= 0 && i < found->n;
+
+    if (ok)
+        *f = found->dev[i];
+    pins_irq_restore(s);
+    return ok;
+}
+
+int bt_found_count(int *dropped)
+{
+    uint32_t s = pins_irq_off();
+    int n = found ? found->n : 0;
+
+    if (dropped)
+        *dropped = found ? found->dropped : 0;
+    pins_irq_restore(s);
+    return n;
+}
+
+void bt_found_forget(void)
+{
+    forget_asked = 1;
+}
+
 /* ---- idle (stock step 21, 0x20012538 on) */
 
 /* 08 00 pp addr: the headset disconnected, before the module goes off
@@ -665,6 +1007,24 @@ static void idle(void)
         wait_ms(10);
         if (quit)
             break;
+        forget_found();
+        if (scan_modes) {                   /* a search asked: no connects meanwhile */
+            scan();
+            continue;
+        }
+        if (pair_asked) {                   /* a pairing, the same */
+            int i = pair_asked - 1;
+
+            pair_asked = 0;
+            pair(i);
+            continue;
+        }
+        if (conn_asked) {                   /* the console's connect or disconnect */
+            console_connect();
+            continue;
+        }
+        if (bt.held)                        /* since a console connect: no headset */
+            continue;
 
         if (bt.connected && !was_connected)
             LOGI("BT: headset connected, %lu ms after %s (%s)",
@@ -724,11 +1084,18 @@ static void bt_task(void *arg)
     for (;;) {
         int on, was_on;
 
-        while (asked == -1)                 /* off: wait to be asked */
+        while (asked == -1) {               /* off: wait to be asked */
+            forget_found();
+            scan_modes = 0;                 /* nothing to search or pair with */
+            pair_asked = 0;
+            conn_asked = 0;
             vTaskDelay(pdMS_TO_TICKS(10));
+        }
         on = asked;
         asked = -1;
         quit = 0;
+        loud = LOUD_MAX;
+        bt.held = 0;                        /* a console connect's hold ends */
 
         /* off first: told so (stock steps 17, 18), then the pins */
         was_on = bt.on;

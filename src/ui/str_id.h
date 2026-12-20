@@ -460,14 +460,12 @@ enum str_id {
     STR_BT_CONNECTED_ALREADY,
     STR_BT_PICKED_BLUETOOTH_IS_OFF,
     STR_BT_CONNECTING,
-    STR_BT_PAIRING_NOT_YET_PAIR,
     STR_BT_BLUETOOTH,
     STR_BT_OFF,
     STR_BT_ON,
     STR_BT_STATUS,
     STR_BT_AF_OUTPUT,
     STR_BT_PAIRED_TOUCH_THE_HEADSET,
-    STR_BT_NEW_DEVICES_PAIR_THEM,
     STR_BT_OFF_2,
     STR_BT_STARTING,
     STR_BT_CONNECTED,
@@ -478,6 +476,34 @@ enum str_id {
     STR_BT_NO_NAME,
     STR_BT_HEADSET_2,
     STR_BT_DATA,
+    STR_BT_SEARCH,
+    STR_BT_STOP,
+    STR_BT_PAIR,
+    STR_BT_PAIRED_KEY,
+    STR_BT_FOUND_KEY,
+    STR_BT_YES,
+    STR_BT_NO,
+    STR_BT_NOT_NOW,
+    STR_BT_PICK_ONE,
+    STR_BT_SEARCHING,
+    STR_BT_FOUND_TOUCH,
+    STR_BT_FOUND_OF_MAIN_DIAL,
+    STR_BT_FOUND_NONE,
+    STR_BT_PAIRING_WITH,
+    STR_BT_PAIRING,
+    STR_BT_ASK_PIN,
+    STR_BT_ASK_PASSKEY,
+    STR_BT_PIN_TITLE,
+    STR_BT_PAIR_ENDED_OK,
+    STR_BT_PAIR_ENDED,
+    STR_BT_PAIR_NO_ANSWER,
+    STR_BT_KIND_OTHER,
+    STR_BT_KIND_KEYBOARD,
+    STR_BT_KIND_MOUSE,
+    STR_BT_KIND_HID,
+    STR_BT_KIND_AUDIO,
+    STR_BT_KIND_PHONE,
+    STR_BT_KIND_COMPUTER,
     STR_CONN_CI_V,
     STR_CONN_CI_V_OFF,
     STR_CONN_CI_V_ON,
@@ -2786,14 +2812,12 @@ enum str_id {
 #define STR_BT_CONNECTED_ALREADY_EN "Connected already:\n%s"
 #define STR_BT_PICKED_BLUETOOTH_IS_OFF_EN "%s picked:\nBluetooth is OFF"
 #define STR_BT_CONNECTING_EN "Connecting %s..."
-#define STR_BT_PAIRING_NOT_YET_PAIR_EN "Pairing: not yet\n(pair in stock firmware)"
 #define STR_BT_BLUETOOTH_EN "Bluetooth"
 #define STR_BT_OFF_EN "OFF"
 #define STR_BT_ON_EN "ON"
 #define STR_BT_STATUS_EN "Status"
 #define STR_BT_AF_OUTPUT_EN "AF Output"
 #define STR_BT_PAIRED_TOUCH_THE_HEADSET_EN "Paired (touch the headset to use)"
-#define STR_BT_NEW_DEVICES_PAIR_THEM_EN "New devices: pair them in stock firmware for now"
 #define STR_BT_OFF_2_EN "Off"
 #define STR_BT_STARTING_EN "Starting..."
 #define STR_BT_CONNECTED_EN "Connected: %s%s"
@@ -2804,6 +2828,34 @@ enum str_id {
 #define STR_BT_NO_NAME_EN "(no name)"
 #define STR_BT_HEADSET_2_EN "headset"
 #define STR_BT_DATA_EN "data"
+#define STR_BT_SEARCH_EN "SEARCH"
+#define STR_BT_STOP_EN "STOP"
+#define STR_BT_PAIR_EN "PAIR"
+#define STR_BT_PAIRED_KEY_EN "PAIRED"
+#define STR_BT_FOUND_KEY_EN "FOUND"
+#define STR_BT_YES_EN "YES"
+#define STR_BT_NO_EN "NO"
+#define STR_BT_NOT_NOW_EN "Not now: Bluetooth is off,\nor a search or pairing runs"
+#define STR_BT_PICK_ONE_EN "Search, then touch the device\nto pair with first"
+#define STR_BT_SEARCHING_EN "Searching (%d of 2): %d found"
+#define STR_BT_FOUND_TOUCH_EN "Found %d (touch one, then PAIR)"
+#define STR_BT_FOUND_OF_MAIN_DIAL_EN "Found %d-%d of %d (MAIN dial: more)"
+#define STR_BT_FOUND_NONE_EN "Nothing found: is the device\nin pairing mode, and near?"
+#define STR_BT_PAIRING_WITH_EN "Pairing with %s..."
+#define STR_BT_PAIRING_EN "Pairing..."
+#define STR_BT_ASK_PIN_EN "PIN asked: YES to type it"
+#define STR_BT_ASK_PASSKEY_EN "Type %s + Enter on it, or YES"
+#define STR_BT_PIN_TITLE_EN "PIN"
+#define STR_BT_PAIR_ENDED_OK_EN "Pairing ended: paired\n(it shows in PAIRED)"
+#define STR_BT_PAIR_ENDED_EN "Pairing ended %d (%02x):\nnot paired"
+#define STR_BT_PAIR_NO_ANSWER_EN "Pairing: no answer"
+#define STR_BT_KIND_OTHER_EN "other"
+#define STR_BT_KIND_KEYBOARD_EN "keyboard"
+#define STR_BT_KIND_MOUSE_EN "mouse"
+#define STR_BT_KIND_HID_EN "input"
+#define STR_BT_KIND_AUDIO_EN "audio"
+#define STR_BT_KIND_PHONE_EN "phone"
+#define STR_BT_KIND_COMPUTER_EN "computer"
 #define STR_CONN_CI_V_EN "CI-V"
 #define STR_CONN_CI_V_OFF_EN "OFF (SET > Function > CI-V USB)"
 #define STR_CONN_CI_V_ON_EN "USB, address %02Xh"
@@ -5112,14 +5164,12 @@ static const char *const lang_key_names[STR_N] = {
     "BT_CONNECTED_ALREADY",
     "BT_PICKED_BLUETOOTH_IS_OFF",
     "BT_CONNECTING",
-    "BT_PAIRING_NOT_YET_PAIR",
     "BT_BLUETOOTH",
     "BT_OFF",
     "BT_ON",
     "BT_STATUS",
     "BT_AF_OUTPUT",
     "BT_PAIRED_TOUCH_THE_HEADSET",
-    "BT_NEW_DEVICES_PAIR_THEM",
     "BT_OFF_2",
     "BT_STARTING",
     "BT_CONNECTED",
@@ -5130,6 +5180,34 @@ static const char *const lang_key_names[STR_N] = {
     "BT_NO_NAME",
     "BT_HEADSET_2",
     "BT_DATA",
+    "BT_SEARCH",
+    "BT_STOP",
+    "BT_PAIR",
+    "BT_PAIRED_KEY",
+    "BT_FOUND_KEY",
+    "BT_YES",
+    "BT_NO",
+    "BT_NOT_NOW",
+    "BT_PICK_ONE",
+    "BT_SEARCHING",
+    "BT_FOUND_TOUCH",
+    "BT_FOUND_OF_MAIN_DIAL",
+    "BT_FOUND_NONE",
+    "BT_PAIRING_WITH",
+    "BT_PAIRING",
+    "BT_ASK_PIN",
+    "BT_ASK_PASSKEY",
+    "BT_PIN_TITLE",
+    "BT_PAIR_ENDED_OK",
+    "BT_PAIR_ENDED",
+    "BT_PAIR_NO_ANSWER",
+    "BT_KIND_OTHER",
+    "BT_KIND_KEYBOARD",
+    "BT_KIND_MOUSE",
+    "BT_KIND_HID",
+    "BT_KIND_AUDIO",
+    "BT_KIND_PHONE",
+    "BT_KIND_COMPUTER",
     "CONN_CI_V",
     "CONN_CI_V_OFF",
     "CONN_CI_V_ON",
