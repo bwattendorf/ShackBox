@@ -718,6 +718,47 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   home position, address, email, serial numbers, BT addresses, USB IDs,
   Wi-Fi name and IPs. The W1BCD fixture swap was cancelled.
 
+- From the settings pass (cloud/settings-digital2, 2026-12-20; details in
+  that branch's firmware/docs/SETTINGS_DIGITAL.md "Remaining for the
+  laptop"). Found by reading the code, not on a radio:
+- Fix (hotspot): six hotspot settings are saved but have no menu and
+  nothing reads them: hsx_rf_modes (byte 465, per-DV-mode on/off),
+  hsx_relay (466), hsx_rf_tx (467), hsx_tx_mode (478), hsx_tot_min (479),
+  hsx_hang_s (612). hs_core's hs_route_rf/hs_route_net have no caller in
+  the firmware, so the hotspot's RF side is not wired. RF transmit work:
+  bench-locked, through tx_guard; RF relay stays receive-only.
+- Fix (decision for Bruce): two "my call" fields that nothing keeps in
+  step: ft8_call (SET > My Station) is used by FT8, WSPR, APRS, BBS,
+  ARDOP, Winlink, XARA, contest, hotspot, sweep ID and KEYER; my_call /
+  dv_my (DV My Station, MENU > CS) by DV. One call for everything, or a
+  copy-across prompt.
+- Merge cloud/settings-digital2 (20 commits, 2,725,637 host checks, 0
+  failed; simulator checked; NOT built for ARM, NOT on a radio): bytes
+  800..883 (app/dig_cfg2) keep FT8 TX offset and mode, Olivia mode and
+  centre, ARDOP bandwidth and target, Winlink route and gateway (never
+  the password), APRS TIMER minutes, KEYER NR, NAVTEX centre, WL
+  GATEWAYS filters; console `aprs set ssid|path|symbol|comment` (USB
+  only, fixed lists). Bytes 728..799 left for cloud/settings-voice2:
+  renumber both at the int16 merge. Then run the ARM build (RAM margin,
+  stack depth) and check each page after a warm and a cold restart.
+- Not built in the firmware yet (library only): the APRS digipeater (on/
+  off, alias, WIDEn-N limit, dedupe), the WEFAX page, Start-up Morse
+  (SET > Display > Start-up Morse OFF/ON + text; cloud/xmas-morse has
+  the sidetone).
+- Missing settings, most-used first: APRS beacon words on the radio (a
+  SET key or SET > APRS; console only today), a fixed APRS position when
+  there is no GPS fix, SmartBeaconing; FT8 manual even/odd slot and retry
+  count; WSPR TX offset and interval; hotspot TX frequency/offset (TX =
+  RX now), P25/NXDN networks, YSF room/DG-ID, static TG list, manual
+  location, Wi-Fi network choice; Wi-Fi on-radio editor (console
+  password, name, power save, TCI) and more than one network; POCSAG
+  typed frequency; ACARS user channels; ARDOP FEC/leader/CW ID; XARA
+  on-radio target; packet TXDELAY/persistence/slot/T3 (bench first);
+  scanner resume/priority/busy-skip times; SAT minimum elevation and
+  Doppler trim; voice memory names and repeat; KEYER text editing on the
+  radio; sweep range and steps; D-STAR DR duplex/offset; Cabrillo header
+  fields; DMM alarm limits; log level; CI-V transceive; USB audio level.
+
 - Fixed: NAVTEX crashes the radio (2026-12-19, int16.1 + menu-tiles, APP
   4b54bae4, found by the UI test, retested 3 times incl. right after start):
   opening NAVTEX ("ui open NAVTEX" or its tile) -> "APP.BIN stopped: stack
