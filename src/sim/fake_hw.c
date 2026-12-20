@@ -283,6 +283,91 @@ void bt_stop(void)
     bt.on = bt.booted = bt.connected = 0;
 }
 
+/* A made-up module's search and pairing (no real device here): a search
+ * finds a keyboard and a headset at once; pairing the keyboard asks to
+ * type a passkey, any other pairs at once. */
+static struct bt_found_list sim_found;
+
+int bt_scan(int secs, int modes)
+{
+    static const uint8_t d[2][9 + 13] = {
+        { 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x00, 0x05, 0x40, 'T', 'e', 's', 't', ' ', 'K', 'e', 'y', 'b', 'o', 'a', 'r', 'd' },
+        { 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x24, 0x04, 0x04, 'T', 'e', 's', 't', ' ', 'H', 'e', 'a', 'd', 's', 'e', 't', 0 },
+    };
+    struct bt_found f;
+
+    (void)secs;
+    if (!bt.on || bt.scanning || bt.pairing)
+        return -1;
+    memset(&sim_found, 0, sizeof sim_found);
+    for (int i = 0; i < 2; i++)
+        if (bt_found_parse(d[i], sizeof d[i], modes & 1 ? 0 : 1, &f))
+            bt_found_add(&sim_found, &f);
+    bt.scans++;
+    bt.scan_end = 0;
+    return 0;
+}
+
+void bt_scan_stop(void)
+{
+}
+
+int bt_found_get(int i, struct bt_found *f)
+{
+    if (i < 0 || i >= sim_found.n)
+        return 0;
+    *f = sim_found.dev[i];
+    return 1;
+}
+
+int bt_found_count(int *dropped)
+{
+    if (dropped)
+        *dropped = sim_found.dropped;
+    return sim_found.n;
+}
+
+void bt_found_forget(void)
+{
+    memset(&sim_found, 0, sizeof sim_found);
+}
+
+int bt_pair(int i)
+{
+    static const uint8_t q[] = { 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x01, '1', '2', '3', '4', '5', '6' };
+
+    if (!bt.on || bt.pairing || i < 0 || i >= sim_found.n)
+        return -1;
+    bt.pairing = 1;
+    if (bt_kind_of(sim_found.dev[i].cls) == BT_KIND_KEYBOARD) {
+        bt.asking = bt_ask_parse(q, sizeof q, &bt.ask);
+    } else {
+        bt.pairing = 0;
+        bt.pair_end = 0;
+        bt.pairs++;
+    }
+    return 0;
+}
+
+void bt_pair_answer(int yes, const char *pin)
+{
+    (void)pin;
+    bt.asking = 0;
+    bt.pairing = 0;
+    bt.pair_end = yes ? 0 : 1;
+    bt.pairs++;
+}
+
+void bt_pair_stop(void)
+{
+    if (!bt.pairing)
+        return;
+    bt.asking = 0;
+    bt.pairing = 0;
+    bt.pair_end = BT_PAIR_STOPPED;
+    bt.pairs++;
+}
+
 /* --------------------------------------------- the charger, the LCD, USB */
 
 struct charger_state charger = { .ok = 1, .enabled = 1, .source = 1, .type = 1, .input_ma = 500,
