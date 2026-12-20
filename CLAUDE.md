@@ -774,6 +774,20 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   Doppler trim; voice memory names and repeat; KEYER text editing on the
   radio; sweep range and steps; D-STAR DR duplex/offset; Cabrillo header
   fields; DMM alarm limits; log level; CI-V transceive; USB audio level.
+  Also from the audit: RTTY TX macros and a CQ text; PSK125 (only
+  PSK31/63 on the page) and PSK TX macros; Hell FSK shift (fixed 245 Hz)
+  and Slow Hell; Olivia squelch / sync threshold; SSTV RX mode lock,
+  slant/clock trim, a call-sign overlay on TX pictures; BBS welcome text,
+  mailbox size, forwarding, a BBS call apart from the FT8 call; Winlink
+  CMS host choice and a separate Winlink call/SSID; Morse trainer KIND
+  and FILE pick saved (not confirmed either way); CLOCK station age
+  (fixed 1 h) and which sources show; SCOUT FT4/WSPR and dwell; FOX
+  reading period (fixed 1 s); AUDIO page span/ref/time/notch kept (RAM);
+  SET > Display's Meter Peak Hold and Opening Message (shown "not yet");
+  Network Terminal talk timeout (fixed 3 min); Field Day UDP port (fixed
+  52705); Emergency mode's dim level and screen saver (fixed); the DTMF
+  home page (HOME.CSV: PIN, lockout, frequency, MQTT host/user/password)
+  has no on-radio settings at all.
 
 - Web mic for DV (Bruce, 2026-12-20; cloud/web-mic-dv, docs/WEB_MIC_DV.md
   and docs/cloud/web-mic-dv.md on that branch): talk digital voice with the
