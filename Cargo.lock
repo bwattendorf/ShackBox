@@ -236,6 +236,13 @@ name = "logbook"
 version = "0.1.0"
 
 [[package]]
+name = "lookups"
+version = "0.1.0"
+dependencies = [
+ "hamclock",
+]
+
+[[package]]
 name = "macros"
 version = "0.1.0"
 dependencies = [
@@ -412,6 +419,7 @@ dependencies = [
  "kmem",
  "libm",
  "logbook",
+ "lookups",
  "macros",
  "mapfile",
  "marschat",
