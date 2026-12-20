@@ -1147,6 +1147,26 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   from a public feed whose terms allow it (e.g. NOAA SWPC), cached, shown on
   the CLOCK/HamClock page too; plus ShackBox's own Scout results as
   real on-air evidence. Receive and Wi-Fi only; nothing transmits.
+  Weather display, more (Bruce, 2026-12-20, "check BI1BIF's weather
+  display"; from BI1BIF's public README and issues only, nothing of theirs
+  read or copied): theirs is a FUNCTION page 2 key with weather and HF
+  propagation over Wi-Fi. Lessons from their public issues: #80 the
+  weather map does not show while propagation does, #72 "No data. Tap
+  refresh." with Wi-Fi on and no reason given, #75 users ask for °F/°C
+  (and miles/km on APRS maps). So ours: (a) a WEATHER tile on MENU, plus
+  the FUNCTION screen key; (b) current conditions, today and a 3-day
+  forecast for the GPS position (or the grid's centre if no fix), with
+  alerts (NWS alerts in the US) shown first in red; (c) units chosen in
+  SET (°F/°C, mph/kmh, inHg/hPa, miles/km, kept per radio; US default
+  °F/mph); (d) never a bare "no data": say why (Wi-Fi off, not joined, no
+  internet, source refused, no position) and show the last good forecast
+  with its age; (e) a small radar/precip map only if an open source's terms
+  allow it, else none; (f) it fetches only when the page is open or once an
+  hour in the background (set OFF by default), with the source's rate
+  limits and a User-Agent of ShackBox only (no call sign or e-mail sent);
+  (g) RV use: the forecast follows the GPS as the RV moves. Tests: parser
+  host tests on saved sample answers, every "why no data" case, unit
+  conversions.
 - Christmas start-up (Bruce, 2026-12-18, wanted now, not only on the 25th):
   (1) DONE in the repo: a Christmas SPLASH.BMP (snow, lights, tree, "Merry
   Christmas and 73 from ShackBox"; 480x272 16-bit made with png2bmp.py) is
