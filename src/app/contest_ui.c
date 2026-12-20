@@ -185,6 +185,7 @@ static void ask_exch(void)
 
     lv_snprintf(title, sizeof title, "%s", tr_id(preset()->rcvd_hint));
     ui_entry_open(title, UI_ENTRY_CALL, u.pend_exch, CONTEST_RCVD_MAX, exch_done);
+    ui_entry_web_enter_ok();        /* its ENT sends nothing (entry.h) */
     ui_entry_watch(watch_exch);
 }
 
@@ -420,6 +421,7 @@ static void on_key(lv_event_t *e)
         }
         u.pend_exch[0] = 0;
         ui_entry_open(tr(STR_CONTEST_CALL_TITLE), UI_ENTRY_CALL, "", CONTEST_TYPED_MAX, line_done);
+        ui_entry_web_enter_ok();        /* its ENT sends nothing (entry.h) */
         ui_entry_watch(watch_line);
         break;
     case K_MODE:
@@ -476,6 +478,7 @@ static void on_box(lv_event_t *e)
         }
         lv_snprintf(title, sizeof title, tr(STR_CONTEST_MY_TITLE), tr_id(p->rcvd_hint));
         ui_entry_open(title, UI_ENTRY_CALL, b->set.my_exch, CONTEST_SENT_MAX, my_done);
+        ui_entry_web_enter_ok();        /* its ENT sends nothing (entry.h) */
         return;
     }
     if (write_setup(b)) {
