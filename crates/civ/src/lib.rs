@@ -17,6 +17,7 @@
 //! PC tools also use so they never send those commands to a stock radio.
 #![no_std]
 
+pub mod bandplan;
 pub mod bcd;
 pub mod command;
 pub mod frame;
