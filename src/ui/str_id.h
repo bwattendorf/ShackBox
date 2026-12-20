@@ -635,12 +635,17 @@ enum str_id {
     STR_VOICE_FUNCS_AT_START,
     STR_VOICE_AS_LEFT,
     STR_VOICE_START_OFF,
+    STR_VOICE_WFM_AUDIO,
+    STR_VOICE_STEREO,
+    STR_VOICE_MONO,
+    STR_VOICE_TBW,
+    STR_VOICE_TBW_WIDE,
+    STR_VOICE_TBW_MID,
+    STR_VOICE_TBW_NAR,
     STR_VOICE_NO_FILTER,
     STR_VOICE_MONITOR,
     STR_VOICE_NOT_YET_MONITOR,
     STR_VOICE_TONES,
-    STR_VOICE_NOT_YET_TONES,
-    STR_VOICE_VOX_EQ,
     STR_VOICE_NOT_YET_TX,
     STR_VOICE_DV,
     STR_VOICE_DV_WHERE,
@@ -2993,12 +2998,17 @@ enum str_id {
 #define STR_VOICE_FUNCS_AT_START_EN "NB/NR/Notch at start"
 #define STR_VOICE_AS_LEFT_EN "AS LEFT"
 #define STR_VOICE_START_OFF_EN "OFF"
+#define STR_VOICE_WFM_AUDIO_EN "WFM on phones"
+#define STR_VOICE_STEREO_EN "STEREO"
+#define STR_VOICE_MONO_EN "MONO"
+#define STR_VOICE_TBW_EN "SSB TX bandwidth"
+#define STR_VOICE_TBW_WIDE_EN "WIDE"
+#define STR_VOICE_TBW_MID_EN "MID"
+#define STR_VOICE_TBW_NAR_EN "NAR"
 #define STR_VOICE_NO_FILTER_EN "no other filter to choose in this mode"
 #define STR_VOICE_MONITOR_EN "Monitor"
 #define STR_VOICE_NOT_YET_MONITOR_EN "not yet: kept, nothing reads it"
-#define STR_VOICE_TONES_EN "CTCSS/DCS, offset"
-#define STR_VOICE_NOT_YET_TONES_EN "not yet: no tone path"
-#define STR_VOICE_VOX_EQ_EN "VOX, TX EQ"
+#define STR_VOICE_TONES_EN "Tones, offset, VOX, EQ"
 #define STR_VOICE_NOT_YET_TX_EN "not yet: TX not bench-checked"
 #define STR_VOICE_DV_EN "Digital voice"
 #define STR_VOICE_DV_WHERE_EN "in SET > DV Modes, DV Set"
@@ -5351,12 +5361,17 @@ static const char *const lang_key_names[STR_N] = {
     "VOICE_FUNCS_AT_START",
     "VOICE_AS_LEFT",
     "VOICE_START_OFF",
+    "VOICE_WFM_AUDIO",
+    "VOICE_STEREO",
+    "VOICE_MONO",
+    "VOICE_TBW",
+    "VOICE_TBW_WIDE",
+    "VOICE_TBW_MID",
+    "VOICE_TBW_NAR",
     "VOICE_NO_FILTER",
     "VOICE_MONITOR",
     "VOICE_NOT_YET_MONITOR",
     "VOICE_TONES",
-    "VOICE_NOT_YET_TONES",
-    "VOICE_VOX_EQ",
     "VOICE_NOT_YET_TX",
     "VOICE_DV",
     "VOICE_DV_WHERE",

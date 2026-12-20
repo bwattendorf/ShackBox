@@ -1,13 +1,26 @@
 /* SET > Voice Modes, the radio task's side: see voice_radio.h */
+#include "passband.h"
 #include "radio.h"
 #include "settings.h"
 #include "voice_radio.h"
 #include "voice_set.h"
 
+/* WFM's mono and SSB's TBW as kept; 1 if the TBW changed (its 22 word
+ * must go to the DSP again: radio_want_passband) */
+static int extras(const struct settings *s)
+{
+    int tbw = voice_set_tbw(s), changed = tbw != radio_ssb_tbw;
+
+    radio_wfm_mono = voice_set_wfm_mono(s);     /* the 66 word, on its next poll (radio_key_poll) */
+    radio_ssb_tbw = tbw;                        /* SSB's 22 word's low byte (filter_words) */
+    return changed;
+}
+
 void voice_radio_keep(const struct settings *s)
 {
     for (int m = 0; m < RADIO_MODES; m++)
         radio_mode_keep(m, voice_set_filter(s, m), voice_set_agc(s, m));
+    extras(s);                                  /* before the first radio_set: its words carry them */
 }
 
 void voice_radio_funcs(const struct settings *s)
@@ -27,6 +40,8 @@ void voice_radio_poll(void)
         voice_set_req = -1;
         if (voice_set_take(&s, req, &mode)) {
             settings_set(&s);
+            if (extras(&s))
+                radio_want_passband = 1;        /* radio_poll: SSB's words again (TBW) */
             if (mode >= 0) {
                 int f = voice_set_filter(&s, mode), a = voice_set_agc(&s, mode);
 

@@ -16,6 +16,7 @@ CRC-32), then `struct settings` (`src/rtos/settings.h`). int16 writes
 | 616..639 | SET > Voice Modes: each mode's AGC (616..621) and filter (622..629), NB/NR/notch as left (630), at start (631), dPMR voice/polarity/channel (632..634), padding 635..639 | cloud/settings-voice (450..468 there) | 0: each mode's default |
 | 640..727 | the data pages' own choices (RTTY, CW decoder, PSK, Hell, NAVTEX, SSTV, ACARS, AIS, POCSAG, POTA, RPT DIR, SCOUT, KEYER cut), app/dig_cfg.h | cloud/settings-digital (600..687 there) | 0: each page's default |
 | 728..759 | SET > Display > Start-up Morse: 728 OFF (1) / ON (2; 0, the default, ON too), 729..759 its text (30 characters, NUL-ended, {MYCALL} kept as a token; "" the default "HAPPY HOLIDAYS DE {MYCALL}"), app/startup_cw.h | xmas-morse | 0: ON, the default text (plays on Dec 24-25 only) |
+| 760..775 | SET > Voice Modes, second pass: WFM mono (760, exactly 1), SSB TX bandwidth (761, TBW + 1; 0 MID), padding 762..763, DMR RX group list (764..775, three more talk groups) | cloud/settings-voice2 (appended; renumber at the merge) | 0: stereo, MID, no extra talk groups |
 
 The cloud branches' named padding (their `pad400`) is not taken: their
 fields follow the hotspot's directly.

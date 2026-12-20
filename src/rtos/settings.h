@@ -460,6 +460,23 @@ struct settings {
      * a multiple of 4. */
     uint8_t startup_cw;                 /* 728 */
     char startup_cw_text[31];           /* 729..759 */
+    /* bytes 760..775: SET > Voice Modes, the second pass (app/voice_set.h,
+     * docs/SETTINGS_VOICE.md; branch cloud/settings-voice2, which had them
+     * at 728..743: moved past the Start-up Morse bytes at the int17 merge,
+     * docs/SETTINGS_MAP.md). Every file before them is 760 bytes or
+     * shorter, so they read 0: each setting's default, as before they were
+     * kept; so does a reset. None of them turns transmit on or raises the
+     * power: TBW only shapes SSB's transmit audio inside the transmit path. */
+    /* 760: exactly VOICE_WFM_MONO (1): WFM in mono on the phones; anything
+     * else stereo, the default (drivers/radio.c radio_wfm_mono) */
+    uint8_t vs_wfm_mono;
+    /* 761: SSB's TX bandwidth (TBW): PASSBAND_TBW_* + 1; 0 or out of
+     * range: MID, what was always sent (drivers/passband.h, radio_ssb_tbw) */
+    uint8_t vs_ssb_tbw;
+    uint8_t pad762[2];                  /* 762..763: padding, saved as 0 */
+    /* 764..775: DMR's RX group list: talk groups heard besides dv_dmr_tg
+     * (modes/dv_filter.h); 0 or over DVF_DMR_TG_MAX: none */
+    uint32_t dv_dmr_tg_more[3];
 };
 
 

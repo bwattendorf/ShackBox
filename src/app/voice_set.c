@@ -1,4 +1,5 @@
 /* SET > Voice Modes' saved receive settings: see voice_set.h */
+#include "passband.h"
 #include "radio.h"
 #include "voice_set.h"
 
@@ -76,6 +77,14 @@ int voice_set_take(struct settings *s, int req, int *mode)
     case VOICE_REQ_START:
         s->vs_funcs_start = v == VOICE_START_OFF ? VOICE_START_OFF : 0;
         return 1;
+    case VOICE_REQ_WFM_MONO:
+        s->vs_wfm_mono = v == VOICE_WFM_MONO ? VOICE_WFM_MONO : 0;
+        return 1;
+    case VOICE_REQ_TBW:
+        if (v > PASSBAND_TBW_NAR)
+            return 0;
+        s->vs_ssb_tbw = (uint8_t)(v + 1);
+        return 1;
     default:
         return 0;
     }
@@ -99,6 +108,25 @@ int voice_set_next_filter(int mode, int f, int count, int (*ok)(int mode, int f)
             return g;
     }
     return -1;
+}
+
+int voice_set_wfm_mono(const struct settings *s)
+{
+    return s->vs_wfm_mono == VOICE_WFM_MONO;
+}
+
+int voice_set_tbw(const struct settings *s)
+{
+    int v = s->vs_ssb_tbw;
+
+    return v >= PASSBAND_TBW_WIDE + 1 && v <= PASSBAND_TBW_NAR + 1 ? v - 1 : PASSBAND_TBW_MID;
+}
+
+int voice_set_next_tbw(int tbw)
+{
+    if (tbw < PASSBAND_TBW_WIDE || tbw > PASSBAND_TBW_NAR)
+        tbw = PASSBAND_TBW_MID;
+    return tbw == PASSBAND_TBW_NAR ? PASSBAND_TBW_WIDE : tbw + 1;
 }
 
 int voice_set_dpmr_chan(const struct settings *s)

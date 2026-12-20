@@ -52,7 +52,7 @@ int voice_set_track(struct settings *s, const struct voice_now *n);
  * (voice_set_take: into the settings) and sets the radio to it. -1 none.
  * The page never writes these settings itself, so the radio task's
  * tracking cannot put an older value over a change. */
-enum { VOICE_REQ_AGC = 1, VOICE_REQ_FILTER, VOICE_REQ_START };
+enum { VOICE_REQ_AGC = 1, VOICE_REQ_FILTER, VOICE_REQ_START, VOICE_REQ_WFM_MONO, VOICE_REQ_TBW };
 #define VOICE_REQ(kind, mode, value) ((kind) << 16 | ((mode) & 0xFF) << 8 | ((value) & 0xFF))
 extern volatile int voice_set_req;
 /* @req into @s; 1 if it was a request this file knows (then settings_set
@@ -65,6 +65,19 @@ int voice_set_take(struct settings *s, int req, int *mode);
  * (ok(mode, f) == 0), -1 if none can be chosen */
 int voice_set_next_agc(int a);
 int voice_set_next_filter(int mode, int f, int count, int (*ok)(int mode, int f));
+
+/* The second pass (rtos/settings.h bytes 728..731; docs/SETTINGS_VOICE.md):
+ * WFM stereo or mono on the phones, and SSB's TX bandwidth (TBW). */
+#define VOICE_WFM_MONO 1                /* vs_wfm_mono: exactly this, mono */
+/* 1: WFM in mono (radio_wfm_mono); 0 stereo, the default and any other byte */
+int voice_set_wfm_mono(const struct settings *s);
+/* SSB's TBW kept: PASSBAND_TBW_WIDE .. _NAR (drivers/passband.h); MID, what
+ * was always sent, when none is kept or the byte is out of range. It shapes
+ * only the SSB transmit audio's passband (the 22 word's low byte, read by
+ * the SHARC's tx.c): never turns transmit on, keys or changes the power. */
+int voice_set_tbw(const struct settings *s);
+/* the page's step: WIDE -> MID -> NAR -> WIDE (another value: MID's next) */
+int voice_set_next_tbw(int tbw);
 
 /* SET > DV Modes > dPMR (dpmr_ui.c): its channel kept, 1..VOICE_DPMR_CHANS
  * (dpmr_rx.h DPMR446_CHANS), 0 none; and the page's voice, polarity and

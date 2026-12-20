@@ -459,7 +459,12 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, startup_cw), 728);
     CHECK_EQ((int)offsetof(struct settings, startup_cw_text), 729);
     CHECK_EQ((int)sizeof(((struct settings *)0)->startup_cw_text), 31);
-    CHECK_EQ((int)sizeof(struct settings), 760);
+    /* SET > Voice Modes, the second pass (cloud/settings-voice2), after them */
+    CHECK_EQ((int)offsetof(struct settings, vs_wfm_mono), 760);
+    CHECK_EQ((int)offsetof(struct settings, vs_ssb_tbw), 761);
+    CHECK_EQ((int)offsetof(struct settings, pad762), 762);
+    CHECK_EQ((int)offsetof(struct settings, dv_dmr_tg_more), 764);
+    CHECK_EQ((int)sizeof(struct settings), 776);
     CHECK(HEADER + sizeof(struct settings) <= sizeof buf);     /* a file still fits settings.c's buffer */
     {
         uint8_t old[280];
@@ -1747,6 +1752,64 @@ static void test_dig_bytes(void)
     CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
 }
 
+/* SET > Voice Modes' second pass (bytes 760..775 since int17; 728..743 on
+ * cloud/settings-voice2, app/voice_set.h): every older file, int16's full
+ * 728-byte version 2 layout and the 760-byte one with the Start-up Morse
+ * bytes too, whatever it holds, reads them 0 (stereo, TBW MID, no extra
+ * DMR talk groups) and Transmit stays as the file has it; values saved
+ * are read back, and the int16 bytes before them are untouched */
+static void test_voice2_fields(void)
+{
+    static const int sizes[] = { 0, 344, 640, 727, 728, 760 };
+    static const int versions[] = { 1, 2 };
+    struct settings s;
+    uint8_t old[760];
+
+    for (int v = 0; v < 2; v++)
+        for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+            memset(old, 0xFF, sizeof old);
+            old[344] = 0;               /* Transmit OFF, as such a file saved it */
+            put_version = versions[v];
+            put_file("SETTINGS.BIN", 1700 + v * 10 + i, old, sizes[i], 1);
+            put_file("SETTINGS.BAK", 0, "", 0, 0);
+            restart();
+            settings_load();
+            settings_get(&s);
+            CHECK_EQ(s.vs_wfm_mono, 0);
+            CHECK_EQ(s.vs_ssb_tbw, 0);
+            CHECK_EQ(s.pad762[0] | s.pad762[1], 0);
+            for (int k = 0; k < 3; k++)
+                CHECK_EQ((int)s.dv_dmr_tg_more[k], 0);
+            CHECK_EQ(s.tx_enable, 0);
+            if (versions[v] == 2 && sizes[i] >= 728)
+                CHECK_EQ(s.kmem_cut, 0xFF);     /* int16's own last byte, read */
+        }
+    put_version = 1;
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    s.kmem_cut = 2;
+    s.vs_wfm_mono = 1;
+    s.vs_ssb_tbw = 3;
+    s.dv_dmr_tg_more[0] = 3100;
+    s.dv_dmr_tg_more[2] = 16776415;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    CHECK(from >= 0);
+    settings_get(&s);
+    CHECK_EQ(s.kmem_cut, 2);
+    CHECK_EQ(s.vs_wfm_mono, 1);
+    CHECK_EQ(s.vs_ssb_tbw, 3);
+    CHECK_EQ((int)s.dv_dmr_tg_more[0], 3100);
+    CHECK_EQ((int)s.dv_dmr_tg_more[1], 0);
+    CHECK_EQ((int)s.dv_dmr_tg_more[2], 16776415);
+    CHECK_EQ(s.tx_enable | s.tx_max_pct, 0);
+}
+
 /* SET > Voice Modes (bytes 616..634; 450..468 on cloud/settings-voice,
  * app/voice_set.h): every older file, even one full of 0xFF, reads them 0,
  * each mode's default, and Transmit stays OFF; values saved are read back;
@@ -1992,6 +2055,7 @@ int main(void)
     test_voice_fields();
     make_card();
     test_dig_bytes();
+    test_voice2_fields();
     make_card();
     test_startup_cw_bytes();
     make_card();
