@@ -426,6 +426,14 @@ name = "tz"
 version = "0.1.0"
 
 [[package]]
+name = "update"
+version = "0.1.0"
+dependencies = [
+ "update",
+ "webptt",
+]
+
+[[package]]
 name = "vara"
 version = "0.1.0"
 dependencies = [
