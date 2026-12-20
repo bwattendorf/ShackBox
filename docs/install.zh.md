@@ -119,12 +119,15 @@ FPGA、DSP 和 WLAN 部分与 1.40 相同（只有 Icom 的主程序不同），
 | `BOOT.BIN` | `src/build/BOOT.BIN` |
 | `APP.BIN` | `src/build/app/APP.BIN` |
 | `DSPPROG.BIN` | `src/build/dsp/DSPPROG.BIN` |
-| `FPGA.BIN` | 你的官方固件包，见下文 |
+| `FPGATEST.BIN` | Open705 的 FPGA（VA3BPF，MIT），默认使用：[Open705 v0.3.0](https://github.com/va3bpf/Open705/releases/tag/v0.3.0) 的 `FPGATEST.BIN`（0.4.0 到 0.6.0 相同），SHA-256 `64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65` |
+| `FPGA.BIN` | 可选：原厂 FPGA，从你的官方固件包取出，见下文 |
 
-### FPGA.BIN
+### FPGA.BIN（可选）
 
-FPGA 的 bitstream 是 Icom 的，ShackBox 原样使用。它不在本仓库里，要从同一个
-官方固件包里取出来：
+ShackBox 默认用 Open705 的 FPGA（`FPGATEST.BIN`）启动。选择 SET > Function > FPGA:
+Stock，或 `FPGATEST.BIN` 不在卡上、无法启动时，改用原厂 FPGA（屏幕和日志会说明）：
+卡上有 `FPGA.BIN` 就用它，没有就用电台自身 DSP/FPGA flash 里的那份。所以不再需要
+`FPGA.BIN`。如果仍想放到卡上，它不在本仓库里，要从同一个官方固件包里取出来：
 
 ```sh
 python3 decoder/ic705_decode.py firmware/705E140.dat /tmp/dec
@@ -159,7 +162,7 @@ SHARC 程序，不是 ShackBox 的：卡上要用 `src/build/dsp/DSPPROG.BIN`。
 \IC-705\BOOT.BIN
 \IC-705\APP.BIN
 \IC-705\DSPPROG.BIN
-\IC-705\FPGA.BIN
+\IC-705\FPGATEST.BIN              Open705 的 FPGA，默认使用
 \IC-705\Firmware\705SDB40.dat     打过补丁的固件包，放在升级程序找的位置
 \IC-705\Firmware\705E140.dat      官方固件包，用来装回原厂
 ```
@@ -256,7 +259,7 @@ RF POWER 10 % 以上的输出没有测试过（功率控制和 ALC 还没做完�
 3. SET > Function > **Max TX Power** 从 1 % 起。它是每个功能和 RF POWER 旋钮的
    上限。点一下这一行换一档：1、2、5、10、25、50、100 %，然后回到 1 %。10 % 以上
    没有测试过：这个版本把它限制在 10 %，这一行会显示，例如 “50% (10% max)”。
-4. 在 Open705 的测试 FPGA 上（SET > Function > FPGA: Open705 (test)），每次发射
+4. 在 Open705 的 FPGA 上（SET > Function > FPGA: Open705 (test)，默认），每次发射
    都会被拒绝，直到你在 SET > Function > **TX on Test FPGA** 允许（要确认一次）。
    每次开机都会重新拒绝。
 

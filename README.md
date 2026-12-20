@@ -64,8 +64,8 @@ Open705 是 Icom IC-705 的开源替代固件，覆盖电台的全部可编程�
 ### Open705 的 FPGA（测试中）
 
 `fpga/` 中是我们自己的 FPGA 设计，已在电台上实现 HF 接收、WFM（向 SHARC 输出 192 kHz 复合信号）、
-宽频谱，以及 HF、50 MHz 和 V/UHF 发射，输出功率与原厂相当。将它以 `FPGATEST.BIN` 放到卡上，并在 SET > Function > FPGA 中选择 Open705 (test) 即启用（默认为 Stock，下次启动时生效）；在测试 FPGA 上，发射需在 SET > Function > TX on Test FPGA 中确认后才允许（每次启动重新询问）；
-若加载失败，系统自动改用原厂的 `FPGA.BIN`，保证电台始终能够启动。
+宽频谱，以及 HF、50 MHz 和 V/UHF 发射，输出功率与原厂相当。它现在是**默认** FPGA：卡上有 `FPGATEST.BIN`（VA3BPF 的 Open705 0.3.0 比特流，由网站的 SD 卡制作工具写入）时电台即用它启动；在 SET > Function > FPGA 中可改为 Stock（下次启动时生效），旧版本保存的 Stock 选择保持不变；在测试 FPGA 上，发射需在 SET > Function > TX on Test FPGA 中确认后才允许（每次启动重新询问）；
+若文件不存在或加载失败，系统自动改用原厂 FPGA（卡上的 `FPGA.BIN`，没有则用电台自身闪存中的副本），屏幕和日志会说明，保证电台始终能够启动。
 
 ## 启动流程
 
@@ -75,7 +75,7 @@ Open705 是 Icom IC-705 的开源替代固件，覆盖电台的全部可编程�
    详见 `docs/card.md`。
 3. `BOOT.BIN` 启动 `\IC-705\APP.BIN`（`src/app`）；若 USB 已连接电脑，则进入 remote mode，
    由 `tools/ic705_update.py` 经 USB 串口更新程序。
-4. `APP.BIN` 加载 FPGA（SET > Function > FPGA 为 Open705 (test) 时用 `FPGATEST.BIN`，否则 `FPGA.BIN`），再从 `DSPPROG.BIN` 加载 SHARC。
+4. `APP.BIN` 加载 FPGA（SET > Function > FPGA 为 Open705 (test)（默认）时用 `FPGATEST.BIN`；否则或其无法启动时用原厂的：卡上的 `FPGA.BIN`，或电台自身闪存），再从 `DSPPROG.BIN` 加载 SHARC。
 
 ## 当前限制
 

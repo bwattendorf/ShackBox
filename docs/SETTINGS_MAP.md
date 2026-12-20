@@ -8,7 +8,7 @@ CRC-32), then `struct settings` (`src/rtos/settings.h`). int16 writes
 
 | Bytes | What | Where it came from | Older file / reset reads |
 |---|---|---|---|
-| 0..399 | the common layout (radio, screen, Transmit 344, FPGA 348, watchdog 349, Web PTT 399 ...) | master | as before |
+| 0..399 | the common layout (radio, screen, Transmit 344, FPGA 348 (default Open705's, 1; a file's own byte kept), watchdog 349, Web PTT 399 ...) | master | as before |
 | 400..411 | FIELD DAY node and last entry (400..407), FUNCTION > COMP (408), padding | master | 0: none, COMP OFF |
 | 412..423 | upstream's CW keyer and battery bars (va3bpf 9bd89ef), padding 422..423 | upstream-1218, renumbered past ours | 0: the keyer's defaults, battery as % |
 | 424..463 | SET > DV Modes' transmit settings (DMR TG/contact/CC, YSF DG-ID/destination, P25 NAC/TG, NXDN RAN/group, M17 CAN/destination) | tx-dv (412..451 there) | 0: the values upstream always sent |

@@ -69,15 +69,19 @@ switch-on, the radio starts the stock firmware as usual.
 
 `fpga/` holds our own FPGA design. On the radio it already does HF receive,
 WFM (a 192 kHz composite signal to the SHARC), the wide band scope, and
-transmit on HF, 50 MHz and V/UHF at stock's output power. Put it on the
-card as `FPGATEST.BIN` and choose SET > Function > FPGA: Open705 (test)
-to use it (Stock is the default; the choice takes effect at the next start,
-and the screen offers a restart). If it is missing or fails to load, the stock
-`FPGA.BIN` is loaded instead, so the radio always starts. SET > Function >
-FPGA Running and a "TEST FPGA" tag in the status bar show which one runs.
-On the test FPGA transmit is refused until you allow it with
-SET > Function > TX on Test FPGA (asked again at every start): its
-harmonics and spurs are not checked yet.
+transmit on HF, 50 MHz and V/UHF at stock's output power. It is the
+**default**: with `FPGATEST.BIN` on the card (VA3BPF's Open705 0.3.0
+bitstream, which the website's SD-card maker writes) the radio starts on it. Stock's
+is one touch away at SET > Function > FPGA: Stock (the choice takes
+effect at the next start, and the screen offers a restart); a Stock saved
+by an earlier version stays Stock. If `FPGATEST.BIN` is missing or fails
+to load, stock's FPGA is loaded instead (`FPGA.BIN` on the card if it is
+there, else the copy in the radio's own DSP/FPGA flash), the screen and
+the log say so, and the radio always starts. SET > Function > FPGA Running
+and a "TEST FPGA" tag in the status bar show which one runs. On Open705's
+FPGA transmit is refused until you allow it with SET > Function > TX on
+Test FPGA (asked again at every start): its harmonics and spurs are not
+bench-checked yet.
 
 ## Start-up
 
@@ -91,7 +95,9 @@ harmonics and spurs are not checked yet.
    it enters remote mode, where `tools/ic705_update.py` updates the
    programs over the USB serial port.
 4. `APP.BIN` loads the FPGA (`FPGATEST.BIN` when SET > Function > FPGA says
-   Open705 (test), else `FPGA.BIN`), then the SHARC from `DSPPROG.BIN`.
+   Open705 (test), the default; else, or if it does not start, stock's:
+   `FPGA.BIN` from the card, or the radio's own flash), then the SHARC
+   from `DSPPROG.BIN`.
 
 ## Current limitations
 
@@ -110,10 +116,11 @@ Menu items and keys not yet implemented show "not yet".
 
 ## Roadmap
 
-- **Open705's FPGA as the default** (`docs/fpga/PLAN.md`, steps 10–13):
-  receive tests on every band and transmit harmonics and spurs compared
-  with stock's; then our design replaces `FPGA.BIN`, with stock's kept one
-  key away. After that: a continuous wide band scope and a second
+- **Open705's FPGA, bench-checked for transmit** (`docs/fpga/PLAN.md`,
+  steps 10–13): it is the default for receive now, with stock's one touch
+  away; still to do are receive tests on every band and transmit harmonics
+  and spurs compared with stock's, before transmit on it is allowed by
+  default. After that: a continuous wide band scope and a second
   receiver.
 - **Sub-CPU firmware** (STM32L051: the PLL, the keys and the backlight):
   the stock program's specification and its update protocol are in
@@ -154,7 +161,7 @@ The result is in `build/card/IC-705/`, to copy to the card's `\IC-705\`:
 |---|---|
 | `BOOT.BIN`, `APP.BIN` | the ARM programs |
 | `DSPPROG.BIN` | our SHARC program |
-| `FPGA.BIN` | the FPGA, taken from Icom's official package |
+| `FPGA.BIN` | stock's FPGA, taken from Icom's official package; optional: without it stock's loads from the radio's own flash |
 | `Firmware/705SDB40.dat` | the patched package that installs the hook |
 
 The last two are made from Icom's official package, only when
