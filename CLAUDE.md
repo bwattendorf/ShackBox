@@ -104,6 +104,17 @@ firmware/ allowed for this task; the 12-18 branches cloud/settings-voice and
 cloud/settings-digital never saved anything and are dead). Merge when they
 land; renumber settings bytes at the int16 merge.
 
+**CLOUD WORK STARTED 2026-12-20 12:24 ET (Bruce, 4 more):**
+cloud/web-mic-dv (11:24: web page mic to DV, via the radio or straight to
+the network; secure-page research first), cloud/online-update (signed
+manifest, Ed25519, SHA-256, delete-on-fail planner, rollback),
+cloud/map-pbf (OSM .osm.pbf to our map file in the browser, byte-identical
+to mapbake; page in web/ for the laptop to move to site/), cloud/pskreporter
+(spot encoder and queue, OFF by default; rules from PSKReporter's docs),
+cloud/civ-safety (refuse CI-V 1A D0..EF and other dangerous writes; band
+plan by region vs firmware's table, differences listed for Bruce). Merge
+when they land.
+
 **DO TONIGHT, AS SOON AS YOU CAN (Bruce, 2026-12-17 08:50, before Friday's
 transmit tests and the freeze; ahead of everything else, including ideas):**
 1. Transmit switch and power cap in the test build: confirm, in the build
