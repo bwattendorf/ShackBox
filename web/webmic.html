@@ -1,0 +1,107 @@
+<!doctype html>
+<!-- ShackBox web microphone: talk DV with this device's microphone
+     (docs/WEB_MIC_DV.md). A page piece for the radio's web server; the
+     radio's /mic endpoint is not built yet (firmware work). Hold TALK:
+     the page logs in to the web PTT gate, keys PTT with keep-alives, and
+     sends the microphone as signed packets. The radio still decides:
+     Transmit switch, power cap, SWR trip, watchdog (RF), or Terminal
+     mode's rules (network). MIT licence. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShackBox web mic</title>
+<style>
+  :root { --bg:#111; --fg:#eee; --dim:#999; --key:#2a2a2a; --on:#b22; --bar:#3a3; --warn:#e5a50a; }
+  body { margin:0; padding:16px; background:var(--bg); color:var(--fg); font:16px/1.4 system-ui, sans-serif; }
+  .row { display:flex; gap:8px; align-items:center; margin:8px 0; flex-wrap:wrap; }
+  input { font:inherit; padding:6px; background:#000; color:var(--fg); border:1px solid #444; }
+  #talk { width:100%; max-width:360px; height:120px; font-size:28px; font-weight:bold; border-radius:12px;
+          background:var(--key); color:var(--fg); border:2px solid #555; touch-action:none; user-select:none; }
+  #talk.on { background:var(--on); }
+  #talk:disabled { opacity:.4; }
+  #lvl { width:100%; max-width:360px; height:14px; background:#000; border:1px solid #444; }
+  #lvl > div { height:100%; width:0; background:var(--bar); }
+  #msg { color:var(--warn); min-height:1.4em; }
+  small { color:var(--dim); }
+</style>
+</head>
+<body>
+<h1>Web mic</h1>
+<div class="row"><label>Console password <input id="pw" type="password" autocomplete="current-password"></label></div>
+<button id="talk" disabled>HOLD TO TALK</button>
+<div class="row"><div id="lvl"><div></div></div></div>
+<div id="msg"></div>
+<small>The radio transmits only with SET &gt; Function &gt; Transmit and Web PTT ON, at most its Max TX power,
+and stops when this page goes quiet. Network Terminal sends no RF but still goes out on real reflectors.</small>
+<script src="webptt.js"></script>
+<script src="webmic.js"></script>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const W = window.webptt, M = window.webmic;
+const talk = $('talk'), msg = $('msg'), bar = $('lvl').firstElementChild;
+const hexOf = (b) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+const unhex = (s) => Uint8Array.from(s.match(/../g) || [], (h) => parseInt(h, 16));
+
+const avail = M.micAvailability({ isSecureContext: window.isSecureContext, mediaDevices: navigator.mediaDevices });
+if (!avail.ok) msg.textContent = avail.reason; else talk.disabled = false;
+
+let s = { key: null, ch: null, n: 0, talker: null, mic: null, timer: null, held: false, chain: Promise.resolve() };
+
+async function post(what, args, body) {
+  const r = await fetch('/' + what + '?' + args + (args ? '&' : '') + 'p=' + encodeURIComponent($('pw').value),
+    { method: 'POST', body });
+  return r.headers.get('content-type') && r.headers.get('content-type').includes('json') ? r.json() : {};
+}
+async function login() {
+  const h = await post('ptt/hello', '');
+  if (!h.on) throw new Error('Web PTT is off on the radio (SET > Function > Web PTT), or no console password is set.');
+  s.key = W.keyFromPassword(unhex(h.salt), $('pw').value); s.ch = unhex(h.ch); s.n = 0;
+  const l = await post('ptt/login', 'r=' + hexOf(W.loginResponse(s.key, s.ch)));
+  if (!l.ok) { s.key = null; throw new Error('Login refused (wrong password?).'); }
+  s.talker = new M.Talker(s.key, s.ch, 800);
+}
+function cmd(op) {          // one at a time: the counter must rise
+  s.chain = s.chain.then(async () => {
+    if (!s.key) return;
+    const n = ++s.n;
+    const a = await post('ptt/cmd', 'c=' + n + '&o=' + op + '&m=' + hexOf(W.commandMac(s.key, s.ch, n, op)));
+    if (!a.ok && op === W.OPS.pttOn) { s.key = null; msg.textContent = 'The radio refused PTT.'; }
+  }).catch(() => { msg.textContent = 'Lost the radio.'; up(); });
+}
+function send(packets) {
+  for (const p of packets) post('mic', '', p).catch(() => {});
+}
+async function down(e) {
+  e.preventDefault();
+  if (s.held || talk.disabled) return;
+  s.held = true; talk.classList.add('on'); msg.textContent = '';
+  try {
+    if (!s.key) await login();
+    if (!s.mic) s.mic = await M.openMic((x) => {
+      bar.style.width = Math.round(100 * M.peak(x)) + '%';
+      if (s.talker) send(s.talker.put(x));
+    });
+    if (!s.held) return;
+    s.talker.press();
+    cmd(W.OPS.pttOn);
+    s.timer = setInterval(() => cmd(W.OPS.keepAlive), 400);
+  } catch (err) { msg.textContent = err.message; up(); }
+}
+function up() {
+  if (!s.held) return;
+  s.held = false; talk.classList.remove('on');
+  clearInterval(s.timer); s.timer = null;
+  if (s.talker) send(s.talker.release());
+  cmd(W.OPS.pttOff);
+  bar.style.width = '0';
+}
+talk.addEventListener('pointerdown', (e) => { talk.setPointerCapture(e.pointerId); down(e); });
+talk.addEventListener('pointerup', up);
+talk.addEventListener('pointercancel', up);
+addEventListener('blur', up);
+document.addEventListener('visibilitychange', () => { if (document.hidden) up(); });
+</script>
+</body>
+</html>
