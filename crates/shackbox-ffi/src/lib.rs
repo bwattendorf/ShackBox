@@ -90,6 +90,7 @@ pub mod wspr_if;
 pub mod winlink_if;
 pub mod hamclock_if;
 pub mod wlgw_if;
+pub mod lookup_if;
 
 use aprs::ax25::{self, Addr, SliceWriter};
 use aprs::Aprs;
@@ -614,6 +615,7 @@ mod abi_guard {
             include_str!("winlink_if.rs"),
             include_str!("hamclock_if.rs"),
             include_str!("wlgw_if.rs"),
+            include_str!("lookup_if.rs"),
             include_str!("xara_if.rs"),
             include_str!("xara_heap.rs"),
         ];
@@ -699,6 +701,7 @@ mod abi_guard {
             include_str!("../include/shackbox_winlink.h"),
             include_str!("../include/shackbox_hamclock.h"),
             include_str!("../include/shackbox_wlgw.h"),
+            include_str!("../include/shackbox_lookup.h"),
         ];
         for line in hs
             .iter()

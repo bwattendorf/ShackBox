@@ -62,6 +62,7 @@ civ = { path = "../civ" }
 dpmr = { path = "../dpmr" }
 winlink = { path = "../winlink" }
 hamclock = { path = "../hamclock" }
+lookups = { path = "../lookups" }
 wlgw = { path = "../wlgw" }
 xara-phy = { path = "../xara-phy" }
 xara-arq = { path = "../xara-arq" }
