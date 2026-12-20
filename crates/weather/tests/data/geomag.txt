@@ -1,0 +1,9 @@
+:Product: Daily Geomagnetic Data          daily-geomagnetic-indices.txt
+# Made-up values in the published layout, for tests.
+#
+#                Middle Latitude        High Latitude            Estimated
+#              - Fredericksburg -     ---- College ----      --- Planetary ---
+#  Date        A     K-indices        A     K-indices        A     K-indices
+2026 12 18    5  1 1 2 1 1 2 1 1    4  0 1 1 2 1 1 1 0    6  1.00 1.33 2.00 1.00 1.00 2.00 1.33 1.00
+2026 12 19   12  2 3 3 2 2 3 2 2   18  2 3 4 3 2 3 3 2   14  2.33 3.00 3.33 2.67 2.00 3.00 2.67 2.33
+2026 12 20    9  2 2 3 2-1-1-1-1   11  2 3 3 3-1-1-1-1   10  2.33 2.67 3.00 2.33-1.00-1.00-1.00-1.00

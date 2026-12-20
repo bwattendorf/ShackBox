@@ -1,0 +1,9 @@
+{
+    "@context": ["https://geojson.org/geojson-ld/geojson-context.jsonld"],
+    "type": "FeatureCollection",
+    "features": [
+        {"id": "https://api.weather.gov/stations/KXYZ", "type": "Feature", "geometry": {"type": "Point", "coordinates": [-75.45, 40.6]}, "properties": {"@id": "https://api.weather.gov/stations/KXYZ", "@type": "wx:ObservationStation", "elevation": {"unitCode": "wmoUnit:m", "value": 117.0}, "stationIdentifier": "KXYZ", "name": "Sampleton Airport", "timeZone": "America/New_York"}},
+        {"id": "https://api.weather.gov/stations/KXYW", "type": "Feature", "geometry": {"type": "Point", "coordinates": [-75.2, 40.2]}, "properties": {"stationIdentifier": "KXYW", "name": "Elsewhere Field"}}
+    ],
+    "observationStations": ["https://api.weather.gov/stations/KXYZ", "https://api.weather.gov/stations/KXYW"]
+}
