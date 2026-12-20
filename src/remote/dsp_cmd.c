@@ -12,6 +12,7 @@
  *   dsp id, dsp rd ADDR   the image flash's ID, 16 bytes at ADDR */
 #include "board.h"
 #include "bt.h"
+#include "bt_frames.h"
 #include "gps.h"
 #include "dsp.h"
 #include "dsp_load.h"
@@ -1064,11 +1065,11 @@ int cmd_bt(int argc, char **argv)
                 ;
             say("AF output %s, headset picked %s\n", outs[radio_audio_out & 3], k < 6 ? "yes" : "none (the first)");
         }
-        if (bt.link_n) {
-            say("last link:");
-            for (int i = 0; i < bt.link_n; i++)
-                say(" %02x", bt.link[i]);
-            say("\n");
+        if (bt.link_n) {                   /* its address masked (bt_frames.h) */
+            char hex[3 * sizeof bt.link + 1];
+
+            bt_frame_text(hex, sizeof hex, 1, 0x16, bt.link, bt.link_n, 0, 0);
+            say("last link:%s\n", hex);
         }
     } else if (same_text(argv[0], "log") && argc == 2) {
         bt.log_frames = same_text(argv[1], "on");   /* every frame in and out */

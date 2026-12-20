@@ -49,6 +49,7 @@
 #include "task.h"
 #include "board.h"
 #include "bt.h"
+#include "bt_frames.h"
 #include "irq.h"
 #include "lib.h"
 #include "log.h"
@@ -152,12 +153,33 @@ static void put_byte(uint8_t c)
     SCFTDR = c;
 }
 
+/* the frames from it: bytes in (bt_frames.c), the one just read */
+static struct bt_rx rx = { .n = -1 };
+static uint8_t *const frame = rx.f;         /* address, command, data */
+
+/* A frame's data in the log ("BT >" to it, "BT <" from it), every
+ * address in it masked to its last 2 bytes (bt_frames.c): the paired
+ * devices' and the one we connect wherever they are */
+static void log_frame(int in, uint8_t cmd, const uint8_t *data, int n)
+{
+    const uint8_t *known[BT_DEVS + 2];
+    char hex[3 * 40 + 1];
+    int k = 0;
+
+    for (int i = 0; i < bt.paired && i < BT_DEVS; i++)
+        known[k++] = bt.dev[i].addr;
+    known[k++] = bt.addr;
+    known[k++] = bt_prefer;
+    bt_frame_text(hex, sizeof hex, in, cmd, data, n, known, k);
+    if (in)
+        LOGI("BT < %02x %02x%s", frame[0], cmd, hex);
+    else
+        LOGI("BT > %02x%s", cmd, hex);
+}
+
 /* A frame to the module: FE F1 @cmd @data FD, data escaped */
 void bt_send(uint8_t cmd, const uint8_t *data, int n)
 {
-    char hex[3 * 24 + 1];
-    int k = 0;
-
     if (!bt.on)                             /* off: its UART too */
         return;
     put_byte(0xFE);
@@ -170,60 +192,28 @@ void bt_send(uint8_t cmd, const uint8_t *data, int n)
         } else {
             put_byte(data[i]);
         }
-        if (k < (int)sizeof hex - 4)
-            k += format(hex + k, (int)sizeof hex - k, " %02x", data[i]);
     }
     put_byte(0xFD);
-    hex[k] = 0;
     if (bt.log_frames)
-        LOGI("BT > %02x%s", cmd, hex);
+        log_frame(0, cmd, data, n);
 }
 
 /* ------------------------------------------------------------ frames in */
 
-static uint8_t frame[80];
-static int frame_n = -1;                    /* -1: outside a frame */
-static int escaped;
-
-/* the next whole frame into frame[0..n): address, command, data; 0 if none */
+/* the next whole frame into frame[0..n) (bt_frames.c); 0 if none */
 static int next_frame(void)
 {
     while (rx_out != rx_in) {
         uint8_t c = rx_ring[rx_out];
+        int n;
 
         rx_out = (rx_out + 1) % sizeof rx_ring;
-        if (c == 0xFE) {                    /* a frame (re)starts */
-            frame_n = 0;
-            escaped = 0;
-        } else if (frame_n < 0) {
-            bt.stray++;
-        } else if (c == 0xFD) {
-            int n = frame_n;
-
-            frame_n = -1;
-            if (n >= 2)
-                return n;
-        } else if (c == 0xFF && !escaped) {
-            escaped = 1;
-        } else if (frame_n < (int)sizeof frame) {
-            frame[frame_n++] = escaped ? (uint8_t)(0xF0 | c) : c;
-            escaped = 0;
-        }
+        n = bt_rx_byte(&rx, c);
+        bt.stray = rx.stray;
+        if (n)
+            return n;
     }
     return 0;
-}
-
-static void log_frame(int n)
-{
-    char hex[3 * 40 + 1];
-    int k = 0;
-
-    if (!bt.log_frames)                     /* off by default: one every second */
-        return;
-    for (int i = 2; i < n && k < (int)sizeof hex - 4; i++)
-        k += format(hex + k, (int)sizeof hex - k, " %02x", frame[i]);
-    hex[k] = 0;
-    LOGI("BT < %02x %02x%s", frame[0], frame[1], hex);
 }
 
 /* ------------------------------------------------------------ the BT task */
@@ -338,7 +328,8 @@ static void handle(int n)
 {
     uint8_t cmd = frame[1];
 
-    log_frame(n);
+    if (bt.log_frames)                      /* off by default: one every second */
+        log_frame(1, cmd, frame + 2, n - 2);
     if (frame[0] != 0xF1) {
         bt.other++;
         return;
