@@ -255,6 +255,12 @@ def main():
     m = re.search(r"if\s*\(\s*by_key\s*&&\s*tx_cut\s*\)\s*key_refused\s*=\s*1\s*;", end)
     ok(m is not None and m.start() < end.find("tx_cut = 0;"),
        "tx_poll(): a BK-IN transmission cut (by_key && tx_cut) sets key_refused before tx_cut is cleared")
+    # -- a refused PTT key-up leaves no by_ptt behind: else an automatic
+    # request taken while the PTT is still held was judged as TXG_SRC_MIC
+    # (no ask_max, no automatic budget) and held open by tx_open = by_ptt
+    # (review 2026-12-19)
+    ok(re.search(r"if\s*\(\s*by_ptt\s*&&\s*!radio_tx\.on\s*\)\s*\{[^}]*\bby_ptt\s*=\s*0\s*;", tx_poll) is not None,
+       "tx_poll(): by_ptt cleared when nothing is keyed (a refused PTT key-up)")
     for p, s in files.items():
         if p.name != "radio.c":
             ok(not re.search(r"\btx_on\(\)", s), "%s calls tx_on()" % p.relative_to(root))

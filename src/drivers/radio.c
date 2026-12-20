@@ -2858,6 +2858,15 @@ static int tx_poll(void)
     }
     if (by_key && !radio_tx.on)
         key_refused = 1;                /* BK-IN refused (tx_guard or upstream's checks): not again till let go */
+    if (by_ptt && !radio_tx.on) {
+        /* the PTT's key-up refused (or its transmission over while held):
+           not the PTT's any more, so a request taken later while it is
+           still held is judged as its own source (its limits, not the
+           mic's) and not held open by the PTT; tx_guard_ptt keeps the TOT
+           latch till it is let go */
+        by_ptt = 0;
+        ptt_src = -1;
+    }
     if (cw_want)
         cw_key_stop();                  /* not keyed: its text dropped */
     if (!radio_tx.on) {
