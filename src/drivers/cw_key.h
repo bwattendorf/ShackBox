@@ -72,6 +72,8 @@ int cw_key_send(const char *text, int wpm, int mode);
  * inside an open sweep, once, and the drive is the sweep's
  * (tx_guard_sweep_drive). Its text goes out with that request only. */
 int cw_key_send_id(const char *text, int wpm, int mode);
+/* 1 while a message waits for the radio task or goes out (any task) */
+int cw_key_busy(void);
 
 /* -- the radio task (radio.c tx_poll) */
 /* Every request taken (not the PTT's), with who asked: 1 CW's text is

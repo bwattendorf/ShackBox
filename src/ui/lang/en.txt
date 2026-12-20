@@ -2164,6 +2164,7 @@ KMEM_TX_OFF=TX: Transmit OFF (SET > Function > Transmit)
 KMEM_LOCKED=TX refused: a message still going out, or KEY SPEED outside 5..40 WPM
 KMEM_SENDING=M%d: sending at %d WPM
 KMEM_SEND=SEND
+KMEM_REFUSED=TX refused: %s
 KMEM_LOAD=LOAD
 KMEM_SAVE=SAVE
 KMEM_NO_HEAP=No heap for KEYER.TXT: close other pages

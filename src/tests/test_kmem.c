@@ -257,6 +257,90 @@ static void test_send_speed(void)
     tx_guard_set_enabled(0);
 }
 
+/* The KEYER page's TX line (kmem_tx_why, kmem_ui.c): what came of the
+ * last SEND, never a stale "refused". Found on the radio 2026-12-19
+ * (int16.3): a SEND refused by tx_guard in the radio task ("no operator:
+ * touch a key" in the log) showed "a message still going out, or KEY
+ * SPEED outside 5..40 WPM", and so did a SEND that was going out: the line
+ * said that whenever Transmit was ON. Here the radio task's part is
+ * played by hand: cw_key_take, tx_guard_may_key, cw_key_start/stop. */
+static void test_tx_line(void)
+{
+    struct sbx_kmem_ctx c = { .mycall = "N0CALL", .call = "K1ABC", .rst = "599", .serial = 1 };
+    char out[KMEM_LEN * 2];
+    const uint32_t hz = 7030000;        /* 40 m CW */
+
+    memset(mem, 0, sizeof mem);
+    sbx_kmem_set(0, "TU {CALL}");
+    sbx_kmem_set(1, "{CALL}");
+    tx_guard_init();
+    cw_key_stop();
+    kmem_tx_clear();               /* as the page does when it opens */
+    /* Transmit OFF: says so, SEND or not */
+    CHECK_EQ(kmem_tx_why(), TXG_TX_OFF);
+    tx_guard_set_enabled(TXG_ENABLE_ON);
+    CHECK_EQ(kmem_tx_why(), KMEM_TX_NONE);     /* nothing sent yet: nothing to say */
+
+    /* sent, waiting for the radio task: "sending", not refused */
+    CHECK_EQ(kmem_send(0, &c, SBX_KMEM_CUT_NONE, 20, RADIO_CW, out, sizeof out), TXG_OK);
+    CHECK_EQ(kmem_tx_why(), TXG_OK);
+    /* refused there for want of an operator's touch: that reason */
+    CHECK_EQ(cw_key_take(TXG_SRC_CW), 1);
+    for (int i = 0; i < 3000; i++)      /* long past the last touch */
+        tx_guard_clock(0x7FFFFFFFu);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_CW, hz, RADIO_CW, 0), TXG_NO_OPERATOR);
+    cw_key_stop();
+    CHECK_EQ(kmem_tx_why(), TXG_NO_OPERATOR);
+    CHECK(kmem_tx_why() != TXG_LOCKED);
+
+    /* a touch, a SEND again: keyed this time, "sending" while it goes
+     * out, nothing once it is over */
+    tx_guard_operator();
+    tx_guard_clock(1);
+    CHECK_EQ(kmem_send(0, &c, SBX_KMEM_CUT_NONE, 20, RADIO_CW, out, sizeof out), TXG_OK);
+    CHECK_EQ(kmem_tx_why(), TXG_OK);   /* the refusal before this SEND is not its */
+    CHECK_EQ(cw_key_take(TXG_SRC_CW), 1);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_CW, hz, RADIO_CW, 0), TXG_OK);
+    cw_key_start(0);
+    CHECK_EQ(kmem_tx_why(), TXG_OK);   /* going out: never "refused" */
+    /* a second tap while it goes out is refused by cw_key itself (the
+     * screen's note says so) */
+    CHECK_EQ(kmem_send(0, &c, SBX_KMEM_CUT_NONE, 20, RADIO_CW, out, sizeof out), TXG_LOCKED);
+    CHECK_EQ(kmem_tx_why(), TXG_OK);   /* the line keeps the first's "sending" */
+    cw_key_stop();                      /* over */
+
+    /* at once again: nearer the last key-up than CW's gap */
+    CHECK_EQ(kmem_send(0, &c, SBX_KMEM_CUT_NONE, 20, RADIO_CW, out, sizeof out), TXG_OK);
+    CHECK_EQ(cw_key_take(TXG_SRC_CW), 1);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_CW, hz, RADIO_CW, 0), TXG_TOO_SOON);
+    cw_key_stop();
+    CHECK_EQ(kmem_tx_why(), TXG_TOO_SOON);
+    /* out of the band plan (the operator's own source: no gap) */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, 7500000, RADIO_CW, 0), TXG_OUT_OF_BAND);
+    CHECK_EQ(kmem_tx_why(), TXG_TOO_SOON);     /* not the KEYER's */
+    /* another source's refusal is not the KEYER's */
+    CHECK_EQ(kmem_send(0, &c, SBX_KMEM_CUT_NONE, 20, RADIO_CW, out, sizeof out), TXG_OK);
+    CHECK(tx_guard_may_key(TXG_SRC_FT8, 7500000, RADIO_USB, 1) != TXG_OK);
+    CHECK_EQ(kmem_tx_why(), TXG_OK);
+    CHECK_EQ(cw_key_take(TXG_SRC_CW), 1);
+    cw_key_stop();                      /* dropped without a tx_guard reason: nothing */
+    CHECK_EQ(kmem_tx_why(), KMEM_TX_NONE);
+
+    /* outside CW: cw_key's own answer */
+    CHECK_EQ(kmem_send(0, &c, SBX_KMEM_CUT_NONE, 20, RADIO_USB, out, sizeof out), TXG_NO_MODE);
+    CHECK_EQ(kmem_tx_why(), TXG_NO_MODE);
+    /* a memory that cannot be filled in: kmem_text's error */
+    {
+        struct sbx_kmem_ctx e = { .mycall = "N0CALL", .call = "", .rst = "599", .serial = 1 };
+
+        CHECK_EQ(kmem_send(1, &e, SBX_KMEM_CUT_NONE, 20, RADIO_CW, out, sizeof out), -3);
+        CHECK_EQ(kmem_tx_why(), -3);
+    }
+    /* Transmit turned OFF: that first */
+    tx_guard_set_enabled(0);
+    CHECK_EQ(kmem_tx_why(), TXG_TX_OFF);
+}
+
 /* the page's keys (kmem_layout.h): each on the 480x272 screen under the
  * status bar and the menu frame's title (22 high, menu_ui.c BAR_H), the
  * keys' touch size, none over another, none over the memory rows */
@@ -294,6 +378,7 @@ int main(void)
     test_format();
     test_send();
     test_send_speed();
+    test_tx_line();
     test_layout();
     return check_done("test_kmem");
 }

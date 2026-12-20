@@ -2022,6 +2022,7 @@ enum str_id {
     STR_KMEM_LOCKED,
     STR_KMEM_SENDING,
     STR_KMEM_SEND,
+    STR_KMEM_REFUSED,
     STR_KMEM_LOAD,
     STR_KMEM_SAVE,
     STR_KMEM_NO_HEAP,
@@ -4374,6 +4375,7 @@ enum str_id {
 #define STR_KMEM_LOCKED_EN "TX refused: a message still going out, or KEY SPEED outside 5..40 WPM"
 #define STR_KMEM_SENDING_EN "M%d: sending at %d WPM"
 #define STR_KMEM_SEND_EN "SEND"
+#define STR_KMEM_REFUSED_EN "TX refused: %s"
 #define STR_KMEM_LOAD_EN "LOAD"
 #define STR_KMEM_SAVE_EN "SAVE"
 #define STR_KMEM_NO_HEAP_EN "No heap for KEYER.TXT: close other pages"
@@ -6726,6 +6728,7 @@ static const char *const lang_key_names[STR_N] = {
     "KMEM_LOCKED",
     "KMEM_SENDING",
     "KMEM_SEND",
+    "KMEM_REFUSED",
     "KMEM_LOAD",
     "KMEM_SAVE",
     "KMEM_NO_HEAP",

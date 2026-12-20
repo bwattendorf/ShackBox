@@ -2169,6 +2169,7 @@ KMEM_TYPE_NR=シリアル番号
 KMEM_TX_OFF=送信: Transmit OFF (SET > Function > Transmit)
 KMEM_LOCKED=送信できません: 送信中のメッセージがあるか、KEY SPEEDが5..40 WPMの外です
 KMEM_SENDING=M%d: %d WPMで送信中
+KMEM_REFUSED=送信できません: %s
 KMEM_SEND=送信
 KMEM_LOAD=読込
 KMEM_SAVE=保存
