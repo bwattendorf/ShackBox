@@ -187,7 +187,7 @@ tests/test_autoid.c.
 | CS | MENU 2 > CS | right column | MENU 2; keyboard or RX>CS list first | |
 | CD (RX HISTORY) | MENU 2 > CD; QUICK > RX History | its own | radio | |
 | DV AUTO REPLY | MENU 2 > DV A-RPLY | bottom right | MENU 2 | TX-locked text |
-| HOTSPOT | MENU 2 > DV GW | right | MENU 2; keyboard first | TX-locked text; LINK refused while SCOUT runs (note) |
+| HOTSPOT | MENU 2 > DV GW | right | MENU 2; keyboard first | TX-locked text; LINK refused while SCOUT runs (note); TERM: Network Terminal, the radio's microphone to the linked network over Wi-Fi, never on the air, locked until `netterm unlock` on the USB console (docs/NET_TERMINAL.md) |
 | PICTURE | MENU 2 > PICTURE | right column | MENU 2; viewer first | "TX locked" tile |
 | GPS | MENU 2 > GPS | bottom left | MENU 2 | |
 | DTMF | MENU 2 > DTMF | bottom right | MENU 2; keypad first | SEND TX-locked (note). The return key stays visible with the keypad open and leaves without keeping the edit |
