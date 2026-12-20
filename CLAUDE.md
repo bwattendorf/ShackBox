@@ -784,9 +784,20 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   modulation/deviation and DV decoding.
 - UI self-test 2026-12-20 (int16.3 + bt-scan APP, VA3BPF FPGA): 213 passed,
   1 failed, 1 skipped; 102 new checks since 12-18 (MEMORY, BT ...).
-- Fix: EXIT from EMERGENCY (MENU > DIGITAL, tile page 3) sometimes goes to
-  MENU 2 instead of DIGITAL's tile page 3 (UI test 2026-12-20; retested by
-  hand twice: once right, once MENU 2). Intermittent; other pages fine.
+- Not a bug (2026-12-20, code review): EXIT from EMERGENCY going to MENU 2.
+  The page's confirm screen cancels itself after 10 s (EMG_CONFIRM_MS) and
+  goes back to DIGITAL; an EXIT later than that moves on to MENU 2. The UI
+  self-test must send EXIT within 10 s (or check `ui page` without EXIT).
+- Fix: console commands past the 24th answered "unknown command" on the
+  radio (dvtx, replay, hotspot, voc in int16.3; netterm later): the remote
+  task's table (MAX_COMMANDS 24) silently dropped them; the simulator has no
+  limit. Found on the radio 2026-12-20. Branch reg-fix-cmd-limit 268765b8
+  (64, drops logged, tools/test_cmd_table.py: 4 of 24 fail before).
+- Fix: a console answer of exactly 64, 128, 192 ... bytes hung until the
+  next line (bare `netterm`, 192 bytes): drivers/usb.c sent no zero-length
+  packet after a full one (upstream's code too). Found on the radio
+  2026-12-20. Branch reg-fix-usb-zlp 982e40df (drivers/usb_pkt.h,
+  tests/test_usb_pkt.c: 12 checks fail before).
 - Fix: the KEYER page's refusal note names the wrong reason (2026-12-19,
   int16.3): a SEND from the laptop (`ui touch`) is refused by tx_guard with
   "no operator: touch a key" (log), but the page says "a message still
