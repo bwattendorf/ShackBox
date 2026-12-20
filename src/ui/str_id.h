@@ -621,6 +621,7 @@ enum str_id {
     STR_TONE_TX_BASS_TREBLE,
     STR_TONE_NOT_YET_TX_NOT,
     STR_TONE_TX_BANDWIDTH,
+    STR_TONE_TBW_WHERE,
     STR_TONE_HPF_AT_ITS_LIMIT,
     STR_TONE_LPF_AT_ITS_LIMIT,
     STR_TONE_SSB_RX_HPF,
@@ -2990,6 +2991,7 @@ enum str_id {
 #define STR_TONE_TX_BASS_TREBLE_EN "TX Bass/Treble"
 #define STR_TONE_NOT_YET_TX_NOT_EN "not yet: TX not bench-checked"
 #define STR_TONE_TX_BANDWIDTH_EN "TX Bandwidth"
+#define STR_TONE_TBW_WHERE_EN "in SET > Voice Modes"
 #define STR_TONE_HPF_AT_ITS_LIMIT_EN "HPF: at its limit"
 #define STR_TONE_LPF_AT_ITS_LIMIT_EN "LPF: at its limit"
 #define STR_TONE_SSB_RX_HPF_EN "SSB RX HPF"
@@ -5359,6 +5361,7 @@ static const char *const lang_key_names[STR_N] = {
     "TONE_TX_BASS_TREBLE",
     "TONE_NOT_YET_TX_NOT",
     "TONE_TX_BANDWIDTH",
+    "TONE_TBW_WHERE",
     "TONE_HPF_AT_ITS_LIMIT",
     "TONE_LPF_AT_ITS_LIMIT",
     "TONE_SSB_RX_HPF",

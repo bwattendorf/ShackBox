@@ -662,6 +662,7 @@ TONE_NOT_YET_SSB_ONLY=not yet: SSB only
 TONE_TX_BASS_TREBLE=TX Bass/Treble
 TONE_NOT_YET_TX_NOT=not yet: TX not bench-checked
 TONE_TX_BANDWIDTH=TX Bandwidth
+TONE_TBW_WHERE=in SET > Voice Modes
 TONE_HPF_AT_ITS_LIMIT=HPF: at its limit
 TONE_LPF_AT_ITS_LIMIT=LPF: at its limit
 TONE_SSB_RX_HPF=SSB RX HPF

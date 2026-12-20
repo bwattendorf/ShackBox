@@ -7,8 +7,9 @@ M17, dPMR. The first try (`cloud/settings-voice`, 2026-12-18) is not used
 here; what of it reached master (SET > Voice Modes, bytes 616..634) is
 audited below like any other code.
 
-Status: **audit done (this table)**; the build section at the end is
-filled in as each piece lands. Nothing here ran on a radio.
+Status: **audit done; three settings built** (WFM stereo/mono, SSB TX
+bandwidth, DMR RX group list; see "Built on this branch"). Nothing here
+ran on a radio.
 
 ## How to read the table
 
@@ -43,13 +44,13 @@ filled in as each piece lands. Nothing here ran on a radio.
 | Auto notch | SSB, AM | FUNCTION | OFF | `vs_funcs` bit | voice_radio.c | - |
 | Manual notch (position, width) | SSB, AM | none | - | no | - | not in our DSP: **laptop** |
 | NB/NR/notch at start | all | SET > Voice Modes | AS LEFT | `vs_funcs_start` (631) | voice_set.c | - |
-| WFM stereo / mono | WFM | **none** | stereo (on the phones) | **no** | radio.c reads `radio_wfm_mono` (66 word bit 1), but **nothing sets it** | **BUILT here** (see below) |
+| WFM stereo / mono | WFM | SET > Voice Modes (new) | stereo (on the phones) | `vs_wfm_mono` (728) | voice_radio.c -> radio_wfm_mono (66 word bit 1); before: nothing set it | **BUILT here** |
 | WFM RDS line | WFM | SET > Function | ON | `rds_off` (306) | yes | - |
 | WFM de-emphasis (75/50 us) | WFM | none | as our DSP | no | - | DSP work (laptop) |
 | Mic gain | SSB, AM, FM (TX) | MULTI | 50 % | `mic_gain` (multi) | main.c, radio_ui -> radio_mic_gain (DSP) | - |
 | Compressor on / level | SSB (TX) | FUNCTION COMP, MULTI | OFF / 5 | `comp_on` (408), `comp` | main.c -> radio_comp_* | upstream #47's, as merged |
 | ALC | SSB, AM (TX) | none (upstream #47's loop) | - | no | - | not a setting in stock either |
-| SSB TX bandwidth (TBW) WIDE/MID/NAR | LSB, USB (TX) | **none** (Tone Control page says "not yet") | MID | **no** | radio.c reads `radio_ssb_tbw` into the 22 word, but **nothing sets it** | **BUILT here** (see below); TX side, only inside the transmit path |
+| SSB TX bandwidth (TBW) WIDE/MID/NAR | LSB, USB (TX) | SET > Voice Modes (new) | MID | `vs_ssb_tbw` (729) | voice_radio.c -> radio_ssb_tbw (22 word); before: nothing set it | **BUILT here**; TX side, only inside the transmit path |
 | Monitor level | all (TX) | MULTI | 50 % | `monitor` (multi) | **nothing** | **BUG**: saved, read by no code (no monitor audio path in our DSP). Laptop: a DSP path, or drop it from MULTI |
 | RTTY TPF | RTTY (data, listed because it sits in MULTI) | MULTI | OFF | `tpf` | **nothing** | **BUG**: saved, read by none (for the data pass / laptop) |
 | VOX (on, gain, anti-VOX, delay) | SSB, AM, FM (TX) | VOX key says "no transmit" | - | no | - | would key the radio: **not built in a cloud pass** (laptop, behind tx_guard, bench) |
@@ -74,7 +75,7 @@ filled in as each piece lands. Nothing here ran on a radio.
 | My DMR ID | DMR | SET > My Station | 0 (no TX) | `dmr_id` (296) | dmr.c, hotspot | - |
 | RX colour code | DMR | SET > DV Modes | any | `dv_dmr_cc` | dv_filter (dmr.c) | - |
 | RX timeslot | DMR | SET > DV Modes | both | `dv_dmr_ts` | dv_filter | - |
-| RX talk group | DMR | SET > DV Modes | any | `dv_dmr_tg` (168) | dv_filter | **RX group list: only ONE TG today -> BUILT here** (three more TGs) |
+| RX talk group | DMR | SET > DV Modes | any | `dv_dmr_tg` (168), group list `dv_dmr_tg_more` (732..743) | dv_filter | RX group list (three more TGs) **BUILT here**: RX GRP key |
 | TX talk group / private contact / CC | DMR | SET > DV Modes (TX) | 91 / none / 1 | `dvtx_dmr_*` (424..) | dv_tx.c (bench lock: fixed values until unlocked) | - |
 | Contact list (names from IDS.BIN) | DMR (and NXDN/P25 IDs) | none (IDS.BIN read for caller names only) | - | card file | ids.c (names), hs_lookup | picking a TX contact from IDS.BIN: laptop (page) |
 | DG-ID RX / TX, destination | YSF | SET > DV Modes | ALL / 0 / ALL | `dv_ysf_dgid`, `dvtx_ysf_*` | dv_filter, dv_tx | YSF rooms: network side only (hotspot) |
@@ -112,4 +113,84 @@ saved ON at 344).
 
 ## Built on this branch
 
-(filled in as each piece lands)
+| Bytes | Field | Setting | Menu | Default (old files, reset) | Read by |
+|---|---|---|---|---|---|
+| 728 | `vs_wfm_mono` | WFM on the phones: STEREO / MONO (exactly 1 = MONO) | SET > Voice Modes, "WFM on phones" | STEREO | voice_radio.c -> `radio_wfm_mono` (the 66 word, radio_key_poll) at start and on a change |
+| 729 | `vs_ssb_tbw` | SSB TX bandwidth WIDE / MID / NAR (TBW + 1) | SET > Voice Modes, "SSB TX bandwidth" | MID (what was always sent) | voice_radio.c -> `radio_ssb_tbw` before the first radio_set; a change sets `radio_want_passband` so SSB's 22 word goes again. Only the SHARC's tx.c reads that byte: TX audio passband only |
+| 730..731 | `pad730` | padding, saved 0 | - | 0 | - |
+| 732..743 | `dv_dmr_tg_more[3]` | DMR RX group list: up to 3 talk groups heard besides the Talk Group row's | SET > DV Modes > DMR, "RX GRP" key (entry, SPACE apart, "-" none) | empty | dv_filter.c dvf_load -> `dvf_dmr_lc_ok` in dmr.c; idle while the Talk Group row is ANY |
+
+Commits: `603a387` (WFM mono, TBW), `bf63a13` (DMR RX group list).
+
+Also changed: SET > Voice Modes rows are 2 px tighter to fit the two new
+rows, and its "not yet" lines are three (Monitor; tones, offset, VOX, EQ;
+digital voice) instead of four (`VOICE_VOX_EQ` and `VOICE_NOT_YET_TONES`
+merged into `VOICE_TONES` + `VOICE_NOT_YET_TX`). `dig_cfg.c`'s assert now
+checks that the data pages' bytes end at 727 instead of "are the last".
+New strings in en.txt and ja.txt (both, as test_lang_font requires).
+
+### Tests that ran (this cloud container, 2026-12-20)
+
+- `test_voice_set` 710717 checks, 0 failed: new `test_wfm_tbw` (old
+  files and every byte value read a valid default; requests kept; applied
+  at start and after a power cycle; TBW asks for the passband words, WFM
+  does not; Transmit and Max TX Power untouched), and the random
+  "nothing else changes" test now allows only bytes 616..634 and 728..729.
+- `test_settings` 3500 checks, 0 failed: offsets 728/729/730/732, size
+  744; new `test_voice2_fields` (files of 0, 344, 640, 727, 728 bytes,
+  version 1 and 2, full of 0xFF: the new bytes read 0, Transmit OFF, a
+  version 2 int16 file's own byte 727 still read; values saved and read
+  back).
+- `test_dv_filter` 60253 checks, 0 failed: new `group_list` (the filter,
+  ANY idle, the strict parse and twelve refused texts, the text round
+  trip, settings store/load, an older file, damaged bytes over 20000
+  random rounds).
+- `test_dig_cfg`, `test_fpga_choice`, `test_dv_tx`, `dv_area`, the lang
+  checks (`test_lang`, `test_lang_font`, `test_tr_choice`,
+  `test_format_subset`, `lang gen --check`): 0 failed.
+- The full host suite (`make -C src test`): see the result line below.
+- The simulator built (`make -C src sim`, no SDL) and ran
+  `sim/scripts/voice.txt` (updated touch points; the page with STEREO/MID,
+  then MONO/NAR) and the new `sim/scripts/dmr_group.txt` (RX GRP entry,
+  saved, a fourth talk group refused, Talk Group back to ANY). The shots
+  were looked at; they are not committed.
+
+Not run: anything on a radio; the ARM build (no arm-none-eabi toolchain
+in this container), so RAM and stack figures for the changes are not
+measured (the code adds 16 bytes to the settings, about 0.5 kB of code,
+no task stack use beyond a 96-byte line buffer in the gui task).
+
+## What remains (for the laptop)
+
+1. **Renumber** bytes 728..743 at the merge with cloud/settings-digital2
+   (which may append at 728 too), with test_settings' offsets and
+   docs/SETTINGS_MAP.md.
+2. **On the radio**: SET > Voice Modes WFM MONO with the phones in (stereo
+   broadcast heard in mono), back to STEREO; TBW: the 22 word's low byte
+   (`dsp words` or the console log) 13/19/1C on WIDE/MID/NAR in USB; DMR
+   RX GRP with a real repeater: group calls to a listed talk group play,
+   others held back (the page's "held back" count).
+3. **Bench (Bruce, dummy load, 1 %, SDR)**: TBW's effect on the SSB
+   transmit passband (WIDE 100..2900, MID 300..2700, NAR 500..2500 are the
+   SHARC's inferred edges): check no splatter at WIDE.
+4. **Bug: `monitor`** (MULTI > MONITOR) is saved but read by nothing: a
+   monitor audio path in the SHARC program, or take it out of MULTI.
+5. **Bug: `tpf`** (MULTI > TPF) is saved but read by nothing (RTTY, data
+   side).
+6. **NB level/depth/width, NR level, manual notch**: stock's words are
+   known (docs/ic705/DSP.md), but our SHARC program does not read them;
+   DSP work first, then settings.
+7. **WFM de-emphasis** (75/50 us): DSP work.
+8. **P25 RX talk-group filter, NXDN RX group filter**: the receivers report
+   the destination (dvf_heard_ids); a filter like DMR's talk group needs
+   the receive-side gate in p25.c / nxdn.c and a row on their pages.
+9. **D-STAR DSQL with a code** (stock's DSQL/CSQL pair): only CSQL is there.
+10. **DMR contact list from IDS.BIN**: picking the TX contact or an RX talk
+    group from a list on the page.
+11. **Transmit-side settings, not built in a cloud pass** (they key or
+    change what goes on the air): VOX, CTCSS/DCS encode, repeater offset
+    and duplex, TX EQ (cloud/presets builds the K9EID/Ragchew/Flat/user
+    biquads as a library), RX EQ (needs a DSP EQ), tone squelch decode
+    (a PC-testable decoder could be a library crate first).
+12. The nightly UI test should walk SET > Voice Modes' two new keys and
+    DV Modes > DMR's RX GRP key.
