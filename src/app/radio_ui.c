@@ -390,8 +390,9 @@ static void rit_by(int clicks)
 }
 
 /* The next frequency the receiver covers from @hz going up (@up) or down;
- * 0 at the ends. Between the parts it covers it jumps the gap: 30 MHz to
- * 74.8 (drivers/radio.c radio_can_tune). */
+ * 0 at the ends. 30 .. 74.8 MHz (4 m included) is covered now
+ * (drivers/radio.c radio_can_tune), so @hz itself there; the gap below
+ * is jumped only if radio_can_tune ever refuses it again. */
 static uint32_t covered(uint32_t hz, int up)
 {
     static const uint32_t gap[][2] = { { 30000000, 74800000 } };
