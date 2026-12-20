@@ -290,7 +290,7 @@ static void get_set(void)
     CHECK_EQ(f.dmr_tg, 0);
 }
 
-/* DMR's RX group list (bytes 732..743): with a talk group set, up to
+/* DMR's RX group list (bytes 764..775): with a talk group set, up to
  * three more heard; with ANY every call plays and the list waits; the
  * entry's text parsed strictly; kept in the settings and read back, a
  * damaged byte never a talk group out of range. Talk groups made up. */

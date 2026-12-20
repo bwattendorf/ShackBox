@@ -1,5 +1,5 @@
 # SET > DV Modes > DMR: the RX group list (docs/SETTINGS_VOICE.md, bytes
-# 732..743): up to three talk groups heard besides the Talk Group row's.
+# 764..775): up to three talk groups heard besides the Talk Group row's.
 # With the talk group ANY the list is kept but idle (RX GRP shown faint).
 # Talk groups made up. Receive side only: nothing here keys (Transmit
 # stays OFF).

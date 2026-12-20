@@ -567,7 +567,7 @@ static void japanese(void)
     lang_forget();
 }
 
-/* "aprs set"'s choices (dig_cfg2.h, bytes 836..879) are the beacon's
+/* "aprs set"'s choices (dig_cfg2.h, bytes 812..855) are the beacon's
  * words: none set, what it always sent; set, the SSID, path, symbol and
  * comment chosen. They never make a beacon go out: Transmit OFF still
  * refuses with every one of them set */

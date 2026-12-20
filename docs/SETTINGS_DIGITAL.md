@@ -15,11 +15,12 @@ on a radio. A setting that is saved but read by nothing counts as a bug.
   renumbered in int16), read and written only by `app/dig_cfg.c`. That
   branch's code reached master in int16, its doc did not; this file is the
   doc for both passes.
-- `dig_cfg2`: **new on this branch**, bytes 800..(see SETTINGS_MAP), written
-  only by `app/dig_cfg2.c`. Bytes 728..799 are left as named padding for
-  cloud/settings-voice2. **The laptop renumbers both branches' bytes at the
-  int16 merge** (CLAUDE.md); the task's "bytes 600 and up" was taken by
-  int16's renumbering before this branch started.
+- `dig_cfg2`: **new on this branch**, bytes **776..859 since int17**
+  (800..883 on the branch, after its padding 728..799 for
+  cloud/settings-voice2; renumbered at the int17 merge, the padding
+  dropped: docs/SETTINGS_MAP.md), written only by `app/dig_cfg2.c`. The
+  task's "bytes 600 and up" was taken by int16's renumbering before this
+  branch started.
 - card file: a file on the SD card (counts as saved).
 - RAM: kept only while the radio is on, lost at every start.
 
@@ -155,10 +156,10 @@ on a radio. A setting that is saved but read by nothing counts as a bug.
 
 ## Built on this branch
 
-All through `app/dig_cfg2.c` (bytes 800..883; 728..799 named padding for
-cloud/settings-voice2). Every field 0 in an older file or after a reset =
+All through `app/dig_cfg2.c` (bytes 776..859 since int17; 800..883 on
+the branch, with 728..799 named padding for cloud/settings-voice2). Every field 0 in an older file or after a reset =
 the page's old default; a damaged or out-of-range byte reads as the
-default; writing touches no byte outside 800..883 (tested against every
+default; writing touches no byte outside 776..859 (tested against every
 other byte, Transmit, Max TX Power and Web PTT included). Values out of
 range are **refused, not clamped** (the default is kept).
 
@@ -174,7 +175,7 @@ range are **refused, not clamped** (the default is kept).
 | NAVTEX | tone centre (385..1415 Hz) | waterfall touch, MULTI, TUNE | read each time the page opens |
 | WL GATEWAYS | BAND and MODE filters | the list's keys | read each time the page opens |
 
-Files: `src/app/dig_cfg2.[ch]`, `src/rtos/settings.h` (800..883),
+Files: `src/app/dig_cfg2.[ch]`, `src/rtos/settings.h` (776..859; 800..883 on the branch),
 `src/tests/test_dig_cfg2.c` (new), `test_settings.c` (`test_dig2_bytes`:
 files of 0, 344, 400, 640 and 728 bytes, version 1 and 2, full of 0xFF,
 read 800..883 as 0 and Transmit OFF; a full save and read back),
@@ -237,7 +238,8 @@ Missing settings, most-used first (none needs a library change):
 
 Merge notes:
 
-- **Renumber at the int16 merge**: this branch's 728..879 and
+- **Renumbered at the int17 merge** (776..859, docs/SETTINGS_MAP.md;
+  the notes below are the branch's): this branch's 728..879 and
   cloud/settings-voice2's bytes were made at the same time. Whichever
   lands second moves past the other's (settings.h, dig_cfg2.h
   `DIG_CFG2_FIRST/END`, `test_dig_cfg2` layout, `test_settings`

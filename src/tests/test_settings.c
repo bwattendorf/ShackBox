@@ -464,7 +464,7 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, vs_ssb_tbw), 761);
     CHECK_EQ((int)offsetof(struct settings, pad762), 762);
     CHECK_EQ((int)offsetof(struct settings, dv_dmr_tg_more), 764);
-    /* the data pages' second pass (cloud/settings-digital2 800..835), after them */
+    /* the data pages' second pass (cloud/settings-digital2 800..883), after them */
     CHECK_EQ((int)offsetof(struct settings, ft8_off), 776);  /* app/dig_cfg2.h */
     CHECK_EQ((int)offsetof(struct settings, ardop_target), 784);
     CHECK_EQ((int)offsetof(struct settings, wl_gw), 796);
@@ -537,7 +537,7 @@ static void test_layouts(void)
         settings_get(&s);
         CHECK_EQ(s.splash_off, 0xFF);   /* ours, read from the file */
         CHECK_EQ(s.ft8_bg, 0);
-        CHECK_EQ(s.tx_region, 0);       /* the US plan, as before */
+        CHECK_EQ(s.tx_region, 0);       /* no plan chosen: the radio's own (tx_guard_load_region; never wider than before) */
         CHECK_EQ(s.utc_auto, 0);        /* Manual, as before */
         CHECK_EQ(s.scope_labels, 0);    /* OFF, as before */
         CHECK_EQ(s.hw_wdt, 0);          /* the chip's watchdog off: the safe default */
@@ -1876,7 +1876,7 @@ static void test_voice2_fields(void)
     CHECK_EQ(s.tx_enable | s.tx_max_pct, 0);
 }
 
-/* the second pass's data-page bytes 776..811 (app/dig_cfg2.h; 800..835 on
+/* the second pass's data-page bytes 776..859 (app/dig_cfg2.h; 800..883 on
  * cloud/settings-digital2): every older file, int16's own 728-byte version
  * 2 file and the 760- and 776-byte layouts before them full of 0xFF
  * included, reads them 0, each page's default, and Transmit stays as the

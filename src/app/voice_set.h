@@ -66,7 +66,7 @@ int voice_set_take(struct settings *s, int req, int *mode);
 int voice_set_next_agc(int a);
 int voice_set_next_filter(int mode, int f, int count, int (*ok)(int mode, int f));
 
-/* The second pass (rtos/settings.h bytes 728..731; docs/SETTINGS_VOICE.md):
+/* The second pass (rtos/settings.h bytes 760..763; docs/SETTINGS_VOICE.md):
  * WFM stereo or mono on the phones, and SSB's TX bandwidth (TBW). */
 #define VOICE_WFM_MONO 1                /* vs_wfm_mono: exactly this, mono */
 /* 1: WFM in mono (radio_wfm_mono); 0 stereo, the default and any other byte */

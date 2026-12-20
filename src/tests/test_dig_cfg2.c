@@ -1,8 +1,8 @@
 /* app/dig_cfg2.c: the second settings pass's data-page choices in bytes
- * 776..811 of the settings file (docs/SETTINGS_DIGITAL.md). Each page's
+ * 776..859 of the settings file (docs/SETTINGS_DIGITAL.md). Each page's
  * choices read back as written; an older file (zeros) and any damaged byte
  * give the page's own default, in range; writing touches nothing outside
- * 776..811, so never Transmit, Max TX Power or Web PTT. Calls in the tests
+ * 776..859, so never Transmit, Max TX Power or Web PTT. Calls in the tests
  * are made up (N0CALL, the RMS-style N0GW). */
 #include <stddef.h>
 #include <stdio.h>
@@ -360,7 +360,7 @@ static void test_calls(void)
     CHECK(!dig_cfg2_call_ok("N0CALL", 6));      /* no NUL within the size */
 }
 
-/* any byte value in 776..811: each field in range (a damaged or newer file) */
+/* any byte value in 776..859: each field in range (a damaged or newer file) */
 static void test_damaged(void)
 {
     struct settings s;
@@ -385,7 +385,7 @@ static void test_damaged(void)
     }
 }
 
-/* writing changes bytes 776..811 only: Transmit stays OFF (and every other
+/* writing changes bytes 776..859 only: Transmit stays OFF (and every other
  * byte, Max TX Power and Web PTT among them, as it was) */
 static void test_only_ours(void)
 {

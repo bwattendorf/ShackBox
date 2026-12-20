@@ -477,8 +477,8 @@ struct settings {
     /* 764..775: DMR's RX group list: talk groups heard besides dv_dmr_tg
      * (modes/dv_filter.h); 0 or over DVF_DMR_TG_MAX: none */
     uint32_t dv_dmr_tg_more[3];
-    /* bytes 776..811: the second settings pass's data-page choices
-     * (app/dig_cfg2.h, docs/SETTINGS_DIGITAL.md; 800..835 on
+    /* bytes 776..859: the second settings pass's data-page choices
+     * (app/dig_cfg2.h, docs/SETTINGS_DIGITAL.md; 800..883 on
      * cloud/settings-digital2, after its padding for the voice pass: moved
      * to follow the voice pass's bytes at the int17 merge, the padding
      * dropped), read and written only through dig_cfg2.c; until now kept

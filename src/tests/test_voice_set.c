@@ -155,7 +155,7 @@ static void start(uint32_t hz, int mode)
 }
 
 /* the bytes outside 616..634 (450..468 on cloud/settings-voice) and
- * 728..729 (the second pass) equal: nothing else changed */
+ * 760..761 (the second pass) equal: nothing else changed */
 static int others_same(const struct settings *a, const struct settings *b)
 {
     const uint8_t *x = (const uint8_t *)a, *y = (const uint8_t *)b;
@@ -458,7 +458,7 @@ static void test_nothing_else(void)
     }
 }
 
-/* WFM stereo / mono and SSB's TBW (the second pass, bytes 728..729):
+/* WFM stereo / mono and SSB's TBW (the second pass, bytes 760..761):
  * old files read the defaults, damaged bytes too; the page's requests are
  * kept, reach the radio's variables at once and after a power cycle; and
  * TBW asks for SSB's words again, WFM's mono does not need to */

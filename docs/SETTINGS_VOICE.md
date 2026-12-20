@@ -44,13 +44,13 @@ ran on a radio.
 | Auto notch | SSB, AM | FUNCTION | OFF | `vs_funcs` bit | voice_radio.c | - |
 | Manual notch (position, width) | SSB, AM | none | - | no | - | not in our DSP: **laptop** |
 | NB/NR/notch at start | all | SET > Voice Modes | AS LEFT | `vs_funcs_start` (631) | voice_set.c | - |
-| WFM stereo / mono | WFM | SET > Voice Modes (new) | stereo (on the phones) | `vs_wfm_mono` (728) | voice_radio.c -> radio_wfm_mono (66 word bit 1); before: nothing set it | **BUILT here** |
+| WFM stereo / mono | WFM | SET > Voice Modes (new) | stereo (on the phones) | `vs_wfm_mono` (760) | voice_radio.c -> radio_wfm_mono (66 word bit 1); before: nothing set it | **BUILT here** |
 | WFM RDS line | WFM | SET > Function | ON | `rds_off` (306) | yes | - |
 | WFM de-emphasis (75/50 us) | WFM | none | as our DSP | no | - | DSP work (laptop) |
 | Mic gain | SSB, AM, FM (TX) | MULTI | 50 % | `mic_gain` (multi) | main.c, radio_ui -> radio_mic_gain (DSP) | - |
 | Compressor on / level | SSB (TX) | FUNCTION COMP, MULTI | OFF / 5 | `comp_on` (408), `comp` | main.c -> radio_comp_* | upstream #47's, as merged |
 | ALC | SSB, AM (TX) | none (upstream #47's loop) | - | no | - | not a setting in stock either |
-| SSB TX bandwidth (TBW) WIDE/MID/NAR | LSB, USB (TX) | SET > Voice Modes (new) | MID | `vs_ssb_tbw` (729) | voice_radio.c -> radio_ssb_tbw (22 word); before: nothing set it | **BUILT here**; TX side, only inside the transmit path |
+| SSB TX bandwidth (TBW) WIDE/MID/NAR | LSB, USB (TX) | SET > Voice Modes (new) | MID | `vs_ssb_tbw` (761) | voice_radio.c -> radio_ssb_tbw (22 word); before: nothing set it | **BUILT here**; TX side, only inside the transmit path |
 | Monitor level | all (TX) | MULTI | 50 % | `monitor` (multi) | **nothing** | **BUG**: saved, read by no code (no monitor audio path in our DSP). Laptop: a DSP path, or drop it from MULTI |
 | RTTY TPF | RTTY (data, listed because it sits in MULTI) | MULTI | OFF | `tpf` | **nothing** | **BUG**: saved, read by none (for the data pass / laptop) |
 | VOX (on, gain, anti-VOX, delay) | SSB, AM, FM (TX) | VOX key says "no transmit" | - | no | - | would key the radio: **not built in a cloud pass** (laptop, behind tx_guard, bench) |
@@ -75,7 +75,7 @@ ran on a radio.
 | My DMR ID | DMR | SET > My Station | 0 (no TX) | `dmr_id` (296) | dmr.c, hotspot | - |
 | RX colour code | DMR | SET > DV Modes | any | `dv_dmr_cc` | dv_filter (dmr.c) | - |
 | RX timeslot | DMR | SET > DV Modes | both | `dv_dmr_ts` | dv_filter | - |
-| RX talk group | DMR | SET > DV Modes | any | `dv_dmr_tg` (168), group list `dv_dmr_tg_more` (732..743) | dv_filter | RX group list (three more TGs) **BUILT here**: RX GRP key |
+| RX talk group | DMR | SET > DV Modes | any | `dv_dmr_tg` (168), group list `dv_dmr_tg_more` (764..775) | dv_filter | RX group list (three more TGs) **BUILT here**: RX GRP key |
 | TX talk group / private contact / CC | DMR | SET > DV Modes (TX) | 91 / none / 1 | `dvtx_dmr_*` (424..) | dv_tx.c (bench lock: fixed values until unlocked) | - |
 | Contact list (names from IDS.BIN) | DMR (and NXDN/P25 IDs) | none (IDS.BIN read for caller names only) | - | card file | ids.c (names), hs_lookup | picking a TX contact from IDS.BIN: laptop (page) |
 | DG-ID RX / TX, destination | YSF | SET > DV Modes | ALL / 0 / ALL | `dv_ysf_dgid`, `dvtx_ysf_*` | dv_filter, dv_tx | YSF rooms: network side only (hotspot) |
@@ -101,6 +101,11 @@ ran on a radio.
 
 ## Bytes
 
+**int17 (renumbered at the merge, docs/SETTINGS_MAP.md):** these bytes
+are now **760..775** (WFM mono 760, TBW 761, padding 762..763, the DMR
+RX group list 764..775), after the Start-up Morse bytes 728..759. The
+text below tells the branch's own numbering.
+
 The task asked for new bytes 450..599. On master those bytes are already
 the DV TX settings (424..463) and the hotspot's (464..615): int16 is
 merged and the struct runs to byte 727 (docs/SETTINGS_MAP.md). Writing
@@ -115,10 +120,10 @@ saved ON at 344).
 
 | Bytes | Field | Setting | Menu | Default (old files, reset) | Read by |
 |---|---|---|---|---|---|
-| 728 | `vs_wfm_mono` | WFM on the phones: STEREO / MONO (exactly 1 = MONO) | SET > Voice Modes, "WFM on phones" | STEREO | voice_radio.c -> `radio_wfm_mono` (the 66 word, radio_key_poll) at start and on a change |
-| 729 | `vs_ssb_tbw` | SSB TX bandwidth WIDE / MID / NAR (TBW + 1) | SET > Voice Modes, "SSB TX bandwidth" | MID (what was always sent) | voice_radio.c -> `radio_ssb_tbw` before the first radio_set; a change sets `radio_want_passband` so SSB's 22 word goes again. Only the SHARC's tx.c reads that byte: TX audio passband only |
-| 730..731 | `pad730` | padding, saved 0 | - | 0 | - |
-| 732..743 | `dv_dmr_tg_more[3]` | DMR RX group list: up to 3 talk groups heard besides the Talk Group row's | SET > DV Modes > DMR, "RX GRP" key (entry, SPACE apart, "-" none) | empty | dv_filter.c dvf_load -> `dvf_dmr_lc_ok` in dmr.c; idle while the Talk Group row is ANY |
+| 760 (728 on the branch) | `vs_wfm_mono` | WFM on the phones: STEREO / MONO (exactly 1 = MONO) | SET > Voice Modes, "WFM on phones" | STEREO | voice_radio.c -> `radio_wfm_mono` (the 66 word, radio_key_poll) at start and on a change |
+| 761 (729) | `vs_ssb_tbw` | SSB TX bandwidth WIDE / MID / NAR (TBW + 1) | SET > Voice Modes, "SSB TX bandwidth" | MID (what was always sent) | voice_radio.c -> `radio_ssb_tbw` before the first radio_set; a change sets `radio_want_passband` so SSB's 22 word goes again. Only the SHARC's tx.c reads that byte: TX audio passband only |
+| 762..763 (730..731) | `pad762` | padding, saved 0 | - | 0 | - |
+| 764..775 (732..743) | `dv_dmr_tg_more[3]` | DMR RX group list: up to 3 talk groups heard besides the Talk Group row's | SET > DV Modes > DMR, "RX GRP" key (entry, SPACE apart, "-" none) | empty | dv_filter.c dvf_load -> `dvf_dmr_lc_ok` in dmr.c; idle while the Talk Group row is ANY |
 
 Commits: `603a387` (WFM mono, TBW), `bf63a13` (DMR RX group list).
 
@@ -165,9 +170,7 @@ no task stack use beyond a 96-byte line buffer in the gui task).
 
 ## What remains (for the laptop)
 
-1. **Renumber** bytes 728..743 at the merge with cloud/settings-digital2
-   (which may append at 728 too), with test_settings' offsets and
-   docs/SETTINGS_MAP.md.
+1. **Renumber**: done at the int17 merge (760..775, docs/SETTINGS_MAP.md).
 2. **On the radio**: SET > Voice Modes WFM MONO with the phones in (stereo
    broadcast heard in mono), back to STEREO; TBW: the 22 word's low byte
    (`dsp words` or the console log) 13/19/1C on WIDE/MID/NAR in USB; DMR

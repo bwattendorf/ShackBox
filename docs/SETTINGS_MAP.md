@@ -1,14 +1,15 @@
-# SETTINGS.BIN: int16's byte map
+# SETTINGS.BIN: the byte map (int17)
 
 `\IC-705\SETTINGS.BIN` and `SETTINGS.BAK` (`src/rtos/settings.c`): a
 20-byte header (`"IC705SET"`, u16 version, u16 size, u32 count, u32
-CRC-32), then `struct settings` (`src/rtos/settings.h`). int16 writes
-**version 2**, 760 bytes of data (780 with the header; the file buffer is
-1024 bytes, checked at build time).
+CRC-32), then `struct settings` (`src/rtos/settings.h`). int17 writes
+**version 3**, 860 bytes of data (880 with the header; the file buffer is
+1024 bytes, checked at build time; 860 is a multiple of 4). int16 wrote
+version 2, 728 bytes.
 
 | Bytes | What | Where it came from | Older file / reset reads |
 |---|---|---|---|
-| 0..399 | the common layout (radio, screen, Transmit 344, FPGA 348 (default Open705's, 1; a file's own byte kept), watchdog 349, Web PTT 399 ...) | master | as before |
+| 0..399 | the common layout (radio, screen, the transmit band plan 313 (below), Transmit 344, Max TX Power 345, FPGA 348 (default Open705's, 1; a file's own byte kept), watchdog 349, Web PTT 399 ...) | master | as before |
 | 400..411 | FIELD DAY node and last entry (400..407), FUNCTION > COMP (408), padding | master | 0: none, COMP OFF |
 | 412..423 | upstream's CW keyer and battery bars (va3bpf 9bd89ef), padding 422..423 | upstream-1218, renumbered past ours | 0: the keyer's defaults, battery as % |
 | 424..463 | SET > DV Modes' transmit settings (DMR TG/contact/CC, YSF DG-ID/destination, P25 NAC/TG, NXDN RAN/group, M17 CAN/destination) | tx-dv (412..451 there) | 0: the values upstream always sent |
@@ -16,10 +17,29 @@ CRC-32), then `struct settings` (`src/rtos/settings.h`). int16 writes
 | 616..639 | SET > Voice Modes: each mode's AGC (616..621) and filter (622..629), NB/NR/notch as left (630), at start (631), dPMR voice/polarity/channel (632..634), padding 635..639 | cloud/settings-voice (450..468 there) | 0: each mode's default |
 | 640..727 | the data pages' own choices (RTTY, CW decoder, PSK, Hell, NAVTEX, SSTV, ACARS, AIS, POCSAG, POTA, RPT DIR, SCOUT, KEYER cut), app/dig_cfg.h | cloud/settings-digital (600..687 there) | 0: each page's default |
 | 728..759 | SET > Display > Start-up Morse: 728 OFF (1) / ON (2; 0, the default, ON too), 729..759 its text (30 characters, NUL-ended, {MYCALL} kept as a token; "" the default "HAPPY HOLIDAYS DE {MYCALL}"), app/startup_cw.h | xmas-morse | 0: ON, the default text (plays on Dec 24-25 only) |
-| 760..775 | SET > Voice Modes, second pass: WFM mono (760, exactly 1), SSB TX bandwidth (761, TBW + 1; 0 MID), padding 762..763, DMR RX group list (764..775, three more talk groups) | cloud/settings-voice2 (appended; renumber at the merge) | 0: stereo, MID, no extra talk groups |
+| 760..775 | SET > Voice Modes, second pass: WFM mono (760, exactly 1), SSB TX bandwidth (761, TBW + 1; 0 MID), padding 762..763, DMR RX group list (764..775, three more talk groups) | cloud/settings-voice2 (728..743 there) | 0: stereo, MID, no extra talk groups |
+| 776..811 | the data pages' second pass (app/dig_cfg2.h): FT8 TX offset 776 and mode 778, Olivia mode 779 and centre 780, ARDOP bandwidth 782 and target 784..794, Winlink route 795 and ARDOP gateway 796..806 (never the password), APRS TIMER minutes 807, KEYER NR 808..811 | cloud/settings-digital2 (800..835 there) | 0: each page's default |
+| 812..855 | APRS beacon words (console `aprs set`): SSID 812, path 813, symbol 814, padding 815, comment 816..852, padding 853..855 | cloud/settings-digital2 (836..879 there) | 0: the frame as always sent (-7, WIDE1-1,WIDE2-1, `/[`, "ShackBox") |
+| 856..859 | NAVTEX tone centre 856, WL GATEWAYS BAND 858 and MODE 859 filters | cloud/settings-digital2 (880..883 there) | 0: 1000 Hz, all bands, all modes |
 
-The cloud branches' named padding (their `pad400`) is not taken: their
-fields follow the hotspot's directly.
+The cloud branches' named padding (their `pad400`, and
+cloud/settings-digital2's `pad728[72]` left for the voice pass) is not
+taken: their fields follow the ones before them directly. Renumbered once,
+at the int17 merge; nothing overlaps (`test_settings` checks every
+offset and the size).
+
+### Byte 313: the transmit band plan
+
+Its meaning changed with tx-region-plans (int17): 0 is now "none chosen,
+the radio's own plan from its destination code" (an E radio gets its
+code's plan, the narrowest for a code not recognised); 1 Japan, 2 US,
+3 UK, 4 EU (CEPT common), 5 the narrowest; anything else none chosen.
+Until int17, 0 meant the US plan. Every older file has 0 there (it was
+named padding before, and files before it are shorter), so an older file
+gives a US radio the US plan as before and never gives any radio a plan
+wider than before (`test_tx_guard`: "an old settings file ... never the
+US one for a radio whose code says otherwise"). A J radio keeps Japan's
+plan whatever the byte says.
 
 ## Versions
 
@@ -33,16 +53,29 @@ fields follow the hotspot's directly.
   A hotspot-branch file's own bytes 412..423 do land in the keyer's
   fields (read as the file has them; nothing there keys or turns
   transmit on).
-- **Version 2**: int16's layout, read whole. A later, longer layout is
+- **Version 2**: int16's layout (728 bytes), and branches that appended
+  their own bytes at 728 with other meanings (cloud/settings-voice2 744,
+  cloud/settings-digital2 884 bytes). int17 reads a version 2 file only
+  to byte 727 (`V2_KEEP`), int16's whole layout, except a file of exactly
+  760 bytes (`V2_MORSE`, the xmas-morse branch: its 728..759 are the
+  Start-up Morse bytes exactly as here). Every field after that starts at
+  its default; Transmit, Max TX Power and byte 313 as the file has them.
+- **Version 3**: int17's layout, read whole. A later, longer layout is
   read up to our own size.
-- **Older builds and int16's file**: the size is 760 (728 before SET > Display > Start-up Morse); builds whose
-  buffer was 512 bytes refuse it (too big) and start on their defaults,
-  Transmit OFF. Going back to an older build after int16 loses its
-  saved settings once.
+- **Older builds and int17's file**: the size is 860. int16 reads any
+  version from 2 on whole up to its own 728 bytes, which are laid out the
+  same, so going back to int16 keeps its settings (the int17-only ones are
+  lost). Builds whose buffer was 512 bytes refuse it (too big) and start
+  on their defaults, Transmit OFF.
 
-Tests: `src/tests/test_settings.c` (every offset; old files of 0, 116,
-344, 399, 400, 408, 412, 424, 464, 616, 640 and 728 bytes read with the new
-fields 0 and Transmit not ON; `test_versions`: a voice-branch and a
-hotspot-branch version 1 file, a version 2 file, and the version saved),
-`test_dig_cfg`, `test_voice_set`, `test_hs_set`, `test_fpga_choice`
-(the struct's size).
+Tests: `src/tests/test_settings.c` (every offset and the size; old files
+of 0, 116, 344, 399, 400, 408, 412, 424, 464, 616, 640, 727, 728, 760
+and 776 bytes, version 1 and 2, full of 0xFF where it matters, read with
+the new fields 0 and Transmit not ON (`test_startup_cw_bytes`,
+`test_voice2_fields`, `test_dig2_bytes`); `test_versions`: a voice-branch
+and a hotspot-branch version 1 file, int16's version 2 file, version 2
+files of 729..884 bytes (the cloud branches' among them) read to 728,
+the 760-byte one with its Start-up Morse bytes, a version 3 file read
+whole, and the version saved), `test_dig_cfg`, `test_dig_cfg2`,
+`test_voice_set`, `test_dv_filter`, `test_hs_set`, `test_fpga_choice`
+(the struct's size), `test_tx_guard` (byte 313).

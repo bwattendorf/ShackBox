@@ -94,9 +94,9 @@ int dig_cfg2_comment_ok(const char *text, int size);
 #define DIG_CFG2_SET_REFUSED -2
 int dig_cfg2_aprs_set(struct dig_cfg2 *c, const char *name, const char *value);
 
-/* @s's bytes 800..883 as each page's choices, every one in range */
+/* @s's bytes 776..859 as each page's choices, every one in range */
 void dig_cfg2_read(const struct settings *s, struct dig_cfg2 *c);
-/* @c into @s's bytes 800..883; nothing else in @s changes. A value out of
+/* @c into @s's bytes 776..859; nothing else in @s changes. A value out of
  * range is kept as the default (0) */
 void dig_cfg2_write(struct settings *s, const struct dig_cfg2 *c);
 /* the settings now, read; and @c into them (saved SETTINGS_SAVE_DELAY_MS
