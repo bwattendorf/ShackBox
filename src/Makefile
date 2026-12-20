@@ -298,6 +298,13 @@ export TEST_SRC_nt_tx := $(TEST_SRC_hs_frame) app/hbp.c app/sha256.c app/m17net.
 TESTS += nt_mic
 export TEST_SRC_nt_mic := -ffp-contract=off -Ivocoder $(wildcard vocoder/ambe_*.c) vocoder/vmath.c modes/c2enc.c \
     modes/dsp_math.c vocoder/c2dec.c
+# Network Terminal end to end: real UDP on 127.0.0.1 against fake servers
+TESTS += nt_net
+export TEST_SRC_nt_net := -ffp-contract=off app/ysfnet.c modes/dmr_l2.c modes/m17_core.c modes/dstar_core.c \
+    modes/ysf_core.c modes/crc.c modes/p25_fec.c vocoder/imbe_frame.c app/hbp.c app/sha256.c app/m17net.c \
+    app/dextra.c app/dvstream.c app/hs_core.c app/hs_frame.c app/hs_set.c app/nt_core.c app/nt_tx.c \
+    app/nt_mic.c app/nt_enc.c $(wildcard vocoder/ambe_*.c) vocoder/vmath.c modes/c2enc.c modes/dsp_math.c \
+    vocoder/c2dec.c
 
 
 # test_lang: its fuzzing under the address and undefined-behaviour checks
