@@ -1120,6 +1120,26 @@ int tx_guard_watch(void)
     return 1;
 }
 
+/* tx_guard_may_key's refusals, each source's (tx_guard_refusals) */
+static struct {
+    volatile unsigned n[TXG_SRC_N];
+    volatile uint8_t why[TXG_SRC_N];
+} refused;
+
+unsigned tx_guard_refusals(int src, int *why)
+{
+    unsigned n;
+
+    if (src < 0 || src >= TXG_SRC_N) {
+        *why = TXG_OK;
+        return 0;
+    }
+    n = refused.n[src];
+    __asm__ volatile("" ::: "memory");
+    *why = n ? refused.why[src] : TXG_OK;
+    return n;
+}
+
 int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
 {
     int why = !tx_enabled ? TXG_TX_OFF          /* the master switch first, for every source */
@@ -1138,6 +1158,11 @@ int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
         why = TXG_BENCH_4M;             /* the bench path: the operator's own keying only */
     if (why != TXG_OK) {
         note_set("TX refused:", tx_guard_why_text(why));
+        if (src >= 0 && src < TXG_SRC_N) {
+            refused.why[src] = (uint8_t)why;
+            __asm__ volatile("" ::: "memory");  /* the why before the count */
+            refused.n[src]++;
+        }
     } else {
         au.granted = src;               /* the next key-up's */
         if (src == TXG_SRC_SWEEP_ID)
@@ -1508,4 +1533,5 @@ void tx_guard_init(void)
     rx_page = 0;
     note.seq = note.shown = 0;
     note.text[0] = 0;
+    memset((void *)&refused, 0, sizeof refused);
 }

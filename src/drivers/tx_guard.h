@@ -491,6 +491,11 @@ int tx_guard_tries(int src);
  * screen's note). TXG_OK also makes @src the next key-up's
  * (tx_guard_keyed), for its key-down limit. */
 int tx_guard_may_key(int src, uint32_t hz, int mode, int digital);
+/* tx_guard_may_key's refusals of @src so far (a count, wrapping), and the
+ * last one's why into *@why (TXG_OK: none yet). Any task: a page that
+ * asked for a transmission learns why the radio task refused it (the
+ * KEYER's TX line, app/kmem.h kmem_tx_why). */
+unsigned tx_guard_refusals(int src, int *why);
 /* the source of the transmission keyed now (as tx_guard_may_key granted
  * it); -1 while not keyed. Any task (the voc task: whose audio a DV
  * transmission carries, app/dv_send.c) */

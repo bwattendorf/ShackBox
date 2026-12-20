@@ -1162,7 +1162,9 @@ def main():
     # -- MENU > DIGITAL > KEYER: one way out, kmem_send(), through tx_guard
     entry = (r"\b(radio_tx_ask|radio_want_tx|tx_guard_may_key|tx_guard_keyed|tx_guard_ptt|tx_guard_set_\w+|"
              r"tx_guard_clear|tx_guard_test_fpga_allow|tx_enable_\w+|radio_tx_hold|radio_tx_end|radio_tx_digital|"
-             r"radio_tx_audio_\w+|rf_dac|rf_frame|pin_set|tx_on|radio_tx_force_off|cw_key\w*|sbx_cw_\w+)\b")
+             r"radio_tx_audio_\w+|rf_dac|rf_frame|pin_set|tx_on|radio_tx_force_off|cw_key(?!_busy\b)\w*|sbx_cw_\w+)\b")
+    # cw_key_busy() only reads (a message waiting or going out: the TX line, kmem_tx_why),
+    # checked below to stay so
     for name in ("app/kmem.c", "app/kmem.h", "app/kmem_file.c", "app/kmem_file.h", "app/kmem_ui.c",
                  "app/kmem_ui.h"):
         q = root / name
@@ -1190,6 +1192,9 @@ def main():
         if rel not in ("app/kmem.c", "drivers/cw_key.c", "drivers/cw_key.h"):
             ok(not re.search(r"\bcw_key_send\s*\(", s), "%s sends CW text (kmem_send() alone may)" % rel)
     ok(len(re.findall(r"\bcw_key_send\s*\(", kmc)) == 1, "kmem.c: cw_key_send() once, in kmem_send()")
+    busy = body(strip_comments((root / "drivers/cw_key.c").read_text()), "cw_key_busy")
+    ok(busy != "" and re.fullmatch(r"\{\s*return ready \|\| k\.active;\s*\}", busy.strip()) is not None,
+       "cw_key_busy() only reads cw_key's state (kmem.c may call it): %r" % busy.strip())
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
         if rel not in ("app/kmem.c", "app/kmem_ui.c", "app/kmem.h"):

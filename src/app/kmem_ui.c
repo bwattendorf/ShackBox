@@ -35,7 +35,8 @@ static struct {
     void (*exit)(void);
     char *buf;                          /* KEYER.TXT's text, KMEM_TEXT_MAX, lent while open */
     int sel, rst, cut, state_shown, dirty;
-    const char *tx_shown;
+    int tx_shown;                       /* kmem_tx_why's answer on the TX line */
+    int sent_mem, sent_wpm;             /* the last SEND's memory and speed */
 } d;
 
 /* kept while the radio is on: the contact being worked. NR, the serial
@@ -194,6 +195,10 @@ static void on_send(lv_event_t *e)
     (void)e;
     ctx(&c, &s);
     r = kmem_send(d.sel, &c, d.cut, wpm, radio.mode, t, sizeof t);
+    if (kmem_tx_why() != TXG_OK || r == TXG_OK) {     /* the TX line's (a second tap leaves the first's) */
+        d.sent_mem = d.sel;
+        d.sent_wpm = wpm;
+    }
     if (r < 0)
         format(line, sizeof line, "M%d: %s", d.sel + 1, why_text(r));
     else if (r == TXG_OK)
@@ -244,7 +249,9 @@ void kmem_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     d.root = root;
     d.exit = exit;
     d.state_shown = -1;
+    d.tx_shown = KMEM_TX_NONE - 1;      /* none shown yet */
     d.dirty = 1;
+    kmem_tx_clear();                    /* the TX line starts empty */
     if (!loaded) {
         sbx_kmem_defaults();
         loaded = 1;
@@ -331,12 +338,29 @@ void kmem_ui_update(void)
         d.dirty = 0;
         show();
     }
-    {   /* what SEND would meet: tx_guard's switch first */
-        const char *why = tr_id(tx_guard_enabled() ? STR_KMEM_LOCKED : STR_KMEM_TX_OFF);
+    {   /* what the last SEND came to (kmem.h kmem_tx_why): Transmit OFF
+         * first; "sending" while it waits or goes out; else why it was
+         * refused, tx_guard's own reason when the radio task refused it */
+        int why = kmem_tx_why();
 
-        if (why != d.tx_shown)
-            lv_label_set_text(d.tx, why);
-        d.tx_shown = why;
+        if (why != d.tx_shown) {
+            char t[96];
+
+            if (why == KMEM_TX_NONE)
+                t[0] = 0;
+            else if (why == TXG_OK)
+                format(t, sizeof t, tr(STR_KMEM_SENDING), d.sent_mem + 1, d.sent_wpm);
+            else if (why == TXG_TX_OFF)
+                format(t, sizeof t, "%s", tr(STR_KMEM_TX_OFF));
+            else if (why == TXG_LOCKED)
+                format(t, sizeof t, "%s", tr(STR_KMEM_LOCKED));
+            else if (why < 0)
+                format(t, sizeof t, "M%d: %s", d.sent_mem + 1, why_text(why));
+            else
+                format(t, sizeof t, tr(STR_KMEM_REFUSED), tx_guard_why_text(why));
+            lv_label_set_text(d.tx, t);
+            d.tx_shown = why;
+        }
     }
 }
 

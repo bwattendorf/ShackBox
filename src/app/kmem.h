@@ -52,4 +52,20 @@ int kmem_send(int i, const struct sbx_kmem_ctx *c, int cut, int wpm, int mode, c
  * a new card) */
 int kmem_wpm(void);
 
+/* The KEYER page's TX line (kmem_ui.c): what the last kmem_send came to.
+ *   TXG_TX_OFF      Transmit is OFF now (first, SEND or not)
+ *   KMEM_TX_NONE    nothing to say: no SEND since kmem_tx_clear, or the
+ *                   message is over (sent, or dropped with no reason of
+ *                   tx_guard's: the screen's note says why)
+ *   TXG_OK          the message waits for the radio task or goes out
+ *   another TXG_*   why it was refused: kmem_send's own answer, or
+ *                   tx_guard's when the radio task refused it
+ *                   (tx_guard_refusals of TXG_SRC_CW since the SEND)
+ *   < 0             kmem_text's error (the memory not filled in)
+ * Any task; only the last SEND counts. */
+#define KMEM_TX_NONE (-100)
+int kmem_tx_why(void);
+/* forget the last SEND (the page, when it opens) */
+void kmem_tx_clear(void);
+
 #endif

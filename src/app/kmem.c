@@ -71,17 +71,63 @@ int kmem_text(int i, const struct sbx_kmem_ctx *c, int cut, char *out, int cap)
     return sbx_kmem_expand(i, c, cut, out, cap);
 }
 
+/* the last SEND (kmem_tx_why) */
+static struct {
+    int any;                            /* one since kmem_tx_clear */
+    int answer;                         /* kmem_send's */
+    unsigned refusals;                  /* tx_guard's of TXG_SRC_CW before it */
+} last;
+
+/* kmem_send's answer @r kept for the TX line, @before tx_guard's refusals
+ * of CW before it; @r returned. A second tap while the first message
+ * waits or goes out is refused (cw_key: one at a time): the line keeps
+ * the first's "sending" (cw_key_busy only reads) */
+static int remember(int r, unsigned before)
+{
+    if (!(r == TXG_LOCKED && cw_key_busy() && last.any && last.answer == TXG_OK)) {
+        last.refusals = before;
+        last.answer = r;
+        last.any = 1;
+    }
+    return r;
+}
+
 int kmem_send(int i, const struct sbx_kmem_ctx *c, int cut, int wpm, int mode, char *out, int cap)
 {
+    int why;
+    /* counted before the request: the radio task may refuse it at once */
+    unsigned before = tx_guard_refusals(TXG_SRC_CW, &why);
     int n = kmem_text(i, c, cut, out, cap);
 
     if (n < 0)
-        return n;                       /* never half a message */
-    if (!tx_guard_enabled())
+        return remember(n, before);     /* never half a message */
+    if (!tx_guard_enabled()) {
+        remember(TXG_TX_OFF, before);
         return TXG_TX_OFF;              /* the master switch first */
+    }
     /* CW's one way out (drivers/cw_key.h): Transmit OFF refused there
        too, then radio_tx_ask(CW_KEY_ASK_S, TXG_SRC_CW) only */
-    return cw_key_send(out, wpm, mode);
+    return remember(cw_key_send(out, wpm, mode), before);
+}
+
+int kmem_tx_why(void)
+{
+    int why;
+
+    if (!tx_guard_enabled())
+        return TXG_TX_OFF;
+    if (!last.any)
+        return KMEM_TX_NONE;
+    if (last.answer != TXG_OK)
+        return last.answer;
+    if (tx_guard_refusals(TXG_SRC_CW, &why) != last.refusals)
+        return why;                     /* the radio task's tx_guard said no */
+    return cw_key_busy() ? TXG_OK : KMEM_TX_NONE;
+}
+
+void kmem_tx_clear(void)
+{
+    memset(&last, 0, sizeof last);
 }
 
 int kmem_wpm(void)
