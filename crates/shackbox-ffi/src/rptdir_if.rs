@@ -43,6 +43,11 @@ fn g() -> &'static mut Nearest<SBX_RPT_MAX> {
     unsafe { &mut *G.0.get() }
 }
 
+/// The repeaters kept by the last search (for `sbx_preset_add_nearest`).
+pub(crate) fn kept() -> &'static Nearest<SBX_RPT_MAX> {
+    g()
+}
+
 /// Start a search at `lat_e7`/`lon_e7` (1e-7 degrees). `max_km` 0 = no
 /// limit; `band_mask` bits 0..4 = 10 m, 6 m, 2 m, 1.25 m, 70 cm (0 any);
 /// `mode_mask` = 1 << SBX_RPT_* (0 any); `course_deg` -1 = any direction,

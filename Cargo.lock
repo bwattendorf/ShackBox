@@ -140,6 +140,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "eq"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "fdnet"
 version = "0.1.0"
 dependencies = [
@@ -303,6 +310,13 @@ name = "pocsag"
 version = "0.1.0"
 
 [[package]]
+name = "presets"
+version = "0.1.0"
+dependencies = [
+ "repeaters",
+]
+
+[[package]]
 name = "psk"
 version = "0.1.0"
 dependencies = [
@@ -357,6 +371,7 @@ dependencies = [
  "dpmr",
  "dstar-dr",
  "emergency",
+ "eq",
  "fdnet",
  "ft8",
  "fx25",
@@ -376,6 +391,7 @@ dependencies = [
  "nmea",
  "olivia",
  "pocsag",
+ "presets",
  "psk",
  "pskreport",
  "repeaters",

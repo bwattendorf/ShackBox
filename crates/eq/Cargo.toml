@@ -1,0 +1,10 @@
+[package]
+name = "eq"
+description = "no_std fixed-point audio EQ presets for ShackBox: K9EID (presence), Ragchew, Flat and a user curve as biquads at 8, 12, 24 and 48 kHz, never adding gain above 3 kHz"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+libm = "0.2"
