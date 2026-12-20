@@ -2988,6 +2988,11 @@ static int tx_poll(void)
         return 1;
     }
     radio_tx_end = 0;
+    if (by_key && tx_cut)
+        key_refused = 1;                /* BK-IN cut (the time-out timer, Transmit OFF, a latch):
+                                           not keyed again till the paddle is let go, as the PTT
+                                           (tx_guard_ptt clears the TOT latch: only the mic and
+                                           BT PTT feed it) */
     tx_cut = 0;
     tx_open = 0;
     memcpy(radio_tx.sub_tx, sublink_regs() + 0x20, sizeof radio_tx.sub_tx);

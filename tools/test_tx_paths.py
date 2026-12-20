@@ -246,6 +246,15 @@ def main():
         sets = re.findall(r"\b%s\s*=\s*([^;]+);" % re.escape(clk), tx_poll)
         ok(sets != [] and all(re.search(r"\bnow\b", v) and "ticks(" not in v for v in sets),
            "tx_poll(): %s set from its own now only: %s" % (clk, sets))
+    # -- BK-IN and the time-out timer: a cut BK-IN transmission is not keyed
+    # again while the paddle is held. tx_guard_ptt() clears the TOT latch
+    # whenever the mic/BT PTT is up, and radio_key_poll asks again while the
+    # paddle is held unless key_refused: a held or stuck paddle re-keyed
+    # about 10 ms after every TOT cut, for ever (review 2026-12-19)
+    end = tx_poll[tx_poll.find("radio_tx_end = 0;"):]
+    m = re.search(r"if\s*\(\s*by_key\s*&&\s*tx_cut\s*\)\s*key_refused\s*=\s*1\s*;", end)
+    ok(m is not None and m.start() < end.find("tx_cut = 0;"),
+       "tx_poll(): a BK-IN transmission cut (by_key && tx_cut) sets key_refused before tx_cut is cleared")
     for p, s in files.items():
         if p.name != "radio.c":
             ok(not re.search(r"\btx_on\(\)", s), "%s calls tx_on()" % p.relative_to(root))
