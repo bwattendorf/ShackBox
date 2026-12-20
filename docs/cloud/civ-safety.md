@@ -189,10 +189,17 @@ hardware permits, not what a licence permits.
 - The destination-code-to-plan mapping is unknown; the firmware's E/J
   detection was read, not run.
 
-## Checks that ran
+## Checks that ran (2026-12-20, all pass)
 
-See the commit that adds this file for the final counts:
-`cargo test --workspace --release`, `cargo clippy --workspace
---all-targets -- -D warnings`, `cargo build --release -p shackbox-ffi
---target armv7a-none-eabihf`, `make -C crates/shackbox-ffi/c test`
-(with a clone of Open705 for `modes.h`), `python3 tools/test_civ_guard.py`.
+- `cargo test --workspace --release`: 266 test binaries, 1599 passed,
+  0 failed, 30 ignored (other crates' real-recording tests); `abi_guard`
+  included.
+- `cargo clippy --workspace --all-targets -- -D warnings`: clean.
+- `cargo build --release -p shackbox-ffi --target armv7a-none-eabihf`: ok.
+- `make -C crates/shackbox-ffi/c test` (with a fresh clone of Open705
+  develop for `modes.h`): every C test passes; `test_civ`: 51 frames,
+  15 ok, 35 refused.
+- `python3 tools/test_civ_guard.py`: ok.
+- Not run: `cargo fmt --check` is not clean for crates/civ, but it was not
+  clean on master either (63 diffs before this branch), so it was left
+  alone; the firmware's own tests (firmware/ not changed).
