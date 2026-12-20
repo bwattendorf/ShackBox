@@ -279,6 +279,7 @@ void netcon_config(int on, const char *pass)
 {
     enabled = on;
     format(password, sizeof password, "%s", pass ? pass : "");
+    remote_set_net_password(password[0] != 0);  /* put, rm, load over the network: with one only */
     web_config(pass);
 }
 
