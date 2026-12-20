@@ -336,6 +336,14 @@ def main():
     go = body(debug, "cmd_go")
     ok(go.find("remote_local()") >= 0 and go.find("remote_local()") < go.find("cache_code_written"), "go: USB only")
     ok("tx_guard_raw_ok(remote_local())" in body(dsp, "raw_hw_ok"), "raw_hw_ok asks tx_guard_raw_ok")
+    # -- "fpga try" and "fpga stock" reconfigure the FPGA: never while keyed
+    # (radio_poll ignores radio_hold while radio_tx.on; review 2026-12-19)
+    fp = body(dsp, "cmd_fpga")
+    for what, call in (("try", "fpga_test_config("), ("stock", "fpga_test_stock(")):
+        at = fp.find(call)
+        chk = fp.rfind("if (radio_tx.on)", 0, at)
+        hold = fp.rfind("radio_hold = 1;", 0, chk)
+        ok(at > 0 and chk > 0 and hold >= 0, "fpga %s: held, then refused while radio_tx.on, before %s" % (what, call))
     for start, what in ((r'same_text\(c, "w"\) && argc > 1\)', "dsp w"),
                         (r'same_text\(c, "dac"\) && argc == 4\)', "dsp dac"),
                         (r'same_text\(c, "f40"\)', "dsp f40/f24"),

@@ -460,6 +460,11 @@ int cmd_fpga(int argc, char **argv)
         radio_hold = 1;                 /* the dsp task lets go of the link */
         for (int i = 0; i < 100 && !radio_held; i++)
             delay_ms(10);
+        if (radio_tx.on) {              /* radio_poll ignores the hold while keyed */
+            radio_hold = 0;
+            say("fpga try: refused while transmitting\n");
+            return CMD_OK;
+        }
         if (!radio_held)
             say("(the receiver was not running)\n");
         e = fpga_test_config(img, &n);
@@ -587,6 +592,16 @@ int cmd_fpga(int argc, char **argv)
         const struct dsp_image *f = 0, *p = 0;
         int e;
 
+        int was_held = radio_hold;
+
+        radio_hold = 1;                 /* no key-up meanwhile: radio_poll waits */
+        for (int i = 0; i < 100 && !radio_held; i++)
+            delay_ms(10);
+        if (radio_tx.on) {              /* radio_poll ignores the hold while keyed */
+            radio_hold = was_held;
+            say("fpga stock: refused while transmitting\n");
+            return CMD_OK;
+        }
         if (dsp_files_wait)
             dsp_files_wait(0, &f, &p);  /* the SHARC program the radio started with */
         radio_fpga_ours = 0;
