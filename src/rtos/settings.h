@@ -477,6 +477,26 @@ struct settings {
     /* 764..775: DMR's RX group list: talk groups heard besides dv_dmr_tg
      * (modes/dv_filter.h); 0 or over DVF_DMR_TG_MAX: none */
     uint32_t dv_dmr_tg_more[3];
+    /* bytes 776..811: the second settings pass's data-page choices
+     * (app/dig_cfg2.h, docs/SETTINGS_DIGITAL.md; 800..835 on
+     * cloud/settings-digital2, after its padding for the voice pass: moved
+     * to follow the voice pass's bytes at the int17 merge, the padding
+     * dropped), read and written only through dig_cfg2.c; until now kept
+     * while the radio is on and lost at every start. 0 in every field: the
+     * page's default, as every older file (776 bytes or shorter) and a
+     * reset read. None of them turns
+     * anything on: no page starts a receiver, a timer or a transmission
+     * from them */
+    uint16_t ft8_off;                   /* 776 FT8: the TX offset, Hz 300..2600; 0 1500 */
+    uint8_t ft8_mode;                   /* 778 .. FT8_M_* + 1; 0 FT8 */
+    uint8_t olivia_mode;                /* 779 Olivia: the mode's index + 1; 0 the first (8/250) */
+    uint16_t olivia_centre;             /* 780 .. the centre, Hz 300..2700; 0 1500 */
+    uint16_t ardop_bw;                  /* 782 ARDOP: 200, 500, 1000 or 2000 Hz; 0 500 */
+    char ardop_target[11];              /* 784 .. the station to call, NUL-ended; "" none */
+    uint8_t wl_route;                   /* 795 Winlink: WL_ROUTE_* + 1; 0 CMS telnet */
+    char wl_gw[11];                     /* 796 .. the ARDOP gateway's call, NUL-ended; "" none */
+    uint8_t aprs_min;                   /* 807 APRS: TIMER's minutes offered, 5..60; 0 10 (the timer itself never starts from it) */
+    uint32_t kmem_nr;                   /* 808 KEYER: NR, the next serial, 1..9999; 0 1 */
 };
 
 

@@ -464,7 +464,13 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, vs_ssb_tbw), 761);
     CHECK_EQ((int)offsetof(struct settings, pad762), 762);
     CHECK_EQ((int)offsetof(struct settings, dv_dmr_tg_more), 764);
-    CHECK_EQ((int)sizeof(struct settings), 776);
+    /* the data pages' second pass (cloud/settings-digital2 800..835), after them */
+    CHECK_EQ((int)offsetof(struct settings, ft8_off), 776);  /* app/dig_cfg2.h */
+    CHECK_EQ((int)offsetof(struct settings, ardop_target), 784);
+    CHECK_EQ((int)offsetof(struct settings, wl_gw), 796);
+    CHECK_EQ((int)offsetof(struct settings, aprs_min), 807);
+    CHECK_EQ((int)offsetof(struct settings, kmem_nr), 808);
+    CHECK_EQ((int)sizeof(struct settings), 812);
     CHECK(HEADER + sizeof(struct settings) <= sizeof buf);     /* a file still fits settings.c's buffer */
     {
         uint8_t old[280];
@@ -1810,6 +1816,60 @@ static void test_voice2_fields(void)
     CHECK_EQ(s.tx_enable | s.tx_max_pct, 0);
 }
 
+/* the second pass's data-page bytes 776..811 (app/dig_cfg2.h; 800..835 on
+ * cloud/settings-digital2): every older file, int16's own 728-byte version
+ * 2 file and the 760- and 776-byte layouts before them full of 0xFF
+ * included, reads them 0, each page's default, and Transmit stays as the
+ * file had it (OFF); values saved are read back */
+static void test_dig2_bytes(void)
+{
+    static const int sizes[] = { 0, 344, 400, 640, 728, 760, 776 };
+    static uint8_t old[sizeof(struct settings)];
+    struct settings s;
+
+    for (int v = 1; v <= 2; v++)
+        for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+            memset(old, 0xFF, sizeof old);
+            old[344] = 0;               /* Transmit as an older file saved it: OFF */
+            put_version = v;
+            put_file("SETTINGS.BIN", 2200 + i + 10 * v, old, sizes[i], 1);
+            put_file("SETTINGS.BAK", 0, "", 0, 0);
+            restart();
+            settings_load();
+            settings_get(&s);
+            for (int b = (int)offsetof(struct settings, ft8_off); b < (int)sizeof s; b++)
+                CHECK_EQ(((uint8_t *)&s)[b], 0);
+            CHECK_EQ(s.tx_enable, 0);
+            if (v == 2 && sizes[i] >= 728)
+                CHECK_EQ(s.kmem_cut, 0xFF);     /* the file's own, read: 728 bytes of it */
+        }
+    put_version = 1;
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    s.ft8_off = 1800;
+    s.olivia_centre = 2000;
+    memcpy(s.ardop_target, "N0CALL", 7);
+    memcpy(s.wl_gw, "N0GW-10", 8);
+    s.aprs_min = 30;
+    s.kmem_nr = 1234;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    CHECK_EQ(settings_save(), 0);       /* both files of the full size */
+    restart();
+    settings_load();
+    CHECK(from >= 0);
+    settings_get(&s);
+    CHECK_EQ(s.ft8_off, 1800);
+    CHECK_EQ(s.olivia_centre, 2000);
+    CHECK_STR(s.ardop_target, "N0CALL");
+    CHECK_STR(s.wl_gw, "N0GW-10");
+    CHECK_EQ(s.aprs_min, 30);
+    CHECK_EQ((int)s.kmem_nr, 1234);
+    CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
+}
+
 /* SET > Voice Modes (bytes 616..634; 450..468 on cloud/settings-voice,
  * app/voice_set.h): every older file, even one full of 0xFF, reads them 0,
  * each mode's default, and Transmit stays OFF; values saved are read back;
@@ -2058,6 +2118,8 @@ int main(void)
     test_voice2_fields();
     make_card();
     test_startup_cw_bytes();
+    make_card();
+    test_dig2_bytes();
     make_card();
     test_versions();
     make_card();
