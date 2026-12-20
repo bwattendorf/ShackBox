@@ -3,7 +3,7 @@ OPEN705 ?= ../../../../Open705
 ROOT    := ../../..
 LIB     := $(ROOT)/target/release/libshackbox_modes.a
 
-test: test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_sstv test_contest test_emergency test_fx25 test_il2p test_olivia test_skim test_wefax test_jt65 test_jt9 test_sideband test_dstar test_voicemem test_g3ruh test_bpsk1200 test_aprsfreq test_ft8pick test_rptdir test_ascope test_track test_fdnet test_kmem test_pocsag test_tz test_webptt test_civ test_dpmr test_nmea test_ais test_cw_sidetone test_awards test_winlink test_ft4tx test_hamclock test_wlcms test_wlgw test_xara test_morse test_tx_only_size
+test: test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_sstv test_contest test_emergency test_fx25 test_il2p test_olivia test_skim test_wefax test_jt65 test_jt9 test_sideband test_dstar test_voicemem test_g3ruh test_bpsk1200 test_aprsfreq test_ft8pick test_rptdir test_ascope test_track test_fdnet test_kmem test_pocsag test_tz test_webptt test_pskreport test_civ test_dpmr test_nmea test_ais test_cw_sidetone test_awards test_winlink test_ft4tx test_hamclock test_wlcms test_wlgw test_xara test_morse test_tx_only_size
 	./test_host
 	./test_wspr
 	./test_ft8
@@ -42,6 +42,7 @@ test: test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx 
 	./test_pocsag
 	./test_tz
 	./test_webptt
+	./test_pskreport
 	./test_civ
 	./test_dpmr
 	./test_ais
@@ -213,6 +214,9 @@ test_tz: test_tz.c ../include/shackbox_tz.h $(LIB)
 	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
 		test_tz.c $(LIB) -lm -lpthread -ldl -o $@
 
+test_pskreport: test_pskreport.c ../include/shackbox_pskreport.h $(LIB)
+	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
+		test_pskreport.c $(LIB) -lm -lpthread -ldl -o $@
 test_webptt: test_webptt.c ../include/shackbox_webptt.h $(LIB)
 	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
 		test_webptt.c $(LIB) -lm -lpthread -ldl -o $@
@@ -233,7 +237,7 @@ test_ais: test_ais.c ../include/shackbox_ais.h $(LIB)
 		test_ais.c $(LIB) -lm -lpthread -ldl -o $@
 
 clean:
-	rm -f test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_sstv test_contest test_emergency test_fx25 test_il2p test_olivia test_skim test_wefax test_jt65 test_jt9 test_sideband test_dstar test_voicemem test_g3ruh test_bpsk1200 test_aprsfreq test_ft8pick test_rptdir test_ascope test_track test_fdnet test_kmem test_pocsag test_tz test_webptt test_civ test_dpmr test_nmea test_ais test_awards test_winlink test_hamclock test_wlcms test_wlgw test_xara test_morse test_tx_only
+	rm -f test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_sstv test_contest test_emergency test_fx25 test_il2p test_olivia test_skim test_wefax test_jt65 test_jt9 test_sideband test_dstar test_voicemem test_g3ruh test_bpsk1200 test_aprsfreq test_ft8pick test_rptdir test_ascope test_track test_fdnet test_kmem test_pocsag test_tz test_webptt test_pskreport test_civ test_dpmr test_nmea test_ais test_awards test_winlink test_hamclock test_wlcms test_wlgw test_xara test_morse test_tx_only
 
 .PHONY: test clean test_tx_only_size $(LIB)
 
