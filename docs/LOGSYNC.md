@@ -1,10 +1,10 @@
 # Awards and log sync
 
-Status: library only (`crates/awards`, C interface `shackbox_awards.h`
-and `shackbox_logsync.h`), tested on a PC. Nothing here is in the
-firmware yet, nothing has run on a radio, and there is no network code.
-The PC companion program does not exist yet; this file is the draft of
-its protocol.
+Status: library (`crates/awards`, C interface `shackbox_awards.h` and
+`shackbox_logsync.h`) and the PC companion (`tools/shackbox-sync`, see
+section 5.1 and `docs/cloud/logsync-pc.md`), tested on a PC against a
+simulated radio. Nothing here is in the firmware yet and nothing has run
+on a radio.
 
 ## 1. The prefix table (user-supplied)
 
@@ -164,6 +164,37 @@ cannot be tested offline) is the planned upgrade before release, and the
 frames carry a version byte for it. Frames are authenticated, not
 encrypted: contacts are not secret, but the network can read them.
 
-Not done: discovery, the PC program, encryption, the radio's settings page,
+### 5.1 The PC side as built (tools/shackbox-sync)
+
+Choices the draft left open, made by the companion; the radio's code
+must match them:
+
+- The PC listens on TCP port 52706 (setting `port`); the radio connects.
+  Discovery is still open: until it exists, the radio needs the PC's
+  address.
+- One connection pairs (HELLO, PAIR, PAIRED, then close) or syncs; a sync
+  is a new connection.
+- Frames before a session carry `seq` 0; in a session each side counts up
+  from 1.
+- The PC asks (REQUEST) while its marker is below the OFFER's last
+  number; the radio answers RECORDS, or DONE when it has nothing above
+  the number asked.
+- The PC checks a RECORDS frame whole before storing any of it: whole
+  ADIF records only, each with `APP_SHACKBOX_ID` inside the frame's
+  first..last, a call and a date, numbers rising, nothing but white space
+  after the last `<EOR>`, the last record's number equal to the frame's
+  last. Anything else: ERROR 1 and the link is dropped. Records at or
+  below the PC's marker (sent again) are skipped, not stored; three such
+  frames in a row: ERROR 2 and drop.
+- Each frame is written to the disk (flushed) before its ACK. If the PC
+  stored a frame whose ACK never reached the radio, the next session
+  sends one ACK with the PC's marker after the pull, so the radio catches
+  up; the radio must take an ACK of any number up to its last contact.
+- At the end the PC sends CONFIRM (255 pairs a frame at most), then DONE;
+  the radio answers DONE, and only then does the PC count the
+  confirmations delivered (otherwise they go again next time; applying
+  one twice does nothing).
+
+Not done: discovery, encryption, the radio's settings page,
 storing K (it must be masked like the Wi-Fi password), award counts back to
 the radio (CONFIRM carries confirmations only).
