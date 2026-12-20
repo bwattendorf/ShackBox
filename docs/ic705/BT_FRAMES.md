@@ -90,6 +90,15 @@ data). None of them looks like a keyboard's (HID) reports.
   mode, next to the radio, twice; it listed a headset only; which search,
   headset or data device, is not known).
 
+- On the radio with ShackBox (search and pairing as above): `bt scan
+  20` found the keyboard in the data device search only (02 01), class
+  00 25 40; `bt pair` ended `05 00` with no question asked; the paired
+  list (0C) then had it, kind 01; after a restart the module answered
+  `0E 01` with its address (its data device partner) but connected only
+  the headset, and nothing came while keys were pressed.
+- Next: `bt connect N [P] [A]` sends stock's connect (`07 P addr A`) to
+  it; see below.
+
 So **HID over this module is unproven, and unlikely**: a keyboard input
 path is not built. The tests below find out whether the module hears the
 keyboard at all, and whether a pairing gets anywhere; if a keyboard ever
@@ -121,6 +130,27 @@ as `xx:xx:xx:xx:` and the last 2 bytes; the page shows them whole.
 9. `bt log off`, then get the log (`python3 tools/ic705_update.py --get
    LOG.TXT`) and send it: the `BT <` / `BT >` lines, `BT found`, `BT
    asks`, `BT pairing` lines.
+
+### A connect to the paired keyboard
+
+Stock's connect is `07 p addr auto` (0x20016b90). Its p: 4 for a paired
+entry of kind 4, 2 for kind 2, else 0, 1 or 2 from two more bytes of the
+entry; its auto: 1 from its start-up's connects (ours to the headset:
+`07 00 addr 01`), 3 from its other caller. What p and auto mean is a
+guess. Its answer: `07 00 ..` connected, `07 01 20 ..` not.
+
+1. `bt connect`: the paired list, numbered, with each one's kind byte.
+2. `bt connect N` (p 1, auto 1), the keyboard's number. The headset is
+   left alone and every frame from the module is logged until `bt
+   disconnect N` or `bt off`. Wait 15 s; type on the keyboard; `bt
+   connect` (its 07 answer, connected, frames new to us, 82 count).
+3. `bt disconnect N`, then the same with `bt connect N 2`, `bt connect N
+   0`, `bt connect N 1 3`, `bt connect N 2 3`.
+4. `log`: the `BT <` lines after each `BT: console connect`; an 82 with 8
+   bytes (or 9, starting a1) after a key would be a keyboard report.
+
+Frames ShackBox does not know, 82 among them, are logged in full from
+each start without `bt log on` (200 at most).
 
 The same on the screen: SET > Bluetooth Set, SEARCH (STOP ends it),
 touch the keyboard, PAIR, then the status line's passkey and YES.
