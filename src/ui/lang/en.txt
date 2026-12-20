@@ -363,7 +363,10 @@ NAV_REGION_JAPAN_LOCKED=Japan (locked)
 NAV_REGION_TX_BAND_PLAN_LOCKED=TX Band Plan: locked\na J radio keeps Japan's
 NAV_REGION_US=US
 NAV_REGION_JAPAN=Japan
-NAV_REGION_US_FROM_THE_USB=US: from the USB console\nonly: tx region us
+NAV_REGION_UK=UK
+NAV_REGION_EU=EU (CEPT)
+NAV_REGION_NARROW=Narrowest
+NAV_REGION_US_FROM_THE_USB=Wider plans: USB console\nonly: tx region us|uk|eu|jp
 
 # src/app/radio_ui.c
 RADIO_P_AMP1=P.AMP1

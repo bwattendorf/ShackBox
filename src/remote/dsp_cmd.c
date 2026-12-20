@@ -676,25 +676,26 @@ int cmd_tx(int argc, char **argv)
     }
     if (argc >= 1 && argc <= 2 && same_text(argv[0], "region")) {   /* whose band plan */
         if (argc == 2) {
-            int r = same_text(argv[1], "us") ? TXG_REGION_US : same_text(argv[1], "jp") ? TXG_REGION_JP : -1;
+            int r = tx_guard_region_of_name(argv[1]);
             struct settings s;
 
             if (r < 0)
                 return CMD_USAGE;
             if (tx_guard_set_region(r, remote_local())) {
                 say("tx region: refused; %s\n", tx_guard_radio_jp() ? "a J radio keeps Japan's plan"
-                    : "the wider plan from the USB console only");
+                    : "a plan not inside this one: from the USB console only, with Transmit OFF");
                 return CMD_OK;
             }
             if (settings_get && settings_set) {     /* kept for the next start */
                 settings_get(&s);
-                s.tx_region = (uint8_t)r;
+                s.tx_region = (uint8_t)tx_guard_region_saved(r);
                 settings_set(&s);
             } else {
                 say("(until the next start: no settings here)\n");
             }
         }
-        say("band plan: %s%s\n", tx_guard_region_name(tx_guard_region()), tx_guard_radio_jp() ? " (J radio)" : "");
+        say("band plan: %s%s; the radio's own: %s\n", tx_guard_region_name(tx_guard_region()),
+            tx_guard_radio_jp() ? " (J radio)" : "", tx_guard_region_name(tx_guard_radio_plan()));
         return CMD_OK;
     }
     if (argc == 2 && same_text(argv[0], "expert")) {

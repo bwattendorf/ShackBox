@@ -286,7 +286,7 @@ static void card_ready(void)
 
     settings_get(&s);
     tx_guard_set_tot(s.tx_tot_min);     /* SET > Function > Time-Out Timer */
-    tx_guard_set_region(s.tx_region, 1);    /* whose band plan */
+    tx_guard_load_region(s.tx_region);  /* the operator's band plan, if chosen */
     tx_enable_load(&s);                 /* Transmit, Max TX Power: OFF, 1 % unless saved */
     fpga_choice_now = fpga_choice_decode(s.fpga_choice);
     dsp_files_load(fpga_choice_try(fpga_choice_now, 1));

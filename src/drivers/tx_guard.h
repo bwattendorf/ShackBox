@@ -19,8 +19,10 @@
  * not checked by anyone licensed to give it. It knows nothing of the
  * operator's licence class or of the band segments by emission
  * (97.305): it only keeps the whole emission inside a US amateur
- * allocation the IC-705 can transmit on. Japan's plan, chosen by
- * tx_guard_set_region, does the same with Japan's allocations (below). */
+ * allocation the IC-705 can transmit on. Japan's, the UK's, Europe's
+ * common and the narrowest plan (tx_guard_set_region, the radio's own
+ * code: tx_guard_set_radio_plan) do the same with theirs (below); each is
+ * also held inside the stock IC-705's own plan for that region. */
 #ifndef TX_GUARD_H
 #define TX_GUARD_H
 
@@ -67,30 +69,110 @@ extern const int tx_guard_n_bands;
 extern const struct tx_guard_band tx_guard_bands_jp[];
 extern const int tx_guard_n_bands_jp;
 
+/* The UK's (TXG_REGION_UK, Bruce 2026-12-20): the stock IC-705's UK plan
+ * (plan 2, "UK / Europe with 4 m": 1.810-2.000, 3.500-3.800, 7.000-7.200,
+ * 50-52, 70.000-70.500, 144-146, 430-440 MHz; HF from 10 MHz up as every
+ * plan) AND Ofcom's Full licence, Schedule 1 Table C of the Amateur Radio
+ * Wireless Telegraphy Licence Conditions Booklet OFW611, published
+ * 2024-02-21 (read 2026-12-20, from the Wayback Machine's copy of
+ * ofcom.org.uk's PDF: Ofcom's own site refused the fetch). Where the two
+ * differ, the narrower:
+ *   - 1810-2000 kHz (1850-2000 kHz secondary, 32 W PEP: ShackBox's cap is
+ *     far under it);
+ *   - 60 m left out, as in the US plan (eleven channels with their own
+ *     bandwidth and EIRP rules, Note G);
+ *   - 431-432 MHz left out: "not available for use within 100 km of
+ *     Charing Cross, London", and where the radio is is not known here;
+ *   - 4 m, 70.0-70.5 MHz (secondary, 160 W PEP for the Full licence; 100 W
+ *     Intermediate, 25 W Foundation): not in this table; 4 m transmit
+ *     needs its bench lock first.
+ * Stock plan 3 (UK, narrower: 1.810-1.850 and 70.150-70.250 MHz) is not
+ * modelled: no UK radio's code is known yet, so no radio gets this plan
+ * by itself (app/radio_region.h); it is chosen from the USB console. */
+extern const struct tx_guard_band tx_guard_bands_uk[];
+extern const int tx_guard_n_bands_uk;
+/* Europe's common plan (TXG_REGION_EU): only what every CEPT country
+ * allows AND what every European stock plan allows. The law: the European
+ * Common Allocation table, ERC Report 25 (ECC/CEPT, the edition approved
+ * November 2020, docdb.cept.org ERCReport025.pdf, read 2026-12-20): the
+ * amateur service in 1810-1850 kHz, 3500-3800 kHz, 7000-7200 kHz,
+ * 10100-10150 kHz, the HF bands 14-29.7 MHz, 50-52 MHz (secondary, with
+ * RR 5.169B's field-strength limit at the borders of listed countries),
+ * 144-146 MHz and 430-440 MHz; 1850-2000 kHz only in the countries of RR
+ * 5.96, and 4 m (69.9-70.5 MHz) as a national application, neither
+ * common. The stock plans (docs/cloud/civ-safety.md, from sq6emm's
+ * FREQUENCY_RANGES.md, MIT): plan 0 Europe, plan 2 UK/Europe with 4 m and
+ * plan 4 restrictive (Region 1); their intersection with the law is
+ * 1.810-1.825, 3.500-3.540, 7.000-7.100 MHz on the low bands (plan 4's
+ * edges), 50-52 (plan 2's), 144-146, 430-440 MHz. Per-country European
+ * plans (wider) are a later idea. CEPT T/R 61-01 / 61-02 concern the
+ * licence and HAREC, not the bands: the operator's own country's terms
+ * still apply on top. */
+extern const struct tx_guard_band tx_guard_bands_eu[];
+extern const int tx_guard_n_bands_eu;
+/* The narrowest (TXG_REGION_NARROW): where the US, UK and EU plans all
+ * allow transmit (no 4 m). It also lies inside Japan's plan and inside
+ * every stock plan (0..4). The plan of an E radio whose destination code
+ * is not recognised (app/radio_region.c). */
+extern const struct tx_guard_band tx_guard_bands_narrow[];
+extern const int tx_guard_n_bands_narrow;
+
 /* -- the region: whose plan tx_guard_band_of and tx_guard_freq hold to.
- * The US plan at power-on, as before regions existed (an E radio is
- * unchanged). Every segment of Japan's plan lies inside the US plan, so
- * choosing it only ever narrows where transmit may be allowed. */
+ * TXG_REGION_US and TXG_REGION_JP keep their numbers. */
 enum tx_guard_region {
     TXG_REGION_US,
     TXG_REGION_JP,
+    TXG_REGION_UK,
+    TXG_REGION_EU,
+    TXG_REGION_NARROW,
     TXG_REGION_N
 };
 int tx_guard_region(void);
-/* "us", "jp"; "?" for anything else */
+/* "us", "jp", "uk", "eu", "narrow"; "?" for anything else */
 const char *tx_guard_region_name(int region);
+/* the region of @name (as tx_guard_region_name's, any case), -1 none */
+int tx_guard_region_of_name(const char *name);
+/* @region's table and its length; 0 (and *n 0) for no such region */
+const struct tx_guard_band *tx_guard_plan(int region, int *n);
+/* 1: every allocation of @a's plan lies inside one of @b's (choosing @a
+ * from @b only narrows); 0 not, or no such region */
+int tx_guard_plan_within(int a, int b);
 /* Choose @region's plan. 0 done, -1 refused (nothing changed):
  *   - no such region;
  *   - a J radio (tx_guard_set_radio_jp): Japan's plan only;
- *   - out of Japan's plan, the wider US one, except from the USB console
- *     (@local 1) or the saved setting at start: as anything that unlocks
- *     transmit (tx_guard_console_ok). Into Japan's plan: from anywhere.
- * Any task (one word). */
+ *   - a plan not inside the one in force (tx_guard_plan_within: widening,
+ *     or sideways as US to UK, whose 4 m the US plan lacks): only from the
+ *     USB console (@local 1, as anything that unlocks transmit,
+ *     tx_guard_console_ok) and only while Transmit is OFF. Narrowing: from
+ *     anywhere, at any time.
+ * Taken, it is the operator's choice from then on (tx_guard_region_saved
+ * is what the caller keeps in the settings). Any task (one word). */
 int tx_guard_set_region(int region, int local);
 /* Would tx_guard_set_region(@region, @local) be taken now? 0 yes, -1 no;
  * nothing changes. For the screen (SET > Function > TX Band Plan), which
  * offers only what the rules above allow from it (@local 0). */
 int tx_guard_region_may(int region, int local);
+/* The plan the radio's own destination code gives (app/radio_region.c, at
+ * start, an E radio): TXG_REGION_US for a code recognised as a US radio's,
+ * NARROW for one not recognised (anything not a region: NARROW too). The
+ * plan in force unless the operator chose one (the settings, the console,
+ * the screen). A J radio ignores it. Any task (one word). */
+void tx_guard_set_radio_plan(int region);
+int tx_guard_radio_plan(void);
+/* The saved choice at start (settings byte 313, tx_region): taken as the
+ * operator's choice whatever it is wider than (it was made from the USB
+ * console, or narrowed to on the screen); a J radio still keeps Japan's.
+ * The byte: 0 no choice (the radio's own plan: every file before plans
+ * existed, a reset), 1 Japan (as before), 2 US, 3 UK, 4 EU, 5 narrowest;
+ * anything else no choice. NOTE: a byte 0 from before (the US plan then)
+ * is now "no choice": an E radio gets its code's plan, so an old file
+ * never widens anything. */
+enum { TXG_SAVED_NONE, TXG_SAVED_JP, TXG_SAVED_US, TXG_SAVED_UK, TXG_SAVED_EU, TXG_SAVED_NARROW };
+void tx_guard_load_region(int saved);
+/* the byte for @region (TXG_SAVED_*; NONE for no such region), and the
+ * region of a byte (-1: no choice) */
+int tx_guard_region_saved(int region);
+int tx_guard_region_of_saved(int saved);
 /* The radio is a Japanese (J) model: Japan's plan from now on, and
  * tx_guard_set_region takes nothing else, until power-off. How an IC-705
  * records E or J is not known yet (Icom's Japanese firmware package is
@@ -189,8 +271,9 @@ int tx_guard_freq(uint32_t hz, int mode, int digital);
  * 144.39), 145.8-146.0 and 435-438 (satellites), 432.0-433.0 (weak
  * signal, EME). The whole emission (FM's width, tx_guard_emission) must
  * lie inside one segment and touch no keep-out. FM only (AFSK as FM
- * deviation). Japan's rules for unattended stations are not modelled:
- * with Japan's plan (tx_guard_region, a J radio) always refused. Attended
+ * deviation). Other countries' rules for unattended stations are not
+ * modelled: with any plan but the US one (Japan, UK, EU, the narrowest; a
+ * J radio) always refused. Attended
  * operation (the operator's own connect) is not held by this: the band
  * plan alone (tx_guard_freq). Any task (constant tables). */
 struct tx_guard_seg {
@@ -205,7 +288,7 @@ enum {
     TXG_AUTO_OK,                        /* allowed */
     TXG_AUTO_BELOW_6M,                  /* under 50 MHz (or not known: 0) */
     TXG_AUTO_MODE,                      /* not FM */
-    TXG_AUTO_REGION,                    /* Japan's plan: not modelled */
+    TXG_AUTO_REGION,                    /* not the US plan (97.221 is US law): Japan, UK, EU, narrowest */
     TXG_AUTO_OUTSIDE,                   /* not inside a 97.221 segment (or the band plan) */
     TXG_AUTO_KEEPOUT,                   /* in ShackBox's keep-outs */
     TXG_AUTO_N

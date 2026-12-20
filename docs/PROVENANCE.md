@@ -52,6 +52,40 @@ no position: a call's prefix to a point in its country (or call district).
   after its holder moved is placed where it was issued. The map draws these
   dots hollow.
 
+## The UK, EU and narrowest band plans (`src/drivers/tx_guard.c`, `tx_guard_bands_uk`, `_eu`, `_narrow`)
+
+The transmit guard's plans for UK and European radios (`tx region uk|eu|narrow`,
+2026-12-20), each the stock IC-705's own plan for that region AND the law.
+
+- **UK, source:** Ofcom, *Amateur Radio Wireless Telegraphy Licence
+  Conditions Booklet* (OFW611), published 21 February 2024, Schedule 1,
+  Table C (Full Licence Parameters). Read 2026-12-20 from the Wayback
+  Machine's copy of
+  `https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/emf/emf-amateur-licence-terms-and-conditions.pdf`
+  (ofcom.org.uk refused automated fetches). Left out: 5 MHz (its channels,
+  Note G), 431-432 MHz ("not available for use within 100 km radius of
+  Charing Cross"), 70.0-70.5 MHz until its bench lock exists.
+- **EU (CEPT common), source:** ECC/CEPT ERC Report 25, the European
+  Common Allocation (ECA) table, the edition approved November 2020
+  (`https://docdb.cept.org/download/2ca5fcbd-4090/ERCReport025.pdf`), with
+  its Annex 2 (RR footnotes 5.96, 5.169A, 5.169B). Read 2026-12-20. Only
+  the common allocations; national footnote allocations (1850-2000 kHz
+  under RR 5.96, 4 m) are not common.
+- **Stock plans:** the five stock IC-705 transmit plans in the ShackBox
+  repo's `crates/civ/src/bandplan.rs` (branch cloud/civ-safety; MIT, from
+  sq6emm's `FREQUENCY_RANGES.md`, MIT), plans 0 Europe, 2 UK/Europe with
+  4 m, 3 UK, 4 restrictive. The UK plan is inside plan 2, the EU plan
+  inside plans 0, 2 and 4, the narrowest inside all five (host-tested).
+- **The destination code** that recognises the US radio
+  (`app/radio_region.c`, `radio_region_codes`): read off the development
+  radio itself (its sub-CPU's block, docs/ic705/SUBCPU.md 7.1, and its own
+  EEPROM backup of 2026-12-16, address 0x3FC81). No GPL code read.
+- **Licence:** facts (frequency edges from regulators' documents), typed in
+  by hand; no text or table copied.
+- **Not legal advice:** a programmer's reading, not checked by anyone
+  licensed in the UK or Europe; the operator's own licence terms apply on
+  top (power, modes, national allocations).
+
 ## Japan's band plan (`src/drivers/tx_guard.c`, `tx_guard_bands_jp`)
 
 The transmit guard's Japanese plan (`tx region jp`): the edges of Japan's

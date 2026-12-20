@@ -3,6 +3,7 @@
 #include "input.h"
 #include "keys.h"
 #include "menu_nav.h"
+#include "tx_guard.h"
 #include "lang.h"
 
 const uint16_t menu_set_groups[MENU_SET_N] = {
@@ -153,27 +154,37 @@ int menu_nav_back_row(enum page p)
     return -1;                          /* MENU's tiles, the radio, or as it was (P_REF, P_DVMODE) */
 }
 
-int menu_nav_region(int jp, int j_radio, int may_us, const char **value, int *touch, const char **note)
+int menu_nav_region(int cur, int j_radio, unsigned may, const char **value, int *to, const char **note)
 {
+    /* the touch's order, widest first */
+    static const uint8_t order[] = { TXG_REGION_US, TXG_REGION_JP, TXG_REGION_UK, TXG_REGION_EU, TXG_REGION_NARROW };
+    static const enum str_id names[TXG_REGION_N] = {
+        [TXG_REGION_US] = STR_NAV_REGION_US, [TXG_REGION_JP] = STR_NAV_REGION_JAPAN,
+        [TXG_REGION_UK] = STR_NAV_REGION_UK, [TXG_REGION_EU] = STR_NAV_REGION_EU,
+        [TXG_REGION_NARROW] = STR_NAV_REGION_NARROW,
+    };
+    int n = (int)(sizeof order / sizeof order[0]), at = 0;
+
     *note = 0;
+    *to = -1;
     if (j_radio) {
         *value = tr(STR_NAV_REGION_JAPAN_LOCKED);
-        *touch = MENU_REGION_NOTE;
         *note = tr(STR_NAV_REGION_TX_BAND_PLAN_LOCKED);
         return 1;
     }
-    if (!jp) {
-        *value = tr(STR_NAV_REGION_US);
-        *touch = MENU_REGION_TO_JP;     /* narrowing: from anywhere */
-        return 0;
+    *value = cur >= 0 && cur < TXG_REGION_N ? tr_id(names[cur]) : "?";
+    for (int i = 0; i < n; i++)
+        if (order[i] == cur)
+            at = i;
+    for (int k = 1; k < n; k++) {
+        int r = order[(at + k) % n];
+
+        if (r != cur && (may & MENU_REGION_MAY(r))) {
+            *to = r;                    /* narrowing: as tx_guard says */
+            return 0;
+        }
     }
-    *value = tr(STR_NAV_REGION_JAPAN);
-    if (may_us) {
-        *touch = MENU_REGION_TO_US;
-        return 0;
-    }
-    *touch = MENU_REGION_NOTE;          /* widening: as tx_guard says */
-    *note = tr(STR_NAV_REGION_US_FROM_THE_USB);
+    *note = tr(STR_NAV_REGION_US_FROM_THE_USB);     /* widening: the USB console's */
     return 0;
 }
 

@@ -334,7 +334,7 @@ export TEST_SRC_meter_draw := -Igui -Iui -I$(LVGL) -DLV_CONF_INCLUDE_SIMPLE -fsa
 # the screen's words (ui/lang.h), for the tests of files that show some
 LANG_SRC := -Iui ui/lang.c ui/str_en.c
 export TEST_SRC_scope_view := $(LANG_SRC)
-export TEST_SRC_menu_nav := $(LANG_SRC)
+export TEST_SRC_menu_nav := $(LANG_SRC) drivers/tx_guard.c
 export TEST_SRC_dstar_pos := $(TEST_SRC_dv_area)
 export TEST_SRC_scout := app/world_map.c app/sun.c $(LANG_SRC)
 export TEST_SRC_replay := $(LANG_SRC)

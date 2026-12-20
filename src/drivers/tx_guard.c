@@ -105,9 +105,93 @@ const struct tx_guard_band tx_guard_bands_jp[] = {
 };
 const int tx_guard_n_bands_jp = (int)(sizeof tx_guard_bands_jp / sizeof tx_guard_bands_jp[0]);
 
-/* the region: the radio task reads, any task writes (one word each) */
+/* The UK's: the stock UK plan (2) AND Ofcom's Full licence, Schedule 1
+ * Table C (OFW611, 2024-02-21); tx_guard.h has the reading and its
+ * sources. 60 m, 4 m and 431-432 MHz left out. */
+const struct tx_guard_band tx_guard_bands_uk[] = {
+    {   1810000,   2000000, "160 m" },
+    {   3500000,   3800000, "80 m" },
+    {   7000000,   7200000, "40 m" },
+    {  10100000,  10150000, "30 m" },
+    {  14000000,  14350000, "20 m" },
+    {  18068000,  18168000, "17 m" },
+    {  21000000,  21450000, "15 m" },
+    {  24890000,  24990000, "12 m" },
+    {  28000000,  29700000, "10 m" },
+    {  50000000,  52000000, "6 m" },
+    { 144000000, 146000000, "2 m" },
+    { 430000000, 431000000, "70 cm" },
+    { 432000000, 440000000, "70 cm" },
+};
+const int tx_guard_n_bands_uk = (int)(sizeof tx_guard_bands_uk / sizeof tx_guard_bands_uk[0]);
+
+/* Europe's common plan: the ECA table (ERC Report 25) AND the European
+ * stock plans 0, 2 and 4; tx_guard.h has the reading and its sources */
+const struct tx_guard_band tx_guard_bands_eu[] = {
+    {   1810000,   1825000, "160 m" },
+    {   3500000,   3540000, "80 m" },
+    {   7000000,   7100000, "40 m" },
+    {  10100000,  10150000, "30 m" },
+    {  14000000,  14350000, "20 m" },
+    {  18068000,  18168000, "17 m" },
+    {  21000000,  21450000, "15 m" },
+    {  24890000,  24990000, "12 m" },
+    {  28000000,  29700000, "10 m" },
+    {  50000000,  52000000, "6 m" },
+    { 144000000, 146000000, "2 m" },
+    { 430000000, 440000000, "70 cm" },
+};
+const int tx_guard_n_bands_eu = (int)(sizeof tx_guard_bands_eu / sizeof tx_guard_bands_eu[0]);
+
+/* The narrowest: US AND UK AND EU (tests/test_tx_guard.c computes the
+ * intersection from the three tables and checks this is it) */
+const struct tx_guard_band tx_guard_bands_narrow[] = {
+    {   1810000,   1825000, "160 m" },
+    {   3500000,   3540000, "80 m" },
+    {   7000000,   7100000, "40 m" },
+    {  10100000,  10150000, "30 m" },
+    {  14000000,  14350000, "20 m" },
+    {  18068000,  18168000, "17 m" },
+    {  21000000,  21450000, "15 m" },
+    {  24890000,  24990000, "12 m" },
+    {  28000000,  29700000, "10 m" },
+    {  50000000,  52000000, "6 m" },
+    { 144000000, 146000000, "2 m" },
+    { 430000000, 431000000, "70 cm" },
+    { 432000000, 440000000, "70 cm" },
+};
+const int tx_guard_n_bands_narrow = (int)(sizeof tx_guard_bands_narrow / sizeof tx_guard_bands_narrow[0]);
+
+/* The region: the radio task reads, any task writes (one word each).
+ * radio_plan: the radio's own destination code's (tx_guard_set_radio_plan;
+ * the US plan until it is told, as before plans existed: app/radio_region.c
+ * holds every keying until then and makes it the narrowest at its begin);
+ * chosen: the operator's (-1 none); region: the one in force. */
 static volatile int radio_jp = TX_GUARD_RADIO_JP;
+static volatile int radio_plan = TXG_REGION_US;
+static volatile int chosen = -1;
 static volatile int region = TX_GUARD_RADIO_JP ? TXG_REGION_JP : TXG_REGION_US;
+static volatile int tx_enabled;         /* SET > Function > Transmit: OFF at power-on */
+static int word_is(const char *a, const char *b);
+
+static const char *const region_names[TXG_REGION_N] = {
+    [TXG_REGION_US] = "us", [TXG_REGION_JP] = "jp", [TXG_REGION_UK] = "uk",
+    [TXG_REGION_EU] = "eu", [TXG_REGION_NARROW] = "narrow",
+};
+
+static int region_ok(int r)
+{
+    return r >= 0 && r < TXG_REGION_N;
+}
+
+/* the plan in force: Japan's on a J radio; else the operator's choice, else
+ * the radio's own */
+static void region_update(void)
+{
+    int c = chosen, p = radio_plan;
+
+    region = radio_jp ? TXG_REGION_JP : region_ok(c) ? c : region_ok(p) ? p : TXG_REGION_NARROW;
+}
 
 int tx_guard_region(void)
 {
@@ -116,17 +200,71 @@ int tx_guard_region(void)
 
 const char *tx_guard_region_name(int r)
 {
-    return r == TXG_REGION_US ? "us" : r == TXG_REGION_JP ? "jp" : "?";
+    return region_ok(r) ? region_names[r] : "?";
+}
+
+int tx_guard_region_of_name(const char *name)
+{
+    for (int r = 0; name && r < TXG_REGION_N; r++)
+        if (word_is(name, region_names[r]))
+            return r;
+    return -1;
+}
+
+const struct tx_guard_band *tx_guard_plan(int r, int *n)
+{
+    switch (r) {
+    case TXG_REGION_US:
+        *n = tx_guard_n_bands;
+        return tx_guard_bands;
+    case TXG_REGION_JP:
+        *n = tx_guard_n_bands_jp;
+        return tx_guard_bands_jp;
+    case TXG_REGION_UK:
+        *n = tx_guard_n_bands_uk;
+        return tx_guard_bands_uk;
+    case TXG_REGION_EU:
+        *n = tx_guard_n_bands_eu;
+        return tx_guard_bands_eu;
+    case TXG_REGION_NARROW:
+        *n = tx_guard_n_bands_narrow;
+        return tx_guard_bands_narrow;
+    default:
+        *n = 0;
+        return 0;
+    }
+}
+
+int tx_guard_plan_within(int a, int b)
+{
+    int na, nb;
+    const struct tx_guard_band *pa = tx_guard_plan(a, &na), *pb = tx_guard_plan(b, &nb);
+
+    if (!pa || !pb)
+        return 0;
+    for (int i = 0; i < na; i++) {
+        int in = 0;
+
+        /* inside ONE of b's: two of b's that meet would be counted as not
+           covering it, the cautious side (no table here has any that meet) */
+        for (int j = 0; j < nb && !in; j++)
+            in = pa[i].lo >= pb[j].lo && pa[i].hi <= pb[j].hi;
+        if (!in)
+            return 0;
+    }
+    return 1;
 }
 
 int tx_guard_region_may(int r, int local)
 {
-    if (r < 0 || r >= TXG_REGION_N)
+    if (!region_ok(r))
         return -1;
     if (radio_jp && r != TXG_REGION_JP)
         return -1;
-    if (region == TXG_REGION_JP && r != TXG_REGION_JP && !local)
-        return -1;                      /* widening: USB only */
+    if (r == region || tx_guard_plan_within(r, region))
+        return 0;                       /* narrowing: from anywhere */
+    if (!local || tx_enabled)
+        return -1;                      /* widening: USB only, Transmit OFF */
     return 0;
 }
 
@@ -134,14 +272,50 @@ int tx_guard_set_region(int r, int local)
 {
     if (tx_guard_region_may(r, local))
         return -1;
-    region = r;
+    chosen = r;
+    region_update();
     return 0;
+}
+
+void tx_guard_set_radio_plan(int r)
+{
+    radio_plan = region_ok(r) && r != TXG_REGION_JP ? r : TXG_REGION_NARROW;
+    region_update();
+}
+
+int tx_guard_radio_plan(void)
+{
+    return radio_plan;
+}
+
+static const uint8_t saved_of[TXG_REGION_N] = {
+    [TXG_REGION_US] = TXG_SAVED_US, [TXG_REGION_JP] = TXG_SAVED_JP, [TXG_REGION_UK] = TXG_SAVED_UK,
+    [TXG_REGION_EU] = TXG_SAVED_EU, [TXG_REGION_NARROW] = TXG_SAVED_NARROW,
+};
+
+int tx_guard_region_saved(int r)
+{
+    return region_ok(r) ? saved_of[r] : TXG_SAVED_NONE;
+}
+
+int tx_guard_region_of_saved(int saved)
+{
+    for (int r = 0; r < TXG_REGION_N; r++)
+        if (saved != TXG_SAVED_NONE && saved_of[r] == saved)
+            return r;
+    return -1;
+}
+
+void tx_guard_load_region(int saved)
+{
+    chosen = tx_guard_region_of_saved(saved);
+    region_update();
 }
 
 void tx_guard_set_radio_jp(void)
 {
     radio_jp = 1;
-    region = TXG_REGION_JP;
+    region_update();
 }
 
 int tx_guard_radio_jp(void)
@@ -151,7 +325,6 @@ int tx_guard_radio_jp(void)
 
 /* --------------------------------------------- the master switch, ceiling */
 
-static volatile int tx_enabled;         /* SET > Function > Transmit: OFF at power-on */
 static volatile int max_pct = TX_GUARD_MAX_POWER_DEFAULT;      /* ... > Max TX Power */
 static void note_set(const char *head, const char *why);
 static void sess_end_all(void);
@@ -284,9 +457,8 @@ int tx_guard_emission(int mode, int digital, uint32_t hz, int32_t *lo, int32_t *
 
 int tx_guard_band_of(uint32_t lo, uint32_t hi)
 {
-    int jp = region == TXG_REGION_JP || radio_jp;
-    const struct tx_guard_band *b = jp ? tx_guard_bands_jp : tx_guard_bands;
-    int n = jp ? tx_guard_n_bands_jp : tx_guard_n_bands;
+    int n;
+    const struct tx_guard_band *b = tx_guard_plan(radio_jp ? TXG_REGION_JP : region, &n);
 
     if (lo > hi)
         return -1;
@@ -338,7 +510,7 @@ static const char *const auto_text[TXG_AUTO_N] = {
     [TXG_AUTO_OK] = "automatic control allowed (97.221)",
     [TXG_AUTO_BELOW_6M] = "below 6 m: no automatic control",
     [TXG_AUTO_MODE] = "FM only",
-    [TXG_AUTO_REGION] = "not in Japan's plan",
+    [TXG_AUTO_REGION] = "not the US plan: 97.221 is US law",
     [TXG_AUTO_OUTSIDE] = "outside the 97.221 segments",
     [TXG_AUTO_KEEPOUT] = "band plan keep-out (APRS, satellites, weak signal)",
 };
@@ -358,7 +530,7 @@ int tx_guard_auto_digital(uint32_t hz, int mode)
         return TXG_AUTO_BELOW_6M;
     if (mode != RADIO_FM)
         return TXG_AUTO_MODE;
-    if (region == TXG_REGION_JP || radio_jp)
+    if (region != TXG_REGION_US || radio_jp)
         return TXG_AUTO_REGION;
     if (tx_guard_freq(hz, mode, 1) != TXG_OK || tx_guard_emission(mode, 1, hz, &lo, &hi))
         return TXG_AUTO_OUTSIDE;
@@ -1263,7 +1435,9 @@ void tx_guard_init(void)
     }
     auto_min = TX_GUARD_AUTO_MIN_DEFAULT;
     radio_jp = TX_GUARD_RADIO_JP;
-    region = TX_GUARD_RADIO_JP ? TXG_REGION_JP : TXG_REGION_US;
+    radio_plan = TXG_REGION_US;
+    chosen = -1;
+    region_update();
     hold = TXG_HOLD_NONE;
     tx_enabled = 0;                     /* Transmit OFF, 1 % until the settings say otherwise */
     max_pct = TX_GUARD_MAX_POWER_DEFAULT;

@@ -373,39 +373,74 @@ static void open_by_name(void)
     CHECK(menu_nav_open_name(-1) == 0);
 }
 
-/* SET > Function > TX Band Plan: narrowing to Japan's plan from the
- * screen; widening back to the US plan only as tx_guard allows it from
- * there (the USB console otherwise); a J radio locked */
+/* SET > Function > TX Band Plan: the plan's name; a touch steps only to a
+ * plan tx_guard lets the screen choose (narrower ones), in the order US,
+ * Japan, UK, EU, narrowest, round from the one now; none, a note naming
+ * the console word; a J radio locked. Also against tx_guard's own rules:
+ * from each plan, the touch lands on a plan inside it. */
 static void band_plan_row(void)
 {
+    static const char *const names[TXG_REGION_N] = {
+        [TXG_REGION_US] = "US", [TXG_REGION_JP] = "Japan", [TXG_REGION_UK] = "UK",
+        [TXG_REGION_EU] = "EU (CEPT)", [TXG_REGION_NARROW] = "Narrowest",
+    };
+    const unsigned all = (1u << TXG_REGION_N) - 1;
     const char *v, *note;
-    int touch;
+    int to;
 
-    /* the US plan: offers Japan's, whatever may_us says */
-    for (int may = 0; may < 2; may++) {
-        CHECK_EQ(menu_nav_region(0, 0, may, &v, &touch, &note), 0);
-        CHECK_STR(v, "US");
-        CHECK_EQ(touch, MENU_REGION_TO_JP);
-        CHECK(note == 0);
+    /* each plan's name, whatever the screen may choose */
+    for (int r = 0; r < TXG_REGION_N; r++) {
+        CHECK_EQ(menu_nav_region(r, 0, 0, &v, &to, &note), 0);
+        CHECK_STR(v, names[r]);
+        CHECK_EQ(to, -1);               /* nothing allowed: only the note */
+        CHECK(note != 0 && strstr(note, "USB console") && strstr(note, "tx region us"));
     }
-    /* Japan's, tx_guard refusing the screen: a note naming the console word */
-    CHECK_EQ(menu_nav_region(1, 0, 0, &v, &touch, &note), 0);
-    CHECK_STR(v, "Japan");
-    CHECK_EQ(touch, MENU_REGION_NOTE);
-    CHECK(note != 0 && strstr(note, "USB console") && strstr(note, "tx region us"));
-    /* Japan's, tx_guard allowing it: back to US from the screen */
-    CHECK_EQ(menu_nav_region(1, 0, 1, &v, &touch, &note), 0);
-    CHECK_STR(v, "Japan");
-    CHECK_EQ(touch, MENU_REGION_TO_US);
+    /* the next allowed one, round from the one now, never itself */
+    CHECK_EQ(menu_nav_region(TXG_REGION_US, 0, all, &v, &to, &note), 0);
+    CHECK_EQ(to, TXG_REGION_JP);
     CHECK(note == 0);
-    /* a J radio: greyed, locked, never a change, whatever else is said */
-    for (int jp = 0; jp < 2; jp++)
-        for (int may = 0; may < 2; may++) {
-            CHECK_EQ(menu_nav_region(jp, 1, may, &v, &touch, &note), 1);
-            CHECK(strstr(v, "locked") != 0);
-            CHECK_EQ(touch, MENU_REGION_NOTE);
-            CHECK(note != 0 && strstr(note, "locked"));
+    CHECK_EQ(menu_nav_region(TXG_REGION_US, 0, MENU_REGION_MAY(TXG_REGION_EU) | MENU_REGION_MAY(TXG_REGION_NARROW),
+                             &v, &to, &note), 0);
+    CHECK_EQ(to, TXG_REGION_EU);
+    CHECK_EQ(menu_nav_region(TXG_REGION_NARROW, 0, all, &v, &to, &note), 0);
+    CHECK_EQ(to, TXG_REGION_US);        /* round: only if tx_guard allowed it */
+    CHECK_EQ(menu_nav_region(TXG_REGION_EU, 0, MENU_REGION_MAY(TXG_REGION_EU), &v, &to, &note), 0);
+    CHECK_EQ(to, -1);
+    CHECK(note != 0);
+    /* with tx_guard's answers from the screen (@local 0): every step a
+     * narrowing, every plan reached from US by steps, and the last one,
+     * the narrowest, offers none */
+    for (int r = 0; r < TXG_REGION_N; r++) {
+        unsigned may = 0;
+        int steps = 0;
+
+        tx_guard_init();
+        tx_guard_set_region(r, 1);      /* the USB console, Transmit OFF */
+        CHECK_EQ(tx_guard_region(), r);
+        for (;;) {
+            int was = tx_guard_region();
+
+            may = 0;
+            for (int k = 0; k < TXG_REGION_N; k++)
+                if (!tx_guard_region_may(k, 0))
+                    may |= MENU_REGION_MAY(k);
+            menu_nav_region(was, 0, may, &v, &to, &note);
+            if (to < 0)
+                break;
+            CHECK(tx_guard_plan_within(to, was));
+            CHECK_EQ(tx_guard_set_region(to, 0), 0);
+            CHECK(++steps < TXG_REGION_N);
         }
+        CHECK_EQ(tx_guard_region(), TXG_REGION_NARROW);
+    }
+    tx_guard_init();
+    /* a J radio: greyed, locked, never a change, whatever else is said */
+    for (int r = 0; r < TXG_REGION_N; r++) {
+        CHECK_EQ(menu_nav_region(r, 1, all, &v, &to, &note), 1);
+        CHECK(strstr(v, "locked") != 0);
+        CHECK_EQ(to, -1);
+        CHECK(note != 0 && strstr(note, "locked"));
+    }
 }
 
 /* the AF/RF-SQL knob on a page: turned and pushed, the radio screen's

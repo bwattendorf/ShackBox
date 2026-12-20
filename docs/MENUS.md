@@ -149,15 +149,19 @@ it 1, 2, 5, 10, 25, 50, 100 % and round again. The build's own 10 % limit
 still applies (the row shows what is in force). Both are host-tested in
 tests/test_tx_enable.c and tools/test_tx_paths.py; see docs/install.md.
 
-FUNCTION's **TX Band Plan** row is the transmit band plan's region, as the
-console's `tx region` (drivers/tx_guard.h), and is saved in the settings
-the same way. On the US plan a touch moves to Japan's (narrower: allowed
-from anywhere). On Japan's, a touch moves back to the US plan only when
-tx_guard allows it from the screen, which today it never does: widening is
-for the USB console only, so the touch shows "US: from the USB console
-only: tx region us". On a J radio the row is greyed, "Japan (locked)".
-The row's decisions are `menu_nav_region` (menu_nav.c), host-tested in
-tests/test_menu_nav.c.
+FUNCTION's **TX Band Plan** row is the transmit band plan in force, as the
+console's `tx region` (drivers/tx_guard.h): US, Japan, UK, EU (CEPT) or
+Narrowest. An E radio starts on the plan its destination code gives
+(app/radio_region.h: the US radio's code the US plan, any other code the
+narrowest) unless the operator chose one, which the settings keep (byte
+313). A touch steps only to a narrower plan, the next one in the order US,
+Japan, UK, EU, Narrowest that tx_guard lets the screen choose (narrowing is
+allowed from anywhere); with none left, the touch shows "Wider plans: USB
+console only: tx region us|uk|eu|jp". Widening (or a sideways change, as
+US to UK) is the USB console's alone, and only with Transmit OFF. On a J
+radio the row is greyed, "Japan (locked)". The row's decisions are
+`menu_nav_region` (menu_nav.c), host-tested in tests/test_menu_nav.c
+against tx_guard's own rules.
 
 FUNCTION's **Mode Labels on Scope** row (OFF by default; a touch switches
 ON / OFF, saved in the settings) labels signals on the band scope with the

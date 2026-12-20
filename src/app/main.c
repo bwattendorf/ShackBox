@@ -783,7 +783,7 @@ static void card_ready(void)
     radio_want_passband = 1;
     apo_load(s.apo_min);
     tx_guard_set_tot(s.tx_tot_min);     /* SET > Function > Time-Out Timer (tx_guard.h) */                /* SET > Function > Auto Power OFF (apo.h) */
-    tx_guard_set_region(s.tx_region, 1);    /* "tx region": whose band plan (tx_guard.h) */
+    tx_guard_load_region(s.tx_region);  /* "tx region": the operator's band plan, if chosen (tx_guard.h) */
     tx_enable_load(&s);                 /* SET > Function > Transmit, Max TX Power: OFF, 1 % unless saved */
     dvmode_ui_load(&s);                 /* SET > DV Modes: the receive filters (dvmode_ui.h) */
     civ_usb_load(&s);                   /* SET > Function > CI-V USB, before usb_init() (civ_usb.h) */
