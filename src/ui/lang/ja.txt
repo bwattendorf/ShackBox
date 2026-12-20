@@ -1157,8 +1157,6 @@ HOTSPOT_LINK=リンク
 HOTSPOT_HEARD=受信
 HOTSPOT_RECENT=最近
 HOTSPOT_TX_LOCKED_BENCH_CHECK=送信ロック中 (要ベンチ確認)
-HOTSPOT_RECEIVE_ONLY_NOTHING_IS=受信のみ: 送るのはリンクと
-HOTSPOT_KEEP_ALIVE_PACKETS_NO=キープアライブだけ。音声・ヘッダー・電波は出しません。
 HOTSPOT_HOST=ホスト
 HOTSPOT_SETUP=設定
 HOTSPOT_SETUP_TITLE=ホットスポットのネットワーク。コールサイン, DMR ID: SET > My Station
@@ -1184,6 +1182,12 @@ HOTSPOT_UR=UR %s
 HOTSPOT_RPT1_RPT2=RPT1 %s   RPT2 %s
 HOTSPOT_WEB_HTTP_HOTSPOT=Web: http://%lu.%lu.%lu.%lu/hotspot
 HOTSPOT_SCOUT_IS_RUNNING=SCOUT動作中:\n先に停止 (デジタル)
+HOTSPOT_TERM_ON=TERM ON
+HOTSPOT_TERM_OFF=TERM OFF
+HOTSPOT_TERM_IDLE=TERM: マイクをネットワークへ (電波なし)
+HOTSPOT_TERM_LOCKED=TERM: 送信ロック中 (コンソール: netterm unlock)
+HOTSPOT_TERM_READY=TERM %s: PTTでネットワークへ (電波なし)
+HOTSPOT_TERM_TALKING=送話中 %lu:%02lu → %s (電波なし)
 
 # src/app/call_ui.c
 CALL_OFF=OFF

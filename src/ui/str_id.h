@@ -1064,8 +1064,6 @@ enum str_id {
     STR_HOTSPOT_HEARD,
     STR_HOTSPOT_RECENT,
     STR_HOTSPOT_TX_LOCKED_BENCH_CHECK,
-    STR_HOTSPOT_RECEIVE_ONLY_NOTHING_IS,
-    STR_HOTSPOT_KEEP_ALIVE_PACKETS_NO,
     STR_HOTSPOT_HOST,
     STR_HOTSPOT_SETUP,
     STR_HOTSPOT_SETUP_TITLE,
@@ -1091,6 +1089,12 @@ enum str_id {
     STR_HOTSPOT_RPT1_RPT2,
     STR_HOTSPOT_WEB_HTTP_HOTSPOT,
     STR_HOTSPOT_SCOUT_IS_RUNNING,
+    STR_HOTSPOT_TERM_ON,
+    STR_HOTSPOT_TERM_OFF,
+    STR_HOTSPOT_TERM_IDLE,
+    STR_HOTSPOT_TERM_LOCKED,
+    STR_HOTSPOT_TERM_READY,
+    STR_HOTSPOT_TERM_TALKING,
     STR_CALL_OFF,
     STR_CALL_LINE,
     STR_CALL_CARD,
@@ -3386,8 +3390,6 @@ enum str_id {
 #define STR_HOTSPOT_HEARD_EN "HEARD"
 #define STR_HOTSPOT_RECENT_EN "RECENT"
 #define STR_HOTSPOT_TX_LOCKED_BENCH_CHECK_EN "TX locked (bench check first)"
-#define STR_HOTSPOT_RECEIVE_ONLY_NOTHING_IS_EN "Receive only: nothing is sent but the link and"
-#define STR_HOTSPOT_KEEP_ALIVE_PACKETS_NO_EN "keep-alive packets. No voice, no header, no RF."
 #define STR_HOTSPOT_HOST_EN "HOST"
 #define STR_HOTSPOT_SETUP_EN "SETUP"
 #define STR_HOTSPOT_SETUP_TITLE_EN "Hotspot network. My Call, DMR ID: SET > My Station"
@@ -3413,6 +3415,12 @@ enum str_id {
 #define STR_HOTSPOT_RPT1_RPT2_EN "RPT1 %s   RPT2 %s"
 #define STR_HOTSPOT_WEB_HTTP_HOTSPOT_EN "Web: http://%lu.%lu.%lu.%lu/hotspot"
 #define STR_HOTSPOT_SCOUT_IS_RUNNING_EN "SCOUT is running:\nstop it first (DIGITAL)"
+#define STR_HOTSPOT_TERM_ON_EN "TERM ON"
+#define STR_HOTSPOT_TERM_OFF_EN "TERM OFF"
+#define STR_HOTSPOT_TERM_IDLE_EN "TERM: the mic to the network, no RF"
+#define STR_HOTSPOT_TERM_LOCKED_EN "TERM: TX locked (console: netterm unlock)"
+#define STR_HOTSPOT_TERM_READY_EN "TERM %s: PTT talks to the net, no RF"
+#define STR_HOTSPOT_TERM_TALKING_EN "TALKING %lu:%02lu to %s (no RF)"
 #define STR_CALL_OFF_EN "OFF"
 #define STR_CALL_LINE_EN "LINE"
 #define STR_CALL_CARD_EN "CARD"
@@ -5708,8 +5716,6 @@ static const char *const lang_key_names[STR_N] = {
     "HOTSPOT_HEARD",
     "HOTSPOT_RECENT",
     "HOTSPOT_TX_LOCKED_BENCH_CHECK",
-    "HOTSPOT_RECEIVE_ONLY_NOTHING_IS",
-    "HOTSPOT_KEEP_ALIVE_PACKETS_NO",
     "HOTSPOT_HOST",
     "HOTSPOT_SETUP",
     "HOTSPOT_SETUP_TITLE",
@@ -5735,6 +5741,12 @@ static const char *const lang_key_names[STR_N] = {
     "HOTSPOT_RPT1_RPT2",
     "HOTSPOT_WEB_HTTP_HOTSPOT",
     "HOTSPOT_SCOUT_IS_RUNNING",
+    "HOTSPOT_TERM_ON",
+    "HOTSPOT_TERM_OFF",
+    "HOTSPOT_TERM_IDLE",
+    "HOTSPOT_TERM_LOCKED",
+    "HOTSPOT_TERM_READY",
+    "HOTSPOT_TERM_TALKING",
     "CALL_OFF",
     "CALL_LINE",
     "CALL_CARD",

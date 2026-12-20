@@ -1149,8 +1149,6 @@ HOTSPOT_LINK=LINK
 HOTSPOT_HEARD=HEARD
 HOTSPOT_RECENT=RECENT
 HOTSPOT_TX_LOCKED_BENCH_CHECK=TX locked (bench check first)
-HOTSPOT_RECEIVE_ONLY_NOTHING_IS=Receive only: nothing is sent but the link and
-HOTSPOT_KEEP_ALIVE_PACKETS_NO=keep-alive packets. No voice, no header, no RF.
 HOTSPOT_HOST=HOST
 HOTSPOT_SETUP=SETUP
 HOTSPOT_SETUP_TITLE=Hotspot network. My Call, DMR ID: SET > My Station
@@ -1176,6 +1174,12 @@ HOTSPOT_UR=UR %s
 HOTSPOT_RPT1_RPT2=RPT1 %s   RPT2 %s
 HOTSPOT_WEB_HTTP_HOTSPOT=Web: http://%lu.%lu.%lu.%lu/hotspot
 HOTSPOT_SCOUT_IS_RUNNING=SCOUT is running:\nstop it first (DIGITAL)
+HOTSPOT_TERM_ON=TERM ON
+HOTSPOT_TERM_OFF=TERM OFF
+HOTSPOT_TERM_IDLE=TERM: the mic to the network, no RF
+HOTSPOT_TERM_LOCKED=TERM: TX locked (console: netterm unlock)
+HOTSPOT_TERM_READY=TERM %s: PTT talks to the net, no RF
+HOTSPOT_TERM_TALKING=TALKING %lu:%02lu to %s (no RF)
 
 # src/app/call_ui.c
 CALL_OFF=OFF

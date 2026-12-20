@@ -8,6 +8,7 @@
 #include "hs_set.h"
 #include "hs_net.h"
 #include "hs_pos.h"
+#include "nt.h"
 #include "ids.h"
 #include "scout_run.h"
 #include "lib.h"
@@ -32,6 +33,7 @@ static struct {
     int top, h;
     lv_obj_t *link_val, *link_more, *heard, *ur, *rpts, *msg, *recent[HOTSPOT_RECENT], *web;
     lv_obj_t *k_link, *k_link_t, *k_ref_t, *k_mod_t;
+    lv_obj_t *term, *term_why, *k_term, *k_term_t;     /* Network Terminal (nt.h) */
     lv_obj_t *kbd_panel, *kbd_ta;
     enum kbd_for kbd_for;
     int field;                          /* KBD_FIELD: hs_set.h HSF_* */
@@ -85,6 +87,13 @@ static void on_link(lv_event_t *e)
         return;
     }
     hotspot_link(!s.link_on);
+    p.shown = 0;
+}
+
+static void on_term(lv_event_t *e)
+{
+    (void)e;
+    nt_set_on(!nt_is_on());             /* the PTT to the network or back to the radio */
     p.shown = 0;
 }
 
@@ -337,13 +346,21 @@ void hotspot_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         p.recent[i] = text(VAL_X, top + 100 + i * 16, &ui_font_semi_14, UI_FG, "");
     p.web = text(LBL_X, top + 150, &ui_font_semi_12, UI_DIM, "");
     text(LBL_X, top + 166, &ui_font_bold_16, UI_AMBER, tr(STR_HOTSPOT_TX_LOCKED_BENCH_CHECK));
-    text(LBL_X, top + 186, &ui_font_semi_12, UI_DIM, tr(STR_HOTSPOT_RECEIVE_ONLY_NOTHING_IS));
-    text(LBL_X, top + 200, &ui_font_semi_12, UI_DIM, tr(STR_HOTSPOT_KEEP_ALIVE_PACKETS_NO));
+    p.term = text(LBL_X, top + 184, &ui_font_semi_14, UI_FG, "");
+    p.term_why = text(LBL_X, top + 202, &ui_font_semi_12, UI_DIM, "");
     p.k_link_t = key(0, on_link, 0, &p.k_link);
     p.k_ref_t = key(1, on_edit, KBD_REF, 0);
     p.k_mod_t = key(2, on_mod, 0, 0);
     lv_label_set_text(key(3, on_edit, KBD_HOST, 0), tr(STR_HOTSPOT_HOST));
     lv_label_set_text(key(4, on_setup, 0, 0), tr(STR_HOTSPOT_SETUP));
+    p.k_term = ui_box(root, KEY_X - UI_POPUP_RETURN_W - 8, p.h - UI_POPUP_RETURN_H - 4, UI_POPUP_RETURN_W,
+                      UI_POPUP_RETURN_H);
+    ui_tile_style(p.k_term, UI_TILE_NORMAL);
+    lv_obj_set_style_bg_color(p.k_term, ui_c(UI_PRESSED), LV_STATE_PRESSED);
+    lv_obj_add_flag(p.k_term, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(p.k_term, on_term, LV_EVENT_CLICKED, 0);
+    p.k_term_t = ui_text(p.k_term, &ui_font_semi_14, UI_FG, "");
+    lv_obj_center(p.k_term_t);
     k = ui_box(root, KEY_X, p.h - UI_POPUP_RETURN_H - 4, UI_POPUP_RETURN_W, UI_POPUP_RETURN_H);
     ui_tile_style(k, UI_TILE_NORMAL);
     lv_obj_set_style_bg_color(k, ui_c(UI_PRESSED), LV_STATE_PRESSED);
@@ -498,6 +515,36 @@ void hotspot_ui_update(void)
                     (unsigned long)(s.my_ip >> 16 & 255), (unsigned long)(s.my_ip >> 8 & 255),
                     (unsigned long)(s.my_ip & 255));
     lv_label_set_text(p.web, t);
+    /* Network Terminal (nt.h): its key, where a talk goes, the talk now
+       or why the last was refused or ended */
+    {
+        struct nt_status n;
+
+        nt_status(&n);
+        lv_label_set_text(p.k_term_t, n.on ? tr(STR_HOTSPOT_TERM_ON) : tr(STR_HOTSPOT_TERM_OFF));
+        ui_tile_style(p.k_term, n.talking ? UI_TILE_AMBER : n.on ? UI_TILE_CYAN : UI_TILE_NORMAL);
+        if (n.net == HSN_DEXTRA)
+            lv_snprintf(c, sizeof c, "%s %c", s.ref, s.mod);
+        else if (n.net == HSN_DMR) {
+            struct settings st;
+
+            settings_get(&st);
+            lv_snprintf(c, sizeof c, "TG %lu", (unsigned long)st.hsx_tg);
+        } else
+            lv_snprintf(c, sizeof c, "%s", s.ref);
+        if (!n.on)
+            lv_snprintf(t, sizeof t, "%s", tr(STR_HOTSPOT_TERM_IDLE));
+        else if (n.talking)
+            lv_snprintf(t, sizeof t, tr(STR_HOTSPOT_TERM_TALKING), (unsigned long)(n.talk_s / 60),
+                        (unsigned long)(n.talk_s % 60), c);
+        else if (!n.unlocked)
+            lv_snprintf(t, sizeof t, "%s", tr(STR_HOTSPOT_TERM_LOCKED));
+        else
+            lv_snprintf(t, sizeof t, tr(STR_HOTSPOT_TERM_READY), c);
+        lv_label_set_text(p.term, t);
+        lv_obj_set_style_text_color(p.term, ui_c(n.talking ? UI_AMBER : n.on ? UI_CYAN : UI_DIM), 0);
+        lv_label_set_text(p.term_why, n.why ? nt_why_text(n.why) : "");
+    }
 }
 
 void hotspot_ui_closed(void)
