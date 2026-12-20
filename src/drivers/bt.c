@@ -47,6 +47,7 @@
 
 #include "FreeRTOS.h"
 #include "task.h"
+#include "heap_room.h"
 #include "board.h"
 #include "bt.h"
 #include "bt_frames.h"
@@ -258,6 +259,16 @@ static uint32_t conn_t0;                    /* the last connect sent, or the lin
 static int conn_lost;                       /* the link was lost (not a start-up) */
 static uint32_t audio_t0;                   /* the last 1A sent */
 
+/* A search (bt_scan): asked from another task, run by the BT task; the
+ * list from the heap at the first search, kept until bt_found_forget().
+ * Another task reads it with interrupts off (bt_found_get): no task
+ * switch while an entry is copied or the list given back. */
+static struct bt_found_list *found;
+static volatile int scan_secs, scan_modes;  /* asked; scan_modes 0: nothing */
+static volatile int scan_stop, forget_asked;
+static int scan_mode;                       /* the running search's "02 m" */
+static int scan_end_byte;                   /* its 03's byte */
+
 /* a frame asked for from another task (the console), sent by the BT task */
 static uint8_t req[40];
 static volatile int req_n;                  /* bytes in req: command, data */
@@ -343,6 +354,28 @@ static void handle(int n)
             bt.restarts++;
             asked = 1;
         }
+        break;
+    case 0x02:                              /* a device found: addr, class, name */
+        if (found) {
+            struct bt_found f;
+
+            if (bt_found_parse(frame + 2, n - 2, scan_mode, &f)) {
+                uint32_t s = pins_irq_off();
+                int was = found->n, i = bt_found_add(found, &f);
+
+                pins_irq_restore(s);
+                if (i >= 0 && i >= was) {   /* a new one: its address masked */
+                    char a[18];
+
+                    bt_addr_text(a, sizeof a, f.addr, 1);
+                    LOGI("BT found %d: %s, class %02x %02x %02x (%s), \"%s\", search %d", i + 1, a,
+                         f.cls[0], f.cls[1], f.cls[2], bt_kind_name(bt_kind_of(f.cls)), f.name, scan_mode);
+                }
+            }
+        }
+        break;
+    case 0x03:                              /* the search ended */
+        scan_end_byte = n >= 3 ? frame[2] : 0;
         break;
     case 0x15:                              /* it has started */
         bt.booted = 1;
@@ -595,6 +628,127 @@ static void start_up(void)
     LOGI("BT ready: %d paired; connects %s", bt.paired, bt.paired ? chosen_name() : "none");
 }
 
+/* ---- a search (stock steps 35..37 [stock FW 1.41: 02 m, 20 s, 04 to
+ * stop it; docs/ic705/BT_FRAMES.md]) */
+
+/* the list's memory back, when asked (bt_found_forget) */
+static void forget_found(void)
+{
+    struct bt_found_list *p;
+    uint32_t s;
+
+    if (!forget_asked || bt.scanning)
+        return;
+    forget_asked = 0;
+    s = pins_irq_off();
+    p = found;
+    found = 0;
+    pins_irq_restore(s);
+    if (p)
+        vPortFree(p);
+}
+
+static void scan(void)
+{
+    int secs = scan_secs, modes = scan_modes;
+
+    if (!found) {
+        if (heap_room(sizeof *found))
+            found = pvPortMalloc(sizeof *found);
+        if (!found) {
+            LOGW("BT search: no room for its list");
+            bt.scan_end = BT_SCAN_NO_ROOM;
+            goto done;
+        }
+    }
+    {
+        uint32_t s = pins_irq_off();
+
+        memset(found, 0, sizeof *found);
+        pins_irq_restore(s);
+    }
+    for (int m = 0; m < 8 && !quit && !scan_stop; m++) {
+        uint8_t b = (uint8_t)m;
+        int end = BT_SCAN_TIMED_OUT;
+
+        if (!(modes >> m & 1))
+            continue;
+        scan_mode = m;
+        bt.scanning = m + 1;
+        (void)got(0x03);
+        LOGI("BT search %d: %d s", m, secs);
+        bt_send(0x02, &b, 1);
+        for (uint32_t t0 = ticks(); !quit; vTaskDelay(pdMS_TO_TICKS(5))) {
+            pump();
+            if (got(0x03)) {
+                end = scan_end_byte;
+                break;
+            }
+            if (scan_stop) {
+                end = BT_SCAN_STOPPED;
+                break;
+            }
+            if (ticks() - t0 >= (uint32_t)secs * 1000u * TICKS_PER_MS)
+                break;
+        }
+        if (end < 0 && !quit) {             /* still searching: stopped (stock waits 125 ms) */
+            send0(0x04);
+            if (wait_frame(0x03, 1000))
+                LOGI("BT search %d: 04 answered 03 %02x", m, scan_end_byte);
+        }
+        bt.scan_end = end;
+        LOGI("BT search %d: %s %d; %d devices, %d not kept, %d frames", m,
+             end >= 0 ? "it ended, 03" : end == BT_SCAN_STOPPED ? "stopped" : "time out", end,
+             found->n, found->dropped, found->frames);
+    }
+done:
+    bt.scanning = 0;
+    bt.scans++;
+    scan_modes = 0;
+}
+
+int bt_scan(int secs, int modes)
+{
+    if (!bt.on || !bt.booted || bt.scanning || scan_modes)
+        return -1;
+    scan_stop = 0;
+    scan_secs = secs < 5 ? 5 : secs > 60 ? 60 : secs;
+    scan_modes = modes & 0xFF ? modes & 0xFF : BT_SCAN_MODES;  /* last: the task looks at it */
+    return 0;
+}
+
+void bt_scan_stop(void)
+{
+    scan_stop = 1;
+}
+
+int bt_found_get(int i, struct bt_found *f)
+{
+    uint32_t s = pins_irq_off();
+    int ok = found && i >= 0 && i < found->n;
+
+    if (ok)
+        *f = found->dev[i];
+    pins_irq_restore(s);
+    return ok;
+}
+
+int bt_found_count(int *dropped)
+{
+    uint32_t s = pins_irq_off();
+    int n = found ? found->n : 0;
+
+    if (dropped)
+        *dropped = found ? found->dropped : 0;
+    pins_irq_restore(s);
+    return n;
+}
+
+void bt_found_forget(void)
+{
+    forget_asked = 1;
+}
+
 /* ---- idle (stock step 21, 0x20012538 on) */
 
 /* 08 00 pp addr: the headset disconnected, before the module goes off
@@ -656,6 +810,11 @@ static void idle(void)
         wait_ms(10);
         if (quit)
             break;
+        forget_found();
+        if (scan_modes) {                   /* a search asked: no connects meanwhile */
+            scan();
+            continue;
+        }
 
         if (bt.connected && !was_connected)
             LOGI("BT: headset connected, %lu ms after %s (%s)",
@@ -715,8 +874,11 @@ static void bt_task(void *arg)
     for (;;) {
         int on, was_on;
 
-        while (asked == -1)                 /* off: wait to be asked */
+        while (asked == -1) {               /* off: wait to be asked */
+            forget_found();
+            scan_modes = 0;                 /* nothing to search with */
             vTaskDelay(pdMS_TO_TICKS(10));
+        }
         on = asked;
         asked = -1;
         quit = 0;

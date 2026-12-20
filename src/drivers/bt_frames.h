@@ -1,9 +1,24 @@
 /* The Bluetooth module's frames without the hardware (bt_frames.c): the
- * receive side's unescaping and the frame log's text with the
- * addresses masked.
+ * receive side's unescaping, the frame log's text with the addresses
+ * masked, and what a search and a pairing bring (bt.c drives them).
  *
  * The module (Hosiden HRM1016, its own firmware) talks in frames
- * FE F1 cmd data.. FD, data bytes FA..FF sent as FF, byte & 0x0F.
+ * FE F1 cmd data.. FD, data bytes FA..FF sent as FF, byte & 0x0F. What
+ * the search and pairing frames hold was read from how stock firmware
+ * builds and takes them (docs/ic705/BT_FRAMES.md); not yet seen on the
+ * radio:
+ *
+ *   to it   02 m              search, m 0 (stock: headsets) or 1 (stock:
+ *                             data devices); stock waits 20 s
+ *           04                stop the search
+ *           05 addr(6) cls(3) pair with a device found
+ *           06 r [pin..]      the answer to its 06: r 0 yes, 1 no; the
+ *                             PIN's digits only when its 06's type was 0
+ *   from it 02 addr(6) cls(3) name(<=16)   a device found
+ *           03 s              the search ended
+ *           05 s x addr(6) cls(3) ..       a pairing's end
+ *           06 addr(6) t [up to 6]         asks: t 0 a PIN, else a
+ *                                          passkey / yes-no (its digits)
  *
  * A device's address is private: it is shown on the screen, but never
  * written to the log or a file whole: bt_addr_text(.., 1) and
@@ -35,5 +50,36 @@ void bt_addr_text(char *out, int size, const uint8_t addr[6], int masked);
  * addresses) is. Cut at @size, always ended. */
 void bt_frame_text(char *out, int size, int in, uint8_t cmd, const uint8_t *data, int n,
                    const uint8_t *const *known, int nknown);
+
+/* ---- a search */
+#define BT_FOUND_MAX 10         /* stock keeps 10 too */
+#define BT_NAME_MAX 16          /* the module sends 16 at most */
+struct bt_found {
+    uint8_t addr[6];
+    uint8_t cls[3];             /* class of device, as it came (24 04 04: a headset) */
+    uint8_t modes;              /* the searches that found it: bit m for "02 m" */
+    char name[BT_NAME_MAX + 1]; /* printable only, '?' for any other byte */
+};
+struct bt_found_list {
+    uint8_t n;                  /* devices in dev */
+    uint8_t dropped;            /* found when it was full */
+    uint16_t frames;            /* 02 frames taken, repeats too */
+    struct bt_found dev[BT_FOUND_MAX];
+};
+/* A "02" frame's data: 1 and *@f, or 0 if it is too short for one */
+int bt_found_parse(const uint8_t *data, int n, int mode, struct bt_found *f);
+/* @f into @l: a device already there (its address) updated (its name if
+ * this one has one, the search's bit); else added at the end. Its index,
+ * or -1 when full (dropped counted). */
+int bt_found_add(struct bt_found_list *l, const struct bt_found *f);
+
+/* the kind of device, from its class (the Bluetooth SIG's major and minor
+ * device classes) */
+enum bt_kind {
+    BT_KIND_OTHER, BT_KIND_KEYBOARD, BT_KIND_MOUSE, BT_KIND_HID, BT_KIND_HEADSET,
+    BT_KIND_AUDIO, BT_KIND_PHONE, BT_KIND_COMPUTER, BT_KINDS
+};
+enum bt_kind bt_kind_of(const uint8_t cls[3]);
+const char *bt_kind_name(enum bt_kind k);      /* English, for the console and the log */
 
 #endif

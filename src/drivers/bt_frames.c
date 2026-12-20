@@ -93,3 +93,89 @@ void bt_frame_text(char *out, int size, int in, uint8_t cmd, const uint8_t *data
     for (int i = 0; i < n && k < size - 4; i++)
         k += hide[i] ? format(out + k, size - k, " xx") : format(out + k, size - k, " %02x", data[i]);
 }
+
+/* ------------------------------------------------------------ a search */
+
+static void name_copy(char *out, const uint8_t *in, int n)
+{
+    int k = 0;
+
+    for (int i = 0; i < n && k < BT_NAME_MAX && in[i]; i++)  /* printable only: it goes on the screen */
+        out[k++] = in[i] >= 0x20 && in[i] < 0x7F ? (char)in[i] : '?';
+    out[k] = 0;
+}
+
+int bt_found_parse(const uint8_t *data, int n, int mode, struct bt_found *f)
+{
+    if (n < 9)
+        return 0;
+    memset(f, 0, sizeof *f);
+    memcpy(f->addr, data, 6);
+    memcpy(f->cls, data + 6, 3);
+    f->modes = (uint8_t)(1u << (mode & 7));
+    name_copy(f->name, data + 9, n - 9);
+    return 1;
+}
+
+int bt_found_add(struct bt_found_list *l, const struct bt_found *f)
+{
+    int i;
+
+    l->frames++;
+    for (i = 0; i < l->n; i++)
+        if (!memcmp(l->dev[i].addr, f->addr, 6))
+            break;
+    if (i == l->n) {
+        if (l->n >= BT_FOUND_MAX) {
+            l->dropped++;
+            return -1;
+        }
+        l->dev[i] = *f;
+        l->n++;                         /* after the entry is whole: a reader sees it so */
+        return i;
+    }
+    l->dev[i].modes |= f->modes;
+    memcpy(l->dev[i].cls, f->cls, 3);
+    if (f->name[0])
+        memcpy(l->dev[i].name, f->name, sizeof f->name);
+    return i;
+}
+
+/* Class of device (the Bluetooth SIG's Assigned Numbers, "Class of
+ * Device"): 24 bits, here most significant byte first as the module sends
+ * it (24 04 04, a headset); major class bits 12..8, minor bits 7..2. */
+enum bt_kind bt_kind_of(const uint8_t cls[3])
+{
+    uint32_t cod = (uint32_t)cls[0] << 16 | (uint32_t)cls[1] << 8 | cls[2];
+    unsigned major = cod >> 8 & 0x1F, minor = cod >> 2 & 0x3F;
+
+    switch (major) {
+    case 1:
+        return BT_KIND_COMPUTER;
+    case 2:
+        return BT_KIND_PHONE;
+    case 4:                             /* audio/video: headsets, hands-free */
+        return minor == 1 || minor == 2 ? BT_KIND_HEADSET : BT_KIND_AUDIO;
+    case 5:                             /* peripheral: bits 5..4 keyboard, pointing */
+        switch (minor >> 4) {
+        case 1:
+        case 3:                         /* a keyboard with a pointer */
+            return BT_KIND_KEYBOARD;
+        case 2:
+            return BT_KIND_MOUSE;
+        default:
+            return BT_KIND_HID;
+        }
+    default:
+        return BT_KIND_OTHER;
+    }
+}
+
+const char *bt_kind_name(enum bt_kind k)
+{
+    static const char *const names[BT_KINDS] = {
+        "other", "keyboard", "mouse", "HID", "headset", "audio", "phone", "computer",
+    };
+
+    return (unsigned)k < BT_KINDS ? names[k] : names[0];
+}

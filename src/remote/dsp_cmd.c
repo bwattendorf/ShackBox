@@ -1041,6 +1041,8 @@ int cmd_scope(int argc, char **argv)
 
 /* "bt on|off|st|send HEX..": the Bluetooth module (drivers/bt.c). "on"
  * powers it (off first if on), and it reconnects what is paired with it;
+ * "scan [S] [0|1|all]" has it search, "found" lists what it found (each
+ * address masked to its last 2 bytes, as in the log);
  * "send 07 01 ..." or "send 0701..." sends the frame FE F1 07 01 .. FD.
  * What the module answers goes to the log. */
 int cmd_bt(int argc, char **argv)
@@ -1086,6 +1088,57 @@ int cmd_bt(int argc, char **argv)
         if (i == 4)
             return CMD_USAGE;
         radio_audio_out = i;
+    } else if (same_text(argv[0], "scan")) {
+        int secs = BT_SCAN_SECS, modes = BT_SCAN_MODES, ok = 1;
+
+        if (argc == 2 && same_text(argv[1], "stop")) {
+            bt_scan_stop();
+            return CMD_OK;
+        }
+        if (argc >= 2)
+            secs = (int)parse_number(argv[1], 10, &ok);
+        if (argc >= 3 && !same_text(argv[2], "all")) {
+            int m = (int)parse_number(argv[2], 10, &ok);
+
+            if (m < 0 || m > 7)
+                ok = 0;
+            modes = 1 << (m & 7);
+        }
+        if (!ok || argc > 3 || secs < 1)
+            return CMD_USAGE;
+        if (bt_scan(secs, modes) < 0)
+            say(bt.on && bt.booted ? "busy: a search runs\n" : "Bluetooth is not on (bt on)\n");
+        else
+            say("searching (02 m, m in mask %02x), up to %d s each; \"bt found\" for the list\n",
+                modes, secs < 5 ? 5 : secs > 60 ? 60 : secs);
+    } else if (same_text(argv[0], "found")) {
+        int dropped, n;
+
+        if (argc == 2 && same_text(argv[1], "clear")) {
+            bt_found_forget();
+            return CMD_OK;
+        }
+        n = bt_found_count(&dropped);
+        if (bt.scanning)
+            say("searching (02 %02x): %d found so far\n", bt.scanning - 1, n);
+        else if (bt.scans)
+            say("last search: %s (%d); %d found, %d more not kept\n",
+                bt.scan_end >= 0 ? "the module ended it, 03" : bt.scan_end == BT_SCAN_STOPPED ? "stopped" :
+                bt.scan_end == BT_SCAN_NO_ROOM ? "no memory for the list" : "our time ran out", bt.scan_end, n, dropped);
+        else
+            say("no search yet: bt scan [SECONDS] [0|1|all]\n");
+        for (int i = 0; i < n; i++) {
+            struct bt_found f;
+            char a[18];
+
+            if (!bt_found_get(i, &f))
+                break;
+            bt_addr_text(a, sizeof a, f.addr, 1);       /* masked: the console may be logged */
+            say("%2d  %s  class %02x %02x %02x %-8s  search %s  \"%s\"\n", i + 1, a, f.cls[0], f.cls[1],
+                f.cls[2], bt_kind_name(bt_kind_of(f.cls)), f.modes == 3 ? "0+1" : f.modes == 2 ? "1" : "0", f.name);
+        }
+        if (n)
+            say("(no signal strength: the module does not give one)\n");
     } else if (same_text(argv[0], "send") && argc >= 2) {
         uint8_t b[40];
         int n = 0;

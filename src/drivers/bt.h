@@ -3,6 +3,7 @@
 #define BT_H
 
 #include <stdint.h>
+#include "bt_frames.h"
 
 /* a device paired with the module (its 0C answers) */
 #define BT_DEVS 8
@@ -33,7 +34,13 @@ struct bt_state {
     volatile int ptt;           /* the headset's PTT button held (1E frames) */
     int volume;                 /* the headset's volume level (21 frames), not used yet */
     int log_frames;             /* log every frame in and out ("BT >", "BT <"): console "bt log" */
+    int scanning;               /* a search runs: its "02 m" byte m, + 1 */
+    int scans;                  /* searches ended (a page sees a new list) */
+    int scan_end;               /* how the last ended: its 03's byte, BT_SCAN_* below */
 };
+#define BT_SCAN_TIMED_OUT (-1)  /* our time ran out: we sent 04 */
+#define BT_SCAN_STOPPED (-2)    /* stopped (bt_scan_stop) */
+#define BT_SCAN_NO_ROOM (-3)    /* no room in the heap for the list */
 
 extern struct bt_state bt;
 /* the headset to connect (SET > Bluetooth Set; settings bt_addr), all 0:
@@ -50,5 +57,19 @@ void bt_off_wait(uint32_t ms);   /* for the radio's power-off: the module told a
 void bt_send(uint8_t cmd, const uint8_t *data, int n);     /* a frame FE F1 cmd data FD */
 int bt_request(const uint8_t *cmd_data, int n);     /* the same from another task */
 int bt_ptt(void);               /* a headset's PTT is pressed */
+
+/* A search: the module told to search (02 m) for @secs (5..60) each, for
+ * each m in @modes' bits (bit 0: "02 00", stock's headset search; bit 1:
+ * "02 01", its data device search), what it finds (02 frames) kept in a
+ * list from the heap, every device: no class left out. 0 asked; -1 off,
+ * not started, or a search already asked. */
+#define BT_SCAN_SECS 20         /* stock's */
+#define BT_SCAN_MODES 3         /* both */
+int bt_scan(int secs, int modes);
+void bt_scan_stop(void);
+/* The list: entry @i copied to *@f, 1; 0 if there is none */
+int bt_found_get(int i, struct bt_found *f);
+int bt_found_count(int *dropped);       /* devices in it; *@dropped not kept (full) */
+void bt_found_forget(void);             /* its memory back (the page closed) */
 
 #endif

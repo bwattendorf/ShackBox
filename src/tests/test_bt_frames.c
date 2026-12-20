@@ -119,10 +119,109 @@ static void log_text(void)
     CHECK_STR(t, "");
 }
 
+/* A made-up module's answer to a search, as bytes on the wire: two
+ * devices (a keyboard whose address has an FA byte, escaped, and a
+ * headset), the keyboard again with its name, one with no name, the end */
+static const uint8_t SEARCH[] = {
+    0xFE, 0xF1, 0x02, 0x00, 0x11, 0x22, 0x33, 0x44, 0xFF, 0x0A, 0x00, 0x05, 0x40, 0xFD,
+    0xFE, 0xF1, 0x02, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x24, 0x04, 0x04,
+    'T', 'e', 's', 't', ' ', 'H', 'S', 0xFD,
+    0xFE, 0xF1, 0x02, 0x00, 0x11, 0x22, 0x33, 0x44, 0xFF, 0x0A, 0x00, 0x05, 0x40,
+    'T', 'e', 's', 't', ' ', 'K', 'B', 0x01, 0xFD,
+    0xFE, 0xF1, 0x02, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x5A, 0x02, 0x0C, 0xFD,
+    0xFE, 0xF1, 0x03, 0x00, 0xFD,
+};
+
+static void search(void)
+{
+    struct bt_found_list l;
+    struct bt_found f;
+    int ended = 0;
+
+    memset(&l, 0, sizeof l);
+    bt_rx_init(&rx);
+    for (unsigned i = 0; i < sizeof SEARCH; i++) {
+        int n = bt_rx_byte(&rx, SEARCH[i]);
+
+        if (n && rx.f[0] == 0xF1 && rx.f[1] == 0x02 && bt_found_parse(rx.f + 2, n - 2, 1, &f))
+            bt_found_add(&l, &f);
+        if (n && rx.f[1] == 0x03)
+            ended = 1;
+    }
+    CHECK(ended);
+    CHECK_EQ(l.n, 3);                           /* the keyboard once */
+    CHECK_EQ(l.frames, 4);
+    CHECK_EQ(l.dropped, 0);
+    CHECK_EQ(l.dev[0].addr[5], 0xFA);
+    CHECK_STR(l.dev[0].name, "Test KB?");       /* its name from the second; 01 not printable */
+    CHECK_EQ(bt_kind_of(l.dev[0].cls), BT_KIND_KEYBOARD);
+    CHECK_STR(l.dev[1].name, "Test HS");
+    CHECK_EQ(bt_kind_of(l.dev[1].cls), BT_KIND_HEADSET);
+    CHECK_STR(l.dev[2].name, "");
+    CHECK_EQ(bt_kind_of(l.dev[2].cls), BT_KIND_PHONE);
+    CHECK_EQ(l.dev[0].modes, 2);
+
+    /* found again in the other search: its bit added, its name kept */
+    {
+        const uint8_t d[] = { 0x00, 0x11, 0x22, 0x33, 0x44, 0xFA, 0x00, 0x05, 0x40 };
+
+        CHECK(bt_found_parse(d, sizeof d, 0, &f));
+        CHECK_EQ(bt_found_add(&l, &f), 0);
+        CHECK_EQ(l.dev[0].modes, 3);
+        CHECK_STR(l.dev[0].name, "Test KB?");
+    }
+    /* too short for a device: not one */
+    CHECK(!bt_found_parse(SEARCH + 3, 8, 0, &f));
+    /* a name longer than 16: cut */
+    {
+        uint8_t d[9 + 30];
+
+        memset(d, 'N', sizeof d);
+        CHECK(bt_found_parse(d, sizeof d, 0, &f));
+        CHECK_EQ(strlen(f.name), BT_NAME_MAX);
+    }
+    /* full: every new one past BT_FOUND_MAX dropped and counted */
+    memset(&l, 0, sizeof l);
+    for (int i = 0; i < BT_FOUND_MAX + 3; i++) {
+        uint8_t d[9] = { 0x00, 0x11, 0x22, 0x33, 0x44, (uint8_t)i, 0x24, 0x04, 0x04 };
+
+        CHECK(bt_found_parse(d, sizeof d, 0, &f));
+        CHECK_EQ(bt_found_add(&l, &f), i < BT_FOUND_MAX ? i : -1);
+    }
+    CHECK_EQ(l.n, BT_FOUND_MAX);
+    CHECK_EQ(l.dropped, 3);
+}
+
+/* the kinds from the class of device (Assigned Numbers) */
+static void kinds(void)
+{
+    static const struct { uint8_t c[3]; enum bt_kind k; } t[] = {
+        { { 0x00, 0x05, 0x40 }, BT_KIND_KEYBOARD },     /* peripheral, keyboard */
+        { { 0x00, 0x25, 0x40 }, BT_KIND_KEYBOARD },     /* + limited discoverable */
+        { { 0x00, 0x05, 0xC0 }, BT_KIND_KEYBOARD },     /* keyboard and pointer */
+        { { 0x00, 0x05, 0x80 }, BT_KIND_MOUSE },
+        { { 0x00, 0x05, 0x08 }, BT_KIND_HID },          /* a gamepad */
+        { { 0x24, 0x04, 0x04 }, BT_KIND_HEADSET },
+        { { 0x20, 0x04, 0x08 }, BT_KIND_HEADSET },      /* hands-free */
+        { { 0x24, 0x04, 0x14 }, BT_KIND_AUDIO },        /* a loudspeaker */
+        { { 0x5A, 0x02, 0x0C }, BT_KIND_PHONE },
+        { { 0x10, 0x01, 0x0C }, BT_KIND_COMPUTER },
+        { { 0x00, 0x1F, 0x00 }, BT_KIND_OTHER },        /* uncategorised */
+        { { 0x00, 0x00, 0x00 }, BT_KIND_OTHER },
+    };
+
+    for (unsigned i = 0; i < sizeof t / sizeof t[0]; i++)
+        CHECK_EQ(bt_kind_of(t[i].c), t[i].k);
+    CHECK_STR(bt_kind_name(BT_KIND_KEYBOARD), "keyboard");
+    CHECK_STR(bt_kind_name((enum bt_kind)99), "other");
+}
+
 int main(void)
 {
     decoding();
     addresses();
     log_text();
+    search();
+    kinds();
     return check_done("test_bt_frames");
 }
