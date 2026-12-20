@@ -317,6 +317,23 @@ pub unsafe extern "C" fn sbx_civ_push(x: *const u8, n: c_int) {
     st.push(x, &mut radio);
 }
 
+/// Is command `cmd` with payload `p` (sub command and data, `n` bytes) on
+/// the refused list (`civ::guard::RULES`)? 0 no, else the rule's number
+/// from 1. The responder answers those NG itself; this is for other code
+/// (a tool or the firmware's own CI-V) that wants the same list.
+///
+/// # Safety
+/// `p` points to `n` bytes (or is NULL with `n` 0).
+#[no_mangle]
+pub unsafe extern "C" fn sbx_civ_forbidden(cmd: c_int, p: *const u8, n: c_int) -> c_int {
+    let Ok(cmd) = u8::try_from(cmd) else { return 0 };
+    let payload: &[u8] = if p.is_null() || n <= 0 { &[] } else { unsafe { core::slice::from_raw_parts(p, n as usize) } };
+    match civ::guard::RULES.iter().position(|r| r.matches(cmd, payload)) {
+        Some(i) => c_int::try_from(i + 1).unwrap_or(c_int::MAX),
+        None => 0,
+    }
+}
+
 /// Copy up to `cap` bytes to send out; returns how many.
 ///
 /// # Safety
