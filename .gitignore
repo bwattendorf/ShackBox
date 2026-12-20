@@ -59,3 +59,4 @@ crates/shackbox-ffi/c/test_morse
 crates/shackbox-ffi/c/test_hamclock
 crates/shackbox-ffi/c/test_wlcms
 crates/shackbox-ffi/c/test_wlgw
+crates/shackbox-ffi/c/test_p25t

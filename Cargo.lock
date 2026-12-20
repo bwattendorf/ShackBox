@@ -306,6 +306,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "p25trunk"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "pocsag"
 version = "0.1.0"
 
@@ -390,6 +397,7 @@ dependencies = [
  "navtex",
  "nmea",
  "olivia",
+ "p25trunk",
  "pocsag",
  "presets",
  "psk",
