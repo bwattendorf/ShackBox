@@ -736,6 +736,26 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   decodes, 1 slot lost (7 decodes took 20.3 s), times ~7 % longer (1.9 /
   11.1 s), one SNR shown as -56 (level scaling?), main S-meter reads 0 with
   his FPGA (antenna on; same as the bench yesterday). Receive works on both.
+- NOAA 162.550 FM, int16.3, antenna, 30 s of USB audio each (2026-12-19):
+  stock FPGA voice-to-hiss 72.5 dB, VA3BPF FPGA 70.4 dB (Bruce: stock
+  sounds better); audio shape and cut-off (~3.5 kHz) the same on both.
+- DV transmit on the air (Bruce's choice and risk, 2026-12-19, int16.3,
+  1 %, 145.650 FM simplex, real antenna, SWR fine): MY CALL W1BAW and his
+  DMR ID set in DV My Station (radio only). Each mode refused at first with
+  "no MY CALL / DMR ID / P25 ID / NXDN ID" (correct). Then 3 s each:
+  stock FPGA D-STAR, YSF, M17, DMR FORL 34-37, REFL 1-2; VA3BPF FPGA (TX on
+  Test FPGA allowed until restart) first FM carrier ever FORL 28-31, then
+  D-STAR/YSF/M17 FORL 28-36, DMR 27-33 REFL 4. The 1 % cap holds on both.
+  P25/NXDN not keyed (no IDs). Decoding and spurs NOT checked: the HackRF
+  (60 ft away on its own antenna, USB cable near the 705) stops streaming
+  the instant the 705 keys, at any gain, until a usbipd detach/attach; the
+  one capture it got (D-STAR, high gain) was overloaded (+70 dB, a 153.04
+  MHz product not judged). Host decoder /root/dvdec (our own receivers)
+  decodes all four modes on synthetic signals; not yet on a recording.
+- Fix: the KEYER page's refusal note names the wrong reason (2026-12-19,
+  int16.3): a SEND from the laptop (`ui touch`) is refused by tx_guard with
+  "no operator: touch a key" (log), but the page says "a message still
+  going out, or KEY SPEED outside 5..40 WPM". Show tx_guard's reason.
 - Fix: SET > Function > FPGA "Open705 (test)" says "FPGATEST.BIN is not on
   the card" when the file was put over USB after start (2026-12-19, int16.3);
   after a restart it loads. The check uses a list read at start: look again
