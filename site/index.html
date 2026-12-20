@@ -29,7 +29,7 @@
       <li><a href="#how">How it works</a></li>
       <li><a href="#features">Features</a></li>
       <li><a href="#screens">Screens</a></li>
-      <li><a href="#get">Get it</a></li>
+      <li><a href="#get">Downloads</a></li>
       <li><a href="#safety">Safety</a></li>
       <li><a href="#faq">FAQ</a></li>
       <li><a href="#credits">Credits</a></li>
@@ -59,9 +59,9 @@
       Icom's own firmware, exactly as before.</p>
       <div class="cta">
         <a class="btn primary" href="install/">Open the web installer</a>
-        <a class="btn ghost" href="#get">All the ways to get it</a>
+        <a class="btn ghost" href="#get">Downloads</a>
       </div>
-      <p class="fine">Beta. Transmit features added by ShackBox are locked until bench-checked.
+      <p class="fine">Beta. Transmit starts OFF, at 1% power, and is not bench-checked yet.
       Not made or endorsed by Icom. <a href="#safety">Read the safety notes</a>.</p>
     </div>
     <figure class="hero-screen">
@@ -85,7 +85,7 @@
 <section class="strip" aria-label="At a glance">
   <ul class="glance">
     <li><strong>8</strong><span>data-mode receive pages in the firmware: FT8, FT4, WSPR, CW, RTTY, APRS, Hell, SSTV</span></li>
-    <li><strong>108</strong><span>screen checks run by the nightly test on a real IC-705 with beta.1 (2026-12-16)</span></li>
+    <li><strong>215</strong><span>screen checks passed by the UI self-test on a real IC-705 (2026-12-20, the build in this release)</span></li>
     <li><strong>0</strong><span>writes to the radio's calibration or stock settings</span></li>
     <li><strong>1</strong><span>short press of POWER to start it; hold for stock</span></li>
   </ul>
@@ -208,9 +208,34 @@
         keeps them and adds per-mode receive filters. Not re-tested on ShackBox builds.</p>
       </div>
       <div class="card reveal">
-        <h3>D-STAR hotspot, receive only</h3>
-        <p>A DExtra link to a reflector over Wi-Fi, with a dashboard on the radio's web page.
-        <span class="chip pc">PC-tested</span> <span class="chip rx">RX only</span></p>
+        <h3>Hotspot and Network Terminal</h3>
+        <p>Link to a D-STAR (DExtra), DMR (Homebrew/BrandMeister), YSF or M17 reflector over Wi-Fi
+        and hear it on the speaker, with a dashboard at <code>/hotspot</code> on the radio's web page.
+        TERM (Terminal mode) lets you talk to the network on the radio's own microphone: the PTT
+        goes over Wi-Fi only, the radio <strong>never keys on the air</strong>. Behind its own
+        console switch, Transmit ON, and a 3-minute talk limit.
+        <span class="chip pc">PC-tested</span> Not yet tried against a real network.</p>
+      </div>
+      <div class="card reveal">
+        <h3>Type from your phone</h3>
+        <p>Pair your Bluetooth keyboard to a phone or laptop, open <code>http://&lt;radio&gt;/kbd</code>,
+        and what you type goes into the field open on the radio. Passwords show as stars, nothing is
+        logged, and Enter never sends anything on the air. (The radio's Bluetooth module cannot
+        connect to a keyboard itself.) <span class="chip pc">PC-tested</span> Not yet tried from a phone.</p>
+      </div>
+      <div class="card reveal">
+        <h3>Bluetooth search and pair</h3>
+        <p>SET &gt; Bluetooth Set: SEARCH and PAIR find and pair a new device from ShackBox itself,
+        with the stock firmware's frames. On the radio a search found a keyboard and paired it, but the
+        module will not connect to a keyboard: use the phone keyboard. Pairing a new headset this way
+        has not been tried yet. <span class="chip pc">Partly on radio</span></p>
+      </div>
+      <div class="card reveal">
+        <h3>A locked-down web page</h3>
+        <p>Over Wi-Fi, file writes (<code>put</code>, <code>rm</code>, <code>load</code>) are refused
+        unless you set a <a href="manual/#console-password">console password</a>. The radio's web page
+        only answers its own pages, carries a fresh token on every load, and locks out repeated wrong
+        passwords. USB is unaffected.</p>
       </div>
       <div class="card reveal">
         <h3>DTMF home automation</h3>
@@ -229,9 +254,17 @@
       </div>
       <div class="card reveal">
         <h3>A transmit guard</h3>
-        <p>Band-plan allow-list, a 10% power ceiling, SWR fold-back and trip, time-out timer,
-        heartbeat, and PTT Lock at every power-up. Built and host-tested, <strong>not yet
+        <p>Transmit OFF by default, Max TX Power 1%, a band-plan allow-list, a 10% power ceiling,
+        SWR fold-back and trip, time-out timer and heartbeat. Built and host-tested, <strong>not yet
         bench-checked</strong>.</p>
+      </div>
+      <div class="card reveal">
+        <h3>Open705's FPGA by default</h3>
+        <p>The card carries VA3BPF's Open705 FPGA design (<code>FPGATEST.BIN</code>), used when it is
+        there; a saved Stock choice is kept. It has a known transmit fault: on SSB and data the
+        opposite sideband is only 14&ndash;34 dB down. So <strong>transmit on it stays refused</strong>
+        unless you allow it at SET &gt; Function &gt; TX on Test FPGA. To transmit, choose
+        SET &gt; Function &gt; FPGA: Stock.</p>
       </div>
       <div class="card reveal">
         <h3>A Rust library underneath</h3>
@@ -272,10 +305,12 @@
 
 <section id="get" class="sec alt" aria-labelledby="get-h">
   <div class="wrap">
-    <h2 id="get-h" class="reveal">Get it</h2>
-    <p class="lead reveal">For now, make the SD card with the web installer. It needs your own copy
-    of Icom's firmware (705E140.dat, version 1.40), because two files on the card are made from it
-    on your computer. ShackBox never hosts or sends Icom's files.</p>
+    <h2 id="get-h" class="reveal">Downloads</h2>
+    <p class="lead reveal">Three ways to make the SD card. Each needs your own copy of Icom's firmware
+    (<code>705E140.dat</code>, version 1.40), because one file on the card, the hook package, is made
+    from it on your computer. ShackBox never hosts or sends Icom's files.</p>
+    <p class="small reveal" id="rel-line">Release: <strong data-rel="version" class="placeholder">filled in at release</strong>.
+    <a href="https://github.com/bwattendorf/ShackBox/releases" id="rel-notes">Release notes on GitHub</a>.</p>
 
     <div class="get-grid">
       <div class="get big reveal">
@@ -283,25 +318,80 @@
         <h3>The web installer</h3>
         <p>Pick Icom's package in your browser, and the page makes the card's files and writes them
         to the card (Chrome or Edge) or gives you a zip. Nothing is uploaded: everything happens in
-        the tab, and it works offline once loaded.</p>
+        the tab, and it works offline once loaded. It checks every ShackBox file against its
+        SHA-256 for you.</p>
         <a class="btn primary wide" href="install/">Open the web installer</a>
       </div>
       <div class="get reveal">
-        <span class="tag">Coming soon</span>
+        <span class="tag">Download</span>
         <h3>The release zip</h3>
-        <p>The card files, the setup tool and the guide in one download from GitHub Releases.
-        Coming soon. Until then, use the web installer: it fetches ShackBox's own card files for
-        you and makes the rest from your Icom download.</p>
-        <span class="btn ghost wide" aria-disabled="true">Coming soon</span>
+        <p>The card files, Open705's FPGA, the setup tool, the Windows launchers and the guide
+        (<code>INSTALL.txt</code>) in one download from GitHub Releases. Unzip it and run the setup
+        tool, or copy the card files by hand as the guide says.</p>
+        <dl class="dl-facts">
+          <dt>File</dt><dd><code data-rel="zip-name" class="placeholder">ShackBox-VERSION.zip (filled in at release)</code></dd>
+          <dt>Size</dt><dd><span data-rel="zip-size" class="placeholder">filled in at release</span></dd>
+          <dt>SHA-256</dt><dd><code data-rel="zip-sha256" class="sha placeholder">filled in at release</code></dd>
+        </dl>
+        <a class="btn ghost wide" id="zip-link" href="https://github.com/bwattendorf/ShackBox/releases">Download from GitHub Releases</a>
       </div>
       <div class="get reveal">
-        <span class="tag">Coming soon</span>
-        <h3>The setup script</h3>
-        <p><code>shackbox-setup</code> (Python 3.8 or newer) does the same as the web installer
-        from a command line and writes the card, reading every file back. It comes with the
-        release zip.</p>
-        <a class="btn ghost wide" href="https://github.com/bwattendorf/ShackBox/blob/master/docs/INSTALL.md">Step-by-step guide</a>
+        <span class="tag">Guide</span>
+        <h3>Step by step</h3>
+        <p>Backing up, making the card, installing the hook, the first start, the way back to
+        stock and turning transmit on: every step, with pictures.</p>
+        <a class="btn ghost wide" href="https://github.com/bwattendorf/ShackBox/blob/master/docs/INSTALL.md">INSTALL.md</a>
+        <a class="btn ghost wide" href="manual/">The user manual</a>
       </div>
+    </div>
+
+    <h3 class="reveal" id="win-h">Windows tools</h3>
+    <p class="reveal">In the release zip, each with a double-click launcher (<code>.bat</code>) that finds
+    Python, runs the tool and keeps its window open so you can read it. They need <strong>Python 3.8 or
+    newer</strong> from <a href="https://www.python.org/downloads/">python.org</a> (tick &ldquo;Add
+    python.exe to PATH&rdquo; in its installer). The launchers need no admin rights, download nothing
+    and start nothing else. <code>README-WINDOWS.txt</code> in the zip explains each one. The same
+    <code>.py</code> tools run on macOS and Linux with <code>python3</code>.</p>
+    <div class="cards">
+      <div class="card reveal">
+        <h3>Make the card: ShackBox-Setup.bat</h3>
+        <p>Runs <code>shackbox-setup.py</code>: it checks your Icom package, makes the hook package,
+        puts ShackBox's files and Open705's FPGA on the card, and reads every file back. Double-click
+        it and answer its two questions, or run
+        <code>ShackBox-Setup.bat --package 705E140.dat --card E:\</code>.</p>
+        <p class="small">SHA-256: <code class="sha placeholder" data-rel-sha="ShackBox-Setup.bat">filled in at release</code> (.bat)<br>
+        <code class="sha placeholder" data-rel-sha="shackbox-setup.py">filled in at release</code> (.py)</p>
+      </div>
+      <div class="card reveal">
+        <h3>Update over USB or Wi-Fi: ShackBox-Update.bat</h3>
+        <p>Runs <code>tools\ic705_update.py</code>: new program files to the card over the USB cable
+        or Wi-Fi with no card reader, screenshots of the radio's screen, the log, and the radio's
+        console. Also needs pyserial (<code>py -3 -m pip install --user pyserial</code>, once). Over
+        Wi-Fi, sending files needs a <a href="manual/#console-password">console password</a>.</p>
+        <p class="small">SHA-256: <code class="sha placeholder" data-rel-sha="ShackBox-Update.bat">filled in at release</code> (.bat)<br>
+        <code class="sha placeholder" data-rel-sha="tools/ic705_update.py">filled in at release</code> (.py)</p>
+      </div>
+      <div class="card reveal">
+        <h3>Back up the EEPROM: ShackBox-EEPROM-Backup.bat</h3>
+        <p>Runs <code>tools\eeprom_backup.py</code>: reads the radio's two settings and calibration
+        EEPROMs twice through ShackBox's read-only console, over USB or Wi-Fi, and saves them only if
+        both reads match. <strong>The backup is private to your radio: keep it safe, and never share
+        it</strong> or attach it to a bug report.</p>
+        <p class="small">SHA-256: <code class="sha placeholder" data-rel-sha="ShackBox-EEPROM-Backup.bat">filled in at release</code> (.bat)<br>
+        <code class="sha placeholder" data-rel-sha="tools/eeprom_backup.py">filled in at release</code> (.py)</p>
+      </div>
+    </div>
+
+    <div class="sbox reveal check-box">
+      <h3 id="check-h">How to check a download</h3>
+      <p>Compare the file's SHA-256 with the one above; they must match letter for letter (upper or
+      lower case does not matter). If not, download it again.</p>
+      <ul>
+        <li>Windows, Command Prompt: <code>certutil -hashfile ShackBox-VERSION.zip SHA256</code></li>
+        <li>Windows, PowerShell: <code>Get-FileHash ShackBox-VERSION.zip -Algorithm SHA256</code></li>
+        <li>macOS: <code>shasum -a 256 ShackBox-VERSION.zip</code>; Linux: <code>sha256sum ShackBox-VERSION.zip</code></li>
+      </ul>
+      <p>Inside the zip, <code>SHA256SUMS.txt</code> lists every file's SHA-256 the same way.</p>
     </div>
 
     <h3 class="reveal" id="onradio-h">Then, on the radio</h3>
@@ -380,18 +470,19 @@
         <p>No ShackBox build has been bench-checked for transmit. SET &gt; Function &gt; Transmit is
         OFF after a fresh install, Max TX Power starts at 1%, and drive is held near 10% whatever
         the settings say. Some of ShackBox's own transmit features (FT8 replies, the SWR sweep, DTMF
-        send, the BBS, the hotspot's transmit) stay locked, and PTT Lock is on at every power-up.
-        You are the control operator.</p>
+        send, the BBS, the hotspot's transmit) stay locked. PTT Lock is OFF by default; Transmit OFF
+        is the master switch. You are the control operator.</p>
       </div>
       <div class="sbox warn reveal">
         <h3>Turning transmit on: at your own risk</h3>
         <p>ShackBox is beta test firmware, as is, with no warranty (MIT licence). You need an amateur
         licence and must keep to your country's bands and power limits. Test first into a dummy load
         at 1%, with an SDR watching, and never leave it transmitting unattended. Then SET &gt;
-        Function &gt; Transmit: ON, and PTT Lock: OFF for the microphone. Power control above 10% is
-        not verified. ShackBox starts on Open705's FPGA, whose harmonics and spurs are not checked yet:
-        transmit on it is refused until you allow it at SET &gt; Function &gt; TX on Test FPGA, at
-        every start. To transmit on stock's FPGA instead, choose SET &gt; Function &gt; FPGA: Stock.
+        Function &gt; Transmit: ON (check PTT Lock is OFF). Power control above 10% is not verified.
+        ShackBox starts on Open705's FPGA, which has a known transmit fault (on SSB and data the
+        opposite sideband is only 14&ndash;34 dB down) and whose harmonics and spurs are not checked
+        yet: transmit on it is refused until you allow it at SET &gt; Function &gt; TX on Test FPGA,
+        at every start. Transmit on stock's FPGA instead: SET &gt; Function &gt; FPGA: Stock.
         <a href="https://github.com/bwattendorf/ShackBox/blob/master/docs/INSTALL.md#turning-transmit-on-at-your-own-risk">The full steps</a>.</p>
       </div>
       <div class="sbox reveal">
@@ -446,8 +537,10 @@
         (<code>FPGATEST.BIN</code>, by VA3BPF, MIT licence), which comes with the card files. Stock's
         FPGA is one touch away at SET &gt; Function &gt; FPGA: Stock, and it also runs by itself if
         <code>FPGATEST.BIN</code> is missing or does not start: the radio loads it from its own flash
-        and says so. Transmit on Open705's FPGA is refused until you allow it (SET &gt; Function &gt;
-        TX on Test FPGA, at every start): it is not bench-checked yet.</p>
+        and says so. If you chose Stock before, that choice is kept. Transmit on Open705's FPGA is
+        refused until you allow it (SET &gt; Function &gt; TX on Test FPGA, at every start): it has a
+        known fault that leaves the opposite sideband only 14&ndash;34 dB down on SSB and data, so
+        transmit on Stock until it is fixed.</p>
       </details>
       <details>
         <summary>Does the web installer upload my file?</summary>
@@ -472,14 +565,29 @@
       </details>
       <details>
         <summary>What does not work yet?</summary>
-        <p>From Open705's own limits: no CI-V or USB audio yet, and new Bluetooth devices must be
-        paired under the stock firmware first. Daylight saving is not automatic. Logbook and map
-        screens are planned. The README's roadmap lists the rest.</p>
+        <p>Transmit on Open705's FPGA (see above). CI-V over USB and USB audio are built, receive
+        only, and not yet checked on a radio. A Bluetooth keyboard cannot connect to the radio
+        itself (use the phone keyboard). Network Terminal mode has not yet been tried against a real
+        network. Logbook and full map screens are planned. The
+        <a href="#ideas">workbench list</a> and the README's roadmap list the rest.</p>
+      </details>
+      <details>
+        <summary>Can I use a keyboard?</summary>
+        <p>Yes, through a phone or computer on the same Wi-Fi: pair the keyboard to the phone (or
+        just use its own keyboard), open <code>http://&lt;radio&gt;/kbd</code> (the radio's web page
+        links it as Keyboard), open a text field on the radio, and type. Enter works as the field's
+        OK only where that sends nothing on the air; where it would transmit, press OK on the radio.
+        Password fields show as stars, and nothing typed is logged. The radio's own Bluetooth module
+        finds and pairs a keyboard but cannot connect to it. <a href="manual/#phone-keyboard">More in
+        the manual</a>.</p>
       </details>
       <details>
         <summary>Can I update without taking the card out?</summary>
-        <p>Yes, once ShackBox runs: Open705's update tool sends new files over USB or Wi-Fi and restarts
-        ShackBox, and a file reaches the card only if its checksum and header are right. If the radio
+        <p>Yes, once ShackBox runs: the update tool (<code>ShackBox-Update.bat</code> on Windows) sends
+        new files over USB or Wi-Fi and restarts ShackBox, and a file reaches the card only if its
+        checksum and header are right. Over Wi-Fi, file writes need a
+        <a href="manual/#console-password">console password</a> (<code>CONSOLE_PASSWORD=</code> in
+        <code>WIFI.TXT</code>, then <code>--password</code>); USB needs none. If the radio
         then shows Icom's firmware, power down fully (USB and DC unplugged) and tap POWER. See
         <a href="https://github.com/bwattendorf/ShackBox/blob/master/docs/INSTALL.md#6-updating-later">INSTALL.md, step 6</a>.</p>
       </details>
