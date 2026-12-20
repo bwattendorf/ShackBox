@@ -287,6 +287,9 @@ extern const struct tx_guard_rule tx_guard_rules[TXG_SRC_N];
  * unknown source: TX_GUARD_ASK_MAX_S. */
 #define TX_GUARD_ASK_MAX_S 30
 int tx_guard_ask_max(int src);
+/* the seconds a request of @src for @sec is keyed for at most: @sec, cut
+ * to tx_guard_ask_max (as radio.c cuts it); what to tell the asker */
+int tx_guard_ask_s(int src, int sec);
 /* the far station answered automatic source @src (FT8's sequencer moved
  * on, a BBS's acknowledgement): its tries start again. Any task. */
 void tx_guard_auto_reply(int src);
