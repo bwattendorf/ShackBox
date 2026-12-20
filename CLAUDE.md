@@ -1328,6 +1328,19 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   Wi-Fi web keyboard (works with any phone/laptop), then a phone over the
   data-device link. A ShackBox BT search (log the module's frames) would
   show whether the module hears the keyboard at all.
+  Result 2026-12-19 late (bt-scan branch, local, 8 commits on e0d7b88: SET >
+  Bluetooth Set SEARCH/PAIR, console bt scan/found/pair/accept, addresses
+  masked in the log; on the radio over USB): the module FOUND the keyboard
+  in the data-device search (02 01): "BT3.0 KB", class 00 25 40 (keyboard),
+  Bluetooth Classic. `bt pair 1` paired it with no passkey (05 0); it is the
+  4th entry of the module's paired list and, after bt off/on, the module's
+  data-device partner (0E 01 answers its address). No connection and no
+  frame came while typing (connected 0): the module only connects the
+  headset itself and waits for a data device to connect to it; a keyboard
+  waits for the host's HID connection. Next: `bt connect N` (stock's 07 p
+  addr) for one try; then the Wi-Fi web keyboard. Small bugs seen: `bt
+  found` prints the name as "1"; the module retries an absent headset's
+  link every 6 s (07 00 .. / 07 01 20).
 
 - Fix: start-up order (Bruce, 2026-12-18): the main screen shows, then the
   splash, then the main screen again. Cause by reading: the gui task draws
