@@ -263,7 +263,7 @@ mod tests {
             mycall: b"N0CALL",
             myname: b"Al",
             qth: b"Springfield",
-            grid: b"FN31",
+            grid: b"JJ00",
             call: b"K1ABC",
             rst: b"599",
             ..Context::default()

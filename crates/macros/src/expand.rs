@@ -266,7 +266,7 @@ mod tests {
             mycall: b"n0call",
             myname: b"Al",
             qth: b"Springfield",
-            grid: b"FN31",
+            grid: b"JJ00",
             call: b"k1abc",
             name: b"Bo",
             rst: b"599",
@@ -285,7 +285,7 @@ mod tests {
     fn every_token_fills_in() {
         assert_eq!(
             ex(Mode::Psk, "<call> de <MYCALL> <MyName> <QTH> <GRID> <NAME> <RST> <SERIAL> <UTC>z <DATE><NL>").unwrap(),
-            "K1ABC de N0CALL Al Springfield FN31 Bo 599 007 0506z 2026-03-04\n"
+            "K1ABC de N0CALL Al Springfield JJ00 Bo 599 007 0506z 2026-03-04\n"
         );
     }
 
