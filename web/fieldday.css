@@ -1,0 +1,44 @@
+/* ShackBox Field Day page (web/fieldday.html). Phone first: one column,
+   two or three on wider screens. MIT. */
+html, body { margin: 0; background: #0b0f14; color: #dde4ee; font: 15px system-ui, sans-serif; }
+header { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding: 8px 12px; background: #121a24; border-bottom: 1px solid #243040; }
+header h1 { margin: 0; font-size: 18px; font-weight: 600; }
+#status { margin-left: auto; font-size: 12px; color: #8fa3b8; }
+#status.bad { color: #ff9b8a; }
+main { display: grid; gap: 12px; padding: 12px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 760px) { main { grid-template-columns: repeat(2, minmax(0, 1fr)); } #boardCard, #dupeCard { grid-column: 1 / -1; } }
+@media (min-width: 1200px) { main { grid-template-columns: repeat(3, minmax(0, 1fr)); } #dupeCard { grid-column: auto; } #boardCard { grid-column: 1 / -1; } }
+section { background: #121a24; border: 1px solid #243040; border-radius: 8px; padding: 10px 12px; min-width: 0; }
+section h2 { margin: 0 0 8px; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #8fa3b8; }
+.club { font-size: 18px; font-weight: 600; margin-bottom: 8px; }
+.tiles { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); }
+.tile { background: #0e151e; border: 1px solid #243040; border-radius: 6px; padding: 6px 8px; }
+.tile .lbl { font-size: 11px; color: #8fa3b8; text-transform: uppercase; letter-spacing: 0.06em; }
+.tile .num { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tile.big { grid-column: span 2; }
+.tile.big .num { font-size: 40px; color: #ffd166; }
+.tile.warn .num { color: #ffb38a; }
+.alert { margin-top: 8px; padding: 6px 8px; border-radius: 6px; background: #4a1d17; color: #ffd0c8; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 4px 6px; text-align: left; white-space: nowrap; }
+th { font-size: 11px; font-weight: normal; color: #8fa3b8; text-transform: uppercase; }
+td.n, th.n { text-align: right; }
+tbody tr:nth-child(even) td { background: #ffffff08; }
+tr.tot td { border-top: 1px solid #456; font-weight: 600; }
+tr.me td { color: #9fd3ff; }
+tr.none td { color: #6f8399; }
+td.stale { color: #ffb38a; }
+td.wrap { white-space: normal; width: 100%; }
+.muted { color: #8fa3b8; }
+.scroll { overflow-x: auto; }
+#dupeForm { display: flex; flex-wrap: wrap; gap: 8px; }
+#dupeForm input, #dupeForm select { font: inherit; font-size: 18px; padding: 8px; border-radius: 6px; border: 1px solid #456; background: #0b0f14; color: #dde4ee; }
+#call { flex: 1 1 10em; min-width: 0; text-transform: uppercase; }
+#dupeOut { margin-top: 10px; font-size: 17px; min-height: 2.4em; }
+.dupe { color: #ff6b5a; font-weight: 700; }
+.ok { color: #7ee08a; font-weight: 600; }
+.slots { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px; }
+.slot { font-size: 13px; padding: 2px 6px; border-radius: 4px; background: #243040; }
+.slot.hit { background: #7a2318; }
+#partial { margin-top: 6px; font-size: 13px; color: #8fa3b8; overflow-wrap: anywhere; }
+footer { padding: 4px 12px 16px; font-size: 11px; color: #6f8399; }
