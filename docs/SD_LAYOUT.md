@@ -38,6 +38,8 @@ is decided in `src/fs/sd_paths.c`. No other source spells a card name
                             KP.JSN, F107.JSN, XRAY.JSN, DSOLAR.TXT, DGEOMAG.TXT (NOAA SWPC
                             solar files you copy there for the HamClock web page, read only:
                             docs/HAMCLOCK_WEB.md)
+                            HOTSPOT.TXT (DMR_PASSWORD=, the DMR network's password, private,
+                            read only, never logged: docs/NET_TERMINAL.md)
     LOGS\                   SCANLOG.CSV, SCANLOG1.CSV the older part (the scanner's heard log);
                             the contest log CONTEST.TXT, older ones CONT0001.TXT ..,
                             its exports FD260627.LOG (Cabrillo) and FD260627.ADI (ADIF)

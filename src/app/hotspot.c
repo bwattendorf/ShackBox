@@ -45,6 +45,7 @@
 #include "hs_net.h"
 #include "scout_run.h"
 #include "nt.h"
+#include "hs_card.h"
 
 #define HS_STACK    1280                /* words: 5 KB; 2368 bytes deep (tools/stack_depth.py) */
 #define HS_TICK_MS  5                   /* the frames are 20 ms apart */
@@ -587,6 +588,7 @@ void hotspot_open(void)
     dxl_init(&lk);
     dvs_init(&ds);
     hs_net_init();
+    hs_card_request();                  /* the card's HOTSPOT.TXT (the DMR password) with the map's files */
     if (!heap_room(HEAP_TASK(HS_STACK)) ||
         xTaskCreate(hotspot_task, "hotspot", HS_STACK, 0, tskIDLE_PRIORITY + 1, &task) != pdPASS) {
         task = 0;

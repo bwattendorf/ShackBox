@@ -14,6 +14,7 @@
 #include "hs_set.h"
 #include "gps.h"
 #include "nt.h"
+#include "hs_card.h"
 
 #define ALIVE_MS   500                  /* as hotspot.c: call_rx.c ends a call after 1.5 s without */
 #define CI_ALIVE   1                    /* call_rx.c's message types */
@@ -352,6 +353,8 @@ void hs_net_configure(int n, const struct settings *s, const char *call, int wan
         id = hs_dmr_hotspot_id(s->dmr_id, s->hsx_essid <= 99 ? s->hsx_essid : 0);
         memcpy(pass, s->hsx_pass, sizeof s->hsx_pass);
         pass[sizeof s->hsx_pass] = 0;
+        if (hs_card_dmr_pass()[0])      /* the card's HOTSPOT.TXT, as WIFI.TXT: in place of SETUP's */
+            format(pass, sizeof pass, "%s", hs_card_dmr_pass());
         memcpy(opts, s->hsx_opts, sizeof s->hsx_opts);
         opts[sizeof s->hsx_opts] = 0;
         if (strcmp(pass, pass_was)) {
