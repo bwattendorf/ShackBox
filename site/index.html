@@ -234,8 +234,8 @@
         <h3>A locked-down web page</h3>
         <p>Over Wi-Fi, file writes (<code>put</code>, <code>rm</code>, <code>load</code>) are refused
         unless you set a <a href="manual/#console-password">console password</a>. The radio's web page
-        only answers its own pages, carries a fresh token on every load, and locks out repeated wrong
-        passwords. USB is unaffected.</p>
+        refuses requests that come from other web sites, gives each open page its own random token,
+        and takes no password for a second after a wrong one. USB is unaffected.</p>
       </div>
       <div class="card reveal">
         <h3>DTMF home automation</h3>
