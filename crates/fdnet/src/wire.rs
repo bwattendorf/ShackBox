@@ -233,7 +233,7 @@ pub fn handle<const N: usize>(log: &mut Log<N>, b: &[u8], send: &mut dyn FnMut(&
                 if node == me {
                     // This node's own entries the others hold (after a
                     // restart): number new ones above them.
-                    log.resume(theirs);
+                    log.heard_own(theirs);
                 }
                 let ours = log.have(node);
                 if theirs > ours && node != 0 {

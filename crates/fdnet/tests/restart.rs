@@ -148,3 +148,47 @@ fn numbers_run_out_cleanly() {
     assert!(a.log(c(100, 14030, "K1ABC")).is_err());
     assert_eq!(a.len(), 0);
 }
+
+/// The protocol's check value (CRC-16/X-25), to forge a message as anyone
+/// on the network can.
+fn crc16(data: &[u8]) -> u16 {
+    let mut crc: u16 = 0xFFFF;
+    for &b in data {
+        crc ^= b as u16;
+        for _ in 0..8 {
+            crc = if crc & 1 != 0 { (crc >> 1) ^ 0x8408 } else { crc >> 1 };
+        }
+    }
+    !crc
+}
+
+/// A STATUS from `sender` saying it holds `held` of node `node`'s entries.
+fn forged_status(sender: u8, node: u8, held: u32) -> Vec<u8> {
+    let mut m = vec![b'F', b'D', 1, 1, sender, 1, node];
+    m.extend_from_slice(&held.to_le_bytes());
+    let c = crc16(&m);
+    m.extend_from_slice(&c.to_le_bytes());
+    m
+}
+
+/// Anyone on the network can send a STATUS or ENTRY claiming this node's
+/// numbers reach u32::MAX (there is no sign-on). That must not use up the
+/// numbers: the node keeps logging and voiding, and the number kept for
+/// the card stays a real one.
+#[test]
+fn a_forged_huge_own_number_from_the_network_is_ignored() {
+    let mut a = L::new(1);
+    let b = L::new(2);
+    a.log(c(100, 14030, "K1ABC")).expect("logged");
+    // The forged STATUS is a well-formed message.
+    assert!(fdnet::wire::parse(&forged_status(2, 1, 5)).is_some());
+    handle(&mut a, &forged_status(2, 1, u32::MAX), &mut |_: &[u8]| ());
+    let e = Entry { node: 1, seq: u32::MAX - 1, what: fdnet::What::Void { node: 1, seq: 1 } };
+    handle(&mut a, &msg_entry(&b, &e), &mut |_: &[u8]| ());
+    assert_eq!(a.last_own(), 1);
+    assert_eq!(a.log(c(200, 14030, "N0CALL")).expect("still logs").seq, 2);
+    assert_eq!(a.void(1, 1).expect("still voids").seq, 3);
+    // A real number seen on the network (after a restart) still counts.
+    handle(&mut a, &forged_status(2, 1, 9), &mut |_: &[u8]| ());
+    assert_eq!(a.log(c(300, 7030, "K2XYZ")).expect("logged").seq, 10);
+}
