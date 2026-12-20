@@ -246,6 +246,12 @@ def main():
         sets = re.findall(r"\b%s\s*=\s*([^;]+);" % re.escape(clk), tx_poll)
         ok(sets != [] and all(re.search(r"\bnow\b", v) and "ticks(" not in v for v in sets),
            "tx_poll(): %s set from its own now only: %s" % (clk, sets))
+    # -- a refused PTT key-up leaves no by_ptt behind: else an automatic
+    # request taken while the PTT is still held was judged as TXG_SRC_MIC
+    # (no ask_max, no automatic budget) and held open by tx_open = by_ptt
+    # (review 2026-12-19)
+    ok(re.search(r"if\s*\(\s*by_ptt\s*&&\s*!radio_tx\.on\s*\)\s*\{[^}]*\bby_ptt\s*=\s*0\s*;", tx_poll) is not None,
+       "tx_poll(): by_ptt cleared when nothing is keyed (a refused PTT key-up)")
     for p, s in files.items():
         if p.name != "radio.c":
             ok(not re.search(r"\btx_on\(\)", s), "%s calls tx_on()" % p.relative_to(root))
