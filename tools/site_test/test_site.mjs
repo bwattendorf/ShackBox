@@ -449,6 +449,21 @@ async function put(dir, rel, data) {
     return d;
   };
   await refuses(async () => C.writeCard(lossy, await C.planCard(lossy, layout)), 'read back differs for IC-705/APP.BIN', 'a failing card');
+  ok(lossy.read('IC-705/APP.BIN') === null, 'a failing card: the APP.BIN that read back wrong is deleted, never left on the card');
+  ok(same(lossy.read('IC-705/BOOT.BIN'), releaseFiles['BOOT.BIN']), 'a failing card: the files that read back right stay');
+
+  // a file whose bytes do not match the card's own SHA256SUMS.txt: refused on reading back, and deleted
+  const tampered = layout.map(([r, d]) => [r, r === 'IC-705/DSPPROG.BIN' ? C.concat([d, Uint8Array.of(0)]) : d]);
+  const tcard = new MemoryDir('');
+  await refuses(async () => C.writeCard(tcard, await C.planCard(tcard, tampered)),
+    'IC-705/DSPPROG.BIN', 'a file that does not match SHA256SUMS.txt');
+  ok(tcard.read('IC-705/DSPPROG.BIN') === null && tcard.read('IC-705/APP.BIN') !== null,
+    'a file that does not match SHA256SUMS.txt: deleted, the others kept');
+  // a file the card's SHA256SUMS.txt does not list at all: the same
+  const unlisted = [...layout.slice(0, -1), ['IC-705/EXTRA.BIN', enc('x')], layout[layout.length - 1]];
+  const ucard = new MemoryDir('');
+  await refuses(async () => C.writeCard(ucard, await C.planCard(ucard, unlisted)), 'IC-705/EXTRA.BIN', 'a file SHA256SUMS.txt does not list');
+  ok(ucard.read('IC-705/EXTRA.BIN') === null, 'a file SHA256SUMS.txt does not list: deleted');
 }
 
 // an app as the firmware's mkboot.py --app makes it (test_release.py's app_bytes): @n bytes,

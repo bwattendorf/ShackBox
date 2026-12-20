@@ -37,6 +37,13 @@ export class MemoryDir {
     if (!create) throw err('NotFoundError', name);
     const f = new MemoryFile(name); this.entries.set(key, f); return f;
   }
+  async removeEntry(name) {
+    const key = name.toUpperCase();
+    const e = this.entries.get(key);
+    if (!e) throw err('NotFoundError', name);
+    if (e.kind !== 'file') throw err('InvalidModificationError', name);   // not recursive
+    this.entries.delete(key);
+  }
   node(rel) {
     let n = this;
     for (const p of rel.split('/')) { n = n && n.entries ? n.entries.get(p.toUpperCase()) : undefined; }

@@ -262,13 +262,31 @@ export async function writeCard(root, steps, log = () => {}) {
     }
     log(`wrote ${rel} (${data.length} bytes)`);
   }
+  // every file read back and checked against what was meant and against the card's own
+  // SHA256SUMS.txt (each file must be listed there); one that does not match is deleted,
+  // so the radio never starts a damaged program
+  const sumsStep = steps.find((s) => s.rel === 'IC-705/SHA256SUMS.txt');
+  const sums = sumsStep ? readSums(new TextDecoder().decode(sumsStep.data)) : null;
   const bad = [];
   for (const { rel, data } of steps) {
     const got = await readFile(root, relIn(root, rel));
-    if (got === null || (await sha256hex(got)) !== (await sha256hex(data))) bad.push(rel);
+    const h = got === null ? null : await sha256hex(got);
+    const listed = !sums || rel === 'IC-705/SHA256SUMS.txt' || sums[rel.slice('IC-705/'.length)] === h;
+    if (h === null || h !== (await sha256hex(data)) || !listed) bad.push(rel);
   }
   if (bad.length) {
-    throw new SetupError(`read back differs for ${bad.join(', ')}: the card may be failing or was removed. ` +
-      'Format it, or try another card');
+    const kept = [];
+    for (const rel of bad) {
+      if (isPrivate(rel)) continue;                       // never, but never delete one
+      try {
+        const [dir, leaf] = await lookup(root, relIn(root, rel), false);
+        await dir.removeEntry(leaf);
+      } catch (e) {
+        if (!notFound(e)) kept.push(rel);
+      }
+    }
+    throw new SetupError(`read back differs for ${bad.join(', ')} (or does not match SHA256SUMS.txt): ` +
+      (kept.length ? `could not delete ${kept.join(', ')}: delete it by hand. ` : 'deleted from the card. ') +
+      'The card may be failing or was removed. Format it, or try another card');
   }
 }
