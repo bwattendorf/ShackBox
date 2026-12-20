@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Offline: nothing is fetched, nothing is sent. Files come in through the
+     file picker and leave as downloads. -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; frame-src 'none'; object-src 'none'">
+<title>ShackBox theme editor</title>
+<link rel="stylesheet" href="theme-editor.css">
+</head>
+<body>
+<header>
+  <h1>ShackBox theme editor</h1>
+  <span class="note">Runs in this browser only: nothing is uploaded. Files are saved as downloads for you to copy to the SD card.</span>
+  <span class="grow"></span>
+  <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
+  <button id="redo" title="Redo (Ctrl+Shift+Z)">Redo</button>
+</header>
+<main>
+  <div id="left">
+    <canvas id="screen" width="480" height="272" tabindex="0" aria-label="Preview of the radio's 480 by 272 screen"></canvas>
+    <div id="pvbar">
+      <label><input type="checkbox" id="pv_tx"> Transmitting</label>
+      <label><input type="checkbox" id="pv_expd"> Scope enlarged (EXPD)</label>
+      <label><input type="checkbox" id="pv_outlines"> Widget outlines</label>
+      <label>Zoom <select id="zoom"><option value="1">1x</option><option value="2" selected>2x</option><option value="3">3x</option></select></label>
+    </div>
+    <div id="selinfo"></div>
+    <p class="small">The preview is this page's own drawing of the radio's widgets in your colours, at the real
+      480 x 272 size. The browser's fonts stand in for the radio's, and text widths and the frequency digits are
+      estimates (magenta outlines). Check a new look in the simulator or on the radio before you rely on it.</p>
+  </div>
+  <div id="right">
+    <nav>
+      <button data-tab="t_colours" class="on">Colours</button>
+      <button data-tab="t_layout">Layout</button>
+      <button data-tab="t_pack">Pack</button>
+      <button data-tab="t_files">Check and save</button>
+    </nav>
+
+    <section class="tab" id="t_colours">
+      <div class="row">
+        <label>Start from <select id="start">
+          <option value="">(pick)</option><option value="classic">Classic</option><option value="night">Night</option>
+          <option value="contrast">High contrast</option><option value="phosphor">Phosphor</option></select></label>
+        <label class="file">Open a .THM <input type="file" id="loadthm" accept=".thm,.THM,.txt"></label>
+      </div>
+      <div class="row">
+        <label>Name <input type="text" id="thmname" maxlength="8" size="9" spellcheck="false"></label>
+        <label>Waterfall <select id="wf"><option value="0">blue</option><option value="1">amber</option><option value="2">green</option><option value="3">grey</option></select></label>
+      </div>
+      <div class="row">
+        <label>Tile corners <input type="number" id="radius" min="0" max="16" step="1"></label>
+        <label>Tiles <select id="shape"><option value="0">raised</option><option value="1">flat</option></select></label>
+        <label>Lists <select id="liststyle"><option value="0">lines</option><option value="1">tiles</option></select></label>
+      </div>
+      <div id="contrast"></div>
+      <div id="roles"></div>
+    </section>
+
+    <section class="tab" id="t_layout" hidden>
+      <div class="row">
+        <span>Layout: <b id="layoutname"></b></span>
+        <label class="file">Open LAYOUT.JSN <input type="file" id="loadlayout" accept=".jsn,.JSN,.jsonc,.json"></label>
+        <button id="builtin">Built-in layout</button>
+      </div>
+      <div class="row">
+        <label>Add <select id="addwidget"><option value="">(widget)</option><option value="label">label</option>
+          <option value="chip">chip (key)</option><option value="panel">panel</option><option value="smeter">S-meter</option>
+          <option value="meter">bar meter</option></select></label>
+        <button id="delwidget">Delete picked</button>
+      </div>
+      <select id="widgets" size="12" aria-label="Widgets"></select>
+      <div id="props" hidden>
+        <h4>Picked widget</h4>
+        <div id="propfields"></div>
+        <p class="small">Lists hold only what the firmware takes (layout.c and radio_ui.c): fonts, looks, aligns,
+          the values a widget can show (bind) and what a touch does (tap). An empty number is the widget's default.</p>
+      </div>
+    </section>
+
+    <section class="tab" id="t_pack" hidden>
+      <p class="small">A pack is a folder of swappable things with a PACK.TXT manifest (firmware/docs/SD_LAYOUT.md).
+        Today's firmware reads the manifest's five keys and does not load packs yet; THEME, LAYOUT and ICONS are this
+        editor's, kept for a later loader.</p>
+      <div class="grid">
+        <label>Name <input type="text" id="p_name" maxlength="31"></label>
+        <label>Version <input type="text" id="p_version" maxlength="15"></label>
+        <label>Author <input type="text" id="p_author" maxlength="31"></label>
+        <label>Licence <input type="text" id="p_licence" maxlength="23"></label>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="p_theme"> names the colours (.THM)</label>
+        <label><input type="checkbox" id="p_layout"> names LAYOUT.JSN</label>
+      </div>
+      <div class="row">Status bar icons (our own drawings; preview only, the radio draws its own for now):
+        <label><input type="radio" name="icons" value="line"> line <canvas id="icons_line" width="80" height="20"></canvas></label>
+        <label><input type="radio" name="icons" value="solid"> solid <canvas id="icons_solid" width="80" height="20"></canvas></label>
+      </div>
+      <div class="row"><label class="file">Open a PACK.TXT <input type="file" id="loadpack" accept=".txt,.TXT"></label></div>
+      <div id="packcheck"></div>
+      <pre id="manifest"></pre>
+    </section>
+
+    <section class="tab" id="t_files" hidden>
+      <div class="row">
+        <button id="savethm">Save the .THM</button>
+        <button id="savelayout">Save LAYOUT.JSN</button>
+        <button id="savepack">Save PACK.TXT</button>
+      </div>
+      <div id="checks"></div>
+      <p class="small">The checks are the firmware's own, ported line for line (theme_set.c, layout.c, json.c,
+        pack.c), plus the editor's rules (every widget on the screen, a frequency shown, a way to change the mode),
+        which the firmware does not check yet. A theme that would need mending, or a layout the radio would refuse,
+        is not saved.</p>
+    </section>
+  </div>
+</main>
+<script src="theme.js"></script>
+<script src="layout.js"></script>
+<script src="pack.js"></script>
+<script src="theme-editor-default.js"></script>
+<script src="theme-editor.js"></script>
+</body>
+</html>
