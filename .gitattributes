@@ -6,3 +6,4 @@ crates/xara-phy/tests/vectors/*.txt text eol=lf
 # golden answers are read byte for byte: never convert their line ends.
 web/test/fixtures/** -text
 web/test/theme_golden.txt text eol=lf
+web/test/ref/*.sh text eol=lf
