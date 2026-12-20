@@ -1,0 +1,9 @@
+[package]
+name = "pskreport"
+description = "no_std PSKReporter spot encoder (IPFIX datagrams), duplicate filter and paced queue for ShackBox's receivers; no network code"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
