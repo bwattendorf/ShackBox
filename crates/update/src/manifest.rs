@@ -292,7 +292,7 @@ pub fn allowed(p: &[u8]) -> bool {
             p.len() > pre.len() + post.len()
                 && p.starts_with(pre)
                 && p.ends_with(post)
-                && !p.get(pre.len()..p.len() - post.len()).unwrap_or(&[b'/']).contains(&b'/')
+                && !p.get(pre.len()..p.len() - post.len()).unwrap_or(b"/").contains(&b'/')
         }
     })
 }

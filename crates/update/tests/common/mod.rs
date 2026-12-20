@@ -156,7 +156,7 @@ impl Card {
     }
 
     pub fn user_files_untouched(&self, before: &Card) -> bool {
-        USER_FILES.iter().all(|k| self.files.get(*k).is_some() && self.files.get(*k) == before.files.get(*k))
+        USER_FILES.iter().all(|k| self.files.contains_key(*k) && self.files.get(*k) == before.files.get(*k))
     }
 
     /// The card's copies of the release's files equal `r` exactly (and no
@@ -180,8 +180,7 @@ pub fn drive(pl: &mut Planner, card: &mut Card, server: &Release, pending: &[u8]
     let files: Vec<(&String, &Vec<u8>)> = server.iter().collect();
     let mut run = Run { actions: vec![], powered_off: false, restarted: false, downloads_started: 0 };
     let mut n_card = 0usize;
-    let mut n_all = 0usize;
-    for _ in 0..10_000 {
+    for n_all in 0..10_000usize {
         let cond = Cond { battery_ok: true, transmitting: f.tx_from.is_some_and(|t| n_all >= t) };
         let a = pl.next(cond);
         if a.kind == Kind::None {
@@ -192,7 +191,6 @@ pub fn drive(pl: &mut Planner, card: &mut Card, server: &Release, pending: &[u8]
             run.powered_off = true;
             return run;
         }
-        n_all += 1;
         run.actions.push(a);
         if a.kind == Kind::Download {
             run.downloads_started += 1;
@@ -215,14 +213,18 @@ pub fn drive(pl: &mut Planner, card: &mut Card, server: &Release, pending: &[u8]
             }
             card.files.insert(s(a.path()), data.clone());
             for c in data.chunks(17) {
-                let cond = Cond { battery_ok: true, transmitting: f.tx_from.is_some_and(|t| n_all >= t) };
+                if !pl.is_downloading() {
+                    break;
+                }
+                let cond = Cond { battery_ok: true, transmitting: f.tx_from.is_some_and(|t| n_all + 1 >= t) };
                 pl.data(c, cond).unwrap();
             }
-            if cut {
+            if !pl.is_downloading() {
+                // refused inside data()
+            } else if cut {
                 pl.download_failed().unwrap();
-            } else if pl.state() == State::Busy {
-                // (a too-long file was already refused inside data())
-                let _ = pl.file_end();
+            } else {
+                pl.file_end().unwrap();
             }
             continue;
         }

@@ -487,7 +487,7 @@ impl Planner {
                     return Step::End;
                 }
                 let (Some(c), Some((p, pl)), Some((t, tl))) = (cur(i), prv(i), tmp(i)) else { return Step::End };
-                if step % 2 == 0 {
+                if step.is_multiple_of(2) {
                     Step::Act(Action::new(Kind::MoveIfExists, c, p.get(..pl).unwrap_or(&[])))
                 } else {
                     Step::Act(Action::new(Kind::Rename, t.get(..tl).unwrap_or(&[]), c))
@@ -658,6 +658,12 @@ impl Planner {
             Phase::Download | Phase::Stopped => return Err(PlanError::Unexpected),
         }
         Ok(())
+    }
+
+    /// Is a download still wanted? False once a byte was refused (too
+    /// long, low battery, transmitting): stop sending and call `next`.
+    pub fn is_downloading(&self) -> bool {
+        self.downloading().is_some()
     }
 
     fn downloading(&self) -> Option<Entry> {
