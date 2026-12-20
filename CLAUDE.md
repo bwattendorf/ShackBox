@@ -1758,7 +1758,11 @@ Licensing and release:
   signed manifest (release key offline, public key in the firmware) so a
   fake server or DNS cannot push code, every file checked before it
   replaces the old one, the previous version kept on the card to go back
-  to, refused on low battery or while transmitting, and a check only when
+  to, (Bruce, 2026-12-19) every update package carries a SHA-256 checksum
+  for each file in its signed manifest; each download goes to a temporary
+  file and is checked against it, and a file that fails (bad checksum,
+  wrong size, cut off) is DELETED at once and nothing is installed (the
+  old version keeps running; offer a retry), refused on low battery or while transmitting, and a check only when
   asked or once a day (no background traffic otherwise; SET switch).
   Beta channel vs release channel later.
 
