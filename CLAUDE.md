@@ -1329,6 +1329,28 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   (g) RV use: the forecast follows the GPS as the RV moves. Tests: parser
   host tests on saved sample answers, every "why no data" case, unit
   conversions.
+  Status (2026-12-20, branch cloud/weather, not merged yet; PC-tested
+  only, never against a live NWS/SWPC answer or on a radio):
+  crates/weather + sbx_wx_* (include/shackbox_weather.h) give the NWS and
+  SWPC readers (incl. NOAA R/S/G scales), alerts sorted with red flags,
+  the units byte, a 3164-byte cache record, the why-no-data reasons and
+  the fetch planner (background OFF by default, User-Agent "ShackBox");
+  details in docs/cloud/weather.md. STILL TO DO: (1) merge cloud/weather;
+  (2) firmware HTTPS fetch (Wi-Fi TLS, shared with Winlink/POTA) calling
+  sbx_wx_next/sbx_wx_done, sbx_wx_set_net from the Wi-Fi state and
+  sbx_wx_set_position from GPS + My Station grid; (3) MENU WEATHER tile
+  and FUNCTION key; (4) the WEATHER page: alerts first in red, current
+  conditions, today + 3 days, place name, reason line + data age, "from
+  grid" note, credit "Weather: NWS. Space weather: NOAA SWPC."; (5) SET:
+  units byte and Background fetch switch (OFF), bytes renumbered at the
+  int16 merge; (6) cache file \SHACKBOX\CONFIG\WEATHER.BIN (sd_paths
+  entry), load at start, save after each good answer; (7) CLOCK page
+  solar panel from sbx_wx_space (flux, Kp, A, R/S/G); (8) first live check
+  of every NWS/SWPC answer on the radio (alerts?point= never tried live);
+  (9) measure ARM RAM, stack and code size; (10) nightly UI test and the
+  site workbench (In progress). Outside the US no source is chosen yet
+  (the page says "US only"); the radar/precip map is not built (needs a
+  source whose terms allow it).
 - Christmas start-up (Bruce, 2026-12-18, wanted now, not only on the 25th):
   (1) DONE in the repo: a Christmas SPLASH.BMP (snow, lights, tree, "Merry
   Christmas and 73 from ShackBox"; 480x272 16-bit made with png2bmp.py) is
