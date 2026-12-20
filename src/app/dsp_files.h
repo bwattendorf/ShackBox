@@ -26,7 +26,21 @@ const struct dsp_image *dsp_files_fpga(const char *name);
  * FPGA.BIN is not read (dsp_files_wait gives no FPGA image: stock's comes
  * from the flash); 0 if not read */
 const struct dsp_image *dsp_files_ours(void);
-/* 1: FPGATEST.BIN was on the card at start, read or not */
+/* 1: FPGATEST.BIN on the card, read or not: as seen at start, or at the
+ * last look since (dsp_files_look) */
 int dsp_files_ours_present(void);
+/* Any task (SET > Function > FPGA, menu_ui.c): look again whether
+ * FPGATEST.BIN is on the card, as it may have been put there since the
+ * start (the console's "put"); the remote task looks at its next turn
+ * (dsp_files_poll). Only dsp_files_ours_present changes: nothing is read
+ * or started. Returns the ask's number (dsp_files_looked). The gui task
+ * only (one writer). */
+unsigned dsp_files_look(void);
+/* the remote task, every turn: the look asked for, if one was and the
+ * start's dsp_files_load has run */
+void dsp_files_poll(void);
+/* the last ask looked for (dsp_files_look's number, wrapping): an ask
+ * @n is answered once (int)(dsp_files_looked() - @n) >= 0 */
+unsigned dsp_files_looked(void);
 
 #endif

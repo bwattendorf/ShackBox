@@ -1561,6 +1561,40 @@ static void fpga_restart(void)
     remote_task_restart();
 }
 
+/* SET > Function > FPGA and FPGA Running picked: what they say waits for
+ * a look at the card (dsp_files_look), as FPGATEST.BIN may have been put
+ * there since the start (found 2026-12-19, int16.3: "not on the card"
+ * until a restart); FPGA_LOOK_MS at most, then what is known is said */
+#define FPGA_LOOK_MS 1000
+static struct {
+    int on, item;                       /* F_FPGA or F_FPGA_RUN */
+    unsigned ask;                       /* dsp_files_look's number */
+    TickType_t at;
+    enum page page;                     /* said only if still open */
+} fpga_look;
+
+static void fpga_say(int item);
+
+static void fpga_look_for(int item)
+{
+    fpga_look.item = item;
+    fpga_look.page = pg.at;
+    fpga_look.at = xTaskGetTickCount();
+    fpga_look.ask = dsp_files_look();
+    fpga_look.on = 1;
+}
+
+/* menu_ui_update: the answer once the remote task has looked */
+static void fpga_look_poll(void)
+{
+    if (!fpga_look.on || ((int)(dsp_files_looked() - fpga_look.ask) < 0 &&
+                          xTaskGetTickCount() - fpga_look.at < pdMS_TO_TICKS(FPGA_LOOK_MS)))
+        return;
+    fpga_look.on = 0;
+    if (pg.at == fpga_look.page && pg.want == P_NONE && !pg.close)
+        fpga_say(fpga_look.item);
+}
+
 /* TX on Test FPGA's confirm: allowed until the next start */
 static void fpga_allow(void)
 {
@@ -1845,25 +1879,16 @@ static void func_open(int i)
             menu_ui_note(tr(STR_MENU_WEB_PTT_NOTE));
         break;
     case F_FPGA: {                      /* the setting only: used at the next start (main.c) */
-        int restart, to = fpga_choice_toggle(&s.fpga_choice);
-        const char *say = fpga_choice_prompt(to, fpga_running(), dsp_files_ours_present(), &restart);
+        int to = fpga_choice_toggle(&s.fpga_choice);
 
         settings_set(&s);
         LOGW("FPGA %s at the next start (SET > Function)", fpga_choice_name(to));
-        ask(say, restart ? tr(STR_MENU_RESTART) : 0, restart ? fpga_restart : 0);
+        fpga_look_for(F_FPGA);          /* then fpga_say: FPGATEST.BIN as on the card now */
         break;
     }
-    case F_FPGA_RUN: {                  /* a restart, if it would change what runs */
-        int next = fpga_choice_try(fpga_choice_decode(s.fpga_choice), dsp_files_ours_present())
-                   ? FPGA_OURS : FPGA_STOCK;
-
-        if (next != fpga_running())
-            ask(next == FPGA_OURS ? tr(STR_MENU_FPGA_OPEN705_TEST_IS)
-                                  : tr(STR_MENU_FPGA_STOCK_IS_CHOSEN), tr(STR_MENU_RESTART), fpga_restart);
-        else
-            menu_ui_note(fpga_running() == FPGA_OURS ? tr(STR_MENU_FPGA_RUNNING_OPEN705_TEST) : tr(STR_MENU_FPGA_RUNNING_STOCK));
+    case F_FPGA_RUN:                    /* a restart, if it would change what runs */
+        fpga_look_for(F_FPGA_RUN);
         break;
-    }
     case F_FPGA_TX:                     /* the operator's confirm, on the radio only */
         switch (tx_guard_test_fpga_state()) {
         case TXG_FPGA_REFUSED:
@@ -2597,6 +2622,30 @@ static void open_asked(enum page p, int digi)
     want(p);
 }
 
+/* what SET > Function > FPGA (@item F_FPGA) or FPGA Running (F_FPGA_RUN)
+ * says once picked, FPGATEST.BIN as last looked for (fpga_look_for) */
+static void fpga_say(int item)
+{
+    static struct settings s;           /* the GUI task's: off its stack */
+    int restart, chosen;
+
+    settings_get(&s);
+    chosen = fpga_choice_decode(s.fpga_choice);
+    if (item == F_FPGA) {
+        const char *say = fpga_choice_prompt(chosen, fpga_running(), dsp_files_ours_present(), &restart);
+
+        ask(say, restart ? tr(STR_MENU_RESTART) : 0, restart ? fpga_restart : 0);
+    } else if (item == F_FPGA_RUN) {
+        int next = fpga_choice_try(chosen, dsp_files_ours_present()) ? FPGA_OURS : FPGA_STOCK;
+
+        if (next != fpga_running())
+            ask(next == FPGA_OURS ? tr(STR_MENU_FPGA_OPEN705_TEST_IS)
+                                  : tr(STR_MENU_FPGA_STOCK_IS_CHOSEN), tr(STR_MENU_RESTART), fpga_restart);
+        else
+            menu_ui_note(fpga_running() == FPGA_OURS ? tr(STR_MENU_FPGA_RUNNING_OPEN705_TEST) : tr(STR_MENU_FPGA_RUNNING_STOCK));
+    }
+}
+
 void menu_ui_update(int dv)
 {
     int a = asked;
@@ -2610,6 +2659,7 @@ void menu_ui_update(int dv)
         lv_obj_delete(note);
         note = 0;
     }
+    fpga_look_poll();                   /* SET > Function > FPGA's answer, once looked */
     if (pg.close || pg.want != P_NONE) {
         ask_close();                    /* a question over the page goes with it */
         if (pg.root)
