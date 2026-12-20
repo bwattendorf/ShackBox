@@ -24,6 +24,8 @@ struct bt_state {
     uint8_t link[16];           /* the last of them, its data */
     int link_n;
     int other;                  /* frames not for us (a data device's CI-V) */
+    int unknown;                /* frames new to us (bt_cmd_known), logged in full */
+    int data_frames;            /* 82 frames: a data device's data */
     int stray;                  /* bytes outside a frame */
     int overruns;
     volatile unsigned rx_irqs, rx_bytes;    /* the receive interrupt's runs, bytes it took */

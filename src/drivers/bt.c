@@ -164,7 +164,7 @@ static uint8_t *const frame = rx.f;         /* address, command, data */
 static void log_frame(int in, uint8_t cmd, const uint8_t *data, int n)
 {
     const uint8_t *known[BT_DEVS + 2];
-    char hex[3 * 40 + 1];
+    char hex[3 * BT_FRAME_MAX + 1];         /* the whole frame: an 82's data too */
     int k = 0;
 
     for (int i = 0; i < bt.paired && i < BT_DEVS; i++)
@@ -278,6 +278,10 @@ static char answer_pin[17];
 static int pair_b0;                         /* its 05's first byte */
 #define PAIR_MS 30000                       /* from the last question (stock 22.5 s from 05) */
 
+/* frames new to us still to log without "bt log" (handle) */
+#define LOUD_MAX 200
+static int loud;
+
 /* a frame asked for from another task (the console), sent by the BT task */
 static uint8_t req[40];
 static volatile int req_n;                  /* bytes in req: command, data */
@@ -348,8 +352,21 @@ static void handle(int n)
 {
     uint8_t cmd = frame[1];
 
-    if (bt.log_frames)                      /* off by default: one every second */
+    if (bt.log_frames) {                    /* off by default: one every second */
         log_frame(1, cmd, frame + 2, n - 2);
+    } else if (frame[0] != 0xF1 || !bt_cmd_known(cmd)) {
+        /* new to us (82: a data device's data; a keyboard's report?):
+         * logged in full anyway, addresses masked, LOUD_MAX of them from
+         * each start or "bt connect" */
+        bt.unknown++;
+        if (loud > 0) {
+            log_frame(1, cmd, frame + 2, n - 2);
+            if (--loud == 0)
+                LOGI("BT: more frames new to us not logged (bt log on: every frame)");
+        }
+    }
+    if (cmd == 0x82 && frame[0] == 0xF1)
+        bt.data_frames++;
     if (frame[0] != 0xF1) {
         bt.other++;
         return;
@@ -1000,6 +1017,7 @@ static void bt_task(void *arg)
         on = asked;
         asked = -1;
         quit = 0;
+        loud = LOUD_MAX;
 
         /* off first: told so (stock steps 17, 18), then the pins */
         was_on = bt.on;

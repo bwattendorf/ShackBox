@@ -94,6 +94,20 @@ void bt_frame_text(char *out, int size, int in, uint8_t cmd, const uint8_t *data
         k += hide[i] ? format(out + k, size - k, " xx") : format(out + k, size - k, " %02x", data[i]);
 }
 
+int bt_cmd_known(uint8_t cmd)
+{
+    static const uint8_t bits[4] = {        /* commands 00..1F */
+        0x01 | 0x02 | 0x04 | 0x08 | 0x20 | 0x40 | 0x80,     /* 00 01 02 03 05 06 07 */
+        0x01 | 0x10 | 0x40 | 0x80,                          /* 08 0C 0E 0F */
+        0x04 | 0x20 | 0x40 | 0x80,                          /* 12 15 16 17 */
+        0x01 | 0x04 | 0x08 | 0x40 | 0x80,                   /* 18 1A 1B 1E 1F */
+    };
+
+    if (cmd == 0x20 || cmd == 0x21)
+        return 1;
+    return cmd < 0x20 && bits[cmd >> 3] >> (cmd & 7) & 1;
+}
+
 /* ------------------------------------------------------------ a search */
 
 static void name_copy(char *out, const uint8_t *in, int n)

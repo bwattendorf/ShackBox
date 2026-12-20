@@ -216,6 +216,25 @@ static void kinds(void)
     CHECK_STR(bt_kind_name((enum bt_kind)99), "other");
 }
 
+/* the commands logged in full without "bt log": every one not in the
+ * list, 82 (a data device's data) among them */
+static void known(void)
+{
+    static const uint8_t yes[] = { 0x00, 0x01, 0x02, 0x03, 0x05, 0x06, 0x07, 0x08, 0x0C, 0x0E, 0x0F,
+                                   0x12, 0x15, 0x16, 0x17, 0x18, 0x1A, 0x1B, 0x1E, 0x1F, 0x20, 0x21 };
+    int n = 0;
+
+    for (unsigned i = 0; i < sizeof yes; i++)
+        CHECK(bt_cmd_known(yes[i]));
+    for (int c = 0; c < 256; c++)
+        n += bt_cmd_known((uint8_t)c);
+    CHECK_EQ(n, (int)sizeof yes);
+    CHECK(!bt_cmd_known(0x82));
+    CHECK(!bt_cmd_known(0x04));
+    CHECK(!bt_cmd_known(0x22));
+    CHECK(!bt_cmd_known(0x0D));
+}
+
 /* "bt found"'s line: each field where it belongs, the name last (on the
  * radio it once showed the search's number as the name) */
 static void found_line(void)
@@ -298,6 +317,7 @@ int main(void)
     search();
     kinds();
     found_line();
+    known();
     asking();
     return check_done("test_bt_frames");
 }

@@ -51,6 +51,12 @@ void bt_addr_text(char *out, int size, const uint8_t addr[6], int masked);
 void bt_frame_text(char *out, int size, int in, uint8_t cmd, const uint8_t *data, int n,
                    const uint8_t *const *known, int nknown);
 
+/* A command from the module that ShackBox takes or has seen from it on
+ * the radio (00 01 02 03 05 06 07 08 0C 0E 0F 12 15 16 17 18 1A 1B 1E 1F
+ * 20 21): 1. 0 for the rest, 82 (a data device's data) among them: those
+ * are logged in full whether "bt log" is on or not. */
+int bt_cmd_known(uint8_t cmd);
+
 /* ---- a search */
 #define BT_FOUND_MAX 10         /* stock keeps 10 too */
 #define BT_NAME_MAX 16          /* the module sends 16 at most */
