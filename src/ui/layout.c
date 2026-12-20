@@ -128,6 +128,7 @@ static uint32_t colour(const struct json *j, uint32_t dflt)
 static const lv_font_t *font(const struct json *j, const lv_font_t *dflt)
 {
     static const struct { const char *name; const lv_font_t *f; } fonts[] = {
+        { "semi_10", &ui_font_semi_10 },   /* meter and scope figures (layout/README.md) */
         { "semi_12", &ui_font_semi_12 }, { "semi_14", &ui_font_semi_14 },
         { "bold_16", &ui_font_bold_16 }, { "bold_18", &ui_font_bold_18 },
         { "bold_28", &ui_font_bold_28 }, { "freq_36", &ui_font_freq_36 },  /* freq_36: digits and '.' only */

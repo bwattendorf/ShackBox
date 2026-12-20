@@ -501,6 +501,8 @@ test:
 	[ $$s -le 1 ] || echo "test_web_gz.py: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_web_links.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_web_links.py: stopped (status $$s), 1 checks, 1 failed"; \
+	python3 ../tools/test_layout_fonts.py; s=$$?; \
+	[ $$s -le 1 ] || echo "test_layout_fonts.py: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_cmd_table.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_cmd_table.py: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_relink.py; s=$$?; \
