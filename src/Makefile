@@ -445,6 +445,8 @@ test:
 	[ $$s -le 1 ] || echo "test_sd_paths: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_log_secrets.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_log_secrets: stopped (status $$s), 1 checks, 1 failed"; \
+	python3 ../tools/test_device_ids.py; s=$$?; \
+	[ $$s -le 1 ] || echo "test_device_ids: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_fpga_link.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_fpga_link: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_lmx_start.py; s=$$?; \

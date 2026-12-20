@@ -7,7 +7,7 @@
  *   SSID          MyHome                       [ SCAN ]
  *   Password      ********                     [ EDIT ]
  *   IP Address    192.168.1.57 (DHCP)
- *   MAC Address   00:90:c7:16:9d:00
+ *   MAC Address   00:11:22:33:44:55
  *   joined MyHome                               [ return ]
  *
  * OFF / ON is the switch, kept in WIFI.TXT. SCAN lists the networks
