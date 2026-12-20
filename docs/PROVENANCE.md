@@ -992,6 +992,16 @@ and cites the document letter.
 - **Not built, no published document found:** P25 and NXDN reflectors'
   voice payloads (Vexillum's pages call them opaque; TIA-102.BAHA is not
   free), D-STAR DPlus and DCS, YSF's FCS.
+- **Network Terminal mode** (`src/app/nt*.c`, `drivers/ptt_route.h`;
+  docs/NET_TERMINAL.md, 2026-12-19): our own code. It sends with the
+  packet builders and framers above (same sources: the BrandMeister
+  Homebrew document, the M17 specification, the YSF and DExtra public
+  descriptions) and encodes with the radio's own vocoders
+  (`src/vocoder`, `src/modes/c2enc.c`, whose provenance is above). The
+  48 -> 8 kHz low-pass is a textbook Hamming-window FIR, its taps worked
+  out here. The fake servers in `tests/test_nt_net.c` are written from
+  the same documents. No GPL source (MMDVMHost, DMRGateway, YSFGateway,
+  ircDDBGateway, Pi-Star, WPSD and the like) was read.
 
 ## The hotspot's map places and online lookups (`src/app/hs_pos.c`, `hs_lookup.c`, `hs_card.c`, `hs_set.c`; docs/HOTSPOT.md)
 

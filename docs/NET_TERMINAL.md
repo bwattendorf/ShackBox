@@ -36,16 +36,16 @@ reflector or network from ShackBox.
 
 ```
  PTT (mic or BT headset)
-   drivers/radio.c tx_poll(): ptt_route() -- Terminal on --> nt_ptt(down)
+   drivers/radio.c tx_poll(): ptt_route() -- Terminal on --> radio_net_ptt (nt.c ptt_edge)
                                (never by_ptt, never want = 1, never tx_guard_may_key)
    app/nt.c (radio task): nt_core decides (switch, Transmit ON, link, IDs)
        press:   radio_src_stream(1)   the probe on: the microphone, 48 kHz
        release, talk time-out, Transmit OFF, link lost: probe off, the end
 
  microphone 48 kHz --(radio task: nt_mic_sample, FIR, / 6)--> 8 kHz ring (heap)
-   --(voc task: nt_enc_run, 160 samples a frame)--> the network's encoder
+   --(voc task: nt_voc_run / nt_enc, 160 samples a frame)--> the network's encoder
    --> 9-byte frames (Codec 2: 8) --> frame ring (heap)
-   --(hotspot task: nt_tx framer)--> datagrams --> udp_peer_send
+   --(hotspot task: nt_net_run / nt_tx framer)--> datagrams --> udp_peer_send
 
  network --> hs_net / dextra --> jitter buffer --> call_rx_frame --> voc
    decoders --> the DSP's play path --> speaker          (as before; muted
@@ -69,14 +69,23 @@ All from the same published descriptions the receive side uses
 | DExtra (D-STAR) | D-STAR AMBE | DSVT header (56): RPT2 reflector+module, RPT1 our call + `B`, UR `CQCQCQ`, MY our D-STAR call | DSVT voice (27): counter 0..20, AMBE 9, slow data 3 | last voice with 0x40 |
 | DMR Homebrew | AMBE+2 | DMRD (55): voice LC header, data sync, type 1 | every 3 frames a voice burst A..F (A voice sync) | partial burst padded; DMRD terminator with LC (type 2) |
 | YSF | AMBE+2 | YSFD (155): header frame (HC) | every 5 frames a V/D mode 2 frame | partial frame padded; terminator (TC) with the end bit |
-| M17 | Codec 2 3200 | (the LICH in every packet) | every 2 frames a 54-byte stream packet | last packet with 0x8000 |
+| M17 | Codec 2 3200 | (the LICH in every packet: destination ALL, broadcast; bench check 8) | every 2 frames a 54-byte stream packet | last packet with 0x8000 |
 | P25 | IMBE | not built: see below | | |
 | NXDN | AMBE+2 | not built: see below | | |
 
 IDs (SET > DV My Station, SET > My Station): DExtra and YSF and M17 the
 call sign; DMR the call sign and the DMR ID (source), the talk group
 (DV GW SETUP TG; none set: refused, there is no default talk group on a
-network); one stream ID per PTT press (DMR, M17, D-STAR).
+network); one stream ID per PTT press (DMR, M17, D-STAR). DMR: the
+repeater ID is the one the hotspot logs in with (DMR ID and ESSID, as
+`hs_net.c`), slot and colour code from DV GW SETUP; one voice LC header
+before the first burst (some networks want it repeated: bench check 3).
+
+The page (MENU > DV GW): a TERM key bottom left, TERM ON / TERM OFF; a
+status line under the link's (where a talk goes, TALKING m:ss to it,
+locked, ready) and the last refusal or end ("time-out", "no link", ...).
+On the USB console `netterm [on|off|unlock|lock]` turns it on and shows the
+counters (talks, refused, time-outs, frames, packets, lost).
 
 ## The switch, the limits
 
@@ -109,15 +118,20 @@ of these networks offers TLS, so none is used.
 
 ## RAM and CPU
 
-- Static RAM: a pointer and a few flags (nt.c, under 64 bytes). The
-  working state (the 8 kHz ring 4 KB, the frame ring, the framers, a
-  packet) is taken from the heap when TERM is turned on and given back
-  when it is turned off: about 5 KB, refused with a note without the room
-  (`heap_room`).
-- Code: about 8 KB in the 6 MB (the RAM margin, tools/ram_margin.py).
-- Stacks: the encoders run in the voc task (32 KB, about 27 KB unused);
-  the framing in the hotspot task (5 KB) with its buffers static in the
-  heap state, not on the stack; tools/stack_depth.py checks both.
+- Static RAM: about 110 bytes in nt.c and 80 in hotspot.c. The working
+  state (the 8 kHz ring 4 KB, the frame ring, the framers, a packet) is
+  taken from the heap the first time TERM is turned on and kept (a
+  pointer the other tasks read without a lock is never freed under them):
+  about 5 KB, refused with a note without the room (`heap_room`).
+- Code: Terminal's own about 7.5 KB, plus the hotspot's transmit framers
+  and packet builders (hs_frame.c, hbp.c, ysfnet.c, m17net.c, dextra.c),
+  written for the relay but linked only now that something calls them. The
+  firmware's RAM margin: 48996 bytes free before Terminal, 36412 with it
+  (at least 32768 needed); the drop is nearly all code.
+- Stacks (tools/stack_depth.py): the encoders run in the voc task, at
+  most 5712 of 32768 bytes (its deepest path is now Terminal's AMBE
+  flush); the framing in the hotspot task, at most 2392 of 5120 (the
+  framer's buffers are in the heap state, not on the stack).
 - CPU: one encoder frame each 20 ms in the voc task, the same work as an
   RF DV transmission without its modulator (`voc bench` times the AMBE+2
   encoder on the radio).
@@ -131,7 +145,16 @@ of these networks offers TLS, so none is used.
   P25 and NXDN ("no published network format").
 - DPlus (REF) and DCS reflectors: no published description found.
 - The mic level: the probe gives the microphone before MIC GAIN; the
-  level into the encoders is fixed (bench check 4).
+  level into the encoders is fixed (`NT_MIC_GAIN` in nt_mic.h; bench check
+  4).
+- The probe in a DV mode: voice memories refuse to record in DV modes; it
+  is not known on the bench that the DSP's probe gives the microphone while
+  the radio is receiving in DV (bench check 2: the counters' "frames" must
+  move while talking). FM is the safe mode to be in.
+- The probe shared: if a voice memory records while Terminal talks, the
+  end of the talk turns the probe off under it.
+- The hotspot's own TX (an RF call relayed to the network) is still not
+  wired; Terminal is the only sender.
 
 ## Bench checks for Bruce (receive first; nothing here keys the radio)
 
@@ -150,8 +173,9 @@ and DMR ID, SET > DV My Station as usual. SET > Function > Transmit ON.
    handheld through another hotspot, or the reflector's dashboard) that
    the call came through with your call / ID and readable audio.
 4. Mic level: too quiet or clipped on the far side: say so (the gain into
-   the encoder is a constant, NT_MIC_SHIFT in nt.c).
+   the encoder is a constant, NT_MIC_GAIN in nt_mic.h).
 5. Hold PTT 3 min: it stops at 3:00 ("time-out").
 6. Transmit OFF while talking: the talk stops at once.
 7. `log` after a DMR link: no password (stars). `netterm` shows the state.
-8. Each of DExtra, DMR, YSF, M17 in turn.
+8. Each of DExtra, DMR, YSF, M17 in turn (M17: the reflector takes a
+   stream to ALL; say if it does not).
