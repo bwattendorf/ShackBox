@@ -1,0 +1,10 @@
+[package]
+name = "webmic"
+description = "no_std web page microphone stream for ShackBox: packets signed with the web PTT session, gain and limiter, jitter buffer, strict end-of-over rules"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+webptt = { path = "../webptt" }

@@ -39,6 +39,7 @@ tz = { path = "../tz" }
 webptt = { path = "../webptt" }
 pskreport = { path = "../pskreport" }
 update = { path = "../update" }
+webmic = { path = "../webmic" }
 olivia = { path = "../olivia" }
 navtex = { path = "../navtex" }
 acars = { path = "../acars" }

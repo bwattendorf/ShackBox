@@ -406,6 +406,7 @@ dependencies = [
  "vara",
  "voicemem",
  "weather",
+ "webmic",
  "webptt",
  "wefax",
  "winlink",
@@ -473,6 +474,13 @@ version = "0.1.0"
 dependencies = [
  "hamclock",
  "libm",
+]
+
+[[package]]
+name = "webmic"
+version = "0.1.0"
+dependencies = [
+ "webptt",
 ]
 
 [[package]]

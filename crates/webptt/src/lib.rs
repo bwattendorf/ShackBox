@@ -272,4 +272,16 @@ impl Gate {
     pub fn logged_in(&self) -> bool {
         self.logged_in
     }
+
+    /// The logged-in session's key and challenge, for other streams from
+    /// the same page that must be signed with it (the web microphone,
+    /// crates/webmic). None while no page is logged in: a log out, a new
+    /// challenge or a password change ends what was signed with the old
+    /// one.
+    pub fn session(&self) -> Option<([u8; 32], [u8; 16])> {
+        if !self.logged_in {
+            return None;
+        }
+        Some((self.key?, self.challenge?))
+    }
 }
