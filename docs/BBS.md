@@ -152,6 +152,15 @@ comes; SEND types a line (letters, digits, space, `/`, `-`); BYE ends it.
 Held by tx_guard only (Transmit ON, the band plan, TXG_SRC_BBS's rule,
 the watchdog), anywhere packet is allowed. AUTO's limits do not apply.
 
+## On the web page
+
+The radio's web page (`http://<radio>/`) links the BBS's own page, `/bbs`
+(BBS in its top bar, in a new tab): the connect requests to the BBS's
+call, what was heard and the mail list, a message opened by a click
+(`/bbs.json`, `/bbs/msg`, behind the console password as the rest of the
+web page). Read only: nothing on the web sends, deletes, writes or turns
+AUTO on. Until the BBS page has been opened on the radio, `/bbs` says so.
+
 ## RAM
 
 The link's state (`ax25_if::G`, 4424 bytes, with its 8 x 256-byte window
