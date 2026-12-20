@@ -175,9 +175,24 @@ int main(void) {
       n = sbx_civ_read(r, 600); CHECK(n == 11 && !memcmp(r, want, 11)); }
     CHECK(sbx_civ_transceive_mode(0x42, 1) == -1);
 
+    /* Stock's service block 1A D0..EF: NG for every sub, no callback. */
+    for (int sub = 0xD0; sub <= 0xEF; sub++) {
+        uint8_t q[] = {0xFE, 0xFE, 0xA4, 0xE0, 0x1A, (uint8_t)sub, 0x00, 0xFD};
+        n = xfer(q, sizeof q, r); CHECK(n == 6 && !memcmp(r, NGF, 6));
+        CHECK(sbx_civ_forbidden(0x1A, q + 5, 2) > 0);
+        CHECK(sbx_civ_forbidden(0x1A, q + 5, 1) > 0);
+    }
+    { uint8_t s0[] = {0xCF, 0x00}, s1[] = {0xF0, 0x00}, rd[] = {0x00};
+      CHECK(sbx_civ_forbidden(0x1A, s0, 2) == 0);
+      CHECK(sbx_civ_forbidden(0x1A, s1, 2) == 0);
+      CHECK(sbx_civ_forbidden(0x03, NULL, 0) == 0);
+      CHECK(sbx_civ_forbidden(0x1C, rd, 1) == 0);
+      uint8_t ptt[] = {0x00, 0x01};
+      CHECK(sbx_civ_forbidden(0x1C, ptt, 2) > 0); }
+
     struct sbx_civ_counts c;
     sbx_civ_counts(&c);
-    CHECK(c.refused == 3);
+    CHECK(c.refused == 3 + 32);
     CHECK(c.collisions == 1);
     CHECK(c.ignored == 1);
     CHECK(m.tx == 0 && m.tx_enabled == 0 && m.cap == 2);

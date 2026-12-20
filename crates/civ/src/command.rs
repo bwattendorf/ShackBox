@@ -3,6 +3,7 @@
 
 use crate::bcd;
 use crate::frame::Frame;
+use crate::guard;
 use crate::mem::{MemRec, BLANK};
 
 /// Operating mode codes (commands 01, 04, 06, 26 and memory contents).
@@ -100,6 +101,11 @@ pub enum Refused {
     SettingWrite,
     /// `22 00`: send DV data.
     DvSend,
+    /// `1A D0`..`1A EF`: stock's undocumented service block (factory
+    /// reset with no password, service mode, calibration writes...).
+    Service,
+    /// `24 xx` other than `24 00`: undocumented on the IC-705.
+    Undocumented,
 }
 
 /// A decoded request.
@@ -159,6 +165,11 @@ pub fn decode(f: &Frame) -> Command {
 
 fn decode_inner(cmd: u8, p: &[u8]) -> Option<Command> {
     use Command as C;
+    // The refused list comes first, so no later arm can ever pick up a
+    // frame on it (crate::guard::RULES).
+    if let Some(rule) = guard::forbidden(cmd, p) {
+        return Some(C::Refused(rule.why));
+    }
     Some(match (cmd, p) {
         (0x03, []) => C::ReadFreq,
         (0x04, []) => C::ReadMode,
@@ -167,15 +178,6 @@ fn decode_inner(cmd: u8, p: &[u8]) -> Option<Command> {
         (0x06, [m, fl]) => C::SetMode(Mode::from_code(*m)?, Some(filter(*fl)?)),
         (0x19, [0x00]) => C::ReadId,
         (0x1C, [0x00]) => C::ReadPtt,
-        (0x1C, [0x00, _, ..]) => C::Refused(Refused::Ptt),
-        (0x1C, [0x01, _, ..]) => C::Refused(Refused::Tuner),
-        (0x17, _) => C::Refused(Refused::CwSend),
-        (0x28, _) => C::Refused(Refused::VoiceSend),
-        (0x16, [0x46, _, ..]) => C::Refused(Refused::Vox),
-        (0x24, [0x00, _, ..]) => C::Refused(Refused::TxPowerSetting),
-        (0x1E, [0x03, ..]) => C::Refused(Refused::BandEdges),
-        (0x1A, [0x05, _, _, _, ..]) => C::Refused(Refused::SettingWrite),
-        (0x22, [0x00, ..]) => C::Refused(Refused::DvSend),
         (0x25, [v]) => C::ReadVfoFreq(Vfo::from_byte(*v)?),
         (0x25, [v, f @ ..]) => C::SetVfoFreq(Vfo::from_byte(*v)?, bcd::bcd_to_freq(f)?),
         (0x26, [v]) => C::ReadVfoMode(Vfo::from_byte(*v)?),
@@ -261,4 +263,6 @@ pub const TABLE: &[Entry] = &[
     Entry { cmd: 0x1E, sub: &[0x03], access: Access::Refused, what: "user TX band edges" },
     Entry { cmd: 0x1A, sub: &[0x05], access: Access::Refused, what: "setting writes (transmit switch, power cap...)" },
     Entry { cmd: 0x22, sub: &[0x00], access: Access::Refused, what: "send DV data" },
+    Entry { cmd: 0x1A, sub: &[0xD0], access: Access::Refused, what: "service block 1A D0..EF (factory reset, service mode, ...)" },
+    Entry { cmd: 0x24, sub: &[0x01], access: Access::Refused, what: "undocumented 24 xx" },
 ];

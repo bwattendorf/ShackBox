@@ -12,7 +12,10 @@
  * Everything else is NG. Always refused (NG, no callback called): PTT
  * (1C 00 xx), tuner (1C 01 xx), CW send (17), voice send (28), VOX
  * (16 46 xx), TX power setting (24 00 xx), user TX band edges (1E 03),
- * every setting write (1A 05 ...), DV data send (22 00). Nothing here can
+ * every setting write (1A 05 ...), DV data send (22 00), the undocumented
+ * 24 xx, and stock's whole undocumented service block 1A D0..EF (factory
+ * reset with no password, service mode, calibration writes) whatever data
+ * follows. Nothing here can
  * key the radio or change the transmit switch, power cap or band limits.
  * PC-tested only; never tried with a real program or radio.
  * Integers and pointers only; one task. */
@@ -92,6 +95,10 @@ int  sbx_civ_read(uint8_t *out, int cap);         /* bytes to send */
 int  sbx_civ_transceive_freq(uint32_t hz);        /* queue a 00 frame; 0, or -1 */
 int  sbx_civ_transceive_mode(int mode, int filter); /* queue a 01 frame; 0, or -1 */
 void sbx_civ_counts(struct sbx_civ_counts *out);
+/* 0 if command @cmd with payload @p (sub command and data, @n bytes) may
+ * be carried out or sent; else the refused-list rule's number from 1
+ * (crates/civ/src/guard.rs RULES). For tools and other CI-V code. */
+int  sbx_civ_forbidden(int cmd, const uint8_t *p, int n);
 
 #ifdef __cplusplus
 }
