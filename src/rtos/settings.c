@@ -119,7 +119,8 @@ void settings_load(void)
     if (counts[0] || counts[1]) {
         from = counts[1] > counts[0];
         n = read_file(from);
-        memcpy(&s, buf + HEADER, n < (int)sizeof s ? n : (int)sizeof s);
+        if (n > 0)                      /* read well the first time, not now (a card error): the defaults */
+            memcpy(&s, buf + HEADER, n < (int)sizeof s ? n : (int)sizeof s);
     }
     s.starts++;
     settings_set(&s);

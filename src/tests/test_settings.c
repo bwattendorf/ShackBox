@@ -1874,6 +1874,23 @@ static void test_hotspot_bytes(void)
     }
 }
 
+/* SETTINGS.BIN good at the first read (the counts) and a card error at
+ * the second (its data): read_file gave -1 and settings_load copied
+ * (size_t)-1 bytes over its struct (review 2026-12-19). The defaults now. */
+static void test_second_read_fails(void)
+{
+    uint32_t s7 = 7, cluster, size;
+
+    restart();
+    put_file("SETTINGS.BIN", 5, &s7, 4, 1);
+    CHECK_EQ(fat_find_in(ic705_dir, "SETTINGS.BIN", 0, &cluster, &size), 0);
+    host_card_fail_read(v.data_lba + (cluster - 2) * v.spc, 2);
+    settings_load();
+    CHECK(host_card_read_failed());
+    CHECK_EQ(starts(), 1);              /* the defaults' 0, this start counted */
+    host_card_fail_read(0, 0);
+}
+
 int main(void)
 {
     make_card();
@@ -1922,5 +1939,7 @@ int main(void)
     test_dig_bytes();
     make_card();
     test_versions();
+    make_card();
+    test_second_read_fails();
     return check_done("test_settings");
 }
