@@ -1,5 +1,6 @@
 /* The OLIVIA page: see olivia_ui.h */
 #include <string.h>
+#include "dig_cfg2.h"
 #include "dig_ui.h"
 #include "gen_tx_text.h"
 #include "lang.h"
@@ -21,8 +22,24 @@
 #define TEXT_X    6
 #define TEXT_W    (DIG_UI_KEYS_X - 2 * TEXT_X)
 
-/* kept while the radio is on (not saved): as last left */
+/* as last left: saved in the settings (dig_cfg2.h), read when the page
+ * opens */
 static int mode_i, centre = CENTRE_HZ;
+
+_Static_assert(DIG_CFG2_OLV_MODES == OLIVIA_MODES, "dig_cfg2 keeps every Olivia mode");
+_Static_assert(DIG_CFG2_OLV_CENTRE == CENTRE_HZ, "dig_cfg2's centre default is CENTRE's");
+_Static_assert(DIG_CFG2_OLV_LO == OLIVIA_TX_LOW_HZ && DIG_CFG2_OLV_HI == OLIVIA_TX_HIGH_HZ,
+               "dig_cfg2's centre range is the page's");
+
+static void cfg_save(void)
+{
+    struct dig_cfg2 c;
+
+    dig_cfg2_load(&c);
+    c.olivia.mode = mode_i;
+    c.olivia.centre = centre;
+    dig_cfg2_store(&c);
+}
 
 static struct {
     struct dig_page p;                  /* its keys and return key only: no waterfall */
@@ -42,6 +59,7 @@ static void on_mode(lv_event_t *e)
 {
     (void)e;
     mode_i = (mode_i + 1) % OLIVIA_MODES;
+    cfg_save();
     start();
 }
 
@@ -49,6 +67,7 @@ static void on_centre(lv_event_t *e)
 {
     (void)e;
     centre = CENTRE_HZ;
+    cfg_save();
     start();
 }
 
@@ -122,6 +141,13 @@ void olivia_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_t *box;
 
     memset(&o, 0, sizeof o);
+    {
+        struct dig_cfg2 c;
+
+        dig_cfg2_load(&c);
+        mode_i = c.olivia.mode;
+        centre = c.olivia.centre;
+    }
     o.p.root = root;
     o.p.exit = exit;
     o.p.top = top;
@@ -196,6 +222,7 @@ void olivia_ui_dial(int steps)
         return;
     centre += steps * STEP_HZ;
     centre = centre < OLIVIA_TX_LOW_HZ ? OLIVIA_TX_LOW_HZ : centre > OLIVIA_TX_HIGH_HZ ? OLIVIA_TX_HIGH_HZ : centre;
+    cfg_save();                         /* settings.c writes the card 5 s after the last step */
     start();
 }
 
