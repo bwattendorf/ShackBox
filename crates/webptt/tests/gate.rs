@@ -167,3 +167,18 @@ fn shared_vectors_with_the_page_script() {
     assert_eq!(hex(&login_response(&key, &ch)), lines[1]);
     assert_eq!(hex(&command_mac(&key, &ch, 7, Op::PttOn)), lines[2]);
 }
+
+#[test]
+fn session_only_while_logged_in() {
+    let (mut g, key) = gate();
+    assert_eq!(g.session(), None);
+    let ch = login(&mut g, &key, 10);
+    assert_eq!(g.session(), Some((key, ch)));
+    // A new challenge ends it, so the old session's streams stop verifying.
+    g.challenge(20, [9; 16]).unwrap();
+    assert_eq!(g.session(), None);
+    let ch = login(&mut g, &key, 30);
+    assert_eq!(g.session(), Some((key, ch)));
+    g.set_key(None);
+    assert_eq!(g.session(), None);
+}
