@@ -1,0 +1,51 @@
+# The second settings pass's saved choices (src/app/dig_cfg2.h,
+# docs/SETTINGS_DIGITAL.md): each page opens with what the settings file
+# holds. With the card made by
+#   tools/mk_dig2_settings.py CARD && src/build/sim/shackbox-sim -c CARD -o OUT sim/scripts/dig2_settings.txt
+# FT8 in FT4 with TX at 1820 Hz; OLIVIA the 4th mode at 1620 Hz; ARDOP
+# 1000 Hz calling N0CALL-5; WINLINK on the ARDOP route to N0GW-10; KEYER NR
+# 057; APRS TIMER offers 30 minutes (the entry shown, then cancelled with
+# EXIT: nothing starts). With sim/card (no SETTINGS.BIN) every page shows
+# its old defaults. Receive only: nothing here keys (Transmit stays OFF).
+utc 2026-12-20 16:00:00
+radio 14080000 USB
+wait 1500
+
+ui open FT8
+wait 1500
+shot dig2_ft8.png
+ft8
+ui key EXIT
+wait 300
+
+ui open OLIVIA
+wait 1500
+shot dig2_olivia.png
+ui key EXIT
+wait 300
+
+ui open ARDOP
+wait 1500
+shot dig2_ardop.png
+ui key EXIT
+wait 300
+
+ui open WINLINK
+wait 1500
+shot dig2_winlink.png
+ui key EXIT
+wait 300
+
+ui open KEYER
+wait 1500
+shot dig2_keyer.png
+ui key EXIT
+wait 300
+
+radio 144390000 FM
+wait 500
+ui open APRS
+wait 1500
+shot dig2_aprs.png
+ui key EXIT
+wait 300
