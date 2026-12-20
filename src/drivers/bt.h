@@ -10,6 +10,7 @@
 struct bt_dev {
     uint8_t addr[6];
     uint8_t cls[3];             /* its class: 24 04 04 a headset (audio, major class 4) */
+    uint8_t kind;               /* its 0C's third byte (stock: 2, 4 have meanings; a keyboard 1 [HW]) */
     char name[24];
 };
 #define BT_IS_HEADSET(d) (((d)->cls[1] & 0x1F) == 0x04)
@@ -46,6 +47,9 @@ struct bt_state {
     int pair_b1;                /* its 05's second byte */
     int asking;                 /* its 06 came: an answer wanted (bt_pair_answer) */
     struct bt_ask ask;          /* what it asks: a PIN (type 0) or a passkey's yes */
+    int held;                   /* a console connect: the headset's connects wait (bt_connect_to) */
+    int conns;                  /* console connects and disconnects sent */
+    int conn_answer;            /* the last one's answer, its first byte; -1 none */
 };
 #define BT_PAIR_NO_ANSWER (-1)  /* no 05 in time */
 #define BT_PAIR_STOPPED (-2)    /* stopped (bt_pair_stop) */
@@ -91,5 +95,14 @@ void bt_found_forget(void);             /* its memory back (the page closed) */
 int bt_pair(int i);
 void bt_pair_answer(int yes, const char *pin);
 void bt_pair_stop(void);
+
+/* A connect asked from the console, for research: "07 p addr auto" (see
+ * bt_connect_data) to any address, the answer logged; meanwhile, and
+ * until bt_disconnect_from or the next start, the headset is not
+ * connected and every frame from the module is logged (masked).
+ * bt_disconnect_from: "08 00 pp addr", pp from the paired entry's @kind.
+ * 0 asked; -1 off, or a search, pairing or connect runs. */
+int bt_connect_to(const uint8_t addr[6], int p, int autob);
+int bt_disconnect_from(const uint8_t addr[6], int kind);
 
 #endif

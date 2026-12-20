@@ -207,6 +207,24 @@ void bt_found_text(char *out, int size, int num, const struct bt_found *f)
            f->modes == 3 ? "0+1" : f->modes == 2 ? "1" : "0", f->name);
 }
 
+/* ------------------------------------------------------------ a connect */
+
+int bt_connect_data(uint8_t *out, int p, const uint8_t addr[6], int autob)
+{
+    out[0] = (uint8_t)p;
+    memcpy(out + 1, addr, 6);
+    out[7] = (uint8_t)autob;
+    return 8;
+}
+
+int bt_disconnect_data(uint8_t *out, int kind, const uint8_t addr[6])
+{
+    out[0] = 0;
+    out[1] = kind == 4 ? 3 : kind == 2 ? 1 : 0;
+    memcpy(out + 2, addr, 6);
+    return 8;
+}
+
 /* ------------------------------------------------------------ a pairing */
 
 int bt_ask_parse(const uint8_t *data, int n, struct bt_ask *a)

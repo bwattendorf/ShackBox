@@ -235,6 +235,34 @@ static void known(void)
     CHECK(!bt_cmd_known(0x0D));
 }
 
+/* connect and disconnect: the frames as stock builds them; the address
+ * masked in the log where stock puts it */
+static void connecting(void)
+{
+    static const uint8_t c07[8] = { 0x01, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x03 };
+    static const uint8_t c08[8] = { 0x00, 0x00, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55 };
+    uint8_t d[8];
+    char s[60];
+
+    CHECK_EQ(bt_connect_data(d, 1, A1, 3), 8);
+    CHECK(!memcmp(d, c07, 8));
+    bt_connect_data(d, 0, A1, 1);
+    CHECK_EQ(d[0], 0);
+    CHECK_EQ(d[7], 1);
+    CHECK_EQ(bt_disconnect_data(d, 1, A1), 8);      /* a keyboard's entry: kind 1 */
+    CHECK(!memcmp(d, c08, 8));
+    bt_disconnect_data(d, 2, A1);
+    CHECK_EQ(d[1], 1);
+    bt_disconnect_data(d, 4, A1);
+    CHECK_EQ(d[1], 3);
+    bt_disconnect_data(d, 0, A1);
+    CHECK_EQ(d[1], 0);
+    bt_frame_text(s, sizeof s, 0, 0x07, c07, 8, 0, 0);
+    CHECK_STR(s, " 01 xx xx xx xx 44 55 03");
+    bt_frame_text(s, sizeof s, 0, 0x08, c08, 8, 0, 0);
+    CHECK_STR(s, " 00 00 xx xx xx xx 44 55");
+}
+
 /* "bt found"'s line: each field where it belongs, the name last (on the
  * radio it once showed the search's number as the name) */
 static void found_line(void)
@@ -318,6 +346,7 @@ int main(void)
     kinds();
     found_line();
     known();
+    connecting();
     asking();
     return check_done("test_bt_frames");
 }

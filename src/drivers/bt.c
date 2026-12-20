@@ -278,6 +278,12 @@ static char answer_pin[17];
 static int pair_b0;                         /* its 05's first byte */
 #define PAIR_MS 30000                       /* from the last question (stock 22.5 s from 05) */
 
+/* A console connect or disconnect (bt_connect_to, bt_disconnect_from),
+ * the same way: its frame's data, sent by the BT task */
+static volatile int conn_asked;             /* 0x07 or 0x08; 0 nothing */
+static uint8_t conn_data[8];
+#define CONSOLE_CONNECT_MS 15000            /* its answer (ours to the headset: ~5 s) */
+
 /* frames new to us still to log without "bt log" (handle) */
 #define LOUD_MAX 200
 static int loud;
@@ -354,11 +360,13 @@ static void handle(int n)
 
     if (bt.log_frames) {                    /* off by default: one every second */
         log_frame(1, cmd, frame + 2, n - 2);
-    } else if (frame[0] != 0xF1 || !bt_cmd_known(cmd)) {
+    } else if (frame[0] != 0xF1 || !bt_cmd_known(cmd) || bt.held) {
+        /* (bt.held: every frame, while a console connect is tried) */
         /* new to us (82: a data device's data; a keyboard's report?):
          * logged in full anyway, addresses masked, LOUD_MAX of them from
          * each start or "bt connect" */
-        bt.unknown++;
+        if (frame[0] != 0xF1 || !bt_cmd_known(cmd))
+            bt.unknown++;
         if (loud > 0) {
             log_frame(1, cmd, frame + 2, n - 2);
             if (--loud == 0)
@@ -428,6 +436,7 @@ static void handle(int n)
 
             memset(d, 0, sizeof *d);
             memcpy(d->addr, frame + 2 + 3, 6);
+            d->kind = frame[4];
             if (n >= 14)
                 memcpy(d->cls, frame + 11, 3);
             if (len > (int)sizeof d->name - 1)
@@ -440,6 +449,8 @@ static void handle(int n)
         }
         break;
     case 0x07:                              /* our connect: 00 00 addr .. connected */
+        if (n >= 3)
+            bt.conn_answer = frame[2];
         if (n >= 4 && frame[2] == 0) {
             bt.connected = 1;
             conn_tries = 0;
@@ -809,6 +820,65 @@ static void pair(int i)
         choose();
 }
 
+/* "07 p addr auto" or "08 00 pp addr" (bt_connect_to, bt_disconnect_from):
+ * sent, its answer waited for; logged, frames and all (bt.held: handle) */
+static void console_connect(void)
+{
+    uint8_t cmd = (uint8_t)conn_asked, c[8];
+    int answered;
+    char a[18];
+
+    memcpy(c, conn_data, sizeof c);
+    conn_asked = 0;
+    bt.held = 1;                            /* till its 08 (below) or the next start */
+    loud = LOUD_MAX;
+    bt.conn_answer = -1;
+    bt.conns++;
+    bt_addr_text(a, sizeof a, c + (cmd == 0x07 ? 1 : 2), 1);
+    LOGI("BT: console %s %s, its frame:", cmd == 0x07 ? "connect to" : "disconnect from", a);
+    if (!bt.log_frames)                     /* bt_send logs it then */
+        log_frame(0, cmd, c, 8);
+    (void)got(cmd);
+    bt_send(cmd, c, 8);
+    answered = wait_frame(cmd, CONSOLE_CONNECT_MS);
+    if (!answered)
+        LOGI("BT: no %02x answer in %d s", cmd, CONSOLE_CONNECT_MS / 1000);
+    else if (cmd == 0x07)
+        LOGI("BT: its 07 answer %02x (00 connected, else not [stock]); connected %d", bt.conn_answer,
+             bt.connected);
+    if (cmd == 0x08) {                      /* undone: the headset's connects again */
+        bt.held = 0;
+        bt.connected = 0;
+        conn_tries = 0;
+        conn_t0 = ticks();
+    }
+}
+
+static int conn_ask(uint8_t cmd, const uint8_t *c)
+{
+    if (!bt.on || !bt.booted || bt.scanning || scan_modes || bt.pairing || pair_asked || conn_asked)
+        return -1;
+    memcpy(conn_data, c, sizeof conn_data);
+    conn_asked = cmd;                       /* last: the task looks at it */
+    return 0;
+}
+
+int bt_connect_to(const uint8_t addr[6], int p, int autob)
+{
+    uint8_t c[8];
+
+    bt_connect_data(c, p, addr, autob);
+    return conn_ask(0x07, c);
+}
+
+int bt_disconnect_from(const uint8_t addr[6], int kind)
+{
+    uint8_t c[8];
+
+    bt_disconnect_data(c, kind, addr);
+    return conn_ask(0x08, c);
+}
+
 int bt_pair(int i)
 {
     if (!bt.on || !bt.booted || bt.scanning || scan_modes || bt.pairing || pair_asked ||
@@ -949,6 +1019,12 @@ static void idle(void)
             pair(i);
             continue;
         }
+        if (conn_asked) {                   /* the console's connect or disconnect */
+            console_connect();
+            continue;
+        }
+        if (bt.held)                        /* since a console connect: no headset */
+            continue;
 
         if (bt.connected && !was_connected)
             LOGI("BT: headset connected, %lu ms after %s (%s)",
@@ -1012,12 +1088,14 @@ static void bt_task(void *arg)
             forget_found();
             scan_modes = 0;                 /* nothing to search or pair with */
             pair_asked = 0;
+            conn_asked = 0;
             vTaskDelay(pdMS_TO_TICKS(10));
         }
         on = asked;
         asked = -1;
         quit = 0;
         loud = LOUD_MAX;
+        bt.held = 0;                        /* a console connect's hold ends */
 
         /* off first: told so (stock steps 17, 18), then the pins */
         was_on = bt.on;

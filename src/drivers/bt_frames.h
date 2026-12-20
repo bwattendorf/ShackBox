@@ -105,4 +105,16 @@ int bt_ask_parse(const uint8_t *data, int n, struct bt_ask *a);
  * @pin's digits when the question was a PIN, or no. Its length. */
 int bt_answer(uint8_t *out, int yes, const struct bt_ask *a, const char *pin);
 
+/* ---- a connect, as stock 1.41 builds it (0x20016b90, its request
+ * 0x20015c40(p, auto, addr)) */
+/* "07 p addr auto" into @out: 8 bytes. Stock's p: 4 for a paired entry of
+ * kind 4, 2 for kind 2, else 0, 1 or 2 from two more bytes of the entry
+ * (which, unknown); its auto: 1 from its start-up's connects (ours to the
+ * headset: 07 00 addr 01 [HW]), 3 from the other caller (its menu's
+ * connect [inferred]). The meaning of either: a guess. */
+int bt_connect_data(uint8_t *out, int p, const uint8_t addr[6], int autob);
+/* "08 00 pp addr" into @out: 8 bytes; pp from the entry's kind as stock
+ * (0x2000f9a0): 3 for kind 4, 1 for kind 2, else 0 */
+int bt_disconnect_data(uint8_t *out, int kind, const uint8_t addr[6]);
+
 #endif

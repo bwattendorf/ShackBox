@@ -358,6 +358,19 @@ void bt_pair_answer(int yes, const char *pin)
     bt.pairs++;
 }
 
+/* the console's research connect: the made-up module never answers */
+int bt_connect_to(const uint8_t addr[6], int p, int autob)
+{
+    (void)addr, (void)p, (void)autob;
+    return -1;
+}
+
+int bt_disconnect_from(const uint8_t addr[6], int kind)
+{
+    (void)addr, (void)kind;
+    return -1;
+}
+
 void bt_pair_stop(void)
 {
     if (!bt.pairing)
