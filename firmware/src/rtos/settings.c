@@ -39,6 +39,7 @@ static const char *const names[2] = { SDP_SETTINGS, SDP_SETTINGS_B };
 static struct settings now = {
     .starts = 0,
     .bt_af = 0x33,                      /* stock's (its 52808033 at the start) */
+    .fpga_choice = FPGA_CHOICE_DEFAULT, /* Open705's FPGA; a file's own byte over it */
 };
 static int loaded;                      /* the card was read: saving is possible */
 static int from = -1;                   /* names[] it came from; -1 the defaults */
@@ -118,7 +119,8 @@ void settings_load(void)
     if (counts[0] || counts[1]) {
         from = counts[1] > counts[0];
         n = read_file(from);
-        memcpy(&s, buf + HEADER, n < (int)sizeof s ? n : (int)sizeof s);
+        if (n > 0)                      /* read well the first time, not now (a card error): the defaults */
+            memcpy(&s, buf + HEADER, n < (int)sizeof s ? n : (int)sizeof s);
     }
     s.starts++;
     settings_set(&s);

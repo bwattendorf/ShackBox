@@ -132,6 +132,11 @@ extern volatile int remote_stage_lent;
 const char *remote_tx_busy(void);
 int remote_may_leave(const char *what);
 
+/* transfer.c: CONSOLE_PASSWORD is set (netcon_config). Without it put, rm
+ * and load are refused on a network link (Wi-Fi console, web page): USB
+ * only. 0 at the start. */
+void remote_set_net_password(int set);
+
 /* the common commands, for programs that make their own table */
 int cmd_put(int argc, char **argv);
 int cmd_rm(int argc, char **argv);

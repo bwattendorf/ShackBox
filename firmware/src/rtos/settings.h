@@ -6,6 +6,10 @@
 #include <stdint.h>
 #include "sd_paths.h"
 
+/* fpga_choice's default (settings.c): FPGA_CHOICE_OURS, Open705's FPGA
+ * (app/fpga_choice.h checks the two agree) */
+#define FPGA_CHOICE_DEFAULT 1
+
 /* A new field goes at the end, with its default in settings.c */
 struct settings {
     uint32_t starts;                    /* times the program started with the card */
@@ -195,8 +199,11 @@ struct settings {
     /* bytes 346..347: padding, named so files saved from now hold 0 there */
     uint8_t pad346[2];
     /* SET > Function > FPGA, used at the next start (app/fpga_choice.h):
-     * FPGA_CHOICE_OURS (1) Open705's test design, FPGATEST.BIN; anything
-     * else Stock, the default, as every older file (344, 348 bytes) reads */
+     * FPGA_CHOICE_OURS (1) Open705's design, FPGATEST.BIN; anything else
+     * Stock. The default, FPGA_CHOICE_DEFAULT, is Open705's: a new card
+     * and every file too short to hold the byte (344, 348 bytes) start on
+     * it; a file that holds the byte keeps it, so a saved Stock (0) stays
+     * Stock. Stock's still runs whenever ours cannot (app/main.c). */
     uint8_t fpga_choice;
     /* the chip's own watchdog (drivers/wdt.h): 1 on, kicked by the
      * program's watchdog interrupt; 0 off, the default. Every file saved

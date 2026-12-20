@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IC-705 keyboard</title>
+<style>
+body{margin:12px;background:#10141c;color:#ebebeb;font:15px/1.4 Consolas,monospace;max-width:720px}
+h1{font-size:16px;margin:0 0 10px}.d{color:#96a0af}a{color:#8fc3ff}
+#fld{margin:6px 0}#fn{color:#6cf}#echo{min-height:1.5em;padding:6px 8px;background:#0a0e14;border:1px solid #2a3242;border-radius:4px;white-space:pre-wrap;word-break:break-all;color:#e8b04a}
+#t{box-sizing:border-box;width:100%;font:inherit;font-size:18px;padding:8px;margin:10px 0 6px;background:#1c2230;color:#ebebeb;border:1px solid #3a4456;border-radius:4px}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+button{background:#2a3242;color:#ebebeb;border:1px solid #3a4456;border-radius:4px;padding:8px 14px;font:inherit;cursor:pointer}
+button:active{background:#4a5a78}#note{min-height:1.4em;color:#e8b04a;margin:6px 0}
+</style></head><body>
+<h1>IC-705 keyboard <span class="d">types into the text field open on the radio</span></h1>
+<div id="fld">Field: <b id="fn">-</b> <span class="d" id="fe"></span></div>
+<div id="echo"></div>
+<input id="t" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="type here">
+<label class="d"><input type="checkbox" id="line"> a line at a time (Enter sends it; for a slow link)</label>
+<div class="row"><button data-k="8">Backspace</button><button data-k="2">&larr;</button><button data-k="6">&rarr;</button>
+<button data-k="27">Esc</button><button data-k="13">Enter</button></div>
+<div id="note"></div>
+<p class="d" id="st">connecting</p>
+<p class="d">Open a text field on the radio first (its on-screen keyboard, or a call sign or number popup).
+Enter is the field's own OK, except where OK would transmit (PSK, RTTY, Olivia, Hell lines, the BBS):
+there the text is typed and you press OK on the radio. <a href="/">The radio's page</a></p>
+<script>
+// The web keyboard (src/wifi/web.c, src/app/web_kbd.h): keys to POST
+// /kbd/keys as bytes, the focused field from GET /kbd/state. Nothing
+// outside the radio is fetched; the password as the radio's page keeps it.
+const $=i=>document.getElementById(i),T=$('t');
+let pw=sessionStorage.getItem('pw')||'',q=[],busy=0,pwField=0;
+const KEYS={Backspace:8,Delete:127,ArrowLeft:2,ArrowRight:6,Home:1,End:5,Enter:13,Escape:27};
+const NOTES=['','No text field open on the radio: open one, then type','Enter held back: this field transmits; press OK on the radio'];
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function req(path,body){
+  for(;;){
+    const r=await fetch(path+(pw?'?p='+encodeURIComponent(pw):''),body?{method:'POST',body:body,cache:'no-store'}:{cache:'no-store'});
+    if(r.status!==403)return r;
+    const p=prompt('IC-705 console password:');
+    if(p===null)throw new Error('no password');
+    pw=p;sessionStorage.setItem('pw',pw);
+  }
+}
+function boxType(){const t=pwField&&$('line').checked?'password':'text';if(T.type!==t)T.type=t;}
+function show(j){
+  pwField=j.pw;
+  $('fn').textContent=j.focus?(j.field||'(text field)'):'none';
+  $('fe').textContent=!j.focus?'':j.enter?'Enter = its OK':'Enter: press OK on the radio';
+  $('echo').textContent=j.text;
+  $('note').textContent=NOTES[j.note]||'';
+  boxType();
+  $('st').textContent='connected';
+}
+async function flush(){
+  if(busy||!q.length)return;
+  busy=1;
+  const part=q.splice(0,64);
+  try{
+    const r=await req('/kbd/keys',new Uint8Array(part));
+    if(r.ok)show(await r.json());
+    else{q=part.concat(q);$('st').textContent='the radio is busy ('+r.status+'), sending again';await sleep(300);}
+  }catch(e){q=part.concat(q);$('st').textContent='the radio does not answer';await sleep(1000);}
+  busy=0;
+  if(q.length)flush();
+}
+function send(codes){q.push(...codes);flush();}
+function chars(s){
+  const c=[];let dropped=0;
+  for(const ch of s){const k=ch.codePointAt(0);if(k>=32&&k<=126)c.push(k);else dropped=1;}
+  if(dropped)$('note').textContent='Only plain ASCII letters, digits and signs are sent';
+  return c;
+}
+T.addEventListener('keydown',e=>{
+  const k=KEYS[e.key];
+  if(k===undefined||e.isComposing)return;
+  if($('line').checked){
+    if(k!==13)return;                   // the box edits itself until Enter
+    e.preventDefault();send(chars(T.value).concat(13));T.value='';return;
+  }
+  e.preventDefault();send([k]);
+});
+T.addEventListener('input',()=>{
+  if($('line').checked)return;
+  if(T.value){send(chars(T.value));T.value='';}
+});
+$('line').addEventListener('change',()=>{T.value='';boxType();T.focus();});
+document.querySelectorAll('button[data-k]').forEach(b=>b.addEventListener('click',()=>{
+  if($('line').checked&&+b.dataset.k===13&&T.value){send(chars(T.value).concat(13));T.value='';}
+  else send([+b.dataset.k]);
+  T.focus();
+}));
+async function poll(){
+  if(!busy&&!q.length){
+    try{const r=await req('/kbd/state');if(r.ok)show(await r.json());else $('st').textContent='HTTP '+r.status;}
+    catch(e){$('st').textContent='the radio does not answer';}
+  }
+  setTimeout(poll,800);
+}
+poll();T.focus();
+</script></body></html>

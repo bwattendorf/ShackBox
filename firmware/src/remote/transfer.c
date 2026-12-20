@@ -21,6 +21,9 @@
  * transmission that starts part way stops the card reads (the rest sent as
  * zeros, then the error, so the stream stays whole for the host).
  *
+ * put, rm and load over the network need CONSOLE_PASSWORD set
+ * (net_write_refused): without one, USB only.
+ *
  * Received data wait in the staging area (put) or go straight to RAM (load)
  * and are checked against their CRC-32 at the end; a file reaches the card
  * only if it is right, and BOOT.BIN and APP.BIN only with a valid header.
@@ -328,12 +331,36 @@ static void not_freed(const char *name)
         " (chkdsk /f, fsck.fat -a) gets it back\n", name);
 }
 
+/* Writing the card or RAM over the network (the Wi-Fi console, the web
+ * page) needs CONSOLE_PASSWORD set: without one anyone on the network, or
+ * a web page in a browser on it (a request to port 7050 or 80), could put
+ * a BOOT.BIN or APP.BIN of their own, which nothing then holds to the
+ * transmit rules, or delete ShackBox's files. Set by netcon_config. */
+static volatile int net_password;
+
+void remote_set_net_password(int set)
+{
+    net_password = set != 0;
+}
+
+/* "error: ..." and 1 when @what may not be done on this link */
+static int net_write_refused(const char *what)
+{
+    if (remote_local() || net_password)
+        return 0;
+    say("error: %s: over the network only with CONSOLE_PASSWORD set in WIFI.TXT;"
+        " or use the USB cable\n", what);
+    return 1;
+}
+
 int cmd_rm(int argc, char **argv)
 {
     int r;
 
     if (!good_name(argv[0]))
         return CMD_USAGE;
+    if (net_write_refused("rm"))
+        return CMD_OK;
     if (!ic705_dir && card_open()) {
         say("error: card: %s\n", card_info);
         return CMD_OK;
@@ -363,7 +390,7 @@ int cmd_put(int argc, char **argv)
     int ok1, ok2, ok3 = 1, ok4 = 1, i, app, morse;
     const char *why;
 
-    if (stage_refused())
+    if (stage_refused() || net_write_refused("put"))
         return CMD_OK;
 
     rx.size = parse_number(argv[1], 10, &ok1);
@@ -453,7 +480,7 @@ int cmd_load(int argc, char **argv)
     rx.crc = parse_number(argv[2], 16, &ok3);
     if (!ok1 || !ok2 || !ok3 || !rx.size)
         return CMD_USAGE;
-    if (!remote_may_leave("load"))     /* what it loads is meant for "go" */
+    if (net_write_refused("load") || !remote_may_leave("load"))     /* what it loads is meant for "go" */
         return CMD_OK;
     if (!ram_free(a, rx.size)) {
         say("error: %08lx..%08lx is not free RAM (%08lx..%08lx, %08lx..%08lx,"

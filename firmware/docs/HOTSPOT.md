@@ -130,6 +130,14 @@ locked (below).
 Byte clash to settle at merge: branch tx-dv uses 412..451, the cloud
 settings-voice pass 450..599, settings-digital 600 on.
 
+## Network Terminal (TERM)
+
+MENU > DV GW > TERM: talk to the linked network on the radio's own
+microphone, never on the air (stock Icom's D-STAR Terminal Mode, for
+DExtra, DMR, YSF and M17): docs/NET_TERMINAL.md. Its talk group is SETUP's
+TG (byte 472, hsx_tg); the DMR password can come from the card's
+`\SHACKBOX\CONFIG\HOTSPOT.TXT` (`DMR_PASSWORD=`) in place of SETUP's.
+
 ## TRANSMIT LOCKED
 
 `src/app/hotspot_tx.h`: `GEN_TX_BENCH_HOTSPOT 0`. A network call is never

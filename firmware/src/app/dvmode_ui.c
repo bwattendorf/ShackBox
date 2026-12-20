@@ -213,6 +213,7 @@ static void tx_open(int i)
     ui_entry_open(title, dv_tx_field_text(f) || f == DVTX_F_P25_NAC ? UI_ENTRY_CALL : UI_ENTRY_DIGITS, t,
                   f == DVTX_F_YSF_DST ? DV_TX_YSF_DST_LEN : f == DVTX_F_M17_DST ? DV_TX_M17_DST_LEN
                   : f == DVTX_F_P25_NAC ? 3 : 8, tx_done);
+    ui_entry_web_enter_ok();        /* its ENT sends nothing (entry.h) */
 }
 
 /* a row's key: the row in the user data's high bits, the key in the low */

@@ -25,6 +25,7 @@
 #include "nwp.h"
 #include "ring.h"
 #include "web_server.h"
+#include "web_guard.h"
 #include "tci_server.h"
 #include <ti/drivers/net/wifi/simplelink.h>
 
@@ -50,6 +51,7 @@ static int failed;
 static int asking;                      /* the password asked for, not yet given */
 static char typed[WIFI_PASS_MAX + 1];
 static int typed_len;
+static int fresh;                       /* the client has sent nothing yet */
 static char password[WIFI_PASS_MAX + 1];
 static int enabled;
 static uint8_t seg[SEGMENT];            /* one segment, to or from the socket */
@@ -190,6 +192,7 @@ static void accept_client(void)
     set_nonblocking(sd);
     client_ip = __builtin_bswap32(from.sin_addr.s_addr);
     ring_empty(&rx);
+    fresh = 1;
     LOGI("client %lu.%lu.%lu.%lu", client_ip >> 24 & 255, client_ip >> 16 & 255,
          client_ip >> 8 & 255, client_ip & 255);
     if (password[0]) {
@@ -212,7 +215,7 @@ static int check_password(const uint8_t *p, int n, int *used)
 
         if (c == '\r' || c == '\n') {
             typed[typed_len] = 0;
-            if (strcmp(typed, password)) {
+            if (!web_guard_secret_eq(typed, password)) {
                 say_raw("\r\nwrong password\r\n");
                 LOGW("wrong password from the client");
                 vTaskDelay(pdMS_TO_TICKS(1000));    /* not a quick next guess */
@@ -247,6 +250,14 @@ static int receive(void)
         client_close(0);                /* closed by the client, or broken */
         return 0;
     }
+    if (fresh && web_guard_http_line((const char *)b, r)) {
+        /* a browser, sent here by a web page: its request's body would be
+         * taken for commands (web_guard.h) */
+        LOGW("an HTTP request on the console's port: closed");
+        client_close(0);
+        return 1;
+    }
+    fresh = 0;
     if (asking && !check_password(b, r, &used))
         return 1;
     if (r > used)
@@ -279,6 +290,7 @@ void netcon_config(int on, const char *pass)
 {
     enabled = on;
     format(password, sizeof password, "%s", pass ? pass : "");
+    remote_set_net_password(password[0] != 0);  /* put, rm, load over the network: with one only */
     web_config(pass);
 }
 

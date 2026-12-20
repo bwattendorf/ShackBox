@@ -18,6 +18,7 @@
 #include "charger.h"
 #include "errors.h"
 #include "lib.h"
+#include "log.h"
 #include "mmu.h"
 #include "remote.h"
 #include "remote_task.h"
@@ -247,8 +248,11 @@ static const struct remote_command commands[] = {
     { "charger", "[on|off|regs]", 0, "charging while on: its state; on or off; the chips' registers (drivers/charger.c)", cmd_charger },
 };
 
-#define MAX_COMMANDS 24
+/* room for these and the program's (ui_commands); tools/test_cmd_table.py
+ * checks both tables fit, and a command that would not is logged at start */
+#define MAX_COMMANDS 64
 static struct remote_command all[MAX_COMMANDS];     /* these, then the program's */
+static int commands_dropped;                        /* remote_task_extend: no room */
 static void (*app_started)(void);
 static void (*app_poll)(void);
 
@@ -303,8 +307,12 @@ static void remote_task(void *arg)
 
 void remote_task_extend(const struct remote_command *cmds, int n, void (*started)(void))
 {
-    for (int i = 0; i < n && config.n_commands < MAX_COMMANDS - (int)(sizeof commands / sizeof commands[0]); i++)
-        all[config.n_commands++] = cmds[i];
+    for (int i = 0; i < n; i++) {
+        if (config.n_commands < MAX_COMMANDS - (int)(sizeof commands / sizeof commands[0]))
+            all[config.n_commands++] = cmds[i];
+        else
+            commands_dropped++;
+    }
     app_started = started;
 }
 
@@ -321,6 +329,9 @@ void remote_task_start(const char *banner, void (*more_info)(void))
     memmove(all + own, all, config.n_commands * sizeof all[0]);
     memcpy(all, commands, sizeof commands);
     config.n_commands += own;
+    if (commands_dropped)
+        log_write(LOG_ERROR, "remote", "%d console commands dropped: no room (MAX_COMMANDS %d)",
+                  commands_dropped, MAX_COMMANDS);
     config.banner = banner;
     app_info = more_info;
     xTaskCreate(remote_task, "remote", 2048, 0, 1, 0);

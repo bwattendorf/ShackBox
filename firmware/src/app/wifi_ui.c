@@ -10,6 +10,7 @@
 #include "netcon.h"
 #include "wifi_ui.h"
 #include "lang.h"
+#include "web_kbd_lv.h"
 
 #define LBL_X   14
 #define VAL_X   140
@@ -252,6 +253,7 @@ static void open_keyboard(enum kbd_for what, const char *title)
     lv_obj_set_size(kb, LV_HOR_RES, ph - 66);
     lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);
     lv_keyboard_set_textarea(kb, w.kbd_ta);
+    web_kbd_enter_ok(kb);              /* its OK sends nothing (web_kbd_lv.h) */
     lv_obj_add_event_cb(kb, on_kbd, LV_EVENT_READY, 0);
     lv_obj_add_event_cb(kb, on_kbd, LV_EVENT_CANCEL, 0);
 }

@@ -41,7 +41,10 @@ address is on its WLAN Set page):
 --restart starts the new APP.BIN at once, the network back some seconds
 later; --run and --boot need the USB cable. --password (or the
 environment's IC705_CONSOLE_PASSWORD) answers CONSOLE_PASSWORD in
-WIFI.TXT.
+WIFI.TXT. Sending files over Wi-Fi needs CONSOLE_PASSWORD set: without
+one the radio refuses every put (and rm, load) on the network, so that
+no one else on the network can replace its programs; --get and --shot
+work either way.
 
 Every file is checked before any is sent (its name; BOOT.BIN and APP.BIN
 their header and CRC, and their size against what the radio's put takes,

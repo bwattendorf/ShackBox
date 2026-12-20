@@ -32,6 +32,8 @@
 #include "lv_port.h"
 #include "remote.h"
 #include "settings.h"
+#include "web_kbd.h"
+#include "web_kbd_lv.h"
 #include "sim.h"
 #include "radio.h"
 #include "bt.h"
@@ -288,6 +290,7 @@ static void inputs(void)
         if (e.type == INPUT_TOUCH)
             lv_port_touch(e.id != TOUCH_UP, e.x, e.y);
     }
+    web_kbd_lv_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);   /* as the gui task's loop */
 }
 
 /* every 100 ms, as the gui task's */
@@ -459,6 +462,30 @@ int sim_command(char *line)
             *p = 0;
             break;
         }
+    /* "webkbd TEXT": keys from the web keyboard's page (web_kbd.h), the
+     * rest of the line, with \r Enter, \b Backspace, \e Esc, \l and \R
+     * the cursor, \\ itself */
+    if (!strncmp(line, "webkbd ", 7)) {
+        uint8_t k[WEB_KBD_PUT_MAX];
+        int n = 0;
+
+        for (p = line + 7; *p && n < WEB_KBD_PUT_MAX; p++) {
+            int c = (uint8_t)*p;
+
+            if (c == '\\' && p[1]) {
+                p++;
+                c = *p == 'r' ? WK_ENTER : *p == 'b' ? WK_BACK : *p == 'e' ? WK_ESC
+                    : *p == 'l' ? WK_LEFT : *p == 'R' ? WK_RIGHT : (uint8_t)*p;
+            }
+            k[n++] = (uint8_t)c;
+        }
+        if (web_kbd_put(k, n, xTaskGetTickCount() * portTICK_PERIOD_MS)) {
+            fprintf(stderr, "sim: webkbd: no room\n");
+            return -1;
+        }
+        sim_step();
+        return 0;
+    }
     if (!(argc = split(line, argv, 12)))
         return 0;
     if (same_text(argv[0], "wait") && argc == 2) {

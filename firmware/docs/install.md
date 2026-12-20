@@ -19,7 +19,8 @@ it is:
 
 - the stock firmware stays in flash and starts as before when you hold
   POWER, or when no card with `BOOT.BIN` is in the slot;
-- ShackBox's programs (`BOOT.BIN`, `APP.BIN`, `DSPPROG.BIN`, `FPGA.BIN`)
+- ShackBox's programs (`BOOT.BIN`, `APP.BIN`, `DSPPROG.BIN`) and Open705's
+  FPGA (`FPGATEST.BIN`)
   live only on the SD card;
 - ShackBox never writes the radio's flash or EEPROMs. It reads the EEPROM,
   and keeps its own settings in `\IC-705\SETTINGS.BIN` on the card.
@@ -135,12 +136,18 @@ See "Building" in the `README.en.md`. You end up with:
 | `BOOT.BIN` | `src/build/BOOT.BIN` |
 | `APP.BIN` | `src/build/app/APP.BIN` |
 | `DSPPROG.BIN` | `src/build/dsp/DSPPROG.BIN` |
-| `FPGA.BIN` | your official package, below |
+| `FPGATEST.BIN` | Open705's FPGA (VA3BPF, MIT): the default; the `FPGATEST.BIN` of [Open705 v0.3.0](https://github.com/va3bpf/Open705/releases/tag/v0.3.0) (also in 0.4.0 to 0.6.0), SHA-256 `64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65`, or `fpga/build/trx/FPGA.BIN` built yourself |
+| `FPGA.BIN` | optional: stock's FPGA, from your official package, below |
 
-### FPGA.BIN
+### FPGA.BIN (optional)
 
-The FPGA's bitstream is Icom's, and ShackBox uses it as it is. It is not
-in this repository; you take it from the same official package:
+ShackBox starts on Open705's FPGA, `FPGATEST.BIN`, by default. Stock's
+FPGA (Icom's) is still there for when you choose SET > Function > FPGA:
+Stock, or when `FPGATEST.BIN` is missing or does not start: the screen
+and the log then say so, and stock's loads from `FPGA.BIN` on the card if
+it is there, else from the radio's own DSP/FPGA flash, which already holds
+it. So `FPGA.BIN` is no longer needed. If you want it on the card anyway,
+it is not in this repository; you take it from the same official package:
 
 ```sh
 python3 decoder/ic705_decode.py firmware/705E140.dat /tmp/dec
@@ -177,7 +184,7 @@ On a FAT32 card:
 \IC-705\BOOT.BIN
 \IC-705\APP.BIN
 \IC-705\DSPPROG.BIN
-\IC-705\FPGA.BIN
+\IC-705\FPGATEST.BIN              Open705's FPGA, the default
 \IC-705\Firmware\705SDB40.dat     the patched package, where the updater looks
 \IC-705\Firmware\705E140.dat      the official package, to go back
 ```
@@ -298,9 +305,12 @@ default.
    2, 5, 10, 25, 50, 100 %, then round to 1 % again. Above 10 % is
    untested: the build holds it to 10 %, and the row then shows, for
    example, "50% (10% max)".
-4. On Open705's test FPGA (SET > Function > FPGA: Open705 (test)), every
-   keying is refused until you allow it at SET > Function > **TX on Test
-   FPGA** (with a confirm). It is refused again at every start.
+4. On Open705's FPGA (SET > Function > FPGA: Open705 (test), the
+   default), every keying is refused until you allow it at SET > Function
+   > **TX on Test FPGA** (with a confirm). It is refused again at every
+   start: its harmonics and spurs are not bench-checked yet. To transmit
+   on stock's FPGA instead, choose SET > Function > FPGA: Stock and
+   restart.
 
 Transmit goes back to OFF after a fresh install or a settings reset (no
 `SETTINGS.BIN` on the card, or one from an older version). Some transmit

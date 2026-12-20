@@ -56,6 +56,17 @@
  *   POST /hamclock/reload?p=PW  the SWPC files on the card read again
  *                             The HamClock's are read only but for the
  *                             solar values: nothing there transmits.
+ *   GET  /kbd                 the web keyboard's page (kbd_page.html): type
+ *                             into the text field open on the radio
+ *   POST /kbd/keys?p=PW       keys, a byte each (app/web_kbd.h), at most
+ *                             WEB_KBD_PUT_MAX: the state as /kbd/state's;
+ *                             503 if the gui task has not taken the last
+ *                             ones yet (the page sends them again). What
+ *                             is typed is never logged
+ *   GET  /kbd/state?p=PW      the focused field's name and text (a
+ *                             password's as stars) as JSON (web_kbd_json)
+ *                             Nothing here transmits: a web Enter reaches
+ *                             only a field whose OK sends nothing.
  *   POST /ptt/hello?p=PW      the web PTT (app/web_ptt.h, docs/WEB_PTT.md):
  *                             {"on":0}, or the salt and a new challenge
  *   POST /ptt/login?r=HEX&p=PW the challenge's response (HMAC-SHA256)
@@ -90,6 +101,7 @@
 #include "tiles.h"
 #include "web_server.h"
 #include "web_enc.h"
+#include "web_guard.h"
 #include "tci_server.h"
 #include "radio.h"
 #include "bt.h"
@@ -97,6 +109,7 @@
 #include "../app/bbs.h"
 #include "../app/bbs_json.h"
 #include "../app/web_ptt.h"
+#include "../app/web_kbd.h"
 #include "../app/hc_card.h"
 #include "../app/hc_feed.h"
 #include "../app/world_feed.h"
@@ -130,6 +143,9 @@ static const char hotspot_none[] =
     "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>IC-705 hotspot</title></head>"
     "<body>Hotspot not started: open MENU &gt; DV GW on the radio</body></html>";
 extern const char bbs_page[], bbs_page_end[];
+extern const char kbd_page[], kbd_page_end[];
+_Static_assert(WEB_KBD_JSON_MAX <= REQ_MAX && WEB_KBD_PUT_MAX <= REQ_MAX,
+               "the web keyboard's keys and answer fit a request's buffer");
 extern const char hamclock_page[], hamclock_page_end[], hamclock_js[], hamclock_js_end[];
 
 enum conn_state {
@@ -195,6 +211,8 @@ static char password[WIFI_PASS_MAX + 1];
 static int (*input)(char *line);
 static int (*hotspot_json)(char *out, int size);     /* 0: the hotspot not started */
 static int audio_on;                    /* asked of the DSP */
+static uint32_t pass_failed_at;         /* a wrong password: when (0 none); */
+#define PASS_PAUSE_MS 1000              /* none taken for this long after: not a quick next guess */
 
 /* the BBS's answers: taken the first time one is asked once the BBS has
  * started (none before), one connection at a time sending from it */
@@ -681,7 +699,7 @@ static int browser_take(void)
     if (b < 0) {
         b = 0;
         for (int i = 1; i < WEB_BROWSERS; i++)
-            if (browsers[i].token < browsers[b].token)
+            if (browsers[i].session < browsers[b].session)
                 b = i;
     }
     for (int i = 0; i < CONNS; i++)     /* the one before: its stream, its screen requests */
@@ -692,8 +710,18 @@ static int browser_take(void)
     w = &browsers[b];
     ring_empty(&w->rx);
     ring_empty(&w->tx);
-    w->token = ++sessions;
-    w->session = w->token;              /* the console sees a new client */
+    w->session = ++sessions;            /* the console sees a new client */
+    /* the page's proof: not to be guessed by another site's page (a POST
+     * to /type or /ui carries it); the NWP's true random numbers */
+    {
+        uint8_t r[4];
+
+        w->token = nwp_random(r, 4) ? sessions * 2654435761u ^ now_ms()
+                                     : (unsigned)r[0] | (unsigned)r[1] << 8 | (unsigned)r[2] << 16 |
+                                       (unsigned)(r[3] & 0x7F) << 24;
+        if (!w->token)
+            w->token = 1;
+    }
     memset(w->known, 0, sizeof w->known);
     w->leds = -1;
     tiles_all(b);                       /* the whole screen first */
@@ -734,6 +762,25 @@ static int param(const char *q, const char *name, char *v, int size)
         if (q)
             q++;
     }
+    return 0;
+}
+
+/* the request's p= is the console password (or none is set). A wrong
+ * one: none taken for PASS_PAUSE_MS, so that guesses come slowly. */
+static int authorised(const char *q)
+{
+    char pass[WIFI_PASS_MAX + 1];
+    uint32_t now = now_ms();
+
+    if (!password[0])
+        return 1;
+    if (pass_failed_at && now - pass_failed_at < PASS_PAUSE_MS)
+        return 0;
+    pass_failed_at = 0;
+    if (param(q, "p", pass, sizeof pass) && web_guard_secret_eq(pass, password))
+        return 1;
+    pass_failed_at = now | 1;
+    LOGW("a wrong web password");
     return 0;
 }
 
@@ -912,7 +959,7 @@ static void hc_upload_done(struct conn *c)
  * longer than a request: it comes into hc_buf (C_UPLOAD). */
 static void hc_upload_begin(struct conn *c, const char *body, long have, long body_len)
 {
-    char *path = c->req + 5, *e, *q, v[12], pass[WIFI_PASS_MAX + 1];
+    char *path = c->req + 5, *e, *q, v[12];
     int kind;
 
     c->browser = -1;
@@ -924,7 +971,7 @@ static void hc_upload_begin(struct conn *c, const char *body, long have, long bo
         reply_short(c, "404 Not Found");
         return;
     }
-    if (password[0] && (!param(q, "p", pass, sizeof pass) || strcmp(pass, password))) {
+    if (!authorised(q)) {
         reply_short(c, "403 Forbidden");
         return;
     }
@@ -1048,9 +1095,39 @@ static const char *header(const char *h, const char *name)
     return 0;
 }
 
+/* the pages anyone may load, from any link (each its own script): every
+ * other path controls the radio or reads it */
+static int a_page(const char *path)
+{
+    static const char *const pages[] = {
+        "/", "/index.html", "/kbd", "/hotspot", "/bbs", "/hamclock", "/hamclock.html", "/hamclock.js",
+    };
+
+    for (unsigned i = 0; i < sizeof pages / sizeof pages[0]; i++)
+        if (!strcmp(path, pages[i]))
+            return 1;
+    return 0;
+}
+
+/* 0 (and the answer made) if the request is another site's (web_guard.h):
+ * a Host that is not the radio's (DNS rebinding), or, but for a page, a
+ * browser's request from another page than the radio's own */
+static int guarded(struct conn *c, const char *host, const char *origin, const char *site, const char *path)
+{
+    if (!web_guard_host_ok(host) || (!a_page(path) && !web_guard_same_origin(host, origin, site))) {
+        LOGW("a request from another site refused: %s", path);
+        reply_short(c, "403 Forbidden");
+        return 0;
+    }
+    return 1;
+}
+
 static void serve(struct conn *c, char *body, int body_len)
 {
-    char *path = strchr(c->req, ' '), *q, *e, pass[WIFI_PASS_MAX + 1];
+    /* the headers first: header() reads from the request line's end */
+    const char *host = header(c->req, "Host"), *origin = header(c->req, "Origin"),
+               *site = header(c->req, "Sec-Fetch-Site");
+    char *path = strchr(c->req, ' '), *q, *e;
     int post = !strncmp(c->req, "POST ", 5), b;
 
     if (!path) {
@@ -1062,8 +1139,14 @@ static void serve(struct conn *c, char *body, int body_len)
         *e = 0;
     if ((q = strchr(path, '?')))
         *q++ = 0;
+    if (!guarded(c, host, origin, site, path))
+        return;
     if (!strcmp(path, "/") || !strcmp(path, "/index.html")) {
         reply_gz_page(c, web_page, web_page_end - web_page);
+        return;
+    }
+    if (!strcmp(path, "/kbd")) {
+        reply_gz_page(c, kbd_page, kbd_page_end - kbd_page);
         return;
     }
     if (!strcmp(path, "/hotspot")) {
@@ -1073,16 +1156,39 @@ static void serve(struct conn *c, char *body, int body_len)
             reply_page(c, hotspot_none, sizeof hotspot_none - 1);
         return;
     }
-    if (serve_hamclock(c, path, !password[0] || (param(q, "p", pass, sizeof pass) && !strcmp(pass, password)), post))
+    if (serve_hamclock(c, path, a_page(path) || authorised(q), post))
         return;
-    if (serve_bbs(c, path, q, !password[0] || (param(q, "p", pass, sizeof pass) && !strcmp(pass, password))))
+    if (serve_bbs(c, path, q, a_page(path) || authorised(q)))
         return;
-    if (password[0] && (!param(q, "p", pass, sizeof pass) || strcmp(pass, password))) {
+    if (!authorised(q)) {
         reply_short(c, "403 Forbidden");
         return;
     }
     if (post && !strncmp(path, "/ptt/", 5)) {
         serve_ptt(c, path + 5, q);
+        return;
+    }
+    if (!strcmp(path, "/kbd/state") || (post && !strcmp(path, "/kbd/keys"))) {
+        /* the keys (never logged: a password may be typed), then the
+         * state, made where the request was: it is read */
+        int n;
+
+        if (path[5] == 'k' && body_len > WEB_KBD_PUT_MAX) {
+            reply_short(c, "413 Content Too Large");
+            return;
+        }
+        if (path[5] == 'k' && web_kbd_put((const uint8_t *)body, body_len, now_ms())) {
+            reply_short(c, "503 Service Unavailable");
+            return;
+        }
+        if ((n = web_kbd_json(c->req, sizeof c->req, now_ms())) <= 0) {
+            reply_short(c, "500 Internal Server Error");
+            return;
+        }
+        reply_start(c, "200 OK", "application/json", n);
+        c->body = B_PAGE;
+        c->src = (const uint8_t *)c->req;
+        c->src_left = (uint32_t)n;
         return;
     }
     if (!strcmp(path, "/hotspot.json")) {
@@ -1184,6 +1290,9 @@ static void request_in(struct conn *c)
             body_len = body_len * 10 + (*cl - '0');     /* the line goes on: "\r\n" */
     if (!strncmp(c->req, "POST /hamclock/solar?", 21) || !strncmp(c->req, "POST /hamclock/solar ", 21)) {
         /* a solar file: longer than a request may be */
+        if (!guarded(c, header(c->req, "Host"), header(c->req, "Origin"), header(c->req, "Sec-Fetch-Site"),
+                     "/hamclock/solar"))
+            return;
         hc_upload_begin(c, end + 4, (long)(c->req + c->req_len - (end + 4)), body_len);
         return;
     }

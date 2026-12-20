@@ -108,7 +108,9 @@
 #include "watchdog.h"
 #include "wifi.h"
 #include "wifi_ui.h"
+#include "web_kbd_lv.h"
 #include "hotspot.h"
+#include "nt.h"
 #include "netcon.h"
 #include "web.h"
 #include "bbs.h"
@@ -308,6 +310,7 @@ static void gui_task(void *arg)
         uint32_t t = ticks(), ms;
 
         show_input(key, dials);
+        web_kbd_lv_poll(now_ms());      /* the web keyboard's keys into the focused field */
         lv_timer_handler();
         ms = (ticks() - t) / TICKS_PER_MS;
         if (ms > stats.worst_ms)
@@ -454,6 +457,7 @@ static void audio_mono(int16_t s)
  * memory from the microphone; the PC's level while its sound is on the air */
 static void probe_sample(int16_t s)
 {
+    nt_mic_sample(s);                   /* MENU > DV GW > TERM, talking (nt.h) */
     vmem_mic_sample(s);
     usb_tx_probe_sample(s);
 }

@@ -7,8 +7,12 @@
  * character order is a stand-in, not the library's Koch order; the radio
  * and the host test (tests/test_morse.c) use the library. Nothing here
  * keys or makes sound. */
+#include <stddef.h>
 #include <stdint.h>
-#include <string.h>
+/* no <string.h>: lib.h has what this uses, and the host test
+ * (tests/test_morse.c without the library) builds it with lib.c's
+ * names (-Dmemset=lib_memset ...), which clash with the C library's
+ * 64-bit size_t; the simulator takes string.h in sim_pre.h */
 #include "lib.h"
 #include "shackbox_cw.h"
 #include "shackbox_morse.h"

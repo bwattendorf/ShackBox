@@ -16,5 +16,11 @@ void hs_card_poll(void);
 /* once read (else 0): STATIONS.CSV's text, NUL-ended; the cache */
 const char *hs_card_stations(void);
 const struct hs_cache *hs_card_cache(void);
+/* HOTSPOT.TXT's DMR_PASSWORD (nt_core.h nt_card_pass), once read: the
+ * DMR network's password in place of the one typed in DV GW SETUP; "" none
+ * (or not read yet). Never logged or shown; hs_net_configure registers it
+ * with log_secret when it takes it. Read with the map's files
+ * (hs_card_request). */
+const char *hs_card_dmr_pass(void);
 
 #endif
