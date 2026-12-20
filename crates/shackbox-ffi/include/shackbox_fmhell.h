@@ -32,6 +32,7 @@ extern "C" {
 
 int  sbx_fmhell_rx_init(int shift_hz, int reverse);   /* shift 20..1000; 0, or -1 */
 void sbx_fmhell_rx_start(void);                       /* dv_mode rx_start */
+int  sbx_fmhell_rx_speed(int speed);                  /* 0 Feld, 1 Slow Hell; restarts; 0, or -1 */
 void sbx_fmhell_rx_slip(void);
 void sbx_fmhell_rx_allow(int open);                   /* the radio's squelch */
 void sbx_fmhell_rx_samples(const int16_t *x, int n);  /* dv_mode rx_samples */
@@ -41,6 +42,7 @@ int  sbx_fmhell_rx_lost(void);                        /* columns dropped, ring o
 
 int  sbx_fmhell_tx_config(int shift_hz, int centre_hz); /* 0, or -1 */
 int  sbx_fmhell_tx_polarity(int ink_low);             /* 0, or -1 while sending */
+int  sbx_fmhell_tx_speed(int speed);                  /* 0 Feld, 1 Slow; 0, or -1 (also while sending) */
 int  sbx_fmhell_tx_send(const char *text);            /* bytes taken (queue is 128) */
 int  sbx_fmhell_tx_queued(void);
 void sbx_fmhell_tx_start(void);                       /* dv_mode tx_start */

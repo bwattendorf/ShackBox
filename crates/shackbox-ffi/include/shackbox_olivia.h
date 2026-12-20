@@ -42,6 +42,10 @@ struct sbx_olivia_counts {
 };
 
 int  sbx_olivia_rx_init(int tones, int bandwidth_hz, int centre_hz); /* 0, or -1 (also: area not held) */
+/* Sync threshold 50..150 (default 90) and squelch 30..sync (default 54),
+ * tenths of a standard deviation over noise; lower prints weaker signals
+ * and more junk. Kept for later rx_init calls. 0, or -1 out of range. */
+int  sbx_olivia_rx_thresholds(int sync_tenths, int squelch_tenths);
 void sbx_olivia_rx_push(const int16_t *x, int n);                    /* 12 kHz */
 int  sbx_olivia_rx_read(char *out, int cap);       /* printable ASCII and LF */
 int  sbx_olivia_rx_locked(void);                   /* 1: locked on a signal */

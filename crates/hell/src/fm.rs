@@ -13,7 +13,7 @@
 
 use crate::modulator::Modulator;
 use crate::slicer::Slicer;
-use crate::ROWS;
+use crate::{Speed, ROWS};
 
 /// Sample rate of both ends.
 pub const RATE: u32 = 24_000;
@@ -67,6 +67,11 @@ impl FmModulator {
         }
         self.ink_low = ink_low;
         true
+    }
+
+    /// Feld or Slow Hell pixel rate. False, nothing changed, while sending.
+    pub fn set_speed(&mut self, speed: Speed) -> bool {
+        self.m.set_speed(speed)
     }
 
     pub fn send(&mut self, text: &[u8]) -> usize {
@@ -132,9 +137,14 @@ impl FmDecoder {
     /// `shift_hz` as the sender uses it; `reverse` when ink is the lower
     /// frequency.
     pub fn new(shift_hz: f32, reverse: bool) -> Self {
+        Self::with_speed(shift_hz, reverse, Speed::Feld)
+    }
+
+    /// As [`FmDecoder::new`] for a sender at Feld or Slow Hell speed.
+    pub fn with_speed(shift_hz: f32, reverse: bool, speed: Speed) -> Self {
         let fs = RATE as f32;
         FmDecoder {
-            slicer: Slicer::new(RATE),
+            slicer: Slicer::with_pixel_rate(RATE, speed.pixel_rate()),
             lp: 1.0 - libm::expf(-2.0 * core::f32::consts::PI * 80.0 / fs),
             x1: 0.0,
             x2: 0.0,

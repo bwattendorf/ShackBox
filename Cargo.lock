@@ -236,6 +236,17 @@ name = "logbook"
 version = "0.1.0"
 
 [[package]]
+name = "macros"
+version = "0.1.0"
+dependencies = [
+ "cw",
+ "hell",
+ "olivia",
+ "psk",
+ "rtty",
+]
+
+[[package]]
 name = "mapbake"
 version = "0.1.0"
 dependencies = [
@@ -401,6 +412,7 @@ dependencies = [
  "kmem",
  "libm",
  "logbook",
+ "macros",
  "mapfile",
  "marschat",
  "morse_trainer",

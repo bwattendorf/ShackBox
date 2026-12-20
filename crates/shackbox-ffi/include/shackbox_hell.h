@@ -22,6 +22,8 @@ extern "C" {
 #endif
 
 int  sbx_hell_rx_init(int rate_hz, int tone_hz);   /* 8000/12000/24000/48000; 0, or -1 */
+/* speed: 0 Feld Hell (122.5 pixels/s, the default), 1 Slow Hell (14/s) */
+int  sbx_hell_rx_init_speed(int rate_hz, int tone_hz, int speed); /* 0, or -1 */
 void sbx_hell_rx_slip(void);
 void sbx_hell_rx_push(const int16_t *x, int n);
 int  sbx_hell_rx_read(uint8_t *out, int max_cols); /* 7 bytes a column; returns columns */
@@ -29,6 +31,7 @@ int  sbx_hell_rx_signal(void);
 int  sbx_hell_rx_lost(void);                       /* columns dropped, ring of 20 full */
 
 int  sbx_hell_tx_config(int tone_hz);              /* 0, or -1 */
+int  sbx_hell_tx_speed(int speed);                 /* 0 Feld, 1 Slow; 0, or -1 (also while sending) */
 int  sbx_hell_tx_send(const char *text);           /* bytes taken (queue is 128) */
 int  sbx_hell_tx_queued(void);
 void sbx_hell_tx_start(void);                      /* sends the queue, then ends */

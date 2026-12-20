@@ -7,7 +7,7 @@
 //! for an SSB audio path that does not exist in the ShackBox firmware yet.
 
 use crate::font::{glyph, pixel};
-use crate::{CELL_COLS, PIXEL_RATE, ROWS};
+use crate::{Speed, CELL_COLS, ROWS};
 
 /// Output sample rate.
 pub const RATE: u32 = 24_000;
@@ -32,6 +32,7 @@ pub struct Modulator {
     env: f32,
     phase: f32,
     w: f32,
+    speed: Speed,
     running: bool,
     ending: bool,
 }
@@ -57,6 +58,7 @@ impl Modulator {
             env: 0.0,
             phase: 0.0,
             w: 0.2563, // 980 Hz
+            speed: Speed::Feld,
             running: false,
             ending: false,
         }
@@ -66,6 +68,20 @@ impl Modulator {
     pub fn set_tone(&mut self, hz: f32) {
         let hz = hz.clamp(300.0, 3000.0);
         self.w = 2.0 * core::f32::consts::PI * hz / RATE as f32;
+    }
+
+    /// Feld or Slow Hell. False, nothing changed, while sending.
+    pub fn set_speed(&mut self, speed: Speed) -> bool {
+        if self.running {
+            return false;
+        }
+        self.speed = speed;
+        true
+    }
+
+    /// The speed set.
+    pub fn speed(&self) -> Speed {
+        self.speed
     }
 
     /// Queue text; returns the bytes taken. Characters the font lacks are
@@ -106,7 +122,7 @@ impl Modulator {
 
     /// End now.
     pub fn abort(&mut self) {
-        *self = Modulator { w: self.w, ..Modulator::new() };
+        *self = Modulator { w: self.w, speed: self.speed, ..Modulator::new() };
     }
 
     pub fn busy(&self) -> bool {
@@ -151,14 +167,14 @@ impl Modulator {
         if !self.running {
             return None;
         }
-        self.frac += PIXEL_RATE / RATE as f32;
+        self.frac += self.speed.pixel_rate() / RATE as f32;
         if self.frac >= 1.0 {
             self.frac -= 1.0;
             match self.next_pixel() {
                 Some(v) => self.on = v,
                 None => {
                     self.running = false;
-                    *self = Modulator { w: self.w, ..Modulator::new() };
+                    *self = Modulator { w: self.w, speed: self.speed, ..Modulator::new() };
                     return None;
                 }
             }

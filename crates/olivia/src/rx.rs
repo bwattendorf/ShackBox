@@ -58,20 +58,43 @@ pub const NOISE_MEAN: f32 = 0.327;
 /// See [`NOISE_MEAN`].
 pub const NOISE_SD: f32 = 0.044;
 
-/// Block score that starts a lock: 9 standard deviations of a block's
-/// mean over noise (0.72 for 1 bit a symbol, 0.56 for 3, 0.49 for 6). The
-/// confidence is a maximum of 64 values, so its upper tail is much longer
-/// than a normal one: 7 deviations let one block through in 5 minutes of
-/// noise in 4/250 (the noise-alone test).
-pub fn acquire(bits: usize) -> f32 {
-    NOISE_MEAN + 9.0 * NOISE_SD / libm::sqrtf(bits.max(1) as f32)
+/// Default sync threshold, in tenths of a standard deviation (see
+/// [`acquire`]).
+pub const DEFAULT_SYNC_TENTHS: u16 = 90;
+/// Default squelch, in tenths of a standard deviation (see [`track`]).
+pub const DEFAULT_SQUELCH_TENTHS: u16 = 54;
+/// The sync threshold the receiver takes: 5.0 to 15.0 deviations.
+pub const SYNC_TENTHS: core::ops::RangeInclusive<u16> = 50..=150;
+/// The lowest squelch (3.0 deviations); the highest is the sync threshold.
+pub const SQUELCH_MIN_TENTHS: u16 = 30;
+
+/// True for a sync threshold and squelch the receiver takes (see
+/// [`Receiver::set_thresholds`]).
+pub fn thresholds_ok(sync_tenths: u16, squelch_tenths: u16) -> bool {
+    SYNC_TENTHS.contains(&sync_tenths) && (SQUELCH_MIN_TENTHS..=sync_tenths).contains(&squelch_tenths)
 }
 
-/// Block score that keeps printing once locked: 5.4 standard deviations
-/// (0.56 for 1 bit, 0.46 for 3, 0.42 for 6); with 4.2 the block after
-/// the end of a transmission sometimes printed as junk.
+/// A block score `tenths` / 10 standard deviations of a block's mean over
+/// noise for `bits` bits a symbol.
+pub fn threshold(bits: usize, tenths: u16) -> f32 {
+    NOISE_MEAN + tenths as f32 / 10.0 * NOISE_SD / libm::sqrtf(bits.max(1) as f32)
+}
+
+/// Block score that starts a lock (the sync threshold), by default 9
+/// standard deviations of a block's mean over noise (0.72 for 1 bit a
+/// symbol, 0.56 for 3, 0.49 for 6). The confidence is a maximum of 64
+/// values, so its upper tail is much longer than a normal one: 7 deviations
+/// let one block through in 5 minutes of noise in 4/250 (the noise-alone
+/// test).
+pub fn acquire(bits: usize) -> f32 {
+    threshold(bits, DEFAULT_SYNC_TENTHS)
+}
+
+/// Block score that keeps printing once locked (the squelch), by default
+/// 5.4 standard deviations (0.56 for 1 bit, 0.46 for 3, 0.42 for 6); with
+/// 4.2 the block after the end of a transmission sometimes printed as junk.
 pub fn track(bits: usize) -> f32 {
-    NOISE_MEAN + 5.4 * NOISE_SD / libm::sqrtf(bits.max(1) as f32)
+    threshold(bits, DEFAULT_SQUELCH_TENTHS)
 }
 
 /// Counts since the receiver was set up.
@@ -138,6 +161,8 @@ pub struct Receiver {
     out_head: usize,
     out_len: usize,
     stats: Stats,
+    sync_tenths: u16,
+    squelch_tenths: u16,
 }
 
 impl Default for Receiver {
@@ -179,6 +204,8 @@ impl Receiver {
             out_head: 0,
             out_len: 0,
             stats: Stats { blocks: 0, chars: 0, misses: 0, lost: 0 },
+            sync_tenths: DEFAULT_SYNC_TENTHS,
+            squelch_tenths: DEFAULT_SQUELCH_TENTHS,
         }
     }
 
@@ -221,6 +248,8 @@ impl Receiver {
             addr_of_mut!((*p).out_head).write(0);
             addr_of_mut!((*p).out_len).write(0);
             addr_of_mut!((*p).stats).write(Stats::default());
+            addr_of_mut!((*p).sync_tenths).write(DEFAULT_SYNC_TENTHS);
+            addr_of_mut!((*p).squelch_tenths).write(DEFAULT_SQUELCH_TENTHS);
             slot.assume_init_mut()
         }
     }
@@ -288,6 +317,26 @@ impl Receiver {
         self.stats = Stats::default();
         self.ready = true;
         true
+    }
+
+    /// Set the sync threshold (the block score that starts a lock) and the
+    /// squelch (the score that keeps printing once locked), each in tenths
+    /// of a standard deviation over noise: sync 50..=150 (default 90),
+    /// squelch 30 up to the sync threshold (default 54). Lower prints weaker
+    /// signals and more junk from noise; higher prints less. Kept through
+    /// [`Receiver::configure`]. False, nothing changed, out of range.
+    pub fn set_thresholds(&mut self, sync_tenths: u16, squelch_tenths: u16) -> bool {
+        if !thresholds_ok(sync_tenths, squelch_tenths) {
+            return false;
+        }
+        self.sync_tenths = sync_tenths;
+        self.squelch_tenths = squelch_tenths;
+        true
+    }
+
+    /// The sync threshold and squelch, tenths of a standard deviation.
+    pub fn thresholds(&self) -> (u16, u16) {
+        (self.sync_tenths, self.squelch_tenths)
     }
 
     /// The mode, while set up.
@@ -413,7 +462,7 @@ impl Receiver {
                     }
                 }
                 if let Some(c) = best {
-                    if c.score >= acquire(self.mode.bits()) && self.pend.is_none_or(|p| c.score > p.score) {
+                    if c.score >= threshold(self.mode.bits(), self.sync_tenths) && self.pend.is_none_or(|p| c.score > p.score) {
                         self.pend = Some(c);
                     }
                 }
@@ -440,7 +489,7 @@ impl Receiver {
                 if t >= expect + 2 {
                     let got = self.trk.take();
                     match got {
-                        Some(c) if c.score >= track(self.mode.bits()) => {
+                        Some(c) if c.score >= threshold(self.mode.bits(), self.squelch_tenths) => {
                             self.emit(&c);
                             self.lock = Lock::Track { expect: c.t + QBLOCK, o: c.o, misses: 0 };
                         }
@@ -567,6 +616,8 @@ mod tests {
         assert_eq!(a.mode(), b.mode());
         assert_eq!(a.locked(), b.locked());
         assert_eq!(a.stats(), b.stats());
+        assert_eq!(a.thresholds(), b.thresholds());
+        assert_eq!(a.thresholds(), (DEFAULT_SYNC_TENTHS, DEFAULT_SQUELCH_TENTHS));
 
         let mut t = crate::modulator::Modulator::new(Mode::O16_500, RATE, 1530, 8000).unwrap();
         t.send(b"CQ DE K1ABC K\n");

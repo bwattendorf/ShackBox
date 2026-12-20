@@ -35,6 +35,7 @@ ascope = { path = "../ascope" }
 fdnet = { path = "../fdnet" }
 kmem = { path = "../kmem" }
 cwassist = { path = "../cwassist" }
+macros = { path = "../macros" }
 pocsag = { path = "../pocsag" }
 tz = { path = "../tz" }
 webptt = { path = "../webptt" }

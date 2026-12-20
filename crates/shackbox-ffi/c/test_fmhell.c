@@ -11,6 +11,8 @@ extern const struct dv_mode dv_fmhell;
 int main(void)
 {
     if (sbx_fmhell_rx_init(5, 0) == 0) return 1;       /* refused */
+    if (sbx_fmhell_rx_speed(2) == 0 || sbx_fmhell_tx_speed(2) == 0) return 20;  /* no such speed */
+    if (sbx_fmhell_rx_speed(0) || sbx_fmhell_tx_speed(0)) return 21;            /* Feld */
     if (sbx_fmhell_rx_init(300, 0)) return 2;
     if (sbx_fmhell_tx_config(300, 0)) return 3;
     if (sbx_fmhell_tx_send("HI") != 2) return 4;

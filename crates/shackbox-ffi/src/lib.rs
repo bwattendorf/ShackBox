@@ -78,6 +78,7 @@ pub mod ascope_if;
 pub mod fdnet_if;
 pub mod kmem_if;
 pub mod cwassist_if;
+pub mod macro_if;
 pub mod pocsag_if;
 pub mod tz_if;
 pub mod webptt_if;
@@ -586,6 +587,7 @@ mod abi_guard {
             include_str!("fdnet_if.rs"),
             include_str!("kmem_if.rs"),
             include_str!("cwassist_if.rs"),
+            include_str!("macro_if.rs"),
             include_str!("pocsag_if.rs"),
             include_str!("tz_if.rs"),
             include_str!("webptt_if.rs"),
@@ -681,6 +683,7 @@ mod abi_guard {
             include_str!("../include/shackbox_fdnet.h"),
             include_str!("../include/shackbox_kmem.h"),
             include_str!("../include/shackbox_cwassist.h"),
+            include_str!("../include/shackbox_macro.h"),
             include_str!("../include/shackbox_pocsag.h"),
             include_str!("../include/shackbox_tz.h"),
             include_str!("../include/shackbox_webptt.h"),
