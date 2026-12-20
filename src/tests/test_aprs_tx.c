@@ -50,6 +50,7 @@ int radio_tx_audio_feed(const int16_t *s, int n) { (void)s; (void)n; return -1; 
 int play_ahead_ms(void) { return 0; }
 static struct settings set;
 void settings_get(struct settings *s) { *s = set; }
+void settings_set(const struct settings *s) { set = *s; }
 
 /* @n in @s */
 static int has(const char *s, const char *n)
@@ -68,13 +69,25 @@ static int has(const char *s, const char *n)
 #ifdef APRS_FAKE_LIB
 static long fk_left;
 static int fk_queued;
-int sbx_aprs_set_call(const char *call) { return call && call[0] ? 0 : -1; }
-int sbx_aprs_set_path(const char *path) { return path ? 0 : -1; }
+static char fk_call[16], fk_path[32], fk_table, fk_code, fk_comment[64];
+int sbx_aprs_set_call(const char *call)
+{
+    snprintf(fk_call, sizeof fk_call, "%s", call ? call : "");
+    return call && call[0] ? 0 : -1;
+}
+int sbx_aprs_set_path(const char *path)
+{
+    snprintf(fk_path, sizeof fk_path, "%s", path ? path : "");
+    return path ? 0 : -1;
+}
 void sbx_aprs_set_deviation(int hz) { (void)hz; }
 void sbx_aprs_set_txdelay(int flags) { (void)flags; }
 int sbx_aprs_send_position(int32_t lat, int32_t lon, char table, char code, const char *comment)
 {
-    (void)lat, (void)lon, (void)table, (void)code, (void)comment;
+    (void)lat, (void)lon;
+    fk_table = table;
+    fk_code = code;
+    snprintf(fk_comment, sizeof fk_comment, "%s", comment ? comment : "");
     fk_queued = 1;
     return 0;
 }
@@ -554,6 +567,72 @@ static void japanese(void)
     lang_forget();
 }
 
+/* "aprs set"'s choices (dig_cfg2.h, bytes 836..879) are the beacon's
+ * words: none set, what it always sent; set, the SSID, path, symbol and
+ * comment chosen. They never make a beacon go out: Transmit OFF still
+ * refuses with every one of them set */
+static void station_words(void)
+{
+    struct dig_cfg2 c;
+
+    reset();
+    CHECK_EQ(aprs_tx_beacon(), TXG_OK);
+    CHECK_STR(b.call, "K1ABC-7");
+    CHECK_STR(b.path, APRS_TX_PATH);
+    CHECK_EQ(b.table, APRS_TX_TABLE);
+    CHECK_EQ(b.code, APRS_TX_CODE);
+    CHECK_STR(b.comment, APRS_TX_COMMENT);
+
+    reset();
+    dig_cfg2_read(&set, &c);
+    c.aprs.ssid = 9;
+    c.aprs.path_i = 3;                  /* WIDE2-2 */
+    c.aprs.sym_i = 2;                   /* RV */
+    memcpy(c.aprs.comment, "Portable 5W", 12);
+    dig_cfg2_write(&set, &c);
+    CHECK_EQ(aprs_tx_beacon(), TXG_OK);
+    CHECK_STR(b.call, "K1ABC-9");
+    CHECK_STR(b.path, "WIDE2-2");
+    CHECK_EQ(b.table, '/');
+    CHECK_EQ(b.code, 'R');
+    CHECK_STR(b.comment, "Portable 5W");
+#ifdef APRS_FAKE_LIB
+    radio_takes(1);
+    gen_tx_poll();
+    if (gen_tx_voc_mode()) {
+        gen_tx_voc_mode()->tx_start();  /* the voc task's: what the library is given */
+        CHECK_STR(fk_call, "K1ABC-9");
+        CHECK_STR(fk_path, "WIDE2-2");
+        CHECK_EQ(fk_table, '/');
+        CHECK_EQ(fk_code, 'R');
+        CHECK_STR(fk_comment, "Portable 5W");
+    } else {
+        CHECK(0);
+    }
+#endif
+
+    /* SSID 0: the call alone; a call with its own "-n" keeps it */
+    reset();
+    c.aprs.ssid = 0;
+    dig_cfg2_write(&set, &c);
+    CHECK_EQ(aprs_tx_beacon(), TXG_OK);
+    CHECK_STR(b.call, "K1ABC");
+    reset();
+    memcpy(set.ft8_call, "K1ABC-3", 8);
+    c.aprs.ssid = 12;
+    dig_cfg2_write(&set, &c);
+    CHECK_EQ(aprs_tx_beacon(), TXG_OK);
+    CHECK_STR(b.call, "K1ABC-3");
+
+    /* every word set, Transmit OFF: refused, nothing asked */
+    reset();
+    dig_cfg2_write(&set, &c);
+    tx_guard_set_enabled(0);
+    CHECK_EQ(aprs_tx_beacon(), TXG_TX_OFF);
+    CHECK_EQ(asks, 0);
+    CHECK_EQ(radio_want_tx, -1);
+}
+
 int main(void)
 {
 #ifdef APRS_FAKE_LIB
@@ -568,5 +647,6 @@ int main(void)
     ending();
     timed();
     japanese();
+    station_words();
     return check_done("test_aprs_tx");
 }

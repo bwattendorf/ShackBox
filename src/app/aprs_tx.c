@@ -3,6 +3,7 @@
 #include "task.h"
 #include "aprs_timer.h"
 #include "aprs_tx.h"
+#include "dig_cfg2.h"
 #include "gen_tx.h"
 #include "gen_tx_text.h"
 #include "lang.h"
@@ -26,6 +27,8 @@ static struct {
     uint8_t sending;                    /* started, until gen_tx has let go */
     const struct gen_tx_mode *mode;     /* which: the press's or the timer's */
     char call[APRS_TX_CALL];
+    char path[16], table, code;         /* the station's beacon as "aprs set" left it (dig_cfg2.h) */
+    char comment[DIG_CFG2_COMMENT_MAX + 1];
     int32_t lat_e6, lon_e6;
     uint16_t note;                      /* the last thing that happened: a screen word (ui/lang.h), 0 none */
     int8_t why;                         /* ... and the reason, for STR_APRS_TX_WHY */
@@ -33,9 +36,16 @@ static struct {
     TickType_t note_at;
 } b;
 
+_Static_assert(DIG_CFG2_APRS_SSID == APRS_TX_SSID, "dig_cfg2's SSID default is the beacon's");
+
 int aprs_tx_call(const char *call, char *out)
 {
-    int n = 0, ssid = APRS_TX_SSID, k;
+    return aprs_tx_call_ssid(call, APRS_TX_SSID, out);
+}
+
+int aprs_tx_call_ssid(const char *call, int def_ssid, char *out)
+{
+    int n = 0, ssid = def_ssid >= 0 && def_ssid <= 15 ? def_ssid : APRS_TX_SSID, k;
 
     if (!call)
         return -1;
@@ -113,16 +123,36 @@ static void refused(int why)
     }
 }
 
+/* the call and what the beacon says, from @s (the FT8 call, "aprs set"'s
+ * SSID, path, symbol and comment, dig_cfg2.h): 0, or -1 no call. Only
+ * the frame's words: whether a beacon goes out is tx_guard's alone */
+static int station_from(struct settings *s)
+{
+    struct dig_cfg2 c;
+    const char *sym;
+
+    s->ft8_call[sizeof s->ft8_call - 1] = 0;
+    dig_cfg2_read(s, &c);
+    if (aprs_tx_call_ssid(s->ft8_call, c.aprs.ssid, b.call))
+        return -1;
+    format(b.path, sizeof b.path, "%s", dig_cfg2_aprs_path(c.aprs.path_i));
+    sym = dig_cfg2_aprs_symbol(c.aprs.sym_i);
+    b.table = sym[0];
+    b.code = sym[1];
+    format(b.comment, sizeof b.comment, "%s", c.aprs.comment);
+    return 0;
+}
+
 /* the voc task, once keyed: the station set and the frame queued (the
  * library's transmitter, empty unless it took the frame: an empty one
  * ends at once) */
 static void start(void)
 {
-    if (sbx_aprs_set_call(b.call) || sbx_aprs_set_path(APRS_TX_PATH))
+    if (sbx_aprs_set_call(b.call) || sbx_aprs_set_path(b.path))
         return;
     sbx_aprs_set_deviation(APRS_TX_DEV_HZ);
     sbx_aprs_set_txdelay(APRS_TX_DELAY_FLAGS);
-    if (sbx_aprs_send_position(b.lat_e6, b.lon_e6, APRS_TX_TABLE, APRS_TX_CODE, APRS_TX_COMMENT))
+    if (sbx_aprs_send_position(b.lat_e6, b.lon_e6, b.table, b.code, b.comment))
         return;
     sbx_aprs_tx_start();
 }
@@ -201,8 +231,7 @@ int aprs_tx_beacon(void)
         return why;
     }
     settings_get(&s);
-    s.ft8_call[sizeof s.ft8_call - 1] = 0;
-    if (aprs_tx_call(s.ft8_call, b.call)) {
+    if (station_from(&s)) {
         gen_tx_disarm(GEN_TX_APRS);
         note(STR_APRS_TX_NO_CALL, 0);
         return TXG_LOCKED;
@@ -241,8 +270,7 @@ static int timer_send(void)
     if (b.sending || gen_tx_now() || radio_tx.on)
         return 0;
     settings_get(&s);
-    s.ft8_call[sizeof s.ft8_call - 1] = 0;
-    if (aprs_tx_call(s.ft8_call, b.call) || where(&b.lat_e6, &b.lon_e6))
+    if (station_from(&s) || where(&b.lat_e6, &b.lon_e6))
         return 0;                       /* no call or no fix just now: late, then stopped */
     why = gen_tx_start(&timer_mode, radio.hz, radio.mode);
     if (why == TXG_LOCKED || why == GEN_TX_NOT_READY || why == GEN_TX_BUSY)
@@ -293,8 +321,7 @@ int aprs_tx_timer_start(int minutes)
         return why;
     }
     settings_get(&s);
-    s.ft8_call[sizeof s.ft8_call - 1] = 0;
-    if (aprs_tx_call(s.ft8_call, b.call)) {
+    if (station_from(&s)) {
         gen_tx_disarm(GEN_TX_TBEACON);
         note(STR_APRS_TX_NO_CALL, 0);
         return TXG_LOCKED;
