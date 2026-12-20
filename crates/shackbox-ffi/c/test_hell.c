@@ -10,6 +10,8 @@ int main(void)
 {
     if (sbx_hell_rx_init(11025, 980) == 0) return 1;      /* refused */
     if (sbx_hell_rx_init(12000, 980)) return 2;
+    if (sbx_hell_rx_init_speed(12000, 980, 2) == 0) return 20;  /* no such speed */
+    if (sbx_hell_tx_speed(2) == 0 || sbx_hell_tx_speed(1) || sbx_hell_tx_speed(0)) return 21;
     if (sbx_hell_tx_config(980)) return 3;
     if (sbx_hell_tx_send("HI") != 2) return 4;
     sbx_hell_tx_start();
