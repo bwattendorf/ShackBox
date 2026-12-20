@@ -344,6 +344,9 @@ export TEST_SRC_fd_net_sim := -Iwifi sim/fake_fdnet.c
 # depend on it (it says so)
 MORSE_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_morse_key_tick' && echo $(SBX_MODES_HOST_LIB)))
 export TEST_SRC_morse := $(LANG_SRC) $(if $(MORSE_HOST_LIB),$(MORSE_HOST_LIB) -lpthread -ldl -DMORSE_REAL_LIB,sim/fake_morse.c)
+# and on the stand-in always, whatever library there is (tests/test_morse_sim.c)
+TESTS += morse_sim
+export TEST_SRC_morse_sim := $(LANG_SRC) sim/fake_morse.c
 export TEST_SRC_pocsag_rx := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DPOCSAG_NO_LIB)
 export TEST_SRC_ais_rx := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DAIS_NO_LIB)
 # test_rptdir_sim: the simulator's stand-in for the repeater directory
@@ -506,6 +509,9 @@ $(OUT)/obj/wifi/web_page.o $(OUT)/obj/wifi/bbs_page.o $(OUT)/obj/wifi/hamclock_p
 TESTS += feld_tx
 export TEST_SRC_feld_tx := drivers/tx_guard.c \
     $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DFELD_FAKE_LIB)
+# and on its stand-in always, whatever library there is (tests/test_feld_tx_sim.c)
+TESTS += feld_tx_sim
+export TEST_SRC_feld_tx_sim := drivers/tx_guard.c
 # test_dtmf_tx: DTMF send on the FREQ carrier (FM), the tones made here
 TESTS += dtmf_tx
 export TEST_SRC_dtmf_tx := drivers/tx_guard.c
