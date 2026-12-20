@@ -41,6 +41,7 @@ crates/shackbox-ffi/c/test_cw_sidetone
 crates/shackbox-ffi/c/test_pocsag
 crates/shackbox-ffi/c/test_tz
 crates/shackbox-ffi/c/test_webptt
+crates/shackbox-ffi/c/test_webmic
 crates/shackbox-ffi/c/test_civ
 crates/shackbox-ffi/c/test_dpmr
 crates/shackbox-ffi/c/test_ais

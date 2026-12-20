@@ -37,6 +37,7 @@ kmem = { path = "../kmem" }
 pocsag = { path = "../pocsag" }
 tz = { path = "../tz" }
 webptt = { path = "../webptt" }
+webmic = { path = "../webmic" }
 olivia = { path = "../olivia" }
 navtex = { path = "../navtex" }
 acars = { path = "../acars" }

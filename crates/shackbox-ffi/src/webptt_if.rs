@@ -15,7 +15,7 @@ unsafe impl Sync for Global {}
 
 static ST: Global = Global(UnsafeCell::new(Gate::new(None, 1000, 180_000, 60_000)));
 
-fn st() -> &'static mut Gate {
+pub(crate) fn st() -> &'static mut Gate {
     // SAFETY: single task, no re-entry.
     unsafe { &mut *ST.0.get() }
 }
