@@ -11,7 +11,8 @@
 #include "pota.h"
 
 _Static_assert(offsetof(struct settings, rtty_mark) == DIG_CFG_FIRST, "dig_cfg's first byte");
-_Static_assert(sizeof(struct settings) == DIG_CFG_END, "dig_cfg's bytes are the last");
+_Static_assert(offsetof(struct settings, pad727) + 1 == DIG_CFG_END, "dig_cfg's bytes end at DIG_CFG_END");
+_Static_assert(offsetof(struct settings, startup_cw) == DIG_CFG_END, "only SET > Display > Start-up Morse's bytes after them");
 
 /* a tri-state byte: 0 @def, 1 OFF, 2 ON; anything else @def */
 static int tri_get(uint8_t v, int def)
