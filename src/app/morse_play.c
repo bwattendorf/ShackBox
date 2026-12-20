@@ -42,12 +42,19 @@ static uint8_t contacts[MORSE_PLAY_RING];
 static volatile uint32_t c_in, c_out;   /* radio writes c_in, GUI c_out */
 static uint8_t tones[MORSE_PLAY_RING];
 static volatile uint32_t t_in, t_out;   /* GUI writes t_in, radio t_out */
+/* the start-up greeting (morse_play_greet): on while greet_seq is neither
+ * greet_end (the GUI stopped it) nor greet_over (the radio task ended it:
+ * played, cut, refused) */
+static struct morse_tone greet_tone;    /* GUI */
+static volatile uint32_t greet_seq, greet_end;  /* GUI */
+static volatile uint32_t greet_over;    /* radio */
 
 /* ---- the radio task's own */
 static struct {
     int line;                           /* the DSP plays our sound */
     int started;                        /* sbx_cw_sidetone_start done */
-    uint32_t seq, stop;                 /* want_seq, stop_seq as taken */
+    int greet;                          /* started with greet_tone (1), the trainer's want (0) */
+    uint32_t seq, stop, gseq;           /* want_seq, stop_seq, greet_seq as taken */
     struct morse_tone t;
     int idle_ms;
     uint32_t phase, step;               /* the keyed tone's sine */
@@ -68,8 +75,41 @@ void morse_play_open(int on)
     }
     c_out = c_in;                       /* what came before is not the trainer's */
     t_in = t_out;
+    greet_end = greet_seq;              /* the trainer takes the line from the greeting */
     BARRIER();
     practice = 1;
+}
+
+static int greeting(void)
+{
+    uint32_t g = greet_seq;
+
+    return g != greet_end && g != greet_over;
+}
+
+int morse_play_greet(const char *text, const struct morse_tone *t)
+{
+    unsigned n;
+
+    if (practice || mail_full || !text || !t)
+        return -1;
+    n = strlen(text);
+    if (n > MORSE_PLAY_TEXT)
+        n = MORSE_PLAY_TEXT;
+    greet_tone = *t;
+    memcpy(mail, text, n);
+    mail[n] = 0;
+    BARRIER();
+    greet_seq++;                        /* on before the text is there to take */
+    BARRIER();
+    mail_full = 1;
+    sounding = 1;
+    return 0;
+}
+
+int morse_play_greeting(void)
+{
+    return !practice && greeting();
 }
 
 int morse_play_practice(void)
@@ -105,6 +145,7 @@ void morse_play_stop(void)
 {
     mail_full = 0;
     t_in = t_out;                       /* (the reader may take one more: harmless) */
+    greet_end = greet_seq;              /* the greeting too */
     BARRIER();
     stop_seq++;
     sounding = 0;
@@ -161,6 +202,8 @@ int morse_play_paddle(int raw, int p)
 {
     if (!practice) {
         paddle = 0;
+        if (raw & 3)
+            morse_play_cut();           /* the operator's paddle ends the greeting */
         return p;
     }
     paddle = raw & 3;
@@ -185,15 +228,31 @@ static int clampi(int v, int lo, int hi)
     return v < lo ? lo : v > hi ? hi : v;
 }
 
-/* the settings taken: the side tone (re)started with them */
-static void take_settings(void)
+void morse_play_cut(void)
+{
+    uint32_t g = greet_seq;
+
+    if (g != greet_over)
+        greet_over = g;                 /* morse_play_poll goes quiet at its next turn */
+}
+
+/* the settings taken: the side tone (re)started with them; the greeting's
+ * (@greet 1) or the trainer's */
+static void take_settings(int greet)
 {
     struct morse_tone *t = &r.t;
     int level;
 
-    r.seq = want_seq;
-    BARRIER();
-    *t = want;
+    r.greet = greet;
+    if (greet) {
+        r.gseq = greet_seq;
+        BARRIER();
+        *t = greet_tone;
+    } else {
+        r.seq = want_seq;
+        BARRIER();
+        *t = want;
+    }
     t->wpm = clampi(t->wpm, 5, 60);
     t->char_wpm = t->char_wpm ? clampi(t->char_wpm, t->wpm, 60) : t->wpm;
     t->pitch = clampi(t->pitch, 200, 1500);
@@ -288,17 +347,21 @@ static void quiet(void)
 
 void morse_play_poll(void)
 {
-    int want_line;
+    int want_line, greet = !practice && greeting();
 
-    if (!practice || morse_play_refused()) {
-        if (practice && (mail_full || t_out != t_in || r.line))
+    if ((!practice && !greet) || morse_play_refused()) {
+        if ((practice || greet) && (mail_full || t_out != t_in || r.line))
             morse_play_stats.refusals++;
+        if (greet)
+            greet_over = greet_seq;     /* refused (transmitting): over, not put off */
         quiet();
         return;
     }
-    /* new settings once the text before them has played (a start drops the queue) */
-    if (!r.started || (r.seq != want_seq && !sbx_cw_sidetone_busy()))
-        take_settings();
+    /* new settings once the text before them has played (a start drops
+     * the queue); the greeting's at once, with its text */
+    if (!r.started || r.greet != greet || (greet && r.gseq != greet_seq) ||
+        (!greet && r.seq != want_seq && !sbx_cw_sidetone_busy()))
+        take_settings(greet);
     if (r.stop != stop_seq) {
         r.stop = stop_seq;
         if (r.started)
@@ -332,4 +395,6 @@ void morse_play_poll(void)
         }
     }
     sounding = (r.started && sbx_cw_sidetone_busy()) || mail_full;
+    if (greet && !sounding && !r.line)
+        greet_over = r.gseq;            /* played, and the receive audio back */
 }

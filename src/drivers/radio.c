@@ -2690,6 +2690,8 @@ static int tx_poll(void)
     int cw_want = 0;
 
     tx_guard_ptt(ptt_down);
+    if (ptt_down)
+        morse_play_cut();               /* the start-up greeting (app/startup_cw.h) ends at the PTT */
     tx_guard_beat();                    /* the transmit owner is alive (tx_guard_watch) */
     {   /* the automatic-transmit watchdog's clock: ms since the last poll */
         static uint32_t clk_at, clk_frac;

@@ -133,6 +133,7 @@
 #include "theme_card.h"
 #include "morse_card.h"
 #include "morse_play.h"
+#include "startup_cw.h"
 #include "civ_usb.h"
 #include "usb_audio.h"
 #include "apps.h"
@@ -199,6 +200,7 @@ static void show_input(lv_obj_t *key, lv_obj_t *dials)
         else if (!ui_inject_get(&e))
             break;
         apo_last = now_ms();
+        startup_cw_input();             /* the start-up greeting: not, or no more (startup_cw.h) */
         if (display_ui_input(&e))       /* it only woke the screen saver */
             continue;
         radio_ui_input(&e);
@@ -323,6 +325,7 @@ static void gui_task(void *arg)
             display_ui_tick();          /* the backlight, as SET > Display says */
             scout_run_poll();           /* Scout's hops and decodes, its page open or not (scout_run.h) */
             splash_poll();              /* the start screen, read from the card: shown, then gone */
+            startup_cw_poll(now_ms());  /* SET > Display > Start-up Morse, once the radio is up (startup_cw.h) */
             /* the web page's PTT: stopped when the Wi-Fi task stops polling (web_ptt.h) */
             web_ptt_watch(xTaskGetTickCount() * portTICK_PERIOD_MS);
             if (radio_tx.on || !apo_min)    /* never while transmitting; counted from when set */
