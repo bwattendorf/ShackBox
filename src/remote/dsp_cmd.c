@@ -747,7 +747,11 @@ int cmd_tx(int argc, char **argv)
         radio_tx_ask(sec, TXG_SRC_ASKED);   /* refused in radio.c while Transmit is OFF */
         for (int i = 0; i < 50 && !radio_tx.on; i++)
             delay_ms(10);
-        say(radio_tx.on ? "transmitting, %d s\n" : "did not start (%d s asked)\n", sec);
+        if (radio_tx.on)                /* radio.c's cap, 30 s: "tx on 31" keys 30 */
+            say("transmitting, %d s%s\n", tx_guard_ask_s(TXG_SRC_ASKED, sec),
+                tx_guard_ask_s(TXG_SRC_ASKED, sec) < sec ? " (the most)" : "");
+        else
+            say("did not start (%d s asked)\n", sec);
         if (!radio_tx.on && !tx_guard_enabled())
             say("transmit is off: SET > Function > Transmit on the radio turns it on\n");
         return CMD_OK;

@@ -915,6 +915,13 @@ int tx_guard_ask_max(int src)
                ? tx_guard_rules[src].key_s : TX_GUARD_ASK_MAX_S;
 }
 
+int tx_guard_ask_s(int src, int sec)
+{
+    int max = tx_guard_ask_max(src);
+
+    return sec < max ? sec : max;
+}
+
 int tx_guard_touched_within(uint32_t ms)
 {
     return au.touch != au.touch_seen || au.idle_ms <= ms;

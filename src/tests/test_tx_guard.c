@@ -3058,8 +3058,26 @@ static void four_metres(void)
     tx_guard_init();
 }
 
+/* tx_guard_ask_s: the seconds a request is granted, radio.c's cap
+ * (tx_guard_ask_max); the console's "tx on 31" answered "transmitting,
+ * 31 s" while radio.c keyed 30 (found by reading, 2026-12-19) */
+static void ask_seconds(void)
+{
+    CHECK_EQ(tx_guard_ask_s(TXG_SRC_ASKED, 2), 2);
+    CHECK_EQ(tx_guard_ask_s(TXG_SRC_ASKED, 30), 30);
+    CHECK_EQ(tx_guard_ask_s(TXG_SRC_ASKED, 31), 30);
+    CHECK_EQ(tx_guard_ask_s(TXG_SRC_ASKED, 1000000), 30);
+    for (int s = 0; s < TXG_SRC_N; s++)
+        for (int sec = 1; sec <= 400; sec++) {
+            int got = tx_guard_ask_s(s, sec);
+
+            CHECK(got == (sec < tx_guard_ask_max(s) ? sec : tx_guard_ask_max(s)));
+        }
+}
+
 int main(void)
 {
+    ask_seconds();
     psk_source();
     hell_source();
     sweep_source();
