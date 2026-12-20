@@ -65,6 +65,13 @@ PBT dial and the filter chip in USB, AM and FM; `python3
 tools/test_sim_filters.py` runs it and checks the console's `filter`
 lines after each step (the simulator built first).
 
+`python3 tools/test_sim_link.py` builds the simulator and fails on every
+symbol the app's files use that has no stand-in in `sim/` (an undefined
+reference): a console command or page that reads a new driver's state
+needs one in `sim/fake_*.c`. int16.3's `coldstart` left it unbuildable
+(2026-12-19); its stand-ins are in `sim/fake_radio.c`, with
+`drivers/flash_wait.c` itself, and `coldstart` runs in a script.
+
 `sim/scripts/themes.txt` steps SET > Display > Theme through the
 built-in themes (docs/THEMES.md), each shot on the page and the main
 screen (Night's with the PTT pressed), then the card's example theme
