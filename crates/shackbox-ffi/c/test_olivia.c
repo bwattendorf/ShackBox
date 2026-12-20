@@ -16,6 +16,7 @@ int main(void)
     if (sbx_olivia_rx_init(8, 500, 1500) != -1) return 17;    /* area not held */
     if (sbx_olivia_tx_config(8, 500, 12000, 1540, 8000)) return 18;
     if (sbx_rxmode_claim(SBX_RXMODE_OLIVIA) != 0) return 19;
+    if (sbx_olivia_rx_thresholds(49, 30) != -1 || sbx_olivia_rx_thresholds(90, 54)) return 20;
     if (sbx_olivia_rx_init(8, 600, 1500) == 0) return 1;      /* refused */
     const char *text = "CQ CQ DE W1BAW W1BAW K\n";
     static int16_t audio[12000 * 60];

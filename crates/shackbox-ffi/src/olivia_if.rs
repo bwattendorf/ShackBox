@@ -18,6 +18,7 @@ use crate::rxmode_if;
 use core::cell::UnsafeCell;
 use core::ffi::{c_char, c_int};
 use olivia::modulator::Modulator;
+use olivia::rx::{thresholds_ok, DEFAULT_SQUELCH_TENTHS, DEFAULT_SYNC_TENTHS};
 use olivia::Mode;
 
 /// Counts for a quality display (C: `struct sbx_olivia_counts`).
@@ -43,6 +44,20 @@ fn tx() -> &'static mut Option<Modulator> {
     unsafe { &mut *TX.0.get() }
 }
 
+/// The sync threshold and squelch (tenths of a standard deviation), kept
+/// here because each claim of the work area makes a new receiver: applied
+/// at every `sbx_olivia_rx_init`.
+struct GlobalThr(UnsafeCell<(u16, u16)>);
+// One task only.
+unsafe impl Sync for GlobalThr {}
+
+static THR: GlobalThr = GlobalThr(UnsafeCell::new((DEFAULT_SYNC_TENTHS, DEFAULT_SQUELCH_TENTHS)));
+
+fn thr() -> &'static mut (u16, u16) {
+    // SAFETY: single task, no re-entry.
+    unsafe { &mut *THR.0.get() }
+}
+
 fn uint(v: c_int) -> Option<u32> {
     u32::try_from(v).ok()
 }
@@ -57,11 +72,31 @@ pub extern "C" fn sbx_olivia_rx_init(tones: c_int, bandwidth_hz: c_int, centre_h
     let (Some(m), Some(c), Some(rx)) = (Mode::from_c(tones, bandwidth_hz), uint(centre_hz), rxmode_if::olivia()) else {
         return -1;
     };
-    if rx.configure(m, c) {
+    let (sync, squelch) = *thr();
+    if rx.set_thresholds(sync, squelch) && rx.configure(m, c) {
         0
     } else {
         -1
     }
+}
+
+/// Sync threshold (the block score that starts a lock, 50..150, default 90)
+/// and squelch (the score that keeps printing once locked, 30 up to the
+/// sync threshold, default 54), both in tenths of a standard deviation of
+/// a block's score over noise. Lower prints weaker signals and more junk.
+/// Kept for every later `sbx_olivia_rx_init` and applied at once to a
+/// running receiver. 0, or -1 (out of range, nothing changed).
+#[no_mangle]
+pub extern "C" fn sbx_olivia_rx_thresholds(sync_tenths: c_int, squelch_tenths: c_int) -> c_int {
+    let (Ok(sync), Ok(squelch)) = (u16::try_from(sync_tenths), u16::try_from(squelch_tenths)) else { return -1 };
+    if !thresholds_ok(sync, squelch) {
+        return -1;
+    }
+    *thr() = (sync, squelch);
+    if let Some(rx) = rxmode_if::olivia() {
+        rx.set_thresholds(sync, squelch);
+    }
+    0
 }
 
 /// Audio in (signed 16-bit mono at 12 kHz).
@@ -435,6 +470,28 @@ mod tests {
 
     /// A claim gives a new receiver: what an earlier claim decoded, and
     /// another mode's bytes over the same memory, are gone.
+    #[test]
+    fn thresholds_are_checked_kept_for_every_init_and_applied_at_once() {
+        let _g = hold();
+        for (sy, sq) in [(49, 30), (151, 54), (90, 29), (90, 91), (-1, 54), (90, 70_000)] {
+            assert_eq!(sbx_olivia_rx_thresholds(sy, sq), -1, "{sy}/{sq}");
+        }
+        assert_eq!(*thr(), (90, 54));
+        assert_eq!(sbx_olivia_rx_init(8, 500, 1500), 0);
+        assert_eq!(rxmode_if::olivia().map(|r| r.thresholds()), Some((90, 54)));
+        // Applied to the running receiver at once.
+        assert_eq!(sbx_olivia_rx_thresholds(120, 60), 0);
+        assert_eq!(rxmode_if::olivia().map(|r| r.thresholds()), Some((120, 60)));
+        // A new claim makes a new receiver; init gives it the setting again.
+        assert_eq!(sbx_rxmode_release(SBX_RXMODE_OLIVIA), 0);
+        assert_eq!(sbx_rxmode_claim(SBX_RXMODE_OLIVIA), 0);
+        assert_eq!(rxmode_if::olivia().map(|r| r.thresholds()), Some((90, 54)));
+        assert_eq!(sbx_olivia_rx_init(8, 500, 1500), 0);
+        assert_eq!(rxmode_if::olivia().map(|r| r.thresholds()), Some((120, 60)));
+        // Back to the defaults for the other tests.
+        assert_eq!(sbx_olivia_rx_thresholds(90, 54), 0);
+    }
+
     #[test]
     fn each_claim_gives_a_new_receiver() {
         let _g = hold();
