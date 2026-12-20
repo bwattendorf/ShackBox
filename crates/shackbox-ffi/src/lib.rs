@@ -93,6 +93,7 @@ pub mod wspr_if;
 pub mod winlink_if;
 pub mod hamclock_if;
 pub mod wlgw_if;
+pub mod update_if;
 
 use aprs::ax25::{self, Addr, SliceWriter};
 use aprs::Aprs;
@@ -584,6 +585,7 @@ mod abi_guard {
             include_str!("tz_if.rs"),
             include_str!("webptt_if.rs"),
             include_str!("pskrep_if.rs"),
+            include_str!("update_if.rs"),
             include_str!("olivia_if.rs"),
             include_str!("navtex_if.rs"),
             include_str!("acars_if.rs"),
@@ -673,6 +675,7 @@ mod abi_guard {
             include_str!("../include/shackbox_pocsag.h"),
             include_str!("../include/shackbox_tz.h"),
             include_str!("../include/shackbox_webptt.h"),
+            include_str!("../include/shackbox_update.h"),
             include_str!("../include/shackbox_olivia.h"),
             include_str!("../include/shackbox_navtex.h"),
             include_str!("../include/shackbox_acars.h"),

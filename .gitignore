@@ -1,5 +1,6 @@
 target/
 crates/shackbox-ffi/c/test_host
+crates/shackbox-ffi/c/test_update
 crates/shackbox-ffi/c/test_wspr
 crates/shackbox-ffi/c/test_ft8
 crates/shackbox-ffi/c/test_rtty

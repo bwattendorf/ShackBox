@@ -38,6 +38,7 @@ pocsag = { path = "../pocsag" }
 tz = { path = "../tz" }
 webptt = { path = "../webptt" }
 pskreport = { path = "../pskreport" }
+update = { path = "../update" }
 olivia = { path = "../olivia" }
 navtex = { path = "../navtex" }
 acars = { path = "../acars" }

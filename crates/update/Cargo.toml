@@ -1,0 +1,18 @@
+[package]
+name = "update"
+description = "no_std online update checks for ShackBox: Ed25519 (RFC 8032) signed manifest with SHA-256 per file, a strict manifest reader and the download/install/rollback planner (no network, no card writes)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[features]
+# Ed25519 signing, for tests and the release tool only: never in the
+# firmware (the firmware only checks signatures).
+sign = []
+
+[dependencies]
+webptt = { path = "../webptt" }
+
+[dev-dependencies]
+update = { path = ".", features = ["sign"] }

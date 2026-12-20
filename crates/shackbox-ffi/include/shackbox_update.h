@@ -1,0 +1,103 @@
+/* Online update checks for ShackBox (shackbox-modes, crates/update and
+ * crates/shackbox-ffi/src/update_if.rs; format in docs/UPDATE_MANIFEST.md).
+ *
+ * The firmware fetches the manifest and the files over Wi-Fi and does the
+ * card actions; this library decides and checks:
+ *  - the manifest is used only if it is signed (Ed25519, RFC 8032) by one
+ *    of the release public keys built into the firmware, and it may only
+ *    name the program files (APP.BIN, BOOT.BIN, DSPPROG.BIN, FPGATEST.BIN,
+ *    WORLD.MAP, IC-705/APPS/ *.BIN, maps, language packs): never Icom's
+ *    .dat files, settings, EEPROM backups, WIFI.TXT, logs or user files;
+ *  - nothing starts without the operator's touch (sbx_upd_start), never
+ *    on low battery or while transmitting; the daily check is OFF by
+ *    default;
+ *  - every file is downloaded to a temporary name and its size and
+ *    SHA-256 checked as it arrives; one bad, short or long file and every
+ *    temporary file is deleted and nothing is installed;
+ *  - then the files are swapped in, the replaced ones kept to go back to
+ *    (sbx_upd_rollback); a power cut is undone at the next start
+ *    (sbx_upd_recover when SHACKBOX/UPDATE/PENDING.TXT is on the card).
+ * The loop: sbx_upd_next -> do the action -> sbx_upd_done (or, for a
+ * download, sbx_upd_data ... sbx_upd_file_end / sbx_upd_download_failed)
+ * -> sbx_upd_next ... until it returns SBX_UPD_NONE.
+ * Tested on the PC only. Integers and pointers only; one task. */
+#ifndef SHACKBOX_UPDATE_H
+#define SHACKBOX_UPDATE_H
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define SBX_UPD_PATH 48
+
+/* Action kinds (see crates/update/src/plan.rs Kind for the exact rules). */
+#define SBX_UPD_NONE        0
+#define SBX_UPD_DOWNLOAD    1 /* file `index`, `size` bytes, written to path */
+#define SBX_UPD_DELETE      2 /* delete path if there; done(1) also if not */
+#define SBX_UPD_RENAME      3 /* delete path2 if there, rename path -> path2 */
+#define SBX_UPD_MOVE_IF     4 /* as RENAME if path is there, else nothing, done(1) */
+#define SBX_UPD_EXISTS      5 /* done(1) if path is there, done(0) if not */
+#define SBX_UPD_SAVE_PENDING 6 /* write the offered manifest's bytes to path, flush */
+#define SBX_UPD_RESTART     7
+
+struct sbx_upd_action {
+    int32_t  kind;
+    uint32_t index;
+    uint32_t size;
+    char     path[SBX_UPD_PATH];   /* card path, '/' between folders, NUL */
+    char     path2[SBX_UPD_PATH];
+};
+
+struct sbx_upd_info {
+    uint32_t seq;
+    uint32_t min_seq;
+    int32_t  channel;  /* 0 release, 1 beta */
+    int32_t  verdict;  /* as sbx_upd_offer */
+    uint32_t nfiles;
+    uint32_t total;    /* bytes */
+    char     label[36];
+};
+
+/* Errors: -1 busy, -2 no offer, -3 too old, -4 needs older/same consent,
+ * -5 needs other-channel consent, -6 low battery, -7 transmitting,
+ * -8 nothing to roll back, -9 unexpected call, -10 bad argument or not
+ * initialised; manifest: -20 size, -21 no signature, -22 bad signature,
+ * -23 unknown format, -24 format, -25 bad path, -26 forbidden path,
+ * -27 duplicate, -28 file count, -29 file size. */
+int  sbx_upd_init(const uint8_t *keys32, int32_t nkeys, uint32_t installed_seq, int32_t channel, int32_t auto_check);
+int  sbx_upd_ed25519_verify(const uint8_t *pk32, const uint8_t *msg, uint32_t len, const uint8_t *sig64);
+void sbx_upd_set_auto(int32_t on);
+int  sbx_upd_check_due(uint32_t now_s);
+/* Returns 0 newer, 1 same, 2 older, 3 other channel, 4 too old, or < 0. */
+int  sbx_upd_offer(const uint8_t *manifest, uint32_t len, const uint8_t *installed_or_null, uint32_t ilen, uint32_t now_s);
+int  sbx_upd_error_line(void);
+int  sbx_upd_offer_info(struct sbx_upd_info *out);
+int  sbx_upd_file_info(uint32_t i, char *path48_out, uint32_t *size_out);
+/* consent: bit 0 older or same release agreed, bit 1 other channel agreed */
+int  sbx_upd_start(int32_t battery_ok, int32_t transmitting, int32_t consent);
+int  sbx_upd_next(int32_t battery_ok, int32_t transmitting, struct sbx_upd_action *out);
+int  sbx_upd_done(int32_t ok);
+int  sbx_upd_data(const uint8_t *data, uint32_t len, int32_t battery_ok, int32_t transmitting);
+int  sbx_upd_is_downloading(void);
+int  sbx_upd_file_end(void);
+int  sbx_upd_download_failed(void);
+int  sbx_upd_abort(void);
+int  sbx_upd_rollback(const uint8_t *installed, uint32_t ilen, const uint8_t *previous, uint32_t plen,
+                      int32_t battery_ok, int32_t transmitting);
+int  sbx_upd_recover(const uint8_t *pending, uint32_t plen, const uint8_t *installed_or_null, uint32_t ilen,
+                     const uint8_t *previous_or_null, uint32_t prevlen);
+/* 0 idle, 1 offer, 2 busy, 3 failed, 4 done (restart), 5 rolled back,
+ * 6 broken (copy the card with a card reader; hold POWER for stock) */
+int  sbx_upd_state(void);
+/* 0 none, 1 bad hash, 2 too long, 3 cut, 4 low battery, 5 transmitting,
+ * 6 card error, 7 aborted, 8 not restorable */
+int  sbx_upd_reason(void);
+void sbx_upd_progress(uint32_t *done, uint32_t *total);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif
