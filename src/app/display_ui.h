@@ -4,6 +4,8 @@
  *                            DISPLAY
  *   LCD Backlight     [ AUTO ] [ - ]  50%  [ + ]
  *   Screen Saver      [ OFF | 15min | 30min | 60min ]
+ *   Start screen      [ ON ] [ OFF ]
+ *   Start-up Morse    [ ON ] [ OFF ] [ HAPPY HOLIDAYS DE W1BAW ]
  *   Theme             [ < ]  Classic  [ > ] [ EDIT ]
  *   Meter Peak Hold   not yet
  *   Opening Message   not yet
@@ -14,7 +16,9 @@
  * - and + leave it for a fixed level, 10 % a step. The screen saver turns
  * the backlight off after that long with no key, dial or touch, never
  * while transmitting; the first input after only lights it again. Both
- * kept in the settings (lcd_light, saver_min). */
+ * kept in the settings (lcd_light, saver_min). Start-up Morse: the
+ * greeting played at power-up on Dec 24 and 25 (app/startup_cw.h), its
+ * text a key that opens a keyboard ({MYCALL}: SET > My Station's call). */
 #ifndef DISPLAY_UI_H
 #define DISPLAY_UI_H
 
@@ -28,6 +32,8 @@ void display_ui_closed(void);           /* @root deleted */
  * channel picked, MULTI picks the role */
 void display_ui_dial(int steps);
 int display_ui_multi(int counts);       /* 1 if taken (the editor open) */
+/* EXIT: Start-up Morse's keyboard closed, 1; 0 if none was open */
+int display_ui_back(void);
 
 /* the gui task: every 0.1 s, the backlight as the settings say */
 void display_ui_tick(void);

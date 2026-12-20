@@ -15,6 +15,8 @@
 #include "sd_paths.h"
 #include "theme_card.h"
 #include "ui_cmd.h"
+#include "startup_cw.h"
+#include "web_kbd_lv.h"
 
 #define LBL_X   14
 #define VAL_X   150
@@ -31,8 +33,12 @@ enum { K_AUTO, K_DOWN, K_UP };
 static struct {
     lv_obj_t *root;
     lv_obj_t *k_auto, *k_saver[4], *k_splash[2], *value, *now, *theme;
+    lv_obj_t *k_scw[2], *scw_text;      /* Start-up Morse: ON, OFF, its text (a key: EDIT) */
+    lv_obj_t *kbd_panel, *kbd_ta;       /* its keyboard, while open */
+    int top;
+    char scw_shown[STARTUP_CW_PLAY_MAX + 1];
     void (*exit)(void);
-    int light_shown, saver_shown, splash_shown;
+    int light_shown, saver_shown, splash_shown, scw_on_shown;
     unsigned pwm_shown, sensor_shown;
 } d;
 
@@ -121,6 +127,109 @@ static void on_splash(lv_event_t *e)
     settings_get(&s);
     s.splash_off = (uint8_t)(intptr_t)lv_event_get_user_data(e);
     settings_set(&s);
+}
+
+/* ------------------------------------------------------- Start-up Morse
+ *
+ * ON / OFF (app/startup_cw.h: settings startup_cw 2 / 1; 0, the default,
+ * shows ON) and its text, a key showing what would play (the call put in);
+ * touching it opens a keyboard on the text as kept ({MYCALL} a token),
+ * saved with startup_cw_store. Kept in the settings only: used at the next
+ * power-up on Dec 24 or 25. */
+
+static const char *const scw_map[] = {
+    "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", LV_SYMBOL_BACKSPACE, "\n",
+    "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "/", "\n",
+    "A", "S", "D", "F", "G", "H", "J", "K", "L", "?", ".", "\n",
+    "Z", "X", "C", "V", "B", "N", "M", ",", "=", "{MYCALL}", "\n",
+    LV_SYMBOL_CLOSE, LV_SYMBOL_LEFT, " ", LV_SYMBOL_RIGHT, LV_SYMBOL_OK, "",
+};
+
+static const lv_buttonmatrix_ctrl_t scw_ctrl[] = {
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, LV_BUTTONMATRIX_CTRL_CHECKED | 6,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 10,
+    LV_KEYBOARD_CTRL_BUTTON_FLAGS | 3, LV_BUTTONMATRIX_CTRL_CHECKED | 2, 8,
+    LV_BUTTONMATRIX_CTRL_CHECKED | 2, LV_KEYBOARD_CTRL_BUTTON_FLAGS | 3,
+};
+
+static void on_scw(lv_event_t *e)
+{
+    struct settings s;
+    int on = (int)(intptr_t)lv_event_get_user_data(e);
+
+    settings_get(&s);
+    s.startup_cw = on ? STARTUP_CW_ON : STARTUP_CW_OFF;
+    settings_set(&s);
+    if (on)
+        menu_ui_note(tr(STR_DISP_STARTUP_CW_NOTE));    /* when it plays: Dec 24-25 */
+}
+
+static void close_keyboard(void)
+{
+    if (d.kbd_panel)
+        lv_obj_delete_async(d.kbd_panel);
+    d.kbd_panel = d.kbd_ta = 0;
+}
+
+static void on_kbd(lv_event_t *e)
+{
+    lv_event_code_t c = lv_event_get_code(e);
+    struct settings s;
+
+    if (c == LV_EVENT_READY && d.kbd_ta) {
+        settings_get(&s);
+        startup_cw_store(&s, lv_textarea_get_text(d.kbd_ta));  /* the token kept, never the call */
+        settings_set(&s);
+    }
+    if (c == LV_EVENT_READY || c == LV_EVENT_CANCEL)
+        close_keyboard();
+}
+
+static void on_scw_edit(lv_event_t *e)
+{
+    struct settings s;
+    char t[STARTUP_CW_MAX + 1];
+    lv_obj_t *l, *kb;
+    int ph;
+
+    (void)e;
+    close_keyboard();
+    lv_obj_update_layout(d.root);
+    ph = lv_obj_get_height(d.root) - d.top - 4;   /* as My Station's */
+    settings_get(&s);
+    startup_cw_stored(&s, t, sizeof t);
+    d.kbd_panel = ui_box(d.root, 0, d.top, LV_HOR_RES, ph);
+    ui_panel_style(d.kbd_panel, 0, UI_PANEL, UI_PANEL_HI, UI_EDGE);
+    lv_obj_add_flag(d.kbd_panel, LV_OBJ_FLAG_CLICKABLE);    /* touches stop here */
+    l = ui_text(d.kbd_panel, &ui_font_semi_12, UI_DIM, tr(STR_DISP_STARTUP_CW_KBD));
+    lv_obj_set_pos(l, 10, 4);
+    d.kbd_ta = lv_textarea_create(d.kbd_panel);
+    lv_textarea_set_one_line(d.kbd_ta, true);
+    lv_textarea_set_accepted_chars(d.kbd_ta, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,?/=+-'\":@()!&{}");
+    lv_textarea_set_max_length(d.kbd_ta, STARTUP_CW_MAX);
+    lv_textarea_set_text(d.kbd_ta, t);
+    lv_obj_set_style_text_font(d.kbd_ta, &ui_font_bold_16, 0);
+    lv_obj_set_size(d.kbd_ta, LV_HOR_RES - 20, 36);
+    lv_obj_set_pos(d.kbd_ta, 10, 22);
+    kb = lv_keyboard_create(d.kbd_panel);
+    lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_USER_1, scw_map, scw_ctrl);
+    lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_USER_1);
+    lv_obj_set_size(kb, LV_HOR_RES, ph - 62);
+    lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_keyboard_set_textarea(kb, d.kbd_ta);
+    web_kbd_enter_ok(kb);              /* its OK sends nothing (web_kbd_lv.h) */
+    lv_obj_add_event_cb(kb, on_kbd, LV_EVENT_READY, 0);
+    lv_obj_add_event_cb(kb, on_kbd, LV_EVENT_CANCEL, 0);
+}
+
+int display_ui_back(void)
+{
+    if (!d.kbd_panel)
+        return 0;
+    close_keyboard();
+    return 1;
 }
 
 static void on_saver(lv_event_t *e)
@@ -505,7 +614,10 @@ void display_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 
     d.root = root;
     d.exit = exit;
-    d.light_shown = d.saver_shown = d.splash_shown = -2;
+    d.light_shown = d.saver_shown = d.splash_shown = d.scw_on_shown = -2;
+    d.scw_shown[0] = 0;
+    d.top = top;
+    d.kbd_panel = d.kbd_ta = 0;
     d.pwm_shown = d.sensor_shown = ~0u;
     d.theme = 0;
     rebuilding = 0;
@@ -535,6 +647,17 @@ void display_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     d.k_splash[1] = key(VAL_X + 80, y, 74, KEY_H, on_splash, 1, tr(STR_DISP_OFF));
     y += ROW_H;
 
+    label(y, tr(STR_DISP_STARTUP_CW), UI_DIM);     /* the Morse greeting, Dec 24-25 (startup_cw.h) */
+    d.k_scw[0] = key(VAL_X, y, 56, KEY_H, on_scw, 1, tr(STR_DISP_ON));
+    d.k_scw[1] = key(VAL_X + 62, y, 56, KEY_H, on_scw, 0, tr(STR_DISP_OFF));
+    box = key(VAL_X + 124, y, LV_HOR_RES - 10 - VAL_X - 124, KEY_H, on_scw_edit, 0, 0);
+    d.scw_text = ui_text(box, &ui_font_semi_12, UI_FG, "");
+    lv_label_set_long_mode(d.scw_text, LV_LABEL_LONG_DOT);
+    lv_obj_set_style_text_align(d.scw_text, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_size(d.scw_text, LV_HOR_RES - 10 - VAL_X - 124 - 10, lv_font_get_line_height(&ui_font_semi_12));
+    lv_obj_center(d.scw_text);
+    y += ROW_H;
+
     label(y, tr(STR_DISP_THEME), UI_DIM);  /* stock's Display Type is its two backgrounds */
     key(VAL_X, y, 40, KEY_H, on_theme, -1, "<");
     box = ui_box(root, VAL_X + 44, y, 166, KEY_H);
@@ -544,12 +667,12 @@ void display_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     key(VAL_X + 262, y, 62, KEY_H, on_edit, 0, tr(STR_DISP_EDIT));
     y += ROW_H;
 
-    for (unsigned i = 0; i < sizeof not_yet / sizeof not_yet[0]; i++, y += 26) {
+    for (unsigned i = 0; i < sizeof not_yet / sizeof not_yet[0]; i++, y += 22) {
         label(y, tr_id(not_yet[i]), UI_FAINT);
         lv_obj_set_pos(ui_text(root, &ui_font_semi_14, UI_FAINT, tr(STR_DISP_NOT_YET)), VAL_X, y + 6);
     }
     d.now = ui_text(root, &ui_font_semi_12, UI_DIM, "");
-    lv_obj_set_pos(d.now, LBL_X, y + 12);
+    lv_obj_set_pos(d.now, LBL_X, y + 6);
 
     ui_return_icon(key(LV_HOR_RES - 10 - UI_POPUP_RETURN_W, LV_VER_RES - 23 - UI_POPUP_RETURN_H - 6,
                        UI_POPUP_RETURN_W, UI_POPUP_RETURN_H, on_return, 0, 0));
@@ -599,12 +722,23 @@ void display_ui_update(void)
     }
     {
         struct settings s;
+        char t2[STARTUP_CW_PLAY_MAX + 1];
 
         settings_get(&s);
         if (!!s.splash_off != d.splash_shown) {
             d.splash_shown = !!s.splash_off;
             pick_style(d.k_splash[0], !s.splash_off);
             pick_style(d.k_splash[1], s.splash_off);
+        }
+        if (startup_cw_on(&s) != d.scw_on_shown) {
+            d.scw_on_shown = startup_cw_on(&s);
+            pick_style(d.k_scw[0], d.scw_on_shown);
+            pick_style(d.k_scw[1], !d.scw_on_shown);
+        }
+        startup_cw_text(&s, t2, sizeof t2);     /* what would play: the call put in */
+        if (strcmp(t2, d.scw_shown)) {
+            memcpy(d.scw_shown, t2, sizeof d.scw_shown);
+            lv_label_set_text(d.scw_text, t2);
         }
     }
     /* the sensor's reading wanders by a count or two: shown in steps of 8 */
@@ -619,6 +753,7 @@ void display_ui_update(void)
 void display_ui_closed(void)
 {
     d.root = 0;
+    d.kbd_panel = d.kbd_ta = 0;         /* (deleted with the page) */
     d.theme = 0;
     if (!rebuilding)
         editor_leave();                 /* left with EXIT or MENU: not saved, the theme before */
