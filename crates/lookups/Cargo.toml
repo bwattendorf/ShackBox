@@ -1,0 +1,10 @@
+[package]
+name = "lookups"
+description = "no_std online call lookups for ShackBox: request builders and answer readers for QRZ XML, HamQTH XML, RadioID.net and aprs.fi, a card cache record, and the rules (off until credentials exist, heard stations only, rate limits, secrets never shown). No network code"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+hamclock = { path = "../hamclock" }

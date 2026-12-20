@@ -220,6 +220,13 @@ name = "logbook"
 version = "0.1.0"
 
 [[package]]
+name = "lookups"
+version = "0.1.0"
+dependencies = [
+ "hamclock",
+]
+
+[[package]]
 name = "mapbake"
 version = "0.1.0"
 dependencies = [
