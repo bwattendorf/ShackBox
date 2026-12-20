@@ -756,9 +756,11 @@ mod tests {
 
     #[test]
     fn the_header_sizes_are_the_library_s() {
+        // Line by line: a Windows checkout has CR LF endings.
         let h = include_str!("../include/shackbox_fdnet.h");
-        assert!(h.contains(&format!("#define SBX_FDNET_FEED_HEAD_MAX {}\n", fdnet::feed::HEAD_MAX)));
-        assert!(h.contains(&format!("#define SBX_FDNET_FEED_CALL_MAX {}\n", fdnet::feed::CALL_MAX)));
+        let has = |want: String| h.lines().any(|l| l.trim_end() == want);
+        assert!(has(format!("#define SBX_FDNET_FEED_HEAD_MAX {}", fdnet::feed::HEAD_MAX)));
+        assert!(has(format!("#define SBX_FDNET_FEED_CALL_MAX {}", fdnet::feed::CALL_MAX)));
         assert_eq!(core::mem::size_of::<SbxFdBonus>(), 8);
         assert_eq!(core::mem::size_of::<SbxFdHeard>(), 8);
     }
