@@ -17,6 +17,7 @@
 #include "settings.h"
 #include "theme.h"
 #include "lang.h"
+#include "web_kbd_lv.h"
 
 #define LBL_X   10
 #define VAL_X   66
@@ -195,6 +196,7 @@ static void open_keyboard(enum kbd_for what)
     lv_obj_set_size(kb, LV_HOR_RES, ph - 66);
     lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);
     lv_keyboard_set_textarea(kb, p.kbd_ta);
+    web_kbd_enter_ok(kb);              /* its OK sends nothing (web_kbd_lv.h) */
     lv_obj_add_event_cb(kb, on_kbd, LV_EVENT_READY, 0);
     lv_obj_add_event_cb(kb, on_kbd, LV_EVENT_CANCEL, 0);
 }

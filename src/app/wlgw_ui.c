@@ -18,6 +18,7 @@
 #include "wl_msg.h"
 #include "wlgw_run.h"
 #include "wlgw_ui.h"
+#include "web_kbd_lv.h"
 
 #define INFO_X  6
 #define INFO_W  (DIG_UI_KEYS_X - 12)
@@ -176,6 +177,7 @@ static void open_key_kbd(void)
     lv_obj_set_size(kb, LV_HOR_RES, ph - 66);
     lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);
     lv_keyboard_set_textarea(kb, u.kbd_ta);
+    web_kbd_enter_ok(kb);              /* its OK sends nothing (web_kbd_lv.h) */
     lv_obj_add_event_cb(kb, on_key_typed, LV_EVENT_READY, 0);
     lv_obj_add_event_cb(kb, on_key_typed, LV_EVENT_CANCEL, 0);
 }

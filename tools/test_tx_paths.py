@@ -2043,6 +2043,101 @@ def main():
        "xara_connect(): Transmit OFF first, then the arming (bench lock, touch), then the session")
     ok(not re.search(r"\btx_guard_xara_session\(\s*1", xt), "xara_tx.c only ends the session limit")
 
+    # -- the web keyboard (app/web_kbd*, Bruce 2026-12-19): typing on a
+    # phone or laptop never keys the radio by itself. Its files name no
+    # transmit entry point, no transmit switch, power cap or setting, and
+    # log nothing (what is typed may be a password). A web Enter reaches a
+    # field only when web_kbd.c finds WK_ENTER_OK; web_kbd_lv.c sends
+    # LV_EVENT_READY only for WK_ENTER, and sets WK_ENTER_OK only from the
+    # keyboard's own mark (web_kbd_enter_ok) or the entry popup's
+    # (ui_entry_web_enter_ok). The transmit lines (PSK, RTTY, Olivia,
+    # Hell), the BBS's send and connect, the APRS beacon timer, Emergency,
+    # Field Day and DR are never marked; every keyboard or popup that is
+    # marked has an Enter handler that names no transmit word.
+    def tx_word(n):
+        words = n.lower().split("_")
+        return any(w in ("tx", "ptt") or w.startswith("ptt") or (w.startswith("tx") and w != "txt") for w in words)
+
+    def names_tx(b):
+        return sorted(set(n for n in re.findall(r"\b[A-Za-z_]\w*\b", b) if tx_word(n) or n.endswith("_send")))
+
+    wk = {}
+    for name in ("app/web_kbd.c", "app/web_kbd.h", "app/web_kbd_lv.c", "app/web_kbd_lv.h"):
+        p = root / name
+        ok(p.exists(), "%s is there" % name)
+        if not p.exists():
+            continue
+        s2 = strip_comments(p.read_text(errors="replace"))
+        wk[name] = s2
+        s2 = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s2)       # not the texts it shows
+        idents = set(re.findall(r"\b[A-Za-z_]\w*\b", s2))
+        bad = sorted(n for n in idents
+                     if tx_word(n) or re.search(r"tx_guard|tx_enable|radio_want|_send$|^settings_|max_pct", n))
+        ok(not bad, "%s (web keyboard) names transmit, a send or the settings: %s" % (name, ", ".join(bad)))
+        ok(not re.search(r"\b(LOGE|LOGW|LOGI|LOGD|log_write|say|printf)\s*\(", s2),
+           "%s logs (what is typed may be secret)" % name)
+    run = body(wk.get("app/web_kbd.c", ""), "web_kbd_run")
+    ok(0 <= run.find("k == WK_ENTER && !(f->flags & WK_ENTER_OK)") < run.find("f->key(") and run.count("f->key(") == 1,
+       "web_kbd_run(): Enter held back unless WK_ENTER_OK, before the one call of the field's key")
+    lv = wk.get("app/web_kbd_lv.c", "")
+    ok(len(re.findall(r"LV_EVENT_READY", lv)) == 2 and re.search(r"case WK_ENTER:[^;]*LV_EVENT_READY", lv) is not None,
+       "web_kbd_lv.c: LV_EVENT_READY only for WK_ENTER (to the keyboard, then its text area)")
+    ok(len(re.findall(r"\bWK_ENTER_OK\b", lv)) == 2
+       and "ui_entry_web_enter_is_ok() ? WK_ENTER_OK" in lv
+       and "lv_obj_has_flag(kb, WEB_KBD_ENTER_OK_FLAG) ? WK_ENTER_OK" in lv,
+       "web_kbd_lv.c: WK_ENTER_OK only from the keyboard's mark or the popup's")
+    ent = strip_comments((root / "ui/entry.c").read_text(errors="replace")) if (root / "ui/entry.c").exists() else ""
+    wkey = body(ent, "ui_entry_web_key")
+    ok(0 <= wkey.find("k == '\\n' && !web_enter_ok") < wkey.find("press(k)"),
+       "entry.c ui_entry_web_key(): ENT refused unless the opener marked it")
+    ok("is_open = web_enter_ok = 0;" in body(ent, "closed") and "web_enter_ok = 0;" in body(ent, "ui_entry_open"),
+       "entry.c: the popup's mark cleared at every open and close")
+    for name in ("app/psk_ui.c", "app/rtty_ui.c", "app/olivia_ui.c", "app/hell_ui.c", "app/aprs_ui.c",
+                 "app/emg_ui.c", "app/fd_ui.c", "app/dr_ui.c"):
+        s2 = files.get(root / name, "")
+        ok(s2 != "", "%s is there" % name)
+        ok(not re.search(r"\b(web_kbd_enter_ok|ui_entry_web_enter_ok)\s*\(", s2),
+           "%s marks its Enter for the web keyboard (it transmits or starts something)" % name)
+    marked = 0
+    for p2, s2 in files.items():
+        r = p2.relative_to(root).as_posix()
+        if "sim" in p2.parts or "tests" in p2.parts:
+            continue
+        for m in re.finditer(r"\bweb_kbd_enter_ok\(\s*(\w+)\s*\)\s*;", s2):
+            h = re.search(r"lv_obj_add_event_cb\(\s*%s\s*,\s*(\w+)\s*,\s*LV_EVENT_READY" % m.group(1), s2[m.end():])
+            ok(h is not None, "%s: a marked keyboard with no READY handler after the mark" % r)
+            if h:
+                b = body(s2, h.group(1))
+                ok(b != "" and not names_tx(b), "%s: %s (a web-marked keyboard's OK) names transmit: %s"
+                   % (r, h.group(1), ", ".join(names_tx(b))))
+                marked += 1
+        for m in re.finditer(r"\bui_entry_open\(", s2):
+            depth, k = 1, m.end()
+            while depth and k < len(s2):
+                depth += {"(": 1, ")": -1}.get(s2[k], 0)
+                k += 1
+            if not re.match(r"\s*;\s*ui_entry_web_enter_ok\(\);", s2[k:]):
+                continue
+            cb = re.search(r"(\w+)\s*\)$", s2[m.start():k]).group(1)
+            b = body(s2, cb)
+            bad = names_tx(b)
+            if (r, cb) == ("app/dvmode_ui.c", "tx_done"):
+                # DV MODE's transmit SETTINGS (dv_tx_cmd.h's struct, saved
+                # with settings_set): stored, nothing keyed
+                bad = [n for n in bad if not re.match(r"dv_tx_(cfg|field_mode|field_text|load|locked|parse|set|"
+                                                      r"set_text|store)$|(show_tx|tx_editing|tx_mode|tx_name)$", n)]
+            ok(b != "" and not bad, "%s: %s (a web-marked popup's ENT) names transmit: %s" % (r, cb, ", ".join(bad)))
+            marked += 1
+        if r != "ui/entry.c":
+            for m in re.finditer(r"\bui_entry_web_enter_ok\(\);", s2):
+                ok(re.search(r"ui_entry_open\([^;]*\)\s*;\s*$", s2[:m.start()]) is not None,
+                   "%s: ui_entry_web_enter_ok() not right after ui_entry_open()" % r)
+    ok(marked >= 1, "the web keyboard: no field marked (the check found none)")
+    bb = files.get(root / "app/bbs_ui.c", "")
+    for cb in ("connect_typed", "line_typed"):
+        ok(re.search(r"ui_entry_open\([^;]*\b%s\)\s*;\s*ui_entry_web_enter_ok" % cb, bb) is None,
+           "bbs_ui.c: %s (it transmits) marked for the web keyboard" % cb)
+
     print("test_tx_paths: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0
 

@@ -108,6 +108,7 @@
 #include "watchdog.h"
 #include "wifi.h"
 #include "wifi_ui.h"
+#include "web_kbd_lv.h"
 #include "hotspot.h"
 #include "nt.h"
 #include "netcon.h"
@@ -309,6 +310,7 @@ static void gui_task(void *arg)
         uint32_t t = ticks(), ms;
 
         show_input(key, dials);
+        web_kbd_lv_poll(now_ms());      /* the web keyboard's keys into the focused field */
         lv_timer_handler();
         ms = (ticks() - t) / TICKS_PER_MS;
         if (ms > stats.worst_ms)

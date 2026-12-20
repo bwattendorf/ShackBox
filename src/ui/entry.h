@@ -35,4 +35,19 @@ void ui_entry_open(const char *title, enum ui_entry_kind kind, const char *initi
  * typed.) */
 void ui_entry_watch(void (*watch)(const char *text, char *note, int size, uint32_t *colour));
 
+/* The web keyboard (app/web_kbd_lv.c), in the gui task. While a popup is
+ * open: its title and text; a key typed on the page as if touched here
+ * ('0'..'9' always, and for UI_ENTRY_CALL 'A'..'Z' (small letters made
+ * capitals), '/', '-', ' '; '\b' DEL; '\n' ENT; 0x1B the return key),
+ * 1 if taken. ENT is taken only after ui_entry_web_enter_ok(): the opener
+ * calls it, right after ui_entry_open, when its @done sends nothing on
+ * the air (a setting, a call sign, a log entry); without it a web ENT is
+ * refused and the operator presses ENT on the radio. */
+int ui_entry_web_open(void);
+void ui_entry_web_enter_ok(void);
+int ui_entry_web_enter_is_ok(void);
+const char *ui_entry_web_title(void);
+const char *ui_entry_web_text(void);
+int ui_entry_web_key(int k);
+
 #endif

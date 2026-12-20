@@ -215,6 +215,7 @@ static void on_log(void)
         return;
     }
     ui_entry_open(tr(STR_POTA_THEIR_CALL), UI_ENTRY_CALL, sp ? sp->call : "", POTA_CALL_MAX, log_done);
+    ui_entry_web_enter_ok();        /* its ENT sends nothing (entry.h) */
 }
 
 static void ref_done(const char *text)
@@ -323,6 +324,7 @@ static void on_ref(lv_event_t *e)
     }
     ui_entry_open(st.prog == POTA_PROG_SOTA ? tr(STR_POTA_MY_SUMMIT) : tr(STR_POTA_MY_PARK), UI_ENTRY_CALL, st.ref[prog_i()],
                   POTA_REF_MAX, ref_done);
+    ui_entry_web_enter_ok();        /* its ENT sends nothing (entry.h) */
 }
 
 static void on_row(lv_event_t *e)

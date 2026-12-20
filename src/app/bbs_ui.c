@@ -248,6 +248,7 @@ static void open_limit(int i)
            (unsigned)pkt_cfg_items[i].hi);
     format(now, sizeof now, "%u", (unsigned)c.v[i]);
     ui_entry_open(title, UI_ENTRY_DIGITS, now, 3, limit_typed);
+    ui_entry_web_enter_ok();        /* its ENT sends nothing (entry.h) */
 }
 
 static void on_read(lv_event_t *e)

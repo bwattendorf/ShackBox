@@ -27,6 +27,7 @@ static void (*done_cb)(const char *);
 static void (*watch_cb)(const char *, char *, int, uint32_t *);
 static lv_obj_t *field, *title_lbl;
 static char title_text[40];
+static uint8_t is_open, kind_now, web_enter_ok;     /* for the web keyboard (ui_entry_web_*) */
 
 static void show(void)
 {
@@ -53,6 +54,7 @@ static void show(void)
 
 static void closed(void)
 {
+    is_open = web_enter_ok = 0;
     done_cb = 0;
     watch_cb = 0;
     title_lbl = 0;
@@ -66,10 +68,9 @@ void ui_entry_watch(void (*watch)(const char *text, char *note, int size, uint32
     show();
 }
 
-static void on_key(lv_event_t *e)
+/* a key: a character, '\b' DEL, '\n' ENT */
+static void press(int k)
 {
-    int k = (int)(intptr_t)lv_event_get_user_data(e);
-
     if (k == '\n') {                    /* ENT: the text, and closed */
         void (*cb)(const char *) = done_cb;
 
@@ -86,6 +87,59 @@ static void on_key(lv_event_t *e)
         text[len++] = (char)k;
     }
     show();
+}
+
+static void on_key(lv_event_t *e)
+{
+    press((int)(intptr_t)lv_event_get_user_data(e));
+}
+
+int ui_entry_web_open(void)
+{
+    return is_open;
+}
+
+void ui_entry_web_enter_ok(void)
+{
+    web_enter_ok = is_open;
+}
+
+int ui_entry_web_enter_is_ok(void)
+{
+    return is_open && web_enter_ok;
+}
+
+const char *ui_entry_web_title(void)
+{
+    return is_open ? title_text : "";
+}
+
+const char *ui_entry_web_text(void)
+{
+    if (!is_open)
+        return "";
+    text[len] = 0;
+    return text;
+}
+
+int ui_entry_web_key(int k)
+{
+    if (!is_open)
+        return 0;
+    if (k == 0x1B) {                    /* the return key's: closed without */
+        ui_popup_close();
+        return 1;
+    }
+    if (k == '\n' && !web_enter_ok)
+        return 0;                       /* this popup's ENT is the operator's own */
+    if (k >= 'a' && k <= 'z' && kind_now == UI_ENTRY_CALL)
+        k -= 32;                        /* the keys show capitals */
+    if (k != '\b' && k != '\n' &&
+        !((k >= '0' && k <= '9') ||
+          (kind_now == UI_ENTRY_CALL && ((k >= 'A' && k <= 'Z') || k == '/' || k == '-' || k == ' '))))
+        return 0;                       /* not one of its keys */
+    press(k);
+    return 1;
 }
 
 /* a key at x, y (in keys), @w keys wide, @label on it, @k what it types */
@@ -111,6 +165,9 @@ void ui_entry_open(const char *title, enum ui_entry_kind kind, const char *initi
     for (len = 0; initial && initial[len] && len < max_len; len++)
         text[len] = initial[len];
     card = ui_popup_push(X, Y, W, H, title, closed);
+    is_open = 1;
+    kind_now = (uint8_t)kind;
+    web_enter_ok = 0;                   /* until the opener says its ENT sends nothing */
     done_cb = done;
     watch_cb = 0;
     title_lbl = lv_obj_get_child(card, 0);  /* the title: popup.c makes it first */
