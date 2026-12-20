@@ -6,7 +6,7 @@ use olivia::rx::Receiver;
 use olivia::Mode;
 use std::f64::consts::PI;
 
-pub const TEXT: &str = "CQ CQ DE W1BAW W1BAW PSE K\nThe quick brown fox jumps over the lazy dog 0123456789 / ?! = ";
+pub const TEXT: &str = "CQ CQ DE K1ABC K1ABC PSE K\nThe quick brown fox jumps over the lazy dog 0123456789 / ?! = ";
 
 /// The transmitter's whole output for `text` at `rate`.
 pub fn tx(mode: Mode, text: &str, rate: u32, centre: u32, level: i16) -> Vec<f64> {
