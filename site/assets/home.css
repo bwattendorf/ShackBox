@@ -365,5 +365,25 @@ dialog#lightbox[open] { animation: zoom .25s ease; }
 .idea.fix .tag { background: #fde4e1; color: #9b1c12; }
 :root[data-theme="dark"] .idea.fix .tag { background: #46201c; color: #ffb4a9; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .idea.fix .tag { background: #46201c; color: #ffb4a9; } }
+/* the status filter and the area groups (built by home.js) */
+.idea-filter { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0 0; }
+.idea-filter button {
+  font: inherit; font-weight: 700; font-size: .92rem; min-height: 2.5rem; padding: .35rem 1rem; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--card); color: var(--muted); cursor: pointer;
+}
+.idea-filter button:hover { color: var(--fg); border-color: var(--accent); }
+.idea-filter button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.idea-group { margin: 1.6rem 0 0; }
+.idea-group > h3, .idea-done h3 { font-size: 1.1rem; margin: 0; }
+.idea-done { background: var(--bg-alt); border: 1px solid var(--line); border-radius: 12px; padding: 0 .8rem; }
+.idea-done summary { cursor: pointer; list-style: none; padding: .9rem 2.4rem .9rem .2rem; position: relative; min-height: 2.75rem; }
+.idea-done summary::-webkit-details-marker { display: none; }
+.idea-done summary::after {
+  content: ""; position: absolute; right: .6rem; top: 50%; width: .55rem; height: .55rem; margin-top: -.4rem;
+  border-right: 2px solid var(--accent); border-bottom: 2px solid var(--accent); transform: rotate(45deg); transition: transform .25s;
+}
+.idea-done[open] summary::after { transform: rotate(-135deg); margin-top: -.1rem; }
+.idea-done[open] > .ideas { margin: 0 0 .8rem; }
+@media (prefers-reduced-motion: reduce) { .idea-done summary::after { transition: none; } }
 
 .motto{font-style:italic;opacity:.85;margin:.2em 0 .6em}

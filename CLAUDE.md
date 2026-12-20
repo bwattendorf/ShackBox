@@ -204,6 +204,19 @@ it to In progress when work starts, and when it is done (built and tested
 on the radio) change it to Added (crossed off, add the version) and add it
 to the README's feature tables. Never mark anything Added that has not run
 on a radio; never remove a finished item.
+Adding an item to the site (2026-12-20): one line right after
+`<ul class="ideas reveal" id="idea-list">`, in the form
+`<li class="idea S" data-status="S" data-group="G"><span class="tag">T</span>
+<span class="idea-t">Name</span> <span class="idea-d">One plain
+sentence.</span></li>`, with S = fix (tag Fixing), wip (In progress), plan
+(Planned) or done (Added), and G = the item's area: safety, basics,
+digital, dv, rxonly, operating, maps, apps, network, pc or hardware (the
+same areas as the Ideas list below; home.js IDEA_GROUPS names them). The
+page shows the items under one heading per area with a status filter, and
+every done item in a Done group that starts collapsed; an item with no or
+an unknown data-group shows under "New", and tools/site_test/test_ideas.mjs
+fails until it has a valid one. The same rule is in a comment above the
+list in site/index.html.
 
 **Transmit off by default (Bruce, 2026-12-16):** keep building every
 transmit feature, but ShackBox ships with transmit disabled: one master
