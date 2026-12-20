@@ -29,7 +29,7 @@ int main(void)
     char out[300];
     int at = 0;
     int n = sbx_macro_expand(SBX_MACRO_CW, 1, &c, out, (int)sizeof out, &at);
-    if (n != 22 || strcmp(out, "TU K1ABC 5NN 007 <BK>") != 0) FAIL(4, "%d \"%s\"", n, out);
+    if (n != 21 || strcmp(out, "TU K1ABC 5NN 007 <BK>") != 0) FAIL(4, "%d \"%s\"", n, out);
     n = sbx_macro_expand(SBX_MACRO_PSK, 2, &c, out, (int)sizeof out, &at);
     if (n < 0 || strcmp(out, "73 Bo, K1ABC de N0CALL sk") != 0) FAIL(5, "%d \"%s\"", n, out);
     n = sbx_macro_expand(SBX_MACRO_RTTY, 0, &c, out, (int)sizeof out, &at);   /* the default CQ */
