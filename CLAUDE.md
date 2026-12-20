@@ -790,6 +790,40 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   mid-over stops within 300 ms, Transmit OFF mid-over, far-end level and
   delay; path B on DExtra, DMR, YSF, M17 with the radio never keying.
 
+- PSKReporter spotting (Bruce, 2026-12-20; cloud/pskreporter,
+  docs/cloud/pskreporter.md on that branch): report what ShackBox's own
+  decoders hear to PSKReporter, as a receiving station, over Wi-Fi. Built
+  and PC-tested on the branch (NOT on a radio, nothing ever sent to the
+  server): crates/pskreport (IPFIX datagrams byte for byte as
+  pskreporter.info/pskdev.html shows; OFF by default; own call, typed 4/6
+  grid, antenna text, "ShackBox <version>" only; at most one datagram
+  every 5 min, random delays, never on the clock; a call once per 5 min,
+  same band once an hour; 128-spot queue; nothing while the time is
+  unknown), sbx_psk_rep_* (shackbox_pskreport.h), 10.9 KB .bss. Still to
+  do: (1) Bruce decides whether to send at all (the page asks for no
+  registration and has no sender terms); first try the test listener
+  pskreporter.info:14739 with the test flag and read its packet analysis
+  page; (2) SNR: the page's standard formats carry SNR only with IMD,
+  which we don't measure; it asks developers to contact its author for
+  other formats. Bruce asks Philip Gladstone before snr_template is
+  turned on (OFF by default; no made-up IMD); (3) merge cloud/pskreporter
+  (1610 tests, 0 failed; clippy, ARM, C tests pass); (4) firmware: one
+  UDP socket on the Wi-Fi chip kept for the session (same source port),
+  DNS for report.pskreporter.info, send each non-zero sbx_psk_rep_poll
+  as one datagram, poll about once a second only while Wi-Fi is joined,
+  sbx_psk_rep_force_templates after a new socket or network, unix time
+  from GPS/RTC (0 when unknown); (5) SET page (settings pass): OFF/ON
+  (OFF after a reset), call (default My Station), locator typed 4/6 or
+  "from GPS" (sbx_psk_rep_grid_from_e6, only if picked), antenna text,
+  test mode, a status line (counters, next report in N s); (6) hooks:
+  each decoder's results into sbx_psk_rep_add with dial + audio offset
+  and the SLOT START time: FT8/FT4, WSPR, JT65/JT9, PSK, CW skimmer,
+  Olivia, RTTY, Scout (FT8 on every band it hops); never from instant
+  replay, voice memories or other recorded audio, not while
+  transmitting; (7) on the radio: a real FT8 session reported to the test
+  port, then (with Bruce's OK) the real server; check the station shows
+  on the map with the right grid, mode and band.
+
 - From the settings pass, voice side (cloud/settings-voice2, 2026-12-20;
   details in that branch's firmware/docs/SETTINGS_VOICE.md "What
   remains"). Found by reading the code, not on a radio:
@@ -1453,7 +1487,8 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   D0-EF sub with NG (add a test), and our tools must never send them to a
   stock radio; (3) the DAT/flash docs to check our hook and setup tools; (4)
   their tip: NR off for APRS/AFSK; (5) ideas: Q65, JT4 and PI4 written from
-  published specs only, PSKReporter spotting, an APRS TX ssid/comment file.
+  published specs only, PSKReporter spotting (built on cloud/pskreporter,
+  see its Ideas item), an APRS TX ssid/comment file.
   Never write the bootloader/flash as their A/B scheme does.
 
 - Separate apps (Bruce, 2026-12-18): heavy programs run as standalone
