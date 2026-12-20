@@ -1747,6 +1747,21 @@ Licensing and release:
   what works; then fill the gaps (protocols from published docs only, no
   GPL code), transmit behind the switch, cap and watchdog.
 
+- Online update over Wi-Fi (Bruce, 2026-12-19): when the radio is on
+  Wi-Fi it checks shackbox.app for a newer release (the site's card/VERSION
+  and a file list with sizes and SHA-256), shows what is new, and on the
+  operator's touch downloads the card files itself (APP.BIN, BOOT.BIN,
+  DSPPROG.BIN, WORLD.MAP, IC-705/APPS, FPGATEST.BIN when shipped) through
+  the existing streamed, checked card write; then restarts. Never Icom's
+  files, never the radio's flash/EEPROM. Must have: HTTPS (the Wi-Fi
+  chip's TLS or our own client, as Winlink/POTA/HamClock also need), a
+  signed manifest (release key offline, public key in the firmware) so a
+  fake server or DNS cannot push code, every file checked before it
+  replaces the old one, the previous version kept on the card to go back
+  to, refused on low battery or while transmitting, and a check only when
+  asked or once a day (no background traffic otherwise; SET switch).
+  Beta channel vs release channel later.
+
 - Network Terminal mode for every DV mode (Bruce, 2026-12-19): like
   stock's D-STAR Terminal/AP mode, but for D-STAR, DMR, YSF, P25, NXDN
   and M17. The 705 joins the network over Wi-Fi; you talk on the 705's own
