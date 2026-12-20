@@ -1,0 +1,20 @@
+[package]
+name = "macros"
+description = "no_std text macros for ShackBox's keyboard modes (RTTY, PSK, CW, Hell, Olivia): <MYCALL>-style tokens, per-mode character sets and length limits, default CQ/reply/73 texts and a plain-text file format. Text only: it has no way to transmit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+# Keep this empty: the crate must have no path to anything that can key a
+# radio (tests/no_transmit.rs checks it).
+[dependencies]
+
+# Only for the tests that hold the character sets and length limits to the
+# real encoders and transmit queues.
+[dev-dependencies]
+rtty = { path = "../rtty" }
+psk = { path = "../psk" }
+cw = { path = "../cw" }
+hell = { path = "../hell" }
+olivia = { path = "../olivia" }
