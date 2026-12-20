@@ -250,7 +250,12 @@ Status: Planned.
 
 ### Network Terminal mode for every DV mode
 
-Status: Planned (built on an unmerged branch).
+Status: In progress (2026-12-20): built for D-STAR (DExtra), DMR (Homebrew/
+BrandMeister), YSF and M17 and on master (1782270a7, firmware
+overnight-merge): TERM key on DV GW, HOTSPOT.TXT, a 3-minute talk limit,
+console `netterm`; PTT goes to the network over Wi-Fi, never on the air.
+The console command answers on the radio; not yet tried against a real
+network. P25 and NXDN not built.
 
 - Network Terminal mode for every DV mode (Bruce, 2026-12-19): like
   stock's D-STAR Terminal/AP mode, but for D-STAR, DMR, YSF, P25, NXDN
@@ -1009,7 +1014,14 @@ Status: In progress.
 
 ### Bluetooth keyboard
 
-Status: Planned (web keyboard on an unmerged branch).
+Status: In progress (2026-12-20): delivered as the phone/web keyboard,
+on master (1782270a7): pair the keyboard to a phone or laptop, open
+http://<radio>/kbd, and typing goes to the radio's open field (Enter only
+into fields that do not transmit; passwords shown as stars; nothing
+logged). Bruce chose this as the supported way: the radio's module (IC1131,
+Hosiden HRM1016, CSR8670) has no keyboard profile, so a Bluetooth
+keyboard cannot connect to it directly; an ESP32 bridge is an optional
+later idea. Not yet tried from a phone.
 
 - Bluetooth keyboard (added 2026-12-18, Bruce's request): type on the radio
   from a Bluetooth keyboard (FT8/PSK/RTTY/CW text, BBS and packet terminal,
@@ -1309,6 +1321,27 @@ shackbox.app: certificate approved 10:12, HTTPS enforced.
 
 Finished items (on master, retested on the radio where stated), with
 their dates and commits as recorded.
+
+### Fixed: console commands past the 24th answered unknown command
+
+- Fix: console commands past the 24th answered "unknown command" on the
+  radio (dvtx, replay, hotspot, voc in int16.3; netterm later): the remote
+  task's table (MAX_COMMANDS 24) silently dropped them; the simulator has no
+  limit. Found on the radio 2026-12-20. Branch reg-fix-cmd-limit 268765b8
+  (64, drops logged, tools/test_cmd_table.py: 4 of 24 fail before).
+  Fixed 2026-12-20, on master in 1782270a7 (firmware overnight-merge);
+  retested on the radio (APP baf96cc9): hotspot, replay, dvtx, voc and
+  netterm answer; UI self-test 215 passed, 0 failed, 1 skipped.
+
+### Fixed: a console answer of 64, 128, 192 bytes hung
+
+- Fix: a console answer of exactly 64, 128, 192 ... bytes hung until the
+  next line (bare `netterm`, 192 bytes): drivers/usb.c sent no zero-length
+  packet after a full one (upstream's code too). Found on the radio
+  2026-12-20. Branch reg-fix-usb-zlp 982e40df (drivers/usb_pkt.h,
+  tests/test_usb_pkt.c: 12 checks fail before).
+  Fixed 2026-12-20, on master in 1782270a7; retested on the radio (APP
+  baf96cc9): bare `netterm` answers at once.
 
 ### Fixed: NAVTEX crashes the radio
 

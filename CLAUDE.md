@@ -931,18 +931,6 @@ here resolves to a heading in docs/IDEAS.md.
   runs; the FPGA's 1 ms watchdog cannot see a stopped SHARC. Needs a
   protocol decision (FPGA_REVIEW.md, 2026-12-20).
 
-- Fix: console commands past the 24th answered "unknown command" on the
-  radio (dvtx, replay, hotspot, voc in int16.3; netterm later): the remote
-  task's table (MAX_COMMANDS 24) silently dropped them; the simulator has no
-  limit. Found on the radio 2026-12-20. Branch reg-fix-cmd-limit 268765b8
-  (64, drops logged, tools/test_cmd_table.py: 4 of 24 fail before).
-
-- Fix: a console answer of exactly 64, 128, 192 ... bytes hung until the
-  next line (bare `netterm`, 192 bytes): drivers/usb.c sent no zero-length
-  packet after a full one (upstream's code too). Found on the radio
-  2026-12-20. Branch reg-fix-usb-zlp 982e40df (drivers/usb_pkt.h,
-  tests/test_usb_pkt.c: 12 checks fail before).
-
 - Fix: the KEYER page's refusal note names the wrong reason (2026-12-19,
   int16.3): a SEND from the laptop (`ui touch`) is refused by tx_guard with
   "no operator: touch a key" (log), but the page says "a message still
@@ -1178,7 +1166,7 @@ here resolves to a heading in docs/IDEAS.md.
     HamQTH, RadioID.net, aprs.fi (own key), each within its terms, OFF until
     credentials are entered (masked, never logged, HTTPS only for secrets),
     only for stations heard, results cached on the card for offline use.
-- Planned (built on an unmerged branch): [Network Terminal mode for every DV mode](docs/IDEAS.md#network-terminal-mode-for-every-dv-mode)
+- In progress (built, on master; not yet tried against a real network): [Network Terminal mode for every DV mode](docs/IDEAS.md#network-terminal-mode-for-every-dv-mode)
   - Protocols from published documents only (no MMDVM/DMRGateway/YSFGateway/
     ircDDBGateway/Pi-Star code).
   - A network PTT is not RF, but it still goes out on real reflectors and
@@ -1410,7 +1398,7 @@ here resolves to a heading in docs/IDEAS.md.
 
 #### Hardware add-ons and other radios
 
-- Planned (web keyboard on an unmerged branch): [Bluetooth keyboard](docs/IDEAS.md#bluetooth-keyboard)
+- In progress (the phone/web keyboard /kbd, on master; not yet tried from a phone): [Bluetooth keyboard](docs/IDEAS.md#bluetooth-keyboard)
   - Receive side only; typing never keys the radio by itself (sending still
     goes through the transmit switch, cap and watchdog).
   - Verdict: this module will not connect to a Bluetooth keyboard (no HID
@@ -1453,6 +1441,8 @@ here resolves to a heading in docs/IDEAS.md.
 
 ### Done (details in docs/IDEAS.md)
 
+- Done: [Fixed: console commands past the 24th answered unknown command](docs/IDEAS.md#fixed-console-commands-past-the-24th-answered-unknown-command)
+- Done: [Fixed: a console answer of 64, 128, 192 bytes hung](docs/IDEAS.md#fixed-a-console-answer-of-64-128-192-bytes-hung)
 - Done: [Fixed: NAVTEX crashes the radio](docs/IDEAS.md#fixed-navtex-crashes-the-radio)
 - Done: [Fixed: AIS crashes the radio](docs/IDEAS.md#fixed-ais-crashes-the-radio)
 - Done: [Fixed: APRS page return goes back to DIGITAL](docs/IDEAS.md#fixed-aprs-page-return-goes-back-to-digital)
