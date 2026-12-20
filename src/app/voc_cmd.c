@@ -82,6 +82,7 @@
 #include "ft8_tx.h"
 #include "tx_guard.h"
 #include "gen_tx.h"
+#include "nt.h"
 
 #define VOC_STACK   8192                /* words: 32 KB */
 #define BENCH_MAX   3000                /* frames: 60 s of voice */
@@ -256,6 +257,17 @@ static void link_run(void)
     uint32_t t0;
     int n;
 
+    /* Network Terminal mode talking (nt.h): the microphone to its
+       encoder in dv_area; no mode's receiver or transmitter meanwhile,
+       and each starts again from nothing afterwards. Never while an RF
+       transmission is on (nt_core refuses and ends a talk then). */
+    if (!transmitting && nt_voc_run()) {
+        ring_rx.rd = ring_rx.wr;
+        ring_mic.rd = ring_mic.wr;
+        link_mode = 0;
+        listen_on = 0;
+        return;
+    }
     if (listen_run())                   /* a receive-only page has the discriminator */
         return;
     m = mode_of(radio.mode);

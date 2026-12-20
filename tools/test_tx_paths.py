@@ -393,7 +393,8 @@ def main():
     ok(re.search(r"==\s*PTTR_NET\)\s*\{[^}]*\bptt\s*=\s*-1\s*;", tx_poll) is not None,
        "tx_poll(): an edge Terminal took is dropped (ptt = -1)")
     nt_files = sorted((root / "app").glob("nt*.[ch]"))
-    ok({"nt_core.c", "nt_tx.c", "nt_mic.c"} <= {q.name for q in nt_files}, "Terminal's files are there")
+    ok({"nt_core.c", "nt_tx.c", "nt_mic.c", "nt_enc.c", "nt.c"} <= {q.name for q in nt_files},
+       "Terminal's files are there")
     for q in nt_files:
         s = strip_comments(q.read_text(errors="replace"))
         s = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s)
@@ -1046,6 +1047,13 @@ def main():
     i_l, i_m = lk.find("if (listen_run())"), lk.find("mode_of(radio.mode)")
     ok(0 <= i_l < i_m and re.search(r"if\s*\(listen_run\(\)\)\s*return\s*;", lk) is not None,
        "link_run(): a listener set, back before any mode (or its transmitter) is chosen")
+    # Network Terminal talking: its encoder has the microphone; link_run()
+    # goes back before any mode's transmitter, the transmit audio dropped,
+    # and never while an RF transmission is on
+    i_nt = lk.find("nt_voc_run()")
+    ok(0 <= i_nt < i_l and re.search(r"if\s*\(!transmitting\s*&&\s*nt_voc_run\(\)\)\s*\{[^}]*"
+                                     r"ring_mic\.rd\s*=\s*ring_mic\.wr\s*;[^}]*\breturn\s*;\s*\}", lk) is not None,
+       "link_run(): Network Terminal talking, back before any mode, the transmit audio dropped")
     # -- MENU > DIGITAL > DR: no keying of its own; the route only fills the
     # header, and a repeater route is refused before keying (the radio has
     # no duplex transmit: dr.h dr_tx_block)

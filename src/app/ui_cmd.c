@@ -37,6 +37,7 @@
 #include "popup.h"
 #include "voc_cmd.h"
 #include "hotspot.h"
+#include "nt.h"
 #include "radio.h"
 #include "radio_region.h"
 #include "radio_ui.h"
@@ -737,6 +738,8 @@ const struct remote_command ui_commands[] = {
       "the DV modes' TX settings: what a PTT sends now (the fixed values while locked); unlock for the bench (USB only, not saved, NOT bench-tested) (dv_tx_cmd.c)", dv_tx_cmd },
     { "replay", "[play|stop|save]", 0, "instant replay (SET > Function, the SPEECH key): play, stop or save the last seconds heard; its state (replay.c)", cmd_replay },
     { "hotspot", "", 0, "the receive-only D-STAR hotspot (MENU > DV GW): the link, the calls, its stack and the heap (hotspot.c)", cmd_hotspot },
+    { "netterm", "[on|off|unlock|lock]", 0,
+      "Network Terminal (MENU > DV GW > TERM): the mic to the network over Wi-Fi, never on the air; unlock its TX (USB only, not saved, NOT tried on a radio) (nt.c)", cmd_netterm },
     { "voc", "bench [N]|rx [clear]|frames [FIRST [N]]|play on|off|test|link [clear]", 1, "the vocoders on the ARM (all of them): bench, the frames received, the sound to the DSP, self-tests; the modes on the ARM (link) (voc_cmd.c)", cmd_voc },
 };
 const int ui_n_commands = sizeof ui_commands / sizeof ui_commands[0];

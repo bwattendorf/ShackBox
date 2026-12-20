@@ -13,6 +13,7 @@
 #include "hs_net.h"
 #include "hs_set.h"
 #include "gps.h"
+#include "nt.h"
 
 #define ALIVE_MS   500                  /* as hotspot.c: call_rx.c ends a call after 1.5 s without */
 #define CI_ALIVE   1                    /* call_rx.c's message types */
@@ -308,8 +309,8 @@ void hs_net_play(uint32_t now)
             call_done();
             continue;
         }
-        if (r == HSJ_MUTE || !c.posting || !call_rx_frame)
-            continue;
+        if (r == HSJ_MUTE || !c.posting || !call_rx_frame || nt_talking())
+            continue;                   /* (we talk, Network Terminal: half duplex) */
         if (net == HSN_M17) {
             f[8] = 1;                   /* call_rx.h: Codec 2's 8 bytes and 1 to play them */
             call_rx_frame(4, f, 9);
