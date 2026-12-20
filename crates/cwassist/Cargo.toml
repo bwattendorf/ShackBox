@@ -1,0 +1,12 @@
+[package]
+name = "cwassist"
+description = "no_std CW operating helpers for ShackBox: wanted-call and new-one alerts, a ranked spot list with a next key, a pile-up listening-frequency guess, and a step-by-step CW contact helper that only prepares text for the operator to send"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+skimmer = { path = "../skimmer" }
+kmem = { path = "../kmem" }
+awards = { path = "../awards" }

@@ -34,6 +34,7 @@ bpsk1200 = { path = "../bpsk1200" }
 ascope = { path = "../ascope" }
 fdnet = { path = "../fdnet" }
 kmem = { path = "../kmem" }
+cwassist = { path = "../cwassist" }
 pocsag = { path = "../pocsag" }
 tz = { path = "../tz" }
 webptt = { path = "../webptt" }
