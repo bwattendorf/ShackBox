@@ -95,6 +95,15 @@ the settings pages itself; it merges those branches (renumbering their
 settings bytes if they clash with ones taken since) and walks the pages on
 the radio.
 
+**CLOUD WORK STARTED 2026-12-20 11:21 ET (Bruce):** cloud/weather
+(crates/weather: NWS and SWPC parsers, cache, units, why-no-data, fetch
+planner; no network code), cloud/presets (crates/presets: one-tap preset
+file and defaults, nearest repeaters, K9EID/Ragchew/Flat/user EQ biquads),
+cloud/settings-voice2 and cloud/settings-digital2 (the settings pass again,
+firmware/ allowed for this task; the 12-18 branches cloud/settings-voice and
+cloud/settings-digital never saved anything and are dead). Merge when they
+land; renumber settings bytes at the int16 merge.
+
 **DO TONIGHT, AS SOON AS YOU CAN (Bruce, 2026-12-17 08:50, before Friday's
 transmit tests and the freeze; ahead of everything else, including ideas):**
 1. Transmit switch and power cap in the test build: confirm, in the build
