@@ -152,6 +152,9 @@ XARA_SRC := apps/xara/xara.c apps/xara/xara_tx.c apps/xara/xara_q.c apps/xara/xa
 APPS     := $(OUT)/apps/XARA.BIN
 apps: $(APPS)
 $(OUT)/obj/apps/%.o: CFLAGS += -Iapps/kit -Iapps/xara -Iapp
+# shackbox-modes' library (below): its default set here, before the first
+# := line that reads it (tools/test_relink.py)
+SBX_MODES_LIB ?= $(HOME)/shackbox-modes/target/armv7a-none-eabihf/release/libshackbox_modes.a
 $(OUT)/apps/XARA.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
 $(eval $(call image,apps/XARA.BIN,$(call objs,$(XARA_SRC)),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/XARA.elf,\
@@ -164,8 +167,8 @@ $(OUT)/test/xara_bench_pc: tests/xara_bench_pc.c
 	$(HOSTCC) -O2 -Wall -Wextra -Iinclude $< $(SBX_MODES_HOST_LIB) -lm -lpthread -ldl -o $@
 # shackbox-modes (MIT; docs/INTEGRATION.md there): FT8 and APRS receive, built
 # hard-float with integers and pointers only across, so the softfp
-# objects here link with it once ld is told not to mind the tag
-SBX_MODES_LIB ?= $(HOME)/shackbox-modes/target/armv7a-none-eabihf/release/libshackbox_modes.a
+# objects here link with it once ld is told not to mind the tag (its
+# default, SBX_MODES_LIB, is set above XARA.BIN's link)
 $(OUT)/app/APP.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
 # The room left in the 6 MB under the MMU table (rtos/app.ld), printed
 # each build; the build fails under RAM_MARGIN bytes, so that a merge that

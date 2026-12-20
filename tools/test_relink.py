@@ -86,5 +86,23 @@ with tempfile.TemporaryDirectory() as tmp:
         check(rc == 0 and link.search(said) is not None,
               "%s: linked again after a new library (make -n said: %s)" % (name, said.strip()[-300:]))
 
+# Fix 2026-12-20: with no SBX_MODES_LIB given, its default (under $HOME)
+# must reach every link that uses it; XARA.BIN's LDLIBS line, a :=, once
+# stood above the default and got an empty library
+with tempfile.TemporaryDirectory() as home:
+    default = Path(home) / "shackbox-modes" / "target" / "armv7a-none-eabihf" / "release" / "libshackbox_modes.a"
+    env = {k: v for k, v in os.environ.items() if k not in ("SBX_MODES_LIB", "SBX_MODES_HOST_LIB")}
+    env["HOME"] = home
+    r = subprocess.run(["make", "--no-print-directory", "-C", str(SRC), "OUT=" + home + "/out", "-p", "-q",
+                        "--eval", "sbx-relink-noop: ;", "sbx-relink-noop"],
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
+    for name in ("app/APP.BIN", "apps/XARA.BIN"):
+        target = home + "/out/" + name
+        ldlibs = [line for line in r.stdout.splitlines()
+                  if line.startswith(target + ": LDLIBS") or line.startswith(target + ":LDLIBS")]
+        check(len(ldlibs) == 1, "%s: its LDLIBS line, the library by default" % name)
+        check(any(str(default) in line for line in ldlibs),
+              "%s: links the default library %s (LDLIBS: %s)" % (name, default, ldlibs))
+
 print("test_relink: %d checks, %d failed" % (checks, failed))
 sys.exit(1 if failed else 0)
