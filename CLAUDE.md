@@ -1543,6 +1543,36 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   that writes CI-V must use tools/civ_guard.py; (9) site workbench entry
   for the Fix moves to Added only after a radio retest.
 
+- CWK 1.6 by IZ0JNY (Bruce, 2026-12-20): the IC-705/905/9700 build of
+  IZ0JNY's free Windows CW program (iz0jny.it, github.com/IZ0JNY/CWKey,
+  tag ic705-v1.6): weak-signal decoder, skimmer, DX alert, a "599"
+  panel that predicts the next frequency, contest tools, macros, and an
+  AUTO mode that runs a CW QSO step by step. LICENCE: GPL-3.0 (checked
+  2026-12-20 from its LICENSE file only): NEVER read or copy its source;
+  ideas only from its public pages and manuals (English IC-705 manual:
+  CWK-IC705-905-9700-Manual.pdf on the ic705-v1.6 release), described in
+  our own words, never its name, wording or screens in ShackBox's UI, site
+  or posts, never called a clone. Two parts:
+  (1) Compatibility test, black box: CWK 1.6 on Bruce's PC driving
+  ShackBox's CI-V over USB (receive side only: Transmit OFF, nothing keys;
+  CI-V never keys anyway except the PC TX path, which stays locked).
+  Record which commands it sends and which ShackBox answers NG (the CI-V
+  `civ` counters and a USB capture), compare with the same program on
+  stock firmware, and list what ShackBox would need (likely more 1A 05
+  reads, 27 scope data, 15 xx meters, 14 xx levels). Add each missing read
+  to crates/civ with a test; anything that writes a setting or keys stays
+  refused (guard::RULES). Report what works in docs/CIV.md.
+  (2) Feature ideas for ShackBox's own CW skimmer (crates/skimmer, the CW
+  page), from the public description: a DX alert when a wanted call or a
+  new DXCC entity (crates/awards) is decoded; a list of the strongest or
+  newest CW signals with a "next one" key that tunes to it; a step-by-step
+  QSO helper with keyer macros ({MYCALL}, report, 73) that only ever sends
+  through cw_key_send and tx_guard (Transmit OFF by default, 1 % cap, the
+  operator presses SEND each step; no unattended keying); a weak-signal
+  decoder check of crates/cw/skimmer on real radio audio. Read the manual
+  first and write the list in our own words in docs/CW_IDEAS.md before
+  building.
+
 - Separate apps (Bruce, 2026-12-18): heavy programs run as standalone
   app images launched from ShackBox's menu (START), loaded by BOOT from
   IC-705/APPS/*.BIN (header + checksum; never flash), and EXIT returns to
