@@ -507,6 +507,9 @@ struct settings {
     uint8_t pad815;                     /* 815: padding, saved as 0 */
     char aprs_comment[37];              /* 816 printable, NUL-ended, up to 36; "" "ShackBox" */
     uint8_t pad853[3];                  /* 853..855: padding, saved as 0 */
+    uint16_t navtex_center;             /* 856 NAVTEX: the tones' centre, Hz 385..1415; 0 1000 */
+    uint8_t wlgw_band;                  /* 858 WL GATEWAYS: BAND filter's index + 1; 0 all bands */
+    uint8_t wlgw_fam;                   /* 859 .. MODE filter's index + 1; 0 all modes */
 };
 
 

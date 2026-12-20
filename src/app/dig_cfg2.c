@@ -163,6 +163,10 @@ void dig_cfg2_read(const struct settings *s, struct dig_cfg2 *c)
         memcpy(c->aprs.comment, s->aprs_comment, strlen(s->aprs_comment) + 1);
     else
         memcpy(c->aprs.comment, APRS_COMMENT_DEF, sizeof APRS_COMMENT_DEF);
+    c->navtex.center = in(s->navtex_center, DIG_CFG2_NAVTEX_LO, DIG_CFG2_NAVTEX_HI) ? s->navtex_center
+                                                                                   : DIG_CFG2_NAVTEX_DEF;
+    c->wlgw.band_i = in(s->wlgw_band, 1, DIG_CFG2_WLGW_BANDS) ? s->wlgw_band - 1 : 0;
+    c->wlgw.fam_i = in(s->wlgw_fam, 1, DIG_CFG2_WLGW_FAMS) ? s->wlgw_fam - 1 : 0;
 }
 
 /* @call into @saved if good, else all 0 */
@@ -193,6 +197,9 @@ void dig_cfg2_write(struct settings *s, const struct dig_cfg2 *c)
     if (dig_cfg2_comment_ok(c->aprs.comment, sizeof c->aprs.comment) && strcmp(c->aprs.comment, APRS_COMMENT_DEF))
         memcpy(s->aprs_comment, c->aprs.comment, strlen(c->aprs.comment));
     memset(s->pad877, 0, sizeof s->pad877);
+    s->navtex_center = in(c->navtex.center, DIG_CFG2_NAVTEX_LO, DIG_CFG2_NAVTEX_HI) ? (uint16_t)c->navtex.center : 0;
+    s->wlgw_band = in(c->wlgw.band_i, 1, DIG_CFG2_WLGW_BANDS - 1) ? (uint8_t)(c->wlgw.band_i + 1) : 0;
+    s->wlgw_fam = in(c->wlgw.fam_i, 1, DIG_CFG2_WLGW_FAMS - 1) ? (uint8_t)(c->wlgw.fam_i + 1) : 0;
 }
 
 void dig_cfg2_load(struct dig_cfg2 *c)

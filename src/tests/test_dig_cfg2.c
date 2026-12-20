@@ -53,6 +53,9 @@ static void check_in_range(const struct dig_cfg2 *c)
     CHECK(c->aprs.path_i >= 0 && c->aprs.path_i < DIG_CFG2_APRS_PATHS);
     CHECK(c->aprs.sym_i >= 0 && c->aprs.sym_i < DIG_CFG2_APRS_SYMS);
     CHECK(dig_cfg2_comment_ok(c->aprs.comment, sizeof c->aprs.comment));
+    CHECK(c->navtex.center >= DIG_CFG2_NAVTEX_LO && c->navtex.center <= DIG_CFG2_NAVTEX_HI);
+    CHECK(c->wlgw.band_i >= 0 && c->wlgw.band_i < DIG_CFG2_WLGW_BANDS);
+    CHECK(c->wlgw.fam_i >= 0 && c->wlgw.fam_i < DIG_CFG2_WLGW_FAMS);
 }
 
 /* the layout: the bytes the doc lists, right after the voice pass's
@@ -76,7 +79,10 @@ static void test_layout(void)
     CHECK_EQ((int)offsetof(struct settings, aprs_path), 813);
     CHECK_EQ((int)offsetof(struct settings, aprs_sym), 814);
     CHECK_EQ((int)offsetof(struct settings, aprs_comment), 816);
-    CHECK_EQ(DIG_CFG2_END, 856);
+    CHECK_EQ((int)offsetof(struct settings, navtex_center), 856);
+    CHECK_EQ((int)offsetof(struct settings, wlgw_band), 858);
+    CHECK_EQ((int)offsetof(struct settings, wlgw_fam), 859);
+    CHECK_EQ(DIG_CFG2_END, 860);
     /* the transmit bytes are where they were */
     CHECK_EQ((int)offsetof(struct settings, tx_enable), 344);
     CHECK_EQ((int)offsetof(struct settings, tx_max_pct), 345);
@@ -103,6 +109,9 @@ static void test_defaults(void)
     CHECK_STR(c.wl.gw, "");
     CHECK_EQ(c.aprs.minutes, 10);
     CHECK_EQ((int)c.kmem.nr, 1);
+    CHECK_EQ(c.navtex.center, 1000);
+    CHECK_EQ(c.wlgw.band_i, 0);         /* all bands, all modes */
+    CHECK_EQ(c.wlgw.fam_i, 0);
 }
 
 /* what a page chooses reads back; and 0 in every byte written for a
@@ -124,8 +133,14 @@ static void test_round_trip(void)
     memcpy(c.wl.gw, "N0GW", 5);
     c.aprs.minutes = 60;
     c.kmem.nr = 9999;
+    c.navtex.center = 1415;
+    c.wlgw.band_i = DIG_CFG2_WLGW_BANDS - 1;
+    c.wlgw.fam_i = DIG_CFG2_WLGW_FAMS - 1;
     dig_cfg2_write(&s, &c);
     dig_cfg2_read(&s, &d);
+    CHECK_EQ(d.navtex.center, 1415);
+    CHECK_EQ(d.wlgw.band_i, DIG_CFG2_WLGW_BANDS - 1);
+    CHECK_EQ(d.wlgw.fam_i, DIG_CFG2_WLGW_FAMS - 1);
     check_in_range(&d);
     CHECK_EQ(d.ft8.offset, 2210);
     CHECK_EQ(d.ft8.mode, 2);
@@ -181,6 +196,9 @@ static void test_refused(void)
     memcpy(c.wl.gw, "N0 GW", 6);
     c.aprs.minutes = 4;
     c.kmem.nr = 10000;
+    c.navtex.center = 384;
+    c.wlgw.band_i = DIG_CFG2_WLGW_BANDS;
+    c.wlgw.fam_i = -1;
     dig_cfg2_write(&s, &c);
     for (int b = DIG_CFG2_FIRST; b < DIG_CFG2_END; b++)
         CHECK_EQ(((uint8_t *)&s)[b], 0);

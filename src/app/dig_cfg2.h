@@ -3,7 +3,7 @@
  * left on, which until now was "kept while the radio is on" and lost at
  * every start.
  *
- * Bytes 776..855 of struct settings (800..879 on cloud/settings-digital2;
+ * Bytes 776..859 of struct settings (800..883 on cloud/settings-digital2;
  * moved past the voice pass's bytes at the int17 merge, docs/SETTINGS_MAP.md).
  * Every byte reads 0 in a file saved before them, and 0 means the page's
  * own default for every field, so an older file (or a reset) gives each
@@ -12,7 +12,7 @@
  * take.
  *
  * Nothing here transmits, starts anything or touches the transmit
- * settings: dig_cfg2_write changes bytes 776..855 only (tests/test_dig_cfg2.c
+ * settings: dig_cfg2_write changes bytes 776..859 only (tests/test_dig_cfg2.c
  * checks every other byte, Transmit, Max TX Power and Web PTT among them,
  * is left as it was). APRS's minutes are only the number TIMER offers:
  * the timed beacon still starts only from the operator's ENT, behind
@@ -27,7 +27,7 @@
 #include "settings.h"
 
 #define DIG_CFG2_FIRST 776              /* the first byte of struct settings used here */
-#define DIG_CFG2_END   856              /* one past the last */
+#define DIG_CFG2_END   860              /* one past the last */
 
 #define DIG_CFG2_CALL_MAX 10            /* ARDOP's target, Winlink's gateway: "CALL" or "CALL-SSID" */
 
@@ -50,6 +50,11 @@
 #define DIG_CFG2_APRS_PATHS 4           /* dig_cfg2_aprs_path's choices */
 #define DIG_CFG2_APRS_SYMS  7           /* dig_cfg2_aprs_symbol's */
 #define DIG_CFG2_COMMENT_MAX 36         /* an APRS comment's characters */
+#define DIG_CFG2_NAVTEX_DEF 1000        /* navtex_ui.c CENTER */
+#define DIG_CFG2_NAVTEX_LO  385         /* .. C_LO, C_HI */
+#define DIG_CFG2_NAVTEX_HI  1415
+#define DIG_CFG2_WLGW_BANDS 10          /* wlgw_ui.c bands[] */
+#define DIG_CFG2_WLGW_FAMS  5           /* .. fams[] */
 
 struct dig_cfg2 {
     struct { int offset, mode; } ft8;                           /* Hz; FT8_M_* */
@@ -62,6 +67,8 @@ struct dig_cfg2 {
         char comment[DIG_CFG2_COMMENT_MAX + 1];        /* never "": the default's text */
     } aprs;
     struct { uint32_t nr; } kmem;                               /* 1..DIG_CFG2_NR_MAX */
+    struct { int center; } navtex;                              /* Hz */
+    struct { int band_i, fam_i; } wlgw;                         /* the list's filters, 0 all */
 };
 
 /* a station call as these pages take it: 1..DIG_CFG2_CALL_MAX of A-Z, 0-9
@@ -87,9 +94,9 @@ int dig_cfg2_comment_ok(const char *text, int size);
 #define DIG_CFG2_SET_REFUSED -2
 int dig_cfg2_aprs_set(struct dig_cfg2 *c, const char *name, const char *value);
 
-/* @s's bytes 800..879 as each page's choices, every one in range */
+/* @s's bytes 800..883 as each page's choices, every one in range */
 void dig_cfg2_read(const struct settings *s, struct dig_cfg2 *c);
-/* @c into @s's bytes 800..879; nothing else in @s changes. A value out of
+/* @c into @s's bytes 800..883; nothing else in @s changes. A value out of
  * range is kept as the default (0) */
 void dig_cfg2_write(struct settings *s, const struct dig_cfg2 *c);
 /* the settings now, read; and @c into them (saved SETTINGS_SAVE_DELAY_MS
