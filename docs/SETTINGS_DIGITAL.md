@@ -155,8 +155,95 @@ on a radio. A setting that is saved but read by nothing counts as a bug.
 
 ## Built on this branch
 
-(Filled in as each piece lands; see "Status" at the end.)
+All through `app/dig_cfg2.c` (bytes 800..879; 728..799 named padding for
+cloud/settings-voice2). Every field 0 in an older file or after a reset =
+the page's old default; a damaged or out-of-range byte reads as the
+default; writing touches no byte outside 800..879 (tested against every
+other byte, Transmit, Max TX Power and Web PTT included). Values out of
+range are **refused, not clamped** (the default is kept).
+
+| Page | Now saved | How set | Notes |
+|---|---|---|---|
+| FT8 / FT4 / JT65 | TX offset (300..2600 Hz), page mode | waterfall scale tap, `ft8 offset`, MODE key | put back when the page first opens after a start (until then FT8 in Background runs FT8, as it always did); saved on every change and when the page closes |
+| Olivia | mode (6), centre (300..2700 Hz) | MODE, CENTRE, MULTI | read each time the page opens |
+| ARDOP | bandwidth (200/500/1000/2000), target call | BW, CALL | target kept only if a plain call (A-Z 0-9 '-', up to 10); restored at first open; CONNECT still the operator's touch |
+| Winlink | route (CMS telnet / ARDOP), ARDOP gateway call | ROUTE, gateway entry | **never the password** (wl_run.c keeps it in RAM only, unchanged); an ARDOP route opens ARDOP's receiver with the page, as it already did within a run |
+| APRS | TIMER's minutes offered (5..60) | TIMER entry | only the number shown in the entry: the timer never starts by itself; ENT is still the operator's start behind tx_guard and the bench lock |
+| APRS | beacon SSID (0..15), path (4 fixed choices), symbol (7 fixed), comment (36 printable, no `|` `~`) | console `aprs [set ssid N\|path N\|symbol N\|comment TEXT]`, USB only | only the frame's words. All 0 = exactly the old frame (-7, WIDE1-1,WIDE2-1, `/[`, "ShackBox"). No free-text path (nobody can set WIDE7-7). Transmit OFF still refuses with every word set (test_aprs_tx) |
+| KEYER | NR (1..9999) | NR key | restored at first open |
+
+Files: `src/app/dig_cfg2.[ch]`, `src/rtos/settings.h` (800..879),
+`src/tests/test_dig_cfg2.c` (new), `test_settings.c` (`test_dig2_bytes`:
+files of 0, 344, 400, 640 and 728 bytes, version 1 and 2, full of 0xFF,
+read 800..879 as 0 and Transmit OFF; a full save and read back),
+`test_aprs_tx.c` (`station_words`), `test_dig_cfg.c` and
+`test_fpga_choice.c` (layout constants moved: the struct is 880 bytes),
+`tools/mk_dig2_settings.py` + `sim/scripts/dig2_settings.txt` (each page
+opens with saved choices in the simulator).
+
+Safety: no transmit default or check changed. Transmit (344), Max TX
+Power (345), the Time-Out Timer, the SWR trip, the watchdog and tx_guard
+are untouched; nothing here starts a receiver, timer or transmission.
+No secret is stored (the Winlink password stays RAM-only; nothing logs a
+setting's value except the console's own `aprs` answer).
 
 ## Remaining for the laptop
 
-(Filled in at the end.)
+Bugs (saved but read by nothing, or not wired):
+
+1. **Hotspot**: `hsx_rf_modes` (465), `hsx_relay` (466), `hsx_rf_tx`
+   (467), `hsx_tx_mode` (478), `hsx_tot_min` (479), `hsx_hang_s` (612)
+   are saved and reset-safe but have no UI and no reader; hs_core's
+   `hs_route_rf/net` has no caller in the firmware. Wiring them is RF
+   transmit work (bench-locked, the laptop's).
+2. **Two "my call" fields**: `ft8_call` (SET > My Station) is used by FT8,
+   WSPR, APRS, BBS, ARDOP, Winlink, XARA, contest, hotspot, sweep ID and
+   KEYER; `my_call` / `dv_my` by DV. Nothing keeps them in step. Needs
+   Bruce's decision (one call, or a copy-across prompt).
+3. **Digipeater**: library only, not wired in the firmware: no on/off,
+   alias, WIDEn-N limit, dedupe time.
+4. **WEFAX**: no firmware page yet (library only).
+5. **Start-up Morse**: not built (library sidetone on cloud/xmas-morse);
+   needs SET > Display > Start-up Morse OFF/ON + text.
+
+Missing settings, most-used first (none needs a library change):
+
+- FT8: manual even/odd slot; retry count (fixed 5 in the library).
+- WSPR: TX offset (fixed 1500 Hz) and an interval/percentage.
+- APRS: an on-radio page for SSID/path/symbol/comment (console only
+  today: the APRS page has no free key; a SET key or SET > APRS menu);
+  a fixed position when there is no GPS fix; SmartBeaconing.
+- NAVTEX: tone centre (RAM), a 490/518/4209.5 kHz preset choice saved.
+- Winlink gateway list: BAND/MODE filters (RAM).
+- POCSAG: a typed frequency; ACARS: a user channel list.
+- ARDOP: FEC mode, leader, CW ID; XARA: on-radio TARGET entry (app image).
+- Packet: TXDELAY, persistence, slot time, T3 (constants; on-air timing,
+  bench first).
+- Scanner: resume, priority and busy-skip times (constants).
+- Hotspot: TX frequency/offset (TX = RX now), P25 and NXDN networks, YSF
+  room/DG-ID, static TG list (only via OPTS), manual location, Wi-Fi
+  network choice.
+- Wi-Fi: on-radio editor for console password, name, power save, TCI;
+  more than one saved network.
+- SAT: minimum elevation, Doppler trim. FOX: reading period.
+- Voice memories: clip names, repeat interval. KEYER: on-radio text edit.
+- Antenna sweep: range, step count (compile time, bench-locked).
+- D-STAR DR: duplex/offset. Contest: Cabrillo header fields.
+- DMM: alarm limits (RAM). SD/logs: log level. CI-V: transceive; USB
+  audio: level and rate. AUDIO page: span/ref/time/notch (RAM).
+- Awards and log sync: not in the firmware.
+
+Merge notes:
+
+- **Renumber at the int16 merge**: this branch's 728..879 and
+  cloud/settings-voice2's bytes were made at the same time. Whichever
+  lands second moves past the other's (settings.h, dig_cfg2.h
+  `DIG_CFG2_FIRST/END`, `test_dig_cfg2` layout, `test_settings`
+  `test_dig2_bytes` sizes, `test_fpga_choice`, SETTINGS_MAP.md,
+  mk_dig2_settings.py).
+- The file is 900 bytes with the header (buffer 1024; checked at build).
+- Nothing here ran on a radio. On the radio: change each, restart (warm
+  and cold), check the page opens as left; `aprs` on the USB console.
+
+## Status
+
