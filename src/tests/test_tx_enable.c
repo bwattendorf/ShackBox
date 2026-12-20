@@ -189,6 +189,12 @@ static void switch_values(void)
     fresh(1);
     CHECK_EQ(tx_guard_raw_ok(1), 1);
     CHECK_EQ(tx_guard_raw_ok(0), 0);
+    /* never while keyed: "dsp dac 1 0 FF" would hold the drive over the
+       Max TX Power cap for the whole transmission (review 2026-12-19) */
+    tx_guard_keyed(1);
+    CHECK_EQ(tx_guard_raw_ok(1), 0);
+    tx_guard_keyed(0);
+    CHECK_EQ(tx_guard_raw_ok(1), 1);
 }
 
 static void ceiling_values(void)

@@ -179,7 +179,10 @@ int tx_guard_enabled_of(int saved)
 
 int tx_guard_raw_ok(int local)
 {
-    return local && tx_enabled;
+    /* never while keyed: a raw DAC or register write then (the drive DAC
+       at 0xFF, say) stays for the whole transmission, round the Max TX
+       Power cap that tx_poll only applies when its own drive changes */
+    return local && tx_enabled && !tx_guard_keyed_now();
 }
 
 int tx_guard_max_power(void)
