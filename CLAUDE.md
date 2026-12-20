@@ -782,6 +782,11 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   for "allowed by default": test 2 (3 cold starts + 20 key-ups, no RF
   unkeyed, TOT), frequency, spectrum (HackRF without its USB drop-out),
   modulation/deviation and DV decoding.
+- UI self-test 2026-12-20 (int16.3 + bt-scan APP, VA3BPF FPGA): 213 passed,
+  1 failed, 1 skipped; 102 new checks since 12-18 (MEMORY, BT ...).
+- Fix: EXIT from EMERGENCY (MENU > DIGITAL, tile page 3) sometimes goes to
+  MENU 2 instead of DIGITAL's tile page 3 (UI test 2026-12-20; retested by
+  hand twice: once right, once MENU 2). Intermittent; other pages fine.
 - Fix: the KEYER page's refusal note names the wrong reason (2026-12-19,
   int16.3): a SEND from the laptop (`ui touch`) is refused by tx_guard with
   "no operator: touch a key" (log), but the page says "a message still
