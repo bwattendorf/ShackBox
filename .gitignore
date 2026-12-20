@@ -34,6 +34,7 @@ crates/shackbox-ffi/c/test_aprsfreq
 crates/shackbox-ffi/c/test_ft8pick
 crates/shackbox-ffi/c/test_rptdir
 crates/shackbox-ffi/c/test_presets
+crates/shackbox-ffi/c/test_eq
 crates/shackbox-ffi/c/test_ascope
 crates/shackbox-ffi/c/test_track
 crates/shackbox-ffi/c/test_fdnet

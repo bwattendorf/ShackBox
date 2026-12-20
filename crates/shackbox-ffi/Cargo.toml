@@ -58,6 +58,7 @@ jt9 = { path = "../jt9" }
 sideband = { path = "../sideband" }
 repeaters = { path = "../repeaters" }
 presets = { path = "../presets" }
+eq = { path = "../eq" }
 track = { path = "../track" }
 civ = { path = "../civ" }
 dpmr = { path = "../dpmr" }
