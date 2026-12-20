@@ -46,7 +46,7 @@ SEND makes the message and hands it to CW's one way out,
 element through the SHARC), at SET's KEY SPEED in the radio's mode.
 Transmit OFF refuses first (in `kmem_send()`, and again in
 `cw_key_send()`); outside CW and CW-R it is "no transmit in this mode";
-a KEY SPEED outside 5..40 WPM, or a message still going out, is refused
+a KEY SPEED outside 6..48 WPM, or a message still going out, is refused
 ("TX refused"). Otherwise the transmission is asked for by
 `radio_tx_ask(CW_KEY_ASK_S, TXG_SRC_CW)` and nothing else, so the
 Transmit switch, the band plan, the Max TX Power ceiling, the SWR trip,
