@@ -249,3 +249,31 @@ Merge notes:
 
 ## Status
 
+2026-12-20, cloud/settings-digital2. Checks that ran here:
+
+- `make -C firmware/src test` (the whole host suite, C and Python):
+  **2,725,637 checks, 0 failed** on the final tree. On untouched master
+  the same run gave 2,352,070 checks, 71 failed: all 71 from tools this
+  container lacked at first (mkfs.vfat, mtools; installed, then test_fat,
+  test_transfer and test_replay pass).
+- `test_dig_cfg2` 346,788 checks (layout, defaults, round trips, refusals,
+  every byte value and 20,000 random fills in range, nothing written
+  outside 800..883, Transmit/Max TX Power/Web PTT untouched).
+- `test_settings` 6,480 (`test_dig2_bytes`: older files of 0..728 bytes,
+  version 1 and 2, full of 0xFF, read the new bytes as 0, Transmit OFF).
+- `test_aprs_tx` with the stand-in library (200 checks) **and** with the
+  PC build of shackbox-modes (203 checks): the beacon with `aprs set`'s
+  words decoded back through the library's own modem
+  (`K1ABC-9>APZ705,WIDE2-2:=4221.00N/07104.00WRPortable 5W`); the
+  default beacon decodes exactly as before. Transmit OFF still refuses.
+- The screen simulator (`make sim SDL=0`, no warnings) with
+  `tools/mk_dig2_settings.py` + `sim/scripts/dig2_settings.txt`: FT8 (FT4,
+  TX 1820 Hz), OLIVIA (32/1000 at 1620 Hz), ARDOP (N0CALL-5, 1000 Hz),
+  WINLINK (ARDOP to N0GW-10), KEYER (NR 057), NAVTEX (1200 Hz) and WL
+  GATEWAYS (20 m, ARDOP) each opened with the saved choice; `aprs` and
+  `aprs set` answered as designed, bad values refused.
+
+Not run: the ARM build of APP.BIN (no arm-none-eabi toolchain here), so
+the RAM margin and stack-depth checks did not run; nothing on a radio; the
+write path from a page to the card was checked only through
+`dig_cfg2_store` (the simulator's card is an in-memory image).
