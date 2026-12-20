@@ -769,6 +769,19 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   behaves like a noise/quieting meter (more noise with no signal), not a
   carrier-power meter. Look at where nfm.c takes the meter's power
   (after the discriminator?) before any offset fix.
+- VA3BPF FPGA transmit, bench test 1 (2026-12-20 ~03:00 local, dummy load,
+  1 %, int16.3 + bt-scan APP, 2 s carrier, 3 key-ups a band, FM except 30 m
+  CW key up): first both refusals hold (Transmit OFF; Transmit ON with TX on
+  Test FPGA refused). Then FORL his / stock: 160 m 62-66 / 66-69, 80 m 62-65
+  / 66-69, 40 m 60-63 / 64-67, 30 m CW 3-6 / 3-6, 20 m 58-61 / 63-66, 17 m
+  56-59 / 62-65, 15 m 53-56 / 60-63, 12 m 46-50 / 55-58, 10 m (29.6) 59-62 /
+  64-67, 6 m (52.525) 55-58 / 59-63, 2 m 29-31 / 33-36, 70 cm (441) 49-52 /
+  56-59; REFL alike (1-2, 70 cm 6-8). All 72 key-ups steady, 2.0 s, inside
+  the cap; his a few units lower on every band, never higher. 10 m and 6 m
+  work on his FPGA here (his PLAN.md lists them as weak). PASS. Still to do
+  for "allowed by default": test 2 (3 cold starts + 20 key-ups, no RF
+  unkeyed, TOT), frequency, spectrum (HackRF without its USB drop-out),
+  modulation/deviation and DV decoding.
 - Fix: the KEYER page's refusal note names the wrong reason (2026-12-19,
   int16.3): a SEND from the laptop (`ui touch`) is refused by tx_guard with
   "no operator: touch a key" (log), but the page says "a message still
