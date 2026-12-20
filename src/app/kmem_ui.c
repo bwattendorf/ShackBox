@@ -3,6 +3,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "dig_cfg.h"
+#include "dig_cfg2.h"
 #include "entry.h"
 #include "kmem.h"
 #include "kmem_file.h"
@@ -37,9 +38,12 @@ static struct {
     const char *tx_shown;
 } d;
 
-/* kept while the radio is on: the contact being worked */
+/* kept while the radio is on: the contact being worked. NR, the serial
+ * typed, is saved too (dig_cfg2.h) and read when the page first opens
+ * after a start, so a contest goes on where it was */
 static char call[12];
 static uint32_t nr = 1;
+static int nr_restored;
 static int loaded;                      /* the library's defaults set once */
 
 static void on_return(lv_event_t *e)
@@ -136,6 +140,13 @@ static void typed_nr(const char *text)
     for (const char *p = text; *p >= '0' && *p <= '9'; p++)
         v = v * 10 + (unsigned long)(*p - '0');
     nr = v ? (uint32_t)v : 1;
+    {
+        struct dig_cfg2 c;
+
+        dig_cfg2_load(&c);
+        c.kmem.nr = nr;                 /* 1..9999 (four digits typed) */
+        dig_cfg2_store(&c);
+    }
     d.dirty = 1;
 }
 
@@ -220,6 +231,13 @@ void kmem_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     int y = kmem_rows_y(top);
     struct dig_cfg c;
 
+    if (!nr_restored) {
+        struct dig_cfg2 c2;
+
+        nr_restored = 1;
+        dig_cfg2_load(&c2);
+        nr = c2.kmem.nr;
+    }
     memset(&d, 0, sizeof d);
     dig_cfg_load(&c);
     d.cut = c.kmem.cut;                 /* cut numbers as last saved */
