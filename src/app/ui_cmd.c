@@ -39,6 +39,7 @@
 #include "hotspot.h"
 #include "nt.h"
 #include "radio.h"
+#include "cw_key.h"
 #include "radio_region.h"
 #include "radio_ui.h"
 #include "refcal.h"
@@ -441,7 +442,7 @@ static int cmd_keyer(int argc, char **argv)
                 k->bkin = v;
         } else if (!ok)
             return CMD_USAGE;
-        else if (same_text(argv[0], "wpm") && v >= 6 && v <= 48)
+        else if (same_text(argv[0], "wpm") && v >= CW_KEY_WPM_MIN && v <= CW_KEY_WPM_MAX)
             k->wpm = v;
         else if (same_text(argv[0], "pitch") && v >= 300 && v <= 900)
             k->pitch = v;

@@ -40,7 +40,7 @@ int kmem_text(int i, const struct sbx_kmem_ctx *c, int cut, char *out, int cap);
  * in @mode (the radio's now) by cw_key_send(). A negative answer is
  * kmem_text's error (nothing asked); else the tx_guard_why: TXG_TX_OFF
  * with Transmit OFF (checked first), TXG_NO_MODE outside CW and CW-R,
- * TXG_LOCKED for a speed outside 5..40 WPM or a message still waiting or
+ * TXG_LOCKED for a speed outside 6..48 WPM or a message still waiting or
  * going out, TXG_OK when the transmission was asked for (tx_guard may
  * still refuse it, and its note says why). */
 int kmem_send(int i, const struct sbx_kmem_ctx *c, int cut, int wpm, int mode, char *out, int cap);

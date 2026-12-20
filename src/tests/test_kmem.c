@@ -186,8 +186,8 @@ static void test_send(void)
     CHECK_EQ(asks, 0);
     CHECK_EQ(cw_sends, 0);
     /* a KEY SPEED out of cw_key's range: refused, nothing asked */
-    CHECK_EQ(kmem_send(0, &c, SBX_KMEM_CUT_NONE, 48, RADIO_CW, out, sizeof out), TXG_LOCKED);
-    CHECK_EQ(kmem_send(0, &c, SBX_KMEM_CUT_NONE, 4, RADIO_CW, out, sizeof out), TXG_LOCKED);
+    CHECK_EQ(kmem_send(0, &c, SBX_KMEM_CUT_NONE, 49, RADIO_CW, out, sizeof out), TXG_LOCKED);
+    CHECK_EQ(kmem_send(0, &c, SBX_KMEM_CUT_NONE, 5, RADIO_CW, out, sizeof out), TXG_LOCKED);
     CHECK_EQ(asks, 0);
 
     /* ON, in CW: the text to the keyer, then one radio_tx_ask, CW's */

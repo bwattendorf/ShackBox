@@ -1688,7 +1688,7 @@ const char lang_en_pool[] =
     "CUT off" "\0"
     "CUT all" "\0"
     "SERIAL NUMBER" "\0"
-    "TX refused: a message still going out, or KEY SPEED outside 5..40 WPM" "\0"
+    "TX refused: a message still going out, or KEY SPEED outside 6..48 WPM" "\0"
     "M%d: sending at %d WPM" "\0"
     "LOAD" "\0"
     "No heap for KEYER.TXT: close other pages" "\0"

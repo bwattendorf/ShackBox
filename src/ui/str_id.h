@@ -4371,7 +4371,7 @@ enum str_id {
 #define STR_KMEM_TYPE_CALL_EN "THEIR CALL"
 #define STR_KMEM_TYPE_NR_EN "SERIAL NUMBER"
 #define STR_KMEM_TX_OFF_EN "TX: Transmit OFF (SET > Function > Transmit)"
-#define STR_KMEM_LOCKED_EN "TX refused: a message still going out, or KEY SPEED outside 5..40 WPM"
+#define STR_KMEM_LOCKED_EN "TX refused: a message still going out, or KEY SPEED outside 6..48 WPM"
 #define STR_KMEM_SENDING_EN "M%d: sending at %d WPM"
 #define STR_KMEM_SEND_EN "SEND"
 #define STR_KMEM_LOAD_EN "LOAD"

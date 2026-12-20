@@ -90,6 +90,7 @@
 #include "passband.h"
 #include "popup.h"
 #include "radio.h"
+#include "cw_key.h"
 #include "radio_ui.h"
 #include "ssb_rx.h"
 #include "remote.h"
@@ -660,7 +661,7 @@ static void multi_adjust(int k, int steps)
     case M_MIC_GAIN:  s.mic_gain = clamp(s.mic_gain + steps, 0, 100); break;
     case M_COMP:      s.comp = clamp(s.comp + steps, 0, 10); break;
     case M_MONITOR:   s.monitor = clamp(s.monitor + steps, 0, 100); break;
-    case M_KEY_SPEED: s.key_wpm = clamp(s.key_wpm + steps, 6, 48); break;
+    case M_KEY_SPEED: s.key_wpm = cw_key_wpm_clamp(s.key_wpm + steps); break;    /* SEND's range (cw_key.h) */
     case M_CW_PITCH:  s.cw_pitch = clamp(s.cw_pitch + steps * 5, 300, 900); break;
     case M_TPF:       s.tpf = !s.tpf; break;
     case M_BKIN_DELAY:
