@@ -15,8 +15,10 @@
 use core::cell::UnsafeCell;
 use core::ffi::{c_char, c_int, c_void, CStr};
 use core::mem::MaybeUninit;
+use contest::fieldday::{Class, Source};
+use fdnet::feed::{feed_json, Claim, Header, Heard, Setup};
 use fdnet::wire::{entry, handle, status, MSG_MAX};
-use fdnet::{Contact, Error, Log, Mode, Text, What};
+use fdnet::{Contact, Error, Log, Mode, Text, What, MAX_NODES};
 
 use crate::work;
 
@@ -250,6 +252,144 @@ unsafe fn do_entry(log: &Log<CAP>, i: c_int, out: *mut SbxFdEntry) -> c_int {
     1
 }
 
+/// A bonus claim (C: `struct sbx_fdnet_bonus`): kind as `sbx_fd_bonus`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct SbxFdBonus {
+    pub kind: i32,
+    pub count: u32,
+}
+
+/// When a message from a node last arrived (C: `struct sbx_fdnet_heard`).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct SbxFdHeard {
+    pub node: i32,
+    pub utc: u32,
+}
+
+/// What the web page's feed needs besides the log (C: `struct
+/// sbx_fdnet_feed_in`).
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct SbxFdFeedIn {
+    /// Now, seconds since 1970.
+    pub utc: u32,
+    /// The station's call; NULL or "" leaves it out.
+    pub call: *const c_char,
+    /// 1..99.
+    pub transmitters: i32,
+    /// 'A'..'F'.
+    pub class_letter: i32,
+    /// ARRL/RAC section or DX; NULL or "" leaves it out.
+    pub section: *const c_char,
+    /// Highest output power used, milliwatts.
+    pub max_mw: u32,
+    /// 1: neither mains nor a generator.
+    pub natural: i32,
+    pub bonus: *const SbxFdBonus,
+    pub n_bonus: i32,
+    pub heard: *const SbxFdHeard,
+    pub n_heard: i32,
+}
+
+fn cbytes<'a>(p: *const c_char) -> &'a [u8] {
+    if p.is_null() {
+        return &[];
+    }
+    // SAFETY: the caller passes a NUL-terminated string.
+    unsafe { CStr::from_ptr(p) }.to_bytes()
+}
+
+/// # Safety
+/// `ptr` is null or points to `n` items.
+unsafe fn items<'a, T>(ptr: *const T, n: i32) -> &'a [T] {
+    match usize::try_from(n) {
+        Ok(n) if n > 0 && !ptr.is_null() => {
+            // SAFETY: as the caller promises.
+            unsafe { core::slice::from_raw_parts(ptr, n) }
+        }
+        _ => &[],
+    }
+}
+
+/// # Safety
+/// `inp` is null or points to one `struct sbx_fdnet_feed_in` whose
+/// pointers are as it says; `out` points to `cap` bytes.
+unsafe fn do_feed(log: &Log<CAP>, inp: *const SbxFdFeedIn, from: u32, out: *mut u8, cap: c_int) -> c_int {
+    if inp.is_null() || out.is_null() || cap <= 0 {
+        return -4;
+    }
+    // SAFETY: as the caller promises.
+    let i = unsafe { *inp };
+    let (Ok(transmitters), Some(class)) =
+        (u8::try_from(i.transmitters), u8::try_from(i.class_letter).ok().and_then(Class::from_letter))
+    else {
+        return -2;
+    };
+    if !(1..=99).contains(&transmitters) {
+        return -2;
+    }
+    // One claim per kind (the last), one time per node (the last).
+    let mut claims = [Claim::default(); 19];
+    let mut nc = 0usize;
+    // SAFETY: as the caller promises.
+    for b in unsafe { items(i.bonus, i.n_bonus) } {
+        let Ok(kind) = u8::try_from(b.kind) else { continue };
+        let c = Claim { kind, count: u16::try_from(b.count).unwrap_or(u16::MAX) };
+        if let Some(k) = claims.iter().take(nc).position(|x| x.kind == kind) {
+            if let Some(d) = claims.get_mut(k) {
+                *d = c;
+            }
+        } else if let Some(d) = claims.get_mut(nc) {
+            *d = c;
+            nc += 1;
+        }
+    }
+    let mut heard = [Heard::default(); MAX_NODES];
+    let mut nh = 0usize;
+    // SAFETY: as the caller promises.
+    for h in unsafe { items(i.heard, i.n_heard) } {
+        let Some(node) = node_of(h.node) else { continue };
+        let x = Heard { node, utc: h.utc };
+        if let Some(k) = heard.iter().take(nh).position(|y| y.node == node) {
+            if let Some(d) = heard.get_mut(k) {
+                *d = x;
+            }
+        } else if let Some(d) = heard.get_mut(nh) {
+            *d = x;
+            nh += 1;
+        }
+    }
+    let h = Header {
+        utc: i.utc,
+        setup: Setup {
+            call: cbytes(i.call),
+            transmitters,
+            class,
+            section: cbytes(i.section),
+            max_mw: i.max_mw,
+            source: if i.natural != 0 { Source::Natural } else { Source::Commercial },
+        },
+        bonus: claims.get(..nc).unwrap_or(&[]),
+        heard: heard.get(..nh).unwrap_or(&[]),
+    };
+    // SAFETY: `out` points to `cap` bytes (checked non-null above).
+    let o = unsafe { core::slice::from_raw_parts_mut(out, cap as usize) };
+    c_int::try_from(feed_json(log, &h, from as usize, o)).unwrap_or(0)
+}
+
+/// The sender node of a good message (1..255), or -1 if it is not one.
+///
+/// # Safety
+/// `msg` is null or points to `len` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_fdnet_sender(msg: *const u8, len: c_int) -> c_int {
+    // SAFETY: as the caller promises.
+    let m = unsafe { items(msg, len) };
+    fdnet::wire::sender(m).map_or(-1, c_int::from)
+}
+
 // ------------------------------------------------------ the static log
 
 /// Start an empty shared log as node `node` (1..255): 0, or -2.
@@ -357,6 +497,22 @@ pub extern "C" fn sbx_fdnet_resume(last: u32) {
 #[no_mangle]
 pub extern "C" fn sbx_fdnet_last_own() -> u32 {
     st().last_own()
+}
+
+/// The Field Day web page's JSON feed (docs/cloud/fd-web.md) into `out`,
+/// the worked calls from entry `from` on (0, then each page's `next`). Its
+/// length; 0 if `cap` is too small for the board (at most
+/// `SBX_FDNET_FEED_HEAD_MAX` bytes) and an empty call list; -2 bad
+/// transmitters or class letter; -4 `inp` or `out` NULL. Not
+/// NUL-terminated.
+///
+/// # Safety
+/// `inp` points to one `struct sbx_fdnet_feed_in` (its arrays and strings
+/// as it says); `out` points to `cap` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_fdnet_feed_json(inp: *const SbxFdFeedIn, from: u32, out: *mut u8, cap: c_int) -> c_int {
+    // SAFETY: as the caller promises.
+    unsafe { do_feed(st(), inp, from, out, cap) }
 }
 
 /// Longest message (for buffers): `SBX_FDNET_MSG_MAX`.
@@ -515,4 +671,112 @@ pub unsafe extern "C" fn sbx_fdnet_last_own_in(work: *mut c_void) -> u32 {
 #[no_mangle]
 pub unsafe extern "C" fn sbx_fdnet_entry_in(work: *mut c_void, i: c_int, out: *mut SbxFdEntry) -> c_int {
     unsafe { on(work, 0, |log| do_entry(log, i, out)) }
+}
+
+/// # Safety
+/// See above.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_fdnet_feed_json_in(work: *mut c_void, inp: *const SbxFdFeedIn, from: u32, out: *mut u8, cap: c_int) -> c_int {
+    unsafe { on(work, SBX_FDNET_BAD_WORK, |log| do_feed(log, inp, from, out, cap)) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn feed_in(bonus: &[SbxFdBonus], heard: &[SbxFdHeard]) -> SbxFdFeedIn {
+        SbxFdFeedIn {
+            utc: 1_797_600_000,
+            call: c"n0call".as_ptr(),
+            transmitters: 2,
+            class_letter: b'B' as i32,
+            section: c"ct".as_ptr(),
+            max_mw: 5_000,
+            natural: 1,
+            bonus: bonus.as_ptr(),
+            n_bonus: bonus.len() as i32,
+            heard: heard.as_ptr(),
+            n_heard: heard.len() as i32,
+        }
+    }
+
+    #[test]
+    fn the_feed_through_the_c_calls_on_lent_memory() {
+        let mut mem = vec![0u8; sbx_fdnet_work_size() as usize + 16];
+        let w = mem.as_mut_ptr().cast::<c_void>();
+        let mut m = [0u8; MSG_MAX];
+        let mut out = vec![0u8; 8192];
+        unsafe {
+            assert_eq!(sbx_fdnet_work_init(w, mem.len() as u32), 0);
+            assert_eq!(sbx_fdnet_init_in(w, 3), 0);
+            assert!(sbx_fdnet_log_in(w, 1000, 14_030, 0, c"K1ABC".as_ptr(), c"2A".as_ptr(), c"CT".as_ptr(), m.as_mut_ptr(), m.len() as c_int) > 0);
+            assert!(sbx_fdnet_log_in(w, 1100, 7_200, 1, c"K1ABC".as_ptr(), c"2A".as_ptr(), c"CT".as_ptr(), m.as_mut_ptr(), m.len() as c_int) > 0);
+            // Youth twice (the second counts: 2 for class B), an unknown kind,
+            // node 7 heard twice (the second counts), node 0 left out.
+            let bonus = [SbxFdBonus { kind: 15, count: 1 }, SbxFdBonus { kind: 15, count: 4 }, SbxFdBonus { kind: 40, count: 1 }];
+            let heard = [SbxFdHeard { node: 7, utc: 10 }, SbxFdHeard { node: 0, utc: 11 }, SbxFdHeard { node: 7, utc: 12 }];
+            let i = feed_in(&bonus, &heard);
+            let n = sbx_fdnet_feed_json_in(w, &i, 0, out.as_mut_ptr(), out.len() as c_int);
+            assert!(n > 0);
+            let s = core::str::from_utf8(&out[..n as usize]).unwrap();
+            assert!(s.starts_with("{\"v\":1,\"utc\":1797600000,\"me\":3,"), "{s}");
+            assert!(s.contains("\"call\":\"N0CALL\",\"class\":\"2B\",\"section\":\"CT\""), "{s}");
+            // 2 CW + 1 phone = 3 points, x5 (5 W natural), + youth 2 x 20.
+            assert!(s.contains("\"points\":3,\"mult\":5,\"bonus\":40,\"total\":55"), "{s}");
+            assert!(s.contains("{\"kind\":15,\"name\":\"Youth participation\",\"count\":4,\"points\":40}"), "{s}");
+            assert!(!s.contains("\"kind\":40"));
+            assert!(s.contains("{\"node\":7,\"entries\":0,\"contacts\":0,\"dupes\":0,\"voided\":0,\"points\":0,\"heard\":12}"), "{s}");
+            assert!(s.ends_with("\"worked\":{\"from\":0,\"calls\":[[\"K1ABC\",\"40m PH\",\"20m CW\"]]}}"), "{s}");
+            // Bad class, transmitters, pointers.
+            let mut bad = feed_in(&[], &[]);
+            bad.class_letter = b'G' as i32;
+            assert_eq!(sbx_fdnet_feed_json_in(w, &bad, 0, out.as_mut_ptr(), out.len() as c_int), -2);
+            bad = feed_in(&[], &[]);
+            bad.transmitters = 0;
+            assert_eq!(sbx_fdnet_feed_json_in(w, &bad, 0, out.as_mut_ptr(), out.len() as c_int), -2);
+            assert_eq!(sbx_fdnet_feed_json_in(w, core::ptr::null(), 0, out.as_mut_ptr(), out.len() as c_int), -4);
+            assert_eq!(sbx_fdnet_feed_json_in(w, &i, 0, core::ptr::null_mut(), 100), -4);
+            // NULL arrays and strings with counts: left out, no crash.
+            let mut nulls = feed_in(&[], &[]);
+            nulls.bonus = core::ptr::null();
+            nulls.n_bonus = 5;
+            nulls.heard = core::ptr::null();
+            nulls.n_heard = 5;
+            nulls.call = core::ptr::null();
+            let n = sbx_fdnet_feed_json_in(w, &nulls, 0, out.as_mut_ptr(), out.len() as c_int);
+            let s = core::str::from_utf8(&out[..n as usize]).unwrap();
+            assert!(s.contains("\"bonus\":[]") && !s.contains("\"call\":\"N"), "{s}");
+            // Too small: 0, never part.
+            assert_eq!(sbx_fdnet_feed_json_in(w, &i, 0, out.as_mut_ptr(), 100), 0);
+            // A bad work.
+            sbx_fdnet_work_done(w);
+            assert_eq!(sbx_fdnet_feed_json_in(w, &i, 0, out.as_mut_ptr(), out.len() as c_int), SBX_FDNET_BAD_WORK);
+        }
+    }
+
+    #[test]
+    fn the_header_sizes_are_the_library_s() {
+        let h = include_str!("../include/shackbox_fdnet.h");
+        assert!(h.contains(&format!("#define SBX_FDNET_FEED_HEAD_MAX {}\n", fdnet::feed::HEAD_MAX)));
+        assert!(h.contains(&format!("#define SBX_FDNET_FEED_CALL_MAX {}\n", fdnet::feed::CALL_MAX)));
+        assert_eq!(core::mem::size_of::<SbxFdBonus>(), 8);
+        assert_eq!(core::mem::size_of::<SbxFdHeard>(), 8);
+    }
+
+    #[test]
+    fn the_sender_of_a_message() {
+        let mut mem = vec![0u8; sbx_fdnet_work_size() as usize + 16];
+        let w = mem.as_mut_ptr().cast::<c_void>();
+        let mut m = [0u8; MSG_MAX];
+        unsafe {
+            assert_eq!(sbx_fdnet_work_init(w, mem.len() as u32), 0);
+            assert_eq!(sbx_fdnet_init_in(w, 42), 0);
+            let n = sbx_fdnet_status_in(w, m.as_mut_ptr(), m.len() as c_int);
+            assert_eq!(sbx_fdnet_sender(m.as_ptr(), n), 42);
+            m[0] = b'X';
+            assert_eq!(sbx_fdnet_sender(m.as_ptr(), n), -1);
+            assert_eq!(sbx_fdnet_sender(core::ptr::null(), 10), -1);
+            assert_eq!(sbx_fdnet_sender(m.as_ptr(), -3), -1);
+        }
+    }
 }
