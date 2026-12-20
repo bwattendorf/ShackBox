@@ -130,9 +130,9 @@ encrypts the PTT and audio. Untried on this radio.
    switch `netterm unlock`, Transmit ON, call/IDs, link, 3-min cap; the
    web's 2-min cap ends it first). `NT_NO_MIC_MS` already stops a talk
    when samples stop.
-5. Codec 2 / M17: the provenance check of `c2enc.c` (OpenDMR's model; the
-   codec2 library itself is LGPL and was not read) before M17 transmit
-   ships.
+5. M17: no blocker. Bruce (2026-12-20): the M17 code and `c2enc.c` are
+   ShackBox's own, so web-mic M17 uses them like the other modes (the
+   LGPL codec2 library stays unread).
 6. HTTPS on the NWP (step 1 of the recommended route) and the cert tool.
 7. Bench checks (Bruce, dummy load, 1 %, SDR not cabled): web over on
    FM/D-STAR/DMR into the dummy load, decoded by a second radio; the page

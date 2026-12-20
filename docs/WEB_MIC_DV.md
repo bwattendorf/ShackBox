@@ -112,16 +112,12 @@ How the radio's own mic feeds them today:
 Both want exactly what `crates/webmic` puts out: 8 kHz, 16-bit, steady,
 and nothing at all once the over must end.
 
-**Codec 2 / M17:** the reference Codec 2 library (codec2 by Rowetel and
-contributors) is **LGPL-2.1**. Under this repo's rules LGPL source may not
-be read or copied, and an LGPL library may not be linked into the MIT
-firmware without meeting the LGPL's relinking terms. This session did not
-read it. The firmware's `c2enc.c` says it follows OpenDMR's float model,
-not the codec2 library; CLAUDE.md already asks to check where Open705's
-c2enc.c came from before reusing it, and that check is still open: OpenDMR
-model's own licence and whether it was itself derived from codec2's source
-decide whether M17 transmit can ship. Nothing in this branch touches
-Codec 2; path B's M17 rides on that check.
+**Codec 2 / M17:** cleared. Bruce (2026-12-20): the M17 code, the
+firmware's own Codec 2 3200 encoder (`modes/c2enc.c`) included, is
+ShackBox's own, so it may be used for web-mic M17 on both paths. The
+reference Codec 2 library (codec2 by Rowetel and contributors, LGPL-2.1)
+is still off limits under this repo's rules and was not read; nothing in
+this branch touches Codec 2.
 
 ## (c) Networks' rules on transmitting from a hotspot or terminal
 
