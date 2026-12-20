@@ -718,6 +718,22 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   home position, address, email, serial numbers, BT addresses, USB IDs,
   Wi-Fi name and IPs. The W1BCD fixture swap was cancelled.
 
+- Fix (HIGH, found by reading, 2026-12-20, cloud/civ-safety; not on a
+  radio): an E radio with a European or UK stock plan gets ShackBox's US
+  transmit table. radio_region.c tells only E from J, so every E radio
+  uses tx_guard_bands (US). A European IC-705 (stock plan 0) could then
+  transmit on 146-148 and 440-450 MHz, and a UK one (plans 2/3) also
+  1.80-1.81, 3.8-4.0, 7.2-7.3, 52-54 MHz (plan 3 also 1.85-2.0), where
+  its own stock firmware would not. The US radio (plan 1) and the J table
+  are fine. Wanted: read the radio's stock plan number (the destination
+  code, already read for E/J) and refuse anything that plan refuses, on
+  top of tx_guard's legal table; an unknown E destination gets the most
+  restrictive plan (or a SET choice). Needs the destination code -> plan
+  0..4 mapping, checked on a US and ideally a European radio. Test: every
+  plan's edges +-1 Hz. Table: crates/civ/src/bandplan.rs; differences:
+  docs/cloud/civ-safety.md and `cargo test -p civ --test bandplan --
+  --nocapture`.
+
 - From the settings pass (cloud/settings-digital2, 2026-12-20; details in
   that branch's firmware/docs/SETTINGS_DIGITAL.md "Remaining for the
   laptop"). Found by reading the code, not on a radio:
@@ -1490,6 +1506,28 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   published specs only, PSKReporter spotting (built on cloud/pskreporter,
   see its Ideas item), an APRS TX ssid/comment file.
   Never write the bootloader/flash as their A/B scheme does.
+  Status (2026-12-20, branch cloud/civ-safety, not merged yet; PC-tested
+  only, nothing sent to a radio): crates/civ refuses the whole 1A D0..EF
+  service block (any data) plus every keying, setting-write, power-setting,
+  undocumented 24 xx and band-edge command from one list (guard::RULES);
+  tools/civ_guard.py is the same list for PC tools (check_frame before
+  sending; a test keeps the two equal); sbx_civ_forbidden in the ffi;
+  crates/civ/src/bandplan.rs holds the five stock TX plans and a test
+  compares firmware's tx_guard tables with them (docs/cloud/civ-safety.md).
+  STILL TO DO: (1) merge cloud/civ-safety; (2) the Fix item at the top of
+  this list (E radios with a European/UK plan get the US table);
+  (3) recheck the plan edges and the D0..EF sub list against sq6emm's raw
+  FREQUENCY_RANGES.md and UNDOCUMENTED_CIV.md (this session read them only
+  through a web summary; that repo was not in its GitHub access); (4) the
+  stock plan of a Japanese radio is unknown (not in the source): read a J
+  radio's destination code; (5) a firmware test that firmware/src/app/civ.c
+  and guard::RULES cannot drift (civ.c already refuses 1A D0..EF first;
+  24 xx is NG only by default deny); (6) TX_GUARD_70CM_FROM_420=1 would
+  transmit 420-430 MHz, which no stock plan allows: keep it off or say so;
+  (7) 60 m (stock allows 5.255-5.405 on plans 0-3) and 4 m on UK/EU radios
+  stay refused by ShackBox: Bruce decides if wanted; (8) any future tool
+  that writes CI-V must use tools/civ_guard.py; (9) site workbench entry
+  for the Fix moves to Added only after a radio retest.
 
 - Separate apps (Bruce, 2026-12-18): heavy programs run as standalone
   app images launched from ShackBox's menu (START), loaded by BOOT from
