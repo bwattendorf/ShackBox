@@ -1,0 +1,13 @@
+{
+    "@context": ["https://geojson.org/geojson-ld/geojson-context.jsonld"],
+    "type": "FeatureCollection",
+    "features": [
+        {"id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.0001.001.1", "type": "Feature", "geometry": null, "properties": {"id": "urn:oid:2.49.0.1.840.0.0001.001.1", "areaDesc": "Sample County", "sent": "2026-12-20T09:00:00-05:00", "effective": "2026-12-20T09:00:00-05:00", "onset": "2026-12-20T09:00:00-05:00", "expires": "2026-12-20T17:00:00-05:00", "ends": "2026-12-20T18:00:00-05:00", "status": "Actual", "messageType": "Alert", "category": "Met", "severity": "Minor", "certainty": "Likely", "urgency": "Expected", "event": "Winter Weather Advisory", "headline": "Winter Weather Advisory issued December 20 at 9:00AM EST until December 20 at 6:00PM EST by NWS Sampleton PA", "description": "Snow.", "instruction": "Slow down."}},
+        {"id": "x2", "type": "Feature", "geometry": null, "properties": {"id": "x2", "sent": "2026-12-20T10:00:00-05:00", "effective": "2026-12-20T10:00:00-05:00", "onset": "2026-12-21T06:00:00-05:00", "expires": "2026-12-21T04:00:00-05:00", "ends": "2026-12-22T06:00:00-05:00", "status": "Actual", "messageType": "Update", "severity": "Severe", "certainty": "Likely", "urgency": "Expected", "event": "Winter Storm Warning", "headline": "Winter Storm Warning \u2014 heavy snow, 8\" to 12\""}},
+        {"id": "x3", "type": "Feature", "geometry": null, "properties": {"id": "x3", "sent": "2026-12-20T10:05:00-05:00", "status": "Test", "messageType": "Alert", "severity": "Extreme", "certainty": "Observed", "urgency": "Immediate", "event": "Test Message", "headline": "This is a test"}},
+        {"id": "x4", "type": "Feature", "geometry": null, "properties": {"id": "x4", "sent": "2026-12-20T10:06:00-05:00", "status": "Actual", "messageType": "Cancel", "severity": "Moderate", "certainty": "Likely", "urgency": "Expected", "event": "Wind Advisory", "headline": "Cancelled"}},
+        {"id": "x5", "type": "Feature", "geometry": null, "properties": {"id": "x5", "sent": "2026-12-20T10:07:00-05:00", "onset": "2026-12-20T10:07:00-05:00", "expires": "2026-12-20T11:00:00-05:00", "status": "Actual", "messageType": "Alert", "severity": "Moderate", "certainty": "Observed", "urgency": "Immediate", "event": "Special Weather Statement", "headline": "Snow squall"}}
+    ],
+    "title": "Current watches, warnings, and advisories for 40.5 N, 75.5 W",
+    "updated": "2026-12-20T15:10:00+00:00"
+}

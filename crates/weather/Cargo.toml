@@ -1,0 +1,11 @@
+[package]
+name = "weather"
+description = "no_std weather and space-weather data for ShackBox's WEATHER page: NWS and SWPC answer readers, units, a cache record, why-no-data and a fetch planner (no network code)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+hamclock = { path = "../hamclock" }
+libm = "0.2"
