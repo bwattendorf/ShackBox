@@ -227,10 +227,11 @@ static int next_frame(void)
  *
  * It follows stock's step sequencer [stock FW: the step number at
  * 0x2038006f, its table 0x202d8d2c, run from 0x20013ba8; decoded with
- * re/bt_sm.py]; stock's step numbers are in the comments. Left out:
- * stock's steps for pairing, the data device and the menu's requests,
- * and its step 13, which writes the
- * module's name when it has none (ours has).
+ * re/bt_sm.py]; stock's step numbers are in the comments. Its search
+ * and pairing (scan(), pair()) follow its frames (docs/ic705/BT_FRAMES.md).
+ * Left out: stock's steps for the data device and the menu's other
+ * requests, and its step 13, which writes the module's name when it has
+ * none (ours has).
  *
  * bt_start() and bt_stop() only ask (asked); the task does it. Any wait
  * ends early when something was asked, or when the module switched itself
