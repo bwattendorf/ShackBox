@@ -383,6 +383,7 @@ dependencies = [
  "tz",
  "vara",
  "voicemem",
+ "weather",
  "webptt",
  "wefax",
  "winlink",

@@ -89,6 +89,7 @@ pub mod skim_if;
 pub mod wspr_if;
 pub mod winlink_if;
 pub mod hamclock_if;
+pub mod weather_if;
 pub mod wlgw_if;
 
 use aprs::ax25::{self, Addr, SliceWriter};
@@ -613,6 +614,7 @@ mod abi_guard {
             include_str!("dpmr_if.rs"),
             include_str!("winlink_if.rs"),
             include_str!("hamclock_if.rs"),
+            include_str!("weather_if.rs"),
             include_str!("wlgw_if.rs"),
             include_str!("xara_if.rs"),
             include_str!("xara_heap.rs"),
@@ -698,6 +700,7 @@ mod abi_guard {
             include_str!("../include/shackbox_logsync.h"),
             include_str!("../include/shackbox_winlink.h"),
             include_str!("../include/shackbox_hamclock.h"),
+            include_str!("../include/shackbox_weather.h"),
             include_str!("../include/shackbox_wlgw.h"),
         ];
         for line in hs
