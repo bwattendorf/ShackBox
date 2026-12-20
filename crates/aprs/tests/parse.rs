@@ -62,6 +62,24 @@ fn compressed_position() {
     );
 }
 
+/// csT bytes outside base 91 ('!'..='|') are not a course/speed or an
+/// altitude: received from anyone over the air, they must give none (they
+/// used to be subtracted below '!': garbage in release, a panic with
+/// overflow checks).
+#[test]
+fn compressed_position_with_bad_cst_bytes_gives_no_course_speed_or_altitude() {
+    // s below '!' with T saying "altitude" (T - 33 = 16: bits 3-4 = 2)
+    let (p, _) = pos_of("N0CALL>APRS:=/5L!!<*e7>S\x101");
+    close(p.lat, 49.5, 1e-6);
+    assert_eq!((p.altitude_ft, p.course, p.speed_knots), (None, None, None));
+    // c below '!' with T saying "altitude"
+    let (p, _) = pos_of("N0CALL>APRS:=/5L!!<*e7>\x10S1");
+    assert_eq!((p.altitude_ft, p.course, p.speed_knots), (None, None, None));
+    // s below '!' with a course/speed T
+    let (p, _) = pos_of("N0CALL>APRS:=/5L!!<*e7>7\x10[");
+    assert_eq!((p.altitude_ft, p.course, p.speed_knots), (None, None, None));
+}
+
 #[test]
 fn mic_e_with_altitude() {
     let (p, _) = pos_of("KJ4ERJ-9>TSSP5P,WIDE1-1,WIDE2-1:`c51!f?>/]\"4f}=");
