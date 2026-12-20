@@ -3,7 +3,7 @@
 `\IC-705\SETTINGS.BIN` and `SETTINGS.BAK` (`src/rtos/settings.c`): a
 20-byte header (`"IC705SET"`, u16 version, u16 size, u32 count, u32
 CRC-32), then `struct settings` (`src/rtos/settings.h`). int16 writes
-**version 2**, 728 bytes of data (748 with the header; the file buffer is
+**version 2**, 760 bytes of data (780 with the header; the file buffer is
 1024 bytes, checked at build time).
 
 | Bytes | What | Where it came from | Older file / reset reads |
@@ -15,6 +15,7 @@ CRC-32), then `struct settings` (`src/rtos/settings.h`). int16 writes
 | 464..615 | MENU > DV GW, the hotspot: network, RF modes, RELAY, RF TX, frequency, TG, CC, ESSID, TX mode, time-out, server, port, module, slot, password (524, never logged or shown), options, hang time 612, POSITION 613 (exactly 1: GPS), padding 614..615 | hotspot (412..563 there) | 0: DExtra, nothing answered, RELAY and RF TX off, no position |
 | 616..639 | SET > Voice Modes: each mode's AGC (616..621) and filter (622..629), NB/NR/notch as left (630), at start (631), dPMR voice/polarity/channel (632..634), padding 635..639 | cloud/settings-voice (450..468 there) | 0: each mode's default |
 | 640..727 | the data pages' own choices (RTTY, CW decoder, PSK, Hell, NAVTEX, SSTV, ACARS, AIS, POCSAG, POTA, RPT DIR, SCOUT, KEYER cut), app/dig_cfg.h | cloud/settings-digital (600..687 there) | 0: each page's default |
+| 728..759 | SET > Display > Start-up Morse: 728 OFF (1) / ON (2; 0, the default, ON too), 729..759 its text (30 characters, NUL-ended, {MYCALL} kept as a token; "" the default "HAPPY HOLIDAYS DE {MYCALL}"), app/startup_cw.h | xmas-morse | 0: ON, the default text (plays on Dec 24-25 only) |
 
 The cloud branches' named padding (their `pad400`) is not taken: their
 fields follow the hotspot's directly.
@@ -33,13 +34,13 @@ fields follow the hotspot's directly.
   transmit on).
 - **Version 2**: int16's layout, read whole. A later, longer layout is
   read up to our own size.
-- **Older builds and int16's file**: the size is 728; builds whose
+- **Older builds and int16's file**: the size is 760 (728 before SET > Display > Start-up Morse); builds whose
   buffer was 512 bytes refuse it (too big) and start on their defaults,
   Transmit OFF. Going back to an older build after int16 loses its
   saved settings once.
 
 Tests: `src/tests/test_settings.c` (every offset; old files of 0, 116,
-344, 399, 400, 408, 412, 424, 464, 616 and 640 bytes read with the new
+344, 399, 400, 408, 412, 424, 464, 616, 640 and 728 bytes read with the new
 fields 0 and Transmit not ON; `test_versions`: a voice-branch and a
 hotspot-branch version 1 file, a version 2 file, and the version saved),
 `test_dig_cfg`, `test_voice_set`, `test_hs_set`, `test_fpga_choice`

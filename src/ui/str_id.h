@@ -542,6 +542,9 @@ enum str_id {
     STR_DISP_EDIT,
     STR_DISP_THEME_CARD,
     STR_DISP_THEME_READING,
+    STR_DISP_STARTUP_CW,
+    STR_DISP_STARTUP_CW_NOTE,
+    STR_DISP_STARTUP_CW_KBD,
     STR_THEME_CLASSIC,
     STR_THEME_NIGHT,
     STR_THEME_CONTRAST,
@@ -2897,6 +2900,9 @@ enum str_id {
 #define STR_DISP_EDIT_EN "EDIT"
 #define STR_DISP_THEME_CARD_EN "%s (card)"
 #define STR_DISP_THEME_READING_EN "reading %s"
+#define STR_DISP_STARTUP_CW_EN "Start-up Morse"
+#define STR_DISP_STARTUP_CW_NOTE_EN "Start-up Morse plays at power-up on Dec 24 and 25 only, on the speaker."
+#define STR_DISP_STARTUP_CW_KBD_EN "Plays at power-up on Dec 24-25. {MYCALL}: your call (SET > My Station)"
 #define STR_THEME_CLASSIC_EN "Classic"
 #define STR_THEME_NIGHT_EN "Night"
 #define STR_THEME_CONTRAST_EN "High contrast"
@@ -5252,6 +5258,9 @@ static const char *const lang_key_names[STR_N] = {
     "DISP_EDIT",
     "DISP_THEME_CARD",
     "DISP_THEME_READING",
+    "DISP_STARTUP_CW",
+    "DISP_STARTUP_CW_NOTE",
+    "DISP_STARTUP_CW_KBD",
     "THEME_CLASSIC",
     "THEME_NIGHT",
     "THEME_CONTRAST",

@@ -455,7 +455,11 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, pocsag_ric), 676);
     CHECK_EQ((int)offsetof(struct settings, pota_summit), 699);
     CHECK_EQ((int)offsetof(struct settings, kmem_cut), 726);
-    CHECK_EQ((int)sizeof(struct settings), 728);
+    /* SET > Display > Start-up Morse (app/startup_cw.h), after them */
+    CHECK_EQ((int)offsetof(struct settings, startup_cw), 728);
+    CHECK_EQ((int)offsetof(struct settings, startup_cw_text), 729);
+    CHECK_EQ((int)sizeof(((struct settings *)0)->startup_cw_text), 31);
+    CHECK_EQ((int)sizeof(struct settings), 760);
     CHECK(HEADER + sizeof(struct settings) <= sizeof buf);     /* a file still fits settings.c's buffer */
     {
         uint8_t old[280];
@@ -1891,6 +1895,57 @@ static void test_second_read_fails(void)
     host_card_fail_read(0, 0);
 }
 
+/* SET > Display > Start-up Morse (bytes 728..759, app/startup_cw.h):
+ * every older file, int16's layouts and the full 728-byte one included,
+ * whatever it holds, does not have the bytes and reads them 0: ON (the
+ * default) and the default text; Transmit stays as the file has it (OFF);
+ * OFF and a text saved are read back */
+static void test_startup_cw_bytes(void)
+{
+    static const int sizes[] = { 0, 344, 412, 424, 640, 727, 728 };
+    struct settings s;
+    uint8_t old[728];
+
+    for (int v = 1; v <= 2; v++) {      /* the layout's version: 1 (read to 424), 2 (whole) */
+        put_version = v;
+        for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+            memset(old, 0xFF, sizeof old);
+            old[344] = 0;               /* Transmit as an older file saved it: OFF */
+            put_file("SETTINGS.BIN", 2600 + v * 10 + i, old, sizes[i], 1);
+            put_file("SETTINGS.BAK", 0, "", 0, 0);
+            restart();
+            settings_load();
+            settings_get(&s);
+            CHECK_EQ(s.startup_cw, 0);
+            for (int b = 0; b < (int)sizeof s.startup_cw_text; b++)
+                CHECK_EQ(s.startup_cw_text[b], 0);
+            CHECK_EQ(s.tx_enable, 0);
+            if (sizes[i] == 728)
+                CHECK_EQ(s.kmem_cut, v == 2 ? 0xFF : 0);    /* version 2: the file's own last byte, read */
+        }
+    }
+    put_version = 1;
+    /* a new card: the defaults, ON */
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.startup_cw, 0);
+    CHECK_EQ(s.startup_cw_text[0], 0);
+    /* OFF and a text saved, read back */
+    s.startup_cw = 1;
+    memcpy(s.startup_cw_text, "HO HO HO DE K1ABC", 17);
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    CHECK(from >= 0);
+    settings_get(&s);
+    CHECK_EQ(s.startup_cw, 1);
+    CHECK_STR(s.startup_cw_text, "HO HO HO DE K1ABC");
+    CHECK_EQ(s.tx_enable, 0);
+}
+
 int main(void)
 {
     make_card();
@@ -1937,6 +1992,8 @@ int main(void)
     test_voice_fields();
     make_card();
     test_dig_bytes();
+    make_card();
+    test_startup_cw_bytes();
     make_card();
     test_versions();
     make_card();

@@ -1,0 +1,22 @@
+# SET > Display > Start-up Morse (docs/MENUS.md): the row with SET > My
+# Station's call put in for {MYCALL}, its keyboard on the text as kept,
+# and EXIT closing the keyboard first.
+#
+#   src/build/sim/shackbox-sim sim/scripts/startup_cw.txt
+ft8 call K1ABC
+wait 300
+ui key MENU
+wait 300
+ui touch 425 180
+wait 300
+ui dial MAIN 28
+wait 300
+ui key MULTI_push
+wait 500
+shot startup_cw_1_row.png
+ui touch 390 168
+wait 500
+shot startup_cw_2_keyboard.png
+ui key EXIT
+wait 500
+shot startup_cw_3_closed.png

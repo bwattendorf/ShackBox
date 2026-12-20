@@ -2522,6 +2522,8 @@ int menu_ui_input(const struct input_event *e)
     case KEY_EXIT:
         if (IS_EDIT(pg.at) && pg.edit)
             pg.edit = 0;
+        else if (pg.at == P_DISP && display_ui_back())
+            ;                           /* Start-up Morse's keyboard closed first */
         else if (pg.at == P_STATION && station_ui_back())
             ;                           /* the keyboard closed first */
         else if (pg.at == P_CS && cs_ui_back())

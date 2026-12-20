@@ -2491,6 +2491,11 @@ static void tx_meters(void)
 
 static int ptt_down;                    /* the PTT held, debounced (ptt_poll) */
 
+int radio_ptt_held(void)
+{
+    return ptt_down;
+}
+
 static int ptt_poll(uint32_t now)
 {
     static int level, stable;

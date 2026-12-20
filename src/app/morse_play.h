@@ -62,6 +62,15 @@ int morse_play_contacts(uint8_t *out, int max);
 void morse_play_tone(const uint8_t *on, int n);
 /* why there is no sound now, 0 if there may be (a tr() string id) */
 int morse_play_refused(void);
+/* The start-up greeting (app/startup_cw.h): @text played once with @t's
+ * settings, on the same line, with the page closed (not practising): the
+ * paddle is NOT taken from the DSP's keyer (morse_play_paddle passes it on
+ * as ever). 0, or -1 while practising or a text is waiting. It ends when
+ * played (the receive audio back), on morse_play_stop (any key, dial or
+ * touch), on morse_play_cut (the PTT, the paddle) and once transmitting
+ * (refused, not put off: it does not come back after). */
+int morse_play_greet(const char *text, const struct morse_tone *t);
+int morse_play_greeting(void);          /* 1 while the greeting is on */
 
 /* ---- the radio task */
 /* radio.c radio_key_poll: the paddle as wired, @raw (bit 0 dot, bit 1
@@ -69,6 +78,10 @@ int morse_play_refused(void);
  * practising and 0 returned (the DSP's keyer sees nothing, so no BK-IN);
  * otherwise @p returned, as it was */
 int morse_play_paddle(int raw, int p);
+/* the operator's hand on the radio (main.c's radio loop: the PTT held,
+ * radio_ptt_held; the paddle, morse_play_paddle): the start-up greeting
+ * ends at once. Nothing else */
+void morse_play_cut(void);
 void morse_play_tick(void);             /* every 2 ms: the contacts sampled */
 void morse_play_poll(void);             /* every 10 ms: the sound fed */
 

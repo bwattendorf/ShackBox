@@ -210,7 +210,7 @@ Each of these goes back to SET, landing on its own row.
 | DV REPEATER MONITOR | SET > DV Repeater Monitor Set | bottom right | SET | |
 | QSO/RX LOG | SET > QSO/RX Log | bottom right | SET | |
 | CONNECTORS | SET > Connectors | right | SET | |
-| DISPLAY | SET > Display | bottom right | SET | |
+| DISPLAY | SET > Display | bottom right | SET; Start-up Morse's keyboard first | Meter Peak Hold, Opening Msg. ("not yet"); Start-up Morse below |
 | BLUETOOTH SET | SET > Bluetooth Set | bottom right | SET | SEARCH and PAIR follow stock's frames, not yet tried on the radio |
 | WLAN SET | SET > WLAN Set | bottom right | SET; list or keyboard first | |
 | SD CARD | SET > SD Card | bottom right | SET | keys greyed while busy or without a card (the status line says why) |
@@ -219,6 +219,39 @@ Each of these goes back to SET, landing on its own row.
 | REF ADJUST | SET > Function > REF Adjust | bottom left | FUNCTION | |
 | DV MODE (a mode) | SET > DV Modes > a mode | right | DV MODES (its row) | |
 | dPMR | SET > DV Modes > dPMR (the last row) | right | DV MODES (its row); the radio back on the frequency and mode it had | receive only: every keying refused while open; voice untested (docs/DPMR.md) |
+
+### SET > Display > Start-up Morse
+
+`Start-up Morse  [ ON ] [ OFF ] [ HAPPY HOLIDAYS DE W1BAW ]`
+(`src/app/startup_cw.h`, `src/app/display_ui.c`). A greeting played in
+Morse at power-up **on December 24 and 25 only** (the radio's local date:
+the GPS's UTC time with SET > Time Set's offset, Manual or Auto), on the
+**speaker only**, at 20 WPM, at the CW pitch (MULTI's CW PITCH) and the
+AF gain. It never transmits: it is receive audio on MENU > DIGITAL >
+MORSE's side tone line.
+
+- **ON** (the default on a new card and for every older SETTINGS.BIN,
+  bytes 728..759, docs/SETTINGS_MAP.md) / **OFF**. Touching ON shows a
+  note saying it plays on Dec 24-25 only.
+- **The text key** shows what would play and opens a keyboard (capitals,
+  digits, space, the Morse punctuation and a `{MYCALL}` key; 30
+  characters). The default text is `HAPPY HOLIDAYS DE {MYCALL}`:
+  `{MYCALL}` becomes SET > My Station's call when it plays (the one the
+  KEYER memories use), so Bruce's radio plays "HAPPY HOLIDAYS DE W1BAW";
+  with no call set it plays "HAPPY HOLIDAYS" (no dangling DE). The token
+  stays a token in the settings: the call is never written into the text.
+  EXIT closes the keyboard first, without saving.
+- **Left out** (the log's `xmas` line says why): OFF; not Dec 24 or 25
+  locally; no current GPS time within 20 s of the radio being up (the
+  radio has no clock of its own); back from an app (not a power-up); AF
+  gain 0; the audio on a Bluetooth headset alone (SET > Bluetooth Set's
+  AF output, or Auto with a headset connected; with "both" the speaker
+  plays it); a key, dial or touch before it starts; the MORSE page open.
+- **No start-up delay:** the gui task looks every 0.1 s and starts it
+  2.5 s after the radio is tuned (the start screen gone).
+- **Stops at once** on any key, dial or touch, the PTT (microphone or
+  Bluetooth headset), the KEY jack's paddle (read in CW modes), or any
+  transmission; it does not come back until the next power-up.
 
 ## MENU 3
 

@@ -446,6 +446,20 @@ struct settings {
     uint16_t scout_off;                 /* 724 .. the bands not ticked (bit i: band i); 0 all ticked */
     uint8_t kmem_cut;                   /* 726 KEYER: cut numbers + 1 (none, T/N, all); 0 none */
     uint8_t pad727;                     /* 727: padding, saved as 0 */
+    /* SET > Display > Start-up Morse (app/startup_cw.h, bytes 728..759):
+     * the greeting played in Morse on the speaker at power-up on December
+     * 24 and 25 (local date), receive audio only. startup_cw: 1 OFF; 2 ON;
+     * 0, the default (a new card, a reset, and every older file, 728
+     * bytes or shorter, which does not have the byte) ON as well, Bruce's
+     * wish (2026-12-18); kept apart from 2 so a later default can change
+     * without touching a saved choice. startup_cw_text: the text, up to
+     * 30 characters, NUL-ended and NUL-padded, capitals of the Morse set
+     * and the token {MYCALL}, kept as typed (startup_cw_store: the call is
+     * put in only when it plays, never written here); "" (all 0, older
+     * files) the default, "HAPPY HOLIDAYS DE {MYCALL}". 760 bytes: still
+     * a multiple of 4. */
+    uint8_t startup_cw;                 /* 728 */
+    char startup_cw_text[31];           /* 729..759 */
 };
 
 
