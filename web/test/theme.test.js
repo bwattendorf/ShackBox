@@ -19,6 +19,7 @@ const fs = require('fs');
 const path = require('path');
 const Th = require('../theme.js');
 const L = require('../layout.js');
+const Pk = require('../pack.js');
 const { corpus } = require('./theme_corpus.js');
 
 let checks = 0;
@@ -49,7 +50,7 @@ function golden() {
   const want = fs.readFileSync(path.join(__dirname, 'theme_golden.txt'), 'utf8').split('\n').filter(Boolean);
   const recs = corpus();
   ok(want.length === recs.length + 5, `golden has ${want.length} lines for ${recs.length} records: run web/test/ref/make_golden.sh`);
-  let t = 0, jn = 0, refused = 0, jerr = 0;
+  let t = 0, jn = 0, refused = 0, jerr = 0, pn = 0, perr = 0;
   recs.forEach(([kind, bytes], i) => {
     let got;
     if (kind === 'T') {
@@ -60,6 +61,14 @@ function golden() {
             `${r.theme.shape} ${r.theme.list} ${hex8(h)}`;
       t++;
       if (!r.ok) refused++;
+    } else if (kind === 'P') {
+      const r = Pk.parsePack(new Uint8Array(bytes));
+      const p = r.pack || { name: '', version: '', author: '', licence: '', kind: 0 };
+      let h = 2166136261;
+      for (const f of ['name', 'version', 'author', 'licence']) h = fstr(h, Buffer.from(p[f], 'utf8'));
+      got = `P ${r.error} ${p.kind} ${hex8(h)}`;
+      pn++;
+      if (r.error) perr++;
     } else {
       const r = L.parseJsonc(new Uint8Array(bytes), 768);
       got = r.root ? `J ok ${hex8(tree(2166136261, [r.root]))}` : `J err ${r.error.line} ${r.error.column} ${r.error.what}`;
@@ -88,7 +97,8 @@ function golden() {
   // the corpus must exercise both sides of each reader
   ok(refused > 50 && refused < t - 50, `themes refused ${refused} of ${t}`);
   ok(jerr > 50 && jerr < jn - 50, `JSONC refused ${jerr} of ${jn}`);
-  return { t, jn, refused, jerr };
+  ok(perr > 50 && perr < pn - 20, `PACK.TXT refused ${perr} of ${pn}`);   // (most junk is broken UTF-8)
+  return { t, jn, refused, jerr, pn, perr };
 }
 
 // ---------------------------------------------------------------- the firmware tests restated
@@ -285,9 +295,41 @@ function layouts() {
   eq(mv2.widgets.find((w) => w.type === 'chip').box, { x: 100, y: 30, w: 80, h: 28 });
 }
 
+// ---------------------------------------------------------------- PACK.TXT
+function packs() {
+  const good = '# ShackBox icon pack\nNAME=Wires look\nVERSION=1.0\nAUTHOR=N0CALL\nLICENCE=CC-BY-4.0\nKIND=icons\n';
+  let r = Pk.parsePack(good);
+  eq(r.pack, { name: 'Wires look', version: '1.0', author: 'N0CALL', licence: 'CC-BY-4.0', kind: 3 });
+  eq(Pk.usePack(good, 4).error, Pk.E.WRONG, 'an icon pack is not a theme pack');
+  eq(Pk.usePack(null, 4).error, Pk.E.NOFILE);
+  r = Pk.parsePack(Buffer.from('\xEF\xBB\xBFname = \xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E \r\n\r\n  version=2.3.1\r\nAuthor=JA1XYZ\r\n' +
+                               'License=MIT\r\nCOLOURS=dark\r\n# comment = with equals\r\nkind=LANG', 'latin1'));
+  eq([r.error, r.pack.name, r.pack.version, r.pack.licence, r.pack.kind, r.extra.COLOURS], [0, '\u65e5\u672c\u8a9e', '2.3.1', 'MIT', 1, 'dark']);
+  eq(Pk.parsePack('NAME=a=b\nVERSION=1\nAUTHOR=x\nLICENCE=MIT\nKIND=themes\n').pack.name, 'a=b');
+  const k5 = 'VERSION=1\nAUTHOR=x\nLICENCE=MIT\nKIND=icons\n';
+  eq(Pk.parsePack('').error, Pk.E.MISSING);
+  eq(Pk.parsePack('NAME=n\nNAME=m\n' + k5).error, Pk.E.TWICE);
+  eq(Pk.parsePack('NAME n\n' + k5).error, Pk.E.SYNTAX);
+  eq(Pk.parsePack('NAME=a\tb\n' + k5).error, Pk.E.VALUE);
+  eq(Pk.parsePack('NAME=' + 'n'.repeat(32) + '\n' + k5).error, Pk.E.VALUE);
+  eq(Pk.parsePack('NAME=n\nVERSION=1\nAUTHOR=x\nLICENCE=MIT\nKIND=icon\n').error, Pk.E.KIND);
+  eq(Pk.parsePack(Buffer.from('NAME=n\xC0\x80\n' + k5, 'latin1')).error, Pk.E.BINARY);
+  // the editor's manifest: a theme pack the firmware takes, its own keys kept
+  const m = { name: 'Sunset', version: '1', author: 'N0CALL', licence: 'MIT', theme: 'SUNSET', layout: true, icons: 'solid' };
+  eq(Pk.packProblems(m), []);
+  r = Pk.usePack(Pk.writePack(m), 4);
+  eq([r.error, r.pack.name, r.extra.THEME, r.extra.LAYOUT, r.extra.ICONS], [0, 'Sunset', 'SUNSET.THM', 'LAYOUT.JSN', 'solid']);
+  ok(Pk.packProblems({ ...m, name: 'n'.repeat(32) }).length === 1, 'name too long');
+  ok(Pk.packProblems({ ...m, author: '' }).length === 1, 'author empty');
+  ok(Pk.packProblems({ ...m, icons: 'brand' }).length === 1, 'unknown icon set');
+  assert.throws(() => Pk.writePack({ ...m, licence: 'x'.repeat(24) }), /PACK.TXT/);
+  checks++;
+}
+
 const g = golden();
 firmwareExpectations();
 jsonExpectations();
 layouts();
+packs();
 console.log(`theme.test: ${checks} checks ok (${g.t} .THM texts, ${g.refused} refused; ${g.jn} JSONC texts, ${g.jerr} refused; ` +
-            'all as the firmware C readers)');
+            `${g.pn} PACK.TXT texts, ${g.perr} refused; all as the firmware C readers)`);

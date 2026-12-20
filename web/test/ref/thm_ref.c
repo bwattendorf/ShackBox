@@ -9,13 +9,14 @@
  *
  * The corpus is made by web/test/theme_corpus.js (records: a kind byte,
  * 'T' a .THM text or 'J' a JSONC text, a 32-bit little-endian length, the
- * bytes). One line out per record, then the written built-in themes and a
+ * bytes; 'P' a PACK.TXT, read by firmware/src/fs/pack.c). One line out per record, then the written built-in themes and a
  * contrast checksum. The firmware's files are only read, never changed. */
 #include <stdio.h>
 #include <stdlib.h>
 #include "../../../firmware/src/ui/theme_set.c"
 #include "json.h"
 #include "lib.h"
+#include "pack.h"
 
 static uint32_t fnv(uint32_t h, const void *p, unsigned n)
 {
@@ -111,6 +112,16 @@ int main(int argc, char **argv)
                 printf("J ok %08x\n", tree(2166136261u, root));
             else
                 printf("J err %d %d %s\n", e.line, e.column, e.what);
+        } else if (kind == 'P') {
+            struct pack p;
+            int rc = pack_parse(text, (int)len, &p);
+            uint32_t h = 2166136261u;
+
+            h = fnv_str(h, p.name);
+            h = fnv_str(h, p.version);
+            h = fnv_str(h, p.author);
+            h = fnv_str(h, p.licence);
+            printf("P %d %d %08x\n", rc, (int)p.kind, h);
         } else {
             fprintf(stderr, "bad kind\n");
             return 1;
