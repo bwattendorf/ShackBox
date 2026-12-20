@@ -77,6 +77,7 @@ pub mod kmem_if;
 pub mod pocsag_if;
 pub mod tz_if;
 pub mod webptt_if;
+pub mod pskrep_if;
 pub mod olivia_if;
 pub mod navtex_if;
 pub mod acars_if;
@@ -580,6 +581,7 @@ mod abi_guard {
             include_str!("pocsag_if.rs"),
             include_str!("tz_if.rs"),
             include_str!("webptt_if.rs"),
+            include_str!("pskrep_if.rs"),
             include_str!("olivia_if.rs"),
             include_str!("navtex_if.rs"),
             include_str!("acars_if.rs"),

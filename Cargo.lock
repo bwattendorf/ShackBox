@@ -377,6 +377,7 @@ dependencies = [
  "olivia",
  "pocsag",
  "psk",
+ "pskreport",
  "repeaters",
  "rtty",
  "sat",

@@ -350,9 +350,11 @@ pub struct Reporter {
 
 impl Reporter {
     /// A reporter, OFF, with no station. `seed` from the radio's random
-    /// source (makes the session identifier and the random delays).
+    /// source (makes the session identifier and the random delays). With
+    /// seed 0 the whole state is zero bytes (a static of it costs no space
+    /// in the program image); a fixed seed is used for the delays then.
     pub const fn new(seed: u32) -> Reporter {
-        let mut rng = if seed == 0 { 0x9E37_79B9 } else { seed };
+        let mut rng = seed;
         rng ^= rng << 13;
         rng ^= rng >> 17;
         rng ^= rng << 5;
@@ -365,7 +367,7 @@ impl Reporter {
             qn: 0,
             seen: [Seen::NONE; SEEN],
             next_due: 0,
-            templates_left: 3,
+            templates_left: 0,
             last_templates: None,
             seq: 0,
             ident: rng,
@@ -383,7 +385,7 @@ impl Reporter {
     }
 
     fn rand(&mut self, below: u32) -> u32 {
-        let mut x = self.rng;
+        let mut x = if self.rng == 0 { 0x9E37_79B9 } else { self.rng };
         x ^= x << 13;
         x ^= x >> 17;
         x ^= x << 5;
