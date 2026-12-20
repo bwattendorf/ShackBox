@@ -376,6 +376,7 @@ dependencies = [
  "kmem",
  "libm",
  "logbook",
+ "macros",
  "mapfile",
  "marschat",
  "morse_trainer",

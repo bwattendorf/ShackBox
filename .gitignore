@@ -37,6 +37,7 @@ crates/shackbox-ffi/c/test_ascope
 crates/shackbox-ffi/c/test_track
 crates/shackbox-ffi/c/test_fdnet
 crates/shackbox-ffi/c/test_kmem
+crates/shackbox-ffi/c/test_macro
 crates/shackbox-ffi/c/test_cw_sidetone
 crates/shackbox-ffi/c/test_pocsag
 crates/shackbox-ffi/c/test_tz
