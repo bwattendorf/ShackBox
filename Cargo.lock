@@ -379,6 +379,7 @@ dependencies = [
  "sideband",
  "skimmer",
  "sstv",
+ "tonesq",
  "track",
  "tz",
  "vara",
@@ -409,6 +410,13 @@ dependencies = [
 
 [[package]]
 name = "sstv"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "tonesq"
 version = "0.1.0"
 dependencies = [
  "libm",
