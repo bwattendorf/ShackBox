@@ -7,7 +7,7 @@
 use core::cell::UnsafeCell;
 use core::ffi::{c_char, c_int, CStr};
 use hell::fm::{FmDecoder, FmModulator, DEFAULT_SHIFT_HZ};
-use hell::ROWS;
+use hell::{Speed, ROWS};
 
 /// Columns the receive ring holds (about 2.3 s of picture).
 const RING: usize = 20;
@@ -23,6 +23,7 @@ struct Rx {
     shift_hz: i32,
     reverse: bool,
     set: bool,
+    speed: Speed,
 }
 
 /// Kept apart: the modulator starts with non-zero fields.
@@ -45,6 +46,7 @@ static RX: GlobalRx = GlobalRx(UnsafeCell::new(Rx {
     shift_hz: 0,
     reverse: false,
     set: false,
+    speed: Speed::Feld,
 }));
 static TX: GlobalTx = GlobalTx(UnsafeCell::new(Tx { m: FmModulator::new() }));
 
@@ -60,7 +62,7 @@ fn tx() -> &'static mut Tx {
 
 fn restart(s: &mut Rx) {
     let shift = if s.set { s.shift_hz as f32 } else { DEFAULT_SHIFT_HZ };
-    s.dec = Some(FmDecoder::new(shift, s.reverse));
+    s.dec = Some(FmDecoder::with_speed(shift, s.reverse, s.speed));
     s.head = 0;
     s.len = 0;
     s.lost = 0;
@@ -78,6 +80,18 @@ pub extern "C" fn sbx_fmhell_rx_init(shift_hz: c_int, reverse: c_int) -> c_int {
     s.shift_hz = shift_hz;
     s.reverse = reverse != 0;
     s.set = true;
+    restart(s);
+    0
+}
+
+/// Receive speed: 0 Feld Hell (the default), 1 Slow Hell at 14 pixels a
+/// second; restarts the receiver with the other settings kept. Returns 0,
+/// or -1.
+#[no_mangle]
+pub extern "C" fn sbx_fmhell_rx_speed(speed: c_int) -> c_int {
+    let Some(sp) = Speed::from_code(speed) else { return -1 };
+    let s = rx();
+    s.speed = sp;
     restart(s);
     0
 }
@@ -180,6 +194,16 @@ pub extern "C" fn sbx_fmhell_tx_polarity(ink_low: c_int) -> c_int {
         0
     } else {
         -1
+    }
+}
+
+/// Transmit speed: 0 Feld Hell (the default), 1 Slow Hell. Returns 0, or
+/// -1 (no such speed, or sending).
+#[no_mangle]
+pub extern "C" fn sbx_fmhell_tx_speed(speed: c_int) -> c_int {
+    match Speed::from_code(speed) {
+        Some(sp) if tx().m.set_speed(sp) => 0,
+        _ => -1,
     }
 }
 
@@ -297,6 +321,27 @@ mod tests {
         assert_eq!(sbx_fmhell_rx_signal(), 0);
         let mut c = [0u8; 7];
         assert_eq!(unsafe { sbx_fmhell_rx_read(c.as_mut_ptr(), 1) }, 0);
+    }
+
+    #[test]
+    fn slow_hell_needs_the_speed_on_both_ends_and_init_keeps_it() {
+        let _g = LOCK.lock().unwrap();
+        assert_eq!(sbx_fmhell_rx_speed(5), -1);
+        assert_eq!(sbx_fmhell_tx_speed(5), -1);
+        assert_eq!(sbx_fmhell_rx_init(245, 0), 0);
+        assert_eq!(sbx_fmhell_rx_speed(1), 0);
+        assert_eq!(sbx_fmhell_tx_speed(1), 0);
+        // A new shift keeps the speed.
+        let (cols, lit) = send_and_read(300, 0, c"HI");
+        assert_eq!(rx().speed, Speed::Slow);
+        let n = |c: u8| hell::font::glyph(c).unwrap().iter().map(|r| r.count_ones()).sum::<u32>();
+        let want = n(b'H') + n(b'I');
+        // H's first column (7 pixels) can be lost while the receiver opens.
+        assert!((13..=18).contains(&cols), "{cols} columns");
+        assert!(lit <= want && lit + 7 >= want, "{lit} lit pixels of {want}");
+        // Back to Feld for the other tests.
+        assert_eq!(sbx_fmhell_tx_speed(0), 0);
+        assert_eq!(sbx_fmhell_rx_speed(0), 0);
     }
 
     #[test]

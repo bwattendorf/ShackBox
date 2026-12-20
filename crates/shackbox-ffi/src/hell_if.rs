@@ -9,7 +9,7 @@ use core::cell::UnsafeCell;
 use core::ffi::{c_char, c_int, CStr};
 use hell::decoder::Decoder;
 use hell::modulator::Modulator;
-use hell::ROWS;
+use hell::{Speed, ROWS};
 
 /// Columns the receive ring holds (about 2.3 s of picture).
 const RING: usize = 20;
@@ -50,11 +50,19 @@ fn tx() -> &'static mut Tx {
 /// with the tone at `tone_hz` (300..3000). Returns 0, or -1.
 #[no_mangle]
 pub extern "C" fn sbx_hell_rx_init(rate_hz: c_int, tone_hz: c_int) -> c_int {
+    sbx_hell_rx_init_speed(rate_hz, tone_hz, 0)
+}
+
+/// As `sbx_hell_rx_init` for a sender at `speed` (0 Feld Hell, 1 Slow Hell
+/// at 14 pixels a second). Returns 0, or -1.
+#[no_mangle]
+pub extern "C" fn sbx_hell_rx_init_speed(rate_hz: c_int, tone_hz: c_int, speed: c_int) -> c_int {
+    let Some(speed) = Speed::from_code(speed) else { return -1 };
     if !matches!(rate_hz, 8000 | 12_000 | 24_000 | 48_000) || !(300..=3000).contains(&tone_hz) || tone_hz > rate_hz / 2 - 300 {
         return -1;
     }
     let s = rx();
-    s.dec = Some(Decoder::new(rate_hz as u32, tone_hz as f32));
+    s.dec = Some(Decoder::with_pixel_rate(rate_hz as u32, tone_hz as f32, speed.pixel_rate()));
     s.head = 0;
     s.len = 0;
     s.lost = 0;
@@ -133,6 +141,16 @@ pub extern "C" fn sbx_hell_tx_config(tone_hz: c_int) -> c_int {
     }
     tx().m.set_tone(tone_hz as f32);
     0
+}
+
+/// Transmit speed: 0 Feld Hell (the default), 1 Slow Hell. Returns 0, or
+/// -1 (no such speed, or sending).
+#[no_mangle]
+pub extern "C" fn sbx_hell_tx_speed(speed: c_int) -> c_int {
+    match Speed::from_code(speed) {
+        Some(sp) if tx().m.set_speed(sp) => 0,
+        _ => -1,
+    }
 }
 
 /// Queue text (128 characters at most); returns bytes taken. Characters the
@@ -235,6 +253,45 @@ mod tests {
         assert!(got <= want && got >= want - first_column, "{got} lit pixels, font has {want}");
         assert_eq!(sbx_hell_rx_lost(), 0);
         assert_eq!(sbx_hell_tx_queued(), 0);
+    }
+
+    #[test]
+    fn slow_hell_through_the_c_interface_and_back_to_feld() {
+        let _g = LOCK.lock().unwrap();
+        assert_eq!(sbx_hell_rx_init_speed(8000, 980, 2), -1);
+        assert_eq!(sbx_hell_tx_speed(-1), -1);
+        assert_eq!(sbx_hell_rx_init_speed(8000, 980, 1), 0);
+        assert_eq!(sbx_hell_tx_config(980), 0);
+        assert_eq!(sbx_hell_tx_speed(1), 0);
+        assert_eq!(unsafe { sbx_hell_tx_send(c"HI".as_ptr()) }, 2);
+        sbx_hell_tx_start();
+        assert_eq!(sbx_hell_tx_speed(0), -1, "refused while sending");
+        let mut audio = vec![0i16; 4000];
+        let mut buf = [0i16; 240];
+        let mut sent = 0;
+        loop {
+            let n = unsafe { sbx_hell_tx_audio(buf.as_mut_ptr(), 240) } as usize;
+            sent += n;
+            audio.extend(buf[..n].iter().step_by(3));
+            if n < 240 {
+                break;
+            }
+        }
+        // Two cells and the tail at 14 pixels a second, not 122.5.
+        let want = (2 * 7 * 7 + 4) as f32 * 24_000.0 / hell::SLOW_PIXEL_RATE;
+        assert!((sent as f32 - want).abs() < 0.05 * want, "{sent} samples");
+        audio.extend(vec![0i16; 8000]);
+        let mut cols = 0;
+        let mut c = [0u8; 7 * 8];
+        for chunk in audio.chunks(400) {
+            unsafe { sbx_hell_rx_push(chunk.as_ptr(), chunk.len() as c_int) };
+            cols += unsafe { sbx_hell_rx_read(c.as_mut_ptr(), 8) } as usize;
+        }
+        // 14 columns and a few blank ones; a Feld-speed receiver would
+        // make about 8.75 times as many.
+        assert!((13..=18).contains(&cols), "{cols} columns");
+        assert_eq!(sbx_hell_tx_speed(0), 0);
+        assert_eq!(tx().m.speed(), Speed::Feld);
     }
 
     #[test]
