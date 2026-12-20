@@ -596,7 +596,47 @@ static void station_words(void)
     CHECK_EQ(b.table, '/');
     CHECK_EQ(b.code, 'R');
     CHECK_STR(b.comment, "Portable 5W");
-#ifdef APRS_FAKE_LIB
+#ifndef APRS_FAKE_LIB
+    {
+        /* the library's own modulator and receiver: the frame heard back */
+        static int16_t disc[sizeof sent_f / sizeof sent_f[0] + 4800];
+        const struct dv_mode *d;
+        int16_t out[LINK_TX_PER];
+        long n = 0, m = 0;
+
+        radio_takes(1);
+        gen_tx_poll();
+        d = gen_tx_voc_mode();
+        CHECK(d != 0);
+        if (d) {
+            d->tx_start();
+            while (n + LINK_TX_PER <= (long)(sizeof sent_f / sizeof sent_f[0])) {
+                int r = d->tx_sample(0, out);
+
+                for (int k = 0; k < LINK_TX_PER; k++)
+                    sent_f[n + k] = out[k];
+                n += LINK_TX_PER;
+                if (!r)
+                    break;
+            }
+            for (long i = 0; i < 2400; i++)
+                disc[m++] = 0;
+            for (long i = 0; i < n; i++)
+                disc[m++] = (int16_t)((long)sent_f[i] * 4000 / 32768 * 5);
+            for (long i = 0; i < 2400; i++)
+                disc[m++] = 0;
+            n_heard = 0;
+            sbx_aprs_on_frame(on_frame);
+            sbx_aprs_rx_start();
+            for (long i = 0; i < m; i += 240)
+                sbx_aprs_rx_samples(disc + i, (int)(m - i < 240 ? m - i : 240));
+            printf("APRS beacon, aprs set's words: heard back: %s\n", n_heard ? heard : "nothing");
+            CHECK_EQ(n_heard, 1);
+            CHECK(has(heard, "K1ABC-9>APZ705,WIDE2-2:=4221.00N/07104.00WRPortable 5W"));
+            sbx_aprs_on_frame(0);
+        }
+    }
+#else
     radio_takes(1);
     gen_tx_poll();
     if (gen_tx_voc_mode()) {
