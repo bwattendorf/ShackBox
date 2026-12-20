@@ -1,0 +1,10 @@
+[package]
+name = "presets"
+description = "no_std one-tap activity presets for ShackBox: a plain-text preset file (frequency, mode, filter, page, a few per-mode settings), shipped defaults, band-limit checks and nearest-repeater presets; tunes and opens pages only, never transmits"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+repeaters = { path = "../repeaters" }

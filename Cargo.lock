@@ -303,6 +303,13 @@ name = "pocsag"
 version = "0.1.0"
 
 [[package]]
+name = "presets"
+version = "0.1.0"
+dependencies = [
+ "repeaters",
+]
+
+[[package]]
 name = "psk"
 version = "0.1.0"
 dependencies = [
