@@ -216,6 +216,24 @@ static void kinds(void)
     CHECK_STR(bt_kind_name((enum bt_kind)99), "other");
 }
 
+/* "bt found"'s line: each field where it belongs, the name last (on the
+ * radio it once showed the search's number as the name) */
+static void found_line(void)
+{
+    struct bt_found f = { { 0x00, 0x11, 0x22, 0x33, 0x44, 0x55 }, { 0x00, 0x25, 0x40 }, 2, "Test KB" };
+    char s[120];
+
+    bt_found_text(s, sizeof s, 1, &f);
+    CHECK_STR(s, " 1  xx:xx:xx:xx:44:55  class 00 25 40  keyboard  search 1  \"Test KB\"");
+    f.cls[1] = 0x05, f.cls[2] = 0x08, f.modes = 3;
+    memcpy(f.name, "Pad", 4);
+    bt_found_text(s, sizeof s, 10, &f);
+    CHECK_STR(s, "10  xx:xx:xx:xx:44:55  class 00 05 08  HID       search 0+1  \"Pad\"");
+    f.name[0] = 0, f.modes = 1;
+    bt_found_text(s, sizeof s, 2, &f);
+    CHECK_STR(s, " 2  xx:xx:xx:xx:44:55  class 00 05 08  HID       search 0  \"\"");
+}
+
 /* A pairing's question (06) and our answer to it */
 static void asking(void)
 {
@@ -279,6 +297,7 @@ int main(void)
     log_text();
     search();
     kinds();
+    found_line();
     asking();
     return check_done("test_bt_frames");
 }

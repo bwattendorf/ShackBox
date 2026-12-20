@@ -60,13 +60,12 @@ int bt_cmd_more(int argc, char **argv)
             say("no search yet: bt scan [SECONDS] [0|1|all]\n");
         for (int i = 0; i < n; i++) {
             struct bt_found f;
-            char a[18];
+            char s[100];
 
             if (!bt_found_get(i, &f))
                 break;
-            bt_addr_text(a, sizeof a, f.addr, 1);       /* masked: the console may be logged */
-            say("%2d  %s  class %02x %02x %02x %-8s  search %s  \"%s\"\n", i + 1, a, f.cls[0], f.cls[1],
-                f.cls[2], bt_kind_name(bt_kind_of(f.cls)), f.modes == 3 ? "0+1" : f.modes == 2 ? "1" : "0", f.name);
+            bt_found_text(s, sizeof s, i + 1, &f);      /* address masked: the console may be logged */
+            say("%s\n", s);
         }
         if (n)
             say("(no signal strength: the module does not give one)\n");

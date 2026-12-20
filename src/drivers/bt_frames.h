@@ -81,6 +81,9 @@ enum bt_kind {
 };
 enum bt_kind bt_kind_of(const uint8_t cls[3]);
 const char *bt_kind_name(enum bt_kind k);      /* English, for the console and the log */
+/* "bt found"'s line for @f, entry @num (from 1): number, address masked,
+ * class, kind, the searches that found it, name */
+void bt_found_text(char *out, int size, int num, const struct bt_found *f);
 
 /* ---- a pairing */
 /* What its "06" asks: a PIN (type 0) or to confirm a passkey */

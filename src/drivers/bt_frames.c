@@ -180,6 +180,19 @@ const char *bt_kind_name(enum bt_kind k)
     return (unsigned)k < BT_KINDS ? names[k] : names[0];
 }
 
+/* lib.c's format() has no "-" flag: "%-8s" would print "-8s" and leave
+ * the kind for the next "%s", each after it one late (the search's number
+ * where the name goes). Its "%8s" pads on the right already. */
+void bt_found_text(char *out, int size, int num, const struct bt_found *f)
+{
+    char a[18];
+
+    bt_addr_text(a, sizeof a, f->addr, 1);
+    format(out, size, "%2d  %s  class %02x %02x %02x  %8s  search %s  \"%s\"", num, a, f->cls[0],
+           f->cls[1], f->cls[2], bt_kind_name(bt_kind_of(f->cls)),
+           f->modes == 3 ? "0+1" : f->modes == 2 ? "1" : "0", f->name);
+}
+
 /* ------------------------------------------------------------ a pairing */
 
 int bt_ask_parse(const uint8_t *data, int n, struct bt_ask *a)
