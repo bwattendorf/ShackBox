@@ -19,6 +19,7 @@
 #include "tx_guard.h"
 #include "modes.h"
 #include "shackbox_hell.h"
+#include "feld_tx.h"                    /* FELD_TX_LIB_PEAK, for the stand-in */
 
 struct radio_state radio;
 struct radio_tx_state radio_tx;
