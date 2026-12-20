@@ -371,7 +371,10 @@ NAV_REGION_JAPAN_LOCKED=日本 (固定)
 NAV_REGION_TX_BAND_PLAN_LOCKED=送信バンドプラン: 固定\nJ仕様機は日本のまま
 NAV_REGION_US=US
 NAV_REGION_JAPAN=日本
-NAV_REGION_US_FROM_THE_USB=US: USBコンソールからのみ:\ntx region us
+NAV_REGION_UK=英国
+NAV_REGION_EU=欧州 (CEPT)
+NAV_REGION_NARROW=最小
+NAV_REGION_US_FROM_THE_USB=広いプラン: USBコンソールのみ:\ntx region us|uk|eu|jp
 
 # src/app/radio_ui.c
 RADIO_P_AMP1=P.AMP1

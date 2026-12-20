@@ -1486,6 +1486,17 @@ static void digi_turn(int steps)
 
 /* ---- the lists (SET, QUICK MENU): four rows, the up / down / return column */
 
+/* the band plans the screen may choose now (menu_nav_region's @may) */
+static unsigned region_may(void)
+{
+    unsigned m = 0;
+
+    for (int r = 0; r < TXG_REGION_N; r++)
+        if (!tx_guard_region_may(r, 0))
+            m |= MENU_REGION_MAY(r);
+    return m;
+}
+
 static void list_move(int by)
 {
     pg.edit = 0;                        /* TIME SET: off the offset, it stops */
@@ -1616,9 +1627,8 @@ static int func_row(int i, const char **name, char *t, int size)
         return 0;
     case F_REGION: {                    /* whose band plan transmit keeps to (tx_guard.h) */
         const char *v, *note;
-        int touch;
-        int grey = menu_nav_region(tx_guard_region() == TXG_REGION_JP, tx_guard_radio_jp(),
-                                   !tx_guard_region_may(TXG_REGION_US, 0), &v, &touch, &note);
+        int to;
+        int grey = menu_nav_region(tx_guard_region(), tx_guard_radio_jp(), region_may(), &v, &to, &note);
 
         *name = tr(STR_MENU_TX_BAND_PLAN);
         lv_snprintf(t, size, "%s", v);
@@ -1766,20 +1776,18 @@ static void func_open(int i)
     }
     case F_REGION: {                    /* as the console's "tx region", from the screen */
         const char *v, *note;
-        int touch, to;
+        int to;
 
-        menu_nav_region(tx_guard_region() == TXG_REGION_JP, tx_guard_radio_jp(),
-                        !tx_guard_region_may(TXG_REGION_US, 0), &v, &touch, &note);
-        if (touch == MENU_REGION_NOTE) {
+        menu_nav_region(tx_guard_region(), tx_guard_radio_jp(), region_may(), &v, &to, &note);
+        if (to < 0) {
             menu_ui_note(note);
             break;
         }
-        to = touch == MENU_REGION_TO_JP ? TXG_REGION_JP : TXG_REGION_US;
         if (tx_guard_set_region(to, 0)) {       /* not now after all: the rule is tx_guard's */
             menu_ui_note(tr(STR_MENU_TX_BAND_PLAN_NOT));
             break;
         }
-        s.tx_region = (uint8_t)to;      /* kept for the next start, as "tx region" */
+        s.tx_region = (uint8_t)tx_guard_region_saved(to);  /* kept for the next start, as "tx region" */
         settings_set(&s);
         LOGW("TX Band Plan %s (SET > Function)", tx_guard_region_name(to));
         break;

@@ -150,11 +150,16 @@ struct settings {
      * FT8 page closed (app/ft8_bg.h); 0 OFF, the default, as files before
      * it (312 bytes) read */
     uint8_t ft8_bg;
-    /* the transmit band plan's region (drivers/tx_guard.h TXG_REGION_*):
-     * 0 the US plan, the default; 1 Japan's ("tx region"). Byte 313 was
+    /* the operator's transmit band plan (drivers/tx_guard.h TXG_SAVED_*,
+     * tx_guard_load_region): 0 none chosen, the radio's own plan from its
+     * destination code (app/radio_region.c), the default; 1 Japan's; 2 US;
+     * 3 UK; 4 EU (CEPT common); 5 the narrowest ("tx region", SET >
+     * Function > TX Band Plan). Anything else: none chosen. Byte 313 was
      * named padding, 0 in every file that has it, and files before it
-     * (312 bytes) read 0: the US plan, as before. A J radio is held to
-     * Japan's plan whatever this says. */
+     * (312 bytes) read 0. Until 2026-12-20, 0 meant the US plan: such a
+     * file now gives an E radio its code's plan (the narrowest for a code
+     * not recognised), never a wider one. A J radio is held to Japan's
+     * plan whatever this says. */
     uint8_t tx_region;
     /* SET > Time Set > UTC Offset Mode: 1 Auto (GPS), the time zone and its
      * DST from the GPS position (app/tz_clock.h); anything else Manual,

@@ -1343,8 +1343,12 @@ static void regions(void)
     CHECK_EQ(tx_guard_set_region(TXG_REGION_JP, 0), 0);
     CHECK_EQ(tx_guard_region(), TXG_REGION_JP);
     CHECK(!ok(MHZ(146.520), RADIO_FM));
-    /* widening back: the USB console only, as anything that unlocks */
+    /* widening back: the USB console only, as anything that unlocks, and
+     * only with Transmit OFF (2026-12-20: Transmit is ON here) */
     CHECK_EQ(tx_guard_region_may(TXG_REGION_US, 0), -1);
+    CHECK_EQ(tx_guard_region_may(TXG_REGION_US, 1), -1);
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_US, 1), -1);
+    tx_guard_set_enabled(0);
     CHECK_EQ(tx_guard_region_may(TXG_REGION_US, 1), 0);
     CHECK_EQ(tx_guard_region_may(TXG_REGION_JP, 0), 0);
     CHECK_EQ(tx_guard_region(), TXG_REGION_JP);
@@ -2584,6 +2588,476 @@ static void named_exceptions(void)
     tx_guard_init();
 }
 
+/* -------------------------------------------- the UK, EU and narrowest plans
+ *
+ * Written out from their sources (tx_guard.h), not from the tables under
+ * test: the UK's from Ofcom's Full licence, Schedule 1 Table C (OFW611,
+ * 2024-02-21) with the stock UK plan 2; Europe's common from ERC Report
+ * 25's ECA table with the stock European plans 0, 2 and 4; the narrowest
+ * computed below from the US, UK and EU lists here. */
+struct span {
+    uint32_t lo, hi;
+};
+static const struct span law_uk[] = {
+    { 1810000, 2000000 }, { 3500000, 3800000 }, { 7000000, 7200000 },
+    { 10100000, 10150000 }, { 14000000, 14350000 }, { 18068000, 18168000 },
+    { 21000000, 21450000 }, { 24890000, 24990000 }, { 28000000, 29700000 },
+    { 50000000, 52000000 }, { 70000000, 70500000 },           /* 4 m: locked, four_metres() */
+    { 144000000, 146000000 },
+    { 430000000, 431000000 }, { 432000000, 440000000 },       /* not 431-432 (Charing Cross) */
+};
+static const struct span law_eu[] = {
+    { 1810000, 1825000 }, { 3500000, 3540000 }, { 7000000, 7100000 },
+    { 10100000, 10150000 }, { 14000000, 14350000 }, { 18068000, 18168000 },
+    { 21000000, 21450000 }, { 24890000, 24990000 }, { 28000000, 29700000 },
+    { 50000000, 52000000 }, { 144000000, 146000000 }, { 430000000, 440000000 },
+};
+#define N_SPANS(a) ((int)(sizeof a / sizeof a[0]))
+
+/* The stock IC-705's own transmit plans (docs/cloud/civ-safety.md, from
+ * sq6emm's FREQUENCY_RANGES.md): HF from 10 MHz up the same in all five */
+static const struct span stock_hf[] = {
+    { 10100000, 10150000 }, { 14000000, 14350000 }, { 18068000, 18168000 },
+    { 21000000, 21450000 }, { 24890000, 24990000 }, { 28000000, 29700000 },
+};
+static const struct span stock[5][8] = {
+    /* 0 Europe */
+    { { 1800000, 2000000 }, { 3500000, 4000000 }, { 5255000, 5405000 }, { 7000000, 7300000 },
+      { 50000000, 54000000 }, { 144000000, 146000000 }, { 430000000, 440000000 }, { 0, 0 } },
+    /* 1 USA */
+    { { 1800000, 2000000 }, { 3500000, 4000000 }, { 5255000, 5405000 }, { 7000000, 7300000 },
+      { 50000000, 54000000 }, { 144000000, 148000000 }, { 430000000, 450000000 }, { 0, 0 } },
+    /* 2 UK / Europe with 4 m */
+    { { 1810000, 2000000 }, { 3500000, 3800000 }, { 5255000, 5405000 }, { 7000000, 7200000 },
+      { 50000000, 52000000 }, { 70000000, 70500000 }, { 144000000, 146000000 }, { 430000000, 440000000 } },
+    /* 3 UK */
+    { { 1810000, 1850000 }, { 3500000, 3800000 }, { 5255000, 5405000 }, { 7000000, 7200000 },
+      { 50000000, 52000000 }, { 70150000, 70250000 }, { 144000000, 146000000 }, { 430000000, 440000000 } },
+    /* 4 restrictive (Region 1) */
+    { { 1800000, 1825000 }, { 3500000, 3540000 }, { 7000000, 7100000 }, { 50000000, 54000000 },
+      { 144000000, 147000000 }, { 430000000, 440000000 }, { 0, 0 }, { 0, 0 } },
+};
+
+static int in_stock(int plan, uint32_t lo, uint32_t hi)
+{
+    for (int i = 0; i < N_SPANS(stock_hf); i++)
+        if (lo >= stock_hf[i].lo && hi <= stock_hf[i].hi)
+            return 1;
+    for (int i = 0; i < 8; i++)
+        if (stock[plan][i].hi && lo >= stock[plan][i].lo && hi <= stock[plan][i].hi)
+            return 1;
+    return 0;
+}
+
+/* @a AND @b into @out (sorted, inclusive edges; a point-wide overlap is
+ * not a band): how many */
+static int intersect(const struct span *a, int na, const struct span *b, int nb, struct span *out)
+{
+    int n = 0;
+
+    for (int i = 0; i < na; i++)
+        for (int j = 0; j < nb; j++) {
+            uint32_t lo = a[i].lo > b[j].lo ? a[i].lo : b[j].lo;
+            uint32_t hi = a[i].hi < b[j].hi ? a[i].hi : b[j].hi;
+
+            if (lo < hi)
+                out[n++] = (struct span){ lo, hi };
+        }
+    return n;
+}
+
+/* @r chosen (from the USB console, Transmit OFF): its edges +-1 Hz, a
+ * keyed carrier's width inside each, the middle in every mode that fits */
+static void plan_edges(int r, const struct span *law, int n)
+{
+    int nb;
+
+    tx_guard_init();
+    tx_guard_set_enabled(0);
+    CHECK_EQ(tx_guard_set_region(r, 1), 0);
+    CHECK_EQ(tx_guard_region(), r);
+    CHECK(tx_guard_plan(r, &nb) != 0);
+    CHECK_EQ(nb, n);
+    /* 4 m's edges through the bench path while locked (four_metres() has
+       the lock itself); every other band as before */
+    if (!TX_GUARD_4M_CHECKED)
+        CHECK_EQ(tx_guard_bench4m(1, 1), 0);
+    for (int i = 0; i < n; i++) {
+        CHECK(ok(law[i].lo + 1000, RADIO_CW));
+        CHECK(!ok(law[i].lo + 999, RADIO_CW));
+        CHECK(ok(law[i].hi - 1000, RADIO_CW));
+        CHECK(!ok(law[i].hi - 999, RADIO_CW));
+        CHECK(tx_guard_band_of(law[i].lo, law[i].hi) >= 0);
+        CHECK(tx_guard_band_of(law[i].lo, law[i].lo) >= 0);
+        CHECK(tx_guard_band_of(law[i].hi, law[i].hi) >= 0);
+        CHECK_EQ(tx_guard_band_of(law[i].lo - 1, law[i].lo - 1), -1);
+        CHECK_EQ(tx_guard_band_of(law[i].hi + 1, law[i].hi + 1), -1);
+        CHECK_EQ(tx_guard_band_of(law[i].lo - 1, law[i].lo + 10), -1);
+        CHECK_EQ(tx_guard_band_of(law[i].hi - 10, law[i].hi + 1), -1);
+        for (int m = RADIO_LSB; m < RADIO_MODES; m++) {
+            int32_t lo, hi;
+            uint32_t mid = law[i].lo / 2 + law[i].hi / 2;
+
+            if (tx_guard_emission(m, 0, mid, &lo, &hi))
+                continue;
+            CHECK_EQ(ok(mid, m), mid - law[i].lo >= (uint32_t)-lo && law[i].hi - mid >= (uint32_t)hi);
+        }
+    }
+    tx_guard_init();
+}
+
+static void regional_plans(void)
+{
+    struct span us[N_SPANS(law)], us_uk[64], narrow[64];
+    int n_us_uk, n_narrow;
+
+    /* the narrowest is US AND UK AND EU, exactly */
+    for (int i = 0; i < N_SPANS(law); i++)
+        us[i] = (struct span){ law[i].lo, law[i].hi };
+    n_us_uk = intersect(us, N_SPANS(law), law_uk, N_SPANS(law_uk), us_uk);
+    n_narrow = intersect(us_uk, n_us_uk, law_eu, N_SPANS(law_eu), narrow);
+    CHECK_EQ(tx_guard_n_bands_narrow, n_narrow);
+    for (int i = 0; i < n_narrow && i < tx_guard_n_bands_narrow; i++) {
+        CHECK_EQ(tx_guard_bands_narrow[i].lo, narrow[i].lo);
+        CHECK_EQ(tx_guard_bands_narrow[i].hi, narrow[i].hi);
+    }
+    /* every plan's edges */
+    plan_edges(TXG_REGION_UK, law_uk, N_SPANS(law_uk));
+    plan_edges(TXG_REGION_EU, law_eu, N_SPANS(law_eu));
+    plan_edges(TXG_REGION_NARROW, narrow, n_narrow);
+    plan_edges(TXG_REGION_US, us, N_SPANS(law));
+    /* each plan inside its region's stock plans: the radio never transmits
+     * where its own stock firmware would not */
+    for (int i = 0; i < tx_guard_n_bands; i++)
+        CHECK(in_stock(1, tx_guard_bands[i].lo, tx_guard_bands[i].hi));
+    for (int i = 0; i < tx_guard_n_bands_uk; i++)
+        CHECK(in_stock(2, tx_guard_bands_uk[i].lo, tx_guard_bands_uk[i].hi));
+    for (int p = 0; p < 5; p += 2)      /* plans 0, 2, 4 */
+        for (int i = 0; i < tx_guard_n_bands_eu; i++)
+            CHECK(in_stock(p, tx_guard_bands_eu[i].lo, tx_guard_bands_eu[i].hi));
+    for (int p = 0; p < 5; p++)         /* every one, plan 3 (UK) included */
+        for (int i = 0; i < tx_guard_n_bands_narrow; i++)
+            CHECK(in_stock(p, tx_guard_bands_narrow[i].lo, tx_guard_bands_narrow[i].hi));
+    /* what the US plan has and the others refuse, on the stock E plans'
+     * edges the cloud's cross-check found (CLAUDE.md's HIGH fix) */
+    {
+        static const struct { uint32_t hz; int mode; int uk, eu; } where[] = {
+            { 1805000, RADIO_CW, 0, 0 },    { 1830000, RADIO_CW, 1, 0 },    { 1900000, RADIO_CW, 1, 0 },
+            { 3600000, RADIO_CW, 1, 0 },    { 3900000, RADIO_CW, 0, 0 },    { 7150000, RADIO_CW, 1, 0 },
+            { 7250000, RADIO_CW, 0, 0 },    { 52500000, RADIO_CW, 0, 0 },   { 51500000, RADIO_CW, 1, 1 },
+            { 146520000, RADIO_FM, 0, 0 },  { 145500000, RADIO_FM, 1, 1 },  { 431500000, RADIO_FM, 0, 1 },
+            { 445000000, RADIO_FM, 0, 0 },  { 439000000, RADIO_FM, 1, 1 },  { 5330500, RADIO_USB, 0, 0 },
+            { 70200000, RADIO_FM, 0, 0 },   /* 4 m: the UK's, but locked */
+        };
+        for (int i = 0; i < (int)(sizeof where / sizeof where[0]); i++) {
+            tx_guard_init();
+            tx_guard_set_enabled(0);
+            tx_guard_set_region(TXG_REGION_UK, 1);
+            CHECK_EQ(ok(where[i].hz, where[i].mode), where[i].uk);
+            tx_guard_set_region(TXG_REGION_EU, 1);
+            CHECK_EQ(ok(where[i].hz, where[i].mode), where[i].eu);
+            tx_guard_set_region(TXG_REGION_NARROW, 1);
+            CHECK_EQ(ok(where[i].hz, where[i].mode), where[i].uk && where[i].eu);
+        }
+        tx_guard_init();
+    }
+    /* names, both ways */
+    for (int r = 0; r < TXG_REGION_N; r++)
+        CHECK_EQ(tx_guard_region_of_name(tx_guard_region_name(r)), r);
+    CHECK_STR(tx_guard_region_name(TXG_REGION_UK), "uk");
+    CHECK_STR(tx_guard_region_name(TXG_REGION_EU), "eu");
+    CHECK_STR(tx_guard_region_name(TXG_REGION_NARROW), "narrow");
+    CHECK_EQ(tx_guard_region_of_name("UK"), TXG_REGION_UK);
+    CHECK_EQ(tx_guard_region_of_name("europe"), -1);
+    CHECK_EQ(tx_guard_region_of_name(""), -1);
+    CHECK_EQ(tx_guard_region_of_name(0), -1);
+    CHECK(tx_guard_plan(TXG_REGION_N, &n_narrow) == 0 && n_narrow == 0);
+    CHECK(tx_guard_plan(-1, &n_narrow) == 0);
+}
+
+/* which plan lies inside which; the rules for choosing them follow it */
+static void plan_rules(void)
+{
+    /* inside: the narrowest inside every plan, Japan's included */
+    for (int r = 0; r < TXG_REGION_N; r++) {
+        CHECK(tx_guard_plan_within(r, r));
+        CHECK(tx_guard_plan_within(TXG_REGION_NARROW, r));
+    }
+    CHECK(tx_guard_plan_within(TXG_REGION_JP, TXG_REGION_US));
+    CHECK(tx_guard_plan_within(TXG_REGION_EU, TXG_REGION_US));
+    CHECK(tx_guard_plan_within(TXG_REGION_EU, TXG_REGION_JP));
+    CHECK(!tx_guard_plan_within(TXG_REGION_EU, TXG_REGION_UK));     /* 431-432 MHz */
+    CHECK(!tx_guard_plan_within(TXG_REGION_UK, TXG_REGION_EU));
+    CHECK(!tx_guard_plan_within(TXG_REGION_UK, TXG_REGION_JP));
+    for (int r = 0; r < TXG_REGION_N; r++)
+        if (r != TXG_REGION_US)
+            CHECK(!tx_guard_plan_within(TXG_REGION_US, r));
+    CHECK(!tx_guard_plan_within(TXG_REGION_N, TXG_REGION_US));
+    CHECK(!tx_guard_plan_within(TXG_REGION_US, -1));
+
+    /* from every plan to every plan: narrowing from any link at any time;
+     * anything else only from the USB console with Transmit OFF */
+    for (int a = 0; a < TXG_REGION_N; a++)
+        for (int b = 0; b < TXG_REGION_N; b++) {
+            int narrows = tx_guard_plan_within(b, a);
+
+            for (int on = 0; on < 2; on++)
+                for (int local = 0; local < 2; local++) {
+                    int want = narrows || (local && !on) ? 0 : -1;
+
+                    tx_guard_init();
+                    tx_guard_set_enabled(0);
+                    CHECK_EQ(tx_guard_set_region(a, 1), 0);
+                    tx_guard_set_enabled(on);
+                    CHECK_EQ(tx_guard_region_may(b, local), want);
+                    CHECK_EQ(tx_guard_region(), a);         /* asking changes nothing */
+                    CHECK_EQ(tx_guard_set_region(b, local), want);
+                    CHECK_EQ(tx_guard_region(), want ? a : b);
+                }
+        }
+    /* the screen's case: US to UK is sideways (no 4 m in the US plan once
+     * it has one) or narrower; UK back to US only from the console */
+    tx_guard_init();
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_NARROW, 0), 0);
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_US, 0), -1);
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_UK, 0), -1);
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_US, 1), -1);    /* Transmit ON here */
+    tx_guard_set_enabled(0);
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_US, 1), 0);
+    /* a J radio: Japan's only, whoever asks, narrower or not */
+    tx_guard_init();
+    tx_guard_set_enabled(0);
+    tx_guard_set_radio_jp();
+    for (int r = 0; r < TXG_REGION_N; r++)
+        for (int local = 0; local < 2; local++)
+            CHECK_EQ(tx_guard_set_region(r, local), r == TXG_REGION_JP ? 0 : -1);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_JP);
+    tx_guard_init();
+}
+
+/* the radio's own plan, the operator's saved choice, and the settings byte */
+static void plan_choice(void)
+{
+    /* the byte, both ways; 0 and anything unknown: no choice */
+    for (int r = 0; r < TXG_REGION_N; r++) {
+        CHECK(tx_guard_region_saved(r) != TXG_SAVED_NONE);
+        CHECK_EQ(tx_guard_region_of_saved(tx_guard_region_saved(r)), r);
+    }
+    CHECK_EQ(tx_guard_region_saved(TXG_REGION_JP), 1);     /* as files before plans */
+    CHECK_EQ(tx_guard_region_saved(-1), TXG_SAVED_NONE);
+    CHECK_EQ(tx_guard_region_saved(TXG_REGION_N), TXG_SAVED_NONE);
+    for (int b = 0; b < 256; b++)
+        CHECK_EQ(tx_guard_region_of_saved(b) >= 0, b >= 1 && b <= 5);
+
+    /* the radio's code's plan; Japan's is not one (a J radio is told apart) */
+    tx_guard_init();
+    tx_guard_set_radio_plan(TXG_REGION_NARROW);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_NARROW);
+    CHECK_EQ(tx_guard_radio_plan(), TXG_REGION_NARROW);
+    tx_guard_set_radio_plan(TXG_REGION_US);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_US);
+    tx_guard_set_radio_plan(TXG_REGION_JP);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_NARROW);
+    tx_guard_set_radio_plan(-1);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_NARROW);
+    tx_guard_set_radio_plan(TXG_REGION_N);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_NARROW);
+
+    /* an old settings file (no plan byte, or byte 313 = 0, which meant the
+     * US plan): no choice, so the radio's code's plan, never the US one
+     * for a radio whose code says otherwise; in either order */
+    for (int order = 0; order < 2; order++) {
+        tx_guard_init();
+        if (order) {
+            tx_guard_load_region(0);
+            tx_guard_set_radio_plan(TXG_REGION_NARROW);
+        } else {
+            tx_guard_set_radio_plan(TXG_REGION_NARROW);
+            tx_guard_load_region(0);
+        }
+        CHECK_EQ(tx_guard_region(), TXG_REGION_NARROW);
+        CHECK(!ok(MHZ(146.520), RADIO_FM));
+        CHECK(!ok(MHZ(7.250), RADIO_CW));
+        CHECK(ok(MHZ(145.500), RADIO_FM));
+    }
+    /* a damaged byte: no choice either */
+    tx_guard_init();
+    tx_guard_set_radio_plan(TXG_REGION_NARROW);
+    tx_guard_load_region(0xA5);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_NARROW);
+    /* a saved choice: the operator's, over the radio's, in either order
+     * (it was made from the USB console, or narrowed to) */
+    for (int r = 0; r < TXG_REGION_N; r++)
+        for (int order = 0; order < 2; order++) {
+            tx_guard_init();
+            if (order) {
+                tx_guard_load_region(tx_guard_region_saved(r));
+                tx_guard_set_radio_plan(TXG_REGION_NARROW);
+            } else {
+                tx_guard_set_radio_plan(TXG_REGION_NARROW);
+                tx_guard_load_region(tx_guard_region_saved(r));
+            }
+            CHECK_EQ(tx_guard_region(), r);
+            CHECK_EQ(tx_guard_radio_plan(), TXG_REGION_NARROW);
+        }
+    /* set, saved, read back at the next start: the same plan */
+    for (int r = 0; r < TXG_REGION_N; r++) {
+        int byte;
+
+        tx_guard_init();
+        tx_guard_set_enabled(0);
+        tx_guard_set_radio_plan(TXG_REGION_NARROW);
+        CHECK_EQ(tx_guard_set_region(r, 1), 0);
+        byte = tx_guard_region_saved(tx_guard_region());
+        tx_guard_init();                /* the next start */
+        tx_guard_set_radio_plan(TXG_REGION_NARROW);
+        tx_guard_load_region(byte);
+        CHECK_EQ(tx_guard_region(), r);
+    }
+    /* a J radio keeps Japan's, whatever was saved */
+    tx_guard_init();
+    tx_guard_load_region(TXG_SAVED_US);
+    tx_guard_set_radio_jp();
+    CHECK_EQ(tx_guard_region(), TXG_REGION_JP);
+    tx_guard_load_region(TXG_SAVED_UK);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_JP);
+    tx_guard_init();
+    /* automatic control (97.221) is US law: refused in every other plan */
+    for (int r = 0; r < TXG_REGION_N; r++) {
+        tx_guard_init();
+        tx_guard_set_enabled(0);
+        tx_guard_set_region(r, 1);
+        CHECK_EQ(tx_guard_auto_digital(MHZ(145.010), RADIO_FM) == TXG_AUTO_OK, r == TXG_REGION_US);
+    }
+    tx_guard_init();
+}
+
+/* ---------------------------------------------------------------- 4 m
+ *
+ * 70.000-70.500 MHz (Ofcom OFW611 Table C; not a US band): only in the UK
+ * plan, and locked there until bench-checked; the bench path from the USB
+ * console only, Transmit OFF to start it, the operator's own keying, at
+ * most 1 %, never saved. */
+static void plan_now(int r)
+{
+    tx_guard_init();
+    tx_guard_set_enabled(0);
+    CHECK_EQ(tx_guard_set_region(r, 1), 0);
+    tx_guard_set_enabled(1);
+}
+
+static void four_metres(void)
+{
+    char t[64];
+
+    /* the edges, the emission's own Hz: 69.999999 / 70.000 / 70.500 / 70.500001 */
+    CHECK(!tx_guard_in_4m(69999999, 69999999));
+    CHECK(tx_guard_in_4m(70000000, 70000000));
+    CHECK(tx_guard_in_4m(70500000, 70500000));
+    CHECK(!tx_guard_in_4m(70500001, 70500001));
+    CHECK(tx_guard_in_4m(70000000, 70500000));
+    CHECK(!tx_guard_in_4m(69999999, 70000001));
+    CHECK(!tx_guard_in_4m(70499999, 70500001));
+    CHECK(!tx_guard_in_4m(70200000, 70100000));
+    CHECK(!TX_GUARD_4M_CHECKED);        /* the build: locked */
+    /* the UK table has it (so US -> UK is not a narrowing) */
+    plan_now(TXG_REGION_UK);
+    CHECK(tx_guard_band_of(70000000, 70500000) >= 0);
+    CHECK(!tx_guard_plan_within(TXG_REGION_UK, TXG_REGION_US));
+    for (int r = 0; r < TXG_REGION_N; r++)
+        if (r != TXG_REGION_UK) {
+            int n;
+            const struct tx_guard_band *b = tx_guard_plan(r, &n);
+
+            for (int i = 0; i < n; i++)
+                CHECK(b[i].hi < 70000000 || b[i].lo > 70500000);    /* no 4 m elsewhere */
+        }
+
+    /* locked: every plan refuses it, the UK's saying why; every mode, every source */
+    for (int r = 0; r < TXG_REGION_N; r++) {
+        int want = r == TXG_REGION_UK ? TXG_BENCH_4M : TXG_OUT_OF_BAND;
+
+        plan_now(r);
+        tx_guard_set_ptt_lock(0);
+        CHECK_EQ(tx_guard_freq(MHZ(70.200), RADIO_CW, 0), want);
+        CHECK_EQ(tx_guard_freq(MHZ(70.001), RADIO_CW, 0), want);   /* 70.000-70.002 */
+        CHECK_EQ(tx_guard_freq(MHZ(70.499), RADIO_CW, 0), want);   /* 70.498-70.500 */
+        CHECK_EQ(tx_guard_freq(MHZ(70.000), RADIO_CW, 0), TXG_OUT_OF_BAND);    /* 69.999 MHz in it */
+        CHECK_EQ(tx_guard_freq(MHZ(70.500), RADIO_CW, 0), TXG_OUT_OF_BAND);    /* 70.501 */
+        CHECK_EQ(tx_guard_freq(MHZ(70.450), RADIO_FM, 0), want);
+        for (int s = -1; s <= TXG_SRC_N; s++)
+            CHECK(tx_guard_may_key(s, MHZ(70.200), RADIO_CW, 0) != TXG_OK);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(70.200), RADIO_USB, 0), want);
+    }
+    plan_now(TXG_REGION_UK);
+    while (tx_guard_note(t, sizeof t))
+        ;
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(70.200), RADIO_FM, 0), TXG_BENCH_4M);
+    CHECK(tx_guard_note(t, sizeof t));
+    CHECK_STR(t, "TX refused:\n4 m: not bench-checked yet");
+    CHECK_STR(tx_guard_why_text(TXG_BENCH_4M), "4 m: not bench-checked yet");
+
+    /* the bench path: refused off the USB console, with Transmit ON, on a J radio */
+    tx_guard_init();                    /* Transmit ON here */
+    CHECK(!tx_guard_console_ok("bench4m", 0));
+    CHECK(tx_guard_console_ok("bench4m", 1));
+    CHECK_EQ(tx_guard_bench4m(1, 1), -1);       /* Transmit ON */
+    tx_guard_set_enabled(0);
+    CHECK_EQ(tx_guard_bench4m(1, 0), -1);       /* not the USB console */
+    CHECK(!tx_guard_bench4m_on());
+    CHECK_EQ(tx_guard_bench4m(1, 1), 0);
+    CHECK(tx_guard_bench4m_on());
+    /* on: 4 m keys in every plan (the US one included), the operator's own
+     * sources only, at most 1 %, the edges as before */
+    for (int r = 0; r < TXG_REGION_N; r++) {
+        tx_guard_set_enabled(0);
+        CHECK_EQ(tx_guard_set_region(r, 1), 0);
+        tx_guard_set_enabled(1);
+        tx_guard_set_ptt_lock(0);
+        tx_guard_set_max_power(100);
+        CHECK_EQ(tx_guard_ceiling(), 1);
+        CHECK_EQ(tx_guard_sweep_ceiling(), 1);
+        CHECK_EQ(tx_guard_freq(MHZ(70.200), RADIO_CW, 0), TXG_OK);
+        CHECK_EQ(tx_guard_freq(MHZ(70.001), RADIO_CW, 0), TXG_OK);
+        CHECK_EQ(tx_guard_freq(MHZ(70.499), RADIO_CW, 0), TXG_OK);
+        CHECK_EQ(tx_guard_freq(MHZ(70.000), RADIO_CW, 0), TXG_OUT_OF_BAND);
+        CHECK_EQ(tx_guard_freq(MHZ(70.500), RADIO_CW, 0), TXG_OUT_OF_BAND);
+        CHECK_EQ(tx_guard_freq(MHZ(70.600), RADIO_CW, 0), TXG_OUT_OF_BAND);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(70.200), RADIO_CW, 0), TXG_OK);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(70.200), RADIO_FM, 0), TXG_OK);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_KEY, MHZ(70.200), RADIO_CW, 0), TXG_OK);
+        for (int s = TXG_SRC_AUTO; s < TXG_SRC_N; s++)
+            CHECK_EQ(tx_guard_may_key(s, MHZ(70.200), RADIO_CW, 0) == TXG_OK, 0);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_FT8, MHZ(70.200), RADIO_USB, 1), TXG_BENCH_4M);
+        /* every other safeguard still holds: Transmit OFF */
+        tx_guard_set_enabled(0);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(70.200), RADIO_CW, 0), TXG_TX_OFF);
+    }
+    /* the plan's other bands are as the plan says, at 1 % */
+    tx_guard_set_enabled(0);
+    tx_guard_set_region(TXG_REGION_US, 1);
+    CHECK(ok(MHZ(146.520), RADIO_FM));
+    CHECK_EQ(tx_guard_ceiling(), 1);
+    /* off from any link; the ceiling back to Max TX Power's */
+    CHECK_EQ(tx_guard_bench4m(0, 0), 0);
+    CHECK(!tx_guard_bench4m_on());
+    CHECK_EQ(tx_guard_ceiling(), TX_GUARD_POWER_MAX_PCT);
+    CHECK_EQ(tx_guard_freq(MHZ(70.200), RADIO_CW, 0), TXG_OUT_OF_BAND);
+    /* cleared at restart (never saved) */
+    tx_guard_set_enabled(0);
+    CHECK_EQ(tx_guard_bench4m(1, 1), 0);
+    tx_guard_init();
+    CHECK(!tx_guard_bench4m_on());
+    CHECK_EQ(tx_guard_freq(MHZ(70.200), RADIO_CW, 0), TXG_OUT_OF_BAND);
+    /* a J radio: never */
+    tx_guard_init();
+    tx_guard_set_enabled(0);
+    tx_guard_set_radio_jp();
+    CHECK_EQ(tx_guard_bench4m(1, 1), -1);
+    CHECK(!tx_guard_bench4m_on());
+    tx_guard_init();
+}
+
 int main(void)
 {
     psk_source();
@@ -2613,6 +3087,10 @@ int main(void)
     edges();
     jp_edges();
     regions();
+    regional_plans();
+    plan_rules();
+    plan_choice();
+    four_metres();
     sidebands();
     modes();
     not_amateur();

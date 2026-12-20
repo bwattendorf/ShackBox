@@ -92,19 +92,19 @@ const char *menu_nav_name(enum page p);
  * screen. No page uses that knob itself. */
 int menu_nav_radios(int type, int id);
 
-/* SET > Function > TX Band Plan, the transmit band plan's region
- * (drivers/tx_guard.h), decided here with no LVGL so the host test can
- * check it. The screen may narrow to Japan's plan; it widens back to the
- * US plan only when tx_guard says it may from there (@may_us:
- * tx_guard_region_may(TXG_REGION_US, 0)), which today it never does: that
- * is the USB console's "tx region us". A J radio is held to Japan's.
- *   @jp       Japan's plan now
+/* SET > Function > TX Band Plan, the transmit band plan (drivers/
+ * tx_guard.h TXG_REGION_*), decided here with no LVGL so the host test can
+ * check it. The row shows the plan in force; a touch steps to the next
+ * plan tx_guard lets the screen choose (@may, bit r: tx_guard_region_may(r,
+ * 0) == 0: only narrower ones), in the order US, Japan, UK, EU, narrowest,
+ * round from the one now. None: a note that wider plans are the USB
+ * console's ("tx region us|uk|eu|jp"). A J radio is held to Japan's.
+ *   @cur      the plan in force (tx_guard_region)
  *   @j_radio  a J radio (tx_guard_radio_jp)
- * The row's value into *@value; what a touch does into *@touch: set the
- * region and save it (MENU_REGION_TO_JP, _TO_US), or only show *@note
- * (MENU_REGION_NOTE; 0 otherwise). Returns 1 when the row is greyed
- * (locked). */
-enum { MENU_REGION_NOTE, MENU_REGION_TO_US, MENU_REGION_TO_JP };
-int menu_nav_region(int jp, int j_radio, int may_us, const char **value, int *touch, const char **note);
+ * The row's value into *@value; the plan a touch chooses (and saves) into
+ * *@to, or -1 and only *@note shown (0 otherwise). Returns 1 when the row
+ * is greyed (locked). */
+#define MENU_REGION_MAY(r) (1u << (r))
+int menu_nav_region(int cur, int j_radio, unsigned may, const char **value, int *to, const char **note);
 
 #endif

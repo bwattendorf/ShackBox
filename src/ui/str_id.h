@@ -340,6 +340,9 @@ enum str_id {
     STR_NAV_REGION_TX_BAND_PLAN_LOCKED,
     STR_NAV_REGION_US,
     STR_NAV_REGION_JAPAN,
+    STR_NAV_REGION_UK,
+    STR_NAV_REGION_EU,
+    STR_NAV_REGION_NARROW,
     STR_NAV_REGION_US_FROM_THE_USB,
     STR_RADIO_P_AMP1,
     STR_RADIO_P_AMP2,
@@ -2692,7 +2695,10 @@ enum str_id {
 #define STR_NAV_REGION_TX_BAND_PLAN_LOCKED_EN "TX Band Plan: locked\na J radio keeps Japan's"
 #define STR_NAV_REGION_US_EN "US"
 #define STR_NAV_REGION_JAPAN_EN "Japan"
-#define STR_NAV_REGION_US_FROM_THE_USB_EN "US: from the USB console\nonly: tx region us"
+#define STR_NAV_REGION_UK_EN "UK"
+#define STR_NAV_REGION_EU_EN "EU (CEPT)"
+#define STR_NAV_REGION_NARROW_EN "Narrowest"
+#define STR_NAV_REGION_US_FROM_THE_USB_EN "Wider plans: USB console\nonly: tx region us|uk|eu|jp"
 #define STR_RADIO_P_AMP1_EN "P.AMP1"
 #define STR_RADIO_P_AMP2_EN "P.AMP2"
 #define STR_RADIO_OFF_EN "OFF"
@@ -5044,6 +5050,9 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_REGION_TX_BAND_PLAN_LOCKED",
     "NAV_REGION_US",
     "NAV_REGION_JAPAN",
+    "NAV_REGION_UK",
+    "NAV_REGION_EU",
+    "NAV_REGION_NARROW",
     "NAV_REGION_US_FROM_THE_USB",
     "RADIO_P_AMP1",
     "RADIO_P_AMP2",

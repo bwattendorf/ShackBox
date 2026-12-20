@@ -53,14 +53,32 @@ int eeprom_read(uint32_t addr, uint8_t *buf, int n)
     return 0;
 }
 
+/* the destination code: a made-up one (no entry in radio_region_codes)
+ * at each power_on; us_codes() the US radio's, both records */
+static const uint8_t made_up_sub[3] = { 0x12, 0x34, 0x56 }, made_up_ee[4] = { 0x12, 0x34, 0x56, 0x00 };
+static uint8_t sub_code[3];
+
+static void codes(const uint8_t *sub, const uint8_t *e)
+{
+    memcpy(sub_code, sub, 3);
+    memcpy(ee + RADIO_REGION_EE_CODE, e, 4);
+}
+
+static void us_codes(void)
+{
+    static const uint8_t sub[3] = { 0xf1, 0x4f, 0x70 }, e[4] = { 0xf1, 0x4f, 0x70, 0x00 };
+
+    codes(sub, e);
+}
+
 /* the sub-CPU's block: its code, then its version "120x00101y00" */
 static void sub_block(char a, char b)
 {
-    static const uint8_t code[3] = { 0x12, 0x34, 0x56 };   /* made up */
+    const uint8_t *code = sub_code;
     char v[13];
 
     memset(regs, 0, sizeof regs);
-    memcpy(regs, code, sizeof code);
+    memcpy(regs, code, 3);
     format(v, sizeof v, "120%c00101%c00", a, b);
     memcpy(regs + 3, v, 12);
 }
@@ -74,6 +92,7 @@ static void ee_tag(const char *t)
 /* power-on: nothing read, tx_guard as at start, the app's hold */
 static void power_on(void)
 {
+    codes(made_up_sub, made_up_ee);
     memset(&rr, 0, sizeof rr);
     blocks_seen = 0;
     stats.blocks = 0;
@@ -191,8 +210,10 @@ static void starts(void)
     CHECK_EQ(radio_region_get()->state, 0);
     CHECK_EQ(ee_reads, 0);                      /* nothing read before the sub-CPU reports */
 
-    /* an E radio: the sub-CPU's block, then a poll later the decision */
+    /* an E radio, its destination code the US radio's: the sub-CPU's block,
+     * then a poll later the decision */
     power_on();
+    us_codes();
     sub_block('E', 'E');
     ee_tag("SX4075 V4.51-E00");
     polls(0, 300);
@@ -331,7 +352,7 @@ static void report(void)
     radio_region_report(t, sizeof t);
     CHECK_STR(t, "region: checking\n");
 
-    /* an E radio, as Bruce's is expected to read (the code made up here) */
+    /* an E radio whose code is not in the table (made up here): the narrowest */
     power_on();
     sub_block('E', 'E');
     ee_tag("SX4075 V4.51-E00");
@@ -343,7 +364,7 @@ static void report(void)
                  "  sub-CPU: E, version \"120E00101E00\", code 12 34 56\n"
                  "  EEPROM tag: E, \"SX4075 V4.51-E00\"\n"
                  "  EEPROM code: 12 34 56 00\n"
-                 "  transmit: band plan us, J lock no, region hold no\n");
+                 "  transmit: band plan narrow (the code's: narrow), J lock no, region hold no\n");
 
     /* a J radio */
     power_on();
@@ -356,7 +377,7 @@ static void report(void)
                  "  sub-CPU: J, version \"120J00101J00\", code 12 34 56\n"
                  "  EEPROM tag: J, \"SX4075 V4.51-J00\"\n"
                  "  EEPROM code: 12 34 56 00\n"
-                 "  transmit: band plan jp, J lock yes, region hold no\n");
+                 "  transmit: band plan jp (the code's: jp), J lock yes, region hold no\n");
 
     /* "Partial" after a stock reset: the bytes past it shown as dots */
     power_on();
@@ -369,7 +390,7 @@ static void report(void)
                  "  sub-CPU: E, version \"120E00101E00\", code 12 34 56\n"
                  "  EEPROM tag: -, \"Partial.........\"\n"
                  "  EEPROM code: 12 34 56 00\n"
-                 "  transmit: band plan us, J lock no, region hold no\n");
+                 "  transmit: band plan narrow (the code's: narrow), J lock no, region hold no\n");
 
     /* no report, no EEPROM */
     power_on();
@@ -380,7 +401,7 @@ static void report(void)
                  "  sub-CPU: no report in 15 s\n"
                  "  EEPROM tag: not read\n"
                  "  EEPROM code: not read\n"
-                 "  transmit: band plan us, J lock no, region hold until power-off\n");
+                 "  transmit: band plan narrow (the code's: narrow), J lock no, region hold until power-off\n");
 
     /* a short buffer: cut, ended */
     radio_region_report(t, 20);
@@ -389,11 +410,139 @@ static void report(void)
     CHECK_STR(t, "");
 }
 
+/* --------------------------------------- the transmit plan from the code */
+
+/* an E radio with @sub and @e (EEPROM answering if @ee_ok), decided */
+static void e_radio(const uint8_t *sub, const uint8_t *e, int ee_ok)
+{
+    power_on();
+    codes(sub, e);
+    sub_block('E', 'E');
+    ee_tag("SX4075 V4.51-E00");
+    ee_answers = ee_ok;
+    stats.blocks = 1;
+    polls(0, 200);
+    CHECK_EQ(radio_region_get()->state, 1);
+}
+
+/* The start-up decision table (the HIGH fix of 2026-12-20): the US code
+ * gets the US plan; anything else on an E radio the narrowest; a J radio
+ * Japan's. Before the fix every E radio here got the US plan. */
+static void plans_at_start(void)
+{
+    static const uint8_t us_sub[3] = { 0xf1, 0x4f, 0x70 }, us_ee[4] = { 0xf1, 0x4f, 0x70, 0x00 };
+    uint8_t s[3], e[4];
+
+    /* the table itself: the one entry, its plan, nothing for half a code */
+    CHECK_EQ(radio_region_n_codes, 1);
+    CHECK_EQ(radio_region_plan(us_sub, us_ee), TXG_REGION_US);
+    CHECK_EQ(radio_region_plan(0, us_ee), TXG_REGION_NARROW);
+    CHECK_EQ(radio_region_plan(us_sub, 0), TXG_REGION_NARROW);
+    CHECK_EQ(radio_region_plan(0, 0), TXG_REGION_NARROW);
+    for (int i = 0; i < radio_region_n_codes; i++)
+        CHECK(radio_region_codes[i].plan != TXG_REGION_JP && radio_region_codes[i].plan >= 0 &&
+              radio_region_codes[i].plan < TXG_REGION_N);
+    /* every single bit flipped in either record: not recognised */
+    for (int bit = 0; bit < 56; bit++) {
+        memcpy(s, us_sub, 3);
+        memcpy(e, us_ee, 4);
+        if (bit < 24)
+            s[bit / 8] ^= (uint8_t)(1 << bit % 8);
+        else
+            e[(bit - 24) / 8] ^= (uint8_t)(1 << (bit - 24) % 8);
+        CHECK_EQ(radio_region_plan(s, e), TXG_REGION_NARROW);
+    }
+
+    /* recognised US: the US plan, 146.52 and 7.25 MHz as before */
+    e_radio(us_sub, us_ee, 1);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_US);
+    CHECK_EQ(tx_guard_radio_plan(), TXG_REGION_US);
+    CHECK_EQ(radio_region_get()->plan, TXG_REGION_US);
+    CHECK_EQ(keys(MHZ(146.52), RADIO_FM), TXG_OK);
+    CHECK_EQ(keys(MHZ(7.25), RADIO_CW), TXG_OK);
+    CHECK(host_text_has("recognised: the us transmit plan"));
+    /* an unknown code (a European radio's, say): the narrowest, where its
+     * stock plan never transmits refused (CLAUDE.md's HIGH fix) */
+    e_radio(made_up_sub, made_up_ee, 1);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_NARROW);
+    CHECK_EQ(radio_region_get()->plan, TXG_REGION_NARROW);
+    CHECK_EQ(keys(MHZ(146.52), RADIO_FM), TXG_OUT_OF_BAND);
+    CHECK_EQ(keys(MHZ(445.0), RADIO_FM), TXG_OUT_OF_BAND);
+    CHECK_EQ(keys(MHZ(7.25), RADIO_CW), TXG_OUT_OF_BAND);
+    CHECK_EQ(keys(MHZ(3.9), RADIO_CW), TXG_OUT_OF_BAND);
+    CHECK_EQ(keys(MHZ(52.5), RADIO_CW), TXG_OUT_OF_BAND);
+    CHECK_EQ(keys(MHZ(1.805), RADIO_CW), TXG_OUT_OF_BAND);
+    CHECK_EQ(keys(MHZ(145.5), RADIO_FM), TXG_OK);
+    CHECK_EQ(keys(MHZ(14.2), RADIO_CW), TXG_OK);
+    CHECK(host_text_has("not recognised: the narrowest"));
+    /* the US sub-CPU code with another EEPROM copy, or the EEPROM not
+     * read: both records or nothing */
+    memcpy(e, us_ee, 4);
+    e[3] = 0x01;
+    e_radio(us_sub, e, 1);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_NARROW);
+    e_radio(us_sub, us_ee, 0);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_NARROW);
+    CHECK_EQ(tx_guard_held(), TXG_HOLD_NONE);       /* the sub-CPU's E: told */
+    /* a J radio with the US code: Japan's, locked */
+    power_on();
+    us_codes();
+    sub_block('J', 'J');
+    ee_tag("SX4075 V4.51-J00");
+    stats.blocks = 1;
+    polls(0, 200);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_JP);
+    CHECK_EQ(radio_region_get()->plan, TXG_REGION_JP);
+    CHECK_EQ(keys(MHZ(146.52), RADIO_FM), TXG_OUT_OF_BAND);
+    /* before the decision: held, and the narrowest */
+    power_on();
+    CHECK_EQ(tx_guard_region(), TXG_REGION_NARROW);
+    CHECK_EQ(keys(MHZ(145.5), RADIO_FM), TXG_REGION);
+
+    /* the operator's saved choice, read before or after the decision */
+    for (int order = 0; order < 2; order++) {
+        power_on();
+        if (!order)
+            tx_guard_load_region(TXG_SAVED_US);
+        codes(made_up_sub, made_up_ee);
+        sub_block('E', 'E');
+        ee_tag("SX4075 V4.51-E00");
+        stats.blocks = 1;
+        polls(0, 200);
+        if (order)
+            tx_guard_load_region(TXG_SAVED_US);
+        CHECK_EQ(tx_guard_region(), TXG_REGION_US);         /* widened from the console before */
+        CHECK_EQ(tx_guard_radio_plan(), TXG_REGION_NARROW);
+    }
+    /* an old settings file (byte 313 = 0, which meant the US plan): the
+     * code's plan, in either order */
+    for (int order = 0; order < 2; order++) {
+        power_on();
+        if (!order)
+            tx_guard_load_region(0);
+        sub_block('E', 'E');
+        ee_tag("SX4075 V4.51-E00");
+        stats.blocks = 1;
+        polls(0, 200);
+        if (order)
+            tx_guard_load_region(0);
+        CHECK_EQ(tx_guard_region(), TXG_REGION_NARROW);
+    }
+    /* widening on the radio's plan: the USB console with Transmit OFF only */
+    e_radio(made_up_sub, made_up_ee, 1);
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_US, 0), -1);
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_US, 1), -1);   /* Transmit ON here */
+    tx_guard_set_enabled(0);
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_US, 1), 0);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_US);
+}
+
 int main(void)
 {
     parsing();
     decisions();
     starts();
     report();
+    plans_at_start();
     return check_done("test_radio_region");
 }

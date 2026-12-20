@@ -384,8 +384,10 @@ int radio_can_tune(uint32_t hz)
 {
     int b = band_of(hz);
 
-    /* 19..24 (30 .. 74.8 MHz): the emulator's stock firmware refused them,
-     * so their front end is not known yet. 200 .. 400 MHz, which stock does
+    /* every band record, 19..24 (30 .. 74.8 MHz, 4 m's 70 MHz in record 24)
+     * included: the emulator's stock firmware refused those, so their
+     * front end is stock's tables, not checked on the bench (receiving 4 m:
+     * docs/TX_4M.md). 200 .. 400 MHz, which stock does
      * not receive, is open: band record 27's front end (the 144 MHz path),
      * to see what comes through */
     return b >= 0;
