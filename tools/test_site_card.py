@@ -8,6 +8,7 @@ Prints "test_site_card: N checks, M failed".
 import contextlib
 import hashlib
 import io
+import json
 import sys
 import tempfile
 import zipfile
@@ -34,12 +35,23 @@ FILES = {
     "IC-705/WORLD.MAP": b"SBWMAP1\n" + bytes(64),
     "tools/hook/hook.bin": b"\x00\x00\xa0\xe1" * 40,
     "INSTALL.md": b"# guide\n",
+    "ShackBox-Setup.bat": b"@echo off\r\nrem setup\r\n",
+    "shackbox-setup.py": b"print('setup')\n",
+    "ShackBox-Update.bat": b"@echo off\r\nrem update\r\n",
+    "tools/ic705_update.py": b"print('update')\n",
+    "ShackBox-EEPROM-Backup.bat": b"@echo off\r\nrem eeprom\r\n",
+    "tools/eeprom_backup.py": b"print('eeprom')\n",
+    "README-WINDOWS.txt": b"ShackBox on Windows\r\n",
 }
+NOT_COPIED = {"INSTALL.md"} | set(site_card.DOWNLOADS)
 # Open705's FPGA as the site ships it (the pinned file in site/card/)
 FPGATEST = (Path(__file__).resolve().parents[1] / "site" / "card" / "IC-705" / "FPGATEST.BIN").read_bytes()
 
 
 def make_zip(path, files, version="9.9.9", sums_of=None, top=None):
+    """the zip under its release name, ShackBox-<version>.zip, in a folder named after @path"""
+    path = path.parent / path.stem / ("ShackBox-%s.zip" % version)
+    path.parent.mkdir(parents=True, exist_ok=True)
     sums_of = files if sums_of is None else sums_of
     sums = "".join("%s  %s\n" % (hashlib.sha256(d).hexdigest(), n) for n, d in sums_of.items())
     with zipfile.ZipFile(path, "w") as z:
@@ -71,12 +83,27 @@ def main():
         ok(status == 0, "a good release: copied (%s) %s" % (status, err))
         ok((out / "IC-705/FPGATEST.BIN").read_bytes() == FPGATEST, "FPGATEST.BIN copied from --fpgatest")
         for n, data in FILES.items():
-            if n != "INSTALL.md":
+            if n not in NOT_COPIED:
                 ok((out / n).read_bytes() == data, "%s copied" % n)
-        ok(not (out / "INSTALL.md").exists(), "only the card files and the hook")
+        ok(not any((out / n).exists() for n in NOT_COPIED), "only the card files and the hook")
         sums = (out / "SHA256SUMS.txt").read_text()
         ok(sums.count("\n") == 6 and ("%s  IC-705/FPGATEST.BIN" % site_card.FPGATEST_SHA256) in sums and all(("%s  %s" % (hashlib.sha256(FILES[n]).hexdigest(), n)) in sums
-                                         for n in FILES if n != "INSTALL.md"), "SHA256SUMS.txt lists them")
+                                         for n in FILES if n not in NOT_COPIED), "SHA256SUMS.txt lists them")
+        # RELEASE.json: the Downloads section's version, zip and tools, with their SHA-256
+        za = d / "a" / "ShackBox-9.9.9.zip"
+        rel = json.loads((out / "RELEASE.json").read_text())
+        ok(rel["version"] == "9.9.9" and rel["tag"] == "v9.9.9", "RELEASE.json: version and tag")
+        ok(rel["zip"] == {"name": "ShackBox-9.9.9.zip", "bytes": za.stat().st_size,
+                          "sha256": hashlib.sha256(za.read_bytes()).hexdigest(),
+                          "url": "https://github.com/bwattendorf/ShackBox/releases/download/v9.9.9/ShackBox-9.9.9.zip",
+                          "page": "https://github.com/bwattendorf/ShackBox/releases/tag/v9.9.9"},
+           "RELEASE.json: the zip's name, size, SHA-256 and GitHub Releases links: %s" % rel["zip"])
+        ok(rel["tools"] == {n: hashlib.sha256(FILES[n]).hexdigest() for n in site_card.DOWNLOADS},
+           "RELEASE.json: every Windows tool and launcher with its SHA-256")
+        status, err = run(make_zip(d / "t.zip", FILES), "--out", out, "--tag", "v9.9.9-beta.1")
+        rel = json.loads((out / "RELEASE.json").read_text())
+        ok(status == 0 and rel["tag"] == "v9.9.9-beta.1" and "/download/v9.9.9-beta.1/" in rel["zip"]["url"],
+           "--tag: the links use it (%s)" % err)
         ok((out / "VERSION.txt").read_text() == "9.9.9\n", "VERSION.txt")
         ok((out / "README.md").read_text() == "keep me", "other files in card/ left alone")
         ok(not list(out.rglob("*.part")), "no .part files left")
@@ -108,7 +135,15 @@ def main():
                 ("not a release zip", make_zip(d / "b6.zip", FILES, top="something"), "not a make_release zip"),
                 ("another FPGATEST.BIN in the zip", make_zip(d / "b7.zip", dict(FILES, **{"IC-705/FPGATEST.BIN": FPGATEST + b"\0"})),
                  "not the pinned"),
-                ("another FPGATEST.BIN given", (make_zip(d / "b8.zip", FILES), "--fpgatest", d / "other.bin"), "not the pinned")]:
+                ("another FPGATEST.BIN given", (make_zip(d / "b8.zip", FILES), "--fpgatest", d / "other.bin"), "not the pinned"),
+                ("no Windows launcher", make_zip(d / "b9.zip", {k: v for k, v in FILES.items() if k != "ShackBox-Update.bat"}),
+                 "ShackBox-Update.bat: missing"),
+                ("a damaged Windows tool", make_zip(d / "b10.zip", dict(FILES, **{"tools/ic705_update.py": b"x"}), sums_of=FILES),
+                 "tools/ic705_update.py: does not match"),
+                ("a bad tag", (make_zip(d / "b11.zip", FILES), "--tag", "latest"), "not a release tag"),
+                ("a zip under another name", d / "b12.zip", "under its own name")]:
+            if not (d / "b12.zip").exists():
+                (d / "b12.zip").write_bytes(make_zip(d / "b12src.zip", FILES).read_bytes())
             (d / "other.bin").write_bytes(FPGATEST[:-1])
             status, err = run(*(z if isinstance(z, tuple) else (z,)), "--out", out)
             ok(status == 2 and expect in err, "%s: refused ('%s'): %s" % (what, expect, err.strip()))

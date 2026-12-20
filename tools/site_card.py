@@ -18,7 +18,19 @@ file against the zip's own SHA256SUMS.txt:
                                                        site/install/js/card.js), or nothing is written
 
 and writes card/SHA256SUMS.txt (those files, the names as in the zip) and
-card/VERSION.txt, which the page checks everything against. Every file goes
+card/VERSION.txt, which the page checks everything against, and
+card/RELEASE.json, which fills the home page's Downloads section (home.js):
+
+    {"version": V, "tag": T,
+     "zip": {"name": "ShackBox-V.zip", "bytes": N, "sha256": H,
+             "url": "https://github.com/bwattendorf/ShackBox/releases/download/T/ShackBox-V.zip",
+             "page": "https://github.com/bwattendorf/ShackBox/releases/tag/T"},
+     "tools": {"ShackBox-Setup.bat": H, "shackbox-setup.py": H, ...}}
+
+H is the SHA-256 of the zip itself (as uploaded to GitHub Releases: upload
+this very file) and of each Windows tool and launcher in it (DOWNLOADS,
+each required and checked against the zip's SHA256SUMS.txt). T is the
+release's git tag, --tag (default "v" + V). Every file goes
 through firmware/tools/release.py's refusals first (Icom's names, the
 package header, a DSP/FPGA flash image, the SHA-256 of Icom's FPGA.BIN and
 DSPPROG.BIN) and its card checks (headers; DSPPROG.BIN's own check needs the
@@ -35,6 +47,7 @@ Exit status: 0 copied, 1 usage, 2 refused (nothing written).
 """
 import argparse
 import hashlib
+import json
 import re
 import sys
 import zipfile
@@ -55,6 +68,11 @@ CARD = ("IC-705/BOOT.BIN", "IC-705/APP.BIN", "IC-705/DSPPROG.BIN", "IC-705/WORLD
 OPTIONAL = ("IC-705/SPLASH.BMP",)
 HOOK = "tools/hook/hook.bin"
 APPS = "IC-705/APPS/"
+# the Windows tools the Downloads section lists, with their SHA-256 (in the zip, not copied here)
+DOWNLOADS = ("ShackBox-Setup.bat", "shackbox-setup.py", "ShackBox-Update.bat", "tools/ic705_update.py",
+             "ShackBox-EEPROM-Backup.bat", "tools/eeprom_backup.py", "README-WINDOWS.txt")
+RELEASES = "https://github.com/bwattendorf/ShackBox/releases"
+TAG = re.compile(r"v\d+\.\d+\.\d+([-+.][0-9A-Za-z][0-9A-Za-z.-]*)?")
 FPGATEST = "IC-705/FPGATEST.BIN"
 # Open705 v0.3.0's FPGATEST.BIN (commit 5c13e93; the same in 0.4.0 to 0.6.0): the only one
 # the site ships until another is checked on a radio and pinned here and in card.js
@@ -122,9 +140,32 @@ def read_release(zip_path):
             elif len(data) > release.HOOK_MAX:
                 why.append("%s: %d bytes, more than the hook's room (%d)" % (n, len(data), release.HOOK_MAX))
             files[n] = data
+        tools = {}
+        for n in DOWNLOADS:
+            data = get(n)
+            if data is None:
+                why.append("%s: missing from the zip (the Downloads section lists it)" % n)
+            elif sums.get(n) != hashlib.sha256(data).hexdigest():
+                why.append("%s: does not match the zip's SHA256SUMS.txt" % n)
+            else:
+                tools[n] = sums[n]
         if why:
             raise ValueError("\n  ".join(why))
-        return m.group(1), files
+        return m.group(1), files, tools
+
+
+def release_json(version, tag, zip_path, tools):
+    """card/RELEASE.json's text: the release zip and the Windows tools, for the Downloads section."""
+    data = Path(zip_path).read_bytes()
+    name = Path(zip_path).name
+    rel = {
+        "version": version,
+        "tag": tag,
+        "zip": {"name": name, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(),
+                "url": "%s/download/%s/%s" % (RELEASES, tag, name), "page": "%s/tag/%s" % (RELEASES, tag)},
+        "tools": {n: tools[n] for n in DOWNLOADS},
+    }
+    return json.dumps(rel, indent=2) + "\n"
 
 
 def main(argv=None):
@@ -133,12 +174,19 @@ def main(argv=None):
     ap.add_argument("--out", default=str(TOP / "site" / "card"), help="the site's card folder (site/card/)")
     ap.add_argument("--firmware", default=str(TOP / "firmware"), help="the firmware tree whose tools/release.py checks")
     ap.add_argument("--fpgatest", help="Open705's FPGATEST.BIN (the pinned one) when the zip has none")
+    ap.add_argument("--tag", help="the release's git tag on GitHub (default: v<version>)")
     a = ap.parse_args(argv)
     use_firmware(a.firmware)
     out = Path(a.out)
     try:
-        version, files = read_release(a.zip)
+        version, files, tools = read_release(a.zip)
         files[FPGATEST] = fpgatest(files, a.fpgatest, out)
+        tag = a.tag or "v" + version
+        if not TAG.fullmatch(tag):
+            raise ValueError("--tag %r: not a release tag (v0.5.0, v0.5.0-beta.2)" % tag)
+        if Path(a.zip).name != "ShackBox-%s.zip" % version:
+            raise ValueError("%s: upload and list the zip under its own name, ShackBox-%s.zip" % (a.zip, version))
+        meta = release_json(version, tag, a.zip, tools)
     except (ValueError, OSError, zipfile.BadZipFile) as e:
         print("site_card: refused, nothing written:\n  %s" % e, file=sys.stderr)
         return 2
@@ -158,6 +206,7 @@ def main(argv=None):
     sums = "".join("%s  %s\n" % (hashlib.sha256(d).hexdigest(), n) for n, d in files.items())
     (out / "SHA256SUMS.txt").write_text(sums, newline="\n")
     (out / "VERSION.txt").write_text(version + "\n", newline="\n")
+    (out / "RELEASE.json").write_text(meta, newline="\n")
     print("site_card: ShackBox %s into %s" % (version, out))
     for n, d in files.items():
         print("  %-24s %9d bytes" % (n, len(d)))
