@@ -168,6 +168,10 @@ void radio_audio_use(int who, int on);
  * Never while transmitting (the DSP checks too). The 69 word
  * (src/dsp/replay.h). The radio task (radio_poll's). */
 void radio_replay_audio(int on);
+/* 1 while the PTT (the microphone's or a Bluetooth headset's) is held,
+ * debounced, as tx_poll last read it; any task (app/startup_cw.h: the
+ * start-up greeting ends at it) */
+int radio_ptt_held(void);
 /* Ours: 1 has the DSP stream the transmit audio's source to the ARM, 0
  * stops it (as at the start). The 7C word with slot 1 (src/dsp/main.c
  * probe_word(): src_word(), the microphone unless the headset or the

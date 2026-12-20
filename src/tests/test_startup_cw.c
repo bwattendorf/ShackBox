@@ -466,7 +466,7 @@ static void stop_by(int how)
     CHECK_EQ(startup_cw_state(), SCW_S_PLAYING);
     switch (how) {
     case 0: startup_cw_input(); break;                  /* a key, dial or touch (show_input) */
-    case 1: morse_play_cut(); break;                    /* the PTT (radio.c tx_poll) */
+    case 1: morse_play_cut(); break;                    /* the PTT (main.c: radio_ptt_held) */
     case 2: CHECK_EQ(morse_play_paddle(1, 1), 1); break; /* the paddle: passed on, as ever */
     case 3: radio_tx.on = 1; break;                     /* transmitting (some other way) */
     }

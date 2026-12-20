@@ -78,8 +78,9 @@ int morse_play_greeting(void);          /* 1 while the greeting is on */
  * practising and 0 returned (the DSP's keyer sees nothing, so no BK-IN);
  * otherwise @p returned, as it was */
 int morse_play_paddle(int raw, int p);
-/* the operator's hand on the radio (radio.c: the PTT held; the paddle,
- * morse_play_paddle): the start-up greeting ends at once. Nothing else */
+/* the operator's hand on the radio (main.c's radio loop: the PTT held,
+ * radio_ptt_held; the paddle, morse_play_paddle): the start-up greeting
+ * ends at once. Nothing else */
 void morse_play_cut(void);
 void morse_play_tick(void);             /* every 2 ms: the contacts sampled */
 void morse_play_poll(void);             /* every 10 ms: the sound fed */

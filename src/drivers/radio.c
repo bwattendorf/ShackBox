@@ -2489,6 +2489,11 @@ static void tx_meters(void)
 
 static int ptt_down;                    /* the PTT held, debounced (ptt_poll) */
 
+int radio_ptt_held(void)
+{
+    return ptt_down;
+}
+
 static int ptt_poll(uint32_t now)
 {
     static int level, stable;
@@ -2690,8 +2695,6 @@ static int tx_poll(void)
     int cw_want = 0;
 
     tx_guard_ptt(ptt_down);
-    if (ptt_down)
-        morse_play_cut();               /* the start-up greeting (app/startup_cw.h) ends at the PTT */
     tx_guard_beat();                    /* the transmit owner is alive (tx_guard_watch) */
     {   /* the automatic-transmit watchdog's clock: ms since the last poll */
         static uint32_t clk_at, clk_frac;

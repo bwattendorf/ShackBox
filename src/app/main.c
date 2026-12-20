@@ -727,6 +727,8 @@ static void dsp_task(void *arg)
                 morse_play_tick();  /* MENU > DIGITAL > MORSE: the paddle and touch keys sampled */
             }
             radio_poll();
+            if (radio_ptt_held())
+                morse_play_cut();       /* the start-up greeting (startup_cw.h) ends at the PTT */
             voice_radio_poll();         /* SET > Voice Modes: its requests, the AGC / filters / NB kept */
             scope_poll();
             play_poll();                /* experiment: DCR_PLAY (play_tx.c) */
