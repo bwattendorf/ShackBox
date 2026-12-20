@@ -1,9 +1,11 @@
 // The home page's small touches: version from card/VERSION.txt, theme
 // toggle, mobile menu, active section in the nav, scroll-in effects, the
 // hero slideshow, the screenshot carousel and lightbox, and the E/J tabs.
-// Everything stays in the page: the only request is for this site's own
-// card/VERSION.txt. Pages below the site root (contact/) set data-root="../"
+// Everything stays in the page: the only requests are for this site's own
+// card/VERSION.txt and card/RELEASE.json (the Downloads section, release.js). Pages below the site root (contact/) set data-root="../"
 // on <html>; each part runs only where its elements are.
+import { applyRelease } from './release.js';
+
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const root = document.documentElement;
@@ -21,6 +23,22 @@ async function showVersion() {
     if ($('#version')) $('#version').textContent = `Version ${v}`;
     if ($('#foot-version')) $('#foot-version').textContent = `v${v}`;
   } catch { /* offline or no file: keep "Beta" */ }
+}
+
+// ---------------------------------------------------------------- downloads
+// card/RELEASE.json, written by tools/site_card.py from the release zip: the
+// version, the zip's name, size, SHA-256 and GitHub Releases links, and the
+// SHA-256 of each Windows tool. Until it is there (or if anything in it looks
+// wrong) the page keeps its "filled in at release" placeholders and the zip
+// button goes to the Releases page. Only text is filled in; links only to
+// this project's GitHub Releases.
+async function showRelease() {
+  if (!$('#zip-link')) return;
+  try {
+    const res = await fetch(base + 'card/RELEASE.json', { cache: 'no-cache' });
+    if (!res.ok) return;
+    applyRelease(await res.json());
+  } catch { /* offline or no file: keep the placeholders */ }
 }
 
 // ---------------------------------------------------------------- theme
@@ -313,5 +331,6 @@ setupCarousel();
 setupLightbox();
 setupTabs();
 showVersion();
+showRelease();
 setupIdeas();
 countIdeas();
