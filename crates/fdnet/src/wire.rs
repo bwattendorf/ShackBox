@@ -153,6 +153,21 @@ pub enum Msg {
     Entry { sender: u8, entry: Entry },
 }
 
+impl Msg {
+    /// The node that sent it.
+    pub fn sender(&self) -> u8 {
+        match *self {
+            Msg::Status { sender, .. } | Msg::Request { sender, .. } | Msg::Entry { sender, .. } => sender,
+        }
+    }
+}
+
+/// The sender of a good message (for "last heard" times), `None` if it is
+/// not one.
+pub fn sender(b: &[u8]) -> Option<u8> {
+    parse(b).map(|m| m.sender())
+}
+
 /// Read a message; `None` if it is not one (bad CRC, version, layout).
 pub fn parse(b: &[u8]) -> Option<Msg> {
     if b.len() < 7 || b.len() > 255 {

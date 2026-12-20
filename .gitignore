@@ -62,3 +62,4 @@ crates/shackbox-ffi/c/test_wlcms
 crates/shackbox-ffi/c/test_wlgw
 crates/shackbox-ffi/c/test_p25t
 crates/shackbox-ffi/c/test_lookup
+crates/shackbox-ffi/c/test_fdfeed

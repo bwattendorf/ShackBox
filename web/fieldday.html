@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShackBox Field Day</title>
+<link rel="stylesheet" href="fieldday.css">
+</head>
+<body>
+<header>
+  <h1>Field Day</h1>
+  <span id="updated" class="muted">--</span>
+  <span id="status">connecting</span>
+</header>
+<main>
+  <section id="boardCard"><h2>Score</h2><div id="board"><p class="muted">Waiting for the radio.</p></div></section>
+  <section id="dupeCard">
+    <h2>Dupe check</h2>
+    <form id="dupeForm" autocomplete="off" onsubmit="return false">
+      <input id="call" type="text" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="Call" aria-label="Call">
+      <select id="band" aria-label="Band"><option value="">Any band</option></select>
+      <select id="mode" aria-label="Mode"><option value="">Any mode</option></select>
+    </form>
+    <div id="dupeOut"><span class="muted">Type a call</span></div>
+    <div id="partial"></div>
+  </section>
+  <section><h2>Stations</h2><div id="stations" class="scroll"></div></section>
+  <section><h2>Band and mode</h2><div id="grid" class="scroll"></div></section>
+  <section><h2>Bonus points</h2><div id="bonus" class="scroll"></div></section>
+</main>
+<footer>
+  The shared log of every ShackBox on the tent's network, as this radio holds it.
+  The dupe check uses the radio's latest copy; log on the radio itself.
+</footer>
+<script src="fieldday.js"></script>
+<script>
+// The radio serves its feed (/fieldday/feed.json, crates/fdnet/src/feed.rs);
+// ?feed= points elsewhere (e.g. test/fieldday_feed.json), ?every= sets the
+// poll in seconds (default 10). Pages of the dupe sheet are asked for with
+// ?from=N added to the feed URL.
+(function () {
+  'use strict';
+  var F = window.fieldday;
+  var Q = new URLSearchParams(location.search);
+  var FEED = Q.get('feed') || '/fieldday/feed.json';
+  var EVERY = Math.max(2, Math.min(300, Number(Q.get('every')) || 10)) * 1000;
+  var MAX_PAGES = 64;
+  var $ = function (id) { return document.getElementById(id); };
+  var st = { feed: null, sheet: F.newSheet(), got: 0, busy: false };
+
+  F.FD_BANDS.forEach(function (b) { var o = document.createElement('option'); o.value = o.textContent = b; $('band').appendChild(o); });
+  F.MODES.forEach(function (m) { var o = document.createElement('option'); o.value = m; o.textContent = F.MODE_NAMES[m]; $('mode').appendChild(o); });
+  try {
+    var saved = JSON.parse(localStorage.getItem('fd.dupe') || '{}');
+    if (saved.band) $('band').value = saved.band;
+    if (saved.mode) $('mode').value = saved.mode;
+  } catch (e) { /* no storage */ }
+
+  function status(text, bad) { var s = $('status'); s.textContent = text; s.className = bad ? 'bad' : ''; }
+
+  function get(url) {
+    return fetch(url, { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.text();
+    }).then(F.parseFeed);
+  }
+
+  function showDupe() {
+    var band = $('band').value, mode = $('mode').value;
+    var r = F.dupeCheck(st.sheet, $('call').value, band, mode);
+    $('dupeOut').innerHTML = F.dupeHtml(r, band, mode);
+    var p = F.partial(st.sheet, $('call').value, 12).filter(function (c) { return c !== r.call; });
+    $('partial').textContent = p.length ? 'Also in the log: ' + p.join(', ') : '';
+    try { localStorage.setItem('fd.dupe', JSON.stringify({ band: band, mode: mode })); } catch (e) { /* no storage */ }
+  }
+
+  function show() {
+    var f = st.feed;
+    if (!f) return;
+    $('board').innerHTML = F.boardHtml(f);
+    $('stations').innerHTML = F.stationsHtml(f, f.utc);
+    $('grid').innerHTML = F.gridHtml(f);
+    $('bonus').innerHTML = F.bonusHtml(f);
+    showDupe();
+  }
+
+  function tick() {
+    $('updated').textContent = st.got ? 'updated ' + F.fmtAge((Date.now() - st.got) / 1000) + ' ago' +
+      (st.feed ? ' (radio ' + F.hhmm(st.feed.utc) + ')' : '') : '--';
+  }
+
+  // One poll: the first page (the board and the start of the dupe sheet),
+  // then the sheet's other pages; shown only when every page came.
+  function poll() {
+    if (st.busy) return;
+    st.busy = true;
+    var sheet = F.newSheet(), first = null, pages = 0;
+    var step = function (from) {
+      return get(F.pageUrl(FEED, from)).then(function (f) {
+        if (!first) first = f;
+        pages++;
+        var next = F.addPage(sheet, f);
+        if (next === null) return;
+        if (pages >= MAX_PAGES) throw new Error('more than ' + MAX_PAGES + ' pages');
+        return step(next);
+      });
+    };
+    step(0).then(function () {
+      st.feed = first; st.sheet = sheet; st.got = Date.now();
+      status(sheet.n + ' calls' + (pages > 1 ? ', ' + pages + ' pages' : ''), false);
+      show(); tick();
+    }).catch(function (e) {
+      status('no update: ' + e.message + (st.feed ? ' (showing the last good one)' : ''), true);
+    }).then(function () { st.busy = false; });
+  }
+
+  $('call').addEventListener('input', showDupe);
+  $('band').addEventListener('change', showDupe);
+  $('mode').addEventListener('change', showDupe);
+  poll();
+  setInterval(poll, EVERY);
+  setInterval(tick, 1000);
+})();
+</script>
+</body>
+</html>

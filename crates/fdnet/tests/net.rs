@@ -311,3 +311,20 @@ fn tally_time_for_a_big_log() {
     assert_eq!(t.contacts + t.dupes, 2000);
     println!("Log<1024> is {} bytes", std::mem::size_of::<Log<1024>>());
 }
+
+#[test]
+fn the_sender_of_each_kind_of_message_and_none_for_damage() {
+    let mut r = Rng(5);
+    let mut a: Log<16> = Log::new(9);
+    let e = a.log(contact(&mut r, 1)).unwrap();
+    let mut out = [0u8; MSG_MAX];
+    let n = entry(9, &e, &mut out).unwrap();
+    assert_eq!(fdnet::wire::sender(&out[..n]), Some(9));
+    out[n - 1] ^= 1;
+    assert_eq!(fdnet::wire::sender(&out[..n]), None);
+    let n = status(&a, &mut out).unwrap();
+    assert_eq!(fdnet::wire::sender(&out[..n]), Some(9));
+    let n = request(12, 9, 9, 1, 1, &mut out).unwrap();
+    assert_eq!(fdnet::wire::sender(&out[..n]), Some(12));
+    assert_eq!(fdnet::wire::sender(&[]), None);
+}

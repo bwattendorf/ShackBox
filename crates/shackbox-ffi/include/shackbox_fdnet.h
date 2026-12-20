@@ -70,6 +70,43 @@ int  sbx_fdnet_entry(int i, struct sbx_fdnet_entry *out);   /* 1 filled, 0 none 
 void     sbx_fdnet_resume(uint32_t last);
 uint32_t sbx_fdnet_last_own(void);   /* highest own number in use, 0 none */
 
+/* The Field Day web page's JSON feed (docs/cloud/fd-web.md; the page is
+ * web/fieldday.html): the score board from this node's log (score with
+ * the power multiplier and bonuses, each station, contacts by band and
+ * mode, bonus claims) and the dupe sheet a page at a time: the calls from
+ * entry `from` on (0 first, then the feed's worked.next until it has
+ * none). Writes `out` (not NUL-terminated) and returns the length; 0 if
+ * cap is too small for the board and an empty call list (the board is at
+ * most SBX_FDNET_FEED_HEAD_MAX bytes; HEAD_MAX + CALL_MAX always carries
+ * at least one call); -2 transmitters not 1..99 or class letter not
+ * 'A'..'F'; -4 in or out NULL. Bonus claims: kind and count as
+ * sbx_fd_bonus (shackbox_contest.h), the last of a kind counts, unknown
+ * kinds left out. Heard: when a message from each node last arrived (keep
+ * them from sbx_fdnet_sender on each message received), the last of a node
+ * counts, at most 16 nodes. Arrays may be NULL (n ignored); strings NULL
+ * or "" are left out, as is text that is not letters, digits and '/'.
+ * About n^2 comparisons for n entries (as sbx_fdnet_tally), twice. */
+#define SBX_FDNET_FEED_HEAD_MAX 8192
+#define SBX_FDNET_FEED_CALL_MAX 611
+struct sbx_fdnet_bonus { int32_t kind; uint32_t count; };
+struct sbx_fdnet_heard { int32_t node; uint32_t utc; };
+struct sbx_fdnet_feed_in {
+    uint32_t utc;                 /* now, seconds since 1970 */
+    const char *call;             /* this station's call */
+    int32_t transmitters;         /* 1..99 */
+    int32_t class_letter;         /* 'A'..'F' */
+    const char *section;          /* ARRL/RAC section or DX */
+    uint32_t max_mw;              /* highest output power used */
+    int32_t natural;              /* 1: neither mains nor a generator */
+    const struct sbx_fdnet_bonus *bonus;
+    int32_t n_bonus;
+    const struct sbx_fdnet_heard *heard;
+    int32_t n_heard;
+};
+int sbx_fdnet_feed_json(const struct sbx_fdnet_feed_in *in, uint32_t from, uint8_t *out, int cap);
+/* The sender node of a good message (1..255), -1 if it is not one. */
+int sbx_fdnet_sender(const uint8_t *msg, int len);
+
 /* The log in memory the caller gives (from its heap while the Field Day
  * page is open, say) instead of this library's static (about 42 kB): a
  * program that uses only these links none of the static state. Each *_in
@@ -98,6 +135,7 @@ void sbx_fdnet_tally_in(void *work, struct sbx_fdnet_tally *out);
 int  sbx_fdnet_entry_in(void *work, int i, struct sbx_fdnet_entry *out);
 void     sbx_fdnet_resume_in(void *work, uint32_t last);
 uint32_t sbx_fdnet_last_own_in(void *work);   /* 0 for a bad work */
+int  sbx_fdnet_feed_json_in(void *work, const struct sbx_fdnet_feed_in *in, uint32_t from, uint8_t *out, int cap);
 
 #ifdef __cplusplus
 }
