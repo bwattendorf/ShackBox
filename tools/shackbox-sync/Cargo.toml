@@ -1,0 +1,11 @@
+[package]
+name = "shackbox-sync"
+description = "ShackBox's PC companion for log sync: pairs with the radio by a one-time code, pulls new contacts once each (resumable), hands them to the operator's TQSL for LoTW, builds Club Log / QRZ Logbook / eQSL uploads (dry run unless --send), and sends confirmations back to the radio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+awards = { path = "../../crates/awards" }
+getrandom = "0.2"
