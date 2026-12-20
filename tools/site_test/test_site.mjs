@@ -356,20 +356,26 @@ const releaseFiles = {
   'APP.BIN': enc('IC705SDB' + 'app'.repeat(200)),
   'DSPPROG.BIN': C.concat([Uint8Array.from([0xa5]), new Uint8Array(200)]),
   'WORLD.MAP': C.concat([enc('SBWMAP1\n'), new Uint8Array(64)]),
+  // Open705's FPGA as the site ships it (site/card/; pinned by SHA-256 in card.js)
+  'FPGATEST.BIN': new Uint8Array(fs.readFileSync(path.resolve(HERE, '..', '..', 'site', 'card', 'IC-705', 'FPGATEST.BIN'))),
 };
 const release = { files: releaseFiles, splash: null, hook, version: '0.0.0-test' };
 
 {
-  const layout = await C.cardLayout({ release: releaseFiles, fpga: fake.fpga, datName: '705SDB40.dat', dat: fake.data,
+  const layout = await C.cardLayout({ release: releaseFiles, datName: '705SDB40.dat', dat: fake.data,
     stockName: '705E140.dat', stock: fake.data });
   ok(JSON.stringify(layout.map(([r]) => r)) === JSON.stringify(['IC-705/BOOT.BIN', 'IC-705/APP.BIN', 'IC-705/DSPPROG.BIN',
-    'IC-705/WORLD.MAP', 'IC-705/FPGA.BIN', 'IC-705/Firmware/705SDB40.dat', 'IC-705/Firmware/705E140.dat', 'IC-705/SHA256SUMS.txt']),
+    'IC-705/WORLD.MAP', 'IC-705/FPGATEST.BIN', 'IC-705/Firmware/705SDB40.dat', 'IC-705/Firmware/705E140.dat', 'IC-705/SHA256SUMS.txt']),
   'the layout: shackbox-setup\'s files, in its order');
   const sums = new TextDecoder().decode(layout[7][1]);
   ok(sums === layout.slice(0, 7).map(([r, d]) => `${sha(d)}  ${r.slice(7)}\n`).join(''), 'SHA256SUMS.txt: setup\'s format, names inside IC-705');
-  const ns = await C.cardLayout({ release: releaseFiles, fpga: fake.fpga, datName: '705SDB40.dat', dat: fake.data,
+  const ns = await C.cardLayout({ release: releaseFiles, datName: '705SDB40.dat', dat: fake.data,
     stockName: '705E140.dat', stock: fake.data, noStockCopy: true });
   ok(!ns.some(([r]) => r.endsWith('705E140.dat')), 'noStockCopy: no stock package');
+  ok(!layout.some(([r]) => r === 'IC-705/FPGA.BIN') && sums.includes(`${C.FPGATEST_SHA256}  FPGATEST.BIN\n`),
+    'the layout: no FPGA.BIN (stock\'s is in the radio); FPGATEST.BIN listed in SHA256SUMS.txt');
+  await refuses(() => C.cardLayout({ release: { ...releaseFiles, 'FPGA.BIN': enc('x') }, datName: '705SDB40.dat', dat: fake.data,
+    stockName: '705E140.dat', stock: fake.data }), "Icom's bitstream", 'the layout: an FPGA.BIN among the files');
 }
 
 // the zip: CRC-32, and read back by an independent reader (node's zlib for the check value)
@@ -401,7 +407,7 @@ async function put(dir, rel, data) {
   await w.write(data); await w.close();
 }
 {
-  const layout = await C.cardLayout({ release: releaseFiles, fpga: fake.fpga, datName: '705SDB40.dat',
+  const layout = await C.cardLayout({ release: releaseFiles, datName: '705SDB40.dat',
     dat: applyHook(fake, hook), stockName: '705E140.dat', stock: fake.data });
   const card = new MemoryDir('');
   const priv = { 'IC-705/EEPR705.BIN': enc('cal'.repeat(50)), 'IC-705/SETTINGS.BIN': enc('set'), 'IC-705/WIFI.TXT': enc('SSID=x'),
@@ -431,7 +437,8 @@ async function put(dir, rel, data) {
   // the picked folder is IC-705 itself
   const ic = new MemoryDir('IC-705');
   await C.writeCard(ic, await C.planCard(ic, layout));
-  ok(same(ic.read('FPGA.BIN'), fake.fpga) && same(ic.read('Firmware/705E140.dat'), fake.data) && !ic.node('IC-705'),
+  ok(same(ic.read('FPGATEST.BIN'), releaseFiles['FPGATEST.BIN']) && ic.read('FPGA.BIN') === null
+    && same(ic.read('Firmware/705E140.dat'), fake.data) && !ic.node('IC-705'),
     'a picked IC-705 folder: files go into it, not into IC-705/IC-705');
 
   // a card that loses a byte: caught on reading back
@@ -505,6 +512,12 @@ function site(files) {
   await refuses(() => C.loadRelease(...site(bad)), 'does not match', 'loadRelease: a damaged file');
   const missing = { ...withSums }; delete missing['tools/hook/hook.bin'];
   await refuses(() => C.loadRelease(...site(missing)), 'missing', 'loadRelease: no hook');
+  const nofpga = { ...withSums }; delete nofpga['IC-705/FPGATEST.BIN'];
+  await refuses(() => C.loadRelease(...site(nofpga)), 'missing', 'loadRelease: no FPGATEST.BIN');
+  // another FPGATEST.BIN, even with its own line in SHA256SUMS.txt: not the pinned one, refused
+  const other = { ...files, 'IC-705/FPGATEST.BIN': C.concat([releaseFiles['FPGATEST.BIN'], Uint8Array.of(0)]) };
+  await refuses(() => C.loadRelease(...site({ ...other, 'SHA256SUMS.txt': sums(other) })), 'not the Open705 FPGA',
+    'loadRelease: an FPGATEST.BIN that is not the pinned one');
   const bmp = enc('BM' + 'x'.repeat(100));
   const ws = { ...files, 'IC-705/SPLASH.BMP': bmp };
   const r2 = await C.loadRelease(...site({ ...ws, 'SHA256SUMS.txt': sums(ws) }));
@@ -518,7 +531,7 @@ function site(files) {
   const ra = await C.loadRelease(...site({ ...wa, 'SHA256SUMS.txt': sums(wa) }));
   ok(JSON.stringify(Object.keys(ra.files)) === JSON.stringify([...C.CARD_FILES, 'APPS/HAMCLOCK.BIN', 'APPS/XARA.BIN'])
     && same(ra.files['APPS/XARA.BIN'], xara), 'loadRelease: the apps, sorted, after the card files: ' + Object.keys(ra.files));
-  const la = await C.cardLayout({ release: ra.files, fpga: fake.fpga, datName: '705SDB40.dat', dat: fake.data,
+  const la = await C.cardLayout({ release: ra.files, datName: '705SDB40.dat', dat: fake.data,
     stockName: '705E140.dat', stock: fake.data });
   const lsums = new TextDecoder().decode(la[la.length - 1][1]);
   ok(la.some(([n, d]) => n === 'IC-705/APPS/XARA.BIN' && same(d, xara)) &&
@@ -553,11 +566,14 @@ function site(files) {
 {
   const lines = [];
   const r = await build({ name: '705E140.dat', data: fake.data, release, opts, log: (l) => lines.push(l) });
-  ok(r.files.length === 8 && same(r.fpga, fake.fpga) && same(r.dat, applyHook(fake, hook)), 'build: the card\'s files');
-  ok(lines.some((l) => l.includes('SHA-256 as expected')) && lines.some((l) => l.includes("four places"))
+  ok(r.files.length === 8 && same(r.dat, applyHook(fake, hook)) && !r.files.some(([n]) => n === 'IC-705/FPGA.BIN')
+    && same(Object.fromEntries(r.files)['IC-705/FPGATEST.BIN'], releaseFiles['FPGATEST.BIN']), 'build: the card\'s files, FPGATEST.BIN and no FPGA.BIN');
+  ok(!lines.some((l) => l.includes('FPGA.BIN,') || l.includes('Making FPGA.BIN')) && lines.some((l) => l.includes('SHA-256 as pinned')),
+    'build: no FPGA.BIN made; FPGATEST.BIN checked against its pin');
+  ok(lines.some((l) => l.includes("four places"))
     && lines.some((l) => l.includes('checked again')), 'build: its lines, like shackbox-setup\'s');
   const r2 = await build({ name: '705E140.dat', data: fake.data, release, splash: ['me.bmp', enc('BMxx')], opts });
-  ok(r2.files.map(([n]) => n).indexOf('IC-705/SPLASH.BMP') === 4, 'build: SPLASH.BMP after the release files, as setup\'s --splash');
+  ok(r2.files.map(([n]) => n).indexOf('IC-705/SPLASH.BMP') === 5, 'build: SPLASH.BMP after the release files, as setup\'s --splash');
   await refuses(() => build({ name: '705E140.dat', data: fake.data, release, opts: { ...opts, known: {} } }),
     'not a package version', 'build: an unknown package stops at step 1');
   const j = fakePackage({ region: 'J', seed: 3 });
@@ -573,8 +589,8 @@ function site(files) {
   const jlines = [];
   const rjn = await build({ name: '705J140.dat', data: jn.data, release, opts: { ...jno, auxOmitted: [sha(jn.data)] }, log: (l) => jlines.push(l) });
   ok(same(rjn.dat, applyHook(jn, hook)) && !rjn.info.tested, 'build: a no-aux J on the list, with the tick: its 705SDB40.dat');
-  ok(jlines.some((l) => l.includes('NOT TESTED')) && jlines.some((l) => l.includes('SHA-256 as expected')),
-    'build: the no-aux J said to be untested, its FPGA.BIN hash checked');
+  ok(jlines.some((l) => l.includes('NOT TESTED')) && jlines.some((l) => l.includes('SHA-256 as pinned')),
+    'build: the no-aux J said to be untested, FPGATEST.BIN checked');
   await refuses(() => build({ name: '705J140.dat', data: jn.data, release, opts: jno }),
     "'auxiliary': 'omitted_zero_placeholder'", 'build: a no-aux J not on the real no-aux list: refused at make_dat');
   await refuses(() => build({ name: '705J140.dat', data: jn.data, release, opts: { ...jno, auxOmitted: [sha(jn.data)], japaneseUntested: false } }),
@@ -590,7 +606,7 @@ function site(files) {
   'build: a made-up E 1.41 with the tick: 705SDB40.dat and 705E141.dat on the card');
   ok(elines.some((l) => l.includes('705E141.dat, version 1.41 (E): NOT TESTED')
     && l.includes('checked on a computer, not yet installed on a radio with ShackBox'))
-    && elines.some((l) => l.includes('SHA-256 as expected')), 'build: E 1.41 said to be untested, its FPGA.BIN hash checked');
+    && elines.some((l) => l.includes('SHA-256 as pinned')), 'build: E 1.41 said to be untested, FPGATEST.BIN checked');
   await refuses(() => build({ name: '705E141.dat', data: e41.data, release, opts: eo }),
     'not yet installed on a radio', 'build: E 1.41 without the tick: refused');
 }
