@@ -1,0 +1,10 @@
+[package]
+name = "tonesq"
+description = "no_std tone squelch for ShackBox: CTCSS (50 tones) and DCS (Golay 23,12, 104 codes, both polarities) detectors and encoders"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+libm = "0.2"
