@@ -275,6 +275,10 @@ export TEST_SRC_nwp := -Iwifi -Iwifi/port -I$(SIMPLELINK)
 # test_tcp_stream: the same headers, the module stood in for by the test
 export TEST_SRC_tcp_stream := -Iwifi -Iwifi/port -I$(SIMPLELINK)
 export TEST_SRC_tci_server := -Iwifi -Iwifi/port -I$(SIMPLELINK) wifi/tci.c
+# shackbox-modes' PC build, next to the ARM library (SBX_MODES_LIB) by
+# default: set before the first test that reads it (the := lines below
+# are expanded where they stand)
+SBX_MODES_HOST_LIB ?= $(patsubst %/armv7a-none-eabihf/release/libshackbox_modes.a,%/release/libshackbox_modes.a,$(SBX_MODES_LIB))
 # test_wl_run: Winlink's mail and sessions (app/wl_run.c) on a card image,
 # with the library's PC build (a made-up CMS in a second process), else
 # the simulator's stand-in (sessions not tried)
@@ -342,7 +346,6 @@ export TEST_SRC_chirp_csv := $(LANG_SRC)
 # test_acars_rx: the decoder's path through shackbox-modes' own ACARS
 # decoder, built for this PC (cargo build --release -p shackbox-ffi), next
 # to the ARM library by default; without it that part of the test says so
-SBX_MODES_HOST_LIB ?= $(patsubst %/armv7a-none-eabihf/release/libshackbox_modes.a,%/release/libshackbox_modes.a,$(SBX_MODES_LIB))
 # a new library links again what links it (tools/test_relink.py): here,
 # where both are set; none when it is not there (the link says so)
 $(OUT)/app/APP.BIN $(OUT)/apps/XARA.BIN: $(wildcard $(SBX_MODES_LIB))
