@@ -200,7 +200,8 @@ HOME, DTMF, DV MEMORY).
 
 These stay in `\IC-705`, read and written as before:
 
-- `BOOT.BIN`, `APP.BIN`, `DSPPROG.BIN`, `FPGA.BIN`, `FPGATEST.BIN` and
+- `BOOT.BIN`, `APP.BIN`, `DSPPROG.BIN`, `FPGATEST.BIN` (Open705's FPGA,
+  the default), `FPGA.BIN` (stock's, optional: the radio's flash has it) and
   `\IC-705\Firmware\` with Icom's `.dat` packages: the hook in the radio's
   flash loads `\IC-705\BOOT.BIN`, the stock updater and
   `tools/ic705_update.py`, `release.py`, `shackbox_setup.py` put them

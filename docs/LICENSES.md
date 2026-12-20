@@ -22,7 +22,8 @@ licences, not legal advice.
 | `DSPPROG.BIN` | `src/dsp`, with its C runtime `src/dsp/rt` (ours) | none (the sharc-toolchain runtime is no longer linked; see "Open questions" 1) |
 | `WORLD.MAP` | `card/WORLD.MAP` (`tools/mkworldmap.py`) | Natural Earth, public domain |
 | `SPLASH.BMP` | not made by the build; optional, the user's own picture | none shipped |
-| `FPGA.BIN` | **Icom's bitstream**, cut from the user's own official package | never shipped: see "Icom" below |
+| `FPGATEST.BIN` | **VA3BPF's Open705 FPGA bitstream**, the `FPGATEST.BIN` of Open705 v0.3.0 (built by its author from commit `5c13e93` with `fpga/build.py trx`, Quartus Prime Lite; unchanged in 0.4.0 to 0.6.0), 332,684 bytes, SHA-256 `64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65`; the default FPGA (docs/PROVENANCE.md) | the design is MIT (Open705, `fpga/rtl`); the bitstream holds the FPGA's PLL set up through Quartus's `altpll` (Intel/Altera's, no source of theirs in it): see "Open questions" 7 |
+| `FPGA.BIN` | **Icom's bitstream**, cut from the user's own official package; optional now (the radio's own flash holds stock's) | never shipped: see "Icom" below |
 | fonts, tables | compiled into APP.BIN / BOOT.BIN (`src/ui/fonts`, `src/lib/font.h`, `src/vocoder/*_tables.c`, `src/app/prefix_tab.c`) | as listed above |
 
 The release archive also carries tools to run on a computer:
@@ -66,7 +67,7 @@ which those terms allow.
 | ShackBox's SHARC C runtime (`src/dsp/rt`: `crt0.s`, `start.c`, `exit.c`, `divsi3.c`) | MIT, "Copyright (c) 2026 ShackBox contributors" | linked into DSPPROG.BIN by `tools/sharc/build_dsp.py` (the default, `--runtime ours`) | keep the notice | yes |
 | sharc-toolchain runtime start-up (`crt0_21478.s`, `start.c`, `libc/exit.c`, `libgcc/divsi3.c`) | **not stated** in those files | **not in a release**: linked only by `build_dsp.py --runtime toolchain`, kept for A/B tests | do not ship a DSPPROG.BIN built that way | unknown |
 | package decoder (sq6emm) | MIT (`decoder/LICENSE`) | `decoder/`; tools in the archive only | keep `decoder/LICENSE` with it | yes |
-| Our FPGA designs | MIT (project) | `fpga/`; not in a release yet | keep the notice | yes |
+| Open705's FPGA design (VA3BPF) | MIT, "Copyright (c) 2026 The Open705 authors" | `FPGATEST.BIN` (Open705 v0.3.0's bitstream, commit `5c13e93`), on the card the website makes | keep the notice | yes |
 | OpenStreetMap data | ODbL 1.0 | **not shipped**: the library's map tools read data the user fetches; a map made from it needs "(c) OpenStreetMap contributors" | n/a for the release | n/a |
 | Icom's firmware, FPGA bitstream, update packages | Icom's, proprietary | never in the repository or a release | **must not be shipped** | no |
 
@@ -209,6 +210,17 @@ linking exception and is not linked into DSPPROG.BIN today.
    `THIRD_PARTY_NOTICES.txt` repeats it, as the MIT licence asks. If the
    project wants "The ShackBox authors" there instead, change the library's
    `LICENSE` first, then the notice.
-6. **FPGA.BIN is still needed.** Until our own FPGA design (`fpga/`)
-   replaces it, every user must make `FPGA.BIN` from their own Icom
-   package, with Python and the tools in the archive.
+6. **FPGA.BIN is no longer needed.** Open705's FPGA (`FPGATEST.BIN`) is
+   the default; stock's, when chosen or when ours is missing or does not
+   start, loads from `FPGA.BIN` if the user put one on the card, else
+   from the radio's own DSP/FPGA flash. The user still makes
+   `705SDB40.dat` from their own Icom package for the first install.
+7. **The FPGA bitstream and Quartus.** `FPGATEST.BIN` is compiled by
+   Intel/Altera's Quartus Prime Lite from Open705's MIT sources. The
+   only vendor block it uses is `altpll` (`fpga/rtl/pll_mclk.sv`,
+   `pll_dco.sv`): a parameterised primitive for the Cyclone 10 LP's hard
+   PLL, with no vendor source or licensed IP core. Quartus's licence lets
+   the programming files it makes be passed on for use in Intel/Altera
+   devices, and the file only configures the IC-705's Cyclone 10 LP;
+   VA3BPF publishes the same file in Open705's releases. Not legal advice:
+   the owner confirms before a release.

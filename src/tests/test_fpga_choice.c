@@ -44,13 +44,44 @@ static void decode(void)
     CHECK_EQ((int)offsetof(struct settings, fpga_choice), 348);
     CHECK_EQ((int)offsetof(struct settings, hw_wdt), 349);
     CHECK_EQ((int)sizeof(struct settings), 728);  /* keyer 412..423, DV TX 424..463, hotspot 464..615, voice 616..639, data pages 640..727 (test_settings) */
-    /* the defaults (all 0): stock's */
+    /* a saved 0 (Stock chosen, or saved by a build before the default
+     * changed): stock's */
     {
         struct settings s;
 
         memset(&s, 0, sizeof s);
         CHECK_EQ(fpga_choice_decode(s.fpga_choice), FPGA_STOCK);
     }
+    /* the default, a new card or a file without byte 348: Open705's */
+    CHECK_EQ(FPGA_CHOICE_DEFAULT, FPGA_CHOICE_OURS);
+    CHECK_EQ(fpga_choice_decode(FPGA_CHOICE_DEFAULT), FPGA_OURS);
+}
+
+/* a new radio on the default: Open705's FPGA when FPGATEST.BIN is on the
+ * card and starts, transmit refused on it; stock's, said so, when the
+ * file is missing or does not start */
+static void start_default(void)
+{
+    int choice = fpga_choice_decode(FPGA_CHOICE_DEFAULT);
+    const char *note;
+
+    /* FPGATEST.BIN missing: nothing tried, stock's (card FPGA.BIN, else
+     * the radio's flash, drivers/dsp.c), and the operator told */
+    CHECK_EQ(fpga_choice_try(choice, 0), 0);
+    CHECK_EQ(fpga_choice_start(choice, 0, 0, &note), FPGA_STOCK);
+    CHECK(note && has(note, "FPGATEST.BIN is not on the card"));
+    CHECK(note && has(note, "running stock's FPGA"));
+    /* on the card, did not start: stock's, told */
+    CHECK_EQ(fpga_choice_try(choice, 1), 1);
+    CHECK_EQ(fpga_choice_start(choice, 1, 0, &note), FPGA_STOCK);
+    CHECK(note && has(note, "did not start"));
+    /* on the card and started: ours, transmit refused until allowed */
+    CHECK_EQ(fpga_choice_start(choice, 1, 1, &note), FPGA_OURS);
+    CHECK(note && has(note, "Transmit is refused until you allow it"));
+    tx_guard_init();
+    tx_guard_test_fpga(1);              /* as app/main.c, before the radio runs */
+    CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_REFUSED);
+    tx_guard_init();
 }
 
 /* the start-up decision table, every case; printed for the record */
@@ -158,6 +189,7 @@ int main(void)
 {
     decode();
     start();
+    start_default();
     row();
     return check_done("test_fpga_choice");
 }

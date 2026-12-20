@@ -1051,3 +1051,27 @@ and cites the document letter.
   or copied. The test's Morse code table is the international standard
   (ITU-R M.1677-1).
 - **Licence:** MIT, as ShackBox.
+
+## Open705's FPGA bitstream (`\IC-705\FPGATEST.BIN`)
+
+The FPGA design ShackBox starts on by default (SET > Function > FPGA;
+`src/app/fpga_choice.h`). ShackBox does not build it: it ships VA3BPF's
+released file unchanged.
+
+- **Source:** va3bpf's [Open705](https://github.com/va3bpf/Open705), the
+  `FPGATEST.BIN` asset of release
+  [v0.3.0](https://github.com/va3bpf/Open705/releases/tag/v0.3.0), whose
+  notes say it was built from commit `5c13e93`
+  (`5c13e93a5a12364da26585fa19af63378f64fa8b`) with `fpga/build.py trx`
+  (Quartus Prime Lite 25.1std, Cyclone 10 LP 10CL025). Releases 0.4.0,
+  0.5.0 and 0.6.0 carry the same file ("same as 0.3.0").
+- **Checked by SHA-256** against those releases' `SHA256SUMS.txt`:
+  `64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65`,
+  332,684 bytes.
+- **Licence:** MIT, "Copyright (c) 2026 The Open705 authors" (Open705's
+  `LICENSE` at that commit). The design is `fpga/rtl/*.sv`; its only
+  vendor block is Quartus's `altpll` primitive for the hard PLL (see
+  docs/LICENSES.md, "Open questions" 7).
+- **Transmit:** refused on it until allowed on the radio at every start
+  (SET > Function > TX on Test FPGA): its harmonics and spurs are not
+  bench-checked yet.
