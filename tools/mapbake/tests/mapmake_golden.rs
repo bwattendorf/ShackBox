@@ -9,7 +9,12 @@ use mapfile::{open, Drawer, Item, SliceSource};
 const PLAIN: &[u8] = include_bytes!("../../../web/test/golden/fixture.o7m");
 const CREDIT: &[u8] = include_bytes!("../../../web/test/golden/fixture_credit.o7m");
 
-fn items(f: &[u8]) -> (Vec<(u8, i16, i16, i16, i16)>, Vec<(u8, i16, i16, Vec<u8>)>) {
+/// A segment as (kind, x0, y0, x1, y1) in pixels.
+type Seg = (u8, i16, i16, i16, i16);
+/// A label as (kind, x, y, text).
+type Label = (u8, i16, i16, Vec<u8>);
+
+fn items(f: &[u8]) -> (Vec<Seg>, Vec<Label>) {
     let info = open(&mut SliceSource(f)).expect("the reader takes the file");
     let v = View::new((info.min_lat_e6 + info.max_lat_e6) / 2, (info.min_lon_e6 + info.max_lon_e6) / 2, 2, 1000, 1000).unwrap();
     let (mut segs, mut labels) = (Vec::new(), Vec::new());

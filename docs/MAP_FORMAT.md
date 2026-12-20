@@ -100,6 +100,26 @@ The tool reads `<node>`, `<way>` and `<tag>` elements and ignores the rest.
 It does not fetch anything and does not take relations (so large lakes made
 of relations are missing; their outlines drawn as ways are there).
 
+## Making a file in the browser
+
+`web/mapmake.html` (with `web/osmpbf.js` and `web/mapmake.js`) does the same
+from OpenStreetMap's .osm.pbf extracts (e.g. a US state from an extract
+service), in the browser, nothing uploaded; several extracts can be merged
+into one file. For the same data and area its bytes are mapbake's
+(`web/test/mapmake.test.js`). It can add the credit "(c) OpenStreetMap
+contributors" as one more place label (kind 0) at grid (0, 0), the area's
+south-west corner, as the last record; mapbake does not.
+
+## Proposal (not part of version 1): an attribution label
+
+A label kind 1 for the data's credit: the same layout as a place label, but
+a reader shows its text in a corner of the screen instead of at (x, y), and
+never hides it behind crowded stations. Version 1 readers (crates/mapfile,
+web/o7map.js) already accept any label kind and pass it on, so files with it
+would still open; until the radio's map screen draws kind 1 that way, the
+map maker keeps writing the credit as a kind 0 label. Not adopted: Bruce
+decides.
+
 ## What is not covered
 
 Areas filled with colour, one-way or bridge marks, house numbers, road
