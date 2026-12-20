@@ -2,6 +2,7 @@
  * the receiver (radio_request), nothing here keys. */
 #include "FreeRTOS.h"
 #include "task.h"
+#include "dig_cfg2.h"
 #include "dig_ui.h"
 #include "gps.h"
 #include "heap_room.h"
@@ -31,7 +32,8 @@
 enum { V_LIST, V_SETUP };
 enum { POS_NONE, POS_GPS, POS_GRID };
 
-/* kept while the radio is on (not saved) */
+/* the list's filters: saved in the settings (dig_cfg2.h), read when the
+ * page opens */
 static int band_i, fam_i;
 
 static const struct { uint16_t name; uint32_t mask; } bands[] = {
@@ -54,6 +56,19 @@ static const struct { const char *name; uint32_t mask; } fams[] = {
     { "PACKET", (1u << SBX_WLGW_PACKET) | (1u << SBX_WLGW_ROBUST_PACKET) },
 };
 static const int hours_steps[] = { 12, 24, 48, 72, 168, 720 };
+
+_Static_assert(DIG_CFG2_WLGW_BANDS == (int)(sizeof bands / sizeof bands[0]), "dig_cfg2 keeps every BAND");
+_Static_assert(DIG_CFG2_WLGW_FAMS == (int)(sizeof fams / sizeof fams[0]), "dig_cfg2 keeps every MODE");
+
+static void filters_save(void)
+{
+    struct dig_cfg2 c;
+
+    dig_cfg2_load(&c);
+    c.wlgw.band_i = band_i;
+    c.wlgw.fam_i = fam_i;
+    dig_cfg2_store(&c);
+}
 
 static struct {
     lv_obj_t *root, *line[2], *list, *key_l[KEYS], *kbd_panel, *kbd_ta;
@@ -216,10 +231,12 @@ static void on_key(lv_event_t *e)
         switch (k) {
         case 0:
             band_i = (band_i + 1) % (int)(sizeof bands / sizeof bands[0]);
+            filters_save();
             search();
             break;
         case 1:
             fam_i = (fam_i + 1) % (int)(sizeof fams / sizeof fams[0]);
+            filters_save();
             search();
             break;
         case 2:
@@ -295,7 +312,11 @@ static void key(int i, int y)
 void wlgw_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
     lv_obj_t *r;
+    struct dig_cfg2 c;
 
+    dig_cfg2_load(&c);
+    band_i = c.wlgw.band_i;
+    fam_i = c.wlgw.fam_i;
     memset(&u, 0, sizeof u);
     u.root = root;
     u.exit = exit;
