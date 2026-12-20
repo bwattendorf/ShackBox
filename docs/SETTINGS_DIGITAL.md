@@ -88,7 +88,7 @@ on a radio. A setting that is saved but read by nothing counts as a bug.
 | | route (telnet / ARDOP) | ROUTE key | telnet | **RAM** -> dig_cfg2 (built here) | wl_run | |
 | | gateway call | key | "" | **RAM** -> dig_cfg2 (built here) | ARDOP route | |
 | | API key, auto refresh, refresh hours | WL GATEWAYS > SETUP | "", OFF, 24 | card WINLINK.TXT | wl_http, wlgw_run | |
-| | gateway BAND/MODE filters | keys | all | RAM | list | small; not done |
+| | gateway BAND/MODE filters | keys | all | **RAM** -> dig_cfg2 (built here) | list | |
 | POCSAG | baud | key | first | dig_cfg S 673 | RX | |
 | | RIC filter | key | every page | dig_cfg S 676 | RX | |
 | | SAVE | key | RX's own | dig_cfg S 674 | RX | |
@@ -97,7 +97,7 @@ on a radio. A setting that is saved but read by nothing counts as a bug.
 | ACARS | channel (6), SAVE | keys | 131.550, RX's | dig_cfg S 669/670 | tune, RX | user channel list: missing |
 | NAVTEX | station / subject filters | page | all | dig_cfg S 660/664 | list | |
 | | AUTO SAVE | key | RX's | dig_cfg S 659 | RX | |
-| | tone centre | TUNE / MULTI | 1000 | RAM | RX | not done |
+| | tone centre | TUNE / MULTI | 1000 | **RAM** -> dig_cfg2 (built here) | RX | |
 | | 490 / 518 / 4209.5 kHz preset | nowhere | | | | missing |
 | Scanner | channel list | card SCANNER.CSV (or memories) | | card | scanner | |
 | | groups off, lockouts | page keys | none | S 352..381 | scanner | |
@@ -155,10 +155,10 @@ on a radio. A setting that is saved but read by nothing counts as a bug.
 
 ## Built on this branch
 
-All through `app/dig_cfg2.c` (bytes 800..879; 728..799 named padding for
+All through `app/dig_cfg2.c` (bytes 800..883; 728..799 named padding for
 cloud/settings-voice2). Every field 0 in an older file or after a reset =
 the page's old default; a damaged or out-of-range byte reads as the
-default; writing touches no byte outside 800..879 (tested against every
+default; writing touches no byte outside 800..883 (tested against every
 other byte, Transmit, Max TX Power and Web PTT included). Values out of
 range are **refused, not clamped** (the default is kept).
 
@@ -171,13 +171,15 @@ range are **refused, not clamped** (the default is kept).
 | APRS | TIMER's minutes offered (5..60) | TIMER entry | only the number shown in the entry: the timer never starts by itself; ENT is still the operator's start behind tx_guard and the bench lock |
 | APRS | beacon SSID (0..15), path (4 fixed choices), symbol (7 fixed), comment (36 printable, no `|` `~`) | console `aprs [set ssid N\|path N\|symbol N\|comment TEXT]`, USB only | only the frame's words. All 0 = exactly the old frame (-7, WIDE1-1,WIDE2-1, `/[`, "ShackBox"). No free-text path (nobody can set WIDE7-7). Transmit OFF still refuses with every word set (test_aprs_tx) |
 | KEYER | NR (1..9999) | NR key | restored at first open |
+| NAVTEX | tone centre (385..1415 Hz) | waterfall touch, MULTI, TUNE | read each time the page opens |
+| WL GATEWAYS | BAND and MODE filters | the list's keys | read each time the page opens |
 
-Files: `src/app/dig_cfg2.[ch]`, `src/rtos/settings.h` (800..879),
+Files: `src/app/dig_cfg2.[ch]`, `src/rtos/settings.h` (800..883),
 `src/tests/test_dig_cfg2.c` (new), `test_settings.c` (`test_dig2_bytes`:
 files of 0, 344, 400, 640 and 728 bytes, version 1 and 2, full of 0xFF,
-read 800..879 as 0 and Transmit OFF; a full save and read back),
+read 800..883 as 0 and Transmit OFF; a full save and read back),
 `test_aprs_tx.c` (`station_words`), `test_dig_cfg.c` and
-`test_fpga_choice.c` (layout constants moved: the struct is 880 bytes),
+`test_fpga_choice.c` (layout constants moved: the struct is 884 bytes),
 `tools/mk_dig2_settings.py` + `sim/scripts/dig2_settings.txt` (each page
 opens with saved choices in the simulator).
 
@@ -213,8 +215,8 @@ Missing settings, most-used first (none needs a library change):
 - APRS: an on-radio page for SSID/path/symbol/comment (console only
   today: the APRS page has no free key; a SET key or SET > APRS menu);
   a fixed position when there is no GPS fix; SmartBeaconing.
-- NAVTEX: tone centre (RAM), a 490/518/4209.5 kHz preset choice saved.
-- Winlink gateway list: BAND/MODE filters (RAM).
+- NAVTEX: the 518/490/4209.5 kHz choice is the radio's frequency (TUNE),
+  not a setting; nothing more needed unless Bruce wants a start channel.
 - POCSAG: a typed frequency; ACARS: a user channel list.
 - ARDOP: FEC mode, leader, CW ID; XARA: on-radio TARGET entry (app image).
 - Packet: TXDELAY, persistence, slot time, T3 (constants; on-air timing,
@@ -241,7 +243,7 @@ Merge notes:
   `DIG_CFG2_FIRST/END`, `test_dig_cfg2` layout, `test_settings`
   `test_dig2_bytes` sizes, `test_fpga_choice`, SETTINGS_MAP.md,
   mk_dig2_settings.py).
-- The file is 900 bytes with the header (buffer 1024; checked at build).
+- The file is 904 bytes with the header (buffer 1024; checked at build).
 - Nothing here ran on a radio. On the radio: change each, restart (warm
   and cold), check the page opens as left; `aprs` on the USB console.
 

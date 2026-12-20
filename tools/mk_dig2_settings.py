@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """A SETTINGS.BIN for the simulator with the second settings pass's bytes
-800..879 set (src/app/dig_cfg2.h, docs/SETTINGS_DIGITAL.md), the rest 0
+800..883 set (src/app/dig_cfg2.h, docs/SETTINGS_DIGITAL.md), the rest 0
 (the defaults, Transmit OFF): to see each page open with saved choices.
 
     tools/mk_dig2_settings.py CARD_DIR
     src/build/sim/shackbox-sim -c CARD_DIR -o OUT sim/scripts/dig2_settings.txt
 
 CARD_DIR gets a copy of sim/card with IC-705/SETTINGS.BIN added (layout as
-tools/mk_dig_settings.py, version 2, 880 bytes of data). Values and calls
+tools/mk_dig_settings.py, version 2, 884 bytes of data). Values and calls
 made up for the picture (N0CALL, N0GW); nothing here transmits.
 """
 import os
@@ -16,9 +16,9 @@ import struct
 import sys
 import zlib
 
-SIZE = 880                              # sizeof(struct settings) on cloud/settings-digital2
+SIZE = 884                              # sizeof(struct settings) on cloud/settings-digital2
 
-# byte: (format, value), struct settings' fields 800..879
+# byte: (format, value), struct settings' fields 800..883
 DIG2 = {
     800: ("<H", 1820),                  # ft8_off: 1820 Hz
     802: ("B", 2),                      # ft8_mode: FT4 (FT8_M_FT4 1 + 1)
@@ -34,6 +34,9 @@ DIG2 = {
     837: ("B", 4),                      # aprs_path: WIDE2-2 (index 3 + 1)
     838: ("B", 3),                      # aprs_sym: RV (index 2 + 1)
     840: ("37s", b"73 from the road"),  # aprs_comment (made up)
+    880: ("<H", 1200),                  # navtex_center
+    882: ("B", 5),                      # wlgw_band: 20 m (index 4 + 1)
+    883: ("B", 2),                      # wlgw_fam: ARDOP (index 1 + 1)
 }
 
 

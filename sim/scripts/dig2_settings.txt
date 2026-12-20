@@ -52,3 +52,17 @@ wait 300
 
 # APRS's beacon words (console "aprs"): -9, WIDE2-2, RV, "73 from the road"
 aprs
+
+# NAVTEX's centre 1200 Hz; WL GATEWAYS filtered to 20 m, ARDOP
+radio 518000 USB
+wait 300
+ui open NAVTEX
+wait 1500
+shot dig2_navtex.png
+ui key EXIT
+wait 300
+ui open WL_GATEWAYS
+wait 1500
+shot dig2_wlgw.png
+ui key EXIT
+wait 300
