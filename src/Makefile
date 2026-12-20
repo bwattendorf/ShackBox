@@ -490,6 +490,8 @@ test:
 	[ $$s -le 1 ] || echo "test_boot_gap.py: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_web_gz.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_web_gz.py: stopped (status $$s), 1 checks, 1 failed"; \
+	python3 ../tools/test_web_links.py; s=$$?; \
+	[ $$s -le 1 ] || echo "test_web_links.py: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_stack_depth.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_stack_depth.py: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_lang.py; s=$$?; \

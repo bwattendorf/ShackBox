@@ -5,6 +5,12 @@ show a **PTT** key under AUDIO. Held down, it asks the radio to transmit;
 let go, it stops. It is OFF by default and nothing about it goes round the
 transmit safeguards.
 
+The page's top bar also links the radio's other web pages, each in a new
+tab: **HamClock** (`/hamclock`, docs/HAMCLOCK_WEB.md), **Keyboard** (`/kbd`,
+docs/WEB_KEYBOARD.md), **Hotspot** (`/hotspot`, docs/HOTSPOT.md) and **BBS**
+(`/bbs`, docs/BBS.md). `tools/test_web_links.py` checks that every page the
+radio serves is linked there and named in a document.
+
 ## What has to be true for it to key
 
 1. **SET > Function > Transmit** is ON (OFF by default; tx_guard refuses
