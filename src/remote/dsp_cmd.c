@@ -951,8 +951,6 @@ int cmd_fm(int argc, char **argv)
  * as they came, both slots. */
 int cmd_scope(int argc, char **argv)
 {
-    static uint32_t w[4096];
-
     if (!scope_stats.on) {
         say("scope not started (the DSP did not start)\n");
         return CMD_OK;
@@ -989,11 +987,18 @@ int cmd_scope(int argc, char **argv)
         return CMD_OK;
     }
     if (argc >= 1 && same_text(argv[0], "raw")) {
+        /* the words in "dv"'s buffer, idle between the console's commands:
+         * not 16 KB of .bss of their own */
+        uint32_t *w = scope_dv;
         int ok = 1, n = argc >= 2 ? parse_number(argv[1], 10, &ok) : 64;
 
         if (!ok || n < 1)
             return CMD_USAGE;
-        n = scope_newest(w, n > 4096 ? 4096 : n);
+        if (scope_dv_n >= 0) {
+            say("scope dv is capturing: try again after it\n");
+            return CMD_OK;
+        }
+        n = scope_newest(w, n > SCOPE_DV ? SCOPE_DV : n);
         for (int i = 0; i < n; i++)
             say("%08lx%s", (unsigned long)w[i], i % 8 == 7 || i == n - 1 ? "\n" : " ");
         return CMD_OK;
