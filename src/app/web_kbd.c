@@ -148,14 +148,17 @@ void web_kbd_run(const struct web_kbd_field *f, uint32_t now)
 
 static int json_str(char *out, int size, int at, const char *s)
 {
-    for (; *s && at < size - 7; s++) {
+    for (; *s && at < size - 3; s++) {
         uint8_t c = (uint8_t)*s;
 
         if (c == '"' || c == '\\') {
             out[at++] = '\\';
             out[at++] = (char)c;
+        } else if (c == '\n') {           /* a multi-line field's line break */
+            out[at++] = '\\';
+            out[at++] = 'n';
         } else if (c < 0x20) {
-            at += format(out + at, size - at, "\\u%04x", c);
+            out[at++] = ' ';            /* any other control: a space (two bytes at most each) */
         } else {
             out[at++] = (char)c;
         }

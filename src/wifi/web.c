@@ -56,6 +56,17 @@
  *   POST /hamclock/reload?p=PW  the SWPC files on the card read again
  *                             The HamClock's are read only but for the
  *                             solar values: nothing there transmits.
+ *   GET  /kbd                 the web keyboard's page (kbd_page.html): type
+ *                             into the text field open on the radio
+ *   POST /kbd/keys?p=PW       keys, a byte each (app/web_kbd.h), at most
+ *                             WEB_KBD_PUT_MAX: the state as /kbd/state's;
+ *                             503 if the gui task has not taken the last
+ *                             ones yet (the page sends them again). What
+ *                             is typed is never logged
+ *   GET  /kbd/state?p=PW      the focused field's name and text (a
+ *                             password's as stars) as JSON (web_kbd_json)
+ *                             Nothing here transmits: a web Enter reaches
+ *                             only a field whose OK sends nothing.
  *   POST /ptt/hello?p=PW      the web PTT (app/web_ptt.h, docs/WEB_PTT.md):
  *                             {"on":0}, or the salt and a new challenge
  *   POST /ptt/login?r=HEX&p=PW the challenge's response (HMAC-SHA256)
@@ -97,6 +108,7 @@
 #include "../app/bbs.h"
 #include "../app/bbs_json.h"
 #include "../app/web_ptt.h"
+#include "../app/web_kbd.h"
 #include "../app/hc_card.h"
 #include "../app/hc_feed.h"
 #include "../app/world_feed.h"
@@ -130,6 +142,9 @@ static const char hotspot_none[] =
     "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>IC-705 hotspot</title></head>"
     "<body>Hotspot not started: open MENU &gt; DV GW on the radio</body></html>";
 extern const char bbs_page[], bbs_page_end[];
+extern const char kbd_page[], kbd_page_end[];
+_Static_assert(WEB_KBD_JSON_MAX <= REQ_MAX && WEB_KBD_PUT_MAX <= REQ_MAX,
+               "the web keyboard's keys and answer fit a request's buffer");
 extern const char hamclock_page[], hamclock_page_end[], hamclock_js[], hamclock_js_end[];
 
 enum conn_state {
@@ -1066,6 +1081,10 @@ static void serve(struct conn *c, char *body, int body_len)
         reply_gz_page(c, web_page, web_page_end - web_page);
         return;
     }
+    if (!strcmp(path, "/kbd")) {
+        reply_gz_page(c, kbd_page, kbd_page_end - kbd_page);
+        return;
+    }
     if (!strcmp(path, "/hotspot")) {
         if (hotspot_json)
             reply_gz_page(c, hotspot_page, hotspot_page_end - hotspot_page);
@@ -1083,6 +1102,29 @@ static void serve(struct conn *c, char *body, int body_len)
     }
     if (post && !strncmp(path, "/ptt/", 5)) {
         serve_ptt(c, path + 5, q);
+        return;
+    }
+    if (!strcmp(path, "/kbd/state") || (post && !strcmp(path, "/kbd/keys"))) {
+        /* the keys (never logged: a password may be typed), then the
+         * state, made where the request was: it is read */
+        int n;
+
+        if (path[5] == 'k' && body_len > WEB_KBD_PUT_MAX) {
+            reply_short(c, "413 Content Too Large");
+            return;
+        }
+        if (path[5] == 'k' && web_kbd_put((const uint8_t *)body, body_len, now_ms())) {
+            reply_short(c, "503 Service Unavailable");
+            return;
+        }
+        if ((n = web_kbd_json(c->req, sizeof c->req, now_ms())) <= 0) {
+            reply_short(c, "500 Internal Server Error");
+            return;
+        }
+        reply_start(c, "200 OK", "application/json", n);
+        c->body = B_PAGE;
+        c->src = (const uint8_t *)c->req;
+        c->src_left = (uint32_t)n;
         return;
     }
     if (!strcmp(path, "/hotspot.json")) {

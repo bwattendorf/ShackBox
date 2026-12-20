@@ -244,6 +244,32 @@ static void json(void)
     CHECK_STR(j, "{\"field\":\"A \\\"quoted\\\" \\\\ name\",\"focus\":1,\"pw\":0,\"enter\":1,"
                  "\"text\":\"say \\\"hi\\\"\\\\\",\"note\":0,\"seq\":1}");
     CHECK_EQ(web_kbd_json(small, sizeof small, 3), -1);         /* does not fit: -1, never half */
+    /* a line break as \n, other controls as spaces */
+    strcpy(f.text, "a\nb\tc\x01");
+    web_kbd_run(&fl, 4);
+    CHECK(web_kbd_json(j, sizeof j, 5) > 0);
+    CHECK(find(j, "\"text\":\"a\\nb c \"") != 0);
+}
+
+/* the longest JSON there can be fits WEB_KBD_JSON_MAX (web.c answers
+ * from its request buffer) */
+static const char *worst_text(void *ctx)
+{
+    return ctx;
+}
+
+static void worst(void)
+{
+    static char name[WEB_KBD_NAME_MAX + 1], text[WEB_KBD_TEXT_MAX + 1];
+    struct web_kbd_field fl = { name, WK_ENTER_OK, text, fake_key, worst_text };
+    char j[WEB_KBD_JSON_MAX];
+
+    memset(name, '"', WEB_KBD_NAME_MAX);
+    memset(text, '\\', WEB_KBD_TEXT_MAX);
+    web_kbd_reset();
+    web_kbd_run(&fl, 1);                        /* (the fixed part: 77 bytes with a 10-digit seq) */
+    CHECK(web_kbd_json(j, sizeof j, 2) > 0);
+    CHECK(WEB_KBD_JSON_MAX <= 1024);            /* web.c's REQ_MAX */
 }
 
 /* a text longer than the page is shown: its end */
@@ -315,6 +341,7 @@ int main(void)
     password();
     json();
     long_field();
+    worst();
     full();
     connected();
     return check_done("test_web_kbd");

@@ -182,6 +182,7 @@ RAM_MARGIN := 32768
 STACK_CHECK := --all . 2048 --via dig_task=cw_text,psk_text --deep refr_obj=16,value=33
 # the web pages APP.BIN must serve whole (tools/web_gz.py check; their .gz below)
 WEB_GZ_CHECK := web_page=wifi/web_page.html hotspot_page=wifi/hotspot_page.html bbs_page=wifi/bbs_page.html \
+                kbd_page=wifi/kbd_page.html \
                 hamclock_page=wifi/hamclock_page.html hamclock_js=wifi/hamclock.js
 $(eval $(call image,app/APP.BIN,$(call objs,$(APP_SRC)),$(APP_LINK),$(APP_LOAD),\
     @python3 ../tools/ram_margin.py $(NM) $(OUT)/app/APP.elf $(RAM_MARGIN) && \
@@ -494,7 +495,7 @@ $(GZ)/%.html.gz: wifi/%.html ../tools/web_gz.py
 $(GZ)/%.js.gz: wifi/%.js ../tools/web_gz.py
 	@mkdir -p $(dir $@)
 	python3 ../tools/web_gz.py pack $< $@
-$(OUT)/obj/wifi/web_page.o: $(GZ)/web_page.html.gz $(GZ)/hotspot_page.html.gz
+$(OUT)/obj/wifi/web_page.o: $(GZ)/web_page.html.gz $(GZ)/hotspot_page.html.gz $(GZ)/kbd_page.html.gz
 $(OUT)/obj/wifi/bbs_page.o: $(GZ)/bbs_page.html.gz
 $(OUT)/obj/wifi/hamclock_page.o: $(GZ)/hamclock_page.html.gz $(GZ)/hamclock.js.gz
 $(OUT)/obj/wifi/web_page.o $(OUT)/obj/wifi/bbs_page.o $(OUT)/obj/wifi/hamclock_page.o: CFLAGS += -Wa,-I$(GZ)

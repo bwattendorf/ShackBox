@@ -48,7 +48,9 @@ enum {
 #define WEB_KBD_PUT_MAX 128             /* the most one POST may carry */
 #define WEB_KBD_NAME_MAX 40             /* the field's name, as the page shows it */
 #define WEB_KBD_TEXT_MAX 128            /* its text, as the page shows it */
-#define WEB_KBD_SEEN_MS 4000            /* a page heard from this recently: connected */
+#define WEB_KBD_SEEN_MS 4000
+/* the JSON at its longest: every byte of the name and text escaped (two) */
+#define WEB_KBD_JSON_MAX (2 * (WEB_KBD_NAME_MAX + WEB_KBD_TEXT_MAX) + 100)            /* a page heard from this recently: connected */
 
 /* what the focused field is */
 #define WK_PASSWORD 1u                  /* its text is a secret: stars to the page */
@@ -77,8 +79,7 @@ enum web_kbd_note {
 /* @n keys (at most WEB_KBD_PUT_MAX) for the gui task: 0, or -1 if they do
  * not all fit (none taken: the page sends them again) */
 int web_kbd_put(const uint8_t *keys, int n, uint32_t now_ms);
-/* the state as JSON into @out (@size bytes, 3 * WEB_KBD_TEXT_MAX + 160 is
- * enough): {"field":"NAME","focus":1,"pw":0,"enter":1,"text":"...",
+/* the state as JSON into @out (@size bytes, WEB_KBD_JSON_MAX is enough): {"field":"NAME","focus":1,"pw":0,"enter":1,"text":"...",
  * "note":N,"seq":S}; its length, or -1 if it does not fit */
 int web_kbd_json(char *out, int size, uint32_t now_ms);
 
