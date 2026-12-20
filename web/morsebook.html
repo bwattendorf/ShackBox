@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Morse book maker</title>
+<style>
+  body { margin: 0; background: #101418; color: #dde; font: 15px system-ui, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 14px; }
+  h1 { font-size: 22px; margin: 6px 0 4px; }
+  h2 { font-size: 17px; margin: 18px 0 6px; }
+  p.lead { color: #9ab; margin: 0 0 12px; }
+  #drop { border: 2px dashed #456; border-radius: 8px; padding: 22px; text-align: center; cursor: pointer; }
+  #drop.over { border-color: #7ab; background: #18212b; }
+  #opts { display: flex; flex-wrap: wrap; gap: 10px 18px; margin: 12px 0; align-items: center; }
+  label { white-space: nowrap; }
+  input[type=number] { width: 4.5em; }
+  input, button { background: #1b2430; color: #dde; border: 1px solid #456; border-radius: 4px; padding: 5px 8px; font-size: 15px; }
+  button { background: #243040; cursor: pointer; }
+  button.main { background: #3a6ea5; }
+  button:disabled { opacity: .5; cursor: default; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: 3px 8px; border-bottom: 1px solid #2a3440; vertical-align: top; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  pre { background: #0b0e11; border: 1px solid #2a3440; padding: 10px; overflow: auto; max-height: 420px; white-space: pre; font-size: 13px; }
+  #err { color: #f99; white-space: pre-line; }
+  #summary { font-size: 16px; }
+  .muted { color: #9ab; font-size: 13px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 700px) { .cols { grid-template-columns: 1fr; } }
+  code { background: #1b2430; padding: 0 3px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Morse book maker</h1>
+<p class="lead">Turn an EPUB, PDF, HTML or text book into the plain-text file ShackBox's Morse audiobook plays.
+Everything happens in this page: the book is not uploaded anywhere.</p>
+
+<div id="drop" tabindex="0">Drop a book here, or click to pick one (.epub, .pdf, .txt, .html)
+  <input id="file" type="file" accept=".epub,.pdf,.txt,.text,.htm,.html,.xhtml,application/epub+zip,application/pdf,text/plain,text/html" hidden>
+</div>
+
+<div id="opts">
+  <label>Speed <input id="wpm" type="number" min="5" max="60" value="20"> WPM</label>
+  <label>Characters at <input id="cwpm" type="number" min="5" max="60" value="20"> WPM (Farnsworth when higher)</label>
+  <label>Line width <input id="width" type="number" min="20" max="200" value="72"></label>
+  <label><input id="pg" type="checkbox" checked> Leave out Project Gutenberg's header and licence</label>
+  <label><input id="ttl" type="checkbox" checked> Start with the title and author</label>
+</div>
+
+<div id="err"></div>
+<div id="out" hidden>
+  <p id="summary"></p>
+  <p><label>File name <input id="fname" size="16"></label>
+    <button id="save" class="main">Download</button>
+    <span class="muted">Copy it to <code>\SHACKBOX\MORSE</code> on the radio's card.</span></p>
+  <p id="notes" class="muted"></p>
+
+  <h2>Chapters</h2>
+  <table id="chapters"><thead><tr><th>#</th><th>Title</th><th class="n">Words</th><th class="n">Time</th></tr></thead><tbody></tbody></table>
+
+  <div class="cols">
+    <div><h2>Characters changed</h2><p class="muted">Morse has no code for these; they were written as shown.</p>
+      <table id="mapped"><thead><tr><th>Was</th><th>Now</th><th class="n">Times</th></tr></thead><tbody></tbody></table></div>
+    <div><h2>Characters left out</h2><p class="muted">No Morse code and no close match.</p>
+      <table id="dropped"><thead><tr><th>Character</th><th class="n">Times</th></tr></thead><tbody></tbody></table></div>
+  </div>
+
+  <h2>Preview</h2>
+  <p class="muted">Lines starting with <code># </code> start a chapter on the radio. A <code>_</code> at the start of a line is
+    not sent: it stops a line that opens with the word "Chapter" from being taken for a new chapter.</p>
+  <pre id="preview"></pre>
+  <button id="more" hidden>Show the whole book</button>
+</div>
+
+<p class="muted">Books you bring are yours to convert for your own listening. ShackBox ships only public-domain samples.
+A locked (DRM) EPUB, an encrypted PDF or a scanned PDF (pictures of pages) has no text this page can read.</p>
+</main>
+<script src="morsebook.js"></script>
+<script>
+'use strict';
+// No library and no outside request: the file is read with FileReader and
+// saved with a Blob link.
+var $ = function (id) { return document.getElementById(id); };
+var state = { bytes: null, name: '', result: null, full: false };
+var PREVIEW = 6000;
+
+function opts() {
+  var w = +$('wpm').value || 20, c = Math.max(w, +$('cwpm').value || w);
+  return { wpm: w, charWpm: c, width: +$('width').value || 72, gutenberg: $('pg').checked, title: $('ttl').checked };
+}
+function cell(tr, text, cls) { var td = document.createElement('td'); td.textContent = text; if (cls) td.className = cls; tr.appendChild(td); }
+function show(ch) {
+  if (ch === ' ') return 'space';
+  var cp = ch.codePointAt(0);
+  return (cp < 32 || (cp >= 0x7F && cp < 0xA0)) ? 'U+' + cp.toString(16).toUpperCase().padStart(4, '0') : ch + '  (U+' + cp.toString(16).toUpperCase().padStart(4, '0') + ')';
+}
+function fill(id, rows, f) {
+  var tb = $(id).tBodies[0];
+  tb.textContent = '';
+  rows.forEach(function (r) { var tr = document.createElement('tr'); f(tr, r); tb.appendChild(tr); });
+  if (!rows.length) { var tr = document.createElement('tr'); cell(tr, 'none'); tb.appendChild(tr); }
+}
+function render() {
+  var r = state.result, M = window.morsebook;
+  $('out').hidden = !r;
+  if (!r) return;
+  var words = r.chapters.reduce(function (s, c) { return s + c.words; }, 0);
+  var o = opts();
+  $('summary').textContent = (r.title || state.name) + (r.author ? ' by ' + r.author : '') + ': ' +
+    (r.chapters.length - (r.chapters[0] && r.chapters[0].n === 0 ? 1 : 0)) + ' chapters, ' + words.toLocaleString() + ' words, about ' +
+    M.fmtTime(r.seconds) + ' at ' + o.wpm + ' WPM' + (o.charWpm > o.wpm ? ' (characters at ' + o.charWpm + ')' : '') +
+    '; ' + Math.ceil(r.text.length / 1024).toLocaleString() + ' KB.';
+  $('notes').textContent = r.notes.join('. ');
+  fill('chapters', r.chapters, function (tr, c) { cell(tr, c.n === 0 ? '' : c.n); cell(tr, c.title); cell(tr, c.words.toLocaleString(), 'n'); cell(tr, M.fmtTime(c.seconds), 'n'); });
+  fill('mapped', r.mapped, function (tr, m) { cell(tr, show(m.ch)); cell(tr, m.to.trim() ? m.to : '"' + m.to + '"'); cell(tr, m.n.toLocaleString(), 'n'); });
+  fill('dropped', r.dropped, function (tr, m) { cell(tr, show(m.ch)); cell(tr, m.n.toLocaleString(), 'n'); });
+  var long = r.text.length > PREVIEW && !state.full;
+  $('preview').textContent = long ? r.text.slice(0, PREVIEW) + '\n...' : r.text;
+  $('more').hidden = !long;
+}
+function run() {
+  $('err').textContent = '';
+  if (!state.bytes) return;
+  try {
+    state.result = window.morsebook.convert(state.bytes, state.name, opts());
+    if (!state.result.text.trim()) throw new Error('no text found in this file');
+  } catch (e) {
+    state.result = null;
+    $('err').textContent = 'Could not read ' + state.name + ': ' + e.message;
+  }
+  render();
+}
+function load(file) {
+  if (!file) return;
+  var rd = new FileReader();
+  rd.onload = function () {
+    state.bytes = new Uint8Array(rd.result);
+    state.name = file.name;
+    state.full = false;
+    run();
+    if (state.result) $('fname').value = window.morsebook.fileName(state.result.title || file.name.replace(/\.[^.]*$/, ''));
+  };
+  rd.onerror = function () { $('err').textContent = 'Could not open ' + file.name; };
+  rd.readAsArrayBuffer(file);
+}
+
+var drop = $('drop');
+drop.addEventListener('click', function () { $('file').click(); });
+drop.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') $('file').click(); });
+$('file').addEventListener('change', function () { load(this.files[0]); this.value = ''; });
+drop.addEventListener('dragover', function (e) { e.preventDefault(); drop.classList.add('over'); });
+drop.addEventListener('dragleave', function () { drop.classList.remove('over'); });
+drop.addEventListener('drop', function (e) { e.preventDefault(); drop.classList.remove('over'); load(e.dataTransfer.files[0]); });
+['wpm', 'cwpm', 'width', 'pg', 'ttl'].forEach(function (id) { $(id).addEventListener('change', run); });
+$('more').addEventListener('click', function () { state.full = true; render(); });
+$('save').addEventListener('click', function () {
+  if (!state.result) return;
+  var name = ($('fname').value.trim() || 'BOOK.TXT').replace(/[\\\/:*?"<>|]/g, '_');
+  if (!/\.txt$/i.test(name)) name += '.TXT';
+  var url = URL.createObjectURL(new Blob([state.result.text], { type: 'text/plain' }));
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+});
+</script>
+</body>
+</html>

@@ -545,9 +545,9 @@ endcmap CMapName currentdict /CMap defineresource pop end end`;
   }
 }
 
-// --- nothing in the script talks to the network ------------------------
+// --- nothing in the page or its script talks to the network ------------------------
 {
-  for (const f of ['morsebook.js']) {
+  for (const f of ['morsebook.js', 'morsebook.html']) {
     const src = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
     ok(!/fetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource|navigator\.share|<link[^>]+href=["']?https?:|src=["']?https?:/i.test(src), f + ' makes no network request');
   }
