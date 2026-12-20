@@ -1240,8 +1240,10 @@ def main():
     web_c = strip_comments((root / "wifi/web.c").read_text())
     ok(not re.search(r"\bradio_tx_ask\b|\bradio_want_tx\b|\btx_guard_\w+\s*\(", web_c), "wifi/web.c keys nothing itself")
     srv = body(web_c, "serve")
-    i_pw, i_ptt = srv.find("strcmp(pass, password)"), srv.find('"/ptt/"')
+    i_pw, i_ptt = srv.find("if (!authorised(q))"), srv.find('"/ptt/"')
     ok(0 <= i_pw < i_ptt, "web.c serve(): /ptt/ only after the console password check")
+    ok(re.search(r"web_guard_secret_eq\(pass, password\)", body(web_c, "authorised")) is not None,
+       "web.c authorised(): the request's p= against the console password")
     wsend = body(web_c, "web_send")
     ok(re.search(r"web_ptt_config\(web_ptt_on_of\(s\.web_ptt\),\s*password\)", wsend) is not None and
        wsend.find("web_ptt_config(") < wsend.find("web_ptt_poll("),
