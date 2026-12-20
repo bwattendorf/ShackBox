@@ -35,6 +35,7 @@
 #include "theme.h"
 #include "power.h"
 #include "radio.h"
+#include "cw_key.h"                     /* cw_key_wpm_start: the keyer's speed at start */
 #include "bt.h"
 #include "dig_rx.h"
 #include "ft8_rx.h"
@@ -670,7 +671,7 @@ static void dsp_task(void *arg)
         radio_mic_gain = s.multi_saved ? s.mic_gain : 50;
         radio_comp_level = s.multi_saved ? s.comp : 5;
         radio_comp_on = s.comp_on == 1;         /* OFF unless turned on in FUNCTION */
-        radio_key.wpm = s.multi_saved ? s.key_wpm : 20;
+        radio_key.wpm = cw_key_wpm_start(s.multi_saved, s.key_wpm);   /* 0 or out of range: 20 */
         radio_key.pitch = s.multi_saved ? s.cw_pitch : 600;
         /* each in its range, else radio_key's default: a file saved by an
          * older program can hold keyer_saved (then its padding) and not

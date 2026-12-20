@@ -40,6 +40,7 @@
 #define CW_KEY_TEXT        96           /* a message's bytes, its NUL counted (the library queues it) */
 #define CW_KEY_WPM_MIN     6            /* KEY SPEED's range, stock's 6..48 WPM (the library keys 5..60) */
 #define CW_KEY_WPM_MAX     48
+#define CW_KEY_WPM_DEF     20           /* the keyer's speed when none is saved (main.c) */
 #define CW_KEY_LEAD_MS     60           /* the keyer ahead of the air */
 #define CW_KEY_HANG_MS     200          /* T/R held after the last element: the library's (> the lead) */
 #define CW_KEY_MAX_DOWN_MS 1500         /* longest key-down; the SHARC's CWKEY_MAX_DOWN_MS */
@@ -71,6 +72,15 @@ int cw_key_send(const char *text, int wpm, int mode);
 static inline int cw_key_wpm_clamp(int wpm)
 {
     return wpm < CW_KEY_WPM_MIN ? CW_KEY_WPM_MIN : wpm > CW_KEY_WPM_MAX ? CW_KEY_WPM_MAX : wpm;
+}
+/* The keyer's speed at start (app/main.c) from the settings file: KEY
+ * SPEED's saved @wpm when the MULTI items were saved (@saved) and it is
+ * in SEND's range, else CW_KEY_WPM_DEF. A file whose MULTI items were
+ * saved before KEY SPEED ever was holds 0 there: SEND would refuse
+ * every message at 0 WPM. */
+static inline int cw_key_wpm_start(int saved, int wpm)
+{
+    return saved && wpm >= CW_KEY_WPM_MIN && wpm <= CW_KEY_WPM_MAX ? wpm : CW_KEY_WPM_DEF;
 }
 /* The antenna sweep's CW ID (app/sweep_tx.c, its only caller): as
  * cw_key_send, the same checks and answers, but asked by

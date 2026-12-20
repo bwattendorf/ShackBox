@@ -449,6 +449,33 @@ static void every_key_speed(void)
     }
 }
 
+/* the keyer's speed at start (app/main.c): a settings file with the MULTI
+ * items saved but KEY SPEED never turned holds key_wpm 0; the start gives
+ * the default instead, and SEND takes it (Fix 2026-12-20) */
+static void start_speed(void)
+{
+    tx_guard_init();
+    tx_guard_set_enabled(1);
+    CHECK_EQ(cw_key_wpm_start(1, 0), CW_KEY_WPM_DEF);
+    CHECK_EQ(CW_KEY_WPM_DEF, 20);
+    CHECK_EQ(cw_key_wpm_start(0, 0), 20);
+    CHECK_EQ(cw_key_wpm_start(0, 30), 20);      /* not saved: whatever the byte holds */
+    CHECK_EQ(cw_key_wpm_start(1, 30), 30);
+    for (int w = -10; w <= 300; w++) {
+        int got = cw_key_wpm_start(1, w);
+
+        CHECK(got >= CW_KEY_WPM_MIN && got <= CW_KEY_WPM_MAX);
+        CHECK_EQ(got, w >= CW_KEY_WPM_MIN && w <= CW_KEY_WPM_MAX ? w : 20);
+    }
+    asks = 0;
+    CHECK_EQ(cw_key_send("CQ", cw_key_wpm_start(1, 0), RADIO_CW), TXG_OK);
+    CHECK_EQ(asks, 1);
+    CHECK_EQ(cw_key_take(TXG_SRC_CW), 1);
+    cw_key_stop();
+    CHECK_EQ(cw_key_send("CQ", 0, RADIO_CW), TXG_LOCKED);      /* what the start gave before */
+    tx_guard_init();
+}
+
 /* Transmit OFF: refused first, nothing asked, nothing queued; not CW;
  * the limits; one message at a time */
 static void refusals(void)
@@ -575,6 +602,7 @@ int main(void)
     sharc_guards();
     refusals();
     every_key_speed();
+    start_speed();
     sweep_id();
     ceiling();
     tx_guard_init();
