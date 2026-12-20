@@ -437,6 +437,14 @@ name = "voicemem"
 version = "0.1.0"
 
 [[package]]
+name = "weather"
+version = "0.1.0"
+dependencies = [
+ "hamclock",
+ "libm",
+]
+
+[[package]]
 name = "webptt"
 version = "0.1.0"
 
