@@ -759,6 +759,40 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   radio; sweep range and steps; D-STAR DR duplex/offset; Cabrillo header
   fields; DMM alarm limits; log level; CI-V transceive; USB audio level.
 
+- From the settings pass, voice side (cloud/settings-voice2, 2026-12-20;
+  details in that branch's firmware/docs/SETTINGS_VOICE.md "What
+  remains"). Found by reading the code, not on a radio:
+- Fix: MULTI > MONITOR (`monitor`) is saved but nothing reads it (no
+  monitor audio path in our SHARC program). Build the path, or take the
+  item out of MULTI.
+- Fix: MULTI > TPF (`tpf`, RTTY) is saved but nothing reads it.
+- Merge cloud/settings-voice2 (5 commits, 2,436,418 host checks, 0 failed;
+  simulator checked; NOT built for ARM, NOT on a radio): SET > Voice
+  Modes keeps WFM STEREO/MONO (byte 728) and SSB TX bandwidth WIDE/MID/
+  NAR (729, default MID as always sent; TX audio passband only); SET > DV
+  Modes > DMR's RX GRP key keeps an RX group list of 3 more talk groups
+  (732..743, idle while Talk Group is ANY). It took 728..743 (fits the
+  728..799 left for it); renumber at the int16 merge with
+  cloud/settings-digital2's 800..883. Then the ARM build (RAM, stack).
+- On the radio after that merge: WFM MONO with the phones in; TBW's 22
+  word low byte 13/19/1C for WIDE/MID/NAR in USB (console words); RX GRP
+  on a real DMR repeater (listed TGs play, others held back). Bench
+  (Bruce, dummy load, 1 %, SDR): no splatter at TBW WIDE. Add the new
+  keys to the nightly UI test.
+- Missing voice settings that need SHARC work first: NB level/depth/
+  width and NR level (stock's 24 and 46 words are known, docs/ic705/
+  DSP.md, but our DSP program ignores them), manual notch, WFM
+  de-emphasis 75/50 us.
+- Missing voice settings, receive side: P25 RX talk-group filter and NXDN
+  RX group filter (receivers already report the destination); D-STAR
+  DSQL with a code (only CSQL today); picking a DMR TX contact or RX talk
+  group from IDS.BIN on the page; tone squelch (CTCSS/DCS decode; the
+  decoder could be a PC-testable crate first).
+- Missing voice settings, transmit side (bench, tx_guard, never in a
+  cloud pass): VOX (on, gain, anti-VOX, delay), CTCSS/DCS encode,
+  repeater offset and duplex for FM, TX EQ hook (cloud/presets has the
+  K9EID/Ragchew/Flat/user biquads), RX EQ (needs a DSP EQ).
+
 - Fixed: NAVTEX crashes the radio (2026-12-19, int16.1 + menu-tiles, APP
   4b54bae4, found by the UI test, retested 3 times incl. right after start):
   opening NAVTEX ("ui open NAVTEX" or its tile) -> "APP.BIN stopped: stack
