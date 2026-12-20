@@ -343,6 +343,10 @@ export TEST_SRC_chirp_csv := $(LANG_SRC)
 # decoder, built for this PC (cargo build --release -p shackbox-ffi), next
 # to the ARM library by default; without it that part of the test says so
 SBX_MODES_HOST_LIB ?= $(patsubst %/armv7a-none-eabihf/release/libshackbox_modes.a,%/release/libshackbox_modes.a,$(SBX_MODES_LIB))
+# a new library links again what links it (tools/test_relink.py): here,
+# where both are set; none when it is not there (the link says so)
+$(OUT)/app/APP.BIN $(OUT)/apps/XARA.BIN: $(wildcard $(SBX_MODES_LIB))
+$(OUT)/test/xara_bench_pc: $(wildcard $(SBX_MODES_HOST_LIB))
 export TEST_SRC_acars_rx := app/sstv_pic.c $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DACARS_NO_LIB)
 # the contest page's logic and its card, with the screen's words (the
 # contests' names) and pota.c's band names; test_contest with the host
@@ -495,6 +499,8 @@ test:
 	[ $$s -le 1 ] || echo "test_web_links.py: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_cmd_table.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_cmd_table.py: stopped (status $$s), 1 checks, 1 failed"; \
+	python3 ../tools/test_relink.py; s=$$?; \
+	[ $$s -le 1 ] || echo "test_relink.py: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_stack_depth.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_stack_depth.py: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_lang.py; s=$$?; \
