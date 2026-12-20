@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Street map maker</title>
+<style>
+  :root { --bg: #f6f7f9; --card: #fff; --fg: #1b2430; --mute: #5b6675; --line: #d5dbe3; --acc: #1f6fb2; --accfg: #fff; --bad: #b3261e; --good: #2e7d32; --drop: #eef4fb; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: #101418; --card: #182029; --fg: #dde3ea; --mute: #93a1b1; --line: #2c3a48; --acc: #4f97d6; --accfg: #08121c; --bad: #ef8a80; --good: #7cc683; --drop: #16263a; }
+  }
+  :root[data-theme="dark"] { --bg: #101418; --card: #182029; --fg: #dde3ea; --mute: #93a1b1; --line: #2c3a48; --acc: #4f97d6; --accfg: #08121c; --bad: #ef8a80; --good: #7cc683; --drop: #16263a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.6em; margin: 0 0 4px; }
+  .lead { color: var(--mute); margin: 0 0 20px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin: 0 0 16px; }
+  h2 { font-size: 1.1em; margin: 0 0 8px; display: flex; gap: 10px; align-items: center; }
+  .n { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--acc); color: var(--accfg); font-weight: 700; flex: none; }
+  p { margin: 6px 0; }
+  .mute { color: var(--mute); font-size: 0.92em; }
+  a { color: var(--acc); }
+  code { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 0.92em; overflow-wrap: anywhere; }
+  #drop { border: 2px dashed var(--line); border-radius: 10px; padding: 22px 12px; text-align: center; background: var(--drop); cursor: pointer; }
+  #drop.over { border-color: var(--acc); }
+  #files { margin: 8px 0 0; padding-left: 20px; }
+  fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 10px 0; padding: 8px 12px; }
+  legend { color: var(--mute); font-size: 0.92em; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
+  label.f { display: flex; flex-direction: column; font-size: 0.85em; color: var(--mute); }
+  input[type=number], input[type=text] { width: 128px; padding: 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font-size: 15px; }
+  button { background: var(--acc); color: var(--accfg); border: 0; border-radius: 6px; padding: 9px 16px; font-size: 16px; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: 0.45; cursor: default; }
+  button.ghost { background: transparent; color: var(--acc); border: 1px solid var(--acc); }
+  progress { width: 100%; height: 10px; }
+  #err { color: var(--bad); white-space: pre-line; }
+  #ok { color: var(--good); }
+  canvas { width: 100%; aspect-ratio: 1; max-height: 420px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; display: block; margin: 8px 0; }
+  .credit { font-size: 0.85em; color: var(--mute); border-top: 1px solid var(--line); padding-top: 10px; margin-top: 20px; }
+  .hide { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Street map maker</h1>
+  <p class="lead">Turn an OpenStreetMap extract into a street map for ShackBox's APRS screen. Everything happens in this
+    browser: your file is never uploaded.</p>
+
+  <section>
+    <h2><span class="n">1</span> Download your area's extract</h2>
+    <p>Get the <b>.osm.pbf</b> file for your state or region from an OpenStreetMap extract service, for example
+      <a href="https://download.geofabrik.de/" target="_blank" rel="noopener">Geofabrik's download server</a>
+      (US states are under North America, then United States). This page does not download it for you.</p>
+    <p class="mute">A state is tens to hundreds of megabytes. For a big state, pick a smaller area below: the map
+      file only keeps what is inside it.</p>
+  </section>
+
+  <section>
+    <h2><span class="n">2</span> Drop it here and pick the area</h2>
+    <div id="drop" tabindex="0" role="button" aria-label="Choose .osm.pbf files">
+      Drop one or more <b>.osm.pbf</b> files here, or click to choose<br>
+      <span class="mute">Several neighbouring extracts are merged into one map.</span>
+    </div>
+    <input id="pick" type="file" accept=".pbf,.osm.pbf" multiple class="hide">
+    <ul id="files"></ul>
+
+    <fieldset>
+      <legend>Area</legend>
+      <div class="row"><label><input type="radio" name="mode" value="box" checked> A box (degrees; south and west are negative)</label></div>
+      <div class="row" id="boxRow">
+        <label class="f">South (min lat)<input id="s" type="number" step="any"></label>
+        <label class="f">West (min lon)<input id="w" type="number" step="any"></label>
+        <label class="f">North (max lat)<input id="nn" type="number" step="any"></label>
+        <label class="f">East (max lon)<input id="e" type="number" step="any"></label>
+      </div>
+      <div class="row"><label><input type="radio" name="mode" value="around"> Around a point</label></div>
+      <div class="row" id="aroundRow">
+        <label class="f">Latitude<input id="clat" type="number" step="any"></label>
+        <label class="f">Longitude<input id="clon" type="number" step="any"></label>
+        <label class="f">Radius, km<input id="rad" type="number" step="any" min="0.1" value="25"></label>
+      </div>
+      <p class="mute" id="areaNote">The box fills in with the whole extract's area when the file says it.</p>
+    </fieldset>
+    <fieldset>
+      <legend>Options</legend>
+      <div class="row"><label class="f">Grid, microdegrees (blank: finest that fits)<input id="step" type="number" min="1" max="100000" step="1"></label></div>
+      <div class="row"><label><input id="credit" type="checkbox" checked> Write "(c) OpenStreetMap contributors" into the map as a label (recommended)</label></div>
+      <div class="row"><label class="f">File name on the card (8.3)<input id="fname" type="text" value="MAP1.O7M" maxlength="12"></label></div>
+    </fieldset>
+    <div class="row"><button id="go" disabled>Make the map</button></div>
+    <div id="prog" class="hide"><progress id="bar" max="1" value="0"></progress><p class="mute" id="pmsg"></p></div>
+    <p id="err"></p>
+  </section>
+
+  <section id="out" class="hide">
+    <h2><span class="n">3</span> Put it on the card</h2>
+    <p id="ok"></p>
+    <canvas id="cv" width="800" height="800" aria-label="Preview of the map"></canvas>
+    <div class="row"><button id="save">Save the map file</button></div>
+    <p>Copy it to the SD card, in the folder <code>\SHACKBOX\MAPS</code>, with a card reader.</p>
+    <p class="mute">Over the USB cable, once a ShackBox build takes map files (not yet):
+      <code id="cmd">python3 tools/ic705_update.py MAP1.O7M=SHACKBOX/MAPS/MAP1.O7M</code></p>
+    <p class="mute">The radio picks the smallest map on the card that covers where you are, so several areas can sit
+      side by side. The radio's map screen itself is still being built.</p>
+  </section>
+
+  <p class="credit">Map data (c) OpenStreetMap contributors. It is available under the
+    <a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener">Open Database Licence (ODbL)</a>;
+    any map made from it must say "(c) OpenStreetMap contributors" where it is shown. A map file you make here is a
+    database derived from OpenStreetMap and is under the ODbL too. This page and ShackBox's map format are MIT.</p>
+</main>
+<script src="osmpbf.js"></script>
+<script src="mapmake.js"></script>
+<script src="o7map.js"></script>
+<script>
+'use strict';
+var $ = function (id) { return document.getElementById(id); };
+var files = [], result = null, busy = false;
+
+function mb(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1024).toFixed(1) + ' kB'; }
+
+function setFiles(list) {
+  files = Array.prototype.filter.call(list, function (f) { return /\.pbf$/i.test(f.name); });
+  $('files').innerHTML = '';
+  files.forEach(function (f) { var li = document.createElement('li'); li.textContent = f.name + ' (' + mb(f.size) + ')'; $('files').appendChild(li); });
+  $('err').textContent = files.length || !list.length ? '' : 'Those are not .osm.pbf files.';
+  $('go').disabled = !files.length;
+  if (!files.length) return;
+  // Fill the box with the union of the extracts' own boxes, if they have them.
+  var box = null;
+  (async function () {
+    for (var i = 0; i < files.length; i++) {
+      try {
+        var info = await mapmake.extractInfo(function () { return files[i].stream(); });
+        if (!info.bbox) continue;
+        var b = info.bbox;
+        box = box ? { minLat: Math.min(box.minLat, b.minLat), minLon: Math.min(box.minLon, b.minLon), maxLat: Math.max(box.maxLat, b.maxLat), maxLon: Math.max(box.maxLon, b.maxLon) } : b;
+      } catch (e) { $('err').textContent = files[i].name + ': ' + e.message; return; }
+    }
+    if (box) {
+      $('s').value = box.minLat.toFixed(5); $('w').value = box.minLon.toFixed(5);
+      $('nn').value = box.maxLat.toFixed(5); $('e').value = box.maxLon.toFixed(5);
+      $('areaNote').textContent = 'Filled in with the extract' + (files.length > 1 ? 's\'' : '\'s') + ' whole area. Make it smaller for a finer map.';
+      if (!$('clat').value) { $('clat').value = ((box.minLat + box.maxLat) / 2).toFixed(4); $('clon').value = ((box.minLon + box.maxLon) / 2).toFixed(4); }
+    }
+  })();
+}
+
+var drop = $('drop');
+drop.addEventListener('click', function () { $('pick').click(); });
+drop.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('pick').click(); } });
+$('pick').addEventListener('change', function () { setFiles(this.files); });
+drop.addEventListener('dragover', function (e) { e.preventDefault(); drop.classList.add('over'); });
+drop.addEventListener('dragleave', function () { drop.classList.remove('over'); });
+drop.addEventListener('drop', function (e) { e.preventDefault(); drop.classList.remove('over'); setFiles(e.dataTransfer.files); });
+
+function num(id) { var v = $(id).value.trim(); return v === '' ? NaN : Number(v); }
+
+function area() {
+  var mode = document.querySelector('input[name=mode]:checked').value;
+  if (mode === 'around') {
+    var la = num('clat'), lo = num('clon'), r = num('rad');
+    if (!isFinite(la) || !isFinite(lo) || !(r > 0)) throw new Error('Fill in the point and a radius.');
+    return mapmake.around(la, lo, r * 1000);
+  }
+  var s = num('s'), w = num('w'), n = num('nn'), e = num('e');
+  if (![s, w, n, e].every(isFinite)) throw new Error('Fill in all four sides of the box.');
+  if (s >= n || w >= e) throw new Error('South must be below north and west below east (a map cannot cross the date line: make two).');
+  return mapmake.bbox(s, w, n, e);
+}
+
+var PASS = ['', 'finding the roads', 'reading positions', 'writing the map'];
+$('go').addEventListener('click', async function () {
+  if (busy) return;
+  $('err').textContent = '';
+  var A;
+  try { A = area(); } catch (e) { $('err').textContent = e.message; return; }
+  var stepV = num('step');
+  busy = true; $('go').disabled = true; $('prog').classList.remove('hide'); $('out').classList.add('hide');
+  var total = files.reduce(function (a, f) { return a + f.size; }, 0) * 3, done = 0, last = 0, t0 = performance.now();
+  var sizes = files.map(function (f) { return f.size; }), before = function (p, i) { var s = (p - 1) * total / 3; for (var k = 0; k < i; k++) s += sizes[k]; return s; };
+  try {
+    result = await mapmake.make(files.map(function (f) { return { name: f.name, size: f.size, open: function () { return f.stream(); } }; }), A, {
+      step: isFinite(stepV) && stepV > 0 ? Math.round(stepV) : null,
+      credit: $('credit').checked,
+      progress: function (p, i, at) {
+        done = before(p, i) + at;
+        var now = performance.now();
+        if (now - last > 100) { last = now; $('bar').value = done / total; $('pmsg').textContent = 'Pass ' + p + ' of 3, ' + PASS[p] + ': ' + files[i].name + ', ' + mb(at) + ' read'; }
+      }
+    });
+    $('bar').value = 1;
+    var km = mapmake.areaKm(result.area), secs = ((performance.now() - t0) / 1000).toFixed(1);
+    $('pmsg').textContent = 'Done in ' + secs + ' s.';
+    $('ok').textContent = 'Map file: ' + mb(result.bytes.length) + ', ' + result.lines + ' road and water records, ' + result.labels + ' labels; ' +
+      'it covers ' + km.widthKm.toFixed(1) + ' km by ' + km.heightKm.toFixed(1) + ' km (' + (result.area.minLatE6 / 1e6) + ', ' + (result.area.minLonE6 / 1e6) +
+      ' to ' + (result.area.maxLatE6 / 1e6) + ', ' + (result.area.maxLonE6 / 1e6) + '), one grid step ' + (result.step * 0.111).toFixed(1) + ' m.';
+    preview(result.bytes);
+    var name = ($('fname').value.trim() || 'MAP1.O7M').toUpperCase();
+    $('cmd').textContent = 'python3 tools/ic705_update.py ' + name + '=SHACKBOX/MAPS/' + name;
+    $('out').classList.remove('hide');
+  } catch (e) {
+    $('err').textContent = e.message;
+  } finally { busy = false; $('go').disabled = !files.length; }
+});
+
+function preview(bytes) {
+  var m = o7map.parse(bytes), cv = $('cv'), g = cv.getContext('2d'), W = cv.width, H = cv.height;
+  var cs = getComputedStyle(document.documentElement);
+  var col = { minor: cs.getPropertyValue('--mute'), major: '#d08a2a', highway: '#c0392b', water: '#3a86c8' };
+  g.clearRect(0, 0, W, H);
+  // Equal-distance scale: x shrinks with the cosine of the latitude.
+  var midLat = (m.info.minLat + m.info.maxLat) / 2, kx = Math.cos(midLat * Math.PI / 180);
+  var spanX = (m.info.maxLon - m.info.minLon) * kx, spanY = m.info.maxLat - m.info.minLat;
+  var s = Math.min(W / spanX, H / spanY) * 0.96, ox = (W - spanX * s) / 2, oy = (H - spanY * s) / 2;
+  var u = m.info.stepE6 / 1e6;
+  function P(x, y) { return [ox + x * u * kx * s, H - oy - y * u * s]; }
+  ['minor', 'water', 'major', 'highway'].forEach(function (k) {
+    g.strokeStyle = col[k]; g.lineWidth = k === 'minor' ? 1 : 2; g.beginPath();
+    m.lines.forEach(function (l) {
+      if (l.kind !== k) return;
+      l.pts.forEach(function (p, i) { var q = P(p[0], p[1]); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); });
+    });
+    g.stroke();
+  });
+  g.fillStyle = cs.getPropertyValue('--fg'); g.font = '20px system-ui, sans-serif';
+  m.labels.forEach(function (l) { if (l.x === 0 && l.y === 0) return; var q = P(l.x, l.y); g.fillText(l.text, q[0] + 3, q[1] - 3); });
+  g.font = '18px system-ui, sans-serif';
+  var cw = g.measureText('(c) OpenStreetMap contributors').width;
+  g.fillStyle = cs.getPropertyValue('--card'); g.fillRect(0, H - 32, cw + 16, 32);
+  g.fillStyle = cs.getPropertyValue('--fg'); g.fillText('(c) OpenStreetMap contributors', 8, H - 10);
+}
+
+$('save').addEventListener('click', function () {
+  if (!result) return;
+  var name = ($('fname').value.trim() || 'MAP1.O7M').toUpperCase();
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([result.bytes], { type: 'application/octet-stream' }));
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000);
+});
+</script>
+</body>
+</html>
