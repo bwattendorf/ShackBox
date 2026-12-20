@@ -78,8 +78,11 @@ The transmit guard's plans for UK and European radios (`tx region uk|eu|narrow`,
   inside plans 0, 2 and 4, the narrowest inside all five (host-tested).
 - **The destination code** that recognises the US radio
   (`app/radio_region.c`, `radio_region_codes`): read off the development
-  radio itself (its sub-CPU's block, docs/ic705/SUBCPU.md 7.1, and its own
-  EEPROM backup of 2026-12-16, address 0x3FC81). No GPL code read.
+  radio itself (a US IC-705, stock plan US) with the console's `region`
+  on 2026-12-20: sub-CPU code f1 4f 70, EEPROM code f1 4f 70 00, tag
+  "SX4075 V4.51-E00"; its EEPROM backup of 2026-12-16 has the same at
+  0x3FC81. (docs/ic705/SUBCPU.md 7.1's "71 4d 70" is not what the radio
+  reports.) No GPL code read.
 - **Licence:** facts (frequency edges from regulators' documents), typed in
   by hand; no text or table copied.
 - **Not legal advice:** a programmer's reading, not checked by anyone
