@@ -40,6 +40,8 @@ jobs:
           node-version: 22
       - name: The page's tests (made-up packages only)
         run: node tools/site_test/test_site.mjs
+      - name: The ideas list (site items, CLAUDE.md links to docs/IDEAS.md)
+        run: node tools/site_test/test_ideas.mjs
       - name: No Icom file on the site
         run: |
           python3 - <<'EOF'
