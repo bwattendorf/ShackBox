@@ -1157,6 +1157,12 @@ DVM_SYNCS_FICH_BAD_OF=%lu syncs, FICH %lu bad of %lu, voice %lu bad of %lu
 DVM_SYNCS_UNITS_LDUS_LC=%lu syncs, %lu units, %lu LDUs, %lu LC bad, %lu lost
 DVM_FRAMES_LICH_BAD_SACCH=%lu frames, %lu LICH bad, %lu SACCH, %lu FACCH1, %lu lost
 DVM_SYNCS_LSFS_STREAM_FRAMES=%lu syncs, %lu LSFs, stream frames %lu bad of %lu
+DVM_GROUP_KEY=RX GRP %d
+DVM_GROUP_NONE=RX GRP -
+DVM_GROUP_ENTRY=DMR RX GRP (3 TGs, SPACE apart)
+DVM_GROUP_SAVED=RX group list: %s, heard with the talk group
+DVM_GROUP_SAVED_ANY=RX group list: %s, used once a talk group is set
+DVM_GROUP_REFUSED=RX group list: not taken (%s): up to 3 TGs, 1..16777215
 
 # src/app/dtmf_ui.c
 DTMF_NO_DECODER_KEPT_IN=No DTMF decoder for receive. Kept in %s

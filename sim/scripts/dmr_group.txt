@@ -1,0 +1,44 @@
+# SET > DV Modes > DMR: the RX group list (docs/SETTINGS_VOICE.md, bytes
+# 732..743): up to three talk groups heard besides the Talk Group row's.
+# With the talk group ANY the list is kept but idle (RX GRP shown faint).
+# Talk groups made up. Receive side only: nothing here keys (Transmit
+# stays OFF).
+#   src/build/sim/shackbox-sim -o OUT sim/scripts/dmr_group.txt
+utc 2026-12-20 16:00:00
+radio 438500000 FM
+wait 1500
+
+# MENU, page 1, SET, DV Modes (its 15th group), its first row (DMR)
+ui key MENU
+wait 300
+ui touch 425 180
+wait 300
+ui dial MAIN 56
+wait 300
+ui key MULTI_push
+wait 500
+ui key MULTI_push
+wait 1000
+shot dmrgrp_0_open.png
+
+# Talk Group + (ANY -> 1), then RX GRP: the entry, three talk groups, ENT
+ui touch 312 133
+wait 300
+ui touch 430 166
+wait 500
+shot dmrgrp_1_entry.png
+webkbd 9 91 310\r
+wait 500
+shot dmrgrp_2_saved.png
+
+# a fourth one is refused, the list stays as it was
+ui touch 430 166
+wait 500
+webkbd \b\b\b\b\b\b\b\b\b\b1 2 3 4\r
+wait 500
+shot dmrgrp_3_refused.png
+
+# back to ANY: every call plays, the list kept (faint)
+ui touch 128 133
+wait 500
+shot dmrgrp_4_any.png

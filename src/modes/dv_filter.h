@@ -13,6 +13,9 @@
  *         timeslot (both, 1, 2);
  *         talk group (any, 1..16777215): only group calls to it, a call
  *         played once its LC (the header's, or the embedded one) says so;
+ *         with a talk group set, the RX group list adds up to
+ *         DVF_DMR_GROUP_MORE more talk groups heard as well (with the talk
+ *         group ANY it is kept but not used: every call plays);
  *   YSF   DG-ID (0 all, as Yaesu's radios, 1..99): the FICH's SQ code;
  *   P25   NAC (any, 000..FFF; F7E also any, as TIA-102.BAAA says);
  *   NXDN  RAN (0 any, 1..63): the SACCH's; a call starts on a SACCH;
@@ -24,6 +27,7 @@
 
 #define DVF_P25_NAC_ANY 0xF7E           /* P25: "any NAC", the standard's */
 #define DVF_DMR_TG_MAX  0xFFFFFFu       /* 24-bit IDs */
+#define DVF_DMR_GROUP_MORE 3            /* the RX group list: talk groups besides dmr_tg */
 
 struct dv_filter {
     int dmr_cc;                         /* -1 any, 0..15 */
@@ -33,6 +37,9 @@ struct dv_filter {
     int p25_nac;                        /* -1 any, 0..0xFFF */
     int nxdn_ran;                       /* 0 any, 1..63 */
     int m17_can;                        /* -1 any, 0..15 */
+    /* DMR's RX group list (settings dv_dmr_tg_more): more talk groups
+     * heard while dmr_tg is set; 0 an empty place */
+    uint32_t dmr_tg_more[DVF_DMR_GROUP_MORE];
 };
 extern struct dv_filter dv_filter;
 
@@ -92,5 +99,15 @@ int dvf_any(int field);                 /* the field's "any" value */
 int dvf_use_heard(struct dv_filter *f, int field, const struct dv_heard *h);
 /* the value as shown: "ANY", "ALL", "BOTH", "5", "293" (P25 hex) */
 void dvf_text(int field, int v, char *out, int size);
+
+/* DMR's RX group list (SET > DV Modes > DMR, its GROUP key). _parse: the
+ * entry's text, talk groups 1..DVF_DMR_TG_MAX apart by spaces or '/', at
+ * most DVF_DMR_GROUP_MORE; "" or "-" an empty list. 0 and @f's list
+ * replaced (empty places last); -1 (anything else: a letter, a number out
+ * of range, one too many) and @f unchanged. _text: the list as the entry
+ * takes it back ("9 91"), "-" when empty. _count: its talk groups. */
+int dvf_group_parse(struct dv_filter *f, const char *text);
+void dvf_group_text(const struct dv_filter *f, char *out, int size);
+int dvf_group_count(const struct dv_filter *f);
 
 #endif

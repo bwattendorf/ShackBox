@@ -1165,6 +1165,12 @@ DVM_SYNCS_FICH_BAD_OF=同期 %lu、FICH 不良 %lu/%lu、音声 不良 %lu/%lu
 DVM_SYNCS_UNITS_LDUS_LC=同期 %lu、ユニット %lu、LDU %lu、LC不良 %lu、欠落 %lu
 DVM_FRAMES_LICH_BAD_SACCH=フレーム %lu、LICH不良 %lu、SACCH %lu、FACCH1 %lu、欠落 %lu
 DVM_SYNCS_LSFS_STREAM_FRAMES=同期 %lu、LSF %lu、フレーム 不良 %lu/%lu
+DVM_GROUP_KEY=RX GRP %d
+DVM_GROUP_NONE=RX GRP -
+DVM_GROUP_ENTRY=DMR 受信グループ (TG 3つまで, SPACE区切り)
+DVM_GROUP_SAVED=受信グループ: %s (トークグループと一緒に受信)
+DVM_GROUP_SAVED_ANY=受信グループ: %s (トークグループ設定時に使用)
+DVM_GROUP_REFUSED=受信グループ: 受け付けません (%s): TG 3つまで, 1..16777215
 DTMF_NO_DECODER_KEPT_IN=受信用DTMFデコーダなし。%s に保存
 
 # src/app/dtmf_ui.c

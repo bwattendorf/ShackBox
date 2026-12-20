@@ -1076,6 +1076,12 @@ enum str_id {
     STR_DVM_SYNCS_UNITS_LDUS_LC,
     STR_DVM_FRAMES_LICH_BAD_SACCH,
     STR_DVM_SYNCS_LSFS_STREAM_FRAMES,
+    STR_DVM_GROUP_KEY,
+    STR_DVM_GROUP_NONE,
+    STR_DVM_GROUP_ENTRY,
+    STR_DVM_GROUP_SAVED,
+    STR_DVM_GROUP_SAVED_ANY,
+    STR_DVM_GROUP_REFUSED,
     STR_DTMF_NO_DECODER_KEPT_IN,
     STR_DTMF_DEL,
     STR_DTMF_CLEAR,
@@ -3439,6 +3445,12 @@ enum str_id {
 #define STR_DVM_SYNCS_UNITS_LDUS_LC_EN "%lu syncs, %lu units, %lu LDUs, %lu LC bad, %lu lost"
 #define STR_DVM_FRAMES_LICH_BAD_SACCH_EN "%lu frames, %lu LICH bad, %lu SACCH, %lu FACCH1, %lu lost"
 #define STR_DVM_SYNCS_LSFS_STREAM_FRAMES_EN "%lu syncs, %lu LSFs, stream frames %lu bad of %lu"
+#define STR_DVM_GROUP_KEY_EN "RX GRP %d"
+#define STR_DVM_GROUP_NONE_EN "RX GRP -"
+#define STR_DVM_GROUP_ENTRY_EN "DMR RX GRP (3 TGs, SPACE apart)"
+#define STR_DVM_GROUP_SAVED_EN "RX group list: %s, heard with the talk group"
+#define STR_DVM_GROUP_SAVED_ANY_EN "RX group list: %s, used once a talk group is set"
+#define STR_DVM_GROUP_REFUSED_EN "RX group list: not taken (%s): up to 3 TGs, 1..16777215"
 #define STR_DTMF_NO_DECODER_KEPT_IN_EN "No DTMF decoder for receive. Kept in %s"
 #define STR_DTMF_DEL_EN "DEL"
 #define STR_DTMF_CLEAR_EN "CLEAR"
@@ -5802,6 +5814,12 @@ static const char *const lang_key_names[STR_N] = {
     "DVM_SYNCS_UNITS_LDUS_LC",
     "DVM_FRAMES_LICH_BAD_SACCH",
     "DVM_SYNCS_LSFS_STREAM_FRAMES",
+    "DVM_GROUP_KEY",
+    "DVM_GROUP_NONE",
+    "DVM_GROUP_ENTRY",
+    "DVM_GROUP_SAVED",
+    "DVM_GROUP_SAVED_ANY",
+    "DVM_GROUP_REFUSED",
     "DTMF_NO_DECODER_KEPT_IN",
     "DTMF_DEL",
     "DTMF_CLEAR",
