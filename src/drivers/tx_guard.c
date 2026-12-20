@@ -23,6 +23,7 @@ static const char *const why_text[TXG_WHY_N] = {
     [TXG_RX_ONLY] = "mode is receive only (DSB/ISB)",
     [TXG_RX_PAGE] = "a receive-only page is open",
     [TXG_BATTERY] = "the battery is empty (no DC)",
+    [TXG_BENCH_4M] = "4 m: not bench-checked yet",
 };
 
 const char *tx_guard_why_text(int why)
@@ -107,7 +108,8 @@ const int tx_guard_n_bands_jp = (int)(sizeof tx_guard_bands_jp / sizeof tx_guard
 
 /* The UK's: the stock UK plan (2) AND Ofcom's Full licence, Schedule 1
  * Table C (OFW611, 2024-02-21); tx_guard.h has the reading and its
- * sources. 60 m, 4 m and 431-432 MHz left out. */
+ * sources. 60 m and 431-432 MHz left out; 4 m in, locked until the bench
+ * check (tx_guard_freq). */
 const struct tx_guard_band tx_guard_bands_uk[] = {
     {   1810000,   2000000, "160 m" },
     {   3500000,   3800000, "80 m" },
@@ -119,6 +121,7 @@ const struct tx_guard_band tx_guard_bands_uk[] = {
     {  24890000,  24990000, "12 m" },
     {  28000000,  29700000, "10 m" },
     {  50000000,  52000000, "6 m" },
+    {  70000000,  70500000, "4 m" },        /* locked: TX_GUARD_4M_CHECKED, tx_guard_freq */
     { 144000000, 146000000, "2 m" },
     { 430000000, 431000000, "70 cm" },
     { 432000000, 440000000, "70 cm" },
@@ -329,6 +332,51 @@ static volatile int max_pct = TX_GUARD_MAX_POWER_DEFAULT;      /* ... > Max TX P
 static void note_set(const char *head, const char *why);
 static void sess_end_all(void);
 
+/* ------------------------------------------------------ 4 m (tx_guard.h) */
+
+static volatile int bench4m;            /* "tx bench4m on": RAM only, off at every start */
+
+int tx_guard_in_4m(uint32_t lo, uint32_t hi)
+{
+    return lo <= hi && lo >= TX_GUARD_4M_LO && hi <= TX_GUARD_4M_HI;
+}
+
+int tx_guard_bench4m(int on, int local)
+{
+    if (!on) {
+        bench4m = 0;
+        return 0;
+    }
+    if (!local || tx_enabled || radio_jp)
+        return -1;                      /* the USB console, Transmit OFF, not a J radio */
+    bench4m = 1;
+    note_set("4 m bench:", "on: dummy load, 1 % max");
+    return 0;
+}
+
+int tx_guard_bench4m_on(void)
+{
+    return bench4m;
+}
+
+/* 4 m open without the bench: checked on the bench, and the UK plan */
+static int four_m_open(void)
+{
+    return TX_GUARD_4M_CHECKED && region == TXG_REGION_UK && !radio_jp;
+}
+
+/* the emission of @mode at @hz wholly inside 4 m */
+static int emission_in_4m(uint32_t hz, int mode, int digital)
+{
+    int32_t lo, hi;
+
+    if (tx_guard_emission(mode, digital, hz, &lo, &hi))
+        return 0;
+    if (hz < (uint32_t)-lo || hz > 0xFFFFFFFFu - (uint32_t)hi)
+        return 0;
+    return tx_guard_in_4m(hz - (uint32_t)-lo, hz + (uint32_t)hi);
+}
+
 int tx_guard_enabled(void)
 {
     return tx_enabled;
@@ -382,6 +430,8 @@ int tx_guard_ceiling(void)
 
     if (m < 1 || m > 100)
         m = TX_GUARD_MAX_POWER_DEFAULT;     /* never wider for a bad word */
+    if (bench4m && m > TX_GUARD_4M_BENCH_PCT)
+        m = TX_GUARD_4M_BENCH_PCT;          /* the 4 m bench check: 1 % on every band */
     return m < TX_GUARD_POWER_MAX_PCT ? m : TX_GUARD_POWER_MAX_PCT;
 }
 
@@ -477,6 +527,13 @@ int tx_guard_freq(uint32_t hz, int mode, int digital)
     /* the edges as unsigned Hz, without wrapping */
     if (hz < (uint32_t)-lo || hz > 0xFFFFFFFFu - (uint32_t)hi)
         return TXG_OUT_OF_BAND;
+    /* 4 m: the bench path (any plan but a J radio's), or the UK plan once
+       bench-checked; the UK plan while locked says why */
+    if (tx_guard_in_4m(hz - (uint32_t)-lo, hz + (uint32_t)hi)) {
+        if (four_m_open() || (bench4m && !radio_jp))
+            return TXG_OK;
+        return region == TXG_REGION_UK && !radio_jp ? TXG_BENCH_4M : TXG_OUT_OF_BAND;
+    }
     if (tx_guard_band_of(hz - (uint32_t)-lo, hz + (uint32_t)hi) < 0)
         return TXG_OUT_OF_BAND;
     return TXG_OK;
@@ -1077,6 +1134,8 @@ int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
         why = sweep_src(src) ? sweep_check(src) : auto_check(src, hz, mode);
     if (why == TXG_OK)
         why = tx_guard_freq(hz, mode, digital);
+    if (why == TXG_OK && TXG_SRC_AUTOMATIC(src) && !four_m_open() && emission_in_4m(hz, mode, digital))
+        why = TXG_BENCH_4M;             /* the bench path: the operator's own keying only */
     if (why != TXG_OK) {
         note_set("TX refused:", tx_guard_why_text(why));
     } else {
@@ -1318,7 +1377,9 @@ uint32_t tx_guard_sweep_air_ms(void)
 
 int tx_guard_sweep_ceiling(void)
 {
-    return TX_GUARD_SWEEP_MAX_PCT < TX_GUARD_POWER_MAX_PCT ? TX_GUARD_SWEEP_MAX_PCT : TX_GUARD_POWER_MAX_PCT;
+    int m = TX_GUARD_SWEEP_MAX_PCT < TX_GUARD_POWER_MAX_PCT ? TX_GUARD_SWEEP_MAX_PCT : TX_GUARD_POWER_MAX_PCT;
+
+    return bench4m && m > TX_GUARD_4M_BENCH_PCT ? TX_GUARD_4M_BENCH_PCT : m;
 }
 
 int tx_guard_sweep_keyed(void)
@@ -1380,7 +1441,7 @@ static int word_is(const char *a, const char *b)       /* case ignored */
 int tx_guard_console_ok(const char *word, int local)
 {
     static const char *const usb_only[] = {
-        "on", "unlock", "sub", "subcmd", "flash", "drive", "bias", "level", "power", "ref",
+        "on", "unlock", "sub", "subcmd", "flash", "drive", "bias", "level", "power", "ref", "bench4m",
     };
 
     if (local || !word)
@@ -1435,6 +1496,7 @@ void tx_guard_init(void)
     }
     auto_min = TX_GUARD_AUTO_MIN_DEFAULT;
     radio_jp = TX_GUARD_RADIO_JP;
+    bench4m = 0;                        /* never saved: off at every start */
     radio_plan = TXG_REGION_US;
     chosen = -1;
     region_update();

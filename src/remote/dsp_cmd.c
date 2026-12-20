@@ -10,6 +10,7 @@
  *   dsp fast [SPBR]   RSPI3's divider for the image after the kernel
  *   dsp up            pins, fpga, boot, ver
  *   dsp id, dsp rd ADDR   the image flash's ID, 16 bytes at ADDR */
+#define LOG_TAG "tx"
 #include "board.h"
 #include "bt.h"
 #include "bt_frames.h"
@@ -29,6 +30,7 @@
 #include "tx_guard.h"
 #include "watchdog.h"
 #include "sd_paths.h"
+#include "log.h"
 
 /* the FreeRTOS programs' (rtos/watchdog.c); BOOT.BIN has none */
 void watchdog_feed(void) __attribute__((weak));
@@ -362,6 +364,7 @@ static void guard_state(void)
     say("automatic TX: %s; last touch %lu s ago, stops at %d min (docs/TX_WATCHDOG.md)\n",
         tx_guard_idle_ms() >= (uint32_t)tx_guard_auto_min() * 60000u ? "stopped, touch a key" : "armed",
         (unsigned long)(tx_guard_idle_ms() / 1000), tx_guard_auto_min());
+    say("4 m bench check: %s (docs/TX_4M.md)\n", tx_guard_bench4m_on() ? "ON, at most 1 %, the operator's own keying" : "off");
 }
 
 /* raw drive and bias: only in expert mode, and only from USB */
@@ -696,6 +699,28 @@ int cmd_tx(int argc, char **argv)
         }
         say("band plan: %s%s; the radio's own: %s\n", tx_guard_region_name(tx_guard_region()),
             tx_guard_radio_jp() ? " (J radio)" : "", tx_guard_region_name(tx_guard_radio_plan()));
+        return CMD_OK;
+    }
+    if (argc >= 1 && argc <= 2 && same_text(argv[0], "bench4m")) {     /* the 4 m bench check (docs/TX_4M.md) */
+        if (argc == 2) {
+            int on = same_text(argv[1], "on");
+
+            if (!on && !same_text(argv[1], "off"))
+                return CMD_USAGE;
+            if (tx_guard_bench4m(on, remote_local())) {
+                say("tx bench4m: refused; %s\n", tx_guard_radio_jp() ? "not on a J radio"
+                    : "from the USB console only, with Transmit OFF (SET > Function)");
+                return CMD_OK;
+            }
+            if (on)
+                LOGW("4 m bench check ON (USB console): 70.000-70.500 MHz into a dummy load only, at most %d %%",
+                     TX_GUARD_4M_BENCH_PCT);
+            else
+                LOGW("4 m bench check OFF");
+        }
+        say("4 m bench check %s\n", tx_guard_bench4m_on()
+            ? "ON: a dummy load only; 1 % on every band; the operator's own keying on 4 m; not saved"
+            : "off");
         return CMD_OK;
     }
     if (argc == 2 && same_text(argv[0], "expert")) {

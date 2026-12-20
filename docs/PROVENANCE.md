@@ -64,7 +64,9 @@ The transmit guard's plans for UK and European radios (`tx region uk|eu|narrow`,
   `https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/emf/emf-amateur-licence-terms-and-conditions.pdf`
   (ofcom.org.uk refused automated fetches). Left out: 5 MHz (its channels,
   Note G), 431-432 MHz ("not available for use within 100 km radius of
-  Charing Cross"), 70.0-70.5 MHz until its bench lock exists.
+  Charing Cross"). 70.0-70.5 MHz (4 m, Secondary, 160 W Full) is in the
+  UK table but locked (TX_GUARD_4M_CHECKED 0) until bench-checked,
+  docs/TX_4M.md.
 - **EU (CEPT common), source:** ECC/CEPT ERC Report 25, the European
   Common Allocation (ECA) table, the edition approved November 2020
   (`https://docdb.cept.org/download/2ca5fcbd-4090/ERCReport025.pdf`), with

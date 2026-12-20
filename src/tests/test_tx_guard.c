@@ -2602,7 +2602,8 @@ static const struct span law_uk[] = {
     { 1810000, 2000000 }, { 3500000, 3800000 }, { 7000000, 7200000 },
     { 10100000, 10150000 }, { 14000000, 14350000 }, { 18068000, 18168000 },
     { 21000000, 21450000 }, { 24890000, 24990000 }, { 28000000, 29700000 },
-    { 50000000, 52000000 }, { 144000000, 146000000 },
+    { 50000000, 52000000 }, { 70000000, 70500000 },           /* 4 m: locked, four_metres() */
+    { 144000000, 146000000 },
     { 430000000, 431000000 }, { 432000000, 440000000 },       /* not 431-432 (Charing Cross) */
 };
 static const struct span law_eu[] = {
@@ -2677,6 +2678,10 @@ static void plan_edges(int r, const struct span *law, int n)
     CHECK_EQ(tx_guard_region(), r);
     CHECK(tx_guard_plan(r, &nb) != 0);
     CHECK_EQ(nb, n);
+    /* 4 m's edges through the bench path while locked (four_metres() has
+       the lock itself); every other band as before */
+    if (!TX_GUARD_4M_CHECKED)
+        CHECK_EQ(tx_guard_bench4m(1, 1), 0);
     for (int i = 0; i < n; i++) {
         CHECK(ok(law[i].lo + 1000, RADIO_CW));
         CHECK(!ok(law[i].lo + 999, RADIO_CW));
@@ -2742,6 +2747,7 @@ static void regional_plans(void)
             { 7250000, RADIO_CW, 0, 0 },    { 52500000, RADIO_CW, 0, 0 },   { 51500000, RADIO_CW, 1, 1 },
             { 146520000, RADIO_FM, 0, 0 },  { 145500000, RADIO_FM, 1, 1 },  { 431500000, RADIO_FM, 0, 1 },
             { 445000000, RADIO_FM, 0, 0 },  { 439000000, RADIO_FM, 1, 1 },  { 5330500, RADIO_USB, 0, 0 },
+            { 70200000, RADIO_FM, 0, 0 },   /* 4 m: the UK's, but locked */
         };
         for (int i = 0; i < (int)(sizeof where / sizeof where[0]); i++) {
             tx_guard_init();
@@ -2926,6 +2932,132 @@ static void plan_choice(void)
     tx_guard_init();
 }
 
+/* ---------------------------------------------------------------- 4 m
+ *
+ * 70.000-70.500 MHz (Ofcom OFW611 Table C; not a US band): only in the UK
+ * plan, and locked there until bench-checked; the bench path from the USB
+ * console only, Transmit OFF to start it, the operator's own keying, at
+ * most 1 %, never saved. */
+static void plan_now(int r)
+{
+    tx_guard_init();
+    tx_guard_set_enabled(0);
+    CHECK_EQ(tx_guard_set_region(r, 1), 0);
+    tx_guard_set_enabled(1);
+}
+
+static void four_metres(void)
+{
+    char t[64];
+
+    /* the edges, the emission's own Hz: 69.999999 / 70.000 / 70.500 / 70.500001 */
+    CHECK(!tx_guard_in_4m(69999999, 69999999));
+    CHECK(tx_guard_in_4m(70000000, 70000000));
+    CHECK(tx_guard_in_4m(70500000, 70500000));
+    CHECK(!tx_guard_in_4m(70500001, 70500001));
+    CHECK(tx_guard_in_4m(70000000, 70500000));
+    CHECK(!tx_guard_in_4m(69999999, 70000001));
+    CHECK(!tx_guard_in_4m(70499999, 70500001));
+    CHECK(!tx_guard_in_4m(70200000, 70100000));
+    CHECK(!TX_GUARD_4M_CHECKED);        /* the build: locked */
+    /* the UK table has it (so US -> UK is not a narrowing) */
+    plan_now(TXG_REGION_UK);
+    CHECK(tx_guard_band_of(70000000, 70500000) >= 0);
+    CHECK(!tx_guard_plan_within(TXG_REGION_UK, TXG_REGION_US));
+    for (int r = 0; r < TXG_REGION_N; r++)
+        if (r != TXG_REGION_UK) {
+            int n;
+            const struct tx_guard_band *b = tx_guard_plan(r, &n);
+
+            for (int i = 0; i < n; i++)
+                CHECK(b[i].hi < 70000000 || b[i].lo > 70500000);    /* no 4 m elsewhere */
+        }
+
+    /* locked: every plan refuses it, the UK's saying why; every mode, every source */
+    for (int r = 0; r < TXG_REGION_N; r++) {
+        int want = r == TXG_REGION_UK ? TXG_BENCH_4M : TXG_OUT_OF_BAND;
+
+        plan_now(r);
+        tx_guard_set_ptt_lock(0);
+        CHECK_EQ(tx_guard_freq(MHZ(70.200), RADIO_CW, 0), want);
+        CHECK_EQ(tx_guard_freq(MHZ(70.001), RADIO_CW, 0), want);   /* 70.000-70.002 */
+        CHECK_EQ(tx_guard_freq(MHZ(70.499), RADIO_CW, 0), want);   /* 70.498-70.500 */
+        CHECK_EQ(tx_guard_freq(MHZ(70.000), RADIO_CW, 0), TXG_OUT_OF_BAND);    /* 69.999 MHz in it */
+        CHECK_EQ(tx_guard_freq(MHZ(70.500), RADIO_CW, 0), TXG_OUT_OF_BAND);    /* 70.501 */
+        CHECK_EQ(tx_guard_freq(MHZ(70.450), RADIO_FM, 0), want);
+        for (int s = -1; s <= TXG_SRC_N; s++)
+            CHECK(tx_guard_may_key(s, MHZ(70.200), RADIO_CW, 0) != TXG_OK);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(70.200), RADIO_USB, 0), want);
+    }
+    plan_now(TXG_REGION_UK);
+    while (tx_guard_note(t, sizeof t))
+        ;
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(70.200), RADIO_FM, 0), TXG_BENCH_4M);
+    CHECK(tx_guard_note(t, sizeof t));
+    CHECK_STR(t, "TX refused:\n4 m: not bench-checked yet");
+    CHECK_STR(tx_guard_why_text(TXG_BENCH_4M), "4 m: not bench-checked yet");
+
+    /* the bench path: refused off the USB console, with Transmit ON, on a J radio */
+    tx_guard_init();                    /* Transmit ON here */
+    CHECK(!tx_guard_console_ok("bench4m", 0));
+    CHECK(tx_guard_console_ok("bench4m", 1));
+    CHECK_EQ(tx_guard_bench4m(1, 1), -1);       /* Transmit ON */
+    tx_guard_set_enabled(0);
+    CHECK_EQ(tx_guard_bench4m(1, 0), -1);       /* not the USB console */
+    CHECK(!tx_guard_bench4m_on());
+    CHECK_EQ(tx_guard_bench4m(1, 1), 0);
+    CHECK(tx_guard_bench4m_on());
+    /* on: 4 m keys in every plan (the US one included), the operator's own
+     * sources only, at most 1 %, the edges as before */
+    for (int r = 0; r < TXG_REGION_N; r++) {
+        tx_guard_set_enabled(0);
+        CHECK_EQ(tx_guard_set_region(r, 1), 0);
+        tx_guard_set_enabled(1);
+        tx_guard_set_ptt_lock(0);
+        tx_guard_set_max_power(100);
+        CHECK_EQ(tx_guard_ceiling(), 1);
+        CHECK_EQ(tx_guard_sweep_ceiling(), 1);
+        CHECK_EQ(tx_guard_freq(MHZ(70.200), RADIO_CW, 0), TXG_OK);
+        CHECK_EQ(tx_guard_freq(MHZ(70.001), RADIO_CW, 0), TXG_OK);
+        CHECK_EQ(tx_guard_freq(MHZ(70.499), RADIO_CW, 0), TXG_OK);
+        CHECK_EQ(tx_guard_freq(MHZ(70.000), RADIO_CW, 0), TXG_OUT_OF_BAND);
+        CHECK_EQ(tx_guard_freq(MHZ(70.500), RADIO_CW, 0), TXG_OUT_OF_BAND);
+        CHECK_EQ(tx_guard_freq(MHZ(70.600), RADIO_CW, 0), TXG_OUT_OF_BAND);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(70.200), RADIO_CW, 0), TXG_OK);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(70.200), RADIO_FM, 0), TXG_OK);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_KEY, MHZ(70.200), RADIO_CW, 0), TXG_OK);
+        for (int s = TXG_SRC_AUTO; s < TXG_SRC_N; s++)
+            CHECK_EQ(tx_guard_may_key(s, MHZ(70.200), RADIO_CW, 0) == TXG_OK, 0);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_FT8, MHZ(70.200), RADIO_USB, 1), TXG_BENCH_4M);
+        /* every other safeguard still holds: Transmit OFF */
+        tx_guard_set_enabled(0);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(70.200), RADIO_CW, 0), TXG_TX_OFF);
+    }
+    /* the plan's other bands are as the plan says, at 1 % */
+    tx_guard_set_enabled(0);
+    tx_guard_set_region(TXG_REGION_US, 1);
+    CHECK(ok(MHZ(146.520), RADIO_FM));
+    CHECK_EQ(tx_guard_ceiling(), 1);
+    /* off from any link; the ceiling back to Max TX Power's */
+    CHECK_EQ(tx_guard_bench4m(0, 0), 0);
+    CHECK(!tx_guard_bench4m_on());
+    CHECK_EQ(tx_guard_ceiling(), TX_GUARD_POWER_MAX_PCT);
+    CHECK_EQ(tx_guard_freq(MHZ(70.200), RADIO_CW, 0), TXG_OUT_OF_BAND);
+    /* cleared at restart (never saved) */
+    tx_guard_set_enabled(0);
+    CHECK_EQ(tx_guard_bench4m(1, 1), 0);
+    tx_guard_init();
+    CHECK(!tx_guard_bench4m_on());
+    CHECK_EQ(tx_guard_freq(MHZ(70.200), RADIO_CW, 0), TXG_OUT_OF_BAND);
+    /* a J radio: never */
+    tx_guard_init();
+    tx_guard_set_enabled(0);
+    tx_guard_set_radio_jp();
+    CHECK_EQ(tx_guard_bench4m(1, 1), -1);
+    CHECK(!tx_guard_bench4m_on());
+    tx_guard_init();
+}
+
 int main(void)
 {
     psk_source();
@@ -2958,6 +3090,7 @@ int main(void)
     regional_plans();
     plan_rules();
     plan_choice();
+    four_metres();
     sidebands();
     modes();
     not_amateur();

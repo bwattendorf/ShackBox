@@ -49,6 +49,7 @@ enum tx_guard_why {
     TXG_RX_ONLY,                        /* a receive-only mode chosen (DSB, ISB): tx_guard_set_rx_only */
     TXG_RX_PAGE,                        /* a receive-only page has the receiver: tx_guard_set_rx_page */
     TXG_BATTERY,                        /* the battery empty and no DC (upstream's rule, radio.c battery_empty) */
+    TXG_BENCH_4M,                       /* 4 m (70 MHz), locked until bench-checked: TX_GUARD_4M_CHECKED */
     TXG_WHY_N
 };
 /* "outside the amateur band" and so on, for the log and the screen */
@@ -84,8 +85,8 @@ extern const int tx_guard_n_bands_jp;
  *   - 431-432 MHz left out: "not available for use within 100 km of
  *     Charing Cross, London", and where the radio is is not known here;
  *   - 4 m, 70.0-70.5 MHz (secondary, 160 W PEP for the Full licence; 100 W
- *     Intermediate, 25 W Foundation): not in this table; 4 m transmit
- *     needs its bench lock first.
+ *     Intermediate, 25 W Foundation): in the plan, but locked until the
+ *     bench check (TX_GUARD_4M_CHECKED below).
  * Stock plan 3 (UK, narrower: 1.810-1.850 and 70.150-70.250 MHz) is not
  * modelled: no UK radio's code is known yet, so no radio gets this plan
  * by itself (app/radio_region.h); it is chosen from the USB console. */
@@ -238,6 +239,43 @@ int tx_guard_raw_ok(int local);
 #ifndef TX_GUARD_HF_SIDEBAND_CHECKED
 #define TX_GUARD_HF_SIDEBAND_CHECKED 0
 #endif
+/* 4 m, 70.000-70.500 MHz (Bruce, 2026-12-20; docs/TX_4M.md). Not a US
+ * amateur band (US 54-72 MHz is TV channels 2-4): never in the US or the
+ * narrowest plan, nor Europe's common one; only in the UK's. The stock
+ * IC-705 never transmits there on a US radio, its 70 MHz power table is
+ * stock's default, not adjusted at the factory, and its transmit filters
+ * were not shown to be designed for it. So 4 m transmit is LOCKED in every
+ * plan, TXG_BENCH_4M ("4 m: not bench-checked yet"), until this is 1 after
+ * the bench check into a dummy load. Even then only the UK plan has it. */
+#ifndef TX_GUARD_4M_CHECKED
+#define TX_GUARD_4M_CHECKED 0
+#endif
+#define TX_GUARD_4M_LO 70000000u
+#define TX_GUARD_4M_HI 70500000u
+/* The 4 m bench check (docs/TX_4M.md): the ONE way 4 m keys while it is
+ * locked, in any plan but on a J radio, the radio into a dummy load.
+ *   tx_guard_bench4m(1, @local): the console's "tx bench4m on": 0 on, -1
+ *     refused (nothing changed): not the USB console (@local 0), Transmit
+ *     ON (it must be OFF when the bench is started; it is then turned ON
+ *     for the check), a J radio.
+ *   tx_guard_bench4m(0, any): off (0), from any link.
+ * Never saved: off at power-on and tx_guard_init. While on:
+ *   - an emission wholly inside 70.000-70.500 MHz may key, but only from
+ *     the operator's own sources (the PTTs, the KEY jack, the console's
+ *     "tx on"); an automatic source there: TXG_BENCH_4M;
+ *   - the ceiling (tx_guard_ceiling, tx_guard_sweep_ceiling) is at most
+ *     TX_GUARD_4M_BENCH_PCT, on every band;
+ *   - every other safeguard holds (Transmit, the region hold, the SWR trip
+ *     and fold-back, the heartbeat, the time-out timer, PTT Lock).
+ * Any task (one word). */
+#define TX_GUARD_4M_BENCH_PCT 1
+int tx_guard_bench4m(int on, int local);
+int tx_guard_bench4m_on(void);
+/* 1: @lo..@hi Hz lies wholly inside 70.000-70.500 MHz. An emission that
+ * crosses a 4 m edge is outside every plan (TXG_OUT_OF_BAND). The console
+ * logs the bench's on and off (remote/dsp_cmd.c); tx_guard notes it on
+ * the screen. */
+int tx_guard_in_4m(uint32_t lo, uint32_t hi);
 
 /* Where the emission of @mode (radio.h RADIO_*) at @hz lies, Hz from @hz:
  * *lo <= 0 <= *hi. @digital: the digital modes' modulator in a non-DV
@@ -655,7 +693,7 @@ int tx_guard_set_expert(int on, int local);
 /* May a console "tx" or "ft8" word run on this link? Anything that keys the
  * transmitter, unlocks a transmit mode or writes raw values to the sub-CPU
  * ("on", "unlock", "sub", "subcmd", "flash", "drive", "bias", "level",
- * "power", "ref") needs the USB console (local = 1): nobody on Wi-Fi or
+ * "power", "ref", "bench4m") needs the USB console (local = 1): nobody on Wi-Fi or
  * Bluetooth can key the radio through the console. Stopping and reading
  * ("off", "lock", "guard", "st", "clear", ...) work from any link. 1 = yes.
  * The one way to key from Wi-Fi is the web page's PTT (app/web_ptt.h,
