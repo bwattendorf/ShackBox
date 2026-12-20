@@ -2,3 +2,5 @@
 # checkout (core.autocrlf would turn them into CRLF on Windows).
 crates/xara-arq/tests/golden/*.txt text eol=lf
 crates/xara-phy/tests/vectors/*.txt text eol=lf
+# The Morse book page's golden output is read byte for byte by a Rust test.
+web/test/morsebook_sample.txt text eol=lf
