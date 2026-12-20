@@ -381,6 +381,7 @@ dependencies = [
  "sstv",
  "track",
  "tz",
+ "update",
  "vara",
  "voicemem",
  "webptt",
