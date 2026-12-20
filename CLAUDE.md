@@ -1920,6 +1920,28 @@ shackbox.app: certificate approved 10:12, HTTPS enforced.
   maker) or send it with ic705_update.py over USB. Several regions merge
   into one file. Maybe later: ready-made maps per US state on the site
   (ODbL: credit and offer of the data). Docs: docs/MAPS.md + site guide.
+  Status (2026-12-20, branch cloud/map-pbf, NOT merged, NOT on a radio):
+  the "Getting maps" page is built in web/ (mapmake.html, mapmake.js,
+  osmpbf.js): .osm.pbf read in the browser, nothing uploaded, several
+  extracts merged, optional "(c) OpenStreetMap contributors" label. Its
+  output is byte-identical to tools/mapbake (fixture and random extracts,
+  5 encodings); 12 node tests, 1117 cargo tests 0 failed, clippy clean; a
+  4.6 MB made-up extract took 1.3 s, 30 MB JS heap in headless Chromium.
+  See docs/cloud/map-pbf.md. Still to do, in order:
+  (1) review and merge cloud/map-pbf; (2) try a real extract (a small
+  state, e.g. Rhode Island, from Geofabrik) on the page, in Chrome,
+  Firefox and Safari, and measure time and memory (a whole state is only
+  estimated at 250-500 MB; the page refuses over 20 million road nodes);
+  (3) move the page into site/ (e.g. site/maps/) and link it from the home
+  page; (4) ic705_update.py: accept SHACKBOX/MAPS/NAME.O7M (the page shows
+  that command marked "not yet"); (5) the radio's map screen: LVGL
+  drawing of crates/mapfile behind the APRS radar, pan by touch, zoom by
+  MAIN dial, recentre, the credit in a corner, files from \SHACKBOX\MAPS,
+  heap only while APRS is open (the big part; nothing built); (6) Bruce
+  decides: a separate attribution label kind (proposal in
+  docs/MAP_FORMAT.md; until then the credit is a kind 0 place label at the
+  area's south-west corner); (7) later: relations (big lakes; mapbake
+  lacks them too), ready-made maps per state on the site, docs/MAPS.md.
 
 - Idea (Bruce, 2026-12-19): at every start, make every folder ShackBox
   uses on the card if it is missing (\IC-705\APPS, \IC-705\SAT,
