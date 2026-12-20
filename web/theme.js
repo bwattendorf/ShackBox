@@ -272,8 +272,9 @@
   }
 
   // a .THM's bytes (or text) read as the radio reads it (ui_thm_parse):
-  // { ok, theme, set, unknown, bad, firstBad, fixed }; not ok: not a theme
-  // at all, theme then Classic
+  // { ok, theme, raw, set, unknown, bad, firstBad, fixed }: theme as the
+  // radio uses it, raw as the file gave it (for the editor to mend by hand);
+  // not ok: not a theme at all, theme then Classic, no raw
   function parseThm(input) {
     const s = toBytes(input), len = s.length;
     const r = { ok: false, theme: classic(), set: 0, unknown: 0, bad: 0, firstBad: 0, fixed: 0 };
@@ -294,10 +295,10 @@
       at = end + 1;
     }
     if (!any) {
-      r.theme = classic();
-      r.set = r.set;                  // (as the firmware: the counts stay)
+      r.theme = classic();            // (as the firmware: the counts stay)
       return r;
     }
+    r.raw = copy(r.theme);            // the file's own colours, before the radio mends them
     r.fixed = themeCheck(r.theme);
     r.ok = true;
     return r;

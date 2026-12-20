@@ -155,7 +155,11 @@ function firmwareExpectations() {
   // test_theme_card.c
   r = P('# mine\r\ntext=#FFFFFF\r\nbackground=#000000\r\naccent=#00FF80\r\noops\r\nwaterfall=green\r\n');
   eq([r.set, r.bad, r.firstBad, r.theme.c[R.accent], r.theme.wf], [4, 1, 5, 0x00FF80, 2]);
-  eq(P('text=#202020\ntx=#300000\n').fixed, Th.FIX_TEXT | Th.FIX_TX);
+  r = P('text=#202020\ntx=#300000\n');
+  eq(r.fixed, Th.FIX_TEXT | Th.FIX_TX);
+  // raw: the file's own colours before the mending (the editor shows those to fix)
+  eq([r.theme.c[R.text], r.raw.c[R.text], r.raw.c[R.tx], r.raw.c[R.panel]], [C[R.text], 0x202020, 0x300000, C[R.panel]]);
+  ok(!P('').raw, 'no raw when not a theme');
   for (const s of ['', '\x01\x02\x00\x03 binary', '# only\nsparkle=#123456\n']) ok(!P(s).ok);
   for (const n of ['NIGHT2', 'A', 'MY_THM-1']) ok(Th.nameOk(n), n);
   for (const n of ['', 'TOOLONGNM', 'night', 'A.B', 'A B', '..\\X']) ok(!Th.nameOk(n), n);
