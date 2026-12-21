@@ -195,8 +195,8 @@ mod tests {
 
     // The specification's AX.25 I-frame example (typed from it).
     const I_FRAME: [u8; 25] = [
-        0x96, 0x82, 0x64, 0x88, 0x8A, 0xAE, 0xE4, 0x96, 0x96, 0x68, 0x90, 0x8A, 0x94, 0x65,
-        0xB8, 0xCF, 0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38,
+        0x96, 0x82, 0x64, 0x88, 0x8A, 0xAE, 0xE4, 0x96, 0x96, 0x68, 0x90, 0x8A, 0x94, 0x65, 0xB8,
+        0xCF, 0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38,
     ];
 
     // One test only: the receiver is a single static.
@@ -228,13 +228,19 @@ mod tests {
                 if unsafe { sbx_il2p_rx_bit(((b >> i) & 1) as c_int, &mut ev) } != 0 {
                     got = Some(ev);
                     let mut f = [0u8; 64];
-                    assert_eq!(unsafe { sbx_il2p_rx_frame(f.as_mut_ptr(), ev.len as c_int, 64) }, 25);
+                    assert_eq!(
+                        unsafe { sbx_il2p_rx_frame(f.as_mut_ptr(), ev.len as c_int, 64) },
+                        25
+                    );
                     assert_eq!(f[..25], I_FRAME);
                 }
             }
         }
         let ev = got.unwrap();
-        assert_eq!((ev.kind, ev.type1, ev.inverted, ev.corrected, ev.len), (1, 1, 0, 3, 25));
+        assert_eq!(
+            (ev.kind, ev.type1, ev.inverted, ev.corrected, ev.len),
+            (1, 1, 0, 3, 25)
+        );
 
         // The same packet as NRZI-decoded bits (1 = no change).
         let mut last = 0u8;

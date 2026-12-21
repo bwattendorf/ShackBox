@@ -568,6 +568,7 @@ pub unsafe extern "C" fn sbx_awards_new_one(work: *mut c_void, c: *const SbxAwar
             let Some(c) = c.as_ref() else { return 0 };
             let cand = Candidate {
                 call: text(c.call),
+                dxcc: 0,
                 band: usize::try_from(c.band_slot)
                     .ok()
                     .and_then(|b| b.checked_sub(4)),

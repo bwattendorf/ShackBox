@@ -22,7 +22,13 @@ pub(crate) fn view() -> &'static mut Option<View> {
 /// Set the window: centre, metres per pixel (1..=1,000,000), size in pixels.
 /// 0, or -1 for a value out of range (the old window is kept).
 #[no_mangle]
-pub extern "C" fn sbx_map_set_view(lat_e6: i32, lon_e6: i32, m_per_px: u32, width: u16, height: u16) -> c_int {
+pub extern "C" fn sbx_map_set_view(
+    lat_e6: i32,
+    lon_e6: i32,
+    m_per_px: u32,
+    width: u16,
+    height: u16,
+) -> c_int {
     match View::new(lat_e6, lon_e6, m_per_px, width, height) {
         Some(v) => {
             *view() = Some(v);
@@ -59,7 +65,11 @@ pub extern "C" fn sbx_map_pan(dx: i16, dy: i16) {
 /// # Safety
 /// Each pointer is valid for one write, or null.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_map_get_view(lat_e6: *mut i32, lon_e6: *mut i32, m_per_px: *mut u32) -> c_int {
+pub unsafe extern "C" fn sbx_map_get_view(
+    lat_e6: *mut i32,
+    lon_e6: *mut i32,
+    m_per_px: *mut u32,
+) -> c_int {
     let Some(v) = view() else {
         return -1;
     };
@@ -83,8 +93,15 @@ pub unsafe extern "C" fn sbx_map_get_view(lat_e6: *mut i32, lon_e6: *mut i32, m_
 /// # Safety
 /// `x` and `y` are valid for one write.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_map_to_screen(lat_e6: i32, lon_e6: i32, x: *mut i16, y: *mut i16) -> c_int {
-    let (Some(v), Some(x), Some(y)) = (view().as_ref(), unsafe { x.as_mut() }, unsafe { y.as_mut() }) else {
+pub unsafe extern "C" fn sbx_map_to_screen(
+    lat_e6: i32,
+    lon_e6: i32,
+    x: *mut i16,
+    y: *mut i16,
+) -> c_int {
+    let (Some(v), Some(x), Some(y)) = (view().as_ref(), unsafe { x.as_mut() }, unsafe {
+        y.as_mut()
+    }) else {
         return -1;
     };
     match v.to_screen(lat_e6, lon_e6) {
@@ -102,8 +119,15 @@ pub unsafe extern "C" fn sbx_map_to_screen(lat_e6: i32, lon_e6: i32, x: *mut i16
 /// # Safety
 /// `lat_e6` and `lon_e6` are valid for one write.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_map_from_screen(x: i16, y: i16, lat_e6: *mut i32, lon_e6: *mut i32) -> c_int {
-    let (Some(v), Some(la), Some(lo)) = (view().as_ref(), unsafe { lat_e6.as_mut() }, unsafe { lon_e6.as_mut() }) else {
+pub unsafe extern "C" fn sbx_map_from_screen(
+    x: i16,
+    y: i16,
+    lat_e6: *mut i32,
+    lon_e6: *mut i32,
+) -> c_int {
+    let (Some(v), Some(la), Some(lo)) = (view().as_ref(), unsafe { lat_e6.as_mut() }, unsafe {
+        lon_e6.as_mut()
+    }) else {
         return -1;
     };
     (*la, *lo) = v.from_screen(x, y);
@@ -117,7 +141,9 @@ pub unsafe extern "C" fn sbx_map_from_screen(x: i16, y: i16, lat_e6: *mut i32, l
 /// `metres` and `px` are valid for one write.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_map_scale_bar(max_px: u16, metres: *mut u32, px: *mut u16) -> c_int {
-    let (Some(v), Some(m), Some(p)) = (view().as_ref(), unsafe { metres.as_mut() }, unsafe { px.as_mut() }) else {
+    let (Some(v), Some(m), Some(p)) = (view().as_ref(), unsafe { metres.as_mut() }, unsafe {
+        px.as_mut()
+    }) else {
         return -1;
     };
     match map::scale_bar(v.m_per_px, max_px) {
@@ -133,7 +159,12 @@ pub unsafe extern "C" fn sbx_map_scale_bar(max_px: u16, metres: *mut u32, px: *m
 /// Distance in metres between two positions (a few percent out to a few
 /// hundred kilometres).
 #[no_mangle]
-pub extern "C" fn sbx_map_distance_m(lat1_e6: i32, lon1_e6: i32, lat2_e6: i32, lon2_e6: i32) -> u32 {
+pub extern "C" fn sbx_map_distance_m(
+    lat1_e6: i32,
+    lon1_e6: i32,
+    lat2_e6: i32,
+    lon2_e6: i32,
+) -> u32 {
     map::distance_m(lat1_e6, lon1_e6, lat2_e6, lon2_e6)
 }
 
@@ -169,7 +200,11 @@ pub unsafe extern "C" fn sbx_map_stations(min_dist: u16, out: *mut Placed, cap: 
     let table = &crate::st().aprs.stations;
     let newest = table.iter().map(|s| s.heard).max().unwrap_or(0);
     let mut placed = [Placed::default(); MAX_STATIONS];
-    let mut markers = [Marker { x: 0, y: 0, priority: 0 }; MAX_STATIONS];
+    let mut markers = [Marker {
+        x: 0,
+        y: 0,
+        priority: 0,
+    }; MAX_STATIONS];
     let mut n = 0;
     for (i, s) in table.iter().enumerate() {
         let Some((x, y)) = v.to_screen((s.pos.lat * 1e6) as i32, (s.pos.lon * 1e6) as i32) else {
@@ -177,8 +212,24 @@ pub unsafe extern "C" fn sbx_map_stations(min_dist: u16, out: *mut Placed, cap: 
         };
         let moving = s.pos.speed_knots.is_some_and(|k| k >= 1.0);
         let recent = newest.saturating_sub(s.heard) <= 600;
-        placed[n] = Placed { station: i as u16, x, y, draw: 0, _pad: 0 };
-        markers[n] = Marker { x, y, priority: if moving { 3 } else if recent { 2 } else { 1 } };
+        placed[n] = Placed {
+            station: i as u16,
+            x,
+            y,
+            draw: 0,
+            _pad: 0,
+        };
+        markers[n] = Marker {
+            x,
+            y,
+            priority: if moving {
+                3
+            } else if recent {
+                2
+            } else {
+                1
+            },
+        };
         n += 1;
     }
     let mut keep = [false; MAX_STATIONS];
@@ -215,11 +266,20 @@ mod tests {
         assert_eq!(sbx_map_set_view(91_000_000, 0, 10, 320, 240), -1);
         assert_eq!(sbx_map_set_view(42_000_000, -71_000_000, 100, 320, 240), 0);
         let (mut x, mut y) = (0i16, 0i16);
-        assert_eq!(unsafe { sbx_map_to_screen(42_000_000, -71_000_000, &mut x, &mut y) }, 0);
+        assert_eq!(
+            unsafe { sbx_map_to_screen(42_000_000, -71_000_000, &mut x, &mut y) },
+            0
+        );
         assert_eq!((x, y), (160, 120));
-        assert_eq!(unsafe { sbx_map_to_screen(45_000_000, -71_000_000, &mut x, &mut y) }, -1);
+        assert_eq!(
+            unsafe { sbx_map_to_screen(45_000_000, -71_000_000, &mut x, &mut y) },
+            -1
+        );
         let (mut la, mut lo) = (0i32, 0i32);
-        assert_eq!(unsafe { sbx_map_from_screen(160, 120, &mut la, &mut lo) }, 0);
+        assert_eq!(
+            unsafe { sbx_map_from_screen(160, 120, &mut la, &mut lo) },
+            0
+        );
         assert!((la - 42_000_000).abs() < 1000 && (lo + 71_000_000).abs() < 1000);
         let (mut m, mut px) = (0u32, 0u16);
         assert_eq!(unsafe { sbx_map_scale_bar(100, &mut m, &mut px) }, 0);
@@ -235,7 +295,11 @@ mod tests {
         let n = unsafe { sbx_map_stations(10, out.as_mut_ptr(), 8) };
         assert_eq!(n, 3, "the off-map station is not placed");
         let drawn = |i: u16| out[..3].iter().find(|p| p.station == i).unwrap().draw;
-        assert_eq!((drawn(0), drawn(1), drawn(2)), (0, 1, 1), "the mover beats the parked one");
+        assert_eq!(
+            (drawn(0), drawn(1), drawn(2)),
+            (0, 1, 1),
+            "the mover beats the parked one"
+        );
         // A small buffer is respected.
         assert_eq!(unsafe { sbx_map_stations(10, out.as_mut_ptr(), 2) }, 2);
         t.clear();

@@ -113,7 +113,13 @@ fn cc(v: Option<u8>) -> i32 {
 fn convert(e: Event) -> SbxDpmrEvent {
     let mut o = EMPTY;
     match e {
-        Event::Header { kind, header: h, crc_ok, copies_ok, cc: c } => {
+        Event::Header {
+            kind,
+            header: h,
+            crc_ok,
+            copies_ok,
+            cc: c,
+        } => {
             o.kind = SBX_DPMR_HEADER;
             o.header_kind = i32::from(kind == HeaderKind::Packet);
             o.crc_ok = i32::from(crc_ok);
@@ -130,7 +136,13 @@ fn convert(e: Event) -> SbxDpmrEvent {
             o.calling = h.calling;
             o.raw = h.raw;
         }
-        Event::Frame { frame, cch, cch_ok, cc: c, tch } => {
+        Event::Frame {
+            frame,
+            cch,
+            cch_ok,
+            cc: c,
+            tch,
+        } => {
             o.kind = SBX_DPMR_FRAME;
             o.frame = i32::from(frame);
             o.crc_ok = i32::from(cch_ok);

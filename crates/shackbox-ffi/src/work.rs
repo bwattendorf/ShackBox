@@ -49,7 +49,12 @@ fn aligned<T>(mem: *mut c_void) -> *mut Slot<T> {
 ///
 /// # Safety
 /// `mem` is null or `len` writable bytes the caller owns until `done`.
-pub(crate) unsafe fn place<T>(mem: *mut c_void, len: u32, tag: u32, make: impl FnOnce(*mut T)) -> c_int {
+pub(crate) unsafe fn place<T>(
+    mem: *mut c_void,
+    len: u32,
+    tag: u32,
+    make: impl FnOnce(*mut T),
+) -> c_int {
     if mem.is_null() {
         return WORK_NULL;
     }
@@ -120,7 +125,8 @@ mod tests {
         for off in 0..8 {
             let m = mem[off..].as_mut_ptr().cast::<c_void>();
             // One byte short is refused and nothing is written.
-            let r = unsafe { place::<Big>(m, n as u32 - 1, 7, |p| p.write(Big { a: 1, b: [2; 100] })) };
+            let r =
+                unsafe { place::<Big>(m, n as u32 - 1, 7, |p| p.write(Big { a: 1, b: [2; 100] })) };
             assert_eq!(r, WORK_SMALL);
             assert!(unsafe { get::<Big>(m, 7) }.is_none());
             let r = unsafe { place::<Big>(m, n as u32, 7, |p| p.write(Big { a: 1, b: [2; 100] })) };

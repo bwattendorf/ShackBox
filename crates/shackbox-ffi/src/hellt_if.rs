@@ -81,7 +81,13 @@ pub extern "C" fn sbx_hellt_rx_fsk(rate_hz: c_int, ink_hz: c_int, blank_hz: c_in
     {
         return -1;
     }
-    start(rate_hz, ink_hz, Keying::Fsk { blank_hz: blank_hz as f32 });
+    start(
+        rate_hz,
+        ink_hz,
+        Keying::Fsk {
+            blank_hz: blank_hz as f32,
+        },
+    );
     0
 }
 
@@ -192,7 +198,10 @@ mod tests {
     /// Slots (bit 0 first) of `cols` columns keyed on a 1 kHz tone at 8 kHz.
     fn audio(cols: &[u16]) -> Vec<i16> {
         let slot = 8000.0 / 245.0;
-        let slots: Vec<bool> = cols.iter().flat_map(|&c| (0..14).map(move |k| c >> k & 1 == 1)).collect();
+        let slots: Vec<bool> = cols
+            .iter()
+            .flat_map(|&c| (0..14).map(move |k| c >> k & 1 == 1))
+            .collect();
         let lead = 120usize;
         let n = ((slots.len() + 2 * lead) as f64 * slot) as usize;
         let mut env = 0.0f64;
@@ -231,10 +240,16 @@ mod tests {
             }
             // Columns that read the stroke in its place: lit from slot 2
             // to 11 (bottom first, so the top-first index is 13 - slot).
-            let ok = got.iter().filter(|c| (0..14).all(|r| (c[r] > 127) == (2..=11).contains(&(13 - r)))).count();
+            let ok = got
+                .iter()
+                .filter(|c| (0..14).all(|r| (c[r] > 127) == (2..=11).contains(&(13 - r))))
+                .count();
             best = best.max(ok);
         }
-        assert!(best >= 12, "{best} of 16 columns read right at the best slip");
+        assert!(
+            best >= 12,
+            "{best} of 16 columns read right at the best slip"
+        );
         assert_eq!(sbx_hellt_rx_lost(), 0);
     }
 

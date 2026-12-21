@@ -9,8 +9,8 @@
 
 use crate::ax25_if;
 use aprs::afsk::TX_MAX;
-use aprs::digi::{Digipeater, Mode};
 use aprs::ax25::Addr;
+use aprs::digi::{Digipeater, Mode};
 use bbs::policy::{BandLock, Range, HF_AUTOMATIC, MAX_RANGES};
 use core::cell::UnsafeCell;
 use core::ffi::{c_char, c_int, CStr};
@@ -38,7 +38,10 @@ static G: Global = Global(UnsafeCell::new(Inner {
         flag: false,
     }),
     lock: BandLock::new(),
-    ranges: [Range { low_hz: 0, high_hz: 0 }; MAX_RANGES],
+    ranges: [Range {
+        low_hz: 0,
+        high_hz: 0,
+    }; MAX_RANGES],
     n_ranges: 0,
     freq_hz: 0,
     samples: 0,
@@ -103,7 +106,11 @@ pub unsafe extern "C" fn sbx_digi_enable(call: *const c_char, mode: c_int, max_n
         s.digi.enabled = false;
         return -1;
     }
-    let Some(me) = unsafe { CStr::from_ptr(call) }.to_str().ok().and_then(Addr::parse) else {
+    let Some(me) = unsafe { CStr::from_ptr(call) }
+        .to_str()
+        .ok()
+        .and_then(Addr::parse)
+    else {
         s.digi.enabled = false;
         return -1;
     };
@@ -204,7 +211,13 @@ mod tests {
             assert_eq!(allowed(st()), ok, "{f} with nothing allowed");
         }
         assert_eq!(sbx_digi_allow_hf_automatic(), 0);
-        for (f, ok) in [(14_097_000, true), (7_102_000, true), (14_100_000, false), (14_200_000, false), (146_520_000, false)] {
+        for (f, ok) in [
+            (14_097_000, true),
+            (7_102_000, true),
+            (14_100_000, false),
+            (14_200_000, false),
+            (146_520_000, false),
+        ] {
             sbx_digi_set_frequency(f);
             assert_eq!(allowed(st()), ok, "{f}");
         }

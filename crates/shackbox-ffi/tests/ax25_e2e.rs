@@ -18,7 +18,10 @@ fn connect_exchange_data_and_disconnect_through_the_modem() {
     assert_eq!(unsafe { sbx_ax25_set_call(c"W1BAW-1".as_ptr()) }, 0);
     let mut r = Remote::new();
 
-    assert_eq!(unsafe { sbx_ax25_connect(c"N0CALL".as_ptr(), core::ptr::null()) }, 0);
+    assert_eq!(
+        unsafe { sbx_ax25_connect(c"N0CALL".as_ptr(), core::ptr::null()) },
+        0
+    );
     for _ in 0..100 {
         step(&mut r);
     }
@@ -63,7 +66,10 @@ fn connect_exchange_data_and_disconnect_through_the_modem() {
 
     // With the channel busy a waiting frame is held; when it clears it goes.
     sbx_ax25_set_channel_busy(1);
-    assert_eq!(unsafe { sbx_ax25_connect(c"N0CALL".as_ptr(), core::ptr::null()) }, 0);
+    assert_eq!(
+        unsafe { sbx_ax25_connect(c"N0CALL".as_ptr(), core::ptr::null()) },
+        0
+    );
     assert_eq!(sbx_ax25_has_tx(), 0);
     assert_eq!(sbx_aprs_tx_pending(), 0);
     sbx_ax25_set_channel_busy(0);

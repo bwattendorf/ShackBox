@@ -152,7 +152,14 @@ unsafe impl Sync for Global {}
 
 static ST: Global = Global(UnsafeCell::new(State {
     rx: None,
-    q: Queue { msgs: [EMPTY; QUEUE], texts: [[0; MSG_TEXT_MAX]; QUEUE], head: 0, len: 0, seq: 0, lost: 0 },
+    q: Queue {
+        msgs: [EMPTY; QUEUE],
+        texts: [[0; MSG_TEXT_MAX]; QUEUE],
+        head: 0,
+        len: 0,
+        seq: 0,
+        lost: 0,
+    },
 }));
 
 fn st() -> &'static mut State {
@@ -167,7 +174,9 @@ pub extern "C" fn sbx_acars_init(rate_hz: c_int) -> c_int {
     if rate_hz <= 0 {
         return -1;
     }
-    let Some(r) = Receiver::with_rate(rate_hz as u32) else { return -1 };
+    let Some(r) = Receiver::with_rate(rate_hz as u32) else {
+        return -1;
+    };
     let s = st();
     s.rx = Some(r);
     s.q.head = 0;
@@ -196,7 +205,9 @@ pub unsafe extern "C" fn sbx_acars_push(x: *const i16, n: c_int) {
 /// next block. 0 before `init`.
 #[no_mangle]
 pub extern "C" fn sbx_acars_state() -> c_int {
-    st().rx.as_ref().map_or(0, |r| r.in_block() as c_int | (r.building() as c_int) << 1)
+    st().rx
+        .as_ref()
+        .map_or(0, |r| r.in_block() as c_int | (r.building() as c_int) << 1)
 }
 
 /// Give a multi-block message still being built now (as incomplete).
@@ -218,7 +229,10 @@ pub unsafe extern "C" fn sbx_acars_counts(out: *mut SbxAcarsCounts) {
         return;
     }
     let s = st();
-    let mut c = SbxAcarsCounts { msgs_lost: s.q.lost, ..Default::default() };
+    let mut c = SbxAcarsCounts {
+        msgs_lost: s.q.lost,
+        ..Default::default()
+    };
     if let Some(r) = s.rx.as_ref() {
         let t = r.stats();
         c.syncs = t.framing.syncs;
@@ -238,7 +252,11 @@ pub unsafe extern "C" fn sbx_acars_counts(out: *mut SbxAcarsCounts) {
 /// # Safety
 /// `m` points to a `struct sbx_acars_msg`, `text` to `cap` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_acars_take(m: *mut SbxAcarsMsg, text: *mut c_char, cap: c_int) -> c_int {
+pub unsafe extern "C" fn sbx_acars_take(
+    m: *mut SbxAcarsMsg,
+    text: *mut c_char,
+    cap: c_int,
+) -> c_int {
     if m.is_null() || text.is_null() || cap <= 0 {
         return 0;
     }
@@ -249,7 +267,9 @@ pub unsafe extern "C" fn sbx_acars_take(m: *mut SbxAcarsMsg, text: *mut c_char, 
     let i = q.head;
     q.head = (q.head + 1) % QUEUE;
     q.len -= 1;
-    let (Some(msg), Some(t)) = (q.msgs.get(i), q.texts.get(i)) else { return 0 };
+    let (Some(msg), Some(t)) = (q.msgs.get(i), q.texts.get(i)) else {
+        return 0;
+    };
     let n = (msg.text_len as usize).min(cap as usize - 1);
     let o = unsafe { core::slice::from_raw_parts_mut(text as *mut u8, n + 1) };
     o[..n].copy_from_slice(&t[..n]);
@@ -271,7 +291,14 @@ mod tests {
 
     /// One block as MSK audio (a small copy of the crate's test
     /// transmitter for the C side).
-    fn block(addr: &[u8; 7], label: &[u8; 2], id: u8, text: &[u8], suffix: u8, bad_bcs: bool) -> Vec<i16> {
+    fn block(
+        addr: &[u8; 7],
+        label: &[u8; 2],
+        id: u8,
+        text: &[u8],
+        suffix: u8,
+        bad_bcs: bool,
+    ) -> Vec<i16> {
         let mut body = vec![b'2'];
         body.extend(addr);
         body.push(0x15);
@@ -310,7 +337,10 @@ mod tests {
         if unsafe { sbx_acars_take(&mut m, t.as_mut_ptr(), 1000) } == 0 {
             return None;
         }
-        let s = unsafe { core::ffi::CStr::from_ptr(t.as_ptr()) }.to_str().unwrap().to_owned();
+        let s = unsafe { core::ffi::CStr::from_ptr(t.as_ptr()) }
+            .to_str()
+            .unwrap()
+            .to_owned();
         Some((m, s))
     }
 
@@ -323,20 +353,60 @@ mod tests {
         let _g = LOCK.lock().unwrap();
         assert_eq!(sbx_acars_init(16_000), -1);
         assert_eq!(sbx_acars_init(12_000), 0);
-        let mut a = block(b".N123AB", b"H1", b'3', b"M01ADL1234POSN43312W123174,350", 0x03, false);
-        a.extend(block(b".N123AB", b"H1", b'4', b"M02ADL1234CHECK", 0x03, true));
+        let mut a = block(
+            b".N123AB",
+            b"H1",
+            b'3',
+            b"M01ADL1234POSN43312W123174,350",
+            0x03,
+            false,
+        );
+        a.extend(block(
+            b".N123AB",
+            b"H1",
+            b'4',
+            b"M02ADL1234CHECK",
+            0x03,
+            true,
+        ));
         for c in a.chunks(160) {
             unsafe { sbx_acars_push(c.as_ptr(), c.len() as c_int) };
         }
         let (m, text) = take().unwrap();
         assert_eq!(text, "M01ADL1234POSN43312W123174,350");
-        assert_eq!((cstr(&m.addr), cstr(&m.reg), cstr(&m.flight), cstr(&m.msg_no)), (&b".N123AB"[..], &b"N123AB"[..], &b"DL1234"[..], &b"M01A"[..]));
-        assert_eq!((m.mode, m.ack, m.label, m.block_id, m.bcs_ok, m.complete, m.blocks), (b'2', 0x15, *b"H1", b'3', 1, 1, 1));
-        assert_eq!((m.has_pos, m.lat_mdeg, m.lon_mdeg, m.pos_at), (1, 43_312, -123_174, 13));
-        assert_eq!((m.text_len as usize, m.parity_errors, m.seq), (text.len(), 0, 1));
+        assert_eq!(
+            (
+                cstr(&m.addr),
+                cstr(&m.reg),
+                cstr(&m.flight),
+                cstr(&m.msg_no)
+            ),
+            (
+                &b".N123AB"[..],
+                &b"N123AB"[..],
+                &b"DL1234"[..],
+                &b"M01A"[..]
+            )
+        );
+        assert_eq!(
+            (m.mode, m.ack, m.label, m.block_id, m.bcs_ok, m.complete, m.blocks),
+            (b'2', 0x15, *b"H1", b'3', 1, 1, 1)
+        );
+        assert_eq!(
+            (m.has_pos, m.lat_mdeg, m.lon_mdeg, m.pos_at),
+            (1, 43_312, -123_174, 13)
+        );
+        assert_eq!(
+            (m.text_len as usize, m.parity_errors, m.seq),
+            (text.len(), 0, 1)
+        );
         let (m, text) = take().unwrap();
         assert_eq!(text, "M02ADL1234CHECK");
-        assert_eq!((m.bcs_ok, m.has_pos, m.seq), (0, 0, 2), "a failed BCS is given as failed");
+        assert_eq!(
+            (m.bcs_ok, m.has_pos, m.seq),
+            (0, 0, 2),
+            "a failed BCS is given as failed"
+        );
         assert!(take().is_none());
         let mut c = SbxAcarsCounts::default();
         unsafe { sbx_acars_counts(&mut c) };
@@ -354,7 +424,10 @@ mod tests {
         assert!(take().is_none());
         sbx_acars_flush();
         let (m, text) = take().unwrap();
-        assert_eq!((text.as_str(), m.complete, m.bcs_ok), ("M01ADL1234FIRST/", 0, 1));
+        assert_eq!(
+            (text.as_str(), m.complete, m.bcs_ok),
+            ("M01ADL1234FIRST/", 0, 1)
+        );
         // Six messages, nobody taking them: the oldest two are dropped.
         for k in 0..6u8 {
             let a = block(b".N123AB", b"5Z", b'0' + k, &[b'A' + k; 12], 0x03, false);
@@ -369,7 +442,10 @@ mod tests {
         let mut m = SbxAcarsMsg::default();
         let mut t = [1 as c_char; 5];
         assert_eq!(unsafe { sbx_acars_take(&mut m, t.as_mut_ptr(), 5) }, 1);
-        assert_eq!(unsafe { core::ffi::CStr::from_ptr(t.as_ptr()) }.to_bytes(), b"DDDD");
+        assert_eq!(
+            unsafe { core::ffi::CStr::from_ptr(t.as_ptr()) }.to_bytes(),
+            b"DDDD"
+        );
         assert_eq!(m.text_len, 12);
         unsafe {
             sbx_acars_push(core::ptr::null(), 5);

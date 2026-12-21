@@ -16,7 +16,9 @@
 //! The time is wall time on this PC for the receiving and transmitting
 //! station work per second of audio; docs/XARA_PORT.md scales it to the
 //! radio.
-use shackbox_modes::xara_if::{HEAP_MIN, Link, MODE_FM_NARROW, MODE_FM_WIDE, ST_CONNECTED, heap_need};
+use shackbox_modes::xara_if::{
+    heap_need, Link, HEAP_MIN, MODE_FM_NARROW, MODE_FM_WIDE, ST_CONNECTED,
+};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -25,8 +27,16 @@ use std::time::Instant;
 struct Counting;
 
 /// Charged to: 0 neither station, 1 the caller (A), 2 the answerer (B).
-static LIVE: [AtomicUsize; 3] = [AtomicUsize::new(0), AtomicUsize::new(0), AtomicUsize::new(0)];
-static PEAK: [AtomicUsize; 3] = [AtomicUsize::new(0), AtomicUsize::new(0), AtomicUsize::new(0)];
+static LIVE: [AtomicUsize; 3] = [
+    AtomicUsize::new(0),
+    AtomicUsize::new(0),
+    AtomicUsize::new(0),
+];
+static PEAK: [AtomicUsize; 3] = [
+    AtomicUsize::new(0),
+    AtomicUsize::new(0),
+    AtomicUsize::new(0),
+];
 
 thread_local! {
     static OWNER: Cell<usize> = const { Cell::new(0) };
@@ -122,7 +132,10 @@ fn run(mode: i32, n: usize, ms: usize) -> Cost {
     for i in 1..3 {
         PEAK[i].store(LIVE[i].load(Ordering::Relaxed), Ordering::Relaxed);
     }
-    let base = [LIVE[1].load(Ordering::Relaxed), LIVE[2].load(Ordering::Relaxed)];
+    let base = [
+        LIVE[1].load(Ordering::Relaxed),
+        LIVE[2].load(Ordering::Relaxed),
+    ];
     let mut a = as_station(1, || Link::new("N0CALL", mode).expect("mode"));
     let mut b = as_station(2, || Link::new("K1ABC", mode).expect("mode"));
     let fm = mode == MODE_FM_NARROW || mode == MODE_FM_WIDE;
@@ -135,15 +148,27 @@ fn run(mode: i32, n: usize, ms: usize) -> Cost {
         ((seed >> 16) as i32 % 64 - 32) as i16
     };
     // FM: frequency out (Q15 of 4000 Hz) becomes the discriminator in (5 a Hz).
-    let carry = |v: i16| if fm { (i32::from(v) * 4000 * 5 / 32768) as i16 } else { v };
+    let carry = |v: i16| {
+        if fm {
+            (i32::from(v) * 4000 * 5 / 32768) as i16
+        } else {
+            v
+        }
+    };
     let msg: Vec<u8> = (0..n as u32).map(|i| (i * 13 + 1) as u8).collect();
     assert!(as_station(1, || a.connect("K1ABC")));
     let (mut got, mut sent) = (Vec::new(), false);
     let mut cpu = 0.0;
     let mut blocks = 0;
     for _ in 0..ms / 10 {
-        let ra: Vec<i16> = ba.iter().map(|&v| carry(v).saturating_add(noise())).collect();
-        let rb: Vec<i16> = ab.iter().map(|&v| carry(v).saturating_add(noise())).collect();
+        let ra: Vec<i16> = ba
+            .iter()
+            .map(|&v| carry(v).saturating_add(noise()))
+            .collect();
+        let rb: Vec<i16> = ab
+            .iter()
+            .map(|&v| carry(v).saturating_add(noise()))
+            .collect();
         let t = Instant::now();
         if fm {
             as_station(1, || a.fm_process(&ra, &mut ab));
@@ -165,10 +190,18 @@ fn run(mode: i32, n: usize, ms: usize) -> Cost {
             break;
         }
     }
-    let peak = [PEAK[1].load(Ordering::Relaxed) - base[0], PEAK[2].load(Ordering::Relaxed) - base[1]];
+    let peak = [
+        PEAK[1].load(Ordering::Relaxed) - base[0],
+        PEAK[2].load(Ordering::Relaxed) - base[1],
+    ];
     as_station(1, || drop(a));
     as_station(2, || drop(b));
-    Cost { peak, secs_audio: blocks as f64 * blk as f64 / rate, secs_cpu: cpu / 2.0, delivered: got == msg }
+    Cost {
+        peak,
+        secs_audio: blocks as f64 * blk as f64 / rate,
+        secs_cpu: cpu / 2.0,
+        delivered: got == msg,
+    }
 }
 
 #[test]
@@ -197,8 +230,14 @@ fn heap_high_water_and_time_per_mode() {
             c.delivered
         );
         assert!(c.delivered, "{name}: 4000 bytes not delivered");
-        assert!(station < ceiling, "{name}: a station's heap peak {station} reaches its ceiling {ceiling}");
-        assert!(ceiling >= HEAP_MIN, "{name}: needs {ceiling}, less than the least lent {HEAP_MIN}");
+        assert!(
+            station < ceiling,
+            "{name}: a station's heap peak {station} reaches its ceiling {ceiling}"
+        );
+        assert!(
+            ceiling >= HEAP_MIN,
+            "{name}: needs {ceiling}, less than the least lent {HEAP_MIN}"
+        );
         worst = worst.max(station);
     }
     eprintln!("xara cost: worst station heap peak {} kB", worst / KB);

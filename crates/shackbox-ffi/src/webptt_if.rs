@@ -63,7 +63,12 @@ unsafe fn put<const N: usize>(p: *mut u8, v: &[u8; N]) -> bool {
 /// # Safety
 /// `key` is NULL or points to 32 bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_webptt_init(key: *const u8, heartbeat_ms: u32, max_key_ms: u32, lockout_ms: u32) {
+pub unsafe extern "C" fn sbx_webptt_init(
+    key: *const u8,
+    heartbeat_ms: u32,
+    max_key_ms: u32,
+    lockout_ms: u32,
+) {
     // SAFETY: as documented.
     let k = unsafe { arr::<32>(key) };
     *st() = Gate::new(k, heartbeat_ms, max_key_ms, lockout_ms);
@@ -76,9 +81,15 @@ pub unsafe extern "C" fn sbx_webptt_init(key: *const u8, heartbeat_ms: u32, max_
 /// `salt` points to 16 bytes, `password` is NUL-terminated, `key_out`
 /// points to 32 bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_webptt_key_from_password(salt: *const u8, password: *const c_char, key_out: *mut u8) -> c_int {
+pub unsafe extern "C" fn sbx_webptt_key_from_password(
+    salt: *const u8,
+    password: *const c_char,
+    key_out: *mut u8,
+) -> c_int {
     // SAFETY: as documented.
-    let Some(s) = (unsafe { arr::<16>(salt) }) else { return -8 };
+    let Some(s) = (unsafe { arr::<16>(salt) }) else {
+        return -8;
+    };
     if password.is_null() {
         return -8;
     }
@@ -99,9 +110,15 @@ pub unsafe extern "C" fn sbx_webptt_key_from_password(salt: *const u8, password:
 /// # Safety
 /// `random` and `out` point to 16 bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_webptt_challenge(now_ms: u32, random: *const u8, out: *mut u8) -> c_int {
+pub unsafe extern "C" fn sbx_webptt_challenge(
+    now_ms: u32,
+    random: *const u8,
+    out: *mut u8,
+) -> c_int {
     // SAFETY: as documented.
-    let Some(r) = (unsafe { arr::<16>(random) }) else { return -8 };
+    let Some(r) = (unsafe { arr::<16>(random) }) else {
+        return -8;
+    };
     match st().challenge(now_ms, r) {
         // SAFETY: `out` points to 16 bytes.
         Ok(c) => {
@@ -123,7 +140,9 @@ pub unsafe extern "C" fn sbx_webptt_challenge(now_ms: u32, random: *const u8, ou
 #[no_mangle]
 pub unsafe extern "C" fn sbx_webptt_login(now_ms: u32, response: *const u8) -> c_int {
     // SAFETY: as documented.
-    let Some(r) = (unsafe { arr::<32>(response) }) else { return -8 };
+    let Some(r) = (unsafe { arr::<32>(response) }) else {
+        return -8;
+    };
     st().login(now_ms, &r).map_or_else(code, |()| 0)
 }
 
@@ -134,11 +153,19 @@ pub unsafe extern "C" fn sbx_webptt_login(now_ms: u32, response: *const u8) -> c
 /// # Safety
 /// `mac` points to 16 bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_webptt_command(now_ms: u32, counter: u32, op: c_int, mac: *const u8) -> c_int {
+pub unsafe extern "C" fn sbx_webptt_command(
+    now_ms: u32,
+    counter: u32,
+    op: c_int,
+    mac: *const u8,
+) -> c_int {
     // SAFETY: as documented.
-    let Some(m) = (unsafe { arr::<16>(mac) }) else { return -8 };
+    let Some(m) = (unsafe { arr::<16>(mac) }) else {
+        return -8;
+    };
     let Ok(op) = u8::try_from(op) else { return -7 };
-    st().command(now_ms, counter, op, &m).map_or_else(code, |()| 0)
+    st().command(now_ms, counter, op, &m)
+        .map_or_else(code, |()| 0)
 }
 
 /// 1 while the page asks for transmit (call every few ms); 0 otherwise.
@@ -159,9 +186,15 @@ pub extern "C" fn sbx_webptt_logged_in() -> c_int {
 /// # Safety
 /// `key` 32 bytes, `challenge` 16, `out` 32.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_webptt_login_response(key: *const u8, challenge: *const u8, out: *mut u8) -> c_int {
+pub unsafe extern "C" fn sbx_webptt_login_response(
+    key: *const u8,
+    challenge: *const u8,
+    out: *mut u8,
+) -> c_int {
     // SAFETY: as documented.
-    let (Some(k), Some(c)) = (unsafe { arr::<32>(key) }, unsafe { arr::<16>(challenge) }) else { return -8 };
+    let (Some(k), Some(c)) = (unsafe { arr::<32>(key) }, unsafe { arr::<16>(challenge) }) else {
+        return -8;
+    };
     // SAFETY: `out` points to 32 bytes.
     if unsafe { put(out, &login_response(&k, &c)) } {
         0
@@ -175,10 +208,20 @@ pub unsafe extern "C" fn sbx_webptt_login_response(key: *const u8, challenge: *c
 /// # Safety
 /// `key` 32 bytes, `challenge` 16, `out` 16.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_webptt_command_mac(key: *const u8, challenge: *const u8, counter: u32, op: c_int, out: *mut u8) -> c_int {
+pub unsafe extern "C" fn sbx_webptt_command_mac(
+    key: *const u8,
+    challenge: *const u8,
+    counter: u32,
+    op: c_int,
+    out: *mut u8,
+) -> c_int {
     // SAFETY: as documented.
-    let (Some(k), Some(c)) = (unsafe { arr::<32>(key) }, unsafe { arr::<16>(challenge) }) else { return -8 };
-    let Some(op) = u8::try_from(op).ok().and_then(Op::from_code) else { return -7 };
+    let (Some(k), Some(c)) = (unsafe { arr::<32>(key) }, unsafe { arr::<16>(challenge) }) else {
+        return -8;
+    };
+    let Some(op) = u8::try_from(op).ok().and_then(Op::from_code) else {
+        return -7;
+    };
     // SAFETY: `out` points to 16 bytes.
     if unsafe { put(out, &command_mac(&k, &c, counter, op)) } {
         0

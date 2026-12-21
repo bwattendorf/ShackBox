@@ -23,6 +23,7 @@ pub mod adif;
 pub mod band;
 pub mod bits;
 pub mod call;
+pub mod entities;
 pub mod states;
 pub mod sync;
 pub mod table;

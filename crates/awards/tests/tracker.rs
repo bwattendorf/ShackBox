@@ -358,6 +358,7 @@ fn new_one_checks_without_counting() {
     assert_eq!(a.new_one(&c, Some(&t)), 0, "nothing new");
     let c = Candidate {
         call: b"VE3XYZ",
+        dxcc: 0,
         band: Some(b("6M")),
         mode: Some(ModeGroup::Cw),
         grid: b"FN03",

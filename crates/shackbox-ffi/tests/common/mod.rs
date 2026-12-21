@@ -36,7 +36,9 @@ impl Remote {
         let mut any = false;
         let mut buf = [0u8; 400];
         while !self.modem.modulator.busy() {
-            let Some(n) = self.link.poll_tx(&mut buf) else { break };
+            let Some(n) = self.link.poll_tx(&mut buf) else {
+                break;
+            };
             assert!(self.modem.modulator.send(&buf[..n]));
             let mut samples = Vec::new();
             while self.modem.modulator.busy() {
@@ -60,7 +62,11 @@ pub fn global_transmit(r: &mut Remote) {
             samples.extend(out.iter().map(|&f| disc(f)));
         }
         samples.extend([0i16; 600]);
-        let Remote { link, modem, ui_heard } = r;
+        let Remote {
+            link,
+            modem,
+            ui_heard,
+        } = r;
         modem.rx_samples(&samples, &mut |frame| {
             link.rx_frame(frame);
             if let Some(f) = aprs::ax25::Frame::decode(frame) {

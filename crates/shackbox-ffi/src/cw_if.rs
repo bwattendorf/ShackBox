@@ -141,7 +141,9 @@ pub extern "C" fn sbx_cw_on_text(cb: TextCallback) {
 /// The sender's speed as the decoder judges it, WPM (0 before `rx_start`).
 #[no_mangle]
 pub extern "C" fn sbx_cw_rx_wpm() -> c_int {
-    st().decoder.as_ref().map_or(0, |d| (d.wpm() + 0.5) as c_int)
+    st().decoder
+        .as_ref()
+        .map_or(0, |d| (d.wpm() + 0.5) as c_int)
 }
 
 #[cfg(test)]
@@ -173,7 +175,11 @@ pub(crate) mod tests {
             quiet = if sbx_cw_busy() == 0 { quiet + 1 } else { 0 };
             for _ in 0..per {
                 ph += 2.0 * core::f32::consts::PI * 700.0 / rate as f32;
-                out.push(if key == 1 { (8000.0 * ph.sin()) as i16 } else { 0 });
+                out.push(if key == 1 {
+                    (8000.0 * ph.sin()) as i16
+                } else {
+                    0
+                });
             }
         }
         out

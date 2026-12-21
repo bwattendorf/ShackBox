@@ -112,7 +112,9 @@ pub extern "C" fn sbx_wx_accept(res: c_int) -> *const c_char {
 #[no_mangle]
 pub unsafe extern "C" fn sbx_wx_reset_in(work: *mut c_void) {
     // SAFETY: as documented.
-    let Some(s) = (unsafe { g(work) }) else { return };
+    let Some(s) = (unsafe { g(work) }) else {
+        return;
+    };
     let bg = s.plan.background;
     s.wx = Weather::new();
     s.plan = Planner::new();
@@ -149,12 +151,38 @@ pub unsafe extern "C" fn sbx_wx_units_in(work: *mut c_void) -> u8 {
 #[no_mangle]
 pub unsafe extern "C" fn sbx_wx_unit_label_in(work: *mut c_void, quantity: c_int) -> *const c_char {
     // SAFETY: as documented.
-    let Some(u) = (unsafe { g(work) }).map(|s| s.units) else { return c"".as_ptr() };
+    let Some(u) = (unsafe { g(work) }).map(|s| s.units) else {
+        return c"".as_ptr();
+    };
     let t: &CStr = match quantity {
-        0 => if u.temp_label() == "C" { c"C" } else { c"F" },
-        1 => if u.speed_label() == "mph" { c"mph" } else { c"km/h" },
-        2 => if u.press_label() == "hPa" { c"hPa" } else { c"inHg" },
-        3 => if u.dist_label() == "km" { c"km" } else { c"mi" },
+        0 => {
+            if u.temp_label() == "C" {
+                c"C"
+            } else {
+                c"F"
+            }
+        }
+        1 => {
+            if u.speed_label() == "mph" {
+                c"mph"
+            } else {
+                c"km/h"
+            }
+        }
+        2 => {
+            if u.press_label() == "hPa" {
+                c"hPa"
+            } else {
+                c"inHg"
+            }
+        }
+        3 => {
+            if u.dist_label() == "km" {
+                c"km"
+            } else {
+                c"mi"
+            }
+        }
         _ => c"",
     };
     t.as_ptr()
@@ -180,7 +208,9 @@ pub unsafe extern "C" fn sbx_wx_set_background_in(work: *mut c_void, on: c_int) 
 #[no_mangle]
 pub unsafe extern "C" fn sbx_wx_set_net_in(work: *mut c_void, wifi_on: c_int, joined: c_int) {
     // SAFETY: as documented.
-    let Some(s) = (unsafe { g(work) }) else { return };
+    let Some(s) = (unsafe { g(work) }) else {
+        return;
+    };
     s.wifi_on = wifi_on != 0;
     s.joined = joined != 0;
 }
@@ -192,9 +222,17 @@ pub unsafe extern "C" fn sbx_wx_set_net_in(work: *mut c_void, wifi_on: c_int, jo
 /// `work` as for `sbx_wx_work_done`; `grid` is NULL or a NUL-terminated
 /// string.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_wx_set_position_in(work: *mut c_void, have_fix: c_int, lat_e6: i32, lon_e6: i32, grid: *const c_char) {
+pub unsafe extern "C" fn sbx_wx_set_position_in(
+    work: *mut c_void,
+    have_fix: c_int,
+    lat_e6: i32,
+    lon_e6: i32,
+    grid: *const c_char,
+) {
     // SAFETY: as documented.
-    let Some(s) = (unsafe { g(work) }) else { return };
+    let Some(s) = (unsafe { g(work) }) else {
+        return;
+    };
     s.fix = (have_fix != 0).then_some((lat_e6, lon_e6));
     s.grid = if grid.is_null() {
         Text::new()
@@ -216,18 +254,31 @@ fn pos(s: &State) -> Option<weather::store::Pos> {
 /// `work` as for `sbx_wx_work_done`; `url` points to `url_len` bytes (256
 /// is plenty).
 #[no_mangle]
-pub unsafe extern "C" fn sbx_wx_next_in(work: *mut c_void, now: u32, page_open: c_int, url: *mut c_char, url_len: u32) -> c_int {
+pub unsafe extern "C" fn sbx_wx_next_in(
+    work: *mut c_void,
+    now: u32,
+    page_open: c_int,
+    url: *mut c_char,
+    url_len: u32,
+) -> c_int {
     // SAFETY: as documented.
-    let Some(s) = (unsafe { g(work) }) else { return 0 };
+    let Some(s) = (unsafe { g(work) }) else {
+        return 0;
+    };
     if url.is_null() || url_len < 2 {
         return 0;
     }
     // SAFETY: the caller's buffer.
     let buf = unsafe { core::slice::from_raw_parts_mut(url.cast::<u8>(), url_len as usize) };
     let p = pos(s);
-    let Some(r) = s.plan.next(now, page_open != 0, p.as_ref()) else { return 0 };
+    let Some(r) = s.plan.next(now, page_open != 0, p.as_ref()) else {
+        return 0;
+    };
     let room = buf.len() - 1;
-    let Some(n) = buf.get_mut(..room).and_then(|b| request::url_for(r, &s.wx, p.as_ref(), b)) else {
+    let Some(n) = buf
+        .get_mut(..room)
+        .and_then(|b| request::url_for(r, &s.wx, p.as_ref(), b))
+    else {
         // Cannot be made (should not happen once due): count it as failed.
         s.plan.started(r, now, p.as_ref());
         s.plan.done(r, now, Outcome::Parse);
@@ -304,8 +355,12 @@ pub unsafe extern "C" fn sbx_wx_done_in(
     retry_after: i32,
 ) -> c_int {
     // SAFETY: as documented.
-    let Some(s) = (unsafe { g(work) }) else { return SBX_WX_BAD_WORK };
-    let Some(r) = Res::from_code(res) else { return DONE_BAD_RES };
+    let Some(s) = (unsafe { g(work) }) else {
+        return SBX_WX_BAD_WORK;
+    };
+    let Some(r) = Res::from_code(res) else {
+        return DONE_BAD_RES;
+    };
     let body: &[u8] = if body.is_null() {
         &[]
     } else {
@@ -317,7 +372,12 @@ pub unsafe extern "C" fn sbx_wx_done_in(
         0 => (Outcome::NoAnswer, DONE_NO_ANSWER),
         // A bad answer leaves the last good data as it was.
         200 => match read(&mut s.wx, r, now, body) {
-            Ok(()) => (Outcome::Ok { max_age: u32::try_from(max_age).ok() }, DONE_OK),
+            Ok(()) => (
+                Outcome::Ok {
+                    max_age: u32::try_from(max_age).ok(),
+                },
+                DONE_OK,
+            ),
             Err(Error::Problem(404)) if r == Res::Points => (Outcome::Outside, DONE_OUTSIDE),
             Err(Error::Problem(_)) => (Outcome::Refused, DONE_REFUSED),
             Err(_) => (Outcome::Parse, DONE_PARSE),
@@ -375,9 +435,15 @@ fn copy<const N: usize>(t: &Text<N>, out: &mut [c_char]) {
 /// `work` as for `sbx_wx_work_done`; `out` is NULL or points to a `struct
 /// sbx_wx_status`.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_wx_status_in(work: *mut c_void, now: u32, out: *mut SbxWxStatus) -> c_int {
+pub unsafe extern "C" fn sbx_wx_status_in(
+    work: *mut c_void,
+    now: u32,
+    out: *mut SbxWxStatus,
+) -> c_int {
     // SAFETY: as documented.
-    let Some(s) = (unsafe { g(work) }) else { return SBX_WX_BAD_WORK };
+    let Some(s) = (unsafe { g(work) }) else {
+        return SBX_WX_BAD_WORK;
+    };
     if out.is_null() {
         return -1;
     }
@@ -472,10 +538,21 @@ fn dir_name(d: Option<u16>, out: &mut [c_char; 4]) {
 /// `work` as for `sbx_wx_work_done`; `out` is NULL or points to a `struct
 /// sbx_wx_period`.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_wx_period_in(work: *mut c_void, i: c_int, out: *mut SbxWxPeriod) -> c_int {
+pub unsafe extern "C" fn sbx_wx_period_in(
+    work: *mut c_void,
+    i: c_int,
+    out: *mut SbxWxPeriod,
+) -> c_int {
     // SAFETY: as documented.
-    let Some(s) = (unsafe { g(work) }) else { return SBX_WX_BAD_WORK };
-    let Some(p) = usize::try_from(i).ok().and_then(|i| s.wx.forecast.periods().get(i)) else { return -1 };
+    let Some(s) = (unsafe { g(work) }) else {
+        return SBX_WX_BAD_WORK;
+    };
+    let Some(p) = usize::try_from(i)
+        .ok()
+        .and_then(|i| s.wx.forecast.periods().get(i))
+    else {
+        return -1;
+    };
     if out.is_null() {
         return -1;
     }
@@ -534,7 +611,9 @@ pub struct SbxWxCurrent {
 #[no_mangle]
 pub unsafe extern "C" fn sbx_wx_current_in(work: *mut c_void, out: *mut SbxWxCurrent) -> c_int {
     // SAFETY: as documented.
-    let Some(s) = (unsafe { g(work) }) else { return SBX_WX_BAD_WORK };
+    let Some(s) = (unsafe { g(work) }) else {
+        return SBX_WX_BAD_WORK;
+    };
     let Some(c) = s.wx.obs else { return -1 };
     if out.is_null() {
         return -1;
@@ -594,10 +673,22 @@ pub struct SbxWxAlert {
 /// `work` as for `sbx_wx_work_done`; `out` is NULL or points to a `struct
 /// sbx_wx_alert`.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_wx_alert_in(work: *mut c_void, now: u32, i: c_int, out: *mut SbxWxAlert) -> c_int {
+pub unsafe extern "C" fn sbx_wx_alert_in(
+    work: *mut c_void,
+    now: u32,
+    i: c_int,
+    out: *mut SbxWxAlert,
+) -> c_int {
     // SAFETY: as documented.
-    let Some(s) = (unsafe { g(work) }) else { return SBX_WX_BAD_WORK };
-    let Some(a) = usize::try_from(i).ok().and_then(|i| s.wx.alerts.active(now, i)) else { return -1 };
+    let Some(s) = (unsafe { g(work) }) else {
+        return SBX_WX_BAD_WORK;
+    };
+    let Some(a) = usize::try_from(i)
+        .ok()
+        .and_then(|i| s.wx.alerts.active(now, i))
+    else {
+        return -1;
+    };
     if out.is_null() {
         return -1;
     }
@@ -644,7 +735,9 @@ pub struct SbxWxSpace {
 #[no_mangle]
 pub unsafe extern "C" fn sbx_wx_space_in(work: *mut c_void, out: *mut SbxWxSpace) -> c_int {
     // SAFETY: as documented.
-    let Some(s) = (unsafe { g(work) }) else { return SBX_WX_BAD_WORK };
+    let Some(s) = (unsafe { g(work) }) else {
+        return SBX_WX_BAD_WORK;
+    };
     if out.is_null() {
         return -1;
     }
@@ -673,7 +766,11 @@ pub unsafe extern "C" fn sbx_wx_space_in(work: *mut c_void, out: *mut SbxWxSpace
     };
     for i in 0..3 {
         let d = day(i + 1);
-        if let (Some(g_), Some(mi), Some(ma)) = (o.g_fc.get_mut(i), o.r_minor_pct.get_mut(i), o.r_major_pct.get_mut(i)) {
+        if let (Some(g_), Some(mi), Some(ma)) = (
+            o.g_fc.get_mut(i),
+            o.r_minor_pct.get_mut(i),
+            o.r_major_pct.get_mut(i),
+        ) {
             *g_ = o8(d.and_then(|d| d.g));
             *mi = o8(d.and_then(|d| d.r_minor_pct));
             *ma = o8(d.and_then(|d| d.r_major_pct));
@@ -698,7 +795,9 @@ pub extern "C" fn sbx_wx_cache_size() -> u32 {
 #[no_mangle]
 pub unsafe extern "C" fn sbx_wx_cache_save_in(work: *mut c_void, buf: *mut u8, len: u32) -> c_int {
     // SAFETY: as documented.
-    let Some(s) = (unsafe { g(work) }) else { return SBX_WX_BAD_WORK };
+    let Some(s) = (unsafe { g(work) }) else {
+        return SBX_WX_BAD_WORK;
+    };
     if buf.is_null() {
         return -1;
     }
@@ -714,9 +813,15 @@ pub unsafe extern "C" fn sbx_wx_cache_save_in(work: *mut c_void, buf: *mut u8, l
 /// # Safety
 /// `work` as for `sbx_wx_work_done`; `buf` is NULL or points to `len` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_wx_cache_load_in(work: *mut c_void, buf: *const u8, len: u32) -> c_int {
+pub unsafe extern "C" fn sbx_wx_cache_load_in(
+    work: *mut c_void,
+    buf: *const u8,
+    len: u32,
+) -> c_int {
     // SAFETY: as documented.
-    let Some(s) = (unsafe { g(work) }) else { return SBX_WX_BAD_WORK };
+    let Some(s) = (unsafe { g(work) }) else {
+        return SBX_WX_BAD_WORK;
+    };
     if buf.is_null() {
         return -1;
     }
@@ -744,7 +849,10 @@ mod tests {
         let need = sbx_wx_work_size();
         let mut m = vec![0u8; need as usize + 3];
         let p = m[3..].as_mut_ptr().cast::<c_void>();
-        assert_eq!(unsafe { sbx_wx_work_init(core::ptr::null_mut(), need) }, work::WORK_NULL);
+        assert_eq!(
+            unsafe { sbx_wx_work_init(core::ptr::null_mut(), need) },
+            work::WORK_NULL
+        );
         assert_eq!(unsafe { sbx_wx_work_init(p, need - 1) }, work::WORK_SMALL);
         let mut url = [0u8; 256];
         let mut rec = vec![0u8; sbx_wx_cache_size() as usize];
@@ -757,8 +865,14 @@ mod tests {
                 sbx_wx_set_background_in(w, 1);
                 sbx_wx_set_net_in(w, 1, 1);
                 sbx_wx_set_position_in(w, 1, 40_000_000, -75_000_000, c"FN20".as_ptr());
-                assert_eq!(sbx_wx_next_in(w, 1_800_000_000, 1, url.as_mut_ptr().cast(), 256), 0);
-                assert_eq!(sbx_wx_done_in(w, 1, 1_800_000_000, 0, core::ptr::null(), 0, -1, -1), SBX_WX_BAD_WORK);
+                assert_eq!(
+                    sbx_wx_next_in(w, 1_800_000_000, 1, url.as_mut_ptr().cast(), 256),
+                    0
+                );
+                assert_eq!(
+                    sbx_wx_done_in(w, 1, 1_800_000_000, 0, core::ptr::null(), 0, -1, -1),
+                    SBX_WX_BAD_WORK
+                );
                 let mut st = core::mem::zeroed::<SbxWxStatus>();
                 assert_eq!(sbx_wx_status_in(w, 0, &mut st), SBX_WX_BAD_WORK);
                 let mut pe = core::mem::zeroed::<SbxWxPeriod>();
@@ -769,8 +883,14 @@ mod tests {
                 assert_eq!(sbx_wx_alert_in(w, 0, 0, &mut al), SBX_WX_BAD_WORK);
                 let mut sp = core::mem::zeroed::<SbxWxSpace>();
                 assert_eq!(sbx_wx_space_in(w, &mut sp), SBX_WX_BAD_WORK);
-                assert_eq!(sbx_wx_cache_save_in(w, rec.as_mut_ptr(), rec.len() as u32), SBX_WX_BAD_WORK);
-                assert_eq!(sbx_wx_cache_load_in(w, rec.as_ptr(), rec.len() as u32), SBX_WX_BAD_WORK);
+                assert_eq!(
+                    sbx_wx_cache_save_in(w, rec.as_mut_ptr(), rec.len() as u32),
+                    SBX_WX_BAD_WORK
+                );
+                assert_eq!(
+                    sbx_wx_cache_load_in(w, rec.as_ptr(), rec.len() as u32),
+                    SBX_WX_BAD_WORK
+                );
             }
         }
         assert_eq!(unsafe { sbx_wx_work_init(p, need) }, 0);
@@ -789,7 +909,19 @@ mod tests {
 
     #[test]
     fn reason_lines_match_the_crate() {
-        for r in [Reason::Ok, Reason::WifiOff, Reason::NotJoined, Reason::NoPosition, Reason::NoInternet, Reason::RateLimited, Reason::Refused, Reason::OutsideCoverage, Reason::ParseError, Reason::Stale, Reason::Waiting] {
+        for r in [
+            Reason::Ok,
+            Reason::WifiOff,
+            Reason::NotJoined,
+            Reason::NoPosition,
+            Reason::NoInternet,
+            Reason::RateLimited,
+            Reason::Refused,
+            Reason::OutsideCoverage,
+            Reason::ParseError,
+            Reason::Stale,
+            Reason::Waiting,
+        ] {
             // SAFETY: a static NUL-terminated string.
             let c = unsafe { CStr::from_ptr(sbx_wx_reason_text(r as c_int)) };
             assert_eq!(c.to_bytes(), r.text().as_bytes());

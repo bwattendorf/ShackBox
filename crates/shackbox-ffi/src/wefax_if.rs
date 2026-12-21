@@ -31,7 +31,10 @@ struct Global(UnsafeCell<MaybeUninit<St>>, UnsafeCell<bool>);
 // One task only.
 unsafe impl Sync for Global {}
 
-static G: Global = Global(UnsafeCell::new(MaybeUninit::uninit()), UnsafeCell::new(false));
+static G: Global = Global(
+    UnsafeCell::new(MaybeUninit::uninit()),
+    UnsafeCell::new(false),
+);
 
 fn st() -> &'static mut St {
     // SAFETY: single task, and the callbacks must not call back in.
@@ -53,7 +56,11 @@ fn st() -> &'static mut St {
 
 /// Set the receive callbacks (any may be NULL). Does not reset a chart.
 #[no_mangle]
-pub extern "C" fn sbx_wefax_rx_set(start: Option<StartCb>, line: Option<LineCb>, end: Option<EndCb>) {
+pub extern "C" fn sbx_wefax_rx_set(
+    start: Option<StartCb>,
+    line: Option<LineCb>,
+    end: Option<EndCb>,
+) {
     let s = st();
     s.on_start = start;
     s.on_line = line;
@@ -185,7 +192,13 @@ fn tx_cfg(ioc: c_int, lpm: c_int, lines: u32, rate: u32) -> Option<TxConfig> {
 /// audio at `rate` (8000..48000). `picture(y, grey)` fills line y with
 /// `sbx_wefax_width(ioc)` grey bytes (0 black) when asked. 1 if started.
 #[no_mangle]
-pub extern "C" fn sbx_wefax_tx_start(ioc: c_int, lpm: c_int, lines: u32, rate: u32, picture: Option<PicCb>) -> c_int {
+pub extern "C" fn sbx_wefax_tx_start(
+    ioc: c_int,
+    lpm: c_int,
+    lines: u32,
+    rate: u32,
+    picture: Option<PicCb>,
+) -> c_int {
     let (Some(cfg), Some(p)) = (tx_cfg(ioc, lpm, lines, rate), picture) else {
         return 0;
     };
@@ -257,7 +270,10 @@ pub unsafe extern "C" fn sbx_wefax_tx_read(out: *mut i16, n: u32) -> u32 {
 #[no_mangle]
 pub extern "C" fn sbx_wefax_tx_seconds(ioc: c_int, lpm: c_int, lines: u32) -> u32 {
     match tx_cfg(ioc, lpm, lines, 12_000) {
-        Some(c) if wefax::start_tone(c.ioc).is_some() && (wefax::LPM_MIN..=wefax::LPM_MAX).contains(&c.lpm) => {
+        Some(c)
+            if wefax::start_tone(c.ioc).is_some()
+                && (wefax::LPM_MIN..=wefax::LPM_MAX).contains(&c.lpm) =>
+        {
             libm::ceil(c.seconds()) as u32
         }
         _ => 0,
@@ -309,7 +325,14 @@ mod tests {
     fn a_chart_goes_out_and_comes_back_through_the_c_interface() {
         // Settings first (one test: the state is shared).
         assert_eq!((sbx_wefax_width(576), sbx_wefax_width(288)), (1810, 905));
-        assert_eq!((sbx_wefax_width(0), sbx_wefax_width(-1), sbx_wefax_width(1000)), (0, 0, 0));
+        assert_eq!(
+            (
+                sbx_wefax_width(0),
+                sbx_wefax_width(-1),
+                sbx_wefax_width(1000)
+            ),
+            (0, 0, 0)
+        );
         assert_eq!(sbx_wefax_tx_seconds(576, 300, 10), 0);
         assert_eq!(sbx_wefax_rx_set_shift(850), 1);
         assert_eq!(sbx_wefax_rx_set_shift(-5), 0);
@@ -318,9 +341,21 @@ mod tests {
         assert_eq!(sbx_wefax_rx_set_clock_ppm(0), 1);
         sbx_wefax_rx_auto_slant(1);
         sbx_wefax_rx_set_width(0);
-        assert_eq!(sbx_wefax_tx_start(352, 120, 10, 12_000, Some(picture)), 0, "no start tone for IOC 352");
-        assert_eq!(sbx_wefax_tx_start(576, 30, 10, 12_000, Some(picture)), 0, "too slow");
-        assert_eq!(sbx_wefax_tx_start(576, 120, 10, 12_000, None), 0, "no picture callback");
+        assert_eq!(
+            sbx_wefax_tx_start(352, 120, 10, 12_000, Some(picture)),
+            0,
+            "no start tone for IOC 352"
+        );
+        assert_eq!(
+            sbx_wefax_tx_start(576, 30, 10, 12_000, Some(picture)),
+            0,
+            "too slow"
+        );
+        assert_eq!(
+            sbx_wefax_tx_start(576, 120, 10, 12_000, None),
+            0,
+            "no picture callback"
+        );
         assert_eq!(sbx_wefax_tx_start(288, 120, 100, 12_000, Some(picture)), 1);
         assert_eq!(sbx_wefax_tx_seconds(288, 120, 100), 5 + 30 + 50 + 5 + 10);
         assert_eq!(sbx_wefax_rx_set_lpm(30), 0);
@@ -390,7 +425,10 @@ mod tests {
         // Black 1500 Hz (12288) to white 2300 Hz (18842).
         assert_eq!((lo, hi), (12_288, 18_842));
         // SAFETY: null is refused.
-        assert_eq!(unsafe { sbx_wefax_tx_read_freq(core::ptr::null_mut(), 4) }, 0);
+        assert_eq!(
+            unsafe { sbx_wefax_tx_read_freq(core::ptr::null_mut(), 4) },
+            0
+        );
         assert_eq!(STARTS.load(Relaxed), 1);
         assert_eq!(LINES.load(Relaxed), 100);
         assert_eq!(ENDS.load(Relaxed), 1);

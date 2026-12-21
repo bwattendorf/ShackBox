@@ -60,7 +60,12 @@ fn copy_name(dst: &mut [u8], s: &[u8]) {
 /// `dst` is NULL or a NUL-terminated string; `info` points to `n` bytes;
 /// `out` points to a `struct sbx_aprs_freq`.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_aprs_freq(dst: *const c_char, info: *const u8, n: c_int, out: *mut SbxAprsFreq) -> c_int {
+pub unsafe extern "C" fn sbx_aprs_freq(
+    dst: *const c_char,
+    info: *const u8,
+    n: c_int,
+    out: *mut SbxAprsFreq,
+) -> c_int {
     if info.is_null() || n <= 0 || out.is_null() {
         return 0;
     }
@@ -68,7 +73,11 @@ pub unsafe extern "C" fn sbx_aprs_freq(dst: *const c_char, info: *const u8, n: c
     let dst_addr = if dst.is_null() {
         Addr::default()
     } else {
-        unsafe { CStr::from_ptr(dst) }.to_str().ok().and_then(Addr::parse).unwrap_or_default()
+        unsafe { CStr::from_ptr(dst) }
+            .to_str()
+            .ok()
+            .and_then(Addr::parse)
+            .unwrap_or_default()
     };
     let f = Frame {
         dst: dst_addr,
@@ -80,8 +89,14 @@ pub unsafe extern "C" fn sbx_aprs_freq(dst: *const c_char, info: *const u8, n: c
         info,
     };
     let Some(p) = parse(&f) else { return 0 };
-    let Some((fi, src)) = freq::from_packet(&p) else { return 0 };
-    let mut o = SbxAprsFreq { khz: fi.khz, rx_khz: fi.rx_khz.unwrap_or(0), ..Default::default() };
+    let Some((fi, src)) = freq::from_packet(&p) else {
+        return 0;
+    };
+    let mut o = SbxAprsFreq {
+        khz: fi.khz,
+        rx_khz: fi.rx_khz.unwrap_or(0),
+        ..Default::default()
+    };
     (o.tone_kind, o.tone) = match fi.tone {
         Tone::None => (0, 0),
         Tone::Ctcss(d) => (1, i32::from(d)),

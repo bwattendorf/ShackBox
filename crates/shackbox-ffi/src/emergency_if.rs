@@ -316,7 +316,12 @@ pub unsafe extern "C" fn sbx_emg_nets_load(
 
 /// # Safety
 /// As `sbx_emg_nets_load`.
-unsafe fn nets_load(list: &mut NetList<MAX_NETS>, data: *const u8, len: u32, err: *mut SbxEmgError) -> c_int {
+unsafe fn nets_load(
+    list: &mut NetList<MAX_NETS>,
+    data: *const u8,
+    len: u32,
+    err: *mut SbxEmgError,
+) -> c_int {
     let bytes: &[u8] = if data.is_null() || len == 0 {
         &[]
     } else {
@@ -842,7 +847,9 @@ pub unsafe extern "C" fn sbx_emg_work_init(mem: *mut c_void, len: u32) -> c_int 
         work::place::<Work>(mem, len, TAG, |p| {
             core::ptr::addr_of_mut!((*p).nets).write(NetList::new());
             let l = core::ptr::addr_of_mut!((*p).log);
-            NetLog::init_in(&mut *core::ptr::addr_of_mut!((*l).log).cast::<MaybeUninit<NetLog<LOG_CAPACITY>>>());
+            NetLog::init_in(
+                &mut *core::ptr::addr_of_mut!((*l).log).cast::<MaybeUninit<NetLog<LOG_CAPACITY>>>(),
+            );
             core::ptr::addr_of_mut!((*l).my_call).write([0; 13]);
             core::ptr::addr_of_mut!((*l).my_call_len).write(0);
             core::ptr::addr_of_mut!((*p).form).write(Ics213::EMPTY);
@@ -900,7 +907,11 @@ pub unsafe extern "C" fn sbx_emg_nets_count_in(work: *mut c_void) -> c_int {
 /// `work` is null or an area given to `sbx_emg_work_init`; `out` as
 /// `sbx_emg_net_get`.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_emg_net_get_in(work: *mut c_void, i: u32, out: *mut SbxEmgNet) -> c_int {
+pub unsafe extern "C" fn sbx_emg_net_get_in(
+    work: *mut c_void,
+    i: u32,
+    out: *mut SbxEmgNet,
+) -> c_int {
     // SAFETY: the caller's promises.
     match unsafe { work_of(work) } {
         Some(w) => unsafe { net_get(&w.nets, i, out) },
@@ -966,7 +977,12 @@ pub unsafe extern "C" fn sbx_emg_log_clear_in(work: *mut c_void) {
 /// `work` is null or an area given to `sbx_emg_work_init`; `buf` holds
 /// `cap` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_emg_log_adif_in(work: *mut c_void, i: u32, buf: *mut c_char, cap: u32) -> c_int {
+pub unsafe extern "C" fn sbx_emg_log_adif_in(
+    work: *mut c_void,
+    i: u32,
+    buf: *mut c_char,
+    cap: u32,
+) -> c_int {
     // SAFETY: the caller's promises.
     match unsafe { work_of(work) } {
         Some(w) => unsafe { log_adif(&w.log, i, buf, cap) },
@@ -980,7 +996,12 @@ pub unsafe extern "C" fn sbx_emg_log_adif_in(work: *mut c_void, i: u32, buf: *mu
 /// `work` is null or an area given to `sbx_emg_work_init`; `buf` holds
 /// `cap` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_emg_log_text_in(work: *mut c_void, i: u32, buf: *mut c_char, cap: u32) -> c_int {
+pub unsafe extern "C" fn sbx_emg_log_text_in(
+    work: *mut c_void,
+    i: u32,
+    buf: *mut c_char,
+    cap: u32,
+) -> c_int {
     // SAFETY: the caller's promises.
     match unsafe { work_of(work) } {
         Some(w) => unsafe { log_text(&w.log, i, buf, cap) },
@@ -1094,31 +1115,64 @@ mod tests {
         let mut buf2 = [0 as c_char; 1024];
         // SAFETY (all below): the test's own memory, buffers and strings.
         unsafe {
-            assert_eq!(sbx_emg_work_init(core::ptr::null_mut(), size), work::WORK_NULL);
-            assert_eq!(sbx_emg_work_init(m, size - 1), work::WORK_SMALL, "one byte short");
+            assert_eq!(
+                sbx_emg_work_init(core::ptr::null_mut(), size),
+                work::WORK_NULL
+            );
+            assert_eq!(
+                sbx_emg_work_init(m, size - 1),
+                work::WORK_SMALL,
+                "one byte short"
+            );
             // Not made: every call refused, nothing written.
-            assert_eq!(sbx_emg_nets_load_in(m, nets.as_ptr(), nets.len() as u32, &mut err), SBX_EMG_BAD_WORK);
+            assert_eq!(
+                sbx_emg_nets_load_in(m, nets.as_ptr(), nets.len() as u32, &mut err),
+                SBX_EMG_BAD_WORK
+            );
             assert_eq!(sbx_emg_nets_count_in(m), SBX_EMG_BAD_WORK);
-            assert_eq!(sbx_emg_log_add_in(m, &entry(b"K1ABC\0", 0, core::ptr::null())), SBX_EMG_BAD_WORK);
+            assert_eq!(
+                sbx_emg_log_add_in(m, &entry(b"K1ABC\0", 0, core::ptr::null())),
+                SBX_EMG_BAD_WORK
+            );
             assert_eq!(sbx_emg_log_count_in(m), SBX_EMG_BAD_WORK);
-            assert_eq!(sbx_emg_log_text_in(m, 0, buf.as_mut_ptr(), 1024), SBX_EMG_BAD_WORK);
+            assert_eq!(
+                sbx_emg_log_text_in(m, 0, buf.as_mut_ptr(), 1024),
+                SBX_EMG_BAD_WORK
+            );
             assert_eq!(sbx_emg_work_init(m, size), 0);
             assert_eq!((sbx_emg_nets_count_in(m), sbx_emg_log_count_in(m)), (0, 0));
 
             // Nets.
-            assert_eq!(sbx_emg_nets_load_in(m, nets.as_ptr(), nets.len() as u32, &mut err), 2);
-            assert_eq!(sbx_emg_nets_load(nets.as_ptr(), nets.len() as u32, &mut err), 2);
-            let (mut a, mut b) = (core::mem::zeroed::<SbxEmgNet>(), core::mem::zeroed::<SbxEmgNet>());
+            assert_eq!(
+                sbx_emg_nets_load_in(m, nets.as_ptr(), nets.len() as u32, &mut err),
+                2
+            );
+            assert_eq!(
+                sbx_emg_nets_load(nets.as_ptr(), nets.len() as u32, &mut err),
+                2
+            );
+            let (mut a, mut b) = (
+                core::mem::zeroed::<SbxEmgNet>(),
+                core::mem::zeroed::<SbxEmgNet>(),
+            );
             for i in 0..3 {
                 assert_eq!(sbx_emg_net_get_in(m, i, &mut a), sbx_emg_net_get(i, &mut b));
                 assert_eq!(a, b);
             }
             assert_eq!(a.freq_hz, 3_940_000);
-            let bad = b"name,freq_hz,mode,tone,offset_hz,schedule\nTEST SSB,7200000,USB,,-600000,\n";
-            assert_eq!(sbx_emg_nets_load_in(m, bad.as_ptr(), bad.len() as u32, &mut err), -1);
+            let bad =
+                b"name,freq_hz,mode,tone,offset_hz,schedule\nTEST SSB,7200000,USB,,-600000,\n";
+            assert_eq!(
+                sbx_emg_nets_load_in(m, bad.as_ptr(), bad.len() as u32, &mut err),
+                -1
+            );
             assert_eq!((err.line, err.field), (2, 5));
             assert_eq!(sbx_emg_nets_count_in(m), 0);
-            assert_eq!(sbx_emg_nets_count(), 2, "the static list is a different one");
+            assert_eq!(
+                sbx_emg_nets_count(),
+                2,
+                "the static list is a different one"
+            );
 
             // Log.
             sbx_emg_log_clear();
@@ -1171,14 +1225,23 @@ mod tests {
             };
             let n = sbx_emg_ics213_render_in(m, &form, 40, 1, buf.as_mut_ptr(), 1024, &mut err);
             assert!(n > 0);
-            assert_eq!(n, sbx_emg_ics213_render(&form, 40, 1, buf2.as_mut_ptr(), 1024, &mut err));
+            assert_eq!(
+                n,
+                sbx_emg_ics213_render(&form, 40, 1, buf2.as_mut_ptr(), 1024, &mut err)
+            );
             assert_eq!(buf[..n as usize], buf2[..n as usize]);
-            assert_eq!(sbx_emg_ics213_render_in(m, &form, 30, 1, buf.as_mut_ptr(), 1024, &mut err), -2);
+            assert_eq!(
+                sbx_emg_ics213_render_in(m, &form, 30, 1, buf.as_mut_ptr(), 1024, &mut err),
+                -2
+            );
 
             // Done: refused again.
             sbx_emg_work_done(m);
             assert_eq!(sbx_emg_log_count_in(m), SBX_EMG_BAD_WORK);
-            assert_eq!(sbx_emg_ics213_render_in(m, &form, 40, 1, buf.as_mut_ptr(), 1024, &mut err), SBX_EMG_BAD_WORK);
+            assert_eq!(
+                sbx_emg_ics213_render_in(m, &form, 40, 1, buf.as_mut_ptr(), 1024, &mut err),
+                SBX_EMG_BAD_WORK
+            );
         }
     }
 }

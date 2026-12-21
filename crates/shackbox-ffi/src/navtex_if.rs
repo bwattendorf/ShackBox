@@ -157,7 +157,9 @@ pub extern "C" fn sbx_navtex_rx_init(rate_hz: c_int, center_hz: c_int) -> c_int 
     if rate_hz <= 0 || center_hz <= 0 {
         return -1;
     }
-    let Some(r) = Receiver::new(rate_hz as u32, center_hz as u32) else { return -1 };
+    let Some(r) = Receiver::new(rate_hz as u32, center_hz as u32) else {
+        return -1;
+    };
     let s = st();
     s.rx = Some(r);
     let o = &mut s.out;
@@ -227,7 +229,9 @@ pub unsafe extern "C" fn sbx_navtex_rx_read(out: *mut c_char, cap: c_int) -> c_i
 /// bit 2: the tones were found the wrong way round. 0 before `rx_init`.
 #[no_mangle]
 pub extern "C" fn sbx_navtex_rx_state() -> c_int {
-    st().rx.as_ref().map_or(0, |r| r.phased() as c_int | (r.in_message() as c_int) << 1 | (r.reversed() as c_int) << 2)
+    st().rx.as_ref().map_or(0, |r| {
+        r.phased() as c_int | (r.in_message() as c_int) << 1 | (r.reversed() as c_int) << 2
+    })
 }
 
 /// The AFC's correction, Hz (positive: the signal is higher than the
@@ -250,7 +254,11 @@ pub unsafe extern "C" fn sbx_navtex_rx_counts(out: *mut SbxNavtexCounts) {
         return;
     }
     let s = st();
-    let mut c = SbxNavtexCounts { msgs_lost: s.out.msgs_lost, chars_lost: s.out.chars_lost, ..Default::default() };
+    let mut c = SbxNavtexCounts {
+        msgs_lost: s.out.msgs_lost,
+        chars_lost: s.out.chars_lost,
+        ..Default::default()
+    };
     if let Some(r) = s.rx.as_ref() {
         let f = r.stats();
         c.both = f.both;
@@ -269,7 +277,11 @@ pub unsafe extern "C" fn sbx_navtex_rx_counts(out: *mut SbxNavtexCounts) {
 /// # Safety
 /// `m` points to a `struct sbx_navtex_msg`, `text` to `cap` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_navtex_msg_take(m: *mut SbxNavtexMsg, text: *mut c_char, cap: c_int) -> c_int {
+pub unsafe extern "C" fn sbx_navtex_msg_take(
+    m: *mut SbxNavtexMsg,
+    text: *mut c_char,
+    cap: c_int,
+) -> c_int {
     if m.is_null() || text.is_null() || cap <= 0 {
         return 0;
     }
@@ -290,8 +302,18 @@ pub unsafe extern "C" fn sbx_navtex_msg_take(m: *mut SbxNavtexMsg, text: *mut c_
 /// for A ... bit 25 for Z. Serial 00 and kinds A, B, D and L are always
 /// shown (M.540-2 Annex II § 2.1.2, § 6; IMO NAVTEX Manual). 1 or 0.
 #[no_mangle]
-pub extern "C" fn sbx_navtex_shows(station: c_int, subject: c_int, serial: c_int, stations: u32, subjects: u32) -> c_int {
-    let h = Header { station: station as u8, subject: subject as u8, serial: serial.clamp(0, 99) as u8 };
+pub extern "C" fn sbx_navtex_shows(
+    station: c_int,
+    subject: c_int,
+    serial: c_int,
+    stations: u32,
+    subjects: u32,
+) -> c_int {
+    let h = Header {
+        station: station as u8,
+        subject: subject as u8,
+        serial: serial.clamp(0, 99) as u8,
+    };
     Filter { stations, subjects }.shows(&h) as c_int
 }
 
@@ -307,11 +329,19 @@ pub extern "C" fn sbx_navtex_mandatory(subject: c_int) -> c_int {
 /// # Safety
 /// `out` points to `cap` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_navtex_subject_name(subject: c_int, out: *mut c_char, cap: c_int) -> c_int {
+pub unsafe extern "C" fn sbx_navtex_subject_name(
+    subject: c_int,
+    out: *mut c_char,
+    cap: c_int,
+) -> c_int {
     if out.is_null() || cap <= 0 {
         return 0;
     }
-    let name = if (0..=255).contains(&subject) { subject_name(subject as u8).as_bytes() } else { b"" };
+    let name = if (0..=255).contains(&subject) {
+        subject_name(subject as u8).as_bytes()
+    } else {
+        b""
+    };
     let n = name.len().min(cap as usize - 1);
     let o = unsafe { core::slice::from_raw_parts_mut(out as *mut u8, n + 1) };
     o[..n].copy_from_slice(&name[..n]);
@@ -331,7 +361,13 @@ mod tests {
     /// copy of the framing for the C side).
     fn emission(id: &str, body: &str, center: f64, rate: u32) -> Vec<i16> {
         use navtex::ccir476::{find, ALPHA, FIGS, LTRS, REP, TABLE};
-        let sh = |w| TABLE.iter().find(|t| t.letter == w).map(|t| t.code).unwrap();
+        let sh = |w| {
+            TABLE
+                .iter()
+                .find(|t| t.letter == w)
+                .map(|t| t.code)
+                .unwrap()
+        };
         let mut chars: Vec<(u8, u8)> = vec![(REP, ALPHA); 16];
         chars.push((sh(LTRS), sh(LTRS)));
         let mut figs = false;
@@ -378,7 +414,10 @@ mod tests {
         if unsafe { sbx_navtex_msg_take(&mut m, t.as_mut_ptr(), 200) } == 0 {
             return None;
         }
-        let s = unsafe { core::ffi::CStr::from_ptr(t.as_ptr()) }.to_str().unwrap().to_owned();
+        let s = unsafe { core::ffi::CStr::from_ptr(t.as_ptr()) }
+            .to_str()
+            .unwrap()
+            .to_owned();
         Some((m, s))
     }
 
@@ -400,9 +439,14 @@ mod tests {
         }
         assert!(phased);
         assert_eq!(sbx_navtex_rx_state() & 1, 0, "end of emission: stand-by");
-        assert!(String::from_utf8(live).unwrap().contains("ZCZC OE12\nFOG ADVISORY\nAREA 4.\nNNNN"));
+        assert!(String::from_utf8(live)
+            .unwrap()
+            .contains("ZCZC OE12\nFOG ADVISORY\nAREA 4.\nNNNN"));
         let (m, text) = take_one().unwrap();
-        assert_eq!((m.station, m.subject, m.serial, m.complete, m.repeat, m.errors), (b'O', b'E', 12, 1, 0, 0));
+        assert_eq!(
+            (m.station, m.subject, m.serial, m.complete, m.repeat, m.errors),
+            (b'O', b'E', 12, 1, 0, 0)
+        );
         assert_eq!(text, "FOG ADVISORY\nAREA 4.");
         assert_eq!(m.len as usize, text.len());
         assert_eq!(m.seq, 1);
@@ -430,14 +474,23 @@ mod tests {
         let mut m = SbxNavtexMsg::default();
         let mut t = [1 as c_char; 8];
         assert_eq!(unsafe { sbx_navtex_msg_take(&mut m, t.as_mut_ptr(), 8) }, 1);
-        assert_eq!(unsafe { core::ffi::CStr::from_ptr(t.as_ptr()) }.to_bytes(), b"0123456");
+        assert_eq!(
+            unsafe { core::ffi::CStr::from_ptr(t.as_ptr()) }.to_bytes(),
+            b"0123456"
+        );
         assert_eq!(m.len, 21);
         unsafe {
             sbx_navtex_rx_push(core::ptr::null(), 5);
             assert_eq!(sbx_navtex_rx_read(core::ptr::null_mut(), 5), 0);
-            assert_eq!(sbx_navtex_msg_take(core::ptr::null_mut(), t.as_mut_ptr(), 8), 0);
+            assert_eq!(
+                sbx_navtex_msg_take(core::ptr::null_mut(), t.as_mut_ptr(), 8),
+                0
+            );
             sbx_navtex_rx_counts(core::ptr::null_mut());
-            assert_eq!(sbx_navtex_subject_name(b'A' as c_int, core::ptr::null_mut(), 8), 0);
+            assert_eq!(
+                sbx_navtex_subject_name(b'A' as c_int, core::ptr::null_mut(), 8),
+                0
+            );
         }
     }
 
@@ -455,7 +508,10 @@ mod tests {
         let mut b = [0 as c_char; 12];
         let n = unsafe { sbx_navtex_subject_name(b'B' as c_int, b.as_mut_ptr(), 12) };
         assert_eq!(n, 11);
-        assert_eq!(unsafe { core::ffi::CStr::from_ptr(b.as_ptr()) }.to_bytes(), b"Meteorologi");
+        assert_eq!(
+            unsafe { core::ffi::CStr::from_ptr(b.as_ptr()) }.to_bytes(),
+            b"Meteorologi"
+        );
         assert_eq!(unsafe { sbx_navtex_subject_name(7, b.as_mut_ptr(), 12) }, 0);
     }
 }

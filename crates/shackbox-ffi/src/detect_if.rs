@@ -24,7 +24,15 @@ struct State {
     have: bool,
 }
 
-static G: Global = Global(UnsafeCell::new(State { last: Detection { mode: Mode::Noise, confidence: 0, freq_hz: 0, shift_hz: 0 }, have: false }));
+static G: Global = Global(UnsafeCell::new(State {
+    last: Detection {
+        mode: Mode::Noise,
+        confidence: 0,
+        freq_hz: 0,
+        shift_hz: 0,
+    },
+    have: false,
+}));
 
 fn st() -> &'static mut State {
     // SAFETY: single task, no re-entry.
@@ -92,7 +100,11 @@ pub extern "C" fn sbx_detect_reset() {
 /// # Safety
 /// The pointers, when not null, point to an `int`.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_detect_result(confidence: *mut c_int, freq_hz: *mut c_int, shift_hz: *mut c_int) -> c_int {
+pub unsafe extern "C" fn sbx_detect_result(
+    confidence: *mut c_int,
+    freq_hz: *mut c_int,
+    shift_hz: *mut c_int,
+) -> c_int {
     let s = st();
     if !s.have {
         return -1;
@@ -131,7 +143,9 @@ mod tests {
     /// a little over seven seconds.
     fn morse() -> Vec<i16> {
         let unit = 12 * 60; // 60 ms
-        let pat = [1, 0, 3, 0, 1, 0, 0, 0, 3, 0, 1, 0, 3, 0, 0, 0, 1, 0, 1, 0, 3, 0, 0, 0];
+        let pat = [
+            1, 0, 3, 0, 1, 0, 0, 0, 3, 0, 1, 0, 3, 0, 0, 0, 1, 0, 1, 0, 3, 0, 0, 0,
+        ];
         let mut audio = Vec::new();
         let mut ph = 0.0f64;
         'o: loop {
@@ -149,7 +163,10 @@ mod tests {
     }
 
     fn push_all(audio: &[i16]) -> c_int {
-        audio.chunks(1000).map(|c| unsafe { sbx_detect_push(c.as_ptr(), c.len() as c_int) }).sum()
+        audio
+            .chunks(1000)
+            .map(|c| unsafe { sbx_detect_push(c.as_ptr(), c.len() as c_int) })
+            .sum()
     }
 
     #[test]
@@ -158,7 +175,16 @@ mod tests {
         free();
         sbx_detect_reset();
         assert_eq!(push_all(&morse()), 0);
-        assert_eq!(unsafe { sbx_detect_result(core::ptr::null_mut(), core::ptr::null_mut(), core::ptr::null_mut()) }, -1);
+        assert_eq!(
+            unsafe {
+                sbx_detect_result(
+                    core::ptr::null_mut(),
+                    core::ptr::null_mut(),
+                    core::ptr::null_mut(),
+                )
+            },
+            -1
+        );
         // Nor while FT8 holds it: FT8's receiver is not written over.
         assert_eq!(sbx_rxmode_claim(SBX_RXMODE_FT8), 0);
         assert_eq!(push_all(&morse()), 0);
@@ -176,7 +202,10 @@ mod tests {
         assert_eq!(push_all(&audio), 1);
         assert_eq!(sbx_rxmode_release(SBX_RXMODE_DETECT), 0);
         let mut f = 0;
-        assert_eq!(unsafe { sbx_detect_result(core::ptr::null_mut(), &mut f, core::ptr::null_mut()) }, 2);
+        assert_eq!(
+            unsafe { sbx_detect_result(core::ptr::null_mut(), &mut f, core::ptr::null_mut()) },
+            2
+        );
         // Another mode used the memory meanwhile; the next claim starts
         // the six seconds from empty: half a window gives no answer.
         assert_eq!(sbx_rxmode_claim(SBX_RXMODE_WSPR), 0);
@@ -193,12 +222,28 @@ mod tests {
         free();
         assert_eq!(sbx_rxmode_claim(SBX_RXMODE_DETECT), 0);
         sbx_detect_reset();
-        assert_eq!(unsafe { sbx_detect_result(core::ptr::null_mut(), core::ptr::null_mut(), core::ptr::null_mut()) }, -1);
+        assert_eq!(
+            unsafe {
+                sbx_detect_result(
+                    core::ptr::null_mut(),
+                    core::ptr::null_mut(),
+                    core::ptr::null_mut(),
+                )
+            },
+            -1
+        );
         assert_eq!(unsafe { sbx_detect_push(core::ptr::null(), 10) }, 0);
         assert_eq!(push_all(&morse()), 1);
         let (mut conf, mut f, mut sh) = (0, 0, 0);
-        assert_eq!(unsafe { sbx_detect_result(&mut conf, &mut f, &mut sh) }, 2, "CW");
-        assert!((f - 700).abs() < 15 && sh == 0 && conf >= 50, "freq {f} shift {sh} conf {conf}");
+        assert_eq!(
+            unsafe { sbx_detect_result(&mut conf, &mut f, &mut sh) },
+            2,
+            "CW"
+        );
+        assert!(
+            (f - 700).abs() < 15 && sh == 0 && conf >= 50,
+            "freq {f} shift {sh} conf {conf}"
+        );
         free();
     }
 }
