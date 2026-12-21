@@ -637,6 +637,10 @@ void tx_guard_bbs_auto(int on);
 int tx_guard_bbs_auto_on(void);
 /* a touch, from any task */
 void tx_guard_operator(void);
+/* the touches counted so far (tx_guard_operator's, a PTT press's), from
+ * any task: a change says the operator touched the radio (web_ptt.h: the
+ * web PTT stopped by the radio's own PTT or any key). Wraps. */
+uint32_t tx_guard_touches(void);
 /* The radio task, every poll: @ms since its last call (keyed or not) */
 void tx_guard_clock(uint32_t ms);
 /* ms since the last touch, as last taken (for the console) */

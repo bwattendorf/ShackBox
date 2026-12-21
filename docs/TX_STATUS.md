@@ -160,6 +160,13 @@ an antenna in a ham band); it is the one path allowed above Max TX Power
 
 ## Bench checks before any of these switches is set to 1
 
+The web page's PTT (`GEN_TX_BENCH_WEBPTT`, `gen_tx unlock webptt`) has
+its own list in docs/WEB_PTT.md ("Bench check before GEN_TX_BENCH_WEBPTT
+goes to 1"): locked first, then the refusals, the 1 s unkey on a lost
+page or network, the radio's own PTT and keys cancelling it, the 30 s
+limit, the WEB PTT bubble, power at 1 %, and deviation and spectrum
+against the radio's own PTT.
+
 All with Bruce at the radio: 50-ohm dummy load rated for full power, an
 inline wattmeter, an SDR on a sampler through about 50 dB of attenuation,
 the USB console open (`log`), SET > Function > Transmit ON, **Max TX Power

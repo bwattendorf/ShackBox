@@ -1226,9 +1226,28 @@ def main():
        "web_ptt.c: radio_tx_ask(WEB_PTT_ASK_S, TXG_SRC_WEB) once, else only stops (got %s)" % asks)
     m = re.search(r"#define\s+WEB_PTT_ASK_S\s+(\d+)", (root / "app/web_ptt.h").read_text() if (root / "app/web_ptt.h").exists() else "")
     ok(m is not None and 0 < int(m.group(1)) <= 30, "web_ptt.h: WEB_PTT_ASK_S 1..30 s")
+    # unkeyed within 1 s of a lost heartbeat (Bruce, 2026-12-20): the page's
+    # keep-alive at least every 500 ms and at least twice per heartbeat;
+    # the heartbeat and the stuck-Wi-Fi watch (polled every 100 ms) each
+    # under 1 s with a turn to spare
+    wph = (root / "app/web_ptt.h").read_text() if (root / "app/web_ptt.h").exists() else ""
+    hb = re.search(r"#define\s+WEB_PTT_HEARTBEAT_MS\s+(\d+)", wph)
+    stale = re.search(r"#define\s+WEB_PTT_STALE_MS\s+(\d+)", wph)
+    page = (root / "wifi/web_page.html").read_text(encoding="utf-8") if (root / "wifi/web_page.html").exists() else ""
+    ka = re.findall(r"setInterval\(\(\)=>pttCmd\(0\),(\d+)\)", page)
+    ok(len(ka) == 1 and int(ka[0]) <= 500, "web_page.html: one keep-alive timer, every 500 ms or less (got %s)" % ka)
+    ok(hb is not None and int(hb.group(1)) + 100 <= 1000, "web_ptt.h: WEB_PTT_HEARTBEAT_MS + a Wi-Fi turn within 1 s")
+    ok(hb is not None and len(ka) == 1 and 2 * int(ka[0]) <= int(hb.group(1)),
+       "web PTT: at least two keep-alives per heartbeat")
+    ok(stale is not None and int(stale.group(1)) + 100 <= 1000, "web_ptt.h: WEB_PTT_STALE_MS + main.c's 100 ms within 1 s")
     wpoll = body(wp, "web_ptt_poll")
-    ok(re.search(r"want\s*=\s*keyed_gate\s*&&\s*sbx_webptt_ptt\(now_ms\)\s*==\s*1\s*;", wpoll) is not None,
-       "web_ptt_poll(): wants transmit only with a keyed gate saying so")
+    ok(re.search(r"want\s*=\s*keyed_gate\s*&&\s*!gen_tx_locked\(GEN_TX_WEBPTT\)\s*&&\s*sbx_webptt_ptt\(now_ms\)\s*==\s*1\s*;",
+                 wpoll) is not None,
+       "web_ptt_poll(): wants transmit only with a keyed gate saying so and the bench lock open")
+    ok(re.search(r"#define GEN_TX_BENCH_WEBPTT\s+0\b", (root / "app/gen_tx.h").read_text()) is not None,
+       "gen_tx.h: GEN_TX_BENCH_WEBPTT 0 (the web PTT locked until its bench check)")
+    for fn in ("web_ptt_hello", "web_ptt_login", "web_ptt_cmd"):
+        ok("gen_tx_locked(GEN_TX_WEBPTT)" in body(wp, fn), "%s(): refused while the bench lock is shut" % fn)
     ok(re.search(r"if\s*\(\s*want\s*&&\s*!asked\s*&&\s*!need_release\s*\)\s*\{[^}]*radio_tx_ask\(WEB_PTT_ASK_S, TXG_SRC_WEB\)",
                  wpoll) is not None, "web_ptt_poll(): asks only under want, not asked yet, and let go since a stop")
     ok(re.search(r"else if\s*\(\s*!want\s*&&\s*asked\s*\)\s*\{\s*stop\(", wpoll) is not None,
@@ -1260,8 +1279,17 @@ def main():
        "web.c web_config() (in wifi.c's critical section) leaves the web PTT alone: no SimpleLink call there")
     ok("web_ptt_drop()" in body(web_c, "web_stop") and "web_ptt_drop()" in body(web_c, "web_lost"),
        "web.c: the server stopped or the module lost drops the web PTT")
-    ok(re.search(r"\bweb_ptt_watch\(", strip_comments((root / "app/main.c").read_text())) is not None,
-       "main.c: the gui task watches the Wi-Fi task's polling (web_ptt_watch)")
+    ok(re.search(r"\bweb_ptt_watch\([^;]*,\s*tx_guard_touches\(\)\)", strip_comments((root / "app/main.c").read_text())) is not None,
+       "main.c: the gui task watches the Wi-Fi task's polling and the operator's touches (web_ptt_watch)")
+    rui = strip_comments((root / "app/radio_ui.c").read_text())
+    ok(re.search(r"if\s*\(\s*radio_tx\.on\s*&&\s*web_ptt_keyed\(\)\s*\)\s*\{\s*ui_warn_show\(tr\(STR_RADIO_WEB_PTT\)",
+                 body(rui, "tx_warning")) is not None,
+       "radio_ui.c tx_warning(): the screen says WEB PTT while the web page's PTT holds the transmitter")
+    ok(re.search(r"^RADIO_WEB_PTT=WEB PTT$", (root / "ui/lang/en.txt").read_text(encoding="utf-8"), flags=re.M) is not None,
+       "en.txt: RADIO_WEB_PTT is \"WEB PTT\"")
+    wwatch = body(wp, "web_ptt_watch")
+    ok(re.search(r"touches\s*!=\s*touches_at", wwatch) is not None and wwatch.find("touches != touches_at") < wwatch.find("radio_tx_ask(0, TXG_SRC_WEB)"),
+       "web_ptt_watch(): a touch on the radio (its own PTT, any key) stops the web PTT")
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
         if rel not in ("app/web_ptt.c", "drivers/tx_guard.c"):

@@ -327,8 +327,9 @@ static void gui_task(void *arg)
             scout_run_poll();           /* Scout's hops and decodes, its page open or not (scout_run.h) */
             splash_poll();              /* the start screen, read from the card: shown, then gone */
             startup_cw_poll(now_ms());  /* SET > Display > Start-up Morse, once the radio is up (startup_cw.h) */
-            /* the web page's PTT: stopped when the Wi-Fi task stops polling (web_ptt.h) */
-            web_ptt_watch(xTaskGetTickCount() * portTICK_PERIOD_MS);
+            /* the web page's PTT: stopped when the Wi-Fi task stops polling,
+               or by the radio's own PTT or any key (web_ptt.h) */
+            web_ptt_watch(xTaskGetTickCount() * portTICK_PERIOD_MS, tx_guard_touches());
             if (radio_tx.on || !apo_min)    /* never while transmitting; counted from when set */
                 apo_last = now_ms();
             else if (apo_due(apo_min, apo_last, now_ms()) && !apo_off) {
