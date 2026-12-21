@@ -2056,6 +2056,22 @@ shackbox.app: certificate approved 10:12, HTTPS enforced.
   transmits (checking in is the operator's PTT, through tx_guard as always).
   Library first (net list parser, schedule/next-occurrence with DST, the
   reminder planner; PC-testable), then the page.
+  Sources (Bruce, 2026-12-21; checked by a web search that day, terms not
+  yet read): there is no single master list. Candidates: the ARRL Net
+  Directory (registered nets, NTS/ARES focus; arrl.org/arrl-net-directory),
+  NetFinder (a newer community net directory), NetLogger (live list of nets
+  running now, only those using its software), ARRL section lists (e.g. the
+  New England Division's net directory as a Google Sheet), RAC's net list
+  in Canada. Read each one's terms before any automated download; use only
+  those that allow it, or ask the owner (Bruce decides). Custom nets (Bruce):
+  the operator can add, edit and delete their own nets on the radio and on
+  the web page (name, frequency, mode, offset/tone, days, time, time zone,
+  net control, notes), and can add a custom source: a URL to a net list in
+  a simple published format of ours (CSV or JSON, documented in
+  docs/NETS.md; iCal .ics too if cheap) so any club or person can host
+  their own list on their own website and ShackBox subscribes to it.
+  Downloaded and custom lists merge, duplicates folded, each net shows its
+  source and when it was last updated.
 
 ## From Bruce's email "ShackBox: ideas and to-dos" (2026-12-16)
 
