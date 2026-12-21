@@ -15,3 +15,6 @@ crates/shackbox-ffi/c/test_update_fixture.h text eol=lf
 crates/update/tests/vectors.txt text eol=lf
 # Cabrillo lines end in CR LF by its spec: keep the bytes exactly as stored.
 web/test/fieldday.cbr -text
+# Saved HTTP answers (weather fetch tests): CR LF heads and the body
+# bytes exactly as the server sent them.
+crates/weather/tests/data/http/*.http -text
