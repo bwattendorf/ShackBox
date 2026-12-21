@@ -48,7 +48,8 @@ Before keying, `tx_poll()` checks four things, in this order [read]:
    - Open705's test FPGA (`TXG_TEST_FPGA`);
    - receive-only DSB/ISB (`TXG_RX_ONLY`);
    - a receive-only page that holds the receiver (`TXG_RX_PAGE`);
-   - PTT Lock, which is ON at every power-on;
+   - PTT Lock (ON at every power-on until the 2026-12-19 builds, OFF at
+     every start since);
    - the SWR latch and the heartbeat fault;
    - the band plan (US, or Japan's);
    - the time-out timer;
