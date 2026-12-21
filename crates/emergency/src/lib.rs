@@ -27,5 +27,7 @@ pub mod activate;
 pub mod battery;
 pub mod checkin;
 pub mod ics213;
+pub mod ics213_text;
 pub mod netlist;
 pub mod text;
+pub mod wrap;

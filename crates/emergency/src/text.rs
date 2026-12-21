@@ -62,6 +62,87 @@ impl<const N: usize> Default for Text<N> {
     }
 }
 
+/// Printable-ASCII text of at most `N` bytes that may hold line breaks:
+/// a message body. Stored with LF line ends: [`Body::try_set`] turns
+/// CR LF and a lone CR into LF. Like [`Text`] it refuses rather than cuts.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Body<const N: usize> {
+    buf: [u8; N],
+    len: usize,
+}
+
+impl<const N: usize> Body<N> {
+    pub const fn new() -> Self {
+        Body {
+            buf: [0; N],
+            len: 0,
+        }
+    }
+
+    /// Set from `s` (printable ASCII, CR and LF), refusing anything that
+    /// is over `N` bytes once line ends are made LF, or holds another
+    /// byte. On error the body is left unchanged.
+    pub fn try_set(&mut self, s: &[u8]) -> Result<(), TextError> {
+        let mut tmp = [0u8; N];
+        let mut n = 0;
+        let mut i = 0;
+        while let Some(&b) = s.get(i) {
+            i += 1;
+            let c = match b {
+                b'\r' => {
+                    if s.get(i) == Some(&b'\n') {
+                        i += 1;
+                    }
+                    b'\n'
+                }
+                b'\n' => b'\n',
+                0x20..=0x7E => b,
+                _ => return Err(TextError::NotPrintable),
+            };
+            let Some(d) = tmp.get_mut(n) else {
+                return Err(TextError::TooLong);
+            };
+            *d = c;
+            n += 1;
+        }
+        self.buf = tmp;
+        self.len = n;
+        Ok(())
+    }
+
+    pub fn as_bytes(&self) -> &[u8] {
+        self.buf.get(..self.len).unwrap_or(&[])
+    }
+
+    pub fn as_str(&self) -> &str {
+        core::str::from_utf8(self.as_bytes()).unwrap_or("")
+    }
+
+    pub fn len(&self) -> usize {
+        self.len
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
+    /// Nothing but spaces and line breaks.
+    pub fn is_blank(&self) -> bool {
+        self.as_bytes().iter().all(|&b| b == b' ' || b == b'\n')
+    }
+
+    /// The lines (split at LF).
+    pub fn lines(&self) -> impl Iterator<Item = &[u8]> {
+        self.as_bytes().split(|&b| b == b'\n')
+    }
+}
+
+impl<const N: usize> Default for Body<N> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// Strip spaces and tabs from both ends.
 pub fn trim(mut s: &[u8]) -> &[u8] {
     while let [b' ' | b'\t', rest @ ..] = s {
@@ -159,6 +240,22 @@ mod tests {
         assert_eq!(t.as_bytes(), b"ABCD", "unchanged after a refusal");
         assert_eq!(t.try_set(b"A\tB"), Err(TextError::NotPrintable));
         assert_eq!(t.as_str(), "ABCD");
+    }
+
+    #[test]
+    fn body_keeps_lines_and_refuses() {
+        let mut b: Body<8> = Body::new();
+        assert_eq!(b.try_set(b"a\r\nb\rc\n"), Ok(()));
+        assert_eq!(b.as_bytes(), b"a\nb\nc\n");
+        assert_eq!(b.lines().count(), 4);
+        assert_eq!(b.try_set(b"123456789"), Err(TextError::TooLong));
+        // CR LF counts as one byte once stored: 4 + 4 fits.
+        assert_eq!(b.try_set(b"abc\r\ndef"), Ok(()));
+        assert_eq!(b.try_set(b"a\tb"), Err(TextError::NotPrintable));
+        assert_eq!(b.as_str(), "abc\ndef", "unchanged after a refusal");
+        assert!(!b.is_blank());
+        assert_eq!(b.try_set(b" \n \n"), Ok(()));
+        assert!(b.is_blank());
     }
 
     #[test]

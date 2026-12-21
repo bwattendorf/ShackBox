@@ -28,7 +28,7 @@ use emergency::battery::{scale_minutes, BatteryConfig, Estimate, Estimator};
 use emergency::checkin::{self, Entry, Kind, LogError, NetLog, TimeSource};
 use emergency::ics213::{Block, Ics213, Person, Problem, RenderError, RenderOpts};
 use emergency::netlist::{ErrorKind, Mode, NetList};
-use emergency::text::Text;
+use emergency::text::{Body, Text};
 
 use crate::work;
 
@@ -672,6 +672,10 @@ unsafe fn put<const N: usize>(t: &mut Text<N>, p: *const c_char, block: Block) -
     t.try_set(unsafe { cstr(p) }).map_err(|_| block as u8)
 }
 
+unsafe fn put_body<const N: usize>(t: &mut Body<N>, p: *const c_char, block: Block) -> Result<(), u8> {
+    t.try_set(unsafe { cstr(p) }).map_err(|_| block as u8)
+}
+
 unsafe fn put_person(
     p: &mut Person,
     name: *const c_char,
@@ -691,14 +695,14 @@ unsafe fn fill(f: &mut Ics213, c: &SbxEmgIcs213) -> Result<(), u8> {
         put_person(&mut f.to, c.to_name, c.to_position, Block::To)?;
         put_person(&mut f.from, c.from_name, c.from_position, Block::From)?;
         put(&mut f.subject, c.subject, Block::Subject)?;
-        put(&mut f.message, c.message, Block::Message)?;
+        put_body(&mut f.message, c.message, Block::Message)?;
         put_person(
             &mut f.approved_by,
             c.approved_name,
             c.approved_position,
             Block::ApprovedBy,
         )?;
-        put(&mut f.reply, c.reply, Block::Reply)?;
+        put_body(&mut f.reply, c.reply, Block::Reply)?;
         put_person(
             &mut f.replied_by,
             c.replied_name,
