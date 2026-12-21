@@ -1,6 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 //! The stock plans (crates/civ/src/bandplan.rs) against ShackBox firmware's
-//! own transmit table (firmware/src/drivers/tx_guard.c, read as text; the
+//! own transmit table (firmware/src/board/ic705/board_tx_bands_*.h, which
+//! firmware/src/drivers/tx_guard.c includes, read as text; the
 //! firmware is not changed). Prints every difference by region:
 //!
 //!     cargo test -p civ --release --test bandplan -- --nocapture
@@ -77,16 +78,15 @@ struct FwTable {
     flag: Option<String>,
 }
 
-fn parse_table(src: &str, symbol: &str, name: &'static str) -> FwTable {
-    let start = src.find(&format!("{symbol}[] = {{")).unwrap_or_else(|| panic!("{symbol} not found"));
-    let body = &src[start..];
-    let end = body.find("};").unwrap();
-    let body = &body[..end];
+/// The entries of a board's band file (firmware/src/board/NAME/
+/// board_tx_bands_*.h: entry lines and `#if` lines only, after a comment),
+/// which tx_guard.c includes inside its table's initializer.
+fn parse_entries(body: &str, name: &'static str) -> FwTable {
     let (mut t, mut f) = (Vec::new(), Vec::new());
     let mut flag = None;
     // 0: both, 1: #if branch, 2: #else branch
     let mut state = 0;
-    for line in body.lines().skip(1) {
+    for line in body.lines() {
         let l = line.trim();
         if let Some(rest) = l.strip_prefix("#if ") {
             flag = Some(rest.trim().to_string());
@@ -118,10 +118,18 @@ fn parse_table(src: &str, symbol: &str, name: &'static str) -> FwTable {
 }
 
 fn firmware() -> (FwTable, FwTable, String) {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../firmware/src/drivers/tx_guard.c");
-    let src = std::fs::read_to_string(path).expect("firmware/src/drivers/tx_guard.c");
-    let hdr = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../firmware/src/drivers/tx_guard.h")).unwrap();
-    (parse_table(&src, "tx_guard_bands", "US (TXG_REGION_US)"), parse_table(&src, "tx_guard_bands_jp", "Japan (TXG_REGION_JP)"), hdr)
+    // tx_guard.c takes its entries from the board (docs/PORTING.md): the
+    // IC-705's, the default board, are what it transmits by
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../firmware/src");
+    let read = |rel: &str| std::fs::read_to_string(format!("{dir}/{rel}")).unwrap_or_else(|e| panic!("firmware/src/{rel}: {e}"));
+    let guard = read("drivers/tx_guard.c");
+    for (symbol, file) in [("tx_guard_bands", "board_tx_bands_us.h"), ("tx_guard_bands_jp", "board_tx_bands_jp.h")] {
+        assert!(guard.contains(&format!("{symbol}[] = {{\n#include \"{file}\"\n}};")), "tx_guard.c: {symbol} no longer from {file}");
+    }
+    let us = read("board/ic705/board_tx_bands_us.h");
+    let jp = read("board/ic705/board_tx_bands_jp.h");
+    let hdr = read("drivers/tx_guard.h");
+    (parse_entries(&us, "US (TXG_REGION_US)"), parse_entries(&jp, "Japan (TXG_REGION_JP)"), hdr)
 }
 
 /// The build default of a `#define FLAG n` in the header.

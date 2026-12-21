@@ -537,6 +537,13 @@ $(OUT)/obj/wifi/hamclock_page.o: $(GZ)/hamclock_page.html.gz $(GZ)/hamclock.js.g
 $(OUT)/obj/wifi/web_page.o $(OUT)/obj/wifi/bbs_page.o $(OUT)/obj/wifi/hamclock_page.o: CFLAGS += -Wa,-I$(GZ)
 -include $(shell find $(OUT) -path $(OUT)/sim -prune -o -name '*.d' -print 2>/dev/null)
 
+# test_tx_bands: the transmit band tables from the board (board/ic705/
+# board_tx_bands_us.h and _jp.h) equal the ones tx_guard.c held before they moved, entry
+# by entry; and with 70 cm from 420 MHz (docs/PORTING.md)
+TESTS += tx_bands tx_bands_420
+export TEST_SRC_tx_bands := drivers/tx_guard.c
+export TEST_SRC_tx_bands_420 := -DTX_GUARD_70CM_FROM_420=1 drivers/tx_guard.c
+
 # transmit phase 3's host tests (docs/TX_STATUS.md), each on the shared
 # path with tx_guard's own decisions and, when its PC build is there,
 # shackbox-modes' own transmitter (as test_psk_tx), else a stand-in.
