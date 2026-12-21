@@ -28,6 +28,7 @@ pub mod cw_if;
 pub mod cw_sidetone_if;
 pub mod morse_if;
 pub mod aprsfreq_if;
+pub mod aprsmsg_if;
 pub mod rptdir_if;
 pub mod preset_if;
 pub mod eq_if;
@@ -408,6 +409,23 @@ pub unsafe extern "C" fn sbx_aprs_send_message(to: *const c_char, text: *const c
     }
 }
 
+/// Queue a ready-made APRS info field (from `sbx_aprs_msg_tick`) as a UI
+/// frame from your call over your path. 0, or -1 if busy or too long.
+/// Like every send here it only queues: the firmware decides, through its
+/// transmit guard, whether the radio keys.
+///
+/// # Safety
+/// `info` points to `len` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_aprs_send_info(info: *const u8, len: c_int) -> c_int {
+    if info.is_null() || !(1..=256).contains(&len) {
+        return -1;
+    }
+    // SAFETY: the caller gives `len` readable bytes.
+    let b = unsafe { core::slice::from_raw_parts(info, len as usize) };
+    queue(st(), b)
+}
+
 /// 1 while a frame is queued or going out: key the transmitter.
 #[no_mangle]
 pub extern "C" fn sbx_aprs_tx_pending() -> c_int {
@@ -623,6 +641,7 @@ mod abi_guard {
             include_str!("wspr_if.rs"),
             include_str!("ardop_if.rs"),
             include_str!("aprsfreq_if.rs"),
+            include_str!("aprsmsg_if.rs"),
             include_str!("ft8pick_if.rs"),
             include_str!("rptdir_if.rs"),
             include_str!("preset_if.rs"),
@@ -659,6 +678,7 @@ mod abi_guard {
         }
         let hs = [
             include_str!("../include/shackbox_aprs.h"),
+            include_str!("../include/shackbox_aprsmsg.h"),
             include_str!("../include/shackbox_cw.h"),
             include_str!("../include/shackbox_morse.h"),
             include_str!("../include/shackbox_skim.h"),
