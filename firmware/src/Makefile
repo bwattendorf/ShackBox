@@ -376,6 +376,13 @@ export TEST_SRC_morse := $(LANG_SRC) $(if $(MORSE_HOST_LIB),$(MORSE_HOST_LIB) -l
 # and on the stand-in always, whatever library there is (tests/test_morse_sim.c)
 TESTS += morse_sim
 export TEST_SRC_morse_sim := $(LANG_SRC) sim/fake_morse.c
+# test_morse_notx: every view of the page run with tx_guard's own decisions
+# linked in and every way into them counted: nothing asked to transmit
+TESTS += morse_notx
+MORSE_NOTX_WRAP := -Wl,--wrap=tx_guard_may_key,--wrap=tx_guard_keyed,--wrap=tx_guard_ptt,--wrap=tx_guard_auto_reply
+MORSE_NOTX_CW := -Wl,--wrap=sbx_cw_send
+export TEST_SRC_morse_notx := $(TEST_SRC_morse) drivers/tx_guard.c $(MORSE_NOTX_WRAP) \
+    $(if $(MORSE_HOST_LIB),$(MORSE_NOTX_CW))
 export TEST_SRC_pocsag_rx := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DPOCSAG_NO_LIB)
 export TEST_SRC_ais_rx := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DAIS_NO_LIB)
 # test_rptdir_sim: the simulator's stand-in for the repeater directory
