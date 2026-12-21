@@ -67,7 +67,11 @@ radio. Changing it is Bruce's call after bench tests.
 ## Limits, said plainly
 
 - **The audio is the radio's own microphone.** Nothing is sent from the
-  browser: the page cannot talk through the radio.
+  browser: the page cannot talk through the radio. shackbox-modes has a
+  web microphone library (`sbx_webmic_*`, docs/WEB_MIC_DV.md there) for
+  digital voice, but the firmware has no transmit path for it yet (its
+  header is not in src/include and nothing feeds a DV encoder from it), so
+  web PTT keys with the radio's own microphone in every mode.
 - **Nothing is encrypted.** The page is plain HTTP, and the existing page
   already sends the console password as `p=` with each request (as before
   this feature); anyone on the same Wi-Fi who sees that can log in. The gate
@@ -82,8 +86,20 @@ radio. Changing it is Bruce's call after bench tests.
   `src/tests/test_web_ptt.c` (with a stand-in gate) and the transmit-path
   audit in `tools/test_tx_paths.py`.
 
-## To check on the radio (Bruce, dummy load, 1 %)
+## Bench check before GEN_TX_BENCH_WEBPTT goes to 1 (Bruce, dummy load, 1 %)
 
+Nothing here goes on the air until every line below has passed on the
+bench. Set up as for the other transmit bench checks (docs/TX_STATUS.md,
+"Bench checks"): a 50-ohm dummy load rated for full power, an inline
+wattmeter, the SDR on a sampler through enough attenuation for the SDR,
+the USB console open (`log`), **Max TX Power 1 %**, never an antenna. FM
+on a 2 m or 70 cm simplex frequency first (then SSB on HF only after
+HF_TX_SSB.md's checks). Note what was read on each line.
+
+0. Locked (a fresh start, no `gen_tx unlock webptt`): the page shows
+   "PTT locked"; `POST /ptt/hello` answers `{"on":0,"lk":1}`; nothing
+   keys. Then `gen_tx unlock webptt` on the USB console (and check the
+   same word from the Wi-Fi console is refused).
 1. Web PTT OFF: the page shows no PTT key; `POST /ptt/hello` answers
    `{"on":0}`.
 2. Web PTT ON, no console password: still no key.
@@ -100,3 +116,15 @@ radio. Changing it is Bruce's call after bench tests.
 8. Hold past 30 s: unkeys at 30 s; a new press keys again.
 9. Leave the radio untouched 10 minutes: the page's PTT is refused ("no
    operator: touch a key") until a key on the radio is touched.
+10. While keyed: the radio's screen shows the "WEB PTT" bubble; it goes
+    when the transmission ends.
+11. Power: the wattmeter reads no more than the 1 % point (about 0.1 W)
+    with RF POWER at 100 %.
+12. Deviation and spectrum (FM, speaking into the radio's own microphone
+    at a normal level): deviation within the band's FM limit (about
+    +/-5 kHz peak, as the radio's own PTT gives), no spurs or splatter on
+    the SDR beyond what the radio's own PTT gives on the same frequency;
+    compare the two side by side.
+13. Only after 0-12 pass: Bruce sets `GEN_TX_BENCH_WEBPTT` to 1 in
+    app/gen_tx.h (one line, its own commit, naming this check), and the
+    first on-air use is at low power with the operator at the radio.
