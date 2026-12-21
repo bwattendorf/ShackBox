@@ -483,6 +483,9 @@ static void scan(void)
 
 static void wifi_task(void *arg)
 {
+    /* runs shackbox-modes' code (built hard-float: VFP, NEON), the web PTT's login and keying, HamClock's feed and the other pages served; without
+       this its VFP registers are not saved on a switch (tools/test_task_fp.py) */
+    portTASK_USES_FLOATING_POINT();
     /* WIFI.TXT first (the remote task reads it once the card is open);
      * off if there is no card after 15 s */
     for (uint32_t t0 = now_ms(); !cfg.loaded && now_ms() - t0 < 15000;)

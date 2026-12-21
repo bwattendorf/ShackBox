@@ -246,6 +246,9 @@ static void gui_task(void *arg)
     char text[56];
     int kind;
 
+    /* runs shackbox-modes' code (built hard-float: VFP, NEON), the pages' calls into it; without
+       this its VFP registers are not saved on a switch (tools/test_task_fp.py) */
+    portTASK_USES_FLOATING_POINT();
     lv_port_init();
     scr = debug_scr = lv_screen_active();
     lv_obj_set_style_bg_color(scr, lv_color_hex(C_BG), 0);
@@ -570,6 +573,9 @@ static void power_task(void *arg)
 {
     TickType_t held = 0;
 
+    /* runs shackbox-modes' code (built hard-float: VFP, NEON), the track log's end on switching off; without
+       this its VFP registers are not saved on a switch (tools/test_task_fp.py) */
+    portTASK_USES_FLOATING_POINT();
     while (power_key())                 /* still held from the press that woke us */
         vTaskDelay(pdMS_TO_TICKS(20));
     for (;;) {

@@ -499,6 +499,8 @@ test:
 	[ $$s -le 1 ] || echo "test_ui_open: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_tx_fp.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_tx_fp: stopped (status $$s), 1 checks, 1 failed"; \
+	python3 ../tools/test_task_fp.py; s=$$?; \
+	[ $$s -le 1 ] || echo "test_task_fp: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_dsp_words.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_dsp_words: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_start_order.py; s=$$?; \
