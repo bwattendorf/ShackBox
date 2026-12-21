@@ -152,6 +152,13 @@ they are labelled **PC-TESTED (in the test build, radio check pending)**.
 Everything else not yet run on a radio is labelled **PC-TESTED (in the
 firmware)**.
 
+Since then, newer test builds have run on the radio: the 2026-12-20 build
+in [`firmware/`](firmware/) passed the screen self-test on the radio (215
+checks passed, 0 failed, 1 skipped for a quiet band) on Open705's FPGA,
+and transmit was checked on the bench into a dummy load at 1 % (see
+[Transmit safety](#transmit-safety)). The download on shackbox.app may be
+an older build than `firmware/`.
+
 ## Features
 
 ### Main screen
