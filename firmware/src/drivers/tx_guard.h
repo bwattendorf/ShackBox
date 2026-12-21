@@ -635,6 +635,15 @@ void tx_guard_set_auto_min(int min);    /* 1..60; 0 or less: the default */
  * (AUTO's flag is off then), is excepted. */
 void tx_guard_bbs_auto(int on);
 int tx_guard_bbs_auto_on(void);
+/* The unattended hotspot (Bruce, 2026-12-18): while on (exactly 1; the
+ * hotspot task says so each tick, only with its bench lock open and RF TX
+ * on: app/hs_air.h; off at tx_guard_init, so at every start),
+ * TXG_SRC_HOTSPOT is not refused for want of a touch. Everything else
+ * holds it: Transmit OFF, the region hold, a cut (TXG_NO_OPERATOR until a
+ * touch), its tries (10 calls with no RF call heard), 60 an hour, 2 min a
+ * call, the band plan, the TOT. No other source is excepted. */
+void tx_guard_hotspot_unattended(int on);
+int tx_guard_hotspot_unattended_on(void);
 /* a touch, from any task */
 void tx_guard_operator(void);
 /* the touches counted so far (tx_guard_operator's, a PTT press's), from

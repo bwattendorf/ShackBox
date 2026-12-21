@@ -27,7 +27,9 @@ int hs_net_of(const struct settings *s);
 /* the protocol's own port */
 uint16_t hs_net_port(int net);
 
-void hs_net_init(void);
+/* the networks' state lent from the heap the first time (never freed):
+ * 0, or -1 no room (the hotspot does not start) */
+int hs_net_init(void);
 /* the settings and LINK (@want) into the link of @net; our call @call.
  * "" and 0 into @why when it can go, else why not ("no DMR ID", ...) */
 void hs_net_configure(int net, const struct settings *s, const char *call, int want, const char **why);
@@ -45,8 +47,22 @@ int hs_net_link(const char **why, uint32_t *retry_at);
 int hs_net_active(void);                /* a call is being played */
 /* the heard list (any task: a copy) */
 void hs_net_heard(struct hs_heard_list *out);
+/* the same into one copy the UI task's pages share (the UI task only) */
+const struct hs_heard_list *hs_net_heard_ui(void);
 uint32_t hs_net_heard_seq(void);
 /* the network's own name of where we are linked ("TG 91", "ALL", "M17-XXX C") */
 void hs_net_where(char *out, int size);
+
+/* The hotspot's network -> RF path (hotspot.c, hs_air.h): told of each
+ * network call (its caller's call or IDs; @priv a private DMR call), each
+ * frame as it falls due (9 bytes; Codec 2 8 and the play byte) and its
+ * end. frame() returns 1 when the frame went to the air (then not played
+ * on the speaker). The hotspot task's own: set once. */
+struct hs_net_hooks {
+    void (*begin)(const char *call, uint32_t src, uint32_t dst, int priv);
+    int (*frame)(const uint8_t *f);
+    void (*end)(void);
+};
+extern const struct hs_net_hooks *volatile hs_net_hooks;
 
 #endif

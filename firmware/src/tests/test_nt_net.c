@@ -28,6 +28,7 @@
 #include <arpa/inet.h>
 #include "host.h"
 #include "c2dec.h"
+#include "rtos.h"                       /* the counted heap hs_net lends from */
 #include "../app/hs_net.c"
 #include "../app/nt_core.h"
 #include "../app/nt_mic.h"
@@ -393,7 +394,7 @@ static int link_up(int net)
         dxl_want(&lk, 1, call8, 'C');
     } else {
         settings_for(&s, "");
-        hs_net_init();
+        CHECK_EQ(hs_net_init(), 0);      /* its state lent from the heap */
         hs_net_configure(net, &s, "W1BAW", 1, &why);
         CHECK_STR(why, "");
     }

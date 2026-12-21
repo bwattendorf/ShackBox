@@ -2850,6 +2850,10 @@ static int tx_poll(void)
         } else if (want > 0 && !radio_tx.on && asked_src == TXG_SRC_SWEEP && !by_ptt &&
                    radio.mode != RADIO_CW && radio.mode != RADIO_CWR) {
             why = TXG_NO_MODE;          /* the antenna sweep's steps: a steady carrier, CW or CW-R only */
+        } else if (want > 0 && !radio_tx.on && asked_src == TXG_SRC_HOTSPOT && !by_ptt && !by_key &&
+                   !RADIO_MODE_DV(radio.mode)) {
+            why = TXG_NO_MODE;          /* the hotspot: its network's frames in a DV mode only, never the mic (app/hs_air.h) */
+            LOGW("TX refused: the hotspot outside a DV mode");
         } else if (want > 0 && !radio_tx.on && radio.rx) {
             why = tx_guard_may_key(by_key ? TXG_SRC_KEY : !by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC,
                                    radio.hz, radio.mode, radio_tx_digital);

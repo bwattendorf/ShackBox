@@ -22,8 +22,8 @@ reflector or network from ShackBox.
   V/D mode 2 frames, M17 stream payloads, D-STAR slow data; and each
   protocol's voice packet builder (`hbp_dmrd`, `ysfn_data`, `m17n_stream`,
   `dsvt_header_packet` / `dsvt_voice_packet`). Built for the hotspot's
-  RF->network relay, which was never wired; Terminal mode is their first
-  user.
+  RF->network relay; Terminal mode was their first user, the relay
+  (app/hs_relay.c, docs/HOTSPOT_FULL.md) now the second.
 - The radio's own voice encoders (`src/vocoder`, `src/modes/c2enc.c`):
   AMBE+2 (DMR, YSF, NXDN), D-STAR's AMBE, IMBE (P25), Codec 2 3200 (M17),
   in the voc task (the one with the VFP), with their state in `dv_area`
@@ -153,8 +153,9 @@ of these networks offers TLS, so none is used.
   move while talking). FM is the safe mode to be in.
 - The probe shared: if a voice memory records while Terminal talks, the
   end of the talk turns the probe off under it.
-- The hotspot's own TX (an RF call relayed to the network) is still not
-  wired; Terminal is the only sender.
+- The hotspot's RF relay (an RF call sent on to the network,
+  app/hs_relay.c) and Terminal share the network: whoever has the floor
+  first (hs_floor), the other waits.
 
 ## Bench checks for Bruce (receive first; nothing here keys the radio)
 

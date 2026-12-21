@@ -827,7 +827,7 @@ const struct remote_command ui_commands[] = {
       "the DV modes' TX settings: what a PTT sends now (the fixed values while locked); unlock for the bench (USB only, not saved, NOT bench-tested) (dv_tx_cmd.c)", dv_tx_cmd },
     { "pskrep", "", 0, "PSKReporter (SET > Function): on or off, our call and 4-character grid, the socket, the next report, the spots (pskrep_run.c)", cmd_pskrep },
     { "replay", "[play|stop|save]", 0, "instant replay (SET > Function, the SPEECH key): play, stop or save the last seconds heard; its state (replay.c)", cmd_replay },
-    { "hotspot", "", 0, "the receive-only D-STAR hotspot (MENU > DV GW): the link, the calls, its stack and the heap (hotspot.c)", cmd_hotspot },
+    { "hotspot", "[unlock|lock]", 0, "the hotspot (MENU > DV GW): the link, the calls, RF -> net and net -> RF, its stack and the heap; unlock|lock its RF TX bench lock (USB console, never saved) (hotspot.c)", cmd_hotspot },
     { "netterm", "[on|off|unlock|lock]", 0,
       "Network Terminal (MENU > DV GW > TERM): the mic to the network over Wi-Fi, never on the air; unlock its TX (USB only, not saved, NOT tried on a radio) (nt.c)", cmd_netterm },
     { "voc", "bench [N]|rx [clear]|frames [FIRST [N]]|play on|off|test|link [clear]", 1, "the vocoders on the ARM (all of them): bench, the frames received, the sound to the DSP, self-tests; the modes on the ARM (link) (voc_cmd.c)", cmd_voc },

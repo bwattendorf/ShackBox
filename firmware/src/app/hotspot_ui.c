@@ -39,6 +39,7 @@ static struct {
     enum kbd_for kbd_for;
     int field;                          /* KBD_FIELD: hs_set.h HSF_* */
     lv_obj_t *set_panel, *set_val[HSF_N];
+    int set_page;                       /* SETUP's page: 0 NET (HSF_NET..), 1 RF (HSF_RF_FIRST..) */
     void (*exit)(void);
     uint32_t shown;                     /* status.changes drawn; 0 none */
     uint32_t shown_s;                   /* the second drawn (durations) */
@@ -227,6 +228,8 @@ static void setup_values(void)
         return;
     settings_get(&s);
     for (int f = 0; f < HSF_N; f++) {
+        if (!p.set_val[f])
+            continue;                   /* on the other page */
         hs_set_text(&s, f, v, sizeof v);
         lv_label_set_text(p.set_val[f], v);
     }
@@ -238,13 +241,14 @@ static void close_setup(void)
     if (p.set_panel)
         lv_obj_delete_async(p.set_panel);
     p.set_panel = 0;
+    memset(p.set_val, 0, sizeof p.set_val);
 }
 
 static void on_setup_row(lv_event_t *e)
 {
     int f = (int)(intptr_t)lv_event_get_user_data(e);
 
-    if (f == HSF_NET || f == HSF_SLOT || f == HSF_CC || f == HSF_MOD || f == HSF_POS) {
+    if (hs_set_cycles(f)) {
         struct settings s;
 
         settings_get(&s);
@@ -266,20 +270,38 @@ static void on_setup_close(lv_event_t *e)
     p.shown = 0;
 }
 
+static void build_setup(void);
+
 static void on_setup(lv_event_t *e)
 {
+    (void)e;
+    p.set_page = 0;
+    build_setup();
+}
+
+/* SETUP's NET / RF key: the other page */
+static void on_setup_page(lv_event_t *e)
+{
+    (void)e;
+    p.set_page = !p.set_page;
+    build_setup();
+}
+
+static void build_setup(void)
+{
     int ph = p.h - p.top - 4, row_h = 22, col = (LV_HOR_RES - 30) / 2;
+    int first = p.set_page ? HSF_RF_FIRST : 0, last = p.set_page ? HSF_N : HSF_RF_FIRST;
     lv_obj_t *t, *b;
 
-    (void)e;
     close_setup();
     p.set_panel = ui_box(p.root, 0, p.top, LV_HOR_RES, ph);
     ui_panel_style(p.set_panel, 0, UI_PANEL, UI_PANEL_HI, UI_EDGE);
     lv_obj_add_flag(p.set_panel, LV_OBJ_FLAG_CLICKABLE);        /* touches stop here */
-    t = ui_text(p.set_panel, &ui_font_semi_12, UI_DIM, tr(STR_HOTSPOT_SETUP_TITLE));
+    t = ui_text(p.set_panel, &ui_font_semi_12, UI_DIM,
+                p.set_page ? "Hotspot RF: one simplex FREQ (NET page), TX = RX" : tr(STR_HOTSPOT_SETUP_TITLE));
     lv_obj_set_pos(t, 10, 4);
-    for (int f = 0; f < HSF_N; f++) {
-        int x = 10 + (f / 6) * (col + 10), y = 24 + (f % 6) * (row_h + 6);   /* 6 a column: 12 fields, the return key under them */
+    for (int f = first; f < last; f++) {
+        int i = f - first, x = 10 + (i / 6) * (col + 10), y = 24 + (i % 6) * (row_h + 6);  /* 6 a column, 12 a page */
 
         b = ui_box(p.set_panel, x, y, col, row_h);
         ui_tile_style(b, UI_TILE_NORMAL);
@@ -297,6 +319,14 @@ static void on_setup(lv_event_t *e)
     lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(b, on_setup_close, LV_EVENT_CLICKED, 0);
     ui_return_icon(b);
+    b = ui_box(p.set_panel, KEY_X - UI_POPUP_RETURN_W - 8, ph - UI_POPUP_RETURN_H - 4, UI_POPUP_RETURN_W,
+               UI_POPUP_RETURN_H);
+    ui_tile_style(b, UI_TILE_NORMAL);
+    lv_obj_set_style_bg_color(b, ui_c(UI_PRESSED), LV_STATE_PRESSED);
+    lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(b, on_setup_page, LV_EVENT_CLICKED, 0);
+    t = ui_text(b, &ui_font_semi_14, UI_FG, p.set_page ? "NET" : "RF");
+    lv_obj_center(t);
     setup_values();
 }
 
@@ -475,12 +505,11 @@ void hotspot_ui_update(void)
     /* DMR / YSF / M17 (hs_net.h): who is talking (call, IDS.BIN's name,
      * talk group or room, mode, RF or NET) and the last heard */
     {
-        static struct hs_heard_list hl;
+        const struct hs_heard_list *hl = hs_net_heard_ui();
         static struct ids_info id;
 
-        hs_net_heard(&hl);
-        for (int i = 0; i < hl.n && i <= HOTSPOT_RECENT; i++) {
-            const struct hs_heard *h = &hl.h[i];
+        for (int i = 0; i < hl->n && i <= HOTSPOT_RECENT; i++) {
+            const struct hs_heard *h = &hl->h[i];
             char who[40], note[WST_NOTE];
             int r;
 

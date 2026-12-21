@@ -37,6 +37,7 @@
 #include "settings.h"
 #include "dv_area.h"
 #include "dv_tx.h"
+#include "dv_feed.h"
 
 #define RATE LINK_RATE
 #define CALL_TIMEOUT (350 * (RATE / 1000))     /* samples: 3.5 frames */
@@ -321,6 +322,13 @@ static void ysf_tx_start(void)
 
     dv_tx_effective(DVTX_YSF, &s, &t);
     memcpy(tx_dst, t.ysf_dst[0] ? t.ysf_dst : TX_ALL, sizeof tx_dst);   /* NUL-ended either way */
+    if (dv_feed && dv_feed->my[0]) {    /* the hotspot (dv_feed.h): the network's caller */
+        memset(tx_src, 0, 11);
+        for (n = 0; n < 10 && dv_feed->my[n]; n++)
+            tx_src[n] = dv_feed->my[n];
+    }
+    if (dv_feed)
+        memcpy(tx_dst, dv_feed->dst[0] ? dv_feed->dst : TX_ALL, sizeof tx_dst);
     int16_t zero[AMBE_N];
 
     txmod_rrc(&mod, RATE, 4800, 0.2f, 900.0f);
@@ -352,6 +360,15 @@ static void ysf_tx_stop(void)
 /* a sample of the audio into the encoder; its frames into the queue */
 static void encode(int16_t mic)
 {
+    if (dv_feed) {                      /* the hotspot's frames, not the encoder's (dv_feed.h) */
+        uint8_t f[9];
+
+        if (dv_feed_step(&nin, 1, f) && q_n < QN) {
+            memcpy(queue[(q_rd + q_n) % QN], f, 9);
+            q_n++;
+        }
+        return;
+    }
     pcm[nin++] = mic;
     if (nin == AMBE_N) {
         uint8_t f[9];

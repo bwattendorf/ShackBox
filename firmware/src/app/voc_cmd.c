@@ -83,6 +83,8 @@
 #include "tx_guard.h"
 #include "gen_tx.h"
 #include "nt.h"
+#include "dv_feed.h"
+#include "dv_call.h"
 
 #define VOC_STACK   8192                /* words: 32 KB */
 #define BENCH_MAX   3000                /* frames: 60 s of voice */
@@ -275,6 +277,7 @@ static void link_run(void)
         link_mode = m;
         transmitting = 0;
         radio_tx_hold = 0;
+        dv_feed = 0;
         ring_rx.rd = ring_rx.wr;
         ring_mic.rd = ring_mic.wr;
         if (m) {
@@ -308,6 +311,9 @@ static void link_run(void)
             transmitting = 1;
             tx_stopping = tx_sent = 0;
             radio_tx_hold = 1;          /* the transmitter on until the terminator is out */
+            /* the hotspot's frames (dv_feed.h) only when tx_guard says the
+               hotspot keyed this one; every other transmission its own */
+            dv_feed = tx_guard_keyed_src() == TXG_SRC_HOTSPOT ? dv_feed_hotspot : 0;
             m->tx_start();
             play_audio_start();
         }
@@ -341,6 +347,7 @@ static void link_run(void)
     } else if (transmitting && ticks() - mic_last > TX_GAP_MS * TICKS_PER_MS) {
         transmitting = 0;
         radio_tx_hold = 0;
+        dv_feed = 0;
         m->rx_start();                  /* receiving again */
     }
 }
@@ -524,6 +531,8 @@ static void voice_in(int codec, const uint8_t *b, int n)
 
     if (n > FRAME_MAX)
         n = FRAME_MAX;
+    if (dv_call_tap)                    /* the hotspot's relay: a copy (hs_relay.h) */
+        dv_call_tap(DV_TAP_FRAME, codec, 0, 0, b, n);
     j.n = (uint8_t)n;
     memcpy(j.bits, b, (size_t)n);
     rx_frame(&j);

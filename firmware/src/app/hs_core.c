@@ -75,6 +75,8 @@ const char *hs_why_text(int why)
         [HSW_RF_TX_OFF] = "RF TX off: heard only",
         [HSW_TX_LOCKED] = "RF TX locked (bench check first)",
         [HSW_BAD_MODE] = "unknown mode",
+        [HSW_NO_ID] = "no call or ID to send",
+        [HSW_FLOOR] = "the other side has the channel",
     };
 
     return why >= 0 && why < HSW_N ? t[why] : "?";

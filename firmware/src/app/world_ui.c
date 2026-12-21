@@ -411,13 +411,12 @@ static void texts(uint32_t now_ms)
     else
         t[0] = 0;
     if (hs.started) {                   /* who is on now through the hotspot (hs_net.h): call, TG / room, RF or NET */
-        static struct hs_heard_list hl;
+        const struct hs_heard_list *hl = hs_net_heard_ui();
         char who[HS_CALL_LEN + 8], note[WST_NOTE];
 
-        hs_net_heard(&hl);
-        if (hl.n && hl.h[0].active) {
-            hs_heard_label(&hl.h[0], who, sizeof who);
-            hs_pos_note(&hl.h[0], note, sizeof note);
+        if (hl->n && hl->h[0].active) {
+            hs_heard_label(&hl->h[0], who, sizeof who);
+            hs_pos_note(&hl->h[0], note, sizeof note);
             lv_snprintf(t, sizeof t, "%s %s", who, note);
         }
     }

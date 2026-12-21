@@ -756,6 +756,17 @@ static int rule_of(int src)
 }
 static volatile int auto_min = TX_GUARD_AUTO_MIN_DEFAULT;
 static volatile int bbs_auto;           /* the BBS's AUTO ON: its answers need no touch (tx_guard.h) */
+static volatile int hs_unattended;      /* the hotspot's relay may key with no touch (tx_guard.h) */
+
+void tx_guard_hotspot_unattended(int on)
+{
+    hs_unattended = on == 1;
+}
+
+int tx_guard_hotspot_unattended_on(void)
+{
+    return hs_unattended;
+}
 
 static uint32_t add_sat(uint32_t a, uint32_t b)
 {
@@ -916,8 +927,8 @@ uint32_t tx_guard_idle_ms(void)
 
 int tx_guard_ask_max(int src)
 {
-    return src == TXG_SRC_WSPR || src == TXG_SRC_SSTV || src == TXG_SRC_JT65 || src == TXG_SRC_OLIVIA
-               ? tx_guard_rules[src].key_s : TX_GUARD_ASK_MAX_S;
+    return src == TXG_SRC_WSPR || src == TXG_SRC_SSTV || src == TXG_SRC_JT65 || src == TXG_SRC_OLIVIA ||
+           src == TXG_SRC_HOTSPOT ? tx_guard_rules[src].key_s : TX_GUARD_ASK_MAX_S;
 }
 
 int tx_guard_ask_s(int src, int sec)
@@ -956,7 +967,8 @@ static int auto_check(int src, uint32_t hz, int mode)
     const struct tx_guard_rule *r = &tx_guard_rules[k];
 
     take_touch();
-    if (au.stopped || (au.idle_ms >= (uint32_t)auto_min * 60000u && !bbs_auto_excepted(src, hz, mode)))
+    if (au.stopped || (au.idle_ms >= (uint32_t)auto_min * 60000u && !bbs_auto_excepted(src, hz, mode) &&
+                       !(k == TXG_SRC_HOTSPOT && hs_unattended)))
         return TXG_NO_OPERATOR;
     if (tx_guard_tries(k) && au.tries[k] >= tx_guard_tries(k))
         return TXG_NO_REPLY;
@@ -1518,6 +1530,7 @@ void tx_guard_init(void)
     st.seen = st.beats;
     ptt_lock = 0;                       /* off at every start (Bruce 2026-12-19) */
     bbs_auto = 0;                      /* the BBS's AUTO OFF at every start */
+    hs_unattended = 0;                 /* the hotspot's too */
     au.touch_seen = au.touch;           /* power-on: a press of POWER, a touch */
     au.idle_ms = 0;
     au.stopped = 0;

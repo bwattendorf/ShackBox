@@ -46,6 +46,14 @@
 #include "scout_run.h"
 #include "nt.h"
 #include "hs_card.h"
+#include "hs_set.h"
+#include "hs_relay.h"
+#include "hs_air.h"
+#include "hotspot_tx.h"
+#include "radio.h"
+#include "tx_guard.h"
+#include "dv_call.h"
+#include "dv_feed.h"
 
 #define HS_STACK    1280                /* words: 5 KB; 2368 bytes deep (tools/stack_depth.py) */
 #define HS_TICK_MS  5                   /* the frames are 20 ms apart */
@@ -72,8 +80,6 @@ static volatile uint32_t rx_dropped;    /* datagrams the queue had no room for *
 
 /* the task's own (static: not on its stack) */
 static struct dxl lk;
-static struct dvstream ds;
-static struct hs_status work;           /* built here, copied to shown */
 static int posting;                     /* our call is on the call display */
 static uint32_t alive_at, ended_at, unlink_at;
 static uint8_t pending;                 /* call fields still to post (bits CALL_T_*) */
@@ -81,14 +87,158 @@ static int sock_open;
 static uint32_t linked_at, published_at;
 static int cur_net = HSN_DEXTRA;        /* hs_net.h: the network the settings ask for */
 static const char *net_why = "";        /* hs_net_configure's: why LINK cannot go */
-static uint8_t out_pkt[HS_NET_OUT_MAX]; /* a packet to send: static, not on the stack */
 
 /* what the page sees */
-static struct hs_status shown;
 
 /* Network Terminal (nt.h): who we are, for its PTT and its packets */
 static struct nt_ctx nt_x;
 static struct nt_tx_ctx nt_t;
+
+/* The RF side (docs/HOTSPOT_FULL.md): the tap's ring and the relay (RF ->
+ * network, hs_relay.h), the network -> RF path (hs_air.h). Lent from the
+ * heap when the task starts (it never ends), so they cost nothing until
+ * MENU > DV GW first opens; the pointers the voc task reads are set once
+ * and never freed under it. */
+struct hs_lent {
+    struct hs_rf_ring ring;
+    struct hs_relay relay;
+    struct hs_air air;
+    struct dvstream ds;                 /* the D-STAR stream (DExtra) */
+    struct hs_status work;              /* built here, copied to shown */
+    struct hs_status web_copy;          /* the Wi-Fi task's: not on its stack */
+    uint8_t out_pkt[HS_NET_OUT_MAX];    /* a packet to send: not on the stack */
+    struct hs_status shown;             /* any task's copy (hotspot_status, under the lock) */
+    struct rx_pkt rx;                   /* the Wi-Fi task's datagram: not on its stack */
+};
+static struct hs_lent *lent;
+static struct hs_cfg cfg;               /* the settings as hs_core takes them (configure) */
+static struct hs_air_me air_me;
+static struct hs_floor fl;
+static uint32_t rf_last_ms;             /* the relay's last RF event */
+static uint32_t rf_stream;              /* a stream ID a relayed call */
+static uint32_t air_tick_ms;            /* the network -> RF path's clock, as the hooks see it */
+
+/* the voc task: a copy of an RF call's events (dv_call.h) */
+static void rf_tap(int type, int a, uint32_t src, uint32_t dst, const uint8_t *d, int n)
+{
+    if (lent)
+        hs_rf_put(&lent->ring, type, a, src, dst, d, n);
+}
+
+/* the voc task, through modes/dv_feed.h: the network's next frame */
+static int feed_take(int codec, uint8_t f[9])
+{
+    return lent ? hs_air_take(&lent->air, codec, f) : 0;
+}
+
+static void ask(int seconds, int src)
+{
+    radio_tx_ask(seconds, src);         /* hs_air.c asks only with TXG_SRC_HOTSPOT */
+}
+
+static const struct hs_air_ops air_ops = { ask, tx_guard_keyed_src, tx_guard_enabled };
+
+/* radio.h's mode as hs_core's, -1 not a DV mode */
+static int hs_mode_of_radio(int m)
+{
+    switch (m) {
+    case RADIO_DV: return HSM_DSTAR;
+    case RADIO_DMR: return HSM_DMR;
+    case RADIO_YSF: return HSM_YSF;
+    case RADIO_P25: return HSM_P25;
+    case RADIO_NXDN48:
+    case RADIO_NXDN96: return HSM_NXDN;
+    case RADIO_M17: return HSM_M17;
+    }
+    return -1;
+}
+
+static void radio_now(struct hs_air_radio *r)
+{
+    r->mode = hs_mode_of_radio(radio.mode);
+    r->hz = radio.hz;
+    r->rf_busy = dv_call_active() || (lent && lent->relay.state != HSRL_IDLE);  /* M17 has its own */
+    r->nt_talking = nt_talking();
+    r->other_tx = (radio_tx.on && tx_guard_keyed_src() != TXG_SRC_HOTSPOT) || radio_want_tx > 0;
+}
+
+/* a network call (DExtra's stream or hs_net's): to the air too, if it may */
+static void air_begin(const char *call, const char *sfx, uint32_t src, uint32_t dst, int priv)
+{
+    struct hs_air_radio r;
+    struct hs_air_call c;
+    int why;
+
+    if (!lent)
+        return;
+    memset(&c, 0, sizeof c);
+    format(c.call, sizeof c.call, "%s", call ? call : "");
+    format(c.sfx, sizeof c.sfx, "%s", sfx ? sfx : "");
+    c.src = src;
+    c.dst = dst;
+    c.priv = (uint8_t)(priv == 1);
+    radio_now(&r);
+    why = hs_air_begin(&lent->air, &cfg, &r, &air_me, &fl, &c, &air_ops, air_tick_ms);
+    if (why == HSA_OK)
+        LOGW("network call on the air (TXG_SRC_HOTSPOT asked, %d s at most)", air_me.tot_s);
+    else if (cfg.rf_tx == 1)
+        LOGI("network call not on the air: %s%s%s", hs_air_why_text(why), why == HSA_ROUTE ? ": " : "",
+             why == HSA_ROUTE ? hs_why_text(lent->air.route_why) : "");
+}
+
+static int air_frame(const uint8_t *f)
+{
+    if (!lent || !hs_air_busy(&lent->air))
+        return 0;
+    hs_air_frame(&lent->air, f, &fl, air_tick_ms);
+    return 1;
+}
+
+static void air_end(void)
+{
+    if (lent)
+        hs_air_end(&lent->air);
+}
+
+static void net_begin(const char *call, uint32_t src, uint32_t dst, int priv)
+{
+    air_begin(call, "", src, dst, priv);
+}
+
+static const struct hs_net_hooks net_hooks = { net_begin, air_frame, air_end };
+
+static void nt_send(void *arg, const uint8_t *p, int n);
+
+/* every tick: the RF events to the relay, the transmitter's state */
+static void rf_side(uint32_t now, int linked)
+{
+    struct hs_rf_ev e;
+    struct hs_air_radio r;
+
+    air_tick_ms = now;
+    if (!lent)
+        return;
+    while (hs_rf_get(&lent->ring, &e)) {
+        rf_last_ms = now;
+        if (e.type == HSE_BEGIN)
+            rf_stream = rf_stream * 1103515245u + 12345u + now;
+        int was = lent->relay.state;
+
+        if (hs_relay_event(&lent->relay, &e, &cfg, linked && !nt_talking(), &fl, now, &nt_t, rf_stream | 1,
+                           nt_send, 0))
+            tx_guard_auto_reply(TXG_SRC_HOTSPOT);   /* a call heard on RF: the hotspot's tries start again */
+        if (was == HSRL_HEARD && lent->relay.state == HSRL_SENDING)
+            LOGI("RF %s call relayed to %s", hs_mode_name(lent->relay.c.mode), hs_net_name(cfg.net));
+        else if (was == HSRL_HEARD && lent->relay.state == HSRL_REFUSED && cfg.relay == 1)
+            LOGI("RF %s call not relayed: %s", hs_mode_name(lent->relay.c.mode), hs_why_text(lent->relay.why));
+    }
+    if (lent->relay.state == HSRL_SENDING && now - rf_last_ms >= HS_FLOOR_LOST_MS)
+        hs_relay_lost(&lent->relay, &fl, now, nt_send, 0);     /* the receiver lost it with no end */
+    radio_now(&r);
+    hs_air_poll(&lent->air, &cfg, &r, &air_me, &fl, &air_ops, now);
+    /* unattended keying (tx_guard.h): only with the lock open and RF TX on */
+    tx_guard_hotspot_unattended(cfg.on == 1 && cfg.rf_tx == 1 && cfg.tx_unlocked == 1);
+}
 
 static uint32_t now_ms(void)
 {
@@ -97,24 +247,24 @@ static uint32_t now_ms(void)
 
 static void publish(void)
 {
-    work.changes++;
+    lent->work.changes++;
     taskENTER_CRITICAL();
-    shown = work;
+    lent->shown = lent->work;
     taskEXIT_CRITICAL();
 }
 
 /* the Wi-Fi task: a datagram from the reflector */
 static void rx_in(const uint8_t *p, int n)
 {
-    static struct rx_pkt k;             /* the Wi-Fi task's alone: not on its stack */
+    struct rx_pkt *k = &lent->rx;       /* the socket is the task's: lent is there */
 
-    if (n <= 0 || n > (int)sizeof k.b) {
+    if (n <= 0 || n > (int)sizeof k->b) {
         rx_dropped++;
         return;
     }
-    k.n = (uint8_t)n;
-    memcpy(k.b, p, (unsigned)n);
-    if (xQueueSend(rxq, &k, 0) != pdTRUE)
+    k->n = (uint8_t)n;
+    memcpy(k->b, p, (unsigned)n);
+    if (xQueueSend(rxq, k, 0) != pdTRUE)
         rx_dropped++;
 }
 
@@ -130,12 +280,12 @@ static void post_mode(int type)
 static const char *field_text(int f)
 {
     switch (f) {
-    case CALL_T_SRC: return ds.call.my;
-    case CALL_T_DST: return ds.call.ur;
-    case CALL_T_SFX: return ds.call.sfx;
-    case CALL_T_RPT1: return ds.call.rpt1;
-    case CALL_T_RPT2: return ds.call.rpt2;
-    case CALL_T_MSG: return ds.call.msg;
+    case CALL_T_SRC: return lent->ds.call.my;
+    case CALL_T_DST: return lent->ds.call.ur;
+    case CALL_T_SFX: return lent->ds.call.sfx;
+    case CALL_T_RPT1: return lent->ds.call.rpt1;
+    case CALL_T_RPT2: return lent->ds.call.rpt2;
+    case CALL_T_MSG: return lent->ds.call.msg;
     }
     return "";
 }
@@ -164,12 +314,12 @@ static void post_fields(void)
 
 static void copy_call(struct hs_call *c, uint32_t now)
 {
-    memcpy(c->my, ds.call.my, sizeof c->my);
-    memcpy(c->sfx, ds.call.sfx, sizeof c->sfx);
-    memcpy(c->ur, ds.call.ur, sizeof c->ur);
-    memcpy(c->rpt1, ds.call.rpt1, sizeof c->rpt1);
-    memcpy(c->rpt2, ds.call.rpt2, sizeof c->rpt2);
-    memcpy(c->msg, ds.call.msg, sizeof c->msg);
+    memcpy(c->my, lent->ds.call.my, sizeof c->my);
+    memcpy(c->sfx, lent->ds.call.sfx, sizeof c->sfx);
+    memcpy(c->ur, lent->ds.call.ur, sizeof c->ur);
+    memcpy(c->rpt1, lent->ds.call.rpt1, sizeof c->rpt1);
+    memcpy(c->rpt2, lent->ds.call.rpt2, sizeof c->rpt2);
+    memcpy(c->msg, lent->ds.call.msg, sizeof c->msg);
     c->dur_ms = now - c->start_ms;
     if (!c->clock[0]) {
         timeset_local(c->clock, sizeof c->clock, &gps, now, tz_clock_offset_q());
@@ -186,63 +336,65 @@ static void finish(uint32_t now, const char *how)
     post_mode(CI_END);
     posting = 0;
     ended_at = now | 1;
-    copy_call(&work.last, now);
-    work.last.active = 0;
-    memmove(&work.recent[1], &work.recent[0], (HOTSPOT_RECENT - 1) * sizeof work.recent[0]);
-    work.recent[0] = work.last;
-    if (work.recent_n < HOTSPOT_RECENT)
-        work.recent_n++;
+    copy_call(&lent->work.last, now);
+    lent->work.last.active = 0;
+    memmove(&lent->work.recent[1], &lent->work.recent[0], (HOTSPOT_RECENT - 1) * sizeof lent->work.recent[0]);
+    lent->work.recent[0] = lent->work.last;
+    if (lent->work.recent_n < HOTSPOT_RECENT)
+        lent->work.recent_n++;
     LOGI("call %s %s after %lu s: %lu frames, %lu lost, %lu filled, %lu muted, %lu late "
-         "(stack: %u bytes never used)", work.last.my, how, (unsigned long)(work.last.dur_ms / 1000),
-         (unsigned long)ds.frames, (unsigned long)ds.lost, (unsigned long)ds.filled, (unsigned long)ds.muted,
-         (unsigned long)ds.late, (unsigned)(uxTaskGetStackHighWaterMark(0) * sizeof(StackType_t)));
+         "(stack: %u bytes never used)", lent->work.last.my, how, (unsigned long)(lent->work.last.dur_ms / 1000),
+         (unsigned long)lent->ds.frames, (unsigned long)lent->ds.lost, (unsigned long)lent->ds.filled, (unsigned long)lent->ds.muted,
+         (unsigned long)lent->ds.late, (unsigned)(uxTaskGetStackHighWaterMark(0) * sizeof(StackType_t)));
 }
 
 static void stream_events(uint32_t now)
 {
-    if (ds.started) {
-        ds.started = 0;
+    if (lent->ds.started) {
+        lent->ds.started = 0;
         /* the call display busy, and not with our own last call (its end
          * may wait in call_rx.c's queue): the radio's receiver has it */
         if (call_rx_active() && !posting && (!ended_at || now - ended_at > OWN_END_MS)) {
             LOGI("a stream while the radio shows another call: not played");
-            dvs_drop(&ds, now);
-            work.ignored++;
+            dvs_drop(&lent->ds, now);
+            lent->work.ignored++;
         } else {
             posting = 1;
             post_mode(CI_ALIVE);
             alive_at = now;
             pending = 0x7E;             /* CALL_T_SRC .. CALL_T_MSG */
-            memset(&work.last, 0, sizeof work.last);
-            work.last.start_ms = now;
-            work.last.active = 1;
-            work.have_last = 1;
-            work.streams++;
-            LOGI("call: %s/%s UR %s RPT1 %s RPT2 %s", ds.call.my, ds.call.sfx, ds.call.ur, ds.call.rpt1,
-                 ds.call.rpt2);
+            memset(&lent->work.last, 0, sizeof lent->work.last);
+            lent->work.last.start_ms = now;
+            lent->work.last.active = 1;
+            lent->work.have_last = 1;
+            lent->work.streams++;
+            LOGI("call: %s/%s UR %s RPT1 %s RPT2 %s", lent->ds.call.my, lent->ds.call.sfx, lent->ds.call.ur, lent->ds.call.rpt1,
+                 lent->ds.call.rpt2);
+            air_begin(lent->ds.call.my, lent->ds.call.sfx, 0, 0, 0);    /* to the air too, if it may (hs_air.h) */
         }
     }
-    if (ds.changed) {
-        ds.changed = 0;
+    if (lent->ds.changed) {
+        lent->ds.changed = 0;
         if (posting) {
             pending = 0x7E;
-            if (ds.call.msg[0])
-                LOGI("message: %s", ds.call.msg);
+            if (lent->ds.call.msg[0])
+                LOGI("message: %s", lent->ds.call.msg);
         }
     }
-    if (posting && ds.active && now - alive_at >= ALIVE_MS) {
+    if (posting && lent->ds.active && now - alive_at >= ALIVE_MS) {
         post_mode(CI_ALIVE);
         alive_at = now;
     }
     if (posting)
         post_fields();
-    if (posting && ds.active)
-        copy_call(&work.last, now);
-    if (ds.ended) {
+    if (posting && lent->ds.active)
+        copy_call(&lent->work.last, now);
+    if (lent->ds.ended) {
         static const char *const how[] = { "", "ended", "timed out", "too long: ignored" };
 
-        finish(now, how[ds.ended <= 3 ? ds.ended : 0]);
-        ds.ended = 0;
+        finish(now, how[lent->ds.ended <= 3 ? lent->ds.ended : 0]);
+        lent->ds.ended = 0;
+        air_end();
     }
 }
 
@@ -262,9 +414,9 @@ static void datagram(const struct rx_pkt *k, uint32_t now)
         return;                         /* not linked: nothing of the reflector's is played */
     dxl_heard(&lk, now, kind);
     if (kind == DX_HEADER)
-        dvs_header(&ds, now, v.id, v.hdr);
+        dvs_header(&lent->ds, now, v.id, v.hdr);
     else if (kind == DX_VOICE)
-        dvs_voice(&ds, now, v.id, v.seq, v.last, v.ambe, v.slow);
+        dvs_voice(&lent->ds, now, v.id, v.seq, v.last, v.ambe, v.slow);
 }
 
 /* the frames due: to the vocoder */
@@ -273,18 +425,20 @@ static void play(uint32_t now)
     uint8_t f[9];
     enum dvs_out r;
 
-    while ((r = dvs_tick(&ds, now, f)) != DVS_NOTHING) {
+    while ((r = dvs_tick(&lent->ds, now, f)) != DVS_NOTHING) {
         if (r == DVS_MUTE || !posting || nt_talking())
             continue;                   /* silence: no frame (or we talk: half duplex) */
+        if (air_frame(f))
+            continue;                   /* on the air (hs_air.h): not played as well */
         if (call_rx_frame)
             call_rx_frame(2, f, 9);     /* D-STAR's AMBE, as the radio's receiver gives it */
-        work.frames++;
+        lent->work.frames++;
     }
 }
 
 static enum hs_link link_state(const struct udp_peer_info *u)
 {
-    if (!work.wifi_on || !work.my_ip || u->state == UDPP_NO_NET)
+    if (!lent->work.wifi_on || !lent->work.my_ip || u->state == UDPP_NO_NET)
         return HS_NO_WIFI;
     if (u->state == UDPP_RESOLVING || (u->state == UDPP_CLOSED && lk.want))
         return HS_RESOLVING;
@@ -361,6 +515,13 @@ static void configure(uint32_t now)
         ip = 0;
     cur_net = hs_net_of(&s);
     nt_settings(&s, ok_call ? call : "");
+    /* the RF side's settings (hs_set.h: the SETUP page's RF bytes) */
+    hs_set_cfg(&s, link_on, hotspot_tx_unlocked(), &cfg);
+    format(air_me.call, sizeof air_me.call, "%s", ok_call ? call : "");
+    air_me.cc = s.hsx_cc >= 1 && s.hsx_cc <= 15 ? s.hsx_cc : 1;
+    air_me.rx_hz = s.hsx_rx_hz;
+    air_me.tot_s = hs_set_tot_s(&s);
+    fl.hang_ms = hs_set_hang_ms(&s);
     if (cur_net != HSN_DEXTRA) {
         /* DMR / YSF / M17 (hs_net.h): the host is SET's hotspot server */
         uint16_t port;
@@ -376,11 +537,11 @@ static void configure(uint32_t now)
         dxl_want(&lk, 0, "", mod);
         hs_net_configure(cur_net, &s, ok_call ? call : "", want, &net_why);
         want = want && !net_why[0];
-        work.ref[0] = 0;
-        hs_net_where(work.ref, sizeof work.ref);
-        work.mod = ' ';
-        format(work.host, sizeof work.host, "%s", host);
-        work.link_on = link_on;
+        lent->work.ref[0] = 0;
+        hs_net_where(lent->work.ref, sizeof lent->work.ref);
+        lent->work.mod = ' ';
+        format(lent->work.host, sizeof lent->work.host, "%s", host);
+        lent->work.link_on = link_on;
         if (want) {
             udp_peer_open(ip ? "" : host, ip, port, port, rx_in);
             sock_open = 1;
@@ -396,19 +557,19 @@ static void configure(uint32_t now)
             }
         }
         if (!link_on)
-            work.link = HS_OFF;
+            lent->work.link = HS_OFF;
         else if (!ok_call)
-            work.link = HS_NO_CALL;
+            lent->work.link = HS_NO_CALL;
         else if (!host[0] || net_why[0])
-            work.link = HS_NO_REF;
+            lent->work.link = HS_NO_REF;
         return;
     }
     want = link_on && ok_call && ok_ref && !off_asked;
     hs_net_configure(HSN_DEXTRA, &s, "", 0, &net_why);     /* the others let go */
-    memcpy(work.ref, s.hs_ref, sizeof work.ref);
-    work.mod = mod;
-    format(work.host, sizeof work.host, "%s", host);
-    work.link_on = link_on;
+    memcpy(lent->work.ref, s.hs_ref, sizeof lent->work.ref);
+    lent->work.mod = mod;
+    format(lent->work.host, sizeof lent->work.host, "%s", host);
+    lent->work.link_on = link_on;
     dxl_want(&lk, want, ok_call ? call8 : "", mod);
     if (want) {
         udp_peer_open(ip ? "" : host, ip, DEXTRA_PORT, DEXTRA_PORT, rx_in);
@@ -426,11 +587,11 @@ static void configure(uint32_t now)
         }
     }
     if (!link_on)
-        work.link = HS_OFF;
+        lent->work.link = HS_OFF;
     else if (!ok_call)
-        work.link = HS_NO_CALL;
+        lent->work.link = HS_NO_CALL;
     else if (!ok_ref)
-        work.link = HS_NO_REF;
+        lent->work.link = HS_NO_REF;
 }
 
 /* switching off or restarting: the unlink, twice (UDP may lose one), out,
@@ -440,9 +601,9 @@ static void switch_off(uint32_t now)
     uint8_t out[DEXTRA_LINK_LEN];
     int n = dxl_unlink_now(&lk, out);
 
-    if (cur_net != HSN_DEXTRA && (n = hs_net_close_now(out_pkt)) > 0) {
-        udp_peer_send(out_pkt, n);
-        udp_peer_send(out_pkt, n);
+    if (cur_net != HSN_DEXTRA && (n = hs_net_close_now(lent->out_pkt)) > 0) {
+        udp_peer_send(lent->out_pkt, n);
+        udp_peer_send(lent->out_pkt, n);
         for (uint32_t t0 = now_ms(); !udp_peer_idle() && now_ms() - t0 < UNLINK_MS;)
             vTaskDelay(pdMS_TO_TICKS(10));
         LOGI("unlinked (switching off)");
@@ -458,15 +619,14 @@ static void switch_off(uint32_t now)
     udp_peer_close();
     sock_open = 0;
     finish(now, "cut off (switching off)");
-    dvs_drop(&ds, now);
+    dvs_drop(&lent->ds, now);
 }
 
 /* the Wi-Fi task: /hotspot.json, from the copy the task made (shown) */
-static struct hs_status web_copy;       /* the Wi-Fi task's: not on its stack */
 static int web_json(char *out, int size)
 {
-    hotspot_status(&web_copy);
-    return hs_json(out, size, &web_copy);
+    hotspot_status(&lent->web_copy);
+    return hs_json(out, size, &lent->web_copy);
 }
 
 static void hotspot_task(void *arg)
@@ -480,7 +640,7 @@ static void hotspot_task(void *arg)
         struct udp_peer_info u;
         uint8_t out[DEXTRA_LINK_LEN];
         uint32_t now;
-        int n, busy = lk.want || ds.active || (cur_net != HSN_DEXTRA && (link_on || hs_net_active()));
+        int n, busy = lk.want || lent->ds.active || (cur_net != HSN_DEXTRA && (link_on || hs_net_active()));
 
         if (xQueueReceive(rxq, &k, pdMS_TO_TICKS(busy ? HS_TICK_MS : HS_IDLE_MS)) == pdTRUE) {
             now = now_ms();
@@ -505,13 +665,13 @@ static void hotspot_task(void *arg)
             if (!udp_peer_send(out, n))
                 LOGW("a packet not queued");
             if (n == DEXTRA_LINK_LEN && out[9] == ' ')
-                LOGI("unlink %s from %s", lk.call8, work.ref);
+                LOGI("unlink %s from %s", lk.call8, lent->work.ref);
             else if (n == DEXTRA_LINK_LEN)
-                LOGI("link request: %s to %s %c (try %d)", lk.call8, work.ref, lk.mod, lk.tries);
+                LOGI("link request: %s to %s %c (try %d)", lk.call8, lent->work.ref, lk.mod, lk.tries);
         }
-        if (!lk.want && ds.active) {    /* unlinked: the call stops */
+        if (!lk.want && lent->ds.active) {    /* unlinked: the call stops */
             finish(now, "cut off (unlinked)");
-            dvs_drop(&ds, now);
+            dvs_drop(&lent->ds, now);
         }
         play(now);
         stream_events(now);
@@ -520,52 +680,53 @@ static void hotspot_task(void *arg)
             uint32_t at;
             int st;
 
-            while ((n = hs_net_step(now, u.state == UDPP_OPEN, out_pkt)) > 0)
-                if (!udp_peer_send(out_pkt, n))
+            while ((n = hs_net_step(now, u.state == UDPP_OPEN, lent->out_pkt)) > 0)
+                if (!udp_peer_send(lent->out_pkt, n))
                     LOGW("a packet not queued");
             hs_net_play(now);
             st = hs_net_link(&why, &at);
             if (st && link_on)
-                work.link = link_state(&u);
-            work.why = why[0] ? why : net_why;
-            work.retry_s = st == 3 && (int32_t)(at - now) > 0 ? (at - now + 999) / 1000 : u.retry_ms / 1000;
+                lent->work.link = link_state(&u);
+            lent->work.why = why[0] ? why : net_why;
+            lent->work.retry_s = st == 3 && (int32_t)(at - now) > 0 ? (at - now + 999) / 1000 : u.retry_ms / 1000;
         }
         /* the page's copy */
         if (lk.want)
-            work.link = link_state(&u);
-        work.ip = u.ip;
-        work.my_ip = wifi_address(&work.wifi_on);
-        work.web = work.my_ip && web_listening();
+            lent->work.link = link_state(&u);
+        lent->work.ip = u.ip;
+        lent->work.my_ip = wifi_address(&lent->work.wifi_on);
+        lent->work.web = lent->work.my_ip && web_listening();
         if (cur_net == HSN_DEXTRA) {
-            work.why = lk.why ? lk.why : "";
-            work.retry_s = lk.state == DXL_WAITING && (int32_t)(lk.retry_at - now) > 0
+            lent->work.why = lk.why ? lk.why : "";
+            lent->work.retry_s = lk.state == DXL_WAITING && (int32_t)(lk.retry_at - now) > 0
                            ? (lk.retry_at - now + 999) / 1000 : u.retry_ms / 1000;
         }
-        work.lost = ds.lost;
-        work.polls = lk.polls;
-        work.stack_free = (uint32_t)(uxTaskGetStackHighWaterMark(0) * sizeof(StackType_t));
-        if (work.link != was) {
-            if (work.link == HS_LINKED) {
+        lent->work.lost = lent->ds.lost;
+        lent->work.polls = lk.polls;
+        lent->work.stack_free = (uint32_t)(uxTaskGetStackHighWaterMark(0) * sizeof(StackType_t));
+        if (lent->work.link != was) {
+            if (lent->work.link == HS_LINKED) {
                 linked_at = now;
-                LOGI("linked to %s %c (stack: %lu bytes never used)", work.ref, work.mod,
-                     (unsigned long)work.stack_free);
-            } else if (work.link == HS_WAITING) {
-                LOGW("not linked: %s; again in %lu s", work.why, (unsigned long)work.retry_s);
-            } else if (work.link == HS_NO_CALL) {
+                LOGI("linked to %s %c (stack: %lu bytes never used)", lent->work.ref, lent->work.mod,
+                     (unsigned long)lent->work.stack_free);
+            } else if (lent->work.link == HS_WAITING) {
+                LOGW("not linked: %s; again in %lu s", lent->work.why, (unsigned long)lent->work.retry_s);
+            } else if (lent->work.link == HS_NO_CALL) {
                 LOGW("LINK: no My Call (SET > My Station)");
-            } else if (work.link == HS_NO_WIFI) {
+            } else if (lent->work.link == HS_NO_WIFI) {
                 LOGW("LINK: Wi-Fi not connected");
             }
-            was = work.link;
+            was = lent->work.link;
             published_at = 0;           /* at once */
         }
-        work.linked_s = work.link == HS_LINKED ? (now - linked_at) / 1000 : 0;
+        lent->work.linked_s = lent->work.link == HS_LINKED ? (now - linked_at) / 1000 : 0;
         /* Network Terminal (nt.h): the link for its PTT; what it said, out */
         nt_x.net = (uint8_t)cur_net;
-        nt_x.linked = work.link == HS_LINKED;
+        nt_x.linked = lent->work.link == HS_LINKED;
         nt_t.net = (uint8_t)cur_net;
         nt_publish(&nt_x, &nt_t);
         nt_net_run(nt_send, 0);
+        rf_side(now, lent->work.link == HS_LINKED);   /* RF -> network, network -> RF (HOTSPOT_FULL.md) */
         if (!published_at || now - published_at >= PUBLISH_MS) {
             published_at = now | 1;
             publish();
@@ -585,9 +746,26 @@ void hotspot_open(void)
         LOGW("no room for the hotspot's queue");
         return;
     }
+    /* the task's memory, lent from the heap the first time it opens and
+       never freed (the voc task reads the feed and the ring): HOTSPOT_FULL.md */
+    if (!lent && heap_room(sizeof *lent + 256))
+        lent = pvPortMalloc(sizeof *lent);
+    if (!lent || hs_net_init()) {
+        LOGW("no room for the hotspot");
+        return;
+    }
+    memset(lent, 0, sizeof *lent);
     dxl_init(&lk);
-    dvs_init(&ds);
-    hs_net_init();
+    dvs_init(&lent->ds);
+    hs_floor_init(&fl, 3000);
+    hs_rf_ring_init(&lent->ring);
+    hs_relay_init(&lent->relay);
+    lent->air.feed.take = feed_take;
+    hs_air_init(&lent->air);
+    dv_feed_hotspot = &lent->air.feed;
+    hs_net_hooks = &net_hooks;
+    dv_call_tap = rf_tap;
+    LOGI("%u bytes lent", (unsigned)sizeof *lent);
     hs_card_request();                  /* the card's HOTSPOT.TXT (the DMR password) with the map's files */
     if (!heap_room(HEAP_TASK(HS_STACK)) ||
         xTaskCreate(hotspot_task, "hotspot", HS_STACK, 0, tskIDLE_PRIORITY + 1, &task) != pdPASS) {
@@ -617,7 +795,7 @@ void hotspot_status(struct hs_status *s)
 
     if (task) {
         taskENTER_CRITICAL();
-        *s = shown;
+        *s = lent->shown;                /* the task started: lent */
         taskEXIT_CRITICAL();
         s->started = 1;
         if (!s->changes) {              /* the task has not published yet */
@@ -686,8 +864,21 @@ int cmd_hotspot(int argc, char **argv)
     struct hs_status s;
     struct udp_peer_info u;
 
-    (void)argc;
-    (void)argv;
+    if (argc >= 1 && (same_text(argv[0], "unlock") || same_text(argv[0], "lock"))) {
+        int on = same_text(argv[0], "unlock");
+
+        /* the bench lock (hotspot_tx.h): unlocked from the USB console
+           only, never saved; "lock" from anywhere, and a transmission on
+           the air ends at the next tick (hs_air_poll) */
+        if (hotspot_tx_unlock(on, on && tx_guard_console_ok("unlock", remote_local()))) {
+            say("hotspot RF TX: unlock refused (the USB console only)\n");
+            return CMD_OK;
+        }
+        if (on)
+            LOGW("hotspot RF TX unlocked from the console (NOT bench-checked)");
+        say("hotspot RF TX %s\n", hotspot_tx_unlocked() ? "UNLOCKED (until restart)" : "locked");
+        return CMD_OK;
+    }
     hotspot_status(&s);
     udp_peer_info(&u);
     if (!s.started) {
@@ -713,5 +904,22 @@ int cmd_hotspot(int argc, char **argv)
     if (s.have_last)
         say("last: %s/%s UR %s RPT1 %s RPT2 %s \"%s\" %lu s%s\n", s.last.my, s.last.sfx, s.last.ur, s.last.rpt1,
             s.last.rpt2, s.last.msg, (unsigned long)(s.last.dur_ms / 1000), s.last.active ? " (on now)" : "");
+    if (lent) {
+        const struct hs_relay *r = &lent->relay;
+        const struct hs_air *a = &lent->air;
+
+        say("RF -> net: RELAY %s; calls heard %lu, relayed %lu, refused %lu (last: %s), frames %lu; tap lost %lu\n",
+            cfg.relay == 1 ? "on" : "off", (unsigned long)r->calls, (unsigned long)r->sent,
+            (unsigned long)r->refused, r->why ? hs_why_text(r->why) : "-", (unsigned long)r->frames,
+            (unsigned long)lent->ring.lost);
+        say("net -> RF: RF TX %s, %s, %s; calls %lu, keyed %lu, refused %lu, frames %lu, underruns %lu; last: %s%s%s\n",
+            cfg.rf_tx == 1 ? "on" : "off", hotspot_tx_unlocked() ? "UNLOCKED" : "locked",
+            a->state == HSA_IDLE ? "idle" : a->state == HSA_ASKED ? "asked" : a->state == HSA_ON ? "ON THE AIR" : "ending",
+            (unsigned long)a->calls, (unsigned long)a->keyed, (unsigned long)a->refused, (unsigned long)a->frames,
+            (unsigned long)a->underruns, hs_air_why_text(a->why), a->why == HSA_ROUTE ? ": " : "",
+            a->why == HSA_ROUTE ? hs_why_text(a->route_why) : "");
+    } else {
+        say("RF side: not started (MENU > DV GW opens it)\n");
+    }
     return CMD_OK;
 }

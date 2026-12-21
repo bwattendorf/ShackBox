@@ -360,6 +360,22 @@ static void no_answer_and_refusal(void)
     CHECK_EQ(l.state, DXL_OFF);
     dxl_want(&l, 1, CALL, 0);           /* nor without a module */
     CHECK_EQ(dxl_step(&l, t, 1, out), 0);
+    /* a call shorter than 8 (or "", hotspot.c with no call set): read
+       only to its end, nothing past it taken (ASan found 7 bytes read past
+       "" in the simulator) */
+    {
+        static const char shortc[16] = { 'A', 'B', 0, 'X', 'X', 'X', 'X', 'X', 'X', 'X', 'X' };
+        static const char empty[16] = { 0, 'Y', 'Y', 'Y', 'Y', 'Y', 'Y', 'Y', 'Y' };
+
+        dxl_want(&l, 0, shortc, 'A');
+        CHECK_STR(l.want_call, "AB");
+        for (int i = 2; i <= DEXTRA_CALL_LEN; i++)
+            CHECK_EQ(l.want_call[i], 0);
+        dxl_want(&l, 1, empty, 'A');
+        CHECK_EQ(l.want, 0);
+        for (int i = 0; i <= DEXTRA_CALL_LEN; i++)
+            CHECK_EQ(l.want_call[i], 0);
+    }
 }
 
 /* the relay's packets, byte by byte against [K]'s list, and back

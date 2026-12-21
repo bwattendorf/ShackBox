@@ -70,6 +70,8 @@ enum hs_why {
     HSW_RF_TX_OFF,      /* network calls to the air not asked for: heard only */
     HSW_TX_LOCKED,      /* asked for, but the bench lock is shut */
     HSW_BAD_MODE,
+    HSW_NO_ID,          /* who speaks or where to not known (no call, no DMR ID or talk group) */
+    HSW_FLOOR,          /* the other side has the channel (half duplex), or its hang time */
     HSW_N
 };
 const char *hs_why_text(int why);
