@@ -263,6 +263,38 @@ static void connecting(void)
     CHECK_STR(s, " 00 00 xx xx xx xx 44 55");
 }
 
+/* An absent headset: each connect is answered 07 01 20 after ~5.1 s. Ours
+ * sent the next one CONNECT_GAP_MS (1 s) later, for ever: one every 6 s
+ * (seen on the radio, 2026-12-20). Now the wait grows with the connects
+ * not answered "connected": one about every 6, 12, 30, 60, 120 s, then
+ * 5 min, and starts again at a link (07 00, 16, 17, the headset's PTT). */
+static void backoff(void)
+{
+    static const int period_s[] = { 6, 12, 30, 60, 120, 300, 300, 300 };
+    int t = 0;
+
+    CHECK_EQ(bt_connect_gap_ms(0), 0);              /* the first: at once */
+    for (int i = 1; i <= 8; i++) {
+        int gap = bt_connect_gap_ms(i);
+
+        /* a connect's answer takes 5.1 s: gap + 5.1 s is the period */
+        CHECK(gap >= 1000);
+        CHECK_EQ((gap + 5000) / 1000, period_s[i - 1]);
+        CHECK(gap >= bt_connect_gap_ms(i - 1));     /* never shorter than the one before */
+    }
+    CHECK_EQ(bt_connect_gap_ms(1000), 295000);      /* at most 5 min apart */
+    CHECK_EQ(bt_connect_gap_ms(-3), 0);
+    CHECK_EQ(bt_connect_gap_ms(0x7FFFFFFF), 295000);
+    /* an hour of an absent headset: 5.1 s each, the gaps between: at most
+     * 20 connects (it was 600) */
+    int n = 0;
+
+    for (t = 0; t < 3600000; n++)
+        t += 5100 + bt_connect_gap_ms(n + 1);
+    CHECK(n <= 20);
+    CHECK(n >= 10);
+}
+
 /* "bt found"'s line: each field where it belongs, the name last (on the
  * radio it once showed the search's number as the name) */
 static void found_line(void)
@@ -347,6 +379,7 @@ int main(void)
     found_line();
     known();
     connecting();
+    backoff();
     asking();
     return check_done("test_bt_frames");
 }

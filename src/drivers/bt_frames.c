@@ -194,6 +194,15 @@ const char *bt_kind_name(enum bt_kind k)
     return (unsigned)k < BT_KINDS ? names[k] : names[0];
 }
 
+int bt_connect_gap_ms(int tries)
+{
+    static const int gap[] = { 1000, 7000, 25000, 55000, 115000 };
+
+    if (tries <= 0)
+        return 0;
+    return tries <= (int)(sizeof gap / sizeof gap[0]) ? gap[tries - 1] : 295000;
+}
+
 /* lib.c's format() has no "-" flag: "%-8s" would print "-8s" and leave
  * the kind for the next "%s", each after it one late (the search's number
  * where the name goes). Its "%8s" pads on the right already. */

@@ -239,13 +239,14 @@ static int next_frame(void)
 
 /* Connecting the headset (ours; stock tries 3 times at most, only with
  * its auto-connect setting on): for as long as it is not connected, a
- * connect CONNECT_GAP_MS after the last one's answer: a headset may come
- * and go at any time. A connect that fails is answered 07 01 20 after
+ * connect bt_connect_gap_ms(conn_tries) after the last one's answer: a
+ * headset may come and go at any time, but one that is away is not asked
+ * for every 6 s all day (bt_frames.h: 6, 12, 30, 60, 120 s, then 5 min; a
+ * link starts again). A connect that fails is answered 07 01 20 after
  * 5.1 s (the page time-out). The first LOST_WAIT_MS after a link was
  * lost: a connect sent 5 ms after "17" was never answered [HW,
  * 2026-12-12]. CONNECT_ANSWER_MS without any answer: logged (the
  * receive side's state with it), and the connects go on. */
-#define CONNECT_GAP_MS  1000
 #define LOST_WAIT_MS    2000
 #define CONNECT_ANSWER_MS 8000
 #define AUDIO_GAP_MS    5000                /* a 1A again after one failed (ours) */
@@ -476,6 +477,7 @@ static void handle(int n)
         break;
     case 0x1E:                              /* the headset's PTT button: addr, 0 pressed, 1 released */
         bt.connected = 1;
+        conn_tries = 0;                     /* it is here: the connects' waits from the start */
         if (n >= 2 + 7)
             bt.ptt = frame[2 + 6] == 0;
         break;
@@ -1038,8 +1040,8 @@ static void idle(void)
         was_connected = bt.connected;
 
         /* not connected: connect (the headset may also connect by itself
-         * meanwhile: connect_headset()); how often: CONNECT_GAP_MS above */
-        uint32_t gap = conn_tries ? CONNECT_GAP_MS : conn_lost ? LOST_WAIT_MS : 0;
+         * meanwhile: connect_headset()); how often: bt_connect_gap_ms above */
+        uint32_t gap = conn_tries ? (uint32_t)bt_connect_gap_ms(conn_tries) : conn_lost ? LOST_WAIT_MS : 0;
 
         if (bt.paired && !bt.connected && ticks() - conn_t0 >= gap * TICKS_PER_MS) {
             asked_to = 1;
