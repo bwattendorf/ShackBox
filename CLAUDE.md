@@ -2072,6 +2072,12 @@ shackbox.app: certificate approved 10:12, HTTPS enforced.
   their own list on their own website and ShackBox subscribes to it.
   Downloaded and custom lists merge, duplicates folded, each net shows its
   source and when it was last updated.
+  CSV import (Bruce, 2026-12-21): CSV is the main format: import a NETS.CSV
+  from the card, over USB `put`, or by upload on the web page, and export
+  the radio's list the same way; a Google Sheet's "publish to web as CSV"
+  link works as a custom source URL, so clubs that already keep their nets
+  in a sheet need no extra work. Bad rows are skipped and reported by line
+  number, never a crash.
 
 ## From Bruce's email "ShackBox: ideas and to-dos" (2026-12-16)
 
