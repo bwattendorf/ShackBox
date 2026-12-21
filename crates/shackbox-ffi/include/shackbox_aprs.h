@@ -41,6 +41,9 @@ int  sbx_aprs_send_position(int32_t lat_udeg, int32_t lon_udeg, char table,
                              char code, const char *comment);
 /* Queue a message; returns its number (1..999) or -1 */
 int  sbx_aprs_send_message(const char *to, const char *text);
+/* Queue an info field (e.g. from sbx_aprs_msg_tick) as a UI frame from your
+ * call over your path. 0 or -1 (busy, empty, over 256 bytes) */
+int  sbx_aprs_send_info(const uint8_t *info, int len);
 /* 1 while a frame waits or goes out: key the transmitter */
 int  sbx_aprs_tx_pending(void);
 
