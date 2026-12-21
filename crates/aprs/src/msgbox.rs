@@ -22,6 +22,7 @@
 //! documented on [`Config`].
 
 use crate::msg::{self, BuildError, Id, Kind, Reply, INFO_MAX, TEXT_MAX};
+use core::mem::MaybeUninit;
 
 /// Messages kept in the inbox.
 pub const INBOX: usize = 16;
@@ -37,6 +38,54 @@ pub const ACKQ: usize = 8;
 /// The addressees that make a message a group message: read, never
 /// acknowledged (spec 1.0.1 chapter 14, message groups).
 const GROUPS: [&[u8]; 3] = [b"ALL", b"QST", b"CQ"];
+
+/// One fixed slot of a table. An empty slot is all zero bytes, so a
+/// `static` [`MsgBox`] built by [`MsgBox::new`] goes into `.bss`, not
+/// `.data` (no 5 KB copy in the firmware image). `Option<T>` could not do
+/// this: its `None` is a non-zero niche value for these types.
+#[derive(Clone, Copy)]
+struct Slot<T: Copy> {
+    used: bool,
+    v: MaybeUninit<T>,
+}
+
+impl<T: Copy> Slot<T> {
+    const EMPTY: Self = Slot {
+        used: false,
+        v: MaybeUninit::zeroed(),
+    };
+
+    fn get(&self) -> Option<&T> {
+        if self.used {
+            // SAFETY: `used` is only set by `put`, which wrote a T.
+            Some(unsafe { self.v.assume_init_ref() })
+        } else {
+            None
+        }
+    }
+
+    fn get_mut(&mut self) -> Option<&mut T> {
+        if self.used {
+            // SAFETY: as in `get`.
+            Some(unsafe { self.v.assume_init_mut() })
+        } else {
+            None
+        }
+    }
+
+    fn put(&mut self, v: T) {
+        self.v = MaybeUninit::new(v);
+        self.used = true;
+    }
+
+    fn clear(&mut self) {
+        self.used = false;
+    }
+
+    fn is_free(&self) -> bool {
+        !self.used
+    }
+}
 
 /// Has `at` come (wrapping clock)?
 fn due(now: u32, at: u32) -> bool {
@@ -193,6 +242,22 @@ impl Config {
     pub fn retry_span_ms(&self) -> Option<u32> {
         (1..=self.max_tries).try_fold(0u32, |a, k| a.checked_add(self.retry_after_ms(k)))
     }
+}
+
+impl Config {
+    const ZERO: Config = Config {
+        retry_first_ms: 0,
+        retry_cap_ms: 0,
+        max_tries: 0,
+        refused_retry_ms: 0,
+        dedup_window_ms: 0,
+        ack_spacing_ms: 0,
+        bulletin_period_ms: 0,
+        bulletin_sends: 0,
+        announce_period_ms: 0,
+        announce_sends: 0,
+        reply_acks: false,
+    };
 }
 
 impl Default for Config {
@@ -390,15 +455,19 @@ pub enum SendError {
     Full,
 }
 
-/// The whole message store. About 5 KB; see `size_of` in the tests.
+/// The whole message store: 5204 bytes on the Cortex-A9, all zero when
+/// new (a static of it goes into `.bss`); see `size_of` in the tests.
 pub struct MsgBox {
     me: Call,
+    /// Zero until `set_config`; [`Config::DEFAULT`] applies meanwhile (a
+    /// zero start keeps the static in `.bss`).
     cfg: Config,
-    out: [Option<OutMsg>; OUTBOX],
-    inbox: [Option<InMsg>; INBOX],
-    board: [Option<Post>; BOARD],
-    seen: [Option<Seen>; SEEN],
-    acks: [Option<AckSlot>; ACKQ],
+    cfg_set: bool,
+    out: [Slot<OutMsg>; OUTBOX],
+    inbox: [Slot<InMsg>; INBOX],
+    board: [Slot<Post>; BOARD],
+    seen: [Slot<Seen>; SEEN],
+    acks: [Slot<AckSlot>; ACKQ],
     /// Last message number given out, 1..=1295 (two base-36 characters).
     num: u16,
     seq: u32,
@@ -427,12 +496,13 @@ impl MsgBox {
     pub const fn new() -> MsgBox {
         MsgBox {
             me: Call::EMPTY,
-            cfg: Config::DEFAULT,
-            out: [None; OUTBOX],
-            inbox: [None; INBOX],
-            board: [None; BOARD],
-            seen: [None; SEEN],
-            acks: [None; ACKQ],
+            cfg: Config::ZERO,
+            cfg_set: false,
+            out: [Slot::EMPTY; OUTBOX],
+            inbox: [Slot::EMPTY; INBOX],
+            board: [Slot::EMPTY; BOARD],
+            seen: [Slot::EMPTY; SEEN],
+            acks: [Slot::EMPTY; ACKQ],
             num: 0,
             seq: 0,
             gen: 0,
@@ -456,7 +526,11 @@ impl MsgBox {
     }
 
     pub fn config(&self) -> &Config {
-        &self.cfg
+        if self.cfg_set {
+            &self.cfg
+        } else {
+            &Config::DEFAULT
+        }
     }
 
     /// Change the timing. Refused (false, nothing changed) outside the
@@ -464,6 +538,7 @@ impl MsgBox {
     pub fn set_config(&mut self, cfg: Config) -> bool {
         if cfg.valid() {
             self.cfg = cfg;
+            self.cfg_set = true;
             true
         } else {
             false
@@ -505,7 +580,7 @@ impl MsgBox {
             let used = self
                 .out
                 .iter()
-                .flatten()
+                .filter_map(Slot::get)
                 .any(|o| o.kind == OutKind::Message && o.id == id);
             if !used {
                 return Some(id);
@@ -516,13 +591,13 @@ impl MsgBox {
 
     /// A free outbox slot, or the oldest finished one.
     fn out_slot(&self) -> Option<usize> {
-        if let Some(i) = self.out.iter().position(Option::is_none) {
+        if let Some(i) = self.out.iter().position(Slot::is_free) {
             return Some(i);
         }
         self.out
             .iter()
             .enumerate()
-            .filter_map(|(i, o)| o.as_ref().map(|o| (i, o)))
+            .filter_map(|(i, o)| o.get().map(|o| (i, o)))
             .filter(|(_, o)| !o.state.active())
             .min_by_key(|(_, o)| o.seq)
             .map(|(i, _)| i)
@@ -540,7 +615,7 @@ impl MsgBox {
         let gen = self.next_gen();
         let seq = self.next_seq();
         let e = self.out.get_mut(slot).ok_or(SendError::Full)?;
-        *e = Some(OutMsg {
+        e.put(OutMsg {
             kind,
             to,
             text: Text::new(text),
@@ -617,8 +692,8 @@ impl MsgBox {
 
     /// Stop retrying or repeating outbox entry `slot`.
     pub fn cancel(&mut self, slot: usize) -> bool {
-        match self.out.get_mut(slot) {
-            Some(Some(o)) if o.state.active() => {
+        match self.out.get_mut(slot).and_then(Slot::get_mut) {
+            Some(o) if o.state.active() => {
                 o.state = OutState::Cancelled;
                 true
             }
@@ -629,8 +704,8 @@ impl MsgBox {
     /// Forget outbox entry `slot` (any state).
     pub fn out_delete(&mut self, slot: usize) -> bool {
         match self.out.get_mut(slot) {
-            Some(e @ Some(_)) => {
-                *e = None;
+            Some(e) if e.used => {
+                e.clear();
                 true
             }
             _ => false,
@@ -638,15 +713,15 @@ impl MsgBox {
     }
 
     pub fn out_get(&self, slot: usize) -> Option<&OutMsg> {
-        self.out.get(slot)?.as_ref()
+        self.out.get(slot)?.get()
     }
 
     pub fn in_get(&self, slot: usize) -> Option<&InMsg> {
-        self.inbox.get(slot)?.as_ref()
+        self.inbox.get(slot)?.get()
     }
 
     pub fn post_get(&self, slot: usize) -> Option<&Post> {
-        self.board.get(slot)?.as_ref()
+        self.board.get(slot)?.get()
     }
 
     /// Inbox slots, newest first: the `n`-th (0 = newest).
@@ -654,7 +729,7 @@ impl MsgBox {
         let mut v: [(u32, usize); INBOX] = [(0, usize::MAX); INBOX];
         let mut k = 0;
         for (i, m) in self.inbox.iter().enumerate() {
-            if let (Some(m), Some(d)) = (m, v.get_mut(k)) {
+            if let (Some(m), Some(d)) = (m.get(), v.get_mut(k)) {
                 *d = (m.seq, i);
                 k += 1;
             }
@@ -665,16 +740,20 @@ impl MsgBox {
     }
 
     pub fn in_count(&self) -> usize {
-        self.inbox.iter().flatten().count()
+        self.inbox.iter().filter_map(Slot::get).count()
     }
 
     pub fn unread_count(&self) -> usize {
-        self.inbox.iter().flatten().filter(|m| m.unread).count()
+        self.inbox
+            .iter()
+            .filter_map(Slot::get)
+            .filter(|m| m.unread)
+            .count()
     }
 
     pub fn mark_read(&mut self, slot: usize) -> bool {
-        match self.inbox.get_mut(slot) {
-            Some(Some(m)) => {
+        match self.inbox.get_mut(slot).and_then(Slot::get_mut) {
+            Some(m) => {
                 m.unread = false;
                 true
             }
@@ -684,8 +763,8 @@ impl MsgBox {
 
     pub fn in_delete(&mut self, slot: usize) -> bool {
         match self.inbox.get_mut(slot) {
-            Some(e @ Some(_)) => {
-                *e = None;
+            Some(e) if e.used => {
+                e.clear();
                 true
             }
             _ => false,
@@ -693,8 +772,8 @@ impl MsgBox {
     }
 
     pub fn post_read(&mut self, slot: usize) -> bool {
-        match self.board.get_mut(slot) {
-            Some(Some(p)) => {
+        match self.board.get_mut(slot).and_then(Slot::get_mut) {
+            Some(p) => {
                 p.unread = false;
                 true
             }
@@ -704,8 +783,8 @@ impl MsgBox {
 
     pub fn post_delete(&mut self, slot: usize) -> bool {
         match self.board.get_mut(slot) {
-            Some(e @ Some(_)) => {
-                *e = None;
+            Some(e) if e.used => {
+                e.clear();
                 true
             }
             _ => false,
@@ -714,7 +793,7 @@ impl MsgBox {
 
     /// Acks or rejs waiting to go.
     pub fn acks_pending(&self) -> usize {
-        self.acks.iter().flatten().count()
+        self.acks.iter().filter_map(Slot::get).count()
     }
 
     // ---- receiving --------------------------------------------------------
@@ -776,7 +855,7 @@ impl MsgBox {
         // up on (the message did arrive).
         let mut best: Option<(usize, bool)> = None;
         for (i, o) in self.out.iter().enumerate() {
-            if let Some(o) = o {
+            if let Some(o) = o.get() {
                 if o.kind == OutKind::Message && o.to == from && o.id == id {
                     let open = o.state.active() || o.state == OutState::GaveUp;
                     if open && best.is_none_or(|(_, act)| !act && o.state.active()) {
@@ -788,8 +867,8 @@ impl MsgBox {
         let Some((slot, _)) = best else {
             return Rx::StaleAck;
         };
-        match self.out.get_mut(slot) {
-            Some(Some(o)) => {
+        match self.out.get_mut(slot).and_then(Slot::get_mut) {
+            Some(o) => {
                 o.state = if rej {
                     OutState::Rejected
                 } else {
@@ -807,7 +886,7 @@ impl MsgBox {
 
     fn find_seen(&self, from: Call, key: u32, id: Option<Id>) -> Option<usize> {
         self.seen.iter().position(|s| {
-            s.as_ref()
+            s.get()
                 .is_some_and(|s| s.from == from && s.key == key && s.id == id)
         })
     }
@@ -829,18 +908,21 @@ impl MsgBox {
         if let Some(si) = self.find_seen(from, key, id) {
             // A copy within the window: shown once, acked (or rejected)
             // again, spaced.
-            if let (true, Some(Some(s)), Some(i)) = (numbered_to_me, self.seen.get(si).copied(), id)
-            {
+            if let (true, Some(s), Some(i)) = (
+                numbered_to_me,
+                self.seen.get(si).and_then(Slot::get).copied(),
+                id,
+            ) {
                 self.queue_ack(from, i, reply, s.rej, s.last_ack, now);
             }
             return Rx::Duplicate;
         }
         // Room in the inbox: a free slot, else drop the oldest read one.
-        let slot = self.inbox.iter().position(Option::is_none).or_else(|| {
+        let slot = self.inbox.iter().position(Slot::is_free).or_else(|| {
             self.inbox
                 .iter()
                 .enumerate()
-                .filter_map(|(i, m)| m.as_ref().map(|m| (i, m)))
+                .filter_map(|(i, m)| m.get().map(|m| (i, m)))
                 .filter(|(_, m)| !m.unread)
                 .min_by_key(|(_, m)| m.seq)
                 .map(|(i, _)| i)
@@ -866,7 +948,7 @@ impl MsgBox {
         };
         let seq = self.next_seq();
         if let Some(e) = self.inbox.get_mut(slot) {
-            *e = Some(InMsg {
+            e.put(InMsg {
                 from,
                 text: Text::new(text),
                 id,
@@ -880,16 +962,16 @@ impl MsgBox {
     }
 
     fn remember(&mut self, s: Seen) {
-        let i = self.seen.iter().position(Option::is_none).or_else(|| {
+        let i = self.seen.iter().position(Slot::is_free).or_else(|| {
             self.seen
                 .iter()
                 .enumerate()
-                .filter_map(|(i, x)| x.as_ref().map(|x| (i, x)))
+                .filter_map(|(i, x)| x.get().map(|x| (i, x)))
                 .max_by_key(|(_, x)| s.at.wrapping_sub(x.at))
                 .map(|(i, _)| i)
         });
         if let Some(e) = i.and_then(|i| self.seen.get_mut(i)) {
-            *e = Some(s);
+            e.put(s);
         }
     }
 
@@ -907,30 +989,30 @@ impl MsgBox {
         if self
             .acks
             .iter()
-            .flatten()
+            .filter_map(Slot::get)
             .any(|a| a.to == to && a.id == id && a.rej == rej)
         {
             return;
         }
         let not_before = match last {
-            Some(t) if !due(now, t.wrapping_add(self.cfg.ack_spacing_ms)) => {
-                t.wrapping_add(self.cfg.ack_spacing_ms)
+            Some(t) if !due(now, t.wrapping_add(self.config().ack_spacing_ms)) => {
+                t.wrapping_add(self.config().ack_spacing_ms)
             }
             _ => now,
         };
         let gen = self.next_gen();
         let seq = self.next_seq();
         // Full: the oldest waiting ack makes room (its sender retries).
-        let slot = self.acks.iter().position(Option::is_none).or_else(|| {
+        let slot = self.acks.iter().position(Slot::is_free).or_else(|| {
             self.acks
                 .iter()
                 .enumerate()
-                .filter_map(|(i, a)| a.as_ref().map(|a| (i, a)))
+                .filter_map(|(i, a)| a.get().map(|a| (i, a)))
                 .min_by_key(|(_, a)| a.seq)
                 .map(|(i, _)| i)
         });
         if let Some(e) = slot.and_then(|i| self.acks.get_mut(i)) {
-            *e = Some(AckSlot {
+            e.put(AckSlot {
                 to,
                 id,
                 reply,
@@ -951,9 +1033,9 @@ impl MsgBox {
         if let Some(i) = self
             .board
             .iter()
-            .position(|p| p.as_ref().is_some_and(|p| p.from == from && p.tag == tag))
+            .position(|p| p.get().is_some_and(|p| p.from == from && p.tag == tag))
         {
-            if let Some(Some(p)) = self.board.get_mut(i) {
+            if let Some(p) = self.board.get_mut(i).and_then(Slot::get_mut) {
                 p.at = now;
                 if p.text == text {
                     return Rx::PostRepeat;
@@ -964,13 +1046,13 @@ impl MsgBox {
             }
             return Rx::Post { slot: i };
         }
-        let slot = self.board.iter().position(Option::is_none).or_else(|| {
+        let slot = self.board.iter().position(Slot::is_free).or_else(|| {
             // Oldest read first, else the oldest.
             let it = self
                 .board
                 .iter()
                 .enumerate()
-                .filter_map(|(i, p)| p.as_ref().map(|p| (i, p)));
+                .filter_map(|(i, p)| p.get().map(|p| (i, p)));
             it.clone()
                 .filter(|(_, p)| !p.unread)
                 .min_by_key(|(_, p)| p.seq)
@@ -979,7 +1061,7 @@ impl MsgBox {
         });
         match slot.and_then(|i| self.board.get_mut(i).map(|e| (i, e))) {
             Some((i, e)) => {
-                *e = Some(Post {
+                e.put(Post {
                     from,
                     tag,
                     kind,
@@ -999,8 +1081,8 @@ impl MsgBox {
     /// Housekeeping: give up on messages whose last wait ran out, forget
     /// old duplicates. `tick` does this too.
     pub fn expire(&mut self, now: u32) {
-        let max = self.cfg.max_tries;
-        for o in self.out.iter_mut().flatten() {
+        let max = self.config().max_tries;
+        for o in self.out.iter_mut().filter_map(Slot::get_mut) {
             if o.kind == OutKind::Message
                 && o.state == OutState::Waiting
                 && o.tries >= max
@@ -1009,10 +1091,10 @@ impl MsgBox {
                 o.state = OutState::GaveUp;
             }
         }
-        let w = self.cfg.dedup_window_ms;
+        let w = self.config().dedup_window_ms;
         for s in self.seen.iter_mut() {
-            if s.as_ref().is_some_and(|x| now.wrapping_sub(x.at) >= w) {
-                *s = None;
+            if s.get().is_some_and(|x| now.wrapping_sub(x.at) >= w) {
+                s.clear();
             }
         }
     }
@@ -1020,12 +1102,12 @@ impl MsgBox {
     /// The reply-ack field for a message to `to`: the latest numbered
     /// message `to` sent us in the reply-ack form, else just `{MM}`.
     fn reply_for(&self, to: Call, now: u32) -> Reply {
-        if !self.cfg.reply_acks {
+        if !self.config().reply_acks {
             return Reply::None;
         }
         self.seen
             .iter()
-            .flatten()
+            .filter_map(Slot::get)
             .filter(|s| s.from == to && s.reply != Reply::None && !s.rej)
             .min_by_key(|s| now.wrapping_sub(s.at))
             .and_then(|s| s.id)
@@ -1043,7 +1125,7 @@ impl MsgBox {
             .acks
             .iter()
             .enumerate()
-            .filter_map(|(i, a)| a.as_ref().map(|a| (i, a)))
+            .filter_map(|(i, a)| a.get().map(|a| (i, a)))
             .filter(|(_, a)| due(now, a.not_before))
             .min_by_key(|(_, a)| a.seq)
             .map(|(i, a)| (i, *a));
@@ -1059,9 +1141,9 @@ impl MsgBox {
             .out
             .iter()
             .enumerate()
-            .filter_map(|(i, o)| o.as_ref().map(|o| (i, o)))
+            .filter_map(|(i, o)| o.get().map(|o| (i, o)))
             .filter(|(_, o)| o.state.active() && due(now, o.next_at))
-            .filter(|(_, o)| !(o.kind == OutKind::Message && o.tries >= self.cfg.max_tries))
+            .filter(|(_, o)| !(o.kind == OutKind::Message && o.tries >= self.config().max_tries))
             .max_by_key(|(_, o)| now.wrapping_sub(o.next_at))
             .map(|(i, o)| (i, *o));
         let (i, o) = next?;
@@ -1101,21 +1183,26 @@ impl MsgBox {
             let Some(e) = self.acks.get_mut(code as usize) else {
                 return false;
             };
-            let Some(a) = e.filter(|a| a.gen == token.gen()) else {
+            let Some(a) = e.get().copied().filter(|a| a.gen == token.gen()) else {
                 return false;
             };
-            *e = None;
+            e.clear();
             let key = fnv(a.id.as_bytes());
-            if let Some(Some(s)) = self
+            if let Some(s) = self
                 .find_seen(a.to, key, Some(a.id))
                 .and_then(|i| self.seen.get_mut(i))
+                .and_then(Slot::get_mut)
             {
                 s.last_ack = Some(now);
             }
             return true;
         }
-        let cfg = self.cfg;
-        let Some(Some(o)) = self.out.get_mut((code - OUT_BASE) as usize) else {
+        let cfg = *self.config();
+        let Some(o) = self
+            .out
+            .get_mut((code - OUT_BASE) as usize)
+            .and_then(Slot::get_mut)
+        else {
             return false;
         };
         if o.gen != token.gen() || !o.state.active() {
@@ -1147,18 +1234,22 @@ impl MsgBox {
     /// not counted as a try. False for a stale token.
     pub fn refused(&mut self, token: Token, now: u32) -> bool {
         let code = token.code();
-        let later = now.wrapping_add(self.cfg.refused_retry_ms);
+        let later = now.wrapping_add(self.config().refused_retry_ms);
         if code < OUT_BASE {
-            return match self.acks.get_mut(code as usize) {
-                Some(Some(a)) if a.gen == token.gen() => {
+            return match self.acks.get_mut(code as usize).and_then(Slot::get_mut) {
+                Some(a) if a.gen == token.gen() => {
                     a.not_before = later;
                     true
                 }
                 _ => false,
             };
         }
-        match self.out.get_mut((code - OUT_BASE) as usize) {
-            Some(Some(o)) if o.gen == token.gen() && o.state.active() => {
+        match self
+            .out
+            .get_mut((code - OUT_BASE) as usize)
+            .and_then(Slot::get_mut)
+        {
+            Some(o) if o.gen == token.gen() && o.state.active() => {
                 o.next_at = later;
                 true
             }
