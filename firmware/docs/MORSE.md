@@ -4,16 +4,17 @@ A Morse trainer and game on the radio, so practice needs nothing else. It
 plays the speaker's side tone only and **never keys the radio**.
 
 Built in phase 1 (2026-12-19): the generator, echo trainer, Koch lessons,
-the falling-letters game and the settings. Not built yet (on the list):
-head copy, the QSO practice bot, the memory chain and pileup games, the
-audiobook, copy scoring on the screen, the decoder on received audio, and
-the Wi-Fi page's file upload. The library has most of them
+the falling-letters game and the settings. The audiobook player (BOOK)
+came on 2026-12-21 (cloud/morse-pages-sim, PC and simulator only). Not
+built yet (on the list): head copy, the QSO practice bot, the memory
+chain and pileup games, copy scoring on the screen, the decoder on
+received audio, and the Wi-Fi page's file upload. The library has most of them
 (`include/shackbox_morse.h`).
 
 ## The page
 
 ```
- [GEN] [ECHO] [KOCH] [GAME] [SET]                     START
+ [GEN] [ECHO] [KOCH] [GAME] [BOOK] [SET]              START
  GROUPS  20 WPM                                        KIND
  KMRSU TAEIN OSHRD ...   (each group shown once played) FILE
  keyed: ...
@@ -37,6 +38,17 @@ the Wi-Fi page's file upload. The library has most of them
 - **GAME**: falling letters. Each letter is played as it appears; key it
   before it reaches the red line. Cleared letters score; every ten the
   letters fall faster and come more often; a landed one costs a life.
+- **BOOK**: a book played in Morse, sentence by sentence (the text of
+  the sentence playing is shown, up to 200 characters). BOOK picks the
+  next `.TXT` in the MORSE folder (the same files as FILE's; a book may be
+  any size, it is read 512 bytes at a time); PLAY / PAUSE (pause is at
+  once, and PLAY goes on from the start of that sentence); BACK, the
+  sentence before (up to 16 back). A line starting "CHAPTER" (or `#`, or
+  a form feed) starts a chapter, shown on the info line. At the end:
+  "The end of the book", and PLAY starts it again. Where the book stopped
+  is kept in `BOOK.MRK` (below) and taken up when the page opens again or
+  that book is picked again. A PDF or EPUB is made into text on the PC
+  first. No keys on the screen in this view: a book is listened to.
 - **SET**: the settings below; touch a row, then MULTI or + / -.
 
 Keys: DIT and DAH on the screen (held as long as touched), or one KEY when
@@ -58,6 +70,12 @@ too, in any mode, while the page is open.
   checks that, and that radio.c hands the paddle over before BK-IN looks.
   `src/tests/test_morse.c` links them with nothing of the transmitter's
   stood in for, and checks the library's own transmit keyer stays idle.
+- `src/tests/test_morse_notx.c` runs every view (GEN with each kind,
+  ECHO, KOCH, GAME, BOOK, SET) with the touch keys and the paddle worked,
+  with Transmit ON and again OFF, with tx_guard's real code linked and
+  every way into it counted (`-Wl,--wrap`): no may_key, keyed, ptt or
+  auto_reply call, no source's tries or hourly key-ups used, nothing given
+  to the library's transmit keyer, nothing handed to the DSP's keyer.
 
 ## Settings
 
@@ -105,6 +123,11 @@ are saved in the same file.
   over 120 characters or more than 1024 lines is refused with the line,
   e.g. "CALLS refused, line 3: not plain text". Nothing crashes. Copy them
   with a card reader (USB `put` and the Wi-Fi page: later).
+- `BOOK.MRK`: where the book stopped, one line "NAME OFFSET CHAPTER"
+  (the sentence's byte offset in NAME.TXT). One book's place only: the
+  last one played. Written when you pause, every 10 sentences, when you
+  leave BOOK and when the page closes. A line of another shape is ignored
+  (the book starts at its beginning).
 - Each is written as `MORSE.TMP` first, then renamed, so a power cut
   leaves the old file or the new one.
 
@@ -112,13 +135,17 @@ are saved in the same file.
 
 The library's trainer: about 13.4 KB of static memory (its
 docs/cloud/morse-trainer.md); the page: the rings and buffers in
-morse_play.c, morse_run.c and morse_card.c (about 5 KB); from the heap
+morse_play.c, morse_run.c and morse_card.c (about 6.5 KB with BOOK's
+sentence, history and 512-byte card piece; ARM .bss measured with
+arm-none-eabi-gcc 13.2 on the four files: 6578 B, 1372 B more than
+before BOOK); from the heap
 only while in use: the settings and progress files' buffers (about 4 KB,
 while a load or save runs) and a training file (up to 32 KB).
 
 ## Checked
 
-On the PC only (src/tests/test_morse.c, the simulator's
-sim/scripts/morse.txt). Not yet on a radio: the side tone's sound and
+On the PC only (src/tests/test_morse.c, test_morse_notx.c, the
+simulator's sim/scripts/morse.txt and tools/test_sim_all_pages.py, which
+shoots each view). Not yet on a radio: the side tone's sound and
 level, the keyed tone's lag (about 30 ms of sound kept ahead, plus a GUI
 poll), the paddle in other modes, and RAM and stack on the ARM.
