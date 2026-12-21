@@ -59,14 +59,14 @@ pub struct Ics213 {
     pub message: Body<MESSAGE_MAX>,
     /// 8. Approved by (optional).
     pub approved_by: Person,
-    /// 8. Approved by: typed signature (optional; needs a name or position
-    /// in `approved_by`).
+    /// Block 8's typed signature (optional; needs a name or position in
+    /// `approved_by`).
     pub approved_sig: Text<NAME_MAX>,
     /// 9. Reply (optional, lines kept).
     pub reply: Body<MESSAGE_MAX>,
     /// 10. Replied by: needed when there is a reply.
     pub replied_by: Person,
-    /// 10. Replied by: typed signature (optional, only with a reply).
+    /// Block 10's typed signature (optional, only with a reply).
     pub replied_sig: Text<NAME_MAX>,
     /// 10. Reply date, YYYYMMDD (needed with a reply).
     pub reply_date: u32,
