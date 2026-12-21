@@ -212,12 +212,7 @@ impl<const N: usize, const S: usize> Log<N, S> {
             return Err(Reject::BadRef);
         }
         let used = usize::from(self.n_sites);
-        if let Some(i) = self
-            .sites
-            .iter()
-            .take(used)
-            .position(|s| s.same_set(parks))
-        {
+        if let Some(i) = self.sites.iter().take(used).position(|s| s.same_set(parks)) {
             let i = i as u8;
             self.site = i;
             self.has_site = true;
@@ -345,12 +340,12 @@ impl<const N: usize, const S: usize> Log<N, S> {
     /// (call, band, mode) once.
     pub fn count(&self, date: u32, park: &Ref) -> usize {
         let es = self.entries();
-        let at = |e: &Entry| e.c.date == date && self.site_parks(e.site).is_some_and(|s| s.contains(park));
+        let at = |e: &Entry| {
+            e.c.date == date && self.site_parks(e.site).is_some_and(|s| s.contains(park))
+        };
         es.iter()
             .enumerate()
-            .filter(|(i, e)| {
-                at(e) && !es.iter().take(*i).any(|p| at(p) && p.c.same_qso(&e.c))
-            })
+            .filter(|(i, e)| at(e) && !es.iter().take(*i).any(|p| at(p) && p.c.same_qso(&e.c)))
             .count()
     }
 

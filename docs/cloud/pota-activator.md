@@ -151,8 +151,8 @@ C: the library has no SOTA):
 
 ## Tests that ran (2026-12-21)
 
-- `cargo test -p pota --release`: 34 tests (refs 4, log 12, adif 8,
-  park file 7, plus doc tests 0): the 10-count and 9, across UTC midnight,
+- `cargo test -p pota --release`: 31 tests (refs 4, log 12, adif 8,
+  park file 7): the 10-count and 9, across UTC midnight,
   dupes by band/mode/day, mode as logged (SSB/FM), submode, park to park,
   two-fer, moving parks, self-contact, refusals, full log, all-zero log;
   ADIF export fields, no dupe rows, round trip through
@@ -167,7 +167,16 @@ C: the library has no SOTA):
 - `cargo test -p shackbox-ffi`: the header's numbers match the library;
   the abi guard includes `pota_if.rs` and `shackbox_pota.h`.
 - `make test_pota` in `crates/shackbox-ffi/c`: all passed.
-- Workspace test, clippy and ARM build: see the end of this file.
+- `cargo test --workspace --release`: 2,043 passed, 0 failed, 31 ignored
+  (324 test binaries).
+- `cargo clippy --workspace --all-targets -- -D warnings`: clean.
+- `cargo build -p shackbox-ffi --release --target armv7a-none-eabihf`:
+  builds; sizes above read from it.
+- `make test` in `crates/shackbox-ffi/c` (62 C test programs, `test_pota`
+  among them): all passed. `OPEN705` pointed at this repository's
+  `firmware/` (no upstream Open705 clone in the cloud container), which
+  only `test_host`/`test_wspr`/`test_ft8` use for `modes.h`.
+- `cargo fmt` on the new files.
 
 ## Not done
 

@@ -98,7 +98,11 @@ pub unsafe extern "C" fn sbx_pota_work_done(work: *mut c_void) {
 /// # Safety
 /// `in_` is a NUL-terminated string or null; `out` has `cap` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_pota_ref_check(in_: *const c_char, out: *mut c_char, cap: u32) -> c_int {
+pub unsafe extern "C" fn sbx_pota_ref_check(
+    in_: *const c_char,
+    out: *mut c_char,
+    cap: u32,
+) -> c_int {
     // SAFETY: as the caller promises.
     match Ref::parse(unsafe { text(in_) }) {
         Some(r) => unsafe { put_text(r.as_bytes(), out, cap) },
@@ -134,7 +138,10 @@ pub unsafe extern "C" fn sbx_pota_set_parks(work: *mut c_void, list: *const c_ch
     let t = unsafe { text(list) };
     unsafe {
         on(work, SBX_POTA_BAD_WORK, |l| {
-            match MyParks::parse(t).map_err(Reject::from).and_then(|p| l.set_site(&p)) {
+            match MyParks::parse(t)
+                .map_err(Reject::from)
+                .and_then(|p| l.set_site(&p))
+            {
                 Ok(s) => c_int::from(s),
                 Err(e) => reject_code(e),
             }
@@ -234,7 +241,11 @@ pub unsafe extern "C" fn sbx_pota_is_dupe(work: *mut c_void, q: *const SbxPotaQs
 /// # Safety
 /// As for `sbx_pota_work_done`; `park` NUL-terminated or null.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_pota_count(work: *mut c_void, date: u32, park: *const c_char) -> c_int {
+pub unsafe extern "C" fn sbx_pota_count(
+    work: *mut c_void,
+    date: u32,
+    park: *const c_char,
+) -> c_int {
     // SAFETY: as the caller promises.
     let Some(p) = Ref::parse(unsafe { text(park) }) else {
         return reject_code(Reject::BadRef);
@@ -290,9 +301,11 @@ pub unsafe extern "C" fn sbx_pota_park_of_day(
 ) -> c_int {
     // SAFETY: as the caller promises.
     unsafe {
-        on(work, SBX_POTA_BAD_WORK, |l| match l.park_of_day(date, k as usize) {
-            Some(p) => put_text(p.as_bytes(), out, cap),
-            None => -1,
+        on(work, SBX_POTA_BAD_WORK, |l| {
+            match l.park_of_day(date, k as usize) {
+                Some(p) => put_text(p.as_bytes(), out, cap),
+                None => -1,
+            }
         })
     }
 }
@@ -396,7 +409,8 @@ pub unsafe extern "C" fn sbx_pota_adif_load(
 
 /// Reads the park file: fill `buf` (`cap` bytes) from byte `off`; bytes
 /// read (fewer only at the end of the file) or -1.
-pub type SbxPotaReadFn = Option<unsafe extern "C" fn(ctx: *mut c_void, off: u32, buf: *mut u8, cap: u32) -> c_int>;
+pub type SbxPotaReadFn =
+    Option<unsafe extern "C" fn(ctx: *mut c_void, off: u32, buf: *mut u8, cap: u32) -> c_int>;
 
 struct CbSource {
     f: SbxPotaReadFn,
@@ -452,7 +466,12 @@ fn to_c(p: &Park, out: &mut SbxPotaPark) {
 
 /// # Safety
 /// `buf` has `cap` bytes.
-unsafe fn open<'a>(src: &mut CbSource, len: u32, buf: *mut u8, cap: u32) -> Result<(ParkFile, &'a mut [u8]), c_int> {
+unsafe fn open<'a>(
+    src: &mut CbSource,
+    len: u32,
+    buf: *mut u8,
+    cap: u32,
+) -> Result<(ParkFile, &'a mut [u8]), c_int> {
     // SAFETY: as the caller promises.
     let b = unsafe { out_buf(buf, cap) };
     let pf = ParkFile::open(src, len, b).map_err(park_code)?;

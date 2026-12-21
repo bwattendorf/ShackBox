@@ -43,7 +43,8 @@ fn export(l: &L, park: &str) -> (Vec<u8>, usize) {
 fn sample() -> L {
     let mut l = L::new();
     l.set_station(b"W1BAW");
-    l.set_site(&MyParks::parse(b"US-1234,US-5678@US-RI").unwrap()).unwrap();
+    l.set_site(&MyParks::parse(b"US-1234,US-5678@US-RI").unwrap())
+        .unwrap();
     l.log(&c("K1ABC", 150000, 14_062_500, "CW")).unwrap();
     l.log(&c("K1ABC", 150100, 14_062_500, "CW")).unwrap(); // dupe
     let mut ft4 = c("N2XYZ", 150200, 14_080_000, "MFSK");
@@ -109,7 +110,8 @@ fn the_files_read_back_through_the_logbook_reader() {
 fn the_files_read_back_into_a_log_give_the_same_counts() {
     let mut l = sample();
     for i in 0..9 {
-        l.log(&c(&format!("K{i}ZZ"), 160000 + i, 21_062_000, "CW")).unwrap();
+        l.log(&c(&format!("K{i}ZZ"), 160000 + i, 21_062_000, "CW"))
+            .unwrap();
     }
     let (f, _) = export(&l, "US-1234");
     let (g, _) = export(&l, "US-5678@US-RI");
@@ -156,7 +158,10 @@ fn a_record_with_no_park_of_ours_is_refused_when_loading() {
     let text = b"<CALL:5>K1ABC<QSO_DATE:8>20261221<TIME_ON:4>1500<BAND:3>20M<MODE:2>CW<EOR>";
     let mut l = L::new();
     let mut pos = 0;
-    assert_eq!(adif::load_one(&mut l, text, &mut pos), Some(Err(Reject::NoSite)));
+    assert_eq!(
+        adif::load_one(&mut l, text, &mut pos),
+        Some(Err(Reject::NoSite))
+    );
     assert_eq!(adif::load_one(&mut l, text, &mut pos), None);
 }
 
@@ -165,10 +170,16 @@ fn a_small_buffer_leaves_the_cursor_where_it_was() {
     let l = sample();
     let mut cur = Cursor::default();
     let mut small = [0u8; 40];
-    assert_eq!(adif::next_record(&l, D1, &r("US-1234"), &mut cur, &mut small), Next::TooSmall);
+    assert_eq!(
+        adif::next_record(&l, D1, &r("US-1234"), &mut cur, &mut small),
+        Next::TooSmall
+    );
     assert_eq!(cur, Cursor::default());
     let mut big = [0u8; adif::RECORD_MAX];
-    assert!(matches!(adif::next_record(&l, D1, &r("US-1234"), &mut cur, &mut big), Next::Record(_)));
+    assert!(matches!(
+        adif::next_record(&l, D1, &r("US-1234"), &mut cur, &mut big),
+        Next::Record(_)
+    ));
     assert_eq!(adif::write_header(&mut [0u8; 5]), None);
 }
 
@@ -184,7 +195,10 @@ fn the_longest_record_fits_record_max() {
     q.submode.set(b"ABCDEFGHIJKLMNOP");
     q.rst_sent.set(b"-24 ");
     q.rst_rcvd.set(b"+10 ");
-    q.their = TheirParks::parse(b"ABCD-12345@AB-CDE,ABCE-12345@AB-CDE,ABCF-12345@AB-CDE,ABCG-12345@AB-CDE").unwrap();
+    q.their = TheirParks::parse(
+        b"ABCD-12345@AB-CDE,ABCE-12345@AB-CDE,ABCF-12345@AB-CDE,ABCG-12345@AB-CDE",
+    )
+    .unwrap();
     l.log(&q).unwrap();
     let mut cur = Cursor::default();
     let mut buf = [0u8; adif::RECORD_MAX];
@@ -221,13 +235,25 @@ fn fuzz_the_reader_and_the_loader_never_panic() {
             }
             1 => data.truncate((rng(&mut seed) as usize) % data.len()),
             2 => {
-                data = (0..(rng(&mut seed) % 600)).map(|_| rng(&mut seed) as u8).collect();
+                data = (0..(rng(&mut seed) % 600))
+                    .map(|_| rng(&mut seed) as u8)
+                    .collect();
             }
             _ => {
                 // Plausible tags with random lengths and values.
                 data.clear();
                 for _ in 0..rng(&mut seed) % 30 {
-                    let names: [&[u8]; 9] = [b"CALL", b"MY_POTA_REF", b"POTA_REF", b"SIG_INFO", b"EOR", b"EOH", b"QSO_DATE", b"BAND", b"MODE"];
+                    let names: [&[u8]; 9] = [
+                        b"CALL",
+                        b"MY_POTA_REF",
+                        b"POTA_REF",
+                        b"SIG_INFO",
+                        b"EOR",
+                        b"EOH",
+                        b"QSO_DATE",
+                        b"BAND",
+                        b"MODE",
+                    ];
                     data.push(b'<');
                     data.extend_from_slice(names[(rng(&mut seed) % 9) as usize]);
                     data.extend_from_slice(format!(":{}>", rng(&mut seed) % 40).as_bytes());

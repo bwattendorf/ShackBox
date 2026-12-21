@@ -57,9 +57,25 @@ fn made_up() -> (String, Vec<String>) {
     for pre in ["CA", "K", "US"] {
         for i in 0..400u32 {
             let n = i * 37 + 1;
-            let rf = if n < 10000 { format!("{pre}-{n:04}") } else { format!("{pre}-{n}") };
-            let name = if i % 7 == 0 { format!("\"Made-up Park {i}, North\"") } else { format!("Made-up Park {i}") };
-            let (grid, lat, lon) = if i % 5 == 0 { ("".into(), "".into(), "".into()) } else { ("FN41ab".to_string(), format!("41.{i:03}"), format!("-71.{i:03}")) };
+            let rf = if n < 10000 {
+                format!("{pre}-{n:04}")
+            } else {
+                format!("{pre}-{n}")
+            };
+            let name = if i % 7 == 0 {
+                format!("\"Made-up Park {i}, North\"")
+            } else {
+                format!("Made-up Park {i}")
+            };
+            let (grid, lat, lon) = if i % 5 == 0 {
+                ("".into(), "".into(), "".into())
+            } else {
+                (
+                    "FN41ab".to_string(),
+                    format!("41.{i:03}"),
+                    format!("-71.{i:03}"),
+                )
+            };
             text += &format!("{rf},{name},US-RI,{grid},{lat},{lon}\n");
             refs.push(rf);
         }
@@ -79,7 +95,9 @@ fn every_park_in_a_made_up_list_is_found_and_others_are_not() {
     let mut buf = [0u8; 160];
     assert_eq!(chk(&mut m, &mut buf), Ok(refs.len() as u32));
     for (i, rf) in refs.iter().enumerate() {
-        let p = find(&mut m, rf, &mut buf).unwrap().unwrap_or_else(|| panic!("{rf} not found"));
+        let p = find(&mut m, rf, &mut buf)
+            .unwrap()
+            .unwrap_or_else(|| panic!("{rf} not found"));
         assert_eq!(p.reference.as_str(), rf);
         let k = i % 400;
         if k % 7 == 0 {
@@ -98,7 +116,15 @@ fn every_park_in_a_made_up_list_is_found_and_others_are_not() {
             assert_eq!(p.lon_e6, -(71_000_000 + k as i32 * 1000));
         }
     }
-    for absent in ["CA-0000", "CA-0002", "AA-0001", "ZZ-0001", "US-99999", "K-0001@US-RI", "US-14765"] {
+    for absent in [
+        "CA-0000",
+        "CA-0002",
+        "AA-0001",
+        "ZZ-0001",
+        "US-99999",
+        "K-0001@US-RI",
+        "US-14765",
+    ] {
         assert_eq!(find(&mut m, absent, &mut buf).unwrap(), None, "{absent}");
     }
 }
@@ -144,7 +170,14 @@ fn no_header_crlf_blank_lines_comments_and_header_columns_in_any_order() {
     assert_eq!(chk(&mut m, &mut buf), Ok(3));
     let p = find(&mut m, "US-0010", &mut buf).unwrap().unwrap();
     assert_eq!((p.name.as_str(), p.grid.as_str()), ("Gamma", "FN31pr"));
-    assert_eq!(find(&mut m, "US-0002", &mut buf).unwrap().unwrap().location.as_str(), "US-MA");
+    assert_eq!(
+        find(&mut m, "US-0002", &mut buf)
+            .unwrap()
+            .unwrap()
+            .location
+            .as_str(),
+        "US-MA"
+    );
     // A header naming other columns, another order, extras ignored.
     let other = "active,longitude,reference,locationDesc,name,grid6,latitude\n1,-71.25,us-0007,US-RI,Delta,fn41AB,41.75\n";
     let mut m = Mem::new(other);
@@ -183,13 +216,22 @@ fn faults_are_reported_with_their_line() {
     let long = format!("US-0001,{}\nUS-0002,B\n", "x".repeat(100));
     let mut m = Mem::new(long);
     assert_eq!(chk(&mut m, &mut buf), Err((ParkError::LineTooLong, 1)));
-    assert_eq!(find(&mut m, "US-0002", &mut buf), Err(ParkError::LineTooLong));
+    assert_eq!(
+        find(&mut m, "US-0002", &mut buf),
+        Err(ParkError::LineTooLong)
+    );
     // A card read error, and a buffer too small to work with.
     let (text, _) = made_up();
     let mut m = Mem::new(text);
     m.fail_from = Some(1000);
-    assert_eq!(find(&mut m, "US-0001", &mut [0u8; 160]), Err(ParkError::Read));
-    assert_eq!(ParkFile::open(&mut m, 10, &mut [0u8; 8]), Err(ParkError::BufTooSmall));
+    assert_eq!(
+        find(&mut m, "US-0001", &mut [0u8; 160]),
+        Err(ParkError::Read)
+    );
+    assert_eq!(
+        ParkFile::open(&mut m, 10, &mut [0u8; 8]),
+        Err(ParkError::BufTooSmall)
+    );
 }
 
 fn rng(seed: &mut u64) -> u64 {
@@ -208,7 +250,11 @@ fn random_sorted_lists_answer_like_a_linear_scan() {
             .map(|_| {
                 let pre = ["A", "K", "US", "VE"][(rng(&mut seed) % 4) as usize];
                 let num = rng(&mut seed) % 12000;
-                let s = if num < 10000 { format!("{pre}-{num:04}") } else { format!("{pre}-{num}") };
+                let s = if num < 10000 {
+                    format!("{pre}-{num:04}")
+                } else {
+                    format!("{pre}-{num}")
+                };
                 r(&s)
             })
             .collect();
@@ -231,10 +277,19 @@ fn random_sorted_lists_answer_like_a_linear_scan() {
         for _ in 0..20 {
             let num = rng(&mut seed) % 12000;
             let pre = ["A", "K", "US", "VE"][(rng(&mut seed) % 4) as usize];
-            let key = r(&if num < 10000 { format!("{pre}-{num:04}") } else { format!("{pre}-{num}") });
-            let want = refs.iter().find(|x| x.order(&key) != core::cmp::Ordering::Less);
+            let key = r(&if num < 10000 {
+                format!("{pre}-{num:04}")
+            } else {
+                format!("{pre}-{num}")
+            });
+            let want = refs
+                .iter()
+                .find(|x| x.order(&key) != core::cmp::Ordering::Less);
             let off = pf.lower_bound(&mut m, &key, &mut buf).unwrap();
-            let got = pf.next(&mut m, off, &mut buf).unwrap().map(|(p, _)| p.reference);
+            let got = pf
+                .next(&mut m, off, &mut buf)
+                .unwrap()
+                .map(|(p, _)| p.reference);
             assert_eq!(got.as_ref(), want, "key {}", key.as_str());
         }
         for x in &refs {
@@ -250,7 +305,9 @@ fn fuzz_random_and_damaged_files_never_panic() {
     let mut seed = 0xDEAD_BEEF_CAFE_F00Du64;
     for _ in 0..3000 {
         let data: Vec<u8> = match rng(&mut seed) % 3 {
-            0 => (0..rng(&mut seed) % 500).map(|_| b"US-0123456789,\"\n\r@.#-K"[(rng(&mut seed) % 22) as usize]).collect(),
+            0 => (0..rng(&mut seed) % 500)
+                .map(|_| b"US-0123456789,\"\n\r@.#-K"[(rng(&mut seed) % 22) as usize])
+                .collect(),
             1 => {
                 let mut d = good[..2000].to_vec();
                 for _ in 0..1 + rng(&mut seed) % 10 {
@@ -259,7 +316,9 @@ fn fuzz_random_and_damaged_files_never_panic() {
                 }
                 d
             }
-            _ => (0..rng(&mut seed) % 300).map(|_| rng(&mut seed) as u8).collect(),
+            _ => (0..rng(&mut seed) % 300)
+                .map(|_| rng(&mut seed) as u8)
+                .collect(),
         };
         let mut m = Mem::new(data);
         let cap = 32 + (rng(&mut seed) % 100) as usize;

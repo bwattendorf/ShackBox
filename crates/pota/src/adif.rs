@@ -183,8 +183,7 @@ pub fn next_record<const N: usize, const S: usize>(
         let Some(e) = log.get(i) else {
             return Next::End;
         };
-        let here =
-            e.c.date == date && log.site_parks(e.site).is_some_and(|s| s.contains(park));
+        let here = e.c.date == date && log.site_parks(e.site).is_some_and(|s| s.contains(park));
         let rows = e.c.their.len().max(1);
         let j = cur.their as usize;
         if !here || j >= rows {

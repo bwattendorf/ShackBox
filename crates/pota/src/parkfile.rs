@@ -445,7 +445,12 @@ impl ParkFile {
     /// Where reading should start to find the first park not before `key`
     /// (in park order): a bisection over byte offsets, about 2 log2(size)
     /// reads.
-    pub fn lower_bound<S: Source>(&self, src: &mut S, key: &Ref, buf: &mut [u8]) -> Result<u32, ParkError> {
+    pub fn lower_bound<S: Source>(
+        &self,
+        src: &mut S,
+        key: &Ref,
+        buf: &mut [u8],
+    ) -> Result<u32, ParkError> {
         // Every park starting before lo is < key; every park at or after
         // hi is >= key. Both are line starts (or the end).
         let (mut lo, mut hi) = (0u32, self.len);
@@ -470,12 +475,24 @@ impl ParkFile {
     }
 
     /// The park at or after `off` and where the next one may start.
-    pub fn next<S: Source>(&self, src: &mut S, off: u32, buf: &mut [u8]) -> Result<Option<(Park, u32)>, ParkError> {
-        Ok(self.park_from(src, off, self.len, buf)?.map(|(p, _, n)| (p, n)))
+    pub fn next<S: Source>(
+        &self,
+        src: &mut S,
+        off: u32,
+        buf: &mut [u8],
+    ) -> Result<Option<(Park, u32)>, ParkError> {
+        Ok(self
+            .park_from(src, off, self.len, buf)?
+            .map(|(p, _, n)| (p, n)))
     }
 
     /// The park `key` (exactly, location included).
-    pub fn find<S: Source>(&self, src: &mut S, key: &Ref, buf: &mut [u8]) -> Result<Option<Park>, ParkError> {
+    pub fn find<S: Source>(
+        &self,
+        src: &mut S,
+        key: &Ref,
+        buf: &mut [u8],
+    ) -> Result<Option<Park>, ParkError> {
         let off = self.lower_bound(src, key, buf)?;
         Ok(self
             .next(src, off, buf)?
