@@ -38,3 +38,8 @@ opt-level = 3
 opt-level = 3
 [profile.release.package.aprs]
 opt-level = 3
+
+# The space-weather page's parsers and cache run once a fetch, not on
+# the audio: "z" is 928 bytes smaller than "s" (2026-12-21)
+[profile.release.package.weather]
+opt-level = "z"
