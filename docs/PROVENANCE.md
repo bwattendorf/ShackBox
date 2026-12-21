@@ -688,6 +688,23 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
   `src/wifi/udp_bcast.c`) is ours, written from the library's header and
   TI's SimpleLink socket calls already used in `src/wifi/udp_peer.c`.
 
+## PSKReporter spots (`src/app/pskrep.c`, `pskrep_run.c`, `src/wifi/udp_psk.c`)
+
+- **Datagrams and PSKReporter's rules** are the library's (shackbox-modes
+  3a8156b1c, `crates/pskreport`, MIT; the header
+  `src/include/shackbox_pskreport.h` vendored unchanged; its own
+  source there, docs/cloud/pskreporter.md: PSKReporter's public
+  developer page, pskdev.html, and RFC 5101
+  for IPFIX). The firmware's part (which decodes become spots, the
+  4-character locator cut, the setting, the Wi-Fi sender) is ours,
+  written from that header, the firmware's own decoders and TI's
+  SimpleLink socket calls already used in `src/wifi/udp_peer.c`.
+- **Test vectors:** the library's own known answer
+  (`crates/pskreport/tests`), made-up calls (K1ABC, N0CALL) and grids.
+- **Not read**: no other reporter's source (WSJT-X, fldigi, JTDX and
+  other GPL programs).
+- **Licence:** ours and the library's, MIT.
+
 ## Feld Hell transmit (`src/app/feld_tx.c`, `src/tests/test_feld_tx.c`)
 
 - **The signal:** ShackBox's library's Feld Hell transmitter
