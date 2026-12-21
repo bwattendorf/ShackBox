@@ -2196,6 +2196,18 @@ shackbox.app: certificate approved 10:12, HTTPS enforced.
   directory already on the stock-parity list); receive/tune only, never
   keys. Not built as the live version. Not built.
 
+- "Someone's calling you" alert (Bruce, 2026-12-21, by voice): watch the
+  decoded traffic on the current channel for the operator's own callsign
+  (My Station) and beep + pop up when it appears, so you can be away from
+  the radio and not miss a call. Works on FT8/FT4, APRS messages and the DV
+  modes (D-STAR/DMR/etc.) off what each decoder already reports. Caveat
+  Bruce noted: it only catches what you're tuned to (one receiver), so it
+  shines on APRS and D-STAR where you sit on one channel; on FT8 you have
+  to be on that band. Also catch APRS messages addressed to you and
+  (optional) a wanted-call/new-DXCC alert tie-in with the awards work.
+  Receive only; a setting to pick which modes and an on/off, alert from
+  received data only, never keys. Not built.
+
 ## From Bruce's email "ShackBox: ideas and to-dos" (2026-12-16)
 
 Status as of 2026-12-16. Firmware items are on the firmware branch
