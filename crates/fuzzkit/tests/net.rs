@@ -305,3 +305,51 @@ fn awards_prefix_table_and_lotw_report() {
         }));
     });
 }
+
+/// Records with a CRC-32 at the end: the CRC made right again after the
+/// mutation, so the field checks behind it are reached.
+fn fix_tail_crc(v: &mut Vec<u8>) {
+    let at = if v.len() == lookups::cache::RECORD_LEN { 188 } else { v.len().saturating_sub(4) };
+    if v.len() >= at + 4 && at > 0 {
+        let c = fuzzkit::crc32(&v[..at]).to_le_bytes();
+        v[at..at + 4].copy_from_slice(&c);
+    }
+}
+
+#[test]
+fn saved_records_behind_their_crc() {
+    let set = morse_trainer::settings::Settings::default();
+    let mut sb = [0u8; morse_trainer::settings::Settings::BYTES];
+    set.to_bytes(&mut sb);
+    let mut snaps = morse_trainer::settings::Snapshots::new();
+    assert!(snaps.store(0, &set));
+    let mut nb = [0u8; morse_trainer::settings::Snapshots::BYTES];
+    snaps.to_bytes(&mut nb);
+    let pr = morse_trainer::progress::Progress::default();
+    let mut pb = [0u8; morse_trainer::progress::Progress::BYTES];
+    pr.to_bytes(&mut pb);
+    let rec = lookups::qrz::parse_call(b"<QRZDatabase><Callsign><call>W1BAW</call><fname>Test</fname><grid>FN42</grid><lat>42.0</lat><lon>-71.0</lon></Callsign></QRZDatabase>").unwrap();
+    let cb = lookups::cache::Entry { source: lookups::Service::Qrz, fetched_s: 1_766_246_000, rec }.pack();
+    // the fix-up must agree with each record's own CRC, or the test would
+    // only ever exercise the CRC check
+    for good in [&sb[..], &nb[..], &pb[..], &cb[..]] {
+        let mut v = good.to_vec();
+        fix_tail_crc(&mut v);
+        assert_eq!(v, good, "the test's CRC fix-up does not match the record's CRC");
+    }
+    assert!(morse_trainer::progress::Progress::from_bytes(&pb).is_some());
+    assert!(lookups::cache::Entry::unpack(&cb).is_some());
+    fuzzkit::bytes_fixed("crc_records", 100_000, &[&sb, &nb, &pb, &cb], 2000, fix_tail_crc, |b| {
+        let _ = black_box(morse_trainer::settings::Settings::from_bytes(b));
+        let _ = black_box(morse_trainer::settings::Snapshots::from_bytes(b));
+        let _ = black_box(morse_trainer::progress::Progress::from_bytes(b));
+        if let Some(e) = lookups::cache::Entry::unpack(b) {
+            // what unpacks packs to a record that unpacks to the same
+            // (the reserved bytes 7 and 168..188 are not checked on reading,
+            // so the bytes themselves need not come back)
+            let p = e.pack();
+            let again = lookups::cache::Entry::unpack(&p).expect("a packed record unpacks");
+            assert_eq!(again.pack(), p, "cache record does not round-trip");
+        }
+    });
+}
