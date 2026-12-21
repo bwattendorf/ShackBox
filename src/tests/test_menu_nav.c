@@ -158,9 +158,13 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back(P_WLGW), P_DIGI);
     CHECK_EQ(menu_nav_back_row(P_APPS), 32);    /* and APPS' */
     CHECK_EQ(menu_nav_back(P_APPS), P_DIGI);
-    CHECK_EQ(menu_nav_back_row(P_MORSE), 33);   /* and MORSE's, the last */
+    CHECK_EQ(menu_nav_back_row(P_MORSE), 33);   /* and MORSE's */
     CHECK_EQ(menu_nav_back(P_MORSE), P_DIGI);
-    CHECK_EQ(MENU_DIGI_N, 34);
+    CHECK_EQ(menu_nav_back_row(P_PRESETS), 34); /* and PRESETS' */
+    CHECK_EQ(menu_nav_back(P_PRESETS), P_DIGI);
+    CHECK_EQ(menu_nav_back_row(P_WEATHER), 35); /* and WEATHER's, the last */
+    CHECK_EQ(menu_nav_back(P_WEATHER), P_DIGI);
+    CHECK_EQ(MENU_DIGI_N, 36);
     CHECK_EQ(menu_nav_back(P_DPMR), P_DVM);         /* dPMR: SET > DV MODES's last row */
     CHECK_EQ(menu_nav_back(P_DVM), P_SET);
     CHECK_EQ(menu_nav_back_row(P_WORLD), -1);       /* to the radio: no list */

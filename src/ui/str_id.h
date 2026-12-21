@@ -104,6 +104,8 @@ enum str_id {
     STR_DVM_DPMR,
     STR_DVM_DPMR_WHAT,
     STR_MENU_RPTDIR,
+    STR_MENU_PRESETS,
+    STR_MENU_WEATHER,
     STR_MENU_VMEM,
     STR_MENU_FIELD_DAY,
     STR_MENU_ARDOP,
@@ -316,6 +318,10 @@ enum str_id {
     STR_NAV_DIGI_AIS_SHIPS,
     STR_NAV_DIGI_RPTDIR,
     STR_NAV_DIGI_RPTDIR_NEARBY_FROM_YOUR_LIST,
+    STR_NAV_DIGI_PRESETS,
+    STR_NAV_DIGI_PRESETS_ONE_TAP,
+    STR_NAV_DIGI_WEATHER,
+    STR_NAV_DIGI_WEATHER_CACHED,
     STR_NAV_DIGI_VMEM,
     STR_NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD,
     STR_NAV_DIGI_FIELD_DAY,
@@ -2376,6 +2382,58 @@ enum str_id {
     STR_MORSE_ON,
     STR_MORSE_OFF,
     STR_MORSE_UNTIL_RIGHT,
+    STR_PRESET_NOTE,
+    STR_PRESET_TUNE_KEY,
+    STR_PRESET_RELOAD,
+    STR_PRESET_PICK_FIRST,
+    STR_PRESET_READING,
+    STR_PRESET_FROM_FILE,
+    STR_PRESET_DEFAULTS,
+    STR_PRESET_TOO_BIG,
+    STR_PRESET_NO_CARD,
+    STR_PRESET_REFUSED,
+    STR_PRESET_REFUSED_MORE,
+    STR_PRESET_TUNED,
+    STR_PRESET_TUNED_EXTRAS,
+    STR_PRESET_OUT,
+    STR_PRESET_CANNOT,
+    STR_PRESET_X_FT8_OFFSET,
+    STR_PRESET_X_WPM,
+    STR_PRESET_X_PITCH,
+    STR_PRESET_X_PATH,
+    STR_PRESET_X_SHIFT,
+    STR_PRESET_X_TONE,
+    STR_PRESET_X_DCS,
+    STR_PRESET_E_TOO_LONG,
+    STR_PRESET_E_FIELDS,
+    STR_PRESET_E_NAME,
+    STR_PRESET_E_FREQ,
+    STR_PRESET_E_MODE,
+    STR_PRESET_E_FILTER,
+    STR_PRESET_E_PAGE,
+    STR_PRESET_E_SETTING,
+    STR_PRESET_E_UNKNOWN_KEY,
+    STR_PRESET_E_VALUE,
+    STR_PRESET_E_REPEATED,
+    STR_PRESET_E_DUPLICATE,
+    STR_PRESET_E_FULL,
+    STR_WX_TEMP,
+    STR_WX_WIND,
+    STR_WX_PRESS,
+    STR_WX_DIST,
+    STR_WX_CREDIT,
+    STR_WX_PLACE,
+    STR_WX_PLACE_AGE,
+    STR_WX_NO_PLACE,
+    STR_WX_FROM_GRID,
+    STR_WX_READING,
+    STR_WX_NO_FILE,
+    STR_WX_NO_CARD,
+    STR_WX_BAD_FILE,
+    STR_WX_NO_CLOCK,
+    STR_WX_WOULD_FETCH,
+    STR_WX_NOTHING_DUE,
+    STR_WX_ALERT_MORE,
     STR_N
 };
 
@@ -2479,6 +2537,8 @@ enum str_id {
 #define STR_DVM_DPMR_EN "dPMR"
 #define STR_DVM_DPMR_WHAT_EN "receive only: IDs; voice untested"
 #define STR_MENU_RPTDIR_EN "RPT DIR"
+#define STR_MENU_PRESETS_EN "PRESETS"
+#define STR_MENU_WEATHER_EN "WEATHER"
 #define STR_MENU_VMEM_EN "VOICE MEM"
 #define STR_MENU_FIELD_DAY_EN "FIELD DAY"
 #define STR_MENU_ARDOP_EN "ARDOP"
@@ -2691,6 +2751,10 @@ enum str_id {
 #define STR_NAV_DIGI_AIS_SHIPS_EN "ships' positions (161.975/162.025); RX only"
 #define STR_NAV_DIGI_RPTDIR_EN "RPT DIR"
 #define STR_NAV_DIGI_RPTDIR_NEARBY_FROM_YOUR_LIST_EN "nearby repeaters from your list; RX only"
+#define STR_NAV_DIGI_PRESETS_EN "PRESETS"
+#define STR_NAV_DIGI_PRESETS_ONE_TAP_EN "one-tap: tune and open a page; never transmits"
+#define STR_NAV_DIGI_WEATHER_EN "WEATHER"
+#define STR_NAV_DIGI_WEATHER_CACHED_EN "forecast, alerts and space weather from the card"
 #define STR_NAV_DIGI_VMEM_EN "VOICE MEM"
 #define STR_NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD_EN "receive and mic audio clips on the card"
 #define STR_NAV_DIGI_FIELD_DAY_EN "FIELD DAY"
@@ -4751,6 +4815,58 @@ enum str_id {
 #define STR_MORSE_ON_EN "ON"
 #define STR_MORSE_OFF_EN "OFF"
 #define STR_MORSE_UNTIL_RIGHT_EN "until right"
+#define STR_PRESET_NOTE_EN "A touch tunes the preset's frequency, mode and filter and opens its page. Presets never transmit."
+#define STR_PRESET_TUNE_KEY_EN "TUNE"
+#define STR_PRESET_RELOAD_EN "RELOAD"
+#define STR_PRESET_PICK_FIRST_EN "Pick a preset first"
+#define STR_PRESET_READING_EN "Reading %s ..."
+#define STR_PRESET_FROM_FILE_EN "%d presets from %s"
+#define STR_PRESET_DEFAULTS_EN "No %s: the %d shipped presets"
+#define STR_PRESET_TOO_BIG_EN "%s over %d KB: the shipped presets"
+#define STR_PRESET_NO_CARD_EN "No card: the %d shipped presets"
+#define STR_PRESET_REFUSED_EN "Line %d refused: %s"
+#define STR_PRESET_REFUSED_MORE_EN "Line %d refused: %s; %d more refused"
+#define STR_PRESET_TUNED_EN "%s: %s %s"
+#define STR_PRESET_TUNED_EXTRAS_EN "%s: %s %s\nnot set: %s"
+#define STR_PRESET_OUT_EN "%s: outside the receiver's range, not tuned"
+#define STR_PRESET_CANNOT_EN "%s: the radio cannot tune it in %s"
+#define STR_PRESET_X_FT8_OFFSET_EN "FT8 offset %d Hz"
+#define STR_PRESET_X_WPM_EN "%d WPM"
+#define STR_PRESET_X_PITCH_EN "pitch %d Hz"
+#define STR_PRESET_X_PATH_EN "path %s"
+#define STR_PRESET_X_SHIFT_EN "shift %s%d kHz"
+#define STR_PRESET_X_TONE_EN "tone %d.%d Hz"
+#define STR_PRESET_X_DCS_EN "DCS %03d"
+#define STR_PRESET_E_TOO_LONG_EN "over 200 characters"
+#define STR_PRESET_E_FIELDS_EN "fewer than 5 fields"
+#define STR_PRESET_E_NAME_EN "bad name"
+#define STR_PRESET_E_FREQ_EN "bad frequency"
+#define STR_PRESET_E_MODE_EN "unknown mode"
+#define STR_PRESET_E_FILTER_EN "filter not 1, 2 or 3"
+#define STR_PRESET_E_PAGE_EN "unknown page"
+#define STR_PRESET_E_SETTING_EN "a setting not key=value"
+#define STR_PRESET_E_UNKNOWN_KEY_EN "unknown setting (never tx, power or ptt)"
+#define STR_PRESET_E_VALUE_EN "a setting out of range"
+#define STR_PRESET_E_REPEATED_EN "a setting twice"
+#define STR_PRESET_E_DUPLICATE_EN "a name already used"
+#define STR_PRESET_E_FULL_EN "more than 32 presets"
+#define STR_WX_TEMP_EN "TEMP"
+#define STR_WX_WIND_EN "WIND"
+#define STR_WX_PRESS_EN "PRESS"
+#define STR_WX_DIST_EN "DIST"
+#define STR_WX_CREDIT_EN "NWS (US) and NOAA SWPC data from the card; nothing fetched here"
+#define STR_WX_PLACE_EN "%s, %s"
+#define STR_WX_PLACE_AGE_EN "%s, %s  (%s old)"
+#define STR_WX_NO_PLACE_EN "No forecast on the card"
+#define STR_WX_FROM_GRID_EN "  (grid square)"
+#define STR_WX_READING_EN "Reading %s ..."
+#define STR_WX_NO_FILE_EN "No %s. %s"
+#define STR_WX_NO_CARD_EN "No card. %s"
+#define STR_WX_BAD_FILE_EN "%s not readable (refused). %s"
+#define STR_WX_NO_CLOCK_EN "No GPS time yet: ages and alerts wait for it"
+#define STR_WX_WOULD_FETCH_EN "Would fetch %s: %s"
+#define STR_WX_NOTHING_DUE_EN "Would fetch nothing now"
+#define STR_WX_ALERT_MORE_EN "%s (+%d more): %s"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -4854,6 +4970,8 @@ static const char *const lang_key_names[STR_N] = {
     "DVM_DPMR",
     "DVM_DPMR_WHAT",
     "MENU_RPTDIR",
+    "MENU_PRESETS",
+    "MENU_WEATHER",
     "MENU_VMEM",
     "MENU_FIELD_DAY",
     "MENU_ARDOP",
@@ -5066,6 +5184,10 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_AIS_SHIPS",
     "NAV_DIGI_RPTDIR",
     "NAV_DIGI_RPTDIR_NEARBY_FROM_YOUR_LIST",
+    "NAV_DIGI_PRESETS",
+    "NAV_DIGI_PRESETS_ONE_TAP",
+    "NAV_DIGI_WEATHER",
+    "NAV_DIGI_WEATHER_CACHED",
     "NAV_DIGI_VMEM",
     "NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD",
     "NAV_DIGI_FIELD_DAY",
@@ -7126,6 +7248,58 @@ static const char *const lang_key_names[STR_N] = {
     "MORSE_ON",
     "MORSE_OFF",
     "MORSE_UNTIL_RIGHT",
+    "PRESET_NOTE",
+    "PRESET_TUNE_KEY",
+    "PRESET_RELOAD",
+    "PRESET_PICK_FIRST",
+    "PRESET_READING",
+    "PRESET_FROM_FILE",
+    "PRESET_DEFAULTS",
+    "PRESET_TOO_BIG",
+    "PRESET_NO_CARD",
+    "PRESET_REFUSED",
+    "PRESET_REFUSED_MORE",
+    "PRESET_TUNED",
+    "PRESET_TUNED_EXTRAS",
+    "PRESET_OUT",
+    "PRESET_CANNOT",
+    "PRESET_X_FT8_OFFSET",
+    "PRESET_X_WPM",
+    "PRESET_X_PITCH",
+    "PRESET_X_PATH",
+    "PRESET_X_SHIFT",
+    "PRESET_X_TONE",
+    "PRESET_X_DCS",
+    "PRESET_E_TOO_LONG",
+    "PRESET_E_FIELDS",
+    "PRESET_E_NAME",
+    "PRESET_E_FREQ",
+    "PRESET_E_MODE",
+    "PRESET_E_FILTER",
+    "PRESET_E_PAGE",
+    "PRESET_E_SETTING",
+    "PRESET_E_UNKNOWN_KEY",
+    "PRESET_E_VALUE",
+    "PRESET_E_REPEATED",
+    "PRESET_E_DUPLICATE",
+    "PRESET_E_FULL",
+    "WX_TEMP",
+    "WX_WIND",
+    "WX_PRESS",
+    "WX_DIST",
+    "WX_CREDIT",
+    "WX_PLACE",
+    "WX_PLACE_AGE",
+    "WX_NO_PLACE",
+    "WX_FROM_GRID",
+    "WX_READING",
+    "WX_NO_FILE",
+    "WX_NO_CARD",
+    "WX_BAD_FILE",
+    "WX_NO_CLOCK",
+    "WX_WOULD_FETCH",
+    "WX_NOTHING_DUE",
+    "WX_ALERT_MORE",
 };
 #endif
 

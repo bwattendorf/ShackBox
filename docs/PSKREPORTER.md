@@ -23,7 +23,7 @@ found 17,176 bytes free below the MMU table, under its 32,768 floor
   4-character locator when its message had one, the frequency, the mode
   and the slot's start time. No SNR, no antenna text, no position.
 - **When:** only with SET > Function > PSKReporter ON (ON by default;
-  settings byte 860), a call and a locator set, the GPS time known and
+  settings byte 861), a call and a locator set, the GPS time known and
   the Wi-Fi joined. The first report goes 1 to 5 minutes after it is
   turned on, then at most one every 5 minutes (PSKReporter's rules,
   kept by the library), a station at most once in 5 minutes and once an

@@ -271,8 +271,8 @@ numbers and the return key under them), a group a page
 |---|---|
 | 1 Decoders | FT8, CW, RTTY, PSK, OLIVIA / WSPR, HELL, SSTV, NAVTEX, ACARS |
 | 2 Data and links | APRS, AIS, POCSAG, BBS, ARDOP / WINLINK, WL GW (WL GATEWAYS), PC TX, DR, HOME |
-| 3 Maps and field | CLOCK, SAT, POTA, SCOUT, FOX / RPT DIR, CONTEST, FIELD DAY, EMERGENCY |
-| 4 Tools | KEYER, MORSE, VOICE MEM, DMM, APPS |
+| 3 Maps and field | CLOCK, SAT, POTA, SCOUT, FOX / RPT DIR, CONTEST, FIELD DAY, EMERGENCY, WEATHER |
+| 4 Tools | KEYER, MORSE, VOICE MEM, DMM, APPS, PRESETS |
 
 A touch opens the mode's page; a tile held shows what the mode is (the
 list's old second column: "receive; send locked" and so on) and opens
@@ -310,6 +310,8 @@ page, except CLOCK (the radio's screen).
 | KEYER | 4, tile 1 | bottom right | DIGITAL; a call or number being typed first | SEND keys CW in CW and CW-R through `cw_key_send()` and tx_guard (refused while Transmit is OFF; not yet bench-checked on the air, docs/KEYER.md); memories edited in KEYER.TXT |
 | FIELD DAY | 3, tile 8 | bottom right | DIGITAL; a call or exchange being typed first; the network stops with the page and its log's memory is given back (the others send it again) | logging only, never keys or tunes (docs/FIELDDAY.md); the node and last entry number in SETTINGS.BIN |
 | OLIVIA | 1, tile 5 | right column | DIGITAL; the TX line closes first; a line being sent stopped, FT8 receive back | TX line locked until its bench check (GEN_TX_BENCH_OLIVIA); our own waveform, untested against other Olivia programs; FT8 (page, Scout, Background) gives way while it is open |
+| WEATHER | 3, tile 10 | bottom right | DIGITAL; a file being read let go | forecast, alerts, conditions and space weather from the card's cache (docs/WEATHER.md); why there is no fresh data; what it would fetch (nothing is fetched); TEMP/WIND/PRESS/DIST units kept (byte 860) |
+| PRESETS | 4, tile 6 | bottom right | DIGITAL; a file being read let go | one-tap presets (docs/PRESETS.md): a touch tunes frequency, mode and filter and opens the preset's page; never turns Transmit on, never keys; its mode settings shown, not set; no editor yet |
 | MORSE | 4, tile 2 | its return key | DIGITAL; settings saved, the paddle back to the keyer | the Morse trainer and its game: the speaker's side tone only, never keys (docs/MORSE.md) |
 
 ## Keys on the radio's screen

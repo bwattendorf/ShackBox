@@ -5,9 +5,9 @@
 CRC-32), then `struct settings` (`src/rtos/settings.h`). int17 writes
 **version 3**, 864 bytes of data (884 with the header; the file buffer is
 1024 bytes, checked at build time; 864 is a multiple of 4). int17 itself
-wrote 860 (the same version 3, before PSKReporter's byte 860 was
-appended: such a file reads that byte 0, ON). int16 wrote version 2, 728
-bytes.
+wrote 860 (the same version 3, before WEATHER's byte 860 and PSKReporter's
+861 were appended: such a file reads both 0, US units and PSKReporter ON).
+int16 wrote version 2, 728 bytes.
 
 | Bytes | What | Where it came from | Older file / reset reads |
 |---|---|---|---|
@@ -23,7 +23,7 @@ bytes.
 | 776..811 | the data pages' second pass (app/dig_cfg2.h): FT8 TX offset 776 and mode 778, Olivia mode 779 and centre 780, ARDOP bandwidth 782 and target 784..794, Winlink route 795 and ARDOP gateway 796..806 (never the password), APRS TIMER minutes 807, KEYER NR 808..811 | cloud/settings-digital2 (800..835 there) | 0: each page's default |
 | 812..855 | APRS beacon words (console `aprs set`): SSID 812, path 813, symbol 814, padding 815, comment 816..852, padding 853..855 | cloud/settings-digital2 (836..879 there) | 0: the frame as always sent (-7, WIDE1-1,WIDE2-1, `/[`, "ShackBox") |
 | 856..859 | NAVTEX tone centre 856, WL GATEWAYS BAND 858 and MODE 859 filters | cloud/settings-digital2 (880..883 there) | 0: 1000 Hz, all bands, all modes |
-| 860..863 | SET > Function > PSKReporter 860 (app/pskrep.h: 0 ON, 1 OFF, anything else OFF), padding 861..863 | pskreporter-send (2026-12-20) | 0: ON (Bruce's default; nothing is sent without our call, a locator and the Wi-Fi) |
+| 860..863 | MENU > DIGITAL > WEATHER's units 860 (`SBX_WX_UNIT_*` bits, each set metric; docs/WEATHER.md), SET > Function > PSKReporter 861 (app/pskrep.h: 0 ON, 1 OFF, anything else OFF), padding 862..863 | int17-pages (860) and pskreporter-send (which had PSKReporter at 860; int18 moved it to 861) | 0: F, mph, inHg, mi; PSKReporter ON (Bruce's default; nothing is sent without our call, a locator and the Wi-Fi) |
 
 The cloud branches' named padding (their `pad400`, and
 cloud/settings-digital2's `pad728[72]` left for the voice pass) is not
@@ -66,9 +66,15 @@ plan whatever the byte says.
 - **Version 3**: int17's layout, read whole. A later, longer layout is
   read up to our own size.
 - **Older builds and int17's file**: the size is 864 (int17 wrote 860;
-  the byte after it, PSKReporter's, reads 0 from such a file: ON). int17
-  reads this file whole up to its own 860 bytes (a later, longer layout
-  of version 3), so going back keeps every setting but PSKReporter's. int16 reads any
+  the two bytes after it, WEATHER's units and PSKReporter's, read 0 from
+  such a file: US units, ON). int17 reads this file whole up to its own
+  860 bytes (a later, longer layout of version 3), so going back keeps
+  every setting but those two. The int17-pages and pskreporter-send
+  branches each wrote an 864-byte file with their own byte at 860; neither
+  was ever loaded on a radio (only int17's 860-byte file was), so int18
+  reads such a file as its own layout (their 860 as the units, 861 as
+  PSKReporter's; any value there is safe: units only, or a sending switch
+  that still needs our call, a locator and the Wi-Fi). int16 reads any
   version from 2 on whole up to its own 728 bytes, which are laid out the
   same, so going back to int16 keeps its settings (the int17-only ones are
   lost). Builds whose buffer was 512 bytes refuse it (too big) and start
@@ -80,7 +86,8 @@ Tests: `src/tests/test_settings.c` (every offset and the size;
 of 0, 116, 344, 399, 400, 408, 412, 424, 464, 616, 640, 727, 728, 760
 and 776 bytes, version 1 and 2, full of 0xFF where it matters, read with
 the new fields 0 and Transmit not ON (`test_startup_cw_bytes`,
-`test_voice2_fields`, `test_dig2_bytes`); `test_versions`: a voice-branch
+`test_voice2_fields`, `test_dig2_bytes`, `test_wx_units_byte`, which
+also reads int17's 860-byte version 3 file); `test_versions`: a voice-branch
 and a hotspot-branch version 1 file, int16's version 2 file, version 2
 files of 729..884 bytes (the cloud branches' among them) read to 728,
 the 760-byte one with its Start-up Morse bytes, a version 3 file read

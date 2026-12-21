@@ -4,8 +4,9 @@
 #include "dig_cfg2.h"
 
 _Static_assert(offsetof(struct settings, ft8_off) == DIG_CFG2_FIRST, "dig_cfg2's first byte");
-/* its bytes end where the next pass's begin (860, PSKReporter's: pskrep.h) */
-_Static_assert(offsetof(struct settings, pskrep) == DIG_CFG2_END, "dig_cfg2's bytes end at 860");
+/* its bytes end where the next pass's begin (860: WEATHER's units, then
+ * PSKReporter's 861) */
+_Static_assert(offsetof(struct settings, wx_units) == DIG_CFG2_END, "dig_cfg2's bytes end where WEATHER's units start");
 _Static_assert(sizeof(((struct settings *)0)->ardop_target) == DIG_CFG2_CALL_MAX + 1, "a target fits");
 _Static_assert(sizeof(((struct settings *)0)->wl_gw) == DIG_CFG2_CALL_MAX + 1, "a gateway fits");
 

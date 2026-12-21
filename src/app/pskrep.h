@@ -42,7 +42,7 @@
  * below the MMU table, under build.py's 32,768 floor (2026-12-20, from
  * 43,568 with 0). With 0 pskrep_poll and udp_psk_poll do nothing, the
  * library is not linked, the console's "pskrep" says why and SET >
- * Function > PSKReporter is greyed; the setting byte (860) stays. The glue
+ * Function > PSKReporter is greyed; the setting byte (861) stays. The glue
  * (pskrep.c) is host tested either way. docs/PSKREPORTER.md. */
 #ifndef PSKREP_BUILD
 #define PSKREP_BUILD 0
@@ -53,7 +53,7 @@
 #endif
 #define PSKREP_SOFTWARE "ShackBox " SHACKBOX_VERSION
 
-/* settings.pskrep (byte 860): 0 ON (the default, and every file from
+/* settings.pskrep (byte 861): 0 ON (the default, and every file from
  * before it), PSKREP_SAVED_OFF OFF; any other value OFF (a damaged byte
  * never turns sending on) */
 #define PSKREP_SAVED_OFF 1

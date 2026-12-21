@@ -3,6 +3,8 @@ firmware/
 *.dat
 *.bin
 *.BIN
+# ...but the simulator's made-up WEATHER record (src/sim/fake_weather.c)
+!sim/card/SHACKBOX/CONFIG/WEATHER.BIN
 
 # build output
 build/

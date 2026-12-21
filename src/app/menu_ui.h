@@ -28,6 +28,9 @@ int menu_ui_is_open(void);
  * as a touch on its tile would (@digi: DIGITAL's tile page), popups over
  * the screen closed; nothing on it pressed */
 void menu_ui_ask(enum page p, int digi);
+/* the menu closed at the next update, back to the radio's screen (a
+ * page's own key: PRESETS' preset that opens the radio's screen) */
+void menu_ui_close(void);
 /* MENU > DIGITAL > EMERGENCY's confirm screen, asked by the quick
  * presses (emg_ui_key): its CANCEL closes the menu */
 void menu_ui_emergency(void);
