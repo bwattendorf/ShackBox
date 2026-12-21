@@ -35,6 +35,7 @@
 #include "web_kbd.h"
 #include "web_kbd_lv.h"
 #include "sim.h"
+#include "menu_nav.h"
 #include "radio.h"
 #include "bt.h"
 #include "aprs_rx.h"
@@ -632,6 +633,23 @@ int sim_command(char *line)
             sim_sub_region(argv[1][0] & ~0x20);
         else
             goto usage;
+        return 0;
+    }
+    /* "nav": for the all-pages test (tools/test_sim_all_pages.py), from the
+     * radio's own table (app/menu_nav.c), on stderr: a "nav name NAME|PAGE|
+     * BACK" line for each name `ui open` takes (PAGE: the page it opens,
+     * BACK: where EXIT goes from it), then a "nav page PAGE" line for each
+     * page there is, so a page without a name to open it by shows */
+    if (same_text(argv[0], "nav") && argc == 1) {
+        for (int i = 0; menu_nav_open_name(i); i++) {
+            int digi;
+            enum page p = menu_nav_find(menu_nav_open_name(i), &digi);
+
+            fprintf(stderr, "nav name %s|%s|%s\n", menu_nav_open_name(i), menu_nav_name(p),
+                    menu_nav_name(menu_nav_back(p)));
+        }
+        for (int p = P_NONE + 1; p < P_N; p++)
+            fprintf(stderr, "nav page %s\n", menu_nav_name((enum page)p));
         return 0;
     }
     if (same_text(argv[0], "fpga") && argc == 2) {    /* fpga ours|stock: what the start ended on */

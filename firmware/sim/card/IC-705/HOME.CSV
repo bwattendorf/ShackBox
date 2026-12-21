@@ -1,0 +1,7 @@
+# Made-up DTMF home codes for the screen simulator's HOME page
+# (docs/HOME_AUTOMATION.md). The address is in a documentation range
+# (192.0.2.0/24); the simulator has no network, so nothing is sent.
+#pin,4711
+code,name,type,target,payload
+11,Porch light,POST,http://192.0.2.10:8123/api/webhook/EXAMPLE,{"from":"radio"}
+12,Garage,MQTT,home/garage,toggle

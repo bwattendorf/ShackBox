@@ -1,0 +1,6 @@
+# Made-up D-STAR repeaters for the screen simulator's DV MEMORY page
+# (docs/SIMULATOR.md); invented calls, not a real list.
+Name,Call,Gateway,Frequency,Dup,Offset,Mode,Group,Lat,Lon
+Hilltop DV,K1ABF B,K1ABF G,145.130000,-,0.600000,DV,Example,41.700000,-72.900000
+Ridge DV,K1ABG C,K1ABG G,442.500000,+,5.000000,DV,Example,41.550000,-72.600000
+Simplex,,,145.500000,,,FM,Example,,

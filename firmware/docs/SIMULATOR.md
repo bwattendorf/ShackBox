@@ -29,6 +29,11 @@ The window needs SDL2 (zlib licence): `apt install libsdl2-dev`, then
 `make -C src sim` again. Without it the simulator builds and runs scripts
 all the same (`SDL=0` leaves it out even when it is there).
 
+`make -C src sim SAN=1` builds it with AddressSanitizer and UBSan into
+`src/build/sim-san/shackbox-sim` (for `tools/test_sim_all_pages.py
+--san`, below): each memory error or undefined behaviour is reported on
+stderr with its source line.
+
 ## Run
 
     src/build/sim/shackbox-sim sim/scripts/tour.txt     # PNGs into sim/out/
@@ -116,6 +121,38 @@ and SETUP) with the stand-in Winlink library (`src/sim/fake_winlink.c`:
 sessions never log in, no gateway list is read); nothing keys
 (docs/WINLINK.md).
 
+## Every page
+
+    python3 tools/test_sim_all_pages.py [--out DIR] [--settle MS] [--only NAME]
+    python3 tools/test_sim_all_pages.py --san      # with make -C src sim SAN=1 first
+
+opens every page the radio's `ui open` knows (83 names on 2026-12-21:
+every page of `enum page`, the aliases `MENU`, `DV A-RPLY`, `DV GW`, `WL
+GW` and `DIGITAL 1..4`). The list is the radio's own: the script line
+`nav` prints, from `app/menu_nav.c`, each name `ui open` takes, the page
+it opens and where EXIT goes from it, then every page there is; the test
+keeps no list of its own, and fails on a page no name opens.
+
+For each name, in a simulator of its own (a cold start): `ui open NAME`,
+5 s of the radio's time, `ui page` must name the page and the shot
+(`NAME_1.png`) must not be blank; the same again (`NAME_2.png`); EXIT must
+go where `menu_nav_back` says, and EXIT again reaches the radio's screen
+within 8; the simulator must end with status 0 (a crash or a refused
+script line fails). Then every name in one simulator, one after the other
+(a warm run), each opened, checked and left with EXIT.
+
+**Blank**: below the title bar (y 45..271), fewer than 1500 pixels differ
+from that area's commonest colour, or fewer than 8 colours. A page drawn
+as its frame alone has 0 such pixels; its frame and return key alone 1196
+(measured by taking APPS's other keys out, not kept); the sparsest real
+page (APPS, no apps on the card) 9196.
+
+`--san` runs the same on the ASan/UBSan build and counts each report as a
+failed check, named with the page it came on (`docs/cloud/sim-all-pages.md`
+lists what it finds). The shots, a contact sheet (`sheet.png`, half size)
+and each run's script and stderr stay in `--out` (default a temporary
+folder). It takes about 30 s (45 s with `--san`).
+
 ## Scripts
 
 One command a line; `#` starts a comment. The radio's time only moves on
@@ -146,6 +183,7 @@ pictures every time.
 | `ptt` | the microphone's PTT pressed (PTT Lock off): tx_guard answers as on the radio, and its note shows (with SET > Function > Transmit OFF: "transmit is off"); nothing transmits |
 | `echo TEXT` | TEXT on stdout |
 | `fit` | the page opened last and the popups checked for a key partly off the screen or a text covered by a box drawn over it (`src/sim/fit.c`): each fault a `fit: ...` line, then `fit: N faults`; `sim/scripts/fit_pages.txt` and `python3 tools/test_sim_fit.py` run it on pages found faulty on the radio |
+| `nav` | on stderr, from `app/menu_nav.c`: a `nav name NAME\|PAGE\|BACK` line for each name `ui open` takes (the page it opens, where EXIT goes from it), then a `nav page PAGE` line for each page; for `tools/test_sim_all_pages.py` |
 | `dprs CALL LINE` | a D-STAR GPS line heard from CALL (its header's MY call; `-` none), as the slow data would bring it: through the same parser and checks (`modes/dprs.c`, the CRC included) into the CLOCK page's map; LINE without spaces, e.g. `$$CRCCE3E,AE5PL-T>API282,DSTAR*:!3302.39N/09644.66W>/` |
 | `dvheard CALL` | a D-STAR call from CALL ended, into the RX HISTORY (so the CLOCK page places it by its prefix); one a second of the radio's time |
 
@@ -196,7 +234,9 @@ The callsigns in the canned data are made up, apart from W1AW.
 ### Adding canned data
 
 - **Files on the card**: put them in `sim/card/IC-705/` (the card's
-  `\IC-705\`): `MEMORY.CSV` is there as an example; `MPAD.CSV`,
+  `\IC-705\`): `MEMORY.CSV` is there as an example, and made-up
+  `REPEATER.CSV` (RPT DIR), `RPT.CSV` (DV MEMORY) and `HOME.CSV` (HOME,
+  an address in a documentation range; nothing is sent); `MPAD.CSV`,
   `DTMF.CSV`, `HOME.CSV`, `LAYOUT.JSN`, `SPLASH.BMP` and a radio's
   `SETTINGS.BIN` work the same way. The card is made fresh at every start;
   what the simulator writes to it is not kept.
