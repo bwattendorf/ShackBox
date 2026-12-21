@@ -152,6 +152,9 @@ fn several_problems_all_reported() {
     assert_eq!(verify(&keys(&su), &su.rel, &man).unwrap_err().len(), 2);
 }
 
+/// The files `release_dir` makes.
+const RELEASE_FILES: [&str; 4] = ["IC-705/APP.BIN", "IC-705/DSPPROG.BIN", "IC-705/APPS/XARA.BIN", "SHACKBOX/MAPS/RI.MAP"];
+
 #[test]
 fn forbidden_files_refuse_the_whole_manifest() {
     let rel = Release { seq: 2, version: "0.2.0".into(), channel: "release".into(), min_seq: 0 };
@@ -163,12 +166,32 @@ fn forbidden_files_refuse_the_whole_manifest() {
         "IC-705/LOG.TXT",
         "SHACKBOX/LOGS/QSO.ADI",
         "IC-705/app.bin",
+        "IC-705/APPS/app.bin",
         "README.md",
     ] {
         let t = Tmp::new("forbid");
         let dir = t.path("rel");
         release_dir(&dir);
+        for f in RELEASE_FILES {
+            assert!(f.split('/').fold(dir.clone(), |d, x| d.join(x)).is_file(), "{f}");
+        }
+        // A bad name that differs from a release file only in case
+        // (IC-705/app.bin) gets a folder without that file: on a
+        // case-insensitive file system (Windows, macOS) writing it would
+        // only overwrite the good file, and there would be nothing bad to
+        // refuse.
+        let clash = |p: &str| p.eq_ignore_ascii_case(bad) && p != bad;
+        for f in RELEASE_FILES.iter().filter(|f| clash(**f)) {
+            std::fs::remove_file(f.split('/').fold(dir.clone(), |d, x| d.join(x))).unwrap();
+        }
         put(&dir, bad, b"x");
+        // The bad file is really there under its own name.
+        let (folder, name) = bad.rsplit_once('/').unwrap_or(("", bad));
+        let listed: Vec<String> = std::fs::read_dir(folder.split('/').filter(|x| !x.is_empty()).fold(dir.clone(), |d, x| d.join(x)))
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        assert!(listed.iter().any(|n| n == name), "{bad}: not on disk under that name: {listed:?}");
         let e = build_manifest(&dir, &rel, None).unwrap_err();
         assert!(e.0.contains("nothing written") && e.0.contains(bad), "{bad}: {e}");
         let out = t.path("M.TXT");
@@ -179,8 +202,10 @@ fn forbidden_files_refuse_the_whole_manifest() {
         assert_eq!(o.status.code(), Some(1), "{bad}: {}", text(&o));
         assert!(!out.exists(), "{bad}: a manifest was written");
         // Naming only the good files still works.
-        let good = ["IC-705/APP.BIN".to_string(), "SHACKBOX/MAPS/RI.MAP".to_string()];
-        assert!(build_manifest(&dir, &rel, Some(&good)).is_ok());
+        let good: Vec<String> =
+            ["IC-705/APP.BIN", "SHACKBOX/MAPS/RI.MAP"].iter().filter(|f| !clash(**f)).map(|f| f.to_string()).collect();
+        assert!(!good.is_empty());
+        assert!(build_manifest(&dir, &rel, Some(&good)).is_ok(), "{bad}: {good:?}");
         // Naming the bad one does not.
         assert!(build_manifest(&dir, &rel, Some(&[bad.to_string()])).is_err());
     }
