@@ -1,6 +1,6 @@
 [package]
 name = "emergency"
-description = "no_std Emergency mode logic for ShackBox: quick-press activation with confirm, net list file, check-in log (ADIF and text), battery estimate, ICS-213 message form. Receive-side logic only: nothing here transmits or can enable transmit."
+description = "no_std Emergency mode logic for ShackBox: quick-press activation with confirm, net list file, check-in log (ADIF and text), battery estimate, ICS-213 and ARRL radiogram message texts (build, parse, check count). Receive-side logic only: nothing here transmits or can enable transmit."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

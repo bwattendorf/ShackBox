@@ -3,7 +3,9 @@
 /// Printable-ASCII text of at most `N` bytes. Unlike `logbook::Field`,
 /// [`Text::try_set`] refuses text that is too long or not printable
 /// instead of cutting it, so a form or file error is reported, not hidden.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+/// Two texts are equal when their contents are (bytes past the length,
+/// left from an earlier longer value, do not count).
+#[derive(Clone, Copy, Debug)]
 pub struct Text<const N: usize> {
     buf: [u8; N],
     len: usize,
@@ -56,7 +58,105 @@ impl<const N: usize> Text<N> {
     }
 }
 
+impl<const N: usize> PartialEq for Text<N> {
+    fn eq(&self, other: &Self) -> bool {
+        self.as_bytes() == other.as_bytes()
+    }
+}
+
+impl<const N: usize> Eq for Text<N> {}
+
 impl<const N: usize> Default for Text<N> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Printable-ASCII text of at most `N` bytes that may hold line breaks:
+/// a message body. Stored with LF line ends: [`Body::try_set`] turns
+/// CR LF and a lone CR into LF. Like [`Text`] it refuses rather than cuts,
+/// and compares by content.
+#[derive(Clone, Copy, Debug)]
+pub struct Body<const N: usize> {
+    buf: [u8; N],
+    len: usize,
+}
+
+impl<const N: usize> Body<N> {
+    pub const fn new() -> Self {
+        Body {
+            buf: [0; N],
+            len: 0,
+        }
+    }
+
+    /// Set from `s` (printable ASCII, CR and LF), refusing anything that
+    /// is over `N` bytes once line ends are made LF, or holds another
+    /// byte. On error the body is left unchanged.
+    pub fn try_set(&mut self, s: &[u8]) -> Result<(), TextError> {
+        let mut tmp = [0u8; N];
+        let mut n = 0;
+        let mut i = 0;
+        while let Some(&b) = s.get(i) {
+            i += 1;
+            let c = match b {
+                b'\r' => {
+                    if s.get(i) == Some(&b'\n') {
+                        i += 1;
+                    }
+                    b'\n'
+                }
+                b'\n' => b'\n',
+                0x20..=0x7E => b,
+                _ => return Err(TextError::NotPrintable),
+            };
+            let Some(d) = tmp.get_mut(n) else {
+                return Err(TextError::TooLong);
+            };
+            *d = c;
+            n += 1;
+        }
+        self.buf = tmp;
+        self.len = n;
+        Ok(())
+    }
+
+    pub fn as_bytes(&self) -> &[u8] {
+        self.buf.get(..self.len).unwrap_or(&[])
+    }
+
+    pub fn as_str(&self) -> &str {
+        core::str::from_utf8(self.as_bytes()).unwrap_or("")
+    }
+
+    pub fn len(&self) -> usize {
+        self.len
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
+    /// Nothing but spaces and line breaks.
+    pub fn is_blank(&self) -> bool {
+        self.as_bytes().iter().all(|&b| b == b' ' || b == b'\n')
+    }
+
+    /// The lines (split at LF).
+    pub fn lines(&self) -> impl Iterator<Item = &[u8]> {
+        self.as_bytes().split(|&b| b == b'\n')
+    }
+}
+
+impl<const N: usize> PartialEq for Body<N> {
+    fn eq(&self, other: &Self) -> bool {
+        self.as_bytes() == other.as_bytes()
+    }
+}
+
+impl<const N: usize> Eq for Body<N> {}
+
+impl<const N: usize> Default for Body<N> {
     fn default() -> Self {
         Self::new()
     }
@@ -120,6 +220,16 @@ impl<'a> Out<'a> {
         self.len == 0
     }
 
+    /// Do the bytes written so far end with `s`?
+    pub fn ends_with(&self, s: &[u8]) -> bool {
+        self.buf.get(..self.len).is_some_and(|b| b.ends_with(s))
+    }
+
+    /// Forget all but the first `n` bytes written (no-op if fewer).
+    pub fn truncate(&mut self, n: usize) {
+        self.len = self.len.min(n);
+    }
+
     /// The length written, or `None` if anything did not fit.
     pub fn done(self) -> Option<usize> {
         (!self.full).then_some(self.len)
@@ -159,6 +269,46 @@ mod tests {
         assert_eq!(t.as_bytes(), b"ABCD", "unchanged after a refusal");
         assert_eq!(t.try_set(b"A\tB"), Err(TextError::NotPrintable));
         assert_eq!(t.as_str(), "ABCD");
+    }
+
+    #[test]
+    fn body_keeps_lines_and_refuses() {
+        let mut b: Body<8> = Body::new();
+        assert_eq!(b.try_set(b"a\r\nb\rc\n"), Ok(()));
+        assert_eq!(b.as_bytes(), b"a\nb\nc\n");
+        assert_eq!(b.lines().count(), 4);
+        assert_eq!(b.try_set(b"123456789"), Err(TextError::TooLong));
+        // CR LF counts as one byte once stored: 4 + 4 fits.
+        assert_eq!(b.try_set(b"abc\r\ndef"), Ok(()));
+        assert_eq!(b.try_set(b"a\tb"), Err(TextError::NotPrintable));
+        assert_eq!(b.as_str(), "abc\ndef", "unchanged after a refusal");
+        assert!(!b.is_blank());
+        assert_eq!(b.try_set(b" \n \n"), Ok(()));
+        assert!(b.is_blank());
+    }
+
+    #[test]
+    fn equal_by_content() {
+        let mut a: Text<8> = Text::new();
+        let mut b: Text<8> = Text::new();
+        assert!(a.try_set(b"LONGER").is_ok());
+        assert!(a.try_set(b"AB").is_ok());
+        assert!(b.try_set(b"AB").is_ok());
+        assert_eq!(a, b);
+        assert!(b.try_set(b"AC").is_ok());
+        assert_ne!(a, b);
+        let mut c: Body<8> = Body::new();
+        let mut d: Body<8> = Body::new();
+        assert!(c.try_set(b"a\nbcdef").is_ok());
+        assert!(c.try_set(b"a").is_ok());
+        assert!(d.try_set(b"a").is_ok());
+        assert_eq!(c, d);
+        let mut buf = [0u8; 8];
+        let mut o = Out::new(&mut buf);
+        o.bytes(b"AB X");
+        assert!(o.ends_with(b" X"));
+        o.truncate(2);
+        assert_eq!(o.done(), Some(2));
     }
 
     #[test]

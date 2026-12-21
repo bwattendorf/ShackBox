@@ -13,7 +13,12 @@
 //!   there is enough data, and the effect of a power-saving profile from
 //!   current-draw figures the caller supplies (none are built in).
 //! - [`ics213`]: the ICS-213 General Message form: fields, checks and a
-//!   plain-text rendering.
+//!   plain-text rendering for reading; [`ics213_text`]: a layout of it
+//!   that reads back (Winlink body, packet, card).
+//! - [`radiogram`]: the ARRL radiogram (NTS): fields, the check count,
+//!   precedence and handling, a layout that reads back and a screen view;
+//!   [`rgconvert`]: plain text to radiogram text.
+//! - [`wrap`]: word wrapping to a width in characters.
 //!
 //! **Nothing here transmits, and nothing here can turn transmit on.**
 //! Entering emergency mode only tells the caller to show screens, dim the
@@ -27,5 +32,9 @@ pub mod activate;
 pub mod battery;
 pub mod checkin;
 pub mod ics213;
+pub mod ics213_text;
 pub mod netlist;
+pub mod radiogram;
+pub mod rgconvert;
 pub mod text;
+pub mod wrap;

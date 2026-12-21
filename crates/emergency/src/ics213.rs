@@ -5,13 +5,17 @@
 //! (name and position), 3 From (name and position), 4 Subject, 5 Date,
 //! 6 Time, 7 Message, 8 Approved by (name, position/title), 9 Reply,
 //! 10 Replied by (name, position/title) with its date and time. Blocks 2
-//! to 7 are required. The paper form's signature boxes cannot be carried
-//! in text and are left out.
+//! to 7 are required. The paper form's signature boxes (blocks 8 and 10)
+//! cannot be carried in text; an optional typed signature (for example
+//! "/s/ J. Example") stands in for them.
+//!
+//! The message and the reply may hold line breaks (a list of supplies, say):
+//! they are kept as lines.
 //!
 //! [`Ics213::render`] writes plain text with every line at most a given
 //! width, ready to send over packet later. **Nothing here sends it.**
 
-use crate::text::{valid_date, Out, Text};
+use crate::text::{valid_date, Body, Out, Text};
 
 pub const NAME_MAX: usize = 40;
 pub const SUBJECT_MAX: usize = 60;
@@ -51,14 +55,19 @@ pub struct Ics213 {
     pub date: u32,
     /// 6. Time, HHMM (24 hour).
     pub time: u16,
-    /// 7. Message.
-    pub message: Text<MESSAGE_MAX>,
+    /// 7. Message (lines kept).
+    pub message: Body<MESSAGE_MAX>,
     /// 8. Approved by (optional).
     pub approved_by: Person,
-    /// 9. Reply (optional).
-    pub reply: Text<MESSAGE_MAX>,
+    /// Block 8's typed signature (optional; needs a name or position in
+    /// `approved_by`).
+    pub approved_sig: Text<NAME_MAX>,
+    /// 9. Reply (optional, lines kept).
+    pub reply: Body<MESSAGE_MAX>,
     /// 10. Replied by: needed when there is a reply.
     pub replied_by: Person,
+    /// Block 10's typed signature (optional, only with a reply).
+    pub replied_sig: Text<NAME_MAX>,
     /// 10. Reply date, YYYYMMDD (needed with a reply).
     pub reply_date: u32,
     /// 10. Reply time, HHMM (needed with a reply).
@@ -139,10 +148,12 @@ impl Ics213 {
         subject: Text::new(),
         date: 0,
         time: 0,
-        message: Text::new(),
+        message: Body::new(),
         approved_by: Person::EMPTY,
-        reply: Text::new(),
+        approved_sig: Text::new(),
+        reply: Body::new(),
         replied_by: Person::EMPTY,
+        replied_sig: Text::new(),
         reply_date: 0,
         reply_time: 0,
     };
@@ -165,10 +176,13 @@ impl Ics213 {
         if !valid_hhmm(self.time) {
             return err(Block::Time, Problem::Invalid);
         }
-        if self.message.as_bytes().iter().all(|&b| b == b' ') {
+        if self.message.is_blank() {
             return err(Block::Message, Problem::Missing);
         }
-        let has_reply = !self.reply.as_bytes().iter().all(|&b| b == b' ');
+        if !self.approved_sig.is_empty() && self.approved_by.is_empty() {
+            return err(Block::ApprovedBy, Problem::Missing);
+        }
+        let has_reply = !self.reply.is_blank();
         if has_reply {
             if self.replied_by.is_empty() {
                 return err(Block::RepliedBy, Problem::Missing);
@@ -176,14 +190,20 @@ impl Ics213 {
             if !valid_date(self.reply_date) || !valid_hhmm(self.reply_time) {
                 return err(Block::RepliedBy, Problem::Invalid);
             }
-        } else if !self.replied_by.is_empty() || self.reply_date != 0 || self.reply_time != 0 {
+        } else if !self.replied_by.is_empty()
+            || !self.replied_sig.is_empty()
+            || self.reply_date != 0
+            || self.reply_time != 0
+        {
             return err(Block::Reply, Problem::ReplyMismatch);
         }
         Ok(())
     }
 
-    /// Plain text, every line at most `opts.width` characters (line end
-    /// not counted). Checks the form first.
+    /// Plain text for reading (the screen, a printout), every line at most
+    /// `opts.width` characters (line end not counted). Checks the form
+    /// first. To send a form to another station, use
+    /// [`crate::ics213_text::build`], whose layout can be read back.
     pub fn render(&self, opts: RenderOpts, out: &mut [u8]) -> Result<usize, RenderError> {
         self.validate().map_err(RenderError::Form)?;
         if !(40..=120).contains(&opts.width) {
@@ -209,11 +229,17 @@ impl Ics213 {
         w.block(self.message.as_bytes());
         if !self.approved_by.is_empty() {
             w.person(b"8. Approved by: ", &self.approved_by);
+            if !self.approved_sig.is_empty() {
+                w.labelled(b"    Signature: ", self.approved_sig.as_bytes());
+            }
         }
-        if !self.reply.as_bytes().iter().all(|&b| b == b' ') {
+        if !self.reply.is_blank() {
             w.line(b"9. Reply:");
             w.block(self.reply.as_bytes());
             w.person(b"10. Replied by: ", &self.replied_by);
+            if !self.replied_sig.is_empty() {
+                w.labelled(b"    Signature: ", self.replied_sig.as_bytes());
+            }
             let mut d = [0u8; 10];
             let mut t = [0u8; 4];
             let mut dt = [0u8; 15];
@@ -279,9 +305,12 @@ impl Wrap<'_> {
         self.words(text, label.len(), 4);
     }
 
-    /// Free text, from the start of a line, no indent.
+    /// Free text, from the start of a line, no indent; each of its lines
+    /// wrapped on its own (a blank line stays blank).
     fn block(&mut self, text: &[u8]) {
-        self.words(text, 0, 0);
+        for line in text.split(|&b| b == b'\n') {
+            self.words(line, 0, 0);
+        }
     }
 
     /// The words of `text` from column `col`, wrapped at the width, then a
@@ -335,6 +364,10 @@ mod tests {
         assert!(t.try_set(s.as_bytes()).is_ok(), "{s}");
     }
 
+    fn setb<const N: usize>(t: &mut Body<N>, s: &str) {
+        assert!(t.try_set(s.as_bytes()).is_ok(), "{s}");
+    }
+
     fn form() -> Ics213 {
         let mut f = Ics213::default();
         set(&mut f.incident, "Test County Flood Exercise");
@@ -345,7 +378,7 @@ mod tests {
         set(&mut f.subject, "Supplies needed at Shelter 2");
         f.date = 20261217;
         f.time = 1553;
-        set(
+        setb(
             &mut f.message,
             "Shelter 2 has 85 residents. Need 40 cots, 200 bottles of water and \
              one generator by 2000 local. Road via Elm Street is flooded; use the \
@@ -385,7 +418,7 @@ mod tests {
             assert_eq!(f.validate(), e(Block::Time, Problem::Invalid));
         }
         let mut f = form();
-        set(&mut f.message, "    ");
+        setb(&mut f.message, "    ");
         assert_eq!(f.validate(), e(Block::Message, Problem::Missing));
         // Incident name is optional.
         let mut f = form();
@@ -402,7 +435,7 @@ mod tests {
             })
         };
         let mut f = form();
-        set(&mut f.reply, "Cots on the way, ETA 1900.");
+        setb(&mut f.reply, "Cots on the way, ETA 1900.");
         assert_eq!(f.validate(), e(Block::RepliedBy, Problem::Missing));
         set(&mut f.replied_by.name, "Jane Example");
         assert_eq!(f.validate(), e(Block::RepliedBy, Problem::Invalid));
@@ -427,7 +460,7 @@ mod tests {
         let mut f = form();
         set(&mut f.approved_by.name, "John Sample");
         set(&mut f.approved_by.position, "Shelter Manager");
-        set(
+        setb(
             &mut f.reply,
             "Cots and water on the way, ETA 1900. Generator tomorrow.",
         );
@@ -492,10 +525,41 @@ mod tests {
     }
 
     #[test]
+    fn message_lines_and_signatures_render() {
+        let mut f = form();
+        setb(&mut f.message, "Need:\n- 40 cots\n\n- water");
+        set(&mut f.approved_by.name, "John Sample");
+        set(&mut f.approved_sig, "/s/ J. Sample");
+        let s = render(&f, 40, false);
+        assert!(s.contains("7. Message:\nNeed:\n- 40 cots\n\n- water\n8. "), "{s}");
+        assert!(s.contains("    Signature: /s/ J. Sample\n"), "{s}");
+        // A signature with nobody named is refused, as is a reply
+        // signature with no reply.
+        let mut g = form();
+        set(&mut g.approved_sig, "/s/ J. Sample");
+        assert_eq!(
+            g.validate(),
+            Err(FormError {
+                block: Block::ApprovedBy,
+                problem: Problem::Missing
+            })
+        );
+        let mut g = form();
+        set(&mut g.replied_sig, "/s/ Jane");
+        assert_eq!(
+            g.validate(),
+            Err(FormError {
+                block: Block::Reply,
+                problem: Problem::ReplyMismatch
+            })
+        );
+    }
+
+    #[test]
     fn long_words_are_split_not_lost() {
         let mut f = form();
         let long = "X".repeat(150);
-        set(&mut f.message, &format!("start {long} end"));
+        setb(&mut f.message, &format!("start {long} end"));
         let s = render(&f, 40, true);
         for line in s.split("\r\n") {
             assert!(line.len() <= 40, "{line:?}");
