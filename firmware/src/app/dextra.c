@@ -242,8 +242,10 @@ void dxl_want(struct dxl *l, int want, const char *call8, char mod)
 {
     l->want = want && call8 && call8[0] && mod >= 'A' && mod <= 'Z';
     memset(l->want_call, 0, sizeof l->want_call);
-    if (call8)
-        memcpy(l->want_call, call8, DEXTRA_CALL_LEN);
+    /* up to its end, at most DEXTRA_CALL_LEN: "" (no call set) is one byte,
+       never read past (found by ASan in the simulator) */
+    for (int i = 0; call8 && i < DEXTRA_CALL_LEN && call8[i]; i++)
+        l->want_call[i] = call8[i];
     l->want_mod = mod;
 }
 
