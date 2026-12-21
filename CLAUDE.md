@@ -146,6 +146,18 @@ IC-9700; no Icom files), cloud/settings-tx-matrix
 (docs/SETTINGS_TX_MATRIX.md from the code, plus PC-testable library
 modulators only; nothing unlocked).
 
+**CLOUD WORK STARTED 2026-12-21 16:26 ET (Bruce, 4 more):**
+cloud/net-finder (crates/netfinder: net list, CSV import/export, next/on
+now, reminders, sbx_net_*; made-up nets only, no network), cloud/sota-spot
+(offline library only: summit refs, spot request/response from SOTA's
+public API docs, Wi-Fi-down queue; Bruce approved SOTA spotting code
+2026-12-21, but nothing connects to SOTA until the SOTA team approves),
+cloud/morse-pages-sim (Morse trainer pages in firmware/src/app + sim
+screenshots, firmware/ allowed for this task; tx_guard must see no request),
+cloud/porting-layer (docs/PORTING.md from the code, then ONE piece, band
+tables or screen size, behind a per-radio interface with no behaviour
+change; firmware/ allowed for this task).
+
 **CLOUD DEADLINE (Bruce, 2026-12-20 21:29 ET): every cloud/* branch
 pushed, finished and tested by Tuesday 2026-12-22 18:00 ET (23:00 UTC).**
 If something won't be finished, cut it back to what passes and list the
@@ -2231,8 +2243,26 @@ Licensing and release:
 - Portability to other radios (added 2026-12-16, Bruce's request): Bruce,
   Nick and John want ShackBox on mobile rigs next: the IC-7100 (which they
   own; two processors, with an STM32 in the control head and a Windows EXE
-  updater) and later its successor, the IC-7110 (announced; HF to 430 MHz,
-  4.3-inch touchscreen; no release date yet). Keep the radio-independent
+  updater) and later its successor, the IC-7110 (on sale for backorder: GigaParts $1,899.95,
+  shipping expected early 2027 (seen 2026-12-21); HF/6 m 100 W, 2 m/70 cm
+  50 W, RX 0.03-200 and 400-470 MHz, 4.3-inch touchscreen with scope and
+  waterfall, two independent receivers, Wi-Fi, Bluetooth 5.3, GPS, D-STAR,
+  CW/RTTY decoders, two USB-C; prototype code X-026).
+  Firmware page (icomjapan.com/support/firmware_driver/4792, read
+  2026-12-21, page only, file NOT downloaded): 1.02, 2026-12-10, "first
+  release", a 10.9 MB zip holding 7110E102.dat (same naming as
+  705E140.dat); after updating: Main CPU 1.02, RF DSP Program 1.02, Wi-Fi
+  1.7.348.2, Bluetooth 2.02, GPS 20158, others 1.00. Download needs an
+  agree box; only Bruce downloads it, for his own analysis.
+  First look (2026-12-21, Bruce's own copy, kept OFF the repo, sha256
+  a294fa4c...4eb497, 13488853 B): NOT the 705's container. Magic
+  44 55 55 99 (705: 44 00 77 55), a longer version text, LE32 fields from
+  0x41, data from 0x79; five big sections (0x7f0973, 0xffe70, 0x1428a1,
+  0x1db661, 0xce465 bytes) fill the file to within 0x712 B; the MD5s are
+  not where the 705 keeps them, and the 705 autokey does not give
+  bootstrap vectors at the 705's place. So make_dat.py and the hook do NOT
+  apply as they are; a 7110 port first needs its own format study
+  (laptop, with Bruce's OK), then the CPU/board (radio-research). Keep the radio-independent
   parts (mode crates, decoders, logbook, maps, menus, themes, language
   packs, the SD card layout, the web page, the transmit switch, power cap,
   SWR trip and watchdog logic) apart from a thin per-radio layer (drivers,
