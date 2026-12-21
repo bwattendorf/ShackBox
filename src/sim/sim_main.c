@@ -70,6 +70,7 @@
 #include "replay.h"
 #include "rpt_file.h"
 #include "rptdir_file.h"
+#include "cfg_file.h"
 #include "vmem.h"
 #include "sdcard.h"
 #include "splash.h"
@@ -235,6 +236,7 @@ static void card_poll(void)
     mpad_poll();
     rpt_file_poll();
     rptdir_file_poll();
+    cfg_file_poll();
     vmem_card_poll();
     dtmf_poll();
     sdcard_poll();

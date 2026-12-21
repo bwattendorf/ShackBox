@@ -68,6 +68,7 @@
 #include "ais_ui.h"
 #include "dpmr_ui.h"
 #include "rptdir_ui.h"
+#include "preset_ui.h"
 #include "vmem_ui.h"
 #include "ardop_ui.h"
 #include "wl_ui.h"
@@ -677,6 +678,11 @@ static void close_all(void)
     pg.close = 1;
 }
 
+void menu_ui_close(void)
+{
+    close_all();
+}
+
 static void act(const struct tile_def *d, const char *name)
 {
     char t[40];
@@ -975,6 +981,13 @@ static void build_rptdir(void)
 {
     pg.root = frame(0, tr(STR_MENU_RPTDIR));
     rptdir_ui_build(pg.root, BAR_H, go_back);   /* back to the DIGITAL list */
+}
+
+/* MENU > DIGITAL > PRESETS: one-tap presets (tune and open a page; never transmit) */
+static void build_presets(void)
+{
+    pg.root = frame(0, tr(STR_MENU_PRESETS));
+    preset_ui_build(pg.root, BAR_H, go_back);   /* back to the DIGITAL list */
 }
 
 /* MENU > DIGITAL > VOICE MEM: clips of the receive audio on the card (nothing transmits) */
@@ -1379,6 +1392,7 @@ static enum icon digi_icon(enum page p)
     case P_SCOUT: return I_LENS;
     case P_FOX: return I_COMPASS;
     case P_RPTDIR: return I_TOWER;
+    case P_PRESETS: return I_PRESET;
     case P_CONTEST: return I_CUP;
     case P_FD: return I_TENT;
     case P_EMG: return I_WARN;
@@ -2493,6 +2507,10 @@ int menu_ui_input(const struct input_event *e)
         rptdir_ui_dial(e->value);       /* MULTI: the repeater picked */
         return 1;
     }
+    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_PRESETS) {
+        preset_ui_dial(e->value);       /* MULTI: the preset picked */
+        return 1;
+    }
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_VMEM) {
         vmem_ui_dial(e->value);         /* MULTI: the memory picked */
         return 1;
@@ -2770,6 +2788,8 @@ void menu_ui_update(int dv)
             fox_ui_closed();
         if (pg.at == P_RPTDIR)
             rptdir_ui_closed();         /* the search stopped, its memory back */
+        if (pg.at == P_PRESETS)
+            preset_ui_closed();         /* a read under way let go, its buffer back */
         if (pg.at == P_VMEM)
             vmem_ui_closed();           /* stopped, the memory back */
         if (pg.at == P_ARDOP)
@@ -2919,6 +2939,8 @@ void menu_ui_update(int dv)
                 build_ais();
             else if (pg.at == P_RPTDIR)
                 build_rptdir();
+            else if (pg.at == P_PRESETS)
+                build_presets();
             else if (pg.at == P_VMEM)
                 build_vmem();
             else if (pg.at == P_ARDOP)
@@ -2946,6 +2968,8 @@ void menu_ui_update(int dv)
             else
                 build_list(pg.at);
         }
+        if (note)
+            lv_obj_move_foreground(note);   /* a note a page left (PRESETS' tuned) over the next page */
         if (pg.close)
             pg.via = P_NONE;            /* closed: opened again, it is not MENU 3's */
         pg.close = 0;
@@ -3059,6 +3083,8 @@ void menu_ui_update(int dv)
         ais_ui_update();
     if (pg.at == P_RPTDIR)
         rptdir_ui_update();
+    if (pg.at == P_PRESETS)
+        preset_ui_update();
     if (pg.at == P_VMEM)
         vmem_ui_update();
     if (pg.at == P_ARDOP)

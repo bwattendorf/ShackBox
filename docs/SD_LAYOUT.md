@@ -35,6 +35,8 @@ is decided in `src/fs/sd_paths.c`. No other source spells a card name
                             WINLINK.TXT (Winlink's settings and your own API key, private),
                             WLGW.BIN (the Winlink gateway list; WLGW.TMP while a new one
                             is written; WLGW.JSN a list you copy here), new here
+                            PRESETS.TXT (MENU > DIGITAL > PRESETS' one-tap presets, yours,
+                            read only: docs/PRESETS.md), new here
                             KP.JSN, F107.JSN, XRAY.JSN, DSOLAR.TXT, DGEOMAG.TXT (NOAA SWPC
                             solar files you copy there for the HamClock web page, read only:
                             docs/HAMCLOCK_WEB.md)

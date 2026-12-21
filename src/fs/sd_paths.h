@@ -82,6 +82,7 @@
 #define WLGW_IMPORT     "WLGW.JSN"      /* ... a list you copy here (the Winlink API's JSON), read only */
 #define STATIONS_FILE   "STATIONS.CSV"  /* hs_pos.c: your own list of where stations are (the hotspot map), read only */
 #define LOOKUP_FILE     "LOOKUP.CSV"    /* hs_pos.c: the hotspot map's cache of online lookups */
+#define PRESETS_FILE    "PRESETS.TXT"   /* preset_ui.c (cfg_file.c): MENU > DIGITAL > PRESETS' one-tap presets, yours, read only */
 #define HOTSPOT_FILE    "HOTSPOT.TXT"   /* hs_card.c: DMR_PASSWORD=, the DMR network's password, private, never logged */
 
 /* ---- what is seen, swapped or kept: \IC-705 has them on an older card;
@@ -205,6 +206,7 @@ enum sdp_file {
     SDF_REPEATER,                       /* REPEATER.CSV, CONFIG, moved */
     SDF_WINLINK,                        /* WINLINK.TXT, CONFIG, new */
     SDF_WLGW,                           /* WLGW.BIN (WLGW.TMP and WLGW.JSN beside it), CONFIG, new */
+    SDF_PRESETS,                        /* PRESETS.TXT, CONFIG, new */
     SDF_FILES
 };
 

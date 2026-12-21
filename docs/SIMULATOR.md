@@ -94,6 +94,12 @@ squares, and the radio given back its frequency after STOP. On FT8's dials
 other than 20 m the made-up FT8 decoder hears a different few of its
 canned decodes on each band (`src/sim/fake_modes.c`), so the bands differ.
 
+`sim/scripts/presets.txt` opens MENU > DIGITAL > PRESETS with the card's
+made-up `sim/card/SHACKBOX/CONFIG/PRESETS.TXT` (one line refused for its
+`tx=` key), picks a preset with MULTI and touches the first, which tunes
+and opens POTA (docs/PRESETS.md), on the stand-in library
+`src/sim/fake_presets.c`.
+
 `sim/scripts/winlink.txt` opens MENU > DIGITAL > WINLINK (the inbox, the
 outbox, a new message and its keyboard) and WL GATEWAYS (the list's lines
 and SETUP) with the stand-in Winlink library (`src/sim/fake_winlink.c`:

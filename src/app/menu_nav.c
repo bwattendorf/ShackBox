@@ -52,6 +52,7 @@ const struct menu_digi menu_digi_modes[MENU_DIGI_N] = {
     { STR_NAV_DIGI_WLGW, STR_NAV_DIGI_WLGW_NEAREST, P_WLGW },
     { STR_NAV_DIGI_APPS, STR_NAV_DIGI_APPS_PROGRAMS, P_APPS },
     { STR_NAV_DIGI_MORSE, STR_NAV_DIGI_MORSE_TRAINER_AND_GAME, P_MORSE },
+    { STR_NAV_DIGI_PRESETS, STR_NAV_DIGI_PRESETS_ONE_TAP, P_PRESETS },
 };
 
 /* DIGITAL's tile pages: what each mode is for, so the one wanted is a
@@ -65,7 +66,7 @@ const uint8_t menu_digi_tiles[MENU_DIGI_PAGES][MENU_TILES] = {
     /* maps, the sky and logs out in the field */
     { P_WORLD, P_SAT, P_POTA, P_SCOUT, P_FOX, P_RPTDIR, P_CONTEST, P_FD, P_EMG, P_NONE },
     /* the operator's tools */
-    { P_KEYER, P_MORSE, P_VMEM, P_DMM, P_APPS, P_NONE, P_NONE, P_NONE, P_NONE, P_NONE },
+    { P_KEYER, P_MORSE, P_VMEM, P_DMM, P_APPS, P_PRESETS, P_NONE, P_NONE, P_NONE, P_NONE },
 };
 const uint16_t menu_digi_groups[MENU_DIGI_PAGES] = {
     STR_NAV_DIGI_GROUP_DECODERS, STR_NAV_DIGI_GROUP_DATA, STR_NAV_DIGI_GROUP_FIELD, STR_NAV_DIGI_GROUP_TOOLS,
@@ -211,6 +212,7 @@ const char *menu_nav_name(enum page p)
         [P_WINLINK] = "WINLINK", [P_WLGW] = "WL GATEWAYS", [P_APPS] = "APPS", [P_VOICE] = "VOICE MODES",
         [P_MORSE] = "MORSE",
         [P_MENU3] = "MENU 3",
+        [P_PRESETS] = "PRESETS",
     };
 
     return (unsigned)p < P_N && names[p] ? names[p] : "?";

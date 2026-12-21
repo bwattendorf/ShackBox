@@ -1,0 +1,12 @@
+# ShackBox presets v1: name;frequency;mode;filter;page[;key=value]... (docs/PRESETS.md)
+# made-up presets for the simulator; one line refused on purpose (a transmit key is never taken)
+POTA 20m CW;14062000;CW;2;POTA;wpm=20;pitch=600
+FT8 40m;7074000;USB;1;FT8;ft8off=1500
+FT4 20m;14080000;USB;1;FT4
+WSPR 30m;10138700;USB;1;WSPR
+2m APRS;144390000;FM;1;APRS;path=WIDE1-1,WIDE2-1
+Keys up;14074000;USB;1;FT8;tx=1
+RTTY 20m;14080000;USB;2;RTTY
+PSK31 20m;14070000;USB;2;PSK
+Club 2m;146.52;FM;1;MAIN
+Clock;10000000;AM;1;CLOCK
