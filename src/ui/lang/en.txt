@@ -2601,3 +2601,14 @@ WX_NO_CLOCK=No GPS time yet: ages and alerts wait for it
 WX_WOULD_FETCH=Would fetch %s: %s
 WX_NOTHING_DUE=Would fetch nothing now
 WX_ALERT_MORE=%s (+%d more): %s
+
+# the LOOKUP popup (app/lookup_ui.c, docs/LOOKUPS.md): the card's cached lookups only
+LOOKUP_TITLE=LOOKUP %s
+LOOKUP_CARD_ONLY=From the card's cache only: nothing is fetched
+LOOKUP_READING=Reading %s ...
+LOOKUP_NONE=%s: no lookup cached on the card
+LOOKUP_NO_FILE=No lookups on the card (%s)
+LOOKUP_NO_CARD=No card
+LOOKUP_BAD_FILE=%s could not be read (too big, or no memory)
+LOOKUP_NO_MEM=Not enough memory: close the page, try again
+LOOKUP_NO_CALL=No call sign in that message

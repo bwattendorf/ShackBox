@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 2437 strings, 43690 bytes (the same text kept once) */
+/* 2446 strings, 43882 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -2041,7 +2041,13 @@ const char lang_en_pool[] =
     "No GPS time yet: ages and alerts wait for it" "\0"
     "Would fetch %s: %s" "\0"
     "Would fetch nothing now" "\0"
-    "%s (+%d more): %s" "\0";
+    "%s (+%d more): %s" "\0"
+    "LOOKUP %s" "\0"
+    "From the card's cache only: nothing is fetched" "\0"
+    "%s: no lookup cached on the card" "\0"
+    "No lookups on the card (%s)" "\0"
+    "%s could not be read (too big, or no memory)" "\0"
+    "No call sign in that message" "\0";
 
 const uint16_t lang_en_at[STR_N] = {
     0, 1, 9, 14, 20, 24, 28, 32, 87, 157, 161, 165,
@@ -2247,7 +2253,7 @@ const uint16_t lang_en_at[STR_N] = {
     43011, 43046, 43063, 43070, 43082, 43090, 43105, 43119, 43128, 43148, 43168, 43177,
     43191, 43204, 43225, 43238, 43262, 43303, 43326, 43342, 43362, 43383, 43388, 43393,
     43399, 43404, 43468, 43475, 43492, 43516, 12358, 43532, 43542, 43554, 43584, 43629,
-    43648, 43672,
+    43648, 43672, 43690, 43700, 12358, 43747, 43780, 7985, 43808, 24361, 43853,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -2556,5 +2562,6 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0x36a2d8de, 0xd8f75a04, 0xcc6577c9, 0x68785120, 0xad548421, 0xb63e608c, 0xff8d602d, 0x238f610f,
     0x17b13b3c, 0xb45498e1, 0xd869d538, 0xc6c0b9e2, 0x4fe43539, 0xa136ef19, 0x5ea89066, 0xec6f91cf,
     0x39cd8d0e, 0xba8aa23e, 0x38f23212, 0x6e6846a0, 0xa02a0fb4, 0x2389d465, 0x9ebccb57, 0xebf1d6b3,
-    0x0bd8f589, 0x4c8c82c1, 0x2eb69d9b, 0x648e515d, 0x40db20fd,
+    0x0bd8f589, 0x4c8c82c1, 0x2eb69d9b, 0x648e515d, 0x40db20fd, 0x63c6647a, 0x4b5ce759, 0x4c279cd8,
+    0xd787c75e, 0x7cb537da, 0xe8739e22, 0x596867d6, 0x9d26d65d, 0x0ca0f66c,
 };

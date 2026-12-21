@@ -2443,6 +2443,15 @@ enum str_id {
     STR_WX_WOULD_FETCH,
     STR_WX_NOTHING_DUE,
     STR_WX_ALERT_MORE,
+    STR_LOOKUP_TITLE,
+    STR_LOOKUP_CARD_ONLY,
+    STR_LOOKUP_READING,
+    STR_LOOKUP_NONE,
+    STR_LOOKUP_NO_FILE,
+    STR_LOOKUP_NO_CARD,
+    STR_LOOKUP_BAD_FILE,
+    STR_LOOKUP_NO_MEM,
+    STR_LOOKUP_NO_CALL,
     STR_N
 };
 
@@ -4885,6 +4894,15 @@ enum str_id {
 #define STR_WX_WOULD_FETCH_EN "Would fetch %s: %s"
 #define STR_WX_NOTHING_DUE_EN "Would fetch nothing now"
 #define STR_WX_ALERT_MORE_EN "%s (+%d more): %s"
+#define STR_LOOKUP_TITLE_EN "LOOKUP %s"
+#define STR_LOOKUP_CARD_ONLY_EN "From the card's cache only: nothing is fetched"
+#define STR_LOOKUP_READING_EN "Reading %s ..."
+#define STR_LOOKUP_NONE_EN "%s: no lookup cached on the card"
+#define STR_LOOKUP_NO_FILE_EN "No lookups on the card (%s)"
+#define STR_LOOKUP_NO_CARD_EN "No card"
+#define STR_LOOKUP_BAD_FILE_EN "%s could not be read (too big, or no memory)"
+#define STR_LOOKUP_NO_MEM_EN "Not enough memory: close the page, try again"
+#define STR_LOOKUP_NO_CALL_EN "No call sign in that message"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -7327,6 +7345,15 @@ static const char *const lang_key_names[STR_N] = {
     "WX_WOULD_FETCH",
     "WX_NOTHING_DUE",
     "WX_ALERT_MORE",
+    "LOOKUP_TITLE",
+    "LOOKUP_CARD_ONLY",
+    "LOOKUP_READING",
+    "LOOKUP_NONE",
+    "LOOKUP_NO_FILE",
+    "LOOKUP_NO_CARD",
+    "LOOKUP_BAD_FILE",
+    "LOOKUP_NO_MEM",
+    "LOOKUP_NO_CALL",
 };
 #endif
 

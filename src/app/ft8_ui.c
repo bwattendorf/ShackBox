@@ -10,6 +10,7 @@
 #include "ft8_ui.h"
 #include "ft8_view.h"
 #include "gps.h"
+#include "lookup_ui.h"
 #include "maiden.h"
 #include "menu_ui.h"
 #include "page_mem.h"
@@ -80,6 +81,7 @@ static struct {
     int32_t floor10;                    /* the noise's level, tenths of a dB, 0 not yet */
     char status_shown[64], tx_shown[64], info_shown[24];
     int problem_shown, par_shown, fill_shown, colour_shown;
+    int held;                           /* a row held (LOOKUP): its release is no touch */
 } f;
 
 /* the calls over the waterfall as labels() placed them (ft8_labels):
@@ -227,10 +229,32 @@ static void on_row(lv_event_t *e)
 {
     uint32_t s = row_seq((int)(intptr_t)lv_event_get_user_data(e));
 
+    if (f.held) {                       /* the release of a row held: LOOKUP had it */
+        f.held = 0;
+        return;
+    }
     if (s && s == f.sel)
         reply();                        /* a second touch: answer it */
     else if (s)
         f.sel = s;
+}
+
+/* a row pressed: not held yet; held: the LOOKUP popup for who sent it,
+ * the card's cached lookups only (lookup_ui.h). Its release then picks
+ * nothing and answers nothing (on_row) */
+static void on_row_held(lv_event_t *e)
+{
+    uint32_t s = row_seq((int)(intptr_t)lv_event_get_user_data(e));
+    struct ft8_line l;
+    char call[FT8_CALL_MAX + 1];
+
+    if (lv_event_get_code(e) != LV_EVENT_LONG_PRESSED) {
+        f.held = 0;
+        return;
+    }
+    f.held = 1;
+    if (s && !ft8_rx_line(s - 1, &l) && !ft8_sender(l.text, call, sizeof call))
+        lookup_ui_open(call);
 }
 
 static void layout(void);
@@ -606,6 +630,8 @@ void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         lv_obj_set_style_bg_color(b, ui_c(SEL_BG), 0);
         lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(b, on_row, LV_EVENT_CLICKED, (void *)(intptr_t)r);
+        lv_obj_add_event_cb(b, on_row_held, LV_EVENT_PRESSED, (void *)(intptr_t)r);
+        lv_obj_add_event_cb(b, on_row_held, LV_EVENT_LONG_PRESSED, (void *)(intptr_t)r);
         f.row[r] = b;
         f.time[r] = ui_text(b, &ui_font_semi_12, UI_DIM, "");
         lv_obj_align(f.time[r], LV_ALIGN_LEFT_MID, 6, 0);
@@ -739,6 +765,7 @@ void ft8_ui_update(void)
 
     if (!f.root)
         return;
+    lookup_ui_update();                 /* a LOOKUP popup over the page: the card's answer */
     ft8_tx_poll();                      /* keys at our slot's start */
     if (tuned_hz() != f.hz_shown) {
         uint32_t hz = f.hz_shown = tuned_hz();
@@ -873,6 +900,7 @@ void ft8_ui_push(void)
 
 void ft8_ui_closed(void)
 {
+    lookup_ui_close();                  /* its popup and the card's memory with the page */
     f.root = 0;
     cfg_save();                         /* a console "ft8 offset" while it was open too */
     ft8_tx_stop();                      /* no transmitting with the page gone */

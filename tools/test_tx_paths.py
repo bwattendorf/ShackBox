@@ -402,6 +402,7 @@ def main():
                  "app/preset.c", "app/preset.h", "app/preset_ui.c", "app/preset_ui.h", "app/cfg_file.c",
                  "app/cfg_file.h",
                  "app/wx.c", "app/wx.h", "app/wx_ui.c", "app/wx_ui.h",
+                 "app/lookup_view.c", "app/lookup_view.h", "app/lookup_ui.c", "app/lookup_ui.h",
                  "app/fd_net.c", "app/fd_net.h", "app/fd_ui.c", "app/fd_ui.h", "wifi/udp_bcast.c",
                  "wifi/udp_bcast.h"):
         p = root / name
@@ -465,6 +466,29 @@ def main():
         ok(not re.search(r"\b(http_\w+|netcon_\w+|sl_\w+|socket|connect|web_\w+|wifi_(send|connect|join)\w*"
                          r"|sbx_wx_done|sbx_wx_cache_save|fat_write\w*|cfg_file_write\w*)\s*\(", s2),
            "%s fetches or writes nothing" % name)
+    # -- the LOOKUP popup (app/lookup_*, docs/LOOKUPS.md): the card's cached
+    # lookups only. No network call, no login or lookup request built, no
+    # credential, nothing written to the card, no setting, never tunes (and
+    # names nothing that transmits: checked above). On the FT8 page a row
+    # held opens it, and that row's release answers nothing: on_row()
+    # returns on f.held before reply(), and on_row_held() only opens it
+    for name in ("app/lookup_view.c", "app/lookup_ui.c"):
+        s2 = strip_comments((root / name).read_text(errors="replace"))
+        ok(not re.search(r"\b(http_\w+|netcon_\w+|sl_\w+|socket|connect|web_\w+|wifi_\w+|tcp_\w+|udp_\w+"
+                         r"|sbx_lookup_(login_path|call_path|wx_path|id_path|redact|parse_\w+|csv_\w+|work_\w+"
+                         r"|reset_in|configure_in|heard_\w+|check_in|sent_in|done_in|cache_pack|cache_slot)"
+                         r"|fat_write\w*|fat_append\w*|cfg_file_write\w*|settings_(set|put|store|save)\w*"
+                         r"|radio_request|radio_want_\w+)\s*\(", s2),
+           "%s fetches, logs in, writes, tunes or sets nothing" % name)
+        ok(not re.search(r"pass(word)?|secret|api_?key|login|credential", s2, flags=re.I),
+           "%s names no credential" % name)
+    ft8u = strip_comments((root / "app/ft8_ui.c").read_text(errors="replace"))
+    row = body(ft8u, "on_row")
+    ok(0 <= row.find("if (f.held)") < row.find("reply()") and "return;" in row[:row.find("reply()")],
+       "ft8_ui.c on_row(): a held row's release returns before reply()")
+    held = body(ft8u, "on_row_held")
+    ok("lookup_ui_open(" in held and not re.search(r"\b(reply|ft8_tx_\w+|radio_\w+)\s*\(", held),
+       "ft8_ui.c on_row_held(): opens the LOOKUP popup only")
     # -- voice memories (app/vmem*): they play to the speaker only. Sending
     # one on the air would need the ARM's transmit audio, off at compile
     # time (radio.h TX_AUDIO_ARM_ENABLED 0) until its bench checks pass:

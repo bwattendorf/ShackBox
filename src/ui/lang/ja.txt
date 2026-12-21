@@ -2609,3 +2609,14 @@ WX_NO_CLOCK=GPS 時刻なし: 経過時間と警報は待機
 WX_WOULD_FETCH=取得予定 %s: %s
 WX_NOTHING_DUE=今は取得予定なし
 WX_ALERT_MORE=%s (ほか %d 件): %s
+
+# the LOOKUP popup (app/lookup_ui.c, docs/LOOKUPS.md)
+LOOKUP_TITLE=ルックアップ %s
+LOOKUP_CARD_ONLY=カードのキャッシュのみ。ここでは取得しません
+LOOKUP_READING=%s を読み込み中...
+LOOKUP_NONE=%s: カードにキャッシュなし
+LOOKUP_NO_FILE=カードにルックアップなし (%s)
+LOOKUP_NO_CARD=カードなし
+LOOKUP_BAD_FILE=%s を読めません (大きすぎるか、メモリ不足)
+LOOKUP_NO_MEM=メモリ不足: ページを閉じて、もう一度
+LOOKUP_NO_CALL=このメッセージにコールサインなし
