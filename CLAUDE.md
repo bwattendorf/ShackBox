@@ -2226,6 +2226,16 @@ shackbox.app: certificate approved 10:12, HTTPS enforced.
   companion, done when online and cached for the radio; uses the operator's
   own API key (masked, never logged), OFF by default. Not built.
 
+- Band-opening alert (Bruce, 2026-12-21, by voice): a background beep +
+  pop-up when a band suddenly opens, e.g. "10 m open to Europe". Scout
+  already watches band openings (hops FT8 and plots by grid); the new part
+  is that it runs quietly in the background and just alerts, so you don't
+  have to be watching the map, handy on 10 and 6 m. Evidence from ShackBox's
+  own Scout/decoder grids (offline) and, when Wi-Fi is up, a public spot/
+  propagation feed whose terms allow it (ties to the weather/propagation
+  work). Receive only; pick which bands/targets to watch, on/off, never
+  keys. Not built.
+
 ## From Bruce's email "ShackBox: ideas and to-dos" (2026-12-16)
 
 Status as of 2026-12-16. Firmware items are on the firmware branch
