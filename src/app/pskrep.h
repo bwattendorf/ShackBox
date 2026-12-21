@@ -37,19 +37,19 @@
 #include "ft8_slot.h"
 #include "wspr_slot.h"
 
-/* PSKREPORTER IN THE FIRMWARE: 0 leaves it out (pskrep_poll and
- * udp_psk_poll do nothing, the library is not linked, the console's
+/* PSKREPORTER IN THE FIRMWARE: 1 since int19; 0 leaves it out (pskrep_poll
+ * and udp_psk_poll do nothing, the library is not linked, the console's
  * "pskrep" says why and SET > Function > PSKReporter is greyed; the
  * setting byte (861) stays). The library's state (PSKREP_QUEUE waiting
  * spots, the calls heard in the last hour: pskrep_work_bytes(), about
- * 10.9 KB) is no longer its static: it is lent from the heap only while
- * reporting is active and given back when it stops, so with 1 only the
- * code counts below the MMU table. Still 0 in int18: with 1 build.py
- * found 18,888 bytes free there, under its 32,768 floor (35,840 with 0,
- * 2026-12-20: the code is about 17 KB). The glue (pskrep.c) is host
- * tested either way. */
+ * 10.9 KB) is not its static: it is lent from the heap only while
+ * reporting is active and given back when it stops, so only the code
+ * counts below the MMU table, about 17 KB: build.py found 58,592 bytes
+ * free there with 0 and 41,672 with 1 (2026-12-21, once the RX HISTORY's
+ * file buffer went to the heap; in int18 1 left 18,888, under the 32,768
+ * floor). The glue (pskrep.c) is host tested either way. */
 #ifndef PSKREP_BUILD
-#define PSKREP_BUILD 0
+#define PSKREP_BUILD 1
 #endif
 
 #ifndef SHACKBOX_VERSION

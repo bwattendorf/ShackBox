@@ -4,14 +4,16 @@ ShackBox can report the stations its own decoders hear to
 [PSKReporter](https://pskreporter.info), as a receiving station, over
 the radio's Wi-Fi. Nothing goes on the air: this is Wi-Fi only.
 
-**Not in the firmware yet.** `PSKREP_BUILD` (`src/app/pskrep.h`) is 0.
-The library's state (the queue of 128 spots and the calls heard, about
-10.9 KB) is no longer in its `.bss`: since int18 it is lent from the heap
-only while reporting is active (`sbx_psk_rep_work_*`) and given back when
-it stops. What is left is the code, about 17 KB: with 1, build.py found
-18,888 bytes free below the MMU table in int18, under its 32,768 floor
-(35,840 with 0, 2026-12-20). With 0 the menu row is greyed, the console's
-`pskrep` says why, and nothing is linked. Set it to 1 once RAM is found.
+**In the firmware since int19, NOT checked on a radio: nothing has been
+sent to the server yet.** `PSKREP_BUILD` (`src/app/pskrep.h`) is 1. The
+library's state (the queue of 128 spots and the calls heard, about
+10.9 KB) is not in its `.bss`: it is lent from the heap only while
+reporting is active (`sbx_psk_rep_work_*`) and given back when it stops.
+What counts below the MMU table is the code, about 17 KB: build.py found
+41,672 bytes free with 1 (58,592 with 0, 2026-12-21), above its 32,768
+floor once the RX HISTORY's 23 KB file buffer went to the heap (in int18,
+1 left 18,888). With 0 the menu row is greyed, the console's `pskrep`
+says why, and nothing is linked.
 
 ## What it does (with PSKREP_BUILD 1)
 
@@ -50,7 +52,7 @@ it stops. What is left is the code, about 17 KB: with 1, build.py found
 
 ## Before turning it on
 
-- RAM: find about 27 KB, or shrink the library's queue.
+- RAM: found in int19 (above).
 - On a real network, once: watch `pskrep` until "sent" counts, then look
   for the call on pskreporter.info. The library has a test bit
   (`sbx_psk_rep_set_test`) not used here.
