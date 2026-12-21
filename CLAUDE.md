@@ -2179,6 +2179,13 @@ shackbox.app: certificate approved 10:12, HTTPS enforced.
   every wait) and the `info` readout. A failing part becomes an on-screen
   error, never a frozen radio. Not built.
 
+- Screenshot button (Bruce, 2026-12-21, by voice): one press saves the
+  current 480x272 screen to the SD card (e.g. \SHACKBOX\PICTURE as a BMP/PNG).
+  For LinkedIn posts, the website and bug reports. The Wi-Fi web page's live
+  screen mirror already grabs screenshots; this is the on-radio version so
+  it works with no Wi-Fi, and the one-click bug report can attach the shot.
+  Not built.
+
 ## From Bruce's email "ShackBox: ideas and to-dos" (2026-12-16)
 
 Status as of 2026-12-16. Firmware items are on the firmware branch
