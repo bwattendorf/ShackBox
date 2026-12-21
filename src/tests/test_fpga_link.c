@@ -34,6 +34,114 @@ static void word00(void)
     }
 }
 
+/* The line as radio.c drives it: every word through fpga_link_out (cmd()),
+ * the forced off's word from fpga_link_force_off. what_line[] keeps what
+ * went out, as the FPGA (fpga/rtl/trx.sv: transmits while the last 00
+ * word had bit 23) and the SHARC see it. */
+static uint32_t what_line[32];
+static int line_n;
+
+static void send(uint32_t w)
+{
+    if (line_n < 32)
+        what_line[line_n++] = fpga_link_out(w);
+}
+
+/* radio_tx_force_off's part: the off word, if there is one to send */
+static int force_off(int can_send)
+{
+    uint32_t w = fpga_link_force_off(0x00000002 | 0x0300);
+
+    if (w && can_send)
+        send(w);
+    return w != 0;
+}
+
+/* the FPGA's view: transmitting after what went out */
+static int fpga_keyed(void)
+{
+    for (int i = line_n; i-- > 0;)
+        if (what_line[i] >> 24 == 0)
+            return (what_line[i] & 0x00800000u) != 0;
+    return 0;
+}
+
+static void key_up(void)
+{
+    line_n = 0;
+    fpga_link_key_up();
+    send(fpga_link_word00(0, 0x00000002 | 0x0300));
+    send(fpga_link_word00(1, 0x00000002 | 0x0300));
+    send(fpga_link_word00(1, 0x00000412 | 0x0300));
+}
+
+static void normal_off(void)
+{
+    send(fpga_link_word00(1, 0x00000002 | 0x0300));    /* tx_off's ramp down */
+    send(0x020001A0u);
+    send(fpga_link_word00(0, 0x00000006 | 0x0300));
+}
+
+static void forced_offs(void)
+{
+    /* nothing keyed: nothing to send */
+    CHECK_EQ(fpga_link_keyed(), 0);
+    CHECK_EQ(fpga_link_force_off(0x0302), 0u);
+
+    /* keyed, then forced off: the 00 word with transmit clear goes out at once */
+    key_up();
+    CHECK_EQ(fpga_link_keyed(), 1);
+    CHECK_EQ(fpga_keyed(), 1);
+    CHECK_EQ(force_off(1), 1);
+    CHECK_EQ(what_line[line_n - 1], 0x00000302u);
+    CHECK_EQ(fpga_keyed(), 0);
+    CHECK_EQ(fpga_link_keyed(), 0);
+    /* a second forced off sends nothing (idempotent) */
+    CHECK_EQ(force_off(1), 0);
+    CHECK_EQ(line_n, 4);
+    /* the radio task's tx_off afterwards does not key the FPGA again, not even for its ramp down */
+    normal_off();
+    CHECK_EQ(what_line[4], 0x00000302u);
+    for (int i = 4; i < line_n; i++)
+        CHECK_EQ(what_line[i] & 0x00800000u, 0u);
+    CHECK_EQ(fpga_keyed(), 0);
+
+    /* a normal off, then a forced one: nothing more goes out */
+    key_up();
+    normal_off();
+    CHECK_EQ(what_line[3], 0x00800302u);        /* the ramp down kept, as stock */
+    CHECK_EQ(fpga_keyed(), 0);
+    CHECK_EQ(force_off(1), 0);
+    CHECK_EQ(line_n, 6);
+
+    /* forced off while the line was busy (an interrupt in the middle of
+     * the radio task's word): not sent then; the task's next word of any
+     * kind is followed by it, and a 00 word that would key again goes
+     * out with transmit clear (tx_on still running, say) */
+    key_up();
+    CHECK_EQ(force_off(0), 1);
+    CHECK_EQ(fpga_keyed(), 1);
+    CHECK_EQ(fpga_link_off_due(), 1);
+    send(fpga_link_word00(1, 0x00000412 | 0x0300));
+    CHECK_EQ(what_line[line_n - 1], 0x00000712u);
+    CHECK_EQ(fpga_keyed(), 0);
+    CHECK_EQ(fpga_link_off_due(), 0);
+    key_up();
+    CHECK_EQ(force_off(0), 1);
+    send(0x45800000u);                          /* not a 00 word: the off is still due */
+    CHECK_EQ(fpga_link_off_due(), 1);
+    CHECK_EQ(force_off(1), 1);
+    CHECK_EQ(fpga_keyed(), 0);
+    CHECK_EQ(fpga_link_off_due(), 0);
+
+    /* the next key-up keys again */
+    key_up();
+    CHECK_EQ(fpga_keyed(), 1);
+    CHECK_EQ(what_line[2], 0x00800712u);
+    normal_off();
+    CHECK_EQ(fpga_keyed(), 0);
+}
+
 static void scope_rate(void)
 {
     static const struct { int khz; uint32_t w18, w19; } t[] = {
@@ -141,6 +249,7 @@ int main(void)
 {
     formats();
     word00();
+    forced_offs();
     scope_rate();
     scope_centre();
     scope_clamp();
