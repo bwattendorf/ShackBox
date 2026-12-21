@@ -1,0 +1,9 @@
+{"v":1,"utc":1797600000,"me":1,"club":{"power_mw":100000,"natural":false,"call":"N0CALL","class":"3A","section":"CT"},"total":226,"entries":11,"from":0,"qsos":[[1,1,1797596000,14030,"CW","K1ABC","2A","CT",1]],"next":1}
+{"v":1,"utc":1797600000,"me":1,"club":{"power_mw":100000,"natural":false,"call":"N0CALL","class":"3A","section":"CT"},"entries":11,"from":1,"qsos":[[1,2,1797597000,7200,"PH","K1ABC","2A","CT",1]],"next":2}
+{"v":1,"utc":1797600000,"me":1,"club":{"power_mw":100000,"natural":false,"call":"N0CALL","class":"3A","section":"CT"},"entries":11,"from":2,"qsos":[[1,3,1797598000,14031,"CW","K1ABC","2A","CT",0]],"next":5}
+{"v":1,"utc":1797600000,"me":1,"club":{"power_mw":100000,"natural":false,"call":"N0CALL","class":"3A","section":"CT"},"entries":11,"from":5,"qsos":[[1,6,1797599100,146520,"PH","W1BAW/M","1C","WMA",1]],"next":6}
+{"v":1,"utc":1797600000,"me":1,"club":{"power_mw":100000,"natural":false,"call":"N0CALL","class":"3A","section":"CT"},"entries":11,"from":6,"qsos":[[2,1,1797598800,7040,"CW","K3ABC","12F","EPA",1]],"next":7}
+{"v":1,"utc":1797600000,"me":1,"club":{"power_mw":100000,"natural":false,"call":"N0CALL","class":"3A","section":"CT"},"entries":11,"from":7,"qsos":[[2,2,1797599100,50313,"DG","K2XYZ","4A","NNJ",1]],"next":8}
+{"v":1,"utc":1797600000,"me":1,"club":{"power_mw":100000,"natural":false,"call":"N0CALL","class":"3A","section":"CT"},"entries":11,"from":8,"qsos":[[2,3,1797599400,1815,"CW","K2XYZ","4A","NNJ",1]],"next":9}
+{"v":1,"utc":1797600000,"me":1,"club":{"power_mw":100000,"natural":false,"call":"N0CALL","class":"3A","section":"CT"},"entries":11,"from":9,"qsos":[[2,4,1797638399,432100,"PH","N0CALL/7","1B","DX",1]],"next":10}
+{"v":1,"utc":1797600000,"me":1,"club":{"power_mw":100000,"natural":false,"call":"N0CALL","class":"3A","section":"CT"},"entries":11,"from":10,"qsos":[[2,5,1797638400,28074,"DG","K1ABC","2A","CT",1]]}
