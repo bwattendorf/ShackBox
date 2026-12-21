@@ -2208,6 +2208,24 @@ shackbox.app: certificate approved 10:12, HTTPS enforced.
   Receive only; a setting to pick which modes and an on/off, alert from
   received data only, never keys. Not built.
 
+- QSO memory card (Bruce, 2026-12-21, by voice): when a callsign comes up
+  (worked, decoded, or on the called-you alert), pop a little card from the
+  logbook: when you last talked, how many times, bands/modes, and your own
+  free-text notes about them ("Stanley owner, Yorkshire"), so you pick the
+  ragchew back up where it left off. Reads crates/logbook plus a per-call
+  notes file on the card; editable on the radio and the web page. Receive
+  only, never keys. Ties to the called-you alert and the awards "new one"
+  flag. When Wi-Fi is up, fill in name/QTH/bio from the operator's QRZ
+  login (or HamQTH), using the existing online-lookups item (OFF until the
+  user's own credentials are entered, masked, never logged, HTTPS, only
+  for calls actually heard, cached on the card for offline use); the card
+  works offline from the logbook + notes even with no lookup. AI touch
+  (Bruce, optional, later): boil the QRZ bio + past-QSO notes into one
+  short talking-point line ("retired machinist, steam-car guy, Yorkshire").
+  The RZ/A1H can't run an LLM, so this lives on the Wi-Fi page / PC
+  companion, done when online and cached for the radio; uses the operator's
+  own API key (masked, never logged), OFF by default. Not built.
+
 ## From Bruce's email "ShackBox: ideas and to-dos" (2026-12-16)
 
 Status as of 2026-12-16. Firmware items are on the firmware branch
