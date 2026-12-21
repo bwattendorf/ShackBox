@@ -2216,8 +2216,11 @@ Licensing and release:
 - Portability to other radios (added 2026-12-16, Bruce's request): Bruce,
   Nick and John want ShackBox on mobile rigs next: the IC-7100 (which they
   own; two processors, with an STM32 in the control head and a Windows EXE
-  updater) and later its successor, the IC-7110 (announced; HF to 430 MHz,
-  4.3-inch touchscreen; no release date yet). Keep the radio-independent
+  updater) and later its successor, the IC-7110 (on sale for backorder: GigaParts $1,899.95,
+  shipping expected early 2027 (seen 2026-12-21); HF/6 m 100 W, 2 m/70 cm
+  50 W, RX 0.03-200 and 400-470 MHz, 4.3-inch touchscreen with scope and
+  waterfall, two independent receivers, Wi-Fi, Bluetooth 5.3, GPS, D-STAR,
+  CW/RTTY decoders, two USB-C; prototype code X-026). Keep the radio-independent
   parts (mode crates, decoders, logbook, maps, menus, themes, language
   packs, the SD card layout, the web page, the transmit switch, power cap,
   SWR trip and watchdog logic) apart from a thin per-radio layer (drivers,
