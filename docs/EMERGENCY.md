@@ -126,11 +126,15 @@ The blocks of the FEMA ICS 213 form: 1 Incident Name (optional), 2 To,
 3 From (each a name and/or a position), 4 Subject, 5 Date, 6 Time,
 7 Message (required: 2 to 7), 8 Approved by (optional), 9 Reply and
 10 Replied by with its date and time (together or not at all). The paper
-form's signature boxes cannot be carried in text and are left out. Limits:
-names and positions 40, subject 60, message and reply 1000 characters.
+form's signature boxes (8 and 10) cannot be carried in text; an optional
+typed signature ("/s/ J. Example") stands in for each. The message and the
+reply keep their line breaks. Limits: names, positions and signatures 40,
+subject 60, message and reply 1000 characters.
 
-The rendering is plain text, every line at most a chosen width (40 to 120,
-default 64), CR LF or LF, ready for packet later. **Nothing sends it yet.**
+Two texts are made from it. **Nothing sends either yet.**
+
+The screen view below: every line at most a chosen width (40 to 120,
+default 64), CR LF or LF.
 
 ```text
 ICS 213 GENERAL MESSAGE
@@ -148,6 +152,73 @@ cots, 200 bottles of water and one
 END ICS 213
 ```
 
+The layout that reads back, for a Winlink message body, a BBS message or
+a file (`ics213_text`; C `sbx_ics213_build` / `sbx_ics213_parse`): one
+`LABEL: value` line a field, the message and reply between their label
+and an `END` line, lines as typed. Empty fields are left out; label lines
+are at most 80 characters and message lines at most a chosen width (40 to
+120: a longer line is refused until the body is re-wrapped). Reading
+skips anything before the first line and after the last, takes labels in
+any case and dates as `YYYY-MM-DD` or the form's month/day/year.
+
+```text
+ICS-213 GENERAL MESSAGE
+INCIDENT: Test County Flood Exercise
+TO NAME: Jane Example
+TO POSITION: EOC Logistics Chief
+FROM NAME: W1BAW
+SUBJECT: Supplies needed at Shelter 2
+DATE: 2026-12-17
+TIME: 1553
+MESSAGE:
+Shelter 2 has 85 residents. Need by 2000 local:
+- 40 cots
+END MESSAGE
+END ICS-213
+```
+
+## ARRL radiogram
+
+The NTS message (`radiogram`; C `sbx_rgram_*` in `shackbox_traffic.h`),
+written and read in the usual text form:
+
+```text
+NR 207 W HXG W1BAW 18 ANYTOWN RI 1830Z DEC 20
+JANE EXAMPLE
+12 SAMPLE STREET APT 3
+OTHERTOWN CT 06000
+401 555 0142
+BT
+ALL SAFE AT SHELTER 2
+X ROAD CLOSED BY FLOOD
+X WILL CALL WHEN PHONES
+WORK X LOVE
+BT
+BOB SAMPLE
+AR
+```
+
+- Precedence R, W, P or EMERGENCY (always spelled out), TEST before it for
+  an exercise; handling HXA (miles) to HXG, combined after one HX when no
+  code carries a number (`HXCE`), else each on its own (`HXA50 HXC`).
+- The check counts every group of the text: anything between spaces is
+  one group (`X`, `QUERY`, `ARL`, `34TH/CMD`, `7013R5`). `ARL` goes before
+  the check when the text holds an ARL numbered radiogram. A relay keeps
+  the check it received and adds its own count (`13/12`).
+- A wrong check, a missing or extra ARL, X as the last group, characters
+  a radiogram does not carry, more than 25 groups and a TEST message that
+  does not say so are **warnings**: the message still builds and reads.
+- Operator notes follow the phone number or the signature as `OP NOTE ...`
+  lines; `RCVD` and `SENT` record lines may follow `AR`.
+- Plain text converts to radiogram text: capitals, periods to X (never the
+  last group), decimal points to R, `?` to QUERY, `-` to DASH, e-mail
+  symbols spelled (AT, DOT), commas and quotes dropped; what changed is
+  counted for the screen.
+
+Rules from the ARRL's public documents, in our own words (see
+docs/PROVENANCE.md). Text written for a radiogram is read and checked; it
+is not decided for the operator what the message should say.
+
 ## Not done
 
 - The screens (confirm, net list, log, battery, ICS-213 entry) and the
@@ -157,6 +228,7 @@ END ICS 213
   runs (the sub-CPU handles power and keys).
 - Real battery figures: the radio's battery reading, its voltage curve and
   current draws are all unmeasured.
-- APRS position beaconing and sending ICS-213 over packet (both transmit:
-  they will go through the transmit switch, power cap and watchdog).
+- APRS position beaconing and sending ICS-213 or radiograms over packet or
+  Winlink (these transmit: they will go through the transmit switch, power
+  cap and watchdog). The entry screens for both forms.
 - Nothing has run on a radio.
