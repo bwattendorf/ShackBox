@@ -1,6 +1,6 @@
 [package]
 name = "sat"
-description = "no_std satellite tracking for ShackBox: TLE parsing, SGP4, look angles, passes and Doppler (receive side)"
+description = "no_std satellite tracking for ShackBox: TLE parsing, SGP4, look angles, passes, Doppler, and an uplink/downlink planner for FM and linear birds (frequencies only, never keys)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,3 +8,4 @@ authors.workspace = true
 
 [dependencies]
 libm = "0.2"
+tonesq = { path = "../tonesq" }

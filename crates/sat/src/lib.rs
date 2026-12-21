@@ -7,14 +7,17 @@
 //! firmware decides what to do with that.
 #![cfg_attr(not(test), no_std)]
 
+pub mod birds;
 pub mod deep;
 pub mod look;
 pub mod pass;
 pub mod sgp4;
 pub mod time;
 pub mod tle;
+pub mod uplink;
 
 pub use look::{Look, Observer};
 pub use pass::Pass;
 pub use sgp4::{Error, Sgp4, State};
 pub use tle::{CardFile, Entry, Tle, TleError};
+pub use uplink::{Freqs, PlanError, Planner, Transponder};
