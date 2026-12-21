@@ -83,7 +83,9 @@ The release key pair is made once on a PC that stays offline; the
 secret key never goes on the radio, the site, GitHub or a cloud machine.
 The firmware is built with 1 to 4 trusted public keys (so a new key can be
 added before an old one is retired). A manifest signed by any other key
-is refused before a single file is downloaded. The tests use a TEST ONLY
+is refused before a single file is downloaded. Keys are made and
+manifests written, signed and checked with `tools/shackbox-sign`
+(docs/RELEASE_KEY.md). The crate's tests use a TEST ONLY
 key whose secret is the SHA-256 of a public sentence: anybody can sign
 with it, and it must never be built into a release.
 
@@ -140,8 +142,8 @@ release, never a mix, and the user's files are never touched.
 
 ## Not decided or not built
 
-- The release key itself, the signing tool for releases (the crate can
-  sign with the `sign` feature, for tests and such a tool), and where the
+- The release key itself (docs/RELEASE_KEY.md: how it could be made and
+  kept; Bruce decides), and where the
   manifest lives on shackbox.app (e.g. `card/MANIFEST.TXT` beside
   `VERSION.txt`, and one per channel).
 - The firmware: the HTTPS client, the card actions, the SET page (switch

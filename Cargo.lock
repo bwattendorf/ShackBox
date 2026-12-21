@@ -481,6 +481,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "shackbox-sign"
+version = "0.1.0"
+dependencies = [
+ "getrandom",
+ "shackbox-ffi",
+ "update",
+ "webptt",
+]
+
+[[package]]
 name = "shackbox-sync"
 version = "0.1.0"
 dependencies = [
