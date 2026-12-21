@@ -17,6 +17,7 @@ const char *hs_set_name(int f)
 {
     static const char *const names[HSF_N] = {
         "NET", "SERVER", "PORT", "PASSWORD", "OPTIONS", "SLOT", "CC", "ESSID", "FREQ", "MODULE", "POSITION", "TG",
+        "D-STAR", "DMR", "YSF", "P25", "NXDN", "M17", "RELAY", "RF TX", "TX MODE", "TOT", "HANG",
     };
 
     return f >= 0 && f < HSF_N ? names[f] : "";
@@ -123,8 +124,87 @@ const char *hs_set_field(struct settings *s, int f, const char *t)
     return "not typed";
 }
 
+int hs_set_cycles(int f)
+{
+    return f == HSF_NET || f == HSF_SLOT || f == HSF_CC || f == HSF_MOD || f == HSF_POS ||
+           (f >= HSF_RF_FIRST && f < HSF_N);
+}
+
+int hs_set_tx_mode(const struct settings *s)
+{
+    return s->hsx_tx_mode < HSM_N && s->hsx_tx_mode != HSM_P25 ? s->hsx_tx_mode : HSM_DMR;
+}
+
+/* the hang times a tap goes through, s */
+static const uint8_t hangs[] = { 1, 2, 3, 4, 5, 8, 10, 15, 20 };
+
+static int hang_s(const struct settings *s)
+{
+    return s->hsx_hang_s >= 1 && s->hsx_hang_s <= 20 ? s->hsx_hang_s : 3;
+}
+
+uint32_t hs_set_hang_ms(const struct settings *s)
+{
+    return (uint32_t)hang_s(s) * 1000u;
+}
+
+int hs_set_tot_s(const struct settings *s)
+{
+    return (s->hsx_tot_min == 1 ? 1 : 2) * 60;
+}
+
+/* hs_net.c hs_net_of's rule, here so the core's view needs no task code */
+static int net_of(const struct settings *s)
+{
+    return s->hsx_net == HSN_DMR || s->hsx_net == HSN_YSF || s->hsx_net == HSN_M17 ? s->hsx_net : HSN_DEXTRA;
+}
+
+void hs_set_cfg(const struct settings *s, int on, int unlocked, struct hs_cfg *c)
+{
+    memset(c, 0, sizeof *c);
+    c->on = on == 1;
+    c->rf_modes = (uint8_t)(s->hsx_rf_modes & HSM_ALL);
+    c->net = (uint8_t)net_of(s);
+    c->relay = s->hsx_relay == 1;
+    c->rf_tx = s->hsx_rf_tx == 1;
+    c->rf_tx_mode = (uint8_t)hs_set_tx_mode(s);
+    c->tx_unlocked = unlocked == 1;
+}
+
 void hs_set_next(struct settings *s, int f)
 {
+    if (f >= HSF_RF_DSTAR && f <= HSF_RF_M17) {
+        s->hsx_rf_modes = (uint8_t)((s->hsx_rf_modes & HSM_ALL) ^ HSM_BIT(f - HSF_RF_DSTAR));
+        return;
+    }
+    switch (f) {
+    case HSF_RELAY:
+        s->hsx_relay = s->hsx_relay == 1 ? 0 : 1;
+        return;
+    case HSF_RFTX:
+        s->hsx_rf_tx = s->hsx_rf_tx == 1 ? 0 : 1;
+        return;
+    case HSF_TXMODE: {  /* DMR, YSF, NXDN, M17, D-STAR, DMR (P25: no network to come from) */
+        static const uint8_t next[HSM_N] = {
+            [HSM_DSTAR] = HSM_DMR, [HSM_DMR] = HSM_YSF, [HSM_YSF] = HSM_NXDN,
+            [HSM_P25] = HSM_DMR, [HSM_NXDN] = HSM_M17, [HSM_M17] = HSM_DSTAR,
+        };
+
+        s->hsx_tx_mode = next[hs_set_tx_mode(s)];
+        return;
+    }
+    case HSF_TOT:
+        s->hsx_tot_min = s->hsx_tot_min == 1 ? 2 : 1;
+        return;
+    case HSF_HANG: {
+        int h = hang_s(s), i = 0;
+
+        while (i < (int)sizeof hangs && hangs[i] <= h)
+            i++;
+        s->hsx_hang_s = i < (int)sizeof hangs ? hangs[i] : hangs[0];
+        return;
+    }
+    }
     switch (f) {
     case HSF_NET:       /* 0 DExtra, then DMR, YSF, M17, back to DExtra */
         s->hsx_net = s->hsx_net >= HSN_DMR && s->hsx_net < HSN_M17 ? (uint8_t)(s->hsx_net + 1) :
@@ -211,6 +291,25 @@ void hs_set_text(const struct settings *s, int f, char *out, int size)
             format(out, size, "%lu", (unsigned long)s->hsx_tg);
         else
             format(out, size, "%s", "(none)");
+        return;
+    case HSF_RELAY:
+        format(out, size, "%s", s->hsx_relay == 1 ? "ON" : "OFF");
+        return;
+    case HSF_RFTX:      /* the bench lock is the page's to say (hotspot_tx.h) */
+        format(out, size, "%s", s->hsx_rf_tx == 1 ? "ON" : "OFF");
+        return;
+    case HSF_TXMODE:
+        format(out, size, "%s", hs_mode_name(hs_set_tx_mode(s)));
+        return;
+    case HSF_TOT:
+        format(out, size, "%d min", hs_set_tot_s(s) / 60);
+        return;
+    case HSF_HANG:
+        format(out, size, "%d s", hang_s(s));
+        return;
+    }
+    if (f >= HSF_RF_DSTAR && f <= HSF_RF_M17) {
+        format(out, size, "%s", s->hsx_rf_modes & HSM_BIT(f - HSF_RF_DSTAR) ? "ON" : "OFF");
         return;
     }
     format(out, size, "%s", "");

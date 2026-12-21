@@ -6,6 +6,7 @@
 #define HS_SET_H
 
 #include "settings.h"
+#include "hs_core.h"
 
 enum hs_field {
     HSF_NET,            /* cycles: DExtra, DMR, YSF, M17 */
@@ -20,8 +21,22 @@ enum hs_field {
     HSF_MOD,            /* cycles: the M17 module A..Z */
     HSF_POS,            /* cycles: the position told to the DMR network, NONE (the default) or GPS */
     HSF_TG,             /* DMR: the talk group Network Terminal talks to (hsx_tg); "" none */
+    /* the RF side (SETUP's second page, "RF"): every one cycles */
+    HSF_RF_DSTAR,       /* ON/OFF: the hotspot answers this RF mode (hsx_rf_modes' HSM_BIT) */
+    HSF_RF_DMR,
+    HSF_RF_YSF,
+    HSF_RF_P25,
+    HSF_RF_NXDN,
+    HSF_RF_M17,
+    HSF_RELAY,          /* ON/OFF: RF calls to the network (hsx_relay) */
+    HSF_RFTX,           /* ON/OFF: network calls asked on the air (hsx_rf_tx; the bench lock still holds) */
+    HSF_TXMODE,         /* the RF mode network calls go on the air in (hsx_tx_mode) */
+    HSF_TOT,            /* the hotspot's own transmit time-out, 1 or 2 min (hsx_tot_min) */
+    HSF_HANG,           /* the hang time, s (hsx_hang_s) */
     HSF_N
 };
+#define HSF_PAGE_N   12                 /* fields a SETUP page: NET from HSF_NET, RF from HSF_RF_FIRST */
+#define HSF_RF_FIRST HSF_RF_DSTAR
 
 /* a typed field (SERVER .. FREQ, TG) into @s: 0, or why not (shown) */
 const char *hs_set_field(struct settings *s, int f, const char *text);
@@ -38,5 +53,19 @@ int hs_set_position(const struct settings *s, int fix, int32_t lat_e6, int32_t l
                     int32_t *out_lat_e6, int32_t *out_lon_e6);
 /* the network's name for hsx_net (0: DExtra) */
 const char *hs_set_net_name(int net);
+/* 1: a tap on @f cycles it (hs_set_next); 0: it is typed (hs_set_field) */
+int hs_set_cycles(int f);
+
+/* What the hotspot task reads (hs_core.h's struct hs_cfg and the times):
+ * the six RF bytes, each with its fixed value when out of range, as the
+ * settings.h comments say. @on: LINK on; @unlocked: the bench lock open
+ * (hotspot_tx.h). */
+void hs_set_cfg(const struct settings *s, int on, int unlocked, struct hs_cfg *c);
+/* hsx_tx_mode: HSM_* (not P25: no network to come from), else HSM_DMR */
+int hs_set_tx_mode(const struct settings *s);
+/* hsx_hang_s 1..20 as ms, else 3 s */
+uint32_t hs_set_hang_ms(const struct settings *s);
+/* hsx_tot_min 1..2 as seconds, else 2 min */
+int hs_set_tot_s(const struct settings *s);
 
 #endif

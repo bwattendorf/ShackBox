@@ -165,5 +165,121 @@ int main(void)
     /* nothing here turns RF transmit or RELAY on */
     CHECK_EQ(s.hsx_rf_tx, 0);
     CHECK_EQ(s.hsx_relay, 0);
+
+    /* the RF page: the six bytes that had no key (HOTSPOT_FULL.md) */
+    {
+        struct hs_cfg c;
+        static struct settings z;
+
+        memset(&z, 0, sizeof z);        /* an older file, or a reset */
+        hs_set_cfg(&z, 1, 0, &c);
+        CHECK_EQ(c.on, 1);
+        CHECK_EQ(c.rf_modes, 0);        /* no RF mode answered */
+        CHECK_EQ(c.relay, 0);
+        CHECK_EQ(c.rf_tx, 0);
+        CHECK_EQ(c.net, HSN_DEXTRA);
+        CHECK_EQ(c.rf_tx_mode, HSM_DSTAR);
+        CHECK_EQ(c.tx_unlocked, 0);
+        CHECK_EQ(hs_set_hang_ms(&z), 1000 * 1 + 2000);  /* 3 s */
+        CHECK_EQ(hs_set_tot_s(&z), 120);
+        for (int f = HSF_RF_FIRST; f < HSF_N; f++) {
+            CHECK(hs_set_cycles(f));
+            CHECK(hs_set_field(&z, f, "1") != 0);       /* never typed */
+            CHECK(hs_set_name(f)[0] != 0);
+        }
+        CHECK(!hs_set_cycles(HSF_SERVER));
+        CHECK(!hs_set_cycles(HSF_PASS));
+        CHECK(hs_set_cycles(HSF_NET));
+        CHECK_EQ(HSF_N - HSF_RF_FIRST <= HSF_PAGE_N, 1);
+        CHECK_EQ(HSF_RF_FIRST <= HSF_PAGE_N, 1);
+        hs_set_text(&z, HSF_RF_DMR, t, sizeof t);
+        CHECK_STR(t, "OFF");
+        hs_set_text(&z, HSF_RELAY, t, sizeof t);
+        CHECK_STR(t, "OFF");
+        hs_set_text(&z, HSF_RFTX, t, sizeof t);
+        CHECK_STR(t, "OFF");
+        hs_set_text(&z, HSF_TXMODE, t, sizeof t);
+        CHECK_STR(t, "D-STAR");
+        hs_set_text(&z, HSF_TOT, t, sizeof t);
+        CHECK_STR(t, "2 min");
+        hs_set_text(&z, HSF_HANG, t, sizeof t);
+        CHECK_STR(t, "3 s");
+        /* each mode its own bit */
+        hs_set_next(&z, HSF_RF_DMR);
+        hs_set_next(&z, HSF_RF_DSTAR);
+        CHECK_EQ(z.hsx_rf_modes, HSM_BIT(HSM_DMR) | HSM_BIT(HSM_DSTAR));
+        hs_set_text(&z, HSF_RF_DMR, t, sizeof t);
+        CHECK_STR(t, "ON");
+        hs_set_next(&z, HSF_RF_DMR);
+        CHECK_EQ(z.hsx_rf_modes, HSM_BIT(HSM_DSTAR));
+        z.hsx_rf_modes = 0xFF;          /* bits past M17 never reach the core */
+        hs_set_cfg(&z, 1, 0, &c);
+        CHECK_EQ(c.rf_modes, HSM_ALL);
+        z.hsx_rf_modes = HSM_BIT(HSM_DSTAR);
+        /* RELAY, RF TX: on only when exactly 1 */
+        hs_set_next(&z, HSF_RELAY);
+        hs_set_next(&z, HSF_RFTX);
+        hs_set_cfg(&z, 1, 0, &c);
+        CHECK_EQ(c.relay, 1);
+        CHECK_EQ(c.rf_tx, 1);
+        CHECK_EQ(c.tx_unlocked, 0);     /* the lock is the build's and the console's, never a setting */
+        z.hsx_relay = 2;
+        z.hsx_rf_tx = 0xFF;
+        hs_set_cfg(&z, 1, 1, &c);
+        CHECK_EQ(c.relay, 0);
+        CHECK_EQ(c.rf_tx, 0);
+        CHECK_EQ(c.tx_unlocked, 1);
+        hs_set_cfg(&z, 0, 1, &c);
+        CHECK_EQ(c.on, 0);
+        /* TX MODE: DMR, YSF, NXDN, M17, D-STAR; never P25; bad byte DMR */
+        z.hsx_tx_mode = HSM_DSTAR;
+        hs_set_next(&z, HSF_TXMODE);
+        CHECK_EQ(z.hsx_tx_mode, HSM_DMR);
+        hs_set_next(&z, HSF_TXMODE);
+        CHECK_EQ(z.hsx_tx_mode, HSM_YSF);
+        hs_set_next(&z, HSF_TXMODE);
+        CHECK_EQ(z.hsx_tx_mode, HSM_NXDN);
+        hs_set_next(&z, HSF_TXMODE);
+        CHECK_EQ(z.hsx_tx_mode, HSM_M17);
+        hs_set_next(&z, HSF_TXMODE);
+        CHECK_EQ(z.hsx_tx_mode, HSM_DSTAR);
+        z.hsx_tx_mode = HSM_P25;
+        CHECK_EQ(hs_set_tx_mode(&z), HSM_DMR);
+        z.hsx_tx_mode = 77;
+        CHECK_EQ(hs_set_tx_mode(&z), HSM_DMR);
+        hs_set_cfg(&z, 1, 0, &c);
+        CHECK_EQ(c.rf_tx_mode, HSM_DMR);
+        hs_set_text(&z, HSF_TXMODE, t, sizeof t);
+        CHECK_STR(t, "DMR");
+        /* TOT 1 or 2 min (tx_guard's 2 min a call above it) */
+        hs_set_next(&z, HSF_TOT);
+        CHECK_EQ(z.hsx_tot_min, 1);
+        CHECK_EQ(hs_set_tot_s(&z), 60);
+        hs_set_next(&z, HSF_TOT);
+        CHECK_EQ(hs_set_tot_s(&z), 120);
+        z.hsx_tot_min = 9;
+        CHECK_EQ(hs_set_tot_s(&z), 120);
+        /* HANG 1..20 s through the list, wrapping; a bad byte 3 s */
+        z.hsx_hang_s = 0;
+        hs_set_next(&z, HSF_HANG);
+        CHECK_EQ(z.hsx_hang_s, 4);
+        z.hsx_hang_s = 20;
+        hs_set_next(&z, HSF_HANG);
+        CHECK_EQ(z.hsx_hang_s, 1);
+        CHECK_EQ(hs_set_hang_ms(&z), 1000);
+        z.hsx_hang_s = 7;               /* not on the list: kept, the next above */
+        CHECK_EQ(hs_set_hang_ms(&z), 7000);
+        hs_set_next(&z, HSF_HANG);
+        CHECK_EQ(z.hsx_hang_s, 8);
+        z.hsx_hang_s = 21;
+        CHECK_EQ(hs_set_hang_ms(&z), 3000);
+        /* NET into the core */
+        z.hsx_net = HSN_DMR;
+        hs_set_cfg(&z, 1, 0, &c);
+        CHECK_EQ(c.net, HSN_DMR);
+        z.hsx_net = 99;
+        hs_set_cfg(&z, 1, 0, &c);
+        CHECK_EQ(c.net, HSN_DEXTRA);
+    }
     return check_done("test_hs_set");
 }
