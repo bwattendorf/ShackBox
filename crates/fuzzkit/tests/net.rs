@@ -308,7 +308,7 @@ fn awards_prefix_table_and_lotw_report() {
 
 /// Records with a CRC-32 at the end: the CRC made right again after the
 /// mutation, so the field checks behind it are reached.
-fn fix_tail_crc(v: &mut Vec<u8>) {
+fn fix_tail_crc(v: &mut [u8]) {
     let at = if v.len() == lookups::cache::RECORD_LEN { 188 } else { v.len().saturating_sub(4) };
     if v.len() >= at + 4 && at > 0 {
         let c = fuzzkit::crc32(&v[..at]).to_le_bytes();
@@ -339,7 +339,7 @@ fn saved_records_behind_their_crc() {
     }
     assert!(morse_trainer::progress::Progress::from_bytes(&pb).is_some());
     assert!(lookups::cache::Entry::unpack(&cb).is_some());
-    fuzzkit::bytes_fixed("crc_records", 100_000, &[&sb, &nb, &pb, &cb], 2000, fix_tail_crc, |b| {
+    fuzzkit::bytes_fixed("crc_records", 100_000, &[&sb, &nb, &pb, &cb], 2000, |v: &mut Vec<u8>| fix_tail_crc(v), |b| {
         let _ = black_box(morse_trainer::settings::Settings::from_bytes(b));
         let _ = black_box(morse_trainer::settings::Snapshots::from_bytes(b));
         let _ = black_box(morse_trainer::progress::Progress::from_bytes(b));

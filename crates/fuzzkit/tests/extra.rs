@@ -12,7 +12,7 @@ fn ax25_switch() {
     let mut seeds = Vec::new();
     for (i, call) in ["K1ABC", "K1ABC-1", "K1ABC-2", "K1ABC-3", "K1ABC-4"].iter().enumerate() {
         let src = Addr::parse(call).unwrap();
-        for (ctl, info) in [(0x3Fu8, &b""[..]), (0x00 | ((i as u8) << 1), b"L\r"), (0x21, b""), (0x53, b"")] {
+        for (ctl, info) in [(0x3Fu8, &b""[..]), ((i as u8) << 1, b"L\r"), (0x21, b""), (0x53, b"")] {
             let mut out = [0u8; 300];
             let f = Fields { dst: &me, src: &src, digis: &[], cr: CmdResp::Command, control: ctl, pid: if ctl & 1 == 0 { Some(0xF0) } else { None }, info };
             if let Some(n) = encode_frame(&f, &mut out) {

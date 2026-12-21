@@ -194,10 +194,8 @@ fn civ_frames_and_responder() {
         let mut p = civ::Parser::new();
         let mut echo = civ::EchoCheck::new();
         for &c in b {
-            if let Some(e) = p.push(c) {
-                if let civ::Event::Frame(f) = e {
-                    let _ = black_box(civ::command::decode(&f));
-                }
+            if let Some(civ::Event::Frame(f)) = p.push(c) {
+                let _ = black_box(civ::command::decode(&f));
             }
             let _ = black_box(echo.push(c));
         }

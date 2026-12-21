@@ -128,7 +128,7 @@ fn full_weather() -> Box<weather::Weather> {
     w
 }
 
-fn fix_wx_crc(v: &mut Vec<u8>) {
+fn fix_wx_crc(v: &mut [u8]) {
     if v.len() >= weather::cache::SIZE {
         let body = weather::cache::SIZE - 4;
         let c = weather::cache::crc32(&v[..body]).to_le_bytes();
@@ -143,7 +143,7 @@ fn weather_cache_record() {
     assert_eq!(weather::cache::save(&w, &mut full), Some(weather::cache::SIZE));
     let mut empty = vec![0u8; weather::cache::SIZE];
     weather::cache::save(&weather::Weather::new(), &mut empty).unwrap();
-    fuzzkit::bytes_fixed("weather_cache", 100_000, &[&full, &empty], weather::cache::SIZE + 8, fix_wx_crc, |b| {
+    fuzzkit::bytes_fixed("weather_cache", 100_000, &[&full, &empty], weather::cache::SIZE + 8, |v: &mut Vec<u8>| fix_wx_crc(v), |b| {
         if let Some(w) = weather::cache::load(b) {
             // a record that loads saves again to a record that loads
             let mut again = vec![0u8; weather::cache::SIZE];
@@ -231,7 +231,7 @@ fn map_file() -> Vec<u8> {
     mapbake::bake(&mapbake::Osm::parse(OSM), area, Some(10)).unwrap()
 }
 
-fn fix_map(v: &mut Vec<u8>) {
+fn fix_map(v: &mut [u8]) {
     let h = mapfile::HEADER_LEN;
     let t = mapfile::TRAILER_LEN;
     if v.len() < h + t {
@@ -258,7 +258,7 @@ impl mapfile::Source for FlakySrc<'_> {
 #[test]
 fn map_file_reader() {
     let f = map_file();
-    fuzzkit::bytes_fixed("mapfile", 50_000, &[&f], 64 * 1024, fix_map, |b| {
+    fuzzkit::bytes_fixed("mapfile", 50_000, &[&f], 64 * 1024, |v: &mut Vec<u8>| fix_map(v), |b| {
         let mut src = mapfile::SliceSource(b);
         let Ok(info) = mapfile::open(&mut src) else { return };
         let _ = black_box(mapfile::pick(&[Some(info), None], 42_005_000, -70_990_000));
@@ -298,7 +298,7 @@ fn osm_xml_reader() {
 
 const TZ: &[u8] = include_bytes!("../../tz/data/TZ.BIN");
 
-fn fix_tz(v: &mut Vec<u8>) {
+fn fix_tz(v: &mut [u8]) {
     if v.len() >= 8 {
         let body = v.len() - 4;
         let c = fuzzkit::crc32(&v[..body]).to_le_bytes();
@@ -309,7 +309,7 @@ fn fix_tz(v: &mut Vec<u8>) {
 #[test]
 fn tz_table() {
     // the whole table is large: mutate it in place rather than splice
-    fuzzkit::bytes_fixed("tz_table", 3_000, &[TZ], TZ.len() + 64, fix_tz, |b| {
+    fuzzkit::bytes_fixed("tz_table", 3_000, &[TZ], TZ.len() + 64, |v: &mut Vec<u8>| fix_tz(v), |b| {
         let mut src: &[u8] = b;
         let Ok(t) = tz::file::Table::open(&mut src) else { return };
         for (lat, lon) in [(0, 0), (42_000_000, -71_000_000), (90_000_000, 180_000_000), (-90_000_000, -180_000_000), (i32::MAX, i32::MIN), (35_000_000, 139_000_000)] {

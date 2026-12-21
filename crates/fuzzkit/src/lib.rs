@@ -426,7 +426,7 @@ pub fn mutate_once(v: &mut Vec<u8>, rng: &mut Rng, others: &[Vec<u8>], max: usiz
             let i = rng.below(len + 1);
             let n = rng.range(100, 4000);
             let b = if rng.one_in(2) { b'A' } else { rng.u8() };
-            v.splice(i..i, std::iter::repeat(b).take(n));
+            v.splice(i..i, std::iter::repeat_n(b, n));
         }
         14 if len > 0 => {
             // a byte +- 1 (off-by-one lengths and counts)
@@ -574,7 +574,7 @@ where
 }
 
 /// Fuzz a bit-level decoder. `seeds` are valid bit streams, one bit (0 or
-/// 1) a byte; the mutations work on those bytes and every byte is then
+/// one) to a byte; the mutations work on those bytes and every byte is then
 /// reduced to its low bit.
 pub fn bits<F>(name: &str, cases: u64, seeds: &[Vec<u8>], max: usize, f: F) -> Stats
 where
@@ -635,7 +635,7 @@ pub fn gen_audio(rng: &mut Rng, max: usize) -> Vec<i16> {
                     ph.sin()
                 }
                 3 => {
-                    if ((k as f32 * f0 * 2.0) as u64) % 2 == 0 {
+                    if ((k as f32 * f0 * 2.0) as u64).is_multiple_of(2) {
                         1.0
                     } else {
                         -1.0
@@ -652,7 +652,7 @@ pub fn gen_audio(rng: &mut Rng, max: usize) -> Vec<i16> {
                 6 => {
                     // keyed tone (on/off, like CW or FSK bursts)
                     ph += core::f32::consts::TAU * f0;
-                    if (k / (1 + (f1 * 2000.0) as usize)) % 2 == 0 {
+                    if (k / (1 + (f1 * 2000.0) as usize)).is_multiple_of(2) {
                         ph.sin()
                     } else {
                         0.0
@@ -660,7 +660,7 @@ pub fn gen_audio(rng: &mut Rng, max: usize) -> Vec<i16> {
                 }
                 _ => {
                     // two-tone FSK at a random rate
-                    let f = if (k / (1 + (f1 * 400.0) as usize)) % 3 == 0 { f0 } else { f1 };
+                    let f = if (k / (1 + (f1 * 400.0) as usize)).is_multiple_of(3) { f0 } else { f1 };
                     ph += core::f32::consts::TAU * f;
                     ph.sin()
                 }
@@ -852,7 +852,7 @@ mod tests {
                 }
             })
         });
-        let e = r.err().expect("the harness must fail the test");
+        let e = r.expect_err("the harness must fail the test");
         let msg = panic_text(e.as_ref());
         assert!(msg.contains("found it") && msg.contains("FUZZ_ONLY="), "{msg}");
     }
@@ -873,7 +873,7 @@ mod tests {
                 |b: &u8| b.to_string(),
             )
         });
-        let e = r.err().expect("the harness must fail the test");
+        let e = r.expect_err("the harness must fail the test");
         assert!(panic_text(e.as_ref()).contains("HANG"));
     }
 
