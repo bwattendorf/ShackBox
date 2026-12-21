@@ -112,9 +112,10 @@ Format and the install steps: `docs/UPDATE_MANIFEST.md`.
   machine; the public key goes into the firmware (1..4 keys allowed, for
   a change-over). No real key exists in the repo: the tests' key is TEST
   ONLY (its secret is the SHA-256 of a public sentence).
-- **A signing tool** for releases (the crate can sign with the `sign`
-  feature; a small offline command around it, and `make_release.py`
-  writing the manifest, are not built).
+- **A signing tool** for releases: built on branch cloud/shackbox-sign
+  (`tools/shackbox-sign`: keygen, manifest, sign, verify on this crate;
+  see docs/cloud/shackbox-sign.md and docs/RELEASE_KEY.md). Not built:
+  `make_release.py` calling it.
 - **The site's signed manifest** (`site/card/`, one per channel) and
   where the files are served from. Publishing anything there is Bruce's
   call.
