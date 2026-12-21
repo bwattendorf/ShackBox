@@ -212,3 +212,79 @@ pub fn export_adif(text: &[u8], since: u32, out: &mut [u8]) -> Result<Exported, 
     r.bytes = len;
     Ok(r)
 }
+
+/// [`export_tqsl`] from the log file's ADIF text (in logging order): the
+/// records numbered above `since`, rewritten with only the fields LoTW
+/// uses, whole records, as many as fit; records TQSL could not sign are
+/// left out and counted.
+pub fn export_tqsl_adif(
+    text: &[u8],
+    since: u32,
+    my_call: &[u8],
+    header: bool,
+    out: &mut [u8],
+) -> Result<Exported, ExportError> {
+    let mut rd = Reader::new(text);
+    let mut o = Out::new(out);
+    if header {
+        write_header(&mut o);
+        if o.is_full() {
+            return Err(ExportError::BufferTooSmall);
+        }
+    }
+    let mut r = Exported {
+        through: since,
+        ..Exported::default()
+    };
+    let mut prev = 0u32;
+    let mut full = false;
+    while let Some(q) = rd.next_record() {
+        if q.id == 0 {
+            r.unnumbered += 1;
+            continue;
+        }
+        if q.id <= prev {
+            return Err(if q.id == prev {
+                ExportError::DuplicateId(q.id)
+            } else {
+                ExportError::OutOfOrder(q.id)
+            });
+        }
+        prev = q.id;
+        if q.id <= since {
+            continue;
+        }
+        if full {
+            r.remaining += 1;
+            continue;
+        }
+        if adif::tqsl_ready(&q).is_err() {
+            if r.skipped == 0 {
+                r.first_skipped = q.id;
+            }
+            r.skipped += 1;
+            r.through = q.id;
+            continue;
+        }
+        let before = o.len();
+        let mut tmp = [0u8; 512];
+        let n =
+            adif::write_tqsl_record(&q, my_call, &mut tmp).ok_or(ExportError::BufferTooSmall)?;
+        o.bytes(tmp.get(..n).unwrap_or(&[]));
+        if o.is_full() {
+            if r.records == 0 {
+                return Err(ExportError::BufferTooSmall);
+            }
+            r.bytes = before;
+            full = true;
+            r.remaining += 1;
+            continue;
+        }
+        r.records += 1;
+        r.through = q.id;
+        r.bytes = o.len();
+    }
+    // As `export`: with no record written, nothing (not even a header)
+    // is counted as written.
+    Ok(r)
+}

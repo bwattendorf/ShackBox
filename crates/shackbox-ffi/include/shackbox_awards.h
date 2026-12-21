@@ -4,8 +4,9 @@
  *
  *   void *w = malloc(sbx_awards_work_size());
  *   sbx_awards_work_init(w, sbx_awards_work_size());
- *   // optional: the operator's prefix table from the card (format in
- *   // docs/LOGSYNC.md; no table ships with ShackBox)
+ *   // optional: the operator's prefix table from the card: our own
+ *   // format (docs/LOGSYNC.md) or the Country Files cty.csv
+ *   // (sbx_awards_cty_size / sbx_awards_cty_load)
  *   uint32_t n = sbx_awards_table_size(text, len);
  *   void *tm = malloc(n);
  *   sbx_awards_table_load(w, text, len, tm, n, &line, &kind);
@@ -136,6 +137,24 @@ uint32_t sbx_awards_new_one(void *work, const sbx_award_cand *c);  /* SBX_NEW_* 
 uint32_t sbx_awards_progress(void *work, int sota, const char *reference, uint32_t date);
 /* Items that did not fit (counts then too low); contacts counted/skipped. */
 uint32_t sbx_awards_totals(void *work, uint32_t *counted, uint32_t *skipped);
+
+/* The Country Files cty.csv (AD1C, MIT licence) as the prefix table, the
+ * operator's card file; exact_calls 0 leaves out the "=CALL" entries
+ * (about 4800 prefixes instead of about 8900 keys: 12 bytes each on the
+ * ARM). Returns and errors as sbx_awards_table_load. */
+uint32_t sbx_awards_cty_size(const uint8_t *text, uint32_t len, int exact_calls);
+int      sbx_awards_cty_load(void *work, const uint8_t *text, uint32_t len, int exact_calls,
+                             void *mem, uint32_t mem_len, uint32_t *err_line, int *err_kind);
+
+/* The DXCC entity list ships (ADIF 3.1.8: 340 current, 62 deleted). */
+int      sbx_awards_dxcc_status(uint32_t code);  /* 1 current, 2 deleted, 0 not listed */
+int      sbx_awards_dxcc_name(uint32_t code, char *out, uint32_t cap); /* length or -1 */
+/* Current (deleted 0) or deleted entities in a slot, worked or confirmed. */
+uint32_t sbx_awards_dxcc_count(void *work, uint32_t slot, int confirmed, int deleted);
+/* Code of the nth current entity still needed; 0 past the end. No table needed. */
+uint32_t sbx_awards_dxcc_needed(void *work, uint32_t slot, int confirmed, uint32_t n);
+/* SBX_NEW_DXCC* bits for a known entity code (band_slot -1, mode_group 0: unknown). */
+uint32_t sbx_awards_new_dxcc(void *work, uint32_t code, int band_slot, int mode_group);
 
 #ifdef __cplusplus
 }

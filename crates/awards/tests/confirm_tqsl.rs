@@ -314,3 +314,45 @@ fn fuzz() {
         let _ = export_tqsl(&l, 0, b"W1BAW", true, &mut out);
     }
 }
+
+#[test]
+fn tqsl_from_file_text_matches_memory() {
+    let mut sat = numbered(4, "K2DEF", 20261202, 1500, "2M", "FM");
+    sat.prop.set_upper(b"SAT");
+    let mut sat_ok = numbered(6, "K3GHI", 20261202, 1700, "70CM", "FM");
+    sat_ok.prop.set_upper(b"SAT");
+    sat_ok.sat.set_upper(b"SO-50");
+    let log = [
+        numbered(1, "W2ABC", 20261202, 900, "40M", "CW"),
+        numbered(3, "G4ABC", 20261202, 1100, "20M", "FT8"),
+        sat,
+        numbered(5, "N1XYZ", 20261202, 1600, "20M", "SSB"),
+        sat_ok,
+    ];
+    let mut file = [0u8; 4096];
+    let f = export(&log, 0, b"W1BAW", true, &mut file).unwrap();
+    let file = &file[..f.bytes];
+    for since in [0, 1, 3, 4, 6] {
+        for cap in [120usize, 200, 400, 4096] {
+            for header in [false, true] {
+                let mut a = vec![0u8; cap];
+                let mut b = vec![0u8; cap];
+                let ra = export_tqsl(&log, since, b"W1BAW", header, &mut a);
+                let rb =
+                    awards::sync::export::export_tqsl_adif(file, since, b"W1BAW", header, &mut b);
+                assert_eq!(ra, rb, "since {since} cap {cap} header {header}");
+                if let (Ok(ra), Ok(_)) = (ra, rb) {
+                    assert_eq!(&a[..ra.bytes], &b[..ra.bytes]);
+                }
+            }
+        }
+    }
+    // Out of order and duplicate numbers in a file are refused.
+    let bad = "<CALL:5>W2ABC<QSO_DATE:8>20261202<TIME_ON:4>0900<BAND:3>40M<MODE:2>CW<APP_SHACKBOX_ID:1>2<EOR>\
+<CALL:5>W2ABC<QSO_DATE:8>20261202<TIME_ON:4>0901<BAND:3>40M<MODE:2>CW<APP_SHACKBOX_ID:1>1<EOR>";
+    let mut out = [0u8; 1024];
+    assert_eq!(
+        awards::sync::export::export_tqsl_adif(bad.as_bytes(), 0, b"", false, &mut out),
+        Err(ExportError::OutOfOrder(1))
+    );
+}
