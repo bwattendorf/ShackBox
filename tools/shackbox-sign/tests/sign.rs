@@ -181,7 +181,7 @@ fn forbidden_files_refuse_the_whole_manifest() {
         // only overwrite the good file, and there would be nothing bad to
         // refuse.
         let clash = |p: &str| p.eq_ignore_ascii_case(bad) && p != bad;
-        for f in RELEASE_FILES.iter().filter(|f| clash(**f)) {
+        for f in RELEASE_FILES.iter().filter(|f| clash(f)) {
             std::fs::remove_file(f.split('/').fold(dir.clone(), |d, x| d.join(x))).unwrap();
         }
         put(&dir, bad, b"x");
@@ -203,7 +203,7 @@ fn forbidden_files_refuse_the_whole_manifest() {
         assert!(!out.exists(), "{bad}: a manifest was written");
         // Naming only the good files still works.
         let good: Vec<String> =
-            ["IC-705/APP.BIN", "SHACKBOX/MAPS/RI.MAP"].iter().filter(|f| !clash(**f)).map(|f| f.to_string()).collect();
+            ["IC-705/APP.BIN", "SHACKBOX/MAPS/RI.MAP"].iter().filter(|f| !clash(f)).map(|f| f.to_string()).collect();
         assert!(!good.is_empty());
         assert!(build_manifest(&dir, &rel, Some(&good)).is_ok(), "{bad}: {good:?}");
         // Naming the bad one does not.
