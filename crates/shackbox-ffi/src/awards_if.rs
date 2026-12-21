@@ -709,108 +709,6 @@ pub unsafe extern "C" fn sbx_awards_totals(
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    const TABLE: &[u8] = b"E 291 NA 5 8 United States\nP K W N\nE 1 NA 5 9 Canada\nP VE VA\n";
-
-    #[test]
-    fn a_table_and_a_contact_through_the_c_functions() {
-        let n = sbx_awards_work_size() as usize;
-        let mut mem = vec![0xA5u8; n + 3];
-        let w = mem[3..].as_mut_ptr().cast::<c_void>();
-        assert_eq!(unsafe { sbx_awards_work_init(w, n as u32) }, 0);
-        let tn = unsafe { sbx_awards_table_size(TABLE.as_ptr(), TABLE.len() as u32) } as usize;
-        let mut tm = vec![0u8; tn + 1];
-        // One byte short is refused.
-        let r = unsafe {
-            sbx_awards_table_load(
-                w,
-                TABLE.as_ptr(),
-                TABLE.len() as u32,
-                tm[1..].as_mut_ptr().cast(),
-                tn as u32 - 1,
-                core::ptr::null_mut(),
-                core::ptr::null_mut(),
-            )
-        };
-        assert_eq!(r, -2);
-        let r = unsafe {
-            sbx_awards_table_load(
-                w,
-                TABLE.as_ptr(),
-                TABLE.len() as u32,
-                tm[1..].as_mut_ptr().cast(),
-                tn as u32,
-                core::ptr::null_mut(),
-                core::ptr::null_mut(),
-            )
-        };
-        assert_eq!(r, 2);
-        let mut e = SbxAwardEntity {
-            dxcc: 0,
-            entity: 0,
-            cq: 0,
-            itu: 0,
-            cont: [0; 3],
-        };
-        assert_eq!(
-            unsafe { sbx_awards_lookup(w, c"VE3/K1ABC/P".as_ptr(), &mut e) },
-            0
-        );
-        assert_eq!((e.dxcc, e.cq, e.itu), (1, 5, 9));
-        let q = SbxAwardQso {
-            call: c"K1ABC".as_ptr(),
-            date: 20261201,
-            time: 120000,
-            freq_hz: 50_313_000,
-            band: core::ptr::null(),
-            mode: c"FT8".as_ptr(),
-            grid: c"FN42".as_ptr(),
-            state: c"MA".as_ptr(),
-            iota: core::ptr::null(),
-            pota: c"K-0001".as_ptr(),
-            my_pota: core::ptr::null(),
-            sota: core::ptr::null(),
-            my_sota: core::ptr::null(),
-            vucc: core::ptr::null(),
-            prop: core::ptr::null(),
-            id: 1,
-            dxcc: 0,
-            cqz: 0,
-            ituz: 0,
-            qsl: 2,
-        };
-        let f = unsafe { sbx_awards_add(w, &q) };
-        assert_ne!(f & awards::tracker::NEW_DXCC, 0);
-        assert_eq!(unsafe { sbx_awards_count(w, 0, 0, 1) }, 1);
-        assert_eq!(unsafe { sbx_awards_count(w, 1, 0, 0) }, 1);
-        let six = unsafe { sbx_awards_band_slot(c"6m".as_ptr()) };
-        assert_eq!(unsafe { sbx_awards_count(w, 3, six as u32, 0) }, 1);
-        assert_eq!(sbx_awards_goal(3, six as u32), 100);
-        let mut buf = [0 as c_char; 32];
-        assert_eq!(
-            unsafe { sbx_awards_needed(w, 0, 0, 0, 0, buf.as_mut_ptr(), 32) },
-            6
-        );
-        assert_eq!(
-            unsafe { CStr::from_ptr(buf.as_ptr()) }.to_bytes(),
-            b"Canada"
-        );
-        assert_eq!(
-            unsafe { sbx_awards_needed(w, 0, 0, 0, 1, buf.as_mut_ptr(), 32) },
-            -1
-        );
-        unsafe { sbx_awards_work_done(w) };
-        assert_eq!(unsafe { sbx_awards_count(w, 0, 0, 0) }, 0);
-        assert_eq!(
-            unsafe { sbx_awards_lookup(w, c"K1ABC".as_ptr(), &mut e) },
-            SBX_AWARDS_BAD_WORK
-        );
-    }
-}
-
 /// 1 a current DXCC entity, 2 a deleted one, 0 not in the ADIF list.
 #[no_mangle]
 pub extern "C" fn sbx_awards_dxcc_status(code: u32) -> c_int {
@@ -914,4 +812,106 @@ pub unsafe extern "C" fn sbx_awards_new_dxcc(
     };
     // SAFETY: as the caller promises.
     unsafe { on(work, 0, |s| s.aw.new_one(&cand, None)) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const TABLE: &[u8] = b"E 291 NA 5 8 United States\nP K W N\nE 1 NA 5 9 Canada\nP VE VA\n";
+
+    #[test]
+    fn a_table_and_a_contact_through_the_c_functions() {
+        let n = sbx_awards_work_size() as usize;
+        let mut mem = vec![0xA5u8; n + 3];
+        let w = mem[3..].as_mut_ptr().cast::<c_void>();
+        assert_eq!(unsafe { sbx_awards_work_init(w, n as u32) }, 0);
+        let tn = unsafe { sbx_awards_table_size(TABLE.as_ptr(), TABLE.len() as u32) } as usize;
+        let mut tm = vec![0u8; tn + 1];
+        // One byte short is refused.
+        let r = unsafe {
+            sbx_awards_table_load(
+                w,
+                TABLE.as_ptr(),
+                TABLE.len() as u32,
+                tm[1..].as_mut_ptr().cast(),
+                tn as u32 - 1,
+                core::ptr::null_mut(),
+                core::ptr::null_mut(),
+            )
+        };
+        assert_eq!(r, -2);
+        let r = unsafe {
+            sbx_awards_table_load(
+                w,
+                TABLE.as_ptr(),
+                TABLE.len() as u32,
+                tm[1..].as_mut_ptr().cast(),
+                tn as u32,
+                core::ptr::null_mut(),
+                core::ptr::null_mut(),
+            )
+        };
+        assert_eq!(r, 2);
+        let mut e = SbxAwardEntity {
+            dxcc: 0,
+            entity: 0,
+            cq: 0,
+            itu: 0,
+            cont: [0; 3],
+        };
+        assert_eq!(
+            unsafe { sbx_awards_lookup(w, c"VE3/K1ABC/P".as_ptr(), &mut e) },
+            0
+        );
+        assert_eq!((e.dxcc, e.cq, e.itu), (1, 5, 9));
+        let q = SbxAwardQso {
+            call: c"K1ABC".as_ptr(),
+            date: 20261201,
+            time: 120000,
+            freq_hz: 50_313_000,
+            band: core::ptr::null(),
+            mode: c"FT8".as_ptr(),
+            grid: c"FN42".as_ptr(),
+            state: c"MA".as_ptr(),
+            iota: core::ptr::null(),
+            pota: c"K-0001".as_ptr(),
+            my_pota: core::ptr::null(),
+            sota: core::ptr::null(),
+            my_sota: core::ptr::null(),
+            vucc: core::ptr::null(),
+            prop: core::ptr::null(),
+            id: 1,
+            dxcc: 0,
+            cqz: 0,
+            ituz: 0,
+            qsl: 2,
+        };
+        let f = unsafe { sbx_awards_add(w, &q) };
+        assert_ne!(f & awards::tracker::NEW_DXCC, 0);
+        assert_eq!(unsafe { sbx_awards_count(w, 0, 0, 1) }, 1);
+        assert_eq!(unsafe { sbx_awards_count(w, 1, 0, 0) }, 1);
+        let six = unsafe { sbx_awards_band_slot(c"6m".as_ptr()) };
+        assert_eq!(unsafe { sbx_awards_count(w, 3, six as u32, 0) }, 1);
+        assert_eq!(sbx_awards_goal(3, six as u32), 100);
+        let mut buf = [0 as c_char; 32];
+        assert_eq!(
+            unsafe { sbx_awards_needed(w, 0, 0, 0, 0, buf.as_mut_ptr(), 32) },
+            6
+        );
+        assert_eq!(
+            unsafe { CStr::from_ptr(buf.as_ptr()) }.to_bytes(),
+            b"Canada"
+        );
+        assert_eq!(
+            unsafe { sbx_awards_needed(w, 0, 0, 0, 1, buf.as_mut_ptr(), 32) },
+            -1
+        );
+        unsafe { sbx_awards_work_done(w) };
+        assert_eq!(unsafe { sbx_awards_count(w, 0, 0, 0) }, 0);
+        assert_eq!(
+            unsafe { sbx_awards_lookup(w, c"K1ABC".as_ptr(), &mut e) },
+            SBX_AWARDS_BAD_WORK
+        );
+    }
 }
