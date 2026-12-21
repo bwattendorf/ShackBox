@@ -2383,6 +2383,9 @@ static void ask_caps(void)
         } else if (s == TXG_SRC_OLIVIA) {
             CHECK(c * 1000 > 32768 + 2000);
             CHECK(c <= tx_guard_rules[TXG_SRC_OLIVIA].key_s);
+        } else if (s == TXG_SRC_HOTSPOT) {
+            CHECK_EQ(c, 120);           /* a network call: its 2 min, never past it */
+            CHECK(c <= tx_guard_rules[TXG_SRC_HOTSPOT].key_s);
         } else {
             CHECK_EQ(c, 30);
         }
@@ -2448,6 +2451,86 @@ static void watchdog_bbs_auto_exception(void)
     tx_guard_bbs_auto(1);
     CHECK_EQ(tx_guard_may_key(TXG_SRC_BBS, bbs_hz, RADIO_FM, 1), TXG_OK);
     tx_guard_bbs_auto(0);
+    tx_guard_init();
+}
+
+/* The unattended hotspot (Bruce, 2026-12-18; app/hs_air.h): with its flag
+ * on, TXG_SRC_HOTSPOT keys with no touch, and nothing else changes:
+ * Transmit OFF, its 10 tries with no RF call heard, 60 an hour, 2 min a
+ * call (a time-out a cut: then not again until a touch), the power cap. No
+ * other source gains anything from it. */
+static void hotspot_unattended(void)
+{
+    const uint32_t hz = MHZ(438.5);
+    int n;
+
+    tx_guard_init();
+    tx_guard_set_enabled(1);
+    tx_guard_set_ptt_lock(0);
+    tx_guard_set_auto_min(0);
+    CHECK_EQ(tx_guard_hotspot_unattended_on(), 0);      /* off at every start */
+    tx_guard_hotspot_unattended(1);
+    CHECK_EQ(tx_guard_hotspot_unattended_on(), 1);
+    tx_guard_init();
+    CHECK_EQ(tx_guard_hotspot_unattended_on(), 0);
+    tx_guard_hotspot_unattended(2);                     /* exactly 1 */
+    CHECK_EQ(tx_guard_hotspot_unattended_on(), 0);
+    /* touched: it keys (the bench, attended) */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_HOTSPOT, hz, RADIO_DMR, 0), TXG_OK);
+    tx_guard_auto_reply(TXG_SRC_HOTSPOT);
+    /* past Auto TX minutes with no touch: held, flag off */
+    tx_guard_clock(TX_GUARD_AUTO_MIN_DEFAULT * 60000u);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_HOTSPOT, hz, RADIO_DMR, 0), TXG_NO_OPERATOR);
+    tx_guard_hotspot_unattended(1);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_HOTSPOT, hz, RADIO_DMR, 0), TXG_OK);
+    /* every other automatic source still held, each, the flag on */
+    for (int s = TXG_SRC_AUTO; s < TXG_SRC_N; s++)
+        if (s != TXG_SRC_HOTSPOT)
+            CHECK_EQ(tx_guard_may_key(s, hz, RADIO_FM, 0), TXG_NO_OPERATOR);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_N, hz, RADIO_FM, 0), TXG_NO_OPERATOR);
+    /* Transmit OFF first, always */
+    tx_guard_set_enabled(0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_HOTSPOT, hz, RADIO_DMR, 0), TXG_TX_OFF);
+    tx_guard_set_enabled(1);
+    /* the cellular bands: never */
+    CHECK(tx_guard_may_key(TXG_SRC_HOTSPOT, MHZ(870.0), RADIO_DMR, 0) != TXG_OK);
+    CHECK(tx_guard_may_key(TXG_SRC_HOTSPOT, MHZ(830.0), RADIO_DMR, 0) != TXG_OK);
+    /* its tries: 10 network calls with no RF call heard (1 so far) */
+    for (n = 1; n < 10; n++)
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_HOTSPOT, hz, RADIO_DMR, 0), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_HOTSPOT, hz, RADIO_DMR, 0), TXG_NO_REPLY);
+    tx_guard_auto_reply(TXG_SRC_HOTSPOT);               /* a call heard on RF (hotspot.c) */
+    /* 60 an hour (11 so far): 49 more, then the budget */
+    for (n = 11; n < 60; n++) {
+        if (n % 9 == 0)
+            tx_guard_auto_reply(TXG_SRC_HOTSPOT);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_HOTSPOT, hz, RADIO_DMR, 0), TXG_OK);
+    }
+    tx_guard_auto_reply(TXG_SRC_HOTSPOT);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_HOTSPOT, hz, RADIO_DMR, 0), TXG_BUDGET);
+    /* the power cap holds whoever keys */
+    tx_guard_set_max_power(1);
+    CHECK_EQ(tx_guard_power(100), 1);
+    tx_guard_set_max_power(100);
+    /* an hour on: keys again; a call held past 2 min is a time-out, a cut:
+       not again until a touch, the flag on or not */
+    tx_guard_clock(3600000);
+    tx_guard_auto_reply(TXG_SRC_HOTSPOT);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_HOTSPOT, hz, RADIO_DMR, 0), TXG_OK);
+    tx_guard_keyed(1);
+    CHECK_EQ(tx_guard_keyed_src(), TXG_SRC_HOTSPOT);
+    CHECK_EQ(tx_guard_elapse(119000), TXG_OK);
+    CHECK_EQ(tx_guard_elapse(1000), TXG_TIME_OUT);
+    tx_guard_keyed(0);
+    tx_guard_ptt(0);                    /* radio.c each poll: the latch let go */
+    tx_guard_clock(60000);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_HOTSPOT, hz, RADIO_DMR, 0), TXG_NO_OPERATOR);
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_HOTSPOT, hz, RADIO_DMR, 0), TXG_OK);
+    /* the flag off: held again at once after the idle time */
+    tx_guard_hotspot_unattended(0);
+    tx_guard_clock(TX_GUARD_AUTO_MIN_DEFAULT * 60000u);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_HOTSPOT, hz, RADIO_DMR, 0), TXG_NO_OPERATOR);
     tx_guard_init();
 }
 
@@ -3124,5 +3207,6 @@ int main(void)
     key_caps();
     auto_limits();
     watchdog_bbs_auto_exception();
+    hotspot_unattended();
     return check_done("test_tx_guard");
 }
