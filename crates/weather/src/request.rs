@@ -1,17 +1,21 @@
 //! What the firmware sends and what it reads back from the answer's
-//! headers. The request carries only [`USER_AGENT`] and [`accept`]: no
-//! call sign, no e-mail, no other header that names the operator.
+//! headers. The request carries only `Host`, [`USER_AGENT`], [`accept`]
+//! and `Connection: close`: no call sign, no e-mail, no cookie, no other
+//! header that names the operator. The radio's position does go to the
+//! NWS, in the `/points` and `/alerts` URLs (rounded to 4 decimals, about
+//! 11 m), as it must for a local forecast.
 
 use crate::plan::Res;
 use crate::store::{Pos, Weather};
 use core::fmt::Write;
 use hamclock::SliceWriter;
 
-/// The `User-Agent` of every weather request: the product's name only.
-/// The NWS requires a User-Agent that identifies the application and
-/// invites (does not require) contact details; ShackBox sends none, so
-/// nothing about the operator leaves the radio.
-pub const USER_AGENT: &str = "ShackBox";
+/// The `User-Agent` of every weather request: the product's name and
+/// version only (`ShackBox/0.1.0`). The NWS requires a User-Agent that
+/// identifies the application and invites (does not require) contact
+/// details; ShackBox sends none, so nothing about the operator leaves the
+/// radio.
+pub const USER_AGENT: &str = concat!("ShackBox/", env!("CARGO_PKG_VERSION"));
 
 /// The NWS API's host and the SWPC services host.
 pub const NWS_HOST: &str = "api.weather.gov";
@@ -152,6 +156,110 @@ pub fn retry_after(v: &[u8]) -> Option<u32> {
     seconds(v.trim_ascii())
 }
 
+/// An HTTP date in the IMF-fixdate form (`Wed, 21 Oct 2026 07:28:00 GMT`,
+/// the only form a sender may use) as seconds since 1970 UTC; `None` for
+/// anything else (the obsolete forms included).
+pub fn http_date(v: &[u8]) -> Option<u32> {
+    let v = v.trim_ascii();
+    if v.len() != 29 || v.get(3) != Some(&b',') || v.get(4) != Some(&b' ') || v.get(25..) != Some(b" GMT".as_slice()) {
+        return None;
+    }
+    const DAYS: [&[u8]; 7] = [b"Mon", b"Tue", b"Wed", b"Thu", b"Fri", b"Sat", b"Sun"];
+    const MONTHS: [&[u8]; 12] = [b"Jan", b"Feb", b"Mar", b"Apr", b"May", b"Jun", b"Jul", b"Aug", b"Sep", b"Oct", b"Nov", b"Dec"];
+    let wd = v.get(..3)?;
+    if !DAYS.contains(&wd) {
+        return None;
+    }
+    let num = |a: usize, b: usize| seconds(v.get(a..b)?);
+    let sep = |i: usize, c: u8| v.get(i) == Some(&c);
+    if !(sep(7, b' ') && sep(11, b' ') && sep(16, b' ') && sep(19, b':') && sep(22, b':')) {
+        return None;
+    }
+    let mon = MONTHS.iter().position(|m| Some(*m) == v.get(8..11))? as u32 + 1;
+    let (d, y, h, mi, s) = (num(5, 7)?, num(12, 16)?, num(17, 19)?, num(20, 22)?, num(23, 25)?);
+    if !(1..=31).contains(&d) || h > 23 || mi > 59 || s > 60 {
+        return None;
+    }
+    hamclock::time::unix(i32::try_from(y).ok()?, mon, d, h, mi, s.min(59))
+}
+
+/// The host of a weather URL the planner asks for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Host {
+    Nws,
+    Swpc,
+}
+
+impl Host {
+    pub fn name(self) -> &'static str {
+        match self {
+            Host::Nws => NWS_HOST,
+            Host::Swpc => SWPC_HOST,
+        }
+    }
+
+    fn of(h: &[u8]) -> Option<Host> {
+        if h.eq_ignore_ascii_case(NWS_HOST.as_bytes()) {
+            Some(Host::Nws)
+        } else if h.eq_ignore_ascii_case(SWPC_HOST.as_bytes()) {
+            Some(Host::Swpc)
+        } else {
+            None
+        }
+    }
+}
+
+/// A path (with any query) safe to put in a request line: starts with
+/// `/`, printable ASCII without spaces, quotes, angle brackets, a
+/// backslash or a fragment, and no `.` or `..` segments.
+pub fn safe_path(p: &[u8]) -> bool {
+    if !p.starts_with(b"/") || !p.iter().all(|c| c.is_ascii_graphic() && !matches!(c, b'"' | b'<' | b'>' | b'\\' | b'#' | b'`' | b'{' | b'}' | b'|' | b'^')) {
+        return false;
+    }
+    let path = p.split(|&c| c == b'?').next().unwrap_or(p);
+    !path.split(|&c| c == b'/').any(|seg| seg == b"." || seg == b"..")
+}
+
+/// Split `https://host[:443]/path` into the host (one of the two weather
+/// hosts) and the path. `None` for any other scheme, host, port, user
+/// info or an unsafe path.
+pub fn split_url(u: &[u8]) -> Option<(Host, &[u8])> {
+    let rest = u.get(..8).filter(|s| s.eq_ignore_ascii_case(b"https://")).and(u.get(8..))?;
+    let slash = rest.iter().position(|&c| c == b'/')?;
+    let (auth, path) = (rest.get(..slash)?, rest.get(slash..)?);
+    let host = match auth.iter().position(|&c| c == b':') {
+        Some(i) => {
+            if auth.get(i + 1..) != Some(b"443".as_slice()) {
+                return None;
+            }
+            auth.get(..i)?
+        }
+        None => auth,
+    };
+    let h = Host::of(host)?;
+    safe_path(path).then_some((h, path))
+}
+
+/// The request for `path` on `host` into `out`; its length, or `None` if
+/// it does not fit or the path is not safe. Nothing but `Host`,
+/// `User-Agent`, `Accept` and `Connection: close`.
+pub fn build_request(host: Host, path: &[u8], accept: &str, out: &mut [u8]) -> Option<usize> {
+    if !safe_path(path) {
+        return None;
+    }
+    let mut w = SliceWriter::new(out);
+    w.put(b"GET ");
+    w.put(path);
+    w.put(b" HTTP/1.1\r\nHost: ");
+    w.put(host.name().as_bytes());
+    w.put(b"\r\nUser-Agent: ");
+    w.put(USER_AGENT.as_bytes());
+    w.put(b"\r\nAccept: ");
+    w.put(accept.as_bytes());
+    w.put(b"\r\nConnection: close\r\n\r\n");
+    (!w.full).then_some(w.len)
+}
+
 fn seconds(s: &[u8]) -> Option<u32> {
     if s.is_empty() || s.len() > 10 || !s.iter().all(u8::is_ascii_digit) {
         return None;
@@ -197,7 +305,40 @@ mod tests {
         assert_eq!(cache_control_max_age(b"max-age=99999999999"), None);
         assert_eq!(retry_after(b" 5 "), Some(5));
         assert_eq!(retry_after(b"Wed, 21 Oct 2026 07:28:00 GMT"), None);
-        assert_eq!(USER_AGENT, "ShackBox");
+        assert_eq!(USER_AGENT, concat!("ShackBox/", env!("CARGO_PKG_VERSION")));
+        assert!(USER_AGENT.starts_with("ShackBox/") && !USER_AGENT.contains(['@', ' ', '(']));
+    }
+
+    #[test]
+    fn http_dates() {
+        assert_eq!(http_date(b"Wed, 21 Oct 2026 07:28:00 GMT"), Some(1_792_567_680));
+        assert_eq!(http_date(b"Sun, 06 Nov 1994 08:49:37 GMT"), Some(784_111_777));
+        for bad in [&b"Wednesday, 21-Oct-26 07:28:00 GMT"[..], b"Wed Oct 21 07:28:00 2026", b"Wed, 21 Oct 2026 07:28:00 UTC", b"Xyz, 21 Oct 2026 07:28:00 GMT", b"Wed, 21 Foo 2026 07:28:00 GMT", b"Wed, 32 Oct 2026 07:28:00 GMT", b"Wed, 21 Oct 2026 24:28:00 GMT", b""] {
+            assert_eq!(http_date(bad), None, "{}", String::from_utf8_lossy(bad));
+        }
+    }
+
+    #[test]
+    fn requests_carry_nothing_about_the_operator() {
+        let mut b = [0u8; 256];
+        let n = build_request(Host::Nws, b"/points/40.5,-75.5", "application/geo+json", &mut b).unwrap();
+        let req = core::str::from_utf8(&b[..n]).unwrap();
+        assert_eq!(req, format!("GET /points/40.5,-75.5 HTTP/1.1\r\nHost: api.weather.gov\r\nUser-Agent: {USER_AGENT}\r\nAccept: application/geo+json\r\nConnection: close\r\n\r\n"));
+        let names: Vec<_> = req.lines().skip(1).filter(|l| !l.is_empty()).map(|l| l.split(':').next().unwrap()).collect();
+        assert_eq!(names, ["Host", "User-Agent", "Accept", "Connection"]);
+        assert_eq!(build_request(Host::Nws, b"/a b", "*/*", &mut b), None);
+        assert_eq!(build_request(Host::Nws, b"/a\r\nX: y", "*/*", &mut b), None);
+        assert_eq!(build_request(Host::Nws, b"/x", "*/*", &mut [0u8; 20]), None);
+    }
+
+    #[test]
+    fn url_splitting() {
+        assert_eq!(split_url(b"https://api.weather.gov/points/1,2"), Some((Host::Nws, b"/points/1,2".as_slice())));
+        assert_eq!(split_url(b"HTTPS://API.weather.gov:443/x?y=1"), Some((Host::Nws, b"/x?y=1".as_slice())));
+        assert_eq!(split_url(SWPC_KP.as_bytes()).map(|s| s.0), Some(Host::Swpc));
+        for bad in [&b"http://api.weather.gov/x"[..], b"https://api.weather.gov:8443/x", b"https://evil.example/x", b"https://user@api.weather.gov/x", b"https://api.weather.gov.evil/x", b"https://api.weather.gov", b"https://api.weather.gov/a/../b", b"https://api.weather.gov/a/./b", b"https://api.weather.gov/a#f", b"https://api.weather.gov/a b"] {
+            assert_eq!(split_url(bad), None, "{}", String::from_utf8_lossy(bad));
+        }
     }
 
     #[test]

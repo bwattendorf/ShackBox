@@ -17,6 +17,9 @@
 
 pub mod alerts;
 pub mod cache;
+pub mod fetch;
+pub mod http;
+pub mod jsonr;
 pub mod nws;
 pub mod plan;
 pub mod request;
