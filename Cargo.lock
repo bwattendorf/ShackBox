@@ -368,6 +368,14 @@ name = "pocsag"
 version = "0.1.0"
 
 [[package]]
+name = "pota"
+version = "0.1.0"
+dependencies = [
+ "awards",
+ "logbook",
+]
+
+[[package]]
 name = "presets"
 version = "0.1.0"
 dependencies = [
