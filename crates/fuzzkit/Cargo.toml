@@ -1,0 +1,73 @@
+[package]
+name = "fuzzkit"
+description = "Test-only, no-dependency random-input harness for ShackBox's parsers: seeded mutation of valid samples, bounded time, panic and hang reports with a replayable seed. Never built into the firmware."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish = false
+
+[dependencies]
+
+[dev-dependencies]
+aprs = { path = "../aprs" }
+ais = { path = "../ais" }
+acars = { path = "../acars" }
+pocsag = { path = "../pocsag" }
+navtex = { path = "../navtex" }
+ft8 = { path = "../ft8" }
+wspr = { path = "../wspr" }
+jt65 = { path = "../jt65" }
+jt9 = { path = "../jt9" }
+sstv = { path = "../sstv" }
+presets = { path = "../presets" }
+repeaters = { path = "../repeaters" }
+weather = { path = "../weather" }
+logbook = { path = "../logbook" }
+sat = { path = "../sat" }
+mapfile = { path = "../mapfile" }
+mapbake = { path = "../../tools/mapbake" }
+tz = { path = "../tz" }
+update = { path = "../update", features = ["sign"] }
+webptt = { path = "../webptt" }
+ax25link = { path = "../ax25link" }
+bbs = { path = "../bbs" }
+il2p = { path = "../il2p" }
+fx25 = { path = "../fx25" }
+civ = { path = "../civ" }
+nmea = { path = "../nmea" }
+dstar-dr = { path = "../dstar-dr" }
+p25trunk = { path = "../p25trunk" }
+marschat = { path = "../marschat" }
+ardop = { path = "../ardop" }
+fdnet = { path = "../fdnet" }
+awards = { path = "../awards" }
+winlink = { path = "../winlink" }
+webmic = { path = "../webmic" }
+pskreport = { path = "../pskreport" }
+hamclock = { path = "../hamclock" }
+vara = { path = "../vara" }
+lookups = { path = "../lookups" }
+wlgw = { path = "../wlgw" }
+emergency = { path = "../emergency" }
+macros = { path = "../macros" }
+kmem = { path = "../kmem" }
+cwassist = { path = "../cwassist" }
+skimmer = { path = "../skimmer" }
+morse_trainer = { path = "../morse_trainer" }
+voicemem = { path = "../voicemem" }
+wefax = { path = "../wefax" }
+hell = { path = "../hell" }
+cw = { path = "../cw" }
+rtty = { path = "../rtty" }
+psk = { path = "../psk" }
+olivia = { path = "../olivia" }
+detect = { path = "../detect" }
+dpmr = { path = "../dpmr" }
+tonesq = { path = "../tonesq" }
+g3ruh = { path = "../g3ruh" }
+bpsk1200 = { path = "../bpsk1200" }
+ascope = { path = "../ascope" }
+shackbox-ffi = { path = "../shackbox-ffi" }
+xara-arq = { path = "../xara-arq" }
+xara-phy = { path = "../xara-phy" }
