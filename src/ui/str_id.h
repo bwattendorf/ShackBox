@@ -383,6 +383,8 @@ enum str_id {
     STR_RADIO_SWR_CHECK_THE_ANTENNA,
     STR_RADIO_LOW_ENOUGH_NOT_REDUCED,
     STR_RADIO_LOW_POWER_NOT_REDUCED,
+    STR_RADIO_WEB_PTT,
+    STR_RADIO_WEB_PTT_NOTE,
     STR_RADIO_FULL,
     STR_RADIO_NB,
     STR_RADIO_NR,
@@ -2754,6 +2756,8 @@ enum str_id {
 #define STR_RADIO_SWR_CHECK_THE_ANTENNA_EN "SWR %s: check the antenna"
 #define STR_RADIO_LOW_ENOUGH_NOT_REDUCED_EN "%s: low enough, not reduced"
 #define STR_RADIO_LOW_POWER_NOT_REDUCED_EN "low power: not reduced"
+#define STR_RADIO_WEB_PTT_EN "WEB PTT"
+#define STR_RADIO_WEB_PTT_NOTE_EN "keyed from the web page: any key stops it"
 #define STR_RADIO_FULL_EN "FULL"
 #define STR_RADIO_NB_EN "NB"
 #define STR_RADIO_NR_EN "NR"
@@ -5125,6 +5129,8 @@ static const char *const lang_key_names[STR_N] = {
     "RADIO_SWR_CHECK_THE_ANTENNA",
     "RADIO_LOW_ENOUGH_NOT_REDUCED",
     "RADIO_LOW_POWER_NOT_REDUCED",
+    "RADIO_WEB_PTT",
+    "RADIO_WEB_PTT_NOTE",
     "RADIO_FULL",
     "RADIO_NB",
     "RADIO_NR",

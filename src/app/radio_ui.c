@@ -105,6 +105,7 @@
 #include "status_bar.h"
 #include "theme.h"
 #include "tx_guard.h"
+#include "web_ptt.h"
 #include "bt.h"
 #include "charger.h"
 #include "usb.h"
@@ -1237,6 +1238,11 @@ static void tx_warning(void)
         }
         ui_warn_show(a, b, swr_tag(swr, 0));
         until = now + pdMS_TO_TICKS(1000);
+        return;
+    }
+    if (radio_tx.on && web_ptt_keyed()) {   /* the web page's PTT holds the transmitter (web_ptt.h) */
+        ui_warn_show(tr(STR_RADIO_WEB_PTT), tr(STR_RADIO_WEB_PTT_NOTE), tr(STR_RADIO_WEB_PTT));
+        until = now + pdMS_TO_TICKS(300);
         return;
     }
     if (until && (int32_t)(now - until) >= 0) {

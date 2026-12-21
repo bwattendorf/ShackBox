@@ -1281,6 +1281,12 @@ def main():
        "web.c: the server stopped or the module lost drops the web PTT")
     ok(re.search(r"\bweb_ptt_watch\([^;]*,\s*tx_guard_touches\(\)\)", strip_comments((root / "app/main.c").read_text())) is not None,
        "main.c: the gui task watches the Wi-Fi task's polling and the operator's touches (web_ptt_watch)")
+    rui = strip_comments((root / "app/radio_ui.c").read_text())
+    ok(re.search(r"if\s*\(\s*radio_tx\.on\s*&&\s*web_ptt_keyed\(\)\s*\)\s*\{\s*ui_warn_show\(tr\(STR_RADIO_WEB_PTT\)",
+                 body(rui, "tx_warning")) is not None,
+       "radio_ui.c tx_warning(): the screen says WEB PTT while the web page's PTT holds the transmitter")
+    ok(re.search(r"^RADIO_WEB_PTT=WEB PTT$", (root / "ui/lang/en.txt").read_text(encoding="utf-8"), flags=re.M) is not None,
+       "en.txt: RADIO_WEB_PTT is \"WEB PTT\"")
     wwatch = body(wp, "web_ptt_watch")
     ok(re.search(r"touches\s*!=\s*touches_at", wwatch) is not None and wwatch.find("touches != touches_at") < wwatch.find("radio_tx_ask(0, TXG_SRC_WEB)"),
        "web_ptt_watch(): a touch on the radio (its own PTT, any key) stops the web PTT")
