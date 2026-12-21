@@ -29,10 +29,12 @@ firmware package (705E140.dat, from Icom's website):
          \IC-705\Firmware\705SDB40.dat                        (made in step 3)
          \IC-705\Firmware\705E140.dat                         (your package, to go back)
          \IC-705\SHA256SUMS.txt
-     It asks before replacing a file that is already there and different,
-     never touches any other file (your EEPROM backups, SETTINGS.BIN,
-     WIFI.TXT, logs and recordings above all), never deletes anything,
-     and reads every file back to check it.
+     and makes every folder ShackBox uses where missing (\SHACKBOX\ and
+     its folders, \IC-705\APPS, \IC-705\SAT: CARD_FOLDERS below), as the
+     radio does at each start. It asks before replacing a file that is
+     already there and different, never touches any other file (your
+     EEPROM backups, SETTINGS.BIN, WIFI.TXT, logs and recordings above
+     all), never deletes anything, and reads every file back to check it.
 
 It writes nothing outside the card folder you choose, apart from a private
 temporary folder for make_dat.py's output, which it deletes. FPGA.BIN and
@@ -116,6 +118,42 @@ PRIVATE_NAMES = [
 # have the old names
 PRIVATE_DIRS = {"DMM", "REC", "RECORD", "BBS", "SSTV", "NAVTEX", "ACARS", "POTA", "FOX", "TRACK", "PICTURE", "LOG", "LOGS", "SAT",
                 "CONFIG"}
+
+
+# Every folder ShackBox uses on the card, in the order the radio makes them
+# at each start where missing (src/fs/sd_paths.c): tools/card_folders.txt's
+# list (tools/test_shackbox_setup.py checks it is). Made here too, so a
+# card is ready before its first start.
+CARD_FOLDERS = (
+    "SHACKBOX", "SHACKBOX/MAPS", "SHACKBOX/SPLASH", "SHACKBOX/SSTV", "SHACKBOX/RECORD",
+    "SHACKBOX/PICTURE", "SHACKBOX/NAVTEX", "SHACKBOX/BBS", "SHACKBOX/ACARS", "SHACKBOX/POCSAG",
+    "SHACKBOX/AIS", "SHACKBOX/CONFIG", "SHACKBOX/LOGS", "SHACKBOX/LOGS/DMM", "SHACKBOX/LOGS/POTA",
+    "SHACKBOX/LOGS/FOX", "SHACKBOX/THEMES", "SHACKBOX/LOGS/TRACK", "SHACKBOX/WINLINK", "SHACKBOX/MORSE",
+    "IC-705/APPS", "IC-705/SAT", "SHACKBOX/XARA",
+)
+
+
+def make_folders(root, log):
+    """Every folder of CARD_FOLDERS in the card @root, where missing. One
+    there is left as it is; a file with a folder's name is left as it is
+    (said, and the folders in it not made), as the radio does. The folders
+    made, as a list."""
+    made, blocked = [], []
+    for rel in CARD_FOLDERS:
+        if any(rel.startswith(b + "/") for b in blocked):
+            continue
+        p = inside(root, rel)
+        if p.is_dir():
+            continue
+        if p.exists():
+            log("   left as it is: \\%s is a file, not a folder (the radio says so too)" % rel.replace("/", "\\"))
+            blocked.append(rel)
+            continue
+        p.mkdir()
+        made.append(rel)
+    if made:
+        log("   made %d folder(s): %s" % (len(made), ", ".join("\\" + m.replace("/", "\\") for m in made)))
+    return made
 
 
 def is_private(rel):
@@ -746,6 +784,7 @@ def run(a, ui, tools=None, known=None, runner=run_make_dat, detect=detect_fs, us
     log("\n5. Writing and reading back")
     write_card(root, steps, log)
     log("   every file read back and matches; \\IC-705\\SHA256SUMS.txt lists them")
+    make_folders(root, log)
     log(NEXT_STEPS.format(dat=dat_name, stock=stock_name if not a.no_stock_copy else "705E140.dat (copy it there)"))
     if not info["tested"]:
         log("REMEMBER: %s has never been tried on a radio with ShackBox. Make the full backup first."
