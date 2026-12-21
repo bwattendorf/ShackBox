@@ -31,6 +31,7 @@ pub mod aprsfreq_if;
 pub mod aprsmsg_if;
 pub mod rptdir_if;
 pub mod preset_if;
+pub mod chirp_if;
 pub mod eq_if;
 pub mod track_if;
 pub mod civ_if;
@@ -649,6 +650,7 @@ mod abi_guard {
             include_str!("ft8pick_if.rs"),
             include_str!("rptdir_if.rs"),
             include_str!("preset_if.rs"),
+            include_str!("chirp_if.rs"),
             include_str!("eq_if.rs"),
             include_str!("track_if.rs"),
             include_str!("civ_if.rs"),
@@ -745,6 +747,7 @@ mod abi_guard {
             include_str!("../include/shackbox_ft8pick.h"),
             include_str!("../include/shackbox_rptdir.h"),
             include_str!("../include/shackbox_presets.h"),
+            include_str!("../include/shackbox_chirp.h"),
             include_str!("../include/shackbox_eq.h"),
             include_str!("../include/shackbox_track.h"),
             include_str!("../include/shackbox_civ.h"),

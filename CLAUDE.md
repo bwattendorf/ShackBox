@@ -2039,6 +2039,46 @@ shackbox.app: certificate approved 10:12, HTTPS enforced.
   Test: start on an empty card image makes them all; a second start
   changes nothing.
 
+- Net finder and net calendar (Bruce, 2026-12-21; bottom of the list,
+  low priority): a list of nets (HF nets plus local VHF/UHF nets near the
+  GPS position), pulled over Wi-Fi from public net directories (research
+  which ones exist and whether their terms allow automated reads, e.g. the
+  ARRL net directory, NetLogger's public net list; if none allows it, the
+  user's own NETS.CSV on the card, importable from the web page), cached on
+  the card for offline use. A NETS page: filter by band, mode, day, near
+  me; tap a net (e.g. the RV net) to see its time, frequency, mode, net
+  control, and a JOIN key that tunes the radio to it (frequency, mode,
+  repeater offset/tone like a preset; never keys up). A calendar: the
+  operator marks nets to follow; each gets its schedule (weekday, time,
+  time zone, follows the RV's local time), and when one starts a pop-up
+  "<net> is on now, join?" with YES (tune to it) / NO / later; an optional
+  reminder a few minutes before. Receive only: joining only tunes, never
+  transmits (checking in is the operator's PTT, through tx_guard as always).
+  Library first (net list parser, schedule/next-occurrence with DST, the
+  reminder planner; PC-testable), then the page.
+  Sources (Bruce, 2026-12-21; checked by a web search that day, terms not
+  yet read): there is no single master list. Candidates: the ARRL Net
+  Directory (registered nets, NTS/ARES focus; arrl.org/arrl-net-directory),
+  NetFinder (a newer community net directory), NetLogger (live list of nets
+  running now, only those using its software), ARRL section lists (e.g. the
+  New England Division's net directory as a Google Sheet), RAC's net list
+  in Canada. Read each one's terms before any automated download; use only
+  those that allow it, or ask the owner (Bruce decides). Custom nets (Bruce):
+  the operator can add, edit and delete their own nets on the radio and on
+  the web page (name, frequency, mode, offset/tone, days, time, time zone,
+  net control, notes), and can add a custom source: a URL to a net list in
+  a simple published format of ours (CSV or JSON, documented in
+  docs/NETS.md; iCal .ics too if cheap) so any club or person can host
+  their own list on their own website and ShackBox subscribes to it.
+  Downloaded and custom lists merge, duplicates folded, each net shows its
+  source and when it was last updated.
+  CSV import (Bruce, 2026-12-21): CSV is the main format: import a NETS.CSV
+  from the card, over USB `put`, or by upload on the web page, and export
+  the radio's list the same way; a Google Sheet's "publish to web as CSV"
+  link works as a custom source URL, so clubs that already keep their nets
+  in a sheet need no extra work. Bad rows are skipped and reported by line
+  number, never a crash.
+
 ## From Bruce's email "ShackBox: ideas and to-dos" (2026-12-16)
 
 Status as of 2026-12-16. Firmware items are on the firmware branch

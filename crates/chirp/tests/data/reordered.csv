@@ -1,0 +1,6 @@
+﻿ location , FREQUENCY,Mode,Name,Notes,Tone,rToneFreq
+1,146.52,FM,"  Spaced  ",x,,
+
+2,"147.330",FM,Rpt Plus,"line one
+line two",Tone,100
+3,7.074,USB,FT8 40,,,

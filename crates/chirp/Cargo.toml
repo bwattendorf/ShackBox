@@ -1,0 +1,11 @@
+[package]
+name = "chirp"
+description = "no_std CHIRP generic CSV import for ShackBox: a streaming reader, tone/DCS/duplex/offset handling, a transmit band check that marks out-of-band channels receive-only, and MEMORY.CSV / MEMEXT.CSV text; nothing transmits"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+civ = { path = "../civ" }
+tonesq = { path = "../tonesq" }
