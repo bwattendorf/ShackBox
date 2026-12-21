@@ -52,6 +52,7 @@
 #include "shackbox_voicemem.h"
 #include "shackbox_dstar.h"
 #include "shackbox_kmem.h"
+#include "shackbox_pskreport.h"
 #include "shackbox_webptt.h"
 #include "dig_rx.h"
 #include "psk_gen.h"
@@ -2233,4 +2234,56 @@ int sbx_rtty_tx_sample(int16_t mic, int16_t *out3)
 
 void sbx_rtty_tx_stop(void)
 {
+}
+
+/* ---- PSKReporter (shackbox_pskreport.h): the simulator has no network,
+ * so the reporter is never on: every spot refused (-1 off), no datagram */
+void sbx_psk_rep_init(uint32_t random_seed)
+{
+    (void)random_seed;
+}
+
+int sbx_psk_rep_set_station(const char *call, const char *grid, const char *antenna_or_null, const char *software)
+{
+    (void)call, (void)grid, (void)antenna_or_null, (void)software;
+    return 0;
+}
+
+void sbx_psk_rep_enable(int on, uint32_t mono_s)
+{
+    (void)on, (void)mono_s;
+}
+
+int sbx_psk_rep_enabled(void)
+{
+    return 0;
+}
+
+void sbx_psk_rep_force_templates(void)
+{
+}
+
+int sbx_psk_rep_add(uint32_t mono_s, const char *call, const char *grid_or_null, uint32_t freq_hz, int mode,
+                    int snr_db, uint32_t start_unix)
+{
+    (void)mono_s, (void)call, (void)grid_or_null, (void)freq_hz, (void)mode, (void)snr_db, (void)start_unix;
+    return -1;
+}
+
+int sbx_psk_rep_poll(uint32_t mono_s, uint32_t unix_s, uint8_t *out, uint32_t cap)
+{
+    (void)mono_s, (void)unix_s, (void)out, (void)cap;
+    return 0;
+}
+
+int sbx_psk_rep_due_in(uint32_t mono_s)
+{
+    (void)mono_s;
+    return -1;
+}
+
+int sbx_psk_rep_stats(sbx_psk_rep_stats_t *out)
+{
+    *out = (sbx_psk_rep_stats_t){ 0 };
+    return -1;
 }

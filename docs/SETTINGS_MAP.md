@@ -3,9 +3,11 @@
 `\IC-705\SETTINGS.BIN` and `SETTINGS.BAK` (`src/rtos/settings.c`): a
 20-byte header (`"IC705SET"`, u16 version, u16 size, u32 count, u32
 CRC-32), then `struct settings` (`src/rtos/settings.h`). int17 writes
-**version 3**, 860 bytes of data (880 with the header; the file buffer is
-1024 bytes, checked at build time; 860 is a multiple of 4). int16 wrote
-version 2, 728 bytes.
+**version 3**, 864 bytes of data (884 with the header; the file buffer is
+1024 bytes, checked at build time; 864 is a multiple of 4). int17 itself
+wrote 860 (the same version 3, before PSKReporter's byte 860 was
+appended: such a file reads that byte 0, ON). int16 wrote version 2, 728
+bytes.
 
 | Bytes | What | Where it came from | Older file / reset reads |
 |---|---|---|---|
@@ -21,6 +23,7 @@ version 2, 728 bytes.
 | 776..811 | the data pages' second pass (app/dig_cfg2.h): FT8 TX offset 776 and mode 778, Olivia mode 779 and centre 780, ARDOP bandwidth 782 and target 784..794, Winlink route 795 and ARDOP gateway 796..806 (never the password), APRS TIMER minutes 807, KEYER NR 808..811 | cloud/settings-digital2 (800..835 there) | 0: each page's default |
 | 812..855 | APRS beacon words (console `aprs set`): SSID 812, path 813, symbol 814, padding 815, comment 816..852, padding 853..855 | cloud/settings-digital2 (836..879 there) | 0: the frame as always sent (-7, WIDE1-1,WIDE2-1, `/[`, "ShackBox") |
 | 856..859 | NAVTEX tone centre 856, WL GATEWAYS BAND 858 and MODE 859 filters | cloud/settings-digital2 (880..883 there) | 0: 1000 Hz, all bands, all modes |
+| 860..863 | SET > Function > PSKReporter 860 (app/pskrep.h: 0 ON, 1 OFF, anything else OFF), padding 861..863 | pskreporter-send (2026-12-20) | 0: ON (Bruce's default; nothing is sent without our call, a locator and the Wi-Fi) |
 
 The cloud branches' named padding (their `pad400`, and
 cloud/settings-digital2's `pad728[72]` left for the voice pass) is not
@@ -62,13 +65,18 @@ plan whatever the byte says.
   its default; Transmit, Max TX Power and byte 313 as the file has them.
 - **Version 3**: int17's layout, read whole. A later, longer layout is
   read up to our own size.
-- **Older builds and int17's file**: the size is 860. int16 reads any
+- **Older builds and int17's file**: the size is 864 (int17 wrote 860;
+  the byte after it, PSKReporter's, reads 0 from such a file: ON). int17
+  reads this file whole up to its own 860 bytes (a later, longer layout
+  of version 3), so going back keeps every setting but PSKReporter's. int16 reads any
   version from 2 on whole up to its own 728 bytes, which are laid out the
   same, so going back to int16 keeps its settings (the int17-only ones are
   lost). Builds whose buffer was 512 bytes refuse it (too big) and start
   on their defaults, Transmit OFF.
 
-Tests: `src/tests/test_settings.c` (every offset and the size; old files
+Tests: `src/tests/test_settings.c` (every offset and the size;
+`test_pskrep_byte`: int17's 860-byte version 3 file, a full-size file of
+0xFF, older files of versions 1 and 2, the reset, OFF saved and read back; old files
 of 0, 116, 344, 399, 400, 408, 412, 424, 464, 616, 640, 727, 728, 760
 and 776 bytes, version 1 and 2, full of 0xFF where it matters, read with
 the new fields 0 and Transmit not ON (`test_startup_cw_bytes`,

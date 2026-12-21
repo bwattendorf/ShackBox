@@ -98,6 +98,7 @@
 #include "civ_usb.h"
 #include "usb_audio.h"
 #include "web_ptt.h"
+#include "pskrep.h"
 #include "remote_task.h"
 #define LOG_TAG "menu"
 #include "log.h"
@@ -603,12 +604,15 @@ static enum page menu_page(int m)
 
 /* FUNCTION's rows */
 enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_PTT_LOCK, F_TOT, F_TXPROT, F_REGION, F_RDS, F_FT8_BG, F_SCOPE_ID,
-       F_SSB_SHAPE, F_CW_SHAPE, F_REPLAY, F_CIV_USB, F_CIV_ADDR, F_USB_AUDIO, F_WEB_PTT, F_FPGA, F_FPGA_RUN, F_FPGA_TX, F_EMG_KEY,
+       F_SSB_SHAPE, F_CW_SHAPE, F_REPLAY, F_CIV_USB, F_CIV_ADDR, F_USB_AUDIO, F_WEB_PTT, F_PSKREP, F_FPGA, F_FPGA_RUN, F_FPGA_TX, F_EMG_KEY,
        F_TRACK, F_TRACK_IV, F_TRACK_FMT, F_N };
 /* stock's rows this firmware has nothing behind yet: greyed */
 static const uint16_t func_not_yet[] = {
     [F_BEEP] = STR_MENU_BEEP_LEVEL,            /* no beep sound is made */
     [F_CAPTURE] = STR_MENU_SCREEN_CAPTURE,     /* the console's screenshots only */
+#if !PSKREP_BUILD
+    [F_PSKREP] = STR_MENU_PSKREPORTER,         /* not linked until there is RAM for it (pskrep.h) */
+#endif
 };
 
 /* TIME SET's rows: where the offset comes from (Manual, or Auto from the
@@ -1713,6 +1717,10 @@ static int func_row(int i, const char **name, char *t, int size)
         *name = tr(STR_MENU_WEB_PTT);
         lv_snprintf(t, size, "%s", web_ptt_on_of(s.web_ptt) ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
         return 0;
+    case F_PSKREP:                      /* PSKReporter's spots over Wi-Fi (pskrep.h) */
+        *name = tr(STR_MENU_PSKREPORTER);
+        lv_snprintf(t, size, "%s", pskrep_on_of(s.pskrep) ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
+        return 0;
     case F_FPGA:                        /* which FPGA at the next start (fpga_choice.h) */
         *name = tr(STR_MENU_FPGA);
         lv_snprintf(t, size, "%s", fpga_choice_name(fpga_choice_decode(s.fpga_choice)));
@@ -1885,6 +1893,13 @@ static void func_open(int i)
         LOGW("Web PTT %s (SET > Function)", s.web_ptt == WEB_PTT_ON ? "ON" : "OFF");
         if (s.web_ptt == WEB_PTT_ON)
             menu_ui_note(tr(STR_MENU_WEB_PTT_NOTE));
+        break;
+    case F_PSKREP:                      /* the value only: pskrep_poll reads it */
+        s.pskrep = pskrep_on_of(s.pskrep) ? PSKREP_SAVED_OFF : 0;
+        settings_set(&s);
+        LOGI("PSKReporter %s (SET > Function)", pskrep_on_of(s.pskrep) ? "ON" : "OFF");
+        if (pskrep_on_of(s.pskrep))
+            menu_ui_note(tr(STR_MENU_PSKREPORTER_NOTE));
         break;
     case F_FPGA: {                      /* the setting only: used at the next start (main.c) */
         int to = fpga_choice_toggle(&s.fpga_choice);

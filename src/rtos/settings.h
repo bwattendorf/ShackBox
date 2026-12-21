@@ -510,6 +510,12 @@ struct settings {
     uint16_t navtex_center;             /* 856 NAVTEX: the tones' centre, Hz 385..1415; 0 1000 */
     uint8_t wlgw_band;                  /* 858 WL GATEWAYS: BAND filter's index + 1; 0 all bands */
     uint8_t wlgw_fam;                   /* 859 .. MODE filter's index + 1; 0 all modes */
+    /* 860 SET > Function > PSKReporter (app/pskrep.h): 0 ON, the default
+     * (Bruce, 2026-12-20) and every file from before it; PSKREP_SAVED_OFF
+     * (1) OFF; anything else OFF. Nothing is sent without our call, a
+     * locator and the Wi-Fi, whatever it says */
+    uint8_t pskrep;
+    uint8_t pad861[3];                  /* 861..863: padding, saved as 0 */
 };
 
 

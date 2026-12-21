@@ -27,7 +27,7 @@
 #include "settings.h"
 
 #define DIG_CFG2_FIRST 776              /* the first byte of struct settings used here */
-#define DIG_CFG2_END   860              /* one past the last */
+#define DIG_CFG2_END   860              /* one past the last (860: PSKReporter's, pskrep.h) */
 
 #define DIG_CFG2_CALL_MAX 10            /* ARDOP's target, Winlink's gateway: "CALL" or "CALL-SSID" */
 
