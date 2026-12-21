@@ -155,6 +155,19 @@ impl Handling {
         self.codes |= h.bit();
     }
 
+    /// Groups such as `HXA50 HXC` or `HXCE` (any case, spaces between
+    /// groups); empty text is no instructions. `None` if any group is not
+    /// one or a code repeats.
+    pub fn parse(s: &[u8]) -> Option<Handling> {
+        let mut h = Handling::default();
+        for g in groups(s) {
+            if !h.add_group(g) {
+                return None;
+            }
+        }
+        Some(h)
+    }
+
     /// The numbers are where the codes need them, and only there.
     pub fn valid(&self) -> bool {
         self.codes < 0x80
@@ -175,7 +188,7 @@ impl Handling {
     /// Written as MPG 1.1.3 shows: the letters after one `HX` when no code
     /// carries a number (`HXCE`), else each code with its own `HX` and the
     /// number attached (`HXA50 HXC`).
-    fn write(&self, o: &mut Out) {
+    pub fn write(&self, o: &mut Out) {
         let any_number = Hx::ALL.iter().any(|&h| self.has(h) && self.number(h) > 0);
         let mut first = true;
         for h in Hx::ALL {
@@ -270,7 +283,7 @@ impl Check {
         }
     }
 
-    fn write(&self, o: &mut Out) {
+    pub fn write(&self, o: &mut Out) {
         if self.arl {
             o.bytes(b"ARL ");
         }
@@ -789,13 +802,7 @@ fn write_preamble(r: &Radiogram, nr: bool, o: &mut Out) {
         o.bytes(r.zone.as_bytes());
     }
     o.bytes(b" ");
-    let m = MONTHS
-        .get(usize::from(r.month).wrapping_sub(1))
-        .map(|m| &m[..])
-        .unwrap_or(b"");
-    o.bytes(m);
-    o.bytes(b" ");
-    o.number(u32::from(r.day), 1);
+    write_date(r.month, r.day, o);
 }
 
 /// Write `r` in the layout (see the module comment). Checks the fields
@@ -913,8 +920,9 @@ fn perr(line: u32, kind: ParseErrorKind) -> ParseError {
     ParseError { line, kind }
 }
 
-/// `1830Z`, `2215EDT`, `0215`: time and zone.
-fn time_token(g: &[u8]) -> Option<(u16, &[u8])> {
+/// The time filed, as one group: `1830Z`, `2215EDT`, `0215`: time and
+/// zone (letters, up to four).
+pub fn time_token(g: &[u8]) -> Option<(u16, &[u8])> {
     let (d, z) = g.split_at_checked(4)?;
     let t = u16::try_from(number_of(d)?).ok()?;
     (valid_hhmm(t) && z.len() <= ZONE_MAX && z.iter().all(u8::is_ascii_alphabetic))
@@ -925,6 +933,27 @@ fn time_token(g: &[u8]) -> Option<(u16, &[u8])> {
 /// taken for part of the place).
 fn place_tail(g: &[u8]) -> Option<(u16, &[u8])> {
     time_token(g)
+}
+
+/// A date as `DEC 20` (any case): month and day.
+pub fn parse_date(s: &[u8]) -> Option<(u8, u8)> {
+    let mut gs = groups(s);
+    let (m, d) = (gs.next()?, gs.next()?);
+    if gs.next().is_some() || d.first() == Some(&b'0') {
+        return None;
+    }
+    let m = month_of(m)?;
+    let d = number_of(d).and_then(|d| u8::try_from(d).ok())?;
+    (d >= 1 && d <= days_in(m)).then_some((m, d))
+}
+
+/// The date as written, `DEC 20` (nothing for an invalid month).
+pub fn write_date(month: u8, day: u8, o: &mut Out) {
+    if let Some(m) = MONTHS.get(usize::from(month).wrapping_sub(1)) {
+        o.bytes(&m[..]);
+        o.bytes(b" ");
+        o.number(u32::from(day), 1);
+    }
 }
 
 fn month_of(g: &[u8]) -> Option<u8> {
@@ -1203,3 +1232,30 @@ pub fn parse(src: &[u8], r: &mut Radiogram) -> Result<Warnings, ParseError> {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod helper_tests {
+    use super::*;
+
+    #[test]
+    fn field_helpers() {
+        assert_eq!(parse_date(b"dec 20"), Some((12, 20)));
+        assert_eq!(parse_date(b"FEB 29"), Some((2, 29)));
+        for bad in ["FEB 30", "DEC", "DEC 20 X", "DEC 05", "12 20", ""] {
+            assert_eq!(parse_date(bad.as_bytes()), None, "{bad}");
+        }
+        let mut b = [0u8; 8];
+        let mut o = Out::new(&mut b);
+        write_date(7, 1, &mut o);
+        assert_eq!(o.done(), Some(5));
+        assert_eq!(&b[..5], b"JUL 1");
+        assert_eq!(time_token(b"2215EDT"), Some((2215, &b"EDT"[..])));
+        assert_eq!(time_token(b"2215EDTXY"), None);
+        assert_eq!(time_token(b"2465Z"), None);
+        assert_eq!(Handling::parse(b""), Some(Handling::default()));
+        let h = Handling::parse(b"hxa50  HXC");
+        assert!(h.is_some_and(|h| h.a_miles == 50 && h.has(Hx::C)));
+        assert_eq!(Handling::parse(b"HXC HXC"), None);
+        assert_eq!(Handling::parse(b"HXQ"), None);
+    }
+}

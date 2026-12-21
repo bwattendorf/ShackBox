@@ -17,6 +17,7 @@ crates/shackbox-ffi/c/test_sat
 crates/shackbox-ffi/c/test_sstv
 crates/shackbox-ffi/c/test_contest
 crates/shackbox-ffi/c/test_emergency
+crates/shackbox-ffi/c/test_traffic
 crates/shackbox-ffi/c/test_fx25
 crates/shackbox-ffi/c/test_il2p
 crates/shackbox-ffi/c/test_olivia

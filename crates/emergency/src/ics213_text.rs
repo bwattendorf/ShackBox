@@ -87,6 +87,28 @@ const LABELS: [(Label, &[u8]); 18] = [
 ];
 
 impl Label {
+    /// Every label, in the order written.
+    pub const ALL: [Label; 18] = [
+        Label::Incident,
+        Label::ToName,
+        Label::ToPosition,
+        Label::FromName,
+        Label::FromPosition,
+        Label::Subject,
+        Label::Date,
+        Label::Time,
+        Label::Message,
+        Label::ApprovedName,
+        Label::ApprovedPosition,
+        Label::ApprovedSignature,
+        Label::Reply,
+        Label::RepliedName,
+        Label::RepliedPosition,
+        Label::RepliedSignature,
+        Label::ReplyDate,
+        Label::ReplyTime,
+    ];
+
     /// The label as written.
     pub fn text(self) -> &'static [u8] {
         LABELS
@@ -783,7 +805,8 @@ END ICS-213\n";
 
     #[test]
     fn labels_map_to_blocks() {
-        for (l, t) in LABELS {
+        for ((l, t), a) in LABELS.into_iter().zip(Label::ALL) {
+            assert_eq!(l, a);
             assert_eq!(Label::parse(t), Some(l));
             assert_eq!(l.text(), t);
         }
