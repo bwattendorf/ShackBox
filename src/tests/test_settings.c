@@ -472,7 +472,10 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, kmem_nr), 808);
     CHECK_EQ((int)offsetof(struct settings, aprs_comment), 816);
     CHECK_EQ((int)offsetof(struct settings, navtex_center), 856);
-    CHECK_EQ((int)sizeof(struct settings), 860);
+    CHECK_EQ((int)offsetof(struct settings, pskrep), 860);   /* SET > Function > PSKReporter */
+    CHECK_EQ((int)offsetof(struct settings, pad861), 861);
+    CHECK_EQ((int)sizeof(struct settings), 864);
+    CHECK_EQ((int)sizeof(struct settings) % 4, 0);
     CHECK(HEADER + sizeof(struct settings) <= sizeof buf);     /* a file still fits settings.c's buffer */
     {
         uint8_t old[280];
@@ -1763,6 +1766,73 @@ static void test_versions(void)
     CHECK_EQ(buf[8] | buf[9] << 8, 3);
 }
 
+/* SET > Function > PSKReporter (byte 860, app/pskrep.h): int17's own file
+ * (860 bytes, version 3, from before it) and every older file read it 0,
+ * ON, Bruce's default (nothing is sent without a call, a locator and the
+ * Wi-Fi); a full-size file's own byte is read as it is (0xFF: not ON,
+ * pskrep_on_of, test_pskrep); OFF saved and read back; nothing round it
+ * moved, Transmit untouched */
+static void test_pskrep_byte(void)
+{
+    static uint8_t old[sizeof(struct settings)];
+    static const int sizes[] = { 0, 344, 400, 728, 760, 776 };
+    struct settings s;
+
+    /* int17's file: version 3, 860 bytes, before the byte */
+    memset(old, 0, sizeof old);
+    old[(int)offsetof(struct settings, wlgw_fam)] = 3;
+    old[(int)offsetof(struct settings, wlgw_band)] = 4;
+    put_version = 3;
+    put_file("SETTINGS.BIN", 2300, old, 860, 1);
+    put_file("SETTINGS.BAK", 0, "", 0, 0);
+    restart();
+    settings_load();
+    CHECK(from >= 0);
+    settings_get(&s);
+    CHECK_EQ(s.wlgw_fam, 3);            /* the file's own, read */
+    CHECK_EQ(s.wlgw_band, 4);
+    CHECK_EQ(s.pskrep, 0);              /* ON */
+    CHECK_EQ(s.pad861[0] | s.pad861[1] | s.pad861[2], 0);
+    CHECK_EQ(s.tx_enable, 0);
+    /* a full-size version 3 file full of 0xFF: its byte as it is (not ON) */
+    memset(old, 0xFF, sizeof old);
+    old[344] = 0;
+    put_file("SETTINGS.BIN", 2301, old, (int)sizeof old, 1);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.pskrep, 0xFF);
+    CHECK_EQ(s.tx_enable, 0);
+    /* older files, versions 1 and 2, full of 0xFF: 0 (the default) */
+    for (int v = 1; v <= 2; v++)
+        for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+            put_version = v;
+            put_file("SETTINGS.BIN", 2310 + i + 10 * v, old, sizes[i], 1);
+            restart();
+            settings_load();
+            settings_get(&s);
+            CHECK_EQ(s.pskrep, 0);
+            CHECK_EQ(s.tx_enable, 0);
+        }
+    put_version = 1;
+    /* a reset: 0; OFF saved and read back */
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.pskrep, 0);
+    s.pskrep = 1;
+    s.wlgw_fam = 2;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.pskrep, 1);
+    CHECK_EQ(s.wlgw_fam, 2);
+    CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
+}
+
 /* the data pages' bytes 640..727 (600..687 on cloud/settings-digital,
  * app/dig_cfg.h): every older file, int16's layouts included, whatever it
  * holds, reads them 0, each page's default, and Transmit stays OFF; a full
@@ -2163,6 +2233,8 @@ int main(void)
     make_card();
     test_web_ptt();
     test_fd_last();
+    make_card();
+    test_pskrep_byte();
     make_card();
     test_comp_on();
     make_card();
