@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 2347 strings, 41643 bytes (the same text kept once) */
+/* 2357 strings, 41818 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -1959,7 +1959,13 @@ const char lang_en_pool[] =
     "IAMBIC B" "\0"
     "ULTIMATIC" "\0"
     "NON-SQUEEZE" "\0"
-    "until right" "\0";
+    "until right" "\0"
+    "BOOK" "\0"
+    "%s  chapter %d  %d WPM" "\0"
+    "Pick a book: BOOK (a .TXT in SHACKBOX MORSE)" "\0"
+    "%s: from chapter %d" "\0"
+    "The end of the book: PLAY starts it again" "\0"
+    "Paused: PLAY goes on from this sentence" "\0";
 
 const uint16_t lang_en_at[STR_N] = {
     0, 1, 9, 14, 20, 24, 28, 32, 87, 157, 161, 165,
@@ -2157,7 +2163,8 @@ const uint16_t lang_en_at[STR_N] = {
     40995, 40335, 41013, 7466, 41049, 41072, 41099, 41112, 41136, 41147, 41155, 41173,
     41203, 41233, 41248, 41279, 41298, 41326, 41336, 2756, 41358, 41384, 41390, 41396,
     41420, 41427, 41433, 41445, 41457, 41480, 41502, 41513, 41526, 41541, 41551, 41580,
-    41591, 41600, 41609, 41619, 2963, 1312, 1308, 41631,
+    41591, 41600, 41609, 41619, 2963, 1312, 1308, 41631, 41643, 32903, 26711, 11880,
+    41643, 41648, 41671, 41716, 41736, 41778,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -2455,5 +2462,6 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0x274196e3, 0xfb173a03, 0x1f5fdb50, 0x984d637c, 0x92372949, 0x2bd81377, 0x70f3b261, 0x4313e823,
     0x7749ce23, 0xa4e31851, 0x6eb8093a, 0x6a874795, 0x149bdaeb, 0x6bd0c4e5, 0xe4f99025, 0x800df7f3,
     0x6e97b1c1, 0x5395546b, 0xb9017ac9, 0x36841532, 0x3584139f, 0xd7664891, 0x80392fa5, 0x79b08349,
-    0xc835a907, 0xbd64d48b, 0x87b92b97,
+    0xc835a907, 0xbd64d48b, 0x87b92b97, 0x2a3bd9fb, 0xf0c0c3c0, 0x3e6a19a8, 0xa0c27e8d, 0x66523963,
+    0xf2b9405e, 0x4889162d, 0xdd6746e1, 0x60326529, 0x90530f2e,
 };

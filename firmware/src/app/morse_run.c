@@ -15,6 +15,13 @@ struct morse_run morse_run;
 
 static uint32_t poll_last;               /* the last poll's time, ms */
 
+/* the book: BOOK.MRK as read (one book's place: the last one played) and
+ * the piece of the book the card read last (its buffer, morse_card.c's) */
+static char mark_name[9];
+static uint32_t mark_off;
+static int mark_ch;
+static const uint8_t *book_data;
+
 const int morse_run_set_ids[MR_SET_ROWS] = {
     SBX_MORSE_KEYER_MODE, SBX_MORSE_WPM, SBX_MORSE_CHAR_WPM, SBX_MORSE_WEIGHT, SBX_MORSE_PITCH_HZ,
     SBX_MORSE_VOLUME, SBX_MORSE_KOCH_LESSON, SBX_MORSE_GROUP_MIN, SBX_MORSE_GROUP_MAX, SBX_MORSE_CHARSET,
@@ -112,6 +119,9 @@ void morse_run_open(uint32_t now)
 {
     memset(&M, 0, sizeof M);
     M.file_i = -1;
+    M.b_i = -1;
+    mark_name[0] = 0;
+    book_data = 0;
     M.e_last = -1;
     M.opened_at = now;
     poll_last = now;
@@ -144,9 +154,13 @@ static void save_all(void)
     vPortFree(b);
 }
 
+static void book_mark_set(void);
+
 void morse_run_close(uint32_t now)
 {
     morse_run_stop();
+    book_mark_set();                    /* (written with the others below) */
+    M.b_mark_due = 0;
     sbx_morse_add_minutes((int)((M.practice_ms + 30000) / 60000));
     M.practice_ms = 0;
     sbx_morse_file_release();
@@ -187,6 +201,239 @@ static void file_lent(void)
     }
 }
 
+/* ------------------------------------------------------------ the book */
+
+static void book_mark_set(void)
+{
+    char t[MORSE_MARK_MAX + 1];
+
+    if (!M.b_name[0])
+        return;
+    format(t, sizeof t, "%s %u %d", M.b_name, (unsigned)M.b_start, M.b_chapter);
+    if (!morse_card_mark_set(t)) {
+        format(mark_name, sizeof mark_name, "%s", M.b_name);
+        mark_off = M.b_start;
+        mark_ch = M.b_chapter;
+    }
+}
+
+/* a decimal number at *@p (moved past it): 0, or -1 none or too big */
+static int number(const char **p, uint32_t *v)
+{
+    const char *s = *p;
+    uint32_t n = 0;
+
+    if (*s < '0' || *s > '9')
+        return -1;
+    for (; *s >= '0' && *s <= '9'; s++) {
+        if (n > (0xFFFFFFFFu - 9) / 10)
+            return -1;
+        n = n * 10 + (uint32_t)(*s - '0');
+    }
+    *p = s;
+    *v = n;
+    return 0;
+}
+
+/* BOOK.MRK's "NAME OFFSET CHAPTER": the book and its place taken up (a
+ * line of any other shape: none) */
+static void book_mark_parse(const char *t)
+{
+    char name[9];
+    uint32_t off, ch;
+    int n = 0;
+
+    while (t[n] && t[n] != ' ' && n < 8) {
+        name[n] = t[n];
+        n++;
+    }
+    name[n] = 0;
+    t += n;
+    if (*t++ != ' ' || !morse_name_ok(name) || number(&t, &off) || *t++ != ' ' || number(&t, &ch) || *t ||
+        ch > 9999)
+        return;
+    format(mark_name, sizeof mark_name, "%s", name);
+    mark_off = off;
+    mark_ch = (int)ch;
+    if (!M.b_name[0]) {                 /* the book last played, ready to go on */
+        format(M.b_name, sizeof M.b_name, "%s", name);
+        M.b_start = off;
+        M.b_chapter = (int)ch;
+    }
+}
+
+/* from byte @off, chapter @ch: the trainer told, the pieces read again */
+static void book_seek(uint32_t off, int ch)
+{
+    morse_play_stop();
+    sbx_morse_book_start(off, ch);
+    M.b_start = off;
+    M.b_chapter = ch;
+    M.b_next = off;
+    M.b_wait = M.b_eof = M.b_finished = 0;
+    M.b_used = M.b_have = 0;
+    M.b_sounding = M.b_pending = 0;
+    M.b_end = 0;
+    book_data = 0;
+}
+
+static void book_pick(const char *name)
+{
+    char t[MR_NOTE];
+
+    format(M.b_name, sizeof M.b_name, "%s", name);
+    M.b_hist_n = 0;
+    M.b_text[0] = 0;
+    M.b_end = 0;
+    if (!strcmp(name, mark_name)) {     /* the book of BOOK.MRK: where it stopped */
+        M.b_start = mark_off;
+        M.b_chapter = mark_ch;
+    } else {
+        M.b_start = 0;
+        M.b_chapter = 0;
+    }
+    format(t, sizeof t, tr(STR_MORSE_BOOK_AT), M.b_name, M.b_chapter);
+    note_text(t);
+}
+
+/* the card's list for BOOK: the file after the one picked */
+static void book_listed(void)
+{
+    int n = morse_card_count(), at = -1;
+
+    if (!n) {
+        note_id(STR_MORSE_NO_FILES);
+        return;
+    }
+    for (int i = 0; i < n; i++)
+        if (!strcmp(morse_card_name(i), M.b_name))
+            at = i;
+    M.b_i = (at + 1) % n;
+    book_pick(morse_card_name(M.b_i));
+}
+
+void morse_run_book_next(void)
+{
+    if (morse_card_state() == MORSE_C_BUSY)
+        return;
+    morse_run_stop();
+    M.b_list_for_book = 1;
+    morse_card_list();
+    note_id(STR_MORSE_READING);
+}
+
+void morse_run_book_back(void)
+{
+    uint32_t off = M.b_start;
+    int ch = M.b_chapter, k = M.b_hist_n;
+
+    if (!M.b_name[0])
+        return;
+    if (k >= 2) {                       /* the sentence before the one playing (or paused at) */
+        off = M.b_hist[k - 2];
+        ch = M.b_hist_ch[k - 2];
+        M.b_hist_n = k - 1;             /* (it, the newest kept: not kept twice as it plays) */
+    } else if (k == 1) {                /* nothing before it kept: that one again */
+        off = M.b_hist[0];
+        ch = M.b_hist_ch[0];
+    }
+    book_seek(off, ch);
+    M.b_text[0] = 0;
+    M.b_mark_due = !M.running;
+    {
+        char t[MR_NOTE];
+
+        format(t, sizeof t, tr(STR_MORSE_BOOK_AT), M.b_name, M.b_chapter);
+        note_text(t);
+    }
+}
+
+/* a sentence taken from the trainer: where it starts kept for BACK */
+static void book_took(uint32_t start, int ch)
+{
+    if (!M.b_hist_n || M.b_hist[M.b_hist_n - 1] != start) {
+        if (M.b_hist_n == MR_BOOK_HIST) {
+            memmove(M.b_hist, M.b_hist + 1, sizeof M.b_hist - sizeof M.b_hist[0]);
+            memmove(M.b_hist_ch, M.b_hist_ch + 1, sizeof M.b_hist_ch - sizeof M.b_hist_ch[0]);
+            M.b_hist_n--;
+        }
+        M.b_hist[M.b_hist_n] = start;
+        M.b_hist_ch[M.b_hist_n++] = ch;
+    }
+    M.b_start = start;
+    M.b_chapter = ch;
+}
+
+static void book_poll(void)
+{
+    if (M.b_sounding) {
+        if (morse_play_busy())
+            return;
+        M.b_sounding = 0;
+        if (++M.b_played >= MR_BOOK_MARK_EVERY) {
+            M.b_played = 0;
+            M.b_mark_due = 1;
+        }
+    }
+    if (M.b_pending) {
+        if (morse_play_text(M.b_text))
+            return;                     /* (the last text not taken yet) */
+        M.b_pending = 0;
+        M.b_sounding = 1;
+        return;
+    }
+    for (int i = 0; i < 64; i++) {      /* (bounded: a piece is pushed in at most a few turns) */
+        static char got[MR_BOOK_TEXT];  /* (the last one stays shown while none is ready) */
+        uint64_t start = 0;
+        int ch = 0, head = 0, n = sbx_morse_book_sentence(got, sizeof got, &start, &ch, &head);
+
+        if (n > 0) {
+            memcpy(M.b_text, got, sizeof M.b_text);
+            book_took((uint32_t)start, ch);
+            M.b_heading = head;
+            M.b_pending = 1;
+            if (!morse_play_text(M.b_text)) {
+                M.b_pending = 0;
+                M.b_sounding = 1;
+            }
+            return;
+        }
+        if (n < 0)
+            break;
+        if (book_data && M.b_used < M.b_have) {
+            int k = sbx_morse_book_push(book_data + M.b_used, M.b_have - M.b_used);
+
+            if (k < 0)
+                break;
+            M.b_used += k;
+            continue;
+        }
+        if (M.b_eof) {
+            if (!M.b_finished) {
+                sbx_morse_book_finish();
+                M.b_finished = 1;
+                continue;
+            }
+            morse_run_stop();           /* the end: PLAY starts it again */
+            M.b_end = 1;
+            M.b_start = 0;
+            M.b_chapter = 0;
+            M.b_hist_n = 0;
+            M.b_mark_due = 1;
+            note_id(STR_MORSE_BOOK_END);
+            return;
+        }
+        if (!M.b_wait && morse_card_state() == MORSE_C_IDLE) {
+            M.b_asked = M.b_next;
+            M.b_wait = 1;
+            morse_card_chunk(M.b_name, M.b_next);
+        }
+        return;
+    }
+    morse_run_stop();                   /* (the trainer refused: never expected) */
+    note_id(STR_MORSE_CARD_ERROR);
+}
+
 static void card_poll(void)
 {
     int s = morse_card_state(), n;
@@ -201,6 +448,7 @@ static void card_poll(void)
         b = morse_card_progress(&n);
         if (n)
             sbx_morse_progress_load(b, n);
+        book_mark_parse(morse_card_mark());
         M.loaded = 1;
         morse_card_done();
         settings_taken();
@@ -208,6 +456,11 @@ static void card_poll(void)
     }
     case MORSE_C_LISTED:
         morse_card_done();
+        if (M.b_list_for_book) {
+            M.b_list_for_book = 0;
+            book_listed();
+            break;
+        }
         if (!morse_card_count()) {
             note_id(STR_MORSE_NO_FILES);
             break;
@@ -221,8 +474,25 @@ static void card_poll(void)
         morse_card_done();
         break;
     case MORSE_C_SAVED:
+    case MORSE_C_MARKED:
         morse_card_done();
         break;
+    case MORSE_C_CHUNK: {
+        int eof;
+        uint32_t off;
+        const uint8_t *d = morse_card_chunk_data(&n, &eof, &off);
+
+        if (M.b_wait && off == M.b_asked) {     /* (not a piece asked before a seek) */
+            book_data = d;
+            M.b_have = n;
+            M.b_used = 0;
+            M.b_next = off + (uint32_t)n;
+            M.b_eof = eof;
+            M.b_wait = 0;
+        }
+        morse_card_done();
+        break;
+    }
     case MORSE_C_TOOBIG:
         note_id(STR_MORSE_FILE_TOO_BIG_CARD);
         morse_card_done();
@@ -233,6 +503,14 @@ static void card_poll(void)
         note_id(s == MORSE_C_NOCARD ? STR_MORSE_NO_CARD : s == MORSE_C_NOMEM ? STR_MORSE_NO_MEM :
                 s == MORSE_C_EMPTY ? STR_MORSE_FILE_EMPTY : STR_MORSE_CARD_ERROR);
         morse_card_done();
+        M.b_list_for_book = 0;
+        if (M.b_wait) {                 /* the book's piece not read: it stops */
+            int id = M.note_id;
+
+            M.b_wait = 0;
+            morse_run_stop();
+            note_id(id);
+        }
         break;
     default:
         break;
@@ -254,6 +532,11 @@ void morse_run_stop(void)
 {
     if (M.view == MR_GAME && M.running)
         M.g_new_best = sbx_morse_record_scores();
+    if (M.view == MR_BOOK && M.running) {       /* paused: PLAY goes on from this sentence */
+        M.b_sounding = M.b_pending = 0;
+        M.b_mark_due = 1;
+        note_id(STR_MORSE_BOOK_PAUSED);
+    }
     if (M.running)
         M.dirty = 1;
     M.running = 0;
@@ -322,6 +605,17 @@ void morse_run_start(uint32_t now)
         M.g_over = 0;
         M.g_new_best = 0;
         M.g_at = now;
+        break;
+    case MR_BOOK:
+        if (!M.b_name[0]) {
+            note_id(STR_MORSE_BOOK_PICK);
+            return;
+        }
+        if (M.b_end) {
+            M.b_start = 0;
+            M.b_chapter = 0;
+        }
+        book_seek(M.b_start, M.b_chapter);
         break;
     default:
         return;
@@ -632,6 +926,11 @@ void morse_run_poll(uint32_t now)
         }
     }
     poll_last = now;
+    if (M.b_mark_due && morse_card_state() == MORSE_C_IDLE) {    /* where the book is, to the card */
+        M.b_mark_due = 0;
+        book_mark_set();
+        morse_card_mark_save();
+    }
     if (!M.running)
         return;
     switch (M.view) {
@@ -644,6 +943,9 @@ void morse_run_poll(uint32_t now)
         break;
     case MR_GAME:
         game_poll(now, got);
+        break;
+    case MR_BOOK:
+        book_poll();
         break;
     default:
         break;

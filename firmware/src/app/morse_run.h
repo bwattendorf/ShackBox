@@ -15,6 +15,11 @@
  *   KOCH  the lesson, its new character and what has been learned.
  *   GAME  falling letters: key each one before it lands; faster as you
  *         go.
+ *   BOOK  a book (a .TXT in \SHACKBOX\MORSE, any size, read a sector at
+ *         a time) played sentence by sentence: PLAY / PAUSE (pause stops
+ *         at once and goes on from that sentence's start), BACK (the
+ *         sentence before), BOOK (the next file). Where it stopped is
+ *         kept in BOOK.MRK and taken up again when that book is picked.
  *   SET   the trainer's settings, saved in its own file on the card.
  * Sound: the speaker's side tone only (morse_play.h). NEVER TRANSMITS. */
 #ifndef MORSE_RUN_H
@@ -22,7 +27,7 @@
 
 #include <stdint.h>
 
-enum { MR_GEN, MR_ECHO, MR_KOCH, MR_GAME, MR_SET, MR_VIEWS };
+enum { MR_GEN, MR_ECHO, MR_KOCH, MR_GAME, MR_BOOK, MR_SET, MR_VIEWS };
 /* the generator's kinds offered */
 enum { MR_K_GROUPS, MR_K_KOCH, MR_K_CALLS, MR_K_WORDS, MR_K_ABBREVS, MR_K_FILE, MR_KINDS };
 /* the echo trainer's steps */
@@ -35,6 +40,9 @@ enum { MR_E_IDLE, MR_E_SEND, MR_E_LISTEN, MR_E_PAUSE };
 #define MR_ECHO_SILENT_MS 8000          /* no keying this long after a prompt: an empty answer */
 #define MR_ECHO_PAUSE_MS  600           /* after an answer, before the next prompt */
 #define MR_END_GAP_MS     1500          /* keying stopped this long: the answer is in */
+#define MR_BOOK_TEXT      208           /* a book's sentence (the trainer's at most 200) */
+#define MR_BOOK_HIST      16            /* sentence starts kept for BACK */
+#define MR_BOOK_MARK_EVERY 10           /* sentences played between BOOK.MRK saves */
 
 /* the settings the SET view lists, in its order */
 #define MR_SET_ROWS 15
@@ -56,6 +64,22 @@ struct morse_run {
     /* the training file */
     int file_i, file_items;             /* the name picked (-1 none), its items (0 none lent) */
     char file_name[9];
+    /* BOOK */
+    char b_name[9];                     /* the book, NAME of NAME.TXT ("" none) */
+    int b_i;                            /* its place in the card's list (-1 not listed yet) */
+    uint32_t b_start;                   /* the sentence playing's (or to go on from) offset */
+    int b_chapter;                      /* ... and chapter */
+    uint32_t b_next;                    /* the next byte to read from the card */
+    uint32_t b_asked;                   /* the piece asked for (while b_wait) */
+    int b_wait, b_eof, b_finished;      /* a piece asked; the last read; the trainer told */
+    int b_used, b_have;                 /* the piece's bytes pushed, held */
+    int b_sounding, b_pending;          /* the sentence is playing; is to be queued */
+    int b_heading, b_played, b_end;     /* a heading; sentences since the mark; the book's end */
+    int b_mark_due;                     /* BOOK.MRK to be written once the card is free */
+    char b_text[MR_BOOK_TEXT];          /* the sentence */
+    uint32_t b_hist[MR_BOOK_HIST];      /* the starts of the sentences taken, the newest last */
+    int b_hist_ch[MR_BOOK_HIST], b_hist_n;
+    int b_list_for_book;                /* the card's list asked by BOOK */
     /* a note for the screen: a tr() id, or text when note_id is 0 */
     int note_id;
     char note[MR_NOTE];
@@ -82,6 +106,8 @@ int morse_run_row_name(int row);        /* its tr() id */
 void morse_run_koch(int dir);           /* KOCH: the lesson -1 / +1 */
 /* the trainer's settings to the side tone (after a change) */
 void morse_run_tone(int wpm);
+void morse_run_book_next(void);         /* BOOK's BOOK key: the next file on the card */
+void morse_run_book_back(void);         /* BOOK's BACK key: the sentence before */
 int morse_run_kind_name(int kind);      /* a tr() id */
 
 #endif

@@ -156,6 +156,7 @@
 #define SDP_MORSE_SCORE "SCORES.TXT"    /* ... the same as text, written whole */
 #define SDP_MORSE_TMP   "MORSE.TMP"     /* ... a file being written, renamed once whole */
 #define SDP_MORSE_EXT   "TXT"           /* ... training files, NAME.TXT, read only */
+#define SDP_MORSE_MARK  "BOOK.MRK"      /* ... where the book (a NAME.TXT) stopped */
 #define SDP_MOVE_TMP    "MOVING.TMP"    /* sd_move.c: a file on its way into CONFIG */
 #define SDP_MOVED_EXT   "OLD"           /* sd_move.c: \IC-705\MEMORY.CSV, once copied, is MEMORY.OLD */
 #define SDP_PACK        "PACK.TXT"      /* a pack's manifest (pack.h) */

@@ -2353,6 +2353,16 @@ enum str_id {
     STR_MORSE_ON,
     STR_MORSE_OFF,
     STR_MORSE_UNTIL_RIGHT,
+    STR_MORSE_TAB_BOOK,
+    STR_MORSE_PLAY,
+    STR_MORSE_PAUSE,
+    STR_MORSE_BACK,
+    STR_MORSE_BOOK,
+    STR_MORSE_INFO_BOOK,
+    STR_MORSE_BOOK_PICK,
+    STR_MORSE_BOOK_AT,
+    STR_MORSE_BOOK_END,
+    STR_MORSE_BOOK_PAUSED,
     STR_N
 };
 
@@ -4705,6 +4715,16 @@ enum str_id {
 #define STR_MORSE_ON_EN "ON"
 #define STR_MORSE_OFF_EN "OFF"
 #define STR_MORSE_UNTIL_RIGHT_EN "until right"
+#define STR_MORSE_TAB_BOOK_EN "BOOK"
+#define STR_MORSE_PLAY_EN "PLAY"
+#define STR_MORSE_PAUSE_EN "PAUSE"
+#define STR_MORSE_BACK_EN "BACK"
+#define STR_MORSE_BOOK_EN "BOOK"
+#define STR_MORSE_INFO_BOOK_EN "%s  chapter %d  %d WPM"
+#define STR_MORSE_BOOK_PICK_EN "Pick a book: BOOK (a .TXT in SHACKBOX MORSE)"
+#define STR_MORSE_BOOK_AT_EN "%s: from chapter %d"
+#define STR_MORSE_BOOK_END_EN "The end of the book: PLAY starts it again"
+#define STR_MORSE_BOOK_PAUSED_EN "Paused: PLAY goes on from this sentence"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -7057,6 +7077,16 @@ static const char *const lang_key_names[STR_N] = {
     "MORSE_ON",
     "MORSE_OFF",
     "MORSE_UNTIL_RIGHT",
+    "MORSE_TAB_BOOK",
+    "MORSE_PLAY",
+    "MORSE_PAUSE",
+    "MORSE_BACK",
+    "MORSE_BOOK",
+    "MORSE_INFO_BOOK",
+    "MORSE_BOOK_PICK",
+    "MORSE_BOOK_AT",
+    "MORSE_BOOK_END",
+    "MORSE_BOOK_PAUSED",
 };
 #endif
 
