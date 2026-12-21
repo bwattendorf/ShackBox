@@ -144,6 +144,44 @@ static void put(uint32_t dir, const char *name, uint32_t n, int seed)
     CHECK_EQ(fat_write(dir, name, data, n, D, 0), 0);
 }
 
+/* the folder at path @p ("\SHACKBOX\LOGS\DMM") on the card: its
+ * cluster, 0 if it is not there */
+static uint32_t path_dir(const char *p)
+{
+    char part[13];
+    uint32_t d = 0, s;
+
+    while (*p == '\\')
+        p++;
+    while (*p) {
+        int n = 0;
+
+        for (; *p && *p != '\\'; p++)
+            if (n < 12)
+                part[n++] = *p;
+        part[n] = 0;
+        if (fat_find_in(d, part, 1, &d, &s))
+            return 0;
+        while (*p == '\\')
+            p++;
+    }
+    return d;
+}
+
+/* every folder sdp_start makes (sdp_folder_path) there */
+static void all_folders(void)
+{
+    char t[40];
+
+    CHECK(sdp_folders() > SDP_KINDS + 3);
+    for (int i = 0; i < sdp_folders(); i++) {
+        sdp_folder_path(i, t, sizeof t);
+        if (!path_dir(t))
+            printf("not made: %s\n", t);
+        CHECK(path_dir(t) != 0);
+    }
+}
+
 /* every folder of the new tree there, sdp_ready says so */
 static void all_made(void)
 {
@@ -159,6 +197,10 @@ static void all_made(void)
         CHECK(folder(SDP_NEW_HOME, SDP_D_LOGS, logs[i]) != 0);
     for (int k = 0; k < SDP_KINDS; k++)
         CHECK_EQ(sdp_ready(k), 1);
+    all_folders();
+    CHECK(folder(SDP_OLD_HOME, SDP_APPS_DIR, 0) != 0);
+    CHECK(folder(SDP_OLD_HOME, SDP_SAT_DIR, 0) != 0);
+    CHECK(folder(SDP_NEW_HOME, SDP_D_XARA, 0) != 0);
 }
 
 static void start(int fat32)
@@ -756,7 +798,8 @@ static void read_only_ready(int fat32)
     write_mode = W_OK;
 }
 
-/* a file named SHACKBOX in the root: not a folder, so the old places */
+/* a file named SHACKBOX in the root: not a folder, so the old places; it
+ * is left as it is, and \IC-705's folders are made all the same */
 static void file_in_the_way(void)
 {
     uint32_t d, old, s;
@@ -765,10 +808,166 @@ static void file_in_the_way(void)
     put(0, SDP_NEW_HOME, 10, 7);
     CHECK_EQ(sdp_start(), E_UNUSABLE);
     CHECK_EQ(warn_lines, 1);
+    CHECK(has("\\SHACKBOX not made: a file has that name (left as it is)"));
+    CHECK(same(0, SDP_NEW_HOME, 10, 7));
+    CHECK(folder(SDP_OLD_HOME, SDP_APPS_DIR, 0) != 0);
+    CHECK(folder(SDP_OLD_HOME, SDP_SAT_DIR, 0) != 0);
+    for (int k = 0; k < SDP_KINDS; k++)
+        CHECK_EQ(sdp_ready(k), 0);
     CHECK_EQ(sdp_write_dir(SDP_SSTV, D, 0, &d), 0);
     CHECK_EQ(fat_find_in(ic705_dir, SSTV_DIR, 1, &old, &s), 0);
     CHECK_EQ(d, old);
     CHECK(fsck());
+}
+
+/* files where \SHACKBOX\LOGS and \IC-705\APPS go: each left as it is,
+ * one W line each; what is in LOGS not made, its kinds in the old places;
+ * every other folder made. The next start: the same, nothing written. */
+static void files_in_the_way(int fat32)
+{
+    uint32_t home, d, c, s;
+    uint8_t *copy;
+
+    make_card(fat32);
+    CHECK_EQ(fat_mkdir_n(0, SDP_NEW_HOME, SDP_HOME_ENTRIES, D, 0, &home), 0);
+    put(home, SDP_D_LOGS, 100, 3);
+    put(ic705_dir, SDP_APPS_DIR, 50, 4);
+    CHECK_EQ(sdp_start(), E_UNUSABLE);
+    CHECK_EQ(warn_lines, 2);
+    CHECK(has("\\IC-705\\APPS not made: a file has that name (left as it is)"));
+    CHECK(same(home, SDP_D_LOGS, 100, 3));
+    CHECK(same(ic705_dir, SDP_APPS_DIR, 50, 4));
+    CHECK_EQ(sdp_ready(SDP_LOGS), 0);
+    CHECK_EQ(sdp_ready(SDP_DMM), 0);
+    CHECK_EQ(sdp_ready(SDP_POTA), 0);
+    CHECK_EQ(sdp_ready(SDP_FOX), 0);
+    CHECK_EQ(sdp_ready(SDP_TRACK), 0);
+    for (int k = 0; k < SDP_KINDS; k++)
+        if (k != SDP_LOGS && k != SDP_DMM && k != SDP_POTA && k != SDP_FOX && k != SDP_TRACK)
+            CHECK_EQ(sdp_ready(k), 1);
+    CHECK(folder(SDP_NEW_HOME, SDP_D_MORSE, 0) != 0);   /* after LOGS in the order: made */
+    CHECK(folder(SDP_NEW_HOME, SDP_D_XARA, 0) != 0);
+    CHECK(folder(SDP_OLD_HOME, SDP_SAT_DIR, 0) != 0);   /* after APPS: made */
+    CHECK_EQ(fat_find_in(ic705_dir, SDP_APPS_DIR, 1, &c, &s), E_NOFILE);
+    /* the logs go where they went before \SHACKBOX */
+    CHECK_EQ(sdp_write_dir(SDP_POTA, D, 0, &d), 0);
+    CHECK_EQ(fat_find_in(ic705_dir, POTA_DIR, 1, &c, &s), 0);
+    CHECK_EQ(d, c);
+    CHECK(fsck());
+    copy = malloc(image_size);
+    memcpy(copy, image, image_size);
+    writes = warn_lines = 0;
+    CHECK_EQ(sdp_start(), E_UNUSABLE);
+    CHECK_EQ(writes, 0);
+    CHECK_EQ(warn_lines, 2);
+    CHECK(!memcmp(copy, image, image_size));
+    free(copy);
+}
+
+/* each folder made holds SDP_DIR_ENTRIES entries, even where a cluster is
+ * 512 bytes (16 entries: fat.c does not grow a folder) */
+static void room_in_folders(int fat32)
+{
+    char name[13];
+    uint32_t d;
+
+    make_card(fat32);
+    CHECK_EQ(sdp_start(), 0);
+    d = path_dir("\\" SDP_NEW_HOME "\\" SDP_D_SSTV);
+    CHECK(d != 0);
+    for (int i = 0; i < SDP_DIR_ENTRIES - 2; i++) {     /* "." and ".." */
+        format(name, sizeof name, "P%04d.BIN", i);
+        if (fat_write(d, name, data, 1, D, 0)) {
+            printf("room_in_folders(%d): file %d not written\n", fat32, i);
+            CHECK(!"every file fits");
+            break;
+        }
+    }
+    d = path_dir("\\" SDP_OLD_HOME "\\" SDP_APPS_DIR);
+    CHECK(d != 0);
+    for (int i = 0; i < 40; i++) {
+        format(name, sizeof name, "A%04d.BIN", i);
+        CHECK_EQ(fat_write(d, name, data, 1, D, 0), 0);
+    }
+    CHECK(fsck());
+}
+
+/* the card has room for too little of a folder: it is not made at all
+ * (no cluster of it kept, the card as it was), one W line, the start
+ * goes on with what was made */
+static void half_made(int fat32)
+{
+    struct fat_stream st = { 0, 0, 0 };
+    uint32_t home, at = 2, nfree = 0, clusters, cb, per, left;
+    uint8_t *copy;
+
+    make_card(fat32);
+    CHECK_EQ(fat_mkdir_n(0, SDP_NEW_HOME, SDP_HOME_ENTRIES, D, 0, &home), 0);
+    fat_size(&clusters, &cb);
+    CHECK(cb / 32 * 2 < SDP_DIR_ENTRIES);       /* a folder made needs 3 clusters at least */
+    while (at <= clusters + 1)
+        CHECK_EQ(fat_count_free(&at, 4096, &nfree), 0);
+    nfree -= 2;                                 /* two clusters left free */
+    per = sizeof zeros / cb;
+    for (; nfree >= per; nfree -= per)
+        CHECK_EQ(fat_stream_add(&st, zeros, per * cb), 0);
+    for (; nfree; nfree--)
+        CHECK_EQ(fat_stream_add(&st, zeros, cb), 0);
+    CHECK_EQ(write_back(), 0);                  /* the stream's FAT on the card first */
+    copy = malloc(image_size);
+    memcpy(copy, image, image_size);
+    writes = 0;
+    CHECK_EQ(sdp_start(), E_FULL);
+    CHECK_EQ(warn_lines, 1);
+    CHECK(has("\\SHACKBOX\\MAPS not made: card full"));
+    CHECK_EQ(fat_find_in(home, SDP_D_MAPS, 1, &at, &left), E_NOFILE);
+    for (int k = 0; k < SDP_KINDS; k++)
+        CHECK_EQ(sdp_ready(k), 0);
+    at = 2;
+    left = 0;
+    while (at <= clusters + 1)
+        CHECK_EQ(fat_count_free(&at, 4096, &left), 0);
+    CHECK_EQ(left, 2);                          /* the two given back */
+    CHECK(!memcmp(copy, image, image_size));    /* nothing of it on the card */
+    free(copy);
+    fat_stream_cancel(&st);
+    CHECK(fsck());
+}
+
+/* tools/card_folders.txt, the PC tools' list, is sdp_folder_path's, line
+ * for line ('#' lines skipped, "/" for "\") */
+static void tools_list(void)
+{
+    static char text[4096];
+    FILE *f = fopen("../../../tools/card_folders.txt", "rb");
+    size_t n = f ? fread(text, 1, sizeof text - 1, f) : 0;
+    char *p = text, t[40];
+    int i = 0;
+
+    if (f)
+        fclose(f);
+    CHECK(n > 0);
+    text[n] = 0;
+    while (*p) {
+        char *e = p;
+
+        while (*e && *e != '\n')
+            e++;
+        if (*e)
+            *e++ = 0;
+        if (*p && *p != '#') {
+            CHECK(i < sdp_folders());
+            sdp_folder_path(i++, t, sizeof t);
+            for (char *c = t; *c; c++)
+                if (*c == '\\')
+                    *c = '/';
+            if (strcmp(p, t + 1))
+                printf("tools/card_folders.txt: %s, the radio's: %s\n", p, t + 1);
+            CHECK(!strcmp(p, t + 1));
+        }
+        p = e;
+    }
+    CHECK_EQ(i, sdp_folders());
 }
 
 int main(void)
@@ -788,8 +987,12 @@ int main(void)
         move_failing(fat32, W_FAIL, E_CARD);
         move_failing(fat32, W_TIMEOUT, E_TIMEOUT);
         move_failing(fat32, W_PROTECT, E_UNUSABLE);
+        files_in_the_way(fat32);
+        room_in_folders(fat32);
+        half_made(fat32);
     }
     file_in_the_way();
+    tools_list();
     logs_old();
     /* a folder by its name, as the console's get takes it: each kind's, in
      * any case; none other, and no old folder's name (\IC-705\REC) */

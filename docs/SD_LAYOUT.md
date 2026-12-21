@@ -58,28 +58,71 @@ is decided in `src/fs/sd_paths.c`. No other source spells a card name
                             private (docs/WINLINK.md)
     MORSE\                  the Morse trainer: TRAINER.SET, PROGRESS.BIN, SCORES.TXT,
                             your training files NAME.TXT (docs/MORSE.md)
+    XARA\                   XARA.BIN's card queue: XARA.TXT, SEND.BIN, SENT.BIN, RECV.BIN
 ```
 
 FAT here has 8.3 names only (`src/fs/fat.c` reads and writes no long
 names), so every folder and file name is at most 8 characters, a dot and
-3, in capitals. A folder `fat_mkdir` makes is one cluster: on a card
-formatted with 32 KB clusters that is 1024 entries, with 4 KB clusters
-128. The folders in `\IC-705` have always had the same limit.
+3, in capitals. `fat.c` does not grow a folder: it holds what its
+clusters hold. So each folder the start makes is made with room for at
+least 256 entries (`SDP_DIR_ENTRIES`; `\SHACKBOX` itself 64), up to 16
+clusters (`fat_mkdir_n`): on a card formatted with 32 KB clusters that
+is one cluster (1024 entries), with 4 KB clusters two, with 512-byte
+clusters 16. A folder already there is used as it is, never grown or
+remade; one made by an older version is one cluster. The folders in
+`\IC-705` other than `APPS` and `SAT` have always had that limit.
 
 ## When the folders are made
 
-At every start, once the card is open (`main.c` `card_ready`, after the
-DSP's files are read and before the start screen): `\SHACKBOX` and each
-folder above, where missing. A card that has them is only read, so a
-write-protected card set up once works.
+So that setting up a card is only copying files, the radio makes every
+folder it uses itself: at every start, once the card is open (`main.c`
+`card_ready`, after the DSP's files are read and before the start
+screen), each of these, where missing, in this order (a folder after
+the one it is in):
 
-If one cannot be made (the card full, write-protected, a card error, a
-file with the folder's name), the start goes on: one W line in the log
-(`card: \SHACKBOX\SSTV not made: card full; it and the folders after it
-stay in \IC-705`), no further folder is tried (a failing card costs one
-time-out, not one per folder), and the kinds without their folder keep
-using their old place, as before. Nothing waits on it and nothing stops.
-Writes keep the time-outs they had.
+- `\SHACKBOX` and each folder of the tree above but `XARA`;
+- `\IC-705\APPS` (the apps, `docs/APPS.md`) and `\IC-705\SAT` (the
+  satellites' `TLE.TXT`, `SATS.TXT`, `docs/SAT.md`);
+- `\SHACKBOX\XARA`.
+
+`\IC-705` itself is not made: a card without it is not ShackBox's
+(`card_open`), and nothing is written to it.
+
+The list is in one place, `src/fs/sd_paths.c` (`sdp_folders`,
+`sdp_folder_path`). `tools/card_folders.txt` is the same list for the PC
+tools (`src/tests/test_sd_layout.c` checks it line for line), and
+`tools/shackbox_setup.py`'s `CARD_FOLDERS` is that file's list
+(`tools/test_shackbox_setup.py` checks): shackbox-setup makes the same
+folders on the card it lays out. `tools/ic705_update.py --card` sends
+files over the cable, so the radio has made the folders already.
+
+A card that has them all is only read: nothing is written, so a
+write-protected card set up once works and a second start leaves the card
+byte for byte as it was. Nothing on the card is renamed, moved or deleted
+by this.
+
+- **A file with a folder's name** (a file `\SHACKBOX\LOGS`, say) is left
+  as it is: one W line (`card: \SHACKBOX\LOGS not made: a file has that
+  name (left as it is); its files stay in \IC-705`), the folders in it are
+  not made (their kinds keep their old places), and every other folder is
+  made. The next start says it again until the file is moved.
+- **The card full, write-protected, a card error or a time-out:** one W
+  line (`card: \SHACKBOX\SSTV not made: card full; it and the folders
+  after it stay in \IC-705`), and no further folder is tried, so a
+  failing card costs one time-out, not one per folder (as the log's own
+  writes do); the kinds without their folder keep using their old place,
+  as before. A folder is made whole or not at all: its clusters are
+  zeroed and linked before its entry is written, and given back if the
+  card fills on the way, so a half-made folder is never left (a power cut
+  at the wrong moment leaves at most lost clusters, which a disk check
+  gets back). Nothing waits on it and the start goes on.
+
+`src/tests/test_sd_layout.c` checks each of these on FAT16 and FAT32
+card images: an empty card gets every folder; a second start writes
+nothing; files in the way are left and logged; a full card, a failing
+one, a timing-out one and a write-protected one; the card exactly as it
+was when a folder did not fit; and 254 files in a new folder of 512-byte
+clusters.
 
 ## Reading and writing
 
@@ -215,7 +258,7 @@ These stay in `\IC-705`, read and written as before:
 - `\IC-705\APPS\` with the apps (`XARA.BIN` first): programs BOOT.BIN
   starts in place of `APP.BIN` when MENU > DIGITAL > APPS asks for one,
   read only (`docs/APPS.md`); BOOT.BIN finds them there as it finds
-  `APP.BIN`;
+  `APP.BIN`; the folder is made at start if missing (above);
 - `SETTINGS.BIN`, `SETTINGS.BAK`, `SETBAK.BIN`; `EEPR705.BIN`,
   `EEPR706.BIN`, the dated `A`/`B<YYMMDD>.BIN`, `EEPROM.TXT`,
   `EECHECK.TXT` (`docs/card.md`, *The EEPROM backup*); `WIFI.TXT`;
