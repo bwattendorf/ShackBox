@@ -472,7 +472,8 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, kmem_nr), 808);
     CHECK_EQ((int)offsetof(struct settings, aprs_comment), 816);
     CHECK_EQ((int)offsetof(struct settings, navtex_center), 856);
-    CHECK_EQ((int)sizeof(struct settings), 860);
+    CHECK_EQ((int)offsetof(struct settings, wx_units), 860);  /* MENU > DIGITAL > WEATHER */
+    CHECK_EQ((int)sizeof(struct settings), 864);
     CHECK(HEADER + sizeof(struct settings) <= sizeof buf);     /* a file still fits settings.c's buffer */
     {
         uint8_t old[280];
@@ -1930,6 +1931,48 @@ static void test_dig2_bytes(void)
     CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
 }
 
+/* MENU > DIGITAL > WEATHER's units (byte 860, app/wx.h): every older
+ * file, int17's own 860-byte version 3 file full of 0xFF included, reads
+ * it 0, the US units, with Transmit as the file had it (OFF); a unit saved
+ * is read back, and padding is saved as 0 */
+static void test_wx_units_byte(void)
+{
+    static const struct { int v, size; } old_files[] = {
+        { 1, 344 }, { 1, 424 }, { 2, 728 }, { 2, 760 }, { 2, 884 }, { 3, 776 }, { 3, 856 }, { 3, 860 },
+    };
+    static uint8_t old[1024];
+    struct settings s;
+
+    for (int i = 0; i < (int)(sizeof old_files / sizeof old_files[0]); i++) {
+        memset(old, 0xFF, sizeof old);
+        old[344] = 0;                   /* Transmit as an older file saved it: OFF */
+        put_version = old_files[i].v;
+        put_file("SETTINGS.BIN", 2400 + i, old, old_files[i].size, 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.wx_units, 0);
+        CHECK_EQ(s.pad861[0] | s.pad861[1] | s.pad861[2], 0);
+        CHECK_EQ(s.tx_enable, 0);
+    }
+    put_version = 1;
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    s.wx_units = 0x05;                  /* C and hPa */
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    CHECK(from >= 0);
+    settings_get(&s);
+    CHECK_EQ(s.wx_units, 0x05);
+    CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
+}
+
 /* SET > Voice Modes (bytes 616..634; 450..468 on cloud/settings-voice,
  * app/voice_set.h): every older file, even one full of 0xFF, reads them 0,
  * each mode's default, and Transmit stays OFF; values saved are read back;
@@ -2180,6 +2223,7 @@ int main(void)
     test_startup_cw_bytes();
     make_card();
     test_dig2_bytes();
+    test_wx_units_byte();
     make_card();
     test_versions();
     make_card();

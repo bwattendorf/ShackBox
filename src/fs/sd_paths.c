@@ -59,6 +59,7 @@ static const struct {
     [SDF_WINLINK] = { WINLINK_FILE,  SDP_CONFIG, 0 },
     [SDF_WLGW]    = { WLGW_FILE,     SDP_CONFIG, 0 },
     [SDF_PRESETS] = { PRESETS_FILE,  SDP_CONFIG, 0 },
+    [SDF_WEATHER] = { WEATHER_FILE,  SDP_CONFIG, 0 },
 };
 
 static uint32_t ready;                  /* bit k: kind k's new folder, after sdp_start */

@@ -100,6 +100,11 @@ made-up `sim/card/SHACKBOX/CONFIG/PRESETS.TXT` (one line refused for its
 and opens POTA (docs/PRESETS.md), on the stand-in library
 `src/sim/fake_presets.c`.
 
+`sim/scripts/weather.txt` opens MENU > DIGITAL > WEATHER with the
+card's `sim/card/SHACKBOX/CONFIG/WEATHER.BIN` (a record only the stand-in
+`src/sim/fake_weather.c` reads: made-up place, forecast and alert) and
+switches the units to metric (docs/WEATHER.md). Nothing is fetched.
+
 `sim/scripts/winlink.txt` opens MENU > DIGITAL > WINLINK (the inbox, the
 outbox, a new message and its keyboard) and WL GATEWAYS (the list's lines
 and SETUP) with the stand-in Winlink library (`src/sim/fake_winlink.c`:

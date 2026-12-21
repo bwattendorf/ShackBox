@@ -3,8 +3,9 @@
 `\IC-705\SETTINGS.BIN` and `SETTINGS.BAK` (`src/rtos/settings.c`): a
 20-byte header (`"IC705SET"`, u16 version, u16 size, u32 count, u32
 CRC-32), then `struct settings` (`src/rtos/settings.h`). int17 writes
-**version 3**, 860 bytes of data (880 with the header; the file buffer is
-1024 bytes, checked at build time; 860 is a multiple of 4). int16 wrote
+**version 3**, 864 bytes of data (884 with the header; the file buffer is
+1024 bytes, checked at build time; 864 is a multiple of 4). int17 before
+int17-pages wrote 860 (read whole here, byte 860 on its default). int16 wrote
 version 2, 728 bytes.
 
 | Bytes | What | Where it came from | Older file / reset reads |
@@ -21,6 +22,7 @@ version 2, 728 bytes.
 | 776..811 | the data pages' second pass (app/dig_cfg2.h): FT8 TX offset 776 and mode 778, Olivia mode 779 and centre 780, ARDOP bandwidth 782 and target 784..794, Winlink route 795 and ARDOP gateway 796..806 (never the password), APRS TIMER minutes 807, KEYER NR 808..811 | cloud/settings-digital2 (800..835 there) | 0: each page's default |
 | 812..855 | APRS beacon words (console `aprs set`): SSID 812, path 813, symbol 814, padding 815, comment 816..852, padding 853..855 | cloud/settings-digital2 (836..879 there) | 0: the frame as always sent (-7, WIDE1-1,WIDE2-1, `/[`, "ShackBox") |
 | 856..859 | NAVTEX tone centre 856, WL GATEWAYS BAND 858 and MODE 859 filters | cloud/settings-digital2 (880..883 there) | 0: 1000 Hz, all bands, all modes |
+| 860..863 | MENU > DIGITAL > WEATHER's units 860 (`SBX_WX_UNIT_*` bits, each set metric; docs/WEATHER.md), padding 861..863 | int17-pages | 0: F, mph, inHg, mi |
 
 The cloud branches' named padding (their `pad400`, and
 cloud/settings-digital2's `pad728[72]` left for the voice pass) is not
@@ -62,7 +64,9 @@ plan whatever the byte says.
   its default; Transmit, Max TX Power and byte 313 as the file has them.
 - **Version 3**: int17's layout, read whole. A later, longer layout is
   read up to our own size.
-- **Older builds and int17's file**: the size is 860. int16 reads any
+- **Older builds and int17's file**: the size is 864 (860 before
+  int17-pages; an 860-byte file is read whole, the units on 0, and a build
+  of 860 reads an 864-byte file up to its own size). int16 reads any
   version from 2 on whole up to its own 728 bytes, which are laid out the
   same, so going back to int16 keeps its settings (the int17-only ones are
   lost). Builds whose buffer was 512 bytes refuse it (too big) and start
@@ -72,7 +76,8 @@ Tests: `src/tests/test_settings.c` (every offset and the size; old files
 of 0, 116, 344, 399, 400, 408, 412, 424, 464, 616, 640, 727, 728, 760
 and 776 bytes, version 1 and 2, full of 0xFF where it matters, read with
 the new fields 0 and Transmit not ON (`test_startup_cw_bytes`,
-`test_voice2_fields`, `test_dig2_bytes`); `test_versions`: a voice-branch
+`test_voice2_fields`, `test_dig2_bytes`, `test_wx_units_byte`, which
+also reads int17's 860-byte version 3 file); `test_versions`: a voice-branch
 and a hotspot-branch version 1 file, int16's version 2 file, version 2
 files of 729..884 bytes (the cloud branches' among them) read to 728,
 the 760-byte one with its Start-up Morse bytes, a version 3 file read

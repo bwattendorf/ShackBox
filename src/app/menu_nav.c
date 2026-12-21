@@ -53,6 +53,7 @@ const struct menu_digi menu_digi_modes[MENU_DIGI_N] = {
     { STR_NAV_DIGI_APPS, STR_NAV_DIGI_APPS_PROGRAMS, P_APPS },
     { STR_NAV_DIGI_MORSE, STR_NAV_DIGI_MORSE_TRAINER_AND_GAME, P_MORSE },
     { STR_NAV_DIGI_PRESETS, STR_NAV_DIGI_PRESETS_ONE_TAP, P_PRESETS },
+    { STR_NAV_DIGI_WEATHER, STR_NAV_DIGI_WEATHER_CACHED, P_WEATHER },
 };
 
 /* DIGITAL's tile pages: what each mode is for, so the one wanted is a
@@ -64,7 +65,7 @@ const uint8_t menu_digi_tiles[MENU_DIGI_PAGES][MENU_TILES] = {
     /* data, packet and digital voice links */
     { P_APRS, P_AIS, P_POCSAG, P_BBS, P_ARDOP, P_WINLINK, P_WLGW, P_PCTX, P_DR, P_HOME },
     /* maps, the sky and logs out in the field */
-    { P_WORLD, P_SAT, P_POTA, P_SCOUT, P_FOX, P_RPTDIR, P_CONTEST, P_FD, P_EMG, P_NONE },
+    { P_WORLD, P_SAT, P_POTA, P_SCOUT, P_FOX, P_RPTDIR, P_CONTEST, P_FD, P_EMG, P_WEATHER },
     /* the operator's tools */
     { P_KEYER, P_MORSE, P_VMEM, P_DMM, P_APPS, P_PRESETS, P_NONE, P_NONE, P_NONE, P_NONE },
 };
@@ -213,6 +214,7 @@ const char *menu_nav_name(enum page p)
         [P_MORSE] = "MORSE",
         [P_MENU3] = "MENU 3",
         [P_PRESETS] = "PRESETS",
+        [P_WEATHER] = "WEATHER",
     };
 
     return (unsigned)p < P_N && names[p] ? names[p] : "?";

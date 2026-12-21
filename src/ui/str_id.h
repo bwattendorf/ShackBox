@@ -105,6 +105,7 @@ enum str_id {
     STR_DVM_DPMR_WHAT,
     STR_MENU_RPTDIR,
     STR_MENU_PRESETS,
+    STR_MENU_WEATHER,
     STR_MENU_VMEM,
     STR_MENU_FIELD_DAY,
     STR_MENU_ARDOP,
@@ -317,6 +318,8 @@ enum str_id {
     STR_NAV_DIGI_RPTDIR_NEARBY_FROM_YOUR_LIST,
     STR_NAV_DIGI_PRESETS,
     STR_NAV_DIGI_PRESETS_ONE_TAP,
+    STR_NAV_DIGI_WEATHER,
+    STR_NAV_DIGI_WEATHER_CACHED,
     STR_NAV_DIGI_VMEM,
     STR_NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD,
     STR_NAV_DIGI_FIELD_DAY,
@@ -2410,6 +2413,23 @@ enum str_id {
     STR_PRESET_E_REPEATED,
     STR_PRESET_E_DUPLICATE,
     STR_PRESET_E_FULL,
+    STR_WX_TEMP,
+    STR_WX_WIND,
+    STR_WX_PRESS,
+    STR_WX_DIST,
+    STR_WX_CREDIT,
+    STR_WX_PLACE,
+    STR_WX_PLACE_AGE,
+    STR_WX_NO_PLACE,
+    STR_WX_FROM_GRID,
+    STR_WX_READING,
+    STR_WX_NO_FILE,
+    STR_WX_NO_CARD,
+    STR_WX_BAD_FILE,
+    STR_WX_NO_CLOCK,
+    STR_WX_WOULD_FETCH,
+    STR_WX_NOTHING_DUE,
+    STR_WX_ALERT_MORE,
     STR_N
 };
 
@@ -2514,6 +2534,7 @@ enum str_id {
 #define STR_DVM_DPMR_WHAT_EN "receive only: IDs; voice untested"
 #define STR_MENU_RPTDIR_EN "RPT DIR"
 #define STR_MENU_PRESETS_EN "PRESETS"
+#define STR_MENU_WEATHER_EN "WEATHER"
 #define STR_MENU_VMEM_EN "VOICE MEM"
 #define STR_MENU_FIELD_DAY_EN "FIELD DAY"
 #define STR_MENU_ARDOP_EN "ARDOP"
@@ -2726,6 +2747,8 @@ enum str_id {
 #define STR_NAV_DIGI_RPTDIR_NEARBY_FROM_YOUR_LIST_EN "nearby repeaters from your list; RX only"
 #define STR_NAV_DIGI_PRESETS_EN "PRESETS"
 #define STR_NAV_DIGI_PRESETS_ONE_TAP_EN "one-tap: tune and open a page; never transmits"
+#define STR_NAV_DIGI_WEATHER_EN "WEATHER"
+#define STR_NAV_DIGI_WEATHER_CACHED_EN "forecast, alerts and space weather from the card"
 #define STR_NAV_DIGI_VMEM_EN "VOICE MEM"
 #define STR_NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD_EN "receive and mic audio clips on the card"
 #define STR_NAV_DIGI_FIELD_DAY_EN "FIELD DAY"
@@ -4819,6 +4842,23 @@ enum str_id {
 #define STR_PRESET_E_REPEATED_EN "a setting twice"
 #define STR_PRESET_E_DUPLICATE_EN "a name already used"
 #define STR_PRESET_E_FULL_EN "more than 32 presets"
+#define STR_WX_TEMP_EN "TEMP"
+#define STR_WX_WIND_EN "WIND"
+#define STR_WX_PRESS_EN "PRESS"
+#define STR_WX_DIST_EN "DIST"
+#define STR_WX_CREDIT_EN "NWS (US) and NOAA SWPC data from the card; nothing fetched here"
+#define STR_WX_PLACE_EN "%s, %s"
+#define STR_WX_PLACE_AGE_EN "%s, %s  (%s old)"
+#define STR_WX_NO_PLACE_EN "No forecast on the card"
+#define STR_WX_FROM_GRID_EN "  (grid square)"
+#define STR_WX_READING_EN "Reading %s ..."
+#define STR_WX_NO_FILE_EN "No %s. %s"
+#define STR_WX_NO_CARD_EN "No card. %s"
+#define STR_WX_BAD_FILE_EN "%s not readable (refused). %s"
+#define STR_WX_NO_CLOCK_EN "No GPS time yet: ages and alerts wait for it"
+#define STR_WX_WOULD_FETCH_EN "Would fetch %s: %s"
+#define STR_WX_NOTHING_DUE_EN "Would fetch nothing now"
+#define STR_WX_ALERT_MORE_EN "%s (+%d more): %s"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -4923,6 +4963,7 @@ static const char *const lang_key_names[STR_N] = {
     "DVM_DPMR_WHAT",
     "MENU_RPTDIR",
     "MENU_PRESETS",
+    "MENU_WEATHER",
     "MENU_VMEM",
     "MENU_FIELD_DAY",
     "MENU_ARDOP",
@@ -5135,6 +5176,8 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_RPTDIR_NEARBY_FROM_YOUR_LIST",
     "NAV_DIGI_PRESETS",
     "NAV_DIGI_PRESETS_ONE_TAP",
+    "NAV_DIGI_WEATHER",
+    "NAV_DIGI_WEATHER_CACHED",
     "NAV_DIGI_VMEM",
     "NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD",
     "NAV_DIGI_FIELD_DAY",
@@ -7228,6 +7271,23 @@ static const char *const lang_key_names[STR_N] = {
     "PRESET_E_REPEATED",
     "PRESET_E_DUPLICATE",
     "PRESET_E_FULL",
+    "WX_TEMP",
+    "WX_WIND",
+    "WX_PRESS",
+    "WX_DIST",
+    "WX_CREDIT",
+    "WX_PLACE",
+    "WX_PLACE_AGE",
+    "WX_NO_PLACE",
+    "WX_FROM_GRID",
+    "WX_READING",
+    "WX_NO_FILE",
+    "WX_NO_CARD",
+    "WX_BAD_FILE",
+    "WX_NO_CLOCK",
+    "WX_WOULD_FETCH",
+    "WX_NOTHING_DUE",
+    "WX_ALERT_MORE",
 };
 #endif
 

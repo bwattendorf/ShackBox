@@ -26,6 +26,8 @@ the code that keys asks it, and that nothing else keys:
     (app/track_*) name no transmit entry point;
   - the repeater directory (app/rptdir_*) names no transmit entry point
     and tunes by radio_request() only (no shift, no tone);
+  - MENU > DIGITAL > WEATHER (app/wx*) names no transmit entry point and
+    no network call: it reads the card's cache and fetches nothing;
   - the one-tap presets (app/preset*, and app/cfg_file.* that reads their
     file) name no transmit entry point; a preset tunes by radio_request()
     and the filter only, and writes no setting (the transmit switch, the
@@ -399,6 +401,7 @@ def main():
                  "app/rptdir_file.h", "app/rptdir_ui.c", "app/rptdir_ui.h",
                  "app/preset.c", "app/preset.h", "app/preset_ui.c", "app/preset_ui.h", "app/cfg_file.c",
                  "app/cfg_file.h",
+                 "app/wx.c", "app/wx.h", "app/wx_ui.c", "app/wx_ui.h",
                  "app/fd_net.c", "app/fd_net.h", "app/fd_ui.c", "app/fd_ui.h", "wifi/udp_bcast.c",
                  "wifi/udp_bcast.h"):
         p = root / name
@@ -454,6 +457,14 @@ def main():
         ok(not re.search(r"\bradio_(set|send|civ)\w*\s*\(", s2), "%s drives the radio directly" % name)
         ok(not re.search(r"\bsettings_(put|store|set|save)\w*\s*\(|\b\w*(power|transmit)\w*\s*=", s2, flags=re.I),
            "%s writes a setting, the power or the transmit switch" % name)
+
+    # -- MENU > DIGITAL > WEATHER (app/wx*): the card's cache only; no
+    # network call, no answer fed to the library, nothing written to the card
+    for name in ("app/wx.c", "app/wx_ui.c"):
+        s2 = strip_comments((root / name).read_text(errors="replace"))
+        ok(not re.search(r"\b(http_\w+|netcon_\w+|sl_\w+|socket|connect|web_\w+|wifi_(send|connect|join)\w*"
+                         r"|sbx_wx_done|sbx_wx_cache_save|fat_write\w*|cfg_file_write\w*)\s*\(", s2),
+           "%s fetches or writes nothing" % name)
     # -- voice memories (app/vmem*): they play to the speaker only. Sending
     # one on the air would need the ARM's transmit audio, off at compile
     # time (radio.h TX_AUDIO_ARM_ENABLED 0) until its bench checks pass:

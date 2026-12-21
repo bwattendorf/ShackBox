@@ -74,7 +74,7 @@ static void test_layout(void)
     CHECK_EQ((int)offsetof(struct settings, wl_gw), 796);
     CHECK_EQ((int)offsetof(struct settings, aprs_min), 807);
     CHECK_EQ((int)offsetof(struct settings, kmem_nr), 808);
-    CHECK_EQ((int)sizeof(struct settings), DIG_CFG2_END);
+    CHECK_EQ((int)offsetof(struct settings, wx_units), DIG_CFG2_END);    /* WEATHER's units after them (test_settings) */
     CHECK_EQ((int)offsetof(struct settings, aprs_ssid), 812);
     CHECK_EQ((int)offsetof(struct settings, aprs_path), 813);
     CHECK_EQ((int)offsetof(struct settings, aprs_sym), 814);

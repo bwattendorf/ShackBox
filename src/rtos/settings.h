@@ -510,6 +510,9 @@ struct settings {
     uint16_t navtex_center;             /* 856 NAVTEX: the tones' centre, Hz 385..1415; 0 1000 */
     uint8_t wlgw_band;                  /* 858 WL GATEWAYS: BAND filter's index + 1; 0 all bands */
     uint8_t wlgw_fam;                   /* 859 .. MODE filter's index + 1; 0 all modes */
+    /* 860..863: MENU > DIGITAL > WEATHER (app/wx.h) */
+    uint8_t wx_units;                   /* 860 SBX_WX_UNIT_* bits, each set metric; 0 F, mph, inHg, mi */
+    uint8_t pad861[3];                  /* 861..863: padding, saved as 0 */
 };
 
 

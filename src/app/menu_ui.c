@@ -69,6 +69,7 @@
 #include "dpmr_ui.h"
 #include "rptdir_ui.h"
 #include "preset_ui.h"
+#include "wx_ui.h"
 #include "vmem_ui.h"
 #include "ardop_ui.h"
 #include "wl_ui.h"
@@ -118,7 +119,7 @@ enum icon {
     /* MENU > DIGITAL's */
     I_FT8, I_CW, I_RTTY, I_PSK, I_OLIVIA, I_WSPR, I_HELL, I_NAVTEX, I_PLANE, I_PIN, I_SHIP, I_PAGER,
     I_SERVER, I_ARQ, I_PC, I_ROUTE, I_HOUSE, I_MAIL, I_CLOCK, I_SAT, I_TREE, I_LENS, I_COMPASS, I_TOWER,
-    I_CUP, I_TENT, I_WARN, I_SPEAKER, I_DMM, I_APPS, I_MORSE,
+    I_CUP, I_TENT, I_WARN, I_SPEAKER, I_DMM, I_APPS, I_MORSE, I_CLOUD,
 };
 
 static lv_layer_t *ilayer;
@@ -323,6 +324,15 @@ static void draw_digi_icon(enum icon ic)
         ln(25, 14, 27, 14, 2);
         ln(20, 19, 20, 25, 2);
         arc(20, 30, 5, 200, 340, 2);
+        break;
+    case I_CLOUD:                       /* weather: a cloud and rain */
+        arc(13, 17, 7, 90, 270, 2);
+        arc(21, 13, 9, 180, 360, 2);
+        arc(29, 18, 6, 270, 90, 2);
+        ln(13, 24, 29, 24, 2);
+        ln(16, 27, 14, 31, 2);
+        ln(22, 27, 20, 31, 2);
+        ln(28, 27, 26, 31, 2);
         break;
     case I_TREE:                        /* a park's tree */
         ln(20, 1, 8, 22, 2);
@@ -983,6 +993,13 @@ static void build_rptdir(void)
     rptdir_ui_build(pg.root, BAR_H, go_back);   /* back to the DIGITAL list */
 }
 
+/* MENU > DIGITAL > WEATHER: the cached forecast (nothing fetched) */
+static void build_weather(void)
+{
+    pg.root = frame(0, tr(STR_MENU_WEATHER));
+    wx_ui_build(pg.root, BAR_H, go_back);       /* back to the DIGITAL list */
+}
+
 /* MENU > DIGITAL > PRESETS: one-tap presets (tune and open a page; never transmit) */
 static void build_presets(void)
 {
@@ -1393,6 +1410,7 @@ static enum icon digi_icon(enum page p)
     case P_FOX: return I_COMPASS;
     case P_RPTDIR: return I_TOWER;
     case P_PRESETS: return I_PRESET;
+    case P_WEATHER: return I_CLOUD;
     case P_CONTEST: return I_CUP;
     case P_FD: return I_TENT;
     case P_EMG: return I_WARN;
@@ -2790,6 +2808,8 @@ void menu_ui_update(int dv)
             rptdir_ui_closed();         /* the search stopped, its memory back */
         if (pg.at == P_PRESETS)
             preset_ui_closed();         /* a read under way let go, its buffer back */
+        if (pg.at == P_WEATHER)
+            wx_ui_closed();             /* the same */
         if (pg.at == P_VMEM)
             vmem_ui_closed();           /* stopped, the memory back */
         if (pg.at == P_ARDOP)
@@ -2941,6 +2961,8 @@ void menu_ui_update(int dv)
                 build_rptdir();
             else if (pg.at == P_PRESETS)
                 build_presets();
+            else if (pg.at == P_WEATHER)
+                build_weather();
             else if (pg.at == P_VMEM)
                 build_vmem();
             else if (pg.at == P_ARDOP)
@@ -3085,6 +3107,8 @@ void menu_ui_update(int dv)
         rptdir_ui_update();
     if (pg.at == P_PRESETS)
         preset_ui_update();
+    if (pg.at == P_WEATHER)
+        wx_ui_update();
     if (pg.at == P_VMEM)
         vmem_ui_update();
     if (pg.at == P_ARDOP)
