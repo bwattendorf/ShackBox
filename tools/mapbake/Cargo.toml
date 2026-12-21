@@ -8,6 +8,8 @@ authors.workspace = true
 
 [dependencies]
 mapfile = { path = "../../crates/mapfile" }
+# .osm.pbf zlib blocks (MIT OR Zlib OR Apache-2.0; already used by xara-arq).
+miniz_oxide = "0.8"
 
 [dev-dependencies]
 aprs = { path = "../../crates/aprs" }

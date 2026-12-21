@@ -6,8 +6,12 @@
 //! are dropped. Lines are clipped to the area, quantised to the file's grid
 //! and stored as small deltas.
 
-use mapfile::{crc32, Kind, HEADER_LEN, MAGIC, MAX_LABEL, MAX_POINTS, MAX_RECORD, REC_LABEL, REC_LINE, VERSION};
+use mapfile::{crc32, tiles, Kind, HEADER_LEN, MAGIC, MAX_LABEL, MAX_POINTS, MAX_RECORD, REC_LABEL, REC_LINE, VERSION};
 use std::collections::HashMap;
+
+pub mod pbf;
+pub mod tiled;
+pub use tiled::{bake_tiled, LevelSpec, TileOptions};
 
 /// The area to bake, microdegrees.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -39,25 +43,31 @@ pub enum BakeError {
     Empty,
     /// The area is empty or not on the globe.
     BadArea,
+    /// Tiled files: bad level settings or credit text.
+    BadOptions,
+    /// Tiled files: more than 4 GB of data.
+    TooBig,
 }
 
 /// A way read from the extract.
-struct Way {
-    nodes: Vec<i64>,
-    tags: Vec<(String, String)>,
+pub(crate) struct Way {
+    pub(crate) nodes: Vec<i64>,
+    pub(crate) tags: Vec<(String, String)>,
 }
 
-struct Place {
-    lat: f64,
-    lon: f64,
-    name: String,
+pub(crate) struct Place {
+    pub(crate) lat: f64,
+    pub(crate) lon: f64,
+    pub(crate) name: String,
+    /// Label kind for version 2 files (mapfile::tiles::LABEL_CITY ..).
+    pub(crate) class: u8,
 }
 
 #[derive(Default)]
 pub struct Osm {
-    nodes: HashMap<i64, (f64, f64)>,
-    ways: Vec<Way>,
-    places: Vec<Place>,
+    pub(crate) nodes: HashMap<i64, (f64, f64)>,
+    pub(crate) ways: Vec<Way>,
+    pub(crate) places: Vec<Place>,
 }
 
 fn attr(tag: &str, name: &str) -> Option<String> {
@@ -136,18 +146,23 @@ impl Osm {
         osm
     }
 
-    fn finish_node(&mut self, lat: f64, lon: f64, tags: &[(String, String)]) {
+    pub(crate) fn finish_node(&mut self, lat: f64, lon: f64, tags: &[(String, String)]) {
         let get = |k: &str| tags.iter().find(|(a, _)| a == k).map(|(_, v)| v.as_str());
         if let (Some(p), Some(n)) = (get("place"), get("name")) {
-            if matches!(p, "city" | "town" | "village" | "hamlet") {
-                self.places.push(Place { lat, lon, name: n.to_string() });
-            }
+            let class = match p {
+                "city" => tiles::LABEL_CITY,
+                "town" => tiles::LABEL_TOWN,
+                "village" => tiles::LABEL_VILLAGE,
+                "hamlet" => tiles::LABEL_HAMLET,
+                _ => return,
+            };
+            self.places.push(Place { lat, lon, name: n.to_string(), class });
         }
     }
 }
 
 /// Which kind of line a way is, if it is kept.
-fn classify(tags: &[(String, String)]) -> Option<Kind> {
+pub(crate) fn classify(tags: &[(String, String)]) -> Option<Kind> {
     let get = |k: &str| tags.iter().find(|(a, _)| a == k).map(|(_, v)| v.as_str());
     if let Some(h) = get("highway") {
         return match h {
@@ -164,7 +179,7 @@ fn classify(tags: &[(String, String)]) -> Option<Kind> {
 }
 
 /// Part of a segment inside a box, as parameters 0..=1 along it.
-fn clip_param(p0: (f64, f64), p1: (f64, f64), lo: (f64, f64), hi: (f64, f64)) -> Option<(f64, f64)> {
+pub(crate) fn clip_param(p0: (f64, f64), p1: (f64, f64), lo: (f64, f64), hi: (f64, f64)) -> Option<(f64, f64)> {
     let (mut t0, mut t1) = (0.0f64, 1.0f64);
     for (d, a, l, h) in [(p1.0 - p0.0, p0.0, lo.0, hi.0), (p1.1 - p0.1, p0.1, lo.1, hi.1)] {
         if d == 0.0 {
@@ -186,7 +201,7 @@ fn clip_param(p0: (f64, f64), p1: (f64, f64), lo: (f64, f64), hi: (f64, f64)) ->
     Some((t0, t1))
 }
 
-fn put_varint(out: &mut Vec<u8>, mut v: u32) {
+pub(crate) fn put_varint(out: &mut Vec<u8>, mut v: u32) {
     while v >= 0x80 {
         out.push((v & 0x7F) as u8 | 0x80);
         v >>= 7;
@@ -194,11 +209,11 @@ fn put_varint(out: &mut Vec<u8>, mut v: u32) {
     out.push(v as u8);
 }
 
-fn zigzag(v: i64) -> u32 {
+pub(crate) fn zigzag(v: i64) -> u32 {
     ((v << 1) ^ (v >> 63)) as u32
 }
 
-fn put_record(payload: &mut Vec<u8>, kind: u8, body: &[u8]) {
+pub(crate) fn put_record(payload: &mut Vec<u8>, kind: u8, body: &[u8]) {
     payload.push(kind);
     payload.extend_from_slice(&(body.len() as u16).to_le_bytes());
     payload.extend_from_slice(body);
@@ -226,7 +241,7 @@ fn put_line(payload: &mut Vec<u8>, records: &mut u32, kind: Kind, pts: &[(i64, i
     }
 }
 
-fn ascii_label(s: &str) -> Vec<u8> {
+pub(crate) fn ascii_label(s: &str) -> Vec<u8> {
     let mut v: Vec<u8> = s.bytes().filter(|b| (0x20..0x7F).contains(b)).collect();
     v.truncate(MAX_LABEL);
     v

@@ -9,6 +9,9 @@
 
 use aprs::map::View;
 
+pub mod tiles;
+pub use tiles::{open_map, Level, Map, TileReader};
+
 pub const MAGIC: [u8; 4] = *b"O7MP";
 pub const VERSION: u8 = 1;
 pub const HEADER_LEN: usize = 36;
@@ -30,6 +33,9 @@ pub enum Kind {
     RoadMajor,
     Highway,
     Water,
+    /// Sea coast (OpenStreetMap natural=coastline), land on the left of the
+    /// line's direction. Version 2 files only.
+    Coastline,
 }
 
 impl Kind {
@@ -39,6 +45,7 @@ impl Kind {
             1 => Some(Kind::RoadMajor),
             2 => Some(Kind::Highway),
             3 => Some(Kind::Water),
+            4 => Some(Kind::Coastline),
             _ => None,
         }
     }
@@ -48,6 +55,7 @@ impl Kind {
             Kind::RoadMajor => 1,
             Kind::Highway => 2,
             Kind::Water => 3,
+            Kind::Coastline => 4,
         }
     }
 }
@@ -298,8 +306,8 @@ impl Drawer {
             fetch_into(&mut self.chunk, &mut self.chunk_at, &mut self.chunk_len, src, at + 3, head)?;
             let p = &self.rec[..len];
             match fr[0] {
-                REC_LINE => draw_line(p, info, view, w, h, &mut out)?,
-                REC_LABEL => draw_label(p, info, view, &mut out)?,
+                REC_LINE => draw_line(p, info, Some((view, w, h)), V1_MAX_KIND, &mut out)?,
+                REC_LABEL => draw_label(p, info, Some(view), &mut out)?,
                 // An unknown record type is skipped: the length says how far.
                 _ => {}
             }
@@ -313,8 +321,11 @@ impl Drawer {
     }
 }
 
+/// Highest line kind a version 1 file may hold.
+pub(crate) const V1_MAX_KIND: u8 = 3;
+
 /// Fill `dst` from `offset` through the chunk buffer.
-fn fetch_into<S: Source>(chunk: &mut [u8; CHUNK], chunk_at: &mut u32, chunk_len: &mut usize, src: &mut S, offset: u32, dst: &mut [u8]) -> Result<(), Error> {
+pub(crate) fn fetch_into<S: Source>(chunk: &mut [u8], chunk_at: &mut u32, chunk_len: &mut usize, src: &mut S, offset: u32, dst: &mut [u8]) -> Result<(), Error> {
     let mut done = 0;
     while done < dst.len() {
         let at = offset + done as u32;
@@ -335,7 +346,7 @@ fn fetch_into<S: Source>(chunk: &mut [u8; CHUNK], chunk_at: &mut u32, chunk_len:
 }
 
 /// Does any of the window fall inside the file's area?
-fn overlaps(info: &Info, view: &View) -> bool {
+pub(crate) fn overlaps(info: &Info, view: &View) -> bool {
     let (lat_a, lon_a) = view.from_screen(0, 0);
     let (lat_b, lon_b) = view.from_screen((view.width as i32 - 1).clamp(0, 32_767) as i16, (view.height as i32 - 1).clamp(0, 32_767) as i16);
     let (lat_lo, lat_hi) = (lat_a.min(lat_b), lat_a.max(lat_b));
@@ -371,8 +382,14 @@ fn to_px(info: &Info, view: &View, x: i64, y: i64) -> Option<(i64, i64)> {
     view.to_screen_unclipped(i32::try_from(lat).ok()?, i32::try_from(lon).ok()?)
 }
 
-fn draw_line<F: FnMut(Item)>(p: &[u8], info: &Info, view: &View, w: i64, h: i64, out: &mut F) -> Result<(), Error> {
-    let kind = Kind::from_code(*p.first().ok_or(Error::Record)?).ok_or(Error::Record)?;
+/// A line record: checked, and when `view` is given drawn (clipped to
+/// 0..=w, 0..=h). Kinds above `max_kind` are refused.
+pub(crate) fn draw_line<F: FnMut(Item)>(p: &[u8], info: &Info, view: Option<(&View, i64, i64)>, max_kind: u8, out: &mut F) -> Result<(), Error> {
+    let code = *p.first().ok_or(Error::Record)?;
+    if code > max_kind {
+        return Err(Error::Record);
+    }
+    let kind = Kind::from_code(code).ok_or(Error::Record)?;
     let n = usize::from(u16::from_le_bytes([*p.get(1).ok_or(Error::Record)?, *p.get(2).ok_or(Error::Record)?]));
     if !(2..=MAX_POINTS).contains(&n) {
         return Err(Error::Record);
@@ -393,6 +410,7 @@ fn draw_line<F: FnMut(Item)>(p: &[u8], info: &Info, view: &View, w: i64, h: i64,
         if !(0..=65_535).contains(&gx) || !(0..=65_535).contains(&gy) {
             return Err(Error::Record);
         }
+        let Some((view, w, h)) = view else { continue };
         let cur = to_px(info, view, gx, gy).ok_or(Error::Record)?;
         if let Some(q) = prev {
             if let Some((x0, y0, x1, y1)) = clip(q.0, q.1, cur.0, cur.1, w, h) {
@@ -407,7 +425,8 @@ fn draw_line<F: FnMut(Item)>(p: &[u8], info: &Info, view: &View, w: i64, h: i64,
     Ok(())
 }
 
-fn draw_label<F: FnMut(Item)>(p: &[u8], info: &Info, view: &View, out: &mut F) -> Result<(), Error> {
+/// A label record: checked, and when `view` is given passed on if inside.
+pub(crate) fn draw_label<F: FnMut(Item)>(p: &[u8], info: &Info, view: Option<&View>, out: &mut F) -> Result<(), Error> {
     // kind, x u16, y u16, len u8, text
     let kind = *p.first().ok_or(Error::Record)?;
     let x = u16::from_le_bytes([*p.get(1).ok_or(Error::Record)?, *p.get(2).ok_or(Error::Record)?]);
@@ -417,6 +436,7 @@ fn draw_label<F: FnMut(Item)>(p: &[u8], info: &Info, view: &View, out: &mut F) -
         return Err(Error::Record);
     }
     let text = p.get(6..6 + len).ok_or(Error::Record)?;
+    let Some(view) = view else { return Ok(()) };
     let (px, py) = to_px(info, view, i64::from(x), i64::from(y)).ok_or(Error::Record)?;
     if (0..i64::from(view.width)).contains(&px) && (0..i64::from(view.height)).contains(&py) {
         out(Item::Label { kind, x: px as i16, y: py as i16, text });
