@@ -461,6 +461,7 @@ dependencies = [
  "sat",
  "sideband",
  "skimmer",
+ "sotaspot",
  "sstv",
  "tonesq",
  "track",

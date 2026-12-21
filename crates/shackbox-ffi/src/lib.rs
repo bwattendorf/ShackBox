@@ -101,6 +101,7 @@ pub mod weather_if;
 pub mod wlgw_if;
 pub mod update_if;
 pub mod lookup_if;
+pub mod sota_if;
 
 use aprs::ax25::{self, Addr, SliceWriter};
 use aprs::Aprs;
@@ -595,6 +596,7 @@ mod abi_guard {
             include_str!("tz_if.rs"),
             include_str!("webptt_if.rs"),
             include_str!("pskrep_if.rs"),
+            include_str!("sota_if.rs"),
             include_str!("update_if.rs"),
             include_str!("webmic_if.rs"),
             include_str!("olivia_if.rs"),
@@ -731,6 +733,7 @@ mod abi_guard {
             include_str!("../include/shackbox_wlgw.h"),
             include_str!("../include/shackbox_p25t.h"),
             include_str!("../include/shackbox_lookup.h"),
+            include_str!("../include/shackbox_sota.h"),
         ];
         for line in hs
             .iter()
