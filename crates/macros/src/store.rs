@@ -134,13 +134,23 @@ impl Store {
     /// The shipped CQ, REPLY and 73 macros in slots 1..3 of each mode.
     pub fn defaults() -> Store {
         let mut s = Store::new();
+        s.reset_defaults();
+        s
+    }
+
+    /// Back to the shipped macros, in place (every other slot emptied):
+    /// for a store in memory that must not be built on the stack. A store
+    /// of all-zero bytes is a valid empty one to start from.
+    pub fn reset_defaults(&mut self) {
+        for row in self.m.iter_mut() {
+            row.fill(EMPTY);
+        }
         for mode in ALL {
             for (k, (label, text)) in defaults(mode).iter().enumerate() {
                 // The defaults are tested to pass `set`.
-                let _ = s.set(mode, k, label.as_bytes(), text.as_bytes());
+                let _ = self.set(mode, k, label.as_bytes(), text.as_bytes());
             }
         }
-        s
     }
 
     fn slot(&self, mode: Mode, slot: usize) -> Option<&Macro> {
@@ -254,6 +264,25 @@ mod tests {
         let mut bad = Vec::new();
         let n = s.load(f.as_bytes(), &mut |no, e| bad.push((no, e)));
         (n, bad)
+    }
+
+    /// In place, an edited store goes back to exactly the shipped one.
+    #[test]
+    fn reset_defaults_in_place_equals_a_new_default_store() {
+        let mut s = Store::defaults();
+        s.set(Mode::Cw, 7, b"SKED", b"QRV").unwrap();
+        s.set(Mode::Rtty, 0, b"X", b"").unwrap();
+        s.reset_defaults();
+        let d = Store::defaults();
+        for mode in ALL {
+            for slot in 0..SLOTS {
+                assert_eq!(s.get(mode, slot), d.get(mode, slot), "{mode:?} {slot}");
+            }
+        }
+        let mut z = Store::new();
+        z.reset_defaults();
+        let (mut a, mut b) = ([0u8; FILE_MAX], [0u8; FILE_MAX]);
+        assert_eq!(z.write(&mut a).map(|n| a[..n].to_vec()), d.write(&mut b).map(|n| b[..n].to_vec()));
     }
 
     #[test]

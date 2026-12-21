@@ -18,7 +18,16 @@
  *
  * RadioID's API shape is UNVERIFIED (its page refused automated reading):
  * check it before turning RadioID on. Integers and pointers only; call
- * from one task. See docs/cloud/lookups.md. */
+ * from one task. See docs/cloud/lookups.md.
+ *
+ * MEMORY THE CALLER LENDS: the rules' state (about 1 kB) and the CSV
+ * columns live in a "work" area the caller gives (sbx_lookup_work_size()
+ * bytes, any alignment), not in this library's static. sbx_lookup_work_init
+ * makes it (every service off, nothing heard; 0, -1 mem NULL, -2 len
+ * short); sbx_lookup_work_done before it is freed. A work not made, or
+ * done: the checks say SBX_LOOKUP_OFF (never GO), the CSV calls -1, the
+ * void calls do nothing. The parsers, paths and the card cache keep no
+ * state: a page that shows cached records needs no work. */
 #ifndef SHACKBOX_LOOKUP_H
 #define SHACKBOX_LOOKUP_H
 
@@ -130,8 +139,8 @@ int sbx_lookup_parse_aprs_loc(const uint8_t *body, uint32_t len, struct sbx_look
 int sbx_lookup_parse_aprs_wx(const uint8_t *body, uint32_t len, struct sbx_lookup_wx *out);
 
 /* RadioID bulk list (CSV): header first, then each row; 0 or -1 */
-int sbx_lookup_csv_header(const uint8_t *line, uint32_t len);
-int sbx_lookup_csv_row(const uint8_t *line, uint32_t len, struct sbx_lookup_rec *out);
+int sbx_lookup_csv_header_in(void *work, const uint8_t *line, uint32_t len);
+int sbx_lookup_csv_row_in(void *work, const uint8_t *line, uint32_t len, struct sbx_lookup_rec *out);
 
 /* Card cache: SBX_LOOKUP_CACHE_LEN-byte records with a CRC */
 int sbx_lookup_cache_pack(const struct sbx_lookup_rec *rec, uint8_t *buf, uint32_t size);
@@ -143,16 +152,19 @@ int sbx_lookup_cache_slot(const uint8_t *file, uint32_t len, uint32_t slots, int
                           const char *call);
 
 /* Rules */
-void sbx_lookup_reset(void);
-void sbx_lookup_configure(int service, int on, int have_credentials);
-void sbx_lookup_heard_call(const char *call, uint32_t now);
-void sbx_lookup_heard_id(uint32_t dmr_id, uint32_t now);
+uint32_t sbx_lookup_work_size(void);
+int  sbx_lookup_work_init(void *mem, uint32_t len);
+void sbx_lookup_work_done(void *work);
+void sbx_lookup_reset_in(void *work);
+void sbx_lookup_configure_in(void *work, int service, int on, int have_credentials);
+void sbx_lookup_heard_call_in(void *work, const char *call, uint32_t now);
+void sbx_lookup_heard_id_in(void *work, uint32_t dmr_id, uint32_t now);
 /* call NULL: asks about dmr_id (RadioID only) */
-int sbx_lookup_check(int service, const char *call, uint32_t dmr_id, uint32_t now, int have_tls,
-                     const struct sbx_lookup_rec *cached, uint32_t *wait_s);
+int sbx_lookup_check_in(void *work, int service, const char *call, uint32_t dmr_id, uint32_t now, int have_tls,
+                        const struct sbx_lookup_rec *cached, uint32_t *wait_s);
 const char *sbx_lookup_decision_text(int code);
-void sbx_lookup_sent(int service, uint32_t now);
-void sbx_lookup_done(int service, int answered, uint32_t now);
+void sbx_lookup_sent_in(void *work, int service, uint32_t now);
+void sbx_lookup_done_in(void *work, int service, int answered, uint32_t now);
 
 #ifdef __cplusplus
 }

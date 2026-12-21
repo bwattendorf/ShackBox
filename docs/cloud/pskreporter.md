@@ -205,10 +205,13 @@ Bruce's OK), real decoder output, the radio.
 
 ## 4. RAM and size
 
-- State: one static `Reporter`, 10 936 bytes of `.bss` on the ARM build
-  (measured with llvm-nm: queue 128 spots, call memory 256 entries,
-  station, counters). The static starts all zeros (seed 0), so it costs no
-  image space; seed it with `sbx_psk_rep_init(random)` at start.
+- State: in memory the caller lends, not a static (branch lib-lent,
+  2026-12-20; before it, one static `Reporter`: 10 936 bytes of `.bss`
+  with a 128-spot queue and a 256-call memory). The caller picks the
+  queue and call-memory lengths: `sbx_psk_rep_work_size(queue, seen)`,
+  `sbx_psk_rep_work_init(mem, len, queue, seen, random)`, the `*_in`
+  calls, `sbx_psk_rep_work_done` before freeing. Same rules and the same
+  datagrams for the spots that fit (tested against the whole reporter).
 - `poll` keeps 128 bytes of flags on its stack and writes into the
   caller's 1400-byte buffer.
 - Code: 11 192 bytes of functions on the ARM build (llvm-nm, opt-level
@@ -228,8 +231,8 @@ Bruce's OK), real decoder output, the radio.
    ask PSKReporter's author about the SNR descriptor.
 2. A UDP socket on the Wi-Fi chip (SimpleLink), opened once per session
    and kept (same source port every time); DNS for
-   `report.pskreporter.info`; send each non-zero `sbx_psk_rep_poll` result
-   as one datagram; call `sbx_psk_rep_force_templates()` after the socket
+   `report.pskreporter.info`; send each non-zero `sbx_psk_rep_poll_in` result
+   as one datagram; call `sbx_psk_rep_force_templates_in()` after the socket
    is re-opened or the radio joins another network. Call `poll` about once
    a second from the network task only while Wi-Fi is joined (spots wait
    otherwise; ones older than an hour are dropped).
@@ -242,7 +245,7 @@ Bruce's OK), real decoder output, the radio.
    square changes), antenna text, test mode OFF/ON; a status line with
    the counters and "next report in N s". Software string "ShackBox
    <version>" from the build.
-5. Hooks, each decoder's results into `sbx_psk_rep_add` with the frequency
+5. Hooks, each decoder's results into `sbx_psk_rep_add_in` with the frequency
    = dial + audio offset and start = the slot start:
    FT8/FT4 (`ft8` receive, hashed calls refused here anyway; grid from the
    CQ/grid message when present), WSPR (call, grid, SNR; WSPR has no CRC,

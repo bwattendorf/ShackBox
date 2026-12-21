@@ -247,8 +247,10 @@ impl<const N: usize> Text<N> {
     }
 }
 
+/// A spot waiting to go (opaque: for a caller that lends the queue, see
+/// [`Parts`]).
 #[derive(Clone, Copy, Debug)]
-struct Spot {
+pub struct Spot {
     call: Call,
     grid: Grid,
     freq: u32,
@@ -258,7 +260,8 @@ struct Spot {
 }
 
 impl Spot {
-    const NONE: Spot = Spot {
+    /// An unused place in the queue.
+    pub const NONE: Spot = Spot {
         call: Call::NONE,
         grid: Grid::NONE,
         freq: 0,
@@ -268,8 +271,10 @@ impl Spot {
     };
 }
 
+/// A call remembered for the duplicate rules (opaque: for a caller that
+/// lends the call memory, see [`Parts`]).
 #[derive(Clone, Copy, Debug)]
-struct Seen {
+pub struct Seen {
     call: Call,
     band: u16,
     at: u32,
@@ -277,7 +282,8 @@ struct Seen {
 }
 
 impl Seen {
-    const NONE: Seen = Seen {
+    /// An unused place in the call memory.
+    pub const NONE: Seen = Seen {
         call: Call::NONE,
         band: 0,
         at: 0,
@@ -330,15 +336,16 @@ fn reached(a: u32, b: u32) -> bool {
     (a.wrapping_sub(b) as i32) >= 0
 }
 
-/// PSKReporter reporting: OFF until turned on.
-pub struct Reporter {
+/// The reporter's state apart from its spot queue and call memory: the
+/// settings, the station, the pacing, the counters. Its own methods are
+/// those that need neither the queue nor the call memory.
+#[derive(Clone, Copy, Debug)]
+pub struct Core {
     enabled: bool,
     test: bool,
     snr_template: bool,
     station: Option<Station>,
-    queue: [Spot; QUEUE],
     qn: usize,
-    seen: [Seen; SEEN],
     next_due: u32,
     templates_left: u8,
     last_templates: Option<u32>,
@@ -348,24 +355,22 @@ pub struct Reporter {
     stats: Stats,
 }
 
-impl Reporter {
-    /// A reporter, OFF, with no station. `seed` from the radio's random
-    /// source (makes the session identifier and the random delays). With
-    /// seed 0 the whole state is zero bytes (a static of it costs no space
-    /// in the program image); a fixed seed is used for the delays then.
-    pub const fn new(seed: u32) -> Reporter {
+impl Core {
+    /// OFF, with no station. `seed` from the radio's random source (makes
+    /// the session identifier and the random delays). With seed 0 the whole
+    /// state is zero bytes (a static of it costs no space in the program
+    /// image); a fixed seed is used for the delays then.
+    pub const fn new(seed: u32) -> Core {
         let mut rng = seed;
         rng ^= rng << 13;
         rng ^= rng >> 17;
         rng ^= rng << 5;
-        Reporter {
+        Core {
             enabled: false,
             test: false,
             snr_template: false,
             station: None,
-            queue: [Spot::NONE; QUEUE],
             qn: 0,
-            seen: [Seen::NONE; SEEN],
             next_due: 0,
             templates_left: 0,
             last_templates: None,
@@ -427,25 +432,6 @@ impl Reporter {
         self.station = None;
     }
 
-    /// Turn reporting on or off. Off drops everything waiting. On starts
-    /// the session: descriptors in the next three datagrams, the first
-    /// send a random 1..5 minutes from now.
-    pub fn enable(&mut self, on: bool, mono: u32) {
-        if on == self.enabled {
-            return;
-        }
-        self.enabled = on;
-        self.qn = 0;
-        self.seen = [Seen::NONE; SEEN];
-        self.stats.queued = 0;
-        if on {
-            self.templates_left = 3;
-            self.last_templates = None;
-            let d = START_DELAY_S + self.rand(START_SPREAD_S);
-            self.next_due = mono.wrapping_add(d);
-        }
-    }
-
     /// Is reporting on?
     pub fn enabled(&self) -> bool {
         self.enabled
@@ -492,6 +478,155 @@ impl Reporter {
         })
     }
 
+    fn layout(&self, s: &Spot) -> Layout {
+        Layout::pick(s.grid.is_some(), self.snr_template && s.snr.is_some())
+    }
+
+    fn templates(&self) -> &'static [Layout] {
+        if self.snr_template {
+            &Layout::ALL
+        } else {
+            &[Layout::Basic, Layout::Loc]
+        }
+    }
+}
+
+/// PSKReporter reporting with its own queue of [`QUEUE`] spots and memory
+/// of [`SEEN`] calls (about 11 kB): OFF until turned on. A caller short of
+/// memory lends smaller ones through [`Parts`] instead.
+pub struct Reporter {
+    core: Core,
+    queue: [Spot; QUEUE],
+    seen: [Seen; SEEN],
+}
+
+impl Reporter {
+    /// A reporter, OFF, with no station (see [`Core::new`] for `seed`).
+    pub const fn new(seed: u32) -> Reporter {
+        Reporter {
+            core: Core::new(seed),
+            queue: [Spot::NONE; QUEUE],
+            seen: [Seen::NONE; SEEN],
+        }
+    }
+
+    /// The reporter as [`Parts`] (what every call below goes through).
+    pub fn parts(&mut self) -> Parts<'_> {
+        Parts::new(&mut self.core, &mut self.queue, &mut self.seen)
+    }
+
+    /// See [`Core::set_station`].
+    pub fn set_station(
+        &mut self,
+        call: &str,
+        grid: &str,
+        antenna: &str,
+        software: &str,
+    ) -> Result<(), Refused> {
+        self.core.set_station(call, grid, antenna, software)
+    }
+
+    /// See [`Core::clear_station`].
+    pub fn clear_station(&mut self) {
+        self.core.clear_station();
+    }
+
+    /// See [`Parts::enable`].
+    pub fn enable(&mut self, on: bool, mono: u32) {
+        self.parts().enable(on, mono);
+    }
+
+    /// See [`Core::enabled`].
+    pub fn enabled(&self) -> bool {
+        self.core.enabled()
+    }
+
+    /// See [`Core::set_test`].
+    pub fn set_test(&mut self, on: bool) {
+        self.core.set_test(on);
+    }
+
+    /// See [`Core::set_snr_template`].
+    pub fn set_snr_template(&mut self, on: bool) {
+        self.core.set_snr_template(on);
+    }
+
+    /// See [`Core::force_templates`].
+    pub fn force_templates(&mut self) {
+        self.core.force_templates();
+    }
+
+    /// See [`Core::stats`].
+    pub fn stats(&self) -> Stats {
+        self.core.stats()
+    }
+
+    /// See [`Core::due_in`].
+    pub fn due_in(&self, mono: u32) -> Option<u32> {
+        self.core.due_in(mono)
+    }
+
+    /// See [`Parts::add`].
+    pub fn add(&mut self, mono: u32, h: &Heard<'_>) -> Result<(), Refused> {
+        self.parts().add(mono, h)
+    }
+
+    /// See [`Parts::poll`].
+    pub fn poll(&mut self, mono: u32, unix: u32, out: &mut [u8]) -> Result<usize, encode::Error> {
+        self.parts().poll(mono, unix, out)
+    }
+}
+
+/// A reporter made of a [`Core`] and a queue and call memory of any
+/// length, wherever they live (a caller's lent memory, say). At most
+/// [`QUEUE`] places of the queue are used; a shorter queue drops spots as
+/// full sooner, a smaller call memory forgets calls sooner (a call is then
+/// reported again after five minutes even on the same band).
+pub struct Parts<'a> {
+    core: &'a mut Core,
+    queue: &'a mut [Spot],
+    seen: &'a mut [Seen],
+}
+
+impl<'a> Parts<'a> {
+    /// The reporter made of these. The queue's spots past `core`'s count
+    /// and the call memory may hold anything a reporter left there (or
+    /// [`Spot::NONE`] / [`Seen::NONE`] for a new one).
+    pub fn new(core: &'a mut Core, queue: &'a mut [Spot], seen: &'a mut [Seen]) -> Parts<'a> {
+        let n = queue.len().min(QUEUE);
+        let queue = match queue.get_mut(..n) {
+            Some(q) => q,
+            None => &mut [],
+        };
+        core.qn = core.qn.min(queue.len());
+        Parts { core, queue, seen }
+    }
+
+    /// The settings, the station and the counters.
+    pub fn core(&mut self) -> &mut Core {
+        self.core
+    }
+
+    /// Turn reporting on or off. Off drops everything waiting. On starts
+    /// the session: descriptors in the next three datagrams, the first
+    /// send a random 1..5 minutes from now.
+    pub fn enable(&mut self, on: bool, mono: u32) {
+        let c = &mut *self.core;
+        if on == c.enabled {
+            return;
+        }
+        c.enabled = on;
+        c.qn = 0;
+        self.seen.fill(Seen::NONE);
+        c.stats.queued = 0;
+        if on {
+            c.templates_left = 3;
+            c.last_templates = None;
+            let d = START_DELAY_S + c.rand(START_SPREAD_S);
+            c.next_due = mono.wrapping_add(d);
+        }
+    }
+
     /// A station heard (see [`Heard`]), at `mono` seconds.
     pub fn add(&mut self, mono: u32, h: &Heard<'_>) -> Result<(), Refused> {
         let Heard {
@@ -502,10 +637,11 @@ impl Reporter {
             snr,
             start,
         } = *h;
-        if !self.enabled {
+        let c = &mut *self.core;
+        if !c.enabled {
             return Err(Refused::Off);
         }
-        if self.station.is_none() {
+        if c.station.is_none() {
             return Err(Refused::NoStation);
         }
         let call = Call::parse(call).ok_or(Refused::BadCall)?;
@@ -529,14 +665,14 @@ impl Reporter {
             let age = mono.wrapping_sub(s.at);
             if s.call == call && age < SAME_BAND_S {
                 if age < MIN_INTERVAL_S || s.band == band {
-                    self.stats.duplicates = self.stats.duplicates.saturating_add(1);
+                    c.stats.duplicates = c.stats.duplicates.saturating_add(1);
                     return Err(Refused::Duplicate);
                 }
                 slot = Some(i);
             }
         }
-        if self.qn >= QUEUE {
-            self.stats.dropped_full = self.stats.dropped_full.saturating_add(1);
+        if c.qn >= self.queue.len() {
+            c.stats.dropped_full = c.stats.dropped_full.saturating_add(1);
             return Err(Refused::Full);
         }
         // a place in the call memory: this call's entry, a free or expired
@@ -558,7 +694,7 @@ impl Reporter {
                 match best {
                     Some((i, age)) if age >= MIN_INTERVAL_S => i,
                     _ => {
-                        self.stats.dropped_full = self.stats.dropped_full.saturating_add(1);
+                        c.stats.dropped_full = c.stats.dropped_full.saturating_add(1);
                         return Err(Refused::Full);
                     }
                 }
@@ -574,7 +710,7 @@ impl Reporter {
             used: true,
         };
         let snr = snr.map(|v| v.clamp(i16::from(i8::MIN), i16::from(i8::MAX)) as i8);
-        let Some(q) = self.queue.get_mut(self.qn) else {
+        let Some(q) = self.queue.get_mut(c.qn) else {
             return Err(Refused::Full);
         };
         *q = Spot {
@@ -585,21 +721,9 @@ impl Reporter {
             mode,
             start,
         };
-        self.qn += 1;
-        self.stats.accepted = self.stats.accepted.saturating_add(1);
+        c.qn += 1;
+        c.stats.accepted = c.stats.accepted.saturating_add(1);
         Ok(())
-    }
-
-    fn layout(&self, s: &Spot) -> Layout {
-        Layout::pick(s.grid.is_some(), self.snr_template && s.snr.is_some())
-    }
-
-    fn templates(&self) -> &'static [Layout] {
-        if self.snr_template {
-            &Layout::ALL
-        } else {
-            &[Layout::Basic, Layout::Loc]
-        }
     }
 
     /// When a datagram is due, build it into `out` and return its length
@@ -607,36 +731,38 @@ impl Reporter {
     /// nothing to send now. `Err(TooSmall)`: `out` cannot hold even one
     /// record. Holds everything while the radio's time is unknown.
     pub fn poll(&mut self, mono: u32, unix: u32, out: &mut [u8]) -> Result<usize, encode::Error> {
-        if !self.enabled || !reached(mono, self.next_due) || unix < EARLIEST_UNIX {
+        let c = &mut *self.core;
+        let queue = &mut *self.queue;
+        if !c.enabled || !reached(mono, c.next_due) || unix < EARLIEST_UNIX {
             return Ok(0);
         }
-        let Some(st) = self.station else { return Ok(0) };
+        let Some(st) = c.station else { return Ok(0) };
         // drop spots too old to report
         let mut k = 0;
-        for i in 0..self.qn {
-            let Some(s) = self.queue.get(i).copied() else {
+        for i in 0..c.qn {
+            let Some(s) = queue.get(i).copied() else {
                 break;
             };
             if s.start.saturating_add(MAX_AGE_S) < unix {
-                self.stats.dropped_old = self.stats.dropped_old.saturating_add(1);
+                c.stats.dropped_old = c.stats.dropped_old.saturating_add(1);
                 continue;
             }
-            if let Some(d) = self.queue.get_mut(k) {
+            if let Some(d) = queue.get_mut(k) {
                 *d = s;
             }
             k += 1;
         }
-        self.qn = k;
-        if self.qn == 0 {
-            let d = RETRY_S + self.rand(JITTER_S);
-            self.next_due = mono.wrapping_add(d);
+        c.qn = k;
+        if c.qn == 0 {
+            let d = RETRY_S + c.rand(JITTER_S);
+            c.next_due = mono.wrapping_add(d);
             return Ok(0);
         }
-        let with_templates = self.templates_left > 0
-            || self
+        let with_templates = c.templates_left > 0
+            || c
                 .last_templates
                 .is_none_or(|t| mono.wrapping_sub(t) >= TEMPLATE_REFRESH_S);
-        let source = SOURCE_AUTOMATIC | if self.test { SOURCE_TEST } else { 0 };
+        let source = SOURCE_AUTOMATIC | if c.test { SOURCE_TEST } else { 0 };
         let rx = Receiver {
             call: st.call.as_str(),
             locator: st.grid.as_str(),
@@ -652,20 +778,16 @@ impl Reporter {
         let mut fixed = encode::HEADER_LEN + encode::receiver_set_len(&rx);
         if with_templates {
             fixed += encode::receiver_template_len(rx.antenna.is_some());
-            fixed += self
-                .templates()
-                .iter()
-                .map(|l| l.template_len())
-                .sum::<usize>();
+            fixed += c.templates().iter().map(|l| l.template_len()).sum::<usize>();
         }
         let mut per = [0usize; 4];
         let mut take = [false; QUEUE];
         let mut n = 0u32;
-        for i in 0..self.qn {
-            let Some(s) = self.queue.get(i) else { break };
-            let l = self.layout(s);
+        for i in 0..c.qn {
+            let Some(s) = queue.get(i) else { break };
+            let l = c.layout(s);
             let li = Layout::ALL.iter().position(|x| *x == l).unwrap_or(0);
-            let len = encode::sender_len(l, &self.sender(s, source));
+            let len = encode::sender_len(l, &sender(s, source));
             let mut trial = per;
             if let Some(t) = trial.get_mut(li) {
                 *t += len;
@@ -688,27 +810,27 @@ impl Reporter {
             return Err(encode::Error::TooSmall);
         }
         let mut w = Writer::new(out);
-        w.header(unix, self.seq, self.ident)?;
+        w.header(unix, c.seq, c.ident)?;
         if with_templates {
             w.receiver_template(rx.antenna.is_some())?;
-            for l in self.templates() {
+            for l in c.templates() {
                 w.sender_template(*l)?;
             }
         }
         w.receiver(&rx)?;
         for l in Layout::ALL {
             let mut at = None;
-            for i in 0..self.qn {
-                let (Some(s), Some(true)) = (self.queue.get(i), take.get(i).copied()) else {
+            for i in 0..c.qn {
+                let (Some(s), Some(true)) = (queue.get(i), take.get(i).copied()) else {
                     continue;
                 };
-                if self.layout(s) != l {
+                if c.layout(s) != l {
                     continue;
                 }
                 if at.is_none() {
                     at = Some(w.senders_start(l)?);
                 }
-                w.sender(l, &self.sender(s, source))?;
+                w.sender(l, &sender(s, source))?;
             }
             if let Some(a) = at {
                 w.senders_end(a)?;
@@ -717,41 +839,41 @@ impl Reporter {
         let len = w.finish()?;
         // remove what went, keep the rest in order
         let mut k = 0;
-        for i in 0..self.qn {
+        for i in 0..c.qn {
             if take.get(i).copied().unwrap_or(false) {
                 continue;
             }
-            if let Some(s) = self.queue.get(i).copied() {
-                if let Some(d) = self.queue.get_mut(k) {
+            if let Some(s) = queue.get(i).copied() {
+                if let Some(d) = queue.get_mut(k) {
                     *d = s;
                 }
                 k += 1;
             }
         }
-        self.qn = k;
+        c.qn = k;
         // sequence: data records sent before this message (RFC 5101)
-        self.seq = self.seq.wrapping_add(1 + n);
+        c.seq = c.seq.wrapping_add(1 + n);
         if with_templates {
-            self.templates_left = self.templates_left.saturating_sub(1);
-            self.last_templates = Some(mono);
+            c.templates_left = c.templates_left.saturating_sub(1);
+            c.last_templates = Some(mono);
         }
-        let d = MIN_INTERVAL_S + self.rand(JITTER_S);
-        self.next_due = mono.wrapping_add(d);
-        self.stats.sent_records = self.stats.sent_records.saturating_add(n);
-        self.stats.datagrams = self.stats.datagrams.saturating_add(1);
+        let d = MIN_INTERVAL_S + c.rand(JITTER_S);
+        c.next_due = mono.wrapping_add(d);
+        c.stats.sent_records = c.stats.sent_records.saturating_add(n);
+        c.stats.datagrams = c.stats.datagrams.saturating_add(1);
         Ok(len)
     }
+}
 
-    fn sender<'a>(&self, s: &'a Spot, source: u8) -> Sender<'a> {
-        Sender {
-            call: s.call.as_str(),
-            freq_hz: s.freq,
-            snr: s.snr.unwrap_or(0),
-            mode: s.mode.as_str(),
-            source,
-            locator: s.grid.as_str(),
-            start: s.start,
-        }
+fn sender(s: &Spot, source: u8) -> Sender<'_> {
+    Sender {
+        call: s.call.as_str(),
+        freq_hz: s.freq,
+        snr: s.snr.unwrap_or(0),
+        mode: s.mode.as_str(),
+        source,
+        locator: s.grid.as_str(),
+        start: s.start,
     }
 }
 

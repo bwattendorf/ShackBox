@@ -33,7 +33,7 @@ only; `abi_guard` lists the new file and header.
 ### The fetch planner
 
 - Nothing is fetched unless the page is open, or the background setting is
-  ON (`sbx_wx_set_background`, OFF by default).
+  ON (`sbx_wx_set_background_in`, OFF by default).
 - Page open, refresh intervals: alerts 5 min, current conditions 20 min,
   forecast 1 h, NOAA scales 1 h, Kp and flux 3 h, the daily geomagnetic
   file (A index) 12 h, `/points` and the station list daily. Background:
@@ -77,9 +77,9 @@ scale and percent ranges) and gives all or nothing.
 
 ## RAM
 
-- `sbx_wx_*` state: 3660 bytes of `.bss` (`sbx_wx_state_size()`, measured
-  on the PC, x86-64; the ARM layout should be the same or smaller, not
-  measured).
+- `sbx_wx_*` state: in memory the caller lends (branch lib-lent; before it
+  3660 bytes of static): `sbx_wx_work_size` / `_work_init` / `_work_done`, and
+  an `*_in` call for each stateful one (3660 bytes on the ARM build too).
 - Cache record: 3164 bytes; the firmware needs a buffer that size to save
   or load it (or streams it from the heap while saving).
 - The answer buffer is the firmware's: NWS forecasts are a few kB to
@@ -163,14 +163,14 @@ radio; ARM timing, stack and code size.
 ## What the firmware still needs
 
 1. The HTTPS fetch (the Wi-Fi module's TLS, or the TLS the Winlink/POTA
-   work brings): GET the URL from `sbx_wx_next` with `User-Agent:
+   work brings): GET the URL from `sbx_wx_next_in` with `User-Agent:
    ShackBox` and the `Accept` header, read `Cache-Control` and
-   `Retry-After`, hand status and body to `sbx_wx_done`; status 0 when
-   there was no answer. Call `sbx_wx_set_net` from the Wi-Fi state and
-   `sbx_wx_set_position` from the GPS and the My Station grid.
+   `Retry-After`, hand status and body to `sbx_wx_done_in`; status 0 when
+   there was no answer. Call `sbx_wx_set_net_in` from the Wi-Fi state and
+   `sbx_wx_set_position_in` from the GPS and the My Station grid.
 2. The MENU **WEATHER** tile and a FUNCTION screen key opening the page.
 3. The page: alerts first in red (`sbx_wx_status.alerts_red`,
-   `sbx_wx_alert`), current conditions, today and the next 3 days from the
+   `sbx_wx_alert_in`), current conditions, today and the next 3 days from the
    12-hour periods, the place name, the reason line and the age of the
    data when not OK (`sbx_wx_reason_text`), "position from grid" when
    `pos_src` is 2, and the credit line.
@@ -179,7 +179,7 @@ radio; ARM timing, stack and code size.
 5. The cache file (e.g. `\SHACKBOX\CONFIG\WEATHER.BIN`, a new `sd_paths`
    entry): load at start, save after each good answer.
 6. The CLOCK page's solar panel: flux, Kp, A and the R/S/G scales from
-   `sbx_wx_space` (the HamClock feed could take them too).
+   `sbx_wx_space_in` (the HamClock feed could take them too).
 7. Add WEATHER to the nightly UI test and the site's workbench.
 
 ## Checks run at the end

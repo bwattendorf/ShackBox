@@ -6,19 +6,28 @@
  *
  * This library has NO network code. The firmware loop:
  *   char url[256];
- *   int res = sbx_wx_next(now, page_open, url, sizeof url);
+ *   int res = sbx_wx_next_in(work, now, page_open, url, sizeof url);
  *   if (res) {
  *       HTTPS GET url with headers
  *           User-Agent: sbx_wx_user_agent()   ("ShackBox" only: never a
  *                                             call sign or e-mail)
  *           Accept: sbx_wx_accept(res)
- *       then sbx_wx_done(res, now, status, body, len, max_age, retry_after)
+ *       then sbx_wx_done_in(work, res, now, status, body, len, max_age, retry_after)
  *       with status 0 when there was no answer at all.
  *   }
  * Call it about once a second while the page is open (and, if background
  * is ON, while it is closed); the planner decides when anything is due.
  * Save the cache record after a good answer; load it at start.
- * Tested on the PC only. Integers and pointers only; one task. */
+ * Tested on the PC only. Integers and pointers only; one task.
+ *
+ * MEMORY THE CALLER LENDS: the state (about 3.6 kB) lives in a "work"
+ * area the caller gives (sbx_wx_work_size() bytes, any alignment; from its
+ * heap while the page is open, say), not in this library's static.
+ * sbx_wx_work_init makes it (no data, US units, background OFF; 0, -1 mem
+ * NULL, -2 len short); set the units and load the cache record into it;
+ * save the record before sbx_wx_work_done, then free it. A work not made,
+ * or done: the int calls return SBX_WX_BAD_WORK (next_in 0, units_in 0,
+ * unit_label_in ""), the void ones do nothing. */
 #ifndef SHACKBOX_WEATHER_H
 #define SHACKBOX_WEATHER_H
 
@@ -135,39 +144,42 @@ struct sbx_wx_space {        /* -1 where unknown, times 0 */
 
 const char *sbx_wx_user_agent(void);
 const char *sbx_wx_accept(int res);
-uint32_t sbx_wx_state_size(void);
+#define SBX_WX_BAD_WORK (-9)
+uint32_t sbx_wx_work_size(void);
+int  sbx_wx_work_init(void *mem, uint32_t len);
+void sbx_wx_work_done(void *work);
 
 /* Forget all data and plans (units and background stay). */
-void sbx_wx_reset(void);
-void sbx_wx_set_units(uint8_t units);
-uint8_t sbx_wx_units(void);
+void sbx_wx_reset_in(void *work);
+void sbx_wx_set_units_in(void *work, uint8_t units);
+uint8_t sbx_wx_units_in(void *work);
 /* 0 temperature, 1 speed, 2 pressure, 3 distance. */
-const char *sbx_wx_unit_label(int quantity);
+const char *sbx_wx_unit_label_in(void *work, int quantity);
 /* Background fetching once an hour with the page closed: OFF by default. */
-void sbx_wx_set_background(int on);
-void sbx_wx_set_net(int wifi_on, int joined);
+void sbx_wx_set_background_in(void *work, int on);
+void sbx_wx_set_net_in(void *work, int wifi_on, int joined);
 /* grid: the operator's locator (NULL or "" if none), used with no fix. */
-void sbx_wx_set_position(int have_fix, int32_t lat_udeg, int32_t lon_udeg, const char *grid);
+void sbx_wx_set_position_in(void *work, int have_fix, int32_t lat_udeg, int32_t lon_udeg, const char *grid);
 
 /* SBX_WX_RES_* with the URL in url (NUL-terminated), or 0: nothing due. */
-int sbx_wx_next(uint32_t now, int page_open, char *url, uint32_t url_len);
+int sbx_wx_next_in(void *work, uint32_t now, int page_open, char *url, uint32_t url_len);
 /* max_age from Cache-Control and retry_after in seconds, -1 if none. */
-int sbx_wx_done(int res, uint32_t now, int http_status, const uint8_t *body, uint32_t len,
-                int32_t max_age, int32_t retry_after);
+int sbx_wx_done_in(void *work, int res, uint32_t now, int http_status, const uint8_t *body, uint32_t len,
+                   int32_t max_age, int32_t retry_after);
 
-int sbx_wx_status(uint32_t now, struct sbx_wx_status *out);
+int sbx_wx_status_in(void *work, uint32_t now, struct sbx_wx_status *out);
 const char *sbx_wx_reason_text(int reason);
-int sbx_wx_period(int i, struct sbx_wx_period *out);
-int sbx_wx_current(struct sbx_wx_current *out);
+int sbx_wx_period_in(void *work, int i, struct sbx_wx_period *out);
+int sbx_wx_current_in(void *work, struct sbx_wx_current *out);
 /* i-th alert in force at now, most important first. */
-int sbx_wx_alert(uint32_t now, int i, struct sbx_wx_alert *out);
-int sbx_wx_space(struct sbx_wx_space *out);
+int sbx_wx_alert_in(void *work, uint32_t now, int i, struct sbx_wx_alert *out);
+int sbx_wx_space_in(void *work, struct sbx_wx_space *out);
 
 uint32_t sbx_wx_cache_size(void);
 /* Returns the bytes written (sbx_wx_cache_size()) or -1. */
-int sbx_wx_cache_save(uint8_t *buf, uint32_t len);
+int sbx_wx_cache_save_in(void *work, uint8_t *buf, uint32_t len);
 /* 0, or -1: not a sound record (nothing changes). */
-int sbx_wx_cache_load(const uint8_t *buf, uint32_t len);
+int sbx_wx_cache_load_in(void *work, const uint8_t *buf, uint32_t len);
 
 #ifdef __cplusplus
 }

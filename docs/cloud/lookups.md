@@ -124,17 +124,20 @@ wrapper or go.
 
 - Settings (masked on screen, never logged, never in the repo): per
   service ON/OFF (default OFF), QRZ user + password, HamQTH user +
-  password, aprs.fi API key. Call `sbx_lookup_configure` at start and
+  password, aprs.fi API key. Make the rules' state in lent memory
+  (`sbx_lookup_work_size` / `_work_init` / `_work_done`, branch lib-lent:
+  before it a 1 024-byte static); every rules call is an `*_in` on it.
+  Call `sbx_lookup_configure_in` at start and
   on every change.
 - TLS: the radio's HTTP client has none today (hs_lookup.h); the
   winlink branch's TLS is the planned source (int16). Until then pass
   `have_tls = 0`: every lookup is refused, as in hs_lookup.
 - Feed heard stations from every decoder (FT8/FT4/WSPR/APRS/DV/CW
-  skimmer...) with `sbx_lookup_heard_call` / `_heard_id`.
+  skimmer...) with `sbx_lookup_heard_call_in` / `_heard_id_in`.
 - Per lookup: read the cache file (\SHACKBOX\CONFIG\, e.g. LOOKUP.BIN,
-  fixed slots, `sbx_lookup_cache_find`), `sbx_lookup_check`; on GO
-  build the path, `sbx_lookup_sent`, GET over HTTPS with the User-Agent,
-  time out within ~5 s, `sbx_lookup_done(answered)`, parse, write the
+  fixed slots, `sbx_lookup_cache_find`), `sbx_lookup_check_in`; on GO
+  build the path, `sbx_lookup_sent_in`, GET over HTTPS with the User-Agent,
+  time out within ~5 s, `sbx_lookup_done_in(answered)`, parse, write the
   record to `sbx_lookup_cache_slot`'s slot. On SBX_LOOKUP_E_SESSION
   log in again once (`_login_path`, `_parse_session`), keep the key in
   RAM only. Show QRZ's and aprs.fi's words (`msg`, description) to the

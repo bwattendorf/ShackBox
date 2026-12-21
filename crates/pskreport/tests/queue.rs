@@ -4,7 +4,7 @@
 //! Made-up call signs only.
 
 use pskreport::encode::MAX_DATAGRAM;
-use pskreport::report::{Heard, Mode, Refused, Reporter, QUEUE};
+use pskreport::report::{Core, Heard, Mode, Parts, Refused, Reporter, Seen, Spot, QUEUE};
 
 /// The page's rules: a call at most once per five minutes, ideally once an
 /// hour unchanged; at most one datagram every five minutes.
@@ -535,4 +535,71 @@ fn force_templates_sends_them_again() {
         rd.read(&run_until_sent(&mut r, &mut mono, 1000).unwrap())
             .had_templates
     );
+}
+
+/// A reporter on lent parts sends the same datagrams as the one with its own
+/// arrays, while the spots fit its shorter queue.
+#[test]
+fn lent_parts_send_what_the_whole_reporter_sends() {
+    let mut whole = reporter();
+    let mut core = Core::new(12345);
+    let mut queue = [Spot::NONE; 24];
+    let mut seen = [Seen::NONE; 48];
+    let mut p = Parts::new(&mut core, &mut queue, &mut seen);
+    p.core().set_station("n0call", "fn42", "", "ShackBox 0.1.0").unwrap();
+    whole.enable(true, 0);
+    p.enable(true, 0);
+    for k in 0..20u32 {
+        let call = format!("K{}B{:03}", k % 10, k);
+        let h = heard(&call, 14_074_000 + k);
+        assert_eq!(whole.add(5, &h), p.add(5, &h));
+    }
+    let (mut a, mut b) = ([0u8; 1400], [0u8; 1400]);
+    for m in 0..1000 {
+        let ra = whole.poll(m, T0 + m, &mut a).unwrap();
+        let rb = p.poll(m, T0 + m, &mut b).unwrap();
+        assert_eq!(ra, rb);
+        assert_eq!(a[..ra], b[..rb]);
+    }
+    assert_eq!(whole.stats(), p.core().stats());
+    assert!(p.core().stats().datagrams >= 1);
+}
+
+/// The caller's queue length is the limit: the spot after it is dropped as
+/// full, and a queue longer than QUEUE is used only up to QUEUE.
+#[test]
+fn a_lent_queue_holds_as_many_as_it_was_given() {
+    for (len, holds) in [(1usize, 1usize), (24, 24), (QUEUE + 40, QUEUE)] {
+        let mut core = Core::new(3);
+        let mut queue = vec![Spot::NONE; len];
+        let mut seen = vec![Seen::NONE; 1000];
+        let mut p = Parts::new(&mut core, &mut queue, &mut seen);
+        p.core().set_station("N0CALL", "FN42", "", "ShackBox").unwrap();
+        p.enable(true, 0);
+        let mut took = 0;
+        for k in 0..(holds as u32 + 5) {
+            let call = format!("K{}C{:03}", k % 10, k);
+            match p.add(0, &heard(&call, 14_074_000)) {
+                Ok(()) => took += 1,
+                Err(e) => assert_eq!(e, Refused::Full),
+            }
+        }
+        assert_eq!(took, holds, "queue of {len}");
+        assert_eq!(p.core().stats().dropped_full, 5);
+    }
+    // No queue or no call memory at all: refused as full, never a panic.
+    let mut core = Core::new(3);
+    let mut seen = [Seen::NONE; 4];
+    let mut p = Parts::new(&mut core, &mut [], &mut seen);
+    p.core().set_station("N0CALL", "FN42", "", "ShackBox").unwrap();
+    p.enable(true, 0);
+    assert_eq!(p.add(0, &heard("K1ABC", 14_074_000)), Err(Refused::Full));
+    let mut core = Core::new(3);
+    let mut queue = [Spot::NONE; 4];
+    let mut p = Parts::new(&mut core, &mut queue, &mut []);
+    p.core().set_station("N0CALL", "FN42", "", "ShackBox").unwrap();
+    p.enable(true, 0);
+    assert_eq!(p.add(0, &heard("K1ABC", 14_074_000)), Err(Refused::Full));
+    let mut out = [0u8; 1400];
+    assert_eq!(p.poll(400, T0, &mut out), Ok(0));
 }
