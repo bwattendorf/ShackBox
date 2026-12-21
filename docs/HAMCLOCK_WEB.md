@@ -8,6 +8,10 @@ and solar numbers. The radio only sends one small JSON document and the
 map file, so its own screen stays free. Same design as the APRS web map
 (`web/aprsmap.html`, `crates/aprs/src/json.rs`).
 
+Since 2026-12-20 also a solar and propagation panel, a band-conditions
+table (an estimate) and the hotspot's callers: endpoints and rules in
+docs/HAMCLOCK_ENDPOINTS.md (that file supersedes the endpoint list below).
+
 Status: library, C interface and page built and tested on a PC (see
 docs/cloud/hamclock-web.md). Nothing is in the firmware yet; the web
 server endpoints below are a proposal for the local session.
@@ -114,11 +118,11 @@ the station is added), so nothing needs escaping.
   one; none when the map needs all the room.
 - Polls the feed every 5 s (`?poll=` seconds); `?feed=` and `?map=` point
   elsewhere (tests, a copy on a PC).
-- "NOAA from here" (off by default): the browser itself fetches SWPC's
-  K-index, 10.7 cm flux and X-ray files every 15 minutes (SWPC sends
-  `Access-Control-Allow-Origin: *`, checked 2026-12-18) and shows them over
-  the radio's values. This needs internet on the phone or PC, not on the
-  radio. Nothing else leaves the local network.
+- The page talks to the radio only (since 2026-12-20). The earlier
+  "NOAA from here" button (the browser fetching SWPC itself) was removed:
+  the radio now serves space weather from the WEATHER cache record
+  (`/hamclock/space.json`). The JS SWPC readers stay in `hamclock.js` and
+  its tests.
 
 ## Solar and propagation data: research (2026-12-18)
 
@@ -172,7 +176,7 @@ be set up for TLS client connections in ShackBox, and certificate handling
 on the radio would be new work: until that is checked on the radio, the
 options are, in order:
 
-1. The browser fetches SWPC itself (built: "NOAA from here"; needs
+1. The browser fetches SWPC itself (built 2026-12-18 as "NOAA from here", removed 2026-12-20 so the page talks to the radio only; needs
    internet on the viewing device).
 2. An ESP32 companion (or a PC) fetches the files over HTTPS and hands each
    whole file to the radio, which calls `sbx_hamclock_solar_file(kind, buf,

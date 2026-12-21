@@ -20,6 +20,9 @@
 //! - The planetary A index, by SWPC's usual words: 30-49 a minor storm,
 //!   50 and up a major one: lowers both columns like G.
 //!
+//! The NOAA wording above is from memory of SWPC's scales table (not
+//! re-read in the session that wrote this; see docs/HAMCLOCK_ENDPOINTS.md).
+//!
 //! The rule never improves with a higher K, A, R or G and never worsens
 //! with a higher flux (tested). A band group where a decoder heard
 //! stations recently is reported as heard; the page shows "heard" over
