@@ -3,7 +3,7 @@
 //! out here straight from the contacts, at every buffer size and page.
 
 use contest::fieldday::{Class, Source};
-use fdnet::feed::{feed_json, sums, Claim, Header, Heard, Setup, BANDS, HEAD_MAX};
+use fdnet::feed::{feed_json, rate_age, rate_in, sums, sums_at, Claim, Header, Heard, Setup, BANDS, HEAD_MAX, RATE_SKEW};
 use fdnet::{Contact, Entry, Log, Mode, Text, What, MAX_NODES};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -591,4 +591,142 @@ fn an_empty_log_gives_an_empty_board() {
     // From past the end: the same, from the end.
     let j = parse(&feed(&log, &h, 99, 4096)).unwrap();
     assert_eq!(j.obj("worked").u("from"), 0);
+}
+
+#[test]
+fn the_rate_meter_counts_each_contact_in_the_windows_it_falls_in() {
+    let now = 1_797_600_000u32;
+    let min = 60u32;
+    let mut log = Box::new(Log::<64>::new(1));
+    log.log(c(now - 9 * min, 14_030, Mode::Cw, "K1ABC")).unwrap(); // 10 and 60
+    log.log(c(now - 11 * min, 14_031, Mode::Phone, "K2ABC")).unwrap(); // 60 only
+    log.log(c(now - 61 * min, 7_030, Mode::Cw, "K3ABC")).unwrap(); // neither
+    log.log(c(now - 5 * min, 14_032, Mode::Cw, "K1ABC")).unwrap(); // a dupe: not counted
+    log.log(c(now - 2 * min, 21_030, Mode::Cw, "K4ABC")).unwrap(); // struck out below
+    log.void(1, 5).unwrap();
+    let theirs = [c(now - 30, 7_200, Mode::Phone, "K5ABC"), c(now + RATE_SKEW, 7_201, Mode::Phone, "K6ABC"), c(now + RATE_SKEW + 1, 7_202, Mode::Phone, "K7ABC")];
+    for (k, ct) in theirs.into_iter().enumerate() {
+        assert!(log.take(Entry { node: 2, seq: k as u32 + 1, what: What::Contact(ct) }).unwrap());
+    }
+    let s = sums_at(&log, now);
+    // Node 1: K1ABC in both, K2ABC in 60. Node 2: K5ABC 30 s ago and K6ABC
+    // a minute ahead (clock skew) in both; K7ABC too far ahead in neither.
+    assert_eq!(s.nodes[0].rate, [1, 2]);
+    assert_eq!(s.nodes[1].rate, [2, 2]);
+    assert_eq!(s.rate, [3, 4]);
+    assert_eq!(s.rate[0], s.nodes.iter().map(|n| n.rate[0]).sum::<u32>());
+    assert_eq!(s.rate[1], s.nodes.iter().map(|n| n.rate[1]).sum::<u32>());
+    // `sums` (no clock) gives no rate, and the rest is the same.
+    let plain = sums(&log);
+    assert_eq!(plain.rate, [0, 0]);
+    assert_eq!(plain.tally, s.tally);
+    // Exactly 10 and 60 minutes ago: outside (the windows are the last 600
+    // and 3600 seconds, now included).
+    assert_eq!(rate_in(now, now - 600), [false, true]);
+    assert_eq!(rate_in(now, now - 599), [true, true]);
+    assert_eq!(rate_in(now, now - 3600), [false, false]);
+    assert_eq!(rate_in(now, now), [true, true]);
+    // The feed carries them, per station and overall.
+    let j = parse(&feed(&log, &Header { utc: now, setup: setup(), bonus: &[], heard: &[] }, 0, 8192)).unwrap();
+    let sc = j.obj("score");
+    assert_eq!((sc.u("rate10"), sc.u("rate60")), (3, 4));
+    let st = j.arr("stations");
+    assert_eq!((st[0].u("rate10"), st[0].u("rate60"), st[1].u("rate10"), st[1].u("rate60")), (1, 2, 2, 2));
+}
+
+#[test]
+fn the_rate_meter_never_wraps_or_counts_a_contact_twice() {
+    // Clock near zero, contacts near u32::MAX (a wrapped or bad clock): far
+    // in the future, counted nowhere, no panic.
+    for now in [0u32, 1, 59, 60, 61, 600, 3600] {
+        for t in [u32::MAX, u32::MAX - 1, u32::MAX - 600, now.wrapping_sub(1), now.wrapping_add(RATE_SKEW), now.wrapping_add(RATE_SKEW + 1)] {
+            let got = rate_in(now, t);
+            match rate_age(now, t) {
+                Some(a) => {
+                    assert!(t <= now || t - now <= RATE_SKEW, "{now} {t}");
+                    assert_eq!(got, [a < 600, a < 3600]);
+                }
+                None => assert_eq!(got, [false, false], "{now} {t}"),
+            }
+        }
+    }
+    assert_eq!(rate_age(0, u32::MAX), None);
+    assert_eq!(rate_age(u32::MAX, 0), Some(u32::MAX));
+    // Random logs at random clocks: every window holds at most the counting
+    // contacts, 10 min within 60 min, nodes add up, and the counts equal a
+    // count done straight from each contact once.
+    for seed in 1..=20u64 {
+        let log = random_log(seed * 7919, 300);
+        let mut rng = Rng(seed);
+        for _ in 0..20 {
+            let now = match rng.below(4) {
+                0 => rng.next() as u32,
+                1 => 0,
+                2 => u32::MAX,
+                _ => 1_000 + rng.below(7_000) as u32,
+            };
+            let s = sums_at(&*log, now);
+            assert!(s.rate[0] <= s.rate[1] && s.rate[1] <= s.tally.contacts);
+            for k in 0..2 {
+                assert_eq!(s.rate[k], s.nodes.iter().map(|n| n.rate[k]).sum::<u32>());
+            }
+            let mut want = [0u32; 2];
+            for e in log.entries() {
+                if log.counts(e) == Some(true) {
+                    let What::Contact(ct) = e.what else { unreachable!() };
+                    let w = rate_in(now, ct.time);
+                    want[0] += u32::from(w[0]);
+                    want[1] += u32::from(w[1]);
+                }
+            }
+            assert_eq!(s.rate, want, "seed {seed} now {now}");
+        }
+    }
+}
+
+#[test]
+fn the_widest_head_with_the_rate_meter_still_fits_head_max() {
+    // As the widest-head test, with the clock at the contacts' times so
+    // every contact is in both windows, and room counted for every rate
+    // number at ten digits.
+    let mut log = Box::new(Log::<1024>::new(255));
+    let khz = [136, 475, 1_850, 3_600, 5_300, 7_100, 10_120, 14_100, 18_100, 21_100, 24_900, 28_500, 50_500, 146_000, 223_000, 432_000, 915_000, 1_296_000];
+    let mut seq = [0u32; 256];
+    let nodes: Vec<u8> = (0..MAX_NODES as u8).map(|i| 255 - i).collect();
+    let mut k = 0;
+    for &f in &khz {
+        for m in 0..3 {
+            for &node in &nodes {
+                k += 1;
+                let ct = c(u32::MAX - k, f, Mode::from_code(m).unwrap(), "N0CALL/MM");
+                if node == 255 {
+                    log.log(ct).unwrap();
+                } else {
+                    seq[node as usize] += 1;
+                    log.take(Entry { node, seq: seq[node as usize], what: What::Contact(ct) }).unwrap();
+                }
+            }
+        }
+    }
+    log.refused = u32::MAX;
+    let claims: Vec<Claim> = (0..19).map(|kind| Claim { kind, count: u16::MAX }).collect();
+    let heard: Vec<Heard> = (0..=255u8).map(|node| Heard { node, utc: u32::MAX }).collect();
+    let h = Header {
+        utc: u32::MAX,
+        setup: Setup { call: b"N0CALL/MM123", transmitters: 99, class: Class::F, section: b"WWWW", max_mw: u32::MAX, source: Source::Natural },
+        bonus: &claims,
+        heard: &heard,
+    };
+    let s = feed(&log, &h, log.len(), 1 << 16);
+    let j = parse(&s).unwrap();
+    let st = j.arr("stations");
+    assert_eq!(st.len(), MAX_NODES);
+    let sc = j.obj("score");
+    assert!(sc.u("rate10") > 0 && sc.u("rate60") > 0);
+    let widen = |v: u64| 10 - v.to_string().len();
+    let mut slack = widen(sc.u("rate10")) + widen(sc.u("rate60"));
+    for x in st {
+        slack += widen(x.u("rate10")) + widen(x.u("rate60"));
+    }
+    assert!(s.len() + slack + 64 <= HEAD_MAX, "head {} + {slack}", s.len());
 }

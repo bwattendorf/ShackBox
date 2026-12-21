@@ -5,11 +5,12 @@
 //! {"v":1,"utc":1797600000,"me":1,
 //!  "club":{"power_mw":100000,"natural":false,"call":"N0CALL","class":"3A","section":"CT"},
 //!  "score":{"contacts":5,"dupes":1,"voided":1,"points":9,"mult":2,"bonus":200,"total":218,
-//!           "cw":3,"ph":1,"dg":1,"entries":8,"refused":0,"last_qso":1797599400},
+//!           "cw":3,"ph":1,"dg":1,"entries":8,"refused":0,"rate10":0,"rate60":4,
+//!           "last_qso":1797599400},
 //!  "stations":[{"node":1,"me":true,"entries":5,"contacts":2,"dupes":1,"voided":1,"points":3,
-//!               "last_qso":1797598000},
+//!               "rate10":0,"rate60":1,"last_qso":1797598000},
 //!              {"node":2,"entries":3,"contacts":3,"dupes":0,"voided":0,"points":6,
-//!               "last_qso":1797599400,"heard":1797599990}, ...],
+//!               "rate10":0,"rate60":3,"last_qso":1797599400,"heard":1797599990}, ...],
 //!  "grid":[{"band":"40m","cw":2,"ph":1,"dg":0,"dupes":0}, ...],
 //!  "bonus":[{"kind":1,"name":"Media publicity","count":0,"points":100}, ...],
 //!  "worked":{"from":0,"calls":[["K1ABC","40m PH","20m CW"], ...],"next":7}}
@@ -26,11 +27,14 @@
 //!   before the power multiplier `mult`; `bonus` the bonus points (caps
 //!   and classes applied); `total` = points x mult + bonus. `cw`, `ph`,
 //!   `dg`: counting contacts by mode. `entries`: entries held (contacts
-//!   and voids); `refused`: entries lost to a full log. `last_qso`: the
-//!   latest contact time in the log (left out when there is none).
+//!   and voids); `refused`: entries lost to a full log. `rate10`,
+//!   `rate60`: the rate meter, counting contacts made in the last 10 and 60
+//!   minutes before `utc` (see [`rate_age`]). `last_qso`: the latest
+//!   contact time in the log (left out when there is none).
 //! - `stations`: each node in the log (in the order first heard), then
 //!   nodes only heard from (no entries yet), at most `MAX_NODES` in all.
-//!   `me` only on this node. `last_qso`: its latest contact; `heard`: when
+//!   `me` only on this node. `rate10`, `rate60`: its rate meter (they add
+//!   up to the score's). `last_qso`: its latest contact; `heard`: when
 //!   a message from it last arrived (from the caller); each left out when
 //!   unknown.
 //! - `grid`: bands with any contact entry, in frequency order; counting
@@ -141,6 +145,33 @@ pub struct Header<'a> {
     pub heard: &'a [Heard],
 }
 
+/// The rate meter's windows, seconds: the last 10 and the last 60 minutes.
+pub const RATE_WINDOWS: [u32; 2] = [600, 3600];
+
+/// A contact time up to this many seconds after "now" (another station's
+/// clock a little ahead) counts as made now; further ahead it is not
+/// counted in any window.
+pub const RATE_SKEW: u32 = 60;
+
+/// How long before `now` a contact at `t` was made, for the rate meter:
+/// `None` when it is more than [`RATE_SKEW`] seconds in the future. Never
+/// wraps: a time "ahead" is never read as long ago.
+pub fn rate_age(now: u32, t: u32) -> Option<u32> {
+    match now.checked_sub(t) {
+        Some(a) => Some(a),
+        None if t - now <= RATE_SKEW => Some(0),
+        None => None,
+    }
+}
+
+/// Which rate windows (10 min, 60 min) a contact at `t` falls in at `now`.
+pub fn rate_in(now: u32, t: u32) -> [bool; 2] {
+    match rate_age(now, t) {
+        Some(a) => RATE_WINDOWS.map(|w| a < w),
+        None => [false; 2],
+    }
+}
+
 /// What one node's entries add up to.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct NodeSum {
@@ -149,6 +180,8 @@ pub struct NodeSum {
     pub voided: u32,
     pub points: u32,
     pub last_qso: Option<u32>,
+    /// Counting contacts in the last 10 and 60 minutes (`sums_at`).
+    pub rate: [u32; 2],
 }
 
 /// The log added up for the feed.
@@ -163,6 +196,9 @@ pub struct Sums {
     /// Contact entries (any state) by band: which bands to show.
     pub band_used: [u32; BANDS.len()],
     pub last_qso: Option<u32>,
+    /// Counting contacts in the last 10 and 60 minutes (`sums_at`; zero
+    /// from `sums`).
+    pub rate: [u32; 2],
 }
 
 /// The `BANDS` index of a frequency, if it is on one.
@@ -180,6 +216,18 @@ fn later(a: Option<u32>, t: u32) -> Option<u32> {
 
 /// Add up the log: the same numbers as `Log::tally`, and by node and band.
 pub fn sums<const N: usize>(log: &Log<N>) -> Sums {
+    sums_inner(log, None)
+}
+
+/// As [`sums`], and the rate meter at `now` (seconds since 1970): counting
+/// contacts (not dupes, not struck out) made in the last 10 and 60 minutes,
+/// overall and by node. Each contact is looked at once, so it is counted
+/// at most once in each window.
+pub fn sums_at<const N: usize>(log: &Log<N>, now: u32) -> Sums {
+    sums_inner(log, Some(now))
+}
+
+fn sums_inner<const N: usize>(log: &Log<N>, now: Option<u32>) -> Sums {
     let mut s = Sums::default();
     for (e, &dead) in log.entries.iter().zip(log.dead.iter()).take(log.n) {
         let Some(e) = e else { continue };
@@ -205,6 +253,16 @@ pub fn sums<const N: usize>(log: &Log<N>) -> Sums {
                 if let Some(x) = band.and_then(|b| s.grid.get_mut(b)).and_then(|g| g.get_mut(m)) {
                     *x += 1;
                 }
+                if let Some(now) = now {
+                    for (k, inside) in rate_in(now, c.time).into_iter().enumerate() {
+                        if inside {
+                            if let (Some(a), Some(b)) = (s.rate.get_mut(k), ns.rate.get_mut(k)) {
+                                *a += 1;
+                                *b += 1;
+                            }
+                        }
+                    }
+                }
             }
             Some(false) => {
                 s.tally.dupes += 1;
@@ -227,10 +285,10 @@ pub fn sums<const N: usize>(log: &Log<N>) -> Sums {
 }
 
 /// A writer into a byte slice that stops (and says so) when full.
-struct Out<'a> {
-    b: &'a mut [u8],
-    n: usize,
-    full: bool,
+pub(crate) struct Out<'a> {
+    pub(crate) b: &'a mut [u8],
+    pub(crate) n: usize,
+    pub(crate) full: bool,
 }
 
 impl Write for Out<'_> {
@@ -259,7 +317,7 @@ fn valid_text(t: &[u8]) -> Option<&str> {
 }
 
 /// Upper-cased copy of valid text.
-fn upper(t: &[u8], buf: &mut [u8; 12]) -> Option<usize> {
+pub(crate) fn upper(t: &[u8], buf: &mut [u8; 12]) -> Option<usize> {
     valid_text(t)?;
     for (d, c) in buf.iter_mut().zip(t) {
         *d = c.to_ascii_uppercase();
@@ -299,26 +357,43 @@ fn heard_of(h: &Header, node: u8) -> Option<u32> {
     h.heard.iter().rev().find(|x| x.node == node && node != 0).map(|x| x.utc)
 }
 
-fn head<const N: usize>(w: &mut Out, log: &Log<N>, h: &Header, s: &Sums) {
+/// The class text ("3A") of the setup, if its transmitters are 1..=99.
+pub(crate) fn class_of(su: &Setup, buf: &mut [u8; 3]) -> Option<usize> {
+    fieldday::class_text(su.transmitters, su.class, buf)
+}
+
+/// `{"v":1,"utc":..,"me":..,"club":{...}` (the feed's and the log's start).
+pub(crate) fn start<const N: usize>(w: &mut Out, log: &Log<N>, h: &Header) {
     let su = &h.setup;
     let _ = write!(w, "{{\"v\":{VERSION},\"utc\":{},\"me\":{}", h.utc, log.me());
     let _ = w.write_str(",\"club\":{");
     let _ = write!(w, "\"power_mw\":{},\"natural\":{}", su.max_mw, su.source == Source::Natural);
     put_text(w, "call", su.call);
     let mut cb = [0u8; 3];
-    if let Some(cs) = fieldday::class_text(su.transmitters, su.class, &mut cb).and_then(|n| cb.get(..n)).and_then(|c| core::str::from_utf8(c).ok()) {
+    if let Some(cs) = class_of(su, &mut cb).and_then(|n| cb.get(..n)).and_then(|c| core::str::from_utf8(c).ok()) {
         let _ = write!(w, ",\"class\":\"{cs}\"");
     }
     put_text(w, "section", su.section);
     let _ = w.write_str("}");
+}
 
-    let (by_kind, list, nb) = claims(h);
+/// The power multiplier and the bonus points of the header.
+pub(crate) fn mult_bonus(h: &Header) -> (u32, u32) {
+    let su = &h.setup;
+    let (_, list, nb) = claims(h);
     let bonus = fieldday::bonus_points(su.class, list.get(..nb).unwrap_or(&[]));
-    let mult = fieldday::power_multiplier(su.max_mw, su.source);
+    (fieldday::power_multiplier(su.max_mw, su.source), bonus)
+}
+
+fn head<const N: usize>(w: &mut Out, log: &Log<N>, h: &Header, s: &Sums) {
+    let su = &h.setup;
+    start(w, log, h);
+    let (by_kind, _, _) = claims(h);
+    let (mult, bonus) = mult_bonus(h);
     let t = &s.tally;
     let _ = write!(
         w,
-        ",\"score\":{{\"contacts\":{},\"dupes\":{},\"voided\":{},\"points\":{},\"mult\":{mult},\"bonus\":{bonus},\"total\":{},\"cw\":{},\"ph\":{},\"dg\":{},\"entries\":{},\"refused\":{}",
+        ",\"score\":{{\"contacts\":{},\"dupes\":{},\"voided\":{},\"points\":{},\"mult\":{mult},\"bonus\":{bonus},\"total\":{},\"cw\":{},\"ph\":{},\"dg\":{},\"entries\":{},\"refused\":{},\"rate10\":{},\"rate60\":{}",
         t.contacts,
         t.dupes,
         t.voided,
@@ -329,6 +404,8 @@ fn head<const N: usize>(w: &mut Out, log: &Log<N>, h: &Header, s: &Sums) {
         t.by_mode[2],
         log.len(),
         log.refused,
+        s.rate[0],
+        s.rate[1],
     );
     if let Some(q) = s.last_qso {
         let _ = write!(w, ",\"last_qso\":{q}");
@@ -384,7 +461,7 @@ fn station(w: &mut Out, shown: usize, node: u8, me: bool, have: u32, ns: &NodeSu
     if me {
         let _ = w.write_str(",\"me\":true");
     }
-    let _ = write!(w, ",\"entries\":{have},\"contacts\":{},\"dupes\":{},\"voided\":{},\"points\":{}", ns.contacts, ns.dupes, ns.voided, ns.points);
+    let _ = write!(w, ",\"entries\":{have},\"contacts\":{},\"dupes\":{},\"voided\":{},\"points\":{},\"rate10\":{},\"rate60\":{}", ns.contacts, ns.dupes, ns.voided, ns.points, ns.rate[0], ns.rate[1]);
     if let Some(q) = ns.last_qso {
         let _ = write!(w, ",\"last_qso\":{q}");
     }
@@ -448,7 +525,7 @@ pub fn feed_json<const N: usize>(log: &Log<N>, h: &Header, from: usize, out: &mu
     let room = out.len().saturating_sub(TAIL_MAX);
     let Some(body) = out.get_mut(..room) else { return 0 };
     let mut w = Out { b: body, n: 0, full: false };
-    let s = sums(log);
+    let s = sums_at(log, h.utc);
     head(&mut w, log, h, &s);
     let from = from.min(log.n);
     let _ = write!(w, ",\"worked\":{{\"from\":{from},\"calls\":[");

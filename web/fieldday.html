@@ -27,6 +27,15 @@
   <section><h2>Stations</h2><div id="stations" class="scroll"></div></section>
   <section><h2>Band and mode</h2><div id="grid" class="scroll"></div></section>
   <section><h2>Bonus points</h2><div id="bonus" class="scroll"></div></section>
+  <section id="downloadCard">
+    <h2>Download the log</h2>
+    <p class="muted">The whole shared log as this radio holds it, struck-out contacts left out, dupes kept.</p>
+    <div class="buttons">
+      <button id="getCbr" type="button">Cabrillo (.log)</button>
+      <button id="getAdi" type="button">ADIF (.adi)</button>
+    </div>
+    <div id="downloadOut" class="muted"></div>
+  </section>
 </main>
 <footer>
   The shared log of every ShackBox on the tent's network, as this radio holds it.
@@ -37,7 +46,9 @@
 // The radio serves its feed (/fieldday/feed.json, crates/fdnet/src/feed.rs);
 // ?feed= points elsewhere (e.g. test/fieldday_feed.json), ?every= sets the
 // poll in seconds (default 10). Pages of the dupe sheet are asked for with
-// ?from=N added to the feed URL.
+// ?from=N added to the feed URL. The log for download comes from
+// /fieldday/log.json (?log= points elsewhere), a page at a time with
+// ?from=N (docs/FIELDDAY_ENDPOINTS.md); the files are built here.
 (function () {
   'use strict';
   var F = window.fieldday;
@@ -45,6 +56,9 @@
   var FEED = Q.get('feed') || '/fieldday/feed.json';
   var EVERY = Math.max(2, Math.min(300, Number(Q.get('every')) || 10)) * 1000;
   var MAX_PAGES = 64;
+  var LOG = Q.get('log') || '/fieldday/log.json';
+  // The radio's log holds at most 1024 entries; every page holds at least one.
+  var MAX_LOG_PAGES = 1100;
   var $ = function (id) { return document.getElementById(id); };
   var st = { feed: null, sheet: F.newSheet(), got: 0, busy: false };
 
@@ -113,6 +127,41 @@
       status('no update: ' + e.message + (st.feed ? ' (showing the last good one)' : ''), true);
     }).then(function () { st.busy = false; });
   }
+
+  // The log for download: every page in order, then the file.
+  var downloading = false;
+  function download(kind) {
+    if (downloading) return;
+    downloading = true;
+    $('downloadOut').textContent = 'Reading the log...';
+    var acc = F.newLog(), pages = 0;
+    var step = function (from) {
+      return fetch(F.pageUrl(LOG, from), { cache: 'no-store' }).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.text();
+      }).then(function (t) {
+        pages++;
+        var next = F.addLogPage(acc, F.parseLogPage(t));
+        if (next === null) return;
+        if (pages >= MAX_LOG_PAGES) throw new Error('more than ' + MAX_LOG_PAGES + ' pages');
+        return step(next);
+      });
+    };
+    step(0).then(function () {
+      var text = kind === 'cbr' ? F.cabrillo(acc) : F.adif(acc);
+      var name = F.fileBase(acc) + (kind === 'cbr' ? '.log' : '.adi');
+      var url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+      var a = document.createElement('a');
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+      $('downloadOut').textContent = name + ': ' + acc.qsos.length + ' contacts' + (acc.head.club.call ? '' : ' (no station call set at the radio)');
+    }).catch(function (e) {
+      $('downloadOut').textContent = 'Download failed: ' + e.message;
+    }).then(function () { downloading = false; });
+  }
+  $('getCbr').addEventListener('click', function () { download('cbr'); });
+  $('getAdi').addEventListener('click', function () { download('adi'); });
 
   $('call').addEventListener('input', showDupe);
   $('band').addEventListener('change', showDupe);

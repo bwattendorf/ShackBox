@@ -107,7 +107,7 @@ int main(void)
     if (!has(out, "\"score\":{\"contacts\":3,\"dupes\":1,\"voided\":0,\"points\":5,\"mult\":2,\"bonus\":140,\"total\":150,", 7)) return 7;
     if (!has(out, "\"club\":{\"power_mw\":100000,\"natural\":false,\"call\":\"N0CALL\",\"class\":\"3A\",\"section\":\"CT\"}", 8)) return 8;
     if (!has(out, "{\"node\":3,\"me\":true,\"entries\":3,\"contacts\":2,\"dupes\":1,", 9)) return 9;
-    if (!has(out, "{\"node\":7,\"entries\":1,\"contacts\":1,\"dupes\":0,\"voided\":0,\"points\":2,\"last_qso\":900,\"heard\":1797599990}", 10)) return 10;
+    if (!has(out, "{\"node\":7,\"entries\":1,\"contacts\":1,\"dupes\":0,\"voided\":0,\"points\":2,\"rate10\":0,\"rate60\":0,\"last_qso\":900,\"heard\":1797599990}", 10)) return 10;
     if (!has(out, "{\"band\":\"40m\",\"cw\":0,\"ph\":1,\"dg\":1,\"dupes\":0},{\"band\":\"20m\",\"cw\":1,\"ph\":0,\"dg\":0,\"dupes\":1}", 11)) return 11;
     if (!has(out, "\"worked\":{\"from\":0,\"calls\":[[\"K1ABC\",\"20m CW\"],[\"N0CALL\",\"40m PH\"],[\"K2XYZ\",\"40m DG\"]]}}", 12)) return 12;
 
@@ -151,8 +151,17 @@ int main(void)
     if (n <= 0) return 25;
     out[n] = 0;
     if (!has(out, "\"me\":9,", 26) || !has(out, "[\"K1ABC\",\"15m CW\"]", 27)) return 27;
+    /* The log for download on the same work: one contact, a page of it. */
+    n = sbx_fdnet_log_json_in(w, &in, 0, (uint8_t *)out, sizeof out);
+    if (n <= 0) return 30;
+    out[n] = 0;
+    if (!has(out, "\"from\":0,\"qsos\":[[9,1,50,21050,\"CW\",\"K1ABC\",\"1B\",\"CT\",1]]}", 31)) return 31;
+    if (sbx_fdnet_log_json_in(w, &in, 0, (uint8_t *)out,
+                              SBX_FDNET_LOG_HEAD_MAX + SBX_FDNET_LOG_QSO_MAX + 20) <= 0) return 32;
+    if (sbx_fdnet_log_json_in(w, &in, 0, (uint8_t *)out, 40) != 0) return 33;
     sbx_fdnet_work_done(w);
     if (sbx_fdnet_feed_json_in(w, &in, 0, (uint8_t *)out, sizeof out) != SBX_FDNET_BAD_WORK) return 28;
+    if (sbx_fdnet_log_json_in(w, &in, 0, (uint8_t *)out, sizeof out) != SBX_FDNET_BAD_WORK) return 34;
     free(w);
 
     printf("test_fdfeed: ok (feed %d bytes, board %d)\n", (int)strlen(out), head);

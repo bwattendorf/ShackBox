@@ -16,6 +16,7 @@ use core::cell::UnsafeCell;
 use core::ffi::{c_char, c_int, c_void, CStr};
 use core::mem::MaybeUninit;
 use contest::fieldday::{Class, Source};
+use fdnet::export::log_json;
 use fdnet::feed::{feed_json, Claim, Header, Heard, Setup};
 use fdnet::wire::{entry, handle, status, MSG_MAX};
 use fdnet::{Contact, Error, Log, Mode, Text, What, MAX_NODES};
@@ -313,10 +314,31 @@ unsafe fn items<'a, T>(ptr: *const T, n: i32) -> &'a [T] {
     }
 }
 
+/// The feed (`feed_json`) or the log page (`log_json`).
+#[derive(Clone, Copy)]
+enum Answer {
+    Feed,
+    Log,
+}
+
 /// # Safety
 /// `inp` is null or points to one `struct sbx_fdnet_feed_in` whose
 /// pointers are as it says; `out` points to `cap` bytes.
 unsafe fn do_feed(log: &Log<CAP>, inp: *const SbxFdFeedIn, from: u32, out: *mut u8, cap: c_int) -> c_int {
+    // SAFETY: as the caller promises.
+    unsafe { do_answer(log, Answer::Feed, inp, from, out, cap) }
+}
+
+/// # Safety
+/// As `do_feed`.
+unsafe fn do_log_page(log: &Log<CAP>, inp: *const SbxFdFeedIn, from: u32, out: *mut u8, cap: c_int) -> c_int {
+    // SAFETY: as the caller promises.
+    unsafe { do_answer(log, Answer::Log, inp, from, out, cap) }
+}
+
+/// # Safety
+/// As `do_feed`.
+unsafe fn do_answer(log: &Log<CAP>, what: Answer, inp: *const SbxFdFeedIn, from: u32, out: *mut u8, cap: c_int) -> c_int {
     if inp.is_null() || out.is_null() || cap <= 0 {
         return -4;
     }
@@ -376,7 +398,11 @@ unsafe fn do_feed(log: &Log<CAP>, inp: *const SbxFdFeedIn, from: u32, out: *mut 
     };
     // SAFETY: `out` points to `cap` bytes (checked non-null above).
     let o = unsafe { core::slice::from_raw_parts_mut(out, cap as usize) };
-    c_int::try_from(feed_json(log, &h, from as usize, o)).unwrap_or(0)
+    let n = match what {
+        Answer::Feed => feed_json(log, &h, from as usize, o),
+        Answer::Log => log_json(log, &h, from as usize, o),
+    };
+    c_int::try_from(n).unwrap_or(0)
 }
 
 /// The sender node of a good message (1..255), or -1 if it is not one.
@@ -513,6 +539,22 @@ pub extern "C" fn sbx_fdnet_last_own() -> u32 {
 pub unsafe extern "C" fn sbx_fdnet_feed_json(inp: *const SbxFdFeedIn, from: u32, out: *mut u8, cap: c_int) -> c_int {
     // SAFETY: as the caller promises.
     unsafe { do_feed(st(), inp, from, out, cap) }
+}
+
+/// The log for download (docs/FIELDDAY_ENDPOINTS.md, `/fieldday/log.json`)
+/// into `out`: the live contacts from entry `from` on (0, then each page's
+/// `next`), never half a contact. Its length; 0 if `cap` is too small for
+/// the head and one contact (`SBX_FDNET_LOG_HEAD_MAX` +
+/// `SBX_FDNET_LOG_QSO_MAX` + 20 always is); -2 / -4 as the feed. Uses the
+/// feed's `struct sbx_fdnet_feed_in` (`heard` is not used). Not
+/// NUL-terminated.
+///
+/// # Safety
+/// As `sbx_fdnet_feed_json`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_fdnet_log_json(inp: *const SbxFdFeedIn, from: u32, out: *mut u8, cap: c_int) -> c_int {
+    // SAFETY: as the caller promises.
+    unsafe { do_log_page(st(), inp, from, out, cap) }
 }
 
 /// Longest message (for buffers): `SBX_FDNET_MSG_MAX`.
@@ -680,6 +722,15 @@ pub unsafe extern "C" fn sbx_fdnet_feed_json_in(work: *mut c_void, inp: *const S
     unsafe { on(work, SBX_FDNET_BAD_WORK, |log| do_feed(log, inp, from, out, cap)) }
 }
 
+/// `sbx_fdnet_log_json` on the log in `work`.
+///
+/// # Safety
+/// As `sbx_fdnet_feed_json_in`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_fdnet_log_json_in(work: *mut c_void, inp: *const SbxFdFeedIn, from: u32, out: *mut u8, cap: c_int) -> c_int {
+    unsafe { on(work, SBX_FDNET_BAD_WORK, |log| do_log_page(log, inp, from, out, cap)) }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -725,7 +776,7 @@ mod tests {
             assert!(s.contains("\"points\":3,\"mult\":5,\"bonus\":40,\"total\":55"), "{s}");
             assert!(s.contains("{\"kind\":15,\"name\":\"Youth participation\",\"count\":4,\"points\":40}"), "{s}");
             assert!(!s.contains("\"kind\":40"));
-            assert!(s.contains("{\"node\":7,\"entries\":0,\"contacts\":0,\"dupes\":0,\"voided\":0,\"points\":0,\"heard\":12}"), "{s}");
+            assert!(s.contains("{\"node\":7,\"entries\":0,\"contacts\":0,\"dupes\":0,\"voided\":0,\"points\":0,\"rate10\":0,\"rate60\":0,\"heard\":12}"), "{s}");
             assert!(s.ends_with("\"worked\":{\"from\":0,\"calls\":[[\"K1ABC\",\"40m PH\",\"20m CW\"]]}}"), "{s}");
             // Bad class, transmitters, pointers.
             let mut bad = feed_in(&[], &[]);
@@ -755,12 +806,51 @@ mod tests {
     }
 
     #[test]
+    fn the_log_pages_through_the_c_calls_on_lent_memory() {
+        let mut mem = vec![0u8; sbx_fdnet_work_size() as usize + 16];
+        let w = mem.as_mut_ptr().cast::<c_void>();
+        let mut m = [0u8; MSG_MAX];
+        let mut out = vec![0u8; 4096];
+        unsafe {
+            assert_eq!(sbx_fdnet_work_init(w, mem.len() as u32), 0);
+            assert_eq!(sbx_fdnet_init_in(w, 3), 0);
+            let calls = [c"K1ABC", c"K2ABC", c"K3ABC", c"K1ABC"];
+            for (k, call) in calls.iter().enumerate() {
+                assert!(sbx_fdnet_log_in(w, 1000 + k as u32, 14_030, 0, call.as_ptr(), c"2A".as_ptr(), c"CT".as_ptr(), m.as_mut_ptr(), m.len() as c_int) > 0);
+            }
+            assert!(sbx_fdnet_void_in(w, 3, 2, m.as_mut_ptr(), m.len() as c_int) > 0);
+            let i = feed_in(&[], &[]);
+            // One page: K1ABC, K3ABC, K1ABC (a dupe); K2ABC struck out.
+            let n = sbx_fdnet_log_json_in(w, &i, 0, out.as_mut_ptr(), out.len() as c_int);
+            let s = core::str::from_utf8(&out[..n as usize]).unwrap();
+            assert!(s.starts_with("{\"v\":1,\"utc\":1797600000,\"me\":3,"), "{s}");
+            assert!(s.contains("\"total\":20,\"entries\":5,\"from\":0,"), "{s}");
+            assert!(s.ends_with("[3,4,1003,14030,\"CW\",\"K1ABC\",\"2A\",\"CT\",0]]}"), "{s}");
+            assert!(!s.contains("K2ABC"));
+            // The smallest buffer that holds the head and one contact: a
+            // page of one, with next.
+            let small = fdnet::export::LOG_HEAD_MAX + fdnet::export::QSO_MAX + 20;
+            let n = sbx_fdnet_log_json_in(w, &i, 0, out.as_mut_ptr(), small as c_int);
+            assert!(n > 0, "the head and one contact always fit");
+            assert_eq!(sbx_fdnet_log_json_in(w, &i, 0, out.as_mut_ptr(), 50), 0);
+            assert_eq!(sbx_fdnet_log_json_in(w, core::ptr::null(), 0, out.as_mut_ptr(), 100), -4);
+            let mut bad = feed_in(&[], &[]);
+            bad.class_letter = b'Z' as i32;
+            assert_eq!(sbx_fdnet_log_json_in(w, &bad, 0, out.as_mut_ptr(), 100), -2);
+            sbx_fdnet_work_done(w);
+            assert_eq!(sbx_fdnet_log_json_in(w, &i, 0, out.as_mut_ptr(), out.len() as c_int), SBX_FDNET_BAD_WORK);
+        }
+    }
+
+    #[test]
     fn the_header_sizes_are_the_library_s() {
         // Line by line: a Windows checkout has CR LF endings.
         let h = include_str!("../include/shackbox_fdnet.h");
         let has = |want: String| h.lines().any(|l| l.trim_end() == want);
         assert!(has(format!("#define SBX_FDNET_FEED_HEAD_MAX {}", fdnet::feed::HEAD_MAX)));
         assert!(has(format!("#define SBX_FDNET_FEED_CALL_MAX {}", fdnet::feed::CALL_MAX)));
+        assert!(has(format!("#define SBX_FDNET_LOG_HEAD_MAX {}", fdnet::export::LOG_HEAD_MAX)));
+        assert!(has(format!("#define SBX_FDNET_LOG_QSO_MAX {}", fdnet::export::QSO_MAX)));
         assert_eq!(core::mem::size_of::<SbxFdBonus>(), 8);
         assert_eq!(core::mem::size_of::<SbxFdHeard>(), 8);
     }

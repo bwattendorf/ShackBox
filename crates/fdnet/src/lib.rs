@@ -35,6 +35,7 @@
 //! receives the bytes. `no_std`, no allocation.
 #![cfg_attr(not(test), no_std)]
 
+pub mod export;
 pub mod feed;
 pub mod wire;
 

@@ -42,3 +42,8 @@ td.wrap { white-space: normal; width: 100%; }
 .slot.hit { background: #7a2318; }
 #partial { margin-top: 6px; font-size: 13px; color: #8fa3b8; overflow-wrap: anywhere; }
 footer { padding: 4px 12px 16px; font-size: 11px; color: #6f8399; }
+#downloadCard p { margin: 0 0 8px; font-size: 13px; }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.buttons button { font: inherit; font-size: 16px; padding: 8px 14px; border-radius: 6px; border: 1px solid #456; background: #1b2735; color: #dde4ee; cursor: pointer; }
+.buttons button:hover { background: #243447; }
+#downloadOut { margin-top: 8px; font-size: 13px; overflow-wrap: anywhere; }

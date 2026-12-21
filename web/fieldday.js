@@ -1,8 +1,12 @@
 // The pure parts of the Field Day web page (web/fieldday.html), testable in
 // node (web/test/fieldday.test.js): reading and checking the radio's feed
 // (crates/fdnet/src/feed.rs, docs/cloud/fd-web.md), joining the dupe sheet's
-// pages, the dupe check, and the HTML for the score board, the station
-// list, the band/mode grid and the bonus list. MIT.
+// pages, the dupe check, the HTML for the score board (with the rate
+// meter), the station list, the band/mode grid and the bonus list; and the
+// log for download (crates/fdnet/src/export.rs, docs/FIELDDAY_ENDPOINTS.md):
+// its pages read and joined, and the Cabrillo and ADIF files built from
+// them, byte for byte as the Rust side writes them (web/test/fieldday.cbr,
+// fieldday.adi). MIT.
 (function (root) {
   'use strict';
 
@@ -62,6 +66,9 @@
       f.score[k] = count(s, k, 'score');
     });
     f.score.lastQso = optCount(s, 'last_qso', 'score');
+    // The rate meter (older radios leave it out: null).
+    f.score.rate10 = optCount(s, 'rate10', 'score');
+    f.score.rate60 = optCount(s, 'rate60', 'score');
     if (!Array.isArray(j.stations)) fail('stations');
     f.stations = j.stations.map(function (t, i) {
       if (!isObj(t)) fail('stations[' + i + ']');
@@ -69,7 +76,8 @@
       return {
         node: count(t, 'node', w), me: t.me === true, entries: count(t, 'entries', w),
         contacts: count(t, 'contacts', w), dupes: count(t, 'dupes', w), voided: count(t, 'voided', w),
-        points: count(t, 'points', w), lastQso: optCount(t, 'last_qso', w), heard: optCount(t, 'heard', w)
+        points: count(t, 'points', w), lastQso: optCount(t, 'last_qso', w), heard: optCount(t, 'heard', w),
+        rate10: optCount(t, 'rate10', w), rate60: optCount(t, 'rate60', w)
       };
     });
     if (!Array.isArray(j.grid)) fail('grid');
@@ -192,6 +200,8 @@
       tile('Contacts', s.contacts) +
       tile('CW', s.cw) + tile('Phone', s.ph) + tile('Digital', s.dg) +
       tile('Dupes', s.dupes, s.dupes ? 'warn' : '') +
+      (s.rate10 === null ? '' : tile('Last 10 min', s.rate10)) +
+      (s.rate60 === null ? '' : tile('Last hour', s.rate60)) +
       '</div>' +
       (s.refused ? '<div class="alert">' + esc(s.refused) + ' entries lost: the radio\'s log is full</div>' : '');
   }
@@ -203,10 +213,12 @@
       var heard = t.me ? 'this radio' : (t.heard === null ? 'not heard' : fmtAge(now - t.heard) + ' ago');
       var stale = !t.me && (t.heard === null || now - t.heard > 120);
       return '<tr' + (t.me ? ' class="me"' : '') + '><td>' + esc(t.node) + '</td><td class="n">' + esc(t.contacts) +
-        '</td><td class="n">' + esc(t.points) + '</td><td class="n">' + esc(t.dupes) + '</td><td>' + esc(hhmm(t.lastQso)) +
+        '</td><td class="n">' + esc(t.points) + '</td><td class="n">' + esc(t.dupes) +
+        '</td><td class="n">' + esc(t.rate10 === null ? '--' : t.rate10) + '</td><td class="n">' + esc(t.rate60 === null ? '--' : t.rate60) +
+        '</td><td>' + esc(hhmm(t.lastQso)) +
         '</td><td' + (stale ? ' class="stale"' : '') + '>' + esc(heard) + '</td></tr>';
     });
-    return '<table><thead><tr><th>Stn</th><th class="n">QSOs</th><th class="n">Pts</th><th class="n">Dupes</th><th>Last QSO</th><th>Heard</th></tr></thead><tbody>' +
+    return '<table><thead><tr><th>Stn</th><th class="n">QSOs</th><th class="n">Pts</th><th class="n">Dupes</th><th class="n" title="QSOs in the last 10 minutes">10 min</th><th class="n" title="QSOs in the last hour">Hour</th><th>Last QSO</th><th>Heard</th></tr></thead><tbody>' +
       rows.join('') + '</tbody></table>';
   }
 
@@ -252,11 +264,139 @@
     }).join('') + '</div>';
   }
 
+  // --- the log for download -------------------------------------------
+
+  // ADIF band names and edges, Hz inclusive (logbook::band), in order.
+  var BAND_EDGES = [
+    ['2190M', 135700, 137800], ['630M', 472000, 479000], ['160M', 1800000, 2000000], ['80M', 3500000, 4000000],
+    ['60M', 5060000, 5450000], ['40M', 7000000, 7300000], ['30M', 10100000, 10150000], ['20M', 14000000, 14350000],
+    ['17M', 18068000, 18168000], ['15M', 21000000, 21450000], ['12M', 24890000, 24990000], ['10M', 28000000, 29700000],
+    ['6M', 50000000, 54000000], ['2M', 144000000, 148000000], ['1.25M', 222000000, 225000000], ['70CM', 420000000, 450000000],
+    ['33CM', 902000000, 928000000], ['23CM', 1240000000, 1300000000]
+  ];
+  // Cabrillo band designators from 50 MHz (contest::cabrillo).
+  var CBR_BAND = { '6M': '50', '4M': '70', '2M': '144', '1.25M': '222', '70CM': '432', '33CM': '902', '23CM': '1.2G' };
+  // The log holds only the mode group: what each is written as.
+  var MODE_TEXT = { CW: 'CW', PH: 'SSB', DG: 'DATA' };
+
+  function bandOf(hz) {
+    for (var i = 0; i < BAND_EDGES.length; i++) if (hz >= BAND_EDGES[i][1] && hz <= BAND_EDGES[i][2]) return BAND_EDGES[i][0];
+    return '';
+  }
+
+  function okText(v, re) { return typeof v === 'string' && re.test(v); }
+
+  // One page of /fieldday/log.json into a checked object; throws on
+  // anything else.
+  function parseLogPage(x) {
+    var j = typeof x === 'string' ? JSON.parse(x) : x;
+    if (!isObj(j)) fail('log: not an object');
+    if (j.v !== 1) fail('log: version ' + j.v);
+    var c = isObj(j.club) ? j.club : fail('log: club');
+    var p = {
+      utc: count(j, 'utc', 'log'), me: count(j, 'me', 'log'),
+      club: { call: optText(c, 'call'), cls: optText(c, 'class'), section: optText(c, 'section'), powerMw: count(c, 'power_mw', 'log.club'), natural: c.natural === true },
+      total: optCount(j, 'total', 'log'), entries: count(j, 'entries', 'log'), from: count(j, 'from', 'log'),
+      next: optCount(j, 'next', 'log')
+    };
+    if (!Array.isArray(j.qsos)) fail('log: qsos');
+    p.qsos = j.qsos.map(function (q, i) {
+      var w = 'log.qsos[' + i + ']';
+      if (!Array.isArray(q) || q.length !== 9) fail(w);
+      [0, 1, 2, 3].forEach(function (k) { if (!isCount(q[k])) fail(w); });
+      if (q[0] < 1 || q[0] > 255 || MODES.indexOf(q[4]) < 0 || !cleanCall(q[5]) || cleanCall(q[5]) !== q[5] ||
+        !okText(q[6], /^[0-9]{1,2}[A-F]$/) || !okText(q[7], /^[A-Z0-9\/]{1,4}$/) || (q[8] !== 0 && q[8] !== 1) || !bandOf(q[3] * 1000)) fail(w);
+      return { node: q[0], seq: q[1], time: q[2], khz: q[3], mode: q[4], call: q[5], cls: q[6], section: q[7], counts: q[8] === 1 };
+    });
+    return p;
+  }
+
+  // The joined log: the first page's head and every page's contacts.
+  function newLog() { return { head: null, qsos: [] }; }
+
+  // Add one page (in order: from 0, then each page's next). Returns the
+  // entry to ask from next, or null when complete; throws if a page is out
+  // of order or makes no progress.
+  function addLogPage(acc, p) {
+    if (!acc.head) {
+      if (p.from !== 0) fail('log: the first page starts at ' + p.from);
+      acc.head = p;
+      acc.want = 0;
+    }
+    if (p.from !== acc.want) fail('log: page from ' + p.from + ', wanted ' + acc.want);
+    Array.prototype.push.apply(acc.qsos, p.qsos);
+    if (p.next === null) return null;
+    if (p.next <= p.from || p.qsos.length === 0) fail('log: page from ' + p.from + ' makes no progress');
+    acc.want = p.next;
+    return p.next;
+  }
+
+  function pad(n, w, c) { var s = String(n); while (s.length < w) s = (c || '0') + s; return s; }
+  function padRight(s, w) { while (s.length < w) s += ' '; return s; }
+
+  // UTC date "YYYYMMDD" and time "HHMMSS" of seconds since 1970.
+  function dateTime(t) {
+    var d = new Date(t * 1000);
+    return {
+      date: pad(d.getUTCFullYear(), 4) + pad(d.getUTCMonth() + 1, 2) + pad(d.getUTCDate(), 2),
+      time: pad(d.getUTCHours(), 2) + pad(d.getUTCMinutes(), 2) + pad(d.getUTCSeconds(), 2)
+    };
+  }
+
+  function categoryPower(mw) { return mw <= 5000 ? 'QRP' : mw <= 100000 ? 'LOW' : 'HIGH'; }
+
+  // The Cabrillo file (ARRL-FD), as crates/fdnet/src/export.rs writes it.
+  function cabrillo(acc) {
+    var h = acc.head;
+    if (!h) fail('log: no pages');
+    var call = h.club.call || '';
+    var sent = [h.club.cls, h.club.section].filter(Boolean).join(' ');
+    var out = 'START-OF-LOG: 3.0\r\n';
+    var tag = function (k, v) { if (v !== '' && v !== null && v !== undefined) out += k + ': ' + v + '\r\n'; };
+    tag('CONTEST', 'ARRL-FD');
+    tag('CALLSIGN', call);
+    tag('LOCATION', h.club.section || '');
+    tag('CATEGORY-POWER', categoryPower(h.club.powerMw));
+    tag('CLAIMED-SCORE', h.total);
+    tag('CREATED-BY', 'ShackBox');
+    acc.qsos.forEach(function (q) {
+      var hz = q.khz * 1000, dt = dateTime(q.time);
+      var des = hz >= 30000000 ? CBR_BAND[bandOf(hz)] : undefined;
+      out += 'QSO: ' + pad(des || q.khz, 5, ' ') + ' ' + q.mode + ' ' +
+        dt.date.slice(0, 4) + '-' + dt.date.slice(4, 6) + '-' + dt.date.slice(6) + ' ' + dt.time.slice(0, 4) + ' ' +
+        padRight(call, 13) + ' ' + sent + ' ' + padRight(q.call, 13) + ' ' + q.cls + ' ' + q.section + '\r\n';
+    });
+    return out + 'END-OF-LOG:\r\n';
+  }
+
+  // The ADIF file, as crates/fdnet/src/export.rs (logbook::adif) writes it.
+  function adif(acc) {
+    var h = acc.head;
+    if (!h) fail('log: no pages');
+    var field = function (k, v) { v = String(v); return v ? '<' + k + ':' + v.length + '>' + v + ' ' : ''; };
+    var out = 'ShackBox log\n' + field('ADIF_VER', '3.1.4') + field('PROGRAMID', 'shackbox-modes') + '<EOH>\n';
+    acc.qsos.forEach(function (q) {
+      var hz = q.khz * 1000, dt = dateTime(q.time);
+      out += field('CALL', q.call) + field('QSO_DATE', dt.date) + field('TIME_ON', dt.time) + field('BAND', bandOf(hz)) +
+        field('FREQ', Math.floor(hz / 1000000) + '.' + pad(hz % 1000000, 6)) + field('MODE', MODE_TEXT[q.mode]) +
+        field('STATION_CALLSIGN', h.club.call || '') + '<EOR>\n';
+    });
+    return out;
+  }
+
+  // A file name for the downloads: "N0CALL-fieldday".
+  function fileBase(acc) {
+    var c = acc.head && acc.head.club.call;
+    return (c ? c.replace(/\//g, '-') + '-' : '') + 'fieldday';
+  }
+
   var api = {
     BANDS: BANDS, FD_BANDS: FD_BANDS, MODES: MODES, MODE_NAMES: MODE_NAMES,
     parseFeed: parseFeed, newSheet: newSheet, addPage: addPage, pageUrl: pageUrl, dupeCheck: dupeCheck,
     partial: partial, cleanCall: cleanCall, splitSlot: splitSlot, fmtAge: fmtAge, hhmm: hhmm, esc: esc,
-    boardHtml: boardHtml, stationsHtml: stationsHtml, gridHtml: gridHtml, bonusHtml: bonusHtml, dupeHtml: dupeHtml
+    boardHtml: boardHtml, stationsHtml: stationsHtml, gridHtml: gridHtml, bonusHtml: bonusHtml, dupeHtml: dupeHtml,
+    parseLogPage: parseLogPage, newLog: newLog, addLogPage: addLogPage, dateTime: dateTime, bandOf: bandOf,
+    cabrillo: cabrillo, adif: adif, fileBase: fileBase
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.fieldday = api;
 })(typeof self !== 'undefined' ? self : this);
