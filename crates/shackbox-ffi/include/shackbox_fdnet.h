@@ -104,6 +104,19 @@ struct sbx_fdnet_feed_in {
     int32_t n_heard;
 };
 int sbx_fdnet_feed_json(const struct sbx_fdnet_feed_in *in, uint32_t from, uint8_t *out, int cap);
+/* The log for download (GET /fieldday/log.json?from=N, see
+ * docs/FIELDDAY_ENDPOINTS.md; the page builds the Cabrillo and ADIF files):
+ * club, claimed total (first page only), entries held, and each live
+ * contact (struck-out ones left out, dupes marked 0) from entry `from` on
+ * (0 first, then the answer's next until it has none), never half a
+ * contact. Same `in` as the feed (heard not used), same answers: the
+ * length, 0 if cap is too small for the head and one contact
+ * (SBX_FDNET_LOG_HEAD_MAX + SBX_FDNET_LOG_QSO_MAX + 20 always is), -2, -4.
+ * The first page costs about n^2 / 2 comparisons (the total), each page
+ * about n per contact (the dupe check). */
+#define SBX_FDNET_LOG_HEAD_MAX 320
+#define SBX_FDNET_LOG_QSO_MAX 75
+int sbx_fdnet_log_json(const struct sbx_fdnet_feed_in *in, uint32_t from, uint8_t *out, int cap);
 /* The sender node of a good message (1..255), -1 if it is not one. */
 int sbx_fdnet_sender(const uint8_t *msg, int len);
 
@@ -136,6 +149,7 @@ int  sbx_fdnet_entry_in(void *work, int i, struct sbx_fdnet_entry *out);
 void     sbx_fdnet_resume_in(void *work, uint32_t last);
 uint32_t sbx_fdnet_last_own_in(void *work);   /* 0 for a bad work */
 int  sbx_fdnet_feed_json_in(void *work, const struct sbx_fdnet_feed_in *in, uint32_t from, uint8_t *out, int cap);
+int  sbx_fdnet_log_json_in(void *work, const struct sbx_fdnet_feed_in *in, uint32_t from, uint8_t *out, int cap);
 
 #ifdef __cplusplus
 }
