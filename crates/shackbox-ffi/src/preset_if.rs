@@ -5,10 +5,16 @@
 //! repeaters. A preset only tunes and opens a page: `struct sbx_preset`
 //! has no transmit, PTT or power field. Integers and pointers only; one
 //! task.
+//!
+//! The list lives in memory the caller lends (about 3 kB, from its heap
+//! while the PRESETS page is open), not in a static:
+//! `sbx_preset_work_size`, `sbx_preset_work_init`, the `*_in` calls on that
+//! memory, `sbx_preset_work_done` before it is freed.
 
-use core::cell::UnsafeCell;
-use core::ffi::{c_char, c_int};
+use core::ffi::{c_char, c_int, c_void};
 use presets::{Limit, List, Mode, Page, Preset, HEADER, KEPT_ERRORS, MAX_LINE, NAME_LEN, PATH_LEN};
+
+use crate::work;
 
 pub const SBX_PRESET_MAX: usize = 32;
 
@@ -56,79 +62,167 @@ impl Default for SbxPreset {
     }
 }
 
-struct Global(UnsafeCell<List<SBX_PRESET_MAX>>);
-// One task only.
-unsafe impl Sync for Global {}
+type State = List<SBX_PRESET_MAX>;
 
-static G: Global = Global(UnsafeCell::new(List::new()));
+const TAG: u32 = 0x5052_5331; // "PRS1"
 
-fn g() -> &'static mut List<SBX_PRESET_MAX> {
-    // SAFETY: single task, no re-entry.
-    unsafe { &mut *G.0.get() }
+/// What the `*_in` calls returning a value give for a `work` not made by
+/// `sbx_preset_work_init` (or after `sbx_preset_work_done`); the calls
+/// returning nothing do nothing. Apart from every other answer (-1,
+/// -SBX_PRESET_E_*, -SBX_PRESET_R_*, SBX_PRESET_BAD_ARG).
+pub const SBX_PRESET_BAD_WORK: c_int = -99;
+
+/// `work`'s list, if `sbx_preset_work_init` made it.
+///
+/// # Safety
+/// `work` is null or an area given to `sbx_preset_work_init` (not freed);
+/// one task; the reference is not kept past the call.
+unsafe fn g<'a>(work: *mut c_void) -> Option<&'a mut State> {
+    // SAFETY: as the caller promises.
+    unsafe { work::get::<State>(work, TAG) }
+}
+
+/// Bytes `sbx_preset_work_init` needs (about 3 kB).
+#[no_mangle]
+pub extern "C" fn sbx_preset_work_size() -> u32 {
+    work::size::<State>()
+}
+
+/// Make an empty list in `mem` (`len` bytes, any alignment; the caller's
+/// until `sbx_preset_work_done`). 0, -1 `mem` is NULL, -2 `len` under
+/// `sbx_preset_work_size()` (nothing written).
+///
+/// # Safety
+/// `mem` is null or `len` writable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_preset_work_init(mem: *mut c_void, len: u32) -> c_int {
+    // SAFETY: the caller's memory; the list is written in place.
+    unsafe { work::place::<State>(mem, len, TAG, |p| p.write(List::new())) }
+}
+
+/// Mark `work` unused (later calls with it are refused); the caller may
+/// then free it. The list in it is gone.
+///
+/// # Safety
+/// `work` is null or an area given to `sbx_preset_work_init`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_preset_work_done(work: *mut c_void) {
+    // SAFETY: as the caller promises.
+    unsafe { work::done::<State>(work, TAG) }
 }
 
 /// Empty the list (and its line count and errors).
+///
+/// # Safety
+/// `work` as for `sbx_preset_work_done`.
 #[no_mangle]
-pub extern "C" fn sbx_preset_clear() {
-    g().clear();
+pub unsafe extern "C" fn sbx_preset_clear_in(work: *mut c_void) {
+    // SAFETY: as the caller promises.
+    if let Some(l) = unsafe { g(work) } {
+        l.clear();
+    }
 }
 
-/// Replace the list with the shipped defaults; how many.
+/// Replace the list with the shipped defaults; how many (or
+/// `SBX_PRESET_BAD_WORK`).
+///
+/// # Safety
+/// `work` as for `sbx_preset_work_done`.
 #[no_mangle]
-pub extern "C" fn sbx_preset_defaults() -> c_int {
-    g().load_defaults();
-    g().len() as c_int
+pub unsafe extern "C" fn sbx_preset_defaults_in(work: *mut c_void) -> c_int {
+    // SAFETY: as the caller promises.
+    let Some(l) = (unsafe { g(work) }) else {
+        return SBX_PRESET_BAD_WORK;
+    };
+    l.load_defaults();
+    l.len() as c_int
 }
 
 /// One line of the file (a trailing CR is fine): 1 added, 0 blank or a
-/// comment, or -SBX_PRESET_E_* (the line is skipped; the rest still loads).
+/// comment, -SBX_PRESET_E_* (the line is skipped; the rest still loads),
+/// or `SBX_PRESET_BAD_WORK`.
 ///
 /// # Safety
-/// `line` points to `n` bytes.
+/// `work` as for `sbx_preset_work_done`; `line` is NULL or points to `n`
+/// bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_preset_line(line: *const c_char, n: c_int) -> c_int {
+pub unsafe extern "C" fn sbx_preset_line_in(
+    work: *mut c_void,
+    line: *const c_char,
+    n: c_int,
+) -> c_int {
+    // SAFETY: as the caller promises.
+    let Some(l) = (unsafe { g(work) }) else {
+        return SBX_PRESET_BAD_WORK;
+    };
     if line.is_null() || n < 0 {
         return -(presets::LineError::Fields as c_int);
     }
+    // SAFETY: the caller's `n` bytes.
     let b = unsafe { core::slice::from_raw_parts(line as *const u8, n as usize) };
-    match g().load_line(b) {
+    match l.load_line(b) {
         Ok(true) => 1,
         Ok(false) => 0,
         Err(e) => -(e as c_int),
     }
 }
 
-#[no_mangle]
-pub extern "C" fn sbx_preset_count() -> c_int {
-    g().len() as c_int
-}
-
-/// Lines read and lines refused since the last clear.
+/// How many presets (or `SBX_PRESET_BAD_WORK`).
 ///
 /// # Safety
-/// `lines` and `errors` are NULL or point to an int each.
+/// `work` as for `sbx_preset_work_done`.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_preset_stats(lines: *mut c_int, errors: *mut c_int) {
-    let l = g();
+pub unsafe extern "C" fn sbx_preset_count_in(work: *mut c_void) -> c_int {
+    // SAFETY: as the caller promises.
+    unsafe { g(work) }.map_or(SBX_PRESET_BAD_WORK, |l| l.len() as c_int)
+}
+
+/// Lines read and lines refused since the last clear (0 and 0 for a bad
+/// work).
+///
+/// # Safety
+/// `work` as for `sbx_preset_work_done`; `lines` and `errors` are NULL or
+/// point to an int each.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_preset_stats_in(
+    work: *mut c_void,
+    lines: *mut c_int,
+    errors: *mut c_int,
+) {
+    // SAFETY: as the caller promises.
+    let (n, e) = unsafe { g(work) }.map_or((0, 0), |l| (l.lines as c_int, l.errors as c_int));
     if !lines.is_null() {
-        unsafe { *lines = l.lines as c_int };
+        // SAFETY: the caller's int.
+        unsafe { *lines = n };
     }
     if !errors.is_null() {
-        unsafe { *errors = l.errors as c_int };
+        // SAFETY: the caller's int.
+        unsafe { *errors = e };
     }
 }
 
 /// The `k`-th refused line (k < 8): its 1-based line number and
-/// SBX_PRESET_E_* code. 0, or -1 when there is no such report.
+/// SBX_PRESET_E_* code. 0, -1 when there is no such report, or
+/// `SBX_PRESET_BAD_WORK`.
 ///
 /// # Safety
-/// `line` and `code` are NULL or point to an int each.
+/// `work` as for `sbx_preset_work_done`; `line` and `code` are NULL or
+/// point to an int each.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_preset_report(k: c_int, line: *mut c_int, code: *mut c_int) -> c_int {
+pub unsafe extern "C" fn sbx_preset_report_in(
+    work: *mut c_void,
+    k: c_int,
+    line: *mut c_int,
+    code: *mut c_int,
+) -> c_int {
+    // SAFETY: as the caller promises.
+    let Some(l) = (unsafe { g(work) }) else {
+        return SBX_PRESET_BAD_WORK;
+    };
     if k < 0 || k as usize >= KEPT_ERRORS {
         return -1;
     }
-    let Some(r) = g().reports().nth(k as usize) else {
+    let Some(r) = l.reports().nth(k as usize) else {
         return -1;
     };
     if !line.is_null() {
@@ -166,16 +260,25 @@ fn to_c(p: &Preset) -> SbxPreset {
     o
 }
 
-/// Preset `i` into `out`: 0, or -1.
+/// Preset `i` into `out`: 0, -1, or `SBX_PRESET_BAD_WORK`.
 ///
 /// # Safety
-/// `out` points to a `struct sbx_preset`.
+/// `work` as for `sbx_preset_work_done`; `out` is NULL or points to a
+/// `struct sbx_preset`.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_preset_get(i: c_int, out: *mut SbxPreset) -> c_int {
+pub unsafe extern "C" fn sbx_preset_get_in(
+    work: *mut c_void,
+    i: c_int,
+    out: *mut SbxPreset,
+) -> c_int {
+    // SAFETY: as the caller promises.
+    let Some(l) = (unsafe { g(work) }) else {
+        return SBX_PRESET_BAD_WORK;
+    };
     if out.is_null() || i < 0 {
         return -1;
     }
-    let Some(p) = g().get(i as usize) else {
+    let Some(p) = l.get(i as usize) else {
         return -1;
     };
     unsafe { *out = to_c(p) };
@@ -272,12 +375,22 @@ impl Buf<'_> {
 }
 
 /// Set preset `i` from `p` (the editor); `i` == count appends. Checked by
-/// the file's rules: 0, or -SBX_PRESET_E_* (the list is unchanged).
+/// the file's rules: 0, -SBX_PRESET_E_* (the list is unchanged), or
+/// `SBX_PRESET_BAD_WORK`.
 ///
 /// # Safety
-/// `p` points to a `struct sbx_preset`.
+/// `work` as for `sbx_preset_work_done`; `p` is NULL or points to a
+/// `struct sbx_preset`.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_preset_set(i: c_int, p: *const SbxPreset) -> c_int {
+pub unsafe extern "C" fn sbx_preset_set_in(
+    work: *mut c_void,
+    i: c_int,
+    p: *const SbxPreset,
+) -> c_int {
+    // SAFETY: as the caller promises.
+    let Some(l) = (unsafe { g(work) }) else {
+        return SBX_PRESET_BAD_WORK;
+    };
     if p.is_null() || i < 0 {
         return -(presets::LineError::Fields as c_int);
     }
@@ -292,7 +405,6 @@ pub unsafe extern "C" fn sbx_preset_set(i: c_int, p: *const SbxPreset) -> c_int 
         Ok(None) => return -(presets::LineError::BadName as c_int),
         Err(e) => return -(e as c_int),
     };
-    let l = g();
     let i = i as usize;
     let r = if i == l.len() {
         l.add(preset)
@@ -305,10 +417,17 @@ pub unsafe extern "C" fn sbx_preset_set(i: c_int, p: *const SbxPreset) -> c_int 
     }
 }
 
-/// Remove preset `i`: 0, or -1.
+/// Remove preset `i`: 0, -1, or `SBX_PRESET_BAD_WORK`.
+///
+/// # Safety
+/// `work` as for `sbx_preset_work_done`.
 #[no_mangle]
-pub extern "C" fn sbx_preset_remove(i: c_int) -> c_int {
-    if i >= 0 && g().remove(i as usize) {
+pub unsafe extern "C" fn sbx_preset_remove_in(work: *mut c_void, i: c_int) -> c_int {
+    // SAFETY: as the caller promises.
+    let Some(l) = (unsafe { g(work) }) else {
+        return SBX_PRESET_BAD_WORK;
+    };
+    if i >= 0 && l.remove(i as usize) {
         0
     } else {
         -1
@@ -332,16 +451,27 @@ fn put_c(out: *mut c_char, cap: c_int, s: &[u8]) -> c_int {
 }
 
 /// Preset `i` as one file line (no end of line), NUL-terminated: its
-/// length, or -1 (no such preset, or `cap` too small).
+/// length, -1 (no such preset, or `cap` too small), or
+/// `SBX_PRESET_BAD_WORK`.
 ///
 /// # Safety
-/// `out` points to `cap` bytes.
+/// `work` as for `sbx_preset_work_done`; `out` is NULL or points to `cap`
+/// bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_preset_write(i: c_int, out: *mut c_char, cap: c_int) -> c_int {
+pub unsafe extern "C" fn sbx_preset_write_in(
+    work: *mut c_void,
+    i: c_int,
+    out: *mut c_char,
+    cap: c_int,
+) -> c_int {
+    // SAFETY: as the caller promises.
+    let Some(l) = (unsafe { g(work) }) else {
+        return SBX_PRESET_BAD_WORK;
+    };
     if i < 0 {
         return -1;
     }
-    let Some(p) = g().get(i as usize) else {
+    let Some(p) = l.get(i as usize) else {
         return -1;
     };
     let mut buf = [0u8; MAX_LINE];
@@ -363,18 +493,29 @@ pub unsafe extern "C" fn sbx_preset_header(out: *mut c_char, cap: c_int) -> c_in
 /// Check preset `i` against `n` limits given as `lo, hi` pairs of hertz
 /// (`limits` has 2*n values, each range inclusive): 0 when it may be
 /// applied, else -SBX_PRESET_R_* (refused; never clamped), or
-/// SBX_PRESET_BAD_ARG (-100) for a bad index, NULL `limits` or more than 32.
+/// SBX_PRESET_BAD_ARG (-100) for a bad index, NULL `limits` or more than 32,
+/// or `SBX_PRESET_BAD_WORK`.
 ///
 /// # Safety
-/// `limits` is NULL (with `n` 0) or points to `2*n` values.
+/// `work` as for `sbx_preset_work_done`; `limits` is NULL (with `n` 0) or
+/// points to `2*n` values.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_preset_check(i: c_int, limits: *const u32, n: c_int) -> c_int {
+pub unsafe extern "C" fn sbx_preset_check_in(
+    work: *mut c_void,
+    i: c_int,
+    limits: *const u32,
+    n: c_int,
+) -> c_int {
     const MAX_LIMITS: usize = 32;
     const BAD_ARG: c_int = -100;
+    // SAFETY: as the caller promises.
+    let Some(l) = (unsafe { g(work) }) else {
+        return SBX_PRESET_BAD_WORK;
+    };
     if i < 0 || n < 0 || (n > 0 && limits.is_null()) || n as usize > MAX_LIMITS {
         return BAD_ARG;
     }
-    let Some(p) = g().get(i as usize) else {
+    let Some(p) = l.get(i as usize) else {
         return BAD_ARG;
     };
     let raw: &[u32] = if n == 0 {
@@ -402,13 +543,21 @@ pub unsafe extern "C" fn sbx_preset_check(i: c_int, limits: *const u32, n: c_int
 
 /// Add up to `max` of the repeaters kept by the last `sbx_rptdir_*`
 /// search as presets, nearest first (skipping ones that cannot be a
-/// preset or whose name is taken). How many were added.
+/// preset or whose name is taken). How many were added (or
+/// `SBX_PRESET_BAD_WORK`).
+///
+/// # Safety
+/// `work` as for `sbx_preset_work_done`.
 #[no_mangle]
-pub extern "C" fn sbx_preset_add_nearest(max: c_int) -> c_int {
+pub unsafe extern "C" fn sbx_preset_add_nearest_in(work: *mut c_void, max: c_int) -> c_int {
+    // SAFETY: as the caller promises.
+    let Some(l) = (unsafe { g(work) }) else {
+        return SBX_PRESET_BAD_WORK;
+    };
     if max <= 0 {
         return 0;
     }
-    presets::rpt::add_nearest(crate::rptdir_if::kept(), g(), max as usize) as c_int
+    presets::rpt::add_nearest(crate::rptdir_if::kept(), l, max as usize) as c_int
 }
 
 #[cfg(test)]
@@ -433,6 +582,102 @@ mod tests {
             let mut buf = [0u8; MAX_LINE + 64];
             let n = c_to_line(&c, &mut buf).expect("line");
             assert_eq!(Preset::parse(&buf[..n]), Ok(Some(*p)));
+        }
+    }
+
+    #[test]
+    fn the_list_lives_in_the_work_it_is_given() {
+        let need = sbx_preset_work_size() as usize;
+        assert!(need >= core::mem::size_of::<State>());
+        // Two lists, unaligned, apart from each other.
+        let mut m = vec![0u8; 2 * need + 1];
+        let (a, b): (*mut c_void, *mut c_void) = (
+            m[1..].as_mut_ptr().cast(),
+            m[need + 1..].as_mut_ptr().cast(),
+        );
+        unsafe {
+            assert_eq!(
+                sbx_preset_work_init(core::ptr::null_mut(), need as u32),
+                work::WORK_NULL
+            );
+            assert_eq!(sbx_preset_work_init(a, need as u32 - 1), work::WORK_SMALL);
+            assert_eq!(sbx_preset_work_init(a, need as u32), 0);
+            assert_eq!(sbx_preset_work_init(b, need as u32), 0);
+            assert_eq!(sbx_preset_count_in(a), 0);
+            assert_eq!(sbx_preset_defaults_in(a), 5);
+            let line = b"Off;14400000;USB;1;FT8";
+            assert_eq!(
+                sbx_preset_line_in(b, line.as_ptr().cast(), line.len() as c_int),
+                1
+            );
+            assert_eq!(
+                sbx_preset_line_in(b, line.as_ptr().cast(), 3),
+                -(presets::LineError::Fields as c_int)
+            );
+            assert_eq!((sbx_preset_count_in(a), sbx_preset_count_in(b)), (5, 1));
+            let (mut lines, mut errors) = (-1, -1);
+            sbx_preset_stats_in(b, &mut lines, &mut errors);
+            assert_eq!((lines, errors), (2, 1));
+            let mut o = SbxPreset::default();
+            assert_eq!(sbx_preset_get_in(b, 0, &mut o), 0);
+            assert_eq!(&o.name[..4], b"Off\0");
+            sbx_preset_clear_in(a);
+            assert_eq!((sbx_preset_count_in(a), sbx_preset_count_in(b)), (0, 1));
+            sbx_preset_work_done(a);
+            sbx_preset_work_done(b);
+            sbx_preset_work_done(b);
+        }
+    }
+
+    #[test]
+    fn a_work_never_made_or_done_is_refused() {
+        let need = sbx_preset_work_size() as usize;
+        let mut m = vec![0u8; need];
+        let p: *mut c_void = m.as_mut_ptr().cast();
+        let refused = |w: *mut c_void| unsafe {
+            let mut o = SbxPreset::default();
+            let mut buf = [0 as c_char; 128];
+            let (mut a, mut b) = (7, 7);
+            let line = b"Off;14400000;USB;1;FT8";
+            let lim = [0u32, 500_000_000];
+            sbx_preset_clear_in(w);
+            assert_eq!(sbx_preset_defaults_in(w), SBX_PRESET_BAD_WORK);
+            assert_eq!(
+                sbx_preset_line_in(w, line.as_ptr().cast(), line.len() as c_int),
+                SBX_PRESET_BAD_WORK
+            );
+            assert_eq!(sbx_preset_count_in(w), SBX_PRESET_BAD_WORK);
+            sbx_preset_stats_in(w, &mut a, &mut b);
+            assert_eq!((a, b), (0, 0));
+            assert_eq!(
+                sbx_preset_report_in(w, 0, &mut a, &mut b),
+                SBX_PRESET_BAD_WORK
+            );
+            assert_eq!(sbx_preset_get_in(w, 0, &mut o), SBX_PRESET_BAD_WORK);
+            assert_eq!(sbx_preset_set_in(w, 0, &o), SBX_PRESET_BAD_WORK);
+            assert_eq!(sbx_preset_remove_in(w, 0), SBX_PRESET_BAD_WORK);
+            assert_eq!(
+                sbx_preset_write_in(w, 0, buf.as_mut_ptr(), 128),
+                SBX_PRESET_BAD_WORK
+            );
+            assert_eq!(
+                sbx_preset_check_in(w, 0, lim.as_ptr(), 1),
+                SBX_PRESET_BAD_WORK
+            );
+            assert_eq!(sbx_preset_add_nearest_in(w, 5), SBX_PRESET_BAD_WORK);
+        };
+        refused(p);
+        refused(core::ptr::null_mut());
+        unsafe {
+            assert_eq!(sbx_preset_work_init(p, need as u32), 0);
+            assert_eq!(sbx_preset_defaults_in(p), 5);
+            sbx_preset_work_done(p);
+        }
+        refused(p);
+        unsafe {
+            assert_eq!(sbx_preset_work_init(p, need as u32), 0);
+            assert_eq!(sbx_preset_count_in(p), 0);
+            sbx_preset_work_done(p);
         }
     }
 }

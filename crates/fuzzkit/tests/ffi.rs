@@ -38,6 +38,7 @@ fn lent(size: u32, init: unsafe extern "C" fn(*mut c_void, u32) -> c_int) -> usi
 fn byte_entry_points() {
     let wx = lent(weather_if::sbx_wx_work_size(), weather_if::sbx_wx_work_init);
     let mac = lent(macro_if::sbx_macro_work_size(), macro_if::sbx_macro_work_init);
+    let pre = lent(preset_if::sbx_preset_work_size(), preset_if::sbx_preset_work_init);
     let seeds: Vec<&[u8]> = vec![
         b"<CALL:5>K1ABC <QSO_DATE:8>20261216 <TIME_ON:6>010203 <FREQ:9>14.074000 <MODE:3>FT8 <EOR>",
         b"POTA 20m CW;14062000;CW;2;POTA;wpm=20;pitch=600",
@@ -55,7 +56,7 @@ fn byte_entry_points() {
             let c = p as *const c_char;
             let u = n.max(0) as u32;
             log_if::sbx_log_load(p, if ptr { u } else { 5 });
-            preset_if::sbx_preset_line(c, n);
+            preset_if::sbx_preset_line_in(pre as *mut c_void, c, n);
             rptdir_if::sbx_rptdir_line(c, n);
             sat_if::sbx_sat_load(c, if ptr { u } else { 5 });
             dstar_if::sbx_dstar_list_line(c, n);
