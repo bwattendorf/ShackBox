@@ -2238,6 +2238,18 @@ Licensing and release:
   drivers and a screen layout, not a rewrite. Themes must allow other
   screen sizes. Document the per-radio interface in docs/PORTING.md when it
   takes shape.
+  IC-7110 update file (Bruce, 2026-12-21): Bruce supplied Icom's IC-7110
+  update 7110E102.dat (13.5 MB); kept on the laptop only at
+  C:\open705\icom-7110 (never in the repo, a cloud branch or hosted, like
+  the 705's Icom files). A first header-only look: the same container
+  family as the 705's .dat (size fields 0xC00000/0x3C0000 as on the 705,
+  main area 0xFC0000 vs 0x9C0000, scrambled/compressed body), so likely
+  the same Renesas RZ/A family inside. Differs: start marker, header ~14
+  bytes longer, sizes don't add up the 705 way, no 40 75 footer; the 705's
+  autokey at the obvious offset gives no start-up code. NOT pursued
+  (Bruce, 2026-12-21: "add it to the list of ideas"): later, with Bruce's
+  OK, work out the container layout read-only on the laptop and write our
+  own notes in docs/RADIO_RESEARCH.md; never Icom's code or bytes.
 
 - POTA/SOTA mode (added 2026-12-16, Bruce's request): one screen with a
   POTA/SOTA switch, for both sides of the contact.
