@@ -35,11 +35,16 @@
 #include <stdint.h>
 
 #define WEB_PTT_ON           1          /* settings.web_ptt: ON; anything else OFF */
-#define WEB_PTT_HEARTBEAT_MS 1500       /* the gate: no command that long, PTT drops */
+/* Bruce (2026-12-20): unkeyed within 1 s of a lost heartbeat. The page
+ * sends a keep-alive every 250 ms (wifi/web_page.html); the gate drops
+ * PTT 800 ms after the last, and the Wi-Fi task (a turn about every
+ * 10 ms) stops the transmission at its next turn */
+#define WEB_PTT_HEARTBEAT_MS 800        /* the gate: no command that long, PTT drops */
 #define WEB_PTT_MAX_KEY_MS   30000      /* the gate: the longest key-down */
 #define WEB_PTT_LOCKOUT_MS   60000      /* the gate: after five wrong logins */
 #define WEB_PTT_ASK_S        30         /* radio_tx_ask's seconds (radio.c: 30 at most) */
-#define WEB_PTT_STALE_MS     2000       /* the Wi-Fi task silent that long: stop */
+#define WEB_PTT_STALE_MS     800        /* the Wi-Fi task silent that long: stop (watched every
+                                           100 ms: within 1 s) */
 
 /* the saved byte as the setting: 1 only for WEB_PTT_ON */
 int web_ptt_on_of(int saved);

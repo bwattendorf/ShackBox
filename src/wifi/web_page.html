@@ -243,7 +243,7 @@ aud.onclick=async()=>{
 // ---- the web PTT (app/web_ptt.h, docs/WEB_PTT.md): shown only when the
 // radio says SET > Function > Web PTT is ON and a console password is set.
 // Login by challenge and response, then signed commands with a rising
-// counter; held down, a keep-alive every 400 ms (the radio drops PTT 1.5 s
+// counter; held down, a keep-alive every 250 ms (the radio drops PTT 800 ms
 // after the last). The radio still checks Transmit, the power cap, the SWR
 // trip and its watchdogs. SHA-256 and HMAC from FIPS 180-4 and RFC 2104
 // (shackbox-modes web/webptt.js, MIT): plain HTTP has no crypto.subtle.
@@ -314,7 +314,7 @@ function pttDown(e){
   if(ptt.held) return; ptt.held=true; pttKey.classList.add('on');
   ptt.chain=ptt.chain.then(async()=>{if(!ptt.key) await pttHello();}).catch(()=>{});
   pttCmd(1);
-  ptt.timer=setInterval(()=>pttCmd(0),400);
+  ptt.timer=setInterval(()=>pttCmd(0),250);
 }
 function pttUp(){
   if(!ptt.held) return; ptt.held=false; pttKey.classList.remove('on');
@@ -322,7 +322,8 @@ function pttUp(){
 }
 pttKey.addEventListener('pointerdown',e=>{pttKey.setPointerCapture(e.pointerId);pttDown(e);});
 pttKey.addEventListener('pointerup',pttUp); pttKey.addEventListener('pointercancel',pttUp);
-addEventListener('blur',pttUp); document.addEventListener('visibilitychange',()=>{if(document.hidden) pttUp();});
+addEventListener('blur',pttUp); addEventListener('pagehide',pttUp);
+document.addEventListener('visibilitychange',()=>{if(document.hidden) pttUp();});
 
 // ---- the stream: the console's output; "hello" names this browser
 async function start(){

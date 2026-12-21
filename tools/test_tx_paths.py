@@ -1226,6 +1226,20 @@ def main():
        "web_ptt.c: radio_tx_ask(WEB_PTT_ASK_S, TXG_SRC_WEB) once, else only stops (got %s)" % asks)
     m = re.search(r"#define\s+WEB_PTT_ASK_S\s+(\d+)", (root / "app/web_ptt.h").read_text() if (root / "app/web_ptt.h").exists() else "")
     ok(m is not None and 0 < int(m.group(1)) <= 30, "web_ptt.h: WEB_PTT_ASK_S 1..30 s")
+    # unkeyed within 1 s of a lost heartbeat (Bruce, 2026-12-20): the page's
+    # keep-alive at least every 500 ms and at least twice per heartbeat;
+    # the heartbeat and the stuck-Wi-Fi watch (polled every 100 ms) each
+    # under 1 s with a turn to spare
+    wph = (root / "app/web_ptt.h").read_text() if (root / "app/web_ptt.h").exists() else ""
+    hb = re.search(r"#define\s+WEB_PTT_HEARTBEAT_MS\s+(\d+)", wph)
+    stale = re.search(r"#define\s+WEB_PTT_STALE_MS\s+(\d+)", wph)
+    page = (root / "wifi/web_page.html").read_text(encoding="utf-8") if (root / "wifi/web_page.html").exists() else ""
+    ka = re.findall(r"setInterval\(\(\)=>pttCmd\(0\),(\d+)\)", page)
+    ok(len(ka) == 1 and int(ka[0]) <= 500, "web_page.html: one keep-alive timer, every 500 ms or less (got %s)" % ka)
+    ok(hb is not None and int(hb.group(1)) + 100 <= 1000, "web_ptt.h: WEB_PTT_HEARTBEAT_MS + a Wi-Fi turn within 1 s")
+    ok(hb is not None and len(ka) == 1 and 2 * int(ka[0]) <= int(hb.group(1)),
+       "web PTT: at least two keep-alives per heartbeat")
+    ok(stale is not None and int(stale.group(1)) + 100 <= 1000, "web_ptt.h: WEB_PTT_STALE_MS + main.c's 100 ms within 1 s")
     wpoll = body(wp, "web_ptt_poll")
     ok(re.search(r"want\s*=\s*keyed_gate\s*&&\s*sbx_webptt_ptt\(now_ms\)\s*==\s*1\s*;", wpoll) is not None,
        "web_ptt_poll(): wants transmit only with a keyed gate saying so")

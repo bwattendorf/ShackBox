@@ -33,14 +33,15 @@ radio serves is linked there and named in a document.
 
 ## When it stops
 
-- The page lets go (PTT off), or its keep-alives (every 400 ms) stop for
-  1.5 s: the page closed, the network lost, the browser hidden.
+- The page lets go (PTT off), or its keep-alives (every 250 ms) stop for
+  800 ms: the page closed, the network lost, the browser hidden. The
+  transmission ends within 1 s of the last keep-alive (Bruce, 2026-12-20).
 - 30 s after PTT on, whatever the page does (the gate's limit, and
   tx_guard's 31 s for this source); press again to go on.
 - Web PTT turned OFF, the console password changed, the web server stopped
   or the Wi-Fi module lost: stopped at once, and the page must log in again.
-- The Wi-Fi task stops serving for 2 s (a stuck network call): the gui task
-  stops the transmission (`web_ptt_watch`), and nothing is asked again
+- The Wi-Fi task stops serving for 0.8 s (a stuck network call): the gui task
+  (every 100 ms) stops the transmission within 1 s (`web_ptt_watch`), and nothing is asked again
   until the page lets go and presses again.
 
 ## Held as automatic
@@ -79,9 +80,9 @@ radio. Changing it is Bruce's call after bench tests.
    the "transmit is off" note on the radio and no RF.
 4. Transmit ON, 1 %, dummy load: holding it keys (TX LED on the page),
    letting go unkeys at once.
-5. Close the browser tab while holding: unkeys within about 1.5 s.
+5. Close the browser tab while holding: unkeys within 1 s.
 6. Pull the Wi-Fi (turn the access point off) while holding: unkeys within
-   about 1.5 s.
+   1 s.
 7. Hold past 30 s: unkeys at 30 s; a new press keys again.
 8. Leave the radio untouched 10 minutes: the page's PTT is refused ("no
    operator: touch a key") until a key on the radio is touched.

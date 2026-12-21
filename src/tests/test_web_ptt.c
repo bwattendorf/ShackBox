@@ -386,6 +386,74 @@ static void bad_input(void)
     CHECK_EQ(web_ptt_login(1000, good_resp, out, 5), -1);
 }
 
+/* Bruce (2026-12-20): unkeyed within 1 s of the page's last keep-alive
+ * (the page closed, the network gone), the Wi-Fi task turning every 10 ms
+ * as it does (wifi.c: nwp_wait(10)) */
+#define WIFI_TURN_MS 10
+static void heartbeat_lost_within_1s(void)
+{
+    for (uint32_t last = 1000; last < 1400; last += 130) {
+        uint32_t cut = 0;
+
+        fresh(1);
+        web_ptt_config(1, "secret");
+        press(1000);
+        for (uint32_t ms = 1000; ms <= last; ms += WIFI_TURN_MS) {
+            if (ms == last)
+                cmd(ms, SBX_WEBPTT_KEEPALIVE);
+            web_ptt_poll(ms);
+        }
+        CHECK_EQ(asks, 1);
+        for (uint32_t ms = last + WIFI_TURN_MS; ms <= last + 3000 && !cut; ms += WIFI_TURN_MS) {
+            web_ptt_poll(ms);
+            if (stops)
+                cut = ms;
+        }
+        CHECK(cut > last);
+        CHECK(cut - last <= 1000);
+        CHECK_EQ(web_ptt_keyed(), 0);
+    }
+}
+
+/* the Wi-Fi task stuck (no turn at all): the app's main loop, every 100 ms
+ * (main.c), stops it within 1 s of the Wi-Fi task's last turn */
+static void stuck_wifi_within_1s(void)
+{
+    uint32_t cut = 0;
+
+    fresh(1);
+    web_ptt_config(1, "secret");
+    press(1000);
+    web_ptt_poll(1000);
+    CHECK_EQ(asks, 1);
+    for (uint32_t ms = 1099; ms <= 4000 && !cut; ms += 100) {
+        web_ptt_watch(ms);
+        if (stops)
+            cut = ms;
+    }
+    CHECK(cut > 1000 && cut - 1000 <= 1000);
+}
+
+/* Web PTT ON and a password, but no page logged in (or a wrong login):
+ * PTT on refused, nothing asked */
+static void refused_without_login(void)
+{
+    fresh(1);
+    CHECK_EQ(web_ptt_config(1, "secret"), 1);
+    CHECK(web_ptt_hello(1000, out, sizeof out) > 0);
+    CHECK(has(out, "\"on\":1") != 0);
+    CHECK(cmd(1000, SBX_WEBPTT_PTT_ON) > 0);
+    CHECK_STR(out, "{\"ok\":0,\"err\":-5}");
+    CHECK(web_ptt_login(1010, "bb00000000000000000000000000000000000000000000000000000000000000", out, sizeof out) > 0);
+    CHECK_STR(out, "{\"ok\":0,\"err\":-4}");
+    CHECK(cmd(1020, SBX_WEBPTT_PTT_ON) > 0);
+    CHECK_STR(out, "{\"ok\":0,\"err\":-5}");
+    for (uint32_t ms = 1000; ms < 5000; ms += 10)
+        web_ptt_poll(ms);
+    CHECK_EQ(asks, 0);
+    CHECK_EQ(web_ptt_keyed(), 0);
+}
+
 /* tx_guard's side: Transmit OFF refuses the web PTT before anything, the
  * ceiling holds, its key-down limit cuts it, and as an automatic source the
  * no-operator watchdog refuses it */
@@ -442,6 +510,9 @@ int main(void)
     drop_stops();
     watch_stops();
     bad_input();
+    heartbeat_lost_within_1s();
+    stuck_wifi_within_1s();
+    refused_without_login();
     guard_holds_it();
     return check_done("test_web_ptt");
 }
