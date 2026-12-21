@@ -239,6 +239,8 @@ dependencies = [
  "winlink",
  "wlgw",
  "wspr",
+ "xara-arq",
+ "xara-phy",
 ]
 
 [[package]]
