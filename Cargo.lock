@@ -430,6 +430,7 @@ dependencies = [
  "ax25link",
  "bbs",
  "bpsk1200",
+ "chirp",
  "civ",
  "contest",
  "cw",

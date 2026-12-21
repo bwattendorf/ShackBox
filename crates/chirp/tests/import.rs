@@ -646,8 +646,8 @@ fn convert_all(csv: &[u8], chans: usize, reports: usize, mem: usize, ext: usize)
         &mut rd,
         csv,
         &stock_coverage,
-        &mut c,
-        &mut r,
+        c.as_mut_slice(),
+        r.as_mut_slice(),
         &mut m,
         &mut e,
     );

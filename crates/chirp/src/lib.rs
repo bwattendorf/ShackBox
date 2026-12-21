@@ -1509,6 +1509,43 @@ pub enum ConvertError {
     ExtSmall,
 }
 
+/// Where [`convert`] keeps the channels: a `[Channel]`, or the caller's
+/// own records (the C interface's `sbx_chirp_chan`).
+pub trait ChanStore {
+    /// Put `c` at `i`: false if there is no room.
+    fn put(&mut self, i: usize, c: &Channel) -> bool;
+    /// The channel at `i`.
+    fn get(&self, i: usize) -> Option<Channel>;
+    /// Order the first `n` by channel number.
+    fn sort(&mut self, n: usize);
+}
+
+impl ChanStore for [Channel] {
+    fn put(&mut self, i: usize, c: &Channel) -> bool {
+        self.get_mut(i).map(|s| *s = *c).is_some()
+    }
+    fn get(&self, i: usize) -> Option<Channel> {
+        <[Channel]>::get(self, i).copied()
+    }
+    fn sort(&mut self, n: usize) {
+        if let Some(s) = self.get_mut(..n) {
+            s.sort_unstable_by_key(|c| c.ch);
+        }
+    }
+}
+
+/// Where [`convert`] puts the row reports.
+pub trait ReportSink {
+    /// Put `r` at `i`: false if there is no room.
+    fn put(&mut self, i: usize, r: &Report) -> bool;
+}
+
+impl ReportSink for [Report] {
+    fn put(&mut self, i: usize, r: &Report) -> bool {
+        self.get_mut(i).map(|s| *s = *r).is_some()
+    }
+}
+
 /// Convert a whole CHIRP CSV (`csv`) with `rd` (reset first): each
 /// imported channel into `chans` (rows past its length are skipped with
 /// [`Why::Full`]), each data row's report into `reports` in file order,
@@ -1518,8 +1555,8 @@ pub fn convert(
     rd: &mut Reader,
     csv: &[u8],
     cover: &dyn Fn(u32) -> bool,
-    chans: &mut [Channel],
-    reports: &mut [Report],
+    chans: &mut (impl ChanStore + ?Sized),
+    reports: &mut (impl ReportSink + ?Sized),
     mem_out: &mut [u8],
     ext_out: &mut [u8],
 ) -> Result<(Summary, usize), ConvertError> {
@@ -1548,15 +1585,11 @@ pub fn convert(
         };
         let mut rep = row.report;
         if let Some(c) = row.chan {
-            match chans.get_mut(n_ch) {
-                Some(slot) => {
-                    *slot = c;
-                    n_ch += 1;
-                }
-                None => {
-                    rep.outcome = Outcome::Skipped;
-                    rep.why = Why::Full;
-                }
+            if chans.put(n_ch, &c) {
+                n_ch += 1;
+            } else {
+                rep.outcome = Outcome::Skipped;
+                rep.why = Why::Full;
             }
         }
         s.rows += 1;
@@ -1565,12 +1598,10 @@ pub fn convert(
             Outcome::RxOnly => s.rx_only += 1,
             Outcome::Skipped => s.skipped += 1,
         }
-        match reports.get_mut(n_rep) {
-            Some(slot) => {
-                *slot = rep;
-                n_rep += 1;
-            }
-            None => s.reports_lost += 1,
+        if reports.put(n_rep, &rep) {
+            n_rep += 1;
+        } else {
+            s.reports_lost += 1;
         }
     }
     match rd.header() {
@@ -1578,21 +1609,23 @@ pub fn convert(
         Header::NotChirp => return Err(ConvertError::NotChirp),
         Header::Empty | Header::Pending => return Err(ConvertError::Empty),
     }
-    let chans = chans.get_mut(..n_ch).unwrap_or(&mut []);
-    chans.sort_unstable_by_key(|c| c.ch);
+    chans.sort(n_ch);
 
     let mut line = [0u8; EXT_LINE_MAX];
     let mut o = Out::new(mem_out);
     o.put(MEM_HEADER.as_bytes());
-    for c in chans.iter() {
-        let n = write_memory_line(c, &mut line).unwrap_or(0);
+    for c in (0..n_ch).filter_map(|i| chans.get(i)) {
+        let n = write_memory_line(&c, &mut line).unwrap_or(0);
         o.put(line.get(..n).unwrap_or(&[]));
     }
     s.mem_len = o.done().ok_or(ConvertError::MemSmall)? as u32;
     let mut o = Out::new(ext_out);
     o.put(EXT_HEADER.as_bytes());
-    for c in chans.iter().filter(|c| c.has_extras()) {
-        let n = write_ext_line(c, &mut line).unwrap_or(0);
+    for c in (0..n_ch)
+        .filter_map(|i| chans.get(i))
+        .filter(|c| c.has_extras())
+    {
+        let n = write_ext_line(&c, &mut line).unwrap_or(0);
         o.put(line.get(..n).unwrap_or(&[]));
     }
     s.ext_len = o.done().ok_or(ConvertError::ExtSmall)? as u32;
