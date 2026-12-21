@@ -50,10 +50,14 @@ Feld/FM Hell and Olivia.
 
 ### C interface (`shackbox_macro.h`, `sbx_macro_*`)
 
-`sbx_macro_defaults`, `_load` (over the defaults; refused lines with line
-number, code and offset; total count), `_save`, `_file_max`, `_get`,
-`_set`, `_check`, `_expand` (a slot), `_expand_text` (typed text with
-tokens), `_max_len`. Integers and pointers only (in the `abi_guard`
+The macros live in memory the caller lends (branch lib-lent, 2026-12-20;
+before it a 6 800-byte static): `sbx_macro_work_size`, `_work_init` (the
+shipped macros), `_work_done`; on that work `sbx_macro_defaults_in`,
+`_load_in` (over the defaults; refused lines with line number, code and
+offset; total count), `_save_in`, `_get_in`, `_set_in`, `_expand_in` (a
+slot); and with no state `_file_max`, `_check`, `_expand_text` (typed
+text with tokens), `_max_len`. A work not made, or done, is refused with
+`SBX_MACRO_E_WORK` (-12). Integers and pointers only (in the `abi_guard`
 list). `macro_if.rs` has a test that its code calls no other `sbx_`
 function and names no keyer, modulator or transmit call. Host C test
 `c/test_macro.c` (in the Makefile's `test`).
@@ -128,14 +132,15 @@ NOT run (say so plainly):
    `shackbox_fmhell.h`, `shackbox_olivia.h`) into `firmware/src/include`
    and add fakes for the new calls in `src/sim/fake_modes.c`.
 2. At start: read `\SHACKBOX\CONFIG\MACROS.TXT` (add it to `sd_paths`) and
-   call `sbx_macro_load`; show refused lines with their numbers; no file:
-   `sbx_macro_defaults`. Save with `sbx_macro_save` after an edit.
+   call `sbx_macro_load_in` on a lent work (`sbx_macro_work_init`, while
+   a page with macro keys is open); show refused lines with their numbers;
+   no file: the work's defaults. Save with `sbx_macro_save_in` after an edit.
 3. A macro row (8 keys, the labels) on the RTTY, PSK, CW KEYER, Hell and
    Olivia pages; a key fills `struct sbx_macro_ctx` (my call from the one
    "my call" Bruce picks, see the Fix item on two call fields; name, QTH,
    grid from SET > My Station; their call/name/RST from the page's entry
    fields; serial from the contest page; UTC from the radio clock, year 0
-   when it is not set) and calls `sbx_macro_expand`, then the page's own
+   when it is not set) and calls `sbx_macro_expand_in`, then the page's own
    send (`sbx_rtty_tx_send`, `sbx_psk_tx_send`, `sbx_cw_send` via
    `cw_key_send`, `sbx_hell_tx_send`/`sbx_fmhell_tx_send`,
    `sbx_olivia_tx_send`). Keying stays the page's own SEND through

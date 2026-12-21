@@ -17,8 +17,17 @@
  * TEXT ONLY: nothing here keys the radio or calls a mode. Pass the result
  * to the mode's own send call (sbx_rtty_tx_send, sbx_psk_tx_send, sbx_cw_send,
  * sbx_hell_tx_send, sbx_olivia_tx_send), whose transmit switch, power cap
- * and watchdog decide. Call sbx_macro_defaults or sbx_macro_load once at
- * start. Tested on the PC only. Integers and pointers only; one task. */
+ * and watchdog decide. Tested on the PC only. Integers and pointers only;
+ * one task.
+ *
+ * MEMORY THE CALLER LENDS: the macros live in a "work" area the caller
+ * gives (sbx_macro_work_size() bytes, about 6.8 kB, any alignment; from
+ * its heap while a page with macro keys is open, say), not in this
+ * library's static. sbx_macro_work_init makes the shipped macros there (0,
+ * -1 mem NULL, -2 len short); load the file over them with
+ * sbx_macro_load_in; sbx_macro_work_done before freeing it. Every *_in call
+ * names the work; a work not made by init, or after done, is refused with
+ * SBX_MACRO_E_WORK (expand's out is "" then). */
 #ifndef SHACKBOX_MACRO_H
 #define SHACKBOX_MACRO_H
 
@@ -50,6 +59,7 @@ extern "C" {
 #define SBX_MACRO_E_MODE     (-9)   /* file line: not a mode name */
 #define SBX_MACRO_E_DUP      (-10)  /* file line: mode and slot again */
 #define SBX_MACRO_E_UNSET    (-11)  /* the slot is empty */
+#define SBX_MACRO_E_WORK     (-12)  /* not a work made by sbx_macro_work_init */
 
 struct sbx_macro_ctx {
     const char *mycall, *myname, *qth, *grid;   /* any may be NULL */
@@ -65,17 +75,20 @@ struct sbx_macro_bad {
     int at;     /* offset in the line's TEXT, or -1 */
 };
 
-void sbx_macro_defaults(void);
+uint32_t sbx_macro_work_size(void);
+int  sbx_macro_work_init(void *mem, uint32_t len);
+void sbx_macro_work_done(void *work);
+int  sbx_macro_defaults_in(void *work);
 int  sbx_macro_max_len(int mode);
 /* Over the defaults; returns lines applied, *n_bad = lines refused. */
-int  sbx_macro_load(const char *file, int len, struct sbx_macro_bad *bad, int cap, int *n_bad);
+int  sbx_macro_load_in(void *work, const char *file, int len, struct sbx_macro_bad *bad, int cap, int *n_bad);
 int  sbx_macro_file_max(void);
-int  sbx_macro_save(char *out, int cap);
-int  sbx_macro_get(int mode, int slot, char *label, int label_cap, char *text, int text_cap);
-int  sbx_macro_set(int mode, int slot, const char *label, const char *text, int *at);
+int  sbx_macro_save_in(void *work, char *out, int cap);
+int  sbx_macro_get_in(void *work, int mode, int slot, char *label, int label_cap, char *text, int text_cap);
+int  sbx_macro_set_in(void *work, int mode, int slot, const char *label, const char *text, int *at);
 int  sbx_macro_check(int mode, const char *text, int *at);
 /* Length of the NUL-terminated text, or SBX_MACRO_E_*; out is "" on error. */
-int  sbx_macro_expand(int mode, int slot, const struct sbx_macro_ctx *ctx, char *out, int cap, int *at);
+int  sbx_macro_expand_in(void *work, int mode, int slot, const struct sbx_macro_ctx *ctx, char *out, int cap, int *at);
 int  sbx_macro_expand_text(int mode, const char *text, const struct sbx_macro_ctx *ctx, char *out, int cap, int *at);
 
 #ifdef __cplusplus
