@@ -2220,7 +2220,13 @@ Licensing and release:
   shipping expected early 2027 (seen 2026-12-21); HF/6 m 100 W, 2 m/70 cm
   50 W, RX 0.03-200 and 400-470 MHz, 4.3-inch touchscreen with scope and
   waterfall, two independent receivers, Wi-Fi, Bluetooth 5.3, GPS, D-STAR,
-  CW/RTTY decoders, two USB-C; prototype code X-026). Keep the radio-independent
+  CW/RTTY decoders, two USB-C; prototype code X-026).
+  Firmware page (icomjapan.com/support/firmware_driver/4792, read
+  2026-12-21, page only, file NOT downloaded): 1.02, 2026-12-10, "first
+  release", a 10.9 MB zip holding 7110E102.dat (same naming as
+  705E140.dat); after updating: Main CPU 1.02, RF DSP Program 1.02, Wi-Fi
+  1.7.348.2, Bluetooth 2.02, GPS 20158, others 1.00. Download needs an
+  agree box; only Bruce downloads it, for his own analysis. Keep the radio-independent
   parts (mode crates, decoders, logbook, maps, menus, themes, language
   packs, the SD card layout, the web page, the transmit switch, power cap,
   SWR trip and watchdog logic) apart from a thin per-radio layer (drivers,
