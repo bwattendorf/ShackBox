@@ -148,12 +148,50 @@ static int cmd_dump(int argc, char **argv)
     return CMD_OK;
 }
 
+/* "args ...": what a command is handed in every slot it may read, its
+ * words and those after them, up to MAX_ARGS (a NULL slot as "(null)") */
+static int args_argc;
+static char args_seen[MAX_ARGS + 1][8];
+
+static int cmd_args(int argc, char **argv)
+{
+    args_argc = argc;
+    for (int i = 0; i <= MAX_ARGS; i++)
+        format(args_seen[i], sizeof args_seen[i], "%s", argv[i] ? argv[i] : "(null)");
+    return CMD_OK;
+}
+
 static const struct remote_command commands[] = {
     { "dump", "", 0, "4096 bytes in hex", cmd_dump },
+    { "args", "[WORD...]", 0, "the words it was handed", cmd_args },
 };
 static const struct remote_config config = {
-    .banner = "test", .commands = commands, .n_commands = 1,
+    .banner = "test", .commands = commands, .n_commands = 2,
 };
+
+/* the stack below main's frame zeroed, where run_line's argv will be: an
+ * unset slot reads as NULL rather than whatever was there */
+static void __attribute__((noinline)) stack_zeroed(void)
+{
+    char *volatile p[1024];
+
+    for (int i = 0; i < 1024; i++)
+        p[i] = 0;
+    (void)p[0];
+}
+
+/* "args" with @line's words: @argc of them, then "" in every slot */
+static void args_check(const char *line, int argc, const char *const *words)
+{
+    for (int i = 0; i <= MAX_ARGS; i++)
+        format(args_seen[i], sizeof args_seen[i], "unset");
+    args_argc = -1;
+    stack_zeroed();
+    run(line);
+    CHECK_EQ(args_argc, argc);
+    for (int i = 0; i <= MAX_ARGS; i++)
+        CHECK_STR(args_seen[i], i < argc ? words[i] : "");
+}
 
 static char want[16 * 1024];
 
@@ -231,5 +269,18 @@ int main(void)
     got_n = 0;
     run("echo back\r");
     CHECK(got_has("echo back\r\nback\r\nic705> "));
+
+    /* a command given no words, or fewer than it might read, finds "" in
+     * every slot after them, never an unset pointer: a bare "tx" read its
+     * argv[0] and stopped APP.BIN (a data abort in same_text) */
+    {
+        static const char *const words[MAX_ARGS] = { "a", "b", "c", "d", "e", "f" };
+
+        args_check("args\r", 0, words);
+        args_check("args a\r", 1, words);
+        args_check("args a b c\r", 3, words);
+        args_check("args a b c d e f\r", MAX_ARGS, words);     /* argv[argc] too */
+        args_check("args a b c d e f g h\r", MAX_ARGS, words); /* the rest dropped */
+    }
     return check_done("test_console");
 }

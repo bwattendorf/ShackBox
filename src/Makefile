@@ -425,6 +425,9 @@ export TEST_SRC_ssb_tx := dsp/keyer.c
 export TEST_SRC_ssb_comp := dsp/keyer.c
 # test_gen_tx: the shared transmit path with tx_guard's own decisions
 export TEST_SRC_gen_tx := drivers/tx_guard.c
+# test_tx_cmd: the console's "tx" (remote/dsp_cmd.c, #included) with no
+# words reads no argv; the rest it links, stand-ins in the test
+TESTS += tx_cmd
 # test_wspr_tx: WSPR on the shared path, with shackbox-modes' own
 # transmitter when its PC build is there (as test_acars_rx), else a stand-in
 # test_psk_tx: PSK on the shared path's AUDIO carrier, with the library's
