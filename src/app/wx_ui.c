@@ -33,6 +33,7 @@ static struct {
     lv_obj_t *unit_val[WX_QUANTITIES];
     void (*exit)(void);
     uint8_t *buf;                       /* WEATHER.BIN's: the page's memory while it is read; 0 none */
+    void *w;                            /* the library's weather state: lent while the page is open; 0 none */
     int built, src, why_file, dirty, planned, joined;
     char plan_text[200];
     uint32_t looked;
@@ -67,6 +68,30 @@ static void give_back(void)
     u.buf = 0;
 }
 
+/* the library's state, from the heap while the page is open: 0, or -1 no room */
+static int lend_state(void)
+{
+    uint32_t n = sbx_wx_work_size();
+
+    if (!(u.w = page_mem_take(n, "weather state")))
+        return -1;
+    if (sbx_wx_work_init(u.w, n) != 0) {
+        vPortFree(u.w);
+        u.w = 0;
+        return -1;
+    }
+    return 0;
+}
+
+static void return_state(void)
+{
+    if (!u.w)
+        return;
+    sbx_wx_work_done(u.w);
+    vPortFree(u.w);
+    u.w = 0;
+}
+
 /* where the radio is and whether Wi-Fi could fetch, to the library */
 static void tell(void)
 {
@@ -77,10 +102,10 @@ static void tell(void)
     settings_get(&s);
     memcpy(grid, s.ft8_grid, 6);
     grid[6] = 0;
-    sbx_wx_set_position(gps.on && gps.fix, gps.lat_e6, gps.lon_e6, grid);
+    sbx_wx_set_position_in(u.w, gps.on && gps.fix, gps.lat_e6, gps.lon_e6, grid);
     wifi_status(&w);
     u.joined = w.on && w.state == WIFI_CONNECTED;
-    sbx_wx_set_net(w.on, u.joined);
+    sbx_wx_set_net_in(u.w, w.on, u.joined);
 }
 
 static void on_return(lv_event_t *e)
@@ -99,7 +124,7 @@ static void on_unit(lv_event_t *e)
     settings_get(&s);
     s.wx_units = wx_units_switch(s.wx_units, q);
     settings_set(&s);
-    sbx_wx_set_units(s.wx_units);
+    sbx_wx_set_units_in(u.w, s.wx_units);
     u.dirty = 1;
 }
 
@@ -140,7 +165,8 @@ void wx_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     u.root = root;
     u.exit = exit;
     settings_get(&s);
-    sbx_wx_set_units(wx_units_of(s.wx_units));
+    if (!lend_state())                  /* no room: every line empty, the reason said */
+        sbx_wx_set_units_in(u.w, wx_units_of(s.wx_units));
     u.place = clipped(root, LIST_X + 4, y, LIST_W - 8, &ui_font_bold_16, UI_FG);
     y += 20;
     for (int i = 0; i < ALERTS; i++, y += LINE_H)
@@ -162,7 +188,7 @@ void wx_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     ui_return_icon(key(UI_PAGE_RETURN_Y, UI_POPUP_RETURN_H, on_return, 0, 0));
     u.built = 1;
     u.src = SRC_READING;
-    if ((u.buf = page_mem_take(sbx_wx_cache_size() + 1, "weather cache")))
+    if (u.w && (u.buf = page_mem_take(sbx_wx_cache_size() + 1, "weather cache")))
         cfg_file_read(SDF_WEATHER, (char *)u.buf, (int)sbx_wx_cache_size() + 1);
     else
         u.src = SRC_NONE, u.why_file = CFG_F_BIG;
@@ -184,7 +210,7 @@ static void plan(uint32_t now)
         return;
     }
     u.planned = 1;                      /* asked once a visit: the planner counts what it hands out */
-    res = sbx_wx_next(now, 1, url, sizeof url);
+    res = sbx_wx_next_in(u.w, now, 1, url, sizeof url);
     if (res)
         lv_snprintf(u.plan_text, sizeof u.plan_text, tr(STR_WX_WOULD_FETCH), wx_res_name(res), url);
     else
@@ -202,8 +228,8 @@ static void draw(uint32_t now)
     int k = 0;
 
     for (int q = 0; q < WX_QUANTITIES; q++)
-        lv_label_set_text(u.unit_val[q], sbx_wx_unit_label(q));
-    sbx_wx_status(now, &st);
+        lv_label_set_text(u.unit_val[q], sbx_wx_unit_label_in(u.w, q));
+    sbx_wx_status_in(u.w, now, &st);
     wx_age_text(st.age, age, sizeof age);
     if (st.city[0])
         lv_snprintf(t, sizeof t, st.age >= 0 ? tr(STR_WX_PLACE_AGE) : tr(STR_WX_PLACE), st.city, st.state, age);
@@ -214,7 +240,7 @@ static void draw(uint32_t now)
     lv_label_set_text(u.place, t);
     /* alerts first, the worst first; the red ones in red */
     for (int i = 0; i < ALERTS; i++) {
-        if (now && !sbx_wx_alert(now, i, &a)) {
+        if (now && !sbx_wx_alert_in(u.w, now, i, &a)) {
             if (st.alerts > ALERTS)
                 lv_snprintf(t, sizeof t, tr(STR_WX_ALERT_MORE), a.event, (int)(st.alerts - ALERTS), a.headline);
             else
@@ -224,19 +250,19 @@ static void draw(uint32_t now)
             t[0] = 0;
         lv_label_set_text(u.alert[i], t);
     }
-    if (st.have_current && !sbx_wx_current(&c))
-        wx_current_text(&c, t, sizeof t);
+    if (st.have_current && !sbx_wx_current_in(u.w, &c))
+        wx_current_text(u.w, &c, t, sizeof t);
     else
         t[0] = 0;
     lv_label_set_text(u.now, t);
     for (int i = 0; i < st.periods && k < DAYS; i++)
-        if (!sbx_wx_period(i, &p) && (!now || p.end > now)) {
-            wx_period_text(&p, t, sizeof t);
+        if (!sbx_wx_period_in(u.w, i, &p) && (!now || p.end > now)) {
+            wx_period_text(u.w, &p, t, sizeof t);
             lv_label_set_text(u.day[k++], t);
         }
     for (; k < DAYS; k++)
         lv_label_set_text(u.day[k], "");
-    if (!sbx_wx_space(&sp))
+    if (!sbx_wx_space_in(u.w, &sp))
         wx_space_text(&sp, t, sizeof t);
     else
         t[0] = 0;
@@ -267,7 +293,7 @@ void wx_ui_update(void)
     if (!u.built)
         return;
     if (u.src == SRC_READING && (st = cfg_file_state()) != CFG_F_BUSY) {
-        if (st == CFG_F_READ && !sbx_wx_cache_load(u.buf, (uint32_t)cfg_file_len()))
+        if (st == CFG_F_READ && !sbx_wx_cache_load_in(u.w, u.buf, (uint32_t)cfg_file_len()))
             u.src = SRC_CARD;
         else
             u.src = SRC_NONE, u.why_file = st == CFG_F_READ ? -1 : st;
@@ -294,4 +320,5 @@ void wx_ui_closed(void)
     u.built = 0;
     u.root = 0;
     give_back();                        /* a read under way let go, its buffer back */
+    return_state();                     /* and the library's state: the page's memory only */
 }

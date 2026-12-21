@@ -5,14 +5,16 @@
  * The data comes from the cache record on the card
  * (\SHACKBOX\CONFIG\WEATHER.BIN, the library's own layout); this firmware
  * fetches nothing: the page shows what the library's planner would fetch,
- * and why there is no fresh data. */
+ * and why there is no fresh data. The library's state lives in memory the
+ * page lends while it is open (wx_ui.c: sbx_wx_work_*): the lines are
+ * written in the units held there, @wx. */
 #ifndef WX_H
 #define WX_H
 
 #include <stdint.h>
 #include "shackbox_weather.h"
 
-#define WX_QUANTITIES 4                 /* temperature, speed, pressure, distance (sbx_wx_unit_label) */
+#define WX_QUANTITIES 4                 /* temperature, speed, pressure, distance (sbx_wx_unit_label_in) */
 
 /* the units byte (settings.h wx_units, SBX_WX_UNIT_*) with quantity @q's
  * unit switched (US <-> metric); other bits as they were, unknown ones
@@ -27,12 +29,12 @@ int wx_round10(int32_t x10);
 /* @age seconds as "45 min", "3 h 20 min", "2 days" */
 void wx_age_text(int32_t age, char *out, int size);
 /* a 12-hour period: "Tonight  28F  40%  NW 5-10 mph  Chance Snow" */
-void wx_period_text(const struct sbx_wx_period *p, char *out, int size);
+void wx_period_text(void *wx, const struct sbx_wx_period *p, char *out, int size);
 /* the conditions now: "Now 28F (feels 20F), NW 12 mph gusts 20, 30.12 inHg, 65%  Light Snow" */
-void wx_current_text(const struct sbx_wx_current *c, char *out, int size);
+void wx_current_text(void *wx, const struct sbx_wx_current *c, char *out, int size);
 /* space weather: "SFI 152  Kp 2.33  A 8  R0 S0 G1"; "" if nothing known */
 void wx_space_text(const struct sbx_wx_space *s, char *out, int size);
-/* what sbx_wx_next asked for, short ("forecast", "alerts") */
+/* what sbx_wx_next_in asked for, short ("forecast", "alerts") */
 const char *wx_res_name(int res);
 
 #endif

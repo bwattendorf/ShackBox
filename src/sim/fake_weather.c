@@ -5,7 +5,10 @@
  * page can be drawn; with none, nothing is known. The reasons follow the
  * library's order roughly (Wi-Fi off, not joined, no position, waiting).
  * The library's own rules are tested in shackbox-modes (crates/weather)
- * and through its PC build by tests/test_wx.c. Nothing is fetched. */
+ * and through its PC build by tests/test_wx.c. Nothing is fetched. The
+ * state the library keeps in the caller's memory is kept here, one copy;
+ * the caller's memory only carries a tag, so a work not made (or done) is
+ * refused as the library refuses it. */
 #include <string.h>
 #include "shackbox_weather.h"
 
@@ -24,28 +27,65 @@ const char *sbx_wx_accept(int res)
     return "application/geo+json";
 }
 
-uint32_t sbx_wx_state_size(void)
+#define TAG 0x31535846u                 /* "FXS1" */
+
+uint32_t sbx_wx_work_size(void)
 {
+    return 8;
+}
+
+int sbx_wx_work_init(void *mem, uint32_t len)
+{
+    uint32_t t = TAG;
+
+    if (!mem)
+        return -1;
+    if (len < sbx_wx_work_size())
+        return -2;
+    memcpy(mem, &t, 4);
+    units = 0;
+    have = wifi_on = joined = have_pos = asked = asked_pos = 0;
     return 0;
 }
 
-void sbx_wx_reset(void)
+static int made(const void *work)
 {
+    uint32_t t;
+
+    if (!work)
+        return 0;
+    memcpy(&t, work, 4);
+    return t == TAG;
+}
+
+void sbx_wx_work_done(void *work)
+{
+    if (made(work))
+        memset(work, 0, 4);
+}
+
+void sbx_wx_reset_in(void *work)
+{
+    if (!made(work))
+        return;
     have = asked = asked_pos = 0;
 }
 
-void sbx_wx_set_units(uint8_t u)
+void sbx_wx_set_units_in(void *work, uint8_t u)
 {
-    units = u & 0x0F;
+    if (made(work))
+        units = u & 0x0F;
 }
 
-uint8_t sbx_wx_units(void)
+uint8_t sbx_wx_units_in(void *work)
 {
-    return units;
+    return made(work) ? units : 0;
 }
 
-const char *sbx_wx_unit_label(int q)
+const char *sbx_wx_unit_label_in(void *work, int q)
 {
+    if (!made(work))
+        return "";
     switch (q) {
     case 0: return units & SBX_WX_UNIT_C ? "C" : "F";
     case 1: return units & SBX_WX_UNIT_KMH ? "km/h" : "mph";
@@ -55,26 +95,28 @@ const char *sbx_wx_unit_label(int q)
     }
 }
 
-void sbx_wx_set_background(int on)
+void sbx_wx_set_background_in(void *work, int on)
 {
-    (void)on;
+    (void)work, (void)on;
 }
 
-void sbx_wx_set_net(int on, int j)
+void sbx_wx_set_net_in(void *work, int on, int j)
 {
-    wifi_on = on, joined = j;
+    if (made(work))
+        wifi_on = on, joined = j;
 }
 
-void sbx_wx_set_position(int fix, int32_t lat, int32_t lon, const char *grid)
+void sbx_wx_set_position_in(void *work, int fix, int32_t lat, int32_t lon, const char *grid)
 {
     (void)lat, (void)lon;
-    have_pos = fix || (grid && grid[0]);
+    if (made(work))
+        have_pos = fix || (grid && grid[0]);
 }
 
-int sbx_wx_next(uint32_t now, int page_open, char *url, uint32_t len)
+int sbx_wx_next_in(void *work, uint32_t now, int page_open, char *url, uint32_t len)
 {
     (void)now;
-    if (!page_open || len < 64)
+    if (!made(work) || !page_open || len < 64)
         return 0;
     if (!asked) {                       /* as the library: it does not know Wi-Fi; space weather first */
         asked = 1;
@@ -89,9 +131,11 @@ int sbx_wx_next(uint32_t now, int page_open, char *url, uint32_t len)
     return 0;
 }
 
-int sbx_wx_done(int res, uint32_t now, int status, const uint8_t *body, uint32_t len, int32_t max_age,
+int sbx_wx_done_in(void *work, int res, uint32_t now, int status, const uint8_t *body, uint32_t len, int32_t max_age,
                 int32_t retry_after)
 {
+    if (!made(work))
+        return SBX_WX_BAD_WORK;
     (void)res, (void)now, (void)status, (void)body, (void)len, (void)max_age, (void)retry_after;
     return SBX_WX_DONE_NO_ANSWER;
 }
@@ -107,9 +151,11 @@ static int32_t speed(int32_t kmh10)
     return units & SBX_WX_UNIT_KMH ? kmh10 : kmh10 * 621 / 1000;
 }
 
-int sbx_wx_status(uint32_t now, struct sbx_wx_status *o)
+int sbx_wx_status_in(void *work, uint32_t now, struct sbx_wx_status *o)
 {
     memset(o, 0, sizeof *o);
+    if (!made(work))
+        return SBX_WX_BAD_WORK;
     o->reason = !wifi_on ? SBX_WX_WHY_WIFI_OFF : !joined ? SBX_WX_WHY_NOT_JOINED
               : !have_pos ? SBX_WX_WHY_NO_POSITION : SBX_WX_WHY_WAITING;
     if (have && now && now - loaded_at > 3 * 3600)
@@ -140,7 +186,7 @@ const char *sbx_wx_reason_text(int r)
     return r >= 0 && r <= SBX_WX_WHY_WAITING ? t[r] : "";
 }
 
-int sbx_wx_period(int i, struct sbx_wx_period *o)
+int sbx_wx_period_in(void *work, int i, struct sbx_wx_period *o)
 {
     static const char *const names[] = { "Tonight", "Monday", "Monday Night", "Tuesday", "Tuesday Night",
                                          "Wednesday", "Wednesday Night", "Thursday" };
@@ -148,7 +194,7 @@ int sbx_wx_period(int i, struct sbx_wx_period *o)
                                          "Snow Likely", "Sunny", "Clear", "Mostly Sunny" };
     static const int16_t c10[] = { -40, 20, -60, -10, -50, 30, -80, 40 };
 
-    if (!have || i < 0 || i >= 8)
+    if (!made(work) || !have || i < 0 || i >= 8)
         return -1;
     memset(o, 0, sizeof *o);
     o->start = loaded_at + (uint32_t)i * 43200u;
@@ -166,9 +212,9 @@ int sbx_wx_period(int i, struct sbx_wx_period *o)
     return 0;
 }
 
-int sbx_wx_current(struct sbx_wx_current *o)
+int sbx_wx_current_in(void *work, struct sbx_wx_current *o)
 {
-    if (!have)
+    if (!made(work) || !have)
         return -1;
     memset(o, 0, sizeof *o);
     o->time = loaded_at;
@@ -186,10 +232,10 @@ int sbx_wx_current(struct sbx_wx_current *o)
     return 0;
 }
 
-int sbx_wx_alert(uint32_t now, int i, struct sbx_wx_alert *o)
+int sbx_wx_alert_in(void *work, uint32_t now, int i, struct sbx_wx_alert *o)
 {
     (void)now;
-    if (!have || i != 0)
+    if (!made(work) || !have || i != 0)
         return -1;
     memset(o, 0, sizeof *o);
     o->severity = 2, o->red = 1;
@@ -199,10 +245,10 @@ int sbx_wx_alert(uint32_t now, int i, struct sbx_wx_alert *o)
     return 0;
 }
 
-int sbx_wx_space(struct sbx_wx_space *o)
+int sbx_wx_space_in(void *work, struct sbx_wx_space *o)
 {
     memset(o, 0xFF, sizeof *o);
-    if (!have)
+    if (!made(work) || !have)
         return -1;
     o->sfi_x10 = 1520, o->sfi_t = loaded_at;
     o->kp_x100 = 233, o->kp_t = loaded_at;
@@ -216,17 +262,17 @@ uint32_t sbx_wx_cache_size(void)
     return 3164;
 }
 
-int sbx_wx_cache_save(uint8_t *buf, uint32_t len)
+int sbx_wx_cache_save_in(void *work, uint8_t *buf, uint32_t len)
 {
-    (void)buf, (void)len;
+    (void)work, (void)buf, (void)len;
     return -1;
 }
 
 /* the record's time: bytes 8..11 after "SBWX" and the version, as the
  * stand-in's own (the library's record is checked whole) */
-int sbx_wx_cache_load(const uint8_t *buf, uint32_t len)
+int sbx_wx_cache_load_in(void *work, const uint8_t *buf, uint32_t len)
 {
-    if (len < 12 || memcmp(buf, "SBWX", 4))
+    if (!made(work) || len < 12 || memcmp(buf, "SBWX", 4))
         return -1;
     loaded_at = (uint32_t)buf[8] | (uint32_t)buf[9] << 8 | (uint32_t)buf[10] << 16 | (uint32_t)buf[11] << 24;
     have = 1;

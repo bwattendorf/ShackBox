@@ -37,8 +37,8 @@ MENU 2 > DIGITAL > page 3 (Maps and field) > **WEATHER** (`ui open WEATHER`).
 ## The file and the setting
 
 - `\SHACKBOX\CONFIG\WEATHER.BIN` (`WEATHER_FILE`, `SDF_WEATHER` in
-  src/fs/sd_paths.h): the library's own cache record (`sbx_wx_cache_save`
-  / `sbx_wx_cache_load`, "SBWX" version 1, 3164 bytes). Read only here;
+  src/fs/sd_paths.h): the library's own cache record (`sbx_wx_cache_save_in`
+  / `sbx_wx_cache_load_in`, "SBWX" version 1, 3164 bytes). Read only here;
   anything else is refused and changes nothing.
 - SETTINGS.BIN byte 860 `wx_units` (docs/SETTINGS_MAP.md): the library's
   `SBX_WX_UNIT_*` bits, each set for metric; 0, and any older file, the US
@@ -48,7 +48,11 @@ MENU 2 > DIGITAL > page 3 (Maps and field) > **WEATHER** (`ui open WEATHER`).
 
 The record's buffer (3.2 KB) comes from the heap when the page opens and
 goes back once the library has read it (app/cfg_file.c, the remote task
-reads the card). The library keeps its state (3.7 KB of its own `.data`).
+reads the card). The library's state (`sbx_wx_work_size()`, 3.7 KB) is
+no longer its own `.data`: the page lends it from the heap when it opens
+(`sbx_wx_work_init`) and gives it back when it closes (`sbx_wx_work_done`),
+so it costs nothing while the page is shut. No room: the page opens with
+empty lines and says why. Each visit reads WEATHER.BIN again.
 
 ## Checks
 

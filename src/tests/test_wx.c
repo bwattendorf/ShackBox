@@ -9,6 +9,8 @@
 #include "host.h"
 #include "../app/wx.c"
 
+static void *W;                         /* the library's state, lent as the page lends it */
+
 static void test_units(void)
 {
     CHECK_EQ(wx_units_of(0), 0);
@@ -22,20 +24,20 @@ static void test_units(void)
     CHECK_EQ(wx_units_switch(SBX_WX_UNIT_C, 4), SBX_WX_UNIT_C);   /* no such quantity: as it was */
     CHECK_EQ(wx_units_switch(SBX_WX_UNIT_C, -1), SBX_WX_UNIT_C);
 
-    sbx_wx_set_units(0);
-    CHECK_STR(sbx_wx_unit_label(0), "F");
-    CHECK_STR(sbx_wx_unit_label(1), "mph");
-    CHECK_STR(sbx_wx_unit_label(2), "inHg");
-    CHECK_STR(sbx_wx_unit_label(3), "mi");
-    sbx_wx_set_units(SBX_WX_UNIT_C | SBX_WX_UNIT_KMH | SBX_WX_UNIT_HPA | SBX_WX_UNIT_KM);
-    CHECK_STR(sbx_wx_unit_label(0), "C");
-    CHECK_STR(sbx_wx_unit_label(1), "km/h");
-    CHECK_STR(sbx_wx_unit_label(2), "hPa");
-    CHECK_STR(sbx_wx_unit_label(3), "km");
-    sbx_wx_set_units(SBX_WX_UNIT_C);
-    CHECK_STR(sbx_wx_unit_label(0), "C");
-    CHECK_STR(sbx_wx_unit_label(1), "mph");
-    sbx_wx_set_units(0);
+    sbx_wx_set_units_in(W, 0);
+    CHECK_STR(sbx_wx_unit_label_in(W, 0), "F");
+    CHECK_STR(sbx_wx_unit_label_in(W, 1), "mph");
+    CHECK_STR(sbx_wx_unit_label_in(W, 2), "inHg");
+    CHECK_STR(sbx_wx_unit_label_in(W, 3), "mi");
+    sbx_wx_set_units_in(W, SBX_WX_UNIT_C | SBX_WX_UNIT_KMH | SBX_WX_UNIT_HPA | SBX_WX_UNIT_KM);
+    CHECK_STR(sbx_wx_unit_label_in(W, 0), "C");
+    CHECK_STR(sbx_wx_unit_label_in(W, 1), "km/h");
+    CHECK_STR(sbx_wx_unit_label_in(W, 2), "hPa");
+    CHECK_STR(sbx_wx_unit_label_in(W, 3), "km");
+    sbx_wx_set_units_in(W, SBX_WX_UNIT_C);
+    CHECK_STR(sbx_wx_unit_label_in(W, 0), "C");
+    CHECK_STR(sbx_wx_unit_label_in(W, 1), "mph");
+    sbx_wx_set_units_in(W, 0);
 }
 
 static void test_numbers(void)
@@ -70,21 +72,21 @@ static void test_lines(void)
     struct sbx_wx_space s;
     char t[160], small[12];
 
-    sbx_wx_set_units(0);
+    sbx_wx_set_units_in(W, 0);
     memset(&p, 0, sizeof p);
     p.has_temp = 1, p.temp_x10 = 283, p.pop = 40, p.wind_lo_x10 = 50, p.wind_hi_x10 = 100;
     memcpy(p.wind_dir_name, "NW", 3);
     memcpy(p.name, "Tonight", 8);
     memcpy(p.text, "Chance Snow", 12);
-    wx_period_text(&p, t, sizeof t);
+    wx_period_text(W, &p, t, sizeof t);
     CHECK_STR(t, "Tonight  28F  40%  NW 5-10 mph  Chance Snow");
     p.has_temp = 0, p.pop = -1, p.wind_hi_x10 = -1;
-    wx_period_text(&p, t, sizeof t);
+    wx_period_text(W, &p, t, sizeof t);
     CHECK_STR(t, "Tonight   NW 5 mph  Chance Snow");
     p.wind_lo_x10 = -1;
-    wx_period_text(&p, t, sizeof t);
+    wx_period_text(W, &p, t, sizeof t);
     CHECK_STR(t, "Tonight   Chance Snow");
-    wx_period_text(&p, small, sizeof small);    /* cut, still ended */
+    wx_period_text(W, &p, small, sizeof small);    /* cut, still ended */
     CHECK(strlen(small) < sizeof small);
 
     memset(&c, 0xFF, sizeof c);
@@ -92,14 +94,14 @@ static void test_lines(void)
     c.wind_x10 = 120, c.gust_x10 = 200, c.press = 3012, c.press_dec = 2, c.rh = 65;
     memcpy(c.wind_dir_name, "NW", 3);
     memcpy(c.text, "Light Snow", 11);
-    wx_current_text(&c, t, sizeof t);
+    wx_current_text(W, &c, t, sizeof t);
     CHECK_STR(t, "Now 28F (feels 20F), NW 12 mph gusts 20, 30.12 inHg, 65%  Light Snow");
-    sbx_wx_set_units(SBX_WX_UNIT_C | SBX_WX_UNIT_KMH | SBX_WX_UNIT_HPA);
+    sbx_wx_set_units_in(W, SBX_WX_UNIT_C | SBX_WX_UNIT_KMH | SBX_WX_UNIT_HPA);
     c.temp_x10 = -22, c.has_feels = 0, c.gust_x10 = -1, c.press = 10192, c.press_dec = 1, c.rh = -1;
     c.text[0] = 0;
-    wx_current_text(&c, t, sizeof t);
+    wx_current_text(W, &c, t, sizeof t);
     CHECK_STR(t, "Now -2C, NW 12 km/h, 1019.2 hPa");
-    sbx_wx_set_units(0);
+    sbx_wx_set_units_in(W, 0);
 
     memset(&s, 0xFF, sizeof s);
     wx_space_text(&s, t, sizeof t);
@@ -121,42 +123,42 @@ static void test_planner(void)
     uint32_t now = 1797000000u;        /* 2026-12 */
     int r, n = 0, points = 0;
 
-    sbx_wx_reset();
-    sbx_wx_set_background(0);
-    sbx_wx_set_net(0, 0);
-    sbx_wx_set_position(0, 0, 0, "");
+    sbx_wx_reset_in(W);
+    sbx_wx_set_background_in(W, 0);
+    sbx_wx_set_net_in(W, 0, 0);
+    sbx_wx_set_position_in(W, 0, 0, 0, "");
     /* no position: only space weather, never the NWS (it needs a place) */
-    while (n < 12 && (r = sbx_wx_next(now, 1, url, sizeof url))) {
+    while (n < 12 && (r = sbx_wx_next_in(W, now, 1, url, sizeof url))) {
         n++;
         CHECK(r >= SBX_WX_RES_SCALES && r <= SBX_WX_RES_GEOMAG);
         CHECK(!strncmp(url, "https://services.swpc.noaa.gov/", 31));
     }
     CHECK(n < 12);                      /* each asked once, then nothing due */
-    sbx_wx_reset();
-    CHECK_EQ(sbx_wx_status(now, &st), 0);
+    sbx_wx_reset_in(W);
+    CHECK_EQ(sbx_wx_status_in(W, now, &st), 0);
     CHECK_EQ(st.reason, SBX_WX_WHY_WIFI_OFF);
     CHECK_EQ(st.age, -1);
     CHECK_EQ(st.periods, 0);
     CHECK_STR(sbx_wx_reason_text(st.reason), "Wi-Fi is off");
-    sbx_wx_set_net(1, 0);
-    sbx_wx_status(now, &st);
+    sbx_wx_set_net_in(W, 1, 0);
+    sbx_wx_status_in(W, now, &st);
     CHECK_EQ(st.reason, SBX_WX_WHY_NOT_JOINED);
-    sbx_wx_set_net(1, 1);
-    sbx_wx_status(now, &st);
+    sbx_wx_set_net_in(W, 1, 1);
+    sbx_wx_status_in(W, now, &st);
     CHECK_EQ(st.reason, SBX_WX_WHY_NO_POSITION);
     for (int r = SBX_WX_WHY_WIFI_OFF; r <= SBX_WX_WHY_WAITING; r++)
         CHECK(sbx_wx_reason_text(r)[0] != 0);   /* never a bare "no data" */
     /* joined, a grid square: the first thing it would ask for is the grid point */
-    sbx_wx_set_position(0, 0, 0, "FN31");
-    for (n = 0; n < 12 && (r = sbx_wx_next(now, 1, url, sizeof url)); n++)
+    sbx_wx_set_position_in(W, 0, 0, 0, "FN31");
+    for (n = 0; n < 12 && (r = sbx_wx_next_in(W, now, 1, url, sizeof url)); n++)
         if (r == SBX_WX_RES_POINTS) {
             points++;
             CHECK(!strncmp(url, "https://api.weather.gov/points/", 31));
         }
     CHECK_EQ(points, 1);
-    sbx_wx_status(now, &st);
+    sbx_wx_status_in(W, now, &st);
     CHECK_EQ(st.pos_src, 2);
-    sbx_wx_reset();
+    sbx_wx_reset_in(W);
 }
 
 /* WEATHER.BIN: the library's record read back; anything else refused */
@@ -168,34 +170,68 @@ static void test_cache(void)
 
     CHECK(n > 12 && n <= sizeof rec);
     memset(rec, 0, sizeof rec);
-    CHECK_EQ(sbx_wx_cache_load(rec, n), -1);    /* zeros: not a record */
-    CHECK_EQ(sbx_wx_cache_load((const uint8_t *)"SB", 2), -1);
+    CHECK_EQ(sbx_wx_cache_load_in(W, rec, n), -1);    /* zeros: not a record */
+    CHECK_EQ(sbx_wx_cache_load_in(W, (const uint8_t *)"SB", 2), -1);
 #ifndef WX_FAKE_LIB
-    sbx_wx_reset();
-    CHECK_EQ(sbx_wx_cache_save(rec, n), (int)n);
+    sbx_wx_reset_in(W);
+    CHECK_EQ(sbx_wx_cache_save_in(W, rec, n), (int)n);
     CHECK(!memcmp(rec, "SBWX", 4));
-    CHECK_EQ(sbx_wx_cache_load(rec, n), 0);
-    CHECK_EQ(sbx_wx_cache_load(rec, n - 1), -1);    /* cut short: refused */
+    CHECK_EQ(sbx_wx_cache_load_in(W, rec, n), 0);
+    CHECK_EQ(sbx_wx_cache_load_in(W, rec, n - 1), -1);    /* cut short: refused */
     rec[n / 2] ^= 0x55;
-    CHECK_EQ(sbx_wx_cache_load(rec, n), -1);        /* damaged: refused */
-    CHECK_EQ(sbx_wx_status(1797000000u, &st), 0);
+    CHECK_EQ(sbx_wx_cache_load_in(W, rec, n), -1);        /* damaged: refused */
+    CHECK_EQ(sbx_wx_status_in(W, 1797000000u, &st), 0);
     CHECK_EQ(st.periods, 0);                        /* a refused record changed nothing */
 #else
     memcpy(rec, "SBWX", 4);
     rec[8] = 1;
-    CHECK_EQ(sbx_wx_cache_load(rec, n), 0);
-    CHECK_EQ(sbx_wx_status(1, &st), 0);
+    CHECK_EQ(sbx_wx_cache_load_in(W, rec, n), 0);
+    CHECK_EQ(sbx_wx_status_in(W, 1, &st), 0);
     CHECK(st.periods > 0);
 #endif
-    sbx_wx_reset();
+    sbx_wx_reset_in(W);
+}
+
+/* the state lent: made, refused before it is made and after it is done
+ * (the page shows empty lines then, never a crash) */
+static void test_lent(void)
+{
+    static uint8_t mem[8192];
+    char t[160];
+    struct sbx_wx_period p;
+
+    memset(&p, 0, sizeof p);
+    memcpy(p.name, "Today", 6);
+    p.has_temp = 1, p.temp_x10 = 100, p.pop = -1, p.wind_lo_x10 = -1, p.wind_hi_x10 = -1;
+#ifndef WX_FAKE_LIB
+    CHECK(sbx_wx_work_size() > 0 && sbx_wx_work_size() + 1 <= sizeof mem);
+    CHECK_EQ(sbx_wx_work_init(mem + 1, sbx_wx_work_size() - 1), -2);       /* short: refused */
+    CHECK_EQ(sbx_wx_work_init(0, sbx_wx_work_size()), -1);
+    CHECK_STR(sbx_wx_unit_label_in(mem + 1, 0), "");                         /* not made */
+    CHECK_EQ(sbx_wx_work_init(mem + 1, sbx_wx_work_size()), 0);              /* any alignment */
+    CHECK_STR(sbx_wx_unit_label_in(mem + 1, 0), "F");
+    sbx_wx_work_done(mem + 1);
+    CHECK_STR(sbx_wx_unit_label_in(mem + 1, 0), "");                         /* done: refused */
+#endif
+    CHECK_STR(sbx_wx_unit_label_in(0, 0), "");
+    CHECK_EQ(sbx_wx_units_in(0), 0);
+    wx_period_text(0, &p, t, sizeof t);  /* no state: the number without its unit */
+    CHECK_STR(t, "Today  10");
 }
 
 int main(void)
 {
+    static uint8_t mem[8192];
+
+    test_lent();
+    CHECK(sbx_wx_work_size() <= sizeof mem - 1);
+    CHECK_EQ(sbx_wx_work_init(mem + 1, sbx_wx_work_size()), 0);
+    W = mem + 1;
     test_units();
     test_numbers();
     test_lines();
     test_planner();
     test_cache();
+    sbx_wx_work_done(W);
     return check_done("wx");
 }

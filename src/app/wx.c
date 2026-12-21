@@ -37,43 +37,43 @@ void wx_age_text(int32_t age, char *out, int size)
 /* @n appended with @fmt's one int or string, as format() */
 #define ADD(...) (n += n < size ? format(out + n, size - n, __VA_ARGS__) : 0)
 
-void wx_period_text(const struct sbx_wx_period *p, char *out, int size)
+void wx_period_text(void *wx, const struct sbx_wx_period *p, char *out, int size)
 {
     int n = 0;
 
     out[0] = 0;
     ADD("%s ", p->name[0] ? p->name : "?");
     if (p->has_temp > 0)
-        ADD(" %d%s", wx_round10(p->temp_x10), sbx_wx_unit_label(0));
+        ADD(" %d%s", wx_round10(p->temp_x10), sbx_wx_unit_label_in(wx, 0));
     if (p->pop >= 0)
         ADD("  %d%%", (int)p->pop);
     if (p->wind_lo_x10 >= 0 && p->wind_hi_x10 > p->wind_lo_x10)
         ADD("  %s %d-%d %s", p->wind_dir_name, wx_round10(p->wind_lo_x10), wx_round10(p->wind_hi_x10),
-            sbx_wx_unit_label(1));
+            sbx_wx_unit_label_in(wx, 1));
     else if (p->wind_lo_x10 >= 0)
-        ADD("  %s %d %s", p->wind_dir_name, wx_round10(p->wind_lo_x10), sbx_wx_unit_label(1));
+        ADD("  %s %d %s", p->wind_dir_name, wx_round10(p->wind_lo_x10), sbx_wx_unit_label_in(wx, 1));
     if (p->text[0])
         ADD("  %s", p->text);
 }
 
-void wx_current_text(const struct sbx_wx_current *c, char *out, int size)
+void wx_current_text(void *wx, const struct sbx_wx_current *c, char *out, int size)
 {
     int n = 0;
 
     out[0] = 0;
     ADD("Now");
     if (c->has_temp > 0)
-        ADD(" %d%s", wx_round10(c->temp_x10), sbx_wx_unit_label(0));
+        ADD(" %d%s", wx_round10(c->temp_x10), sbx_wx_unit_label_in(wx, 0));
     if (c->has_feels > 0)
-        ADD(" (feels %d%s)", wx_round10(c->feels_x10), sbx_wx_unit_label(0));
+        ADD(" (feels %d%s)", wx_round10(c->feels_x10), sbx_wx_unit_label_in(wx, 0));
     if (c->wind_x10 >= 0)
-        ADD(", %s %d %s", c->wind_dir_name, wx_round10(c->wind_x10), sbx_wx_unit_label(1));
+        ADD(", %s %d %s", c->wind_dir_name, wx_round10(c->wind_x10), sbx_wx_unit_label_in(wx, 1));
     if (c->gust_x10 > 0)
         ADD(" gusts %d", wx_round10(c->gust_x10));
     if (c->press > 0 && c->press_dec == 2)
-        ADD(", %d.%02d %s", (int)(c->press / 100), (int)(c->press % 100), sbx_wx_unit_label(2));
+        ADD(", %d.%02d %s", (int)(c->press / 100), (int)(c->press % 100), sbx_wx_unit_label_in(wx, 2));
     else if (c->press > 0)
-        ADD(", %d.%d %s", (int)(c->press / 10), (int)(c->press % 10), sbx_wx_unit_label(2));
+        ADD(", %d.%d %s", (int)(c->press / 10), (int)(c->press % 10), sbx_wx_unit_label_in(wx, 2));
     if (c->rh >= 0)
         ADD(", %d%%", (int)c->rh);
     if (c->text[0])
