@@ -18,7 +18,8 @@ struct sbx_log_entry {
     uint32_t    date;        /* YYYYMMDD */
     uint32_t    time;        /* HHMMSS */
     uint32_t    freq_hz;
-    const char *mode;        /* "CW", "SSB", "FM", "FT8", "WSPR", ... */
+    const char *mode;        /* "CW", "USB", "FM", "FT8", "FT4", "PSK31", "DMR" ...: an ADIF 3.1.8
+                                mode or submode name; the record gets MODE and SUBMODE */
     const char *rst_sent;
     const char *rst_rcvd;
     const char *name;
