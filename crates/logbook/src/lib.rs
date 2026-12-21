@@ -194,7 +194,10 @@ pub fn mode_group(mode: &[u8]) -> ModeGroup {
     if eq("CW") {
         ModeGroup::Cw
     } else if [
-        "SSB", "USB", "LSB", "FM", "AM", "DV", "DMR", "DSTAR", "C4FM", "M17",
+        "SSB", "USB", "LSB", "FM", "AM",
+        // ADIF's DIGITALVOICE (III.B.10) and its submodes, and ShackBox's
+        // own digital voice names (see `mode`).
+        "DV", "DMR", "DSTAR", "C4FM", "M17", "FREEDV", "YSF", "P25", "NXDN",
     ]
     .iter()
     .any(|m| eq(m))
