@@ -59,13 +59,7 @@ pub extern "C" fn sbx_cw_sidetone_set_timing(
 ) -> c_int {
     let Some(s) = st().as_mut() else { return -1 };
     let v = |x: c_int| u32::try_from(x).unwrap_or(u32::MAX);
-    if s.set_timing(
-        v(wpm),
-        v(char_wpm),
-        v(weight),
-        v(extra_char_dits),
-        v(extra_word_dits),
-    ) {
+    if s.set_timing(v(wpm), v(char_wpm), v(weight), v(extra_char_dits), v(extra_word_dits)) {
         0
     } else {
         -1
@@ -193,14 +187,7 @@ mod tests {
             .lines()
             .filter(|l| !l.trim_start().starts_with("//"))
             .collect();
-        for bad in [
-            "cw_if",
-            "sbx_cw_tick",
-            "ptt",
-            "tx_guard",
-            "radio_tx",
-            "Keyer",
-        ] {
+        for bad in ["cw_if", "sbx_cw_tick", "ptt", "tx_guard", "radio_tx", "Keyer"] {
             assert!(!code.contains(bad), "sidetone code mentions {bad}");
         }
     }
@@ -213,10 +200,7 @@ mod tests {
         let mut b = [7i16; 4];
         assert_eq!(unsafe { sbx_cw_sidetone_read(b.as_mut_ptr(), 4) }, 0);
         assert_eq!(b, [0; 4]);
-        assert_eq!(
-            unsafe { sbx_cw_sidetone_read(core::ptr::null_mut(), 4) },
-            -1
-        );
+        assert_eq!(unsafe { sbx_cw_sidetone_read(core::ptr::null_mut(), 4) }, -1);
         assert_eq!(unsafe { sbx_cw_sidetone_read(b.as_mut_ptr(), -1) }, -1);
         assert_eq!(sbx_cw_sidetone_start(8000, 700, 20, 1000), 0);
         assert_eq!(unsafe { sbx_cw_sidetone_send(core::ptr::null()) }, -1);

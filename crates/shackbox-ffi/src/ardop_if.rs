@@ -12,8 +12,8 @@ use ardop::rx::Demodulator;
 use ardop::station::StationId;
 use ardop::tx::Modulator;
 use core::cell::UnsafeCell;
-use core::ffi::{c_char, c_int, CStr};
 use core::mem::MaybeUninit;
+use core::ffi::{c_char, c_int, CStr};
 
 struct Session {
     /// Set up by `sbx_ardop_init` (when `arq_set`); left uninitialised
@@ -112,29 +112,12 @@ unsafe fn station(p: *const c_char) -> Option<StationId> {
 /// # Safety
 /// `mycall` is a NUL-terminated string.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_ardop_init(
-    mycall: *const c_char,
-    bandwidth_hz: c_int,
-    forced: c_int,
-) -> c_int {
+pub unsafe extern "C" fn sbx_ardop_init(mycall: *const c_char, bandwidth_hz: c_int, forced: c_int) -> c_int {
     // SAFETY: the caller's promise.
-    let Some(call) = (unsafe { station(mycall) }) else {
-        return -1;
-    };
-    let Some(bw) = u16::try_from(bandwidth_hz)
-        .ok()
-        .and_then(Bandwidth::from_hz)
-    else {
-        return -1;
-    };
+    let Some(call) = (unsafe { station(mycall) }) else { return -1 };
+    let Some(bw) = u16::try_from(bandwidth_hz).ok().and_then(Bandwidth::from_hz) else { return -1 };
     let g = s();
-    g.arq.write(Arq::new(Config::new(
-        call,
-        BandwidthSetting {
-            bandwidth: bw,
-            forced: forced != 0,
-        },
-    )));
+    g.arq.write(Arq::new(Config::new(call, BandwidthSetting { bandwidth: bw, forced: forced != 0 })));
     g.arq_set = true;
     g.demod.reset();
     g.demod.reset_memory();
@@ -184,9 +167,7 @@ pub extern "C" fn sbx_ardop_leader(ms: c_int) {
 #[no_mangle]
 pub unsafe extern "C" fn sbx_ardop_connect(target: *const c_char, now_ms: u32) -> c_int {
     // SAFETY: the caller's promise.
-    let Some(t) = (unsafe { station(target) }) else {
-        return -1;
-    };
+    let Some(t) = (unsafe { station(target) }) else { return -1 };
     let g = s();
     let now = g.now(now_ms);
     match g.arq_mut() {
@@ -299,9 +280,7 @@ pub unsafe extern "C" fn sbx_ardop_remote(out: *mut c_char, max: c_int) -> c_int
     if out.is_null() || max <= 0 {
         return 0;
     }
-    let Some(r) = arq().and_then(|a| a.remote()) else {
-        return 0;
-    };
+    let Some(r) = arq().and_then(|a| a.remote()) else { return 0 };
     let mut t = [0u8; 10];
     let n = r.write(&mut t).min(max as usize - 1);
     // SAFETY: the caller's promise.
@@ -339,17 +318,7 @@ pub unsafe extern "C" fn sbx_ardop_rx_push(x: *const i16, n: c_int, now_ms: u32)
     }
     // SAFETY: the caller's promise.
     let audio = unsafe { core::slice::from_raw_parts(x, n as usize) };
-    let Session {
-        arq,
-        arq_set,
-        demod,
-        frames,
-        last_quality,
-        last_snr,
-        last_offset_dhz,
-        last_type,
-        ..
-    } = g;
+    let Session { arq, arq_set, demod, frames, last_quality, last_snr, last_offset_dhz, last_type, .. } = g;
     if !*arq_set {
         return;
     }
@@ -379,12 +348,7 @@ pub extern "C" fn sbx_ardop_rx_frames() -> c_int {
 /// # Safety
 /// Non-null pointers point to an int each.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_ardop_rx_last(
-    frame_type: *mut c_int,
-    quality: *mut c_int,
-    snr_db: *mut c_int,
-    offset_dhz: *mut c_int,
-) {
+pub unsafe extern "C" fn sbx_ardop_rx_last(frame_type: *mut c_int, quality: *mut c_int, snr_db: *mut c_int, offset_dhz: *mut c_int) {
     let g = s();
     for (p, v) in [
         (frame_type, g.last_type as c_int),
@@ -409,11 +373,7 @@ pub extern "C" fn sbx_ardop_tx_poll(now_ms: u32) -> c_int {
         return 0;
     }
     let busy = g.demod.busy();
-    let leader = if g.leader_ms == 0 {
-        ardop::tx::DEFAULT_LEADER_MS
-    } else {
-        g.leader_ms
-    };
+    let leader = if g.leader_ms == 0 { ardop::tx::DEFAULT_LEADER_MS } else { g.leader_ms };
     let Some(a) = g.arq_mut() else { return 0 };
     let Some(f) = a.poll(now, busy) else { return 0 };
     if modem().start(f.as_slice(), leader).is_err() {

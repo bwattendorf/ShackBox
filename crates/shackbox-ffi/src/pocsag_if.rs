@@ -57,9 +57,7 @@ fn st() -> &'static mut [Option<Receiver>; 3] {
 /// -1 if refused (nothing changed).
 #[no_mangle]
 pub extern "C" fn sbx_pocsag_init(rate_hz: c_int, baud: c_int) -> c_int {
-    let Ok(rate) = u32::try_from(rate_hz) else {
-        return -1;
-    };
+    let Ok(rate) = u32::try_from(rate_hz) else { return -1 };
     let mut new: [Option<Receiver>; 3] = [None, None, None];
     for (slot, &b) in new.iter_mut().zip(BAUDS.iter()) {
         if baud == 0 || baud == b as c_int {
@@ -111,9 +109,7 @@ pub unsafe extern "C" fn sbx_pocsag_read(out: *mut SbxPocsagMsg) -> c_int {
         return 0;
     }
     for (r, &b) in st().iter_mut().zip(BAUDS.iter()) {
-        let Some(m) = r.as_mut().and_then(|r| r.read()) else {
-            continue;
-        };
+        let Some(m) = r.as_mut().and_then(|r| r.read()) else { continue };
         let mut o = SbxPocsagMsg {
             ric: m.ric,
             function: m.function as i32,

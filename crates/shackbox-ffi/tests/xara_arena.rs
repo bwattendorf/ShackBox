@@ -6,9 +6,7 @@
 //! arena's blocks fit with its own splitting and gaps: a link that cannot
 //! get a block from its station's heap fails the test.
 use shackbox_modes::xara_heap::Heap;
-use shackbox_modes::xara_if::{
-    heap_need, Link, HEAP_MIN, MODE_FM_NARROW, MODE_FM_WIDE, ST_CONNECTED,
-};
+use shackbox_modes::xara_if::{HEAP_MIN, Link, MODE_FM_NARROW, MODE_FM_WIDE, ST_CONNECTED, heap_need};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::{Cell, UnsafeCell};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -33,11 +31,7 @@ unsafe impl Sync for Stations {}
 
 impl Stations {
     fn with<R>(&self, f: impl FnOnce(&mut [Heap; 3]) -> R) -> R {
-        while self
-            .lock
-            .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
-            .is_err()
-        {
+        while self.lock.compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed).is_err() {
             core::hint::spin_loop();
         }
         // SAFETY: held under the lock.
@@ -50,16 +44,8 @@ impl Stations {
 static S: Stations = Stations {
     lock: AtomicBool::new(false),
     heaps: UnsafeCell::new([Heap::empty(), Heap::empty(), Heap::empty()]),
-    refused: [
-        AtomicUsize::new(0),
-        AtomicUsize::new(0),
-        AtomicUsize::new(0),
-    ],
-    largest: [
-        AtomicUsize::new(0),
-        AtomicUsize::new(0),
-        AtomicUsize::new(0),
-    ],
+    refused: [AtomicUsize::new(0), AtomicUsize::new(0), AtomicUsize::new(0)],
+    largest: [AtomicUsize::new(0), AtomicUsize::new(0), AtomicUsize::new(0)],
 };
 
 struct ByStation;
@@ -139,25 +125,13 @@ fn link(mode: i32) -> bool {
         seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
         ((seed >> 16) as i32 % 64 - 32) as i16
     };
-    let carry = |v: i16| {
-        if fm {
-            (i32::from(v) * 4000 * 5 / 32768) as i16
-        } else {
-            v
-        }
-    };
+    let carry = |v: i16| if fm { (i32::from(v) * 4000 * 5 / 32768) as i16 } else { v };
     let msg: Vec<u8> = (0..4000u32).map(|i| (i * 13 + 1) as u8).collect();
     assert!(as_station(1, || a.connect("K1ABC")));
     let (mut got, mut sent) = (Vec::new(), false);
     for _ in 0..60_000 {
-        let ra: Vec<i16> = ba
-            .iter()
-            .map(|&v| carry(v).saturating_add(noise()))
-            .collect();
-        let rb: Vec<i16> = ab
-            .iter()
-            .map(|&v| carry(v).saturating_add(noise()))
-            .collect();
+        let ra: Vec<i16> = ba.iter().map(|&v| carry(v).saturating_add(noise())).collect();
+        let rb: Vec<i16> = ab.iter().map(|&v| carry(v).saturating_add(noise())).collect();
         if fm {
             as_station(1, || a.fm_process(&ra, &mut ab));
             as_station(2, || b.fm_process(&rb, &mut ba));
@@ -195,15 +169,9 @@ fn each_mode_runs_in_two_lent_spans_of_what_it_needs() {
         lend(1, need);
         lend(2, need);
         let delivered = link(mode);
-        let refused = [
-            S.refused[1].load(Ordering::Relaxed),
-            S.refused[2].load(Ordering::Relaxed),
-        ];
+        let refused = [S.refused[1].load(Ordering::Relaxed), S.refused[2].load(Ordering::Relaxed)];
         let peak = S.with(|h| [h[1].peak(), h[2].peak()]);
-        let largest = [
-            S.largest[1].load(Ordering::Relaxed),
-            S.largest[2].load(Ordering::Relaxed),
-        ];
+        let largest = [S.largest[1].load(Ordering::Relaxed), S.largest[2].load(Ordering::Relaxed)];
         eprintln!(
             "xara arena {name}: lent {} kB as {} + {} kB; peak A {} kB, B {} kB; blocks refused A {}, B {} (largest {} / {} B); delivered {delivered}",
             need >> 10,

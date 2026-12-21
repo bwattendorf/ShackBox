@@ -23,30 +23,13 @@ fn st() -> &'static mut Option<Scope> {
 /// (-40..20, dB of a full-scale sine shown as 255), `range_db` (20..120,
 /// dB down to 0), `avg` lines averaged (1..32). 0, or -1 (refused).
 #[no_mangle]
-pub extern "C" fn sbx_ascope_init(
-    rate_hz: c_int,
-    span_hz: c_int,
-    width: c_int,
-    top_db: c_int,
-    range_db: c_int,
-    avg: c_int,
-) -> c_int {
-    let (Ok(rate), Ok(span), Ok(width), Ok(avg)) = (
-        u32::try_from(rate_hz),
-        u32::try_from(span_hz),
-        usize::try_from(width),
-        u32::try_from(avg),
-    ) else {
+pub extern "C" fn sbx_ascope_init(rate_hz: c_int, span_hz: c_int, width: c_int, top_db: c_int, range_db: c_int, avg: c_int) -> c_int {
+    let (Ok(rate), Ok(span), Ok(width), Ok(avg)) =
+        (u32::try_from(rate_hz), u32::try_from(span_hz), usize::try_from(width), u32::try_from(avg))
+    else {
         return -1;
     };
-    match Scope::new(Config {
-        rate,
-        span_hz: span,
-        width,
-        top_db,
-        range_db,
-        avg,
-    }) {
+    match Scope::new(Config { rate, span_hz: span, width, top_db, range_db, avg }) {
         Some(s) => {
             *st() = Some(s);
             0
@@ -90,8 +73,6 @@ pub unsafe extern "C" fn sbx_ascope_read_line(out: *mut u8, cap: c_int) -> c_int
 /// `init`).
 #[no_mangle]
 pub extern "C" fn sbx_ascope_column_hz(col: c_int) -> c_int {
-    let Ok(c) = usize::try_from(col) else {
-        return 0;
-    };
+    let Ok(c) = usize::try_from(col) else { return 0 };
     st().as_ref().map_or(0, |s| s.column_hz(c) as c_int)
 }

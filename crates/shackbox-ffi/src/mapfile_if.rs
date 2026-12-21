@@ -105,12 +105,7 @@ fn to_info(c: &CInfo) -> Info {
 /// # Safety
 /// `infos` holds `n` entries.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_mapfile_pick(
-    infos: *const CInfo,
-    n: u32,
-    lat_e6: i32,
-    lon_e6: i32,
-) -> c_int {
+pub unsafe extern "C" fn sbx_mapfile_pick(infos: *const CInfo, n: u32, lat_e6: i32, lon_e6: i32) -> c_int {
     if infos.is_null() {
         return -1;
     }
@@ -129,8 +124,7 @@ pub unsafe extern "C" fn sbx_mapfile_pick(
 }
 
 pub type SegmentFn = extern "C" fn(ctx: *mut c_void, kind: u8, x0: i16, y0: i16, x1: i16, y1: i16);
-pub type LabelFn =
-    extern "C" fn(ctx: *mut c_void, kind: u8, x: i16, y: i16, text: *const u8, len: u8);
+pub type LabelFn = extern "C" fn(ctx: *mut c_void, kind: u8, x: i16, y: i16, text: *const u8, len: u8);
 
 struct Global(UnsafeCell<Drawer>);
 // One task only.
@@ -148,13 +142,7 @@ static D: Global = Global(UnsafeCell::new(Drawer::new()));
 /// `src` and `info` are valid, `info` as `sbx_mapfile_open` filled it; the
 /// callbacks work and must not call back into this interface.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_mapfile_draw(
-    src: *const CSource,
-    info: *const CInfo,
-    ctx: *mut c_void,
-    segment: Option<SegmentFn>,
-    label: Option<LabelFn>,
-) -> c_int {
+pub unsafe extern "C" fn sbx_mapfile_draw(src: *const CSource, info: *const CInfo, ctx: *mut c_void, segment: Option<SegmentFn>, label: Option<LabelFn>) -> c_int {
     let (Some(src), Some(info)) = (unsafe { src.as_ref() }, unsafe { info.as_ref() }) else {
         return -7;
     };
@@ -164,13 +152,7 @@ pub unsafe extern "C" fn sbx_mapfile_draw(
     // SAFETY: single task, no re-entry.
     let d = unsafe { &mut *D.0.get() };
     let r = d.draw(&mut Wrap(src), &to_info(info), view, |it| match it {
-        Item::Segment {
-            kind,
-            x0,
-            y0,
-            x1,
-            y1,
-        } => {
+        Item::Segment { kind, x0, y0, x1, y1 } => {
             if let Some(f) = segment {
                 f(ctx, kind.code(), x0, y0, x1, y1);
             }
@@ -193,11 +175,8 @@ mod tests {
 
     // The hand-made file from tools/mapbake/tests/roundtrip.rs.
     const F: [u8; 66] = [
-        0x4f, 0x37, 0x4d, 0x50, 0x01, 0x00, 0x00, 0x00, 0x80, 0xde, 0x80, 0x02, 0x40, 0xa0, 0xc4,
-        0xfb, 0x20, 0x65, 0x82, 0x02, 0xe0, 0x26, 0xc6, 0xfb, 0x0a, 0x00, 0x00, 0x00, 0x02, 0x00,
-        0x00, 0x00, 0x1a, 0x00, 0x00, 0x00, 0x01, 0x0a, 0x00, 0x01, 0x03, 0x00, 0x64, 0xc8, 0x01,
-        0x64, 0x00, 0x00, 0x78, 0x02, 0x0a, 0x00, 0x00, 0x2c, 0x01, 0x90, 0x01, 0x04, 0x50, 0x69,
-        0x6e, 0x65, 0xf0, 0x6c, 0x91, 0x8d,
+        0x4f, 0x37, 0x4d, 0x50, 0x01, 0x00, 0x00, 0x00, 0x80, 0xde, 0x80, 0x02, 0x40, 0xa0, 0xc4, 0xfb, 0x20, 0x65, 0x82, 0x02, 0xe0, 0x26, 0xc6, 0xfb, 0x0a, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x1a, 0x00, 0x00, 0x00, 0x01,
+        0x0a, 0x00, 0x01, 0x03, 0x00, 0x64, 0xc8, 0x01, 0x64, 0x00, 0x00, 0x78, 0x02, 0x0a, 0x00, 0x00, 0x2c, 0x01, 0x90, 0x01, 0x04, 0x50, 0x69, 0x6e, 0x65, 0xf0, 0x6c, 0x91, 0x8d,
     ];
 
     extern "C" fn size(ctx: *mut c_void) -> u32 {
@@ -205,9 +184,7 @@ mod tests {
     }
     extern "C" fn read(ctx: *mut c_void, off: u32, buf: *mut u8, n: u32) -> u32 {
         let v = unsafe { &*(ctx as *const Vec<u8>) };
-        let Some(rest) = v.get(off as usize..) else {
-            return 0;
-        };
+        let Some(rest) = v.get(off as usize..) else { return 0 };
         let k = rest.len().min(n as usize);
         unsafe { core::ptr::copy_nonoverlapping(rest.as_ptr(), buf, k) };
         k as u32
@@ -221,81 +198,39 @@ mod tests {
         unsafe { (*(ctx as *mut Seen)).segs.push((k, a, b, c, d)) };
     }
     extern "C" fn on_label(ctx: *mut c_void, _k: u8, _x: i16, _y: i16, t: *const u8, n: u8) {
-        unsafe {
-            (*(ctx as *mut Seen))
-                .labels
-                .push(core::slice::from_raw_parts(t, n as usize).to_vec())
-        };
+        unsafe { (*(ctx as *mut Seen)).labels.push(core::slice::from_raw_parts(t, n as usize).to_vec()) };
     }
 
     #[test]
     fn open_pick_and_draw_through_the_c_callbacks() {
         let _g = crate::SHARED.lock().unwrap_or_else(|e| e.into_inner());
         let mut data = F.to_vec();
-        let src = CSource {
-            size: Some(size),
-            read: Some(read),
-            ctx: &mut data as *mut Vec<u8> as *mut c_void,
-        };
+        let src = CSource { size: Some(size), read: Some(read), ctx: &mut data as *mut Vec<u8> as *mut c_void };
         let mut info = CInfo::default();
-        assert_eq!(
-            unsafe { sbx_mapfile_open(core::ptr::null(), &mut info) },
-            -7
-        );
+        assert_eq!(unsafe { sbx_mapfile_open(core::ptr::null(), &mut info) }, -7);
         assert_eq!(unsafe { sbx_mapfile_open(&src, &mut info) }, 0);
         assert_eq!((info.records, info.step_e6), (2, 10));
         // No view yet: refused.
         *crate::map_if::view() = None;
-        assert_eq!(
-            unsafe { sbx_mapfile_draw(&src, &info, core::ptr::null_mut(), None, None) },
-            -8
-        );
-        assert_eq!(
-            crate::map_if::sbx_map_set_view(42_001_000, -70_998_500, 2, 400, 400),
-            0
-        );
+        assert_eq!(unsafe { sbx_mapfile_draw(&src, &info, core::ptr::null_mut(), None, None) }, -8);
+        assert_eq!(crate::map_if::sbx_map_set_view(42_001_000, -70_998_500, 2, 400, 400), 0);
         let mut seen = Seen::default();
-        let r = unsafe {
-            sbx_mapfile_draw(
-                &src,
-                &info,
-                &mut seen as *mut Seen as *mut c_void,
-                Some(on_seg),
-                Some(on_label),
-            )
-        };
+        let r = unsafe { sbx_mapfile_draw(&src, &info, &mut seen as *mut Seen as *mut c_void, Some(on_seg), Some(on_label)) };
         assert_eq!(r, 0);
         assert_eq!(seen.segs.len(), 2);
         assert!(seen.segs.iter().all(|s| s.0 == 1));
         assert_eq!(seen.labels, vec![b"Pine".to_vec()]);
         // Callbacks may be absent.
-        assert_eq!(
-            unsafe { sbx_mapfile_draw(&src, &info, core::ptr::null_mut(), None, None) },
-            0
-        );
+        assert_eq!(unsafe { sbx_mapfile_draw(&src, &info, core::ptr::null_mut(), None, None) }, 0);
         // A damaged copy is refused with a code, not a panic.
         data[40] ^= 1;
         assert_eq!(unsafe { sbx_mapfile_open(&src, &mut info) }, -5);
         // Picking: the file covers a point inside, not one outside; an unopened entry is skipped.
-        let good = CInfo {
-            min_lat_e6: 42_000_000,
-            min_lon_e6: -71_000_000,
-            max_lat_e6: 42_100_000,
-            max_lon_e6: -70_900_000,
-            step_e6: 10,
-            records: 2,
-            payload_len: 26,
-        };
+        let good = CInfo { min_lat_e6: 42_000_000, min_lon_e6: -71_000_000, max_lat_e6: 42_100_000, max_lon_e6: -70_900_000, step_e6: 10, records: 2, payload_len: 26 };
         let unopened = CInfo { records: 0, ..good };
         let list = [unopened, good];
-        assert_eq!(
-            unsafe { sbx_mapfile_pick(list.as_ptr(), 2, 42_050_000, -70_950_000) },
-            1
-        );
-        assert_eq!(
-            unsafe { sbx_mapfile_pick(list.as_ptr(), 2, 10_000_000, 10_000_000) },
-            -1
-        );
+        assert_eq!(unsafe { sbx_mapfile_pick(list.as_ptr(), 2, 42_050_000, -70_950_000) }, 1);
+        assert_eq!(unsafe { sbx_mapfile_pick(list.as_ptr(), 2, 10_000_000, 10_000_000) }, -1);
         *crate::map_if::view() = None;
     }
 }

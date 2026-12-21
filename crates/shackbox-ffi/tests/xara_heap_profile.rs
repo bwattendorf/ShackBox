@@ -24,8 +24,8 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::backtrace::Backtrace;
 use std::cell::Cell;
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 const PREFIX: usize = 16;
 const BIG: usize = 16 * 1024;
@@ -33,16 +33,8 @@ const SAMPLE: usize = 61;
 
 /// Who is allocating: 0 neither, 1 station A, 2 station B.
 static OWNER: AtomicUsize = AtomicUsize::new(0);
-static LIVE: [AtomicUsize; 3] = [
-    AtomicUsize::new(0),
-    AtomicUsize::new(0),
-    AtomicUsize::new(0),
-];
-static PEAK: [AtomicUsize; 3] = [
-    AtomicUsize::new(0),
-    AtomicUsize::new(0),
-    AtomicUsize::new(0),
-];
+static LIVE: [AtomicUsize; 3] = [AtomicUsize::new(0), AtomicUsize::new(0), AtomicUsize::new(0)];
+static PEAK: [AtomicUsize; 3] = [AtomicUsize::new(0), AtomicUsize::new(0), AtomicUsize::new(0)];
 static COUNT: AtomicUsize = AtomicUsize::new(0);
 
 thread_local! {
@@ -82,11 +74,7 @@ fn site(s: &str) -> String {
             && !name.starts_with("<alloc::")
             && !name.starts_with("alloc::");
         if ours {
-            let at = lines
-                .peek()
-                .map(|n| n.trim())
-                .filter(|n| n.starts_with("at "))
-                .unwrap_or("");
+            let at = lines.peek().map(|n| n.trim()).filter(|n| n.starts_with("at ")).unwrap_or("");
             let at = at.rsplit(['\\', '/']).next().unwrap_or(at);
             let name: String = name.chars().take(110).collect();
             out.push(format!("    {name} ({at})"));
@@ -115,9 +103,7 @@ struct Profiler;
 unsafe impl GlobalAlloc for Profiler {
     unsafe fn alloc(&self, l: Layout) -> *mut u8 {
         let align = l.align().max(PREFIX);
-        let Ok(inner) = Layout::from_size_align(l.size() + align, align) else {
-            return std::ptr::null_mut();
-        };
+        let Ok(inner) = Layout::from_size_align(l.size() + align, align) else { return std::ptr::null_mut() };
         // SAFETY: as System.
         let base = unsafe { System.alloc(inner) };
         if base.is_null() {
@@ -126,11 +112,7 @@ unsafe impl GlobalAlloc for Profiler {
         // SAFETY: the block is `align` bytes longer than asked.
         let p = unsafe { base.add(align) };
         let busy = INSIDE.with(Cell::get);
-        let owner = if busy {
-            0
-        } else {
-            OWNER.load(Ordering::Relaxed)
-        };
+        let owner = if busy { 0 } else { OWNER.load(Ordering::Relaxed) };
         // SAFETY: the prefix lies inside the block.
         unsafe { (p as *mut usize).sub(1).write(owner) };
         let c = charge(l.size());
@@ -154,14 +136,7 @@ unsafe impl GlobalAlloc for Profiler {
                     if id == n {
                         book.names.push(s);
                     }
-                    book.live.insert(
-                        p as usize,
-                        Block {
-                            owner,
-                            bytes: c * weight,
-                            site: id,
-                        },
-                    );
+                    book.live.insert(p as usize, Block { owner, bytes: c * weight, site: id });
                 }
                 if new_peak && now > book.at_peak[owner].0 + book.at_peak[owner].0 / 200 {
                     snapshot(book, owner, now);
@@ -185,12 +160,7 @@ unsafe impl GlobalAlloc for Profiler {
             INSIDE.with(|i| i.set(false));
         }
         // SAFETY: the same block and layout alloc made.
-        unsafe {
-            System.dealloc(
-                p.sub(align),
-                Layout::from_size_align_unchecked(l.size() + align, align),
-            )
-        }
+        unsafe { System.dealloc(p.sub(align), Layout::from_size_align_unchecked(l.size() + align, align)) }
     }
 }
 
@@ -220,43 +190,23 @@ fn where_the_heap_goes() {
         seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
         ((seed >> 16) as i32 % 64 - 32) as i16
     };
-    let carry = |v: i16| {
-        if fm {
-            (i32::from(v) * 4000 * 5 / 32768) as i16
-        } else {
-            v
-        }
-    };
+    let carry = |v: i16| if fm { (i32::from(v) * 4000 * 5 / 32768) as i16 } else { v };
     let msg: Vec<u8> = (0..n as u32).map(|i| (i * 13 + 1) as u8).collect();
     OWNER.store(1, Ordering::Relaxed);
     assert!(a.connect("K1ABC"));
     OWNER.store(0, Ordering::Relaxed);
     let (mut got, mut sent) = (Vec::new(), false);
     for _ in 0..60_000 {
-        let ra: Vec<i16> = ba
-            .iter()
-            .map(|&v| carry(v).saturating_add(noise()))
-            .collect();
-        let rb: Vec<i16> = ab
-            .iter()
-            .map(|&v| carry(v).saturating_add(noise()))
-            .collect();
+        let ra: Vec<i16> = ba.iter().map(|&v| carry(v).saturating_add(noise())).collect();
+        let rb: Vec<i16> = ab.iter().map(|&v| carry(v).saturating_add(noise())).collect();
         OWNER.store(1, Ordering::Relaxed);
-        if fm {
-            a.fm_process(&ra, &mut ab)
-        } else {
-            a.hf_process(&ra, &mut ab)
-        };
+        if fm { a.fm_process(&ra, &mut ab) } else { a.hf_process(&ra, &mut ab) };
         if a.state() == ST_CONNECTED && !sent {
             sent = true;
             a.send(&msg);
         }
         OWNER.store(2, Ordering::Relaxed);
-        if fm {
-            b.fm_process(&rb, &mut ba)
-        } else {
-            b.hf_process(&rb, &mut ba)
-        };
+        if fm { b.fm_process(&rb, &mut ba) } else { b.hf_process(&rb, &mut ba) };
         let mut buf = [0u8; 512];
         let k = b.read(&mut buf);
         OWNER.store(0, Ordering::Relaxed);
@@ -269,17 +219,10 @@ fn where_the_heap_goes() {
     let g = BOOK.lock().expect("book");
     let book = g.as_ref().expect("book");
     eprintln!("mode {which}: delivered {}", got == msg);
-    for (owner, name) in [
-        (1, "A (caller, sends 4000 B)"),
-        (2, "B (answers, receives)"),
-    ] {
+    for (owner, name) in [(1, "A (caller, sends 4000 B)"), (2, "B (answers, receives)")] {
         let (live, ref v) = book.at_peak[owner];
         let traced: usize = v.iter().map(|x| x.1).sum();
-        eprintln!(
-            "station {name}: peak {} kB, of which {} kB traced to a site",
-            live / 1024,
-            traced / 1024
-        );
+        eprintln!("station {name}: peak {} kB, of which {} kB traced to a site", live / 1024, traced / 1024);
         for &(id, bytes) in v.iter().filter(|x| x.1 >= 8 * 1024).take(40) {
             eprintln!("  {:>7} kB\n{}", bytes / 1024, book.names[id]);
         }

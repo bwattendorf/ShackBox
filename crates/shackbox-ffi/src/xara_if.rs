@@ -79,11 +79,7 @@ fn design(h: &mut [f64], fc: f64, gain: f64) {
     for (i, v) in h.iter_mut().enumerate() {
         let m = i as f64 - mid;
         let x = 2.0 * core::f64::consts::PI * fc * m;
-        let sinc = if m == 0.0 {
-            2.0 * fc
-        } else {
-            x.fsin() / (core::f64::consts::PI * m)
-        };
+        let sinc = if m == 0.0 { 2.0 * fc } else { x.fsin() / (core::f64::consts::PI * m) };
         let w = 2.0 * core::f64::consts::PI * i as f64 / (n - 1) as f64;
         *v = sinc * (0.42 - 0.5 * w.fcos() + 0.08 * (2.0 * w).fcos());
     }
@@ -106,11 +102,7 @@ impl<const L: usize> Up<L> {
     fn new(fc: f64) -> Self {
         let mut h = [0.0; TAPS];
         design(&mut h, fc, L as f64);
-        Self {
-            h,
-            x: [0.0; TAPS],
-            at: 0,
-        }
+        Self { h, x: [0.0; TAPS], at: 0 }
     }
 
     /// One input sample in, `L` out.
@@ -140,12 +132,7 @@ impl<const M: usize> Down<M> {
     fn new(fc: f64) -> Self {
         let mut h = [0.0; TAPS];
         design(&mut h, fc, 1.0);
-        Self {
-            h,
-            x: [0.0; TAPS],
-            at: 0,
-            phase: 0,
-        }
+        Self { h, x: [0.0; TAPS], at: 0, phase: 0 }
     }
 
     /// One input sample in; an output every `M`th.
@@ -156,11 +143,7 @@ impl<const M: usize> Down<M> {
         if self.phase != 0 {
             return None;
         }
-        Some(
-            (0..TAPS)
-                .map(|j| self.h[j] * self.x[(self.at + TAPS - j) % TAPS])
-                .sum(),
-        )
+        Some((0..TAPS).map(|j| self.h[j] * self.x[(self.at + TAPS - j) % TAPS]).sum())
     }
 }
 
@@ -198,12 +181,7 @@ impl Link {
     /// `mode` 500, 2300 or 2750 (HF bandwidth, Hz), or MODE_FM_NARROW /
     /// MODE_FM_WIDE. None for anything else or an empty call sign.
     pub fn new(mycall: &str, mode: c_int) -> Option<Self> {
-        if mycall.is_empty()
-            || mycall.len() > 10
-            || !mycall
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b == b'-')
-        {
+        if mycall.is_empty() || mycall.len() > 10 || !mycall.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
             return None;
         }
         let opts = Options::default();
@@ -214,21 +192,11 @@ impl Link {
                     2300 => Bandwidth::Hz2300,
                     _ => Bandwidth::Hz2750,
                 };
-                Station::Hf(Box::new(station::hf::Station::new(
-                    hf::Config::new(bw, mycall),
-                    opts,
-                )))
+                Station::Hf(Box::new(station::hf::Station::new(hf::Config::new(bw, mycall), opts)))
             }
             MODE_FM_NARROW | MODE_FM_WIDE => {
-                let bw = if mode == MODE_FM_NARROW {
-                    FmBandwidth::Narrow
-                } else {
-                    FmBandwidth::Wide
-                };
-                Station::Fm(Box::new(station::fm::Station::new(
-                    fm::Config::new(bw, mycall),
-                    opts,
-                )))
+                let bw = if mode == MODE_FM_NARROW { FmBandwidth::Narrow } else { FmBandwidth::Wide };
+                Station::Fm(Box::new(station::fm::Station::new(fm::Config::new(bw, mycall), opts)))
             }
             _ => return None,
         };
@@ -280,9 +248,7 @@ impl Link {
         while let Some(r) = self.modem().pop_dyn() {
             match r {
                 Report::Ptt(on) => self.event(if on { EV_PTT_ON } else { EV_PTT_OFF }),
-                Report::Bitrate { tx: false, .. } => {
-                    self.frames_rx = self.frames_rx.wrapping_add(1)
-                }
+                Report::Bitrate { tx: false, .. } => self.frames_rx = self.frames_rx.wrapping_add(1),
                 Report::Bitrate { .. } => {}
                 Report::Host(h) => self.host(h),
             }
@@ -291,15 +257,9 @@ impl Link {
 
     fn host(&mut self, h: HostEvent) {
         match h {
-            HostEvent::Connected {
-                caller, answerer, ..
-            } => {
+            HostEvent::Connected { caller, answerer, .. } => {
                 self.connected = true;
-                self.remote = if caller == self.mycall {
-                    answerer
-                } else {
-                    caller
-                };
+                self.remote = if caller == self.mycall { answerer } else { caller };
                 self.event(EV_CONNECTED);
             }
             HostEvent::Disconnected => {
@@ -443,10 +403,7 @@ impl Link {
         let (listen, closing) = match &self.st {
             Station::Hf(s) => {
                 let st = s.state();
-                (
-                    st == hf::State::Listen,
-                    matches!(st, hf::State::Qrt | hf::State::Closing),
-                )
+                (st == hf::State::Listen, matches!(st, hf::State::Qrt | hf::State::Closing))
             }
             Station::Fm(s) => {
                 let st = s.state();
@@ -561,9 +518,7 @@ pub unsafe extern "C" fn sbx_xara_heap(mem: *mut u8, len: u32) -> c_int {
 /// Both spans must stay valid and unused by anything else from now on.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_xara_heap2(mem: *mut u8, len: u32, mem2: *mut u8, len2: u32) -> c_int {
-    let Some(spans) = heap_spans(mem, len, mem2, len2) else {
-        return -1;
-    };
+    let Some(spans) = heap_spans(mem, len, mem2, len2) else { return -1 };
     if link().is_some() {
         return -1;
     }
@@ -592,10 +547,7 @@ fn heap_spans(mem: *mut u8, len: u32, mem2: *mut u8, len2: u32) -> Option<Spans>
     // Neither span may run past the end of the address space.
     let (a, a_end) = (mem as usize, (mem as usize).checked_add(len)?);
     let (b, b_end) = (mem2 as usize, (mem2 as usize).checked_add(len2)?);
-    let mut spans = Spans {
-        list: [(mem, len), (core::ptr::null_mut(), 0)],
-        n: 1,
-    };
+    let mut spans = Spans { list: [(mem, len), (core::ptr::null_mut(), 0)], n: 1 };
     if !mem2.is_null() {
         if a < b_end && b < a_end {
             return None;
@@ -630,9 +582,7 @@ pub const HEAP_SPAN_MIN: usize = 4096;
 /// Whether `len` bytes at `mem` can be added to the heap: not null, at
 /// least `HEAP_SPAN_MIN`, inside the address space.
 fn add_span_ok(mem: *mut u8, len: u32) -> bool {
-    !mem.is_null()
-        && len as usize >= HEAP_SPAN_MIN
-        && (mem as usize).checked_add(len as usize).is_some()
+    !mem.is_null() && len as usize >= HEAP_SPAN_MIN && (mem as usize).checked_add(len as usize).is_some()
 }
 
 /// Adds `len` bytes at `mem` to the heap lent with `sbx_xara_heap` or
@@ -689,9 +639,7 @@ pub unsafe extern "C" fn sbx_xara_heap_used(peak: *mut u32) -> u32 {
 
 /// Whether the heap lent is enough for `mode` (always on a PC).
 fn heap_ready(mode: c_int) -> bool {
-    let Some(need) = heap_need(mode) else {
-        return false;
-    };
+    let Some(need) = heap_need(mode) else { return false };
     !cfg!(target_os = "none") || xara_heap::stats().2 >= need
 }
 
@@ -708,9 +656,7 @@ pub unsafe extern "C" fn sbx_xara_init(mycall: *const c_char, mode: c_int) -> c_
         return -1;
     }
     // SAFETY: as documented.
-    let Some(call) = (unsafe { text(mycall) }) else {
-        return -1;
-    };
+    let Some(call) = (unsafe { text(mycall) }) else { return -1 };
     // SAFETY: single task.
     let slot = unsafe { &mut *S.0.get() };
     *slot = None;
@@ -744,9 +690,7 @@ pub extern "C" fn sbx_xara_listen(on: c_int) {
 #[no_mangle]
 pub unsafe extern "C" fn sbx_xara_connect(target: *const c_char) -> c_int {
     // SAFETY: as documented.
-    let Some(t) = (unsafe { text(target) }) else {
-        return -1;
-    };
+    let Some(t) = (unsafe { text(target) }) else { return -1 };
     if t.is_empty() || t.len() > 10 {
         return -1;
     }
@@ -882,17 +826,8 @@ pub unsafe extern "C" fn sbx_xara_hf_process(rx: *const i16, tx: *mut i16, n: c_
         return -1;
     }
     // SAFETY: caller's buffers of n samples.
-    let (r, t) = unsafe {
-        (
-            core::slice::from_raw_parts(rx, n as usize),
-            core::slice::from_raw_parts_mut(tx, n as usize),
-        )
-    };
-    if l.hf_process(r, t) {
-        0
-    } else {
-        -1
-    }
+    let (r, t) = unsafe { (core::slice::from_raw_parts(rx, n as usize), core::slice::from_raw_parts_mut(tx, n as usize)) };
+    if l.hf_process(r, t) { 0 } else { -1 }
 }
 
 /// FM: `n` samples of the 24 kHz discriminator (5 units a Hz) in, `n`
@@ -907,17 +842,9 @@ pub unsafe extern "C" fn sbx_xara_fm_process(disc: *const i16, freq: *mut i16, n
         return -1;
     }
     // SAFETY: caller's buffers of n samples.
-    let (d, f) = unsafe {
-        (
-            core::slice::from_raw_parts(disc, n as usize),
-            core::slice::from_raw_parts_mut(freq, n as usize),
-        )
-    };
-    if l.fm_process(d, f) {
-        0
-    } else {
-        -1
-    }
+    let (d, f) =
+        unsafe { (core::slice::from_raw_parts(disc, n as usize), core::slice::from_raw_parts_mut(freq, n as usize)) };
+    if l.fm_process(d, f) { 0 } else { -1 }
 }
 
 /// FM peak deviation for full-scale modem audio, 500..3800 Hz (3000 at
@@ -941,9 +868,7 @@ mod tests {
         assert_eq!(needs.iter().min(), Some(&HEAP_MIN));
         assert_eq!(heap_need(1000), None);
         assert_eq!(sbx_xara_heap_need(1000), 0);
-        assert!(modes
-            .iter()
-            .all(|&m| sbx_xara_heap_need(m) as usize == heap_need(m).unwrap_or(0)));
+        assert!(modes.iter().all(|&m| sbx_xara_heap_need(m) as usize == heap_need(m).unwrap_or(0)));
     }
 
     #[test]
@@ -955,10 +880,7 @@ mod tests {
         assert!(!add_span_ok(at(usize::MAX - 100), 1 << 20));
         // SAFETY: the PC only checks the span.
         assert_eq!(unsafe { sbx_xara_heap_add(at(0x1000), 1 << 20) }, 0);
-        assert_eq!(
-            unsafe { sbx_xara_heap_add(core::ptr::null_mut(), 1 << 20) },
-            -1
-        );
+        assert_eq!(unsafe { sbx_xara_heap_add(core::ptr::null_mut(), 1 << 20) }, -1);
         assert_eq!(unsafe { sbx_xara_heap_add(at(0x1000), 16) }, -1);
     }
 
@@ -969,14 +891,8 @@ mod tests {
         let (min, half) = (HEAP_MIN as u32, (HEAP_MIN / 2 + 4096) as u32);
         let null = core::ptr::null_mut();
         assert_eq!(heap_spans(at(0), min, null, 0).map(|s| s.len()), Some(1));
-        assert_eq!(
-            heap_spans(at(0), half, at(HEAP_MIN), half).map(|s| s.len()),
-            Some(2)
-        );
-        assert_eq!(
-            heap_spans(at(0), half, at(half as usize), half).map(|s| s.len()),
-            Some(2)
-        );
+        assert_eq!(heap_spans(at(0), half, at(HEAP_MIN), half).map(|s| s.len()), Some(2));
+        assert_eq!(heap_spans(at(0), half, at(half as usize), half).map(|s| s.len()), Some(2));
         // Overlap either way round, too little together, half-given span.
         assert!(heap_spans(at(0), half, at(half as usize / 2), half).is_none());
         assert!(heap_spans(at(half as usize / 2), half, at(0), half).is_none());
@@ -988,9 +904,7 @@ mod tests {
     }
 
     fn tone(f: f64, rate: f64, n: usize) -> Vec<f64> {
-        (0..n)
-            .map(|i| (2.0 * core::f64::consts::PI * f * i as f64 / rate).fsin())
-            .collect()
+        (0..n).map(|i| (2.0 * core::f64::consts::PI * f * i as f64 / rate).fsin()).collect()
     }
 
     fn rms(x: &[f64]) -> f64 {
@@ -1008,27 +922,15 @@ mod tests {
                 out.extend_from_slice(&four);
             }
             let r = rms(&out[1000..]);
-            assert!(
-                (r - core::f64::consts::FRAC_1_SQRT_2).abs() < 0.02,
-                "{f} Hz up: rms {r}"
-            );
+            assert!((r - core::f64::consts::FRAC_1_SQRT_2).abs() < 0.02, "{f} Hz up: rms {r}");
             let mut down = Down::<4>::new(HF_EDGE_HZ / 48_000.0);
             let back: Vec<f64> = out.iter().filter_map(|&v| down.push(v)).collect();
             let r = rms(&back[500..]);
-            assert!(
-                (r - core::f64::consts::FRAC_1_SQRT_2).abs() < 0.03,
-                "{f} Hz round trip: rms {r}"
-            );
+            assert!((r - core::f64::consts::FRAC_1_SQRT_2).abs() < 0.03, "{f} Hz round trip: rms {r}");
         }
         let mut down = Down::<4>::new(HF_EDGE_HZ / 48_000.0);
-        let alias: Vec<f64> = tone(10_500.0, 48_000.0, 16_000)
-            .iter()
-            .filter_map(|&v| down.push(v))
-            .collect();
-        assert!(
-            rms(&alias[500..]) < 0.01,
-            "10.5 kHz must not fold into the 12 kHz band"
-        );
+        let alias: Vec<f64> = tone(10_500.0, 48_000.0, 16_000).iter().filter_map(|&v| down.push(v)).collect();
+        assert!(rms(&alias[500..]) < 0.01, "10.5 kHz must not fold into the 12 kHz band");
     }
 
     #[test]
@@ -1073,9 +975,7 @@ mod tests {
         let mut evs: Vec<c_int> = Vec::new();
         run_pair(&mut a, &mut b, 240_000, |a, b| {
             ptt_seen |= a.ptt();
-            evs.extend(core::iter::from_fn(|| {
-                Some(a.next_event()).filter(|&e| e != 0)
-            }));
+            evs.extend(core::iter::from_fn(|| Some(a.next_event()).filter(|&e| e != 0)));
             if a.state() == ST_CONNECTED && !sent.0 {
                 sent.0 = true;
                 assert_eq!(a.send(&msg), msg.len());
@@ -1095,15 +995,8 @@ mod tests {
         assert_eq!(b.remote, "N0CALL");
         assert_eq!(got_b, msg, "A to B");
         assert_eq!(got_a, reply, "B to A");
-        assert!(
-            a.level() >= 1 && a.level() <= 4,
-            "never above the unregistered levels: {}",
-            a.level()
-        );
-        assert!(
-            evs.contains(&EV_CONNECTED) && evs.contains(&EV_PTT_ON) && evs.contains(&EV_PTT_OFF),
-            "{evs:?}"
-        );
+        assert!(a.level() >= 1 && a.level() <= 4, "never above the unregistered levels: {}", a.level());
+        assert!(evs.contains(&EV_CONNECTED) && evs.contains(&EV_PTT_ON) && evs.contains(&EV_PTT_OFF), "{evs:?}");
     }
 
     #[test]
@@ -1126,10 +1019,7 @@ mod tests {
     #[test]
     fn fm_calls_key_the_frequency_path_within_its_range() {
         let mut a = Link::new("N0CALL", MODE_FM_NARROW).unwrap();
-        assert!(
-            !a.hf_process(&[0; 10], &mut [0; 10]),
-            "HF audio refused in FM mode"
-        );
+        assert!(!a.hf_process(&[0; 10], &mut [0; 10]), "HF audio refused in FM mode");
         assert!(a.connect("K1ABC"));
         let mut peak = 0i32;
         let mut keyed = false;

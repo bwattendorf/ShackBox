@@ -192,14 +192,8 @@ mod tests {
         let _g = LOCK.lock().unwrap();
         sbx_wspr_tx_stop();
         // Without a message nothing goes out.
-        assert_eq!(
-            unsafe { sbx_wspr_set_message(c"W1BAW".as_ptr(), c"SN43".as_ptr(), 23) },
-            -1
-        );
-        assert_eq!(
-            unsafe { sbx_wspr_set_message(c"W1BAW".as_ptr(), c"FN43".as_ptr(), 23) },
-            0
-        );
+        assert_eq!(unsafe { sbx_wspr_set_message(c"W1BAW".as_ptr(), c"SN43".as_ptr(), 23) }, -1);
+        assert_eq!(unsafe { sbx_wspr_set_message(c"W1BAW".as_ptr(), c"FN43".as_ptr(), 23) }, 0);
         assert!((0..4).contains(&sbx_wspr_symbol(0)));
         assert_eq!(sbx_wspr_symbol(162), -1);
         sbx_wspr_tx_start();
@@ -239,10 +233,7 @@ mod tests {
     #[test]
     fn stop_ends_it_early() {
         let _g = LOCK.lock().unwrap();
-        assert_eq!(
-            unsafe { sbx_wspr_set_message(c"K1JT".as_ptr(), c"FN20".as_ptr(), 30) },
-            0
-        );
+        assert_eq!(unsafe { sbx_wspr_set_message(c"K1JT".as_ptr(), c"FN20".as_ptr(), 30) }, 0);
         sbx_wspr_tx_start();
         let mut out = [0i16; 3];
         assert_eq!(unsafe { sbx_wspr_tx_sample(0, out.as_mut_ptr()) }, 1);

@@ -11,8 +11,8 @@ use aprs::ax25::{Addr, MAX_DIGIS};
 use ax25link::switch::Switch;
 use ax25link::{Config, Event, Reason, State};
 use core::cell::UnsafeCell;
-use core::ffi::{c_char, c_int, CStr};
 use core::mem::MaybeUninit;
+use core::ffi::{c_char, c_int, CStr};
 
 /// Links in the switch.
 pub const LINKS: usize = 4;
@@ -35,10 +35,7 @@ struct Global {
 // One task only.
 unsafe impl Sync for Global {}
 
-static G: Global = Global {
-    inner: UnsafeCell::new(MaybeUninit::uninit()),
-    ready: UnsafeCell::new(false),
-};
+static G: Global = Global { inner: UnsafeCell::new(MaybeUninit::uninit()), ready: UnsafeCell::new(false) };
 
 fn st() -> &'static mut Inner {
     // SAFETY: single task, no re-entry.
@@ -46,12 +43,7 @@ fn st() -> &'static mut Inner {
         let ready = &mut *G.ready.get();
         let slot = &mut *G.inner.get();
         if !*ready {
-            slot.write(Inner {
-                sw: Switch::new(),
-                channel_busy: false,
-                cfg: Config::DEFAULT,
-                tx_flag: false,
-            });
+            slot.write(Inner { sw: Switch::new(), channel_busy: false, cfg: Config::DEFAULT, tx_flag: false });
             *ready = true;
         }
         slot.assume_init_mut()
@@ -127,13 +119,7 @@ pub unsafe extern "C" fn sbx_axsw_set_call(call: *const c_char) -> c_int {
 /// Window (1..7), bytes per frame, retries, T1 and T3 in ms, for every link.
 /// Only while all are disconnected. 0 or -1.
 #[no_mangle]
-pub extern "C" fn sbx_axsw_set_params(
-    window: c_int,
-    paclen: c_int,
-    n2: c_int,
-    t1_ms: c_int,
-    t3_ms: c_int,
-) -> c_int {
+pub extern "C" fn sbx_axsw_set_params(window: c_int, paclen: c_int, n2: c_int, t1_ms: c_int, t3_ms: c_int) -> c_int {
     let cfg = Config {
         window: window.clamp(1, 7) as u8,
         paclen: paclen.clamp(1, ax25link::MAX_PACLEN as c_int) as u16,
@@ -156,10 +142,7 @@ pub extern "C" fn sbx_axsw_set_params(
 #[no_mangle]
 pub extern "C" fn sbx_axsw_set_extended(on: c_int) -> c_int {
     let s = st();
-    let cfg = Config {
-        extended: on != 0,
-        ..s.cfg
-    };
+    let cfg = Config { extended: on != 0, ..s.cfg };
     if s.sw.set_config(cfg) {
         s.cfg = cfg;
         0
@@ -193,11 +176,7 @@ pub unsafe extern "C" fn sbx_axsw_connect(peer: *const c_char, path: *const c_ch
     };
     let mut digis = [Addr::default(); MAX_DIGIS];
     let mut n = 0;
-    for part in unsafe { cstr(path) }
-        .unwrap_or("")
-        .split(',')
-        .filter(|t| !t.is_empty())
-    {
+    for part in unsafe { cstr(path) }.unwrap_or("").split(',').filter(|t| !t.is_empty()) {
         if n == MAX_DIGIS {
             return -1;
         }
@@ -231,17 +210,13 @@ pub unsafe extern "C" fn sbx_axsw_send(i: c_int, data: *const u8, n: c_int) -> c
         return 0;
     }
     let d = unsafe { core::slice::from_raw_parts(data, n as usize) };
-    link_index(i)
-        .and_then(|i| st().sw.link_mut(i))
-        .map_or(0, |l| l.send(d) as c_int)
+    link_index(i).and_then(|i| st().sw.link_mut(i)).map_or(0, |l| l.send(d) as c_int)
 }
 
 /// Room for more bytes on link `i`.
 #[no_mangle]
 pub extern "C" fn sbx_axsw_send_room(i: c_int) -> c_int {
-    link_index(i)
-        .and_then(|i| st().sw.link(i))
-        .map_or(0, |l| l.send_room() as c_int)
+    link_index(i).and_then(|i| st().sw.link(i)).map_or(0, |l| l.send_room() as c_int)
 }
 
 /// Read bytes received on link `i`, in order. Returns how many.
@@ -254,27 +229,20 @@ pub unsafe extern "C" fn sbx_axsw_read(i: c_int, out: *mut u8, max: c_int) -> c_
         return 0;
     }
     let o = unsafe { core::slice::from_raw_parts_mut(out, max as usize) };
-    link_index(i)
-        .and_then(|i| st().sw.link_mut(i))
-        .map_or(0, |l| l.read(o) as c_int)
+    link_index(i).and_then(|i| st().sw.link_mut(i)).map_or(0, |l| l.read(o) as c_int)
 }
 
 /// Bytes waiting on link `i`.
 #[no_mangle]
 pub extern "C" fn sbx_axsw_available(i: c_int) -> c_int {
-    link_index(i)
-        .and_then(|i| st().sw.link(i))
-        .map_or(0, |l| l.available() as c_int)
+    link_index(i).and_then(|i| st().sw.link(i)).map_or(0, |l| l.available() as c_int)
 }
 
 /// 0 disconnected, 1 connecting, 2 connected, 3 disconnecting (-1 for a bad
 /// link number).
 #[no_mangle]
 pub extern "C" fn sbx_axsw_state(i: c_int) -> c_int {
-    match link_index(i)
-        .and_then(|i| st().sw.link(i))
-        .map(|l| l.state())
-    {
+    match link_index(i).and_then(|i| st().sw.link(i)).map(|l| l.state()) {
         None => -1,
         Some(State::Disconnected) => 0,
         Some(State::Connecting) => 1,
@@ -286,9 +254,7 @@ pub extern "C" fn sbx_axsw_state(i: c_int) -> c_int {
 /// 1 when everything sent on link `i` has been acknowledged.
 #[no_mangle]
 pub extern "C" fn sbx_axsw_idle(i: c_int) -> c_int {
-    link_index(i)
-        .and_then(|i| st().sw.link(i))
-        .is_some_and(|l| l.idle()) as c_int
+    link_index(i).and_then(|i| st().sw.link(i)).is_some_and(|l| l.idle()) as c_int
 }
 
 /// Links in use (not disconnected).
@@ -305,9 +271,7 @@ pub extern "C" fn sbx_axsw_in_use() -> c_int {
 /// `link` is NULL or points to an int.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_axsw_poll_event(link: *mut c_int) -> c_int {
-    let Some((i, e)) = st().sw.poll_event() else {
-        return 0;
-    };
+    let Some((i, e)) = st().sw.poll_event() else { return 0 };
     if !link.is_null() {
         unsafe { *link = i as c_int };
     }
@@ -332,9 +296,7 @@ pub unsafe extern "C" fn sbx_axsw_peer(i: c_int, out: *mut c_char, max: c_int) -
     if out.is_null() || max < 2 {
         return 0;
     }
-    let Some(l) = link_index(i).and_then(|i| st().sw.link(i)) else {
-        return 0;
-    };
+    let Some(l) = link_index(i).and_then(|i| st().sw.link(i)) else { return 0 };
     if l.state() == State::Disconnected {
         return 0;
     }

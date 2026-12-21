@@ -11,11 +11,11 @@
 //! only through them links none of this module's static state.
 
 use core::cell::UnsafeCell;
-use core::ffi::{c_int, c_void};
 use core::mem::MaybeUninit;
+use core::ffi::{c_int, c_void};
 use sstv::{
-    Decoder, Encoder, Event, Image, Mode, SizedDecoder, SmallDecoder, ALL_MODES_MASK, FULL_BUF,
-    MAX_WIDTH, SMALL_BUF, WIDTH,
+    Decoder, Encoder, Event, Image, Mode, SizedDecoder, SmallDecoder, ALL_MODES_MASK, FULL_BUF, MAX_WIDTH,
+    SMALL_BUF, WIDTH,
 };
 
 use crate::work;
@@ -47,14 +47,8 @@ struct Global<T>(UnsafeCell<MaybeUninit<T>>, UnsafeCell<bool>);
 // One task only.
 unsafe impl<T> Sync for Global<T> {}
 
-static RX: Global<Rx> = Global(
-    UnsafeCell::new(MaybeUninit::uninit()),
-    UnsafeCell::new(false),
-);
-static TX: Global<Tx> = Global(
-    UnsafeCell::new(MaybeUninit::uninit()),
-    UnsafeCell::new(false),
-);
+static RX: Global<Rx> = Global(UnsafeCell::new(MaybeUninit::uninit()), UnsafeCell::new(false));
+static TX: Global<Tx> = Global(UnsafeCell::new(MaybeUninit::uninit()), UnsafeCell::new(false));
 
 fn rx() -> &'static mut Rx {
     // SAFETY: single task, and the callbacks must not call back in.
@@ -120,11 +114,7 @@ pub extern "C" fn sbx_sstv_height(mode: c_int) -> u32 {
 
 /// Set the receive callbacks (any may be NULL). Does not reset a picture.
 #[no_mangle]
-pub extern "C" fn sbx_sstv_rx_set(
-    start: Option<StartCb>,
-    line: Option<LineCb>,
-    end: Option<EndCb>,
-) {
+pub extern "C" fn sbx_sstv_rx_set(start: Option<StartCb>, line: Option<LineCb>, end: Option<EndCb>) {
     let s = rx();
     s.on_start = start;
     s.on_line = line;
@@ -497,16 +487,8 @@ mod tests {
 
     #[test]
     fn a_picture_goes_out_and_comes_back_through_the_c_interface() {
-        assert_eq!(
-            sbx_sstv_tx_start(11, 12_000, Some(picture)),
-            0,
-            "unknown mode"
-        );
-        assert_eq!(
-            sbx_sstv_tx_start(0, 12_000, Some(picture)),
-            0,
-            "unknown mode"
-        );
+        assert_eq!(sbx_sstv_tx_start(11, 12_000, Some(picture)), 0, "unknown mode");
+        assert_eq!(sbx_sstv_tx_start(0, 12_000, Some(picture)), 0, "unknown mode");
         assert_eq!(sbx_sstv_tx_start(2, 12_000, None), 0, "no picture callback");
         assert_eq!(sbx_sstv_seconds(2), Mode::M2.picture_seconds());
         assert_eq!(sbx_sstv_tx_start(2, 12_000, Some(picture)), 1);
@@ -552,23 +534,11 @@ mod tests {
             unsafe { sbx_sstv_rx_push(tail.as_ptr(), 600) };
         };
         send(6);
-        assert_eq!(
-            STARTS.load(Relaxed),
-            1,
-            "Robot 36 must not start while only Martin is on"
-        );
-        assert_eq!(
-            sbx_sstv_rx_modes(0xffff_ffff),
-            0x3ff,
-            "unknown bits dropped"
-        );
+        assert_eq!(STARTS.load(Relaxed), 1, "Robot 36 must not start while only Martin is on");
+        assert_eq!(sbx_sstv_rx_modes(0xffff_ffff), 0x3ff, "unknown bits dropped");
         sbx_sstv_rx_set(Some(r36_start), Some(r36_line), Some(r36_end));
         send(6);
-        assert_eq!(
-            R36.load(Relaxed),
-            1 + 240 * 2 + 4,
-            "start, 240 good lines, end"
-        );
+        assert_eq!(R36.load(Relaxed), 1 + 240 * 2 + 4, "start, 240 good lines, end");
         assert_eq!(sbx_sstv_rx_modes(0b11), 0b11);
 
         // The frequency output for the radio's path: the library's own
@@ -591,10 +561,7 @@ mod tests {
             }
             n_freq += n;
         }
-        assert!(
-            same,
-            "the C output differs from the library's, or is out of range"
-        );
+        assert!(same, "the C output differs from the library's, or is out of range");
         assert!(enc.next_freq_q15(&mut img).is_none());
         assert_eq!(sbx_sstv_tx_start(1, 24_000, Some(picture)), 1);
         let mut n_audio = 0usize;
@@ -608,10 +575,7 @@ mod tests {
         }
         assert_eq!(n_freq, n_audio);
         // SAFETY: null is refused.
-        assert_eq!(
-            unsafe { sbx_sstv_tx_read_freq(core::ptr::null_mut(), 4) },
-            0
-        );
+        assert_eq!(unsafe { sbx_sstv_tx_read_freq(core::ptr::null_mut(), 4) }, 0);
     }
 
     static R36: AtomicU32 = AtomicU32::new(0);
@@ -643,10 +607,7 @@ mod tests {
         }
         assert_eq!((sbx_sstv_width(9), sbx_sstv_height(9)), (640, 496));
         assert_eq!((sbx_sstv_width(6), sbx_sstv_height(6)), (320, 240));
-        assert_eq!(
-            (sbx_sstv_width(11), sbx_sstv_height(0), sbx_sstv_seconds(-1)),
-            (0, 0, 0)
-        );
+        assert_eq!((sbx_sstv_width(11), sbx_sstv_height(0), sbx_sstv_seconds(-1)), (0, 0, 0));
     }
 
     // ------------------------------------------- receive in caller memory
@@ -709,13 +670,7 @@ mod tests {
     }
 
     fn counts() -> [u32; 5] {
-        [
-            W_STARTS.load(Relaxed),
-            W_MODE.load(Relaxed),
-            W_LINES.load(Relaxed),
-            W_BAD.load(Relaxed),
-            W_ENDS.load(Relaxed),
-        ]
+        [W_STARTS.load(Relaxed), W_MODE.load(Relaxed), W_LINES.load(Relaxed), W_BAD.load(Relaxed), W_ENDS.load(Relaxed)]
     }
 
     fn zero() {
@@ -729,16 +684,8 @@ mod tests {
         let small = sbx_sstv_rxw_size(MARTIN_ONLY.into());
         let full = sbx_sstv_rxw_size(0x3ff);
         assert!(small * 2 < full, "{small} against {full}");
-        assert_eq!(
-            sbx_sstv_rxw_size(1 << 5 | 1 << 2),
-            small,
-            "Robot 36 and Scottie S1 fit the small one"
-        );
-        assert_eq!(
-            sbx_sstv_rxw_size(1 << 4),
-            full,
-            "Scottie DX needs the full one"
-        );
+        assert_eq!(sbx_sstv_rxw_size(1 << 5 | 1 << 2), small, "Robot 36 and Scottie S1 fit the small one");
+        assert_eq!(sbx_sstv_rxw_size(1 << 4), full, "Scottie DX needs the full one");
         assert_eq!(sbx_sstv_rxw_size(1 << 7), full, "PD90 needs the full one");
 
         // Odd addresses too: the area need not be aligned.
@@ -755,19 +702,11 @@ mod tests {
             zero();
             feed(m, &audio(Mode::M1));
             assert_eq!(counts(), [0; 5], "a refused area receives nothing");
-            assert_eq!(
-                sbx_sstv_rxw_init(m, small, 0x3ff),
-                -2,
-                "every mode needs the full size"
-            );
+            assert_eq!(sbx_sstv_rxw_init(m, small, 0x3ff), -2, "every mode needs the full size");
 
             // The small one: Martin M1, all its lines.
             assert_eq!(sbx_sstv_rxw_init(m, small, 3), 0);
-            assert_eq!(
-                sbx_sstv_rxw_modes(m, 0x3ff),
-                0b110_1111,
-                "only the modes the small one takes"
-            );
+            assert_eq!(sbx_sstv_rxw_modes(m, 0x3ff), 0b110_1111, "only the modes the small one takes");
             assert_eq!(sbx_sstv_rxw_modes(m, 3), 3);
             sbx_sstv_rxw_set(m, Some(w_start), Some(w_line), Some(w_end));
             sbx_sstv_rxw_reset(m);

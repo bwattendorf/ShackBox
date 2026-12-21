@@ -51,24 +51,8 @@ pub struct CRing {
 
 /// Set the view. 0, or -1 for a value out of range (the old view is kept).
 #[no_mangle]
-pub extern "C" fn sbx_radar_set(
-    own_lat_e6: i32,
-    own_lon_e6: i32,
-    m_per_px: u32,
-    width: u16,
-    height: u16,
-    fade_after_s: u32,
-    expire_s: u32,
-) -> c_int {
-    match Radar::new(
-        own_lat_e6,
-        own_lon_e6,
-        m_per_px,
-        width,
-        height,
-        fade_after_s,
-        expire_s,
-    ) {
+pub extern "C" fn sbx_radar_set(own_lat_e6: i32, own_lon_e6: i32, m_per_px: u32, width: u16, height: u16, fade_after_s: u32, expire_s: u32) -> c_int {
+    match Radar::new(own_lat_e6, own_lon_e6, m_per_px, width, height, fade_after_s, expire_s) {
         Some(r) => {
             *radar() = Some(r);
             0
@@ -83,15 +67,7 @@ pub extern "C" fn sbx_radar_set_own(own_lat_e6: i32, own_lon_e6: i32) -> c_int {
     let Some(r) = radar().as_mut() else {
         return -1;
     };
-    match Radar::new(
-        own_lat_e6,
-        own_lon_e6,
-        r.m_per_px,
-        r.width,
-        r.height,
-        r.fade_after_s,
-        r.expire_s,
-    ) {
+    match Radar::new(own_lat_e6, own_lon_e6, r.m_per_px, r.width, r.height, r.fade_after_s, r.expire_s) {
         Some(n) => {
             *r = n;
             0
@@ -127,12 +103,7 @@ pub extern "C" fn sbx_radar_scale() -> u32 {
 /// # Safety
 /// `out` has room for `cap` entries.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_radar_items(
-    now: u32,
-    min_dist: u16,
-    out: *mut CItem,
-    cap: u32,
-) -> c_int {
+pub unsafe extern "C" fn sbx_radar_items(now: u32, min_dist: u16, out: *mut CItem, cap: u32) -> c_int {
     let Some(r) = radar().as_ref() else {
         return -1;
     };
@@ -140,9 +111,7 @@ pub unsafe extern "C" fn sbx_radar_items(
         return -1;
     }
     let mut tmp = [blank(); aprs::stations::MAX_STATIONS];
-    let n = r
-        .place(&crate::st().aprs.stations, now, min_dist, &mut tmp)
-        .min(cap as usize);
+    let n = r.place(&crate::st().aprs.stations, now, min_dist, &mut tmp).min(cap as usize);
     let dst = unsafe { core::slice::from_raw_parts_mut(out, n) };
     for (d, s) in dst.iter_mut().zip(tmp.iter()) {
         *d = CItem {
@@ -166,21 +135,7 @@ pub unsafe extern "C" fn sbx_radar_items(
 }
 
 fn blank() -> Item {
-    Item {
-        station: 0,
-        x: 0,
-        y: 0,
-        dist_m: 0,
-        bearing_deg: 0,
-        age_s: 0,
-        fade: 0,
-        symbol_table: 0,
-        symbol_code: 0,
-        course_deg: 0,
-        speed_dkn: 0,
-        moving: false,
-        draw: false,
-    }
+    Item { station: 0, x: 0, y: 0, dist_m: 0, bearing_deg: 0, age_s: 0, fade: 0, symbol_table: 0, symbol_code: 0, course_deg: 0, speed_dkn: 0, moving: false, draw: false }
 }
 
 /// Range rings at least `min_gap_px` apart. Returns how many were written
@@ -196,18 +151,11 @@ pub unsafe extern "C" fn sbx_radar_rings(min_gap_px: u16, out: *mut CRing, cap: 
     if out.is_null() {
         return -1;
     }
-    let mut tmp = [Ring {
-        metres: 0,
-        radius_px: 0,
-    }; 16];
+    let mut tmp = [Ring { metres: 0, radius_px: 0 }; 16];
     let n = r.rings(min_gap_px, &mut tmp).min(cap as usize);
     let dst = unsafe { core::slice::from_raw_parts_mut(out, n) };
     for (d, s) in dst.iter_mut().zip(tmp.iter()) {
-        *d = CRing {
-            metres: s.metres,
-            radius_px: s.radius_px,
-            pad: 0,
-        };
+        *d = CRing { metres: s.metres, radius_px: s.radius_px, pad: 0 };
     }
     n as c_int
 }
@@ -218,13 +166,7 @@ pub unsafe extern "C" fn sbx_radar_rings(min_gap_px: u16, out: *mut CRing, cap: 
 /// # Safety
 /// `items` holds `n` entries as `sbx_radar_items` wrote them.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_radar_hit(
-    items: *const CItem,
-    n: u32,
-    x: i16,
-    y: i16,
-    radius_px: u16,
-) -> c_int {
+pub unsafe extern "C" fn sbx_radar_hit(items: *const CItem, n: u32, x: i16, y: i16, radius_px: u16) -> c_int {
     if items.is_null() {
         return -1;
     }
@@ -235,10 +177,7 @@ pub unsafe extern "C" fn sbx_radar_hit(
         if it.draw == 0 {
             continue;
         }
-        let (dx, dy) = (
-            i64::from(it.x) - i64::from(x),
-            i64::from(it.y) - i64::from(y),
-        );
+        let (dx, dy) = (i64::from(it.x) - i64::from(x), i64::from(it.y) - i64::from(y));
         let d2 = dx * dx + dy * dy;
         if d2 <= r2 && best.is_none_or(|(b, _)| d2 < b) {
             best = Some((d2, i));
@@ -253,11 +192,7 @@ pub unsafe extern "C" fn sbx_radar_hit(
 /// # Safety
 /// `out` has room for `cap` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_radar_format_distance(
-    metres: u32,
-    out: *mut c_char,
-    cap: u32,
-) -> c_int {
+pub unsafe extern "C" fn sbx_radar_format_distance(metres: u32, out: *mut c_char, cap: u32) -> c_int {
     if out.is_null() {
         return -1;
     }
@@ -271,25 +206,14 @@ mod tests {
     use aprs::parse::Position;
 
     fn pos(lat: f64, lon: f64, knots: Option<f32>) -> Position {
-        Position {
-            lat,
-            lon,
-            symbol_table: b'/',
-            symbol_code: b'>',
-            course: None,
-            speed_knots: knots,
-            altitude_ft: None,
-        }
+        Position { lat, lon, symbol_table: b'/', symbol_code: b'>', course: None, speed_knots: knots, altitude_ft: None }
     }
 
     #[test]
     fn the_c_calls_check_input_place_stations_and_pick_a_touch() {
         let _g = crate::SHARED.lock().unwrap_or_else(|e| e.into_inner());
         assert_eq!(sbx_radar_set(91_000_000, 0, 100, 320, 240, 600, 3600), -1);
-        assert_eq!(
-            sbx_radar_set(42_000_000, -71_000_000, 100, 320, 240, 600, 3600),
-            0
-        );
+        assert_eq!(sbx_radar_set(42_000_000, -71_000_000, 100, 320, 240, 600, 3600), 0);
         assert_eq!(sbx_radar_scale(), 100);
         assert_eq!(sbx_radar_set_own(95_000_000, 0), -1);
         let t = &mut crate::st().aprs.stations;
@@ -301,11 +225,7 @@ mod tests {
         let mut out = [CItem::default(); 8];
         let n = unsafe { sbx_radar_items(3700, 0, out.as_mut_ptr(), 8) };
         assert_eq!(n, 2, "far is outside the window and gone is expired");
-        assert_eq!(
-            unsafe { sbx_radar_items(10_000, 0, out.as_mut_ptr(), 8) },
-            0,
-            "all expired"
-        );
+        assert_eq!(unsafe { sbx_radar_items(10_000, 0, out.as_mut_ptr(), 8) }, 0, "all expired");
         let n = unsafe { sbx_radar_items(3700, 0, out.as_mut_ptr(), 1) };
         assert_eq!(n, 1, "capacity respected");
         let n = unsafe { sbx_radar_items(3700, 0, out.as_mut_ptr(), 8) } as u32;

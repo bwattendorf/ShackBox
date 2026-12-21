@@ -16,14 +16,14 @@
 
 use crate::{ax25_if, axsw_if};
 use aprs::ax25::{encode_ui, Addr};
-use ax25link::{Event, Link, Reason};
 use bbs::policy::{BandLock, IdTimer, Range, HF_AUTOMATIC, MAX_RANGES};
 use bbs::session::Session;
 use bbs::store::{MemStore, Message, Store};
 use bbs::{parse_call, Call};
+use ax25link::{Event, Link, Reason};
 use core::cell::UnsafeCell;
-use core::ffi::{c_char, c_int, c_void, CStr};
 use core::mem::MaybeUninit;
+use core::ffi::{c_char, c_int, c_void, CStr};
 
 // ---- the callback store ------------------------------------------------------
 
@@ -48,8 +48,7 @@ pub struct SbxBbsStoreOps {
     pub ctx: *mut c_void,
     pub count: Option<unsafe extern "C" fn(ctx: *mut c_void) -> c_int>,
     /// Message `i` into `out`.
-    pub load:
-        Option<unsafe extern "C" fn(ctx: *mut c_void, i: c_int, out: *mut SbxBbsMsg) -> c_int>,
+    pub load: Option<unsafe extern "C" fn(ctx: *mut c_void, i: c_int, out: *mut SbxBbsMsg) -> c_int>,
     /// Add `m` and set `m->number`.
     pub add: Option<unsafe extern "C" fn(ctx: *mut c_void, m: *mut SbxBbsMsg) -> c_int>,
     pub remove: Option<unsafe extern "C" fn(ctx: *mut c_void, i: c_int) -> c_int>,
@@ -157,11 +156,7 @@ struct Slot {
     hold_len: usize,
 }
 
-const SLOT_IDLE: Slot = Slot {
-    session: None,
-    hold: [0; HOLD],
-    hold_len: 0,
-};
+const SLOT_IDLE: Slot = Slot { session: None, hold: [0; HOLD], hold_len: 0 };
 
 struct Inner {
     enabled: bool,
@@ -188,10 +183,7 @@ struct Global {
 // One task only (module comment).
 unsafe impl Sync for Global {}
 
-static G: Global = Global {
-    inner: UnsafeCell::new(MaybeUninit::uninit()),
-    ready: UnsafeCell::new(false),
-};
+static G: Global = Global { inner: UnsafeCell::new(MaybeUninit::uninit()), ready: UnsafeCell::new(false) };
 
 fn fresh() -> Inner {
     Inner {
@@ -205,10 +197,7 @@ fn fresh() -> Inner {
         id_pending: false,
         mem: MemStore::new(),
         ops: None,
-        ranges: [Range {
-            low_hz: 0,
-            high_hz: 0,
-        }; MAX_RANGES],
+        ranges: [Range { low_hz: 0, high_hz: 0 }; MAX_RANGES],
         n_ranges: 0,
     }
 }
@@ -227,11 +216,7 @@ fn st() -> &'static mut Inner {
 }
 
 /// The store in use: the C one if set, else RAM.
-fn with_store<R>(
-    s: &mut Inner,
-    k: usize,
-    f: impl FnOnce(&mut Session, &mut dyn Store) -> R,
-) -> Option<R> {
+fn with_store<R>(s: &mut Inner, k: usize, f: impl FnOnce(&mut Session, &mut dyn Store) -> R) -> Option<R> {
     let session = s.slots.get_mut(k)?.session.as_mut()?;
     Some(match s.ops {
         Some(ops) => f(session, &mut CStore(ops)),
@@ -328,11 +313,7 @@ pub unsafe extern "C" fn sbx_bbs_enable(owner: *const c_char) -> c_int {
     }
     s.owner = owner;
     for k in 0..n_slots(s) {
-        s.slots[k] = Slot {
-            session: Some(Session::new(me, owner)),
-            hold: [0; HOLD],
-            hold_len: 0,
-        };
+        s.slots[k] = Slot { session: Some(Session::new(me, owner)), hold: [0; HOLD], hold_len: 0 };
     }
     s.enabled = true;
     0
@@ -427,10 +408,7 @@ pub extern "C" fn sbx_bbs_allow_hf_automatic() -> c_int {
 #[no_mangle]
 pub unsafe extern "C" fn sbx_bbs_set_store(ops: *const SbxBbsStoreOps) -> c_int {
     let s = st();
-    if s.slots
-        .iter()
-        .any(|k| k.session.as_ref().is_some_and(|x| x.active()))
-    {
+    if s.slots.iter().any(|k| k.session.as_ref().is_some_and(|x| x.active())) {
         return -1;
     }
     s.ops = if ops.is_null() {
@@ -444,10 +422,7 @@ pub unsafe extern "C" fn sbx_bbs_set_store(ops: *const SbxBbsStoreOps) -> c_int 
 /// Callers connected (0 or 1 on the single link, up to 4 on the switch).
 #[no_mangle]
 pub extern "C" fn sbx_bbs_busy() -> c_int {
-    st().slots
-        .iter()
-        .filter(|k| k.session.as_ref().is_some_and(|x| x.active()))
-        .count() as c_int
+    st().slots.iter().filter(|k| k.session.as_ref().is_some_and(|x| x.active())).count() as c_int
 }
 
 /// 1 if the dial frequency is inside the allowed list.
@@ -546,9 +521,7 @@ fn pump(s: &mut Inner, k: usize) {
     let mut buf = [0u8; 128];
     while link.send_room() > 0 {
         let room = link.send_room().min(buf.len());
-        let Some(sess) = s.slots[k].session.as_mut() else {
-            return;
-        };
+        let Some(sess) = s.slots[k].session.as_mut() else { return };
         let n = sess.take_output(&mut buf[..room]);
         if n == 0 {
             break;
@@ -565,12 +538,8 @@ fn pump(s: &mut Inner, k: usize) {
 /// The ID: a UI frame from our callsign saying who we are. False if the
 /// modem is busy (try again next poll).
 fn send_id(s: &mut Inner) -> bool {
-    let Some(link) = link_of(s, 0) else {
-        return false;
-    };
-    let Some(dst) = Addr::parse("ID") else {
-        return false;
-    };
+    let Some(link) = link_of(s, 0) else { return false };
+    let Some(dst) = Addr::parse("ID") else { return false };
     let mut text = [0u8; 40];
     let me = addr_call(link.local());
     let n = {

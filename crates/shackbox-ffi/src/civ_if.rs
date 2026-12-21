@@ -48,25 +48,10 @@ pub struct SbxCivOps {
     /// 1 done, 0 refused.
     pub set_freq: Option<unsafe extern "C" fn(ctx: *mut c_void, vfo: c_int, hz: u32) -> c_int>,
     /// Fill mode code, data (0/1), filter (1-3); 1 done, 0 unknown.
-    pub get_mode: Option<
-        unsafe extern "C" fn(
-            ctx: *mut c_void,
-            vfo: c_int,
-            mode: *mut c_int,
-            data: *mut c_int,
-            filter: *mut c_int,
-        ) -> c_int,
-    >,
+    pub get_mode:
+        Option<unsafe extern "C" fn(ctx: *mut c_void, vfo: c_int, mode: *mut c_int, data: *mut c_int, filter: *mut c_int) -> c_int>,
     /// `data` -1 keep, `filter` 0 the mode's default. 1 done, 0 refused.
-    pub set_mode: Option<
-        unsafe extern "C" fn(
-            ctx: *mut c_void,
-            vfo: c_int,
-            mode: c_int,
-            data: c_int,
-            filter: c_int,
-        ) -> c_int,
-    >,
+    pub set_mode: Option<unsafe extern "C" fn(ctx: *mut c_void, vfo: c_int, mode: c_int, data: c_int, filter: c_int) -> c_int>,
     /// 1 transmitting, 0 receiving.
     pub transmitting: Option<unsafe extern "C" fn(ctx: *mut c_void) -> c_int>,
     /// RF POWER knob 0..255.
@@ -77,14 +62,7 @@ pub struct SbxCivOps {
     /// S-meter 0..255.
     pub get_smeter: Option<unsafe extern "C" fn(ctx: *mut c_void) -> c_int>,
     /// 1 found (filled), 0 blank, -1 no such channel.
-    pub mem_read: Option<
-        unsafe extern "C" fn(
-            ctx: *mut c_void,
-            group: c_int,
-            ch: c_int,
-            out: *mut SbxCivMem,
-        ) -> c_int,
-    >,
+    pub mem_read: Option<unsafe extern "C" fn(ctx: *mut c_void, group: c_int, ch: c_int, out: *mut SbxCivMem) -> c_int>,
     /// 1 done, 0 refused.
     pub mem_write: Option<unsafe extern "C" fn(ctx: *mut c_void, m: *const SbxCivMem) -> c_int>,
     pub mem_clear: Option<unsafe extern "C" fn(ctx: *mut c_void, group: c_int, ch: c_int) -> c_int>,
@@ -120,10 +98,7 @@ struct Global(UnsafeCell<State>);
 // One task only.
 unsafe impl Sync for Global {}
 
-static G: Global = Global(UnsafeCell::new(State {
-    st: None,
-    ops: None,
-}));
+static G: Global = Global(UnsafeCell::new(State { st: None, ops: None }));
 
 fn g() -> &'static mut State {
     // SAFETY: single task, no re-entry.
@@ -162,12 +137,7 @@ fn to_mem(m: &MemRec) -> Option<SbxCivMem> {
 }
 
 fn from_mem(c: &SbxCivMem) -> Option<MemRec> {
-    let mut m = MemRec::simple(
-        c.group,
-        c.channel,
-        u64::from(c.freq_hz),
-        Mode::from_code(c.mode)?,
-    );
+    let mut m = MemRec::simple(c.group, c.channel, u64::from(c.freq_hz), Mode::from_code(c.mode)?);
     if !(1..=3).contains(&c.filter) || c.data > 1 || c.select == civ::mem::BLANK {
         return None;
     }
@@ -198,9 +168,7 @@ impl Radio for CRadio {
         (hz != 0).then_some(u64::from(hz))
     }
     fn set_freq(&mut self, vfo: Vfo, hz: u64) -> bool {
-        let (Some(f), Ok(hz)) = (self.0.set_freq, u32::try_from(hz)) else {
-            return false;
-        };
+        let (Some(f), Ok(hz)) = (self.0.set_freq, u32::try_from(hz)) else { return false };
         // SAFETY: as above.
         unsafe { f(self.0.ctx, vi(vfo), hz) == 1 }
     }
@@ -215,20 +183,10 @@ impl Radio for CRadio {
         Some((Mode::from_code(u8::try_from(m).ok()?)?, d == 1, fl as u8))
     }
     fn set_mode(&mut self, vfo: Vfo, mode: Mode, data: Option<bool>, filter: Option<u8>) -> bool {
-        let Some(f) = self.0.set_mode else {
-            return false;
-        };
+        let Some(f) = self.0.set_mode else { return false };
         let d = data.map_or(-1, c_int::from);
         // SAFETY: as above.
-        unsafe {
-            f(
-                self.0.ctx,
-                vi(vfo),
-                c_int::from(mode.code()),
-                d,
-                c_int::from(filter.unwrap_or(0)),
-            ) == 1
-        }
+        unsafe { f(self.0.ctx, vi(vfo), c_int::from(mode.code()), d, c_int::from(filter.unwrap_or(0))) == 1 }
     }
     fn transmitting(&self) -> Option<bool> {
         let f = self.0.transmitting?;
@@ -241,9 +199,7 @@ impl Radio for CRadio {
         u16::try_from(unsafe { f(self.0.ctx) }).ok()
     }
     fn set_rf_power(&mut self, level: u16) -> bool {
-        let Some(f) = self.0.set_rf_power else {
-            return false;
-        };
+        let Some(f) = self.0.set_rf_power else { return false };
         // SAFETY: as above.
         unsafe { f(self.0.ctx, c_int::from(level)) == 1 }
     }
@@ -273,16 +229,12 @@ impl Radio for CRadio {
         }
     }
     fn set_split(&mut self, on: bool) -> bool {
-        let Some(f) = self.0.set_split else {
-            return false;
-        };
+        let Some(f) = self.0.set_split else { return false };
         // SAFETY: as above.
         unsafe { f(self.0.ctx, c_int::from(on)) == 1 }
     }
     fn mem_read(&self, group: u16, channel: u16) -> MemRead {
-        let Some(f) = self.0.mem_read else {
-            return MemRead::NoSuch;
-        };
+        let Some(f) = self.0.mem_read else { return MemRead::NoSuch };
         let mut c = SbxCivMem::default();
         // SAFETY: as above; `c` is a local.
         match unsafe { f(self.0.ctx, c_int::from(group), c_int::from(channel), &mut c) } {
@@ -296,16 +248,12 @@ impl Radio for CRadio {
         }
     }
     fn mem_write(&mut self, rec: &MemRec) -> bool {
-        let (Some(f), Some(c)) = (self.0.mem_write, to_mem(rec)) else {
-            return false;
-        };
+        let (Some(f), Some(c)) = (self.0.mem_write, to_mem(rec)) else { return false };
         // SAFETY: as above; `c` is a local.
         unsafe { f(self.0.ctx, &c) == 1 }
     }
     fn mem_clear(&mut self, group: u16, channel: u16) -> bool {
-        let Some(f) = self.0.mem_clear else {
-            return false;
-        };
+        let Some(f) = self.0.mem_clear else { return false };
         // SAFETY: as above.
         unsafe { f(self.0.ctx, c_int::from(group), c_int::from(channel)) == 1 }
     }
@@ -332,11 +280,7 @@ pub extern "C" fn sbx_civ_init(addr: c_int) -> c_int {
 /// valid until replaced.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_civ_set_ops(ops: *const SbxCivOps) {
-    g().ops = if ops.is_null() {
-        None
-    } else {
-        Some(unsafe { *ops })
-    };
+    g().ops = if ops.is_null() { None } else { Some(unsafe { *ops }) };
 }
 
 const NO_OPS: SbxCivOps = SbxCivOps {
@@ -383,15 +327,8 @@ pub unsafe extern "C" fn sbx_civ_push(x: *const u8, n: c_int) {
 #[no_mangle]
 pub unsafe extern "C" fn sbx_civ_forbidden(cmd: c_int, p: *const u8, n: c_int) -> c_int {
     let Ok(cmd) = u8::try_from(cmd) else { return 0 };
-    let payload: &[u8] = if p.is_null() || n <= 0 {
-        &[]
-    } else {
-        unsafe { core::slice::from_raw_parts(p, n as usize) }
-    };
-    match civ::guard::RULES
-        .iter()
-        .position(|r| r.matches(cmd, payload))
-    {
+    let payload: &[u8] = if p.is_null() || n <= 0 { &[] } else { unsafe { core::slice::from_raw_parts(p, n as usize) } };
+    match civ::guard::RULES.iter().position(|r| r.matches(cmd, payload)) {
         Some(i) => c_int::try_from(i + 1).unwrap_or(c_int::MAX),
         None => 0,
     }
@@ -426,12 +363,7 @@ pub extern "C" fn sbx_civ_transceive_freq(hz: u32) -> c_int {
 #[no_mangle]
 pub extern "C" fn sbx_civ_transceive_mode(mode: c_int, filter: c_int) -> c_int {
     let Some(st) = g().st.as_mut() else { return -1 };
-    let (Some(m), Ok(fl)) = (
-        u8::try_from(mode).ok().and_then(Mode::from_code),
-        u8::try_from(filter),
-    ) else {
-        return -1;
-    };
+    let (Some(m), Ok(fl)) = (u8::try_from(mode).ok().and_then(Mode::from_code), u8::try_from(filter)) else { return -1 };
     match st.responder.transceive_mode(m, fl) {
         Some(f) if st.queue(&f) => 0,
         _ => -1,

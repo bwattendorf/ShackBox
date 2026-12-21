@@ -16,10 +16,7 @@ struct Global(UnsafeCell<Inner>);
 // One task only.
 unsafe impl Sync for Global {}
 
-static G: Global = Global(UnsafeCell::new(Inner {
-    seq: None,
-    done: None,
-}));
+static G: Global = Global(UnsafeCell::new(Inner { seq: None, done: None }));
 
 fn st() -> &'static mut Inner {
     // SAFETY: single task, no re-entry.
@@ -196,8 +193,8 @@ fn fmt_db(db: i8, out: &mut [u8; 8]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::log_if::tests::LOG_LOCK;
     use crate::log_if::{sbx_log_clear, sbx_log_count, sbx_log_record, sbx_log_set_call};
+    use crate::log_if::tests::LOG_LOCK;
 
     fn next() -> String {
         let mut b = [0u8; 48];
@@ -210,25 +207,16 @@ mod tests {
         let _g = LOG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         sbx_log_clear();
         unsafe { sbx_log_set_call(c"W1BAW".as_ptr()) };
-        assert_eq!(
-            unsafe { sbx_ft8q_init(c"W1BAW".as_ptr(), c"FN42".as_ptr()) },
-            0
-        );
+        assert_eq!(unsafe { sbx_ft8q_init(c"W1BAW".as_ptr(), c"FN42".as_ptr()) }, 0);
         assert_eq!(sbx_ft8q_state(), 0);
         assert_eq!(next(), "");
         sbx_ft8q_call_cq();
         assert_eq!(next(), "CQ W1BAW FN42");
-        assert_eq!(
-            unsafe { sbx_ft8q_hear(c"W1BAW K1ABC FN31".as_ptr(), -6) },
-            1
-        );
+        assert_eq!(unsafe { sbx_ft8q_hear(c"W1BAW K1ABC FN31".as_ptr(), -6) }, 1);
         assert_eq!(next(), "K1ABC W1BAW -06");
         assert_eq!(sbx_ft8q_done_waiting(), 0);
         assert_eq!(sbx_ft8q_log_done(20261215, 120000, 14_074_000), 1);
-        assert_eq!(
-            unsafe { sbx_ft8q_hear(c"W1BAW K1ABC R+02".as_ptr(), -6) },
-            1
-        );
+        assert_eq!(unsafe { sbx_ft8q_hear(c"W1BAW K1ABC R+02".as_ptr(), -6) }, 1);
         assert_eq!(sbx_ft8q_done_waiting(), 1);
         assert_eq!(next(), "K1ABC W1BAW RR73");
         // A bad date is refused and the contact kept.
@@ -240,13 +228,7 @@ mod tests {
         let mut rec = [0u8; 500];
         let n = unsafe { sbx_log_record(0, rec.as_mut_ptr(), 500) } as usize;
         let r = core::str::from_utf8(&rec[..n]).unwrap();
-        for want in [
-            "<CALL:5>K1ABC",
-            "<MODE:3>FT8",
-            "<RST_SENT:3>-06",
-            "<RST_RCVD:3>+02",
-            "<GRIDSQUARE:4>FN31",
-        ] {
+        for want in ["<CALL:5>K1ABC", "<MODE:3>FT8", "<RST_SENT:3>-06", "<RST_RCVD:3>+02", "<GRIDSQUARE:4>FN31"] {
             assert!(r.contains(want), "{want} not in {r}");
         }
         assert_eq!(unsafe { sbx_ft8q_hear(c"W1BAW K1ABC 73".as_ptr(), -6) }, 1);
@@ -255,9 +237,6 @@ mod tests {
         sbx_ft8q_call_cq();
         let mut b = [0u8; 5];
         assert_eq!(unsafe { sbx_ft8q_next_tx(b.as_mut_ptr(), 5) }, 0);
-        assert_eq!(
-            unsafe { sbx_ft8q_init(core::ptr::null(), c"FN42".as_ptr()) },
-            -1
-        );
+        assert_eq!(unsafe { sbx_ft8q_init(core::ptr::null(), c"FN42".as_ptr()) }, -1);
     }
 }

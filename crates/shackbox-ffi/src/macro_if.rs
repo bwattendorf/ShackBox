@@ -217,9 +217,7 @@ pub unsafe extern "C" fn sbx_macro_load_in(
     // SAFETY: NULL or one int.
     unsafe { set_at(n_bad, 0) };
     // SAFETY: as documented.
-    let Some(s) = (unsafe { work::get::<Store>(work, TAG) }) else {
-        return SBX_MACRO_E_WORK;
-    };
+    let Some(s) = (unsafe { work::get::<Store>(work, TAG) }) else { return SBX_MACRO_E_WORK };
     s.reset_defaults();
     let f: &[u8] = if file.is_null() || len <= 0 {
         &[]
@@ -237,11 +235,7 @@ pub unsafe extern "C" fn sbx_macro_load_in(
     let applied = s.load(f, &mut |line, e| {
         let (code, at) = line_err(e);
         if let Some(b) = list.get_mut(count as usize) {
-            *b = SbxMacroBad {
-                line: line.min(i32::MAX as u32) as c_int,
-                code,
-                at,
-            };
+            *b = SbxMacroBad { line: line.min(i32::MAX as u32) as c_int, code, at };
         }
         count = count.saturating_add(1);
     });
@@ -257,23 +251,15 @@ pub unsafe extern "C" fn sbx_macro_load_in(
 /// # Safety
 /// `work` as for `sbx_macro_work_done`; `out` points to `cap` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_macro_save_in(
-    work: *mut c_void,
-    out: *mut c_char,
-    cap: c_int,
-) -> c_int {
+pub unsafe extern "C" fn sbx_macro_save_in(work: *mut c_void, out: *mut c_char, cap: c_int) -> c_int {
     // SAFETY: as documented.
-    let Some(st) = (unsafe { work::get::<Store>(work, TAG) }) else {
-        return SBX_MACRO_E_WORK;
-    };
+    let Some(st) = (unsafe { work::get::<Store>(work, TAG) }) else { return SBX_MACRO_E_WORK };
     if out.is_null() || cap <= 1 {
         return -5;
     }
     // SAFETY: `out` points to `cap` bytes.
     let o = unsafe { core::slice::from_raw_parts_mut(out as *mut u8, cap as usize) };
-    let Some((last, body)) = o.split_last_mut() else {
-        return -5;
-    };
+    let Some((last, body)) = o.split_last_mut() else { return -5 };
     *last = 0;
     match st.write(body) {
         Some(n) => {
@@ -316,15 +302,9 @@ pub unsafe extern "C" fn sbx_macro_get_in(
     text_cap: c_int,
 ) -> c_int {
     // SAFETY: as documented.
-    let Some(st) = (unsafe { work::get::<Store>(work, TAG) }) else {
-        return SBX_MACRO_E_WORK;
-    };
-    let (Some(m), Ok(slot)) = (mode(m), usize::try_from(slot)) else {
-        return E_RANGE;
-    };
-    let Some((l, t)) = st.get(m, slot) else {
-        return E_RANGE;
-    };
+    let Some(st) = (unsafe { work::get::<Store>(work, TAG) }) else { return SBX_MACRO_E_WORK };
+    let (Some(m), Ok(slot)) = (mode(m), usize::try_from(slot)) else { return E_RANGE };
+    let Some((l, t)) = st.get(m, slot) else { return E_RANGE };
     // SAFETY: as documented.
     let ok_l = label.is_null() || unsafe { put_c(l, label, label_cap) };
     // SAFETY: as documented.
@@ -356,12 +336,8 @@ pub unsafe extern "C" fn sbx_macro_set_in(
     // SAFETY: NULL or one int.
     unsafe { set_at(at, -1) };
     // SAFETY: as documented.
-    let Some(st) = (unsafe { work::get::<Store>(work, TAG) }) else {
-        return SBX_MACRO_E_WORK;
-    };
-    let (Some(m), Ok(slot)) = (mode(m), usize::try_from(slot)) else {
-        return E_RANGE;
-    };
+    let Some(st) = (unsafe { work::get::<Store>(work, TAG) }) else { return SBX_MACRO_E_WORK };
+    let (Some(m), Ok(slot)) = (mode(m), usize::try_from(slot)) else { return E_RANGE };
     // SAFETY: NULL or NUL-terminated.
     let (l, t) = unsafe { (bytes(label), bytes(text)) };
     match st.set(m, slot, l, t) {
@@ -400,13 +376,7 @@ pub unsafe extern "C" fn sbx_macro_check(m: c_int, text: *const c_char, at: *mut
 /// # Safety
 /// `c`'s strings are NULL or NUL-terminated and outlive the result.
 unsafe fn context<'a>(c: &SbxMacroCtx) -> Context<'a> {
-    let utc = (c.year != 0).then_some(Utc {
-        year: c.year,
-        month: c.month,
-        day: c.day,
-        hour: c.hour,
-        minute: c.minute,
-    });
+    let utc = (c.year != 0).then_some(Utc { year: c.year, month: c.month, day: c.day, hour: c.hour, minute: c.minute });
     // SAFETY: as documented.
     unsafe {
         Context {
@@ -425,25 +395,14 @@ unsafe fn context<'a>(c: &SbxMacroCtx) -> Context<'a> {
 
 /// # Safety
 /// As `sbx_macro_expand_text`.
-unsafe fn expand_into(
-    m: Mode,
-    t: &[u8],
-    ctx: *const SbxMacroCtx,
-    out: *mut c_char,
-    cap: c_int,
-    at: *mut c_int,
-) -> c_int {
+unsafe fn expand_into(m: Mode, t: &[u8], ctx: *const SbxMacroCtx, out: *mut c_char, cap: c_int, at: *mut c_int) -> c_int {
     // SAFETY: NULL or one int.
     unsafe { set_at(at, -1) };
     // SAFETY: NULL or one struct.
-    let (Some(c), false, true) = (unsafe { ctx.as_ref() }, out.is_null(), cap > 1) else {
-        return -5;
-    };
+    let (Some(c), false, true) = (unsafe { ctx.as_ref() }, out.is_null(), cap > 1) else { return -5 };
     // SAFETY: `out` points to `cap` bytes.
     let o = unsafe { core::slice::from_raw_parts_mut(out as *mut u8, cap as usize) };
-    let Some((last, body)) = o.split_last_mut() else {
-        return -5;
-    };
+    let Some((last, body)) = o.split_last_mut() else { return -5 };
     *last = 0;
     // SAFETY: the context's strings are NULL or NUL-terminated.
     let k = unsafe { context(c) };
@@ -498,12 +457,8 @@ pub unsafe extern "C" fn sbx_macro_expand_in(
         }
         return SBX_MACRO_E_WORK;
     };
-    let (Some(m), Ok(slot)) = (mode(m), usize::try_from(slot)) else {
-        return E_RANGE;
-    };
-    let Some((_, t)) = st.get(m, slot) else {
-        return E_RANGE;
-    };
+    let (Some(m), Ok(slot)) = (mode(m), usize::try_from(slot)) else { return E_RANGE };
+    let Some((_, t)) = st.get(m, slot) else { return E_RANGE };
     if t.is_empty() {
         return -11;
     }
@@ -585,67 +540,22 @@ mod tests {
         let n = unsafe { sbx_macro_expand_in(w, 2, 2, &c, out.as_mut_ptr().cast(), 300, &mut at) };
         assert_eq!(text(&out), "K1ABC TNX FER QSO 73 DE N0CALL <SK>");
         assert_eq!((n as usize, at), (text(&out).len(), -1));
-        let n = unsafe {
-            sbx_macro_expand_text(
-                1,
-                c"<UTC>z <DATE> nr <SERIAL>".as_ptr(),
-                &c,
-                out.as_mut_ptr().cast(),
-                300,
-                &mut at,
-            )
-        };
+        let n = unsafe { sbx_macro_expand_text(1, c"<UTC>z <DATE> nr <SERIAL>".as_ptr(), &c, out.as_mut_ptr().cast(), 300, &mut at) };
         assert_eq!((text(&out), n), ("1405z 2026-12-20 nr 012", 23));
-        let n = unsafe {
-            sbx_macro_expand_text(
-                1,
-                c"hi <NAME>".as_ptr(),
-                &c,
-                out.as_mut_ptr().cast(),
-                300,
-                &mut at,
-            )
-        };
+        let n = unsafe { sbx_macro_expand_text(1, c"hi <NAME>".as_ptr(), &c, out.as_mut_ptr().cast(), 300, &mut at) };
         assert_eq!((n, at, text(&out)), (-3, 3, ""));
-        assert_eq!(
-            unsafe { sbx_macro_check(0, c"A % B".as_ptr(), &mut at) },
-            -4
-        );
+        assert_eq!(unsafe { sbx_macro_check(0, c"A % B".as_ptr(), &mut at) }, -4);
         assert_eq!(at, 2);
         assert_eq!(unsafe { sbx_macro_check(3, c"<NL>".as_ptr(), &mut at) }, -4);
-        assert_eq!(
-            unsafe { sbx_macro_check(5, c"x".as_ptr(), &mut at) },
-            E_RANGE
-        );
-        assert_eq!(
-            unsafe { sbx_macro_expand_in(w, 0, 3, &c, out.as_mut_ptr().cast(), 300, &mut at) },
-            -11
-        );
-        assert_eq!(
-            unsafe { sbx_macro_expand_in(w, 0, 8, &c, out.as_mut_ptr().cast(), 300, &mut at) },
-            E_RANGE
-        );
+        assert_eq!(unsafe { sbx_macro_check(5, c"x".as_ptr(), &mut at) }, E_RANGE);
+        assert_eq!(unsafe { sbx_macro_expand_in(w, 0, 3, &c, out.as_mut_ptr().cast(), 300, &mut at) }, -11);
+        assert_eq!(unsafe { sbx_macro_expand_in(w, 0, 8, &c, out.as_mut_ptr().cast(), 300, &mut at) }, E_RANGE);
         // A buffer too small for the text is refused, never cut.
-        assert_eq!(
-            unsafe { sbx_macro_expand_in(w, 2, 0, &c, out.as_mut_ptr().cast(), 10, &mut at) },
-            -5
-        );
+        assert_eq!(unsafe { sbx_macro_expand_in(w, 2, 0, &c, out.as_mut_ptr().cast(), 10, &mut at) }, -5);
         assert_eq!(text(&out), "");
         // No clock: the time tokens have no value.
         let nc = SbxMacroCtx { year: 0, ..ctx() };
-        assert_eq!(
-            unsafe {
-                sbx_macro_expand_text(
-                    1,
-                    c"<UTC>".as_ptr(),
-                    &nc,
-                    out.as_mut_ptr().cast(),
-                    300,
-                    &mut at,
-                )
-            },
-            -3
-        );
+        assert_eq!(unsafe { sbx_macro_expand_text(1, c"<UTC>".as_ptr(), &nc, out.as_mut_ptr().cast(), 300, &mut at) }, -3);
         assert_eq!(sbx_macro_max_len(3), 120);
         assert_eq!(sbx_macro_max_len(-1), E_RANGE);
     }
@@ -655,86 +565,32 @@ mod tests {
         let mut w = Work::new();
         let w = w.p();
         let mut at = 0;
-        assert_eq!(
-            unsafe { sbx_macro_set_in(w, 4, 7, c"SKED".as_ptr(), c"QRV <UTC>z".as_ptr(), &mut at) },
-            0
-        );
-        assert_eq!(
-            unsafe { sbx_macro_set_in(w, 0, 7, c"X".as_ptr(), c"<CALL".as_ptr(), &mut at) },
-            -2
-        );
+        assert_eq!(unsafe { sbx_macro_set_in(w, 4, 7, c"SKED".as_ptr(), c"QRV <UTC>z".as_ptr(), &mut at) }, 0);
+        assert_eq!(unsafe { sbx_macro_set_in(w, 0, 7, c"X".as_ptr(), c"<CALL".as_ptr(), &mut at) }, -2);
         assert_eq!(at, 0);
-        assert_eq!(
-            unsafe { sbx_macro_set_in(w, 0, 7, c"TOOLONGLABEL".as_ptr(), c"x".as_ptr(), &mut at) },
-            -7
-        );
+        assert_eq!(unsafe { sbx_macro_set_in(w, 0, 7, c"TOOLONGLABEL".as_ptr(), c"x".as_ptr(), &mut at) }, -7);
         let mut file = vec![0u8; sbx_macro_file_max() as usize + 1];
         let n = unsafe { sbx_macro_save_in(w, file.as_mut_ptr().cast(), file.len() as c_int) };
         assert!(n > 0);
-        assert_eq!(
-            unsafe { sbx_macro_save_in(w, file.as_mut_ptr().cast(), 10) },
-            -5
-        );
+        assert_eq!(unsafe { sbx_macro_save_in(w, file.as_mut_ptr().cast(), 10) }, -5);
         let n = unsafe { sbx_macro_save_in(w, file.as_mut_ptr().cast(), file.len() as c_int) };
         assert_eq!(unsafe { sbx_macro_defaults_in(w) }, 0);
-        let mut bad = [SbxMacroBad {
-            line: 0,
-            code: 0,
-            at: 0,
-        }; 2];
+        let mut bad = [SbxMacroBad { line: 0, code: 0, at: 0 }; 2];
         let mut nb = -1;
-        let applied =
-            unsafe { sbx_macro_load_in(w, file.as_ptr().cast(), n, bad.as_mut_ptr(), 2, &mut nb) };
+        let applied = unsafe { sbx_macro_load_in(w, file.as_ptr().cast(), n, bad.as_mut_ptr(), 2, &mut nb) };
         assert_eq!((applied, nb), (40, 0));
         let (mut l, mut t) = ([0u8; 9], [0u8; 161]);
-        let len = unsafe {
-            sbx_macro_get_in(
-                w,
-                4,
-                7,
-                l.as_mut_ptr().cast(),
-                9,
-                t.as_mut_ptr().cast(),
-                161,
-            )
-        };
+        let len = unsafe { sbx_macro_get_in(w, 4, 7, l.as_mut_ptr().cast(), 9, t.as_mut_ptr().cast(), 161) };
         assert_eq!((text(&l), text(&t), len), ("SKED", "QRV <UTC>z", 10));
-        assert_eq!(
-            unsafe {
-                sbx_macro_get_in(w, 4, 7, l.as_mut_ptr().cast(), 4, core::ptr::null_mut(), 0)
-            },
-            -5
-        );
+        assert_eq!(unsafe { sbx_macro_get_in(w, 4, 7, l.as_mut_ptr().cast(), 4, core::ptr::null_mut(), 0) }, -5);
         // Three bad lines, room for two: the count says three.
         let f = b"FT8;1;A;B\nCW;1;A;B\n# x\nCW;9;A;B\nRTTY;1;A;<FOO>\n";
-        let applied = unsafe {
-            sbx_macro_load_in(
-                w,
-                f.as_ptr().cast(),
-                f.len() as c_int,
-                bad.as_mut_ptr(),
-                2,
-                &mut nb,
-            )
-        };
+        let applied = unsafe { sbx_macro_load_in(w, f.as_ptr().cast(), f.len() as c_int, bad.as_mut_ptr(), 2, &mut nb) };
         assert_eq!((applied, nb), (1, 3));
         assert_eq!((bad[0].line, bad[0].code, bad[0].at), (1, -9, -1));
         assert_eq!((bad[1].line, bad[1].code), (4, E_RANGE));
         // Loading starts from the defaults: slot 8 of Olivia is empty again.
-        assert_eq!(
-            unsafe {
-                sbx_macro_get_in(
-                    w,
-                    4,
-                    7,
-                    core::ptr::null_mut(),
-                    0,
-                    t.as_mut_ptr().cast(),
-                    161,
-                )
-            },
-            0
-        );
+        assert_eq!(unsafe { sbx_macro_get_in(w, 4, 7, core::ptr::null_mut(), 0, t.as_mut_ptr().cast(), 161) }, 0);
     }
 
     #[test]
@@ -742,49 +598,13 @@ mod tests {
         let mut w = Work::new();
         let w = w.p();
         unsafe {
-            assert_eq!(
-                sbx_macro_load_in(
-                    w,
-                    core::ptr::null(),
-                    5,
-                    core::ptr::null_mut(),
-                    0,
-                    core::ptr::null_mut()
-                ),
-                0
-            );
+            assert_eq!(sbx_macro_load_in(w, core::ptr::null(), 5, core::ptr::null_mut(), 0, core::ptr::null_mut()), 0);
             assert_eq!(sbx_macro_save_in(w, core::ptr::null_mut(), 100), -5);
-            assert_eq!(
-                sbx_macro_expand_in(
-                    w,
-                    0,
-                    0,
-                    core::ptr::null(),
-                    core::ptr::null_mut(),
-                    0,
-                    core::ptr::null_mut()
-                ),
-                -5
-            );
-            assert_eq!(
-                sbx_macro_check(0, core::ptr::null(), core::ptr::null_mut()),
-                0
-            );
-            assert_eq!(
-                sbx_macro_set_in(
-                    w,
-                    0,
-                    0,
-                    core::ptr::null(),
-                    core::ptr::null(),
-                    core::ptr::null_mut()
-                ),
-                0
-            );
+            assert_eq!(sbx_macro_expand_in(w, 0, 0, core::ptr::null(), core::ptr::null_mut(), 0, core::ptr::null_mut()), -5);
+            assert_eq!(sbx_macro_check(0, core::ptr::null(), core::ptr::null_mut()), 0);
+            assert_eq!(sbx_macro_set_in(w, 0, 0, core::ptr::null(), core::ptr::null(), core::ptr::null_mut()), 0);
             // Both buffers NULL: the length only.
-            assert!(
-                sbx_macro_get_in(w, 0, 1, core::ptr::null_mut(), 0, core::ptr::null_mut(), 0) > 0
-            );
+            assert!(sbx_macro_get_in(w, 0, 1, core::ptr::null_mut(), 0, core::ptr::null_mut(), 0) > 0);
         }
     }
 
@@ -795,65 +615,25 @@ mod tests {
         let need = sbx_macro_work_size();
         let mut m = vec![0u8; need as usize + 4];
         let p = m[3..].as_mut_ptr().cast::<c_void>();
-        assert_eq!(
-            unsafe { sbx_macro_work_init(core::ptr::null_mut(), need) },
-            work::WORK_NULL
-        );
-        assert_eq!(
-            unsafe { sbx_macro_work_init(p, need - 1) },
-            work::WORK_SMALL
-        );
+        assert_eq!(unsafe { sbx_macro_work_init(core::ptr::null_mut(), need) }, work::WORK_NULL);
+        assert_eq!(unsafe { sbx_macro_work_init(p, need - 1) }, work::WORK_SMALL);
         let c = ctx();
         let mut out = [b'x'; 300];
         let mut nb = 7;
         for w in [p, core::ptr::null_mut()] {
             unsafe {
                 assert_eq!(sbx_macro_defaults_in(w), SBX_MACRO_E_WORK);
-                assert_eq!(
-                    sbx_macro_expand_in(
-                        w,
-                        0,
-                        0,
-                        &c,
-                        out.as_mut_ptr().cast(),
-                        300,
-                        core::ptr::null_mut()
-                    ),
-                    SBX_MACRO_E_WORK
-                );
+                assert_eq!(sbx_macro_expand_in(w, 0, 0, &c, out.as_mut_ptr().cast(), 300, core::ptr::null_mut()), SBX_MACRO_E_WORK);
                 assert_eq!(out[0], 0);
-                assert_eq!(
-                    sbx_macro_save_in(w, out.as_mut_ptr().cast(), 300),
-                    SBX_MACRO_E_WORK
-                );
-                assert_eq!(
-                    sbx_macro_get_in(w, 0, 0, core::ptr::null_mut(), 0, core::ptr::null_mut(), 0),
-                    SBX_MACRO_E_WORK
-                );
-                assert_eq!(
-                    sbx_macro_set_in(w, 0, 0, c"A".as_ptr(), c"B".as_ptr(), core::ptr::null_mut()),
-                    SBX_MACRO_E_WORK
-                );
-                assert_eq!(
-                    sbx_macro_load_in(
-                        w,
-                        c"CW;1;A;B".as_ptr(),
-                        8,
-                        core::ptr::null_mut(),
-                        0,
-                        &mut nb
-                    ),
-                    SBX_MACRO_E_WORK
-                );
+                assert_eq!(sbx_macro_save_in(w, out.as_mut_ptr().cast(), 300), SBX_MACRO_E_WORK);
+                assert_eq!(sbx_macro_get_in(w, 0, 0, core::ptr::null_mut(), 0, core::ptr::null_mut(), 0), SBX_MACRO_E_WORK);
+                assert_eq!(sbx_macro_set_in(w, 0, 0, c"A".as_ptr(), c"B".as_ptr(), core::ptr::null_mut()), SBX_MACRO_E_WORK);
+                assert_eq!(sbx_macro_load_in(w, c"CW;1;A;B".as_ptr(), 8, core::ptr::null_mut(), 0, &mut nb), SBX_MACRO_E_WORK);
                 assert_eq!(nb, 0);
             }
         }
         assert_eq!(unsafe { sbx_macro_work_init(p, need) }, 0);
-        assert!(
-            unsafe {
-                sbx_macro_get_in(p, 2, 0, core::ptr::null_mut(), 0, core::ptr::null_mut(), 0)
-            } > 0
-        );
+        assert!(unsafe { sbx_macro_get_in(p, 2, 0, core::ptr::null_mut(), 0, core::ptr::null_mut(), 0) } > 0);
         unsafe { sbx_macro_work_done(p) };
         assert_eq!(unsafe { sbx_macro_defaults_in(p) }, SBX_MACRO_E_WORK);
     }
@@ -868,36 +648,18 @@ mod tests {
         let work_src = include_str!("work.rs");
         let work_code = work_src.split("#[cfg(test)]").next().unwrap();
         let mut uses = 0;
-        for line in code
-            .lines()
-            .chain(work_code.lines())
-            .filter(|l| !l.trim_start().starts_with("//"))
-        {
+        for line in code.lines().chain(work_code.lines()).filter(|l| !l.trim_start().starts_with("//")) {
             if line == "use crate::work;" {
                 uses += 1;
                 continue;
             }
             let low = line.to_ascii_lowercase();
-            for word in [
-                "radio_tx",
-                "ptt",
-                "keyer",
-                "modulator",
-                "crate::",
-                "rtty",
-                "psk::",
-                "cw::",
-                "hell::",
-                "olivia::",
-            ] {
+            for word in ["radio_tx", "ptt", "keyer", "modulator", "crate::", "rtty", "psk::", "cw::", "hell::", "olivia::"] {
                 assert!(!low.contains(word), "{word:?} in: {line}");
             }
             let mut rest = line;
             while let Some(i) = rest.find("sbx_") {
-                assert!(
-                    rest[i..].starts_with("sbx_macro_"),
-                    "foreign C call in: {line}"
-                );
+                assert!(rest[i..].starts_with("sbx_macro_"), "foreign C call in: {line}");
                 rest = &rest[i + 4..];
             }
             assert!(!line.contains("extern \"C\" {"), "C import in: {line}");

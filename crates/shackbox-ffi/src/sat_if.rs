@@ -82,11 +82,7 @@ unsafe impl Sync for Global {}
 static S: Global = Global(UnsafeCell::new(State {
     sats: [None; MAX_SATS],
     n: 0,
-    errors: [CLoadError {
-        line: 0,
-        code: 0,
-        pad: [0; 3],
-    }; MAX_LOAD_ERRORS],
+    errors: [CLoadError { line: 0, code: 0, pad: [0; 3] }; MAX_LOAD_ERRORS],
     n_errors: 0,
     skipped_full: 0,
     obs: None,
@@ -223,19 +219,12 @@ pub unsafe extern "C" fn sbx_sat_load(text: *const c_char, len: u32) -> c_int {
                     s.skipped_full += 1;
                     continue;
                 }
-                s.sats[s.n] = Some(Slot {
-                    tle,
-                    model: Sgp4::new(&tle),
-                });
+                s.sats[s.n] = Some(Slot { tle, model: Sgp4::new(&tle) });
                 s.n += 1;
             }
             Entry::Err { line, error } => {
                 if (s.n_errors as usize) < MAX_LOAD_ERRORS {
-                    s.errors[s.n_errors as usize] = CLoadError {
-                        line,
-                        code: tle_err(error),
-                        pad: [0; 3],
-                    };
+                    s.errors[s.n_errors as usize] = CLoadError { line, code: tle_err(error), pad: [0; 3] };
                 }
                 s.n_errors += 1;
             }
@@ -286,10 +275,7 @@ pub extern "C" fn sbx_sat_count() -> c_int {
 #[no_mangle]
 pub extern "C" fn sbx_sat_find(catalog: u32) -> c_int {
     let s = st();
-    s.sats[..s.n]
-        .iter()
-        .position(|x| x.as_ref().is_some_and(|x| x.tle.catalog == catalog))
-        .map_or(E_INDEX, |i| i as c_int)
+    s.sats[..s.n].iter().position(|x| x.as_ref().is_some_and(|x| x.tle.catalog == catalog)).map_or(E_INDEX, |i| i as c_int)
 }
 
 /// Name, catalog number, epoch and whether it can be used. 0 or `E_INDEX`.
@@ -332,11 +318,7 @@ pub unsafe extern "C" fn sbx_sat_info(idx: u32, out: *mut CInfo) -> c_int {
 /// the ellipsoid (metres). 0, or `E_ARG` if out of range.
 #[no_mangle]
 pub extern "C" fn sbx_sat_set_observer(lat_e6: i32, lon_e6: i32, height_m: i32) -> c_int {
-    match Observer::new(
-        f64::from(lat_e6) / 1e6,
-        f64::from(lon_e6) / 1e6,
-        f64::from(height_m),
-    ) {
+    match Observer::new(f64::from(lat_e6) / 1e6, f64::from(lon_e6) / 1e6, f64::from(height_m)) {
         Some(o) => {
             st().obs = Some(o);
             0
@@ -389,12 +371,7 @@ pub unsafe extern "C" fn sbx_sat_look(idx: u32, unix_ms: i64, out: *mut CLook) -
 /// # Safety
 /// `rx_hz` is writable.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_sat_rx_freq(
-    idx: u32,
-    unix_ms: i64,
-    downlink_hz: u32,
-    rx_hz: *mut u32,
-) -> c_int {
+pub unsafe extern "C" fn sbx_sat_rx_freq(idx: u32, unix_ms: i64, downlink_hz: u32, rx_hz: *mut u32) -> c_int {
     if rx_hz.is_null() {
         return E_ARG;
     }
@@ -432,11 +409,7 @@ pub unsafe extern "C" fn sbx_sat_passes(
     cap: u32,
     stopped: *mut c_int,
 ) -> c_int {
-    if out.is_null()
-        || window_s == 0
-        || window_s > MAX_WINDOW_S
-        || !(-9000..=9000).contains(&min_el_cdeg)
-    {
+    if out.is_null() || window_s == 0 || window_s > MAX_WINDOW_S || !(-9000..=9000).contains(&min_el_cdeg) {
         return E_ARG;
     }
     let m = match model(idx) {
@@ -450,14 +423,7 @@ pub unsafe extern "C" fn sbx_sat_passes(
     let mut tmp = [Pass::default(); MAX_PASSES];
     let n = (cap as usize).min(MAX_PASSES);
     let start = unix_ms_to_days(start_ms);
-    let s = find_passes(
-        m,
-        o,
-        start,
-        start + f64::from(window_s) / 86_400.0,
-        f64::from(min_el_cdeg) / 100.0,
-        &mut tmp[..n],
-    );
+    let s = find_passes(m, o, start, start + f64::from(window_s) / 86_400.0, f64::from(min_el_cdeg) / 100.0, &mut tmp[..n]);
     if !stopped.is_null() {
         unsafe { *stopped = s.stopped.map_or(0, model_err) };
     }
@@ -484,14 +450,7 @@ pub unsafe extern "C" fn sbx_sat_passes(
 /// # Safety
 /// `out` has room for `cap` entries.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_sat_track(
-    idx: u32,
-    from_ms: i64,
-    to_ms: i64,
-    step_s: u32,
-    out: *mut CPoint,
-    cap: u32,
-) -> c_int {
+pub unsafe extern "C" fn sbx_sat_track(idx: u32, from_ms: i64, to_ms: i64, step_s: u32, out: *mut CPoint, cap: u32) -> c_int {
     if out.is_null() || step_s == 0 || to_ms < from_ms {
         return E_ARG;
     }
@@ -517,12 +476,7 @@ pub unsafe extern "C" fn sbx_sat_track(
             Err(e) => return model_err(e),
         };
         for (d, p) in dst[written..].iter_mut().zip(buf[..n].iter()) {
-            *d = CPoint {
-                t_ms: days_to_unix_ms(p.t),
-                az_cdeg: cdeg_u(p.az_deg),
-                el_cdeg: cdeg_i(p.el_deg),
-                pad: 0,
-            };
+            *d = CPoint { t_ms: days_to_unix_ms(p.t), az_cdeg: cdeg_u(p.az_deg), el_cdeg: cdeg_i(p.el_deg), pad: 0 };
         }
         written += n;
         if n < room || buf[n - 1].t >= to {
@@ -540,21 +494,11 @@ pub unsafe extern "C" fn sbx_sat_track(
 /// # Safety
 /// `x` and `y` are writable.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_sat_sky_xy(
-    az_cdeg: u16,
-    el_cdeg: i16,
-    radius_px: u16,
-    x: *mut i16,
-    y: *mut i16,
-) {
+pub unsafe extern "C" fn sbx_sat_sky_xy(az_cdeg: u16, el_cdeg: i16, radius_px: u16, x: *mut i16, y: *mut i16) {
     if x.is_null() || y.is_null() {
         return;
     }
-    let (fx, fy) = sky_xy(
-        f64::from(az_cdeg) / 100.0,
-        f64::from(el_cdeg) / 100.0,
-        f64::from(radius_px),
-    );
+    let (fx, fy) = sky_xy(f64::from(az_cdeg) / 100.0, f64::from(el_cdeg) / 100.0, f64::from(radius_px));
     unsafe {
         *x = libm::round(fx) as i16;
         *y = libm::round(fy) as i16;
@@ -594,27 +538,14 @@ mod tests {
         assert_eq!(unsafe { sbx_sat_info(0, &mut info) }, 0);
         assert_eq!(info.catalog, 25544);
         assert_eq!(info.status, 0);
-        let name: Vec<u8> = info
-            .name
-            .iter()
-            .take_while(|&&c| c != 0)
-            .map(|&c| c as u8)
-            .collect();
+        let name: Vec<u8> = info.name.iter().take_while(|&&c| c != 0).map(|&c| c as u8).collect();
         assert_eq!(name, b"ISS (ZARYA)");
         // 15.72 rev/day: about 91.6 minutes.
-        assert!(
-            (info.period_ds as i32 - 54_960).abs() < 50,
-            "{}",
-            info.period_ds
-        );
+        assert!((info.period_ds as i32 - 54_960).abs() < 50, "{}", info.period_ds);
         // The geostationary set: deep space, about one day.
         assert_eq!(unsafe { sbx_sat_info(1, &mut info) }, 0);
         assert_eq!(info.status, 0);
-        assert!(
-            (info.period_ds as i32 - 861_600).abs() < 1000,
-            "{}",
-            info.period_ds
-        );
+        assert!((info.period_ds as i32 - 861_600).abs() < 1000, "{}", info.period_ds);
         assert_eq!(unsafe { sbx_sat_info(2, &mut info) }, E_INDEX);
 
         let t = info_epoch(0);
@@ -626,16 +557,8 @@ mod tests {
         assert_eq!(unsafe { sbx_sat_look(1, t, &mut lk) }, 0);
         // Geostationary: 35,786 km straight up to about 48,500 km at the
         // far edge of the disc.
-        assert!(
-            lk.range_m > 35_000_000 && lk.range_m < 48_600_000,
-            "{}",
-            lk.range_m
-        );
-        assert!(
-            (lk.alt_m as i64 - 35_786_000).abs() < 100_000,
-            "{}",
-            lk.alt_m
-        );
+        assert!(lk.range_m > 35_000_000 && lk.range_m < 48_600_000, "{}", lk.range_m);
+        assert!((lk.alt_m as i64 - 35_786_000).abs() < 100_000, "{}", lk.alt_m);
         assert_eq!(unsafe { sbx_sat_look(5, t, &mut lk) }, E_INDEX);
         assert_eq!(unsafe { sbx_sat_look(0, t, &mut lk) }, 0);
 
@@ -658,14 +581,8 @@ mod tests {
         assert!(p.aos_ms < p.tca_ms && p.tca_ms < p.los_ms && p.max_el_cdeg >= 0);
         let (mut early, mut late) = (0u32, 0u32);
         unsafe {
-            assert_eq!(
-                sbx_sat_rx_freq(0, p.aos_ms + 5000, 145_800_000, &mut early),
-                0
-            );
-            assert_eq!(
-                sbx_sat_rx_freq(0, p.los_ms - 5000, 145_800_000, &mut late),
-                0
-            );
+            assert_eq!(sbx_sat_rx_freq(0, p.aos_ms + 5000, 145_800_000, &mut early), 0);
+            assert_eq!(sbx_sat_rx_freq(0, p.los_ms - 5000, 145_800_000, &mut late), 0);
         }
         assert!(early > 145_800_000 && late < 145_800_000, "{early} {late}");
 
@@ -685,26 +602,9 @@ mod tests {
 
         // Bad arguments.
         unsafe {
-            assert_eq!(
-                sbx_sat_passes(0, t, 0, 0, ps.as_mut_ptr(), 8, core::ptr::null_mut()),
-                E_ARG
-            );
-            assert_eq!(
-                sbx_sat_passes(
-                    0,
-                    t,
-                    15 * 86_400,
-                    0,
-                    ps.as_mut_ptr(),
-                    8,
-                    core::ptr::null_mut()
-                ),
-                E_ARG
-            );
-            assert_eq!(
-                sbx_sat_passes(0, t, 3600, 9001, ps.as_mut_ptr(), 8, core::ptr::null_mut()),
-                E_ARG
-            );
+            assert_eq!(sbx_sat_passes(0, t, 0, 0, ps.as_mut_ptr(), 8, core::ptr::null_mut()), E_ARG);
+            assert_eq!(sbx_sat_passes(0, t, 15 * 86_400, 0, ps.as_mut_ptr(), 8, core::ptr::null_mut()), E_ARG);
+            assert_eq!(sbx_sat_passes(0, t, 3600, 9001, ps.as_mut_ptr(), 8, core::ptr::null_mut()), E_ARG);
             assert_eq!(sbx_sat_track(0, t, t - 1, 10, pts.as_mut_ptr(), 3), E_ARG);
             assert_eq!(sbx_sat_load(core::ptr::null(), 0), E_ARG);
             let bad = [0xffu8, 0xfe];
@@ -739,25 +639,9 @@ mod tests {
         assert_eq!(info.period_ds, 0);
         assert_eq!(sbx_sat_set_observer(0, 0, 0), 0);
         let mut lk = CLook::default();
-        assert_eq!(
-            unsafe { sbx_sat_look(0, info.epoch_ms, &mut lk) },
-            E_PERTURBED_ECC
-        );
+        assert_eq!(unsafe { sbx_sat_look(0, info.epoch_ms, &mut lk) }, E_PERTURBED_ECC);
         let mut ps = [CPass::default(); 2];
-        assert_eq!(
-            unsafe {
-                sbx_sat_passes(
-                    0,
-                    info.epoch_ms,
-                    3600,
-                    0,
-                    ps.as_mut_ptr(),
-                    2,
-                    core::ptr::null_mut(),
-                )
-            },
-            E_PERTURBED_ECC
-        );
+        assert_eq!(unsafe { sbx_sat_passes(0, info.epoch_ms, 3600, 0, ps.as_mut_ptr(), 2, core::ptr::null_mut()) }, E_PERTURBED_ECC);
     }
 
     #[test]

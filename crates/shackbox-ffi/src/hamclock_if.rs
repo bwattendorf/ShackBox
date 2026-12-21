@@ -22,10 +22,7 @@ struct Global(UnsafeCell<State>);
 // One task only.
 unsafe impl Sync for Global {}
 
-static G: Global = Global(UnsafeCell::new(State {
-    spots: Spots::new(),
-    solar: Solar::new(),
-}));
+static G: Global = Global(UnsafeCell::new(State { spots: Spots::new(), solar: Solar::new() }));
 
 fn g() -> &'static mut State {
     // SAFETY: single task, no re-entry.
@@ -85,9 +82,7 @@ pub unsafe extern "C" fn sbx_hamclock_spot(
     snr: c_int,
     now: u32,
 ) -> c_int {
-    let Some(src) = Source::from_code(src) else {
-        return -1;
-    };
+    let Some(src) = Source::from_code(src) else { return -1 };
     // SAFETY: the caller's strings (see above).
     let (call, grid, mode) = unsafe { (bytes(call), bytes(grid), bytes(mode)) };
     let spot = match fix {
@@ -100,11 +95,7 @@ pub unsafe extern "C" fn sbx_hamclock_spot(
     if !mode.is_empty() {
         spot = spot.with_mode(mode);
     }
-    let snr = if snr == -128 {
-        None
-    } else {
-        i8::try_from(snr).ok()
-    };
+    let snr = if snr == -128 { None } else { i8::try_from(snr).ok() };
     g().spots.add(spot.with_signal(khz, snr));
     0
 }
@@ -191,15 +182,7 @@ pub unsafe extern "C" fn sbx_hamclock_solar_get(out: *mut SbxHamclockSolar) -> c
     if let Some(x) = s.xray {
         let mut b = [0u8; 8];
         let mut w = hamclock::SliceWriter::new(&mut b[..7]);
-        let _ = core::fmt::Write::write_fmt(
-            &mut w,
-            format_args!(
-                "{}{}.{}",
-                char::from(x.v.letter),
-                x.v.tenths / 10,
-                x.v.tenths % 10
-            ),
-        );
+        let _ = core::fmt::Write::write_fmt(&mut w, format_args!("{}{}.{}", char::from(x.v.letter), x.v.tenths / 10, x.v.tenths % 10));
         let n = w.len;
         for (d, s) in xray.iter_mut().zip(&b[..n]) {
             *d = *s as c_char;
@@ -208,18 +191,7 @@ pub unsafe extern "C" fn sbx_hamclock_solar_get(out: *mut SbxHamclockSolar) -> c
     }
     // SAFETY: checked non-NULL; the caller's struct.
     unsafe {
-        *out = SbxHamclockSolar {
-            sfi_x10,
-            ssn,
-            a,
-            kp_x100,
-            xray,
-            sfi_t,
-            ssn_t,
-            a_t,
-            kp_t,
-            xray_t,
-        };
+        *out = SbxHamclockSolar { sfi_x10, ssn, a, kp_x100, xray, sfi_t, ssn_t, a_t, kp_t, xray_t };
     }
     0
 }
@@ -252,22 +224,12 @@ pub unsafe extern "C" fn sbx_hamclock_json(
         return -1;
     }
     // SAFETY: the caller's buffer and strings (see above).
-    let (dst, grid, mode) = unsafe {
-        (
-            core::slice::from_raw_parts_mut(out as *mut u8, cap as usize),
-            bytes(grid),
-            bytes(mode),
-        )
-    };
+    let (dst, grid, mode) = unsafe { (core::slice::from_raw_parts_mut(out as *mut u8, cap as usize), bytes(grid), bytes(mode)) };
     let st = g();
     let h = Header {
         now,
         utc: (utc != 0).then_some(utc),
-        own: (has_own != 0).then_some(Own {
-            lat_e6: own_lat_e6,
-            lon_e6: own_lon_e6,
-            grid,
-        }),
+        own: (has_own != 0).then_some(Own { lat_e6: own_lat_e6, lon_e6: own_lon_e6, grid }),
         radio: (hz != 0).then_some(Radio { hz, mode }),
         solar: Some(&st.solar),
     };
@@ -284,24 +246,8 @@ mod tests {
 
     fn json(cap: u32) -> (c_int, String) {
         let mut b = vec![0 as c_char; cap as usize];
-        let n = unsafe {
-            sbx_hamclock_json(
-                1000,
-                1_797_600_000,
-                1,
-                41_500_000,
-                -73_000_000,
-                core::ptr::null(),
-                14_074_000,
-                c"USB".as_ptr(),
-                b.as_mut_ptr(),
-                cap,
-            )
-        };
-        (
-            n,
-            String::from_utf8(b[..n.max(0) as usize].iter().map(|&c| c as u8).collect()).unwrap(),
-        )
+        let n = unsafe { sbx_hamclock_json(1000, 1_797_600_000, 1, 41_500_000, -73_000_000, core::ptr::null(), 14_074_000, c"USB".as_ptr(), b.as_mut_ptr(), cap) };
+        (n, String::from_utf8(b[..n.max(0) as usize].iter().map(|&c| c as u8).collect()).unwrap())
     }
 
     #[test]
@@ -310,138 +256,23 @@ mod tests {
         sbx_hamclock_clear();
         sbx_hamclock_solar_clear();
         unsafe {
-            assert_eq!(
-                sbx_hamclock_spot(
-                    c"K1ABC".as_ptr(),
-                    1,
-                    0,
-                    c"FN42".as_ptr(),
-                    0,
-                    0,
-                    core::ptr::null(),
-                    14_075,
-                    -12,
-                    970
-                ),
-                0
-            );
-            assert_eq!(
-                sbx_hamclock_spot(
-                    c"N0CALL-9".as_ptr(),
-                    4,
-                    1,
-                    core::ptr::null(),
-                    41_250_000,
-                    -72_750_000,
-                    core::ptr::null(),
-                    144_390,
-                    -128,
-                    990
-                ),
-                0
-            );
-            assert_eq!(
-                sbx_hamclock_spot(
-                    c"K1ABC".as_ptr(),
-                    5,
-                    2,
-                    core::ptr::null(),
-                    39_000_000,
-                    -98_000_000,
-                    c"DMR".as_ptr(),
-                    0,
-                    -128,
-                    950
-                ),
-                0
-            );
+            assert_eq!(sbx_hamclock_spot(c"K1ABC".as_ptr(), 1, 0, c"FN42".as_ptr(), 0, 0, core::ptr::null(), 14_075, -12, 970), 0);
+            assert_eq!(sbx_hamclock_spot(c"N0CALL-9".as_ptr(), 4, 1, core::ptr::null(), 41_250_000, -72_750_000, core::ptr::null(), 144_390, -128, 990), 0);
+            assert_eq!(sbx_hamclock_spot(c"K1ABC".as_ptr(), 5, 2, core::ptr::null(), 39_000_000, -98_000_000, c"DMR".as_ptr(), 0, -128, 950), 0);
             // Refused: bad source, fix, locator, call.
-            assert_eq!(
-                sbx_hamclock_spot(
-                    c"K1ABC".as_ptr(),
-                    9,
-                    0,
-                    c"FN42".as_ptr(),
-                    0,
-                    0,
-                    core::ptr::null(),
-                    0,
-                    0,
-                    1
-                ),
-                -1
-            );
-            assert_eq!(
-                sbx_hamclock_spot(
-                    c"K1ABC".as_ptr(),
-                    1,
-                    3,
-                    c"FN42".as_ptr(),
-                    0,
-                    0,
-                    core::ptr::null(),
-                    0,
-                    0,
-                    1
-                ),
-                -1
-            );
-            assert_eq!(
-                sbx_hamclock_spot(
-                    c"K1ABC".as_ptr(),
-                    1,
-                    0,
-                    core::ptr::null(),
-                    0,
-                    0,
-                    core::ptr::null(),
-                    0,
-                    0,
-                    1
-                ),
-                -1
-            );
-            assert_eq!(
-                sbx_hamclock_spot(
-                    core::ptr::null(),
-                    1,
-                    0,
-                    c"FN42".as_ptr(),
-                    0,
-                    0,
-                    core::ptr::null(),
-                    0,
-                    0,
-                    1
-                ),
-                -1
-            );
+            assert_eq!(sbx_hamclock_spot(c"K1ABC".as_ptr(), 9, 0, c"FN42".as_ptr(), 0, 0, core::ptr::null(), 0, 0, 1), -1);
+            assert_eq!(sbx_hamclock_spot(c"K1ABC".as_ptr(), 1, 3, c"FN42".as_ptr(), 0, 0, core::ptr::null(), 0, 0, 1), -1);
+            assert_eq!(sbx_hamclock_spot(c"K1ABC".as_ptr(), 1, 0, core::ptr::null(), 0, 0, core::ptr::null(), 0, 0, 1), -1);
+            assert_eq!(sbx_hamclock_spot(core::ptr::null(), 1, 0, c"FN42".as_ptr(), 0, 0, core::ptr::null(), 0, 0, 1), -1);
         }
         assert_eq!(sbx_hamclock_count(), 3);
-        let kp =
-            br#"[{"time_tag":"2026-12-17T21:00:00","Kp":1.67,"a_running":6,"station_count":8}]"#;
-        assert_eq!(
-            unsafe { sbx_hamclock_solar_file(1, kp.as_ptr(), kp.len() as u32) },
-            0
-        );
+        let kp = br#"[{"time_tag":"2026-12-17T21:00:00","Kp":1.67,"a_running":6,"station_count":8}]"#;
+        assert_eq!(unsafe { sbx_hamclock_solar_file(1, kp.as_ptr(), kp.len() as u32) }, 0);
         let xr = br#"[{"time_tag":"2026-12-18T11:10:00Z","flux":5.67e-05,"energy":"0.1-0.8nm"}]"#;
-        assert_eq!(
-            unsafe { sbx_hamclock_solar_file(3, xr.as_ptr(), xr.len() as u32) },
-            0
-        );
-        assert_eq!(
-            unsafe { sbx_hamclock_solar_file(4, kp.as_ptr(), kp.len() as u32) },
-            -1,
-            "the wrong reader"
-        );
-        assert_eq!(
-            unsafe { sbx_hamclock_solar_file(9, kp.as_ptr(), kp.len() as u32) },
-            -1
-        );
-        assert_eq!(
-            unsafe { sbx_hamclock_solar_file(1, core::ptr::null(), 0) },
-            -1
-        );
+        assert_eq!(unsafe { sbx_hamclock_solar_file(3, xr.as_ptr(), xr.len() as u32) }, 0);
+        assert_eq!(unsafe { sbx_hamclock_solar_file(4, kp.as_ptr(), kp.len() as u32) }, -1, "the wrong reader");
+        assert_eq!(unsafe { sbx_hamclock_solar_file(9, kp.as_ptr(), kp.len() as u32) }, -1);
+        assert_eq!(unsafe { sbx_hamclock_solar_file(1, core::ptr::null(), 0) }, -1);
 
         let (n, s) = json(2000);
         assert!(n > 0);
@@ -452,43 +283,13 @@ mod tests {
         let (n2, s2) = json(n as u32 - 1);
         assert!(n2 > 0 && n2 < n && s2.ends_with("]}"));
         assert_eq!(json(10).0, 0);
-        assert_eq!(
-            unsafe {
-                sbx_hamclock_json(
-                    0,
-                    0,
-                    0,
-                    0,
-                    0,
-                    core::ptr::null(),
-                    0,
-                    core::ptr::null(),
-                    core::ptr::null_mut(),
-                    10,
-                )
-            },
-            -1
-        );
+        assert_eq!(unsafe { sbx_hamclock_json(0, 0, 0, 0, 0, core::ptr::null(), 0, core::ptr::null(), core::ptr::null_mut(), 10) }, -1);
 
-        let mut o = SbxHamclockSolar {
-            sfi_x10: 0,
-            ssn: 0,
-            a: 0,
-            kp_x100: 0,
-            xray: [0; 8],
-            sfi_t: 9,
-            ssn_t: 9,
-            a_t: 9,
-            kp_t: 9,
-            xray_t: 9,
-        };
+        let mut o = SbxHamclockSolar { sfi_x10: 0, ssn: 0, a: 0, kp_x100: 0, xray: [0; 8], sfi_t: 9, ssn_t: 9, a_t: 9, kp_t: 9, xray_t: 9 };
         assert_eq!(unsafe { sbx_hamclock_solar_get(&mut o) }, 0);
         assert_eq!((o.sfi_x10, o.ssn, o.a, o.kp_x100), (-1, -1, -1, 167));
         assert_eq!((o.sfi_t, o.kp_t), (0, 1_797_541_200));
-        assert_eq!(
-            unsafe { CStr::from_ptr(o.xray.as_ptr()) }.to_bytes(),
-            b"M5.6"
-        );
+        assert_eq!(unsafe { CStr::from_ptr(o.xray.as_ptr()) }.to_bytes(), b"M5.6");
         assert_eq!(unsafe { sbx_hamclock_solar_get(core::ptr::null_mut()) }, -1);
 
         sbx_hamclock_expire(1000, 20);

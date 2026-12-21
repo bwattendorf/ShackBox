@@ -30,14 +30,7 @@ pub struct SbxRpt {
     pub name: [u8; NAME_LEN + 1],
 }
 
-const NO_FILTER: Filter = Filter {
-    lat_e7: 0,
-    lon_e7: 0,
-    max_km: 0,
-    bands: 0,
-    modes: 0,
-    ahead: None,
-};
+const NO_FILTER: Filter = Filter { lat_e7: 0, lon_e7: 0, max_km: 0, bands: 0, modes: 0, ahead: None };
 
 struct Global(UnsafeCell<Nearest<SBX_RPT_MAX>>);
 // One task only.
@@ -61,15 +54,7 @@ pub(crate) fn kept() -> &'static Nearest<SBX_RPT_MAX> {
 /// else keep only repeaters within `cone_deg` of it (and any within 5 km).
 /// 0, or -1 for a bad position.
 #[no_mangle]
-pub extern "C" fn sbx_rptdir_begin(
-    lat_e7: i32,
-    lon_e7: i32,
-    max_km: u32,
-    band_mask: u32,
-    mode_mask: u32,
-    course_deg: c_int,
-    cone_deg: c_int,
-) -> c_int {
+pub extern "C" fn sbx_rptdir_begin(lat_e7: i32, lon_e7: i32, max_km: u32, band_mask: u32, mode_mask: u32, course_deg: c_int, cone_deg: c_int) -> c_int {
     if lat_e7.unsigned_abs() > 900_000_000 || lon_e7.unsigned_abs() > 1_800_000_000 {
         return -1;
     }
@@ -77,14 +62,7 @@ pub extern "C" fn sbx_rptdir_begin(
         (Ok(c), Ok(w)) if c < 360 && w <= 180 => Some((c, w)),
         _ => None,
     };
-    *g() = Nearest::new(Filter {
-        lat_e7,
-        lon_e7,
-        max_km,
-        bands: band_mask,
-        modes: mode_mask,
-        ahead,
-    });
+    *g() = Nearest::new(Filter { lat_e7, lon_e7, max_km, bands: band_mask, modes: mode_mask, ahead });
     0
 }
 
@@ -135,9 +113,7 @@ pub unsafe extern "C" fn sbx_rptdir_get(i: c_int, out: *mut SbxRpt) -> c_int {
     if out.is_null() || i < 0 {
         return -1;
     }
-    let Some(f) = g().get(i as usize) else {
-        return -1;
-    };
+    let Some(f) = g().get(i as usize) else { return -1 };
     let r = f.rpt;
     let mut o = SbxRpt {
         out_khz: r.out_khz,

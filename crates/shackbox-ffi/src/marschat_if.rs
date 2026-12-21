@@ -134,13 +134,7 @@ pub unsafe extern "C" fn sbx_marschat_classify(bits: *const u8) -> c_int {
 /// # Safety
 /// `bits` points to 7 readable bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_marschat_heard(
-    bits: *const u8,
-    freq_dhz: i32,
-    snr_db: i16,
-    dt_ds: i16,
-    slot_s: u32,
-) -> c_int {
+pub unsafe extern "C" fn sbx_marschat_heard(bits: *const u8, freq_dhz: i32, snr_db: i16, dt_ds: i16, slot_s: u32) -> c_int {
     let Some(v) = (unsafe { read7(bits) }) else {
         return 0;
     };
@@ -225,16 +219,8 @@ pub unsafe extern "C" fn sbx_marschat_station(i: c_int, out: *mut Station) -> c_
     o.halves = s.halves;
     o.flags = if s.active { SBX_MARSCHAT_ACTIVE } else { 0 }
         | if s.chat { SBX_MARSCHAT_CHAT } else { 0 }
-        | if s.report.is_some() {
-            SBX_MARSCHAT_REPORT
-        } else {
-            0
-        }
-        | if s.acked.is_some() {
-            SBX_MARSCHAT_ACKED
-        } else {
-            0
-        };
+        | if s.report.is_some() { SBX_MARSCHAT_REPORT } else { 0 }
+        | if s.acked.is_some() { SBX_MARSCHAT_ACKED } else { 0 };
     o.acked = s.acked.unwrap_or(0);
     o.freq_dhz = s.freq_dhz;
     o.first_s = s.first_s;
@@ -336,14 +322,8 @@ mod tests {
         assert_eq!(unsafe { sbx_marschat_beacon_next(sym.as_mut_ptr()) }, 0);
         assert_eq!(sym, [9u8; 162], "untouched");
         assert_eq!(sbx_marschat_beacon_next_seq(), -1);
-        assert_eq!(
-            unsafe { sbx_marschat_beacon_start(c"N0CALL".as_ptr(), 8) },
-            -1
-        );
-        assert_eq!(
-            unsafe { sbx_marschat_beacon_start(c"cq de n0call test".as_ptr(), 6) },
-            4
-        );
+        assert_eq!(unsafe { sbx_marschat_beacon_start(c"N0CALL".as_ptr(), 8) }, -1);
+        assert_eq!(unsafe { sbx_marschat_beacon_start(c"cq de n0call test".as_ptr(), 6) }, 4);
         assert_eq!(sbx_marschat_beacon_next_seq(), 2);
         // The same symbols as the library's frames, and the frames read
         // back as the text.
@@ -353,18 +333,13 @@ mod tests {
         while unsafe { sbx_marschat_beacon_next(sym.as_mut_ptr()) } == 1 {
             let bits = lib.next_bits().unwrap();
             assert_eq!(sym, marschat::tx::symbols(bits));
-            let Class::MarsChat(f) = classify(bits) else {
-                panic!("{bits:#x}")
-            };
+            let Class::MarsChat(f) = classify(bits) else { panic!("{bits:#x}") };
             m.heard(&f, bits, 15_000, -20, 0, slot * 120);
             slot += 2;
         }
         assert!(lib.next_bits().is_none());
         assert_eq!(m.message(0).unwrap().text.as_str(), "CQ DE N0CALL TEST");
-        assert_eq!(
-            unsafe { sbx_marschat_beacon_next(core::ptr::null_mut()) },
-            0
-        );
+        assert_eq!(unsafe { sbx_marschat_beacon_next(core::ptr::null_mut()) }, 0);
     }
 
     /// "HI THERE" as two beacon frames, written here from the format.
@@ -374,11 +349,7 @@ mod tests {
             for &d in b {
                 r ^= d;
                 for _ in 0..8 {
-                    r = if r & 0x80 != 0 {
-                        (r << 1) ^ 0x2F
-                    } else {
-                        r << 1
-                    };
+                    r = if r & 0x80 != 0 { (r << 1) ^ 0x2F } else { r << 1 };
                 }
             }
             !r
@@ -411,37 +382,20 @@ mod tests {
         let s = unsafe { sbx_marschat_heard(a.as_ptr(), 15_012, -25, 3, 3600) };
         assert!(s > 0);
         assert_ne!(sbx_marschat_changes(), c0);
-        assert_eq!(
-            unsafe { sbx_marschat_heard(b.as_ptr(), 15_015, -23, 2, 3720) },
-            s
-        );
+        assert_eq!(unsafe { sbx_marschat_heard(b.as_ptr(), 15_015, -23, 2, 3720) }, s);
         sbx_marschat_slot_end(3720);
         assert_eq!(sbx_marschat_count(), 1);
         let mut m = core::mem::MaybeUninit::<Msg>::uninit();
         assert_eq!(unsafe { sbx_marschat_msg(0, m.as_mut_ptr()) }, 0);
         let m = unsafe { m.assume_init() };
-        let text: Vec<u8> = m
-            .text
-            .iter()
-            .take_while(|&&c| c != 0)
-            .map(|&c| c as u8)
-            .collect();
+        let text: Vec<u8> = m.text.iter().take_while(|&&c| c != 0).map(|&c| c as u8).collect();
         assert_eq!(text, b"HI THERE");
-        assert_eq!(
-            (m.first_s, m.last_s, m.snr_db, m.station as c_int),
-            (3600, 3720, -23, s)
-        );
-        assert_eq!(
-            (m.what, m.frames, m.lost, m.flags),
-            (SBX_MARSCHAT_TEXT, 2, 0, SBX_MARSCHAT_DONE)
-        );
+        assert_eq!((m.first_s, m.last_s, m.snr_db, m.station as c_int), (3600, 3720, -23, s));
+        assert_eq!((m.what, m.frames, m.lost, m.flags), (SBX_MARSCHAT_TEXT, 2, 0, SBX_MARSCHAT_DONE));
         let mut x = core::mem::MaybeUninit::<Station>::uninit();
         assert_eq!(unsafe { sbx_marschat_station(0, x.as_mut_ptr()) }, 0);
         let x = unsafe { x.assume_init() };
-        assert_eq!(
-            (x.label as c_int, x.halves, x.frames, x.freq_dhz),
-            (s, 3, 2, 15_015)
-        );
+        assert_eq!((x.label as c_int, x.halves, x.frames, x.freq_dhz), (s, 3, 2, 15_015));
         assert_eq!(x.flags, SBX_MARSCHAT_ACTIVE);
         assert_eq!(unsafe { sbx_marschat_station(1, x_ptr()) }, -1);
         assert_eq!(unsafe { sbx_marschat_msg(1, m_ptr()) }, -1);
@@ -450,14 +404,8 @@ mod tests {
         let mut bad = a;
         bad[3] ^= 0x10;
         assert_eq!(unsafe { sbx_marschat_classify(bad.as_ptr()) }, 0);
-        assert_eq!(
-            unsafe { sbx_marschat_heard(bad.as_ptr(), 15_000, -20, 0, 4080) },
-            0
-        );
-        assert_eq!(
-            unsafe { sbx_marschat_heard(core::ptr::null(), 15_000, -20, 0, 4080) },
-            0
-        );
+        assert_eq!(unsafe { sbx_marschat_heard(bad.as_ptr(), 15_000, -20, 0, 4080) }, 0);
+        assert_eq!(unsafe { sbx_marschat_heard(core::ptr::null(), 15_000, -20, 0, 4080) }, 0);
         assert_eq!(sbx_marschat_count(), 1);
         sbx_marschat_reset();
         assert_eq!(sbx_marschat_count(), 0);

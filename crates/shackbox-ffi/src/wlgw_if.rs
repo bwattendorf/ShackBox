@@ -170,12 +170,7 @@ pub extern "C" fn sbx_wlgw_import_begin() {
 /// `data` points to `len` bytes; `emit` is NULL or a function that takes
 /// `ctx` back.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_wlgw_import_feed(
-    data: *const u8,
-    len: c_int,
-    emit: Emit,
-    ctx: *mut c_void,
-) -> c_int {
+pub unsafe extern "C" fn sbx_wlgw_import_feed(data: *const u8, len: c_int, emit: Emit, ctx: *mut c_void) -> c_int {
     let (Some(d), Some(im)) = (slice(data, len), import()) else {
         return -1;
     };
@@ -204,12 +199,7 @@ pub unsafe extern "C" fn sbx_wlgw_import_feed(
 /// # Safety
 /// `header` points to 32 writable bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_wlgw_import_finish(
-    fetched_unix: u32,
-    header: *mut u8,
-    gateways: *mut c_int,
-    dropped: *mut c_int,
-) -> c_int {
+pub unsafe extern "C" fn sbx_wlgw_import_finish(fetched_unix: u32, header: *mut u8, gateways: *mut c_int, dropped: *mut c_int) -> c_int {
     let Some(im) = import() else { return -1 };
     let st = match im.status.finish() {
         Ok(st) => st,
@@ -353,11 +343,7 @@ pub unsafe extern "C" fn sbx_wlgw_get(i: c_int, out: *mut SbxWlgw) -> c_int {
         bearing: i32::from(f.bearing),
         family: c.family as i32,
         param: i32::from(c.param),
-        mode_code: if c.mode_code == 0xFFFF {
-            -1
-        } else {
-            i32::from(c.mode_code)
-        },
+        mode_code: if c.mode_code == 0xFFFF { -1 } else { i32::from(c.mode_code) },
         flags: i32::from(c.flags),
         hour_from: hour(c.hours[0]),
         hour_to: hour(c.hours[1]),
@@ -383,19 +369,13 @@ pub unsafe extern "C" fn sbx_wlgw_get(i: c_int, out: *mut SbxWlgw) -> c_int {
 /// # Safety
 /// `item` is NULL or NUL-terminated; `out` points to `cap` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_wlgw_catalog_body(
-    item: *const c_char,
-    out: *mut u8,
-    cap: c_int,
-) -> c_int {
+pub unsafe extern "C" fn sbx_wlgw_catalog_body(item: *const c_char, out: *mut u8, cap: c_int) -> c_int {
     if item.is_null() {
         return -1;
     }
     // SAFETY: the caller passes a NUL-terminated string.
     let it = unsafe { CStr::from_ptr(item) }.to_bytes();
-    let Some(o) = slice_mut(out, cap) else {
-        return -2;
-    };
+    let Some(o) = slice_mut(out, cap) else { return -2 };
     match catalog::request_body(&[it], o) {
         Ok(n) => n as c_int,
         Err(catalog::CatalogError::Full) => -2,

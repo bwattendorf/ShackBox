@@ -172,12 +172,7 @@ pub extern "C" fn sbx_rxmode_claim(mode: c_int) -> c_int {
         return SBX_RXMODE_BAD;
     }
     let m = mode as u8;
-    match OWNER.compare_exchange(
-        SBX_RXMODE_NONE as u8,
-        m,
-        Ordering::AcqRel,
-        Ordering::Acquire,
-    ) {
+    match OWNER.compare_exchange(SBX_RXMODE_NONE as u8, m, Ordering::AcqRel, Ordering::Acquire) {
         Ok(_) => {}
         Err(held) if held == m => return 0,
         Err(_) => return SBX_RXMODE_BUSY,
@@ -215,12 +210,7 @@ pub extern "C" fn sbx_rxmode_release(mode: c_int) -> c_int {
     if !(SBX_RXMODE_FT8..=LAST).contains(&mode) {
         return SBX_RXMODE_BAD;
     }
-    match OWNER.compare_exchange(
-        mode as u8,
-        SBX_RXMODE_NONE as u8,
-        Ordering::AcqRel,
-        Ordering::Acquire,
-    ) {
+    match OWNER.compare_exchange(mode as u8, SBX_RXMODE_NONE as u8, Ordering::AcqRel, Ordering::Acquire) {
         Ok(_) => 0,
         Err(_) => SBX_RXMODE_BUSY,
     }
@@ -323,9 +313,7 @@ mod tests {
         let _g = lock();
         free();
         let wins: usize = std::thread::scope(|s| {
-            let hs: Vec<_> = (0..12)
-                .map(|i| s.spawn(move || sbx_rxmode_claim(1 + i % 3) == 0))
-                .collect();
+            let hs: Vec<_> = (0..12).map(|i| s.spawn(move || sbx_rxmode_claim(1 + i % 3) == 0)).collect();
             hs.into_iter().map(|h| h.join().unwrap() as usize).sum()
         });
         // Claims by the winner's own mode also return 0: count the winners
@@ -339,10 +327,7 @@ mod tests {
     /// A slot of FT8 audio (two signals) with a little noise.
     fn ft8_audio() -> Vec<i16> {
         let mut a = vec![0.0f64; 15 * 12_000];
-        for (text, f0, at) in [
-            ("CQ K1ABC FN42", 1000.0, 6000),
-            ("W1AW K1ABC -12", 1700.0, 7000),
-        ] {
+        for (text, f0, at) in [("CQ K1ABC FN42", 1000.0, 6000), ("W1AW K1ABC -12", 1700.0, 7000)] {
             let sym = ft8::symbols(&ft8::message::pack(text).unwrap());
             let mut phase = 0.0f64;
             for (k, &t) in sym.iter().enumerate() {
@@ -390,11 +375,9 @@ mod tests {
         let mut a = vec![0i16; 90_000];
         let mut phase = 0.0f64;
         for (k, &t) in sym.iter().enumerate() {
-            let w = 2.0 * std::f64::consts::PI * (1500.0 + ft8::ft4::TONE_HZ as f64 * t as f64)
-                / 12_000.0;
+            let w = 2.0 * std::f64::consts::PI * (1500.0 + ft8::ft4::TONE_HZ as f64 * t as f64) / 12_000.0;
             for i in 0..576 {
-                a[6000 + k * 576 + i] =
-                    (2000.0 * phase.sin()) as i16 + ((i * 7919 + k * 31) % 400) as i16 - 200;
+                a[6000 + k * 576 + i] = (2000.0 * phase.sin()) as i16 + ((i * 7919 + k * 31) % 400) as i16 - 200;
                 phase += w;
             }
         }
@@ -426,9 +409,7 @@ mod tests {
                 // WSPR writes its whole receiver over the same memory.
                 assert_eq!(sbx_rxmode_claim(SBX_RXMODE_WSPR), 0);
                 assert_eq!(crate::wsprrx_if::sbx_wsprrx_start(), 0);
-                let noise: Vec<i16> = (0..120 * 12_000)
-                    .map(|i: u32| ((i.wrapping_mul(2_654_435_761) >> 20) % 2000) as i16 - 1000)
-                    .collect();
+                let noise: Vec<i16> = (0..120 * 12_000).map(|i: u32| ((i.wrapping_mul(2_654_435_761) >> 20) % 2000) as i16 - 1000).collect();
                 unsafe { crate::wsprrx_if::sbx_wsprrx_push(noise.as_ptr(), noise.len() as u32) };
                 assert_eq!(crate::wsprrx_if::sbx_wsprrx_seconds(), 119);
                 assert!(crate::wsprrx_if::sbx_wsprrx_finish() >= 0);

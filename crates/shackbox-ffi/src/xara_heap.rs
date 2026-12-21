@@ -34,11 +34,7 @@ const WORD: usize = core::mem::size_of::<usize>();
 const HDR: usize = 2 * WORD;
 /// Every block starts and ends on this.
 const GRAIN: usize = 2 * WORD;
-const MIN_BLOCK: usize = if core::mem::size_of::<Free>() > GRAIN {
-    core::mem::size_of::<Free>()
-} else {
-    GRAIN
-};
+const MIN_BLOCK: usize = if core::mem::size_of::<Free>() > GRAIN { core::mem::size_of::<Free>() } else { GRAIN };
 
 fn align_up(x: usize, a: usize) -> usize {
     (x + a - 1) & !(a - 1)
@@ -57,14 +53,7 @@ pub struct Arena {
 
 impl Arena {
     pub const fn empty() -> Self {
-        Self {
-            head: ptr::null_mut(),
-            used: 0,
-            peak: 0,
-            size: 0,
-            lo: 0,
-            hi: 0,
-        }
+        Self { head: ptr::null_mut(), used: 0, peak: 0, size: 0, lo: 0, hi: 0 }
     }
 
     /// Whether `p` lies in this arena's span.
@@ -85,12 +74,7 @@ impl Arena {
         if end >= start + MIN_BLOCK {
             let f = start as *mut Free;
             // SAFETY: inside the caller's span, aligned to GRAIN.
-            unsafe {
-                f.write(Free {
-                    size: end - start,
-                    next: ptr::null_mut(),
-                })
-            };
+            unsafe { f.write(Free { size: end - start, next: ptr::null_mut() }) };
             self.head = f;
             self.size = end - start;
             (self.lo, self.hi) = (start, end);
@@ -223,11 +207,7 @@ pub struct Heap {
 
 impl Heap {
     pub const fn empty() -> Self {
-        Self {
-            arenas: [Arena::empty(), Arena::empty()],
-            more: [Arena::empty(), Arena::empty()],
-            peak: 0,
-        }
+        Self { arenas: [Arena::empty(), Arena::empty()], more: [Arena::empty(), Arena::empty()], peak: 0 }
     }
 
     fn all(&self) -> impl Iterator<Item = &Arena> {
@@ -251,12 +231,7 @@ impl Heap {
         }
         let range = |&(p, n): &(*mut u8, usize)| (p as usize, (p as usize).saturating_add(n));
         for (i, a) in spans.iter().map(range).enumerate() {
-            if spans
-                .iter()
-                .map(range)
-                .skip(i + 1)
-                .any(|b| a.0 < b.1 && b.0 < a.1)
-            {
+            if spans.iter().map(range).skip(i + 1).any(|b| a.0 < b.1 && b.0 < a.1) {
                 return false;
             }
         }
@@ -286,9 +261,7 @@ impl Heap {
         if self.all().any(|a| a.size() > 0 && lo < a.hi && a.lo < hi) {
             return false;
         }
-        let Some(slot) = self.more.iter_mut().find(|a| a.size() == 0) else {
-            return false;
-        };
+        let Some(slot) = self.more.iter_mut().find(|a| a.size() == 0) else { return false };
         // SAFETY: the caller vouches for the span; it overlaps no span held.
         unsafe { slot.init(p, n) };
         slot.size() > 0
@@ -463,10 +436,7 @@ mod tests {
                 let (p, n, tag) = live.swap_remove(i);
                 // SAFETY: still allocated.
                 let s = unsafe { core::slice::from_raw_parts(p as *const u8, n) };
-                assert!(
-                    s.iter().all(|&b| b == tag),
-                    "step {step}: block overwritten"
-                );
+                assert!(s.iter().all(|&b| b == tag), "step {step}: block overwritten");
                 // SAFETY: came from alloc.
                 unsafe { a.dealloc(p as *mut u8) };
             }
@@ -476,11 +446,7 @@ mod tests {
             unsafe { a.dealloc(p as *mut u8) };
         }
         assert_eq!(a.used(), 0);
-        assert_eq!(
-            a.free_bytes(),
-            whole,
-            "all freed memory merges back into one block"
-        );
+        assert_eq!(a.free_bytes(), whole, "all freed memory merges back into one block");
         assert!(a.peak() > 0 && a.peak() <= a.size());
     }
 
@@ -527,10 +493,7 @@ mod tests {
                 if p == 0 {
                     continue;
                 }
-                assert!(
-                    p + size <= gap_lo || p >= gap_hi,
-                    "step {step}: block in the gap"
-                );
+                assert!(p + size <= gap_lo || p >= gap_hi, "step {step}: block in the gap");
                 in2 += usize::from(p >= gap_hi);
                 for &(q, n, _) in &live {
                     assert!(p + size <= q || q + n <= p, "step {step}: overlap");
@@ -544,10 +507,7 @@ mod tests {
                 let (p, n, tag) = live.swap_remove((rng.next() as usize) % live.len());
                 // SAFETY: still allocated.
                 let s = unsafe { core::slice::from_raw_parts(p as *const u8, n) };
-                assert!(
-                    s.iter().all(|&b| b == tag),
-                    "step {step}: block overwritten"
-                );
+                assert!(s.iter().all(|&b| b == tag), "step {step}: block overwritten");
                 // SAFETY: came from alloc.
                 unsafe { h.dealloc(p as *mut u8) };
             }
@@ -559,11 +519,7 @@ mod tests {
         }
         assert_eq!(h.used(), 0);
         for a in &h.arenas {
-            assert_eq!(
-                a.free_bytes(),
-                (a.size(), 1),
-                "each span merges back into one block"
-            );
+            assert_eq!(a.free_bytes(), (a.size(), 1), "each span merges back into one block");
         }
         // A block bigger than the second span but not the first still fits;
         // one bigger than either does not, though the two together would.
@@ -586,11 +542,7 @@ mod tests {
             assert!(!h.init(&[(base, 16_000), (base.wrapping_add(8000), 16_000)]));
             assert!(!h.init(&[(base.wrapping_add(8000), 16_000), (base, 16_000)]));
             assert!(!h.init(&[]));
-            assert!(!h.init(&[
-                (base, 4000),
-                (base.wrapping_add(4000), 4000),
-                (base.wrapping_add(8000), 4000)
-            ]));
+            assert!(!h.init(&[(base, 4000), (base.wrapping_add(4000), 4000), (base.wrapping_add(8000), 4000)]));
             assert!(!h.init(&[(base, 16_000), (base.wrapping_add(20_000), 4)]));
         }
         assert_eq!(h.size(), 0);
@@ -615,17 +567,11 @@ mod tests {
         unsafe {
             assert!(!h.add(at(0), span), "nothing is added before init");
             assert!(h.init(&[(at(0), span), (at(1), span)]));
-            assert!(
-                !h.add(at(1).wrapping_add(4096), span),
-                "overlapping a span held"
-            );
+            assert!(!h.add(at(1).wrapping_add(4096), span), "overlapping a span held");
             assert!(!h.add(at(2), 4), "too small for a block");
             assert!(h.add(at(2), span));
             assert!(h.add(at(3), span));
-            assert!(
-                !h.add(base.wrapping_add(4 * (16 << 10) + 1024), 4096),
-                "more than MAX_SPANS"
-            );
+            assert!(!h.add(base.wrapping_add(4 * (16 << 10) + 1024), 4096), "more than MAX_SPANS");
         }
         assert_eq!(h.size(), 4 * span);
         let l = Layout::from_size_align(4000, 8).unwrap();
@@ -642,21 +588,14 @@ mod tests {
         for i in 0..4 {
             assert!(got.iter().any(|&p| in_span(p, i)), "span {i} was used");
         }
-        assert!(
-            got.iter().all(|&p| (0..4).any(|i| in_span(p, i))),
-            "every block inside a span lent"
-        );
+        assert!(got.iter().all(|&p| (0..4).any(|i| in_span(p, i))), "every block inside a span lent");
         for p in got {
             // SAFETY: came from alloc.
             unsafe { h.dealloc(p as *mut u8) };
         }
         assert_eq!(h.used(), 0);
         for a in h.all() {
-            assert_eq!(
-                a.free_bytes(),
-                (a.size(), 1),
-                "each span merges back into one block"
-            );
+            assert_eq!(a.free_bytes(), (a.size(), 1), "each span merges back into one block");
         }
         // init again forgets the added spans.
         // SAFETY: as above.

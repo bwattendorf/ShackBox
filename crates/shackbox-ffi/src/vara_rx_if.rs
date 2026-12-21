@@ -220,23 +220,14 @@ pub unsafe extern "C" fn sbx_vara_rx_next_event(out: *mut VaraEvent) -> c_int {
             let n = f.len().min(o.bytes.len());
             o.bytes[..n].copy_from_slice(&f[..n]);
             o.len = n as u8;
-            o.flags = if d.checksum_ok {
-                SBX_VARA_F_CHECKSUM_OK
-            } else {
-                0
-            };
+            o.flags = if d.checksum_ok { SBX_VARA_F_CHECKSUM_OK } else { 0 };
             if d.level == vara::format::CALLSIGN_ROW as u8 {
                 if let Some((c, _)) = callsign_frame(f) {
                     o.flags |= SBX_VARA_F_CALLSIGN;
                     copy_text(&mut o.call, c.as_bytes());
                 }
             } else if let Some(p) = data(f) {
-                o.flags |= if p.full { SBX_VARA_F_FULL } else { 0 }
-                    | if p.compressed {
-                        SBX_VARA_F_COMPRESSED
-                    } else {
-                        0
-                    };
+                o.flags |= if p.full { SBX_VARA_F_FULL } else { 0 } | if p.compressed { SBX_VARA_F_COMPRESSED } else { 0 };
                 if let Some(h) = p.header {
                     o.flags |= SBX_VARA_F_HEADER;
                     copy_text(&mut o.call, h.caller.as_bytes());
@@ -314,9 +305,7 @@ pub unsafe extern "C" fn sbx_vara_rx_status(out: *mut VaraStatus) -> c_int {
 /// `buf` is null or valid for `cap` writes.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_vara_rx_seeds_save(buf: *mut u8, cap: u32) -> c_int {
-    let Some(rx) = rxmode_if::vara() else {
-        return -1;
-    };
+    let Some(rx) = rxmode_if::vara() else { return -1 };
     if buf.is_null() || (cap as usize) < SEEDS_BYTES {
         return -1;
     }
@@ -334,9 +323,7 @@ pub unsafe extern "C" fn sbx_vara_rx_seeds_save(buf: *mut u8, cap: u32) -> c_int
 /// `buf` is null or valid for `len` reads.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_vara_rx_seeds_load(buf: *const u8, len: u32) -> c_int {
-    let Some(rx) = rxmode_if::vara() else {
-        return -1;
-    };
+    let Some(rx) = rxmode_if::vara() else { return -1 };
     if buf.is_null() {
         return -1;
     }
@@ -379,13 +366,9 @@ mod tests {
         let (n, k) = (lv.n as usize, lv.k as usize);
         let mut w = vec![0u8; k];
         whitening(white, &mut w);
-        let info: Vec<u8> = (0..k)
-            .map(|i| ((frame[i / 8] >> (7 - i % 8)) & 1) ^ w[i])
-            .collect();
+        let info: Vec<u8> = (0..k).map(|i| ((frame[i / 8] >> (7 - i % 8)) & 1) ^ w[i]).collect();
         let mut coded = vec![0u8; n];
-        assert!(
-            vara::turbo::encode(&info, &lv.turbo[..k], lv.period as usize, &mut coded).is_some()
-        );
+        assert!(vara::turbo::encode(&info, &lv.turbo[..k], lv.period as usize, &mut coded).is_some());
         let onair: Vec<u8> = (0..n).map(|i| coded[lv.channel[i] as usize]).collect();
         let bps = lv.bps as usize;
         let mut bins = vec![(lv.first as usize + lv.last as usize) / 2];
@@ -395,9 +378,7 @@ mod tests {
                 bins.push(lv.tone(s, lv.pilot_value[p] as usize));
                 continue;
             }
-            let v = (0..bps).fold(0usize, |v, b| {
-                (v << 1) | onair.get(d * bps + b).copied().unwrap_or(0) as usize
-            });
+            let v = (0..bps).fold(0usize, |v, b| (v << 1) | onair.get(d * bps + b).copied().unwrap_or(0) as usize);
             bins.push(lv.tone(s, GRAY[v] as usize));
             d += 1;
         }
@@ -427,9 +408,7 @@ mod tests {
 
     #[test]
     fn frames_come_out_as_integers_and_seeds_go_to_a_buffer_and_back() {
-        let _g = rxmode_if::TEST_LOCK
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
+        let _g = rxmode_if::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let table = vara::rng::Rnd::seeded(4321).state;
         let white = vara::rng::Rnd::seeded(777).state;
         let audio = level1(b"CQ W1BAW", table, white);
@@ -492,10 +471,7 @@ mod tests {
                 assert_eq!((st.have_seeds, st.frames, st.bursts), (1, 1, 1));
                 // The seeds go back out as they came in.
                 let mut out = [0u8; 32];
-                assert_eq!(
-                    unsafe { sbx_vara_rx_seeds_save(out.as_mut_ptr(), 32) },
-                    SEEDS_BYTES as c_int
-                );
+                assert_eq!(unsafe { sbx_vara_rx_seeds_save(out.as_mut_ptr(), 32) }, SEEDS_BYTES as c_int);
                 assert_eq!(out[..SEEDS_BYTES], buf[..SEEDS_BYTES]);
                 assert_eq!(unsafe { sbx_vara_rx_seeds_save(out.as_mut_ptr(), 4) }, -1);
                 sbx_vara_rx_forget_seeds();

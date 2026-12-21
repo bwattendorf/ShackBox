@@ -37,9 +37,7 @@ fn st() -> &'static mut Option<Receiver> {
 /// plain NRZI. 0, or -1 (refused).
 #[no_mangle]
 pub extern "C" fn sbx_bpsk1200_init(rate_hz: c_int, centre_hz: c_int, scrambled: c_int) -> c_int {
-    let (Ok(r), Ok(c)) = (u32::try_from(rate_hz), u32::try_from(centre_hz)) else {
-        return -1;
-    };
+    let (Ok(r), Ok(c)) = (u32::try_from(rate_hz), u32::try_from(centre_hz)) else { return -1 };
     match Receiver::new(r, c, scrambled != 0) {
         Some(rx) => {
             *st() = Some(rx);
@@ -116,13 +114,9 @@ pub unsafe extern "C" fn sbx_bpsk1200_read_tnc2(out: *mut c_char, cap: c_int) ->
     }
     let Some(r) = st().as_mut() else { return 0 };
     let mut buf = [0u8; FRAME_MAX];
-    let Some(n) = r.read_frame(&mut buf) else {
-        return 0;
-    };
+    let Some(n) = r.read_frame(&mut buf) else { return 0 };
     let o = unsafe { core::slice::from_raw_parts_mut(out as *mut u8, cap as usize) };
-    let Some((last, text)) = o.split_last_mut() else {
-        return -1;
-    };
+    let Some((last, text)) = o.split_last_mut() else { return -1 };
     *last = 0;
     let Some(f) = buf.get(..n).and_then(Frame::decode) else {
         if let Some(b) = text.first_mut() {
@@ -178,11 +172,6 @@ pub unsafe extern "C" fn sbx_bpsk1200_counts(out: *mut SbxBpsk1200Counts) {
         return;
     }
     let c = st().as_ref().map(|r| r.counts()).unwrap_or_default();
-    let v = SbxBpsk1200Counts {
-        symbols: c.symbols,
-        frames: c.frames,
-        dropped: c.dropped,
-        locks: c.locks,
-    };
+    let v = SbxBpsk1200Counts { symbols: c.symbols, frames: c.frames, dropped: c.dropped, locks: c.locks };
     unsafe { *out = v };
 }

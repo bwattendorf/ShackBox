@@ -5,9 +5,9 @@
 //! is in the receivers' shared work area (`rxmode_if`): claim it for WSPR
 //! first. Integers and pointers only; one task.
 
-use crate::rxmode_if;
 use core::cell::UnsafeCell;
 use core::ffi::c_int;
+use crate::rxmode_if;
 use wspr::rx::{RawSpot, Spot, MAX_SPOTS};
 
 /// The last slot's spots and MarsChat frames (the receiver is in the
@@ -227,9 +227,7 @@ mod tests {
                 }
             }
         }
-        let _g = rxmode_if::TEST_LOCK
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
+        let _g = rxmode_if::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         std::thread::Builder::new()
             .stack_size(16 << 20)
             .spawn(move || {
@@ -267,14 +265,8 @@ mod tests {
                 let fr = unsafe { fr.assume_init() };
                 assert_eq!(fr.bits, marschat::frame::to_bytes(mc));
                 assert!((fr.freq_dhz - 14_400).abs() <= 10, "{}", fr.freq_dhz);
-                assert_eq!(
-                    unsafe { sbx_wsprrx_mc_frame(1, core::ptr::NonNull::dangling().as_ptr()) },
-                    -1
-                );
-                assert_eq!(
-                    unsafe { crate::marschat_if::sbx_marschat_classify(fr.bits.as_ptr()) },
-                    1
-                );
+                assert_eq!(unsafe { sbx_wsprrx_mc_frame(1, core::ptr::NonNull::dangling().as_ptr()) }, -1);
+                assert_eq!(unsafe { crate::marschat_if::sbx_marschat_classify(fr.bits.as_ptr()) }, 1);
                 assert_eq!(rxmode_if::sbx_rxmode_release(rxmode_if::SBX_RXMODE_WSPR), 0);
             })
             .unwrap()

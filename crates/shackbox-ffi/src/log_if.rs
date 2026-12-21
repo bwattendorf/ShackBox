@@ -68,7 +68,13 @@ pub extern "C" fn sbx_log_clear() {
     st().log = Log::new();
 }
 
-fn build(call: &[u8], date: u32, time: u32, freq_hz: u32, mode: &[u8]) -> Qso {
+fn build(
+    call: &[u8],
+    date: u32,
+    time: u32,
+    freq_hz: u32,
+    mode: &[u8],
+) -> Qso {
     let mut q = Qso::new();
     q.call.set_upper(call);
     q.date = date;
@@ -233,16 +239,10 @@ pub(crate) mod tests {
             my_park: c"k-1234".as_ptr(),
             their_park: none,
         };
-        for e in [
-            entry(c"K1ABC", 14_062_000, c"CW"),
-            entry(c"N0CALL", 144_489_000, c"WSPR"),
-        ] {
+        for e in [entry(c"K1ABC", 14_062_000, c"CW"), entry(c"N0CALL", 144_489_000, c"WSPR")] {
             assert_eq!(unsafe { sbx_log_add(&e) }, 0);
         }
-        assert_eq!(
-            unsafe { sbx_log_is_dupe(c"k1abc".as_ptr(), 20261215, 14_030_000, c"cw".as_ptr()) },
-            1
-        );
+        assert_eq!(unsafe { sbx_log_is_dupe(c"k1abc".as_ptr(), 20261215, 14_030_000, c"cw".as_ptr()) }, 1);
         assert_eq!(unsafe { sbx_log_unique(20261215, c"K-1234".as_ptr()) }, 2);
 
         let mut file = [0u8; 2000];
@@ -252,15 +252,8 @@ pub(crate) mod tests {
             assert!(m > 0);
             n += m as usize;
         }
-        assert_eq!(
-            unsafe { sbx_log_record(2, file[n..].as_mut_ptr(), 500) },
-            -1
-        );
-        assert_eq!(
-            unsafe { sbx_log_record(0, file.as_mut_ptr(), 10) },
-            -1,
-            "too small"
-        );
+        assert_eq!(unsafe { sbx_log_record(2, file[n..].as_mut_ptr(), 500) }, -1);
+        assert_eq!(unsafe { sbx_log_record(0, file.as_mut_ptr(), 10) }, -1, "too small");
 
         sbx_log_clear();
         assert_eq!(sbx_log_count(), 0);

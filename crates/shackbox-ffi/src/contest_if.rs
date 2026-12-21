@@ -13,14 +13,12 @@
 //! `sbx_contest_work_done`. A program that uses only those links none of
 //! the static state.
 
-use contest::cabrillo::{self, Header};
-use contest::fieldday::{self, Bonus, Class, Source};
-use contest::{
-    seconds, ContestLog, Entry, Kind, MergeReport, Outcome, Points, Reject, Rules, Scope,
-};
 use core::cell::UnsafeCell;
 use core::ffi::{c_char, c_int, c_void, CStr};
 use core::mem::MaybeUninit;
+use contest::cabrillo::{self, Header};
+use contest::fieldday::{self, Bonus, Class, Source};
+use contest::{seconds, ContestLog, Entry, Kind, MergeReport, Outcome, Points, Reject, Rules, Scope};
 
 use crate::work;
 
@@ -74,10 +72,7 @@ struct Global(UnsafeCell<MaybeUninit<St>>, UnsafeCell<bool>);
 unsafe impl Sync for Global {}
 
 // Built on first use, so the static is all zero (no 60 kB in .data).
-static G: Global = Global(
-    UnsafeCell::new(MaybeUninit::uninit()),
-    UnsafeCell::new(false),
-);
+static G: Global = Global(UnsafeCell::new(MaybeUninit::uninit()), UnsafeCell::new(false));
 
 fn st() -> &'static mut St {
     // SAFETY: single task, no re-entry.
@@ -167,10 +162,7 @@ fn reject(r: Reject) -> c_int {
 }
 
 fn flags(o: Outcome) -> c_int {
-    c_int::from(o.dupe)
-        | c_int::from(o.bad_exchange) << 1
-        | c_int::from(o.new_mult) << 2
-        | c_int::from(o.points) << 8
+    c_int::from(o.dupe) | c_int::from(o.bad_exchange) << 1 | c_int::from(o.new_mult) << 2 | c_int::from(o.points) << 8
 }
 
 fn scope(s: c_int) -> Option<Scope> {
@@ -270,11 +262,7 @@ unsafe fn define(s: &mut St, r: *const SbxContestRules) -> c_int {
             None => return 0,
         }
     };
-    let points = Points {
-        cw: r.points_cw,
-        phone: r.points_phone,
-        data: r.points_data,
-    };
+    let points = Points { cw: r.points_cw, phone: r.points_phone, data: r.points_data };
     // SAFETY: name is NUL-terminated or null.
     let name = unsafe { text(r.name) };
     match Rules::new(name, &ex[..n], dupe, points, mult) {
@@ -327,10 +315,7 @@ unsafe fn entry(q: *const SbxContestQso) -> Option<Entry> {
     // SAFETY: as the callers promise.
     let q = unsafe { q.as_ref() }?;
     // SAFETY: as the callers promise.
-    let mut e = unsafe {
-        Entry::new(text(q.call), q.date, q.time, q.freq_hz, text(q.mode))
-            .exchange(text(q.sent), text(q.rcvd))
-    };
+    let mut e = unsafe { Entry::new(text(q.call), q.date, q.time, q.freq_hz, text(q.mode)).exchange(text(q.sent), text(q.rcvd)) };
     e.station = q.station;
     e.tx = q.tx;
     Some(e)
@@ -368,29 +353,16 @@ unsafe fn add(s: &mut St, q: *const SbxContestQso) -> c_int {
 /// # Safety
 /// Each pointer NUL-terminated or null.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_contest_check(
-    call: *const c_char,
-    freq_hz: u32,
-    mode: *const c_char,
-    rcvd: *const c_char,
-) -> c_int {
+pub unsafe extern "C" fn sbx_contest_check(call: *const c_char, freq_hz: u32, mode: *const c_char, rcvd: *const c_char) -> c_int {
     // SAFETY: as the caller promises.
     unsafe { check(st(), call, freq_hz, mode, rcvd) }
 }
 
 /// # Safety
 /// As `sbx_contest_check`.
-unsafe fn check(
-    s: &mut St,
-    call: *const c_char,
-    freq_hz: u32,
-    mode: *const c_char,
-    rcvd: *const c_char,
-) -> c_int {
+unsafe fn check(s: &mut St, call: *const c_char, freq_hz: u32, mode: *const c_char, rcvd: *const c_char) -> c_int {
     // SAFETY: as the caller promises.
-    let e = unsafe {
-        Entry::new(text(call), 20000101, 0, freq_hz, text(mode)).exchange("", text(rcvd))
-    };
+    let e = unsafe { Entry::new(text(call), 20000101, 0, freq_hz, text(mode)).exchange("", text(rcvd)) };
     c_int::from(s.log.is_dupe(&e)) | c_int::from(s.log.is_new_mult(&e)) << 2
 }
 
@@ -461,11 +433,7 @@ fn flush(s: &mut St) {
 /// # Safety
 /// Each out pointer writable or null.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_contest_merge_done(
-    added: *mut u32,
-    repeated: *mut u32,
-    refused: *mut u32,
-) -> u32 {
+pub unsafe extern "C" fn sbx_contest_merge_done(added: *mut u32, repeated: *mut u32, refused: *mut u32) -> u32 {
     // SAFETY: as the caller promises.
     unsafe { merge_done(st(), added, repeated, refused) }
 }
@@ -475,11 +443,7 @@ pub unsafe extern "C" fn sbx_contest_merge_done(
 unsafe fn merge_done(s: &mut St, added: *mut u32, repeated: *mut u32, refused: *mut u32) -> u32 {
     flush(s);
     let r = core::mem::take(&mut s.report);
-    for (p, v) in [
-        (added, r.added),
-        (repeated, r.repeated),
-        (refused, r.refused),
-    ] {
+    for (p, v) in [(added, r.added), (repeated, r.repeated), (refused, r.refused)] {
         if !p.is_null() {
             // SAFETY: the caller promises a writable u32.
             unsafe { *p = v };
@@ -534,26 +498,12 @@ fn rate(s: &mut St, n: u32, date: u32, time: u32) -> u32 {
 /// highest output power in milliwatts, `natural` 1 for power from neither
 /// mains nor a generator. 1 if accepted.
 #[no_mangle]
-pub extern "C" fn sbx_fd_set(
-    transmitters: c_int,
-    class_letter: c_int,
-    max_mw: u32,
-    natural: c_int,
-) -> c_int {
+pub extern "C" fn sbx_fd_set(transmitters: c_int, class_letter: c_int, max_mw: u32, natural: c_int) -> c_int {
     fd_set(st(), transmitters, class_letter, max_mw, natural)
 }
 
-fn fd_set(
-    s: &mut St,
-    transmitters: c_int,
-    class_letter: c_int,
-    max_mw: u32,
-    natural: c_int,
-) -> c_int {
-    let (Ok(t), Some(c)) = (
-        u8::try_from(transmitters),
-        u8::try_from(class_letter).ok().and_then(Class::from_letter),
-    ) else {
+fn fd_set(s: &mut St, transmitters: c_int, class_letter: c_int, max_mw: u32, natural: c_int) -> c_int {
+    let (Ok(t), Some(c)) = (u8::try_from(transmitters), u8::try_from(class_letter).ok().and_then(Class::from_letter)) else {
         return 0;
     };
     if !(1..=99).contains(&t) {
@@ -563,11 +513,7 @@ fn fd_set(
     fd.transmitters = t;
     fd.class = c;
     fd.max_mw = max_mw;
-    fd.source = if natural != 0 {
-        Source::Natural
-    } else {
-        Source::Commercial
-    };
+    fd.source = if natural != 0 { Source::Natural } else { Source::Commercial };
     1
 }
 
@@ -625,10 +571,7 @@ pub extern "C" fn sbx_fd_bonus(kind: c_int, count: u32) -> c_int {
 }
 
 fn fd_bonus(s: &mut St, kind: c_int, count: u32) -> c_int {
-    let Some(b) = u8::try_from(kind)
-        .ok()
-        .and_then(|k| Bonus::from_kind(k, u16::try_from(count).unwrap_or(u16::MAX)))
-    else {
+    let Some(b) = u8::try_from(kind).ok().and_then(|k| Bonus::from_kind(k, u16::try_from(count).unwrap_or(u16::MAX))) else {
         return -1;
     };
     let fd = &mut s.fd;
@@ -668,11 +611,7 @@ pub extern "C" fn sbx_fd_score() -> u32 {
 }
 
 fn fd_score(s: &mut St) -> u32 {
-    fieldday::score(
-        s.log.qso_points(),
-        fieldday::power_multiplier(s.fd.max_mw, s.fd.source),
-        bonus_total(&s.fd),
-    )
+    fieldday::score(s.log.qso_points(), fieldday::power_multiplier(s.fd.max_mw, s.fd.source), bonus_total(&s.fd))
 }
 
 /// The Cabrillo header, as C strings (null or "" leaves a tag out).
@@ -724,11 +663,7 @@ fn finish(o: &mut [u8], n: Option<usize>) -> u32 {
 /// # Safety
 /// `h` readable, its strings NUL-terminated or null; `out` has `cap` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_contest_cabrillo_header(
-    h: *const SbxCabrilloHeader,
-    out: *mut c_char,
-    cap: u32,
-) -> u32 {
+pub unsafe extern "C" fn sbx_contest_cabrillo_header(h: *const SbxCabrilloHeader, out: *mut c_char, cap: u32) -> u32 {
     // SAFETY: as the caller promises.
     let (Some(h), Some(o)) = (unsafe { h.as_ref() }, unsafe { out_buf(out, cap) }) else {
         return 0;
@@ -765,27 +700,14 @@ pub unsafe extern "C" fn sbx_contest_cabrillo_header(
 /// # Safety
 /// `mycall` NUL-terminated or null; `out` has `cap` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_contest_cabrillo_qso(
-    i: u32,
-    mycall: *const c_char,
-    with_tx: c_int,
-    out: *mut c_char,
-    cap: u32,
-) -> u32 {
+pub unsafe extern "C" fn sbx_contest_cabrillo_qso(i: u32, mycall: *const c_char, with_tx: c_int, out: *mut c_char, cap: u32) -> u32 {
     // SAFETY: as the caller promises.
     unsafe { cabrillo_qso(st(), i, mycall, with_tx, out, cap) }
 }
 
 /// # Safety
 /// As `sbx_contest_cabrillo_qso`.
-unsafe fn cabrillo_qso(
-    s: &mut St,
-    i: u32,
-    mycall: *const c_char,
-    with_tx: c_int,
-    out: *mut c_char,
-    cap: u32,
-) -> u32 {
+unsafe fn cabrillo_qso(s: &mut St, i: u32, mycall: *const c_char, with_tx: c_int, out: *mut c_char, cap: u32) -> u32 {
     // SAFETY: as the caller promises.
     let Some(o) = (unsafe { out_buf(out, cap) }) else {
         return 0;
@@ -836,10 +758,7 @@ pub unsafe extern "C" fn sbx_contest_field_day_in(work: *mut c_void) {
 /// # Safety
 /// See above.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_contest_define_in(
-    work: *mut c_void,
-    r: *const SbxContestRules,
-) -> c_int {
+pub unsafe extern "C" fn sbx_contest_define_in(work: *mut c_void, r: *const SbxContestRules) -> c_int {
     unsafe { on(work, SBX_CONTEST_BAD_WORK, |s| define(s, r)) }
 }
 
@@ -874,11 +793,7 @@ pub unsafe extern "C" fn sbx_contest_check_in(
     mode: *const c_char,
     rcvd: *const c_char,
 ) -> c_int {
-    unsafe {
-        on(work, SBX_CONTEST_BAD_WORK, |s| {
-            check(s, call, freq_hz, mode, rcvd)
-        })
-    }
+    unsafe { on(work, SBX_CONTEST_BAD_WORK, |s| check(s, call, freq_hz, mode, rcvd)) }
 }
 
 /// # Safety
@@ -898,10 +813,7 @@ pub unsafe extern "C" fn sbx_contest_outcome_in(work: *mut c_void, i: u32) -> c_
 /// # Safety
 /// See above.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_contest_merge_add_in(
-    work: *mut c_void,
-    q: *const SbxContestQso,
-) -> c_int {
+pub unsafe extern "C" fn sbx_contest_merge_add_in(work: *mut c_void, q: *const SbxContestQso) -> c_int {
     unsafe { on(work, SBX_CONTEST_BAD_WORK, |s| merge_add(s, q)) }
 }
 
@@ -941,12 +853,7 @@ pub unsafe extern "C" fn sbx_contest_score_in(work: *mut c_void) -> u32 {
 /// # Safety
 /// See above.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_contest_rate_in(
-    work: *mut c_void,
-    n: u32,
-    date: u32,
-    time: u32,
-) -> u32 {
+pub unsafe extern "C" fn sbx_contest_rate_in(work: *mut c_void, n: u32, date: u32, time: u32) -> u32 {
     unsafe { on(work, 0, |s| rate(s, n, date, time)) }
 }
 
@@ -960,11 +867,7 @@ pub unsafe extern "C" fn sbx_fd_set_in(
     max_mw: u32,
     natural: c_int,
 ) -> c_int {
-    unsafe {
-        on(work, SBX_CONTEST_BAD_WORK, |s| {
-            fd_set(s, transmitters, class_letter, max_mw, natural)
-        })
-    }
+    unsafe { on(work, SBX_CONTEST_BAD_WORK, |s| fd_set(s, transmitters, class_letter, max_mw, natural)) }
 }
 
 /// # Safety
@@ -977,11 +880,7 @@ pub unsafe extern "C" fn sbx_fd_power_mult_in(work: *mut c_void) -> u32 {
 /// # Safety
 /// See above.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_fd_class_text_in(
-    work: *mut c_void,
-    out: *mut c_char,
-    cap: u32,
-) -> u32 {
+pub unsafe extern "C" fn sbx_fd_class_text_in(work: *mut c_void, out: *mut c_char, cap: u32) -> u32 {
     unsafe { on(work, 0, |s| fd_class_text(s, out, cap)) }
 }
 
@@ -1043,14 +942,7 @@ mod tests {
         assert_eq!(sbx_fd_set(0, c_int::from(b'B'), 5_000, 1), 0);
         assert_eq!(sbx_fd_set(1, c_int::from(b'G'), 5_000, 1), 0);
         assert_eq!(sbx_fd_power_mult(), 5);
-        let qso = |call: &[u8],
-                   date: u32,
-                   time: u32,
-                   khz: u32,
-                   mode: &[u8],
-                   sent: &[u8],
-                   rcvd: &[u8],
-                   station: u8| SbxContestQso {
+        let qso = |call: &[u8], date: u32, time: u32, khz: u32, mode: &[u8], sent: &[u8], rcvd: &[u8], station: u8| SbxContestQso {
             call: c(call),
             date,
             time,
@@ -1067,21 +959,10 @@ mod tests {
         };
         assert_eq!(add(b"K1ABC\0", 180100, 14025, b"CW\0", b"3A CT\0"), 2 << 8);
         // SAFETY: NUL-terminated literals.
-        assert_eq!(
-            unsafe { sbx_contest_check(c(b"K1ABC\0"), 14_030_000, c(b"CW\0"), core::ptr::null()) },
-            1
-        );
-        assert_eq!(
-            add(b"K1ABC\0", 180300, 14030, b"CW\0", b"3A CT\0"),
-            1,
-            "dupe, 0 points"
-        );
+        assert_eq!(unsafe { sbx_contest_check(c(b"K1ABC\0"), 14_030_000, c(b"CW\0"), core::ptr::null()) }, 1);
+        assert_eq!(add(b"K1ABC\0", 180300, 14030, b"CW\0", b"3A CT\0"), 1, "dupe, 0 points");
         assert_eq!(add(b"K1ABC\0", 181000, 14250, b"SSB\0", b"3A CT\0"), 1 << 8);
-        assert_eq!(
-            add(b"K4BAD\0", 183500, 14035, b"CW\0", b"3G GA\0"),
-            2,
-            "bad exchange"
-        );
+        assert_eq!(add(b"K4BAD\0", 183500, 14035, b"CW\0", b"3G GA\0"), 2, "bad exchange");
         assert_eq!(add(b"XX\0", 183500, 14035, b"CW\0", b"3A GA\0"), -1);
         assert_eq!(sbx_contest_count(), 4);
         assert_eq!(sbx_contest_outcome(1), 1);
@@ -1089,11 +970,7 @@ mod tests {
         // Another station's contacts: one new, one dupe of ours, one repeat.
         let m = |call: &[u8], time: u32, khz: u32| -> c_int {
             // SAFETY: NUL-terminated literals.
-            unsafe {
-                sbx_contest_merge_add(&qso(
-                    call, 20260627, time, khz, b"FT8\0", b"1B CT\0", b"2A NH\0", 2,
-                ))
-            }
+            unsafe { sbx_contest_merge_add(&qso(call, 20260627, time, khz, b"FT8\0", b"1B CT\0", b"2A NH\0", 2)) }
         };
         // SAFETY: null is refused.
         assert_eq!(unsafe { sbx_contest_add(core::ptr::null()) }, -7);
@@ -1119,10 +996,7 @@ mod tests {
         // SAFETY: 256 bytes.
         let n = unsafe { sbx_fd_class_text(buf.as_mut_ptr(), 256) };
         // SAFETY: NUL-terminated by the call.
-        assert_eq!(
-            (n, unsafe { CStr::from_ptr(buf.as_ptr()) }.to_bytes()),
-            (2, &b"1B"[..])
-        );
+        assert_eq!((n, unsafe { CStr::from_ptr(buf.as_ptr()) }.to_bytes()), (2, &b"1B"[..]));
         // Cabrillo.
         let h = SbxCabrilloHeader {
             contest: c(b"ARRL-FD\0"),
@@ -1148,28 +1022,16 @@ mod tests {
         assert_eq!(t.len(), n as usize);
         assert!(t.starts_with(b"START-OF-LOG: 3.0\r\nCONTEST: ARRL-FD\r\nCALLSIGN: W1BAW\r\nLOCATION: CT\r\nCATEGORY-POWER: QRP\r\nCLAIMED-SCORE: 165\r\n"));
         // SAFETY: too small a buffer is refused.
-        assert_eq!(
-            unsafe { sbx_contest_cabrillo_header(&h, buf.as_mut_ptr(), 20) },
-            0
-        );
+        assert_eq!(unsafe { sbx_contest_cabrillo_header(&h, buf.as_mut_ptr(), 20) }, 0);
         // SAFETY: valid buffer.
         let n = unsafe { sbx_contest_cabrillo_qso(0, c(b"W1BAW\0"), 0, buf.as_mut_ptr(), 256) };
         // SAFETY: NUL-terminated by the call.
-        assert_eq!(
-            unsafe { CStr::from_ptr(buf.as_ptr()) }.to_bytes(),
-            b"QSO: 14025 CW 2026-06-27 1801 W1BAW         1B CT K1ABC         3A CT\r\n"
-        );
+        assert_eq!(unsafe { CStr::from_ptr(buf.as_ptr()) }.to_bytes(), b"QSO: 14025 CW 2026-06-27 1801 W1BAW         1B CT K1ABC         3A CT\r\n");
         assert!(n > 0);
         // SAFETY: valid buffer.
-        assert_eq!(
-            unsafe { sbx_contest_cabrillo_qso(99, c(b"W1BAW\0"), 0, buf.as_mut_ptr(), 256) },
-            0
-        );
+        assert_eq!(unsafe { sbx_contest_cabrillo_qso(99, c(b"W1BAW\0"), 0, buf.as_mut_ptr(), 256) }, 0);
         // SAFETY: valid buffer.
-        assert_eq!(
-            unsafe { sbx_contest_cabrillo_end(buf.as_mut_ptr(), 256) },
-            13
-        );
+        assert_eq!(unsafe { sbx_contest_cabrillo_end(buf.as_mut_ptr(), 256) }, 13);
         assert_eq!(sbx_contest_remove(0), 1);
         // The dupe K1ABC CW now counts: CW 2 + SSB 1 + FT8 2 still.
         assert_eq!(sbx_contest_points(), 5);
@@ -1192,18 +1054,9 @@ mod tests {
         // An unknown kind, an out-of-range multiplier field, a bad scope, too
         // many fields, null: refused, and the log keeps its rules.
         for bad in [
-            SbxContestRules {
-                kinds: [10, 4, 0, 0, 0, 0],
-                ..rules
-            },
-            SbxContestRules {
-                mult_field: 2,
-                ..rules
-            },
-            SbxContestRules {
-                dupe_scope: 3,
-                ..rules
-            },
+            SbxContestRules { kinds: [10, 4, 0, 0, 0, 0], ..rules },
+            SbxContestRules { mult_field: 2, ..rules },
+            SbxContestRules { dupe_scope: 3, ..rules },
             SbxContestRules { fields: 7, ..rules },
         ] {
             // SAFETY: valid pointer.
@@ -1213,35 +1066,14 @@ mod tests {
         assert_eq!(unsafe { sbx_contest_define(core::ptr::null()) }, 0);
         let qp = |call: &[u8], time: u32, khz: u32, rcvd: &[u8]| -> c_int {
             // SAFETY: NUL-terminated literals.
-            unsafe {
-                sbx_contest_add(&qso(
-                    call,
-                    20260912,
-                    time,
-                    khz,
-                    b"CW\0",
-                    b"599 CT\0",
-                    rcvd,
-                    0,
-                ))
-            }
+            unsafe { sbx_contest_add(&qso(call, 20260912, time, khz, b"CW\0", b"599 CT\0", rcvd, 0)) }
         };
         assert_eq!(qp(b"W1AA\0", 140000, 14030, b"599 MA\0"), 4 | 3 << 8);
         // SAFETY: NUL-terminated literals.
-        assert_eq!(
-            unsafe { sbx_contest_check(c(b"W1AB\0"), 14_030_000, c(b"CW\0"), c(b"599 NH\0")) },
-            4
-        );
+        assert_eq!(unsafe { sbx_contest_check(c(b"W1AB\0"), 14_030_000, c(b"CW\0"), c(b"599 NH\0")) }, 4);
         assert_eq!(qp(b"W1AB\0", 140100, 14031, b"599 MA\0"), 3 << 8);
         assert_eq!(qp(b"W1AC\0", 140200, 7030, b"599 MA\0"), 4 | 3 << 8);
-        assert_eq!(
-            (
-                sbx_contest_points(),
-                sbx_contest_mults(),
-                sbx_contest_score()
-            ),
-            (9, 2, 18)
-        );
+        assert_eq!((sbx_contest_points(), sbx_contest_mults(), sbx_contest_score()), (9, 2, 18));
         // Three contacts from 14:00 to 14:02, asked at 14:03: 3 in 180 s.
         assert_eq!(sbx_contest_rate(10, 20260912, 140300), 60);
         sbx_contest_clear();
@@ -1256,43 +1088,28 @@ mod tests {
         let size = sbx_contest_work_size();
         let mut mem = vec![0u8; 2 * size as usize + 8];
         let (lo, hi) = mem.split_at_mut(size as usize + 5);
-        let (a, b) = (
-            lo[5..].as_mut_ptr().cast::<c_void>(),
-            hi.as_mut_ptr().cast::<c_void>(),
-        );
-        let qso = |call: &[u8], time: u32, khz: u32, mode: &[u8], rcvd: &[u8], station: u8| {
-            SbxContestQso {
-                call: c(call),
-                date: 20260627,
-                time,
-                freq_hz: khz * 1000,
-                mode: c(mode),
-                sent: c(b"1B CT\0"),
-                rcvd: c(rcvd),
-                station,
-                tx: 1,
-            }
+        let (a, b) = (lo[5..].as_mut_ptr().cast::<c_void>(), hi.as_mut_ptr().cast::<c_void>());
+        let qso = |call: &[u8], time: u32, khz: u32, mode: &[u8], rcvd: &[u8], station: u8| SbxContestQso {
+            call: c(call),
+            date: 20260627,
+            time,
+            freq_hz: khz * 1000,
+            mode: c(mode),
+            sent: c(b"1B CT\0"),
+            rcvd: c(rcvd),
+            station,
+            tx: 1,
         };
         let mut buf = [0 as c_char; 256];
         // SAFETY (all below): the test's own memory, buffers and literals.
         unsafe {
-            assert_eq!(
-                sbx_contest_work_init(core::ptr::null_mut(), size),
-                work::WORK_NULL
-            );
-            assert_eq!(
-                sbx_contest_work_init(a, size - 1),
-                work::WORK_SMALL,
-                "one byte short"
-            );
+            assert_eq!(sbx_contest_work_init(core::ptr::null_mut(), size), work::WORK_NULL);
+            assert_eq!(sbx_contest_work_init(a, size - 1), work::WORK_SMALL, "one byte short");
             // Not made: refused, nothing done.
             let k1 = qso(b"K1ABC\0", 180100, 14025, b"CW\0", b"3A CT\0", 0);
             assert_eq!(sbx_contest_add_in(a, &k1), SBX_CONTEST_BAD_WORK);
             assert_eq!(sbx_contest_count_in(a), 0);
-            assert_eq!(
-                sbx_fd_set_in(a, 1, c_int::from(b'B'), 5_000, 1),
-                SBX_CONTEST_BAD_WORK
-            );
+            assert_eq!(sbx_fd_set_in(a, 1, c_int::from(b'B'), 5_000, 1), SBX_CONTEST_BAD_WORK);
             assert_eq!(sbx_fd_score_in(a), 0);
             sbx_contest_clear_in(a);
 
@@ -1303,40 +1120,14 @@ mod tests {
             assert_eq!(sbx_fd_class_text_in(a, buf.as_mut_ptr(), 256), 2);
             assert_eq!(CStr::from_ptr(buf.as_ptr()).to_bytes(), b"1B");
             assert_eq!(sbx_contest_add_in(a, &k1), 2 << 8);
-            assert_eq!(
-                sbx_contest_check_in(a, c(b"K1ABC\0"), 14_030_000, c(b"CW\0"), core::ptr::null()),
-                1
-            );
-            assert_eq!(
-                sbx_contest_check_in(b, c(b"K1ABC\0"), 14_030_000, c(b"CW\0"), core::ptr::null()),
-                0,
-                "b is another log"
-            );
-            assert_eq!(
-                sbx_contest_add_in(a, &qso(b"K1ABC\0", 180300, 14030, b"CW\0", b"3A CT\0", 0)),
-                1,
-                "dupe"
-            );
-            assert_eq!(
-                sbx_contest_add_in(a, &qso(b"K1ABC\0", 181000, 14250, b"SSB\0", b"3A CT\0", 0)),
-                1 << 8
-            );
+            assert_eq!(sbx_contest_check_in(a, c(b"K1ABC\0"), 14_030_000, c(b"CW\0"), core::ptr::null()), 1);
+            assert_eq!(sbx_contest_check_in(b, c(b"K1ABC\0"), 14_030_000, c(b"CW\0"), core::ptr::null()), 0, "b is another log");
+            assert_eq!(sbx_contest_add_in(a, &qso(b"K1ABC\0", 180300, 14030, b"CW\0", b"3A CT\0", 0)), 1, "dupe");
+            assert_eq!(sbx_contest_add_in(a, &qso(b"K1ABC\0", 181000, 14250, b"SSB\0", b"3A CT\0", 0)), 1 << 8);
             assert_eq!(sbx_contest_outcome_in(a, 2), 1 << 8);
             assert_eq!(sbx_contest_outcome_in(a, 9), -6);
-            assert_eq!(
-                sbx_contest_merge_add_in(
-                    a,
-                    &qso(b"W2XYZ\0", 181500, 14074, b"FT8\0", b"2A NH\0", 2)
-                ),
-                0
-            );
-            assert_eq!(
-                sbx_contest_merge_add_in(
-                    a,
-                    &qso(b"W2XYZ\0", 181500, 14074, b"FT8\0", b"2A NH\0", 2)
-                ),
-                0
-            );
+            assert_eq!(sbx_contest_merge_add_in(a, &qso(b"W2XYZ\0", 181500, 14074, b"FT8\0", b"2A NH\0", 2)), 0);
+            assert_eq!(sbx_contest_merge_add_in(a, &qso(b"W2XYZ\0", 181500, 14074, b"FT8\0", b"2A NH\0", 2)), 0);
             let (mut ad, mut rp, mut rf) = (0, 0, 0);
             assert_eq!(sbx_contest_merge_done_in(a, &mut ad, &mut rp, &mut rf), 1);
             assert_eq!((ad, rp, rf), (1, 1, 0));
@@ -1359,10 +1150,7 @@ mod tests {
                 CStr::from_ptr(buf.as_ptr()).to_bytes(),
                 b"QSO: 14025 CW 2026-06-27 1801 W1BAW         1B CT K1ABC         3A CT\r\n"
             );
-            assert_eq!(
-                sbx_contest_cabrillo_qso_in(b, 0, c(b"W1BAW\0"), 0, buf.as_mut_ptr(), 256),
-                0
-            );
+            assert_eq!(sbx_contest_cabrillo_qso_in(b, 0, c(b"W1BAW\0"), 0, buf.as_mut_ptr(), 256), 0);
             assert_eq!(sbx_contest_remove_in(a, 0), 1);
             assert_eq!(sbx_contest_count_in(a), 3);
 
@@ -1379,20 +1167,12 @@ mod tests {
                 mult_scope: 1,
             };
             assert_eq!(sbx_contest_define_in(a, &rules), 1);
-            assert_eq!(
-                sbx_contest_define_in(a, &SbxContestRules { fields: 7, ..rules }),
-                0
-            );
+            assert_eq!(sbx_contest_define_in(a, &SbxContestRules { fields: 7, ..rules }), 0);
             assert_eq!(sbx_contest_count_in(a), 0);
             let mut last = 0;
             for i in 0..CAPACITY as u32 + 3 {
                 let call = format!("K{}AB{}\0", i % 10, (b'A' + (i / 10 % 26) as u8) as char);
-                let q = SbxContestQso {
-                    call: call.as_ptr().cast(),
-                    sent: c(b"599 CT\0"),
-                    rcvd: c(b"599 MA\0"),
-                    ..qso(b"\0", 120000, 7030, b"CW\0", b"\0", 0)
-                };
+                let q = SbxContestQso { call: call.as_ptr().cast(), sent: c(b"599 CT\0"), rcvd: c(b"599 MA\0"), ..qso(b"\0", 120000, 7030, b"CW\0", b"\0", 0) };
                 last = sbx_contest_add_in(a, &q);
             }
             assert_eq!(last, -5, "full");

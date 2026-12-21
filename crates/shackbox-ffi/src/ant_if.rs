@@ -26,10 +26,7 @@ struct Global(UnsafeCell<Inner>);
 unsafe impl Sync for Global {}
 
 static G: Global = Global(UnsafeCell::new(Inner {
-    allowed: [Range {
-        low_hz: 0,
-        high_hz: 0,
-    }; MAX_RANGES],
+    allowed: [Range { low_hz: 0, high_hz: 0 }; MAX_RANGES],
     n_allowed: 0,
     plan: None,
     sweep: Sweep::new(),

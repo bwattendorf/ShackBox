@@ -48,9 +48,7 @@ static RX: GlobalRx = GlobalRx(UnsafeCell::new(Rx {
     set: false,
     speed: Speed::Feld,
 }));
-static TX: GlobalTx = GlobalTx(UnsafeCell::new(Tx {
-    m: FmModulator::new(),
-}));
+static TX: GlobalTx = GlobalTx(UnsafeCell::new(Tx { m: FmModulator::new() }));
 
 fn rx() -> &'static mut Rx {
     // SAFETY: single task, no re-entry.
@@ -63,11 +61,7 @@ fn tx() -> &'static mut Tx {
 }
 
 fn restart(s: &mut Rx) {
-    let shift = if s.set {
-        s.shift_hz as f32
-    } else {
-        DEFAULT_SHIFT_HZ
-    };
+    let shift = if s.set { s.shift_hz as f32 } else { DEFAULT_SHIFT_HZ };
     s.dec = Some(FmDecoder::with_speed(shift, s.reverse, s.speed));
     s.head = 0;
     s.len = 0;
@@ -95,9 +89,7 @@ pub extern "C" fn sbx_fmhell_rx_init(shift_hz: c_int, reverse: c_int) -> c_int {
 /// or -1.
 #[no_mangle]
 pub extern "C" fn sbx_fmhell_rx_speed(speed: c_int) -> c_int {
-    let Some(sp) = Speed::from_code(speed) else {
-        return -1;
-    };
+    let Some(sp) = Speed::from_code(speed) else { return -1 };
     let s = rx();
     s.speed = sp;
     restart(s);
@@ -276,19 +268,13 @@ mod tests {
     fn send_and_read(shift: c_int, reverse: c_int, text: &core::ffi::CStr) -> (usize, u32) {
         assert_eq!(sbx_fmhell_rx_init(shift, reverse), 0);
         assert_eq!(sbx_fmhell_tx_config(shift, 0), 0);
-        assert_eq!(
-            unsafe { sbx_fmhell_tx_send(text.as_ptr()) },
-            text.to_bytes().len() as c_int
-        );
+        assert_eq!(unsafe { sbx_fmhell_tx_send(text.as_ptr()) }, text.to_bytes().len() as c_int);
         sbx_fmhell_tx_start();
         let mut disc = vec![-750i16; 12_000];
         let mut out = [0i16; 3];
         while unsafe { sbx_fmhell_tx_sample(0, out.as_mut_ptr()) } == 1 {
             // Frequency (Q15 of 4000 Hz) to discriminator units (5 a Hz).
-            disc.extend(
-                out.iter()
-                    .map(|&q| (q as f32 * 4000.0 / 32768.0 * 5.0) as i16),
-            );
+            disc.extend(out.iter().map(|&q| (q as f32 * 4000.0 / 32768.0 * 5.0) as i16));
         }
         disc.extend(vec![-750i16; 12_000]);
         let (mut cols, mut lit) = (0, 0u32);
@@ -309,24 +295,11 @@ mod tests {
         assert_eq!(sbx_fmhell_rx_init(2000, 0), -1);
         assert_eq!(sbx_fmhell_tx_config(3000, 0), -1);
         let (cols, lit) = send_and_read(300, 0, c"AB");
-        let n = |c: u8| {
-            hell::font::glyph(c)
-                .unwrap()
-                .iter()
-                .map(|r| r.count_ones())
-                .sum::<u32>()
-        };
+        let n = |c: u8| hell::font::glyph(c).unwrap().iter().map(|r| r.count_ones()).sum::<u32>();
         let want = n(b'A') + n(b'B');
-        let first = hell::font::glyph(b'A')
-            .unwrap()
-            .iter()
-            .filter(|&&r| r & 0b10000 != 0)
-            .count() as u32;
+        let first = hell::font::glyph(b'A').unwrap().iter().filter(|&&r| r & 0b10000 != 0).count() as u32;
         assert!(cols >= 13, "{cols} columns");
-        assert!(
-            lit <= want && lit >= want - first,
-            "{lit} lit pixels, font has {want}"
-        );
+        assert!(lit <= want && lit >= want - first, "{lit} lit pixels, font has {want}");
         assert_eq!(sbx_fmhell_rx_lost(), 0);
         assert_eq!(sbx_fmhell_tx_queued(), 0);
         // Finished: no more samples.
@@ -343,9 +316,7 @@ mod tests {
         assert_eq!(rx().shift_hz, 400);
         assert!(rx().reverse);
         sbx_fmhell_rx_allow(0);
-        let disc: Vec<i16> = (0..24_000)
-            .map(|i| if (i / 196) % 2 == 0 { 1000 } else { -1000 })
-            .collect();
+        let disc: Vec<i16> = (0..24_000).map(|i| if (i / 196) % 2 == 0 { 1000 } else { -1000 }).collect();
         unsafe { sbx_fmhell_rx_samples(disc.as_ptr(), disc.len() as c_int) };
         assert_eq!(sbx_fmhell_rx_signal(), 0);
         let mut c = [0u8; 7];
@@ -363,13 +334,7 @@ mod tests {
         // A new shift keeps the speed.
         let (cols, lit) = send_and_read(300, 0, c"HI");
         assert_eq!(rx().speed, Speed::Slow);
-        let n = |c: u8| {
-            hell::font::glyph(c)
-                .unwrap()
-                .iter()
-                .map(|r| r.count_ones())
-                .sum::<u32>()
-        };
+        let n = |c: u8| hell::font::glyph(c).unwrap().iter().map(|r| r.count_ones()).sum::<u32>();
         let want = n(b'H') + n(b'I');
         // H's first column (7 pixels) can be lost while the receiver opens.
         assert!((13..=18).contains(&cols), "{cols} columns");

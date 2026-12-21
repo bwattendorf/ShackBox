@@ -212,14 +212,10 @@ pub extern "C" fn sbx_cwa_count() -> c_int {
 #[no_mangle]
 pub unsafe extern "C" fn sbx_cwa_next(order: c_int, now_ms: u32, out: *mut SbxCwaSpot) -> c_int {
     // SAFETY: as documented.
-    let (Some(o), Some(out)) = (u8::try_from(order).ok().and_then(Order::from_u8), unsafe {
-        out.as_mut()
-    }) else {
+    let (Some(o), Some(out)) = (u8::try_from(order).ok().and_then(Order::from_u8), unsafe { out.as_mut() }) else {
         return -1;
     };
-    let Some(e) = st().spots.next(o, now_ms) else {
-        return 0;
-    };
+    let Some(e) = st().spots.next(o, now_ms) else { return 0 };
     out.call = [0; 12];
     for (d, &c) in out.call.iter_mut().zip(e.call.as_bytes()) {
         *d = c as c_char;
@@ -276,12 +272,8 @@ pub unsafe extern "C" fn sbx_cwa_has_report(text: *const c_char) -> c_int {
 #[no_mangle]
 pub unsafe extern "C" fn sbx_cwa_pile_guess(now_ms: u32, out: *mut SbxCwaGuess) -> c_int {
     // SAFETY: as documented.
-    let Some(out) = (unsafe { out.as_mut() }) else {
-        return -1;
-    };
-    let Some(g) = st().pile.guess(now_ms) else {
-        return 0;
-    };
+    let Some(out) = (unsafe { out.as_mut() }) else { return -1 };
+    let Some(g) = st().pile.guess(now_ms) else { return 0 };
     out.previous_hz = g.previous_hz;
     out.last_hz = g.last_hz;
     out.next_hz = g.next_hz;
@@ -326,10 +318,7 @@ pub unsafe extern "C" fn sbx_cwa_qso_station(
         _ => Cut::None,
     };
     // SAFETY: as documented.
-    let r = unsafe {
-        st().qso
-            .set_station(bytes(mycall), bytes(rst), bytes(name), serial, how)
-    };
+    let r = unsafe { st().qso.set_station(bytes(mycall), bytes(rst), bytes(name), serial, how) };
     r.map_or_else(qerr, |()| 0)
 }
 
@@ -337,9 +326,7 @@ pub unsafe extern "C" fn sbx_cwa_qso_station(
 /// contest): 0, or -7 unknown kind.
 #[no_mangle]
 pub extern "C" fn sbx_cwa_qso_start(kind: c_int) -> c_int {
-    let Some(k) = u8::try_from(kind).ok().and_then(Kind::from_u8) else {
-        return -7;
-    };
+    let Some(k) = u8::try_from(kind).ok().and_then(Kind::from_u8) else { return -7 };
     st().qso.start(Script::defaults(k));
     0
 }
@@ -351,9 +338,7 @@ pub extern "C" fn sbx_cwa_qso_start(kind: c_int) -> c_int {
 #[no_mangle]
 pub unsafe extern "C" fn sbx_cwa_qso_call(call: *const c_char) -> c_int {
     // SAFETY: as documented.
-    st().qso
-        .set_call(unsafe { bytes(call) })
-        .map_or_else(qerr, |()| 0)
+    st().qso.set_call(unsafe { bytes(call) }).map_or_else(qerr, |()| 0)
 }
 
 /// Next contact with the same script (first step, no call).
@@ -406,17 +391,13 @@ unsafe fn into(
     cap: c_int,
     f: impl FnOnce(&mut [u8]) -> Result<cwassist::qso::Prepared, QErr>,
 ) -> Result<cwassist::qso::Prepared, c_int> {
-    let (false, Ok(cap)) = (out.is_null(), usize::try_from(cap)) else {
-        return Err(-8);
-    };
+    let (false, Ok(cap)) = (out.is_null(), usize::try_from(cap)) else { return Err(-8) };
     if cap < 2 {
         return Err(-8);
     }
     // SAFETY: `out` points to `cap` bytes.
     let o = unsafe { core::slice::from_raw_parts_mut(out as *mut u8, cap) };
-    let Some((last, body)) = o.split_last_mut() else {
-        return Err(-8);
-    };
+    let Some((last, body)) = o.split_last_mut() else { return Err(-8) };
     *last = 0;
     match f(body) {
         Ok(p) => {
@@ -441,15 +422,9 @@ unsafe fn into(
 /// # Safety
 /// `out` points to `cap` bytes; `ticket` to one `uint32_t`.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_cwa_qso_prepare(
-    out: *mut c_char,
-    cap: c_int,
-    ticket: *mut u32,
-) -> c_int {
+pub unsafe extern "C" fn sbx_cwa_qso_prepare(out: *mut c_char, cap: c_int, ticket: *mut u32) -> c_int {
     // SAFETY: as documented.
-    let Some(t) = (unsafe { ticket.as_mut() }) else {
-        return -8;
-    };
+    let Some(t) = (unsafe { ticket.as_mut() }) else { return -8 };
     let q = &st().qso;
     // SAFETY: as documented.
     match unsafe { into(out, cap, |b| q.prepare(b)) } {
@@ -488,10 +463,7 @@ mod tests {
 
     fn text(b: &[c_char]) -> String {
         // SAFETY: NUL-terminated by the functions under test.
-        unsafe { CStr::from_ptr(b.as_ptr()) }
-            .to_str()
-            .unwrap()
-            .to_string()
+        unsafe { CStr::from_ptr(b.as_ptr()) }.to_str().unwrap().to_string()
     }
 
     // One test: the state is a single global.
@@ -503,27 +475,12 @@ mod tests {
             assert_eq!(sbx_cwa_want(c("k1abc").as_ptr()), 0);
             assert_eq!(sbx_cwa_want(c("5NN").as_ptr()), -1);
             assert_eq!(sbx_cwa_want(core::ptr::null()), -1);
-            assert_eq!(
-                sbx_cwa_heard(c("K1ABC").as_ptr(), 7_025_000, 12, 22, 1_000, 0, 0),
-                1
-            );
-            assert_eq!(
-                sbx_cwa_heard(c("K1ABC").as_ptr(), 7_025_000, 12, 22, 2_000, 0, 0),
-                0
-            );
+            assert_eq!(sbx_cwa_heard(c("K1ABC").as_ptr(), 7_025_000, 12, 22, 1_000, 0, 0), 1);
+            assert_eq!(sbx_cwa_heard(c("K1ABC").as_ptr(), 7_025_000, 12, 22, 2_000, 0, 0), 0);
             assert_eq!(sbx_cwa_live(c("K1ABC").as_ptr(), 3_000), 1);
-            assert_eq!(
-                sbx_cwa_heard(c("N0CALL").as_ptr(), 7_026_000, 30, 25, 2_500, 1, 0),
-                2
-            );
-            assert_eq!(
-                sbx_cwa_heard(c("W1BAW").as_ptr(), 7_027_000, 3, 18, 2_600, 0, 1),
-                0
-            );
-            assert_eq!(
-                sbx_cwa_heard(c("TEST").as_ptr(), 7_028_000, 3, 18, 2_700, 0, 0),
-                -1
-            );
+            assert_eq!(sbx_cwa_heard(c("N0CALL").as_ptr(), 7_026_000, 30, 25, 2_500, 1, 0), 2);
+            assert_eq!(sbx_cwa_heard(c("W1BAW").as_ptr(), 7_027_000, 3, 18, 2_600, 0, 1), 0);
+            assert_eq!(sbx_cwa_heard(c("TEST").as_ptr(), 7_028_000, 3, 18, 2_700, 0, 0), -1);
             assert_eq!(sbx_cwa_count(), 3);
 
             // The next key, unworked first: wanted, new one, then the rest.
@@ -535,14 +492,7 @@ mod tests {
                 assert_eq!(sbx_cwa_next(2, 3_000, &mut s), 1);
                 got.push((text(&s.call), s.flags, s.new_bits));
             }
-            assert_eq!(
-                got,
-                [
-                    ("K1ABC".into(), 1, 0),
-                    ("N0CALL".into(), 0, 1),
-                    ("W1BAW".into(), 2, 0)
-                ]
-            );
+            assert_eq!(got, [("K1ABC".into(), 1, 0), ("N0CALL".into(), 0, 1), ("W1BAW".into(), 2, 0)]);
             sbx_cwa_max_age(1_000);
             assert_eq!(sbx_cwa_next(0, 100_000, &mut s), 0);
 
@@ -561,37 +511,18 @@ mod tests {
             let mut out = [0 as c_char; 96];
             let mut ticket = 0u32;
             assert_eq!(sbx_cwa_qso_prepare(out.as_mut_ptr(), 96, &mut ticket), -1);
-            assert_eq!(
-                sbx_cwa_qso_station(
-                    c("W1BAW").as_ptr(),
-                    c("599").as_ptr(),
-                    core::ptr::null(),
-                    1,
-                    1
-                ),
-                0
-            );
-            assert_eq!(
-                sbx_cwa_qso_station(c("").as_ptr(), c("599").as_ptr(), core::ptr::null(), 1, 1),
-                -6
-            );
+            assert_eq!(sbx_cwa_qso_station(c("W1BAW").as_ptr(), c("599").as_ptr(), core::ptr::null(), 1, 1), 0);
+            assert_eq!(sbx_cwa_qso_station(c("").as_ptr(), c("599").as_ptr(), core::ptr::null(), 1, 1), -6);
             assert_eq!(sbx_cwa_qso_start(7), -7);
             assert_eq!(sbx_cwa_qso_start(1), 0);
-            assert_eq!(
-                sbx_cwa_qso_prepare(out.as_mut_ptr(), 96, &mut ticket),
-                -4,
-                "no call yet"
-            );
+            assert_eq!(sbx_cwa_qso_prepare(out.as_mut_ptr(), 96, &mut ticket), -4, "no call yet");
             assert_eq!(sbx_cwa_qso_call(c("CQ").as_ptr()), -5);
             assert_eq!(sbx_cwa_qso_call(c("K1ABC").as_ptr()), 0);
             let n = sbx_cwa_qso_prepare(out.as_mut_ptr(), 96, &mut ticket);
             assert_eq!(text(&out), "K1ABC DE W1BAW W1BAW K");
             assert_eq!(n as usize, text(&out).len());
             assert_eq!(sbx_cwa_qso_step(), 0);
-            assert_eq!(
-                sbx_cwa_qso_confirm(ticket.wrapping_add(1), out.as_mut_ptr(), 96),
-                -3
-            );
+            assert_eq!(sbx_cwa_qso_confirm(ticket.wrapping_add(1), out.as_mut_ptr(), 96), -3);
             assert_eq!(text(&out), "", "a refused press leaves no text to send");
             assert_eq!(sbx_cwa_qso_step(), 0);
             assert_eq!(sbx_cwa_qso_confirm(ticket, out.as_mut_ptr(), 96), n);
@@ -600,10 +531,7 @@ mod tests {
             assert_eq!(sbx_cwa_qso_confirm(ticket, out.as_mut_ptr(), 96), -3);
             assert_eq!(sbx_cwa_qso_heard(c("W1BAW DE K1ABC 5NN").as_ptr()), 7);
             assert_eq!(sbx_cwa_qso_prepare(out.as_mut_ptr(), 1, &mut ticket), -8);
-            assert_eq!(
-                sbx_cwa_qso_prepare(out.as_mut_ptr(), 96, core::ptr::null_mut()),
-                -8
-            );
+            assert_eq!(sbx_cwa_qso_prepare(out.as_mut_ptr(), 96, core::ptr::null_mut()), -8);
             // A buffer too small for the text: an error, not a cut message.
             assert_eq!(sbx_cwa_qso_prepare(out.as_mut_ptr(), 8, &mut ticket), -4);
             sbx_cwa_qso_cancel();

@@ -15,16 +15,8 @@ fn an_extended_link_through_the_modem_carries_data_and_reports_modulo_128() {
     assert_eq!(sbx_ax25_set_extended(1), 0);
     assert_eq!(sbx_ax25_extended(), 0, "not until a link is up");
     let mut r = Remote::new();
-    r.link.set_config(ax25link::Config {
-        extended: true,
-        paclen: 16,
-        window: 7,
-        ..ax25link::Config::DEFAULT
-    });
-    assert_eq!(
-        unsafe { sbx_ax25_connect(c"N0CALL".as_ptr(), core::ptr::null()) },
-        0
-    );
+    r.link.set_config(ax25link::Config { extended: true, paclen: 16, window: 7, ..ax25link::Config::DEFAULT });
+    assert_eq!(unsafe { sbx_ax25_connect(c"N0CALL".as_ptr(), core::ptr::null()) }, 0);
     for _ in 0..100 {
         step_with(&mut r, || {});
     }

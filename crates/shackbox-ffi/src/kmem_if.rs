@@ -81,19 +81,13 @@ pub unsafe extern "C" fn sbx_kmem_set(i: c_int, text: *const c_char) -> c_int {
 /// `out` points to `cap` bytes.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_kmem_get(i: c_int, out: *mut c_char, cap: c_int) -> c_int {
-    let (Ok(i), false, true) = (usize::try_from(i), out.is_null(), cap > 0) else {
-        return -5;
-    };
+    let (Ok(i), false, true) = (usize::try_from(i), out.is_null(), cap > 0) else { return -5 };
     let t = st().get(i).as_bytes();
     // SAFETY: `out` points to `cap` bytes.
     let o = unsafe { core::slice::from_raw_parts_mut(out as *mut u8, cap as usize) };
-    let Some(dst) = o.get_mut(..t.len()) else {
-        return -5;
-    };
+    let Some(dst) = o.get_mut(..t.len()) else { return -5 };
     dst.copy_from_slice(t);
-    let Some(end) = o.get_mut(t.len()) else {
-        return -5;
-    };
+    let Some(end) = o.get_mut(t.len()) else { return -5 };
     *end = 0;
     t.len() as c_int
 }
@@ -107,19 +101,8 @@ pub unsafe extern "C" fn sbx_kmem_get(i: c_int, out: *mut c_char, cap: c_int) ->
 /// `ctx` points to one `struct sbx_kmem_ctx` whose strings are NULL or
 /// NUL-terminated; `out` points to `cap` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_kmem_expand(
-    i: c_int,
-    ctx: *const SbxKmemCtx,
-    cut: c_int,
-    out: *mut c_char,
-    cap: c_int,
-) -> c_int {
-    let (Ok(i), Some(c), false, true) = (
-        usize::try_from(i),
-        unsafe { ctx.as_ref() },
-        out.is_null(),
-        cap > 1,
-    ) else {
+pub unsafe extern "C" fn sbx_kmem_expand(i: c_int, ctx: *const SbxKmemCtx, cut: c_int, out: *mut c_char, cap: c_int) -> c_int {
+    let (Ok(i), Some(c), false, true) = (usize::try_from(i), unsafe { ctx.as_ref() }, out.is_null(), cap > 1) else {
         return -5;
     };
     // SAFETY: the strings are NULL or NUL-terminated (see above).
@@ -143,9 +126,7 @@ pub unsafe extern "C" fn sbx_kmem_expand(
     };
     // SAFETY: `out` points to `cap` bytes.
     let o = unsafe { core::slice::from_raw_parts_mut(out as *mut u8, cap as usize) };
-    let Some((last, body)) = o.split_last_mut() else {
-        return -5;
-    };
+    let Some((last, body)) = o.split_last_mut() else { return -5 };
     *last = 0;
     match st().expand(i, &k, how, body) {
         Ok(n) => {

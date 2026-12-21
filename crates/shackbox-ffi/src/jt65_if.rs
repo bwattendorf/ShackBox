@@ -63,14 +63,8 @@ struct GlobalTx(UnsafeCell<Tx>);
 unsafe impl Sync for GlobalResults {}
 unsafe impl Sync for GlobalTx {}
 
-static RESULTS: GlobalResults = GlobalResults(UnsafeCell::new(Results {
-    d: [EMPTY; MAX_DECODES],
-    n: 0,
-}));
-static TX: GlobalTx = GlobalTx(UnsafeCell::new(Tx {
-    freq: Modulator::new(),
-    audio: AudioModulator::new(),
-}));
+static RESULTS: GlobalResults = GlobalResults(UnsafeCell::new(Results { d: [EMPTY; MAX_DECODES], n: 0 }));
+static TX: GlobalTx = GlobalTx(UnsafeCell::new(Tx { freq: Modulator::new(), audio: AudioModulator::new() }));
 
 fn res() -> &'static mut Results {
     // SAFETY: single task, no re-entry.
@@ -277,11 +271,7 @@ pub unsafe extern "C" fn sbx_jt65_encode(text: *const c_char, out: *mut u8) -> c
 /// # Safety
 /// `text` is a NUL-terminated string.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_jt65_tx_start(
-    text: *const c_char,
-    submode: c_int,
-    offset_hz: c_int,
-) -> c_int {
+pub unsafe extern "C" fn sbx_jt65_tx_start(text: *const c_char, submode: c_int, offset_hz: c_int) -> c_int {
     let Some(mode) = Submode::from_index(submode) else {
         return -2;
     };
@@ -359,9 +349,7 @@ pub unsafe extern "C" fn sbx_jt65_audio_start(
         return -1;
     };
     let amp = amplitude.clamp(0, 32767) as i16;
-    txs()
-        .audio
-        .start(&t, mode, rate_hz.max(0) as u32, base_dhz as f32 / 10.0, amp);
+    txs().audio.start(&t, mode, rate_hz.max(0) as u32, base_dhz as f32 / 10.0, amp);
     0
 }
 
@@ -424,14 +412,8 @@ mod tests {
         let results = core::mem::size_of::<GlobalResults>();
         let tx = core::mem::size_of::<GlobalTx>();
         let rx = core::mem::size_of::<Jt65Rx>();
-        assert!(
-            results + tx <= 1024,
-            "results {results} B, transmitters {tx} B"
-        );
-        assert!(
-            (results + tx) * 512 < rx,
-            "{results} + {tx} B against the receiver's {rx} B"
-        );
+        assert!(results + tx <= 1024, "results {results} B, transmitters {tx} B");
+        assert!((results + tx) * 512 < rx, "{results} + {tx} B against the receiver's {rx} B");
     }
 
     #[test]
@@ -461,10 +443,7 @@ mod tests {
         // Audio: start 1 s into the minute, sync tone 1234.5 Hz, plus noise.
         let mut a = vec![0i16; 60 * 12_000];
         let m = c("W9XYZ K1ABC R-12");
-        assert_eq!(
-            unsafe { sbx_jt65_audio_start(m.as_ptr(), 0, 12_000, 12345, 3000) },
-            0
-        );
+        assert_eq!(unsafe { sbx_jt65_audio_start(m.as_ptr(), 0, 12_000, 12345, 3000) }, 0);
         let mut k = 12_000;
         let mut buf = [0i16; 500];
         loop {
@@ -506,49 +485,22 @@ mod tests {
     #[test]
     fn encode_check_and_frequency_samples() {
         let mut t = [0u8; 126];
-        assert_eq!(
-            unsafe { sbx_jt65_encode(c("CQ K1ABC FN42").as_ptr(), t.as_mut_ptr()) },
-            0
-        );
+        assert_eq!(unsafe { sbx_jt65_encode(c("CQ K1ABC FN42").as_ptr(), t.as_mut_ptr()) }, 0);
         assert_eq!(t, jt65::tones_for("CQ K1ABC FN42").unwrap());
-        assert_eq!(
-            unsafe { sbx_jt65_encode(c("HELLO@").as_ptr(), t.as_mut_ptr()) },
-            -1
-        );
-        assert_eq!(
-            unsafe { sbx_jt65_encode(core::ptr::null(), t.as_mut_ptr()) },
-            -1
-        );
+        assert_eq!(unsafe { sbx_jt65_encode(c("HELLO@").as_ptr(), t.as_mut_ptr()) }, -1);
+        assert_eq!(unsafe { sbx_jt65_encode(core::ptr::null(), t.as_mut_ptr()) }, -1);
 
         let mut out = [0u8; 32];
-        assert_eq!(
-            unsafe { sbx_jt65_check(c("cq k1abc fn42").as_ptr(), out.as_mut_ptr(), 32) },
-            1
-        );
+        assert_eq!(unsafe { sbx_jt65_check(c("cq k1abc fn42").as_ptr(), out.as_mut_ptr(), 32) }, 1);
         assert_eq!(&out[..14], b"CQ K1ABC FN42\0");
-        assert_eq!(
-            unsafe { sbx_jt65_check(c("tnx 73").as_ptr(), out.as_mut_ptr(), 32) },
-            0
-        );
+        assert_eq!(unsafe { sbx_jt65_check(c("tnx 73").as_ptr(), out.as_mut_ptr(), 32) }, 0);
         assert_eq!(&out[..7], b"TNX 73\0");
-        assert_eq!(
-            unsafe { sbx_jt65_check(c("TOO LONG FOR TEXT").as_ptr(), out.as_mut_ptr(), 32) },
-            -1
-        );
-        assert_eq!(
-            unsafe { sbx_jt65_check(c("CQ K1ABC FN42").as_ptr(), out.as_mut_ptr(), 4) },
-            1
-        );
+        assert_eq!(unsafe { sbx_jt65_check(c("TOO LONG FOR TEXT").as_ptr(), out.as_mut_ptr(), 32) }, -1);
+        assert_eq!(unsafe { sbx_jt65_check(c("CQ K1ABC FN42").as_ptr(), out.as_mut_ptr(), 4) }, 1);
         assert_eq!(&out[..4], b"CQ \0");
 
-        assert_eq!(
-            unsafe { sbx_jt65_tx_start(c("CQ K1ABC FN42").as_ptr(), 5, 0) },
-            -2
-        );
-        assert_eq!(
-            unsafe { sbx_jt65_tx_start(c("CQ K1ABC FN42").as_ptr(), 1, 1000) },
-            0
-        );
+        assert_eq!(unsafe { sbx_jt65_tx_start(c("CQ K1ABC FN42").as_ptr(), 5, 0) }, -2);
+        assert_eq!(unsafe { sbx_jt65_tx_start(c("CQ K1ABC FN42").as_ptr(), 1, 1000) }, 0);
         assert_eq!(sbx_jt65_tx_busy(), 1);
         let mut buf = vec![0i16; 3000];
         let mut total = 0usize;
@@ -566,10 +518,7 @@ mod tests {
         assert_eq!(first, Some(8192));
         assert_eq!(sbx_jt65_tx_busy(), 0);
         assert_eq!(sbx_jt65_tx_symbols(), 126);
-        assert_eq!(
-            unsafe { sbx_jt65_tx_start(c("CQ K1ABC FN42").as_ptr(), 0, 0) },
-            0
-        );
+        assert_eq!(unsafe { sbx_jt65_tx_start(c("CQ K1ABC FN42").as_ptr(), 0, 0) }, 0);
         sbx_jt65_tx_abort();
         assert_eq!(unsafe { sbx_jt65_tx_next(buf.as_mut_ptr(), 10) }, 0);
         assert_eq!(sbx_jt65_seconds_to_start(120), 1);
