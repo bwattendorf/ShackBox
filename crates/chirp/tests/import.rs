@@ -619,19 +619,16 @@ fn receive_coverage_is_the_callers() {
 
 // ------------------------------------------------------------ whole files
 
-fn convert_all(
-    csv: &[u8],
-    chans: usize,
-    reports: usize,
-    mem: usize,
-    ext: usize,
-) -> (
+/// A convert's result, channels, reports, MEMORY.CSV and MEMEXT.CSV.
+type Converted = (
     Result<(Summary, usize), ConvertError>,
     Vec<Channel>,
     Vec<Report>,
     Vec<u8>,
     Vec<u8>,
-) {
+);
+
+fn convert_all(csv: &[u8], chans: usize, reports: usize, mem: usize, ext: usize) -> Converted {
     let mut rd = Reader::new(us());
     let mut c = vec![Channel::EMPTY; chans];
     let mut r = vec![
