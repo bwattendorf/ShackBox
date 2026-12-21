@@ -14,6 +14,7 @@ if [ -n "$DIAG" ]; then
     CFLAGS="$CFLAGS -DSDHOOK_DIAG" HOOK=hook_diag DAT=705SDB4D.dat
 fi
 
+sh test.sh                              # the start decision on the host first
 arm-none-eabi-gcc $CFLAGS -DSDBOOT_PMU_TICKS -fstack-usage -T link.ld hook.S hook.c sd.c fat.c lib.c \
     -lgcc -o $HOOK.elf
 arm-none-eabi-objcopy -O binary -j .text $HOOK.elf $HOOK.bin

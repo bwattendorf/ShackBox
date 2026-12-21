@@ -26,6 +26,19 @@ The program on the card runs only if all of these are true:
 In every other case the stock firmware starts. A card without `BOOT.BIN`
 works as usual.
 
+One exception: a start that is not a POWER switch-on while the USB cable
+is in (P3_9, VBUS, reads low five times in 5 ms). Then the hook does not
+start the stock firmware. It puts the chip back into deep standby with
+only POWER armed, the same register writes as ShackBox's own switch-off
+(`decide.h`, `src/drivers/power.c`), and the next press of POWER comes
+through the hook again. Before, the stock firmware started, stayed running
+on USB power with the screen dark, and took that press itself: a tap of
+POWER brought up the stock firmware though the card was in
+([docs/BOOT_USB.md](../docs/BOOT_USB.md)). Without the cable such a start
+goes to the stock firmware as before (after a firmware update, a watchdog
+reset, a battery put in). `sh hook/test.sh` checks the decision and the
+register writes on the host; `build.sh` runs it first.
+
 ## The two ways back to the stock firmware
 
 They use as little hardware as possible, and nothing of each other's
@@ -77,7 +90,9 @@ sh hook/build.sh firmware/705E140.dat
 
 This makes:
 
-- `hook.bin`: the hook (about 8 KB), placed at bootstrap offset `0x5000`;
+- `hook.bin`: the hook (about 9 KB: 9152 bytes, the diagnostic one 10216,
+  of the 44800 bytes from `0x5000` to `0xFF00`), placed at bootstrap
+  offset `0x5000`;
 - `705SDB40.dat`: the patched package. `make_dat.py` checks the stock
   bootstrap MD5 (`9f97d0004c205a5d5bb247578098e153`) first, then decodes
   the result again to check it.
@@ -87,7 +102,9 @@ diagnostic hook instead: `hook_diag.bin` and `705SDB4D.dat`. It shows on the
 POWER LED what it does:
 
 - a restart that is not a POWER switch-on (after a firmware update, say): two
-  short flashes, then the stock firmware;
+  short flashes, then the stock firmware; three short flashes if the USB
+  cable is in, then deep standby (the LED off; a tap of POWER goes through
+  the hook);
 - a POWER switch-on with POWER held for 0.5 s: the stock firmware at once;
 - a POWER switch-on: the LED on for 3 s (timed by the cycle counter), then
   the program on the card, or, if it cannot start one, a code: a group of
@@ -279,3 +296,13 @@ can be written back that way.
 
 A program on the card that crashes is not a problem for the hook: switch
 on again holding POWER to start the stock firmware.
+
+The deep-standby path (no POWER wake, USB cable in) runs from flash with
+the MMU and caches off, as `start_program` leaves them, and writes only the
+registers ShackBox's switch-off writes on every switch-off. Not yet run on
+a radio. Should the chip fail to enter deep standby, it waits in WFI: the
+radio looks off and POWER does nothing. Then unplug the USB cable and take
+the battery off for 30 s: without the cable a cold start goes to the stock
+firmware, as before, and SET > SD Card > Firmware Update with
+`705SDB40.dat` of the earlier hook (or the official package) puts the old
+behaviour back.

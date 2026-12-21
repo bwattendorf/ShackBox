@@ -33,8 +33,23 @@
  * The file is loaded to load - 512 (header first), then the CPU jumps to the
  * entry in ARM state, IRQ/FIQ off, MMU/caches off, the slot powered and SDHI0
  * initialised. The program sets its own stack, timers and everything else.
+ *
+ * A start that is not a POWER wake starts the stock firmware, as before,
+ * unless the USB cable is in (P3_9, VBUS, low): then the hook puts the chip
+ * back into deep standby with only POWER armed, as ShackBox's own switch-off
+ * does, so that the next press of POWER comes through here and not to a
+ * stock firmware left running on USB power (decide.h, docs/BOOT_USB.md).
  */
 #include "sdboot.h"
+
+/* decide.h's way into deep standby, on the registers */
+#define DS_RD8(a)       REG8(a)
+#define DS_RD16(a)      REG16(a)
+#define DS_RD32(a)      REG32(a)
+#define DS_WR8(a, v)    (REG8(a) = (v))
+#define DS_WR16(a, v)   (REG16(a) = (v))
+#define DS_WR32(a, v)   (REG32(a) = (v))
+#include "decide.h"
 
 #define DSFR        REG16(0xFCFF1808)
 #define DSFR_PWRK   (1u << 10)
@@ -46,6 +61,9 @@
 #define PM10        REG16(0xFCFE3328)       /* port 10 direction, input at reset */
 #define PMC10       REG16(0xFCFE3428)
 #define PWRDS       (1u << 3)               /* P10_3: POWER LED, high = on */
+#define PPR3        REG16(0xFCFE320C)       /* pin levels of port 3 */
+#define PIBC3       REG16(0xFCFE700C)       /* port 3 input buffers, off at reset */
+#define VBUS        (1u << 9)               /* P3_9: the USB socket's VBUS, low = cable in */
 
 /* Port 11 (service manual MAIN UNIT 6/8, IC701): P11_3 SDPWS, high = slot
  * power on (Q801/Q802); P11_4 SD_CD, low = card in, pulled up to the slot's
@@ -89,9 +107,9 @@ void start_program(uint32_t entry) __attribute__((noreturn));
 
 /* What the hook changed, so that it can put it back. */
 static struct {
-    int pmu, port11, sdhi, mmu, key, led;   /* which of the below are saved */
+    int pmu, port11, sdhi, mmu, key, led, vbus;    /* which of the below are saved */
     uint32_t pmcr, pmcnten;
-    uint16_t pibc8, p10, pm10, pmc10;
+    uint16_t pibc8, p10, pm10, pmc10, pibc3;
     uint16_t p, pm, pmc, pfc, pfce, pfcae, pibc, pbdc, pipc;
     uint8_t stbcr12;
     volatile uint32_t *ttb;
@@ -204,6 +222,48 @@ static void __attribute__((unused)) flash(uint32_t on_ms, uint32_t off_ms)    /*
     delay_ms(on_ms);
     led(0);
     delay_ms(off_ms);
+}
+
+/* ---- the USB cable, GPIO only ---- */
+
+/* 1 if P3_9 (VBUS, low = cable in) reads low five times 1 ms apart, read
+ * as drivers/usb.c reads it: its input buffer on. Anything less counts as
+ * no cable, which starts the stock firmware as before. Needs the cycle
+ * counter running. */
+static int usb_cable_in(void)
+{
+    int low = 0;
+
+    was.pibc3 = PIBC3;
+    was.vbus = 1;
+    PIBC3 = was.pibc3 | VBUS;
+    (void)PIBC3;
+    delay_ms(1);                            /* input buffer just switched on */
+    for (int i = 0; i < 5; i++) {
+        low += !(PPR3 & VBUS);
+        delay_ms(1);
+    }
+    return low == 5;
+}
+
+static void vbus_restore(void)
+{
+    if (!was.vbus)
+        return;
+    PIBC3 = was.pibc3;
+    was.vbus = 0;
+}
+
+/* Started by start_program() (hook.S), as a program from the card would be:
+ * the data cache cleaned, the MMU and caches off, the bootstrap's vectors.
+ * The loader's map has neither the L2 controller nor the GIC. decide.h's steps,
+ * the same register writes as ShackBox's power_off(), then WFI. POWER wakes
+ * the chip with a reset, and the loader comes back here with DSFR bit 10. */
+void __attribute__((noreturn)) hook_standby(void)
+{
+    hook_standby_run_steps(hook_standby_steps, HOOK_STANDBY_STEPS);
+    for (;;)
+        __asm__ volatile("dsb\n\twfi" ::: "memory");
 }
 
 /* ---- POWER escape ---- */
@@ -440,6 +500,7 @@ static void restore_all(void)
     port11_restore();
     led_restore();
     key_restore();
+    vbus_restore();
     pmu_restore();
 }
 
@@ -454,22 +515,25 @@ void sdhook_fault(void)
 int sdhook_main(void)
 {
     uint32_t entry;
+    uint16_t dsfr = DSFR;
     int low;
 
+    pmu_start();
+    if (!(dsfr & DSFR_PWRK)) {              /* not switched on with POWER */
+        enum hook_way way = hook_decide(dsfr, usb_cable_in());
+
 #ifdef SDHOOK_DIAG
-    /* Two short flashes if this was not a POWER switch-on. */
-    pmu_start();
-    if (!(DSFR & DSFR_PWRK)) {
+        /* two short flashes: the stock firmware; three: back to sleep */
         flash(200, 300);
         flash(200, 300);
-        restore_all();
-        return 0;
-    }
-#else
-    if (!(DSFR & DSFR_PWRK))
-        return 0;                           /* not switched on with POWER */
-    pmu_start();
+        if (way == HOOK_SLEEP)
+            flash(200, 300);
 #endif
+        restore_all();
+        if (way == HOOK_SLEEP)
+            start_program((uint32_t)hook_standby);  /* the cable is in: wait for POWER */
+        return 0;                           /* the stock firmware */
+    }
     key_on();
     if (escape_requested()) {               /* first: the stock firmware at once */
         restore_all();
