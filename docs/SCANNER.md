@@ -172,6 +172,35 @@ The scanner's list, its state and the log's buffer (about 7 KB) come from
 the heap while it runs and are given back when it stops; a few hundred
 bytes stay in RAM (the page's labels and the reception being logged).
 
+## Plan: groups finished, digital codes (2026-12-21)
+
+What phase 1 left, built in this order, receive only throughout:
+
+1. **The cellular block.** 824-849 and 869-894 MHz are never scanned,
+   whatever the receiver could do: a line of SCANNER.CSV there is skipped
+   (reason `cellular`), a memory channel there is left out of the list,
+   and the scan itself never tunes one (`scanner_hz_blocked()`, checked
+   where a channel is chosen and again before each tune). The IC-705
+   stops at 470 MHz today; this keeps the scanner safe on a build that
+   reaches further.
+2. **Times from the file.** `SET` lines in SCANNER.CSV set the dwell,
+   resume delay, priority period, busy-carrier time and skip time (the
+   ideas list's "scanner resume/priority/busy-skip times"); a bad value is
+   a bad line, counted like any other.
+3. **A code per digital channel.** A seventh column, CODE: the P25 NAC,
+   the DMR colour code (and timeslot), the NXDN RAN. A call whose code is
+   not the channel's is not stopped on (not logged, the channel left for
+   10 s): two users of one frequency told apart, as a code squelch.
+4. **What is on the channel.** The page shows the code heard (NAC, CC and
+   TS, RAN) and whether the signal is VOICE (a call the decoder follows),
+   DATA (the mode's frame sync, no voice call: a control channel or data)
+   or NO SYNC (a carrier without the mode's sync: analog, or another
+   mode). The heard log gains `code` and `kind` columns at the end.
+
+Not in this round (needs the decoders, not the scanner): trunk tracking,
+P25 Phase 2, a CTCSS/DCS check on analog channels, decoding data content.
+No encrypted voice is ever decoded.
+
 ## The code
 
 | file | |
