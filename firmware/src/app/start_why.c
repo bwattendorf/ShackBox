@@ -60,7 +60,7 @@ int start_why_text(char *out, int size, uint16_t dsfr, uint16_t dsssr, uint8_t w
         n += format(out + n, size - n, ")");
     }
     if (n < size)
-        n += format(out + n, size - n, "; wake sources armed at the last switch-off: ");
+        n += format(out + n, size - n, "; wake sources left set (DSSSR): ");
     if (n < size)
         n = sources(out, size, n, dsssr);
     if (n < size)

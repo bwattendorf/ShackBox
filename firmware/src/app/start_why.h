@@ -6,9 +6,12 @@
  *          key (docs/ic705/BOARD.md "Power on"); the hook (705SDB4x) starts
  *          BOOT.BIN only when it is set, and nothing clears it before
  *          APP.BIN runs (power_off clears it on the way down).
- *   DSSSR  (0xFCFF1804) the deep-standby cancel sources armed when the
- *          radio last went into deep standby: ShackBox's power_off arms
- *          PWRK alone (drivers/power.c).
+ *   DSSSR  (0xFCFF1804) the deep-standby cancel sources as found at the
+ *          start. ShackBox's power_off arms PWRK alone (drivers/power.c),
+ *          and a POWER wake proves PWRK was armed, but on the radio the
+ *          register reads 0 by the time APP.BIN starts (the wake-up or the
+ *          stock loader clears it; the emulator keeps it): the log says
+ *          what is left set, not what was armed (docs/BOOT_USB.md).
  *   WRCSR  (0xFCFE0004) bit 7, WOVF: the chip's watchdog overflowed. A
  *          watchdog reset is not a POWER wake, so the hook starts the
  *          stock firmware then, and BOOT.BIN reads and clears WOVF at the

@@ -21,7 +21,7 @@ static void power_on(void)
     printf("%s\n", t);
     CHECK_EQ(n, (int)strlen(t));
     CHECK(has(t, "switched on with POWER"));
-    CHECK(has(t, "armed at the last switch-off: POWER;"));
+    CHECK(has(t, "wake sources left set (DSSSR): POWER;"));
     CHECK(has(t, "no chip watchdog reset flagged"));
     CHECK(has(t, "DSFR 0400 DSSSR 0400 WRCSR 00"));
     CHECK(!has(t, "bit "));
@@ -35,7 +35,7 @@ static void other_sources(void)
     start_why_text(t, sizeof t, 0x0404, 0x0404, 0);
     printf("%s\n", t);
     CHECK(has(t, "switched on with POWER (a wake from deep standby, with bit 2 too)"));
-    CHECK(has(t, "armed at the last switch-off: POWER, bit 2;"));
+    CHECK(has(t, "DSSSR): POWER, bit 2;"));
     /* not POWER at all */
     start_why_text(t, sizeof t, 0x0009, 0x0409, 0);
     printf("%s\n", t);
@@ -51,7 +51,7 @@ static void no_wake(void)
     start_why_text(t, sizeof t, 0, 0, 0);
     printf("%s\n", t);
     CHECK(has(t, "no deep-standby wake recorded"));
-    CHECK(has(t, "armed at the last switch-off: none;"));
+    CHECK(has(t, "DSSSR): none;"));
     CHECK(has(t, "DSFR 0000 DSSSR 0000 WRCSR 00"));
 }
 
@@ -92,6 +92,18 @@ static void short_buffers(void)
     }
 }
 
+/* main.c's 256-byte buffer holds the whole line, register values too,
+ * in the longest usual case: no wake, a watchdog reset */
+static void fits_main(void)
+{
+    char t[256];
+    int n = start_why_text(t, sizeof t, 0, 0, 0x80);
+
+    printf("%d: %s\n", n, t);
+    CHECK(n < (int)sizeof t - 1);
+    CHECK(has(t, "DSFR 0000 DSSSR 0000 WRCSR 80"));
+}
+
 static void all_bits(void)
 {
     char t[300];
@@ -111,5 +123,6 @@ int main(void)
     watchdog();
     short_buffers();
     all_bits();
+    fits_main();
     return check_done("test_start_why");
 }

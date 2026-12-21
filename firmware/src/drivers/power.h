@@ -9,7 +9,9 @@ int power_key(void);                    /* 1 while POWER is held */
 void power_led(int on);                 /* steady on while a program runs */
 /* the deep-standby registers as the start found them, read only (the
  * log's start reason, app/start_why.h): DSFR, the factor that woke the
- * chip (bit 10 POWER); DSSSR, the sources armed at the last switch-off */
+ * chip (bit 10 POWER); DSSSR, the cancel sources left set (on the radio
+ * none: something between the switch-off and here clears them,
+ * docs/BOOT_USB.md) */
 uint16_t power_wake_factor(void);
 uint16_t power_wake_sources(void);
 /* The radio's supply rails (PWRS, P7_15: the DSP/FPGA image flash, the
