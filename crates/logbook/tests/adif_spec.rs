@@ -53,8 +53,16 @@ fn every_band_the_spec_lists_is_named_at_both_edges_and_not_past_them() {
         }
         let below = band::name(lo - 1);
         let above = band::name(hi + 1);
-        assert!(!below.eq_ignore_ascii_case(name), "{} Hz is below {name}", lo - 1);
-        assert!(!above.eq_ignore_ascii_case(name), "{} Hz is above {name}", hi + 1);
+        assert!(
+            !below.eq_ignore_ascii_case(name),
+            "{} Hz is below {name}",
+            lo - 1
+        );
+        assert!(
+            !above.eq_ignore_ascii_case(name),
+            "{} Hz is above {name}",
+            hi + 1
+        );
     }
 }
 
@@ -113,7 +121,10 @@ fn field(rec: &[u8], name: &str) -> Option<String> {
 fn written(mode: &str) -> (String, Option<String>) {
     let mut buf = [0u8; 600];
     let n = write_record(&qso(mode), b"W1BAW", &mut buf).unwrap();
-    (field(&buf[..n], "MODE").unwrap(), field(&buf[..n], "SUBMODE"))
+    (
+        field(&buf[..n], "MODE").unwrap(),
+        field(&buf[..n], "SUBMODE"),
+    )
 }
 
 /// (ShackBox mode name, ADIF MODE, ADIF SUBMODE) from III.B.10 Mode
@@ -190,11 +201,11 @@ fn shackbox_names_without_an_adif_value_use_digitalvoice() {
 /// II.B: import-only values "shall not be emitted when exporting". These
 /// are the Mode enumeration's import-only rows (III.B.10).
 const IMPORT_ONLY_MODES: [&str; 42] = [
-    "AMTORFEC", "ASCI", "C4FM", "CHIP64", "CHIP128", "DOMINOF", "DSTAR", "FMHELL", "FSK31",
-    "GTOR", "HELL80", "HFSK", "JT4A", "JT4B", "JT4C", "JT4D", "JT4E", "JT4F", "JT4G", "JT65A",
-    "JT65B", "JT65C", "MFSK8", "MFSK16", "PAC2", "PAC3", "PAX2", "PCW", "PSK10", "PSK31",
-    "PSK63", "PSK63F", "PSK125", "PSKAM10", "PSKAM31", "PSKAM50", "PSKFEC31", "PSKHELL",
-    "QPSK31", "QPSK63", "QPSK125", "THRBX",
+    "AMTORFEC", "ASCI", "C4FM", "CHIP64", "CHIP128", "DOMINOF", "DSTAR", "FMHELL", "FSK31", "GTOR",
+    "HELL80", "HFSK", "JT4A", "JT4B", "JT4C", "JT4D", "JT4E", "JT4F", "JT4G", "JT65A", "JT65B",
+    "JT65C", "MFSK8", "MFSK16", "PAC2", "PAC3", "PAX2", "PCW", "PSK10", "PSK31", "PSK63", "PSK63F",
+    "PSK125", "PSKAM10", "PSKAM31", "PSKAM50", "PSKFEC31", "PSKHELL", "QPSK31", "QPSK63",
+    "QPSK125", "THRBX",
 ];
 
 #[test]
@@ -247,7 +258,9 @@ fn what_we_write_reads_back_to_the_same_mode_name() {
 fn digital_voice_modes_are_phone_for_dupes() {
     // DIGITALVOICE is voice, so every one of its submodes and our own
     // digital voice names count with phone, not data.
-    for m in ["DV", "DSTAR", "DMR", "C4FM", "M17", "FREEDV", "YSF", "P25", "NXDN"] {
+    for m in [
+        "DV", "DSTAR", "DMR", "C4FM", "M17", "FREEDV", "YSF", "P25", "NXDN",
+    ] {
         assert_eq!(mode_group(m.as_bytes()), ModeGroup::Phone, "{m}");
     }
 }
