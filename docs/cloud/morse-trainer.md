@@ -178,3 +178,128 @@ APP.BIN.
   refused; upload over USB `put` and the Wi-Fi page; books pushed from the
   card in pieces with the resume point saved.
 - A check on the radio that practice never asks tx_guard for anything.
+
+## 2026-12-20: cloud/morse-extend (falling letters, QSO copy check, book)
+
+Branch `cloud/morse-extend` (cloud session, from master 3a8156b1). Library
+and C interface only; nothing in firmware/, site/ or CLAUDE.md was
+touched. Not merged. **Nothing ran on a radio. Nothing transmits.**
+
+### Built
+
+- `util`: `Rng::state` / `Rng::from_state`, so a saved game continues the
+  same random sequence.
+- `game` (falling letters): accuracy rule: every 5 letters cleared in a
+  row with no wrong key and no landing, the fall gets another 5% faster
+  (`Event::Streak`); a wrong key (one character matching no falling
+  letter) or a landing ends the run, a wrong key costs nothing else.
+  Counters for hits, wrong keys and landings and an accuracy figure in
+  thousandths. Fall speed capped at 2000 thousandths a second (keeps the
+  arithmetic in range; never reached in play). Save/resume of a game in
+  progress: 64 bytes ("MG", version 1, lives, score, cleared, hits, wrong,
+  landed, base speed, speed, spawn interval, time to the next letter,
+  pool, random state, level, run, game-over flag, padding, CRC-32);
+  letters in flight are dropped and the screen starts clear; a damaged,
+  short or newer record, or one with an impossible value (lives above 3,
+  empty pool, speeds out of range, hits not equal to cleared...) is
+  refused.
+- `copy`: `Scorer::score_long` for texts up to 256 characters and spaces
+  (a whole over). Error count and rate are exact (two-row edit distance);
+  right/missed per character comes from lining up pieces of up to 48
+  tokens with the best-matching stretch of the copy. Same answer as
+  `score` for texts that fit 64.
+- `qso`: the bot remembers the facts it actually sent (its call, the
+  report, name, QTH or state, contest number) and which were in its
+  current over (`fact` bits). `check_copy` takes what the operator wrote
+  down and returns which facts were copied (by sound; cut numbers read, so
+  5NN = 599, T = 0, and a serial with or without its leading zeros), plus
+  the copy's score against the whole over; per-character statistics go to
+  Progress when given. Wording varies a little (GM/GA/GE, three ways to
+  thank for the call, HW?/HW CPY?, sign-offs), always the same for a seed.
+  Calls are still made up from prefix blocks.
+- `book`: paragraph starts (after a blank line, after a heading, a
+  heading itself, the file's first sentence), kept in the history;
+  `back_paragraph()` goes to the start of the current paragraph when
+  inside one, or to the previous paragraph's start when already at a
+  paragraph's first sentence (the oldest remembered sentence when further
+  back than the 16 remembered); `set_paused` (no sentence given while
+  paused; pushing stops at the next one); `current()`; `start_at_para`
+  to resume with the saved paragraph flag (`start_at` unchanged:
+  paragraph start only at offset 0). `Mark::to_bytes` / `from_bytes`: 20
+  bytes ("MB", version 1, paragraph flag, offset, chapter, CRC-32);
+  damaged, newer or unknown-flag records refused. `book::timing(&Settings)`
+  gives the sidetone timing the book plays at (speed, character speed
+  with Farnsworth or equal to the speed, weight, extra character and word
+  spacing, pitch, edge time, volume).
+- C interface (`shackbox_morse.h`): `sbx_morse_game_accuracy`,
+  `_game_save_bytes/_save/_load`, `SBX_MORSE_EV_STREAK`;
+  `sbx_morse_qso_facts`, `_qso_fact`, `_qso_check`
+  (`sbx_morse_qso_check_t`, `SBX_MORSE_FACT_*`);
+  `sbx_morse_book_start_para`, `_pause`, `_paused`, `_paragraph`,
+  `_back_para`, `_mark_bytes`, `_mark_save`, `_mark_encode`, `_mark_load`,
+  `_timing` (`sbx_morse_timing_t`). Integers and pointers only.
+  `firmware/src/include/shackbox_morse.h` is a copy of the old header and
+  was not touched (firmware/ is off limits here): copy the new header
+  there when this merges.
+
+### Tests that ran (all passed)
+
+- New `morse_trainer` tests: Rng restored from its state continues the
+  same sequence; an accurate run is faster than the same game with one
+  wrong key, which gets no speed-up and lower accuracy; a wrong key costs
+  no points, lives or speed; a landing ends the run and lowers accuracy;
+  a saved game resumes with the same score, level, cleared, lives,
+  speeds, spawn time and counters, a clear screen, the same bytes when
+  saved again, and drops the same next letter as the original; every
+  flipped bit and every truncation of a saved game refused, as are a
+  newer version, too many lives, an empty pool and a speed past the cap
+  under a good CRC. Long copy scoring: same as `score` for short texts,
+  0 errors for a perfect copy of a ~100-character over, each added
+  wrong letter raises the count by exactly one and is the one missed, a
+  dropped word counts each of its characters and spaces. QSO copy check:
+  every fact in the over is in it; a perfect copy gets all facts and no
+  errors (statistics counted); a log-style copy of just the facts gets all
+  facts and a high error rate; a wrong name misses that fact only;
+  contest copies with 599/5NN and cut or plain serials match; wording
+  differs across seeds and repeats for a seed. Book: paragraph flags for
+  blank lines (also CR LF), indentation and headings, the same for every
+  chunk size 1..11; `back_paragraph` checked after every sentence against
+  the rule; resuming at a paragraph start with its flag replays the same
+  sentences and flags; pause holds the next sentence and the place;
+  every flipped bit and truncation of a mark refused; the timing for 500
+  random allowed settings is accepted by `cw::sidetone::set_timing` and
+  never has character speed below speed.
+- `shackbox-ffi` `morse_if`: a new test through the C calls (game
+  accuracy, save, resume, a refused record keeps the game; QSO check of a
+  real over and of an empty copy, one fact at a time; book pause,
+  paragraph flags, back a paragraph, mark save/encode/load and a damaged
+  mark refused, timing). `never_transmits` now also drives the QSO copy
+  check, game save/load and book pause, and still checks the transmit
+  keyer idle with PTT released after every tick.
+- `cargo clippy --workspace --release --all-targets -- -D warnings`: clean.
+- ARM build of `shackbox-ffi` for `armv7a-none-eabihf`.
+- C tests: `make -C crates/shackbox-ffi/c test` (Open705 develop cloned
+  next to the repo), `test_morse` extended with the new calls.
+- `cargo test --workspace --release`: 2016 passed, 0 failed, 31 ignored
+  (the ignored ones are real-recording tests in other crates).
+
+### RAM
+
+Measured with `llvm-nm` on the ARM build: `morse_if::G` 4120 bytes
+(.data; was 4056, +64: the game's counters, the QSO bot's facts, the
+book's paragraph and pause state). `FILE`, `SCORER` and `CHAPTERS`
+unchanged. Total static 13,477 bytes (was 13,413). Stack, not measured:
+`score_long` holds two 256-token arrays, 256 flags and 64 more (about
+1.3 KB) and its edit distance two rows of 257 (about 1 KB);
+`check_copy` adds a 256-byte copy. Use it from a task with a few KB of
+stack.
+
+### Not done
+
+- Nothing on a radio: the screens for game resume, copy check and the
+  book's paragraph and pause keys; saving the game and the book's place on
+  the card.
+- The QSO copy check is per over; a whole-contact summary is left to the
+  screen (keep the `CopyCheck` of each over).
+- Real operators' copies: tested with typed text only.
+

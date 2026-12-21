@@ -132,6 +132,7 @@ keys the transmitter).
 | QRS / QRQ change the bot's speed | Built | |
 | Own call sign and name | Built | `set_call`, `set_name` |
 | Either side calls CQ | Built | (an addition) |
+| Check the operator's copy of the bot's over (facts and error rate) | Built | `QsoBot::check_copy`, `sbx_morse_qso_check` (an addition, 2026-12-20) |
 | Reset game scores | Built | `sbx_morse_reset_scores` |
 
 ## Games
@@ -142,7 +143,7 @@ not say how they play. ShackBox's games are its own designs:
 
 | Game | Status | Where |
 |---|---|---|
-| Falling letters (key each letter before it lands; faster with each level) | Built | `game::Falling` |
+| Falling letters (key each letter before it lands; faster with each level and with accurate runs; accuracy counted; a game in progress saved and resumed) | Built | `game::Falling` (accuracy and save added 2026-12-20) |
 | Memory chain (repeat a growing string) | Built | `chain::Chain` |
 | Pileup (several callers at once at different pitches and speeds) | Built | `pileup::Pileup` (the firmware plays the callers) |
 | Others named in the manual | Not built | gameplay unknown from what was read; new ideas can be designed later |
@@ -166,7 +167,9 @@ not say how they play. ShackBox's games are its own designs:
 ## Added beyond the reference
 
 - Morse audiobook (`book::Book`): a plain-text book sentence by sentence,
-  chapters, resume and skip back (Bruce's request).
+  chapters, resume and skip back (Bruce's request); paragraphs, skip back a
+  paragraph, pause, a saved place with a CRC and the sidetone timing from
+  the trainer's settings (2026-12-20).
 - Copy-test scoring by sound (+ and `<AR>` count the same).
 - Every setting refused, never clamped, out of range; the settings file has
   a version and CRC and loads damaged data as defaults.
