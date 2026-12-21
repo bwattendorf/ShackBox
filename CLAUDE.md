@@ -2039,6 +2039,24 @@ shackbox.app: certificate approved 10:12, HTTPS enforced.
   Test: start on an empty card image makes them all; a second start
   changes nothing.
 
+- Net finder and net calendar (Bruce, 2026-12-21; bottom of the list,
+  low priority): a list of nets (HF nets plus local VHF/UHF nets near the
+  GPS position), pulled over Wi-Fi from public net directories (research
+  which ones exist and whether their terms allow automated reads, e.g. the
+  ARRL net directory, NetLogger's public net list; if none allows it, the
+  user's own NETS.CSV on the card, importable from the web page), cached on
+  the card for offline use. A NETS page: filter by band, mode, day, near
+  me; tap a net (e.g. the RV net) to see its time, frequency, mode, net
+  control, and a JOIN key that tunes the radio to it (frequency, mode,
+  repeater offset/tone like a preset; never keys up). A calendar: the
+  operator marks nets to follow; each gets its schedule (weekday, time,
+  time zone, follows the RV's local time), and when one starts a pop-up
+  "<net> is on now, join?" with YES (tune to it) / NO / later; an optional
+  reminder a few minutes before. Receive only: joining only tunes, never
+  transmits (checking in is the operator's PTT, through tx_guard as always).
+  Library first (net list parser, schedule/next-occurrence with DST, the
+  reminder planner; PC-testable), then the page.
+
 ## From Bruce's email "ShackBox: ideas and to-dos" (2026-12-16)
 
 Status as of 2026-12-16. Firmware items are on the firmware branch
