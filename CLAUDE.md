@@ -2145,6 +2145,16 @@ shackbox.app: certificate approved 10:12, HTTPS enforced.
   radio_region.c). Transmit still starts OFF; the wizard never turns it on.
   Not built.
 
+- Battery runtime estimate and health check (Bruce, 2026-12-21, by voice):
+  a status-bar "time left" figure from the actual draw (e.g. "~2 h at this
+  power"), good for POTA and tied to the brown-out work (warn/clean power-off
+  before ~6.5 V). Plus a pack health read: watch how far the voltage sags
+  keyed vs at rest (a tired pack sags more, flag "this pack is worn"), and
+  count mAh delivered full-to-empty to tell which battery it is and how much
+  it has faded, BP-272 (~1900 mAh) vs BP-307 (~3150 mAh). Receive/measure
+  only; reads the sub-CPU's battery info already shown on the status bar
+  (upstream #49). Not built.
+
 ## From Bruce's email "ShackBox: ideas and to-dos" (2026-12-16)
 
 Status as of 2026-12-16. Firmware items are on the firmware branch
