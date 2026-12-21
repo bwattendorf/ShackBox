@@ -79,7 +79,8 @@ scale and percent ranges) and gives all or nothing.
 
 - `sbx_wx_*` state: in memory the caller lends (branch lib-lent; before it
   3660 bytes of static): `sbx_wx_work_size` / `_work_init` / `_work_done`, and
-  an `*_in` call for each stateful one (3660 bytes on the ARM build too).
+  an `*_in` call for each stateful one (3660 bytes on the ARM build before the fetch merge; with the request in
+  progress about 4.75 kB, see "RAM and code" below).
 - Cache record: 3164 bytes; the firmware needs a buffer that size to save
   or load it (or streams it from the heap while saving).
 - The answer buffer is the firmware's: NWS forecasts are a few kB to
@@ -304,7 +305,9 @@ should give up a connection after about 30 s of silence
 On the branch (static state, ARM symbols): `weather_if::G` grew 3660 ->
 4748 bytes (+1088, the fetch state). After the merge into master there is
 no weather static: the fetch state is inside the lent page state
-(RAMNOTE). Branch figures that still hold:
+(`sbx_wx_work_size()` 4791 bytes on the PC, x86-64, measured by test_weather;
+about 4.75 kB on the ARM, from the branch's ARM figure for the same fields, not
+measured after the merge). Branch figures that still hold:
 
 - Answer buffer: lent by the firmware, `sbx_wx_fetch_buf_size()` = 16 kB,
   needed only during a request (heap is fine). Reduced sizes
