@@ -146,6 +146,18 @@ IC-9700; no Icom files), cloud/settings-tx-matrix
 (docs/SETTINGS_TX_MATRIX.md from the code, plus PC-testable library
 modulators only; nothing unlocked).
 
+**CLOUD WORK STARTED 2026-12-21 16:26 ET (Bruce, 4 more):**
+cloud/net-finder (crates/netfinder: net list, CSV import/export, next/on
+now, reminders, sbx_net_*; made-up nets only, no network), cloud/sota-spot
+(offline library only: summit refs, spot request/response from SOTA's
+public API docs, Wi-Fi-down queue; Bruce approved SOTA spotting code
+2026-12-21, but nothing connects to SOTA until the SOTA team approves),
+cloud/morse-pages-sim (Morse trainer pages in firmware/src/app + sim
+screenshots, firmware/ allowed for this task; tx_guard must see no request),
+cloud/porting-layer (docs/PORTING.md from the code, then ONE piece, band
+tables or screen size, behind a per-radio interface with no behaviour
+change; firmware/ allowed for this task).
+
 **CLOUD DEADLINE (Bruce, 2026-12-20 21:29 ET): every cloud/* branch
 pushed, finished and tested by Tuesday 2026-12-22 18:00 ET (23:00 UTC).**
 If something won't be finished, cut it back to what passes and list the
