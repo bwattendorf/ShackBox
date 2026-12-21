@@ -2114,6 +2114,28 @@ shackbox.app: certificate approved 10:12, HTTPS enforced.
   in a sheet need no extra work. Bad rows are skipped and reported by line
   number, never a crash.
 
+- Full control dashboard over Wi-Fi and USB (Bruce, 2026-12-21, by voice):
+  a full radio control screen like the one an SQ-call ham posted on
+  Facebook for Yaesu rigs (a complete dashboard redo, not just a control
+  panel). Ours runs two ways: the radio's Wi-Fi web page, and over USB in
+  Chrome via Web Serial (no install). Builds on the existing web pages and
+  Network Terminal, so it is mostly a new front end. Receive/control only
+  by default; anything that keys still goes through the transmit switch,
+  power cap and watchdog. Bruce to grab a screenshot of the SQ dashboard
+  when parked, as a layout reference (do not copy it; our own drawings and
+  code, no GPL source, no trademarks). Not built.
+
+- One-click bug report button (Bruce, 2026-12-21, by voice): a "send a bug
+  report" button that bundles into one file on the SD card the logs,
+  settings, build/version, the `info` memory/heap readout, AND the page or
+  screen the operator was on when it happened (e.g. "crashed on NAVTEX").
+  Saves back-and-forth once other hams run it. No secrets in the bundle
+  (mask WIFI.TXT, console/Winlink/DMR passwords, keys; no grid/BT/serials).
+  Separate but same idea for the CRM (not this repo; on Bruce's WORK laptop,
+  so only Bruce makes that change there when Redmine + the CRM are open):
+  one click opens a Redmine ticket with the current page/record, logs and
+  version already stamped in.
+
 ## From Bruce's email "ShackBox: ideas and to-dos" (2026-12-16)
 
 Status as of 2026-12-16. Firmware items are on the firmware branch
