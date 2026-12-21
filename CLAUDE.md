@@ -2246,6 +2246,17 @@ shackbox.app: certificate approved 10:12, HTTPS enforced.
   it connects; until then, spots from a card file the user loads. Receive/
   tune only, never keys. Not built.
 
+- Net reminder (Bruce, 2026-12-21, by voice): the calendar half of the net
+  finder, called out as its own item so it gets built. Any net the operator
+  flags to follow nudges them ~5 min before on its schedule ("New England
+  net starts soon on 75 m"), one press tunes (frequency/mode/offset/tone
+  like a preset), never transmits. The operator can create a net and its
+  schedule by hand, or it fires automatically from the flagged nets; a
+  snooze/off so it can annoy you only as much as you want. This is the
+  calendar/pop-up part of the net-finder idea above (crates/netfinder does
+  the schedule/next-occurrence with DST and the reminder planner); keep them
+  one feature. Receive/tune only. Not built.
+
 ## From Bruce's email "ShackBox: ideas and to-dos" (2026-12-16)
 
 Status as of 2026-12-16. Firmware items are on the firmware branch
