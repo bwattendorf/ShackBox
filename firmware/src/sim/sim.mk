@@ -3,12 +3,15 @@
 #
 #   make -C src sim             build/sim/shackbox-sim
 #   make -C src sim SDL=0       without the window, even if SDL2 is there
+#   make -C src sim SAN=1       with AddressSanitizer and UBSan, into
+#                               build/sim-san/ (tools/test_sim_all_pages.py)
 #
 # The window needs SDL2 (zlib licence; apt install libsdl2-dev); without it
 # the simulator runs scripts and writes PNGs only.
 
 HOSTCC  ?= gcc
-SIM_OUT := build/sim
+SAN     ?= 0
+SIM_OUT := $(if $(filter 1,$(SAN)),build/sim-san,build/sim)
 SIM_BIN := $(SIM_OUT)/shackbox-sim
 LVGL    ?= third_party/lvgl
 
@@ -36,6 +39,16 @@ SIM_CFLAGS := -O1 -g -Wall -Wextra -Wno-unused-parameter -Wno-format -fno-builti
               -fno-tree-loop-distribute-patterns -MMD -MP \
               -include sim/include/sim_pre.h $(SIM_INC) -DSIM=1
 SIM_LIBS := -lm
+# SAN=1: AddressSanitizer and UBSan, for the all-pages test
+# (tools/test_sim_all_pages.py): each memory error or undefined behaviour
+# is reported on stderr; UBSan goes on after it, ASan too with
+# ASAN_OPTIONS=halt_on_error=0 (the test's), so one run lists them all.
+# LVGL as it is, without them
+ifeq ($(SAN),1)
+SAN_FLAGS  := -fsanitize=address,undefined -fsanitize-recover=address -fno-omit-frame-pointer
+SIM_CFLAGS += $(SAN_FLAGS)
+SIM_LIBS   += $(SAN_FLAGS)
+endif
 ifeq ($(SDL),1)
 SIM_CFLAGS += -DSIM_SDL=1 $(shell sdl2-config --cflags)
 SIM_LIBS   += $(shell sdl2-config --libs)
