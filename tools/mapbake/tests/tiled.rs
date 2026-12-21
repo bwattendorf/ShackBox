@@ -694,3 +694,27 @@ fn damaged_pbf_files_are_errors_not_panics() {
         let _ = Osm::from_pbf(&g);
     }
 }
+
+/// Measurement, not a check: `SBX_MAP=file.o7m cargo test --release -p
+/// mapbake --test tiled -- --ignored --nocapture measure`. Prints what
+/// drawing a 480 x 272 window reads at several scales around the file's
+/// centre (or `SBX_AT=lat_e6,lon_e6`), with the least and an 8 KB work area.
+#[test]
+#[ignore]
+fn measure_reads_for_a_window() {
+    let Ok(path) = std::env::var("SBX_MAP") else { return };
+    let f = std::fs::read(path).unwrap();
+    let m = map(&f);
+    let (lat, lon) = std::env::var("SBX_AT")
+        .ok()
+        .and_then(|s| s.split_once(',').map(|(a, b)| (a.parse().unwrap(), b.parse().unwrap())))
+        .unwrap_or(((m.info.min_lat_e6 + m.info.max_lat_e6) / 2, (m.info.min_lon_e6 + m.info.max_lon_e6) / 2));
+    println!("file {} bytes, index {} bytes", f.len(), m.index_len);
+    for mpp in [2, 4, 8, 15, 16, 60, 127, 128, 500, 2000] {
+        let view = View::new(lat, lon, mpp, 480, 272).unwrap();
+        for work in [MIN_WORK, 8 * 1024] {
+            let (items, st) = draw_with(&f, &view, work);
+            println!("{mpp:>5} m/px work {work:>5}: level {} tiles {:>3} bytes {:>6} reads {:>4} items {}", st.level, st.tiles, st.bytes, st.reads, items.len());
+        }
+    }
+}
