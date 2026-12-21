@@ -7,17 +7,20 @@
 //!  "solar":{"sfi":86.0,"sfi_t":1797544800,"ssn":30,"ssn_t":...,"a":5,"a_t":...,
 //!           "kp":1.33,"kp_t":...,"xray":"B1.6","xray_t":...},
 //!  "stations":[{"call":"K1ABC","lat":42.500000,"lon":-71.000000,"grid":"FN42",
-//!    "fix":"grid","src":"FT8","mode":"FT8","band":"20m","khz":14075,"snr":-12,"age":30}, ...]}
+//!    "fix":"grid","src":"FT8","mode":"FT8","band":"20m","khz":14075,"snr":-12,"age":30,"fade":100}, ...]}
 //! ```
 //!
 //! `utc`, `own`, `radio` and `solar` (and each solar value) are left out
 //! when unknown; a station's `grid`, `band`, `khz` and `snr` likewise.
-//! `age` is seconds since heard on the `now` clock. The newest stations
+//! `age` is seconds since heard on the `now` clock and `fade` the strength
+//! to draw it with, percent ([`crate::fade`]); stations [`crate::fade::GONE`]
+//! old or older are left out. The newest stations
 //! come first; the list stops at the first one that does not fit, so what
 //! is sent is always the newest ones and never half a record. Numbers are
 //! written from integers.
 
 use crate::band;
+use crate::fade;
 use crate::grid;
 use crate::solar::Solar;
 use crate::spots::{Spot, Spots};
@@ -142,7 +145,7 @@ fn txt(b: &[u8]) -> &str {
     core::str::from_utf8(b).unwrap_or("")
 }
 
-fn station(w: &mut SliceWriter, s: &Spot, now: u32) {
+fn station(w: &mut SliceWriter, s: &Spot, age: u32, fade: u8) {
     // Calls, grids and modes hold only letters, digits, `/` and `-` (checked
     // when the spot was made), so they need no escaping.
     let _ = write!(w, "{{\"call\":\"{}\",\"lat\":", txt(s.call()));
@@ -162,7 +165,7 @@ fn station(w: &mut SliceWriter, s: &Spot, now: u32) {
     if let Some(snr) = s.snr {
         let _ = write!(w, ",\"snr\":{snr}");
     }
-    let _ = write!(w, ",\"age\":{}}}", now.saturating_sub(s.heard));
+    let _ = write!(w, ",\"age\":{age},\"fade\":{fade}}}");
 }
 
 /// Longest head: every field at its widest.
@@ -189,12 +192,14 @@ pub fn feed_json<const N: usize>(h: &Header, spots: &Spots<N>, out: &mut [u8]) -
     let mut first = true;
     for &i in &order[..n] {
         let Some(s) = spots.get(usize::from(i)) else { continue };
+        let age = h.now.saturating_sub(s.heard);
+        let Some(fade) = fade::percent(age) else { continue };
         let mut sb = [0u8; STATION_MAX];
         let mut sw = SliceWriter::new(&mut sb);
         if !first {
             sw.put(b",");
         }
-        station(&mut sw, s, h.now);
+        station(&mut sw, s, age, fade);
         if sw.full || w.len + sw.len + TAIL.len() > w.buf.len() {
             break;
         }
@@ -238,7 +243,7 @@ mod tests {
         let mut sb = [0u8; STATION_MAX];
         let mut sw = SliceWriter::new(&mut sb);
         sw.put(b",");
-        station(&mut sw, &sp, u32::MAX);
+        station(&mut sw, &sp, u32::MAX, 100);
         assert!(!sw.full && sw.len < STATION_MAX, "{}", sw.len);
     }
 }
