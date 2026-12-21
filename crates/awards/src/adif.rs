@@ -111,7 +111,9 @@ pub fn apply(q: &mut AwardQso, name: &[u8], v: &[u8], st: &mut ReadState) -> boo
     } else if is("BAND") {
         st.band.set_upper(v);
     } else if is("MODE") {
-        b.mode.set_upper(v);
+        st.mode.set_upper(v);
+    } else if is("SUBMODE") {
+        st.submode.set_upper(v);
     } else if is("RST_SENT") {
         b.rst_sent.set(v);
     } else if is("RST_RCVD") {
@@ -184,6 +186,9 @@ fn set_flag(f: &mut u8, bit: u8, on: bool) {
 #[derive(Default)]
 pub struct ReadState {
     band: Field<6>,
+    /// MODE and SUBMODE as read (DIGITALVOICE is 12 characters).
+    mode: Field<16>,
+    submode: Field<16>,
     sig_pota: bool,
     my_sig_pota: bool,
     sig_info: Field<48>,
@@ -200,6 +205,7 @@ pub fn finish(q: &mut AwardQso, st: &ReadState) {
     if q.base.band.is_empty() {
         q.base.band.set_upper(st.band.as_bytes());
     }
+    logbook::mode::from_adif(st.mode.as_bytes(), st.submode.as_bytes(), &mut q.base.mode);
     if q.pota.is_empty() && st.sig_pota {
         q.pota = st.sig_info;
     }
@@ -367,7 +373,10 @@ pub(crate) fn write_into(o: &mut Out<'_>, q: &AwardQso, my_call: &[u8]) {
         let l = t.len;
         o.field(b"FREQ", f.get(..l).unwrap_or(&[]));
     }
-    o.field(b"MODE", b.mode.as_bytes());
+    // ADIF 3.1.8 MODE and SUBMODE for the log's mode name.
+    let (mode, submode) = logbook::mode::to_adif(b.mode.as_bytes());
+    o.field(b"MODE", mode);
+    o.field(b"SUBMODE", submode);
     o.field(b"RST_SENT", b.rst_sent.as_bytes());
     o.field(b"RST_RCVD", b.rst_rcvd.as_bytes());
     o.field(b"NAME", b.name.as_bytes());
