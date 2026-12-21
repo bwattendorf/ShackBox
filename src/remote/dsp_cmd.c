@@ -759,7 +759,7 @@ int cmd_tx(int argc, char **argv)
         radio_want_tx = 0;
     } else if (argc == 2 && same_text(argv[0], "readings")) {
         radio_sub_readings = same_text(argv[1], "on");
-    } else if (argc <= 2 && same_text(argv[0], "ref")) {
+    } else if (argc >= 1 && argc <= 2 && same_text(argv[0], "ref")) {
         /* the reference oscillator's trim (radio.c REFV), hex 0..1FF */
         if (argc == 2) {
             int v = parse_number(argv[1], 16, &ok);
