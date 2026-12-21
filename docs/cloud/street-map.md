@@ -243,3 +243,22 @@ Workspace checks: see the end of this file.
   so it is left for a separate change.
 - `mapbake`'s main.rs indexes its argument list after checking its length
   (unchanged behaviour).
+
+## Workspace checks (2026-12-21, this branch, commit c8ec04d0)
+
+- `cargo test --workspace --release --no-fail-fast`: 2035 passed, 0 failed,
+  32 ignored.
+- `cargo clippy --workspace --all-targets -- -D warnings`: clean.
+- `cargo build --release --target armv7a-none-eabihf -p shackbox-ffi`:
+  builds; the new calls add no static memory (`llvm-nm`), the old version 1
+  buffer is 1,288 B.
+- C tests (`crates/shackbox-ffi/c`): 53 programs pass, including the new
+  `test_mapfile`, and `test_tx_only_size` passes. **Not run:** `test_host`,
+  `test_wspr`, `test_ft8`, `test_rtty`, `test_hell`, `test_fmhell`,
+  `test_ardop`, `test_ft4tx`: they need Open705's `modes.h` (a clone of
+  va3bpf/Open705 next to the repo), which this session did not have; none of
+  them touch the map code.
+- Node tests in web/test (fieldday, hamclock, mapmake, o7map, webmic,
+  webptt): all pass; mapmake still matches mapbake's version 1 bytes.
+- Not run: `cargo fmt --check` (mapbake's older files are not in default
+  rustfmt style), anything on a radio.
