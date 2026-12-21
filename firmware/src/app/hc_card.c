@@ -202,7 +202,7 @@ static int solar_read(int f, uint32_t cluster, uint32_t size)
     struct fat_reader r;
     uint32_t off, n, start;
     uint8_t *buf;
-    int len;
+    int len, got;
 
     hc_solar_window(files[f].kind, size, &off, &n);
     if (!n)
@@ -216,10 +216,11 @@ static int solar_read(int f, uint32_t cluster, uint32_t size)
         return -1;
     }
     len = hc_solar_trim(files[f].kind, buf, n, off, size, &start);
-    if (len > 0 && !hc_feed_solar(files[f].kind, buf + start, (uint32_t)len)) {
+    got = len > 0 ? hc_feed_solar(files[f].kind, buf + start, (uint32_t)len) : -1;
+    if (!got) {
         solar_reads++;
         LOGI("%s: solar values read", files[f].name);
-    } else {
+    } else if (got != HC_FEED_OFF) {      /* off: read again when the feed is lent */
         LOGW("%s: not an SWPC file of that kind", files[f].name);
     }
     vPortFree(buf);

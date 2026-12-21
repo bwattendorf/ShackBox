@@ -4,25 +4,43 @@
  * the GPS's time is current; the mode's name); solar file kinds by name;
  * every call taking the lock gives it back, and a lock not to be had
  * skips the turn. With the host build of shackbox-modes (as test_acars_rx):
+ * the library's memory lent from the heap only while Wi-Fi is on (none:
+ * stations dropped, the JSON and solar files answered HC_FEED_OFF; a heap
+ * without the room: not lent, lent at a later turn that has it; the card's
+ * solar files read again once lent; given back whole when Wi-Fi goes off);
  * stations in, the JSON out (head, stations, never half a record at any
  * size), stations expired after an hour, an SWPC file read in, a bad one
  * refused. Made-up calls and grids only. */
 #include <stdio.h>
-#include "host.h"
-#include "FreeRTOS.h"
+#include "rtos.h"                       /* first: the counted heap the feed lends from */
+#include "../app/hc_feed.c"
+#include "heap_room.h"
 #include "lib.h"
 #include "radio.h"
 #include "settings.h"
 #include "shackbox_hamclock.h"
-#include "../app/hc_feed.h"
 #include "maiden.h"
 #include "timeset.h"
+#include "wifi.h"
 
 struct gps_state gps;
 struct radio_state radio;
 static char set_grid[6];
 static uint32_t now_s = 1000;
 static int locks, unlocks, refuse;
+static int wifi_on, reloads;
+
+uint32_t wifi_address(int *on)
+{
+    if (on)
+        *on = wifi_on;
+    return 0;
+}
+
+void hc_solar_reload(void)
+{
+    reloads++;
+}
 
 uint32_t world_feed_now(void)
 {
@@ -50,17 +68,20 @@ void hc_unlock(void)
 
 #ifdef HC_NO_LIB
 /* without the library's PC build: its calls refused, said once below */
-void sbx_hamclock_expire(uint32_t now, uint32_t max_age) { (void)now; (void)max_age; }
-int sbx_hamclock_spot(const char *call, int src, int fix, const char *grid, int32_t lat_e6, int32_t lon_e6,
-                      const char *mode, uint32_t khz, int snr, uint32_t now)
+uint32_t sbx_hamclock_work_size(void) { return 8; }
+int sbx_hamclock_work_init(void *mem, uint32_t len) { (void)mem; (void)len; return -1; }
+void sbx_hamclock_work_done(void *work) { (void)work; }
+void sbx_hamclock_expire_in(void *work, uint32_t now, uint32_t max_age) { (void)work; (void)now; (void)max_age; }
+int sbx_hamclock_spot_in(void *work, const char *call, int src, int fix, const char *grid, int32_t lat_e6,
+                         int32_t lon_e6, const char *mode, uint32_t khz, int snr, uint32_t now)
 {
-    return -1;
+    return SBX_HC_BAD_WORK;
 }
-int sbx_hamclock_solar_file(int kind, const uint8_t *buf, uint32_t len) { return -1; }
-int sbx_hamclock_json(uint32_t now, uint32_t utc, int has_own, int32_t own_lat_e6, int32_t own_lon_e6,
-                      const char *grid, uint32_t hz, const char *mode, char *out, uint32_t cap)
+int sbx_hamclock_solar_file_in(void *work, int kind, const uint8_t *buf, uint32_t len) { return SBX_HC_BAD_WORK; }
+int sbx_hamclock_json_in(void *work, uint32_t now, uint32_t utc, int has_own, int32_t own_lat_e6, int32_t own_lon_e6,
+                         const char *grid, uint32_t hz, const char *mode, char *out, uint32_t cap)
 {
-    return -1;
+    return SBX_HC_BAD_WORK;
 }
 #endif
 
@@ -250,13 +271,73 @@ static int has(const char *j, int n, const char *what)
     return 0;
 }
 
+static void test_lend(void)
+{
+    static const char kp[] = "[{\"time_tag\":\"2026-12-17T21:00:00\",\"Kp\":1.67,\"a_running\":6,\"station_count\":8}]";
+    size_t before = xPortGetFreeHeapSize();
+    uint32_t need = sbx_hamclock_work_size();
+    void *fill;
+    int n;
+
+    /* Wi-Fi off: nothing lent, stations dropped, the rest says so */
+    wifi_on = 0;
+    reloads = 0;
+    hc_feed_poll();
+    CHECK(!hc_feed_lent());
+    hc_feed_spot("K1ABC", SBX_HC_FT8, SBX_HC_AT_GRID, "FN42", 0, 0, 0, 14075, -12);
+    CHECK_EQ(hc_feed_json(out, sizeof out - 1), HC_FEED_OFF);
+    CHECK_EQ(hc_feed_solar(SBX_HC_KP_JSON, (const uint8_t *)kp, sizeof kp - 1), HC_FEED_OFF);
+    CHECK_EQ(xPortGetFreeHeapSize(), before);
+    CHECK_EQ(reloads, 0);
+
+    /* on, but the heap without the room: not lent, asked again */
+    fill = pvPortMalloc(xPortGetFreeHeapSize() - HEAP_MARGIN - need / 2);
+    CHECK(fill != 0);
+    wifi_on = 1;
+    hc_feed_poll();
+    hc_feed_poll();
+    CHECK(!hc_feed_lent());
+    CHECK_EQ(reloads, 0);
+    vPortFree(fill);
+
+    /* room: lent at the next turn, empty, the card's files to be read into it */
+    hc_feed_poll();
+    CHECK(hc_feed_lent());
+    CHECK(xPortGetFreeHeapSize() <= before - need);
+    CHECK_EQ(reloads, 1);
+    hc_feed_poll();                     /* once only */
+    CHECK_EQ(reloads, 1);
+    n = hc_feed_json(out, sizeof out - 1);
+    CHECK(n > 0 && whole(out, n));
+    CHECK(!has(out, n, "K1ABC"));       /* the one heard while off was not kept */
+    hc_feed_spot("K1ABC", SBX_HC_FT8, SBX_HC_AT_GRID, "FN42", 0, 0, 0, 14075, -12);
+    CHECK_EQ(hc_feed_solar(SBX_HC_KP_JSON, (const uint8_t *)kp, sizeof kp - 1), 0);
+    n = hc_feed_json(out, sizeof out - 1);
+    CHECK(n > 0 && has(out, n, "K1ABC") && has(out, n, "\"kp\":1.67"));
+
+    /* off: given back whole, the stations gone with it */
+    wifi_on = 0;
+    hc_feed_poll();
+    CHECK(!hc_feed_lent());
+    CHECK_EQ(xPortGetFreeHeapSize(), before);
+    CHECK_EQ(hc_feed_json(out, sizeof out - 1), HC_FEED_OFF);
+    wifi_on = 1;
+    hc_feed_poll();
+    n = hc_feed_json(out, sizeof out - 1);
+    CHECK(n > 0 && !has(out, n, "K1ABC") && !has(out, n, "\"kp\""));
+    wifi_on = 0;
+    hc_feed_poll();
+}
+
 static void test_feed(void)
 {
     static const char kp[] = "[{\"time_tag\":\"2026-12-17T21:00:00\",\"Kp\":1.67,\"a_running\":6,\"station_count\":8}]";
     int n, last = 0;
 
-    sbx_hamclock_clear();
-    sbx_hamclock_solar_clear();
+    /* a fresh feed: Wi-Fi switched on */
+    wifi_on = 1;
+    hc_feed_poll();
+    CHECK(hc_feed_lent());
     now_s = 5000;
     memcpy(set_grid, "FN31", 4);
     gps_at(1, 0, 1, 1000);
@@ -268,7 +349,6 @@ static void test_feed(void)
     hc_feed_spot("N0CALL-9", SBX_HC_APRS, SBX_HC_AT_POS, 0, 41250000, -72750000, 0, 144390, SBX_HC_NO_SNR);
     hc_feed_spot("N0CALL", SBX_HC_DV, SBX_HC_AT_PREFIX, 0, 39000000, -98000000, "DMR", 0, SBX_HC_NO_SNR);
     hc_feed_spot("bad call!", SBX_HC_FT8, SBX_HC_AT_GRID, "FN42", 0, 0, 0, 0, 0);   /* refused */
-    CHECK_EQ(sbx_hamclock_count(), 3);
     now_s = 5010;
     n = hc_feed_json(out, sizeof out - 1);
     CHECK(n > 0 && whole(out, n));
@@ -290,6 +370,7 @@ static void test_feed(void)
     CHECK(has(out, n, "\"call\":\"N0CALL-9\""));
     CHECK(has(out, n, "\"mode\":\"DMR\""));
     CHECK(has(out, n, "\"fix\":\"prefix\""));
+    CHECK(!has(out, n, "bad call"));
     CHECK(!has(out, n, "\"solar\""));
     /* at every size: whole JSON or nothing, longer with more room */
     for (uint32_t cap = 0; cap <= (uint32_t)n; cap++) {
@@ -326,10 +407,13 @@ static void test_feed(void)
     /* an hour on: gone, at the next minute's expiry */
     now_s = 5000 + HC_EXPIRE_S + 61;
     hc_feed_poll();
-    CHECK_EQ(sbx_hamclock_count(), 0);
     n = hc_feed_json(out, sizeof out - 1);
     CHECK(n > 0 && whole(out, n));
     CHECK(!has(out, n, "K1ABC"));
+    CHECK(!has(out, n, "N0CALL"));
+    wifi_on = 0;
+    hc_feed_poll();
+    CHECK(!hc_feed_lent());
 }
 #endif
 
@@ -342,6 +426,7 @@ int main(void)
 #ifdef HC_NO_LIB
     printf("test_hc_feed: no PC build of shackbox-modes with sbx_hamclock_*: the feed itself not tested\n");
 #else
+    test_lend();
     test_feed();
 #endif
     return check_done("test_hc_feed");

@@ -1,6 +1,8 @@
 /* One-tap presets: see preset.h. Tuning only. */
+#include "FreeRTOS.h"
 #include "lang.h"
 #include "lib.h"
+#include "page_mem.h"
 #include "preset.h"
 
 _Static_assert(SBX_PRESET_MODE_LSB == 0 && SBX_PRESET_MODE_NXDN96 == 14,
@@ -56,14 +58,34 @@ enum page preset_page(const struct sbx_preset *p, int *digi)
     return to;
 }
 
-int preset_tune(int i, const struct preset_radio *r)
+void *preset_open(void)
+{
+    uint32_t n = sbx_preset_work_size();
+    void *m = page_mem_take(n, "preset list");
+
+    if (m && sbx_preset_work_init(m, n)) {
+        vPortFree(m);
+        m = 0;
+    }
+    return m;
+}
+
+void preset_close(void *work)
+{
+    if (!work)
+        return;
+    sbx_preset_work_done(work);
+    vPortFree(work);
+}
+
+int preset_tune(void *work, int i, const struct preset_radio *r)
 {
     struct sbx_preset p;
     int f;
 
-    if (sbx_preset_get(i, &p))
+    if (sbx_preset_get_in(work, i, &p))
         return PRESET_NO_SUCH;
-    if (sbx_preset_check(i, preset_rx_limits, PRESET_RX_LIMITS))
+    if (sbx_preset_check_in(work, i, preset_rx_limits, PRESET_RX_LIMITS))
         return PRESET_OUT_OF_RANGE;
     if (!r->can_tune(p.freq_hz) || !r->mode_ok(p.mode, p.freq_hz))
         return PRESET_CANNOT_TUNE;
@@ -74,13 +96,13 @@ int preset_tune(int i, const struct preset_radio *r)
     return PRESET_TUNED;
 }
 
-void preset_load(const char *s, int n)
+void preset_load(void *work, const char *s, int n)
 {
-    sbx_preset_clear();
+    sbx_preset_clear_in(work);
     for (int i = 0, start = 0; i <= n; i++)
         if (i == n || s[i] == '\n') {
             if (i > start || i < n)     /* a last line with no newline; not the nothing after one */
-                sbx_preset_line(s + start, i - start);  /* the library numbers the lines */
+                sbx_preset_line_in(work, s + start, i - start); /* the library numbers the lines */
             start = i + 1;
         }
 }

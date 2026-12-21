@@ -2,7 +2,10 @@
 
 Status (2026-12-20): library and C interface only (`crates/presets`,
 `include/shackbox_presets.h`), PC-tested. No preset page, editor or web
-editor exists in the firmware yet, and nothing has run on a radio.
+editor exists in the firmware yet, and nothing has run on a radio. The C
+calls keep the list in memory the caller lends (`sbx_preset_work_size`,
+`sbx_preset_work_init`, the `*_in` calls, `sbx_preset_work_done`), not in
+a static.
 
 A preset such as "POTA 20m CW", "FT8 40m" or "2m APRS" sets the
 frequency, mode, filter and a few of that mode's settings at once and
@@ -90,7 +93,7 @@ spread out across the CW segment.
 
 With a GPS position, the repeater directory (`crates/repeaters`, the
 user's own list, see docs/REPEATERS.md) keeps the nearest repeaters;
-`presets::rpt::add_nearest` (C: `sbx_preset_add_nearest`) turns the
+`presets::rpt::add_nearest` (C: `sbx_preset_add_nearest_in`) turns the
 nearest N into presets named like `N0CALL 146.940`: tuned to the output,
 with the offset as `duplex`, the CTCSS tone, and the DCS code when it is a
 valid octal one. FM and narrow FM open the main screen; D-STAR, DMR, YSF,
@@ -100,7 +103,7 @@ skipped (no duplicates).
 
 ## Writing
 
-The writer (`Preset::write`, `sbx_preset_write`) writes the canonical
+The writer (`Preset::write`, `sbx_preset_write_in`) writes the canonical
 form: frequency in whole hertz, upper-case mode and page, settings in the
 order of the table, `duplex` with its sign, `tone` with one decimal, `dcs`
 with three digits. Reading what was written gives the same preset back

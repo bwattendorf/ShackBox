@@ -921,7 +921,7 @@ static int serve_hamclock(struct conn *c, const char *path, int authorised, int 
         n = hc_feed_json(hc_buf, HC_JSON_MAX);
         if (n <= 0) {
             hc_give_back();
-            reply_short(c, "500 Internal Server Error");
+            reply_short(c, n == HC_FEED_OFF ? "503 Service Unavailable" : "500 Internal Server Error");
             return 1;
         }
         reply_start(c, "200 OK", "application/json", n);
@@ -950,8 +950,8 @@ static void hc_upload_done(struct conn *c)
 
     hc_give_back();
     LOGI("solar file %d from %lu.%lu.%lu.%lu: %s", hc_up_kind, c->ip >> 24 & 255, c->ip >> 16 & 255,
-         c->ip >> 8 & 255, c->ip & 255, r ? "not read" : "read");
-    reply_short(c, r ? "400 Bad Request" : "204 No Content");
+         c->ip >> 8 & 255, c->ip & 255, r == HC_FEED_OFF ? "no room to keep it" : r ? "not read" : "read");
+    reply_short(c, r == HC_FEED_OFF ? "503 Service Unavailable" : r ? "400 Bad Request" : "204 No Content");
 }
 
 /* POST /hamclock/solar?k=KIND&p=PW: its header read (the request line in

@@ -31,19 +31,19 @@ used (docs/PROVENANCE.md).
 
 ## Firmware wiring (proposal)
 
-- Each decoder, when it places a station, calls `sbx_hamclock_spot(call,
+- Each decoder, when it places a station, calls `sbx_hamclock_spot_in(work, call,
   src, fix, grid, lat_e6, lon_e6, mode, khz, snr, now)`:
   FT8/FT4/WSPR with the grid from the message (`SBX_HC_AT_GRID`); APRS with
   the packet's position (`SBX_HC_AT_POS`); D-STAR DPRS / GPS data with
   `SBX_HC_AT_POS`; other DV callers with the prefix table's point
   (`SBX_HC_AT_PREFIX`, the CLOCK page's `prefix_tab.c`). `now` is any
-  seconds clock (the same one given to `sbx_hamclock_json`).
-- `sbx_hamclock_expire(now, 3600)` now and then (the page stops drawing a
+  seconds clock (the same one given to `sbx_hamclock_json_in`).
+- `sbx_hamclock_expire_in(work, now, 3600)` now and then (the page stops drawing a
   station after an hour anyway).
 - Web server (Open705 `src/wifi/web.c` style):
   - `GET /hamclock` or `/hamclock.html` -> `web/hamclock.html`
   - `GET /hamclock.js` -> `web/hamclock.js` (same folder as the page)
-  - `GET /hamclock/feed.json` -> `sbx_hamclock_json(now, utc, has_own,
+  - `GET /hamclock/feed.json` -> `sbx_hamclock_json_in(work, now, utc, has_own,
     lat, lon, grid, hz, mode, buf, cap)`, `Content-Type: application/json`,
     `Cache-Control: no-store`. 4 KB holds the head and about 25 stations
     (about 135 bytes each); 8 KB about 55; 14 KB all 96.
@@ -179,9 +179,9 @@ options are, in order:
 1. The browser fetches SWPC itself (built 2026-12-18 as "NOAA from here", removed 2026-12-20 so the page talks to the radio only; needs
    internet on the viewing device).
 2. An ESP32 companion (or a PC) fetches the files over HTTPS and hands each
-   whole file to the radio, which calls `sbx_hamclock_solar_file(kind, buf,
+   whole file to the radio, which calls `sbx_hamclock_solar_file_in(work, kind, buf,
    len)`; the radio's CLOCK page then shows the same values
-   (`sbx_hamclock_solar_get`) and the feed carries them to every browser.
+   (`sbx_hamclock_solar_get_in`) and the feed carries them to every browser.
 3. The radio itself, only if its Wi-Fi module can do TLS: fetch the five
    files at the rates above and call the same function. No network code is
    in the library either way.

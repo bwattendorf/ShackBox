@@ -28,6 +28,7 @@ static struct {
     lv_obj_t *root, *info, *row[ROWS], *row_n[ROWS], *row_l[ROWS], *status, *note;
     void (*exit)(void);
     char *buf;                          /* PRESETS.TXT's: the page's memory while it is read; 0 none */
+    void *work;                         /* the library's list (preset_open) while the page is open; 0 none */
     int built, first, picked, dirty;
     int src, why;                       /* SRC_*; the file's state when the defaults stand */
 } u;
@@ -50,20 +51,33 @@ static void give_back(void)
     u.buf = 0;
 }
 
-/* the file asked for again; until it is read, the list is as it was */
+/* how many presets (0 with no list) */
+static int count(void)
+{
+    int n = sbx_preset_count_in(u.work);
+
+    return n > 0 ? n : 0;
+}
+
+/* the file asked for again; until it is read, the list is as it was. With
+ * no memory for the list, it is asked for again first (RELOAD retries) */
 static void reload(void)
 {
     give_back();
+    u.dirty = 1;
+    if (!u.work && !(u.work = preset_open())) {
+        u.src = SRC_NONE;               /* HEAP_NO_ROOM, nothing to show */
+        return;
+    }
     u.buf = page_mem_take(PRESET_FILE_MAX, "presets");
     if (!u.buf) {
-        sbx_preset_defaults();
+        sbx_preset_defaults_in(u.work);
         u.src = SRC_DEFAULTS;
         u.why = CFG_F_BIG;
     } else {
         cfg_file_read(SDF_PRESETS, u.buf, PRESET_FILE_MAX);
         u.src = SRC_READING;
     }
-    u.dirty = 1;
 }
 
 static void on_return(lv_event_t *e)
@@ -89,13 +103,13 @@ static void tune(int k)
 
     u.picked = k;
     u.dirty = 1;
-    if (u.src == SRC_READING || sbx_preset_get(k, &p)) {
+    if (u.src == SRC_READING || sbx_preset_get_in(u.work, k, &p)) {
         menu_ui_note(tr(STR_PRESET_PICK_FIRST));
         return;
     }
     lv_snprintf(f, sizeof f, "%lu.%03lu", (unsigned long)(p.freq_hz / 1000000u),
                 (unsigned long)(p.freq_hz / 1000u % 1000u));
-    r = preset_tune(k, &radio_if);
+    r = preset_tune(u.work, k, &radio_if);
     if (r == PRESET_OUT_OF_RANGE) {
         lv_snprintf(t, sizeof t, tr(STR_PRESET_OUT), p.name);
         menu_ui_note_in(t, UI_AMBER);
@@ -160,6 +174,7 @@ static lv_obj_t *clipped(lv_obj_t *parent, int x, int y, int w, const lv_font_t 
 
 void preset_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
+    preset_close(u.work);               /* none if the page was closed, as it is */
     memset(&u, 0, sizeof u);
     u.root = root;
     u.exit = exit;
@@ -192,7 +207,7 @@ static void draw_list(void)
 {
     struct sbx_preset p;
     char t[96];
-    int n = u.src == SRC_READING ? 0 : sbx_preset_count();
+    int n = u.src == SRC_READING ? 0 : count();
 
     if (u.picked >= n)
         u.picked = n - 1;
@@ -205,7 +220,7 @@ static void draw_list(void)
     for (int i = 0; i < ROWS; i++) {
         int k = u.first + i;
 
-        if (k >= n || sbx_preset_get(k, &p)) {
+        if (k >= n || sbx_preset_get_in(u.work, k, &p)) {
             lv_label_set_text(u.row_n[i], "");
             lv_label_set_text(u.row_l[i], "");
             lv_obj_set_style_bg_opa(u.row[i], LV_OPA_TRANSP, 0);
@@ -226,21 +241,23 @@ static void draw_lines(void)
     int lines, errors, line, code, bad = 0;
 
     sdp_file_path(SDF_PRESETS, p, sizeof p);
-    if (u.src == SRC_READING)
+    if (!u.work)
+        lv_snprintf(t, sizeof t, "%s", HEAP_NO_ROOM), bad = 1;
+    else if (u.src == SRC_READING)
         lv_snprintf(t, sizeof t, tr(STR_PRESET_READING), p);
     else if (u.src == SRC_FILE)
-        lv_snprintf(t, sizeof t, tr(STR_PRESET_FROM_FILE), sbx_preset_count(), p);
+        lv_snprintf(t, sizeof t, tr(STR_PRESET_FROM_FILE), count(), p);
     else if (u.why == CFG_F_NOFILE)
-        lv_snprintf(t, sizeof t, tr(STR_PRESET_DEFAULTS), p, sbx_preset_count());
+        lv_snprintf(t, sizeof t, tr(STR_PRESET_DEFAULTS), p, count());
     else if (u.why == CFG_F_BIG)
         lv_snprintf(t, sizeof t, tr(STR_PRESET_TOO_BIG), p, PRESET_FILE_MAX / 1024), bad = 1;
     else
-        lv_snprintf(t, sizeof t, tr(STR_PRESET_NO_CARD), sbx_preset_count()), bad = 1;
+        lv_snprintf(t, sizeof t, tr(STR_PRESET_NO_CARD), count()), bad = 1;
     lv_label_set_text(u.info, t);
     lv_obj_set_style_text_color(u.info, ui_c(bad ? UI_AMBER : UI_FG), 0);
     t[0] = 0;
-    sbx_preset_stats(&lines, &errors);
-    if (u.src == SRC_FILE && errors > 0 && !sbx_preset_report(0, &line, &code)) {
+    sbx_preset_stats_in(u.work, &lines, &errors);
+    if (u.src == SRC_FILE && errors > 0 && !sbx_preset_report_in(u.work, 0, &line, &code)) {
         if (errors > 1)
             lv_snprintf(t, sizeof t, tr(STR_PRESET_REFUSED_MORE), line, preset_error_text(code), errors - 1);
         else
@@ -260,15 +277,15 @@ void preset_ui_update(void)
         return;
     if (u.src == SRC_READING && (st = cfg_file_state()) != CFG_F_BUSY) {
         if (st == CFG_F_READ) {
-            preset_load(u.buf, cfg_file_len());
+            preset_load(u.work, u.buf, cfg_file_len());
             u.src = SRC_FILE;
         } else {
-            sbx_preset_defaults();      /* no file (or no card): the shipped ones */
+            sbx_preset_defaults_in(u.work);     /* no file (or no card): the shipped ones */
             u.src = SRC_DEFAULTS;
             u.why = st;
         }
         give_back();                    /* the library has the list: the buffer back now */
-        u.picked = sbx_preset_count() ? 0 : -1;
+        u.picked = count() ? 0 : -1;
         u.first = 0;
         u.dirty = 1;
     }
@@ -283,7 +300,7 @@ void preset_ui_dial(int steps)
 {
     int n;
 
-    if (!u.built || !steps || u.src == SRC_READING || !(n = sbx_preset_count()))
+    if (!u.built || !steps || u.src == SRC_READING || !(n = count()))
         return;
     u.picked += steps;
     u.picked = u.picked < 0 ? 0 : u.picked >= n ? n - 1 : u.picked;
@@ -297,4 +314,6 @@ void preset_ui_closed(void)
     u.built = 0;
     u.root = 0;
     give_back();                        /* a read under way let go, its buffer back */
+    preset_close(u.work);               /* the list's memory back, the list gone */
+    u.work = 0;
 }

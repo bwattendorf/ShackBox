@@ -9,12 +9,52 @@
 #include <strings.h>
 #include "shackbox_presets.h"
 
+#define TAG 0x31525046u                 /* "FPR1" */
+
+/* one list (the page has one open at a time); the caller's memory only
+ * carries a tag, so a work not made (or done) is refused as the library
+ * refuses it */
 static struct sbx_preset list[SBX_PRESET_MAX];
 static int n, lines, errors, bad_line[8], bad_code[8];
 
-void sbx_preset_clear(void)
+static int ok(void *work)
 {
+    uint32_t t;
+
+    if (!work)
+        return 0;
+    memcpy(&t, work, 4);
+    return t == TAG;
+}
+
+uint32_t sbx_preset_work_size(void)
+{
+    return 8;
+}
+
+int sbx_preset_work_init(void *mem, uint32_t len)
+{
+    uint32_t t = TAG;
+
+    if (!mem)
+        return -1;
+    if (len < sbx_preset_work_size())
+        return -2;
+    memcpy(mem, &t, 4);
     n = lines = errors = 0;
+    return 0;
+}
+
+void sbx_preset_work_done(void *work)
+{
+    if (ok(work))
+        memset(work, 0, 4);
+}
+
+void sbx_preset_clear_in(void *work)
+{
+    if (ok(work))
+        n = lines = errors = 0;
 }
 
 static void put(const char *name, uint32_t hz, int mode, int filter, int page, int wpm, int pitch, int off,
@@ -29,9 +69,11 @@ static void put(const char *name, uint32_t hz, int mode, int filter, int page, i
     p->cw_wpm = wpm, p->cw_pitch_hz = pitch, p->ft8_offset_hz = off;
 }
 
-int sbx_preset_defaults(void)
+int sbx_preset_defaults_in(void *work)
 {
-    sbx_preset_clear();
+    if (!ok(work))
+        return SBX_PRESET_BAD_WORK;
+    sbx_preset_clear_in(work);
     put("POTA 20m CW", 14062000, SBX_PRESET_MODE_CW, 2, SBX_PRESET_PAGE_POTA, 20, 600, -1, "");
     put("FT8 40m", 7074000, SBX_PRESET_MODE_USB, 1, SBX_PRESET_PAGE_FT8, -1, -1, 1500, "");
     put("FT8 20m", 14074000, SBX_PRESET_MODE_USB, 1, SBX_PRESET_PAGE_FT8, -1, -1, 1500, "");
@@ -56,7 +98,7 @@ static int refuse(int line, int code)
     return -code;
 }
 
-int sbx_preset_line(const char *text, int len)
+int sbx_preset_line_in(void *work, const char *text, int len)
 {
     char s[201];
     int line = lines + 1;
@@ -70,6 +112,8 @@ int sbx_preset_line(const char *text, int len)
     char name[25] = "", path[41] = "";
     uint32_t hz = 0, scale = 0;
 
+    if (!ok(work))
+        return SBX_PRESET_BAD_WORK;
     lines++;
     if (len > 200)
         return refuse(line, SBX_PRESET_E_TOO_LONG);
@@ -140,34 +184,40 @@ int sbx_preset_line(const char *text, int len)
     return 1;
 }
 
-int sbx_preset_count(void)
+int sbx_preset_count_in(void *work)
 {
-    return n;
+    return ok(work) ? n : SBX_PRESET_BAD_WORK;
 }
 
-void sbx_preset_stats(int *l, int *e)
+void sbx_preset_stats_in(void *work, int *l, int *e)
 {
-    *l = lines, *e = errors;
+    *l = ok(work) ? lines : 0, *e = ok(work) ? errors : 0;
 }
 
-int sbx_preset_report(int k, int *line, int *code)
+int sbx_preset_report_in(void *work, int k, int *line, int *code)
 {
+    if (!ok(work))
+        return SBX_PRESET_BAD_WORK;
     if (k < 0 || k >= errors || k >= 8)
         return -1;
     *line = bad_line[k], *code = bad_code[k];
     return 0;
 }
 
-int sbx_preset_get(int i, struct sbx_preset *out)
+int sbx_preset_get_in(void *work, int i, struct sbx_preset *out)
 {
+    if (!ok(work))
+        return SBX_PRESET_BAD_WORK;
     if (i < 0 || i >= n)
         return -1;
     *out = list[i];
     return 0;
 }
 
-int sbx_preset_check(int i, const uint32_t *limits, int pairs)
+int sbx_preset_check_in(void *work, int i, const uint32_t *limits, int pairs)
 {
+    if (!ok(work))
+        return SBX_PRESET_BAD_WORK;
     if (i < 0 || i >= n || !limits)
         return SBX_PRESET_BAD_ARG;
     if (pairs <= 0)

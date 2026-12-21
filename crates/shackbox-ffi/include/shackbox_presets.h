@@ -5,7 +5,15 @@
  * A preset only tunes (frequency, mode, filter, a few mode settings) and
  * names the page to open: struct sbx_preset has NO transmit, PTT, power or
  * transmit-enable field, and applying one must never touch them.
- * PC-tested only. Integers and pointers only; one task. */
+ * PC-tested only. Integers and pointers only; one task.
+ *
+ * The list lives in a "work" area the caller lends (sbx_preset_work_size()
+ * bytes, about 3 kB, any alignment; from its heap while the PRESETS page is
+ * open), not in this library's static. sbx_preset_work_init makes it an
+ * empty list (0, -1 mem is NULL, -2 len too short); sbx_preset_work_done
+ * before it is freed. A work not made, or done: the int calls return
+ * SBX_PRESET_BAD_WORK (sbx_preset_stats_in gives 0 and 0), the void ones
+ * do nothing. */
 #ifndef SHACKBOX_PRESETS_H
 #define SHACKBOX_PRESETS_H
 
@@ -72,6 +80,7 @@ extern "C" {
 #define SBX_PRESET_R_OUT_OF_BAND   2
 #define SBX_PRESET_R_INPUT_OUT     3   /* repeater input (freq + duplex) */
 #define SBX_PRESET_BAD_ARG       (-100)
+#define SBX_PRESET_BAD_WORK      (-99)  /* a work not made, or done */
 
 struct sbx_preset {
     uint32_t freq_hz;
@@ -88,20 +97,24 @@ struct sbx_preset {
     char     aprs_path[41];  /* NUL-terminated, "" not set */
 };
 
-void sbx_preset_clear(void);
-int  sbx_preset_defaults(void);                        /* how many */
-int  sbx_preset_line(const char *line, int n);         /* 1 added, 0 comment/blank, -SBX_PRESET_E_* */
-int  sbx_preset_count(void);
-void sbx_preset_stats(int *lines, int *errors);
-int  sbx_preset_report(int k, int *line, int *code);   /* k-th refused line (k < 8): 0, or -1 */
-int  sbx_preset_get(int i, struct sbx_preset *out);    /* 0, or -1 */
-int  sbx_preset_set(int i, const struct sbx_preset *p);/* i == count appends: 0, or -SBX_PRESET_E_* */
-int  sbx_preset_remove(int i);                         /* 0, or -1 */
-int  sbx_preset_write(int i, char *out, int cap);      /* one file line, NUL-terminated: length, or -1 */
+uint32_t sbx_preset_work_size(void);
+int  sbx_preset_work_init(void *mem, uint32_t len);
+void sbx_preset_work_done(void *work);
+
+void sbx_preset_clear_in(void *work);
+int  sbx_preset_defaults_in(void *work);              /* how many */
+int  sbx_preset_line_in(void *work, const char *line, int n); /* 1 added, 0 comment/blank, -SBX_PRESET_E_* */
+int  sbx_preset_count_in(void *work);
+void sbx_preset_stats_in(void *work, int *lines, int *errors);
+int  sbx_preset_report_in(void *work, int k, int *line, int *code); /* k-th refused line (k < 8): 0, or -1 */
+int  sbx_preset_get_in(void *work, int i, struct sbx_preset *out);  /* 0, or -1 */
+int  sbx_preset_set_in(void *work, int i, const struct sbx_preset *p); /* i == count appends: 0, or -SBX_PRESET_E_* */
+int  sbx_preset_remove_in(void *work, int i);         /* 0, or -1 */
+int  sbx_preset_write_in(void *work, int i, char *out, int cap); /* one file line, NUL-terminated: length, or -1 */
 int  sbx_preset_header(char *out, int cap);            /* the file's first line: length, or -1 */
 /* limits: n pairs {lo_hz, hi_hz}, inclusive, at most 32 */
-int  sbx_preset_check(int i, const uint32_t *limits, int n); /* 0, -SBX_PRESET_R_*, or SBX_PRESET_BAD_ARG */
-int  sbx_preset_add_nearest(int max);                  /* from the last sbx_rptdir search: how many added */
+int  sbx_preset_check_in(void *work, int i, const uint32_t *limits, int n); /* 0, -SBX_PRESET_R_*, or SBX_PRESET_BAD_ARG */
+int  sbx_preset_add_nearest_in(void *work, int max);  /* from the last sbx_rptdir search: how many added */
 
 #ifdef __cplusplus
 }

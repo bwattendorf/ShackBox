@@ -5,10 +5,25 @@
  * stand-in radio that also holds the transmit switch, the power cap, the
  * PTT and RF POWER, which no preset ever changes; a preset outside the
  * receiver or refused by the radio tunes nothing; the filter only if the
- * mode has it; the page each opens; the row and what is shown, not set. */
+ * mode has it; the page each opens; the row and what is shown, not set;
+ * the list's memory lent from the heap while the page is open (none
+ * without the room, every call then refused), given back whole. */
+#include <stdarg.h>
+#include "rtos.h"                       /* first: the counted heap the list is lent from */
 #include "host.h"
+#include "log.h"
 #include "../app/menu_nav.c"
+#include "../app/page_mem.c"
 #include "../app/preset.c"
+
+static void *w;                         /* the list's memory, lent (preset_open) */
+static int log_errors;                  /* LOGE lines (page_mem: no room) */
+
+void log_write(enum log_level level, const char *tag, const char *fmt, ...)
+{
+    (void)tag, (void)fmt;
+    log_errors += level == LOG_ERROR;
+}
 
 /* ---- the radio, a stand-in: tuning, and the transmit state no preset may touch */
 static struct {
@@ -63,26 +78,31 @@ static void transmit_untouched(void)
     CHECK_EQ(r.rf_power, 5);
 }
 
-static int load(const char *text)
+static int load_into(void *work, const char *text)
 {
     static char buf[4096];
     int n = format(buf, sizeof buf, "%s", text);
 
-    preset_load(buf, n);
-    return sbx_preset_count();
+    preset_load(work, buf, n);
+    return sbx_preset_count_in(work);
+}
+
+static int load(const char *text)
+{
+    return load_into(w, text);
 }
 
 /* the shipped list: each tuned to what it says, its filter, nothing else */
 static void test_defaults(void)
 {
     struct sbx_preset p;
-    int n = sbx_preset_defaults();
+    int n = sbx_preset_defaults_in(w);
 
     CHECK(n >= 5);
     for (int i = 0; i < n; i++) {
         fresh();
-        CHECK_EQ(sbx_preset_get(i, &p), 0);
-        CHECK_EQ(preset_tune(i, &radio), PRESET_TUNED);
+        CHECK_EQ(sbx_preset_get_in(w, i, &p), 0);
+        CHECK_EQ(preset_tune(w, i, &radio), PRESET_TUNED);
         CHECK_EQ(r.requests, 1);
         CHECK_EQ(r.hz, p.freq_hz);
         CHECK_EQ(r.mode, p.mode);
@@ -91,8 +111,8 @@ static void test_defaults(void)
             CHECK_EQ(r.filter, p.filter - 1);
         transmit_untouched();
     }
-    CHECK_EQ(preset_tune(n, &radio), PRESET_NO_SUCH);
-    CHECK_EQ(preset_tune(-1, &radio), PRESET_NO_SUCH);
+    CHECK_EQ(preset_tune(w, n, &radio), PRESET_NO_SUCH);
+    CHECK_EQ(preset_tune(w, -1, &radio), PRESET_NO_SUCH);
 }
 
 /* the file a line at a time: comments, blank lines, CR LF, no newline at
@@ -108,24 +128,24 @@ static void test_file(void)
                   "Bad mode;7030000;CQ;1;MAIN\r\n"
                   "Keys up;14074000;USB;1;FT8;tx=1\r\n"
                   "Local;146.94;FM;1;MAIN"), 2);
-    CHECK_EQ(sbx_preset_get(0, &p), 0);
+    CHECK_EQ(sbx_preset_get_in(w, 0, &p), 0);
     CHECK_STR(p.name, "40m CW");
     CHECK_EQ(p.cw_wpm, 18);
-    CHECK_EQ(sbx_preset_get(1, &p), 0);
+    CHECK_EQ(sbx_preset_get_in(w, 1, &p), 0);
     CHECK_STR(p.name, "Local");
     CHECK_EQ(p.freq_hz, 146940000);
-    sbx_preset_stats(&lines, &errors);
+    sbx_preset_stats_in(w, &lines, &errors);
     CHECK_EQ(errors, 2);
-    CHECK_EQ(sbx_preset_report(0, &line, &code), 0);
+    CHECK_EQ(sbx_preset_report_in(w, 0, &line, &code), 0);
     CHECK_EQ(line, 4);
     CHECK_EQ(code, SBX_PRESET_E_MODE);
-    CHECK_EQ(sbx_preset_report(1, &line, &code), 0);
+    CHECK_EQ(sbx_preset_report_in(w, 1, &line, &code), 0);
     CHECK_EQ(line, 5);
     CHECK_EQ(code, SBX_PRESET_E_UNKNOWN_KEY);
     CHECK_STR(preset_error_text(SBX_PRESET_E_UNKNOWN_KEY), "unknown setting (never tx, power or ptt)");
     /* a newline at the very end is not a line more */
     CHECK_EQ(load("A;7030000;CW;1;MAIN\n"), 1);
-    sbx_preset_stats(&lines, &errors);
+    sbx_preset_stats_in(w, &lines, &errors);
     CHECK_EQ(errors, 0);
     /* an empty file: no presets */
     CHECK_EQ(load(""), 0);
@@ -142,7 +162,7 @@ static void test_no_transmit_keys(void)
 
         format(line, sizeof line, "Keyed;14074000;USB;1;FT8;%s", keys[i]);
         CHECK_EQ(load(line), 0);
-        sbx_preset_stats(&lines, &errors);
+        sbx_preset_stats_in(w, &lines, &errors);
         CHECK_EQ(errors, 1);
     }
 }
@@ -153,15 +173,15 @@ static void test_refused(void)
 {
     CHECK_EQ(load("Gap;300000000;FM;1;MAIN\nHigh;902000000;FM;1;MAIN\nOK;145500000;FM;3;MAIN"), 3);
     fresh();
-    CHECK_EQ(preset_tune(0, &radio), PRESET_OUT_OF_RANGE);
-    CHECK_EQ(preset_tune(1, &radio), PRESET_OUT_OF_RANGE);
+    CHECK_EQ(preset_tune(w, 0, &radio), PRESET_OUT_OF_RANGE);
+    CHECK_EQ(preset_tune(w, 1, &radio), PRESET_OUT_OF_RANGE);
     CHECK_EQ(r.requests + r.filters, 0);
     r.refuse = 1;
-    CHECK_EQ(preset_tune(2, &radio), PRESET_CANNOT_TUNE);
+    CHECK_EQ(preset_tune(w, 2, &radio), PRESET_CANNOT_TUNE);
     CHECK_EQ(r.requests + r.filters, 0);
     r.refuse = 0;
     /* FM has two filters: FIL3 tunes, the filter left as it is */
-    CHECK_EQ(preset_tune(2, &radio), PRESET_TUNED);
+    CHECK_EQ(preset_tune(w, 2, &radio), PRESET_TUNED);
     CHECK_EQ(r.requests, 1);
     CHECK_EQ(r.filters, 0);
     transmit_untouched();
@@ -203,14 +223,14 @@ static void test_texts(void)
     char t[120];
 
     CHECK_EQ(load("POTA 20m CW;14062000;CW;2;POTA;wpm=20;pitch=600\n"), 1);
-    CHECK_EQ(sbx_preset_get(0, &p), 0);
+    CHECK_EQ(sbx_preset_get_in(w, 0, &p), 0);
     preset_row(&p, t, sizeof t);
     CHECK_STR(t, "14.062.00  CW  FIL2  > POTA");
     preset_extras(&p, t, sizeof t);
     CHECK_STR(t, "20 WPM, pitch 600 Hz");
 #ifndef PRESET_FAKE_LIB
     CHECK_EQ(load("Club;146.94;FM;1;MAIN;duplex=-600000;tone=100.0\n"), 1);
-    CHECK_EQ(sbx_preset_get(0, &p), 0);
+    CHECK_EQ(sbx_preset_get_in(w, 0, &p), 0);
     preset_extras(&p, t, sizeof t);
     CHECK_STR(t, "shift -600 kHz, tone 100.0 Hz");
 #endif
@@ -218,13 +238,69 @@ static void test_texts(void)
     CHECK_STR(preset_mode_name(99), "?");
 }
 
+/* the list's memory: taken from the heap when the page opens (empty), the
+ * heap without the room gives none and every call is refused (nothing
+ * tuned), given back whole when it closes; open and close many times
+ * keep nothing */
+static void test_lend(void)
+{
+    size_t before = xPortGetFreeHeapSize();
+    uint32_t need = sbx_preset_work_size();
+    struct sbx_preset p;
+    void *a, *fill;
+    int lines = 7, errors = 7;
+
+    a = preset_open();
+    CHECK(a != 0);
+    CHECK_EQ(xPortGetFreeHeapSize(), before - need);
+    CHECK_EQ(sbx_preset_count_in(a), 0);
+    CHECK(sbx_preset_defaults_in(a) >= 5);
+    fresh();
+    CHECK_EQ(preset_tune(a, 0, &radio), PRESET_TUNED);
+    preset_close(a);
+    CHECK_EQ(xPortGetFreeHeapSize(), before);
+    /* given back: refused, nothing asked of the radio */
+    fresh();
+    CHECK_EQ(sbx_preset_count_in(a), SBX_PRESET_BAD_WORK);
+    CHECK_EQ(preset_tune(0, 0, &radio), PRESET_NO_SUCH);
+    CHECK_EQ(r.requests + r.filters, 0);
+    preset_load(0, "A;7030000;CW;1;MAIN", 19);     /* nothing to load into: nothing done */
+    CHECK_EQ(sbx_preset_get_in(0, 0, &p), SBX_PRESET_BAD_WORK);
+    sbx_preset_stats_in(0, &lines, &errors);
+    CHECK_EQ(lines, 0);
+    CHECK_EQ(errors, 0);
+    preset_close(0);
+    /* the heap without the room: none, said in the log, the heap as it was */
+    fill = pvPortMalloc(xPortGetFreeHeapSize() - HEAP_MARGIN - need / 2);
+    CHECK(fill != 0);
+    log_errors = 0;
+    CHECK(preset_open() == 0);
+    CHECK_EQ(log_errors, 1);
+    CHECK_EQ(host_heap_full, 0);
+    vPortFree(fill);
+    CHECK_EQ(xPortGetFreeHeapSize(), before);
+    /* many rounds: nothing kept */
+    for (int i = 0; i < 50; i++) {
+        a = preset_open();
+        CHECK(a != 0);
+        CHECK_EQ(load_into(a, "A;7030000;CW;1;MAIN\n"), 1);
+        preset_close(a);
+    }
+    CHECK_EQ(xPortGetFreeHeapSize(), before);
+}
+
 int main(void)
 {
+    w = preset_open();
+    CHECK(w != 0);
     test_defaults();
     test_file();
     test_no_transmit_keys();
     test_refused();
     test_pages();
     test_texts();
+    preset_close(w);
+    w = 0;
+    test_lend();
     return check_done("preset");
 }

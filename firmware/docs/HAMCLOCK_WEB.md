@@ -67,9 +67,9 @@ Values over two days old are marked "old" on the page.
 |---|---|
 | `GET /hamclock` (or `/hamclock.html`) | the page (`src/wifi/hamclock_page.html`, in APP.BIN); open to anyone, as the other pages |
 | `GET /hamclock.js` | its script (`src/wifi/hamclock.js`, the library's file as it is) |
-| `GET /hamclock/feed.json?p=PW` | the feed (`app/hc_feed.c`: `sbx_hamclock_json` into an 8 kB buffer from the heap, the head and about 55 stations; the newest kept when more do not fit, never half a record); `503` while another connection is being sent one (the page asks again in 5 s) |
+| `GET /hamclock/feed.json?p=PW` | the feed (`app/hc_feed.c`: `sbx_hamclock_json_in` into an 8 kB buffer from the heap, the head and about 55 stations; the newest kept when more do not fit, never half a record); `503` while another connection is being sent one, or when the heap had no room for the stations (the page asks again in 5 s) |
 | `GET /hamclock/world.map?p=PW` | `WORLD.MAP`'s bytes (`\SHACKBOX\MAPS`, else `\IC-705`; the CLOCK page's map), read by the remote task (the card's owner) when first asked; the request waits for it (at most 20 s); `404` if there is none (the page then draws a plain sea) |
-| `POST /hamclock/solar?k=KIND&p=PW` | an SWPC file (`KIND` `kp`, `f107`, `xray`, `dsolar`, `dgeomag`), at most 16384 bytes, the body taken into the heap as it comes: `204`, `400` if it does not read, `413` if longer |
+| `POST /hamclock/solar?k=KIND&p=PW` | an SWPC file (`KIND` `kp`, `f107`, `xray`, `dsolar`, `dgeomag`), at most 16384 bytes, the body taken into the heap as it comes: `204`, `400` if it does not read, `413` if longer, `503` when the heap had no room for the stations |
 | `POST /hamclock/reload?p=PW` | the card's SWPC files read again at the remote task's next turn: `204` |
 
 `p=` is the console password, needed only when one is set; a wrong one
@@ -90,7 +90,12 @@ curl --data-binary @noaa-planetary-k-index.json "http://<radio>/hamclock/solar?k
   its last RMC), the frequency and the mode; the Wi-Fi task writes the
   JSON; the remote task and the Wi-Fi task hand over solar files. No
   floats cross the C interface. Stations past an hour are expired once a
-  minute.
+  minute. The library keeps them in memory lent from the heap
+  (`sbx_hamclock_work_*`) while Wi-Fi is switched on, as only a browser on
+  it reads them: taken at the first turn with Wi-Fi on (and the room in
+  the heap: else said once in the log and asked again each second), the
+  card's SWPC files then read into it; given back when Wi-Fi is switched
+  off, the stations and solar values gone with it.
 - `app/hc_card.c` (`hc_card.h`): WORLD.MAP for the page (kept in the heap
   while browsers ask, given back 2 minutes after the last), and the SWPC
   files on the card.
@@ -100,9 +105,10 @@ curl --data-binary @noaa-planetary-k-index.json "http://<radio>/hamclock/solar?k
   unchanged. Keep them in step with the library (the library's page has
   neither addition yet).
 
-RAM: the library's state (96 stations and the solar values, 5052 bytes;
-the ARM build puts it in `.data`, so APP.BIN carries it too) and about
-150 bytes of ours; the mutex and, only while a request is answered, the
+RAM: about 150 bytes of ours; from the heap, while Wi-Fi is on, the
+library's state (96 stations, the solar values and 16 hotspot callers,
+`sbx_hamclock_work_size()`, 6140 bytes on the PC; until 2026-12-21 a
+static in `.data`); the mutex and, only while a request is answered, the
 8 kB feed buffer, a solar file (at most 16 kB) and WORLD.MAP (about 6 kB,
 while browsers ask) from the heap. The page and script add about 27 kB
 to APP.BIN. Built on int16 (04823fd) with library c16635d2: 40944 bytes
@@ -127,13 +133,16 @@ and 3). SWPC data are US Government public domain; the page credits
 
 ## Tests
 
-- `test_hc_feed` (on the library's PC build when it has `sbx_hamclock_*`,
+- `test_hc_feed` (on the library's PC build when it has `sbx_hamclock_*_in`,
   else its own parts alone): UTC from dates (leap years, bad dates), the
   head (GPS fix, grid set, stale time, the mode names), solar kinds by
   name, the lock given back on every path and a lock not had skipping the
-  turn; stations in and the JSON out (head, stations, whole at every
-  buffer size), an SWPC file read in, a bad one refused, expiry after an
-  hour.
+  turn; the library's memory lent only while Wi-Fi is on (none: stations
+  dropped, the JSON and solar files refused; no room: lent at a later
+  turn; the card's files read again once lent; the heap back whole when
+  Wi-Fi goes off); stations in and the JSON out (head, stations, whole at
+  every buffer size), an SWPC file read in, a bad one refused, expiry
+  after an hour.
 - `test_hc_card` (a FAT16 card image, under the address checker): the
   part of a long file read and cut to whole records at every cut point;
   WORLD.MAP read when asked, byte for byte, kept while held or recently
