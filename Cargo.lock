@@ -177,6 +177,58 @@ dependencies = [
 ]
 
 [[package]]
+name = "fuzzkit"
+version = "0.1.0"
+dependencies = [
+ "acars",
+ "ais",
+ "aprs",
+ "ardop",
+ "awards",
+ "ax25link",
+ "bbs",
+ "civ",
+ "cwassist",
+ "dstar-dr",
+ "emergency",
+ "fdnet",
+ "ft8",
+ "fx25",
+ "hamclock",
+ "il2p",
+ "jt65",
+ "jt9",
+ "kmem",
+ "logbook",
+ "lookups",
+ "macros",
+ "mapbake",
+ "mapfile",
+ "marschat",
+ "morse_trainer",
+ "navtex",
+ "nmea",
+ "p25trunk",
+ "pocsag",
+ "presets",
+ "pskreport",
+ "repeaters",
+ "sat",
+ "skimmer",
+ "sstv",
+ "tz",
+ "update",
+ "vara",
+ "voicemem",
+ "weather",
+ "webmic",
+ "webptt",
+ "winlink",
+ "wlgw",
+ "wspr",
+]
+
+[[package]]
 name = "fx25"
 version = "0.1.0"
 dependencies = [
