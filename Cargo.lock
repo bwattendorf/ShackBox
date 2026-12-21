@@ -503,6 +503,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "sotaspot"
+version = "0.1.0"
+
+[[package]]
 name = "sstv"
 version = "0.1.0"
 dependencies = [
