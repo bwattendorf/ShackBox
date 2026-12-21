@@ -2186,6 +2186,16 @@ shackbox.app: certificate approved 10:12, HTTPS enforced.
   it works with no Wi-Fi, and the one-click bug report can attach the shot.
   Not built.
 
+- Nearby repeaters from GPS, live (Bruce, 2026-12-21, by voice): as the
+  RV moves, show the closest repeaters for where you are now, nearest
+  first, with offset and tone, and one tap tunes and sets duplex/tone.
+  Builds on what exists (the repeater directory page and
+  sbx_preset_add_nearest "nearest repeaters as presets"); the new part is
+  that it follows the GPS and re-sorts as you travel, no manual refresh.
+  Directory is the user's own file on the card (and the by-GPS repeater
+  directory already on the stock-parity list); receive/tune only, never
+  keys. Not built as the live version. Not built.
+
 ## From Bruce's email "ShackBox: ideas and to-dos" (2026-12-16)
 
 Status as of 2026-12-16. Firmware items are on the firmware branch
