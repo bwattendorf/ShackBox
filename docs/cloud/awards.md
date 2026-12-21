@@ -17,8 +17,9 @@ files and ADIF), no network code, no credentials. The first pass
   402 ADIF DXCC codes with name and Deleted flag, from the ADIF 3.1.8
   enumeration (adif.org/318, released 2026-10-12; identical to 3.1.7's;
   adif.org states no licence, ADIF is an open data-exchange standard).
-  340 current, 62 deleted: the ARRL's counts. In ARM `.rodata`: 4.8 kB of
-  entries plus about 5.4 kB of names.
+  340 current, 62 deleted: the ARRL's counts. On the ARM the table is
+  4824 bytes of `.rodata` (measured with llvm-nm) plus 4528 bytes of name
+  text; no `.bss` or `.data` in `awards`, `awards_if` or `logsync_if`.
 - **DXCC as the award counts it**: `dxcc_current` (current entities only),
   `dxcc_deleted` (apart), `dxcc_needed_current` (from the shipped list, no
   prefix table needed), `dxcc_has`; `Candidate::dxcc` so a spot that names
@@ -71,7 +72,7 @@ files and ADIF), no network code, no credentials. The first pass
 
 ### Tests that ran in this pass
 
-See "Checks" at the end for the workspace numbers. New in
+See "Checks" below for the workspace numbers. New in
 `crates/awards`: `tests/entities.rs` (4: list shape and counts, spot
 checks incl. deleted Abu Ail / Aldabra / Bajo Nuevo, current vs deleted
 vs unknown codes worked and confirmed, needed list, new one by code),
@@ -120,6 +121,25 @@ list and counts, confirm callback, TQSL export with a skip).
   reads standard ADIF QSL fields only.
 - Pre-existing, noticed not changed: `export` (and the new TQSL export,
   to match it) reports 0 bytes when no record fits, even with a header.
+
+## Checks (second pass, 2026-12-21, all on the PC)
+
+- `cargo test --workspace --release`: 2041 passed, 0 failed, 32 ignored
+  (the real-audio surveys and the real `cty.csv` test). Run before the
+  last commit, which only moved the new C functions above the test module
+  for clippy; after it, `cargo test -p awards -p shackbox-ffi -p logbook
+  --release`: 254 passed, 0 failed, 2 ignored.
+- `cargo test -p awards --test cty -- --ignored` with `SBX_CTY_CSV` set to
+  CTY-3639's `cty.csv` (not committed): passes (346 entities; 8920 keys
+  with whole calls, 4819 without).
+- `cargo clippy --workspace --all-targets -- -D warnings`: clean.
+- `cargo build -p shackbox-ffi --release --target armv7a-none-eabihf`:
+  builds; sizes above.
+- `make -C crates/shackbox-ffi/c test` (Open705 develop cloned for
+  `modes.h`): all 61 C tests pass, `test_awards` included.
+- Not run: anything on a radio or in the simulator; TQSL itself on the
+  produced file (no TQSL in this container: the file follows ADIF 3.1.8
+  and the fields TQSL documents, but TQSL has not read one).
 
 ## First pass (2026-12-18)
 
