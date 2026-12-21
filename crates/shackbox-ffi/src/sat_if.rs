@@ -36,7 +36,7 @@ pub const E_PERTURBED_ECC: c_int = -13;
 pub const E_SEMI_LATUS: c_int = -14;
 pub const E_DECAYED: c_int = -16;
 
-fn model_err(e: Error) -> c_int {
+pub(crate) fn model_err(e: Error) -> c_int {
     match e {
         Error::Eccentricity => E_ECCENTRICITY,
         Error::MeanMotion => E_MEAN_MOTION,
@@ -159,12 +159,12 @@ pub struct CPoint {
     pub pad: u32,
 }
 
-fn cdeg_u(a: f64) -> u16 {
+pub(crate) fn cdeg_u(a: f64) -> u16 {
     let c = libm::round(a * 100.0) as i64;
     c.rem_euclid(36_000) as u16
 }
 
-fn cdeg_i(a: f64) -> i16 {
+pub(crate) fn cdeg_i(a: f64) -> i16 {
     libm::round(a * 100.0).clamp(-9000.0, 9000.0) as i16
 }
 
@@ -181,7 +181,7 @@ fn slot(idx: u32) -> Option<&'static Slot> {
     }
 }
 
-fn model(idx: u32) -> Result<&'static Sgp4, c_int> {
+pub(crate) fn model(idx: u32) -> Result<&'static Sgp4, c_int> {
     match slot(idx) {
         None => Err(E_INDEX),
         Some(Slot { model: Ok(m), .. }) => Ok(m),
@@ -327,7 +327,7 @@ pub extern "C" fn sbx_sat_set_observer(lat_e6: i32, lon_e6: i32, height_m: i32) 
     }
 }
 
-fn observer() -> Result<&'static Observer, c_int> {
+pub(crate) fn observer() -> Result<&'static Observer, c_int> {
     st().obs.as_ref().ok_or(E_NO_OBSERVER)
 }
 
