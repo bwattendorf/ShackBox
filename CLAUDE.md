@@ -712,6 +712,32 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
 
 ## Ideas list (after transmit is solid)
 
+- Fix (HIGH): USB plugged into a radio ShackBox has switched off makes the
+  next POWER press start the STOCK firmware (found by Bruce 2026-12-20 on
+  int16.3/fixed2; the same evening's 3rd cold start, a power-off with USB
+  in, went to stock too). The hook boots the card only on a POWER wake
+  (DSFR bit 10); suspected: USB power restarts the CPU cold, the hook hands
+  over to stock, stock stays up charging and takes the press. Workaround:
+  plug USB in after switching on; if stock comes up, switch off and on.
+  Fix is a hook change (flash write: Bruce approved in principle, done only
+  with him present after an emulator test); branch hook-usb-wake. Also
+  check why the start log says "wake sources armed at the last switch-off:
+  none".
+- Fix: the Wi-Fi task calls float-using library code (web PTT) without a
+  FreeRTOS floating-point context, which can corrupt other tasks' FPU
+  registers (found 2026-12-20 by reading, web-ptt-tx work). Being fixed in
+  int18 with a check that every task calling float library code declares FP.
+- FPGA fixed2 (2026-12-20, Bruce present, dummy load, 1 %, sha256 32ef3025):
+  transmit level matches VA3BPF's original on every band (21 key-ups, FORL
+  27-65, REFL 1, 70 cm 6), 3 cold starts clean. The earlier fixed build's
+  FORL 4 came from tx.sv clearing the CICs on any glitch while keyed
+  (fpga-fixed2 10c452a clears only while unkeyed). Still to do before it
+  ships: the other-sideband check (needs the attenuator or a receiver with
+  ~40 dB range); until then the release pins VA3BPF's original.
+- int17 on the radio 2026-12-20 night (APP b1a6b219, fixed2 FPGA): UI
+  self-test 237 passed, 0 failed, 0 skipped; receive fine on the antenna;
+  FT8 40 m 6-9 decodes a slot (20 m closed at night).
+
 - Call sign in the repo (Bruce, 2026-12-19): W1BAW may appear in test
   fixtures, docs and posts, also beside a made-up grid (e.g. FN42) or
   test position; "anybody can find my info". Still private: his real grid,
