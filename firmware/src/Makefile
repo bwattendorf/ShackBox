@@ -466,8 +466,8 @@ export TEST_SRC_rtty_tx := drivers/tx_guard.c \
 # test_hc_feed: the HamClock web page's feed on shackbox-modes' own
 # sbx_hamclock_*, its PC build (as test_acars_rx), when that build has
 # them; else its own parts alone, and it says so
-HC_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_hamclock_json' && echo $(SBX_MODES_HOST_LIB)))
-export TEST_SRC_hc_feed := app/hc_feed.c app/maiden.c app/timeset.c $(if $(HC_HOST_LIB),$(HC_HOST_LIB) -lpthread -ldl,-DHC_NO_LIB)
+HC_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_hamclock_json_in' && echo $(SBX_MODES_HOST_LIB)))
+export TEST_SRC_hc_feed := -Iwifi app/maiden.c app/timeset.c $(if $(HC_HOST_LIB),$(HC_HOST_LIB) -lpthread -ldl,-DHC_NO_LIB)
 # test_hc_card: WORLD.MAP and the SWPC files from a card image
 export TEST_SRC_hc_card := -fsanitize=address,undefined -fno-sanitize-recover=all
 # test_pskrep: PSKReporter's glue (app/pskrep.c) on shackbox-modes' own

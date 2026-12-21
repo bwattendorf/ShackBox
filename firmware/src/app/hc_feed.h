@@ -10,6 +10,14 @@
  *   the Wi-Fi task   the page's JSON (web.c: hc_feed_json) and solar files
  *                    sent from a browser (hc_feed_solar)
  *
+ * The library's stations, solar values and hotspot callers live in memory
+ * lent from the heap (sbx_hamclock_work_size(), about 6 KB) while Wi-Fi is
+ * switched on, as only a browser on it reads them: taken by hc_feed_poll
+ * when Wi-Fi is on (and the heap has the room), the card's solar files then
+ * read into it again (hc_solar_reload); given back when Wi-Fi is off, the
+ * stations gone with it. With none, stations are not kept and the calls
+ * below that answer say HC_FEED_OFF.
+ *
  * Nothing here transmits or reaches the network by itself. */
 #ifndef HC_FEED_H
 #define HC_FEED_H
@@ -21,6 +29,7 @@
 #define HC_EXPIRE_S 3600                /* the page stops drawing a station after an hour */
 #define HC_GRID     7                   /* "FN31pr" and the 0 */
 #define HC_MODE     8                   /* "NXDN-N" and the 0 */
+#define HC_FEED_OFF (-2)                /* no memory lent: Wi-Fi off, or no room */
 
 /* What goes before the stations, as hc_feed_poll last saw it */
 struct hc_head {
@@ -52,7 +61,9 @@ int hc_lock(void);
 void hc_unlock(void);
 
 /* the GUI task */
-void hc_feed_poll(void);                /* once a second, after world_feed_poll */
+void hc_feed_poll(void);                /* once a second, after world_feed_poll: lends or gives back */
+/* any task: 1 while the library's memory is lent */
+int hc_feed_lent(void);
 /* a station placed (SBX_HC_* source and fix; @grid for SBX_HC_AT_GRID,
  * else @lat/@lon; @mode NULL for the source's name; @khz 0 not known;
  * @snr SBX_HC_NO_SNR not known), heard now */
@@ -60,9 +71,10 @@ void hc_feed_spot(const char *call, int src, int fix, const char *grid, int32_t 
                   const char *mode, uint32_t khz, int snr);
 
 /* any task (the Wi-Fi task): the page's JSON into @out (whole JSON, never
- * half a station): its length, or <= 0 */
+ * half a station): its length, HC_FEED_OFF, or <= 0 */
 int hc_feed_json(char *out, uint32_t cap);
-/* any task: an SWPC file, whole (kind SBX_HC_*): 0, or -1 if it does not read */
+/* any task: an SWPC file, whole (kind SBX_HC_*): 0, -1 if it does not
+ * read, HC_FEED_OFF with no memory lent (read again when it is) */
 int hc_feed_solar(int kind, const uint8_t *buf, uint32_t len);
 
 #endif
