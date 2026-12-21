@@ -10,9 +10,10 @@
  *
  * On air: at least 4 flags (0x7E), the bytes from sbx_fx25_encode, at
  * least 2 flags; every byte LSB first through the same NRZI as AX.25, with
- * NO bit stuffing (the frame inside is already stuffed). So the modulator
- * needs a raw-byte mode: the APRS modulator's send() stuffs and adds the
- * FCS itself and cannot send this.
+ * NO bit stuffing (the frame inside is already stuffed). The APRS
+ * modulator's send() stuffs and adds the FCS itself and cannot send this;
+ * sbx_fx25_tx_* below (2026-12-21) can: aprs::afsk_line's modulator,
+ * library only.
  *
  * Receive: feed every data bit the AFSK demodulator gives (after NRZI) to
  * sbx_fx25_rx_bit INSTEAD of a plain HDLC receiver: it runs one inside and
@@ -22,8 +23,10 @@
  *
  * NOT checked against another FX.25 implementation: the Reed-Solomon field
  * polynomial (0x11D) and first root (1) are not in the specification and
- * are from memory. Tested on a PC only (own encoder, synthetic AFSK).
- * Nothing here keys a transmitter. Integers and pointers only; one task. */
+ * are from memory. Tested on a PC only (own encoder, synthetic AFSK; the
+ * transmit calls read back by this receiver through the APRS demodulator).
+ * Nothing here keys a transmitter: a firmware hook must ask through
+ * tx_guard and stays locked until the bench check (a second FX.25 TNC). Integers and pointers only; one task. */
 #ifndef SHACKBOX_FX25_H
 #define SHACKBOX_FX25_H
 
@@ -79,6 +82,20 @@ int sbx_fx25_rx_frame(uint8_t *buf, int len, int size);
 
 /* FX.25 receive counts since sbx_fx25_rx_init. */
 void sbx_fx25_counts(struct sbx_fx25_counts *c);
+
+/* -- transmit, library only: Bell 202 AFSK (LSB first, NRZI, flags
+ * around, no stuffing) as frequency samples at 24 kHz, Q15 of 4000 Hz.
+ * Memory is the caller's (sbx_fx25_tx_bytes(), 8-byte aligned, ~1.4 KB;
+ * the init passes that much through the caller's stack once). */
+uint32_t sbx_fx25_tx_bytes(void);
+/* dev_hz 500..3500, pre/post flags 1..240. 1 built, 0 refused. */
+int  sbx_fx25_tx_init(void *mem, uint32_t bytes, int dev_hz, int pre, int post);
+/* encode and queue: the packet's bytes, or -1..-4 as sbx_fx25_encode,
+ * -5 busy or bad handle */
+int  sbx_fx25_tx_send(void *h, const uint8_t *frame, int len, int check);
+int  sbx_fx25_tx_read(void *h, int16_t *out, int n);
+int  sbx_fx25_tx_busy(void *h);
+void sbx_fx25_tx_abort(void *h);
 
 #ifdef __cplusplus
 }

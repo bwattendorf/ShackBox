@@ -31,6 +31,7 @@ crates/shackbox-ffi/c/test_sideband
 crates/shackbox-ffi/c/test_nmea
 crates/shackbox-ffi/c/test_voicemem
 crates/shackbox-ffi/c/test_g3ruh
+crates/shackbox-ffi/c/test_mod_tx
 crates/shackbox-ffi/c/test_bpsk1200
 crates/shackbox-ffi/c/test_aprsfreq
 crates/shackbox-ffi/c/test_ft8pick

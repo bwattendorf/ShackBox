@@ -11,7 +11,9 @@
  *
  * On air: a preamble of alternating bits (e.g. 0x55 bytes), then the bytes
  * from sbx_il2p_encode, MSB first, 1 = mark (1200 Hz) on AFSK, with NO
- * NRZI and NO bit stuffing: the APRS modulator's send() cannot send this.
+ * NRZI and NO bit stuffing: the APRS modulator's send() cannot send this;
+ * sbx_il2p_tx_* below (2026-12-21) can: aprs::afsk_line's modulator,
+ * library only.
  *
  * Receive: feed line bits (1 = mark / positive) to sbx_il2p_rx_bit, or the
  * NRZI-decoded bits the AX.25 AFSK demodulator gives to
@@ -24,8 +26,10 @@
  * given has a matching CRC.
  *
  * Tested on a PC only (the specification's examples, own encoder,
- * synthetic AFSK); never against another IL2P station or TNC. Nothing
- * here keys a transmitter. Integers and pointers only; one task. */
+ * synthetic AFSK; the transmit calls read back by this receiver through
+ * the APRS demodulator); never against another IL2P station or TNC.
+ * Nothing here keys a transmitter: a firmware hook must ask through
+ * tx_guard and stays locked until the bench check (a second IL2P TNC). Integers and pointers only; one task. */
 #ifndef SHACKBOX_IL2P_H
 #define SHACKBOX_IL2P_H
 
@@ -85,6 +89,20 @@ int sbx_il2p_rx_frame(uint8_t *buf, int len, int size);
 
 /* Receive counts since sbx_il2p_rx_init. */
 void sbx_il2p_counts(struct sbx_il2p_counts *c);
+
+/* -- transmit, library only: Bell 202 AFSK (MSB first, 1 = mark, no
+ * NRZI, 0x55 bytes around) as frequency samples at 24 kHz, Q15 of 4000
+ * Hz. Memory is the caller's (sbx_il2p_tx_bytes(), 8-byte aligned, ~1.4
+ * KB; the init passes that much through the caller's stack once). */
+uint32_t sbx_il2p_tx_bytes(void);
+/* dev_hz 500..3500, pre/post 0x55 bytes 1..240. 1 built, 0 refused. */
+int  sbx_il2p_tx_init(void *mem, uint32_t bytes, int dev_hz, int pre, int post);
+/* encode and queue: the packet's bytes, or -1..-4 as sbx_il2p_encode,
+ * -5 busy or bad handle */
+int  sbx_il2p_tx_send(void *h, const uint8_t *frame, int len, int crc);
+int  sbx_il2p_tx_read(void *h, int16_t *out, int n);
+int  sbx_il2p_tx_busy(void *h);
+void sbx_il2p_tx_abort(void *h);
 
 #ifdef __cplusplus
 }

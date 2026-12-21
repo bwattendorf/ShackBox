@@ -9,6 +9,7 @@
 //! Layers, bottom up:
 //! - [`crc`]: the AX.25 frame check sequence (CRC-16/X.25).
 //! - [`afsk`]: Bell 202 AFSK 1200 baud demodulator and modulator.
+//! - [`afsk_line`]: the same tones for packets already framed (FX.25, IL2P).
 //! - [`hdlc`]: flags, bit stuffing, frame delimiting, FCS check.
 //! - [`ax25`]: address fields, UI frames, TNC2 text.
 //! - [`parse`]: APRS positions (plain, compressed, Mic-E), messages,
@@ -18,6 +19,7 @@
 #![cfg_attr(not(test), no_std)]
 
 pub mod afsk;
+pub mod afsk_line;
 pub mod ax25;
 pub mod crc;
 pub mod digi;
