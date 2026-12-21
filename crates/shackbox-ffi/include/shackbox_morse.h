@@ -157,6 +157,7 @@ int  sbx_morse_qso_call(char *out, int cap);
 #define SBX_MORSE_EV_LANDED  3   /* a = slot */
 #define SBX_MORSE_EV_LEVELUP 4   /* a = level */
 #define SBX_MORSE_EV_OVER    5
+#define SBX_MORSE_EV_STREAK  6   /* a = letters in a row: a little faster */
 void sbx_morse_game_start(uint32_t seed);
 void sbx_morse_game_tick(int ms);
 int  sbx_morse_game_key(const char *text);      /* points, or -1 a miss */

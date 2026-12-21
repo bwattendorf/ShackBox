@@ -852,6 +852,7 @@ pub unsafe extern "C" fn sbx_morse_game_event(a: *mut c_int, b: *mut c_int) -> c
         Event::Landed(s) => (3, s as c_int, 0),
         Event::LevelUp(l) => (4, l as c_int, 0),
         Event::GameOver => (5, 0, 0),
+        Event::Streak(n) => (6, n as c_int, 0),
     };
     unsafe {
         set_out(a, va);

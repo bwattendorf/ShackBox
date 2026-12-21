@@ -159,6 +159,17 @@ impl Rng {
         Rng(if s == 0 { 0x1234_5678 } else { s })
     }
 
+    /// The generator's state, to save a game in progress.
+    pub fn state(&self) -> u32 {
+        self.0
+    }
+
+    /// A generator that continues from a saved [`Rng::state`]. A state of
+    /// 0 (which xorshift cannot leave) is replaced, so it never sticks.
+    pub fn from_state(state: u32) -> Self {
+        Rng(if state == 0 { 0x1234_5678 } else { state })
+    }
+
     pub fn next_u32(&mut self) -> u32 {
         let mut x = self.0;
         x ^= x << 13;
@@ -221,6 +232,21 @@ mod tests {
         let mut a = Text::<8>::of("ABCD").unwrap();
         a.truncate(2);
         assert_eq!(a, Text::<8>::of("AB").unwrap());
+    }
+
+    #[test]
+    fn rng_restored_from_its_state_continues_the_same_sequence() {
+        let mut a = Rng::new(7);
+        for _ in 0..13 {
+            a.next_u32();
+        }
+        let mut b = Rng::from_state(a.state());
+        let va: Vec<u32> = (0..50).map(|_| a.next_u32()).collect();
+        let vb: Vec<u32> = (0..50).map(|_| b.next_u32()).collect();
+        assert_eq!(va, vb);
+        // A zero state does not lock the generator at zero.
+        let mut z = Rng::from_state(0);
+        assert!((0..10).any(|_| z.next_u32() != 0));
     }
 
     #[test]
