@@ -13,7 +13,8 @@
  * own (struct remote_config). A command is a function
  * int cmd_x(int argc, char **argv) and a line in a table; "help" lists
  * them, and a command given too few arguments, or returning CMD_USAGE, gets
- * its usage shown. */
+ * its usage shown. A command reads argv[i] only for i < argc; past them
+ * run_line() leaves "" all the same, never an unset pointer. */
 #include <stdarg.h>
 #include "board.h"
 #include "fat.h"
@@ -402,12 +403,22 @@ unsigned remote_lines(void)
     return lines_run;
 }
 
+/* what every argv slot after the words points at */
+static char no_word[1];
+
+/* A command is handed argv + 1: its words, then "" in every slot after
+ * them up to argv[MAX_ARGS] (argv[argc] too, its end, always ""), so a
+ * command that reads a word it was not given finds an empty string, never
+ * an unset pointer: a bare "tx" read its argv[0], a stack slot split()
+ * never set, and stopped APP.BIN with a data abort in same_text. */
 static void run_line(char *s)
 {
-    char *argv[MAX_ARGS + 1];
+    char *argv[MAX_ARGS + 2];
     int argc = split(s, argv, MAX_ARGS + 1);
     const struct remote_command *c;
 
+    for (int i = argc; i < MAX_ARGS + 2; i++)
+        argv[i] = no_word;
     if (!argc)
         return;
     lines_run++;
