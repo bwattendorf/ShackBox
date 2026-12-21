@@ -40,6 +40,12 @@ struct nt_tx_ctx {
     uint32_t src, dst, rptr;            /* DMR: our DMR ID, the talk group, our repeater (hotspot) ID */
     uint8_t slot, cc;                   /* DMR: 1 or 2; colour code */
     char dst_call[11];                  /* YSF / M17: the destination, "" ALL */
+    /* the speaker, when it is not us (an RF call the hotspot relays,
+       hs_relay.h): D-STAR MY1 and MY2 (RPT1 stays our call), the YSF and
+       M17 source; "" (Terminal): our call */
+    char my[12];
+    char my2[5];
+    uint8_t priv;                       /* DMR: 1 a private call to dst (a relayed handheld's); 0 the talk group */
 };
 
 typedef void (*nt_send_fn)(void *arg, const uint8_t *p, int n);

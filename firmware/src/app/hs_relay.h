@@ -1,0 +1,101 @@
+/* The hotspot's RF -> network relay (hs_relay.c): a call the radio's own
+ * receivers hear from a handheld, passed on to the linked network with
+ * the handheld's IDs. Pure: no OS, no socket; the hotspot task
+ * (hotspot.c) feeds it and sends what comes out, the host tests read the
+ * packets back with each protocol's parser (tests/test_hs_relay.c).
+ * docs/HOTSPOT_FULL.md.
+ *
+ * Two parts:
+ *   - the tap's ring: the voc task (where the RF modes run) puts each
+ *     event of an RF call (modes/dv_call.h's begin, IDs, text, end; each
+ *     voice frame the modes give the vocoder), the hotspot task takes them.
+ *     One writer, one reader, no lock: the index moves after the event is
+ *     written. Its memory is lent from the heap by the hotspot task.
+ *   - the relay: the call's IDs gathered from those events; at its first
+ *     voice frame hs_core.h's hs_route_rf and the floor decide; then the
+ *     frames go out through Network Terminal's framer (nt_tx.h) with the
+ *     speaker's IDs:
+ *       D-STAR -> DExtra  MY1/MY2 the handheld's; RPT1 our call
+ *       DMR    -> DMR     the handheld's source ID and talk group (its
+ *                         destination for a private call); missing: our
+ *                         DMR ID, SETUP's TG
+ *       YSF    -> YSF     the handheld's source call
+ *       M17    -> M17     the handheld's source call, to ALL
+ *       cross-mode (AMBE+2: DMR, YSF, NXDN, reframed): our DMR ID and
+ *                         SETUP's TG to DMR, our call to YSF (a cross-mode
+ *                         call carries the operator's own registered ID)
+ * Sending an RF call to the network is not a transmission on the air:
+ * nothing here keys the radio. */
+#ifndef HS_RELAY_H
+#define HS_RELAY_H
+
+#include <stdint.h>
+#include "hs_core.h"
+#include "nt_tx.h"
+
+/* ------------------------------------------------------------ the tap's ring */
+enum hs_rf_ev_type { HSE_BEGIN = 1, HSE_IDS, HSE_TEXT, HSE_FRAME, HSE_END };
+
+#define HSE_DATA 12                     /* a frame (9; Codec 2 8), or a text field's first 12 */
+
+struct hs_rf_ev {
+    uint8_t type;                       /* HSE_* */
+    uint8_t a;                          /* BEGIN: call_rx.h CALL_*; IDS: flags; TEXT: field; FRAME: codec */
+    uint8_t n;                          /* TEXT, FRAME: bytes in d */
+    uint8_t pad;
+    uint32_t src, dst;                  /* IDS */
+    uint8_t d[HSE_DATA];
+};
+
+#define HS_RF_RING 64                   /* events: ~1 s of frames */
+
+struct hs_rf_ring {
+    struct hs_rf_ev e[HS_RF_RING];
+    volatile uint32_t wr, rd;           /* put, taken, ever */
+    volatile uint32_t lost;             /* full: dropped */
+};
+
+void hs_rf_ring_init(struct hs_rf_ring *r);
+/* the writer: an event; 0 dropped (full) */
+int hs_rf_put(struct hs_rf_ring *r, int type, int a, uint32_t src, uint32_t dst, const uint8_t *d, int n);
+/* the reader: the next into @e, 1; 0 none */
+int hs_rf_get(struct hs_rf_ring *r, struct hs_rf_ev *e);
+
+/* ------------------------------------------------------------ the relay */
+struct hs_rf_call {
+    int8_t mode;                        /* HSM_*; -1 none */
+    uint8_t group;                      /* DMR: a group call */
+    uint32_t src, dst;                  /* DMR / NXDN IDs; 0 none */
+    char call[12];                      /* D-STAR MY1, YSF / M17 source; "" none */
+    char sfx[5];                        /* D-STAR MY2 */
+};
+
+enum hs_relay_state { HSRL_IDLE, HSRL_HEARD, HSRL_SENDING, HSRL_REFUSED };
+
+struct hs_relay {
+    struct nt_tx t;
+    struct hs_rf_call c;
+    uint8_t state;                      /* HSRL_* */
+    uint8_t why;                        /* hs_core.h HSW_*: the last call's decision */
+    uint8_t to_mode;                    /* HSM_* it went out in */
+    uint32_t calls, sent, refused, frames;
+};
+
+void hs_relay_init(struct hs_relay *r);
+/* who we are and where the network is (hotspot.c's nt_tx_ctx, as
+ * Terminal's): @me; the speaker's IDs into @out for network @net.
+ * HSW_OK, or HSW_NO_ID */
+int hs_relay_ctx(const struct nt_tx_ctx *me, const struct hs_rf_call *c, struct nt_tx_ctx *out);
+/* an event of the tap. The first voice frame decides: @cfg, @linked, the
+ * floor @fl at @now (taken for the RF side, or refused), @me, @stream
+ * (any number, one a call). Frames of a call going out are sent through
+ * @send; the end sends the network's end. Returns 1 when the hotspot's
+ * RF side heard a call begin (a "reply" for tx_guard's tries), else 0. */
+int hs_relay_event(struct hs_relay *r, const struct hs_rf_ev *e, const struct hs_cfg *cfg, int linked,
+                   struct hs_floor *fl, uint32_t now, const struct nt_tx_ctx *me, uint32_t stream,
+                   nt_send_fn send, void *arg);
+/* the floor's time passing with the call's frames stopped (the receiver
+ * lost it with no end): ended as if its end came */
+void hs_relay_lost(struct hs_relay *r, struct hs_floor *fl, uint32_t now, nt_send_fn send, void *arg);
+
+#endif

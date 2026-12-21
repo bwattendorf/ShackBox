@@ -310,6 +310,10 @@ export TEST_SRC_nt_core := app/hs_core.c
 # ... its voice frames into each network's packets, read back by each parser
 TESTS += nt_tx
 export TEST_SRC_nt_tx := $(TEST_SRC_hs_frame) app/hbp.c app/sha256.c app/m17net.c app/dextra.c
+# the hotspot's RF -> network relay (docs/HOTSPOT_FULL.md): an RF call's
+# events through the tap's ring into each network's packets, read back
+TESTS += hs_relay
+export TEST_SRC_hs_relay := $(TEST_SRC_nt_tx)
 # ... the microphone to 8 kHz and through each network's encoder
 TESTS += nt_mic
 export TEST_SRC_nt_mic := -ffp-contract=off -Ivocoder $(wildcard vocoder/ambe_*.c) vocoder/vmath.c modes/c2enc.c \

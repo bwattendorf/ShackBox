@@ -1,0 +1,401 @@
+/* hs_relay.c: an RF call heard by the radio's own receivers, as the tap
+ * gives it (begin, IDs, text, frames, end), passed on to the network with
+ * the handheld's IDs, read back with each protocol's own parser; and every
+ * refusal (RELAY off, mode off, not linked, other codec, no ID, the
+ * floor). Call signs and IDs are placeholders (N0CALL the handheld, W1BAW
+ * the hotspot). */
+#include "host.h"
+#include "dmr_l2.h"
+#include "ysf_core.h"
+#include "m17_core.h"
+#include "dstar_core.h"
+#include "ambe.h"
+#include "call_rx.h"
+#include "../app/hs_frame.c"
+#include "../app/nt_tx.c"
+#include "../app/hs_core.c"
+#include "../app/hs_relay.c"
+
+#define NF 7
+#define PK_MAX 32
+
+static uint8_t frames[NF][9];
+static uint8_t pk[PK_MAX][NT_PKT_MAX];
+static int pk_n[PK_MAX], npk;
+
+static void collect(void *arg, const uint8_t *p, int n)
+{
+    (void)arg;
+    if (npk < PK_MAX && n <= NT_PKT_MAX) {
+        memcpy(pk[npk], p, (unsigned)n);
+        pk_n[npk++] = n;
+    }
+}
+
+static void make_frames(int dstar)
+{
+    uint32_t x = 4242;
+
+    for (int k = 0; k < NF; k++) {
+        uint8_t d[49];
+
+        for (int i = 0; i < 49; i++) {
+            x = x * 1103515245u + 12345u;
+            d[i] = (uint8_t)(x >> 16 & 1);
+        }
+        if (dstar)
+            ambe_dstar_encode_frame(d, frames[k]);
+        else
+            ambe_encode_frame(d, frames[k]);
+    }
+}
+
+static void me_of(struct nt_tx_ctx *x, int net)
+{
+    memset(x, 0, sizeof *x);
+    x->net = (uint8_t)net;
+    format(x->call, sizeof x->call, "%s", "W1BAW");
+    format(x->ref, sizeof x->ref, "%s", "XRF012");
+    x->mod = 'C';
+    x->src = 3176424;                   /* the operator's DMR ID (SET > My Station) */
+    x->dst = 91;                        /* SETUP's TG */
+    x->rptr = 317642401;
+    x->slot = 2;
+    x->cc = 1;
+}
+
+static void cfg_of(struct hs_cfg *c, int net, int rf_mode)
+{
+    memset(c, 0, sizeof *c);
+    c->on = 1;
+    c->net = (uint8_t)net;
+    c->rf_modes = (uint8_t)HSM_BIT(rf_mode);
+    c->relay = 1;
+}
+
+static struct hs_relay r;
+static struct hs_floor fl;
+static struct hs_rf_ring ring;
+
+/* one RF call through the ring: @call_mode (CALL_*), IDs (@ids), the
+ * speaker's call @src_call (NULL none), @nf frames of @codec, its end */
+static void call(const struct hs_cfg *c, const struct nt_tx_ctx *me, int linked, int call_mode, int ids, int group,
+                 uint32_t src, uint32_t dst, const char *src_call, int nf, int codec, uint32_t t0)
+{
+    struct hs_rf_ev e;
+    uint8_t m2[4] = { 'I', 'D', '5', '1' };
+
+    npk = 0;
+    hs_rf_put(&ring, HSE_BEGIN, call_mode, 0, 0, 0, 0);
+    if (ids)
+        hs_rf_put(&ring, HSE_IDS, group ? CALL_GROUP : 0, src, dst, 0, 0);
+    if (src_call) {
+        hs_rf_put(&ring, HSE_TEXT, CALL_T_SRC, 0, 0, (const uint8_t *)src_call, (int)strlen(src_call));
+        hs_rf_put(&ring, HSE_TEXT, CALL_T_SFX, 0, 0, m2, 4);
+    }
+    for (int k = 0; k < nf; k++) {
+        uint8_t f[9];
+
+        memcpy(f, frames[k], 9);
+        if (codec == 4)
+            f[8] = 1;
+        hs_rf_put(&ring, HSE_FRAME, codec, 0, 0, f, 9);
+    }
+    hs_rf_put(&ring, HSE_END, 0, 0, 0, 0, 0);
+    while (hs_rf_get(&ring, &e))
+        hs_relay_event(&r, &e, c, linked, &fl, t0 + 20 * (uint32_t)npk, me, 0x4321, collect, 0);
+}
+
+int main(void)
+{
+    struct hs_cfg c;
+    struct nt_tx_ctx me;
+
+    /* -- the ring: in order, full drops, the length kept to HSE_DATA */
+    {
+        struct hs_rf_ev e;
+        uint8_t big[20];
+
+        memset(big, 7, sizeof big);
+        hs_rf_ring_init(&ring);
+        CHECK_EQ(hs_rf_get(&ring, &e), 0);
+        for (int i = 0; i < HS_RF_RING; i++)
+            CHECK_EQ(hs_rf_put(&ring, HSE_IDS, i, (uint32_t)i, 0, 0, 0), 1);
+        CHECK_EQ(hs_rf_put(&ring, HSE_END, 0, 0, 0, 0, 0), 0);
+        CHECK_EQ(ring.lost, 1);
+        for (int i = 0; i < HS_RF_RING; i++) {
+            CHECK_EQ(hs_rf_get(&ring, &e), 1);
+            CHECK_EQ(e.a, i);
+            CHECK_EQ(e.src, (uint32_t)i);
+        }
+        CHECK_EQ(hs_rf_get(&ring, &e), 0);
+        CHECK_EQ(hs_rf_put(&ring, HSE_FRAME, 1, 0, 0, big, 20), 1);
+        CHECK_EQ(hs_rf_get(&ring, &e), 1);
+        CHECK_EQ(e.n, HSE_DATA);
+        hs_rf_ring_init(&ring);
+    }
+
+    /* -- D-STAR handheld -> DExtra: MY1/MY2 the handheld's, RPT1 ours */
+    make_frames(1);
+    me_of(&me, HSN_DEXTRA);
+    cfg_of(&c, HSN_DEXTRA, HSM_DSTAR);
+    hs_relay_init(&r);
+    hs_floor_init(&fl, 3000);
+    call(&c, &me, 1, CALL_DSTAR, 0, 0, 0, 0, "N0CALL  ", NF, 2, 1000);
+    CHECK_EQ(r.why, HSW_OK);
+    CHECK_EQ(r.sent, 1);
+    CHECK_EQ(r.frames, NF);
+    CHECK_EQ(npk, 1 + NF);
+    {
+        char call8[DEXTRA_CALL_LEN + 1];
+        int last_n = 0;
+
+        dextra_call8("W1BAW", call8);
+        for (int i = 0; i < npk; i++) {
+            struct dsvt v;
+            enum dextra_kind k = dextra_parse(pk[i], pk_n[i], call8, 'C', &v);
+
+            if (i == 0) {
+                CHECK_EQ(k, DX_HEADER);
+                CHECK(!memcmp(v.hdr + 3, "XRF012 C", 8));   /* RPT2: the reflector */
+                CHECK(!memcmp(v.hdr + 11, "W1BAW  B", 8));  /* RPT1: the hotspot */
+                CHECK(!memcmp(v.hdr + 19, "CQCQCQ  ", 8));
+                CHECK(!memcmp(v.hdr + 27, "N0CALL  ", 8));  /* MY1: the handheld */
+                CHECK(!memcmp(v.hdr + 35, "ID51", 4));      /* MY2 */
+            } else {
+                CHECK_EQ(k, DX_VOICE);
+                CHECK(!memcmp(v.ambe, frames[i - 1], 9));
+                last_n += v.last;
+            }
+        }
+        CHECK_EQ(last_n, 1);
+    }
+    /* the floor: the RF side's for the hang time after its end */
+    CHECK_EQ(hs_floor_owner(&fl, 1000 + 20 * NF + 100), HS_SIDE_RF);
+    CHECK_EQ(hs_floor_take(&fl, HS_SIDE_NET, 1000 + 20 * NF + 100), 0);
+    CHECK_EQ(hs_floor_take(&fl, HS_SIDE_NET, 1000 + 20 * NF + 6000), 1);
+    /* ... so an RF call now, while the network has it: refused, nothing sent */
+    call(&c, &me, 1, CALL_DSTAR, 0, 0, 0, 0, "N0CALL", NF, 2, 1000 + 20 * NF + 6100);
+    CHECK_EQ(r.why, HSW_FLOOR);
+    CHECK_EQ(npk, 0);
+    hs_floor_init(&fl, 3000);
+    /* no call heard (a late entry): not sent with someone else's */
+    call(&c, &me, 1, CALL_DSTAR, 0, 0, 0, 0, 0, NF, 2, 50000);
+    CHECK_EQ(r.why, HSW_NO_ID);
+    CHECK_EQ(npk, 0);
+    /* RELAY off; the mode off; not linked; the hotspot off */
+    c.relay = 0;
+    call(&c, &me, 1, CALL_DSTAR, 0, 0, 0, 0, "N0CALL", NF, 2, 60000);
+    CHECK_EQ(r.why, HSW_RELAY_OFF);
+    CHECK_EQ(npk, 0);
+    c.relay = 2;                        /* only exactly 1 is on */
+    call(&c, &me, 1, CALL_DSTAR, 0, 0, 0, 0, "N0CALL", NF, 2, 61000);
+    CHECK_EQ(r.why, HSW_RELAY_OFF);
+    c.relay = 1;
+    c.rf_modes = HSM_BIT(HSM_DMR);
+    call(&c, &me, 1, CALL_DSTAR, 0, 0, 0, 0, "N0CALL", NF, 2, 62000);
+    CHECK_EQ(r.why, HSW_MODE_OFF);
+    CHECK_EQ(npk, 0);
+    c.rf_modes = HSM_BIT(HSM_DSTAR);
+    call(&c, &me, 0, CALL_DSTAR, 0, 0, 0, 0, "N0CALL", NF, 2, 63000);
+    CHECK_EQ(r.why, HSW_NO_NET);
+    c.on = 0;
+    call(&c, &me, 1, CALL_DSTAR, 0, 0, 0, 0, "N0CALL", NF, 2, 64000);
+    CHECK_EQ(r.why, HSW_OFF);
+    CHECK_EQ(npk, 0);
+    c.on = 1;
+    /* a frame of another codec than the call's: not passed on */
+    call(&c, &me, 1, CALL_DSTAR, 0, 0, 0, 0, "N0CALL", NF, 1, 65000);
+    CHECK_EQ(r.why, HSW_BAD_MODE);
+    CHECK_EQ(npk, 0);
+
+    /* -- DMR handheld -> DMR: its source and talk group */
+    make_frames(0);
+    me_of(&me, HSN_DMR);
+    cfg_of(&c, HSN_DMR, HSM_DMR);
+    hs_floor_init(&fl, 3000);
+    call(&c, &me, 1, CALL_DMR, 1, 1, 3100001, 3100, 0, 6, 1, 70000);
+    CHECK_EQ(r.why, HSW_OK);
+    CHECK_EQ(npk, 2 + 2);               /* header, 2 bursts, terminator */
+    for (int i = 0; i < npk; i++) {
+        struct hbp_dmrd d;
+        uint32_t v;
+
+        CHECK_EQ(hbp_parse(pk[i], pk_n[i], 317642401, &v, &d), HBP_DMRD);
+        CHECK_EQ(d.src, 3100001);
+        CHECK_EQ(d.dst, 3100);
+        CHECK_EQ(d.priv, 0);
+        CHECK_EQ(d.rptr, 317642401);
+    }
+    {   /* the frames arrive as sent */
+        uint8_t f[3][9];
+        uint32_t s = 0, t = 0;
+        int g = 0, n = 0;
+
+        for (int i = 1; i < 3; i++) {
+            struct hbp_dmrd d;
+            uint32_t v;
+
+            hbp_parse(pk[i], pk_n[i], 317642401, &v, &d);
+            CHECK_EQ(hs_dmr_rx(d.burst, d.frame_type, d.dtype, f, &s, &t, &g), HSD_VOICE);
+            for (int j = 0; j < 3; j++, n++)
+                CHECK(!memcmp(f[j], frames[n], 9));
+        }
+    }
+    /* a private call: to that ID, private */
+    hs_floor_init(&fl, 3000);
+    call(&c, &me, 1, CALL_DMR, 1, 0, 3100001, 3100002, 0, 3, 1, 80000);
+    CHECK_EQ(r.why, HSW_OK);
+    {
+        struct hbp_dmrd d;
+        uint32_t v;
+
+        CHECK_EQ(hbp_parse(pk[0], pk_n[0], 317642401, &v, &d), HBP_DMRD);
+        CHECK_EQ(d.dst, 3100002);
+        CHECK_EQ(d.priv, 1);
+    }
+    /* no IDs heard yet at the first frame: the operator's ID and SETUP's TG */
+    hs_floor_init(&fl, 3000);
+    call(&c, &me, 1, CALL_DMR, 0, 0, 0, 0, 0, 3, 1, 90000);
+    CHECK_EQ(r.why, HSW_OK);
+    {
+        struct hbp_dmrd d;
+        uint32_t v;
+
+        CHECK_EQ(hbp_parse(pk[0], pk_n[0], 317642401, &v, &d), HBP_DMRD);
+        CHECK_EQ(d.src, 3176424);
+        CHECK_EQ(d.dst, 91);
+        CHECK_EQ(d.priv, 0);
+    }
+    /* ... and no TG set either: refused */
+    me.dst = 0;
+    hs_floor_init(&fl, 3000);
+    call(&c, &me, 1, CALL_DMR, 0, 0, 0, 0, 0, 3, 1, 95000);
+    CHECK_EQ(r.why, HSW_NO_ID);
+    CHECK_EQ(npk, 0);
+    me.dst = 91;
+
+    /* -- cross-mode, same codec: a YSF handheld to the DMR network: our ID, SETUP's TG */
+    cfg_of(&c, HSN_DMR, HSM_YSF);
+    hs_floor_init(&fl, 3000);
+    call(&c, &me, 1, CALL_YSF, 0, 0, 0, 0, "N0CALL", 3, 1, 100000);
+    CHECK_EQ(r.why, HSW_OK);
+    CHECK_EQ(r.to_mode, HSM_DMR);
+    CHECK_EQ(npk, 3);
+    {
+        struct hbp_dmrd d;
+        uint32_t v, s = 0, t = 0;
+        uint8_t f[3][9];
+        int g = 0;
+
+        CHECK_EQ(hbp_parse(pk[1], pk_n[1], 317642401, &v, &d), HBP_DMRD);
+        CHECK_EQ(d.src, 3176424);
+        CHECK_EQ(d.dst, 91);
+        CHECK_EQ(hs_dmr_rx(d.burst, d.frame_type, d.dtype, f, &s, &t, &g), HSD_VOICE);
+        for (int j = 0; j < 3; j++)
+            CHECK(!memcmp(f[j], frames[j], 9));
+    }
+    /* NXDN to DMR the same way */
+    cfg_of(&c, HSN_DMR, HSM_NXDN);
+    hs_floor_init(&fl, 3000);
+    call(&c, &me, 1, CALL_NXDN48, 1, 1, 100, 200, 0, 3, 1, 110000);
+    CHECK_EQ(r.why, HSW_OK);
+    /* D-STAR, P25 or M17 to DMR: another codec */
+    cfg_of(&c, HSN_DMR, HSM_DSTAR);
+    call(&c, &me, 1, CALL_DSTAR, 0, 0, 0, 0, "N0CALL", 3, 2, 120000);
+    CHECK_EQ(r.why, HSW_CODEC);
+    CHECK_EQ(npk, 0);
+    cfg_of(&c, HSN_DMR, HSM_P25);
+    call(&c, &me, 1, CALL_P25, 1, 1, 100, 200, 0, 3, 3, 121000);
+    CHECK_EQ(r.why, HSW_CODEC);
+    CHECK_EQ(npk, 0);
+
+    /* -- YSF handheld -> YSF: its call as the source; DMR -> YSF: ours */
+    me_of(&me, HSN_YSF);
+    cfg_of(&c, HSN_YSF, HSM_YSF);
+    hs_floor_init(&fl, 3000);
+    call(&c, &me, 1, CALL_YSF, 0, 0, 0, 0, "N0CALL    ", 5, 1, 130000);
+    CHECK_EQ(r.why, HSW_OK);
+    CHECK_EQ(npk, 3);
+    {
+        char room[YSFN_CALL + 1], src[11];
+        struct ysfn_data d;
+        uint8_t v[5][9];
+        int h = 0, t = 0;
+
+        CHECK_EQ(ysfn_parse(pk[0], pk_n[0], room, &d), YSFN_DATA);
+        CHECK_STR(d.gw, "W1BAW");
+        CHECK_STR(d.src, "N0CALL");
+        hs_ysf_rx(hs_ysf_rx_get(), d.frame, v, src, &h, &t);
+        CHECK_EQ(h, 1);
+        CHECK_STR(src, "N0CALL");
+        CHECK_EQ(ysfn_parse(pk[1], pk_n[1], room, &d), YSFN_DATA);
+        CHECK_EQ(hs_ysf_rx(hs_ysf_rx_get(), d.frame, v, src, &h, &t), 5);
+        for (int j = 0; j < 5; j++)
+            CHECK(!memcmp(v[j], frames[j], 9));
+    }
+    cfg_of(&c, HSN_YSF, HSM_DMR);
+    hs_floor_init(&fl, 3000);
+    call(&c, &me, 1, CALL_DMR, 1, 1, 3100001, 3100, 0, 5, 1, 140000);
+    CHECK_EQ(r.why, HSW_OK);
+    {
+        char room[YSFN_CALL + 1];
+        struct ysfn_data d;
+
+        CHECK_EQ(ysfn_parse(pk[0], pk_n[0], room, &d), YSFN_DATA);
+        CHECK_STR(d.src, "W1BAW");
+    }
+
+    /* -- M17 handheld -> M17: its call */
+    me_of(&me, HSN_M17);
+    cfg_of(&c, HSN_M17, HSM_M17);
+    hs_floor_init(&fl, 3000);
+    call(&c, &me, 1, CALL_M17, 0, 0, 0, 0, "N0CALL", 4, 4, 150000);
+    CHECK_EQ(r.why, HSW_OK);
+    CHECK_EQ(npk, 2);
+    {
+        struct m17n_stream s;
+        char src[10];
+
+        CHECK_EQ(m17n_parse(pk[0], pk_n[0], &s), M17N_STREAM);
+        hs_m17_src(s.lich, src);
+        CHECK_STR(src, "N0CALL");
+        CHECK(!memcmp(s.payload, frames[0], 8));
+        CHECK(!memcmp(s.payload + 8, frames[1], 8));
+        CHECK_EQ(m17n_parse(pk[1], pk_n[1], &s), M17N_STREAM);
+        CHECK_EQ(s.last, 1);
+    }
+    /* no source call: refused */
+    hs_floor_init(&fl, 3000);
+    call(&c, &me, 1, CALL_M17, 0, 0, 0, 0, 0, 4, 4, 160000);
+    CHECK_EQ(r.why, HSW_NO_ID);
+    CHECK_EQ(npk, 0);
+
+    /* -- a call with no end, then another: the first ended first */
+    me_of(&me, HSN_DMR);
+    cfg_of(&c, HSN_DMR, HSM_DMR);
+    hs_floor_init(&fl, 3000);
+    hs_relay_init(&r);
+    npk = 0;
+    {
+        struct hs_rf_ev e;
+
+        hs_rf_put(&ring, HSE_BEGIN, CALL_DMR, 0, 0, 0, 0);
+        hs_rf_put(&ring, HSE_IDS, CALL_GROUP, 3100001, 3100, 0, 0);
+        hs_rf_put(&ring, HSE_FRAME, 1, 0, 0, frames[0], 9);
+        while (hs_rf_get(&ring, &e))
+            CHECK_EQ(hs_relay_event(&r, &e, &c, 1, &fl, 170000, &me, 1, collect, 0), e.type == HSE_BEGIN);
+        CHECK_EQ(npk, 1);               /* the header */
+        hs_relay_lost(&r, &fl, 172000, collect, 0);
+        CHECK_EQ(npk, 3);               /* the padded burst, the terminator */
+        CHECK_EQ(r.state, HSRL_IDLE);
+        /* an unknown mode's call (dPMR's): no reply counted */
+        hs_rf_put(&ring, HSE_BEGIN, 0x55, 0, 0, 0, 0);
+        CHECK_EQ(hs_rf_get(&ring, &e), 1);
+        CHECK_EQ(hs_relay_event(&r, &e, &c, 1, &fl, 180000, &me, 1, collect, 0), 0);
+    }
+    /* the network side: NO_ID and FLOOR have their words */
+    CHECK(hs_why_text(HSW_NO_ID)[0] != '?');
+    CHECK(hs_why_text(HSW_FLOOR)[0] != '?');
+    return check_done("test_hs_relay");
+}

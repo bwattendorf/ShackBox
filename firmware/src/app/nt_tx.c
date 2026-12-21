@@ -16,7 +16,15 @@ void nt_tx_begin(struct nt_tx *t, const struct nt_tx_ctx *x, uint32_t stream)
     t->x.call[sizeof t->x.call - 1] = 0;
     t->x.ref[sizeof t->x.ref - 1] = 0;
     t->x.dst_call[sizeof t->x.dst_call - 1] = 0;
+    t->x.my[sizeof t->x.my - 1] = 0;
+    t->x.my2[sizeof t->x.my2 - 1] = 0;
     t->stream = stream ? stream : 1;
+}
+
+/* who speaks: a relayed RF call's speaker, else (Terminal) we do */
+static const char *speaker(const struct nt_tx *t)
+{
+    return t->x.my[0] ? t->x.my : t->x.call;
 }
 
 static void out(struct nt_tx *t, int n, nt_send_fn send, void *arg)
@@ -38,7 +46,7 @@ static void dmrd(struct nt_tx *t, const uint8_t burst[HS_DMR_BURST], int ft, int
     d.dst = t->x.dst;
     d.rptr = t->x.rptr;
     d.slot = t->x.slot == 1 ? 1 : 2;
-    d.priv = 0;                         /* a group call to the talk group */
+    d.priv = t->x.priv == 1;            /* a group call to the talk group; a relayed private call to its ID */
     d.frame_type = (uint8_t)ft;
     d.dtype = (uint8_t)dtype;
     d.stream = t->stream;
@@ -56,7 +64,7 @@ static void ysfd(struct nt_tx *t, const uint8_t frame[HS_YSF_FRAME], int end, nt
 {
     const char *dst = t->x.dst_call[0] ? t->x.dst_call : "ALL";
 
-    out(t, ysfn_data(t->pkt, t->x.call, t->x.call, dst, (uint8_t)(t->seq++ & 0x7F), end, frame), send, arg);
+    out(t, ysfn_data(t->pkt, t->x.call, speaker(t), dst, (uint8_t)(t->seq++ & 0x7F), end, frame), send, arg);
 }
 
 /* ------------------------------------------------------------ DExtra */
@@ -80,21 +88,23 @@ static void start(struct nt_tx *t, nt_send_fn send, void *arg)
     t->started = 1;
     switch (t->x.net) {
     case HSN_DMR:
-        hs_dmr_tx_begin(&t->f.d, t->x.src, t->x.dst, 0, t->x.cc, t->buf);
+        hs_dmr_tx_begin(&t->f.d, t->x.src, t->x.dst, t->x.priv == 1, t->x.cc, t->buf);
         dmrd(t, t->buf, HBP_FT_DATA_SYNC, DMR_DT_VOICE_LC_HEADER, send, arg);
         break;
     case HSN_YSF:
-        hs_ysf_tx_begin(&t->f.y, t->x.call, t->x.dst_call, t->buf);
+        hs_ysf_tx_begin(&t->f.y, speaker(t), t->x.dst_call, t->buf);
         ysfd(t, t->buf, 0, send, arg);
         break;
     case HSN_M17:
-        hs_m17_tx_begin(&t->f.m, t->x.dst_call, t->x.call);
+        hs_m17_tx_begin(&t->f.m, t->x.dst_call, speaker(t));
         break;
     case HSN_DEXTRA: {
         char call8[DEXTRA_CALL_LEN + 1];
         uint8_t hdr[41];
 
-        if (dextra_call8(t->x.call, call8) || dextra_relay_header(hdr, t->x.ref, t->x.mod, call8, call8, "")) {
+        /* RPT1 our call (the gateway); MY1 / MY2 the speaker */
+        if (dextra_call8(t->x.call, call8) ||
+            dextra_relay_header(hdr, t->x.ref, t->x.mod, call8, t->x.my[0] ? t->x.my : call8, t->x.my2)) {
             t->dead = 1;                /* no header can be made: nothing goes */
             break;
         }
