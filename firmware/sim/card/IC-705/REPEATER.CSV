@@ -1,0 +1,10 @@
+# Made-up repeaters for the screen simulator (docs/SIMULATOR.md): the
+# calls and places are invented, around the simulator's default GPS
+# position; the format is docs/RPTDIR.md's. Not a real directory.
+Output,Offset,Tone,Mode,Lat,Lon,Call,Name
+146.940,-0.600,100.0,FM,41.7400,-72.7000,K1ABC,Hilltop
+147.255,+0.600,77.0,FM,41.6500,-72.8100,K1ABD,Riverside
+442.100,+5.000,,DMR,41.8000,-72.6500,K1ABE,Town hall
+145.130,-0.600,,DV,41.7000,-72.9000,K1ABF,Water tower
+444.550,+5.000,D023,FM,41.5500,-72.6000,K1ABG,Ridge
+441.800,+5.000,,YSF,41.9000,-72.8000,K1ABH,Fire station
