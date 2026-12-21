@@ -11,7 +11,7 @@ use hamclock::spots::{Source, Spot, Spots};
 mod common;
 use common::json::{parse, J};
 
-const UTC: u32 = 1_797_600_000; // 2026-12-18 12:00 UTC
+const UTC: u32 = 1_797_600_000; // 2026-12-18 13:20 UTC
 
 fn doc(sp: &Space, heard: &[Heard; GROUPS.len()], utc: u32, cap: usize) -> String {
     let mut b = vec![0u8; cap];
