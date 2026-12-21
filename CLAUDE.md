@@ -123,6 +123,16 @@ paragraph skip, resume bytes), cloud/shackbox-sign (release signing tool,
 docs/RELEASE_KEY.md; test key only), cloud/adif-check (logbook bands and
 modes against the ADIF spec). Merge when they land.
 
+**CLOUD WORK STARTED 2026-12-21 11:43 ET (Bruce, 5 more; he merges them
+after the release):** cloud/sim-all-pages (simulator opens every `ui open`
+page with stand-in data, screenshot test; firmware/src/sim and tests
+allowed for this task only), cloud/chirp-import (CHIRP CSV to MEMORY.CSV
+library, tones/DCS/offsets/duplex/modes, out-of-band TX refused),
+cloud/street-map (tiles on top of the existing map format, caller-lent
+reader), cloud/pota-activator (10-count, park file, dupes, ADIF POTA
+fields; no network, no SOTA spotting), cloud/winlink-lib (compose/parse,
+card inbox/outbox, B2F handshake tests; no plain-text passwords).
+
 **CLOUD DEADLINE (Bruce, 2026-12-20 21:29 ET): every cloud/* branch
 pushed, finished and tested by Tuesday 2026-12-22 18:00 ET (23:00 UTC).**
 If something won't be finished, cut it back to what passes and list the
