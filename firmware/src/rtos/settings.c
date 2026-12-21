@@ -2,7 +2,7 @@
  * (docs/card.md, Settings). Two files of one layout, written in turn:
  *
  *   0   "IC705SET"
- *   8   u16 version     of the layout: 2 since int16 (below)
+ *   8   u16 version     of the layout: 3 since int17 (below)
  *   10  u16 size        of the data after the header
  *   12  u32 count       saves so far; the higher one wins
  *   16  u32 crc32       of the data
@@ -22,15 +22,23 @@
 #include "remote.h"
 #include "settings.h"
 
-/* Version 2: int16's layout (docs/SETTINGS_MAP.md). Version 1 files were
- * written by every build before it, and by test branches that each put
+/* Version 3: int17's layout (docs/SETTINGS_MAP.md). Version 1 files were
+ * written by every build before int16, and by test branches that each put
  * their own fields from byte 424 (412 on some) on: so only a version 1
  * file's first V1_KEEP bytes are read (the common layout and upstream's
  * keyer, 412..423), and every field from 424 on starts at its default,
  * as for a shorter file: a test branch's byte can never turn on what an
- * int16 field there means (the hotspot's RELAY, RF TX). */
-#define VERSION 2
-#define V1_KEEP 424
+ * int16 field there means (the hotspot's RELAY, RF TX).
+ * Version 2 files were written by int16 (728 bytes) and by branches that
+ * each appended their own fields from byte 728 (cloud/settings-voice2 744,
+ * cloud/settings-digital2 884 bytes, other meanings there): so only a
+ * version 2 file's first V2_KEEP bytes are read, int16's whole layout,
+ * except the xmas-morse branch's 760-byte file, whose 728..759 are the
+ * Start-up Morse bytes exactly as here (V2_MORSE). */
+#define VERSION  3
+#define V1_KEEP  424
+#define V2_KEEP  728
+#define V2_MORSE 760
 #define HEADER  20
 #define DATE    0x5B87                  /* 2025-12-07: no clock yet */
 
@@ -83,6 +91,8 @@ static int read_named(const char *name, int *missing)
         return -1;
     if (le(buf + 8, 2) < 2 && n > V1_KEEP)
         n = V1_KEEP;                    /* version 1: the layout every build shared, no more */
+    else if (le(buf + 8, 2) == 2 && n > V2_KEEP && n != V2_MORSE)
+        n = V2_KEEP;                    /* version 2: int16's layout, no branch's bytes after it */
     return n;
 }
 

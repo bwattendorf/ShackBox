@@ -7,7 +7,7 @@
  *   RX Bass/Treble    not yet: no EQ in the audio path
  *   AM/FM HPF/LPF     not yet: SSB only
  *   TX Bass/Treble    not yet: TX not bench-checked
- *   TX Bandwidth      not yet: TX not bench-checked
+ *   TX Bandwidth      in SET > Voice Modes
  *                                               [ return ]
  *
  * The HPF and LPF narrow SSB's receive passband, the 20 word the DSP

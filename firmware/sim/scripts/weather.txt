@@ -1,0 +1,25 @@
+# MENU > DIGITAL > WEATHER (docs/WEATHER.md) with the simulator's card
+# (sim/card/SHACKBOX/CONFIG/WEATHER.BIN, a record only the stand-in reads:
+# src/sim/fake_weather.c gives a made-up place, forecast and alert).
+# Nothing is fetched: the page says why there is no fresh data and what
+# the planner would fetch.
+#   src/build/sim/shackbox-sim -o OUT sim/scripts/weather.txt
+ui open DIGITAL_3
+wait 300
+shot weather_0_tile.png
+ui open WEATHER
+wait 600
+shot weather_1_us.png
+# TEMP, WIND, PRESS: metric
+ui touch 445 50
+wait 100
+ui touch 445 88
+wait 100
+ui touch 445 126
+wait 300
+shot weather_2_metric.png
+# back to the US units (the settings byte kept)
+ui touch 445 50
+ui touch 445 88
+ui touch 445 126
+wait 200

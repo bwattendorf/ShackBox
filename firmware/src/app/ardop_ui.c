@@ -5,6 +5,7 @@
 #include "ardop.h"
 #include "ardop_tx.h"
 #include "ardop_ui.h"
+#include "dig_cfg2.h"
 #include "dig_ui.h"
 #include "heap_room.h"
 #include "gen_tx_text.h"
@@ -22,8 +23,37 @@
 #define LINE_H 22
 #define LINES  8
 
-static char target[ARDOP_TARGET_MAX + 1];       /* kept while the radio is on */
-static int bw = ARDOP_BW_DEFAULT;
+/* as last left: saved in the settings (dig_cfg2.h; a target that is not a
+ * plain call, A-Z 0-9 '-', is kept only while the radio is on), read when
+ * the page first opens after a start. Only the choice: nothing connects
+ * or transmits from it (CONNECT is the operator's touch, tx_guard's) */
+static char target[ARDOP_TARGET_MAX + 1];
+static int bw = ARDOP_BW_DEFAULT, cfg_restored;
+
+_Static_assert(DIG_CFG2_CALL_MAX == ARDOP_TARGET_MAX, "dig_cfg2 keeps a whole ARDOP target");
+_Static_assert(DIG_CFG2_ARDOP_BW == ARDOP_BW_DEFAULT, "dig_cfg2's bandwidth default is ardop.h's");
+
+static void cfg_save(void)
+{
+    struct dig_cfg2 c;
+
+    dig_cfg2_load(&c);
+    c.ardop.bw = bw;
+    memcpy(c.ardop.target, target, sizeof target);
+    dig_cfg2_store(&c);
+}
+
+static void cfg_restore(void)
+{
+    struct dig_cfg2 c;
+
+    if (cfg_restored)
+        return;
+    cfg_restored = 1;
+    dig_cfg2_load(&c);
+    bw = c.ardop.bw;
+    memcpy(target, c.ardop.target, sizeof target);
+}
 
 static struct {
     lv_obj_t *root, *line[LINES], *conn_l, *bw_l;
@@ -56,6 +86,7 @@ static void on_call_line(lv_event_t *e)
         for (; t[n] && n < ARDOP_TARGET_MAX; n++)
             target[n] = t[n] >= 'a' && t[n] <= 'z' ? (char)(t[n] - 'a' + 'A') : t[n];
         target[n] = 0;
+        cfg_save();
     }
     close_kbd();
     u.dirty = 1;
@@ -94,6 +125,7 @@ static void on_bw(lv_event_t *e)
 {
     (void)e;
     bw = bw == 200 ? 500 : bw == 500 ? 1000 : bw == 1000 ? 2000 : 200;
+    cfg_save();
     u.dirty = 1;
 }
 
@@ -149,6 +181,7 @@ static lv_obj_t *key(int y, int h, lv_event_cb_t cb, const char *name, lv_obj_t 
 
 void ardop_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
+    cfg_restore();
     memset(&u, 0, sizeof u);
     u.root = root;
     u.exit = exit;

@@ -52,6 +52,8 @@
 #include "shackbox_voicemem.h"
 #include "shackbox_dstar.h"
 #include "shackbox_kmem.h"
+#include "shackbox_pskreport.h"
+#include "shackbox_macro.h"
 #include "shackbox_webptt.h"
 #include "dig_rx.h"
 #include "psk_gen.h"
@@ -2233,4 +2235,112 @@ int sbx_rtty_tx_sample(int16_t mic, int16_t *out3)
 
 void sbx_rtty_tx_stop(void)
 {
+}
+
+/* ---- PSKReporter (shackbox_pskreport.h): the simulator has no network,
+ * so no work is ever made (no memory borrowed) and the reporter is never
+ * on: every call refused as a bad work, no datagram */
+uint32_t sbx_psk_rep_work_size(int queue, int seen)
+{
+    (void)queue, (void)seen;
+    return 0;
+}
+
+int sbx_psk_rep_work_init(void *mem, uint32_t len, int queue, int seen, uint32_t random_seed)
+{
+    (void)mem, (void)len, (void)queue, (void)seen, (void)random_seed;
+    return -1;
+}
+
+void sbx_psk_rep_work_done(void *work)
+{
+    (void)work;
+}
+
+int sbx_psk_rep_set_station_in(void *work, const char *call, const char *grid, const char *antenna_or_null,
+                               const char *software)
+{
+    (void)work, (void)call, (void)grid, (void)antenna_or_null, (void)software;
+    return SBX_PSK_REP_BAD_WORK;
+}
+
+void sbx_psk_rep_enable_in(void *work, int on, uint32_t mono_s)
+{
+    (void)work, (void)on, (void)mono_s;
+}
+
+int sbx_psk_rep_enabled_in(void *work)
+{
+    (void)work;
+    return 0;
+}
+
+void sbx_psk_rep_force_templates_in(void *work)
+{
+    (void)work;
+}
+
+int sbx_psk_rep_add_in(void *work, uint32_t mono_s, const char *call, const char *grid_or_null, uint32_t freq_hz,
+                       int mode, int snr_db, uint32_t start_unix)
+{
+    (void)work, (void)mono_s, (void)call, (void)grid_or_null, (void)freq_hz, (void)mode, (void)snr_db,
+        (void)start_unix;
+    return SBX_PSK_REP_BAD_WORK;
+}
+
+int sbx_psk_rep_poll_in(void *work, uint32_t mono_s, uint32_t unix_s, uint8_t *out, uint32_t cap)
+{
+    (void)work, (void)mono_s, (void)unix_s, (void)out, (void)cap;
+    return SBX_PSK_REP_BAD_WORK;
+}
+
+int sbx_psk_rep_due_in_in(void *work, uint32_t mono_s)
+{
+    (void)work, (void)mono_s;
+    return -1;
+}
+
+int sbx_psk_rep_stats_in(void *work, sbx_psk_rep_stats_t *out)
+{
+    (void)work;
+    *out = (sbx_psk_rep_stats_t){ 0 };
+    return SBX_PSK_REP_BAD_WORK;
+}
+
+/* ---- text macros (shackbox_macro.h): the simulator lends nothing, so
+ * the pages show no macro keys and KEYER's MACRO says there is no room */
+uint32_t sbx_macro_work_size(void)
+{
+    return 0;
+}
+
+int sbx_macro_work_init(void *mem, uint32_t len)
+{
+    (void)mem, (void)len;
+    return -1;
+}
+
+void sbx_macro_work_done(void *work)
+{
+    (void)work;
+}
+
+int sbx_macro_get_in(void *work, int mode, int slot, char *label, int label_cap, char *text, int text_cap)
+{
+    (void)work, (void)mode, (void)slot, (void)label_cap, (void)text_cap;
+    if (label && label_cap > 0)
+        label[0] = 0;
+    if (text && text_cap > 0)
+        text[0] = 0;
+    return SBX_MACRO_E_WORK;
+}
+
+int sbx_macro_expand_in(void *work, int mode, int slot, const struct sbx_macro_ctx *ctx, char *out, int cap, int *at)
+{
+    (void)work, (void)mode, (void)slot, (void)ctx;
+    if (out && cap > 0)
+        out[0] = 0;
+    if (at)
+        *at = -1;
+    return SBX_MACRO_E_WORK;
 }

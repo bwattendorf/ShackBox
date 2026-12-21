@@ -35,6 +35,7 @@
 #include "theme.h"
 #include "power.h"
 #include "radio.h"
+#include "cw_key.h"                     /* cw_key_wpm_start: the keyer's speed at start */
 #include "bt.h"
 #include "dig_rx.h"
 #include "ft8_rx.h"
@@ -66,6 +67,7 @@
 #include "wl_run.h"
 #include "wlgw_run.h"
 #include "kmem_file.h"
+#include "cfg_file.h"
 #include "dtmf.h"
 #include "sdcard.h"
 #include "splash.h"
@@ -88,6 +90,7 @@
 #include "pocsag_rx.h"
 #include "ais_rx.h"
 #include "web_ptt.h"
+#include "pskrep.h"
 #include "fox_card.h"
 #include "track_card.h"
 #include "eebackup.h"
@@ -133,6 +136,7 @@
 #include "theme_card.h"
 #include "morse_card.h"
 #include "morse_play.h"
+#include "startup_cw.h"
 #include "civ_usb.h"
 #include "usb_audio.h"
 #include "apps.h"
@@ -199,6 +203,7 @@ static void show_input(lv_obj_t *key, lv_obj_t *dials)
         else if (!ui_inject_get(&e))
             break;
         apo_last = now_ms();
+        startup_cw_input();             /* the start-up greeting: not, or no more (startup_cw.h) */
         if (display_ui_input(&e))       /* it only woke the screen saver */
             continue;
         radio_ui_input(&e);
@@ -241,6 +246,9 @@ static void gui_task(void *arg)
     char text[56];
     int kind;
 
+    /* runs shackbox-modes' code (built hard-float: VFP, NEON), the pages' calls into it; without
+       this its VFP registers are not saved on a switch (tools/test_task_fp.py) */
+    portTASK_USES_FLOATING_POINT();
     lv_port_init();
     scr = debug_scr = lv_screen_active();
     lv_obj_set_style_bg_color(scr, lv_color_hex(C_BG), 0);
@@ -323,8 +331,10 @@ static void gui_task(void *arg)
             display_ui_tick();          /* the backlight, as SET > Display says */
             scout_run_poll();           /* Scout's hops and decodes, its page open or not (scout_run.h) */
             splash_poll();              /* the start screen, read from the card: shown, then gone */
-            /* the web page's PTT: stopped when the Wi-Fi task stops polling (web_ptt.h) */
-            web_ptt_watch(xTaskGetTickCount() * portTICK_PERIOD_MS);
+            startup_cw_poll(now_ms());  /* SET > Display > Start-up Morse, once the radio is up (startup_cw.h) */
+            /* the web page's PTT: stopped when the Wi-Fi task stops polling,
+               or by the radio's own PTT or any key (web_ptt.h) */
+            web_ptt_watch(xTaskGetTickCount() * portTICK_PERIOD_MS, tx_guard_touches());
             if (radio_tx.on || !apo_min)    /* never while transmitting; counted from when set */
                 apo_last = now_ms();
             else if (apo_due(apo_min, apo_last, now_ms()) && !apo_off) {
@@ -563,6 +573,9 @@ static void power_task(void *arg)
 {
     TickType_t held = 0;
 
+    /* runs shackbox-modes' code (built hard-float: VFP, NEON), the track log's end on switching off; without
+       this its VFP registers are not saved on a switch (tools/test_task_fp.py) */
+    portTASK_USES_FLOATING_POINT();
     while (power_key())                 /* still held from the press that woke us */
         vTaskDelay(pdMS_TO_TICKS(20));
     for (;;) {
@@ -667,7 +680,7 @@ static void dsp_task(void *arg)
         radio_mic_gain = s.multi_saved ? s.mic_gain : 50;
         radio_comp_level = s.multi_saved ? s.comp : 5;
         radio_comp_on = s.comp_on == 1;         /* OFF unless turned on in FUNCTION */
-        radio_key.wpm = s.multi_saved ? s.key_wpm : 20;
+        radio_key.wpm = cw_key_wpm_start(s.multi_saved, s.key_wpm);   /* 0 or out of range: 20 */
         radio_key.pitch = s.multi_saved ? s.cw_pitch : 600;
         /* each in its range, else radio_key's default: a file saved by an
          * older program can hold keyer_saved (then its padding) and not
@@ -724,6 +737,8 @@ static void dsp_task(void *arg)
                 morse_play_tick();  /* MENU > DIGITAL > MORSE: the paddle and touch keys sampled */
             }
             radio_poll();
+            if (radio_ptt_held())
+                morse_play_cut();       /* the start-up greeting (startup_cw.h) ends at the PTT */
             voice_radio_poll();         /* SET > Voice Modes: its requests, the AGC / filters / NB kept */
             scope_poll();
             play_poll();                /* experiment: DCR_PLAY (play_tx.c) */
@@ -732,6 +747,7 @@ static void dsp_task(void *arg)
              * after the last change (settings_poll) */
             settings_get(&s);
             replay_poll(s.replay_len);  /* instant replay: its store as set, its playback fed */
+            pskrep_poll(xTaskGetTickCount() * portTICK_PERIOD_MS, &s);     /* PSKReporter's spots, once a second (pskrep.h) */
             morse_play_poll();          /* MENU > DIGITAL > MORSE: its side tone fed (speaker only) */
             vmem_poll();                /* voice memories: recorded, played (while the page is open) */
             gen_tx_poll();              /* the shared transmit path (gen_tx.h): moved on, fed, ended */
@@ -783,7 +799,7 @@ static void card_ready(void)
     radio_want_passband = 1;
     apo_load(s.apo_min);
     tx_guard_set_tot(s.tx_tot_min);     /* SET > Function > Time-Out Timer (tx_guard.h) */                /* SET > Function > Auto Power OFF (apo.h) */
-    tx_guard_set_region(s.tx_region, 1);    /* "tx region": whose band plan (tx_guard.h) */
+    tx_guard_load_region(s.tx_region);  /* "tx region": the operator's band plan, if chosen (tx_guard.h) */
     tx_enable_load(&s);                 /* SET > Function > Transmit, Max TX Power: OFF, 1 % unless saved */
     dvmode_ui_load(&s);                 /* SET > DV Modes: the receive filters (dvmode_ui.h) */
     civ_usb_load(&s);                   /* SET > Function > CI-V USB, before usb_init() (civ_usb.h) */
@@ -828,6 +844,8 @@ static void card_poll(void)
     wlgw_poll();                        /* MENU > DIGITAL > WL GATEWAYS: the list (nothing until opened) */
     vmem_card_poll();                   /* MENU > DIGITAL > VOICE MEM: its files, when asked */
     kmem_file_poll();                   /* MENU > DIGITAL > KEYER: KEYER.TXT, when asked */
+    cfg_file_poll();                    /* a page's \SHACKBOX\CONFIG file (PRESETS.TXT ...), when asked */
+    dsp_files_poll();                   /* SET > Function > FPGA: FPGATEST.BIN looked for again, when asked */
     dtmf_poll();
     sdcard_poll();                      /* SET > SD Card's jobs */
     rec_poll();                         /* MENU > RECORD: the recording to the card */

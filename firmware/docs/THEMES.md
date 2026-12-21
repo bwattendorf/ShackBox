@@ -62,7 +62,13 @@ waterfall=amber
 
 `sim/card/IC-705/SUNSET.THM` is an example (with one bad line and one
 unknown role, to show both); `TILES.THM` is another, with a tile style
-(below).
+(below). Both pass the contrast rules below as written: a card theme that
+fails them is mended on the radio, not refused (the failing roles take
+Classic's, and the screen says "Low contrast"), so an example must pass
+or it would not look as written. SUNSET's `tx` is `#FF5060` (5.0 : 1 on
+its `panel_top`); the `#FF3040` it had was 4.41 : 1 there and was
+silently replaced by Classic's red. `test_theme_card` reads both files
+and checks that nothing is mended.
 
 ### Roles
 

@@ -29,7 +29,7 @@
  * SHARC's queue runs dry and the key goes UP (dsp/cwkey.h counts it).
  *
  * The stuck key: a key-down longer than CW_KEY_MAX_DOWN_MS without a
- * break (no element is: a 5 WPM dash is 720 ms) aborts the keyer and
+ * break (no element is: a 6 WPM dash is 600 ms) aborts the keyer and
  * cuts the transmission (radio.c); the SHARC cuts it as well on its own
  * count (dsp/cwkey.h), and an empty queue is key up. */
 #ifndef CW_KEY_H
@@ -38,8 +38,9 @@
 #include <stdint.h>
 
 #define CW_KEY_TEXT        96           /* a message's bytes, its NUL counted (the library queues it) */
-#define CW_KEY_WPM_MIN     5
-#define CW_KEY_WPM_MAX     40
+#define CW_KEY_WPM_MIN     6            /* KEY SPEED's range, stock's 6..48 WPM (the library keys 5..60) */
+#define CW_KEY_WPM_MAX     48
+#define CW_KEY_WPM_DEF     20           /* the keyer's speed when none is saved (main.c) */
 #define CW_KEY_LEAD_MS     60           /* the keyer ahead of the air */
 #define CW_KEY_HANG_MS     200          /* T/R held after the last element: the library's (> the lead) */
 #define CW_KEY_MAX_DOWN_MS 1500         /* longest key-down; the SHARC's CWKEY_MAX_DOWN_MS */
@@ -55,7 +56,7 @@
 #define CW_KEY_WORD(down, ms) (0x64000000u | ((down) ? 0x10000u : 0) | ((uint32_t)(ms) & 0xFFFF))
 
 /* Any task but the radio task: send @text (A-Z, 0-9, punctuation,
- * "<AR>" prosigns: the library's) at @wpm (5..40) in @mode (radio.h: the
+ * "<AR>" prosigns: the library's) at @wpm (6..48) in @mode (radio.h: the
  * radio's mode now). The text goes into the library's keyer here, while
  * the radio task leaves the keyer alone (nothing waiting, nothing being
  * sent); from then on only the radio task touches it. TXG_OK: the
@@ -66,12 +67,29 @@
  *   TXG_LOCKED  empty, too long (CW_KEY_TEXT), a speed out of range, or
  *               a message still waiting or going out */
 int cw_key_send(const char *text, int wpm, int mode);
+/* @wpm brought inside CW_KEY_WPM_MIN..CW_KEY_WPM_MAX: KEY SPEED's range
+ * (app/radio_ui.c), so every speed it can be set to is one SEND takes */
+static inline int cw_key_wpm_clamp(int wpm)
+{
+    return wpm < CW_KEY_WPM_MIN ? CW_KEY_WPM_MIN : wpm > CW_KEY_WPM_MAX ? CW_KEY_WPM_MAX : wpm;
+}
+/* The keyer's speed at start (app/main.c) from the settings file: KEY
+ * SPEED's saved @wpm when the MULTI items were saved (@saved) and it is
+ * in SEND's range, else CW_KEY_WPM_DEF. A file whose MULTI items were
+ * saved before KEY SPEED ever was holds 0 there: SEND would refuse
+ * every message at 0 WPM. */
+static inline int cw_key_wpm_start(int saved, int wpm)
+{
+    return saved && wpm >= CW_KEY_WPM_MIN && wpm <= CW_KEY_WPM_MAX ? wpm : CW_KEY_WPM_DEF;
+}
 /* The antenna sweep's CW ID (app/sweep_tx.c, its only caller): as
  * cw_key_send, the same checks and answers, but asked by
  * radio_tx_ask(CW_KEY_ASK_S, TXG_SRC_SWEEP_ID), so tx_guard takes it only
  * inside an open sweep, once, and the drive is the sweep's
  * (tx_guard_sweep_drive). Its text goes out with that request only. */
 int cw_key_send_id(const char *text, int wpm, int mode);
+/* 1 while a message waits for the radio task or goes out (any task) */
+int cw_key_busy(void);
 
 /* -- the radio task (radio.c tx_poll) */
 /* Every request taken (not the PTT's), with who asked: 1 CW's text is

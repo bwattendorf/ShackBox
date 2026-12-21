@@ -10,7 +10,7 @@
  * standard timing (PARIS: a dot one unit of 1200 / WPM ms, a dash three,
  * gaps one, three and seven), and the test says which. Either way what
  * is checked is that the carrier's elements are as long as the keyer's,
- * at 5..40 WPM, whenever the radio task's polls come (up to the lead
+ * at 6..48 WPM, whenever the radio task's polls come (up to the lead
  * late). */
 #include <math.h>
 #include <stdio.h>
@@ -417,6 +417,65 @@ static void stuck_key(void)
     tx_guard_keyed(0);
 }
 
+/* KEY SPEED's whole range (radio_ui.c, the console's "keyer wpm"),
+ * stock's 6..48 WPM: SEND takes every speed in it, and nothing past it */
+static void every_key_speed(void)
+{
+    tx_guard_init();
+    tx_guard_set_enabled(1);
+    CHECK_EQ(CW_KEY_WPM_MIN, 6);
+    CHECK_EQ(CW_KEY_WPM_MAX, 48);
+    for (int wpm = 6; wpm <= 48; wpm++) {
+        int r;
+
+        asks = 0;
+        r = cw_key_send("CQ", wpm, RADIO_CW);
+        if (r != TXG_OK)
+            printf("  SEND refused at %d WPM\n", wpm);
+        CHECK_EQ(r, TXG_OK);
+        CHECK_EQ(asks, 1);
+        CHECK_EQ(cw_key_take(TXG_SRC_CW), 1);
+        cw_key_stop();
+    }
+    CHECK_EQ(cw_key_send("CQ", 5, RADIO_CW), TXG_LOCKED);
+    CHECK_EQ(cw_key_send("CQ", 49, RADIO_CW), TXG_LOCKED);
+    CHECK_EQ(cw_key_take(TXG_SRC_CW), 0);
+    /* KEY SPEED's clamp (radio_ui.c) never leaves SEND's range */
+    for (int wpm = -100; wpm <= 100; wpm++) {
+        int c = cw_key_wpm_clamp(wpm);
+
+        CHECK(c >= 6 && c <= 48);
+        CHECK(wpm < 6 || wpm > 48 || c == wpm);
+    }
+}
+
+/* the keyer's speed at start (app/main.c): a settings file with the MULTI
+ * items saved but KEY SPEED never turned holds key_wpm 0; the start gives
+ * the default instead, and SEND takes it (Fix 2026-12-20) */
+static void start_speed(void)
+{
+    tx_guard_init();
+    tx_guard_set_enabled(1);
+    CHECK_EQ(cw_key_wpm_start(1, 0), CW_KEY_WPM_DEF);
+    CHECK_EQ(CW_KEY_WPM_DEF, 20);
+    CHECK_EQ(cw_key_wpm_start(0, 0), 20);
+    CHECK_EQ(cw_key_wpm_start(0, 30), 20);      /* not saved: whatever the byte holds */
+    CHECK_EQ(cw_key_wpm_start(1, 30), 30);
+    for (int w = -10; w <= 300; w++) {
+        int got = cw_key_wpm_start(1, w);
+
+        CHECK(got >= CW_KEY_WPM_MIN && got <= CW_KEY_WPM_MAX);
+        CHECK_EQ(got, w >= CW_KEY_WPM_MIN && w <= CW_KEY_WPM_MAX ? w : 20);
+    }
+    asks = 0;
+    CHECK_EQ(cw_key_send("CQ", cw_key_wpm_start(1, 0), RADIO_CW), TXG_OK);
+    CHECK_EQ(asks, 1);
+    CHECK_EQ(cw_key_take(TXG_SRC_CW), 1);
+    cw_key_stop();
+    CHECK_EQ(cw_key_send("CQ", 0, RADIO_CW), TXG_LOCKED);      /* what the start gave before */
+    tx_guard_init();
+}
+
 /* Transmit OFF: refused first, nothing asked, nothing queued; not CW;
  * the limits; one message at a time */
 static void refusals(void)
@@ -432,8 +491,8 @@ static void refusals(void)
     CHECK_EQ(cw_key_send("CQ", 20, RADIO_FM), TXG_NO_MODE);
     CHECK_EQ(cw_key_send("", 20, RADIO_CW), TXG_LOCKED);
     CHECK_EQ(cw_key_send(0, 20, RADIO_CW), TXG_LOCKED);
-    CHECK_EQ(cw_key_send("CQ", 4, RADIO_CW), TXG_LOCKED);
-    CHECK_EQ(cw_key_send("CQ", 41, RADIO_CW), TXG_LOCKED);
+    CHECK_EQ(cw_key_send("CQ", 5, RADIO_CW), TXG_LOCKED);
+    CHECK_EQ(cw_key_send("CQ", 49, RADIO_CW), TXG_LOCKED);
     {
         char t[CW_KEY_TEXT + 1];
 
@@ -480,7 +539,8 @@ static void sweep_id(void)
     CHECK_EQ(cw_key_send_id("N0CALL", 20, RADIO_USB), TXG_NO_MODE);
     CHECK_EQ(cw_key_send_id("", 20, RADIO_CW), TXG_LOCKED);
     CHECK_EQ(cw_key_send_id(0, 20, RADIO_CW), TXG_LOCKED);
-    CHECK_EQ(cw_key_send_id("N0CALL", 41, RADIO_CW), TXG_LOCKED);
+    CHECK_EQ(cw_key_send_id("N0CALL", 49, RADIO_CW), TXG_LOCKED);
+    CHECK_EQ(cw_key_send_id("N0CALL", 5, RADIO_CW), TXG_LOCKED);
     CHECK_EQ(asks, 0);
     CHECK_EQ(cw_key_send_id("N0CALL", 20, RADIO_CW), TXG_OK);
     CHECK_EQ(asks, 1);
@@ -541,18 +601,21 @@ int main(void)
     ramp_shape();
     sharc_guards();
     refusals();
+    every_key_speed();
+    start_speed();
     sweep_id();
     ceiling();
     tx_guard_init();
     tx_guard_set_enabled(1);
     {
-        static const int wpm[] = { 5, 10, 13, 18, 20, 25, 30, 35, 40 };
+        static const int wpm[] = { 6, 10, 13, 18, 20, 25, 30, 35, 40, 44, 48 };
         int i;
 
         for (i = 0; i < (int)(sizeof wpm / sizeof wpm[0]); i++)
             timing(wpm[i], 0);
         timing(20, CW_KEY_LEAD_MS - 20);   /* the radio task late, inside the lead */
         timing(40, CW_KEY_LEAD_MS - 20);
+        timing(48, CW_KEY_LEAD_MS - 20);
     }
     stuck_key();
     return check_done("test_cw_key");

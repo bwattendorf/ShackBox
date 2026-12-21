@@ -40,10 +40,14 @@ int kmem_text(int i, const struct sbx_kmem_ctx *c, int cut, char *out, int cap);
  * in @mode (the radio's now) by cw_key_send(). A negative answer is
  * kmem_text's error (nothing asked); else the tx_guard_why: TXG_TX_OFF
  * with Transmit OFF (checked first), TXG_NO_MODE outside CW and CW-R,
- * TXG_LOCKED for a speed outside 5..40 WPM or a message still waiting or
+ * TXG_LOCKED for a speed outside 6..48 WPM or a message still waiting or
  * going out, TXG_OK when the transmission was asked for (tx_guard may
  * still refuse it, and its note says why). */
 int kmem_send(int i, const struct sbx_kmem_ctx *c, int cut, int wpm, int mode, char *out, int cap);
+/* @i for kmem_send: not a memory but the text already in @out (a text
+ * macro, macro_set.h), sent as it is the same way with the same answers;
+ * -3 for an empty one, -5 for one not ended within @cap (nothing asked) */
+#define KMEM_SEND_TEXT 0x4B54
 /* the speed SEND keys at: the keyer's own, radio_key.wpm (drivers/radio.h),
  * what the paddle keys at and the console's "keyer" shows: set at start
  * from SETTINGS.BIN's KEY SPEED, 20 when none is saved (main.c), then by
@@ -51,5 +55,21 @@ int kmem_send(int i, const struct sbx_kmem_ctx *c, int cut, int wpm, int mode, c
  * which holds no speed until KEY SPEED is first turned (multi_saved 0:
  * a new card) */
 int kmem_wpm(void);
+
+/* The KEYER page's TX line (kmem_ui.c): what the last kmem_send came to.
+ *   TXG_TX_OFF      Transmit is OFF now (first, SEND or not)
+ *   KMEM_TX_NONE    nothing to say: no SEND since kmem_tx_clear, or the
+ *                   message is over (sent, or dropped with no reason of
+ *                   tx_guard's: the screen's note says why)
+ *   TXG_OK          the message waits for the radio task or goes out
+ *   another TXG_*   why it was refused: kmem_send's own answer, or
+ *                   tx_guard's when the radio task refused it
+ *                   (tx_guard_refusals of TXG_SRC_CW since the SEND)
+ *   < 0             kmem_text's error (the memory not filled in)
+ * Any task; only the last SEND counts. */
+#define KMEM_TX_NONE (-100)
+int kmem_tx_why(void);
+/* forget the last SEND (the page, when it opens) */
+void kmem_tx_clear(void);
 
 #endif

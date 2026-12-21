@@ -26,6 +26,12 @@ the code that keys asks it, and that nothing else keys:
     (app/track_*) name no transmit entry point;
   - the repeater directory (app/rptdir_*) names no transmit entry point
     and tunes by radio_request() only (no shift, no tone);
+  - MENU > DIGITAL > WEATHER (app/wx*) names no transmit entry point and
+    no network call: it reads the card's cache and fetches nothing;
+  - the one-tap presets (app/preset*, and app/cfg_file.* that reads their
+    file) name no transmit entry point; a preset tunes by radio_request()
+    and the filter only, and writes no setting (the transmit switch, the
+    power cap, RF POWER are out of its reach);
   - voice memories (app/vmem*) play to the speaker only: no keying
     entry point, no transmit audio (radio_tx.on read only);
   - the APRS receiver and notices (app/aprs_rx.*, app/aprs_note.*) name
@@ -393,6 +399,10 @@ def main():
                  "app/dpmr_ui.c", "app/dpmr_rx.h", "app/dpmr_ui.h", "app/track_log.c", "app/track_card.c",
                  "app/track_log.h", "app/track_card.h", "app/rptdir.c", "app/rptdir.h", "app/rptdir_file.c",
                  "app/rptdir_file.h", "app/rptdir_ui.c", "app/rptdir_ui.h",
+                 "app/preset.c", "app/preset.h", "app/preset_ui.c", "app/preset_ui.h", "app/cfg_file.c",
+                 "app/cfg_file.h",
+                 "app/wx.c", "app/wx.h", "app/wx_ui.c", "app/wx_ui.h",
+                 "app/lookup_view.c", "app/lookup_view.h", "app/lookup_ui.c", "app/lookup_ui.h",
                  "app/fd_net.c", "app/fd_net.h", "app/fd_ui.c", "app/fd_ui.h", "wifi/udp_bcast.c",
                  "wifi/udp_bcast.h"):
         p = root / name
@@ -436,6 +446,49 @@ def main():
         s2 = strip_comments((root / name).read_text(errors="replace"))
         ok(not re.search(r"\bradio_want_(hz|mode)\s*=", s2), "%s tunes behind radio_request()" % name)
         ok(not re.search(r"\bradio_(set|send|civ)\w*\s*\(", s2), "%s drives the radio directly" % name)
+    # -- the one-tap presets (app/preset*): a preset tunes by radio_request()
+    # and the FILTER's radio_want_filter only, and changes no setting: the
+    # transmit switch, the power cap and RF POWER are out of its reach (and
+    # it names nothing that transmits: checked above)
+    pu = strip_comments((root / "app/preset_ui.c").read_text(errors="replace"))
+    ok("radio_request" in pu and "radio_want_filter = f" in pu, "preset_ui.c: tunes by radio_request() and the filter")
+    for name in ("app/preset.c", "app/preset_ui.c"):
+        s2 = strip_comments((root / name).read_text(errors="replace"))
+        ok(not re.search(r"\bradio_want_(hz|mode|rf_gain|volume)\s*=", s2), "%s tunes behind radio_request()" % name)
+        ok(not re.search(r"\bradio_(set|send|civ)\w*\s*\(", s2), "%s drives the radio directly" % name)
+        ok(not re.search(r"\bsettings_(put|store|set|save)\w*\s*\(|\b\w*(power|transmit)\w*\s*=", s2, flags=re.I),
+           "%s writes a setting, the power or the transmit switch" % name)
+
+    # -- MENU > DIGITAL > WEATHER (app/wx*): the card's cache only; no
+    # network call, no answer fed to the library, nothing written to the card
+    for name in ("app/wx.c", "app/wx_ui.c"):
+        s2 = strip_comments((root / name).read_text(errors="replace"))
+        ok(not re.search(r"\b(http_\w+|netcon_\w+|sl_\w+|socket|connect|web_\w+|wifi_(send|connect|join)\w*"
+                         r"|sbx_wx_done|sbx_wx_cache_save|fat_write\w*|cfg_file_write\w*)\s*\(", s2),
+           "%s fetches or writes nothing" % name)
+    # -- the LOOKUP popup (app/lookup_*, docs/LOOKUPS.md): the card's cached
+    # lookups only. No network call, no login or lookup request built, no
+    # credential, nothing written to the card, no setting, never tunes (and
+    # names nothing that transmits: checked above). On the FT8 page a row
+    # held opens it, and that row's release answers nothing: on_row()
+    # returns on f.held before reply(), and on_row_held() only opens it
+    for name in ("app/lookup_view.c", "app/lookup_ui.c"):
+        s2 = strip_comments((root / name).read_text(errors="replace"))
+        ok(not re.search(r"\b(http_\w+|netcon_\w+|sl_\w+|socket|connect|web_\w+|wifi_\w+|tcp_\w+|udp_\w+"
+                         r"|sbx_lookup_(login_path|call_path|wx_path|id_path|redact|parse_\w+|csv_\w+|work_\w+"
+                         r"|reset_in|configure_in|heard_\w+|check_in|sent_in|done_in|cache_pack|cache_slot)"
+                         r"|fat_write\w*|fat_append\w*|cfg_file_write\w*|settings_(set|put|store|save)\w*"
+                         r"|radio_request|radio_want_\w+)\s*\(", s2),
+           "%s fetches, logs in, writes, tunes or sets nothing" % name)
+        ok(not re.search(r"pass(word)?|secret|api_?key|login|credential", s2, flags=re.I),
+           "%s names no credential" % name)
+    ft8u = strip_comments((root / "app/ft8_ui.c").read_text(errors="replace"))
+    row = body(ft8u, "on_row")
+    ok(0 <= row.find("if (f.held)") < row.find("reply()") and "return;" in row[:row.find("reply()")],
+       "ft8_ui.c on_row(): a held row's release returns before reply()")
+    held = body(ft8u, "on_row_held")
+    ok("lookup_ui_open(" in held and not re.search(r"\b(reply|ft8_tx_\w+|radio_\w+)\s*\(", held),
+       "ft8_ui.c on_row_held(): opens the LOOKUP popup only")
     # -- voice memories (app/vmem*): they play to the speaker only. Sending
     # one on the air would need the ARM's transmit audio, off at compile
     # time (radio.h TX_AUDIO_ARM_ENABLED 0) until its bench checks pass:
@@ -467,8 +520,11 @@ def main():
     # keying entry point, no transmit audio and nothing with "tx" or "ptt"
     # in it but radio_tx, of which they read .on only (to stop and refuse).
     # The files must be there, so the check cannot pass by their being gone.
+    # SET > Display > Start-up Morse (app/startup_cw.*) plays its greeting
+    # on the same line and is held to the same rules.
     for name in ("app/morse_play.c", "app/morse_play.h", "app/morse_card.c", "app/morse_card.h",
-                 "app/morse_run.c", "app/morse_run.h", "app/morse_ui.c", "app/morse_ui.h"):
+                 "app/morse_run.c", "app/morse_run.h", "app/morse_ui.c", "app/morse_ui.h",
+                 "app/startup_cw.c", "app/startup_cw.h"):
         p = root / name
         ok(p.exists(), "%s is there" % name)
         if not p.exists():
@@ -1159,7 +1215,9 @@ def main():
     # -- MENU > DIGITAL > KEYER: one way out, kmem_send(), through tx_guard
     entry = (r"\b(radio_tx_ask|radio_want_tx|tx_guard_may_key|tx_guard_keyed|tx_guard_ptt|tx_guard_set_\w+|"
              r"tx_guard_clear|tx_guard_test_fpga_allow|tx_enable_\w+|radio_tx_hold|radio_tx_end|radio_tx_digital|"
-             r"radio_tx_audio_\w+|rf_dac|rf_frame|pin_set|tx_on|radio_tx_force_off|cw_key\w*|sbx_cw_\w+)\b")
+             r"radio_tx_audio_\w+|rf_dac|rf_frame|pin_set|tx_on|radio_tx_force_off|cw_key(?!_busy\b)\w*|sbx_cw_\w+)\b")
+    # cw_key_busy() only reads (a message waiting or going out: the TX line, kmem_tx_why),
+    # checked below to stay so
     for name in ("app/kmem.c", "app/kmem.h", "app/kmem_file.c", "app/kmem_file.h", "app/kmem_ui.c",
                  "app/kmem_ui.h"):
         q = root / name
@@ -1187,6 +1245,9 @@ def main():
         if rel not in ("app/kmem.c", "drivers/cw_key.c", "drivers/cw_key.h"):
             ok(not re.search(r"\bcw_key_send\s*\(", s), "%s sends CW text (kmem_send() alone may)" % rel)
     ok(len(re.findall(r"\bcw_key_send\s*\(", kmc)) == 1, "kmem.c: cw_key_send() once, in kmem_send()")
+    busy = body(strip_comments((root / "drivers/cw_key.c").read_text()), "cw_key_busy")
+    ok(busy != "" and re.fullmatch(r"\{\s*return ready \|\| k\.active;\s*\}", busy.strip()) is not None,
+       "cw_key_busy() only reads cw_key's state (kmem.c may call it): %r" % busy.strip())
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
         if rel not in ("app/kmem.c", "app/kmem_ui.c", "app/kmem.h"):
@@ -1218,9 +1279,28 @@ def main():
        "web_ptt.c: radio_tx_ask(WEB_PTT_ASK_S, TXG_SRC_WEB) once, else only stops (got %s)" % asks)
     m = re.search(r"#define\s+WEB_PTT_ASK_S\s+(\d+)", (root / "app/web_ptt.h").read_text() if (root / "app/web_ptt.h").exists() else "")
     ok(m is not None and 0 < int(m.group(1)) <= 30, "web_ptt.h: WEB_PTT_ASK_S 1..30 s")
+    # unkeyed within 1 s of a lost heartbeat (Bruce, 2026-12-20): the page's
+    # keep-alive at least every 500 ms and at least twice per heartbeat;
+    # the heartbeat and the stuck-Wi-Fi watch (polled every 100 ms) each
+    # under 1 s with a turn to spare
+    wph = (root / "app/web_ptt.h").read_text() if (root / "app/web_ptt.h").exists() else ""
+    hb = re.search(r"#define\s+WEB_PTT_HEARTBEAT_MS\s+(\d+)", wph)
+    stale = re.search(r"#define\s+WEB_PTT_STALE_MS\s+(\d+)", wph)
+    page = (root / "wifi/web_page.html").read_text(encoding="utf-8") if (root / "wifi/web_page.html").exists() else ""
+    ka = re.findall(r"setInterval\(\(\)=>pttCmd\(0\),(\d+)\)", page)
+    ok(len(ka) == 1 and int(ka[0]) <= 500, "web_page.html: one keep-alive timer, every 500 ms or less (got %s)" % ka)
+    ok(hb is not None and int(hb.group(1)) + 100 <= 1000, "web_ptt.h: WEB_PTT_HEARTBEAT_MS + a Wi-Fi turn within 1 s")
+    ok(hb is not None and len(ka) == 1 and 2 * int(ka[0]) <= int(hb.group(1)),
+       "web PTT: at least two keep-alives per heartbeat")
+    ok(stale is not None and int(stale.group(1)) + 100 <= 1000, "web_ptt.h: WEB_PTT_STALE_MS + main.c's 100 ms within 1 s")
     wpoll = body(wp, "web_ptt_poll")
-    ok(re.search(r"want\s*=\s*keyed_gate\s*&&\s*sbx_webptt_ptt\(now_ms\)\s*==\s*1\s*;", wpoll) is not None,
-       "web_ptt_poll(): wants transmit only with a keyed gate saying so")
+    ok(re.search(r"want\s*=\s*keyed_gate\s*&&\s*!gen_tx_locked\(GEN_TX_WEBPTT\)\s*&&\s*sbx_webptt_ptt\(now_ms\)\s*==\s*1\s*;",
+                 wpoll) is not None,
+       "web_ptt_poll(): wants transmit only with a keyed gate saying so and the bench lock open")
+    ok(re.search(r"#define GEN_TX_BENCH_WEBPTT\s+0\b", (root / "app/gen_tx.h").read_text()) is not None,
+       "gen_tx.h: GEN_TX_BENCH_WEBPTT 0 (the web PTT locked until its bench check)")
+    for fn in ("web_ptt_hello", "web_ptt_login", "web_ptt_cmd"):
+        ok("gen_tx_locked(GEN_TX_WEBPTT)" in body(wp, fn), "%s(): refused while the bench lock is shut" % fn)
     ok(re.search(r"if\s*\(\s*want\s*&&\s*!asked\s*&&\s*!need_release\s*\)\s*\{[^}]*radio_tx_ask\(WEB_PTT_ASK_S, TXG_SRC_WEB\)",
                  wpoll) is not None, "web_ptt_poll(): asks only under want, not asked yet, and let go since a stop")
     ok(re.search(r"else if\s*\(\s*!want\s*&&\s*asked\s*\)\s*\{\s*stop\(", wpoll) is not None,
@@ -1252,8 +1332,17 @@ def main():
        "web.c web_config() (in wifi.c's critical section) leaves the web PTT alone: no SimpleLink call there")
     ok("web_ptt_drop()" in body(web_c, "web_stop") and "web_ptt_drop()" in body(web_c, "web_lost"),
        "web.c: the server stopped or the module lost drops the web PTT")
-    ok(re.search(r"\bweb_ptt_watch\(", strip_comments((root / "app/main.c").read_text())) is not None,
-       "main.c: the gui task watches the Wi-Fi task's polling (web_ptt_watch)")
+    ok(re.search(r"\bweb_ptt_watch\([^;]*,\s*tx_guard_touches\(\)\)", strip_comments((root / "app/main.c").read_text())) is not None,
+       "main.c: the gui task watches the Wi-Fi task's polling and the operator's touches (web_ptt_watch)")
+    rui = strip_comments((root / "app/radio_ui.c").read_text())
+    ok(re.search(r"if\s*\(\s*radio_tx\.on\s*&&\s*web_ptt_keyed\(\)\s*\)\s*\{\s*ui_warn_show\(tr\(STR_RADIO_WEB_PTT\)",
+                 body(rui, "tx_warning")) is not None,
+       "radio_ui.c tx_warning(): the screen says WEB PTT while the web page's PTT holds the transmitter")
+    ok(re.search(r"^RADIO_WEB_PTT=WEB PTT$", (root / "ui/lang/en.txt").read_text(encoding="utf-8"), flags=re.M) is not None,
+       "en.txt: RADIO_WEB_PTT is \"WEB PTT\"")
+    wwatch = body(wp, "web_ptt_watch")
+    ok(re.search(r"touches\s*!=\s*touches_at", wwatch) is not None and wwatch.find("touches != touches_at") < wwatch.find("radio_tx_ask(0, TXG_SRC_WEB)"),
+       "web_ptt_watch(): a touch on the radio (its own PTT, any key) stops the web PTT")
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
         if rel not in ("app/web_ptt.c", "drivers/tx_guard.c"):
@@ -1915,9 +2004,11 @@ def main():
        "pkt_auto.c: AUTO, Transmit and the 97.221 segments checked for every answer")
     tg = strip_comments((root / "drivers/tx_guard.c").read_text())
     ad = body(tg, "tx_guard_auto_digital")
-    ok(0 <= ad.find("50000000u") < ad.find("RADIO_FM") < ad.find("TXG_REGION_JP") < ad.find("tx_guard_freq(")
-       < ad.find("tx_guard_auto_segs") < ad.find("tx_guard_auto_keepout"),
-       "tx_guard_auto_digital(): below 6 m, FM, Japan, the band plan, the segments, the keep-outs")
+    ok(0 <= ad.find("50000000u") < ad.find("RADIO_FM") < ad.find("TXG_REGION_US") < ad.find("tx_guard_freq(")
+       < ad.find("tx_guard_auto_segs") < ad.find("tx_guard_auto_keepout")
+       and re.search(r"region\s*!=\s*TXG_REGION_US\s*\|\|\s*radio_jp", ad) is not None,
+       "tx_guard_auto_digital(): below 6 m, FM, the US plan only (not a J radio), the band plan, "
+       "the segments, the keep-outs")
     bu = strip_comments((root / "app/bbs_ui.c").read_text(errors="replace"))
     ok("pkt_link_auto(" in body(bu, "on_on") and all("pkt_link_auto(" not in body(bu, f)
        for f in ("bbs_ui_update", "bbs_ui_build", "draw_top", "draw_status")),

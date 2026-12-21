@@ -130,3 +130,14 @@ says "RTTY TX: locked (bench check first)" and nothing keys):
 - **Not above 30 MHz.** On HF, tx_guard checks the emission on both
   sidebands. Above 30 MHz it assumes a digital emission is above the dial,
   which is wrong in LSB.
+
+## Macro keys on the TX line
+
+The RTTY and PSK pages' TX line has a row of macro keys over its keyboard
+(CQ, REPLY, 73: shackbox-modes' shipped text macros, `app/macro_ui.h`). A
+tap puts the macro's text, tokens filled in, into the line; nothing goes
+out until ENTER, which sends it exactly as typed text is sent
+(`rtty_tx_send`, `psk_tx_send`, tx_guard). A macro that cannot be made
+(no contact call, no name or QTH set, a character the mode cannot send)
+puts nothing in and the note says why. The macros' memory is lent from
+the heap while the page is open.

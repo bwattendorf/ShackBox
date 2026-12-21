@@ -13,6 +13,40 @@ uint32_t fpga_link_word00(int tx, uint32_t rest)
     return (tx ? FPGA_LINK_TX : 0) | rest;
 }
 
+static volatile int keyed;              /* the last 00 word out had FPGA_LINK_TX */
+static volatile int forced;             /* forced off since the last key-up */
+
+uint32_t fpga_link_out(uint32_t w)
+{
+    if (w >> 24 == 0) {                 /* a 00 word */
+        if (forced)
+            w &= ~FPGA_LINK_TX;
+        keyed = (w & FPGA_LINK_TX) != 0;
+    }
+    return w;
+}
+
+uint32_t fpga_link_force_off(uint32_t rest)
+{
+    forced = 1;
+    return keyed ? fpga_link_word00(0, rest & ~FPGA_LINK_TX & 0x00FFFFFFu) : 0;
+}
+
+int fpga_link_off_due(void)
+{
+    return forced && keyed;
+}
+
+void fpga_link_key_up(void)
+{
+    forced = 0;
+}
+
+int fpga_link_keyed(void)
+{
+    return keyed;
+}
+
 uint32_t fpga_link_adc_hz(uint32_t hz, uint32_t tuned)
 {
     if (tuned < FPGA_LINK_MIX_HZ)

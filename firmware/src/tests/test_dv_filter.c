@@ -6,7 +6,7 @@
 
 static struct dv_filter any(void)
 {
-    struct dv_filter f = { -1, 0, 0, 0, -1, 0, -1 };
+    struct dv_filter f = { -1, 0, 0, 0, -1, 0, -1, { 0 } };
 
     return f;
 }
@@ -290,6 +290,105 @@ static void get_set(void)
     CHECK_EQ(f.dmr_tg, 0);
 }
 
+/* DMR's RX group list (bytes 764..775): with a talk group set, up to
+ * three more heard; with ANY every call plays and the list waits; the
+ * entry's text parsed strictly; kept in the settings and read back, a
+ * damaged byte never a talk group out of range. Talk groups made up. */
+static void group_list(void)
+{
+    struct dv_filter f = any(), was;
+    struct settings s;
+    char t[40];
+
+    /* empty list: as before (only the talk group) */
+    f.dmr_tg = 3100;
+    CHECK(dvf_dmr_lc_ok(&f, 1, 3100));
+    CHECK(!dvf_dmr_lc_ok(&f, 1, 9));
+    CHECK_EQ(dvf_group_count(&f), 0);
+    dvf_group_text(&f, t, sizeof t);
+    CHECK_STR(t, "-");
+
+    CHECK_EQ(dvf_group_parse(&f, "9 91/310"), 0);
+    CHECK_EQ(dvf_group_count(&f), 3);
+    dvf_group_text(&f, t, sizeof t);
+    CHECK_STR(t, "9 91 310");
+    CHECK(dvf_dmr_lc_ok(&f, 1, 3100));
+    CHECK(dvf_dmr_lc_ok(&f, 1, 9) && dvf_dmr_lc_ok(&f, 1, 91) && dvf_dmr_lc_ok(&f, 1, 310));
+    CHECK(!dvf_dmr_lc_ok(&f, 1, 92));
+    CHECK(!dvf_dmr_lc_ok(&f, 0, 9));    /* a private call to that ID: not a group call */
+    CHECK(!dvf_dmr_lc_ok(&f, 1, 0));
+    CHECK(dvf_dmr_tg_on(&f));
+    /* ANY: everything plays, the list kept */
+    f.dmr_tg = 0;
+    CHECK(!dvf_dmr_tg_on(&f));
+    CHECK(dvf_dmr_lc_ok(&f, 1, 92) && dvf_dmr_lc_ok(&f, 0, 1234567));
+    CHECK_EQ(dvf_group_count(&f), 3);
+    f.dmr_tg = 3100;
+
+    /* refused: f unchanged */
+    {
+        static const char *const bad[] = { "9 91 310 4", "0", "16777216", "123456789", "9a", "x",
+                                           "9,91", "- 9", "--", "9 -", "/", "99999999" };
+
+        was = f;
+        for (int i = 0; i < (int)(sizeof bad / sizeof bad[0]); i++) {
+            CHECK_EQ(dvf_group_parse(&f, bad[i]), -1);
+            CHECK(!memcmp(&f, &was, sizeof f));
+        }
+    }
+    /* accepted edge cases */
+    CHECK_EQ(dvf_group_parse(&f, " 16776415 "), 0);
+    CHECK_EQ((int)f.dmr_tg_more[0], 16776415);
+    CHECK_EQ((int)(f.dmr_tg_more[1] | f.dmr_tg_more[2]), 0);
+    CHECK_EQ(dvf_group_parse(&f, "16777215"), 0);   /* the largest 24-bit ID */
+    CHECK_EQ(dvf_group_parse(&f, "-"), 0);
+    CHECK_EQ(dvf_group_count(&f), 0);
+    CHECK_EQ(dvf_group_parse(&f, "1 2"), 0);
+    CHECK_EQ(dvf_group_parse(&f, ""), 0);
+    CHECK_EQ(dvf_group_count(&f), 0);
+    CHECK_EQ(dvf_group_parse(&f, 0), 0);
+    /* the text goes back through the parse unchanged */
+    CHECK_EQ(dvf_group_parse(&f, "1 16777215 42"), 0);
+    dvf_group_text(&f, t, sizeof t);
+    was = f;
+    CHECK_EQ(dvf_group_parse(&f, t), 0);
+    CHECK(!memcmp(&f, &was, sizeof f));
+    dvf_group_text(&f, t, 6);           /* short buffer: cut, NUL-ended */
+    CHECK_EQ((int)strlen(t) < 6, 1);
+
+    /* the settings: kept and read back */
+    memset(&s, 0, sizeof s);
+    CHECK_EQ(dvf_group_parse(&f, "9 91"), 0);
+    dvf_store(&f, &s);
+    CHECK_EQ((int)s.dv_dmr_tg_more[0], 9);
+    CHECK_EQ((int)s.dv_dmr_tg_more[1], 91);
+    CHECK_EQ((int)s.dv_dmr_tg_more[2], 0);
+    CHECK_EQ((int)s.dv_dmr_tg, 3100);
+    was = any();
+    dvf_load(&was, &s);
+    CHECK(!memcmp(&was, &f, sizeof f));
+    /* an older file: the list empty, the filter as before */
+    memset(&s, 0, sizeof s);
+    s.dv_dmr_tg = 3100;
+    dvf_load(&f, &s);
+    CHECK_EQ(dvf_group_count(&f), 0);
+    CHECK(!dvf_dmr_lc_ok(&f, 1, 9));
+    /* damaged bytes: out of range dropped, the rest moved up */
+    s.dv_dmr_tg_more[0] = 0xFFFFFFFFu;
+    s.dv_dmr_tg_more[1] = 0;
+    s.dv_dmr_tg_more[2] = 777;
+    dvf_load(&f, &s);
+    CHECK_EQ((int)f.dmr_tg_more[0], 777);
+    CHECK_EQ((int)(f.dmr_tg_more[1] | f.dmr_tg_more[2]), 0);
+    for (uint32_t r = 1, i = 0; i < 20000; i++) {   /* any bytes: only valid talk groups */
+        r = r * 1103515245u + 12345u;
+        s.dv_dmr_tg_more[i % 3] = r ^ (r << 7);
+        dvf_load(&f, &s);
+        for (int k = 0; k < DVF_DMR_GROUP_MORE; k++)
+            CHECK(f.dmr_tg_more[k] <= DVF_DMR_TG_MAX);
+    }
+}
+
 int main(void)
 {
     defaults();
@@ -301,5 +400,6 @@ int main(void)
     heard_and_use();
     texts();
     get_set();
+    group_list();
     return check_done("test_dv_filter");
 }

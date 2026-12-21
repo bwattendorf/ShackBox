@@ -6,7 +6,7 @@
  *   Colour Code  [ANY] [-] [  1  ] [+] [USE HEARD]
  *   Time Slot    [ANY] [-] [ BOTH] [+] [USE HEARD]
  *   Talk Group   [ANY] [-] [ ANY ] [+] [USE HEARD]
- *   [ TG 91       ] [ Contact -   ] [ CC 1        ]
+ *   [ TG 91       ] [ Contact -   ] [ CC 1        ] [RX GRP 2]
  *   TX: bench lock on; a PTT sends the fixed TG 91, contact -, CC 1
  *   Private call filter, data, SMS: not yet
  *   Now: receiving DMR; 4 calls played, 12 held back
@@ -20,6 +20,12 @@
  * what the receiver last heard. Each change is saved in the settings
  * (dv_*). The others have one filter row each: YSF the DG-ID, P25 the
  * NAC, NXDN the RAN, M17 the CAN.
+ *
+ * DMR's RX GRP key (receive side): the RX group list, up to three more
+ * talk groups heard besides the Talk Group row's (dv_filter.h), typed in
+ * the entry apart by SPACE ("-" or nothing: none); a list that is not
+ * taken (a letter, a fourth one, out of 1..16777215) is said and the old
+ * one kept. With the Talk Group ANY it is kept but idle (shown faint).
  *
  * Transmit's settings (modes/dv_tx.h) have a key each: DMR's talk group,
  * contact (a private call; "-" none, the group call) and colour code;

@@ -43,6 +43,12 @@
 
 static void cmd(uint32_t w);            /* below, with the status words */
 static void status_words(void);
+static void status_frame(void);
+static uint32_t rx_func_byte(void);
+/* the radio task is in the middle of the line (a command, or a poll and
+ * its frame): a forced off from an interrupt leaves its word due then
+ * (radio_tx_force_off, fpga_link_off_due) */
+static volatile int link_busy;
 static int key_resend;                  /* below, with CW keying */
 static void scope_window(uint32_t hz);  /* below, with the scope */
 static void sub_lmx_init(void);         /* below, with the sub-CPU */
@@ -384,8 +390,10 @@ int radio_can_tune(uint32_t hz)
 {
     int b = band_of(hz);
 
-    /* 19..24 (30 .. 74.8 MHz): the emulator's stock firmware refused them,
-     * so their front end is not known yet. 200 .. 400 MHz, which stock does
+    /* every band record, 19..24 (30 .. 74.8 MHz, 4 m's 70 MHz in record 24)
+     * included: the emulator's stock firmware refused those, so their
+     * front end is stock's tables, not checked on the bench (receiving 4 m:
+     * docs/TX_4M.md). 200 .. 400 MHz, which stock does
      * not receive, is open: band record 27's front end (the 144 MHz path),
      * to see what comes through */
     return b >= 0;
@@ -1447,9 +1455,16 @@ static void read_frame(void)
  * wait (stock: 5344 ticks, on P7_6's pin interrupt). */
 static void status_words(void)
 {
+    link_busy++;
+    status_frame();
+    link_busy--;
+}
+
+static void status_frame(void)
+{
     if (!dsp_has_data()) {
         radio_link.polls++;
-        dsp_word(0x80000000u);
+        dsp_word(fpga_link_out(0x80000000u));
         if (!dsp_wait_data(300)) {
             radio_link.silent++;
             return;
@@ -1464,13 +1479,23 @@ static void status_words(void)
  * fall, then send; 960 ticks (about 30 us) before the next transfer. */
 static void cmd(uint32_t w)
 {
+    link_busy++;
     if (dsp_has_data()) {
         radio_link.waited++;
         read_frame();
         dsp_wait_idle(2000);
     }
-    dsp_word(w);
+    dsp_word(fpga_link_out(w));
     dsp_pause_us(30);
+    if (fpga_link_off_due()) {          /* a forced off came in the middle (radio_tx_force_off) */
+        uint32_t o = fpga_link_force_off(0x00000002 | rx_func_byte() << 8);
+
+        if (o) {
+            dsp_word(fpga_link_out(o));
+            dsp_pause_us(30);
+        }
+    }
+    link_busy--;
 }
 
 /* @m, our DSP's S-meter field, as stock's S value: through the radio's
@@ -2290,11 +2315,20 @@ static uint8_t tx_bias(int band)
  * sub-CPU's transmit line). @irq: from an interrupt that may have come
  * in the middle of a DAC word (rf_busy): then TRAS and SCTXS only, which
  * take the transmit path away, and the radio task's tx_off() finishes
- * (it sees TXG_FAULT). Nothing if this program never keyed. The DSP's
- * and the sub-CPU's words are not sent: the radio task (tx_off) or the
- * next program's start does that. */
+ * (it sees TXG_FAULT). Nothing if this program never keyed. Then the 00
+ * word with transmit clear, to the FPGA and the SHARC (fpga_link.h:
+ * before 2026-12-20 it was left to tx_off, and they stayed keyed till
+ * then): sent at once unless @irq came while the radio task was in the
+ * middle of the line (link_busy), when its cmd() sends it after the word
+ * it is on; nothing when the line already says "not transmitting" (a
+ * normal off before, or a second forced off). One word, interrupts off
+ * while it goes (dsp_word); a SHARC that holds P7_6 high drops it, the
+ * FPGA still takes it. The other DSP and sub-CPU words are left to the
+ * radio task (tx_off) or the next program's start. */
 void radio_tx_force_off(int irq)
 {
+    uint32_t w;
+
     if (!tx_ever)
         return;
     if (!irq || !rf_busy()) {
@@ -2304,6 +2338,9 @@ void radio_tx_force_off(int irq)
     }
     pin_set(5, P5_TRAS, 0);
     pin_set(4, P4_SCTXS, 0);
+    w = fpga_link_force_off(0x00000002 | rx_func_byte() << 8);
+    if (w && (!irq || !link_busy))
+        dsp_word(fpga_link_out(w));
 }
 
 /* The watchdog's interrupt, every TX_GUARD_FAST_MS (tx_guard.h
@@ -2331,6 +2368,7 @@ static void tx_on(void)
     uint32_t dd = rx_func_byte() << 8;
     uint8_t f40[5];
 
+    fpga_link_key_up();                 /* a forced off before is over */
     tx_ever = 1;
 
     memcpy(f40, rx_f40, sizeof f40);
@@ -2488,6 +2526,11 @@ static void tx_meters(void)
 #define PTT_DEBOUNCE_MS 20
 
 static int ptt_down;                    /* the PTT held, debounced (ptt_poll) */
+
+int radio_ptt_held(void)
+{
+    return ptt_down;
+}
 
 static int ptt_poll(uint32_t now)
 {

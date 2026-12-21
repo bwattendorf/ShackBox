@@ -58,6 +58,29 @@ int radio_region_decide(int sub, int tag)
     return (jp ? RADIO_REGION_JP : 0) | RADIO_REGION_HOLD;
 }
 
+/* radio_region.h has where each entry comes from */
+const struct radio_region_code radio_region_codes[] = {
+    { { 0xf1, 0x4f, 0x70 }, { 0xf1, 0x4f, 0x70, 0x00 }, TXG_REGION_US, "US (the development radio)" },
+};
+const int radio_region_n_codes = (int)(sizeof radio_region_codes / sizeof radio_region_codes[0]);
+
+static int code_entry(const uint8_t *sub, const uint8_t *ee)
+{
+    if (!sub || !ee)
+        return -1;                      /* both records, or nothing */
+    for (int i = 0; i < radio_region_n_codes; i++)
+        if (!memcmp(sub, radio_region_codes[i].sub, 3) && !memcmp(ee, radio_region_codes[i].ee, 4))
+            return i;
+    return -1;
+}
+
+int radio_region_plan(const uint8_t *sub, const uint8_t *ee)
+{
+    int i = code_entry(sub, ee);
+
+    return i < 0 ? TXG_REGION_NARROW : radio_region_codes[i].plan;
+}
+
 const struct radio_region *radio_region_get(void)
 {
     return &rr;
@@ -66,6 +89,7 @@ const struct radio_region *radio_region_get(void)
 void radio_region_begin(void)
 {
     tx_guard_hold(TXG_HOLD_WAIT);
+    tx_guard_set_radio_plan(TXG_REGION_NARROW);     /* until the code is read */
 }
 
 static void printable(char *out, const uint8_t *in, int n)
@@ -98,9 +122,18 @@ static void decide(int reported)
         memset(rr.ee_code, 0, sizeof rr.ee_code);
     rr.verdict = radio_region_decide(rr.sub, rr.tag_letter);
     rr.state = reported ? 1 : 2;
+    rr.plan = radio_region_plan(reported ? rr.sub_code : 0, rr.ee_code_ok ? rr.ee_code : 0);
 
-    if (rr.verdict & RADIO_REGION_JP)
+    if (rr.verdict & RADIO_REGION_JP) {
+        rr.plan = TXG_REGION_JP;
         tx_guard_set_radio_jp();
+    } else {
+        tx_guard_set_radio_plan(rr.plan);   /* before the hold is let go */
+        if (rr.plan == TXG_REGION_NARROW)
+            LOGW("destination code not recognised: the narrowest transmit plan (\"tx region\" from the USB console widens it)");
+        else
+            LOGI("destination code recognised: the %s transmit plan", tx_guard_region_name(rr.plan));
+    }
     tx_guard_hold(rr.verdict & RADIO_REGION_HOLD ? TXG_HOLD_STUCK : TXG_HOLD_NONE);
     if (rr.verdict & RADIO_REGION_HOLD)
         LOGW("not known: transmit refused until power-off; sub-CPU %c \"%s\", EEPROM tag %c \"%s\"",
@@ -180,7 +213,7 @@ void radio_region_report(char *out, int size)
                  rr.ee_code[2], rr.ee_code[3]);
     else
         at = add(out, size, at, "  EEPROM code: not read\n");
-    add(out, size, at, "  transmit: band plan %s, J lock %s, region hold %s\n", tx_guard_region_name(tx_guard_region()),
-        tx_guard_radio_jp() ? "yes" : "no",
+    add(out, size, at, "  transmit: band plan %s (the code's: %s), J lock %s, region hold %s\n",
+        tx_guard_region_name(tx_guard_region()), tx_guard_region_name(rr.plan), tx_guard_radio_jp() ? "yes" : "no",
         tx_guard_held() == TXG_HOLD_NONE ? "no" : tx_guard_held() == TXG_HOLD_WAIT ? "waiting" : "until power-off");
 }

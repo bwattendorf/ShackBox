@@ -272,6 +272,9 @@ void remote_task_restart(void)
 
 static void remote_task(void *arg)
 {
+    /* runs shackbox-modes' code (built hard-float: VFP, NEON), the track log's end before a restart; without
+       this its VFP registers are not saved on a switch (tools/test_task_fp.py) */
+    portTASK_USES_FLOATING_POINT();
     sd_adopt();                         /* the card as BOOT.BIN left it */
     card_open();
     settings_load();

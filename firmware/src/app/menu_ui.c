@@ -68,6 +68,8 @@
 #include "ais_ui.h"
 #include "dpmr_ui.h"
 #include "rptdir_ui.h"
+#include "preset_ui.h"
+#include "wx_ui.h"
 #include "vmem_ui.h"
 #include "ardop_ui.h"
 #include "wl_ui.h"
@@ -98,6 +100,7 @@
 #include "civ_usb.h"
 #include "usb_audio.h"
 #include "web_ptt.h"
+#include "pskrep.h"
 #include "remote_task.h"
 #define LOG_TAG "menu"
 #include "log.h"
@@ -117,7 +120,7 @@ enum icon {
     /* MENU > DIGITAL's */
     I_FT8, I_CW, I_RTTY, I_PSK, I_OLIVIA, I_WSPR, I_HELL, I_NAVTEX, I_PLANE, I_PIN, I_SHIP, I_PAGER,
     I_SERVER, I_ARQ, I_PC, I_ROUTE, I_HOUSE, I_MAIL, I_CLOCK, I_SAT, I_TREE, I_LENS, I_COMPASS, I_TOWER,
-    I_CUP, I_TENT, I_WARN, I_SPEAKER, I_DMM, I_APPS, I_MORSE,
+    I_CUP, I_TENT, I_WARN, I_SPEAKER, I_DMM, I_APPS, I_MORSE, I_CLOUD,
 };
 
 static lv_layer_t *ilayer;
@@ -322,6 +325,15 @@ static void draw_digi_icon(enum icon ic)
         ln(25, 14, 27, 14, 2);
         ln(20, 19, 20, 25, 2);
         arc(20, 30, 5, 200, 340, 2);
+        break;
+    case I_CLOUD:                       /* weather: a cloud and rain */
+        arc(13, 17, 7, 90, 270, 2);
+        arc(21, 13, 9, 180, 360, 2);
+        arc(29, 18, 6, 270, 90, 2);
+        ln(13, 24, 29, 24, 2);
+        ln(16, 27, 14, 31, 2);
+        ln(22, 27, 20, 31, 2);
+        ln(28, 27, 26, 31, 2);
         break;
     case I_TREE:                        /* a park's tree */
         ln(20, 1, 8, 22, 2);
@@ -603,12 +615,15 @@ static enum page menu_page(int m)
 
 /* FUNCTION's rows */
 enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_PTT_LOCK, F_TOT, F_TXPROT, F_REGION, F_RDS, F_FT8_BG, F_SCOPE_ID,
-       F_SSB_SHAPE, F_CW_SHAPE, F_REPLAY, F_CIV_USB, F_CIV_ADDR, F_USB_AUDIO, F_WEB_PTT, F_FPGA, F_FPGA_RUN, F_FPGA_TX, F_EMG_KEY,
+       F_SSB_SHAPE, F_CW_SHAPE, F_REPLAY, F_CIV_USB, F_CIV_ADDR, F_USB_AUDIO, F_WEB_PTT, F_PSKREP, F_FPGA, F_FPGA_RUN, F_FPGA_TX, F_EMG_KEY,
        F_TRACK, F_TRACK_IV, F_TRACK_FMT, F_N };
 /* stock's rows this firmware has nothing behind yet: greyed */
 static const uint16_t func_not_yet[] = {
     [F_BEEP] = STR_MENU_BEEP_LEVEL,            /* no beep sound is made */
     [F_CAPTURE] = STR_MENU_SCREEN_CAPTURE,     /* the console's screenshots only */
+#if !PSKREP_BUILD
+    [F_PSKREP] = STR_MENU_PSKREPORTER,         /* not linked until there is RAM for it (pskrep.h) */
+#endif
 };
 
 /* TIME SET's rows: where the offset comes from (Manual, or Auto from the
@@ -675,6 +690,11 @@ static void want(enum page p)
 static void close_all(void)
 {
     pg.close = 1;
+}
+
+void menu_ui_close(void)
+{
+    close_all();
 }
 
 static void act(const struct tile_def *d, const char *name)
@@ -975,6 +995,20 @@ static void build_rptdir(void)
 {
     pg.root = frame(0, tr(STR_MENU_RPTDIR));
     rptdir_ui_build(pg.root, BAR_H, go_back);   /* back to the DIGITAL list */
+}
+
+/* MENU > DIGITAL > WEATHER: the cached forecast (nothing fetched) */
+static void build_weather(void)
+{
+    pg.root = frame(0, tr(STR_MENU_WEATHER));
+    wx_ui_build(pg.root, BAR_H, go_back);       /* back to the DIGITAL list */
+}
+
+/* MENU > DIGITAL > PRESETS: one-tap presets (tune and open a page; never transmit) */
+static void build_presets(void)
+{
+    pg.root = frame(0, tr(STR_MENU_PRESETS));
+    preset_ui_build(pg.root, BAR_H, go_back);   /* back to the DIGITAL list */
 }
 
 /* MENU > DIGITAL > VOICE MEM: clips of the receive audio on the card (nothing transmits) */
@@ -1379,6 +1413,8 @@ static enum icon digi_icon(enum page p)
     case P_SCOUT: return I_LENS;
     case P_FOX: return I_COMPASS;
     case P_RPTDIR: return I_TOWER;
+    case P_PRESETS: return I_PRESET;
+    case P_WEATHER: return I_CLOUD;
     case P_CONTEST: return I_CUP;
     case P_FD: return I_TENT;
     case P_EMG: return I_WARN;
@@ -1486,6 +1522,17 @@ static void digi_turn(int steps)
 
 /* ---- the lists (SET, QUICK MENU): four rows, the up / down / return column */
 
+/* the band plans the screen may choose now (menu_nav_region's @may) */
+static unsigned region_may(void)
+{
+    unsigned m = 0;
+
+    for (int r = 0; r < TXG_REGION_N; r++)
+        if (!tx_guard_region_may(r, 0))
+            m |= MENU_REGION_MAY(r);
+    return m;
+}
+
 static void list_move(int by)
 {
     pg.edit = 0;                        /* TIME SET: off the offset, it stops */
@@ -1561,6 +1608,40 @@ static void fpga_restart(void)
     remote_task_restart();
 }
 
+/* SET > Function > FPGA and FPGA Running picked: what they say waits for
+ * a look at the card (dsp_files_look), as FPGATEST.BIN may have been put
+ * there since the start (found 2026-12-19, int16.3: "not on the card"
+ * until a restart); FPGA_LOOK_MS at most, then what is known is said */
+#define FPGA_LOOK_MS 1000
+static struct {
+    int on, item;                       /* F_FPGA or F_FPGA_RUN */
+    unsigned ask;                       /* dsp_files_look's number */
+    TickType_t at;
+    enum page page;                     /* said only if still open */
+} fpga_look;
+
+static void fpga_say(int item);
+
+static void fpga_look_for(int item)
+{
+    fpga_look.item = item;
+    fpga_look.page = pg.at;
+    fpga_look.at = xTaskGetTickCount();
+    fpga_look.ask = dsp_files_look();
+    fpga_look.on = 1;
+}
+
+/* menu_ui_update: the answer once the remote task has looked */
+static void fpga_look_poll(void)
+{
+    if (!fpga_look.on || ((int)(dsp_files_looked() - fpga_look.ask) < 0 &&
+                          xTaskGetTickCount() - fpga_look.at < pdMS_TO_TICKS(FPGA_LOOK_MS)))
+        return;
+    fpga_look.on = 0;
+    if (pg.at == fpga_look.page && pg.want == P_NONE && !pg.close)
+        fpga_say(fpga_look.item);
+}
+
 /* TX on Test FPGA's confirm: allowed until the next start */
 static void fpga_allow(void)
 {
@@ -1616,9 +1697,8 @@ static int func_row(int i, const char **name, char *t, int size)
         return 0;
     case F_REGION: {                    /* whose band plan transmit keeps to (tx_guard.h) */
         const char *v, *note;
-        int touch;
-        int grey = menu_nav_region(tx_guard_region() == TXG_REGION_JP, tx_guard_radio_jp(),
-                                   !tx_guard_region_may(TXG_REGION_US, 0), &v, &touch, &note);
+        int to;
+        int grey = menu_nav_region(tx_guard_region(), tx_guard_radio_jp(), region_may(), &v, &to, &note);
 
         *name = tr(STR_MENU_TX_BAND_PLAN);
         lv_snprintf(t, size, "%s", v);
@@ -1668,6 +1748,10 @@ static int func_row(int i, const char **name, char *t, int size)
     case F_WEB_PTT:                     /* the web page's PTT may ask for transmit (web_ptt.h) */
         *name = tr(STR_MENU_WEB_PTT);
         lv_snprintf(t, size, "%s", web_ptt_on_of(s.web_ptt) ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
+        return 0;
+    case F_PSKREP:                      /* PSKReporter's spots over Wi-Fi (pskrep.h) */
+        *name = tr(STR_MENU_PSKREPORTER);
+        lv_snprintf(t, size, "%s", pskrep_on_of(s.pskrep) ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
         return 0;
     case F_FPGA:                        /* which FPGA at the next start (fpga_choice.h) */
         *name = tr(STR_MENU_FPGA);
@@ -1766,20 +1850,18 @@ static void func_open(int i)
     }
     case F_REGION: {                    /* as the console's "tx region", from the screen */
         const char *v, *note;
-        int touch, to;
+        int to;
 
-        menu_nav_region(tx_guard_region() == TXG_REGION_JP, tx_guard_radio_jp(),
-                        !tx_guard_region_may(TXG_REGION_US, 0), &v, &touch, &note);
-        if (touch == MENU_REGION_NOTE) {
+        menu_nav_region(tx_guard_region(), tx_guard_radio_jp(), region_may(), &v, &to, &note);
+        if (to < 0) {
             menu_ui_note(note);
             break;
         }
-        to = touch == MENU_REGION_TO_JP ? TXG_REGION_JP : TXG_REGION_US;
         if (tx_guard_set_region(to, 0)) {       /* not now after all: the rule is tx_guard's */
             menu_ui_note(tr(STR_MENU_TX_BAND_PLAN_NOT));
             break;
         }
-        s.tx_region = (uint8_t)to;      /* kept for the next start, as "tx region" */
+        s.tx_region = (uint8_t)tx_guard_region_saved(to);  /* kept for the next start, as "tx region" */
         settings_set(&s);
         LOGW("TX Band Plan %s (SET > Function)", tx_guard_region_name(to));
         break;
@@ -1844,26 +1926,24 @@ static void func_open(int i)
         if (s.web_ptt == WEB_PTT_ON)
             menu_ui_note(tr(STR_MENU_WEB_PTT_NOTE));
         break;
+    case F_PSKREP:                      /* the value only: pskrep_poll reads it */
+        s.pskrep = pskrep_on_of(s.pskrep) ? PSKREP_SAVED_OFF : 0;
+        settings_set(&s);
+        LOGI("PSKReporter %s (SET > Function)", pskrep_on_of(s.pskrep) ? "ON" : "OFF");
+        if (pskrep_on_of(s.pskrep))
+            menu_ui_note(tr(STR_MENU_PSKREPORTER_NOTE));
+        break;
     case F_FPGA: {                      /* the setting only: used at the next start (main.c) */
-        int restart, to = fpga_choice_toggle(&s.fpga_choice);
-        const char *say = fpga_choice_prompt(to, fpga_running(), dsp_files_ours_present(), &restart);
+        int to = fpga_choice_toggle(&s.fpga_choice);
 
         settings_set(&s);
         LOGW("FPGA %s at the next start (SET > Function)", fpga_choice_name(to));
-        ask(say, restart ? tr(STR_MENU_RESTART) : 0, restart ? fpga_restart : 0);
+        fpga_look_for(F_FPGA);          /* then fpga_say: FPGATEST.BIN as on the card now */
         break;
     }
-    case F_FPGA_RUN: {                  /* a restart, if it would change what runs */
-        int next = fpga_choice_try(fpga_choice_decode(s.fpga_choice), dsp_files_ours_present())
-                   ? FPGA_OURS : FPGA_STOCK;
-
-        if (next != fpga_running())
-            ask(next == FPGA_OURS ? tr(STR_MENU_FPGA_OPEN705_TEST_IS)
-                                  : tr(STR_MENU_FPGA_STOCK_IS_CHOSEN), tr(STR_MENU_RESTART), fpga_restart);
-        else
-            menu_ui_note(fpga_running() == FPGA_OURS ? tr(STR_MENU_FPGA_RUNNING_OPEN705_TEST) : tr(STR_MENU_FPGA_RUNNING_STOCK));
+    case F_FPGA_RUN:                    /* a restart, if it would change what runs */
+        fpga_look_for(F_FPGA_RUN);
         break;
-    }
     case F_FPGA_TX:                     /* the operator's confirm, on the radio only */
         switch (tx_guard_test_fpga_state()) {
         case TXG_FPGA_REFUSED:
@@ -2460,6 +2540,10 @@ int menu_ui_input(const struct input_event *e)
         rptdir_ui_dial(e->value);       /* MULTI: the repeater picked */
         return 1;
     }
+    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_PRESETS) {
+        preset_ui_dial(e->value);       /* MULTI: the preset picked */
+        return 1;
+    }
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_VMEM) {
         vmem_ui_dial(e->value);         /* MULTI: the memory picked */
         return 1;
@@ -2514,6 +2598,8 @@ int menu_ui_input(const struct input_event *e)
     case KEY_EXIT:
         if (IS_EDIT(pg.at) && pg.edit)
             pg.edit = 0;
+        else if (pg.at == P_DISP && display_ui_back())
+            ;                           /* Start-up Morse's keyboard closed first */
         else if (pg.at == P_STATION && station_ui_back())
             ;                           /* the keyboard closed first */
         else if (pg.at == P_CS && cs_ui_back())
@@ -2597,6 +2683,30 @@ static void open_asked(enum page p, int digi)
     want(p);
 }
 
+/* what SET > Function > FPGA (@item F_FPGA) or FPGA Running (F_FPGA_RUN)
+ * says once picked, FPGATEST.BIN as last looked for (fpga_look_for) */
+static void fpga_say(int item)
+{
+    static struct settings s;           /* the GUI task's: off its stack */
+    int restart, chosen;
+
+    settings_get(&s);
+    chosen = fpga_choice_decode(s.fpga_choice);
+    if (item == F_FPGA) {
+        const char *say = fpga_choice_prompt(chosen, fpga_running(), dsp_files_ours_present(), &restart);
+
+        ask(say, restart ? tr(STR_MENU_RESTART) : 0, restart ? fpga_restart : 0);
+    } else if (item == F_FPGA_RUN) {
+        int next = fpga_choice_try(chosen, dsp_files_ours_present()) ? FPGA_OURS : FPGA_STOCK;
+
+        if (next != fpga_running())
+            ask(next == FPGA_OURS ? tr(STR_MENU_FPGA_OPEN705_TEST_IS)
+                                  : tr(STR_MENU_FPGA_STOCK_IS_CHOSEN), tr(STR_MENU_RESTART), fpga_restart);
+        else
+            menu_ui_note(fpga_running() == FPGA_OURS ? tr(STR_MENU_FPGA_RUNNING_OPEN705_TEST) : tr(STR_MENU_FPGA_RUNNING_STOCK));
+    }
+}
+
 void menu_ui_update(int dv)
 {
     int a = asked;
@@ -2610,6 +2720,7 @@ void menu_ui_update(int dv)
         lv_obj_delete(note);
         note = 0;
     }
+    fpga_look_poll();                   /* SET > Function > FPGA's answer, once looked */
     if (pg.close || pg.want != P_NONE) {
         ask_close();                    /* a question over the page goes with it */
         if (pg.root)
@@ -2710,6 +2821,10 @@ void menu_ui_update(int dv)
             fox_ui_closed();
         if (pg.at == P_RPTDIR)
             rptdir_ui_closed();         /* the search stopped, its memory back */
+        if (pg.at == P_PRESETS)
+            preset_ui_closed();         /* a read under way let go, its buffer back */
+        if (pg.at == P_WEATHER)
+            wx_ui_closed();             /* the same */
         if (pg.at == P_VMEM)
             vmem_ui_closed();           /* stopped, the memory back */
         if (pg.at == P_ARDOP)
@@ -2859,6 +2974,10 @@ void menu_ui_update(int dv)
                 build_ais();
             else if (pg.at == P_RPTDIR)
                 build_rptdir();
+            else if (pg.at == P_PRESETS)
+                build_presets();
+            else if (pg.at == P_WEATHER)
+                build_weather();
             else if (pg.at == P_VMEM)
                 build_vmem();
             else if (pg.at == P_ARDOP)
@@ -2886,6 +3005,8 @@ void menu_ui_update(int dv)
             else
                 build_list(pg.at);
         }
+        if (note)
+            lv_obj_move_foreground(note);   /* a note a page left (PRESETS' tuned) over the next page */
         if (pg.close)
             pg.via = P_NONE;            /* closed: opened again, it is not MENU 3's */
         pg.close = 0;
@@ -2999,6 +3120,10 @@ void menu_ui_update(int dv)
         ais_ui_update();
     if (pg.at == P_RPTDIR)
         rptdir_ui_update();
+    if (pg.at == P_PRESETS)
+        preset_ui_update();
+    if (pg.at == P_WEATHER)
+        wx_ui_update();
     if (pg.at == P_VMEM)
         vmem_ui_update();
     if (pg.at == P_ARDOP)

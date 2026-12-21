@@ -106,8 +106,12 @@ static void test_layout(void)
     CHECK_EQ((int)offsetof(struct settings, scout_off), 724);
     CHECK_EQ((int)offsetof(struct settings, kmem_cut), 726);
     CHECK_EQ((int)offsetof(struct settings, pad727), 727);
-    CHECK_EQ((int)sizeof(struct settings), DIG_CFG_END);
+    CHECK_EQ((int)offsetof(struct settings, pad727) + 1, DIG_CFG_END);
     CHECK_EQ(DIG_CFG_END, 728);
+    /* after them, SET > Display > Start-up Morse's 32 bytes, then the voice
+     * pass's (test_settings has the whole map) */
+    CHECK_EQ((int)offsetof(struct settings, startup_cw), DIG_CFG_END);
+    CHECK_EQ((int)offsetof(struct settings, vs_wfm_mono), DIG_CFG_END + 32);
     /* nothing of ours before 640: the voice modes' bytes and older fields */
     CHECK((int)offsetof(struct settings, pad635) + 5 == DIG_CFG_FIRST);
     CHECK(offsetof(struct settings, web_ptt) < DIG_CFG_FIRST);

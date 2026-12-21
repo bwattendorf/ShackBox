@@ -58,6 +58,16 @@ too, in any mode, while the page is open.
   checks that, and that radio.c hands the paddle over before BK-IN looks.
   `src/tests/test_morse.c` links them with nothing of the transmitter's
   stood in for, and checks the library's own transmit keyer stays idle.
+- **The start-up greeting** (SET > Display > Start-up Morse, docs/MENUS.md,
+  `src/app/startup_cw.h`) uses the same line with the page closed
+  (`morse_play_greet`): "HAPPY HOLIDAYS DE {MYCALL}" at power-up on Dec 24
+  and 25 only. It does not take the paddle from the DSP's keyer (the
+  paddle, like the PTT, only ends it: `morse_play_cut`), and opening the
+  page ends it. `src/tests/test_startup_cw.c` runs it with the real
+  tx_guard linked and checks tx_guard is never asked (no note, nothing
+  keyed), `radio_tx_ask` is never called and the library's transmit keyer
+  stays idle; tools/test_tx_paths.py holds `startup_cw.*` to the trainer's
+  rules.
 
 ## Settings
 

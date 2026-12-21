@@ -1,0 +1,63 @@
+/* One-tap presets (preset.c): what MENU > DIGITAL > PRESETS does with a
+ * preset of shackbox-modes' list (shackbox_presets.h, the card's
+ * \SHACKBOX\CONFIG\PRESETS.TXT or the shipped defaults). No LVGL here, so
+ * the host test (tests/test_preset.c) runs it.
+ *
+ * A preset only tunes: frequency, mode and filter, through struct
+ * preset_radio (radio_request and the FILTER's radio_want_filter on the
+ * radio), then names the page to open. There is no way here to reach the
+ * transmit switch, the power cap, the PTT or RF POWER: struct sbx_preset
+ * has no field for them and struct preset_radio no call
+ * (tools/test_tx_paths.py checks these files name nothing that
+ * transmits). The mode settings a preset may carry (FT8 offset, keyer
+ * speed and pitch, APRS path, duplex, tone, DCS) are shown, not set. */
+#ifndef PRESET_H
+#define PRESET_H
+
+#include <stdint.h>
+#include "menu_nav.h"
+#include "shackbox_presets.h"
+
+/* the radio as a preset may use it: tuning only */
+struct preset_radio {
+    int (*can_tune)(uint32_t hz);       /* radio_can_tune */
+    int (*mode_ok)(int mode, uint32_t hz);      /* radio_mode_ok */
+    void (*request)(uint32_t hz, int mode);     /* radio_request */
+    int (*filter_count)(int mode);      /* radio_filter_count */
+    void (*filter)(int f);              /* 0 the widest: radio_want_filter, after the mode */
+};
+
+enum {
+    PRESET_TUNED,
+    PRESET_OUT_OF_RANGE,                /* outside what the receiver covers (sbx_preset_check) */
+    PRESET_CANNOT_TUNE,                 /* the radio cannot take it in that mode */
+    PRESET_NO_SUCH,                     /* no preset there */
+};
+
+/* the receiver's range, for sbx_preset_check: pairs {lo, hi} in Hz */
+#define PRESET_RX_LIMITS 2
+extern const uint32_t preset_rx_limits[PRESET_RX_LIMITS * 2];
+
+/* preset @i of the library's list tuned: PRESET_*. Checked first against
+ * the receiver's range and the radio's own tuning rule; refused, nothing
+ * is asked of the radio. The filter (FIL1..3: the widest first) is set
+ * only if the mode has it. */
+int preset_tune(int i, const struct preset_radio *r);
+/* PRESETS.TXT's @n bytes at @s as the library's list, a line at a time
+ * (its length, the CR of a CR LF left on it; the library numbers the
+ * lines from 1 for those it refuses); the list as it was before is gone */
+void preset_load(const char *s, int n);
+/* the page preset @p opens (P_NONE: the radio's screen), and the DIGITAL
+ * tile page it is on (0 if none) into *@digi */
+enum page preset_page(const struct sbx_preset *p, int *digi);
+/* the row after the name: "14.062.00  CW  FIL2  > POTA" */
+void preset_row(const struct sbx_preset *p, char *out, int size);
+/* what the preset carries that is shown and not set ("20 WPM, pitch 600
+ * Hz"), "" if nothing */
+void preset_extras(const struct sbx_preset *p, char *out, int size);
+/* a refused line's reason (SBX_PRESET_E_*), short */
+const char *preset_error_text(int code);
+/* the mode's name ("USB", "FM") */
+const char *preset_mode_name(int mode);
+
+#endif

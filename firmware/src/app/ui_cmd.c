@@ -27,6 +27,7 @@
 #include "ui_cmd.h"
 #include "call_rx.h"
 #include "ids.h"
+#include "dig_cfg2.h"
 #include "board.h"
 #include "adc.h"
 #include "dials.h"
@@ -39,6 +40,7 @@
 #include "hotspot.h"
 #include "nt.h"
 #include "radio.h"
+#include "cw_key.h"
 #include "radio_region.h"
 #include "radio_ui.h"
 #include "refcal.h"
@@ -52,6 +54,7 @@
 #include "autoid_rx.h"
 #include "wifi.h"
 #include "replay.h"
+#include "pskrep.h"
 #include "../modes/rds.h"     /* (no -Imodes here: not the VFP's) */
 #include "sd_paths.h"
 
@@ -366,6 +369,56 @@ static int cmd_ids(int argc, char **argv)
     return CMD_OK;
 }
 
+/* "aprs [set ssid|path|symbol|comment VALUE]": the APRS beacon's words
+ * (dig_cfg2.h, saved in the settings): the call's SSID, the path, the
+ * symbol and the comment, each from a fixed list or checked, refused not
+ * clamped. Set from the USB console only. Only what a beacon says: none of
+ * it sends one, or changes Transmit, the power cap or the beacon's lock */
+static int cmd_aprs(int argc, char **argv)
+{
+    struct dig_cfg2 c;
+
+    dig_cfg2_load(&c);
+    if (argc >= 1 && same_text(argv[0], "set")) {
+        char text[DIG_CFG2_COMMENT_MAX + 2];
+        int n = 0, r;
+
+        if (argc < 3)
+            return CMD_USAGE;
+        for (int i = 2; i < argc; i++)  /* a comment's words, one space between */
+            n += format(text + n, sizeof text - n, "%s%s", i > 2 ? " " : "", argv[i]);
+        if (n >= (int)sizeof text - 1) {
+            say("aprs set: refused, more than %d characters (nothing changed)\n", DIG_CFG2_COMMENT_MAX);
+            return CMD_OK;
+        }
+        if (!remote_local()) {
+            say("aprs set: refused; the USB console only (not Wi-Fi or Bluetooth)\n");
+            return CMD_OK;
+        }
+        r = dig_cfg2_aprs_set(&c, argv[1], text);
+        if (r == DIG_CFG2_SET_NONAME)
+            return CMD_USAGE;
+        if (r) {
+            say("aprs set %s: refused (nothing changed)\n", argv[1]);
+            return CMD_OK;
+        }
+        dig_cfg2_store(&c);
+    } else if (argc) {
+        return CMD_USAGE;
+    }
+    say("APRS beacon: SSID %d (when the call has none; 0 none), path %s, symbol %s (%s), comment \"%s\"\n",
+        c.aprs.ssid, dig_cfg2_aprs_path(c.aprs.path_i), dig_cfg2_aprs_symbol(c.aprs.sym_i),
+        dig_cfg2_aprs_symbol_name(c.aprs.sym_i), c.aprs.comment);
+    say("  paths:");
+    for (int i = 0; i < DIG_CFG2_APRS_PATHS; i++)
+        say(" %d %s", i + 1, dig_cfg2_aprs_path(i));
+    say("\n  symbols:");
+    for (int i = 0; i < DIG_CFG2_APRS_SYMS; i++)
+        say(" %d %s %s", i + 1, dig_cfg2_aprs_symbol_name(i), dig_cfg2_aprs_symbol(i));
+    say("\n  call and position: SET > My Station (the FT8 call) and the GPS; sending: the APRS page\n");
+    return CMD_OK;
+}
+
 /* "refcal": the reference's calibration (refcal.h) */
 static int cmd_refcal(int argc, char **argv)
 {
@@ -441,7 +494,7 @@ static int cmd_keyer(int argc, char **argv)
                 k->bkin = v;
         } else if (!ok)
             return CMD_USAGE;
-        else if (same_text(argv[0], "wpm") && v >= 6 && v <= 48)
+        else if (same_text(argv[0], "wpm") && v >= CW_KEY_WPM_MIN && v <= CW_KEY_WPM_MAX)
             k->wpm = v;
         else if (same_text(argv[0], "pitch") && v >= 300 && v <= 900)
             k->pitch = v;
@@ -616,6 +669,15 @@ static int cmd_filter(int argc, char **argv)
 
 /* "rds [clear]": WFM's RDS (modes/rds.c), what the station sends and how
  * the decoder does */
+/* PSKReporter (pskrep.h): what it is doing */
+static int cmd_pskrep(int argc, char **argv)
+{
+    if (argc)
+        return CMD_USAGE;
+    pskrep_info();
+    return CMD_OK;
+}
+
 /* instant replay (replay.h): play, stop, save as the SPEECH key does; its state */
 static int cmd_replay(int argc, char **argv)
 {
@@ -754,6 +816,8 @@ const struct remote_command ui_commands[] = {
     { "ids", "[ID]", 0, "the ID database, " IDS_FILE ", or an ID in it (ids.c)", cmd_ids },
     { "ft8", "[call CALL|grid GRID|unlock|lock|offset HZ]", 0,
       "FT8 transmit: our call and grid, the TX offset; unlock (not saved, NOT bench-tested) (ft8_tx.c)", ft8_cmd },
+    { "aprs", "[set ssid N|path N|symbol N|comment TEXT]", 0,
+      "the APRS beacon's SSID, path, symbol and comment, from fixed lists (USB only; saved, app/dig_cfg2.h); sends nothing", cmd_aprs },
     { "bbs", "[set conns|conn|idle|keyed|rest|frame|window VALUE]", 0,
       "the packet BBS's AUTO limits, each with its range; set one (USB only; kept on the card, BBS\\BBS.CFG) (pkt_link.c, pkt_cfg.h)", pkt_link_cmd },
     { "ardop", "", 0, "ARDOP (MENU > DIGITAL > ARDOP): the session, the frames, the ID, the 240-an-hour limit, the stack (ardop.c)", ardop_cmd },
@@ -761,6 +825,7 @@ const struct remote_command ui_commands[] = {
       "the shared transmit path: each mode locked, armed, transmitting; unlock for the bench (USB only, not saved, NOT bench-tested) (gen_tx.c)", gen_tx_cmd },
     { "dvtx", "[unlock|lock dmr|ysf|p25|nxdn|m17|mem|reply]", 0,
       "the DV modes' TX settings: what a PTT sends now (the fixed values while locked); unlock for the bench (USB only, not saved, NOT bench-tested) (dv_tx_cmd.c)", dv_tx_cmd },
+    { "pskrep", "", 0, "PSKReporter (SET > Function): on or off, our call and 4-character grid, the socket, the next report, the spots (pskrep_run.c)", cmd_pskrep },
     { "replay", "[play|stop|save]", 0, "instant replay (SET > Function, the SPEECH key): play, stop or save the last seconds heard; its state (replay.c)", cmd_replay },
     { "hotspot", "", 0, "the receive-only D-STAR hotspot (MENU > DV GW): the link, the calls, its stack and the heap (hotspot.c)", cmd_hotspot },
     { "netterm", "[on|off|unlock|lock]", 0,

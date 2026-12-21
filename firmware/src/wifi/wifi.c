@@ -25,6 +25,7 @@
 #include "web.h"
 #include "udp_peer.h"
 #include "udp_bcast.h"
+#include "udp_psk.h"
 #include "tcp_client.h"
 #include "tcp_stream.h"
 #include "tci.h"
@@ -216,6 +217,7 @@ static void stop(int keep_power)
     netcon_lost();
     udp_peer_lost();
     udp_bcast_lost();
+    udp_psk_lost();
     tcp_client_lost();
     tcp_stream_lost();
     if (!keep_power)
@@ -481,6 +483,9 @@ static void scan(void)
 
 static void wifi_task(void *arg)
 {
+    /* runs shackbox-modes' code (built hard-float: VFP, NEON), the web PTT's login and keying, HamClock's feed and the other pages served; without
+       this its VFP registers are not saved on a switch (tools/test_task_fp.py) */
+    portTASK_USES_FLOATING_POINT();
     /* WIFI.TXT first (the remote task reads it once the card is open);
      * off if there is no card after 15 s */
     for (uint32_t t0 = now_ms(); !cfg.loaded && now_ms() - t0 < 15000;)
@@ -532,6 +537,7 @@ static void wifi_task(void *arg)
         busy = netcon_poll(st.state == WIFI_CONNECTED);
         busy |= udp_peer_poll(st.state == WIFI_CONNECTED);      /* the hotspot (udp_peer.h) */
         busy |= udp_bcast_poll(st.state == WIFI_CONNECTED);     /* MENU > DIGITAL > FIELD DAY (udp_bcast.h) */
+        busy |= udp_psk_poll(st.state == WIFI_CONNECTED);       /* PSKReporter's spots (udp_psk.h, app/pskrep.h) */
         busy |= tcp_client_poll(st.state == WIFI_CONNECTED);    /* MENU > DIGITAL > HOME (tcp_client.h) */
         busy |= tcp_stream_poll(st.state == WIFI_CONNECTED);   /* Winlink: the CMS and the gateway list (tcp_stream.h) */
         if (netcon_listening() != con_listening || netcon_client() != con_client) {

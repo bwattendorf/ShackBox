@@ -1,0 +1,214 @@
+/* remote/dsp_cmd.c's "tx" command with no words: the meter read-out, and
+ * argv never read. A bare "tx" once read its argv[0] (the "ref" check
+ * without an argc test) and stopped APP.BIN on the radio with a data abort
+ * in same_text; here argv is NULL, so any read of it stops the test. The
+ * rest of what dsp_cmd.c links: stand-ins, nothing on the air. */
+#include <stdio.h>
+#include "host.h"
+#include "../remote/dsp_cmd.c"
+
+/* ---------------------------------------------- remote/console.c's own */
+
+int same_text(const char *a, const char *b)
+{
+    for (; *a && *b; a++, b++)
+        if ((*a | 0x20) != (*b | 0x20))
+            return 0;
+    return *a == *b;
+}
+
+uint32_t parse_number(const char *s, int base, int *ok)
+{
+    uint32_t v = 0;
+    int n = 0;
+
+    for (; *s; s++, n++) {
+        int d = *s >= '0' && *s <= '9' ? *s - '0' : *s >= 'a' && *s <= 'f' ? *s - 'a' + 10 :
+                *s >= 'A' && *s <= 'F' ? *s - 'A' + 10 : 99;
+
+        if (d >= base || n >= (base == 16 ? 8 : 9)) {
+            *ok = 0;
+            return 0;
+        }
+        v = v * base + d;
+    }
+    *ok = n > 0;
+    return v;
+}
+
+int remote_local(void) { return 1; }
+
+/* ------------------------------------------------ the radio, at rest */
+
+struct radio_state radio;
+struct radio_tx_state radio_tx;
+volatile int radio_audio_out, radio_comp_on, radio_comp_level, radio_hold, radio_held;
+int radio_fpga_ours, radio_ref = 0x123, radio_tx_fidv, radio_tx_didv, radio_tx_level;
+int radio_tx_drive = -1, radio_tx_power = 50;
+struct radio_link_stats radio_link;
+volatile int radio_mic_gain, radio_status_on, radio_sub_readings;
+volatile int radio_sub_cmd, radio_sub_reg, radio_sub_val;
+volatile int radio_want_tx, radio_want_dsp_flash, radio_want_volume;
+volatile uint32_t radio_want_hz;
+uint32_t radio_words[RADIO_WORDS];
+unsigned radio_words_n;
+static int ref_trims;
+
+void radio_ref_trim(int v) { ref_trims++; radio_ref = v; }
+void radio_request(uint32_t hz, int mode) {}
+int radio_restart(uint32_t hz, int mode) { return 0; }
+void radio_sql(int v) {}
+void radio_sub_resend(void) {}
+int radio_af_is_bt(void) { return 0; }
+int radio_tx_alc_pct(int band, int alcl) { return 0; }
+void radio_tx_ask(int seconds, int src) {}
+int radio_tx_gamma(int band, int forl, int refl) { return -1; }
+int radio_tx_id_ma(int idl) { return 0; }
+int radio_tx_po_mw(int band, int forl) { return -1; }
+int radio_tx_swr_x10(int gamma) { return 0; }
+
+static uint8_t regs[0x40];
+const uint8_t *sublink_regs(void) { return regs; }
+
+/* ------------------------------------------------------ the transmit guard */
+
+int tx_guard_ask_s(int src, int sec) { return sec; }
+int tx_guard_auto_min(void) { return 0; }
+int tx_guard_bench4m(int on, int local) { return 0; }
+int tx_guard_bench4m_on(void) { return 0; }
+int tx_guard_ceiling(void) { return 100; }
+int tx_guard_clear(void) { return 0; }
+int tx_guard_console_ok(const char *word, int local) { return 1; }
+int tx_guard_enabled(void) { return 0; }
+int tx_guard_expert(void) { return 0; }
+int tx_guard_folded(void) { return 0; }
+int tx_guard_held(void) { return 0; }
+uint32_t tx_guard_idle_ms(void) { return 0; }
+int tx_guard_latched(void) { return 0; }
+int tx_guard_max_power(void) { return 100; }
+int tx_guard_power(int pct) { return pct; }
+int tx_guard_ptt_lock(void) { return 0; }
+int tx_guard_radio_jp(void) { return 0; }
+int tx_guard_radio_plan(void) { return 0; }
+int tx_guard_raw_ok(int local) { return 0; }
+int tx_guard_region(void) { return 0; }
+const char *tx_guard_region_name(int region) { return "us"; }
+int tx_guard_region_of_name(const char *name) { return -1; }
+int tx_guard_region_saved(int region) { return 0; }
+int tx_guard_set_expert(int on, int local) { return 0; }
+void tx_guard_set_ptt_lock(int on) {}
+int tx_guard_set_region(int region, int local) { return 0; }
+void tx_guard_set_tot(int min) {}
+void tx_guard_test_fpga(int running) {}
+int tx_guard_test_fpga_state(void) { return 0; }
+int tx_guard_tot_min(void) { return 0; }
+const char *tx_guard_why_text(int why) { return "?"; }
+
+/* ------------------------------------------- the rest dsp_cmd.c links */
+
+struct bt_state bt;
+uint8_t bt_prefer[6];
+void bt_frame_text(char *out, int size, int in, uint8_t cmd, const uint8_t *data, int n,
+                   const uint8_t *const *known, int nknown) { if (size) out[0] = 0; }
+int bt_ptt(void) { return 0; }
+int bt_request(const uint8_t *cmd_data, int n) { return 0; }
+void bt_start(void) {}
+void bt_stop(void) {}
+
+int dsp_boot_spbr, dsp_boot_gap_us, dsp_fast_spbr, dsp_from_sd, dsp_trace_n;
+uint32_t dsp_fpga_head_at, dsp_fpga_data;
+uint8_t dsp_fpga_head[16];
+unsigned dsp_stale;
+struct dsp_status dsp_status;
+struct dsp_trace dsp_trace[DSP_TRACE_MAX];
+int dsp_boot(struct dsp_boot_report *r, const struct dsp_image *img)
+{
+    memset(r, 0, sizeof *r);
+    return 0;
+}
+const char *dsp_error(int e) { return "ok"; }
+int dsp_flash(const uint8_t *cmd, int ncmd, uint8_t *buf, int n)
+{
+    memset(buf, 0xFF, n);
+    return 0;
+}
+void dsp_flash_bb(const uint8_t *cmd, int ncmd, int n,
+                  uint8_t pins[16][4], uint16_t *idle, uint16_t *selected)
+{
+    memset(pins, 0, 16 * sizeof pins[0]);
+    *idle = *selected = 0;
+}
+int dsp_fpga_config(uint32_t *bytes, const struct dsp_image *img) { *bytes = 0; return 0; }
+int dsp_has_data(void) { return 0; }
+long dsp_load_answer(uint32_t w, int which) { return 0; }
+uint32_t dsp_load_ask(int which) { return 0; }
+void dsp_load_text(long avg, long most, char *out, int max) { if (max) out[0] = 0; }
+void dsp_pins(void) {}
+int dsp_reload(const struct dsp_image *prog) { return 0; }
+uint32_t dsp_version(int k) { return 0; }
+uint32_t dsp_word(uint32_t w) { return 0; }
+
+int fpga_test_config(const struct dsp_image *img, uint32_t *bytes) { return 0; }
+void fpga_test_frm(uint32_t ms, uint32_t *edges, uint32_t *dt) { *edges = *dt = 0; }
+void fpga_test_read(uint32_t *w, int n, uint32_t *at) {}
+int fpga_test_stock(const struct dsp_image *prog) { return 0; }
+
+struct gps_state gps;
+int gps_request(const char *cmd) { return 0; }
+void gps_set_on(int on) {}
+
+struct play_stats play_stats;
+int play_lag(void) { return -1; }
+void play_start(void) {}
+void play_stop(void) {}
+
+void rf_dac(int which, int channel, uint8_t value) {}
+void rf_frame(int which, const uint8_t *b) {}
+
+uint32_t scope_cap[SCOPE_CAP];
+volatile int scope_cap_n;
+struct scope_check scope_check;
+uint32_t scope_dv[SCOPE_DV];
+volatile int scope_dv_n;
+struct scope_snap scope_snap;
+struct scope_stats scope_stats;
+volatile uint32_t scope_sweeps;
+int scope_newest(uint32_t *out, int n) { return 0; }
+int scope_use_ssif(int n) { return 0; }
+
+/* ------------------------------------------------------------- the test */
+
+int main(void)
+{
+    /* "tx": the read-out, from argc alone (argv NULL: never read) */
+    host_text_clear();
+    CHECK_EQ(cmd_tx(0, NULL), CMD_OK);
+    CHECK(host_text_has("receiving, power 50%"));
+    CHECK(host_text_has("SWR -- (no calibration on this band)"));
+    CHECK(host_text_has("sub readings before:"));
+    CHECK(!host_text_has("reference trim"));        /* not "tx ref" */
+    CHECK_EQ(ref_trims, 0);
+    CHECK_EQ(radio_want_tx, 0);                     /* nothing asked */
+
+    /* "tx ref": the trim, then the read-out, as before */
+    {
+        char w0[] = "ref", *argv[] = { w0, NULL };
+
+        host_text_clear();
+        CHECK_EQ(cmd_tx(1, argv), CMD_OK);
+        CHECK(host_text_has("reference trim 123 of 1ff"));
+        CHECK(host_text_has("receiving, power 50%"));
+        CHECK_EQ(ref_trims, 0);
+    }
+
+    /* "tx ref 1a0": the trim set */
+    {
+        char w0[] = "ref", w1[] = "1a0", *argv[] = { w0, w1, NULL };
+
+        host_text_clear();
+        CHECK_EQ(cmd_tx(2, argv), CMD_OK);
+        CHECK(host_text_has("reference trim 1a0 of 1ff"));
+        CHECK_EQ(ref_trims, 1);
+    }
+    return check_done("test_tx_cmd");
+}

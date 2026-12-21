@@ -149,15 +149,19 @@ it 1, 2, 5, 10, 25, 50, 100 % and round again. The build's own 10 % limit
 still applies (the row shows what is in force). Both are host-tested in
 tests/test_tx_enable.c and tools/test_tx_paths.py; see docs/install.md.
 
-FUNCTION's **TX Band Plan** row is the transmit band plan's region, as the
-console's `tx region` (drivers/tx_guard.h), and is saved in the settings
-the same way. On the US plan a touch moves to Japan's (narrower: allowed
-from anywhere). On Japan's, a touch moves back to the US plan only when
-tx_guard allows it from the screen, which today it never does: widening is
-for the USB console only, so the touch shows "US: from the USB console
-only: tx region us". On a J radio the row is greyed, "Japan (locked)".
-The row's decisions are `menu_nav_region` (menu_nav.c), host-tested in
-tests/test_menu_nav.c.
+FUNCTION's **TX Band Plan** row is the transmit band plan in force, as the
+console's `tx region` (drivers/tx_guard.h): US, Japan, UK, EU (CEPT) or
+Narrowest. An E radio starts on the plan its destination code gives
+(app/radio_region.h: the US radio's code the US plan, any other code the
+narrowest) unless the operator chose one, which the settings keep (byte
+313). A touch steps only to a narrower plan, the next one in the order US,
+Japan, UK, EU, Narrowest that tx_guard lets the screen choose (narrowing is
+allowed from anywhere); with none left, the touch shows "Wider plans: USB
+console only: tx region us|uk|eu|jp". Widening (or a sideways change, as
+US to UK) is the USB console's alone, and only with Transmit OFF. On a J
+radio the row is greyed, "Japan (locked)". The row's decisions are
+`menu_nav_region` (menu_nav.c), host-tested in tests/test_menu_nav.c
+against tx_guard's own rules.
 
 FUNCTION's **Mode Labels on Scope** row (OFF by default; a touch switches
 ON / OFF, saved in the settings) labels signals on the band scope with the
@@ -206,7 +210,7 @@ Each of these goes back to SET, landing on its own row.
 | DV REPEATER MONITOR | SET > DV Repeater Monitor Set | bottom right | SET | |
 | QSO/RX LOG | SET > QSO/RX Log | bottom right | SET | |
 | CONNECTORS | SET > Connectors | right | SET | |
-| DISPLAY | SET > Display | bottom right | SET | |
+| DISPLAY | SET > Display | bottom right | SET; Start-up Morse's keyboard first | Meter Peak Hold, Opening Msg. ("not yet"); Start-up Morse below |
 | BLUETOOTH SET | SET > Bluetooth Set | bottom right | SET | SEARCH and PAIR follow stock's frames, not yet tried on the radio |
 | WLAN SET | SET > WLAN Set | bottom right | SET; list or keyboard first | |
 | SD CARD | SET > SD Card | bottom right | SET | keys greyed while busy or without a card (the status line says why) |
@@ -215,6 +219,39 @@ Each of these goes back to SET, landing on its own row.
 | REF ADJUST | SET > Function > REF Adjust | bottom left | FUNCTION | |
 | DV MODE (a mode) | SET > DV Modes > a mode | right | DV MODES (its row) | |
 | dPMR | SET > DV Modes > dPMR (the last row) | right | DV MODES (its row); the radio back on the frequency and mode it had | receive only: every keying refused while open; voice untested (docs/DPMR.md) |
+
+### SET > Display > Start-up Morse
+
+`Start-up Morse  [ ON ] [ OFF ] [ HAPPY HOLIDAYS DE W1BAW ]`
+(`src/app/startup_cw.h`, `src/app/display_ui.c`). A greeting played in
+Morse at power-up **on December 24 and 25 only** (the radio's local date:
+the GPS's UTC time with SET > Time Set's offset, Manual or Auto), on the
+**speaker only**, at 20 WPM, at the CW pitch (MULTI's CW PITCH) and the
+AF gain. It never transmits: it is receive audio on MENU > DIGITAL >
+MORSE's side tone line.
+
+- **ON** (the default on a new card and for every older SETTINGS.BIN,
+  bytes 728..759, docs/SETTINGS_MAP.md) / **OFF**. Touching ON shows a
+  note saying it plays on Dec 24-25 only.
+- **The text key** shows what would play and opens a keyboard (capitals,
+  digits, space, the Morse punctuation and a `{MYCALL}` key; 30
+  characters). The default text is `HAPPY HOLIDAYS DE {MYCALL}`:
+  `{MYCALL}` becomes SET > My Station's call when it plays (the one the
+  KEYER memories use), so Bruce's radio plays "HAPPY HOLIDAYS DE W1BAW";
+  with no call set it plays "HAPPY HOLIDAYS" (no dangling DE). The token
+  stays a token in the settings: the call is never written into the text.
+  EXIT closes the keyboard first, without saving.
+- **Left out** (the log's `xmas` line says why): OFF; not Dec 24 or 25
+  locally; no current GPS time within 20 s of the radio being up (the
+  radio has no clock of its own); back from an app (not a power-up); AF
+  gain 0; the audio on a Bluetooth headset alone (SET > Bluetooth Set's
+  AF output, or Auto with a headset connected; with "both" the speaker
+  plays it); a key, dial or touch before it starts; the MORSE page open.
+- **No start-up delay:** the gui task looks every 0.1 s and starts it
+  2.5 s after the radio is tuned (the start screen gone).
+- **Stops at once** on any key, dial or touch, the PTT (microphone or
+  Bluetooth headset), the KEY jack's paddle (read in CW modes), or any
+  transmission; it does not come back until the next power-up.
 
 ## MENU 3
 
@@ -234,8 +271,8 @@ numbers and the return key under them), a group a page
 |---|---|
 | 1 Decoders | FT8, CW, RTTY, PSK, OLIVIA / WSPR, HELL, SSTV, NAVTEX, ACARS |
 | 2 Data and links | APRS, AIS, POCSAG, BBS, ARDOP / WINLINK, WL GW (WL GATEWAYS), PC TX, DR, HOME |
-| 3 Maps and field | CLOCK, SAT, POTA, SCOUT, FOX / RPT DIR, CONTEST, FIELD DAY, EMERGENCY |
-| 4 Tools | KEYER, MORSE, VOICE MEM, DMM, APPS |
+| 3 Maps and field | CLOCK, SAT, POTA, SCOUT, FOX / RPT DIR, CONTEST, FIELD DAY, EMERGENCY, WEATHER |
+| 4 Tools | KEYER, MORSE, VOICE MEM, DMM, APPS, PRESETS |
 
 A touch opens the mode's page; a tile held shows what the mode is (the
 list's old second column: "receive; send locked" and so on) and opens
@@ -273,6 +310,8 @@ page, except CLOCK (the radio's screen).
 | KEYER | 4, tile 1 | bottom right | DIGITAL; a call or number being typed first | SEND keys CW in CW and CW-R through `cw_key_send()` and tx_guard (refused while Transmit is OFF; not yet bench-checked on the air, docs/KEYER.md); memories edited in KEYER.TXT |
 | FIELD DAY | 3, tile 8 | bottom right | DIGITAL; a call or exchange being typed first; the network stops with the page and its log's memory is given back (the others send it again) | logging only, never keys or tunes (docs/FIELDDAY.md); the node and last entry number in SETTINGS.BIN |
 | OLIVIA | 1, tile 5 | right column | DIGITAL; the TX line closes first; a line being sent stopped, FT8 receive back | TX line locked until its bench check (GEN_TX_BENCH_OLIVIA); our own waveform, untested against other Olivia programs; FT8 (page, Scout, Background) gives way while it is open |
+| WEATHER | 3, tile 10 | bottom right | DIGITAL; a file being read let go | forecast, alerts, conditions and space weather from the card's cache (docs/WEATHER.md); why there is no fresh data; what it would fetch (nothing is fetched); TEMP/WIND/PRESS/DIST units kept (byte 860) |
+| PRESETS | 4, tile 6 | bottom right | DIGITAL; a file being read let go | one-tap presets (docs/PRESETS.md): a touch tunes frequency, mode and filter and opens the preset's page; never turns Transmit on, never keys; its mode settings shown, not set; no editor yet |
 | MORSE | 4, tile 2 | its return key | DIGITAL; settings saved, the paddle back to the keyer | the Morse trainer and its game: the speaker's side tone only, never keys (docs/MORSE.md) |
 
 ## Keys on the radio's screen

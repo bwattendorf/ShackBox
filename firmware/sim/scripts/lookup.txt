@@ -1,0 +1,23 @@
+# The LOOKUP popup (docs/LOOKUPS.md): a row of the FT8 page held opens the
+# card's cached lookups for who sent it (sim/card/SHACKBOX/CONFIG/LOOKUP.BIN,
+# made-up records only the stand-in src/sim/fake_lookup.c reads). Nothing
+# is fetched; the row's release answers nothing.
+#   src/build/sim/shackbox-sim -o OUT sim/scripts/lookup.txt
+radio 14074000 USB
+ui open FT8
+wait 32000
+shot lookup_0_ft8.png
+# K1ABC's row held: its cached lookups (QRZ's, and HamQTH's gone stale)
+ui touch 150 193 800
+wait 300
+shot lookup_1_k1abc.png
+# EXIT closes it; the row was neither picked nor answered
+ui key EXIT
+wait 300
+shot lookup_2_closed.png
+# a station with nothing cached
+ui touch 150 153 800
+wait 300
+shot lookup_3_none.png
+ui key EXIT
+wait 200

@@ -3,6 +3,7 @@
 #include "input.h"
 #include "keys.h"
 #include "menu_nav.h"
+#include "tx_guard.h"
 #include "lang.h"
 
 const uint16_t menu_set_groups[MENU_SET_N] = {
@@ -51,6 +52,8 @@ const struct menu_digi menu_digi_modes[MENU_DIGI_N] = {
     { STR_NAV_DIGI_WLGW, STR_NAV_DIGI_WLGW_NEAREST, P_WLGW },
     { STR_NAV_DIGI_APPS, STR_NAV_DIGI_APPS_PROGRAMS, P_APPS },
     { STR_NAV_DIGI_MORSE, STR_NAV_DIGI_MORSE_TRAINER_AND_GAME, P_MORSE },
+    { STR_NAV_DIGI_PRESETS, STR_NAV_DIGI_PRESETS_ONE_TAP, P_PRESETS },
+    { STR_NAV_DIGI_WEATHER, STR_NAV_DIGI_WEATHER_CACHED, P_WEATHER },
 };
 
 /* DIGITAL's tile pages: what each mode is for, so the one wanted is a
@@ -62,9 +65,9 @@ const uint8_t menu_digi_tiles[MENU_DIGI_PAGES][MENU_TILES] = {
     /* data, packet and digital voice links */
     { P_APRS, P_AIS, P_POCSAG, P_BBS, P_ARDOP, P_WINLINK, P_WLGW, P_PCTX, P_DR, P_HOME },
     /* maps, the sky and logs out in the field */
-    { P_WORLD, P_SAT, P_POTA, P_SCOUT, P_FOX, P_RPTDIR, P_CONTEST, P_FD, P_EMG, P_NONE },
+    { P_WORLD, P_SAT, P_POTA, P_SCOUT, P_FOX, P_RPTDIR, P_CONTEST, P_FD, P_EMG, P_WEATHER },
     /* the operator's tools */
-    { P_KEYER, P_MORSE, P_VMEM, P_DMM, P_APPS, P_NONE, P_NONE, P_NONE, P_NONE, P_NONE },
+    { P_KEYER, P_MORSE, P_VMEM, P_DMM, P_APPS, P_PRESETS, P_NONE, P_NONE, P_NONE, P_NONE },
 };
 const uint16_t menu_digi_groups[MENU_DIGI_PAGES] = {
     STR_NAV_DIGI_GROUP_DECODERS, STR_NAV_DIGI_GROUP_DATA, STR_NAV_DIGI_GROUP_FIELD, STR_NAV_DIGI_GROUP_TOOLS,
@@ -153,27 +156,37 @@ int menu_nav_back_row(enum page p)
     return -1;                          /* MENU's tiles, the radio, or as it was (P_REF, P_DVMODE) */
 }
 
-int menu_nav_region(int jp, int j_radio, int may_us, const char **value, int *touch, const char **note)
+int menu_nav_region(int cur, int j_radio, unsigned may, const char **value, int *to, const char **note)
 {
+    /* the touch's order, widest first */
+    static const uint8_t order[] = { TXG_REGION_US, TXG_REGION_JP, TXG_REGION_UK, TXG_REGION_EU, TXG_REGION_NARROW };
+    static const enum str_id names[TXG_REGION_N] = {
+        [TXG_REGION_US] = STR_NAV_REGION_US, [TXG_REGION_JP] = STR_NAV_REGION_JAPAN,
+        [TXG_REGION_UK] = STR_NAV_REGION_UK, [TXG_REGION_EU] = STR_NAV_REGION_EU,
+        [TXG_REGION_NARROW] = STR_NAV_REGION_NARROW,
+    };
+    int n = (int)(sizeof order / sizeof order[0]), at = 0;
+
     *note = 0;
+    *to = -1;
     if (j_radio) {
         *value = tr(STR_NAV_REGION_JAPAN_LOCKED);
-        *touch = MENU_REGION_NOTE;
         *note = tr(STR_NAV_REGION_TX_BAND_PLAN_LOCKED);
         return 1;
     }
-    if (!jp) {
-        *value = tr(STR_NAV_REGION_US);
-        *touch = MENU_REGION_TO_JP;     /* narrowing: from anywhere */
-        return 0;
+    *value = cur >= 0 && cur < TXG_REGION_N ? tr_id(names[cur]) : "?";
+    for (int i = 0; i < n; i++)
+        if (order[i] == cur)
+            at = i;
+    for (int k = 1; k < n; k++) {
+        int r = order[(at + k) % n];
+
+        if (r != cur && (may & MENU_REGION_MAY(r))) {
+            *to = r;                    /* narrowing: as tx_guard says */
+            return 0;
+        }
     }
-    *value = tr(STR_NAV_REGION_JAPAN);
-    if (may_us) {
-        *touch = MENU_REGION_TO_US;
-        return 0;
-    }
-    *touch = MENU_REGION_NOTE;          /* widening: as tx_guard says */
-    *note = tr(STR_NAV_REGION_US_FROM_THE_USB);
+    *note = tr(STR_NAV_REGION_US_FROM_THE_USB);     /* widening: the USB console's */
     return 0;
 }
 
@@ -200,6 +213,8 @@ const char *menu_nav_name(enum page p)
         [P_WINLINK] = "WINLINK", [P_WLGW] = "WL GATEWAYS", [P_APPS] = "APPS", [P_VOICE] = "VOICE MODES",
         [P_MORSE] = "MORSE",
         [P_MENU3] = "MENU 3",
+        [P_PRESETS] = "PRESETS",
+        [P_WEATHER] = "WEATHER",
     };
 
     return (unsigned)p < P_N && names[p] ? names[p] : "?";

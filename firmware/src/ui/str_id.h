@@ -104,6 +104,8 @@ enum str_id {
     STR_DVM_DPMR,
     STR_DVM_DPMR_WHAT,
     STR_MENU_RPTDIR,
+    STR_MENU_PRESETS,
+    STR_MENU_WEATHER,
     STR_MENU_VMEM,
     STR_MENU_FIELD_DAY,
     STR_MENU_ARDOP,
@@ -168,6 +170,8 @@ enum str_id {
     STR_MENU_GPS_LOG_EVERY,
     STR_MENU_WEB_PTT,
     STR_MENU_WEB_PTT_NOTE,
+    STR_MENU_PSKREPORTER,
+    STR_MENU_PSKREPORTER_NOTE,
     STR_MENU_SOFT,
     STR_MENU_SHARP,
     STR_MENU_FPGA,
@@ -314,6 +318,10 @@ enum str_id {
     STR_NAV_DIGI_AIS_SHIPS,
     STR_NAV_DIGI_RPTDIR,
     STR_NAV_DIGI_RPTDIR_NEARBY_FROM_YOUR_LIST,
+    STR_NAV_DIGI_PRESETS,
+    STR_NAV_DIGI_PRESETS_ONE_TAP,
+    STR_NAV_DIGI_WEATHER,
+    STR_NAV_DIGI_WEATHER_CACHED,
     STR_NAV_DIGI_VMEM,
     STR_NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD,
     STR_NAV_DIGI_FIELD_DAY,
@@ -340,6 +348,9 @@ enum str_id {
     STR_NAV_REGION_TX_BAND_PLAN_LOCKED,
     STR_NAV_REGION_US,
     STR_NAV_REGION_JAPAN,
+    STR_NAV_REGION_UK,
+    STR_NAV_REGION_EU,
+    STR_NAV_REGION_NARROW,
     STR_NAV_REGION_US_FROM_THE_USB,
     STR_RADIO_P_AMP1,
     STR_RADIO_P_AMP2,
@@ -380,6 +391,8 @@ enum str_id {
     STR_RADIO_SWR_CHECK_THE_ANTENNA,
     STR_RADIO_LOW_ENOUGH_NOT_REDUCED,
     STR_RADIO_LOW_POWER_NOT_REDUCED,
+    STR_RADIO_WEB_PTT,
+    STR_RADIO_WEB_PTT_NOTE,
     STR_RADIO_FULL,
     STR_RADIO_NB,
     STR_RADIO_NR,
@@ -539,6 +552,9 @@ enum str_id {
     STR_DISP_EDIT,
     STR_DISP_THEME_CARD,
     STR_DISP_THEME_READING,
+    STR_DISP_STARTUP_CW,
+    STR_DISP_STARTUP_CW_NOTE,
+    STR_DISP_STARTUP_CW_KBD,
     STR_THEME_CLASSIC,
     STR_THEME_NIGHT,
     STR_THEME_CONTRAST,
@@ -615,6 +631,7 @@ enum str_id {
     STR_TONE_TX_BASS_TREBLE,
     STR_TONE_NOT_YET_TX_NOT,
     STR_TONE_TX_BANDWIDTH,
+    STR_TONE_TBW_WHERE,
     STR_TONE_HPF_AT_ITS_LIMIT,
     STR_TONE_LPF_AT_ITS_LIMIT,
     STR_TONE_SSB_RX_HPF,
@@ -629,12 +646,17 @@ enum str_id {
     STR_VOICE_FUNCS_AT_START,
     STR_VOICE_AS_LEFT,
     STR_VOICE_START_OFF,
+    STR_VOICE_WFM_AUDIO,
+    STR_VOICE_STEREO,
+    STR_VOICE_MONO,
+    STR_VOICE_TBW,
+    STR_VOICE_TBW_WIDE,
+    STR_VOICE_TBW_MID,
+    STR_VOICE_TBW_NAR,
     STR_VOICE_NO_FILTER,
     STR_VOICE_MONITOR,
     STR_VOICE_NOT_YET_MONITOR,
     STR_VOICE_TONES,
-    STR_VOICE_NOT_YET_TONES,
-    STR_VOICE_VOX_EQ,
     STR_VOICE_NOT_YET_TX,
     STR_VOICE_DV,
     STR_VOICE_DV_WHERE,
@@ -1065,6 +1087,12 @@ enum str_id {
     STR_DVM_SYNCS_UNITS_LDUS_LC,
     STR_DVM_FRAMES_LICH_BAD_SACCH,
     STR_DVM_SYNCS_LSFS_STREAM_FRAMES,
+    STR_DVM_GROUP_KEY,
+    STR_DVM_GROUP_NONE,
+    STR_DVM_GROUP_ENTRY,
+    STR_DVM_GROUP_SAVED,
+    STR_DVM_GROUP_SAVED_ANY,
+    STR_DVM_GROUP_REFUSED,
     STR_DTMF_NO_DECODER_KEPT_IN,
     STR_DTMF_DEL,
     STR_DTMF_CLEAR,
@@ -2022,6 +2050,7 @@ enum str_id {
     STR_KMEM_LOCKED,
     STR_KMEM_SENDING,
     STR_KMEM_SEND,
+    STR_KMEM_REFUSED,
     STR_KMEM_LOAD,
     STR_KMEM_SAVE,
     STR_KMEM_NO_HEAP,
@@ -2030,6 +2059,15 @@ enum str_id {
     STR_KMEM_NO_FILE,
     STR_KMEM_BUSY,
     STR_KMEM_CARD,
+    STR_MACRO_KEY,
+    STR_MACRO_MEM_KEY,
+    STR_MACRO_NO_HEAP,
+    STR_MACRO_REFUSED,
+    STR_MACRO_EMPTY,
+    STR_MACRO_NOT_SENDABLE,
+    STR_MACRO_LONG,
+    STR_MACRO_BAD,
+    STR_MACRO_SENDING,
     STR_MENU_KEYER,
     STR_NAV_DIGI_KEYER,
     STR_NAV_DIGI_KEYER_CW_MEMORIES,
@@ -2353,6 +2391,67 @@ enum str_id {
     STR_MORSE_ON,
     STR_MORSE_OFF,
     STR_MORSE_UNTIL_RIGHT,
+    STR_PRESET_NOTE,
+    STR_PRESET_TUNE_KEY,
+    STR_PRESET_RELOAD,
+    STR_PRESET_PICK_FIRST,
+    STR_PRESET_READING,
+    STR_PRESET_FROM_FILE,
+    STR_PRESET_DEFAULTS,
+    STR_PRESET_TOO_BIG,
+    STR_PRESET_NO_CARD,
+    STR_PRESET_REFUSED,
+    STR_PRESET_REFUSED_MORE,
+    STR_PRESET_TUNED,
+    STR_PRESET_TUNED_EXTRAS,
+    STR_PRESET_OUT,
+    STR_PRESET_CANNOT,
+    STR_PRESET_X_FT8_OFFSET,
+    STR_PRESET_X_WPM,
+    STR_PRESET_X_PITCH,
+    STR_PRESET_X_PATH,
+    STR_PRESET_X_SHIFT,
+    STR_PRESET_X_TONE,
+    STR_PRESET_X_DCS,
+    STR_PRESET_E_TOO_LONG,
+    STR_PRESET_E_FIELDS,
+    STR_PRESET_E_NAME,
+    STR_PRESET_E_FREQ,
+    STR_PRESET_E_MODE,
+    STR_PRESET_E_FILTER,
+    STR_PRESET_E_PAGE,
+    STR_PRESET_E_SETTING,
+    STR_PRESET_E_UNKNOWN_KEY,
+    STR_PRESET_E_VALUE,
+    STR_PRESET_E_REPEATED,
+    STR_PRESET_E_DUPLICATE,
+    STR_PRESET_E_FULL,
+    STR_WX_TEMP,
+    STR_WX_WIND,
+    STR_WX_PRESS,
+    STR_WX_DIST,
+    STR_WX_CREDIT,
+    STR_WX_PLACE,
+    STR_WX_PLACE_AGE,
+    STR_WX_NO_PLACE,
+    STR_WX_FROM_GRID,
+    STR_WX_READING,
+    STR_WX_NO_FILE,
+    STR_WX_NO_CARD,
+    STR_WX_BAD_FILE,
+    STR_WX_NO_CLOCK,
+    STR_WX_WOULD_FETCH,
+    STR_WX_NOTHING_DUE,
+    STR_WX_ALERT_MORE,
+    STR_LOOKUP_TITLE,
+    STR_LOOKUP_CARD_ONLY,
+    STR_LOOKUP_READING,
+    STR_LOOKUP_NONE,
+    STR_LOOKUP_NO_FILE,
+    STR_LOOKUP_NO_CARD,
+    STR_LOOKUP_BAD_FILE,
+    STR_LOOKUP_NO_MEM,
+    STR_LOOKUP_NO_CALL,
     STR_N
 };
 
@@ -2456,6 +2555,8 @@ enum str_id {
 #define STR_DVM_DPMR_EN "dPMR"
 #define STR_DVM_DPMR_WHAT_EN "receive only: IDs; voice untested"
 #define STR_MENU_RPTDIR_EN "RPT DIR"
+#define STR_MENU_PRESETS_EN "PRESETS"
+#define STR_MENU_WEATHER_EN "WEATHER"
 #define STR_MENU_VMEM_EN "VOICE MEM"
 #define STR_MENU_FIELD_DAY_EN "FIELD DAY"
 #define STR_MENU_ARDOP_EN "ARDOP"
@@ -2520,6 +2621,8 @@ enum str_id {
 #define STR_MENU_GPS_LOG_EVERY_EN "%d s"
 #define STR_MENU_WEB_PTT_EN "Web PTT"
 #define STR_MENU_WEB_PTT_NOTE_EN "Web PTT ON: the web page's PTT works only with Transmit ON and the console password set (WIFI.TXT), and keys the radio's own microphone"
+#define STR_MENU_PSKREPORTER_EN "PSKReporter"
+#define STR_MENU_PSKREPORTER_NOTE_EN "PSKReporter ON: the stations FT8, FT4, JT65 and WSPR decode are reported over Wi-Fi with your call and 4-character grid (never 6), every 5 minutes at most"
 #define STR_MENU_SOFT_EN "SOFT"
 #define STR_MENU_SHARP_EN "SHARP"
 #define STR_MENU_FPGA_EN "FPGA"
@@ -2666,6 +2769,10 @@ enum str_id {
 #define STR_NAV_DIGI_AIS_SHIPS_EN "ships' positions (161.975/162.025); RX only"
 #define STR_NAV_DIGI_RPTDIR_EN "RPT DIR"
 #define STR_NAV_DIGI_RPTDIR_NEARBY_FROM_YOUR_LIST_EN "nearby repeaters from your list; RX only"
+#define STR_NAV_DIGI_PRESETS_EN "PRESETS"
+#define STR_NAV_DIGI_PRESETS_ONE_TAP_EN "one-tap: tune and open a page; never transmits"
+#define STR_NAV_DIGI_WEATHER_EN "WEATHER"
+#define STR_NAV_DIGI_WEATHER_CACHED_EN "forecast, alerts and space weather from the card"
 #define STR_NAV_DIGI_VMEM_EN "VOICE MEM"
 #define STR_NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD_EN "receive and mic audio clips on the card"
 #define STR_NAV_DIGI_FIELD_DAY_EN "FIELD DAY"
@@ -2692,7 +2799,10 @@ enum str_id {
 #define STR_NAV_REGION_TX_BAND_PLAN_LOCKED_EN "TX Band Plan: locked\na J radio keeps Japan's"
 #define STR_NAV_REGION_US_EN "US"
 #define STR_NAV_REGION_JAPAN_EN "Japan"
-#define STR_NAV_REGION_US_FROM_THE_USB_EN "US: from the USB console\nonly: tx region us"
+#define STR_NAV_REGION_UK_EN "UK"
+#define STR_NAV_REGION_EU_EN "EU (CEPT)"
+#define STR_NAV_REGION_NARROW_EN "Narrowest"
+#define STR_NAV_REGION_US_FROM_THE_USB_EN "Wider plans: USB console\nonly: tx region us|uk|eu|jp"
 #define STR_RADIO_P_AMP1_EN "P.AMP1"
 #define STR_RADIO_P_AMP2_EN "P.AMP2"
 #define STR_RADIO_OFF_EN "OFF"
@@ -2732,6 +2842,8 @@ enum str_id {
 #define STR_RADIO_SWR_CHECK_THE_ANTENNA_EN "SWR %s: check the antenna"
 #define STR_RADIO_LOW_ENOUGH_NOT_REDUCED_EN "%s: low enough, not reduced"
 #define STR_RADIO_LOW_POWER_NOT_REDUCED_EN "low power: not reduced"
+#define STR_RADIO_WEB_PTT_EN "WEB PTT"
+#define STR_RADIO_WEB_PTT_NOTE_EN "keyed from the web page: any key stops it"
 #define STR_RADIO_FULL_EN "FULL"
 #define STR_RADIO_NB_EN "NB"
 #define STR_RADIO_NR_EN "NR"
@@ -2891,6 +3003,9 @@ enum str_id {
 #define STR_DISP_EDIT_EN "EDIT"
 #define STR_DISP_THEME_CARD_EN "%s (card)"
 #define STR_DISP_THEME_READING_EN "reading %s"
+#define STR_DISP_STARTUP_CW_EN "Start-up Morse"
+#define STR_DISP_STARTUP_CW_NOTE_EN "Start-up Morse plays at power-up on Dec 24 and 25 only, on the speaker."
+#define STR_DISP_STARTUP_CW_KBD_EN "Plays at power-up on Dec 24-25. {MYCALL}: your call (SET > My Station)"
 #define STR_THEME_CLASSIC_EN "Classic"
 #define STR_THEME_NIGHT_EN "Night"
 #define STR_THEME_CONTRAST_EN "High contrast"
@@ -2967,6 +3082,7 @@ enum str_id {
 #define STR_TONE_TX_BASS_TREBLE_EN "TX Bass/Treble"
 #define STR_TONE_NOT_YET_TX_NOT_EN "not yet: TX not bench-checked"
 #define STR_TONE_TX_BANDWIDTH_EN "TX Bandwidth"
+#define STR_TONE_TBW_WHERE_EN "in SET > Voice Modes"
 #define STR_TONE_HPF_AT_ITS_LIMIT_EN "HPF: at its limit"
 #define STR_TONE_LPF_AT_ITS_LIMIT_EN "LPF: at its limit"
 #define STR_TONE_SSB_RX_HPF_EN "SSB RX HPF"
@@ -2981,12 +3097,17 @@ enum str_id {
 #define STR_VOICE_FUNCS_AT_START_EN "NB/NR/Notch at start"
 #define STR_VOICE_AS_LEFT_EN "AS LEFT"
 #define STR_VOICE_START_OFF_EN "OFF"
+#define STR_VOICE_WFM_AUDIO_EN "WFM on phones"
+#define STR_VOICE_STEREO_EN "STEREO"
+#define STR_VOICE_MONO_EN "MONO"
+#define STR_VOICE_TBW_EN "SSB TX bandwidth"
+#define STR_VOICE_TBW_WIDE_EN "WIDE"
+#define STR_VOICE_TBW_MID_EN "MID"
+#define STR_VOICE_TBW_NAR_EN "NAR"
 #define STR_VOICE_NO_FILTER_EN "no other filter to choose in this mode"
 #define STR_VOICE_MONITOR_EN "Monitor"
 #define STR_VOICE_NOT_YET_MONITOR_EN "not yet: kept, nothing reads it"
-#define STR_VOICE_TONES_EN "CTCSS/DCS, offset"
-#define STR_VOICE_NOT_YET_TONES_EN "not yet: no tone path"
-#define STR_VOICE_VOX_EQ_EN "VOX, TX EQ"
+#define STR_VOICE_TONES_EN "Tones, offset, VOX, EQ"
 #define STR_VOICE_NOT_YET_TX_EN "not yet: TX not bench-checked"
 #define STR_VOICE_DV_EN "Digital voice"
 #define STR_VOICE_DV_WHERE_EN "in SET > DV Modes, DV Set"
@@ -3417,6 +3538,12 @@ enum str_id {
 #define STR_DVM_SYNCS_UNITS_LDUS_LC_EN "%lu syncs, %lu units, %lu LDUs, %lu LC bad, %lu lost"
 #define STR_DVM_FRAMES_LICH_BAD_SACCH_EN "%lu frames, %lu LICH bad, %lu SACCH, %lu FACCH1, %lu lost"
 #define STR_DVM_SYNCS_LSFS_STREAM_FRAMES_EN "%lu syncs, %lu LSFs, stream frames %lu bad of %lu"
+#define STR_DVM_GROUP_KEY_EN "RX GRP %d"
+#define STR_DVM_GROUP_NONE_EN "RX GRP -"
+#define STR_DVM_GROUP_ENTRY_EN "DMR RX GRP (3 TGs, SPACE apart)"
+#define STR_DVM_GROUP_SAVED_EN "RX group list: %s, heard with the talk group"
+#define STR_DVM_GROUP_SAVED_ANY_EN "RX group list: %s, used once a talk group is set"
+#define STR_DVM_GROUP_REFUSED_EN "RX group list: not taken (%s): up to 3 TGs, 1..16777215"
 #define STR_DTMF_NO_DECODER_KEPT_IN_EN "No DTMF decoder for receive. Kept in %s"
 #define STR_DTMF_DEL_EN "DEL"
 #define STR_DTMF_CLEAR_EN "CLEAR"
@@ -4371,9 +4498,10 @@ enum str_id {
 #define STR_KMEM_TYPE_CALL_EN "THEIR CALL"
 #define STR_KMEM_TYPE_NR_EN "SERIAL NUMBER"
 #define STR_KMEM_TX_OFF_EN "TX: Transmit OFF (SET > Function > Transmit)"
-#define STR_KMEM_LOCKED_EN "TX refused: a message still going out, or KEY SPEED outside 5..40 WPM"
+#define STR_KMEM_LOCKED_EN "TX refused: a message still going out, or KEY SPEED outside 6..48 WPM"
 #define STR_KMEM_SENDING_EN "M%d: sending at %d WPM"
 #define STR_KMEM_SEND_EN "SEND"
+#define STR_KMEM_REFUSED_EN "TX refused: %s"
 #define STR_KMEM_LOAD_EN "LOAD"
 #define STR_KMEM_SAVE_EN "SAVE"
 #define STR_KMEM_NO_HEAP_EN "No heap for KEYER.TXT: close other pages"
@@ -4382,6 +4510,15 @@ enum str_id {
 #define STR_KMEM_NO_FILE_EN "No KEYER.TXT: the defaults (SAVE writes them out)"
 #define STR_KMEM_BUSY_EN "KEYER.TXT: waiting for the card..."
 #define STR_KMEM_CARD_EN "KEYER.TXT: card error, or too big"
+#define STR_MACRO_KEY_EN "MACRO"
+#define STR_MACRO_MEM_KEY_EN "MEM"
+#define STR_MACRO_NO_HEAP_EN "No heap for the macros: close other pages"
+#define STR_MACRO_REFUSED_EN "%s: %s"
+#define STR_MACRO_EMPTY_EN "a field it needs is empty (their CALL, or a name or QTH: not set here yet)"
+#define STR_MACRO_NOT_SENDABLE_EN "a character this mode cannot send"
+#define STR_MACRO_LONG_EN "too long for this mode"
+#define STR_MACRO_BAD_EN "no such macro"
+#define STR_MACRO_SENDING_EN "F%d: sending at %d WPM"
 #define STR_MENU_KEYER_EN "KEYER"
 #define STR_NAV_DIGI_KEYER_EN "KEYER"
 #define STR_NAV_DIGI_KEYER_CW_MEMORIES_EN "CW keyer memories M1-M8, contest fields"
@@ -4705,6 +4842,67 @@ enum str_id {
 #define STR_MORSE_ON_EN "ON"
 #define STR_MORSE_OFF_EN "OFF"
 #define STR_MORSE_UNTIL_RIGHT_EN "until right"
+#define STR_PRESET_NOTE_EN "A touch tunes the preset's frequency, mode and filter and opens its page. Presets never transmit."
+#define STR_PRESET_TUNE_KEY_EN "TUNE"
+#define STR_PRESET_RELOAD_EN "RELOAD"
+#define STR_PRESET_PICK_FIRST_EN "Pick a preset first"
+#define STR_PRESET_READING_EN "Reading %s ..."
+#define STR_PRESET_FROM_FILE_EN "%d presets from %s"
+#define STR_PRESET_DEFAULTS_EN "No %s: the %d shipped presets"
+#define STR_PRESET_TOO_BIG_EN "%s over %d KB: the shipped presets"
+#define STR_PRESET_NO_CARD_EN "No card: the %d shipped presets"
+#define STR_PRESET_REFUSED_EN "Line %d refused: %s"
+#define STR_PRESET_REFUSED_MORE_EN "Line %d refused: %s; %d more refused"
+#define STR_PRESET_TUNED_EN "%s: %s %s"
+#define STR_PRESET_TUNED_EXTRAS_EN "%s: %s %s\nnot set: %s"
+#define STR_PRESET_OUT_EN "%s: outside the receiver's range, not tuned"
+#define STR_PRESET_CANNOT_EN "%s: the radio cannot tune it in %s"
+#define STR_PRESET_X_FT8_OFFSET_EN "FT8 offset %d Hz"
+#define STR_PRESET_X_WPM_EN "%d WPM"
+#define STR_PRESET_X_PITCH_EN "pitch %d Hz"
+#define STR_PRESET_X_PATH_EN "path %s"
+#define STR_PRESET_X_SHIFT_EN "shift %s%d kHz"
+#define STR_PRESET_X_TONE_EN "tone %d.%d Hz"
+#define STR_PRESET_X_DCS_EN "DCS %03d"
+#define STR_PRESET_E_TOO_LONG_EN "over 200 characters"
+#define STR_PRESET_E_FIELDS_EN "fewer than 5 fields"
+#define STR_PRESET_E_NAME_EN "bad name"
+#define STR_PRESET_E_FREQ_EN "bad frequency"
+#define STR_PRESET_E_MODE_EN "unknown mode"
+#define STR_PRESET_E_FILTER_EN "filter not 1, 2 or 3"
+#define STR_PRESET_E_PAGE_EN "unknown page"
+#define STR_PRESET_E_SETTING_EN "a setting not key=value"
+#define STR_PRESET_E_UNKNOWN_KEY_EN "unknown setting (never tx, power or ptt)"
+#define STR_PRESET_E_VALUE_EN "a setting out of range"
+#define STR_PRESET_E_REPEATED_EN "a setting twice"
+#define STR_PRESET_E_DUPLICATE_EN "a name already used"
+#define STR_PRESET_E_FULL_EN "more than 32 presets"
+#define STR_WX_TEMP_EN "TEMP"
+#define STR_WX_WIND_EN "WIND"
+#define STR_WX_PRESS_EN "PRESS"
+#define STR_WX_DIST_EN "DIST"
+#define STR_WX_CREDIT_EN "NWS (US) and NOAA SWPC data from the card; nothing fetched here"
+#define STR_WX_PLACE_EN "%s, %s"
+#define STR_WX_PLACE_AGE_EN "%s, %s  (%s old)"
+#define STR_WX_NO_PLACE_EN "No forecast on the card"
+#define STR_WX_FROM_GRID_EN "  (grid square)"
+#define STR_WX_READING_EN "Reading %s ..."
+#define STR_WX_NO_FILE_EN "No %s. %s"
+#define STR_WX_NO_CARD_EN "No card. %s"
+#define STR_WX_BAD_FILE_EN "%s not readable (refused). %s"
+#define STR_WX_NO_CLOCK_EN "No GPS time yet: ages and alerts wait for it"
+#define STR_WX_WOULD_FETCH_EN "Would fetch %s: %s"
+#define STR_WX_NOTHING_DUE_EN "Would fetch nothing now"
+#define STR_WX_ALERT_MORE_EN "%s (+%d more): %s"
+#define STR_LOOKUP_TITLE_EN "LOOKUP %s"
+#define STR_LOOKUP_CARD_ONLY_EN "From the card's cache only: nothing is fetched"
+#define STR_LOOKUP_READING_EN "Reading %s ..."
+#define STR_LOOKUP_NONE_EN "%s: no lookup cached on the card"
+#define STR_LOOKUP_NO_FILE_EN "No lookups on the card (%s)"
+#define STR_LOOKUP_NO_CARD_EN "No card"
+#define STR_LOOKUP_BAD_FILE_EN "%s could not be read (too big, or no memory)"
+#define STR_LOOKUP_NO_MEM_EN "Not enough memory: close the page, try again"
+#define STR_LOOKUP_NO_CALL_EN "No call sign in that message"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -4808,6 +5006,8 @@ static const char *const lang_key_names[STR_N] = {
     "DVM_DPMR",
     "DVM_DPMR_WHAT",
     "MENU_RPTDIR",
+    "MENU_PRESETS",
+    "MENU_WEATHER",
     "MENU_VMEM",
     "MENU_FIELD_DAY",
     "MENU_ARDOP",
@@ -4872,6 +5072,8 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_GPS_LOG_EVERY",
     "MENU_WEB_PTT",
     "MENU_WEB_PTT_NOTE",
+    "MENU_PSKREPORTER",
+    "MENU_PSKREPORTER_NOTE",
     "MENU_SOFT",
     "MENU_SHARP",
     "MENU_FPGA",
@@ -5018,6 +5220,10 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_AIS_SHIPS",
     "NAV_DIGI_RPTDIR",
     "NAV_DIGI_RPTDIR_NEARBY_FROM_YOUR_LIST",
+    "NAV_DIGI_PRESETS",
+    "NAV_DIGI_PRESETS_ONE_TAP",
+    "NAV_DIGI_WEATHER",
+    "NAV_DIGI_WEATHER_CACHED",
     "NAV_DIGI_VMEM",
     "NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD",
     "NAV_DIGI_FIELD_DAY",
@@ -5044,6 +5250,9 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_REGION_TX_BAND_PLAN_LOCKED",
     "NAV_REGION_US",
     "NAV_REGION_JAPAN",
+    "NAV_REGION_UK",
+    "NAV_REGION_EU",
+    "NAV_REGION_NARROW",
     "NAV_REGION_US_FROM_THE_USB",
     "RADIO_P_AMP1",
     "RADIO_P_AMP2",
@@ -5084,6 +5293,8 @@ static const char *const lang_key_names[STR_N] = {
     "RADIO_SWR_CHECK_THE_ANTENNA",
     "RADIO_LOW_ENOUGH_NOT_REDUCED",
     "RADIO_LOW_POWER_NOT_REDUCED",
+    "RADIO_WEB_PTT",
+    "RADIO_WEB_PTT_NOTE",
     "RADIO_FULL",
     "RADIO_NB",
     "RADIO_NR",
@@ -5243,6 +5454,9 @@ static const char *const lang_key_names[STR_N] = {
     "DISP_EDIT",
     "DISP_THEME_CARD",
     "DISP_THEME_READING",
+    "DISP_STARTUP_CW",
+    "DISP_STARTUP_CW_NOTE",
+    "DISP_STARTUP_CW_KBD",
     "THEME_CLASSIC",
     "THEME_NIGHT",
     "THEME_CONTRAST",
@@ -5319,6 +5533,7 @@ static const char *const lang_key_names[STR_N] = {
     "TONE_TX_BASS_TREBLE",
     "TONE_NOT_YET_TX_NOT",
     "TONE_TX_BANDWIDTH",
+    "TONE_TBW_WHERE",
     "TONE_HPF_AT_ITS_LIMIT",
     "TONE_LPF_AT_ITS_LIMIT",
     "TONE_SSB_RX_HPF",
@@ -5333,12 +5548,17 @@ static const char *const lang_key_names[STR_N] = {
     "VOICE_FUNCS_AT_START",
     "VOICE_AS_LEFT",
     "VOICE_START_OFF",
+    "VOICE_WFM_AUDIO",
+    "VOICE_STEREO",
+    "VOICE_MONO",
+    "VOICE_TBW",
+    "VOICE_TBW_WIDE",
+    "VOICE_TBW_MID",
+    "VOICE_TBW_NAR",
     "VOICE_NO_FILTER",
     "VOICE_MONITOR",
     "VOICE_NOT_YET_MONITOR",
     "VOICE_TONES",
-    "VOICE_NOT_YET_TONES",
-    "VOICE_VOX_EQ",
     "VOICE_NOT_YET_TX",
     "VOICE_DV",
     "VOICE_DV_WHERE",
@@ -5769,6 +5989,12 @@ static const char *const lang_key_names[STR_N] = {
     "DVM_SYNCS_UNITS_LDUS_LC",
     "DVM_FRAMES_LICH_BAD_SACCH",
     "DVM_SYNCS_LSFS_STREAM_FRAMES",
+    "DVM_GROUP_KEY",
+    "DVM_GROUP_NONE",
+    "DVM_GROUP_ENTRY",
+    "DVM_GROUP_SAVED",
+    "DVM_GROUP_SAVED_ANY",
+    "DVM_GROUP_REFUSED",
     "DTMF_NO_DECODER_KEPT_IN",
     "DTMF_DEL",
     "DTMF_CLEAR",
@@ -6726,6 +6952,7 @@ static const char *const lang_key_names[STR_N] = {
     "KMEM_LOCKED",
     "KMEM_SENDING",
     "KMEM_SEND",
+    "KMEM_REFUSED",
     "KMEM_LOAD",
     "KMEM_SAVE",
     "KMEM_NO_HEAP",
@@ -6734,6 +6961,15 @@ static const char *const lang_key_names[STR_N] = {
     "KMEM_NO_FILE",
     "KMEM_BUSY",
     "KMEM_CARD",
+    "MACRO_KEY",
+    "MACRO_MEM_KEY",
+    "MACRO_NO_HEAP",
+    "MACRO_REFUSED",
+    "MACRO_EMPTY",
+    "MACRO_NOT_SENDABLE",
+    "MACRO_LONG",
+    "MACRO_BAD",
+    "MACRO_SENDING",
     "MENU_KEYER",
     "NAV_DIGI_KEYER",
     "NAV_DIGI_KEYER_CW_MEMORIES",
@@ -7057,6 +7293,67 @@ static const char *const lang_key_names[STR_N] = {
     "MORSE_ON",
     "MORSE_OFF",
     "MORSE_UNTIL_RIGHT",
+    "PRESET_NOTE",
+    "PRESET_TUNE_KEY",
+    "PRESET_RELOAD",
+    "PRESET_PICK_FIRST",
+    "PRESET_READING",
+    "PRESET_FROM_FILE",
+    "PRESET_DEFAULTS",
+    "PRESET_TOO_BIG",
+    "PRESET_NO_CARD",
+    "PRESET_REFUSED",
+    "PRESET_REFUSED_MORE",
+    "PRESET_TUNED",
+    "PRESET_TUNED_EXTRAS",
+    "PRESET_OUT",
+    "PRESET_CANNOT",
+    "PRESET_X_FT8_OFFSET",
+    "PRESET_X_WPM",
+    "PRESET_X_PITCH",
+    "PRESET_X_PATH",
+    "PRESET_X_SHIFT",
+    "PRESET_X_TONE",
+    "PRESET_X_DCS",
+    "PRESET_E_TOO_LONG",
+    "PRESET_E_FIELDS",
+    "PRESET_E_NAME",
+    "PRESET_E_FREQ",
+    "PRESET_E_MODE",
+    "PRESET_E_FILTER",
+    "PRESET_E_PAGE",
+    "PRESET_E_SETTING",
+    "PRESET_E_UNKNOWN_KEY",
+    "PRESET_E_VALUE",
+    "PRESET_E_REPEATED",
+    "PRESET_E_DUPLICATE",
+    "PRESET_E_FULL",
+    "WX_TEMP",
+    "WX_WIND",
+    "WX_PRESS",
+    "WX_DIST",
+    "WX_CREDIT",
+    "WX_PLACE",
+    "WX_PLACE_AGE",
+    "WX_NO_PLACE",
+    "WX_FROM_GRID",
+    "WX_READING",
+    "WX_NO_FILE",
+    "WX_NO_CARD",
+    "WX_BAD_FILE",
+    "WX_NO_CLOCK",
+    "WX_WOULD_FETCH",
+    "WX_NOTHING_DUE",
+    "WX_ALERT_MORE",
+    "LOOKUP_TITLE",
+    "LOOKUP_CARD_ONLY",
+    "LOOKUP_READING",
+    "LOOKUP_NONE",
+    "LOOKUP_NO_FILE",
+    "LOOKUP_NO_CARD",
+    "LOOKUP_BAD_FILE",
+    "LOOKUP_NO_MEM",
+    "LOOKUP_NO_CALL",
 };
 #endif
 

@@ -455,7 +455,28 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, pocsag_ric), 676);
     CHECK_EQ((int)offsetof(struct settings, pota_summit), 699);
     CHECK_EQ((int)offsetof(struct settings, kmem_cut), 726);
-    CHECK_EQ((int)sizeof(struct settings), 728);
+    /* SET > Display > Start-up Morse (app/startup_cw.h), after them */
+    CHECK_EQ((int)offsetof(struct settings, startup_cw), 728);
+    CHECK_EQ((int)offsetof(struct settings, startup_cw_text), 729);
+    CHECK_EQ((int)sizeof(((struct settings *)0)->startup_cw_text), 31);
+    /* SET > Voice Modes, the second pass (cloud/settings-voice2), after them */
+    CHECK_EQ((int)offsetof(struct settings, vs_wfm_mono), 760);
+    CHECK_EQ((int)offsetof(struct settings, vs_ssb_tbw), 761);
+    CHECK_EQ((int)offsetof(struct settings, pad762), 762);
+    CHECK_EQ((int)offsetof(struct settings, dv_dmr_tg_more), 764);
+    /* the data pages' second pass (cloud/settings-digital2 800..883), after them */
+    CHECK_EQ((int)offsetof(struct settings, ft8_off), 776);  /* app/dig_cfg2.h */
+    CHECK_EQ((int)offsetof(struct settings, ardop_target), 784);
+    CHECK_EQ((int)offsetof(struct settings, wl_gw), 796);
+    CHECK_EQ((int)offsetof(struct settings, aprs_min), 807);
+    CHECK_EQ((int)offsetof(struct settings, kmem_nr), 808);
+    CHECK_EQ((int)offsetof(struct settings, aprs_comment), 816);
+    CHECK_EQ((int)offsetof(struct settings, navtex_center), 856);
+    CHECK_EQ((int)offsetof(struct settings, wx_units), 860);  /* MENU > DIGITAL > WEATHER */
+    CHECK_EQ((int)offsetof(struct settings, pskrep), 861);    /* SET > Function > PSKReporter */
+    CHECK_EQ((int)offsetof(struct settings, pad862), 862);
+    CHECK_EQ((int)sizeof(struct settings), 864);
+    CHECK_EQ((int)sizeof(struct settings) % 4, 0);
     CHECK(HEADER + sizeof(struct settings) <= sizeof buf);     /* a file still fits settings.c's buffer */
     {
         uint8_t old[280];
@@ -520,7 +541,7 @@ static void test_layouts(void)
         settings_get(&s);
         CHECK_EQ(s.splash_off, 0xFF);   /* ours, read from the file */
         CHECK_EQ(s.ft8_bg, 0);
-        CHECK_EQ(s.tx_region, 0);       /* the US plan, as before */
+        CHECK_EQ(s.tx_region, 0);       /* no plan chosen: the radio's own (tx_guard_load_region; never wider than before) */
         CHECK_EQ(s.utc_auto, 0);        /* Manual, as before */
         CHECK_EQ(s.scope_labels, 0);    /* OFF, as before */
         CHECK_EQ(s.hw_wdt, 0);          /* the chip's watchdog off: the safe default */
@@ -1665,27 +1686,154 @@ static void test_versions(void)
         CHECK_EQ(((uint8_t *)&s)[b], 0);
     CHECK_EQ(s.tx_enable, 0);
 
-    /* version 2, int16's own: read whole */
+    /* version 2, int16's own (728 bytes): read whole */
     memset(old, 0, sizeof old);
     old[466] = 1;
     old[(int)offsetof(struct settings, hsx_hang_s)] = 9;
     old[(int)offsetof(struct settings, kmem_cut)] = 2;
     put_version = 2;
-    put_file("SETTINGS.BIN", 2102, old, (int)sizeof old, 1);
+    put_file("SETTINGS.BIN", 2102, old, 728, 1);
     restart();
     settings_load();
     settings_get(&s);
     CHECK_EQ(s.hsx_relay, 1);
     CHECK_EQ(s.hsx_hang_s, 9);
     CHECK_EQ(s.kmem_cut, 2);
+
+    /* version 2 files of the branches that appended their own bytes after
+       728 (cloud/settings-voice2 744, cloud/settings-digital2 884, and any
+       other size but xmas-morse's 760), full of 0xFF, Transmit OFF in
+       them: int16's 728 bytes read, every byte from 728 on the default
+       (0), so none of their bytes lands in a field it never meant */
+    {
+        static const int sizes[] = { 729, 744, 759, 761, 776, 812, 856, 860, 884 };
+        static uint8_t big[884];
+
+        for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+            memset(big, 0xFF, sizeof big);
+            big[344] = 0;               /* Transmit OFF, as the file has it */
+            big[345] = 1;               /* Max TX Power 1 % */
+            put_file("SETTINGS.BIN", 2110 + i, big, sizes[i], 1);
+            put_file("SETTINGS.BAK", 0, "", 0, 0);
+            restart();
+            settings_load();
+            settings_get(&s);
+            CHECK_EQ(s.kmem_cut, 0xFF);         /* int16's last field: read */
+            CHECK_EQ(s.tx_region, 0xFF);        /* byte 313 as the file has it (tx_guard: no choice) */
+            for (int b = 728; b < (int)sizeof s; b++)
+                CHECK_EQ(((uint8_t *)&s)[b], 0);
+            CHECK_EQ(s.tx_enable, 0);
+            CHECK_EQ(s.tx_max_pct, 1);
+        }
+    }
+
+    /* version 2, the xmas-morse branch's 760 bytes: the Start-up Morse
+       bytes are where they are here, so read; everything after them 0 */
+    memset(old, 0xFF, sizeof old);
+    old[344] = 0;
+    old[728] = 1;                       /* Start-up Morse OFF */
+    memcpy(old + 729, "CQ XMAS", 8);
+    put_file("SETTINGS.BIN", 2120, old, 760, 1);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.startup_cw, 1);
+    CHECK_STR(s.startup_cw_text, "CQ XMAS");
+    for (int b = 760; b < (int)sizeof s; b++)
+        CHECK_EQ(((uint8_t *)&s)[b], 0);
+    CHECK_EQ(s.tx_enable, 0);
+
+    /* version 3, int17's own: read whole, the last byte too */
+    memset(old, 0, sizeof old);
+    old[(int)offsetof(struct settings, kmem_cut)] = 2;
+    old[(int)offsetof(struct settings, vs_wfm_mono)] = 1;
+    old[(int)offsetof(struct settings, wlgw_fam)] = 2;
+    put_version = 3;
+    put_file("SETTINGS.BIN", 2121, old, (int)sizeof old, 1);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.kmem_cut, 2);
+    CHECK_EQ(s.vs_wfm_mono, 1);
+    CHECK_EQ(s.wlgw_fam, 2);
+    CHECK_EQ(s.tx_enable, 0);
     put_version = 1;
 
-    /* saved: version 2 */
+    /* saved: version 3 */
     make_card();
     restart();
     settings_load();
     CHECK_EQ(settings_save(), 0);
-    CHECK_EQ(buf[8] | buf[9] << 8, 2);
+    CHECK_EQ(buf[8] | buf[9] << 8, 3);
+}
+
+/* SET > Function > PSKReporter (byte 861, app/pskrep.h): int17's own file
+ * (860 bytes, version 3, from before it) and every older file read it 0,
+ * ON, Bruce's default (nothing is sent without a call, a locator and the
+ * Wi-Fi); a full-size file's own byte is read as it is (0xFF: not ON,
+ * pskrep_on_of, test_pskrep); OFF saved and read back; nothing round it
+ * moved, Transmit untouched */
+static void test_pskrep_byte(void)
+{
+    static uint8_t old[sizeof(struct settings)];
+    static const int sizes[] = { 0, 344, 400, 728, 760, 776 };
+    struct settings s;
+
+    /* int17's file: version 3, 860 bytes, before the byte */
+    memset(old, 0, sizeof old);
+    old[(int)offsetof(struct settings, wlgw_fam)] = 3;
+    old[(int)offsetof(struct settings, wlgw_band)] = 4;
+    put_version = 3;
+    put_file("SETTINGS.BIN", 2300, old, 860, 1);
+    put_file("SETTINGS.BAK", 0, "", 0, 0);
+    restart();
+    settings_load();
+    CHECK(from >= 0);
+    settings_get(&s);
+    CHECK_EQ(s.wlgw_fam, 3);            /* the file's own, read */
+    CHECK_EQ(s.wlgw_band, 4);
+    CHECK_EQ(s.pskrep, 0);              /* ON */
+    CHECK_EQ(s.wx_units, 0);            /* the US units */
+    CHECK_EQ(s.pad862[0] | s.pad862[1], 0);
+    CHECK_EQ(s.tx_enable, 0);
+    /* a full-size version 3 file full of 0xFF: its byte as it is (not ON) */
+    memset(old, 0xFF, sizeof old);
+    old[344] = 0;
+    put_file("SETTINGS.BIN", 2301, old, (int)sizeof old, 1);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.pskrep, 0xFF);
+    CHECK_EQ(s.tx_enable, 0);
+    /* older files, versions 1 and 2, full of 0xFF: 0 (the default) */
+    for (int v = 1; v <= 2; v++)
+        for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+            put_version = v;
+            put_file("SETTINGS.BIN", 2310 + i + 10 * v, old, sizes[i], 1);
+            restart();
+            settings_load();
+            settings_get(&s);
+            CHECK_EQ(s.pskrep, 0);
+            CHECK_EQ(s.tx_enable, 0);
+        }
+    put_version = 1;
+    /* a reset: 0; OFF saved and read back */
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.pskrep, 0);
+    s.pskrep = 1;
+    s.wlgw_fam = 2;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.pskrep, 1);
+    CHECK_EQ(s.wx_units, 0);            /* the byte before it untouched */
+    CHECK_EQ(s.wlgw_fam, 2);
+    CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
 }
 
 /* the data pages' bytes 640..727 (600..687 on cloud/settings-digital,
@@ -1740,6 +1888,162 @@ static void test_dig_bytes(void)
     CHECK_EQ((int)s.pocsag_ric, 1234567);
     CHECK_STR(s.pota_summit, "W1/AA-001");
     CHECK_EQ(s.kmem_cut, 3);
+    CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
+}
+
+/* SET > Voice Modes' second pass (bytes 760..775 since int17; 728..743 on
+ * cloud/settings-voice2, app/voice_set.h): every older file, int16's full
+ * 728-byte version 2 layout and the 760-byte one with the Start-up Morse
+ * bytes too, whatever it holds, reads them 0 (stereo, TBW MID, no extra
+ * DMR talk groups) and Transmit stays as the file has it; values saved
+ * are read back, and the int16 bytes before them are untouched */
+static void test_voice2_fields(void)
+{
+    static const int sizes[] = { 0, 344, 640, 727, 728, 760 };
+    static const int versions[] = { 1, 2 };
+    struct settings s;
+    uint8_t old[760];
+
+    for (int v = 0; v < 2; v++)
+        for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+            memset(old, 0xFF, sizeof old);
+            old[344] = 0;               /* Transmit OFF, as such a file saved it */
+            put_version = versions[v];
+            put_file("SETTINGS.BIN", 1700 + v * 10 + i, old, sizes[i], 1);
+            put_file("SETTINGS.BAK", 0, "", 0, 0);
+            restart();
+            settings_load();
+            settings_get(&s);
+            CHECK_EQ(s.vs_wfm_mono, 0);
+            CHECK_EQ(s.vs_ssb_tbw, 0);
+            CHECK_EQ(s.pad762[0] | s.pad762[1], 0);
+            for (int k = 0; k < 3; k++)
+                CHECK_EQ((int)s.dv_dmr_tg_more[k], 0);
+            CHECK_EQ(s.tx_enable, 0);
+            if (versions[v] == 2 && sizes[i] >= 728)
+                CHECK_EQ(s.kmem_cut, 0xFF);     /* int16's own last byte, read */
+        }
+    put_version = 1;
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    s.kmem_cut = 2;
+    s.vs_wfm_mono = 1;
+    s.vs_ssb_tbw = 3;
+    s.dv_dmr_tg_more[0] = 3100;
+    s.dv_dmr_tg_more[2] = 16776415;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    CHECK(from >= 0);
+    settings_get(&s);
+    CHECK_EQ(s.kmem_cut, 2);
+    CHECK_EQ(s.vs_wfm_mono, 1);
+    CHECK_EQ(s.vs_ssb_tbw, 3);
+    CHECK_EQ((int)s.dv_dmr_tg_more[0], 3100);
+    CHECK_EQ((int)s.dv_dmr_tg_more[1], 0);
+    CHECK_EQ((int)s.dv_dmr_tg_more[2], 16776415);
+    CHECK_EQ(s.tx_enable | s.tx_max_pct, 0);
+}
+
+/* the second pass's data-page bytes 776..859 (app/dig_cfg2.h; 800..883 on
+ * cloud/settings-digital2): every older file, int16's own 728-byte version
+ * 2 file and the 760- and 776-byte layouts before them full of 0xFF
+ * included, reads them 0, each page's default, and Transmit stays as the
+ * file had it (OFF); values saved are read back */
+static void test_dig2_bytes(void)
+{
+    static const int sizes[] = { 0, 344, 400, 640, 728, 760, 776 };
+    static uint8_t old[sizeof(struct settings)];
+    struct settings s;
+
+    for (int v = 1; v <= 2; v++)
+        for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+            memset(old, 0xFF, sizeof old);
+            old[344] = 0;               /* Transmit as an older file saved it: OFF */
+            put_version = v;
+            put_file("SETTINGS.BIN", 2200 + i + 10 * v, old, sizes[i], 1);
+            put_file("SETTINGS.BAK", 0, "", 0, 0);
+            restart();
+            settings_load();
+            settings_get(&s);
+            for (int b = (int)offsetof(struct settings, ft8_off); b < (int)sizeof s; b++)
+                CHECK_EQ(((uint8_t *)&s)[b], 0);
+            CHECK_EQ(s.tx_enable, 0);
+            if (v == 2 && sizes[i] >= 728)
+                CHECK_EQ(s.kmem_cut, 0xFF);     /* the file's own, read: 728 bytes of it */
+        }
+    put_version = 1;
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    s.ft8_off = 1800;
+    s.olivia_centre = 2000;
+    memcpy(s.ardop_target, "N0CALL", 7);
+    memcpy(s.wl_gw, "N0GW-10", 8);
+    s.aprs_min = 30;
+    s.kmem_nr = 1234;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    CHECK_EQ(settings_save(), 0);       /* both files of the full size */
+    restart();
+    settings_load();
+    CHECK(from >= 0);
+    settings_get(&s);
+    CHECK_EQ(s.ft8_off, 1800);
+    CHECK_EQ(s.olivia_centre, 2000);
+    CHECK_STR(s.ardop_target, "N0CALL");
+    CHECK_STR(s.wl_gw, "N0GW-10");
+    CHECK_EQ(s.aprs_min, 30);
+    CHECK_EQ((int)s.kmem_nr, 1234);
+    CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
+}
+
+/* MENU > DIGITAL > WEATHER's units (byte 860, app/wx.h): every older
+ * file, int17's own 860-byte version 3 file full of 0xFF included, reads
+ * it 0, the US units, with Transmit as the file had it (OFF); a unit saved
+ * is read back, and padding is saved as 0 */
+static void test_wx_units_byte(void)
+{
+    static const struct { int v, size; } old_files[] = {
+        { 1, 344 }, { 1, 424 }, { 2, 728 }, { 2, 760 }, { 2, 884 }, { 3, 776 }, { 3, 856 }, { 3, 860 },
+    };
+    static uint8_t old[1024];
+    struct settings s;
+
+    for (int i = 0; i < (int)(sizeof old_files / sizeof old_files[0]); i++) {
+        memset(old, 0xFF, sizeof old);
+        old[344] = 0;                   /* Transmit as an older file saved it: OFF */
+        put_version = old_files[i].v;
+        put_file("SETTINGS.BIN", 2400 + i, old, old_files[i].size, 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.wx_units, 0);
+        CHECK_EQ(s.pskrep, 0);          /* PSKReporter's byte, after the units: ON */
+        CHECK_EQ(s.pad862[0] | s.pad862[1], 0);
+        CHECK_EQ(s.tx_enable, 0);
+    }
+    put_version = 1;
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    s.wx_units = 0x05;                  /* C and hPa */
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    CHECK(from >= 0);
+    settings_get(&s);
+    CHECK_EQ(s.wx_units, 0x05);
+    CHECK_EQ(s.pskrep, 0);              /* the byte after it untouched */
     CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
 }
 
@@ -1891,6 +2195,57 @@ static void test_second_read_fails(void)
     host_card_fail_read(0, 0);
 }
 
+/* SET > Display > Start-up Morse (bytes 728..759, app/startup_cw.h):
+ * every older file, int16's layouts and the full 728-byte one included,
+ * whatever it holds, does not have the bytes and reads them 0: ON (the
+ * default) and the default text; Transmit stays as the file has it (OFF);
+ * OFF and a text saved are read back */
+static void test_startup_cw_bytes(void)
+{
+    static const int sizes[] = { 0, 344, 412, 424, 640, 727, 728 };
+    struct settings s;
+    uint8_t old[728];
+
+    for (int v = 1; v <= 2; v++) {      /* the layout's version: 1 (read to 424), 2 (whole) */
+        put_version = v;
+        for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+            memset(old, 0xFF, sizeof old);
+            old[344] = 0;               /* Transmit as an older file saved it: OFF */
+            put_file("SETTINGS.BIN", 2600 + v * 10 + i, old, sizes[i], 1);
+            put_file("SETTINGS.BAK", 0, "", 0, 0);
+            restart();
+            settings_load();
+            settings_get(&s);
+            CHECK_EQ(s.startup_cw, 0);
+            for (int b = 0; b < (int)sizeof s.startup_cw_text; b++)
+                CHECK_EQ(s.startup_cw_text[b], 0);
+            CHECK_EQ(s.tx_enable, 0);
+            if (sizes[i] == 728)
+                CHECK_EQ(s.kmem_cut, v == 2 ? 0xFF : 0);    /* version 2: the file's own last byte, read */
+        }
+    }
+    put_version = 1;
+    /* a new card: the defaults, ON */
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.startup_cw, 0);
+    CHECK_EQ(s.startup_cw_text[0], 0);
+    /* OFF and a text saved, read back */
+    s.startup_cw = 1;
+    memcpy(s.startup_cw_text, "HO HO HO DE K1ABC", 17);
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    CHECK(from >= 0);
+    settings_get(&s);
+    CHECK_EQ(s.startup_cw, 1);
+    CHECK_STR(s.startup_cw_text, "HO HO HO DE K1ABC");
+    CHECK_EQ(s.tx_enable, 0);
+}
+
 int main(void)
 {
     make_card();
@@ -1926,6 +2281,8 @@ int main(void)
     test_web_ptt();
     test_fd_last();
     make_card();
+    test_pskrep_byte();
+    make_card();
     test_comp_on();
     make_card();
     test_keyer_bytes();
@@ -1937,6 +2294,12 @@ int main(void)
     test_voice_fields();
     make_card();
     test_dig_bytes();
+    test_voice2_fields();
+    make_card();
+    test_startup_cw_bytes();
+    make_card();
+    test_dig2_bytes();
+    test_wx_units_byte();
     make_card();
     test_versions();
     make_card();

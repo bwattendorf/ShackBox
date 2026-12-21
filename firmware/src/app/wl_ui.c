@@ -4,6 +4,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "ardop.h"
+#include "dig_cfg2.h"
 #include "dig_ui.h"
 #include "gps.h"
 #include "heap_room.h"
@@ -32,9 +33,39 @@
 enum { V_LIST, V_READ, V_NEW };
 enum { F_TO, F_SUBJ, F_BODY, F_PASS, F_GW };
 
-/* kept while the radio is on (not saved): the route and the gateway */
-static int route = WL_ROUTE_TELNET;
+/* the route and the gateway as last left: saved in the settings
+ * (dig_cfg2.h; a gateway that is not a plain call is kept only while the
+ * radio is on), read when the page first opens after a start. The
+ * password never: wl_run.c keeps it in RAM only. An ARDOP route opens
+ * ARDOP's receiver with the page, as before; CONNECT is still the
+ * operator's touch */
+static int route = WL_ROUTE_TELNET, cfg_restored;
 static char gw[WL_GW_MAX + 1];
+
+_Static_assert(DIG_CFG2_CALL_MAX == WL_GW_MAX, "dig_cfg2 keeps a whole gateway call");
+_Static_assert(DIG_CFG2_WL_ROUTES == WL_ROUTES, "dig_cfg2 keeps every route");
+
+static void cfg_save(void)
+{
+    struct dig_cfg2 c;
+
+    dig_cfg2_load(&c);
+    c.wl.route = route;
+    memcpy(c.wl.gw, gw, sizeof gw);
+    dig_cfg2_store(&c);
+}
+
+static void cfg_restore(void)
+{
+    struct dig_cfg2 c;
+
+    if (cfg_restored)
+        return;
+    cfg_restored = 1;
+    dig_cfg2_load(&c);
+    route = c.wl.route;
+    memcpy(gw, c.wl.gw, sizeof gw);
+}
 
 /* the page's memory (heap), while it is open */
 struct pm {
@@ -137,6 +168,7 @@ static void on_kbd(lv_event_t *e)
             break;
         case F_GW:
             upcase_into(gw, sizeof gw, t);
+            cfg_save();
             break;
         }
     } else if (u.field == F_PASS && u.kbd_ta) {
@@ -280,6 +312,7 @@ static void on_key(lv_event_t *e)
             break;
         case 2:
             route = route == WL_ROUTE_TELNET ? WL_ROUTE_ARDOP : WL_ROUTE_TELNET;
+            cfg_save();
             ardop_route(route == WL_ROUTE_ARDOP);
             if (route == WL_ROUTE_ARDOP)
                 open_kbd(F_GW, tr(STR_WL_GW_LINE), gw, WL_GW_MAX, 1);
@@ -365,6 +398,7 @@ void wl_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
     lv_obj_t *r;
 
+    cfg_restore();
     memset(&u, 0, sizeof u);
     u.root = root;
     u.exit = exit;

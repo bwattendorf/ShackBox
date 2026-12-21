@@ -3,11 +3,14 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "audio_spec.h"
+#include "dig_cfg2.h"
+#include "ft8_slot.h"
 #include "ft8_rx.h"
 #include "ft8_tx.h"
 #include "ft8_ui.h"
 #include "ft8_view.h"
 #include "gps.h"
+#include "lookup_ui.h"
 #include "maiden.h"
 #include "menu_ui.h"
 #include "page_mem.h"
@@ -78,6 +81,7 @@ static struct {
     int32_t floor10;                    /* the noise's level, tenths of a dB, 0 not yet */
     char status_shown[64], tx_shown[64], info_shown[24];
     int problem_shown, par_shown, fill_shown, colour_shown;
+    int held;                           /* a row held (LOOKUP): its release is no touch */
 } f;
 
 /* the calls over the waterfall as labels() placed them (ft8_labels):
@@ -138,6 +142,39 @@ static void on_tune(lv_event_t *e)
     menu_ui_note(t);
 }
 
+_Static_assert(DIG_CFG2_FT8_OFF == FT8_TX_HZ_DEF, "dig_cfg2's FT8 offset default is ft8_tx's");
+_Static_assert(DIG_CFG2_FT8_MODES == FT8_MODES, "dig_cfg2 keeps every FT8 page mode");
+
+/* the TX offset and the page's mode as saved (dig_cfg2.h), put back once
+ * a start, when the page first opens: until then FT8 in Background runs
+ * FT8, as it always did. Only the offset and the mode: nothing starts or
+ * transmits from them */
+static int cfg_restored;
+
+static void cfg_restore(void)
+{
+    struct dig_cfg2 c;
+
+    if (cfg_restored)
+        return;
+    cfg_restored = 1;
+    dig_cfg2_load(&c);
+    ft8_tx_set_offset(c.ft8.offset);
+    ft8_rx_set_mode(c.ft8.mode);
+}
+
+/* the offset (the page's or the console's "ft8 offset") and the mode now,
+ * into the settings */
+static void cfg_save(void)
+{
+    struct dig_cfg2 c;
+
+    dig_cfg2_load(&c);
+    c.ft8.offset = ft8_tx_offset();
+    c.ft8.mode = ft8_rx_mode();
+    dig_cfg2_store(&c);
+}
+
 /* the key: FT8, FT4, JT65 in turn, from the next period. A contact stops:
    its timing is not the next mode's */
 static void on_mode(lv_event_t *e)
@@ -148,6 +185,7 @@ static void on_mode(lv_event_t *e)
     ft8_tx_stop();
     m = m == FT8_M_FT8 ? FT8_M_FT4 : m == FT8_M_FT4 ? FT8_M_JT65 : FT8_M_FT8;
     ft8_rx_set_mode(m);
+    cfg_save();
     menu_ui_note(m == FT8_M_FT4 ? tr(STR_FT8_FT4_7_5_S) : m == FT8_M_JT65 ? tr(STR_FT8_JT65_60_S) : tr(STR_FT8_FT8));
 }
 
@@ -191,10 +229,32 @@ static void on_row(lv_event_t *e)
 {
     uint32_t s = row_seq((int)(intptr_t)lv_event_get_user_data(e));
 
+    if (f.held) {                       /* the release of a row held: LOOKUP had it */
+        f.held = 0;
+        return;
+    }
     if (s && s == f.sel)
         reply();                        /* a second touch: answer it */
     else if (s)
         f.sel = s;
+}
+
+/* a row pressed: not held yet; held: the LOOKUP popup for who sent it,
+ * the card's cached lookups only (lookup_ui.h). Its release then picks
+ * nothing and answers nothing (on_row) */
+static void on_row_held(lv_event_t *e)
+{
+    uint32_t s = row_seq((int)(intptr_t)lv_event_get_user_data(e));
+    struct ft8_line l;
+    char call[FT8_CALL_MAX + 1];
+
+    if (lv_event_get_code(e) != LV_EVENT_LONG_PRESSED) {
+        f.held = 0;
+        return;
+    }
+    f.held = 1;
+    if (s && !ft8_rx_line(s - 1, &l) && !ft8_sender(l.text, call, sizeof call))
+        lookup_ui_open(call);
 }
 
 static void layout(void);
@@ -291,6 +351,7 @@ static void on_scale(lv_event_t *e)
 
     (void)e;
     ft8_tx_set_offset(touched_hz(lv_event_get_target_obj(e)));
+    cfg_save();
     lv_snprintf(t, sizeof t, tr(STR_FT8_FT8_TX_AT_HZ), ft8_tx_offset());
     menu_ui_note(t);
 }
@@ -495,6 +556,7 @@ void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 
     memset(&f, 0, sizeof f);
     lab.n = 0;
+    cfg_restore();                      /* before anything reads the mode */
     f.root = root;
     f.exit = exit;
     f.seq_shown = ft8_rx_seq() + 1;     /* draw at once */
@@ -568,6 +630,8 @@ void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         lv_obj_set_style_bg_color(b, ui_c(SEL_BG), 0);
         lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(b, on_row, LV_EVENT_CLICKED, (void *)(intptr_t)r);
+        lv_obj_add_event_cb(b, on_row_held, LV_EVENT_PRESSED, (void *)(intptr_t)r);
+        lv_obj_add_event_cb(b, on_row_held, LV_EVENT_LONG_PRESSED, (void *)(intptr_t)r);
         f.row[r] = b;
         f.time[r] = ui_text(b, &ui_font_semi_12, UI_DIM, "");
         lv_obj_align(f.time[r], LV_ALIGN_LEFT_MID, 6, 0);
@@ -701,6 +765,7 @@ void ft8_ui_update(void)
 
     if (!f.root)
         return;
+    lookup_ui_update();                 /* a LOOKUP popup over the page: the card's answer */
     ft8_tx_poll();                      /* keys at our slot's start */
     if (tuned_hz() != f.hz_shown) {
         uint32_t hz = f.hz_shown = tuned_hz();
@@ -835,7 +900,9 @@ void ft8_ui_push(void)
 
 void ft8_ui_closed(void)
 {
+    lookup_ui_close();                  /* its popup and the card's memory with the page */
     f.root = 0;
+    cfg_save();                         /* a console "ft8 offset" while it was open too */
     ft8_tx_stop();                      /* no transmitting with the page gone */
     ft8_rx_on(0);
     vPortFree(wf_px);                   /* the canvas, gone with the root, no longer draws it */

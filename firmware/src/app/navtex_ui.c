@@ -1,6 +1,7 @@
 /* The NAVTEX receive page: see navtex_ui.h */
 #include <string.h>
 #include "dig_cfg.h"
+#include "dig_cfg2.h"
 #include "dig_rx.h"
 #include "dig_tune.h"
 #include "dig_ui.h"
@@ -45,8 +46,12 @@ static const uint32_t chan_hz[] = { 518000, 490000, 4209500 };
 static const char *const chan_name[] = { "518", "490", "4209" };
 #define CHANS ((int)(sizeof chan_hz / sizeof chan_hz[0]))
 
-/* kept while the radio is on (not saved) */
+/* the tones' centre: saved in the settings (dig_cfg2.h) and read when the
+ * page opens; the view kept while the radio is on (not saved) */
 static int center = CENTER, view;
+
+_Static_assert(DIG_CFG2_NAVTEX_DEF == CENTER && DIG_CFG2_NAVTEX_LO == C_LO && DIG_CFG2_NAVTEX_HI == C_HI,
+               "dig_cfg2 keeps NAVTEX's centre in the page's range");
 /* the filter: kept in the settings file (app/dig_cfg.h, bytes 660..667),
  * with AUTO SAVE (byte 659), and read again when the page opens */
 static uint32_t stations = NAVTEX_ALL, subjects = NAVTEX_ALL;
@@ -112,6 +117,13 @@ static void start(void)
 {
     center = center < C_LO ? C_LO : center > C_HI ? C_HI : center;
     dig_rx_navtex(center);
+    {
+        struct dig_cfg2 c;              /* settings.c writes the card 5 s after the last step */
+
+        dig_cfg2_load(&c);
+        c.navtex.center = center;
+        dig_cfg2_store(&c);
+    }
 }
 
 static void on_tune(lv_event_t *e)
@@ -308,6 +320,12 @@ void navtex_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     static const char *const scale[4] = { "0", "500", "1 kHz", "1.5 kHz" };
 
     load();                             /* the filter and AUTO SAVE as last saved */
+    {
+        struct dig_cfg2 c;
+
+        dig_cfg2_load(&c);
+        center = c.navtex.center;
+    }
     memset(&r, 0, sizeof r);
     dig_page_build(&r.p, root, top, exit, SPAN_HZ, scale, 300);
     lv_obj_add_event_cb(r.p.wf, on_wf, LV_EVENT_CLICKED, 0);

@@ -140,9 +140,42 @@ def samples():
     ok(code('a "b /* c */" d /* e */ f') == 'a "         " d         f', "sample: blanking")
 
 
+def body(src, name):
+    """the code of C function @name's body in @src (comments blanked), or "" """
+    c = code(src)
+    m = re.search(r"^[a-z].*\b" + re.escape(name) + r"\([^;{]*\)\s*\{", c, re.M)
+    if not m:
+        return ""
+    i, depth = m.end(), 1
+    while i < len(c) and depth:
+        depth += {"{": 1, "}": -1}.get(c[i], 0)
+        i += 1
+    return c[m.end():i - 1]
+
+
+def wiring(src):
+    """radio.c sends every word through the layer, and a forced off sends
+    the 00 word with transmit clear (FPGA_REVIEW 2026-12-20: before, the
+    FPGA and the SHARC stayed keyed until the radio task's tx_off)"""
+    radio = (src / "drivers/radio.c").read_text(encoding="utf-8", errors="replace")
+    cmd = body(radio, "cmd")
+    off = body(radio, "radio_tx_force_off")
+    ok(cmd != "" and off != "", "radio.c: cmd() or radio_tx_force_off() not found")
+    ok("fpga_link_out(" in cmd, "radio.c: cmd() does not send through fpga_link_out")
+    ok("fpga_link_off_due(" in cmd, "radio.c: cmd() does not send a forced off that is still due")
+    ok("fpga_link_force_off(" in off, "radio.c: radio_tx_force_off() does not send the 00 word (fpga_link_force_off)")
+    ok("fpga_link_key_up(" in body(radio, "tx_on"), "radio.c: tx_on() does not start with fpga_link_key_up")
+    n = len(re.findall(r"\bdsp_word\(", code(radio)))
+    m = len(re.findall(r"\bdsp_word\(fpga_link_out\(", code(radio)))
+    ok(n == m and n >= 2, f"radio.c: {n - m} dsp_word() calls not through fpga_link_out")
+    ok(body("static void f(void)\n{\n  a(); { b(); }\n}\nint g(void)\n{\n}\n", "f") == "\n  a(); { b(); }\n",
+       "sample: a function's body")
+
+
 def main():
     src = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / "src"
     samples()
+    wiring(src)
     files = sorted(p for p in src.rglob("*") if p.suffix in (".c", ".h"))
     looked = 0
     for p in files:

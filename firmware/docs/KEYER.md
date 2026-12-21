@@ -22,6 +22,21 @@ A U V 4 E 6 B D N T). MYCALL is SET > My Station's FT8 call (or the
 D-STAR call), GRID its grid; EXCH, NAME, CLASS and SECT are not on the
 page yet, so a memory with them says "a field it needs is empty".
 
+## MACRO: the text macros
+
+MACRO switches the eight rows between the keyer memories (M1..M8) and
+the shared CW text macros (F1..F8: shackbox-modes' `sbx_macro_*`, the
+same set the RTTY and PSK pages' TX line offers; `app/macro_set.h`). The
+shipped set is CQ, REPLY and 73; their tokens come from the station (SET
+> My call or the FT8 call, the grid, the GPS's UTC) and this page's CALL,
+RST and NR. A row shows why a macro cannot be sent now (REPLY needs a
+name and QTH, which are not set anywhere yet). SEND sends the selected
+macro's text through `kmem_send(KMEM_SEND_TEXT, ...)`: the same one way
+out as a memory (Transmit OFF first, then `cw_key_send`, tx_guard).
+The macros' memory (about 6.8 KB) is lent from the heap while the page is
+open; MACROS.TXT on the card is not read yet. MEM goes back to the
+memories.
+
 ## The file: `\SHACKBOX\CONFIG\KEYER.TXT`
 
 One memory a line, written on a PC:
@@ -46,7 +61,7 @@ SEND makes the message and hands it to CW's one way out,
 element through the SHARC), at SET's KEY SPEED in the radio's mode.
 Transmit OFF refuses first (in `kmem_send()`, and again in
 `cw_key_send()`); outside CW and CW-R it is "no transmit in this mode";
-a KEY SPEED outside 5..40 WPM, or a message still going out, is refused
+a KEY SPEED outside 6..48 WPM, or a message still going out, is refused
 ("TX refused"). Otherwise the transmission is asked for by
 `radio_tx_ask(CW_KEY_ASK_S, TXG_SRC_CW)` and nothing else, so the
 Transmit switch, the band plan, the Max TX Power ceiling, the SWR trip,

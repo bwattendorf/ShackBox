@@ -70,6 +70,7 @@
 #include "replay.h"
 #include "rpt_file.h"
 #include "rptdir_file.h"
+#include "cfg_file.h"
 #include "vmem.h"
 #include "sdcard.h"
 #include "splash.h"
@@ -171,7 +172,7 @@ static void card_ready(void)
     radio_want_passband = 1;
     apo_load(s.apo_min);
     tx_guard_set_tot(s.tx_tot_min);
-    tx_guard_set_region(s.tx_region, 1);
+    tx_guard_load_region(s.tx_region);
     tx_enable_load(&s);
     dvmode_ui_load(&s);
     /* the FPGA's files as main.c reads them (SET > Function > FPGA): the
@@ -235,6 +236,7 @@ static void card_poll(void)
     mpad_poll();
     rpt_file_poll();
     rptdir_file_poll();
+    cfg_file_poll();
     vmem_card_poll();
     dtmf_poll();
     sdcard_poll();

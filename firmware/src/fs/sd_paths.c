@@ -58,6 +58,9 @@ static const struct {
     [SDF_REPEATER] = { REPEATER_FILE, SDP_CONFIG, 1 },
     [SDF_WINLINK] = { WINLINK_FILE,  SDP_CONFIG, 0 },
     [SDF_WLGW]    = { WLGW_FILE,     SDP_CONFIG, 0 },
+    [SDF_PRESETS] = { PRESETS_FILE,  SDP_CONFIG, 0 },
+    [SDF_WEATHER] = { WEATHER_FILE,  SDP_CONFIG, 0 },
+    [SDF_LOOKUP]  = { LOOKUPS_FILE,  SDP_CONFIG, 0 },
 };
 
 static uint32_t ready;                  /* bit k: kind k's new folder, after sdp_start */
@@ -68,35 +71,100 @@ static int bad_kind(int k)
     return k < 0 || k >= SDP_KINDS;
 }
 
+/* the folders made at start that are no kind's (sdp_folder_path's last) */
+enum { IN_OLD, IN_HOME };
+static const struct {
+    const char *name;
+    int in;                             /* IN_OLD: in \IC-705; IN_HOME: in \SHACKBOX */
+} extra[] = {
+    { SDP_APPS_DIR, IN_OLD },           /* the apps: BOOT.BIN, MENU > DIGITAL > APPS (docs/APPS.md) */
+    { SDP_SAT_DIR,  IN_OLD },           /* TLE.TXT, SATS.TXT (docs/SAT.md) */
+    { SDP_D_XARA,   IN_HOME },          /* XARA.BIN's card queue (apps/xara/xara_q.h) */
+};
+#define EXTRAS ((int)(sizeof extra / sizeof extra[0]))
+
+int sdp_folders(void)
+{
+    return 1 + SDP_KINDS + EXTRAS;      /* \SHACKBOX, the kinds', the others */
+}
+
+int sdp_folder_path(int i, char *out, int size)
+{
+    if (i == 0)
+        return format(out, size, "%s", SDP_NEW_PATH);
+    if (i >= 1 && i <= SDP_KINDS)
+        return sdp_path(i - 1, SDP_AT_NEW, out, size);
+    i -= 1 + SDP_KINDS;
+    if (i >= 0 && i < EXTRAS)
+        return format(out, size, "%s\\%s", extra[i].in == IN_OLD ? SDP_OLD_PATH : SDP_NEW_PATH, extra[i].name);
+    return format(out, size, "?");
+}
+
+/* sdp_folder_path's folder @i, @name in folder @in, made where missing
+ * (room for @entries): 0 and *@made; 1 if a file has the name (one W
+ * line, the file left as it is); else the card's E_ code (one W line) */
+static int make(int i, uint32_t in, const char *name, uint32_t entries, uint32_t *made)
+{
+    uint32_t s;
+    char t[40];
+    int r = fat_find_in(in, name, 1, made, &s);
+
+    if (!r)
+        return 0;                       /* there: a card set up is only read */
+    /* (a file looked for before anything is written: after a failed
+       write, a read would try that write again first) */
+    if (r == E_NOFILE && !(r = fat_find_in(in, name, 0, made, &s))) {
+        sdp_folder_path(i, t, sizeof t);
+        LOGW("%s not made: a file has that name (left as it is)%s", t,
+             i <= SDP_KINDS ? "; its files stay in " SDP_OLD_PATH : "");
+        return 1;
+    }
+    if (r == E_NOFILE && !(r = fat_mkdir_n(in, name, entries, MADE_ON, 0, made)))
+        return 0;
+    sdp_folder_path(i, t, sizeof t);
+    LOGW("%s not made: %s; it and the folders after it %s", t, error_name(r),
+         i <= SDP_KINDS ? "stay in " SDP_OLD_PATH : "not made");
+    return r;
+}
+
 int sdp_start(void)
 {
-    uint32_t home, made[SDP_KINDS];
-    int r;
+    uint32_t home = 0, made[SDP_KINDS], d;
+    int r, home_ok, in_way;
 
     ready = 0;
     if (!ic705_dir)
         return E_NOCARD;                /* no card, or not ours: said already (card_open) */
-    /* room for all its folders and more even where a cluster is 512 bytes
-       (16 entries: int16.1's 15 folders and "." ".." did not fit) */
-    if ((r = fat_mkdir_n(0, SDP_NEW_HOME, SDP_HOME_ENTRIES, MADE_ON, 0, &home))) {
-        LOGW("%s not made: %s; files stay in %s", SDP_NEW_PATH, error_name(r), SDP_OLD_PATH);
+    /* the first card failure ends it: a card that fails once may fail each
+     * time, after its time-out, and the start would wait for each. A file
+     * in a folder's place is no failure: the folders not in it are made. */
+    /* \SHACKBOX: room for all its folders and more even where a cluster is
+       512 bytes (16 entries: int16.1's 15 folders and "." ".." did not fit) */
+    if ((r = make(0, 0, SDP_NEW_HOME, SDP_HOME_ENTRIES, &home)) < 0)
         return r;
-    }
+    home_ok = !r;
+    in_way = r;
     for (int k = 0; k < SDP_KINDS; k++) {
-        /* (a parent comes before its folders in kinds[], so it was made) */
-        uint32_t in = kinds[k].parent == TOP ? home : made[kinds[k].parent];
-        char t[32];
+        int p = kinds[k].parent;        /* (a parent comes before its folders in kinds[]) */
 
-        /* the first failure ends it: a card that fails once may fail each
-         * time, after its time-out, and the start would wait for each */
-        if ((r = fat_mkdir(in, kinds[k].name, MADE_ON, 0, &made[k]))) {
-            sdp_path(k, SDP_AT_NEW, t, sizeof t);
-            LOGW("%s not made: %s; it and the folders after it stay in %s", t, error_name(r), SDP_OLD_PATH);
+        if (p == TOP ? !home_ok : !sdp_ready(p))
+            continue;                   /* its folder is a file: said already */
+        if ((r = make(1 + k, p == TOP ? home : made[p], kinds[k].name, SDP_DIR_ENTRIES, &made[k])) < 0)
             return r;
-        }
-        ready |= 1u << k;
+        if (r)
+            in_way = 1;
+        else
+            ready |= 1u << k;
     }
-    return 0;
+    for (int i = 0; i < EXTRAS; i++) {
+        if (extra[i].in == IN_HOME && !home_ok)
+            continue;
+        if ((r = make(1 + SDP_KINDS + i, extra[i].in == IN_OLD ? ic705_dir : home, extra[i].name,
+                      SDP_DIR_ENTRIES, &d)) < 0)
+            return r;
+        in_way |= r;
+    }
+    return in_way ? E_UNUSABLE : 0;
 }
 
 int sdp_ready(int k)

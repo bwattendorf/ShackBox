@@ -36,6 +36,36 @@ uint32_t fpga_link_formats(void);
 #define FPGA_LINK_TX 0x00800000u
 uint32_t fpga_link_word00(int tx, uint32_t rest);
 
+/* The transmit bit as the line last carried it, and the forced off
+ * (radio_tx_force_off: the watchdog, the SWR trip, restart, power-off,
+ * an app's exit). Before 2026-12-20 a forced off cut the PA's bias,
+ * drive, TRAS and SCTXS but left the 00 word to the radio task's tx_off,
+ * so the FPGA's transmitter and the SHARC's modulator stayed keyed until
+ * that task ran (docs/fpga, FPGA_REVIEW 2026-12-20, B and G). Now:
+ *
+ * fpga_link_out(w): every word radio.c sends goes through here just
+ *   before it goes out, and goes out as returned. It notes a 00 word's
+ *   transmit bit; after a forced off, and until the next key-up, a 00
+ *   word goes out with the bit clear (tx_off's ramp-down word, or the
+ *   rest of a tx_on the forced off cut into, cannot key again).
+ * fpga_link_force_off(rest): marks the forced off and returns the word to
+ *   send now, the 00 word with transmit clear and @rest; 0 when the line
+ *   last carried the bit clear (a normal off before, or a forced off
+ *   already sent): nothing to send. The caller sends it through
+ *   fpga_link_out, or, when it cannot (an interrupt that came while the
+ *   radio task was in the middle of the line), leaves it due.
+ * fpga_link_off_due(): 1 while a forced off's word is still to go out
+ *   (radio.c's cmd() sends it after its own word).
+ * fpga_link_key_up(): a new transmission starts (tx_on, first).
+ * fpga_link_keyed(): 1 while the last 00 word out had transmit set.
+ *
+ * Safe from an interrupt: single words, no RTOS. */
+uint32_t fpga_link_out(uint32_t w);
+uint32_t fpga_link_force_off(uint32_t rest);
+int fpga_link_off_due(void);
+void fpga_link_key_up(void);
+int fpga_link_keyed(void);
+
 /* His band scope (fpga/rtl/scope_set.sv; the SHARC takes 18 and 19 too,
  * src/dsp/scope.c), words of Open705's own:
  *   16/17 hhhhhh  the window's centre as the ADC sees it, Hz, 25 bits

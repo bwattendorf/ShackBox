@@ -54,6 +54,9 @@
  * added when it has no "-n" of its own. 0 and @out, or -1: not an AX.25
  * call (1..6 letters and digits, an SSID 0..15) */
 int aprs_tx_call(const char *call, char *out);
+/* the same with @def_ssid (0..15; else APRS_TX_SSID) for a call with no
+ * "-n": the SSID "aprs set ssid" chose (dig_cfg2.h); 0 adds none */
+int aprs_tx_call_ssid(const char *call, int def_ssid, char *out);
 
 /* The BEACON key (the gui task). TXG_OK: armed and asked for (radio.c may
  * still refuse; the status line says so); else why not, nothing armed or

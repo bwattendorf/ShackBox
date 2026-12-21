@@ -7,9 +7,10 @@
  *   AM     [ MID  ]      [ FIL2 ]
  *   FM     FAST (fixed)  [ FIL1 ]
  *   NB/NR/Notch at start          [ AS LEFT ]
+ *   WFM on phones                 [ STEREO ]
+ *   SSB TX bandwidth              [ MID    ]
  *   Monitor              not yet: kept, no DSP path reads it
- *   CTCSS/DCS, offset    not yet: no tone path; TX not bench-checked
- *   VOX, TX EQ           not yet: TX not bench-checked
+ *   Tones, offset, VOX, EQ  not yet: TX not bench-checked
  *   Digital voice        SET > DV Modes, DV Set, DV My Station
  *                                                [ return ]
  *
@@ -17,7 +18,10 @@
  * mode can take (FIL n as the scope's flag names it: 1 the widest); both
  * go to the radio task as a request (voice_set.h), which saves them and,
  * for the mode the radio is in, sets the radio. NB/NR/Notch at start: AS
- * LEFT (the default) or OFF. Receive side only. */
+ * LEFT (the default) or OFF. WFM on the phones: STEREO (the default) or
+ * MONO. SSB TX bandwidth: WIDE, MID (the default, what was always sent),
+ * NAR: the transmit audio's passband only, inside the transmit path; it
+ * keys nothing. */
 #ifndef VOICE_UI_H
 #define VOICE_UI_H
 

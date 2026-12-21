@@ -27,7 +27,8 @@
 #define SDP_DSPPROG_MAX (256u * 1024u)  /* DSPPROG.BIN: read at most (dsp_files.c); the flash keeps 0x40000 */
 #define SDP_APPS_DIR    "APPS"          /* the apps BOOT.BIN starts for ShackBox (lib/app_image.h, docs/APPS.md), read only */
 /* XARA.BIN's card queue (apps/xara/xara_q.h): its own folder in \SHACKBOX,
- * made by the app (not a kind of sdp_start's: ShackBox does not make it) */
+ * made at start with the others (sdp_start) and by the app if missing (not
+ * a kind: only the app reads and writes it) */
 #define SDP_D_XARA      "XARA"
 #define XARA_CFG_FILE   "XARA.TXT"      /* TARGET=, MODE= */
 #define XARA_SEND_FILE  "SEND.BIN"      /* to send in the next connected session */
@@ -82,6 +83,9 @@
 #define WLGW_IMPORT     "WLGW.JSN"      /* ... a list you copy here (the Winlink API's JSON), read only */
 #define STATIONS_FILE   "STATIONS.CSV"  /* hs_pos.c: your own list of where stations are (the hotspot map), read only */
 #define LOOKUP_FILE     "LOOKUP.CSV"    /* hs_pos.c: the hotspot map's cache of online lookups */
+#define LOOKUPS_FILE    "LOOKUP.BIN"    /* lookup_ui.c (cfg_file.c): the LOOKUP popup, shackbox-modes' cache of call lookups, read only here */
+#define WEATHER_FILE    "WEATHER.BIN"   /* wx_ui.c (cfg_file.c): MENU > DIGITAL > WEATHER's cached forecast, the library's record, read only here */
+#define PRESETS_FILE    "PRESETS.TXT"   /* preset_ui.c (cfg_file.c): MENU > DIGITAL > PRESETS' one-tap presets, yours, read only */
 #define HOTSPOT_FILE    "HOTSPOT.TXT"   /* hs_card.c: DMR_PASSWORD=, the DMR network's password, private, never logged */
 
 /* ---- what is seen, swapped or kept: \IC-705 has them on an older card;
@@ -149,6 +153,11 @@
 #define SDP_D_TRACK     "TRACK"         /* in LOGS: the GPS track log */
 #define SDP_D_WINLINK   "WINLINK"       /* Winlink mail: inbox, outbox, sent (docs/WINLINK.md) */
 #define SDP_HOME_ENTRIES 64             /* \SHACKBOX made to hold at least this many entries (fat_mkdir_n) */
+/* each other folder sdp_start makes: at least this many entries, as many
+ * as FAT_MKDIR_MAX_CLUSTERS hold at most (256 where a cluster is 512 bytes;
+ * fat.c does not grow a folder, so a folder of one such cluster would take
+ * 14 pictures) */
+#define SDP_DIR_ENTRIES 256
 #define SDP_D_MORSE     "MORSE"         /* morse_card.c: the Morse trainer's files (docs/MORSE.md) */
 #define MORSE_DIR       "MORSE"         /* ... its old place, \IC-705\MORSE (made only if the new one cannot be) */
 #define SDP_MORSE_SET   "TRAINER.SET"   /* ... its settings, shackbox-modes' own file (not SETTINGS.BIN) */
@@ -205,17 +214,32 @@ enum sdp_file {
     SDF_REPEATER,                       /* REPEATER.CSV, CONFIG, moved */
     SDF_WINLINK,                        /* WINLINK.TXT, CONFIG, new */
     SDF_WLGW,                           /* WLGW.BIN (WLGW.TMP and WLGW.JSN beside it), CONFIG, new */
+    SDF_PRESETS,                        /* PRESETS.TXT, CONFIG, new */
+    SDF_WEATHER,                        /* WEATHER.BIN, CONFIG, new */
+    SDF_LOOKUP,                         /* LOOKUP.BIN, CONFIG, new */
     SDF_FILES
 };
 
 enum { SDP_AT_NEW, SDP_AT_OLD, SDP_AT_WRITE };
 
-/* At start, once the card is open (main.c card_ready): \SHACKBOX and each
- * kind's folder made where missing; a card that has them is not written.
- * 0, or the first failure's E_ code: one W line in the log, that folder
- * and those after it not made (their kinds stay in the old places), the
- * rest not tried, so a failing card costs one time-out at most. */
+/* At start, once the card is open (main.c card_ready): every folder
+ * ShackBox uses (sdp_folder_path: \SHACKBOX, each kind's folder, \IC-705's
+ * APPS and SAT, \SHACKBOX\XARA) made where missing, so a card is set up by
+ * copying files only; a card that has them is not written, and nothing on
+ * it is renamed or deleted. A file with a folder's name is left as it is:
+ * one W line, that folder and those in it not made (their kinds stay in
+ * the old places), the rest made. A card failure (full, write-protected,
+ * an error, a time-out): one W line, that folder and those after it not
+ * made, the rest not tried, so a failing card costs one time-out at most;
+ * a folder is made whole or not at all (fat_mkdir_n). 0, the first card
+ * failure's E_ code, else E_UNUSABLE if a file was in the way. */
 int sdp_start(void);
+/* the folders sdp_start makes, in the order made (a folder after the one
+ * it is in): their count; folder @i's path ("\SHACKBOX\LOGS\DMM") into
+ * @out, "?" if no such folder (any task). tools/card_folders.txt lists the
+ * same, for the PC tools (src/tests/test_sd_layout.c checks it does). */
+int sdp_folders(void);
+int sdp_folder_path(int i, char *out, int size);
 /* kind @k's new folder was there after sdp_start (any task) */
 int sdp_ready(int k);
 /* kind @k's new folder, its old one (\IC-705 itself for MAPS and SPLASH):

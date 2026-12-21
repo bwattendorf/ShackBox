@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include "lang.h"
 #include "lib.h"
+#include "passband.h"
 #include "menu_ui.h"
 #include "popup.h"
 #include "radio.h"
@@ -14,11 +15,11 @@
 #define AGC_X   80
 #define FIL_X   190
 #define NOW_X   290
-#define GREY_X  140
+#define GREY_X  150
 #define KEY_W   96
-#define ROW_H   26
-#define KEY_H   24
-#define GREY_H  16
+#define ROW_H   22
+#define KEY_H   20
+#define GREY_H  14
 #define ROWS    4
 
 static const int row_mode[ROWS] = { RADIO_LSB, RADIO_USB, RADIO_AM, RADIO_FM };
@@ -27,16 +28,15 @@ static const char *const row_name[ROWS] = { "LSB", "USB", "AM", "FM" };
 /* the receive-side settings that are not here yet, and why */
 static const uint16_t not_yet[][2] = {
     { STR_VOICE_MONITOR, STR_VOICE_NOT_YET_MONITOR },
-    { STR_VOICE_TONES, STR_VOICE_NOT_YET_TONES },
-    { STR_VOICE_VOX_EQ, STR_VOICE_NOT_YET_TX },
+    { STR_VOICE_TONES, STR_VOICE_NOT_YET_TX },     /* CTCSS/DCS, offset, VOX, TX EQ */
     { STR_VOICE_DV, STR_VOICE_DV_WHERE },
 };
 
 static struct {
     lv_obj_t *root;
-    lv_obj_t *agc[ROWS], *fil[ROWS], *now[ROWS], *start;
+    lv_obj_t *agc[ROWS], *fil[ROWS], *now[ROWS], *start, *wfm, *tbw;
     void (*exit)(void);
-    int agc_shown[ROWS], fil_shown[ROWS], now_shown[ROWS], start_shown;
+    int agc_shown[ROWS], fil_shown[ROWS], now_shown[ROWS], start_shown, wfm_shown, tbw_shown;
 } v;
 
 static void on_return(lv_event_t *e)
@@ -87,6 +87,27 @@ static void on_start(lv_event_t *e)
     (void)e;
     settings_get(&s);
     voice_set_req = VOICE_REQ(VOICE_REQ_START, 0, s.vs_funcs_start == VOICE_START_OFF ? 0 : VOICE_START_OFF);
+}
+
+/* WFM on the phones: STEREO <-> MONO */
+static void on_wfm(lv_event_t *e)
+{
+    struct settings s;
+
+    (void)e;
+    settings_get(&s);
+    voice_set_req = VOICE_REQ(VOICE_REQ_WFM_MONO, 0, voice_set_wfm_mono(&s) ? 0 : VOICE_WFM_MONO);
+}
+
+/* SSB's TX bandwidth: WIDE -> MID -> NAR. Only the transmit audio's
+ * passband: it keys nothing (voice_set.h) */
+static void on_tbw(lv_event_t *e)
+{
+    struct settings s;
+
+    (void)e;
+    settings_get(&s);
+    voice_set_req = VOICE_REQ(VOICE_REQ_TBW, 0, voice_set_next_tbw(voice_set_tbw(&s)));
 }
 
 static lv_obj_t *key(int x, int y, int w, int h, lv_event_cb_t cb, intptr_t id, lv_obj_t **val)
@@ -143,7 +164,14 @@ void voice_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     text(LBL_X, y + 3, tr(STR_VOICE_FUNCS_AT_START), UI_DIM);
     key(FIL_X, y, KEY_W, KEY_H, on_start, 0, &v.start);
     y += ROW_H;
-    y += 4;
+    v.wfm_shown = v.tbw_shown = -1;
+    text(LBL_X, y + 3, tr(STR_VOICE_WFM_AUDIO), UI_DIM);
+    key(FIL_X, y, KEY_W, KEY_H, on_wfm, 0, &v.wfm);
+    y += ROW_H;
+    text(LBL_X, y + 3, tr(STR_VOICE_TBW), UI_DIM);
+    key(FIL_X, y, KEY_W, KEY_H, on_tbw, 0, &v.tbw);
+    y += ROW_H;
+    y += 2;
     for (unsigned i = 0; i < sizeof not_yet / sizeof not_yet[0]; i++, y += GREY_H) {
         small(LBL_X, y, tr_id(not_yet[i][0]), UI_FAINT);
         small(GREY_X, y, tr_id(not_yet[i][1]), UI_FAINT);
@@ -192,6 +220,19 @@ void voice_ui_update(void)
         if (off != v.start_shown) {
             v.start_shown = off;
             lv_label_set_text(v.start, off ? tr(STR_VOICE_START_OFF) : tr(STR_VOICE_AS_LEFT));
+        }
+    }
+    {
+        int mono = voice_set_wfm_mono(&s), tbw = voice_set_tbw(&s);
+
+        if (mono != v.wfm_shown) {
+            v.wfm_shown = mono;
+            lv_label_set_text(v.wfm, mono ? tr(STR_VOICE_MONO) : tr(STR_VOICE_STEREO));
+        }
+        if (tbw != v.tbw_shown) {
+            v.tbw_shown = tbw;
+            lv_label_set_text(v.tbw, tbw == PASSBAND_TBW_WIDE ? tr(STR_VOICE_TBW_WIDE)
+                                     : tbw == PASSBAND_TBW_NAR ? tr(STR_VOICE_TBW_NAR) : tr(STR_VOICE_TBW_MID));
         }
     }
 }

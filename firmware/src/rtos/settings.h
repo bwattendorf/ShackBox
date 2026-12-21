@@ -150,11 +150,16 @@ struct settings {
      * FT8 page closed (app/ft8_bg.h); 0 OFF, the default, as files before
      * it (312 bytes) read */
     uint8_t ft8_bg;
-    /* the transmit band plan's region (drivers/tx_guard.h TXG_REGION_*):
-     * 0 the US plan, the default; 1 Japan's ("tx region"). Byte 313 was
+    /* the operator's transmit band plan (drivers/tx_guard.h TXG_SAVED_*,
+     * tx_guard_load_region): 0 none chosen, the radio's own plan from its
+     * destination code (app/radio_region.c), the default; 1 Japan's; 2 US;
+     * 3 UK; 4 EU (CEPT common); 5 the narrowest ("tx region", SET >
+     * Function > TX Band Plan). Anything else: none chosen. Byte 313 was
      * named padding, 0 in every file that has it, and files before it
-     * (312 bytes) read 0: the US plan, as before. A J radio is held to
-     * Japan's plan whatever this says. */
+     * (312 bytes) read 0. Until 2026-12-20, 0 meant the US plan: such a
+     * file now gives an E radio its code's plan (the narrowest for a code
+     * not recognised), never a wider one. A J radio is held to Japan's
+     * plan whatever this says. */
     uint8_t tx_region;
     /* SET > Time Set > UTC Offset Mode: 1 Auto (GPS), the time zone and its
      * DST from the GPS position (app/tz_clock.h); anything else Manual,
@@ -441,6 +446,80 @@ struct settings {
     uint16_t scout_off;                 /* 724 .. the bands not ticked (bit i: band i); 0 all ticked */
     uint8_t kmem_cut;                   /* 726 KEYER: cut numbers + 1 (none, T/N, all); 0 none */
     uint8_t pad727;                     /* 727: padding, saved as 0 */
+    /* SET > Display > Start-up Morse (app/startup_cw.h, bytes 728..759):
+     * the greeting played in Morse on the speaker at power-up on December
+     * 24 and 25 (local date), receive audio only. startup_cw: 1 OFF; 2 ON;
+     * 0, the default (a new card, a reset, and every older file, 728
+     * bytes or shorter, which does not have the byte) ON as well, Bruce's
+     * wish (2026-12-18); kept apart from 2 so a later default can change
+     * without touching a saved choice. startup_cw_text: the text, up to
+     * 30 characters, NUL-ended and NUL-padded, capitals of the Morse set
+     * and the token {MYCALL}, kept as typed (startup_cw_store: the call is
+     * put in only when it plays, never written here); "" (all 0, older
+     * files) the default, "HAPPY HOLIDAYS DE {MYCALL}". 760 bytes: still
+     * a multiple of 4. */
+    uint8_t startup_cw;                 /* 728 */
+    char startup_cw_text[31];           /* 729..759 */
+    /* bytes 760..775: SET > Voice Modes, the second pass (app/voice_set.h,
+     * docs/SETTINGS_VOICE.md; branch cloud/settings-voice2, which had them
+     * at 728..743: moved past the Start-up Morse bytes at the int17 merge,
+     * docs/SETTINGS_MAP.md). Every file before them is 760 bytes or
+     * shorter, so they read 0: each setting's default, as before they were
+     * kept; so does a reset. None of them turns transmit on or raises the
+     * power: TBW only shapes SSB's transmit audio inside the transmit path. */
+    /* 760: exactly VOICE_WFM_MONO (1): WFM in mono on the phones; anything
+     * else stereo, the default (drivers/radio.c radio_wfm_mono) */
+    uint8_t vs_wfm_mono;
+    /* 761: SSB's TX bandwidth (TBW): PASSBAND_TBW_* + 1; 0 or out of
+     * range: MID, what was always sent (drivers/passband.h, radio_ssb_tbw) */
+    uint8_t vs_ssb_tbw;
+    uint8_t pad762[2];                  /* 762..763: padding, saved as 0 */
+    /* 764..775: DMR's RX group list: talk groups heard besides dv_dmr_tg
+     * (modes/dv_filter.h); 0 or over DVF_DMR_TG_MAX: none */
+    uint32_t dv_dmr_tg_more[3];
+    /* bytes 776..859: the second settings pass's data-page choices
+     * (app/dig_cfg2.h, docs/SETTINGS_DIGITAL.md; 800..883 on
+     * cloud/settings-digital2, after its padding for the voice pass: moved
+     * to follow the voice pass's bytes at the int17 merge, the padding
+     * dropped), read and written only through dig_cfg2.c; until now kept
+     * while the radio is on and lost at every start. 0 in every field: the
+     * page's default, as every older file (776 bytes or shorter) and a
+     * reset read. None of them turns
+     * anything on: no page starts a receiver, a timer or a transmission
+     * from them */
+    uint16_t ft8_off;                   /* 776 FT8: the TX offset, Hz 300..2600; 0 1500 */
+    uint8_t ft8_mode;                   /* 778 .. FT8_M_* + 1; 0 FT8 */
+    uint8_t olivia_mode;                /* 779 Olivia: the mode's index + 1; 0 the first (8/250) */
+    uint16_t olivia_centre;             /* 780 .. the centre, Hz 300..2700; 0 1500 */
+    uint16_t ardop_bw;                  /* 782 ARDOP: 200, 500, 1000 or 2000 Hz; 0 500 */
+    char ardop_target[11];              /* 784 .. the station to call, NUL-ended; "" none */
+    uint8_t wl_route;                   /* 795 Winlink: WL_ROUTE_* + 1; 0 CMS telnet */
+    char wl_gw[11];                     /* 796 .. the ARDOP gateway's call, NUL-ended; "" none */
+    uint8_t aprs_min;                   /* 807 APRS: TIMER's minutes offered, 5..60; 0 10 (the timer itself never starts from it) */
+    uint32_t kmem_nr;                   /* 808 KEYER: NR, the next serial, 1..9999; 0 1 */
+    /* 812..855 (836..879 on cloud/settings-digital2): APRS's beacon
+     * (app/aprs_tx.c), set with the console's "aprs set" (USB only): what
+     * a beacon says, never whether one is sent. 0 everywhere: what it
+     * always sent, "-7", WIDE1-1,WIDE2-1, "/[", "ShackBox" */
+    uint8_t aprs_ssid;                  /* 812 the SSID + 1 (0..15) when the call has none; 0 7 */
+    uint8_t aprs_path;                  /* 813 dig_cfg2's paths[] index + 1; 0 the first */
+    uint8_t aprs_sym;                   /* 814 dig_cfg2's symbols[] index + 1; 0 the first, "/[" */
+    uint8_t pad815;                     /* 815: padding, saved as 0 */
+    char aprs_comment[37];              /* 816 printable, NUL-ended, up to 36; "" "ShackBox" */
+    uint8_t pad853[3];                  /* 853..855: padding, saved as 0 */
+    uint16_t navtex_center;             /* 856 NAVTEX: the tones' centre, Hz 385..1415; 0 1000 */
+    uint8_t wlgw_band;                  /* 858 WL GATEWAYS: BAND filter's index + 1; 0 all bands */
+    uint8_t wlgw_fam;                   /* 859 .. MODE filter's index + 1; 0 all modes */
+    /* 860..863: MENU > DIGITAL > WEATHER (app/wx.h) and SET > Function >
+     * PSKReporter (app/pskrep.h); int18 put the two branches' bytes (both
+     * claimed 860) one after the other */
+    uint8_t wx_units;                   /* 860 SBX_WX_UNIT_* bits, each set metric; 0 F, mph, inHg, mi */
+    /* 861 SET > Function > PSKReporter (app/pskrep.h): 0 ON, the default
+     * (Bruce, 2026-12-20) and every file from before it; PSKREP_SAVED_OFF
+     * (1) OFF; anything else OFF. Nothing is sent without our call, a
+     * locator and the Wi-Fi, whatever it says */
+    uint8_t pskrep;
+    uint8_t pad862[2];                  /* 862..863: padding, saved as 0 */
 };
 
 

@@ -94,6 +94,22 @@ squares, and the radio given back its frequency after STOP. On FT8's dials
 other than 20 m the made-up FT8 decoder hears a different few of its
 canned decodes on each band (`src/sim/fake_modes.c`), so the bands differ.
 
+`sim/scripts/presets.txt` opens MENU > DIGITAL > PRESETS with the card's
+made-up `sim/card/SHACKBOX/CONFIG/PRESETS.TXT` (one line refused for its
+`tx=` key), picks a preset with MULTI and touches the first, which tunes
+and opens POTA (docs/PRESETS.md), on the stand-in library
+`src/sim/fake_presets.c`.
+
+`sim/scripts/weather.txt` opens MENU > DIGITAL > WEATHER with the
+card's `sim/card/SHACKBOX/CONFIG/WEATHER.BIN` (a record only the stand-in
+`src/sim/fake_weather.c` reads: made-up place, forecast and alert) and
+switches the units to metric (docs/WEATHER.md). Nothing is fetched.
+
+`sim/scripts/lookup.txt` holds a row of the FT8 page: the LOOKUP popup
+with the card's `sim/card/SHACKBOX/CONFIG/LOOKUP.BIN` (made-up records
+only the stand-in `src/sim/fake_lookup.c` reads), then a station with no
+record (docs/LOOKUPS.md). Nothing is fetched.
+
 `sim/scripts/winlink.txt` opens MENU > DIGITAL > WINLINK (the inbox, the
 outbox, a new message and its keyboard) and WL GATEWAYS (the list's lines
 and SETUP) with the stand-in Winlink library (`src/sim/fake_winlink.c`:

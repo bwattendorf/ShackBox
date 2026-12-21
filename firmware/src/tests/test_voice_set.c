@@ -20,6 +20,9 @@
 struct radio_state radio;
 volatile int radio_want_filter = -1, radio_want_agc = -1, radio_want_preamp = -1;
 volatile int radio_want_nb = -1, radio_want_nr = -1, radio_want_notch = -1;
+int radio_wfm_mono;                     /* radio.c's: the 66 word's bit 1 */
+volatile int radio_ssb_tbw = PASSBAND_TBW_MID;  /* radio.c's: SSB's 22 word's low byte */
+volatile int radio_want_passband;       /* radio.c's: the passband words again */
 
 static uint8_t keep_filter[RADIO_MODES], keep_agc[RADIO_MODES];  /* as radio.c's tables, + 1 */
 static int sent_filter, sent_agc, sent_funcs;                    /* words "sent" */
@@ -132,6 +135,9 @@ static void power_cycle(void)
     memset(keep_filter, 0, sizeof keep_filter);
     memset(keep_agc, 0, sizeof keep_agc);
     radio_want_filter = radio_want_agc = radio_want_nb = radio_want_nr = radio_want_notch = -1;
+    radio_wfm_mono = 0;
+    radio_ssb_tbw = PASSBAND_TBW_MID;
+    radio_want_passband = 0;
     voice_set_req = -1;
     sent_filter = sent_agc = sent_funcs = 0;
 }
@@ -148,14 +154,16 @@ static void start(uint32_t hz, int mode)
     voice_radio_funcs(&s);
 }
 
-/* the bytes outside 616..634 (450..468 on cloud/settings-voice) equal: nothing else changed */
+/* the bytes outside 616..634 (450..468 on cloud/settings-voice) and
+ * 760..761 (the second pass) equal: nothing else changed */
 static int others_same(const struct settings *a, const struct settings *b)
 {
     const uint8_t *x = (const uint8_t *)a, *y = (const uint8_t *)b;
     size_t lo = offsetof(struct settings, vs_agc), hi = offsetof(struct settings, pad635);
+    size_t lo2 = offsetof(struct settings, vs_wfm_mono), hi2 = offsetof(struct settings, pad762);
 
     for (size_t i = 0; i < sizeof *a; i++)
-        if ((i < lo || i >= hi) && x[i] != y[i])
+        if ((i < lo || i >= hi) && (i < lo2 || i >= hi2) && x[i] != y[i])
             return 0;
     return 1;
 }
@@ -450,6 +458,74 @@ static void test_nothing_else(void)
     }
 }
 
+/* WFM stereo / mono and SSB's TBW (the second pass, bytes 760..761):
+ * old files read the defaults, damaged bytes too; the page's requests are
+ * kept, reach the radio's variables at once and after a power cycle; and
+ * TBW asks for SSB's words again, WFM's mono does not need to */
+static void test_wfm_tbw(void)
+{
+    struct settings s;
+    int m;
+
+    memset(&s, 0, sizeof s);            /* every file before them */
+    CHECK_EQ(voice_set_wfm_mono(&s), 0);
+    CHECK_EQ(voice_set_tbw(&s), PASSBAND_TBW_MID);
+    for (int v = 0; v < 256; v++) {     /* any byte: one of the three, mono only on exactly 1 */
+        s.vs_wfm_mono = (uint8_t)v;
+        s.vs_ssb_tbw = (uint8_t)v;
+        CHECK_EQ(voice_set_wfm_mono(&s), v == VOICE_WFM_MONO);
+        CHECK_EQ(voice_set_tbw(&s), v >= 1 && v <= 3 ? v - 1 : PASSBAND_TBW_MID);
+    }
+    CHECK_EQ(voice_set_next_tbw(PASSBAND_TBW_WIDE), PASSBAND_TBW_MID);
+    CHECK_EQ(voice_set_next_tbw(PASSBAND_TBW_MID), PASSBAND_TBW_NAR);
+    CHECK_EQ(voice_set_next_tbw(PASSBAND_TBW_NAR), PASSBAND_TBW_WIDE);
+    CHECK_EQ(voice_set_next_tbw(7), PASSBAND_TBW_NAR);
+    /* a request out of range changes nothing */
+    memset(&s, 0, sizeof s);
+    CHECK_EQ(voice_set_take(&s, VOICE_REQ(VOICE_REQ_TBW, 0, PASSBAND_TBW_NAR + 1), &m), 0);
+    CHECK_EQ(s.vs_ssb_tbw, 0);
+    CHECK_EQ(voice_set_take(&s, VOICE_REQ(VOICE_REQ_WFM_MONO, 0, 5), &m), 1);
+    CHECK_EQ(s.vs_wfm_mono, 0);         /* anything but MONO: stereo */
+    CHECK_EQ(m, -1);
+
+    /* a start with nothing saved: stereo, MID, as before */
+    memset(&set, 0, sizeof set);
+    start(14200000, RADIO_USB);
+    CHECK_EQ(radio_wfm_mono, 0);
+    CHECK_EQ(radio_ssb_tbw, PASSBAND_TBW_MID);
+    /* the page: MONO, then NAR */
+    voice_set_req = VOICE_REQ(VOICE_REQ_WFM_MONO, 0, VOICE_WFM_MONO);
+    voice_radio_poll();
+    CHECK_EQ(set.vs_wfm_mono, VOICE_WFM_MONO);
+    CHECK_EQ(radio_wfm_mono, 1);
+    CHECK_EQ(radio_want_passband, 0);   /* the 66 word goes on its own poll */
+    voice_set_req = VOICE_REQ(VOICE_REQ_TBW, 0, PASSBAND_TBW_NAR);
+    voice_radio_poll();
+    CHECK_EQ(set.vs_ssb_tbw, PASSBAND_TBW_NAR + 1);
+    CHECK_EQ(radio_ssb_tbw, PASSBAND_TBW_NAR);
+    CHECK_EQ(radio_want_passband, 1);   /* SSB's 22 word again, with the new byte */
+    /* the same again: nothing to resend */
+    radio_want_passband = 0;
+    voice_set_req = VOICE_REQ(VOICE_REQ_TBW, 0, PASSBAND_TBW_NAR);
+    voice_radio_poll();
+    CHECK_EQ(radio_want_passband, 0);
+    /* a power cycle: as left */
+    start(102100000, RADIO_WFM);
+    CHECK_EQ(radio_wfm_mono, 1);
+    CHECK_EQ(radio_ssb_tbw, PASSBAND_TBW_NAR);
+    /* and back */
+    voice_set_req = VOICE_REQ(VOICE_REQ_WFM_MONO, 0, 0);
+    voice_radio_poll();
+    voice_set_req = VOICE_REQ(VOICE_REQ_TBW, 0, PASSBAND_TBW_WIDE);
+    voice_radio_poll();
+    start(14200000, RADIO_USB);
+    CHECK_EQ(radio_wfm_mono, 0);
+    CHECK_EQ(radio_ssb_tbw, PASSBAND_TBW_WIDE);
+    /* neither touched Transmit, the power cap or anything else */
+    CHECK_EQ(set.tx_enable, 0);
+    CHECK_EQ(set.tx_max_pct, 0);
+}
+
 /* the voice bytes' layout as voice_set.c uses it */
 static void test_layout(void)
 {
@@ -461,6 +537,7 @@ static void test_layout(void)
     CHECK_EQ(VOICE_FILTER_MODES, RADIO_WFM + 1);
     CHECK((int)offsetof(struct settings, vs_agc) >= 616);    /* past the hotspot's bytes (int16) */
     CHECK((int)offsetof(struct settings, pad635) + 5 <= 640);  /* below the data modes' bytes */
+    CHECK((int)offsetof(struct settings, vs_wfm_mono) >= 728);  /* the second pass: past the data modes' */
 }
 
 int main(void)
@@ -474,6 +551,7 @@ int main(void)
     test_waiting_not_tracked();
     test_steps();
     test_dpmr();
+    test_wfm_tbw();
     test_nothing_else();
     return check_done("test_voice_set");
 }

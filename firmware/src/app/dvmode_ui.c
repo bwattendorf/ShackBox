@@ -74,6 +74,10 @@ static struct {
     /* the transmit settings (modes/dv_tx.h): a key each, and the lock's line */
     int tx_n, tx_field[TX_KEYS], tx_editing;
     lv_obj_t *tx_val[TX_KEYS], *tx_line;
+    /* DMR's RX group list (dv_filter.h): its key, and what it shows
+     * (count, and whether the talk group is set: idle with ANY) */
+    lv_obj_t *grp, *grp_val;
+    int grp_shown;
 } d;
 
 static const uint16_t tx_name[DVTX_F_N] = {
@@ -117,6 +121,8 @@ void dvmode_ui_summary(int mode, char *t, int size)
     }
     if (any)
         format(t, size, tr(STR_DVM_ALL_CALLS));
+    else if (mode == DVMODE_DMR && dv_filter.dmr_tg && dvf_group_count(&dv_filter) && n < size)
+        format(t + n, size - n, " +%d", dvf_group_count(&dv_filter));    /* the RX group list's */
 }
 
 void dvmode_ui_load(const struct settings *s)
@@ -145,7 +151,7 @@ static void on_return(lv_event_t *e)
         d.exit();
 }
 
-enum { K_ANY, K_DOWN, K_UP, K_USE, K_VAL, K_TX0 };
+enum { K_ANY, K_DOWN, K_UP, K_USE, K_VAL, K_TX0, K_GRP = K_TX0 + TX_KEYS };
 
 static void show_tx(void);
 
@@ -216,11 +222,46 @@ static void tx_open(int i)
     ui_entry_web_enter_ok();        /* its ENT sends nothing (entry.h) */
 }
 
+/* DMR's RX group list: the entry's ENT. Receive side only: it decides
+ * which group calls play, nothing more */
+static void grp_done(const char *text)
+{
+    char t[96], list[32];
+
+    if (!d.root || d.mode != DVMODE_DMR)
+        return;
+    if (dvf_group_parse(&dv_filter, text)) {
+        format(t, sizeof t, tr(STR_DVM_GROUP_REFUSED), text);
+    } else {
+        save();
+        dvf_group_text(&dv_filter, list, sizeof list);
+        format(t, sizeof t, dv_filter.dmr_tg ? tr(STR_DVM_GROUP_SAVED) : tr(STR_DVM_GROUP_SAVED_ANY), list);
+    }
+    lv_label_set_text(d.now, t);
+    d.note_until = xTaskGetTickCount() + pdMS_TO_TICKS(3000);
+    dvmode_ui_update();
+}
+
+static void grp_open(void)
+{
+    char t[32];
+
+    dvf_group_text(&dv_filter, t, sizeof t);
+    if (!dvf_group_count(&dv_filter))
+        t[0] = 0;
+    ui_entry_open(tr(STR_DVM_GROUP_ENTRY), UI_ENTRY_CALL, t, UI_ENTRY_MAX, grp_done);
+    ui_entry_web_enter_ok();            /* its ENT sends nothing (entry.h) */
+}
+
 /* a row's key: the row in the user data's high bits, the key in the low */
 static void on_key(lv_event_t *e)
 {
     int id = (int)(intptr_t)lv_event_get_user_data(e), row = id >> 4, k = id & 15, f;
 
+    if (d.root && id == K_GRP) {
+        grp_open();                     /* DMR's RX group list */
+        return;
+    }
     if (d.root && id >= K_TX0 && id < K_TX0 + TX_KEYS) {
         tx_open(id - K_TX0);            /* a transmit setting */
         return;
@@ -320,6 +361,15 @@ void dvmode_ui_build(lv_obj_t *root, int top, int mode, void (*exit)(void))
         d.tx_val[d.tx_n] = ui_text(k, &ui_font_semi_14, UI_FG, "");
         lv_obj_center(d.tx_val[d.tx_n]);
         d.tx_field[d.tx_n++] = f;
+    }
+    d.grp = d.grp_val = 0;
+    d.grp_shown = -1;
+    if (d.mode == DVMODE_DMR) {         /* the RX group list, after the transmit keys */
+        int x = LBL_X + d.tx_n * (TX_KEY_W + 6);
+
+        d.grp = key(x, y, LV_HOR_RES - LBL_X - x, K_GRP, 0);
+        d.grp_val = ui_text(d.grp, &ui_font_semi_14, UI_FG, "");
+        lv_obj_center(d.grp_val);
     }
     y += KEY_H + 2;
     d.tx_line = line(y, UI_FAINT);
@@ -509,6 +559,19 @@ void dvmode_ui_update(void)
             lv_label_set_text(d.val[r], t);
             lv_obj_set_style_text_color(d.val[r], ui_c(v == dvf_any(f) ? UI_DIM : UI_FG), 0);
             lv_obj_set_style_bg_color(d.any[r], ui_c(v == dvf_any(f) ? UI_SELECT : UI_UNSEL), 0);
+        }
+    }
+    if (d.grp_val) {                    /* DMR's RX group list: its count, faint while TG is ANY */
+        int n = dvf_group_count(&dv_filter), shown = n << 1 | (dv_filter.dmr_tg != 0);
+
+        if (shown != d.grp_shown) {
+            d.grp_shown = shown;
+            if (n)
+                format(t, sizeof t, tr(STR_DVM_GROUP_KEY), n);
+            else
+                format(t, sizeof t, "%s", tr(STR_DVM_GROUP_NONE));
+            lv_label_set_text(d.grp_val, t);
+            lv_obj_set_style_text_color(d.grp_val, ui_c(n && dv_filter.dmr_tg ? UI_FG : UI_DIM), 0);
         }
     }
     if (d.pick != d.pick_shown) {       /* the value the MAIN dial steps: amber */

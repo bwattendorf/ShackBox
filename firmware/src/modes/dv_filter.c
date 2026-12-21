@@ -5,7 +5,7 @@
 #include "settings.h"
 
 /* everything played, as before the filters, until the settings are read */
-struct dv_filter dv_filter = { -1, 0, 0, 0, -1, 0, -1 };
+struct dv_filter dv_filter = { -1, 0, 0, 0, -1, 0, -1, { 0 } };
 struct dv_heard dv_heard[DVF_N] = {
     { .code = -1 }, { .code = -1 }, { .code = -1 }, { .code = -1 }, { .code = -1 },
 };
@@ -29,7 +29,16 @@ int dvf_dmr_tg_on(const struct dv_filter *f)
 
 int dvf_dmr_lc_ok(const struct dv_filter *f, int group, uint32_t dst)
 {
-    return !f->dmr_tg || (group && dst == f->dmr_tg);
+    if (!f->dmr_tg)
+        return 1;                       /* ANY: every call, the group list idle */
+    if (!group || !dst)
+        return 0;
+    if (dst == f->dmr_tg)
+        return 1;
+    for (int i = 0; i < DVF_DMR_GROUP_MORE; i++)
+        if (f->dmr_tg_more[i] == dst)
+            return 1;
+    return 0;
 }
 
 int dvf_ysf_ok(const struct dv_filter *f, int dgid)
@@ -237,6 +246,73 @@ void dvf_text(int field, int v, char *out, int size)
         format(out, size, "%d", v);
 }
 
+int dvf_group_parse(struct dv_filter *f, const char *text)
+{
+    uint32_t got[DVF_DMR_GROUP_MORE] = { 0 };
+    int n = 0;
+    const char *p = text ? text : "";
+
+    while (*p == ' ')
+        p++;
+    if (p[0] == '-' && (!p[1] || p[1] == ' ')) {    /* "-": none */
+        for (p++; *p == ' '; p++)
+            ;
+        if (*p)
+            return -1;
+    }
+    while (*p) {
+        uint32_t v = 0;
+        int digits = 0;
+
+        while (*p >= '0' && *p <= '9') {
+            if (++digits > 8)
+                return -1;              /* longer than any 24-bit ID */
+            v = v * 10 + (uint32_t)(*p++ - '0');
+        }
+        if (!digits || !v || v > DVF_DMR_TG_MAX || n >= DVF_DMR_GROUP_MORE)
+            return -1;
+        if (*p && *p != ' ' && *p != '/')
+            return -1;
+        got[n++] = v;
+        while (*p == ' ' || *p == '/')
+            p++;
+    }
+    for (int i = 0; i < DVF_DMR_GROUP_MORE; i++)
+        f->dmr_tg_more[i] = got[i];
+    return 0;
+}
+
+int dvf_group_count(const struct dv_filter *f)
+{
+    int n = 0;
+
+    for (int i = 0; i < DVF_DMR_GROUP_MORE; i++)
+        n += f->dmr_tg_more[i] != 0;
+    return n;
+}
+
+void dvf_group_text(const struct dv_filter *f, char *out, int size)
+{
+    int at = 0;
+
+    if (size <= 0)
+        return;
+    out[0] = 0;
+    for (int i = 0; i < DVF_DMR_GROUP_MORE; i++) {
+        if (!f->dmr_tg_more[i])
+            continue;
+        format(out + at, size - at, at ? " %lu" : "%lu", (unsigned long)f->dmr_tg_more[i]);
+        at = (int)strlen(out);
+        if (at >= size - 1)
+            break;
+    }
+    if (!out[0])
+        format(out, size, "-");
+}
+
+_Static_assert(sizeof((struct settings *)0)->dv_dmr_tg_more == DVF_DMR_GROUP_MORE * sizeof(uint32_t),
+               "the settings hold the whole RX group list");
+
 /* the settings keep "any" as 0: CC, NAC and CAN one up */
 void dvf_load(struct dv_filter *f, const struct settings *s)
 {
@@ -247,6 +323,13 @@ void dvf_load(struct dv_filter *f, const struct settings *s)
     dvf_set(f, DVF_F_P25_NAC, s->dv_p25_nac ? s->dv_p25_nac - 1 : -1);
     dvf_set(f, DVF_F_NXDN_RAN, s->dv_nxdn_ran);
     dvf_set(f, DVF_F_M17_CAN, s->dv_m17_can ? s->dv_m17_can - 1 : -1);
+    for (int i = 0, n = 0; i < DVF_DMR_GROUP_MORE; i++) {   /* the group list, empty places dropped */
+        uint32_t v = s->dv_dmr_tg_more[i];
+
+        f->dmr_tg_more[i] = 0;
+        if (v && v <= DVF_DMR_TG_MAX)
+            f->dmr_tg_more[n++] = v;
+    }
 }
 
 void dvf_store(const struct dv_filter *f, struct settings *s)
@@ -258,4 +341,6 @@ void dvf_store(const struct dv_filter *f, struct settings *s)
     s->dv_p25_nac = (uint16_t)(f->p25_nac < 0 ? 0 : f->p25_nac + 1);
     s->dv_nxdn_ran = (uint8_t)f->nxdn_ran;
     s->dv_m17_can = (uint8_t)(f->m17_can < 0 ? 0 : f->m17_can + 1);
+    for (int i = 0; i < DVF_DMR_GROUP_MORE; i++)
+        s->dv_dmr_tg_more[i] = f->dmr_tg_more[i] <= DVF_DMR_TG_MAX ? f->dmr_tg_more[i] : 0;
 }

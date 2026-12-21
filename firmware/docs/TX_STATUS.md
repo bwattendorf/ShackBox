@@ -8,6 +8,37 @@ default), tx_guard's band plan and region hold, the SWR trip (task and
 interrupt), the time-out timer, each source's key-down, try and hourly
 limits, the operator-idle stop, and the heartbeat.
 
+## The band plans (2026-12-20, branch `tx-region-plans`)
+
+tx_guard holds every emission inside one plan (drivers/tx_guard.h has the
+sources, docs/PROVENANCE.md how they were read). Each (but Japan's, whose
+stock plan is not known) is the stock
+IC-705's own plan for that region AND the law; host-tested edge by edge
+(+-1 Hz) in tests/test_tx_guard.c. MHz, edges inclusive; 30 m to 10 m are
+10.100-10.150, 14.000-14.350, 18.068-18.168, 21.000-21.450,
+24.890-24.990, 28.000-29.700 in every plan.
+
+| Plan | 160 m | 80 m | 40 m | 6 m | 2 m | 70 cm | Law |
+|---|---|---|---|---|---|---|---|
+| US (`us`) | 1.800-2.000 | 3.500-4.000 | 7.000-7.300 | 50-54 | 144-148 | 430-450 | 47 CFR 97.301/97.303 (eCFR 2026-12-01) |
+| UK (`uk`) | 1.810-2.000 | 3.500-3.800 | 7.000-7.200 | 50-52 (and 4 m 70.0-70.5, locked) | 144-146 | 430-431, 432-440 | Ofcom OFW611 Table C (2024-02-21), stock plan 2 |
+| EU, CEPT common (`eu`) | 1.810-1.825 | 3.500-3.540 | 7.000-7.100 | 50-52 | 144-146 | 430-440 | ERC Report 25 ECA table (Nov 2020), stock plans 0, 2, 4 |
+| Narrowest (`narrow`) | 1.810-1.825 | 3.500-3.540 | 7.000-7.100 | 50-52 | 144-146 | 430-431, 432-440 | US AND UK AND EU |
+| Japan (`jp`) | 1.800-1.875, 1.9075-1.9125 | six pieces 3.500-3.805 | 7.000-7.200 | 50-54 | 144-146 | 430-440 | MIC 告示第80号 (as amended 2025-07-17) |
+
+60 m is refused in every plan. 4 m (70.000-70.500) is only in the UK
+plan and locked there ("4 m: not bench-checked yet") until the bench
+check of docs/TX_4M.md; until then the one way to key it, on any plan but
+a J radio's, is the USB console's `tx bench4m on` (Transmit OFF to start
+it, at most 1 %, the operator's own keying, never saved). An E radio starts on the plan its
+destination code gives (app/radio_region.h): the US radio's code the US
+plan, any other code the narrowest (European and UK codes are not known
+yet). A J radio is held to Japan's. The operator may narrow from anywhere
+(SET > Function > TX Band Plan, `tx region`); widening, or a sideways
+change, only from the USB console with Transmit OFF; the choice is saved
+(settings byte 313). Automatic control (97.221, the BBS's AUTO) is US law:
+only in the US plan.
+
 ## The transmit paths int16 has
 
 | Path | What it carries | How it is keyed | State |
@@ -128,6 +159,13 @@ an antenna in a ham band); it is the one path allowed above Max TX Power
 (5 % at most), so its first check is the wattmeter.
 
 ## Bench checks before any of these switches is set to 1
+
+The web page's PTT (`GEN_TX_BENCH_WEBPTT`, `gen_tx unlock webptt`) has
+its own list in docs/WEB_PTT.md ("Bench check before GEN_TX_BENCH_WEBPTT
+goes to 1"): locked first, then the refusals, the 1 s unkey on a lost
+page or network, the radio's own PTT and keys cancelling it, the 30 s
+limit, the WEB PTT bubble, power at 1 %, and deviation and spectrum
+against the radio's own PTT.
 
 All with Bruce at the radio: 50-ohm dummy load rated for full power, an
 inline wattmeter, an SDR on a sampler through about 50 dB of attenuation,

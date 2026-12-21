@@ -13,7 +13,8 @@
  * own (struct remote_config). A command is a function
  * int cmd_x(int argc, char **argv) and a line in a table; "help" lists
  * them, and a command given too few arguments, or returning CMD_USAGE, gets
- * its usage shown. */
+ * its usage shown. A command reads argv[i] only for i < argc; past them
+ * run_line() leaves "" all the same, never an unset pointer. */
 #include <stdarg.h>
 #include "board.h"
 #include "fat.h"
@@ -57,7 +58,7 @@ static const struct remote_command common[] = {
     { "dsp",  "pins|fpga|boot|ver|st|load [clear]|up|id|rd A|fl N B..|bb N B..|w W..|img [OFF [N]]|tr", 1, "the main DSP by hand (remote/dsp_cmd.c)", cmd_dsp },
     { "fpga", "try [NAME]|read [MS]|frm [MS]|sharc|check [S]|snap|stock", 1, "our FPGA design on trial: configure " SDP_IN_OLD("NAME") " (" SDP_FPGATEST "), read what it counts, FRM's rate, boot the SHARC through it, check its test words, ADC samples, back to stock's (drivers/fpga_test.c)", cmd_fpga },
     { "fm",   "[MHZ] [VOL|MODE]|status on|off|sql N", 0, "receive: tune, mode (lsb usb cw rtty am fm wfm dmr), AF gain; the DSP's status words (drivers/radio.c)", cmd_fm },
-    { "tx",   "on [S]|off|power PCT|comp off|N|drive HEX|ref HEX|bias F D|cal|level HEX|sub REG HEX|subcmd HEX|flash|st|expert on|off|guard|clear|lock [on]|tot [MIN]|region [us|jp]", 0, "transmit S seconds (2, at most 30) where it receives; the drive DAC; the reference trim; stock's SHARC from the flash (drivers/radio.c)", cmd_tx },
+    { "tx",   "on [S]|off|power PCT|comp off|N|drive HEX|ref HEX|bias F D|cal|level HEX|sub REG HEX|subcmd HEX|flash|st|expert on|off|guard|clear|lock [on]|tot [MIN]|region [us|uk|eu|jp|narrow]|bench4m [on|off]", 0, "transmit S seconds (2, at most 30) where it receives; the drive DAC; the reference trim; stock's SHARC from the flash (drivers/radio.c)", cmd_tx },
     { "bt",   "on|off|st|log on|off|link on|off|out auto|spk|bt|both|scan [S] [0|1|all]|scan stop|found [clear]|pair N|pair stop|accept [PIN]|reject|connect [[found] N [P] [A]]|disconnect N|send HEX..", 1, "the Bluetooth module: on (again: reconnects), off, its state, its frames in the log (off by default, addresses masked), a search (S seconds each, 02 00 then 02 01) and what it found, pairing with the Nth found and answering its PIN or passkey question, a research connect (07 P addr A) to the Nth paired and its undoing, a frame FE F1 HEX.. FD (drivers/bt.c)", cmd_bt },
     { "gps",  "[on|off|raw on|off|send CMD..|cold]", 0, "the GNSS receiver: its state; on or off; its NMEA to the log; \"@CMD\" to it; a cold start (drivers/gps.c)", cmd_gps },
     { "scope", "[raw N]|cap|ssif 3|5|dv N|play on|off|st|lag",   0, "the band scope's data from the SHARC (drivers/scope_rx.c); dv N: the DSP's probe (its 7C word, src/dsp/main.c)", cmd_scope },
@@ -402,12 +403,22 @@ unsigned remote_lines(void)
     return lines_run;
 }
 
+/* what every argv slot after the words points at */
+static char no_word[1];
+
+/* A command is handed argv + 1: its words, then "" in every slot after
+ * them up to argv[MAX_ARGS] (argv[argc] too, its end, always ""), so a
+ * command that reads a word it was not given finds an empty string, never
+ * an unset pointer: a bare "tx" read its argv[0], a stack slot split()
+ * never set, and stopped APP.BIN with a data abort in same_text. */
 static void run_line(char *s)
 {
-    char *argv[MAX_ARGS + 1];
+    char *argv[MAX_ARGS + 2];
     int argc = split(s, argv, MAX_ARGS + 1);
     const struct remote_command *c;
 
+    for (int i = argc; i < MAX_ARGS + 2; i++)
+        argv[i] = no_word;
     if (!argc)
         return;
     lines_run++;

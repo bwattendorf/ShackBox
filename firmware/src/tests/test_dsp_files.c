@@ -95,6 +95,31 @@ int main(void)
     CHECK(!dsp_files_ours());
     CHECK(!dsp_files_ours_present());
 
+    /* FPGATEST.BIN put on the card after the start (the console's "put",
+     * 2026-12-19 int16.3: SET > Function > FPGA said "FPGATEST.BIN is not
+     * on the card" until a restart): seen once the menu asks for a look
+     * (dsp_files_look) and the remote task has looked (dsp_files_poll) */
+    {
+        unsigned n = dsp_files_looked(), ask;
+
+        put("FPGATEST.BIN", ours_img, sizeof ours_img);
+        CHECK(!dsp_files_ours_present());       /* as read at the start */
+        dsp_files_poll();
+        CHECK_EQ(dsp_files_looked(), n);        /* nobody asked: no look */
+        ask = dsp_files_look();
+        CHECK(ask != n);
+        CHECK_EQ(dsp_files_looked(), n);        /* asked, not looked yet */
+        CHECK(!dsp_files_ours_present());
+        dsp_files_poll();
+        CHECK_EQ(dsp_files_looked(), ask);
+        CHECK(dsp_files_ours_present());
+        CHECK(!dsp_files_ours());               /* seen only: not read, not started */
+        dsp_files_wait(0, &f, &p);
+        CHECK(holds(f, stock, sizeof stock));   /* the start's files as they were */
+        dsp_files_poll();
+        CHECK_EQ(dsp_files_looked(), ask);      /* one look an ask */
+    }
+
     /* FPGATEST.BIN too, the setting Stock: not read, FPGA.BIN is; only
      * seen there */
     put("FPGATEST.BIN", ours_img, sizeof ours_img);

@@ -289,6 +289,40 @@ static void test_start(void)
     ui_theme_use(&ui_themes[UI_THEME_CLASSIC]);
 }
 
+/* the example themes shipped in sim/card (docs/THEMES.md): each reads
+ * as a theme and passes the contrast rules as written, so the radio never
+ * mends one silently (SUNSET's tx #FF3040 was 4.41 : 1 on panel_top) */
+static void test_examples(void)
+{
+    static const char *const names[] = { "SUNSET", "TILES" };
+    static char text[UI_THM_MAX + 1];
+
+    make_card();
+    for (int i = 0; i < (int)(sizeof names / sizeof names[0]); i++) {
+        char path[96];
+        FILE *fp;
+        size_t n;
+
+        format(path, sizeof path, "../../../sim/card/IC-705/%s.THM", names[i]);
+        fp = fopen(path, "rb");
+        CHECK(fp != 0);
+        if (!fp)
+            continue;
+        n = fread(text, 1, sizeof text - 1, fp);
+        fclose(fp);
+        text[n] = 0;
+        CHECK(n > 0 && n < sizeof text - 1);
+        format(path, sizeof path, "%s.THM", names[i]);
+        put_file(themes_dir, path, text);
+        theme_card_read(names[i]);
+        CHECK_EQ(run(), THEME_C_READ);
+        CHECK(theme_card_result()->set > 0);
+        CHECK_EQ(theme_card_result()->fixed, 0);    /* nothing mended */
+        CHECK_EQ(theme_card_take(), 1);
+    }
+    ui_theme_use(&ui_themes[UI_THEME_CLASSIC]);
+}
+
 int main(void)
 {
     test_names();
@@ -296,5 +330,6 @@ int main(void)
     test_read();
     test_save();
     test_start();
+    test_examples();
     return check_done("test_theme_card");
 }

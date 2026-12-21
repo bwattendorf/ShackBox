@@ -67,6 +67,11 @@ int cw_key_send_id(const char *t, int wpm, int mode)
     return TXG_OK;
 }
 
+int cw_key_busy(void)
+{
+    return ready || k.active;
+}
+
 int cw_key_take(int src)
 {
     if (!ready)

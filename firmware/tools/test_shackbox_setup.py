@@ -523,10 +523,21 @@ def main():
         ok(sorted(os.listdir(root)) == siblings, "a run: nothing written next to the card folder")
         ic = card / "IC-705"
         want = {"BOOT.BIN", "APP.BIN", "DSPPROG.BIN", "WORLD.MAP", "FPGA.BIN", "SHA256SUMS.txt",
-                "Firmware", "Firmware/705SDB40.dat", "Firmware/705E140.dat"}
+                "Firmware", "Firmware/705SDB40.dat", "Firmware/705E140.dat", "APPS", "SAT"}
         got = {p.relative_to(ic).as_posix() for p in ic.rglob("*")}
         ok(got == want, "the card's files: %s" % sorted(got ^ want))
-        ok(sorted(os.listdir(card)) == ["IC-705"], "only \\IC-705\\ at the card's top")
+        ok(sorted(os.listdir(card)) == ["IC-705", "SHACKBOX"], "only \\IC-705\\ and \\SHACKBOX\\ at the card's top")
+        shack = {p.relative_to(card).as_posix() for p in (card / "SHACKBOX").rglob("*")} | {"SHACKBOX"}
+        ok(shack == {f for f in S.CARD_FOLDERS if f.startswith("SHACKBOX")}
+           and all((card / f).is_dir() and not any((card / f).iterdir()) for f in S.CARD_FOLDERS
+                   if f not in ("SHACKBOX", "SHACKBOX/LOGS")),
+           "every folder the radio uses made, empty, nothing else in \\SHACKBOX: %s" % sorted(shack))
+        ok("made 23 folder(s)" in out, "the folders made are said")
+        listed = [ln.strip() for ln in (HERE / "card_folders.txt").read_text().splitlines()
+                  if ln.strip() and not ln.startswith("#")]
+        ok(list(S.CARD_FOLDERS) == listed,
+           "CARD_FOLDERS is tools/card_folders.txt's list (the radio's: test_sd_layout.c): %s"
+           % sorted(set(S.CARD_FOLDERS) ^ set(listed)))
         ok((ic / "FPGA.BIN").read_bytes() == fpga, "FPGA.BIN on the card")
         ok((ic / "Firmware/705E140.dat").read_bytes() == fake.data, "the stock package on the card, to go back")
         ok(S.check_hook_package(fake.data, (ic / "Firmware/705SDB40.dat").read_bytes(), hook, tools) == [],
@@ -544,6 +555,7 @@ def main():
         ui = QuietUi()
         status, out, ui = go(args(package=str(pkg), card=str(card)), ui=ui)
         ok(status == 0 and not ui.asked, "a second run: nothing to replace, nothing asked")
+        ok("folder(s)" not in out, "a second run: no folder made")
         # a different file on the card: asked; no -> nothing written
         write(ic / "BOOT.BIN", b"IC705SDB old")
         status, out, ui = go(args(package=str(pkg), card=str(card)), ui=QuietUi(answer=False))
@@ -693,6 +705,22 @@ def main():
         (tools["hook_dir"] / "hook.away").rename(tools["hook_dir"] / "hook.bin")
         status, out, _ = go(args(card=str(card3)))
         ok(status == 2 and "no package given" in out, "no package, not interactive: refused")
+
+        # files where folders go: left as they are, said, what is in them not made, the rest made
+        card7 = root / "card7"
+        write(card7 / "SHACKBOX/LOGS", b"mine")
+        write(card7 / "IC-705/SAT", b"also mine")
+        write(card7 / "SHACKBOX/MORSE/MY.TXT", b"kept")
+        said = []
+        made = S.make_folders(card7, said.append)
+        ok((card7 / "SHACKBOX/LOGS").read_bytes() == b"mine" and (card7 / "IC-705/SAT").read_bytes() == b"also mine"
+           and (card7 / "SHACKBOX/MORSE/MY.TXT").read_bytes() == b"kept", "files where folders go: left as they are")
+        ok(sum("left as it is" in s for s in said) == 2, "... each said: %s" % said)
+        ok(not any(m.startswith("SHACKBOX/LOGS") or m == "IC-705/SAT" for m in made)
+           and set(made) == set(S.CARD_FOLDERS) - {"SHACKBOX", "SHACKBOX/MORSE", "IC-705/SAT"}
+           - {f for f in S.CARD_FOLDERS if f.startswith("SHACKBOX/LOGS")},
+           "... nothing made in them, every other folder made: %s" % made)
+        ok(S.make_folders(card7, said.append) == [], "again: nothing made")
 
         # main() with the usual arguments, quietly
         with contextlib.redirect_stdout(io.StringIO()):

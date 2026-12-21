@@ -10,6 +10,7 @@
  *   dsp fast [SPBR]   RSPI3's divider for the image after the kernel
  *   dsp up            pins, fpga, boot, ver
  *   dsp id, dsp rd ADDR   the image flash's ID, 16 bytes at ADDR */
+#define LOG_TAG "tx"
 #include "board.h"
 #include "bt.h"
 #include "bt_frames.h"
@@ -29,6 +30,7 @@
 #include "tx_guard.h"
 #include "watchdog.h"
 #include "sd_paths.h"
+#include "log.h"
 
 /* the FreeRTOS programs' (rtos/watchdog.c); BOOT.BIN has none */
 void watchdog_feed(void) __attribute__((weak));
@@ -362,6 +364,7 @@ static void guard_state(void)
     say("automatic TX: %s; last touch %lu s ago, stops at %d min (docs/TX_WATCHDOG.md)\n",
         tx_guard_idle_ms() >= (uint32_t)tx_guard_auto_min() * 60000u ? "stopped, touch a key" : "armed",
         (unsigned long)(tx_guard_idle_ms() / 1000), tx_guard_auto_min());
+    say("4 m bench check: %s (docs/TX_4M.md)\n", tx_guard_bench4m_on() ? "ON, at most 1 %, the operator's own keying" : "off");
 }
 
 /* raw drive and bias: only in expert mode, and only from USB */
@@ -676,25 +679,48 @@ int cmd_tx(int argc, char **argv)
     }
     if (argc >= 1 && argc <= 2 && same_text(argv[0], "region")) {   /* whose band plan */
         if (argc == 2) {
-            int r = same_text(argv[1], "us") ? TXG_REGION_US : same_text(argv[1], "jp") ? TXG_REGION_JP : -1;
+            int r = tx_guard_region_of_name(argv[1]);
             struct settings s;
 
             if (r < 0)
                 return CMD_USAGE;
             if (tx_guard_set_region(r, remote_local())) {
                 say("tx region: refused; %s\n", tx_guard_radio_jp() ? "a J radio keeps Japan's plan"
-                    : "the wider plan from the USB console only");
+                    : "a plan not inside this one: from the USB console only, with Transmit OFF");
                 return CMD_OK;
             }
             if (settings_get && settings_set) {     /* kept for the next start */
                 settings_get(&s);
-                s.tx_region = (uint8_t)r;
+                s.tx_region = (uint8_t)tx_guard_region_saved(r);
                 settings_set(&s);
             } else {
                 say("(until the next start: no settings here)\n");
             }
         }
-        say("band plan: %s%s\n", tx_guard_region_name(tx_guard_region()), tx_guard_radio_jp() ? " (J radio)" : "");
+        say("band plan: %s%s; the radio's own: %s\n", tx_guard_region_name(tx_guard_region()),
+            tx_guard_radio_jp() ? " (J radio)" : "", tx_guard_region_name(tx_guard_radio_plan()));
+        return CMD_OK;
+    }
+    if (argc >= 1 && argc <= 2 && same_text(argv[0], "bench4m")) {     /* the 4 m bench check (docs/TX_4M.md) */
+        if (argc == 2) {
+            int on = same_text(argv[1], "on");
+
+            if (!on && !same_text(argv[1], "off"))
+                return CMD_USAGE;
+            if (tx_guard_bench4m(on, remote_local())) {
+                say("tx bench4m: refused; %s\n", tx_guard_radio_jp() ? "not on a J radio"
+                    : "from the USB console only, with Transmit OFF (SET > Function)");
+                return CMD_OK;
+            }
+            if (on)
+                LOGW("4 m bench check ON (USB console): 70.000-70.500 MHz into a dummy load only, at most %d %%",
+                     TX_GUARD_4M_BENCH_PCT);
+            else
+                LOGW("4 m bench check OFF");
+        }
+        say("4 m bench check %s\n", tx_guard_bench4m_on()
+            ? "ON: a dummy load only; 1 % on every band; the operator's own keying on 4 m; not saved"
+            : "off");
         return CMD_OK;
     }
     if (argc == 2 && same_text(argv[0], "expert")) {
@@ -721,7 +747,11 @@ int cmd_tx(int argc, char **argv)
         radio_tx_ask(sec, TXG_SRC_ASKED);   /* refused in radio.c while Transmit is OFF */
         for (int i = 0; i < 50 && !radio_tx.on; i++)
             delay_ms(10);
-        say(radio_tx.on ? "transmitting, %d s\n" : "did not start (%d s asked)\n", sec);
+        if (radio_tx.on)                /* radio.c's cap, 30 s: "tx on 31" keys 30 */
+            say("transmitting, %d s%s\n", tx_guard_ask_s(TXG_SRC_ASKED, sec),
+                tx_guard_ask_s(TXG_SRC_ASKED, sec) < sec ? " (the most)" : "");
+        else
+            say("did not start (%d s asked)\n", sec);
         if (!radio_tx.on && !tx_guard_enabled())
             say("transmit is off: SET > Function > Transmit on the radio turns it on\n");
         return CMD_OK;
@@ -729,7 +759,7 @@ int cmd_tx(int argc, char **argv)
         radio_want_tx = 0;
     } else if (argc == 2 && same_text(argv[0], "readings")) {
         radio_sub_readings = same_text(argv[1], "on");
-    } else if (argc <= 2 && same_text(argv[0], "ref")) {
+    } else if (argc >= 1 && argc <= 2 && same_text(argv[0], "ref")) {
         /* the reference oscillator's trim (radio.c REFV), hex 0..1FF */
         if (argc == 2) {
             int v = parse_number(argv[1], 16, &ok);

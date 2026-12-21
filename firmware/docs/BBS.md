@@ -61,8 +61,9 @@ through a connection (a connection is ended when one stops holding):
    beacons), 144.38-144.40 (APRS on 144.39), 145.8-146.0 and 435-438
    (satellites), 432-433 (weak signal, EME). The whole FM emission
    (+-8 kHz) must be inside a segment and touch no keep-out. FM only.
-   With Japan's band plan (a J radio, or TX Band Plan Japan) AUTO never
-   answers: Japan's rules for unattended stations are not modelled.
+   With any band plan but the US one (a J radio, or TX Band Plan Japan,
+   UK, EU, Narrowest) AUTO never answers: 97.221 is US law, and other
+   countries' rules for unattended stations are not modelled.
    Read 2026-12-18 from the eCFR text (law.cornell.edu's copy). A
    programmer's reading, not legal advice.
 2. **Its own limits** (`src/app/pkt_auto.h`, settable: below): by

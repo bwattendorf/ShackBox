@@ -8,7 +8,15 @@
  *  12  u32 CRC-32 of the entries
  *
  * A file of another version or size, or a bad CRC, is ignored (and
- * replaced at the next write). */
+ * replaced at the next write).
+ *
+ * The file's bytes are built and read in a block lent from the heap only
+ * while the remote task reads or writes it (file_take, heap_room first),
+ * not a static: that was 23 KB of .bss below the MMU table all the time
+ * for a few milliseconds' use every while. Refused (no room), the write
+ * waits SAVE_DELAY and tries again; the start's read waits for the next
+ * call_log_poll, and nothing is written until it has been read, so a
+ * refusal never replaces the card's file with a shorter list. */
 #define LOG_TAG "log"
 #include "FreeRTOS.h"
 #include "task.h"
@@ -16,6 +24,7 @@
 #include "dv_set.h"
 #include "errors.h"
 #include "fat.h"
+#include "heap_room.h"
 #include "lib.h"
 #include "log.h"
 #include "remote.h"
@@ -33,9 +42,26 @@ static uint32_t seq = 1;
 static int dirty;                       /* changed since the last write */
 static TickType_t changed;
 static int loaded;                      /* the card was read: writing may begin */
+static int load_asked;                  /* call_log_load came: read the card (again, if refused) */
+static TickType_t load_tried;
 
-/* the file, built here from a copy of the list (the GUI goes on meanwhile) */
-static uint8_t file[HEADER + sizeof list] __attribute__((aligned(4)));
+/* the largest file: the header and a full list, in whole sectors (fat_load
+ * reads whole sectors: a full list's 23,216 bytes need 46 of them) */
+#define FILE_ROOM  ((HEADER + sizeof list + 511) / 512 * 512)
+
+/* the file's block, lent from the heap (give it back with vPortFree), or 0
+ * and logged when the heap has not the room for it and its margin */
+static uint8_t *file_take(const char *why)
+{
+    uint8_t *p = 0;
+
+    if (heap_room(FILE_ROOM))
+        p = pvPortMalloc(FILE_ROOM);
+    if (!p)
+        LOGW("%s: no room in the heap for %u bytes to %s it: again in a while", CALL_LOG_FILE,
+             (unsigned)FILE_ROOM, why);
+    return p;
+}
 
 static void put_le(uint8_t *p, uint32_t v, int k)
 {
@@ -130,19 +156,32 @@ uint32_t call_log_seq(void)
 }
 
 /* The file's entries go after those heard since the start (they are
- * older), as many as there is room for. */
-void call_log_load(void)
+ * older), as many as there is room for. With no room in the heap for the
+ * file's block: not read yet (loaded stays 0, nothing written), again from
+ * call_log_poll a while later. */
+static void load(void)
 {
     uint32_t dir, cluster, size, k;
+    uint8_t *file;
     int room;
 
-    loaded = 1;
+    load_tried = xTaskGetTickCount();
     if (sdp_file_dir(SDF_CALLLOG, &dir) || fat_find_in(dir, CALL_LOG_FILE, 0, &cluster, &size) || size < HEADER ||
-        size > sizeof file || fat_load(cluster, size, file, sizeof file))
+        size > HEADER + sizeof list) {
+        loaded = 1;                     /* none (or not ours): written at the next call */
         return;
+    }
+    if (!(file = file_take("read")))
+        return;
+    loaded = 1;
+    if (fat_load(cluster, size, file, FILE_ROOM)) {
+        vPortFree(file);
+        return;
+    }
     k = le(file + 10, 2);
     if (memcmp(file, "IC705LOG", 8) || le(file + 8, 2) != VERSION || k > CALL_LOG_N ||
         size != HEADER + k * sizeof list[0] || crc32(file + HEADER, k * sizeof list[0]) != le(file + 12, 4)) {
+        vPortFree(file);
         LOGW("%s: not ours, or damaged: replaced at the next call", CALL_LOG_FILE);
         return;
     }
@@ -154,16 +193,35 @@ void call_log_load(void)
     n += k;
     seq++;
     taskEXIT_CRITICAL();
+    vPortFree(file);
     LOGI("%s: %lu calls", CALL_LOG_FILE, (unsigned long)k);
+}
+
+void call_log_load(void)
+{
+    load_asked = 1;
+    load();
 }
 
 void call_log_poll(void)
 {
     uint32_t dir, k;
+    uint8_t *file;
     int r;
 
-    if (!loaded || !dirty || xTaskGetTickCount() - changed < SAVE_DELAY)
+    if (!loaded) {
+        if (load_asked && xTaskGetTickCount() - load_tried >= SAVE_DELAY)
+            load();
         return;
+    }
+    if (!dirty || xTaskGetTickCount() - changed < SAVE_DELAY)
+        return;
+    if (!(file = file_take("write"))) {
+        taskENTER_CRITICAL();
+        changed = xTaskGetTickCount();  /* still dirty: again in a while */
+        taskEXIT_CRITICAL();
+        return;
+    }
     taskENTER_CRITICAL();
     k = n;
     memcpy(file + HEADER, list, k * sizeof list[0]);
@@ -180,4 +238,5 @@ void call_log_poll(void)
         touched();                      /* again in a while */
         taskEXIT_CRITICAL();
     }
+    vPortFree(file);
 }
