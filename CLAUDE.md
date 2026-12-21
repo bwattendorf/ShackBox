@@ -2129,6 +2129,56 @@ shackbox.app: certificate approved 10:12, HTTPS enforced.
   in a sheet need no extra work. Bad rows are skipped and reported by line
   number, never a crash.
 
+- Full control dashboard over Wi-Fi and USB (Bruce, 2026-12-21, by voice):
+  a full radio control screen like the one an SQ-call ham posted on
+  Facebook for Yaesu rigs (a complete dashboard redo, not just a control
+  panel). Ours runs two ways: the radio's Wi-Fi web page, and over USB in
+  Chrome via Web Serial (no install). Builds on the existing web pages and
+  Network Terminal, so it is mostly a new front end. Receive/control only
+  by default; anything that keys still goes through the transmit switch,
+  power cap and watchdog. Bruce to grab a screenshot of the SQ dashboard
+  when parked, as a layout reference (do not copy it; our own drawings and
+  code, no GPL source, no trademarks). Not built.
+
+- One-click bug report button (Bruce, 2026-12-21, by voice): a "send a bug
+  report" button that bundles into one file on the SD card the logs,
+  settings, build/version, the `info` memory/heap readout, AND the page or
+  screen the operator was on when it happened (e.g. "crashed on NAVTEX").
+  Saves back-and-forth once other hams run it. No secrets in the bundle
+  (mask WIFI.TXT, console/Winlink/DMR passwords, keys; no grid/BT/serials).
+  Separate but same idea for the CRM (not this repo; on Bruce's WORK laptop,
+  so only Bruce makes that change there when Redmine + the CRM are open):
+  one click opens a Redmine ticket with the current page/record, logs and
+  version already stamped in.
+
+- First-run setup wizard (Bruce, 2026-12-21, by voice): on a fresh
+  install, a short wizard that gets a new user going on day one, callsign,
+  grid (from GPS), their country's band plan, Wi-Fi. It PRE-FILLS from what
+  the stock IC-705 already holds (we read much of this at setup) and only
+  asks for what is missing, usually just the band plan and Wi-Fi. This also
+  closes the band-plan-by-country gap (ties to the E/UK/J tx_guard fix and
+  radio_region.c). Transmit still starts OFF; the wizard never turns it on.
+  Not built.
+
+- Battery runtime estimate and health check (Bruce, 2026-12-21, by voice):
+  a status-bar "time left" figure from the actual draw (e.g. "~2 h at this
+  power"), good for POTA and tied to the brown-out work (warn/clean power-off
+  before ~6.5 V). Plus a pack health read: watch how far the voltage sags
+  keyed vs at rest (a tired pack sags more, flag "this pack is worn"), and
+  count mAh delivered full-to-empty to tell which battery it is and how much
+  it has faded, BP-272 (~1900 mAh) vs BP-307 (~3150 mAh). Receive/measure
+  only; reads the sub-CPU's battery info already shown on the status bar
+  (upstream #49). Not built.
+
+- Boot self-test (Bruce, 2026-12-21, by voice): at start-up, check the
+  SD card, the audio codec and the FPGA link, and show a clear pass/fail
+  with the reason. Catch a counterfeit/failing SD card (the fake-capacity
+  kind Bruce has seen at work: write-read-back a probe, check reported vs
+  real size) before it corrupts logs or a card write. Receive/diagnostic
+  only; ties into the lockup/start-order work (reset each part, time out
+  every wait) and the `info` readout. A failing part becomes an on-screen
+  error, never a frozen radio. Not built.
+
 ## From Bruce's email "ShackBox: ideas and to-dos" (2026-12-16)
 
 Status as of 2026-12-16. Firmware items are on the firmware branch
