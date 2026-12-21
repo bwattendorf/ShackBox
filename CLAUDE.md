@@ -2226,7 +2226,16 @@ Licensing and release:
   release", a 10.9 MB zip holding 7110E102.dat (same naming as
   705E140.dat); after updating: Main CPU 1.02, RF DSP Program 1.02, Wi-Fi
   1.7.348.2, Bluetooth 2.02, GPS 20158, others 1.00. Download needs an
-  agree box; only Bruce downloads it, for his own analysis. Keep the radio-independent
+  agree box; only Bruce downloads it, for his own analysis.
+  First look (2026-12-21, Bruce's own copy, kept OFF the repo, sha256
+  a294fa4c...4eb497, 13488853 B): NOT the 705's container. Magic
+  44 55 55 99 (705: 44 00 77 55), a longer version text, LE32 fields from
+  0x41, data from 0x79; five big sections (0x7f0973, 0xffe70, 0x1428a1,
+  0x1db661, 0xce465 bytes) fill the file to within 0x712 B; the MD5s are
+  not where the 705 keeps them, and the 705 autokey does not give
+  bootstrap vectors at the 705's place. So make_dat.py and the hook do NOT
+  apply as they are; a 7110 port first needs its own format study
+  (laptop, with Bruce's OK), then the CPU/board (radio-research). Keep the radio-independent
   parts (mode crates, decoders, logbook, maps, menus, themes, language
   packs, the SD card layout, the web page, the transmit switch, power cap,
   SWR trip and watchdog logic) apart from a thin per-radio layer (drivers,
