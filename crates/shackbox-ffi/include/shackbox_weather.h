@@ -4,20 +4,37 @@
  * and the NOAA R/S/G scales; display units; a cache record for the card;
  * the "why no data" reason; and a fetch planner.
  *
- * This library has NO network code. The firmware loop:
- *   char url[256];
+ * This library has NO network code (no sockets, no TLS). The firmware
+ * does the I/O; the library builds the request, reads the HTTP answer in
+ * any piece size, follows redirects (3 at most, https on the same host
+ * only), reduces the JSON into a lent work buffer and updates the page's
+ * data and the planner. The request carries only Host, User-Agent
+ * ("ShackBox/<version>": never a call sign or e-mail), Accept and
+ * Connection: close. The radio's position goes to the NWS in the URL
+ * (4 decimals). The firmware loop:
+ *
+ *   static uint8_t work[16384];          (sbx_wx_work_size(); may be
+ *                                        lent from the heap per request)
+ *   char url[256], host[32]; uint8_t req[400];
  *   int res = sbx_wx_next(now, page_open, url, sizeof url);
- *   if (res) {
- *       HTTPS GET url with headers
- *           User-Agent: sbx_wx_user_agent()   ("ShackBox" only: never a
- *                                             call sign or e-mail)
- *           Accept: sbx_wx_accept(res)
- *       then sbx_wx_done(res, now, status, body, len, max_age, retry_after)
- *       with status 0 when there was no answer at all.
+ *   while (res) {
+ *       int n = sbx_wx_request(host, sizeof host, req, sizeof req);
+ *       connect TLS to host:443 (server name = host), send req[0..n);
+ *       how = SBX_WX_END_NO_CONNECTION if that failed, else:
+ *       for each piece received:
+ *           if (sbx_wx_feed(piece, len, work, sizeof work) != SBX_WX_FEED_MORE)
+ *               break;
+ *       close; how = SBX_WX_END_CLOSED, _TIMEOUT or _RESET;
+ *       int r = sbx_wx_finish(now, how, work, sizeof work);
+ *       if (r != SBX_WX_DONE_REDIRECT) break;   (a redirect: send again)
  *   }
- * Call it about once a second while the page is open (and, if background
- * is ON, while it is closed); the planner decides when anything is due.
- * Save the cache record after a good answer; load it at start.
+ *
+ * Or, with the firmware's own HTTP client, hand a whole decoded answer to
+ * sbx_wx_done (status 0 when there was no answer at all).
+ * Call sbx_wx_next about once a second while the page is open (and, if
+ * background is ON, while it is closed); it asks for nothing while Wi-Fi
+ * is off or not joined (sbx_wx_set_net). Save the cache record after a
+ * good answer; load it at start.
  * Tested on the PC only. Integers and pointers only; one task. */
 #ifndef SHACKBOX_WEATHER_H
 #define SHACKBOX_WEATHER_H
@@ -47,6 +64,18 @@ extern "C" {
 #define SBX_WX_DONE_RATE_LIMITED -4
 #define SBX_WX_DONE_OUTSIDE      -5   /* /points 404: not an NWS place */
 #define SBX_WX_DONE_NO_ANSWER    -6
+#define SBX_WX_DONE_REDIRECT      1   /* sbx_wx_finish only: send again */
+
+/* sbx_wx_feed results. */
+#define SBX_WX_FEED_MORE    0   /* keep reading */
+#define SBX_WX_FEED_DONE    1   /* answer complete: close, sbx_wx_finish */
+#define SBX_WX_FEED_ERROR  -1   /* answer refused: close, sbx_wx_finish */
+
+/* How the connection ended (sbx_wx_finish). */
+#define SBX_WX_END_CLOSED         0   /* closed (by either side) */
+#define SBX_WX_END_NO_CONNECTION  1   /* DNS, connect or TLS failed */
+#define SBX_WX_END_TIMEOUT        2   /* nothing more arrived in time */
+#define SBX_WX_END_RESET          3   /* the connection broke */
 
 /* Why there is no fresh data (sbx_wx_status.reason). */
 #define SBX_WX_WHY_OK            0
@@ -151,7 +180,26 @@ void sbx_wx_set_position(int have_fix, int32_t lat_udeg, int32_t lon_udeg, const
 
 /* SBX_WX_RES_* with the URL in url (NUL-terminated), or 0: nothing due. */
 int sbx_wx_next(uint32_t now, int page_open, char *url, uint32_t url_len);
-/* max_age from Cache-Control and retry_after in seconds, -1 if none. */
+/* The request for the fetch sbx_wx_next (or a redirect) started: host
+ * (NUL-terminated; TLS to port 443, also the server name) and the request
+ * bytes. Returns the request length, or -1 (none in progress, or a buffer
+ * too small: 32 and 400 bytes are plenty). */
+int sbx_wx_request(char *host, uint32_t host_len, uint8_t *req, uint32_t req_len);
+/* Recommended work buffer size (16384). */
+uint32_t sbx_wx_work_size(void);
+/* Bytes received, any piece size. work: the same buffer for every feed and
+ * the finish of one request. Returns SBX_WX_FEED_*. */
+int sbx_wx_feed(const uint8_t *data, uint32_t len, uint8_t *work, uint32_t work_len);
+/* The connection ended (SBX_WX_END_*): SBX_WX_DONE_REDIRECT (send
+ * sbx_wx_request again on a new connection) or the SBX_WX_DONE_* result;
+ * SBX_WX_DONE_BAD_RES when no request is in progress. A cut, malformed or
+ * too big answer is SBX_WX_DONE_PARSE; no answer at all is
+ * SBX_WX_DONE_NO_ANSWER; a redirect not followed is SBX_WX_DONE_REFUSED. */
+int sbx_wx_finish(uint32_t now, int how, uint8_t *work, uint32_t work_len);
+
+/* A whole decoded answer from the firmware's own HTTP client (instead of
+ * sbx_wx_request/feed/finish). max_age from Cache-Control and retry_after
+ * in seconds, -1 if none. */
 int sbx_wx_done(int res, uint32_t now, int http_status, const uint8_t *body, uint32_t len,
                 int32_t max_age, int32_t retry_after);
 

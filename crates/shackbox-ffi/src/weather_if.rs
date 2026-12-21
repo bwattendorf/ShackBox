@@ -1,8 +1,11 @@
 //! C interface for the WEATHER page (see `include/shackbox_weather.h` and
 //! the `weather` crate). No network code: the firmware asks
-//! `sbx_wx_next` what to fetch, does the HTTPS request with
-//! `sbx_wx_user_agent()` and `sbx_wx_accept()`, and hands the whole answer
-//! to `sbx_wx_done`. The page reads what is known with the getters, in the
+//! `sbx_wx_next` what to fetch, gets the request bytes from
+//! `sbx_wx_request`, sends them over TLS, feeds the answer to
+//! `sbx_wx_feed` in whatever pieces arrive and ends with `sbx_wx_finish`
+//! (which follows redirects and reads the answer). A firmware with its
+//! own HTTP client may instead hand a whole answer to `sbx_wx_done`.
+//! The page reads what is known with the getters, in the
 //! operator's units. Integers and pointers only; one task.
 
 use core::cell::UnsafeCell;
@@ -14,6 +17,7 @@ use weather::swpc::File;
 use weather::text::Text;
 use weather::units::Units;
 use weather::why::{self, Inputs, LastErr};
+use weather::fetch::{self, End, Fetch, Progress, Reply};
 use weather::{cache, request, Weather};
 
 struct State {
@@ -24,6 +28,7 @@ struct State {
     joined: bool,
     fix: Option<(i32, i32)>,
     grid: Text<8>,
+    fetch: Fetch,
 }
 
 struct Global(UnsafeCell<State>);
@@ -38,6 +43,7 @@ static G: Global = Global(UnsafeCell::new(State {
     joined: false,
     fix: None,
     grid: Text::new(),
+    fetch: Fetch::new(),
 }));
 
 fn g() -> &'static mut State {
@@ -51,10 +57,16 @@ pub extern "C" fn sbx_wx_state_size() -> u32 {
     core::mem::size_of::<State>() as u32
 }
 
-/// The request's User-Agent: "ShackBox" only (no call sign, no e-mail).
+const UA: &CStr = match CStr::from_bytes_with_nul(concat!("ShackBox/", env!("CARGO_PKG_VERSION"), "\0").as_bytes()) {
+    Ok(c) => c,
+    Err(_) => c"ShackBox",
+};
+
+/// The request's User-Agent: "ShackBox/<version>" only (no call sign, no
+/// e-mail).
 #[no_mangle]
 pub extern "C" fn sbx_wx_user_agent() -> *const c_char {
-    c"ShackBox".as_ptr()
+    UA.as_ptr()
 }
 
 /// The `Accept` header for resource `res`.
@@ -75,6 +87,7 @@ pub extern "C" fn sbx_wx_reset() {
     s.plan = Planner::new();
     s.plan.background = bg;
     s.plan.set_net(s.wifi_on, s.joined);
+    s.fetch.cancel();
 }
 
 /// The units settings byte (bit 0 °C, 1 km/h, 2 hPa, 3 km; 0 = US).
@@ -169,6 +182,12 @@ pub unsafe extern "C" fn sbx_wx_next(now: u32, page_open: c_int, url: *mut c_cha
         *z = 0;
     }
     s.plan.started(r, now, p.as_ref());
+    // Ready for sbx_wx_request / sbx_wx_feed / sbx_wx_finish (a URL the
+    // fetch would not ask for is never one url_for makes).
+    if !s.fetch.begin(r, buf.get(..n).unwrap_or(&[])) {
+        s.plan.done(r, now, Outcome::Refused);
+        return 0;
+    }
     r as c_int
 }
 
@@ -179,6 +198,8 @@ pub const DONE_REFUSED: c_int = -3;
 pub const DONE_RATE_LIMITED: c_int = -4;
 pub const DONE_OUTSIDE: c_int = -5;
 pub const DONE_NO_ANSWER: c_int = -6;
+/// `sbx_wx_finish` only: send `sbx_wx_request` again on a new connection.
+pub const DONE_REDIRECT: c_int = 1;
 
 fn read(r: Res, now: u32, body: &[u8]) -> Result<(), Error> {
     let wx = &mut g().wx;
@@ -233,13 +254,17 @@ pub unsafe extern "C" fn sbx_wx_done(res: c_int, now: u32, http_status: c_int, b
         // SAFETY: the caller's `len` bytes.
         unsafe { core::slice::from_raw_parts(body, len as usize) }
     };
-    let s = g();
-    let ra = u32::try_from(retry_after).ok();
+    g().fetch.cancel();
+    answer(r, now, http_status, body, u32::try_from(max_age).ok(), u32::try_from(retry_after).ok())
+}
+
+/// The planner and the data after an answer (status 0: none at all).
+fn answer(r: Res, now: u32, http_status: c_int, body: &[u8], max_age: Option<u32>, ra: Option<u32>) -> c_int {
     let (outcome, code) = match http_status {
         0 => (Outcome::NoAnswer, DONE_NO_ANSWER),
         // A bad answer leaves the last good data as it was.
         200 => match read(r, now, body) {
-            Ok(()) => (Outcome::Ok { max_age: u32::try_from(max_age).ok() }, DONE_OK),
+            Ok(()) => (Outcome::Ok { max_age }, DONE_OK),
             Err(Error::Problem(404)) if r == Res::Points => (Outcome::Outside, DONE_OUTSIDE),
             Err(Error::Problem(_)) => (Outcome::Refused, DONE_REFUSED),
             Err(_) => (Outcome::Parse, DONE_PARSE),
@@ -249,6 +274,11 @@ pub unsafe extern "C" fn sbx_wx_done(res: c_int, now: u32, http_status: c_int, b
         503 if ra.is_some() => (Outcome::RateLimited { retry_after: ra }, DONE_RATE_LIMITED),
         _ => (Outcome::Refused, DONE_REFUSED),
     };
+    settle(r, now, outcome, code)
+}
+
+fn settle(r: Res, now: u32, outcome: Outcome, code: c_int) -> c_int {
+    let s = g();
     let changed = s.plan.done(r, now, outcome);
     if r == Res::Points && code == DONE_OK && changed {
         // A new place: the old place's forecast, conditions and alerts go;
@@ -263,6 +293,111 @@ pub unsafe extern "C" fn sbx_wx_done(res: c_int, now: u32, http_status: c_int, b
         s.wx.pos = s.plan.point_pos();
     }
     code
+}
+
+/// The recommended size of the work buffer lent to `sbx_wx_feed` and
+/// `sbx_wx_finish` (16 kB: every answer seen reduces to well under it).
+#[no_mangle]
+pub extern "C" fn sbx_wx_work_size() -> u32 {
+    fetch::WORK_SIZE as u32
+}
+
+/// The request for the fetch `sbx_wx_next` (or a redirect) started: the
+/// host to connect to (TLS, port 443, also the TLS server name) into
+/// `host` (NUL-terminated; 32 bytes is plenty) and the request bytes into
+/// `req` (400 is plenty). Returns the request's length, or -1 (no
+/// request in progress, NULL, or too small).
+///
+/// # Safety
+/// `host` points to `host_len` bytes and `req` to `req_len` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_wx_request(host: *mut c_char, host_len: u32, req: *mut u8, req_len: u32) -> c_int {
+    if host.is_null() || req.is_null() {
+        return -1;
+    }
+    // SAFETY: the caller's buffers.
+    let (hb, rb) = unsafe { (core::slice::from_raw_parts_mut(host.cast::<u8>(), host_len as usize), core::slice::from_raw_parts_mut(req, req_len as usize)) };
+    let f = &g().fetch;
+    let Some(h) = f.host() else { return -1 };
+    let Some(d) = hb.get_mut(..=h.len()) else { return -1 };
+    let Some(n) = f.request(rb) else { return -1 };
+    if let Some((z, name)) = d.split_last_mut() {
+        name.copy_from_slice(h.as_bytes());
+        *z = 0;
+    }
+    c_int::try_from(n).unwrap_or(-1)
+}
+
+pub const FEED_MORE: c_int = 0;
+pub const FEED_DONE: c_int = 1;
+pub const FEED_ERROR: c_int = -1;
+
+/// Bytes received for the request (any piece size). `work` is the lent
+/// work buffer: the same one, `work_len` bytes, on every `sbx_wx_feed`
+/// and the `sbx_wx_finish` of this request. Returns 0 (keep reading), 1
+/// (the answer is complete: close and call `sbx_wx_finish`) or -1 (the
+/// answer is refused: close and call `sbx_wx_finish`).
+///
+/// # Safety
+/// `data` is NULL or points to `len` bytes; `work` to `work_len` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_wx_feed(data: *const u8, len: u32, work: *mut u8, work_len: u32) -> c_int {
+    if work.is_null() {
+        return FEED_ERROR;
+    }
+    let d: &[u8] = if data.is_null() {
+        &[]
+    } else {
+        // SAFETY: the caller's `len` bytes.
+        unsafe { core::slice::from_raw_parts(data, len as usize) }
+    };
+    // SAFETY: the caller's work buffer.
+    let w = unsafe { core::slice::from_raw_parts_mut(work, work_len as usize) };
+    match g().fetch.feed(d, w) {
+        Progress::More => FEED_MORE,
+        Progress::Complete => FEED_DONE,
+        Progress::Failed => FEED_ERROR,
+    }
+}
+
+pub const END_CLOSED: c_int = 0;
+pub const END_NO_CONNECTION: c_int = 1;
+pub const END_TIMEOUT: c_int = 2;
+pub const END_RESET: c_int = 3;
+
+/// The connection ended (`how`: `SBX_WX_END_*`). Returns
+/// `SBX_WX_DONE_REDIRECT` (1: call `sbx_wx_request` and send again on a
+/// new connection), or the request's `SBX_WX_DONE_*` result (the planner
+/// and the page's data are updated), or `SBX_WX_DONE_BAD_RES` when no
+/// request is in progress.
+///
+/// # Safety
+/// `work` points to `work_len` bytes (the buffer given to `sbx_wx_feed`).
+#[no_mangle]
+pub unsafe extern "C" fn sbx_wx_finish(now: u32, how: c_int, work: *mut u8, work_len: u32) -> c_int {
+    let s = g();
+    let Some(r) = s.fetch.res() else { return DONE_BAD_RES };
+    let w: &mut [u8] = if work.is_null() {
+        &mut []
+    } else {
+        // SAFETY: the caller's work buffer.
+        unsafe { core::slice::from_raw_parts_mut(work, work_len as usize) }
+    };
+    let end = match how {
+        END_NO_CONNECTION => End::NoConnection,
+        END_TIMEOUT => End::Timeout,
+        END_RESET => End::Reset,
+        _ => End::Closed,
+    };
+    let reply = s.fetch.finish(end, now, w);
+    match reply {
+        Reply::Redirect => DONE_REDIRECT,
+        Reply::Idle => DONE_BAD_RES,
+        Reply::Answer { status, body, max_age, retry_after } => answer(r, now, c_int::from(status), w.get(..body).unwrap_or(&[]), max_age, retry_after),
+        Reply::NoAnswer => settle(r, now, Outcome::NoAnswer, DONE_NO_ANSWER),
+        Reply::Unreadable(_) => settle(r, now, Outcome::Parse, DONE_PARSE),
+        Reply::BadRedirect => settle(r, now, Outcome::Refused, DONE_REFUSED),
+    }
 }
 
 #[repr(C)]
@@ -644,6 +779,13 @@ pub unsafe extern "C" fn sbx_wx_cache_load(buf: *const u8, len: u32) -> c_int {
 mod tests {
     use super::*;
     use weather::why::Reason;
+
+    #[test]
+    fn user_agent_matches_the_crate() {
+        // SAFETY: a static NUL-terminated string.
+        let c = unsafe { CStr::from_ptr(sbx_wx_user_agent()) };
+        assert_eq!(c.to_bytes(), request::USER_AGENT.as_bytes());
+    }
 
     #[test]
     fn reason_lines_match_the_crate() {
