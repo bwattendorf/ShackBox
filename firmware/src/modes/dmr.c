@@ -41,6 +41,7 @@
 #include "settings.h"
 #include "dv_area.h"
 #include "dv_tx.h"
+#include "dv_feed.h"
 
 #define RATE LINK_RATE
 #define CALL_TIMEOUT (400 * (RATE / 1000))     /* samples */
@@ -395,6 +396,16 @@ static void dmr_tx_start(void)
         tx_dst = t.dmr_tg;
         tx_flco = DMR_FLCO_GROUP;
     }
+    if (dv_feed) {                      /* the hotspot (dv_feed.h): the network's caller and talk group */
+        if (dv_feed->src_id)
+            tx_src = dv_feed->src_id;
+        if (dv_feed->dst_id) {
+            tx_dst = dv_feed->dst_id;
+            tx_flco = dv_feed->priv == 1 ? DMR_FLCO_UNIT : DMR_FLCO_GROUP;
+        }
+        if (dv_feed->cc <= 15)
+            tx_cc = dv_feed->cc;
+    }
     int16_t zero[AMBE_N];
 
     txmod_rrc(&mod, RATE, 4800, 0.2f, 648.0f);
@@ -422,6 +433,15 @@ static void dmr_tx_stop(void)
 /* a sample of the audio into the encoder; its frames into the queue */
 static void encode(int16_t mic)
 {
+    if (dv_feed) {                      /* the hotspot's frames, not the encoder's (dv_feed.h) */
+        uint8_t f[9];
+
+        if (dv_feed_step(&nin, 1, f) && q_n < QN) {
+            memcpy(queue[(q_rd + q_n) % QN], f, 9);
+            q_n++;
+        }
+        return;
+    }
     pcm[nin++] = mic;
     if (nin == AMBE_N) {
         uint8_t f[9];

@@ -44,6 +44,7 @@
 #include "settings.h"
 #include "dv_area.h"
 #include "dv_tx.h"
+#include "dv_feed.h"
 
 #define RATE LINK_RATE
 #define CALL_TIMEOUT (320 * (RATE / 1000))     /* samples: 4 NXDN48 frames */
@@ -337,6 +338,15 @@ static void tx_stop(void)
 /* a sample of the audio into the encoder; its frames into the queue */
 static void encode(int16_t mic)
 {
+    if (dv_feed) {                      /* the hotspot's frames, not the encoder's (dv_feed.h) */
+        uint8_t f[9];
+
+        if (dv_feed_step(&nin, 1, f) && q_n < QN) {
+            memcpy(queue[(q_rd + q_n) % QN], f, 9);
+            q_n++;
+        }
+        return;
+    }
     pcm[nin++] = mic;
     if (nin == AMBE_N) {
         uint8_t f[9];

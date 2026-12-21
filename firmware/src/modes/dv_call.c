@@ -10,6 +10,7 @@
 #define ALIVE_MS 500
 
 static int mode, active;
+void (*volatile dv_call_tap)(int type, int a, uint32_t src, uint32_t dst, const uint8_t *d, int n);
 static uint32_t alive_at, now_ms;
 
 static void post_mode(int type)
@@ -27,6 +28,8 @@ void dv_call_begin(int m)
         post_mode(CI_END);
     mode = m;
     active = 1;
+    if (dv_call_tap)
+        dv_call_tap(DV_TAP_BEGIN, m, 0, 0, 0, 0);
     post_mode(CI_ALIVE);
     alive_at = now_ms;
 }
@@ -35,6 +38,8 @@ void dv_call_end(void)
 {
     if (!active)
         return;
+    if (dv_call_tap)
+        dv_call_tap(DV_TAP_END, 0, 0, 0, 0, 0);
     active = 0;
     post_mode(CI_END);
 }
@@ -50,6 +55,8 @@ void dv_call_ids(int flags, uint32_t src, uint32_t dst, int x1, int x2)
 
     if (!active)
         return;
+    if (dv_call_tap)
+        dv_call_tap(DV_TAP_IDS, flags, src, dst, 0, 0);
     p[0] = (uint8_t)mode;
     p[1] = (uint8_t)flags;
     p[2] = (uint8_t)(src >> 16);
@@ -71,6 +78,8 @@ void dv_call_text(int field, const char *s, int n)
         return;
     if (n > POST_MAX - 2)
         n = POST_MAX - 2;
+    if (dv_call_tap)
+        dv_call_tap(DV_TAP_TEXT, field, 0, 0, (const uint8_t *)s, n);
     p[0] = (uint8_t)mode;
     p[1] = (uint8_t)field;
     for (int i = 0; i < n; i++) {

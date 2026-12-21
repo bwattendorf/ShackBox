@@ -35,4 +35,15 @@ void dv_call_text(int field, const char *s, int n);
  * ends one after 1.5 s without) */
 void dv_call_tick(uint32_t ms_now);
 
+/* A copy of every RF call's events for the hotspot's relay (app/hs_relay.h,
+ * whose HSE_* these are): set by the hotspot task once, called by the voc
+ * task (the modes' begin, IDs, text and end here; each voice frame from
+ * app/voc_cmd.c). 0: none. It only copies; it changes nothing here. */
+#define DV_TAP_BEGIN 1
+#define DV_TAP_IDS   2
+#define DV_TAP_TEXT  3
+#define DV_TAP_FRAME 4
+#define DV_TAP_END   5
+extern void (*volatile dv_call_tap)(int type, int a, uint32_t src, uint32_t dst, const uint8_t *d, int n);
+
 #endif

@@ -89,7 +89,7 @@ VOCODER    := vocoder/ambe_enc.c vocoder/ambe_dec.c vocoder/ambe_frame.c vocoder
               vocoder/imbe_tables.c vocoder/c2dec.c vocoder/imbe_enc.c vocoder/imbe_ana.c vocoder/imbe_ana_tables.c
 # the digital modes on the ARM (modes/modes.h): float too
 MODES      := modes/m17.c modes/m17_core.c modes/m17_demod.c modes/fsk4.c modes/crc.c modes/txmod.c \
-              modes/c2enc.c modes/dsp_math.c modes/dv_call.c modes/dmr.c modes/dmr_demod.c modes/dmr_l2.c \
+              modes/c2enc.c modes/dsp_math.c modes/dv_call.c modes/dv_feed.c modes/dmr.c modes/dmr_demod.c modes/dmr_l2.c \
               modes/p25.c modes/p25_demod.c modes/p25_frame.c modes/p25_fec.c modes/p25_tsbk.c \
               modes/ysf.c modes/ysf_core.c modes/nxdn.c modes/nxdn_core.c \
               modes/dstar.c modes/dstar_core.c modes/dstar_demod.c modes/dv_filter.c modes/rds.c \
@@ -296,6 +296,8 @@ export TEST_SRC_dv_area := $(filter-out modes/rds.c,$(MODES)) app/dr.c tests/hos
 export TEST_SRC_dprs := modes/dprs.c modes/crc.c
 # test_dv_tx_air: each DV mode sends its TX settings, heard back by its own receiver
 export TEST_SRC_dv_tx_air := $(TEST_SRC_dv_area)
+TESTS += dv_feed_air
+export TEST_SRC_dv_feed_air := $(TEST_SRC_dv_area)
 # test_dv_send: D-STAR's memory send and auto reply, with tx_guard's own decisions
 export TEST_SRC_dv_send := drivers/tx_guard.c
 export TEST_SRC_dextra := modes/dstar_core.c modes/crc.c

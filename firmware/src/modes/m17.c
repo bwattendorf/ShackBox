@@ -42,6 +42,8 @@
 #include "settings.h"
 #include "dv_area.h"
 #include "dv_tx.h"
+#include "dv_feed.h"
+#include "dv_call.h"
 
 void (*dv_voice)(int codec, const uint8_t *b, int n);
 
@@ -96,6 +98,8 @@ static void post_text(int field, const char *s)
     p[1] = (uint8_t)field;
     memcpy(p + 2, s, (size_t)n);
     call_rx_post(CI_TEXT, p, n + 2);
+    if (dv_call_tap)                    /* the hotspot's relay (dv_call.h) */
+        dv_call_tap(DV_TAP_TEXT, field, 0, 0, (const uint8_t *)s, n);
 }
 
 static void call_begin(void)
@@ -106,6 +110,8 @@ static void call_begin(void)
         m17_stats.calls++;
         dvf_heard_pass(DVF_M17, 1);
         sent_src[0] = sent_dst[0] = 0;
+        if (dv_call_tap)
+            dv_call_tap(DV_TAP_BEGIN, MODE_M17, 0, 0, 0, 0);
         post_mode(CI_ALIVE);
         last_alive = now;
     }
@@ -117,6 +123,8 @@ static void call_end(void)
     if (active) {
         active = 0;
         post_mode(CI_END);
+        if (dv_call_tap)
+            dv_call_tap(DV_TAP_END, 0, 0, 0, 0, 0);
     }
 }
 
@@ -346,7 +354,11 @@ static void m17_tx_start(void)
 
         settings_get(&s);
         dv_tx_effective(DVTX_M17, &s, &t);
-        m17_lsf_make(lsf, t.m17_dst[0] ? t.m17_dst : 0, s.my_call, t.m17_can);
+        if (dv_feed)                    /* the hotspot (dv_feed.h): the network's caller, to its destination */
+            m17_lsf_make(lsf, dv_feed->dst[0] ? dv_feed->dst : 0, dv_feed->my[0] ? dv_feed->my : s.my_call,
+                         t.m17_can);
+        else
+            m17_lsf_make(lsf, t.m17_dst[0] ? t.m17_dst : 0, s.my_call, t.m17_can);
     }
     m17_tx_preamble(cur);
     pos = 0;
@@ -371,6 +383,13 @@ static void m17_tx_stop(void)
 /* a sample of the audio into the encoder; its frames into the queue */
 static void encode(int16_t mic)
 {
+    if (dv_feed) {                      /* the hotspot's frames, not the encoder's (dv_feed.h) */
+        uint8_t f[9];
+
+        if (dv_feed_step(&nin, 4, f))
+            queue_put(f);
+        return;
+    }
     if (frame_due) {                    /* the bits, a sample after the analysis */
         uint8_t f[8];
 

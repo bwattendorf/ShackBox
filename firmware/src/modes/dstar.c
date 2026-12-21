@@ -36,6 +36,7 @@
 #include "dv_area.h"
 #include "../app/dr.h"
 #include "shackbox_dstar.h"
+#include "dv_feed.h"
 
 #define RATE LINK_RATE
 #define CALL_TIMEOUT (300 * (RATE / 1000))     /* samples: 15 frames (dstar_radio.c's) */
@@ -446,6 +447,9 @@ static void dstar_tx_start(void)
             dstar_tx_ur(ur);            /* a reply (app/dv_send.c): to the caller; RPT1/2 as DR has them */
         if (!sbx_dstar_header(s.my_call, s.my_note, ur, rpt1, rpt2, header))
             dstar_header_make(header, s.my_call, s.my_note, "CQCQCQ", "DIRECT", "DIRECT");
+        if (dv_feed)                    /* the hotspot (dv_feed.h): the network's caller, through us */
+            dstar_header_make(header, dv_feed->my[0] ? dv_feed->my : s.my_call, dv_feed->my2, "CQCQCQ",
+                              dv_feed->rpt1[0] ? dv_feed->rpt1 : "DIRECT", dv_feed->rpt2[0] ? dv_feed->rpt2 : "DIRECT");
     }
     for (; n < TX_LEAD; n++)
         bits[n] = (uint8_t)!(n & 1);    /* 1010... */
@@ -467,6 +471,15 @@ static void dstar_tx_stop(void)
 /* a sample of the audio into the encoder; its frames into the queue */
 static void encode(int16_t mic)
 {
+    if (dv_feed) {                      /* the hotspot's frames, not the encoder's (dv_feed.h) */
+        uint8_t f[9];
+
+        if (dv_feed_step(&nin, 2, f) && q_n < QN) {
+            memcpy(queue[(q_rd + q_n) % QN], f, 9);
+            q_n++;
+        }
+        return;
+    }
     pcm[nin++] = mic;
     if (nin == AMBE_N) {
         uint8_t f[9];
