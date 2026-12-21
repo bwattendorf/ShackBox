@@ -37,6 +37,7 @@ static const uint8_t bench[GEN_TX_KINDS] = {
     [GEN_TX_ARDOP] = GEN_TX_BENCH_ARDOP,
     [GEN_TX_USBAUDIO] = GEN_TX_BENCH_USBAUDIO,
     [GEN_TX_XARA] = GEN_TX_BENCH_XARA,
+    [GEN_TX_WEBPTT] = GEN_TX_BENCH_WEBPTT,
 };
 static const char *const names[GEN_TX_KINDS] = {
     [GEN_TX_FT8] = "ft8",
@@ -58,6 +59,7 @@ static const char *const names[GEN_TX_KINDS] = {
     [GEN_TX_ARDOP] = "ardop",
     [GEN_TX_USBAUDIO] = "usbaudio",
     [GEN_TX_XARA] = "xara",
+    [GEN_TX_WEBPTT] = "webptt",
 };
 
 static volatile uint8_t unlocked[GEN_TX_KINDS];  /* the console's, for the bench; not saved */

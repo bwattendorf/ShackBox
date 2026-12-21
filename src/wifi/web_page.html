@@ -295,7 +295,8 @@ async function pttPost(what,args){
 }
 async function pttHello(){
   const h=await pttPost('hello','');
-  pttKey.style.display=h.on?'':'none';
+  pttKey.style.display=(h.on||h.lk)?'':'none';
+  pttKey.textContent=h.lk?'PTT locked':'PTT';   // the bench lock: gen_tx unlock webptt (USB console)
   if(!h.on){ptt.key=null;return false;}
   ptt.key=W.key(W.unhex(h.salt),pw); ptt.ch=W.unhex(h.ch); ptt.n=0;
   const l=await pttPost('login','r='+W.hex(W.login(ptt.key,ptt.ch)));

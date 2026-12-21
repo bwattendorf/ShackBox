@@ -1241,8 +1241,13 @@ def main():
        "web PTT: at least two keep-alives per heartbeat")
     ok(stale is not None and int(stale.group(1)) + 100 <= 1000, "web_ptt.h: WEB_PTT_STALE_MS + main.c's 100 ms within 1 s")
     wpoll = body(wp, "web_ptt_poll")
-    ok(re.search(r"want\s*=\s*keyed_gate\s*&&\s*sbx_webptt_ptt\(now_ms\)\s*==\s*1\s*;", wpoll) is not None,
-       "web_ptt_poll(): wants transmit only with a keyed gate saying so")
+    ok(re.search(r"want\s*=\s*keyed_gate\s*&&\s*!gen_tx_locked\(GEN_TX_WEBPTT\)\s*&&\s*sbx_webptt_ptt\(now_ms\)\s*==\s*1\s*;",
+                 wpoll) is not None,
+       "web_ptt_poll(): wants transmit only with a keyed gate saying so and the bench lock open")
+    ok(re.search(r"#define GEN_TX_BENCH_WEBPTT\s+0\b", (root / "app/gen_tx.h").read_text()) is not None,
+       "gen_tx.h: GEN_TX_BENCH_WEBPTT 0 (the web PTT locked until its bench check)")
+    for fn in ("web_ptt_hello", "web_ptt_login", "web_ptt_cmd"):
+        ok("gen_tx_locked(GEN_TX_WEBPTT)" in body(wp, fn), "%s(): refused while the bench lock is shut" % fn)
     ok(re.search(r"if\s*\(\s*want\s*&&\s*!asked\s*&&\s*!need_release\s*\)\s*\{[^}]*radio_tx_ask\(WEB_PTT_ASK_S, TXG_SRC_WEB\)",
                  wpoll) is not None, "web_ptt_poll(): asks only under want, not asked yet, and let go since a stop")
     ok(re.search(r"else if\s*\(\s*!want\s*&&\s*asked\s*\)\s*\{\s*stop\(", wpoll) is not None,

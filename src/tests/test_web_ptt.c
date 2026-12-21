@@ -34,6 +34,15 @@ void radio_tx_ask(int seconds, int src)
     }
 }
 
+/* -- gen_tx's bench lock (gen_tx.c gen_tx_locked): GEN_TX_BENCH_WEBPTT 0,
+ * so shut unless the USB console unlocked it; most tests here run as on
+ * the bench, unlocked */
+static int bench_locked;
+int gen_tx_locked(int kind)
+{
+    return kind != GEN_TX_WEBPTT || bench_locked;
+}
+
 /* -- the gate's stand-in */
 static struct {
     int key, logged, ptt, inits;
@@ -154,6 +163,7 @@ static void fresh(int tx_on)
     asks = stops = other_src = 0;
     last_src = last_s = last_why = -1;
     rnd_fail = 0;
+    bench_locked = 0;
     web_ptt_set_random(fake_random);
     tx_guard_init();
     tx_guard_set_ptt_lock(0);
@@ -454,6 +464,48 @@ static void refused_without_login(void)
     CHECK_EQ(web_ptt_keyed(), 0);
 }
 
+/* the bench lock (gen_tx.h GEN_TX_BENCH_WEBPTT 0): shut, the page cannot
+ * log in and nothing is asked whatever it sends; shut while keyed, the
+ * transmission is stopped and not asked again until unlocked and pressed
+ * again */
+static void bench_lock(void)
+{
+    CHECK_EQ(GEN_TX_BENCH_WEBPTT, 0);
+    fresh(1);
+    bench_locked = 1;
+    CHECK_EQ(web_ptt_config(1, "secret"), 1);
+    CHECK(web_ptt_hello(1000, out, sizeof out) > 0);
+    CHECK_STR(out, "{\"on\":0,\"lk\":1}");
+    web_ptt_login(1000, good_resp, out, sizeof out);
+    CHECK_STR(out, "{\"ok\":0,\"err\":-20}");
+    CHECK_EQ(g.logged, 0);
+    cmd(1000, SBX_WEBPTT_PTT_ON);
+    CHECK_STR(out, "{\"ok\":0,\"err\":-20}");
+    for (uint32_t ms = 1000; ms < 3000; ms += 10)
+        web_ptt_poll(ms);
+    CHECK_EQ(asks, 0);
+    /* no key at all: still {"on":0} (the lock says nothing then) */
+    fresh(1);
+    bench_locked = 1;
+    web_ptt_config(1, "");
+    web_ptt_hello(1000, out, sizeof out);
+    CHECK_STR(out, "{\"on\":0}");
+    /* unlocked, keyed, then locked again from the console: stopped */
+    fresh(1);
+    web_ptt_config(1, "secret");
+    press(1000);
+    web_ptt_poll(1000);
+    CHECK_EQ(asks, 1);
+    bench_locked = 1;
+    for (uint32_t ms = 1010; ms < 1500; ms += 10) {
+        cmd(ms, SBX_WEBPTT_KEEPALIVE);
+        web_ptt_poll(ms);
+    }
+    CHECK_EQ(stops, 1);
+    CHECK_EQ(asks, 1);
+    CHECK_EQ(web_ptt_keyed(), 0);
+}
+
 /* tx_guard's side: Transmit OFF refuses the web PTT before anything, the
  * ceiling holds, its key-down limit cuts it, and as an automatic source the
  * no-operator watchdog refuses it */
@@ -513,6 +565,7 @@ int main(void)
     heartbeat_lost_within_1s();
     stuck_wifi_within_1s();
     refused_without_login();
+    bench_lock();
     guard_holds_it();
     return check_done("test_web_ptt");
 }

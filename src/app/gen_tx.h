@@ -69,6 +69,8 @@ enum gen_tx_kind {
     GEN_TX_ARDOP,
     GEN_TX_USBAUDIO,
     GEN_TX_XARA,                        /* XARA.BIN's frames (apps/xara/xara_tx.c) */
+    GEN_TX_WEBPTT,                      /* the web page's PTT (app/web_ptt.c): its bench lock only; it
+                                           keys by radio_tx_ask(.., TXG_SRC_WEB), not through gen_tx */
     GEN_TX_KINDS
 };
 
@@ -140,6 +142,13 @@ enum gen_tx_kind {
 #endif
 #ifndef GEN_TX_BENCH_XARA
 #define GEN_TX_BENCH_XARA 0
+#endif
+/* the web page's PTT (app/web_ptt.h, docs/WEB_PTT.md): locked, the page's
+ * login is refused ({"on":0,"lk":1}) and nothing is asked; the console's
+ * "gen_tx unlock webptt" (USB only) for the bench check in docs/WEB_PTT.md
+ * (dummy load, 1 %, deviation and spectrum) */
+#ifndef GEN_TX_BENCH_WEBPTT
+#define GEN_TX_BENCH_WEBPTT 0
 #endif
 
 enum gen_tx_carrier { GEN_TX_FREQ, GEN_TX_AUDIO, GEN_TX_PC };

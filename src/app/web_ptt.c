@@ -4,6 +4,7 @@
 #include "log.h"
 #include "radio.h"
 #include "tx_guard.h"
+#include "gen_tx.h"
 #include "shackbox_webptt.h"
 #include "web_ptt.h"
 
@@ -125,6 +126,8 @@ int web_ptt_hello(uint32_t now_ms, char *out, int size)
     uint8_t rnd[16], ch[16];
     char s[33], c[33];
 
+    if (keyed_gate && gen_tx_locked(GEN_TX_WEBPTT))    /* the bench lock: no login */
+        return answer(out, size, format(out, size, "{\"on\":0,\"lk\":1}"));
     if (!keyed_gate || !random_fn || random_fn(rnd, sizeof rnd) ||
         sbx_webptt_challenge(now_ms, rnd, ch) != 0)
         return answer(out, size, format(out, size, "{\"on\":0}"));
@@ -136,7 +139,8 @@ int web_ptt_hello(uint32_t now_ms, char *out, int size)
 int web_ptt_login(uint32_t now_ms, const char *resp_hex, char *out, int size)
 {
     uint8_t r[32];
-    int e = bytes_of(resp_hex, r, 32) ? -8 : sbx_webptt_login(now_ms, r);
+    int e = gen_tx_locked(GEN_TX_WEBPTT) ? WEB_PTT_ERR_LOCKED : bytes_of(resp_hex, r, 32) ? -8
+            : sbx_webptt_login(now_ms, r);
 
     if (e)
         return answer(out, size, format(out, size, "{\"ok\":0,\"err\":%d}", e));
@@ -147,7 +151,8 @@ int web_ptt_login(uint32_t now_ms, const char *resp_hex, char *out, int size)
 int web_ptt_cmd(uint32_t now_ms, uint32_t counter, int op, const char *mac_hex, char *out, int size)
 {
     uint8_t m[16];
-    int e = bytes_of(mac_hex, m, 16) ? -8 : sbx_webptt_command(now_ms, counter, op, m);
+    int e = gen_tx_locked(GEN_TX_WEBPTT) ? WEB_PTT_ERR_LOCKED : bytes_of(mac_hex, m, 16) ? -8
+            : sbx_webptt_command(now_ms, counter, op, m);
 
     if (e)
         return answer(out, size, format(out, size, "{\"ok\":0,\"err\":%d}", e));
@@ -163,7 +168,7 @@ void web_ptt_poll(uint32_t now_ms)
         asked = 0;
         need_release = 1;
     }
-    want = keyed_gate && sbx_webptt_ptt(now_ms) == 1;
+    want = keyed_gate && !gen_tx_locked(GEN_TX_WEBPTT) && sbx_webptt_ptt(now_ms) == 1;
     if (!want)
         need_release = 0;               /* let go: the next PTT on may key */
     if (want && !asked && !need_release) {

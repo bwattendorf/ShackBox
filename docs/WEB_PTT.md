@@ -26,7 +26,14 @@ radio serves is linked there and named in a document.
    keeps that key, not the password); then every command (keep-alive,
    PTT on, PTT off, log out) carries a rising counter and a MAC, so a
    captured command cannot be replayed or forged.
-5. Every keying is `radio_tx_ask(30, TXG_SRC_WEB)`, so `radio.c tx_poll`
+5. **The bench lock is open.** `GEN_TX_BENCH_WEBPTT` is 0 in
+   `app/gen_tx.h` until Bruce's bench check below has passed; until then
+   only the USB console's `gen_tx unlock webptt` (not saved, not from
+   Wi-Fi or Bluetooth) opens it for the bench. Shut, the page shows
+   "PTT locked", every login and command is refused (`"err":-20`) and
+   nothing is asked; shut while keyed (`gen_tx lock webptt`), the
+   transmission stops.
+6. Every keying is `radio_tx_ask(30, TXG_SRC_WEB)`, so `radio.c tx_poll`
    asks `tx_guard_may_key` like every other source: the power ceiling
    (SET > Function > Max TX Power, 1 % by default), the band plan, the SWR
    trip, the time-out timer and the PA protection all hold.

@@ -11,6 +11,10 @@
  * key-down limit (tx_guard_rules[TXG_SRC_WEB]) and, being remote, the
  * automatic-transmit watchdog (no touch on the radio for a while: refused).
  * On top of those, here:
+ *   - the bench lock (gen_tx.h GEN_TX_BENCH_WEBPTT, 0 until Bruce's bench
+ *     check; the USB console's "gen_tx unlock webptt" for the bench):
+ *     locked, hello answers {"on":0,"lk":1} (no login) and nothing is
+ *     asked; locked while keyed, the transmission is stopped;
  *   - SET > Function > Web PTT (settings.web_ptt) must be ON: OFF by
  *     default, and OFF for every saved byte but WEB_PTT_ON (a file from
  *     before it, a reset). OFF, the gate has no key: every login refused,
@@ -62,14 +66,17 @@ int web_ptt_config(int on, const char *password);
 
 /* The page's requests (web.c /ptt/...), each answer a short JSON text
  * into @out (@size bytes); its length, or -1 if @size is too small.
- *   hello   {"on":0} when the gate has no key; else
+ *   hello   {"on":0} when the gate has no key; {"on":0,"lk":1} when it
+ *           has one but the bench lock is shut; else
  *           {"on":1,"salt":"<32 hex>","ch":"<32 hex>"}: a new challenge
  *           (the page logged in before is logged out)
  *   login   @resp_hex the 64-hex response: {"ok":1} or {"ok":0,"err":E}
  *   cmd     @counter, @op (SBX_WEBPTT_*), @mac_hex the 32-hex MAC:
  *           {"ok":1,"ptt":P} or {"ok":0,"err":E}; P: the gate asks
  *           for transmit now
- * E: the gate's errors (shackbox_webptt.h), -8 for text that is not hex. */
+ * E: the gate's errors (shackbox_webptt.h), -8 for text that is not hex,
+ * WEB_PTT_ERR_LOCKED while the bench lock is shut. */
+#define WEB_PTT_ERR_LOCKED (-20)
 int web_ptt_hello(uint32_t now_ms, char *out, int size);
 int web_ptt_login(uint32_t now_ms, const char *resp_hex, char *out, int size);
 int web_ptt_cmd(uint32_t now_ms, uint32_t counter, int op, const char *mac_hex, char *out, int size);
