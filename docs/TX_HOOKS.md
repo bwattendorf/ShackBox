@@ -1,5 +1,11 @@
 # Transmit hooks: what can send today, what is missing
 
+> **Behind the code (2026-12-21).** Since this was written, most rows in
+> §3.2-3.3 got gen_tx hooks (each behind its own bench switch), the BBS
+> lock moved to `GEN_TX_BENCH_BBS`, and PTT Lock is OFF by default. The
+> current per-mode state, read from the code with `file:line`, is
+> [SETTINGS_TX_MATRIX.md](SETTINGS_TX_MATRIX.md).
+
 Written 2026-12-18 on branch `cloud/tx-hooks` (master 06ee5dc) for the
 Ideas item "Finish the transmit hooks". **A cloud session with no radio
 wrote this by reading the code.** It did not edit `firmware/`. Nothing in
