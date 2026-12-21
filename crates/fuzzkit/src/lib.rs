@@ -262,7 +262,9 @@ where
     loop {
         match rx.recv_timeout(Duration::from_millis(50)) {
             Ok(Msg::Done(n)) => {
-                return Stats { cases: n, elapsed: start.elapsed() };
+                let st = Stats { cases: n, elapsed: start.elapsed() };
+                eprintln!("fuzz `{}`: {} cases in {:.2} s (seed {:#x})", cfg.name, st.cases, st.elapsed.as_secs_f64(), cfg.seed);
+                return st;
             }
             Ok(Msg::Panic(case, msg)) => {
                 panic!("{}\n  panic: {}\n  input: {}", replay(case), msg, describe(case));

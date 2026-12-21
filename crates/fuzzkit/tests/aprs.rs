@@ -56,6 +56,50 @@ fn frame_decode_parse_and_text() {
     eprintln!("aprs_frame: {st:?}");
 }
 
+/// The info field alone mutated and put back in a good frame, so every
+/// case reaches the APRS parser.
+#[test]
+fn info_field_parse() {
+    let infos: Vec<&[u8]> = vec![
+        b"!4203.00N/07100.00W>Test comment",
+        b"=4203.00N/07100.00W-PHG2360/home",
+        b"@092345z4203.00N/07100.00W_090/005g010t045r001p002h50b10132",
+        b"/092345h4203.00N/07100.00W>",
+        b"!/5L!!<*e7>7P[",
+        b"=/5L!!<*e7>{?!",
+        b"`(_fn\"Oj/]Mic-E text",
+        b"'c-Rl!x>/`\"4T}_%",
+        b";LEADER   *092345z4203.00N/07100.00W>object",
+        b")AIDV#2!4203.00N/07100.00WA",
+        b":W1BAW    :Hello there{12",
+        b":W1BAW-9  :ack12",
+        b">Status text",
+        b"!4203.  N/07100.  W>ambiguous",
+        b"!4203.00N/07100.00W>/A=001234 DAO !W12!",
+    ];
+    let dsts = ["APRS", "S32U6T", "T2TP5U", "SUSURV", "APZ001"];
+    fuzzkit::run(
+        fuzzkit::Config::new("aprs_info", 300_000),
+        {
+            let infos: Vec<Vec<u8>> = infos.iter().map(|v| v.to_vec()).collect();
+            move |rng: &mut fuzzkit::Rng| (rng.below(5), fuzzkit::gen_bytes(rng, &infos, 300))
+        },
+        move |(d, info): &(usize, Vec<u8>), _| {
+            let dst = Addr::parse(dsts[*d]).unwrap();
+            let src = Addr::parse("K1ABC-9").unwrap();
+            let mut out = [0u8; 400];
+            let Some(n) = encode_ui(&dst, &src, &[], info, &mut out) else { return };
+            let f = Frame::decode(&out[..n]).expect("own frame decodes");
+            if let Some(p) = aprs::parse::parse(&f) {
+                let _ = black_box(format!("{p:?}"));
+            }
+            let mut t = Box::new(aprs::stations::Table::new());
+            t.heard(&f, 100);
+        },
+        |(d, info): &(usize, Vec<u8>)| format!("dst {d}, info {}", fuzzkit::show_bytes(info)),
+    );
+}
+
 #[test]
 fn addr_parse() {
     fuzzkit::text("aprs_addr", 200_000, &["W1BAW-9", "WIDE2-2", "WIDE1*", "APRS", "K1ABC-15"], 40, |s| {
