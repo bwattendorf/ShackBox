@@ -255,7 +255,7 @@ impl ChanStore for Chans<'_> {
     }
     fn sort(&mut self, n: usize) {
         if let Some(s) = self.0.get_mut(..n) {
-            s.sort_unstable_by_key(|c| c.ch);
+            chirp::sort_small(s, |c| c.ch);
         }
     }
 }

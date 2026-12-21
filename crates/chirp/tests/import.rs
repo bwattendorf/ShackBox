@@ -913,3 +913,15 @@ fn fuzz_never_panics_and_keeps_its_promises() {
         );
     }
 }
+
+#[test]
+fn sort_small_orders_any_input() {
+    let mut rng = Rng(7);
+    for n in 0..120 {
+        let mut v: Vec<u8> = (0..n).map(|_| rng.next() as u8).collect();
+        let mut w = v.clone();
+        w.sort();
+        sort_small(&mut v, |&x| x);
+        assert_eq!(v, w);
+    }
+}

@@ -1529,7 +1529,23 @@ impl ChanStore for [Channel] {
     }
     fn sort(&mut self, n: usize) {
         if let Some(s) = self.get_mut(..n) {
-            s.sort_unstable_by_key(|c| c.ch);
+            sort_small(s, |c| c.ch);
+        }
+    }
+}
+
+/// Order `s` by `key`: an insertion sort, small in code (at most MEM_N
+/// records here; core's sort is several kB of ARM code per type).
+pub fn sort_small<T>(s: &mut [T], key: impl Fn(&T) -> u8) {
+    for i in 1..s.len() {
+        let mut j = i;
+        while j > 0 {
+            let (a, b) = (s.get(j - 1).map(&key), s.get(j).map(&key));
+            if a <= b {
+                break;
+            }
+            s.swap(j - 1, j);
+            j -= 1;
         }
     }
 }
