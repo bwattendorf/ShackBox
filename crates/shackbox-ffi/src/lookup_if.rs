@@ -5,9 +5,14 @@
 //! with `sbx_lookup_user_agent()`. Integers and pointers only; one task,
 //! never an interrupt. Secrets passed in are copied only into wiped
 //! buffers and are never written anywhere but the path asked for.
+//!
+//! The rules' state (about 1 kB: the services' pacing and the stations
+//! heard) and the bulk list's columns live in memory the caller lends, not
+//! in a static: `sbx_lookup_work_size`, `sbx_lookup_work_init`, the `*_in`
+//! calls on it, `sbx_lookup_work_done` before it is freed. Everything else
+//! here keeps no state.
 
-use core::cell::UnsafeCell;
-use core::ffi::{c_char, c_int, CStr};
+use core::ffi::{c_char, c_int, c_void, CStr};
 use lookups::cache::{self, Entry};
 use lookups::policy::{Decision, Policy, Subject};
 use lookups::radioid::CsvColumns;
@@ -16,6 +21,8 @@ use lookups::secret::{ApiKey, Login, SessionKey};
 use lookups::text::Text;
 use lookups::url::{self, BuildError};
 use lookups::{aprsfi, hamqth, qrz, radioid, Fail, Service};
+
+use crate::work;
 
 /// C: `struct sbx_lookup_rec`.
 #[repr(C)]
@@ -106,15 +113,46 @@ struct State {
     csv: Option<CsvColumns>,
 }
 
-struct Global(UnsafeCell<State>);
-// SAFETY: one task only (module comment).
-unsafe impl Sync for Global {}
+const TAG: u32 = 0x4c4b_5531; // "LKU1"
 
-static G: Global = Global(UnsafeCell::new(State { policy: Policy::new(), csv: None }));
+/// `work`'s state, if `sbx_lookup_work_init` made it.
+///
+/// # Safety
+/// `work` is null or an area given to `sbx_lookup_work_init` (not freed);
+/// one task; the reference is not kept past the call.
+unsafe fn g<'a>(work: *mut c_void) -> Option<&'a mut State> {
+    // SAFETY: as the caller promises.
+    unsafe { work::get::<State>(work, TAG) }
+}
 
-fn g() -> &'static mut State {
-    // SAFETY: single task, no re-entry.
-    unsafe { &mut *G.0.get() }
+/// Bytes `sbx_lookup_work_init` needs (about 1 kB).
+#[no_mangle]
+pub extern "C" fn sbx_lookup_work_size() -> u32 {
+    work::size::<State>()
+}
+
+/// Make the rules' state in `mem` (`len` bytes, any alignment; the
+/// caller's until `sbx_lookup_work_done`) as `sbx_lookup_reset_in` leaves
+/// it: every service off, nothing heard. 0, -1 `mem` is NULL, -2 `len` under
+/// `sbx_lookup_work_size()` (nothing written).
+///
+/// # Safety
+/// `mem` is null or `len` writable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_lookup_work_init(mem: *mut c_void, len: u32) -> c_int {
+    // SAFETY: the caller's memory; the state is written whole.
+    unsafe { work::place::<State>(mem, len, TAG, |p| p.write(State { policy: Policy::new(), csv: None })) }
+}
+
+/// Mark `work` unused (later calls with it are refused); the caller may
+/// then free it.
+///
+/// # Safety
+/// `work` is null or an area given to `sbx_lookup_work_init`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_lookup_work_done(work: *mut c_void) {
+    // SAFETY: as the caller promises.
+    unsafe { work::done::<State>(work, TAG) }
 }
 
 /// # Safety
@@ -540,31 +578,39 @@ fn wx_to_c(w: &AprsWx) -> SbxLookupWx {
     c
 }
 
-/// The bulk user list's header line: 0 (kept for the rows), or -1.
+/// The bulk user list's header line: 0 (kept in `work` for the rows), or
+/// -1 (also for a bad work).
 ///
 /// # Safety
-/// `line` valid for `len` bytes or null.
+/// `work` as for `sbx_lookup_work_done`; `line` valid for `len` bytes or
+/// null.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_lookup_csv_header(line: *const u8, len: u32) -> c_int {
+pub unsafe extern "C" fn sbx_lookup_csv_header_in(work: *mut c_void, line: *const u8, len: u32) -> c_int {
+    // SAFETY: caller's contract.
+    let Some(st) = (unsafe { g(work) }) else { return -1 };
     // SAFETY: caller's contract.
     let line = unsafe { bytes(line, len) };
-    g().csv = line.and_then(CsvColumns::from_header);
-    if g().csv.is_some() {
+    st.csv = line.and_then(CsvColumns::from_header);
+    if st.csv.is_some() {
         0
     } else {
         -1
     }
 }
 
-/// One data line of the list after its header: 0 and the user, or -1.
+/// One data line of the list after its header: 0 and the user, or -1
+/// (also for a bad work).
 ///
 /// # Safety
-/// `line` valid for `len` bytes or null; `out` valid or null.
+/// `work` as for `sbx_lookup_work_done`; `line` valid for `len` bytes or
+/// null; `out` valid or null.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_lookup_csv_row(line: *const u8, len: u32, out: *mut SbxLookupRec) -> c_int {
+pub unsafe extern "C" fn sbx_lookup_csv_row_in(work: *mut c_void, line: *const u8, len: u32, out: *mut SbxLookupRec) -> c_int {
+    // SAFETY: caller's contract.
+    let Some(st) = (unsafe { g(work) }) else { return -1 };
     // SAFETY: caller's contract.
     let line = unsafe { bytes(line, len) };
-    let (Some(cols), Some(line)) = (g().csv, line) else { return -1 };
+    let (Some(cols), Some(line)) = (st.csv, line) else { return -1 };
     if out.is_null() {
         return -1;
     }
@@ -672,50 +718,81 @@ pub unsafe extern "C" fn sbx_lookup_cache_slot(file: *const u8, len: u32, slots:
     c_int::try_from(cache::slot_for(file, slots as usize, s, call)).unwrap_or(-1)
 }
 
-/// Back to the start: every service off, nothing heard.
+/// Back to the start: every service off, nothing heard (a bad work: nothing).
+///
+/// # Safety
+/// `work` as for `sbx_lookup_work_done`.
 #[no_mangle]
-pub extern "C" fn sbx_lookup_reset() {
-    let st = g();
-    st.policy = Policy::new();
-    st.csv = None;
+pub unsafe extern "C" fn sbx_lookup_reset_in(work: *mut c_void) {
+    // SAFETY: caller's contract.
+    if let Some(st) = unsafe { g(work) } {
+        st.policy = Policy::new();
+        st.csv = None;
+    }
 }
 
 /// The operator's setting for `service` and whether its credentials are
 /// entered (both from the radio's settings).
+///
+/// # Safety
+/// `work` as for `sbx_lookup_work_done`.
 #[no_mangle]
-pub extern "C" fn sbx_lookup_configure(service: c_int, on: c_int, have_credentials: c_int) {
-    if let Some(s) = svc(service) {
-        g().policy.configure(s, on != 0, have_credentials != 0);
+pub unsafe extern "C" fn sbx_lookup_configure_in(work: *mut c_void, service: c_int, on: c_int, have_credentials: c_int) {
+    // SAFETY: caller's contract.
+    if let (Some(st), Some(s)) = (unsafe { g(work) }, svc(service)) {
+        st.policy.configure(s, on != 0, have_credentials != 0);
     }
 }
 
 /// A decoder heard `call` at `now`.
 ///
 /// # Safety
-/// `call` NUL-terminated or null.
+/// `work` as for `sbx_lookup_work_done`; `call` NUL-terminated or null.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_lookup_heard_call(call: *const c_char, now: u32) {
+pub unsafe extern "C" fn sbx_lookup_heard_call_in(work: *mut c_void, call: *const c_char, now: u32) {
     // SAFETY: caller's contract.
-    if let Some(c) = unsafe { cstr(call) } {
-        g().policy.heard_call(c, now);
+    if let (Some(st), Some(c)) = (unsafe { g(work) }, unsafe { cstr(call) }) {
+        st.policy.heard_call(c, now);
     }
 }
 
 /// A DMR decoder heard `dmr_id` at `now`.
+///
+/// # Safety
+/// `work` as for `sbx_lookup_work_done`.
 #[no_mangle]
-pub extern "C" fn sbx_lookup_heard_id(dmr_id: u32, now: u32) {
-    g().policy.heard_id(dmr_id, now);
+pub unsafe extern "C" fn sbx_lookup_heard_id_in(work: *mut c_void, dmr_id: u32, now: u32) {
+    // SAFETY: caller's contract.
+    if let Some(st) = unsafe { g(work) } {
+        st.policy.heard_id(dmr_id, now);
+    }
 }
 
 /// May `service` be asked about `call` (or, with `call` null, the DMR ID)
 /// now? SBX_LOOKUP_GO (0) or the reason; with SBX_LOOKUP_WAIT,
 /// `*wait_s` (if not null) gets the seconds left. `cached` is the cache's
-/// record for it (or null).
+/// record for it (or null). A bad work: SBX_LOOKUP_OFF, never GO.
 ///
 /// # Safety
-/// `call` NUL-terminated or null; `cached`, `wait_s` valid or null.
+/// `work` as for `sbx_lookup_work_done`; `call` NUL-terminated or null;
+/// `cached`, `wait_s` valid or null.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_lookup_check(service: c_int, call: *const c_char, dmr_id: u32, now: u32, have_tls: c_int, cached: *const SbxLookupRec, wait_s: *mut u32) -> c_int {
+pub unsafe extern "C" fn sbx_lookup_check_in(
+    work: *mut c_void,
+    service: c_int,
+    call: *const c_char,
+    dmr_id: u32,
+    now: u32,
+    have_tls: c_int,
+    cached: *const SbxLookupRec,
+    wait_s: *mut u32,
+) -> c_int {
+    if !wait_s.is_null() {
+        // SAFETY: checked non-null.
+        unsafe { *wait_s = 0 };
+    }
+    // SAFETY: caller's contract.
+    let Some(st) = (unsafe { g(work) }) else { return Decision::Off.code() };
     let Some(s) = svc(service) else { return Decision::Off.code() };
     // SAFETY: caller's contract.
     let subject = match unsafe { cstr(call) } {
@@ -724,7 +801,7 @@ pub unsafe extern "C" fn sbx_lookup_check(service: c_int, call: *const c_char, d
     };
     // SAFETY: caller's contract.
     let entry = if cached.is_null() { None } else { from_c(unsafe { &*cached }) };
-    let d = g().policy.check(s, subject, now, have_tls != 0, entry.as_ref());
+    let d = st.policy.check(s, subject, now, have_tls != 0, entry.as_ref());
     if !wait_s.is_null() {
         // SAFETY: checked non-null.
         unsafe { *wait_s = if let Decision::Wait(w) = d { w } else { 0 } };
@@ -750,19 +827,27 @@ pub extern "C" fn sbx_lookup_decision_text(code: c_int) -> *const c_char {
 }
 
 /// A request to `service` went out at `now` (after SBX_LOOKUP_GO).
+///
+/// # Safety
+/// `work` as for `sbx_lookup_work_done`.
 #[no_mangle]
-pub extern "C" fn sbx_lookup_sent(service: c_int, now: u32) {
-    if let Some(s) = svc(service) {
-        g().policy.sent(s, now);
+pub unsafe extern "C" fn sbx_lookup_sent_in(work: *mut c_void, service: c_int, now: u32) {
+    // SAFETY: caller's contract.
+    if let (Some(st), Some(s)) = (unsafe { g(work) }, svc(service)) {
+        st.policy.sent(s, now);
     }
 }
 
 /// Its outcome: `answered` 1 for any answer from the service (a record,
 /// not found, a refused login), 0 for none or a server error.
+///
+/// # Safety
+/// `work` as for `sbx_lookup_work_done`.
 #[no_mangle]
-pub extern "C" fn sbx_lookup_done(service: c_int, answered: c_int, now: u32) {
-    if let Some(s) = svc(service) {
-        g().policy.done(s, answered != 0, now);
+pub unsafe extern "C" fn sbx_lookup_done_in(work: *mut c_void, service: c_int, answered: c_int, now: u32) {
+    // SAFETY: caller's contract.
+    if let (Some(st), Some(s)) = (unsafe { g(work) }, svc(service)) {
+        st.policy.done(s, answered != 0, now);
     }
 }
 
@@ -801,6 +886,44 @@ mod tests {
         let e = from_c(&c).expect("back");
         assert_eq!(e.rec, r);
         assert_eq!((e.source, e.fetched_s), (Service::HamQth, 77));
+    }
+
+    /// A work never made, done, NULL or short is refused by every call
+    /// (a check says OFF, never GO), never a panic; a made one at an odd
+    /// address keeps the rules: a heard call may be looked up.
+    #[test]
+    fn lent_state_refused_until_made_and_after_done() {
+        let need = sbx_lookup_work_size();
+        let mut m = vec![0u8; need as usize + 3];
+        let p = m[3..].as_mut_ptr().cast::<c_void>();
+        assert_eq!(unsafe { sbx_lookup_work_init(core::ptr::null_mut(), need) }, work::WORK_NULL);
+        assert_eq!(unsafe { sbx_lookup_work_init(p, need - 1) }, work::WORK_SMALL);
+        let q = Service::HamQth as c_int;
+        let t = 1_798_000_000u32;
+        let mut wait = 9u32;
+        for w in [p, core::ptr::null_mut()] {
+            unsafe {
+                sbx_lookup_reset_in(w);
+                sbx_lookup_configure_in(w, q, 1, 1);
+                sbx_lookup_heard_call_in(w, c"K1ABC".as_ptr(), t);
+                sbx_lookup_heard_id_in(w, 3_100_000, t);
+                sbx_lookup_sent_in(w, q, t);
+                sbx_lookup_done_in(w, q, 1, t);
+                assert_eq!(sbx_lookup_check_in(w, q, c"K1ABC".as_ptr(), 0, t, 1, core::ptr::null(), &mut wait), Decision::Off.code());
+                assert_eq!(wait, 0);
+                assert_eq!(sbx_lookup_csv_header_in(w, b"RADIO_ID,CALLSIGN".as_ptr(), 17), -1);
+            }
+        }
+        assert_eq!(unsafe { sbx_lookup_work_init(p, need) }, 0);
+        unsafe {
+            assert_eq!(sbx_lookup_check_in(p, q, c"K1ABC".as_ptr(), 0, t, 1, core::ptr::null(), &mut wait), Decision::Off.code());
+            sbx_lookup_configure_in(p, q, 1, 1);
+            assert_eq!(sbx_lookup_check_in(p, q, c"K1ABC".as_ptr(), 0, t, 1, core::ptr::null(), &mut wait), Decision::NotHeard.code());
+            sbx_lookup_heard_call_in(p, c"K1ABC".as_ptr(), t);
+            assert_eq!(sbx_lookup_check_in(p, q, c"K1ABC".as_ptr(), 0, t, 1, core::ptr::null(), &mut wait), Decision::Go.code());
+            sbx_lookup_work_done(p);
+            assert_eq!(sbx_lookup_check_in(p, q, c"K1ABC".as_ptr(), 0, t, 1, core::ptr::null(), &mut wait), Decision::Off.code());
+        }
     }
 
     #[test]

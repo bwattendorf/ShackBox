@@ -2,6 +2,7 @@
  * N0CALL/K1ABC, invented names and places); no network. */
 #include "shackbox_lookup.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static int fails, checks;
@@ -119,14 +120,27 @@ int main(void)
     CHECK(w.have == (SBX_LOOKUP_WX_TEMP | SBX_LOOKUP_WX_HUMIDITY | SBX_LOOKUP_WX_WIND));
     CHECK(!strcmp(sbx_lookup_aprsfi_credit(), "Data: aprs.fi (https://aprs.fi/)"));
 
+    /* the rules' state in lent memory at an odd address; refused until made */
+    uint32_t need = sbx_lookup_work_size();
+    unsigned char *mem = malloc(need + 1);
+    if (!mem) {
+        printf("test_lookup: no memory\n");
+        return 1;
+    }
+    void *lw = mem + 1;
+    CHECK(sbx_lookup_work_init(NULL, need) == -1);
+    CHECK(sbx_lookup_work_init(lw, need - 1) == -2);
+    CHECK(sbx_lookup_check_in(lw, SBX_LOOKUP_RADIOID, NULL, 3100001, 1798000000u, 1, NULL, NULL) == SBX_LOOKUP_OFF);
+    CHECK(sbx_lookup_work_init(lw, need) == 0);
+
     /* bulk CSV */
     static const char HDR[] = "RADIO_ID,CALLSIGN,FIRST_NAME,LAST_NAME,CITY,STATE,COUNTRY";
     static const char ROW[] = "3100002,n0call,Sam,\"Sample, Jr\",Madeup Springs,Nebraska,United States";
-    CHECK(sbx_lookup_csv_row(B(ROW), &rec) == -1); /* no header yet */
-    CHECK(sbx_lookup_csv_header(B(HDR)) == 0);
-    CHECK(sbx_lookup_csv_row(B(ROW), &rec) == 0);
+    CHECK(sbx_lookup_csv_row_in(lw, B(ROW), &rec) == -1); /* no header yet */
+    CHECK(sbx_lookup_csv_header_in(lw, B(HDR)) == 0);
+    CHECK(sbx_lookup_csv_row_in(lw, B(ROW), &rec) == 0);
     CHECK(rec.dmr_id == 3100002 && !strcmp(rec.call, "N0CALL") && !strcmp(rec.name, "Sam Sample, Jr"));
-    CHECK(sbx_lookup_csv_row(B("x,y"), &rec) == -1);
+    CHECK(sbx_lookup_csv_row_in(lw, B("x,y"), &rec) == -1);
 
     /* cache */
     uint8_t file[3 * SBX_LOOKUP_CACHE_LEN];
@@ -151,28 +165,31 @@ int main(void)
     /* rules */
     uint32_t wait;
     const uint32_t t = 1798000000u;
-    sbx_lookup_reset();
-    sbx_lookup_heard_call("K1ABC", t);
-    CHECK(sbx_lookup_check(SBX_LOOKUP_QRZ, "K1ABC", 0, t, 1, NULL, &wait) == SBX_LOOKUP_OFF);
-    sbx_lookup_configure(SBX_LOOKUP_QRZ, 1, 0);
-    CHECK(sbx_lookup_check(SBX_LOOKUP_QRZ, "K1ABC", 0, t, 1, NULL, &wait) == SBX_LOOKUP_NO_LOGIN);
-    sbx_lookup_configure(SBX_LOOKUP_QRZ, 1, 1);
-    CHECK(sbx_lookup_check(SBX_LOOKUP_QRZ, "K1ABC", 0, t, 0, NULL, &wait) == SBX_LOOKUP_NO_TLS);
-    CHECK(sbx_lookup_check(SBX_LOOKUP_QRZ, "N0CALL", 0, t, 1, NULL, &wait) == SBX_LOOKUP_NOT_HEARD);
-    CHECK(sbx_lookup_check(SBX_LOOKUP_QRZ, "K1ABC", 0, t, 1, NULL, &wait) == SBX_LOOKUP_GO);
-    CHECK(sbx_lookup_check(SBX_LOOKUP_QRZ, "K1ABC", 0, t + 100, 1, &rec, &wait) == SBX_LOOKUP_FRESH);
-    sbx_lookup_sent(SBX_LOOKUP_QRZ, t);
-    sbx_lookup_done(SBX_LOOKUP_QRZ, 0, t);
-    CHECK(sbx_lookup_check(SBX_LOOKUP_QRZ, "K1ABC", 0, t + 5, 1, NULL, &wait) == SBX_LOOKUP_WAIT && wait == 25);
-    sbx_lookup_done(SBX_LOOKUP_QRZ, 1, t + 30);
-    CHECK(sbx_lookup_check(SBX_LOOKUP_QRZ, "K1ABC", 0, t + 40, 1, NULL, &wait) == SBX_LOOKUP_GO && wait == 0);
-    CHECK(sbx_lookup_check(SBX_LOOKUP_QRZ, "K1ABC", 0, t + 601, 1, NULL, &wait) == SBX_LOOKUP_NOT_HEARD);
-    sbx_lookup_configure(SBX_LOOKUP_RADIOID, 1, 0);
-    CHECK(sbx_lookup_check(SBX_LOOKUP_RADIOID, NULL, 3100001, t, 1, NULL, NULL) == SBX_LOOKUP_NOT_HEARD);
-    sbx_lookup_heard_id(3100001, t);
-    CHECK(sbx_lookup_check(SBX_LOOKUP_RADIOID, NULL, 3100001, t, 1, NULL, NULL) == SBX_LOOKUP_GO);
+    sbx_lookup_reset_in(lw);
+    sbx_lookup_heard_call_in(lw, "K1ABC", t);
+    CHECK(sbx_lookup_check_in(lw, SBX_LOOKUP_QRZ, "K1ABC", 0, t, 1, NULL, &wait) == SBX_LOOKUP_OFF);
+    sbx_lookup_configure_in(lw, SBX_LOOKUP_QRZ, 1, 0);
+    CHECK(sbx_lookup_check_in(lw, SBX_LOOKUP_QRZ, "K1ABC", 0, t, 1, NULL, &wait) == SBX_LOOKUP_NO_LOGIN);
+    sbx_lookup_configure_in(lw, SBX_LOOKUP_QRZ, 1, 1);
+    CHECK(sbx_lookup_check_in(lw, SBX_LOOKUP_QRZ, "K1ABC", 0, t, 0, NULL, &wait) == SBX_LOOKUP_NO_TLS);
+    CHECK(sbx_lookup_check_in(lw, SBX_LOOKUP_QRZ, "N0CALL", 0, t, 1, NULL, &wait) == SBX_LOOKUP_NOT_HEARD);
+    CHECK(sbx_lookup_check_in(lw, SBX_LOOKUP_QRZ, "K1ABC", 0, t, 1, NULL, &wait) == SBX_LOOKUP_GO);
+    CHECK(sbx_lookup_check_in(lw, SBX_LOOKUP_QRZ, "K1ABC", 0, t + 100, 1, &rec, &wait) == SBX_LOOKUP_FRESH);
+    sbx_lookup_sent_in(lw, SBX_LOOKUP_QRZ, t);
+    sbx_lookup_done_in(lw, SBX_LOOKUP_QRZ, 0, t);
+    CHECK(sbx_lookup_check_in(lw, SBX_LOOKUP_QRZ, "K1ABC", 0, t + 5, 1, NULL, &wait) == SBX_LOOKUP_WAIT && wait == 25);
+    sbx_lookup_done_in(lw, SBX_LOOKUP_QRZ, 1, t + 30);
+    CHECK(sbx_lookup_check_in(lw, SBX_LOOKUP_QRZ, "K1ABC", 0, t + 40, 1, NULL, &wait) == SBX_LOOKUP_GO && wait == 0);
+    CHECK(sbx_lookup_check_in(lw, SBX_LOOKUP_QRZ, "K1ABC", 0, t + 601, 1, NULL, &wait) == SBX_LOOKUP_NOT_HEARD);
+    sbx_lookup_configure_in(lw, SBX_LOOKUP_RADIOID, 1, 0);
+    CHECK(sbx_lookup_check_in(lw, SBX_LOOKUP_RADIOID, NULL, 3100001, t, 1, NULL, NULL) == SBX_LOOKUP_NOT_HEARD);
+    sbx_lookup_heard_id_in(lw, 3100001, t);
+    CHECK(sbx_lookup_check_in(lw, SBX_LOOKUP_RADIOID, NULL, 3100001, t, 1, NULL, NULL) == SBX_LOOKUP_GO);
     CHECK(!strcmp(sbx_lookup_decision_text(SBX_LOOKUP_NOT_HEARD), "only stations heard are looked up"));
     CHECK(!strcmp(sbx_lookup_decision_text(99), "?"));
+    sbx_lookup_work_done(lw);
+    CHECK(sbx_lookup_check_in(lw, SBX_LOOKUP_RADIOID, NULL, 3100001, t, 1, NULL, NULL) == SBX_LOOKUP_OFF);
+    free(mem);
 
     if (fails) {
         printf("test_lookup: %d of %d failed\n", fails, checks);
