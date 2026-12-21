@@ -2136,6 +2136,15 @@ shackbox.app: certificate approved 10:12, HTTPS enforced.
   one click opens a Redmine ticket with the current page/record, logs and
   version already stamped in.
 
+- First-run setup wizard (Bruce, 2026-12-21, by voice): on a fresh
+  install, a short wizard that gets a new user going on day one, callsign,
+  grid (from GPS), their country's band plan, Wi-Fi. It PRE-FILLS from what
+  the stock IC-705 already holds (we read much of this at setup) and only
+  asks for what is missing, usually just the band plan and Wi-Fi. This also
+  closes the band-plan-by-country gap (ties to the E/UK/J tx_guard fix and
+  radio_region.c). Transmit still starts OFF; the wizard never turns it on.
+  Not built.
+
 ## From Bruce's email "ShackBox: ideas and to-dos" (2026-12-16)
 
 Status as of 2026-12-16. Firmware items are on the firmware branch
