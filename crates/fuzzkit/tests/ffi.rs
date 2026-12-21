@@ -30,7 +30,7 @@ fn byte_entry_points() {
         b"POTA 20m CW;14062000;CW;2;POTA;wpm=20;pitch=600",
         b"146.940,-0.600,100.0,FM,TEST1,Hilltop,42.3601,-71.0589",
         b"ISS\n1 25544U 98067A   08264.51782528 -.00002182  00000-0 -11606-4 0  2927\n2 25544  51.6416 247.4627 0006703 130.5360 325.0288 15.72125391563537\n",
-        b"$GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,003.1,W*6A\r\n",
+        b"$GPRMC,101530,A,1000.500,N,04000.250,W,012.5,090.0,201226,,,A*00\r\n",
         b"\xFE\xFE\xA4\xE0\x03\xFD\xFE\xFE\xA4\xE0\x1A\xD0\xFD",
         b"<QRZDatabase><Session><Key>abc</Key></Session><Callsign><call>W1BAW</call></Callsign></QRZDatabase>",
         b"W1BAW-10 FN42aa 145010 1200 PKT\r\n",

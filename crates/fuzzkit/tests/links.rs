@@ -217,11 +217,25 @@ fn civ_frames_and_responder() {
 
 #[test]
 fn nmea_sentences() {
-    let s: &[u8] = b"$GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,003.1,W*6A\r\n\
-$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47\r\n\
-$GNGSA,A,3,04,05,,09,12,,,24,,,,,2.5,1.3,2.1*39\r\n\
-$GPGSV,2,1,08,01,40,083,46,02,17,308,41,12,07,344,39,14,22,228,45*75\r\n\
-$GPZDA,201530.00,04,07,2002,00,00*60\r\n";
+    // made-up sentences (open ocean near 10 N 40 W), checksums computed here
+    fn sentence(body: &str) -> String {
+        let x = body.bytes().fold(0u8, |a, b| a ^ b);
+        format!("${body}*{x:02X}\r\n")
+    }
+    let s: String = [
+        "GPRMC,101530,A,1000.500,N,04000.250,W,012.5,090.0,201226,,,A",
+        "GPGGA,101530,1000.500,N,04000.250,W,1,08,0.9,12.0,M,30.0,M,,",
+        "GNGSA,A,3,04,05,,09,12,,,24,,,,,2.5,1.3,2.1",
+        "GPGSV,2,1,08,01,40,083,46,02,17,308,41,12,07,344,39,14,22,228,45",
+        "GPZDA,101530.00,20,12,2026,00,00",
+    ]
+    .iter()
+    .map(|b| sentence(b))
+    .collect();
+    let s = s.as_bytes().to_vec();
+    let s: &[u8] = &s;
+    let mut a = nmea::Assembler::new();
+    assert!(s.iter().filter_map(|&c| a.push(c)).count() > 0, "the seed sentences give no fix");
     fuzzkit::bytes("nmea", 100_000, &[s], 4000, |b| {
         let mut a = nmea::Assembler::new();
         for &c in b {
