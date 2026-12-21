@@ -54,6 +54,7 @@ crates/shackbox-ffi/c/test_civ
 crates/shackbox-ffi/c/test_dpmr
 crates/shackbox-ffi/c/test_ais
 crates/shackbox-ffi/c/test_awards
+crates/shackbox-ffi/c/test_pota
 crates/shackbox-ffi/c/test_ft4tx
 crates/shackbox-ffi/c/test_winlink
 crates/shackbox-ffi/c/test_xara

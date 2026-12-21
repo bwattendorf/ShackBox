@@ -18,6 +18,7 @@ extern crate alloc;
 
 pub mod ant_if;
 pub mod awards_if;
+pub mod pota_if;
 pub mod logsync_if;
 pub mod ardop_if;
 pub mod ax25_if;
@@ -590,6 +591,7 @@ mod abi_guard {
             include_str!("digi_if.rs"),
             include_str!("log_if.rs"),
             include_str!("awards_if.rs"),
+            include_str!("pota_if.rs"),
             include_str!("logsync_if.rs"),
             include_str!("contest_if.rs"),
             include_str!("emergency_if.rs"),
@@ -753,6 +755,7 @@ mod abi_guard {
             include_str!("../include/shackbox_civ.h"),
             include_str!("../include/shackbox_dpmr.h"),
             include_str!("../include/shackbox_awards.h"),
+            include_str!("../include/shackbox_pota.h"),
             include_str!("../include/shackbox_logsync.h"),
             include_str!("../include/shackbox_winlink.h"),
             include_str!("../include/shackbox_hamclock.h"),

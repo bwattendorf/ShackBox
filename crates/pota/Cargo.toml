@@ -1,0 +1,11 @@
+[package]
+name = "pota"
+description = "no_std POTA activator for ShackBox: park references, park file lookup, the activation log and count, ADIF export and import"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+logbook = { path = "../logbook" }
+awards = { path = "../awards" }
