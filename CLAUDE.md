@@ -2236,6 +2236,16 @@ shackbox.app: certificate approved 10:12, HTTPS enforced.
   work). Receive only; pick which bands/targets to watch, on/off, never
   keys. Not built.
 
+- POTA/SOTA hunter alert (Bruce, 2026-12-21, by voice): the flip side of
+  the activator self-spot. When a park or summit station is on the air
+  nearby (or on a band/mode you want, a wanted reference), ping the operator
+  and one tap tunes, for hunter points from the RV. Builds on the POTA/SOTA
+  hunter mode (pull the live spot list over Wi-Fi) and the Wi-Fi web page.
+  Terms gate: POTA's spot API has no published terms (ask POTA first) and
+  SOTA needs the SOTA team's prior approval for AI-written software before
+  it connects; until then, spots from a card file the user loads. Receive/
+  tune only, never keys. Not built.
+
 ## From Bruce's email "ShackBox: ideas and to-dos" (2026-12-16)
 
 Status as of 2026-12-16. Firmware items are on the firmware branch
