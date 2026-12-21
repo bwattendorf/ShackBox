@@ -4,9 +4,13 @@
 //! `sbx_wx_user_agent()` and `sbx_wx_accept()`, and hands the whole answer
 //! to `sbx_wx_done`. The page reads what is known with the getters, in the
 //! operator's units. Integers and pointers only; one task.
+//!
+//! The page's state (about 3.6 kB: the data, the plan, the settings) lives
+//! in memory the caller lends (from its heap while the page is open, say),
+//! not in a static: `sbx_wx_work_size`, `sbx_wx_work_init`, the `*_in`
+//! calls on that memory, `sbx_wx_work_done` before it is freed.
 
-use core::cell::UnsafeCell;
-use core::ffi::{c_char, c_int, CStr};
+use core::ffi::{c_char, c_int, c_void, CStr};
 use weather::nws::{self, Error};
 use weather::plan::{Outcome, Planner, Res};
 use weather::store::PosSrc;
@@ -15,6 +19,8 @@ use weather::text::Text;
 use weather::units::Units;
 use weather::why::{self, Inputs, LastErr};
 use weather::{cache, request, Weather};
+
+use crate::work;
 
 struct State {
     wx: Weather,
@@ -26,29 +32,62 @@ struct State {
     grid: Text<8>,
 }
 
-struct Global(UnsafeCell<State>);
-// One task only.
-unsafe impl Sync for Global {}
+const TAG: u32 = 0x5758_5331; // "WXS1"
 
-static G: Global = Global(UnsafeCell::new(State {
-    wx: Weather::new(),
-    plan: Planner::new(),
-    units: Units::US,
-    wifi_on: false,
-    joined: false,
-    fix: None,
-    grid: Text::new(),
-}));
+/// What the `*_in` calls returning a status give for a `work` not made by
+/// `sbx_wx_work_init` (or after `sbx_wx_work_done`); `sbx_wx_next_in` gives
+/// 0 (nothing to fetch), `sbx_wx_units_in` 0 (US), `sbx_wx_unit_label_in`
+/// "", and the calls returning nothing do nothing.
+pub const SBX_WX_BAD_WORK: c_int = -9;
 
-fn g() -> &'static mut State {
-    // SAFETY: single task, no re-entry.
-    unsafe { &mut *G.0.get() }
+/// `work`'s state, if `sbx_wx_work_init` made it.
+///
+/// # Safety
+/// `work` is null or an area given to `sbx_wx_work_init` (not freed); one
+/// task; the reference is not kept past the call.
+unsafe fn g<'a>(work: *mut c_void) -> Option<&'a mut State> {
+    // SAFETY: as the caller promises.
+    unsafe { work::get::<State>(work, TAG) }
 }
 
-/// Bytes of RAM the page's state takes (for the memory checks).
+/// Bytes `sbx_wx_work_init` needs (about 3.6 kB).
 #[no_mangle]
-pub extern "C" fn sbx_wx_state_size() -> u32 {
-    core::mem::size_of::<State>() as u32
+pub extern "C" fn sbx_wx_work_size() -> u32 {
+    work::size::<State>()
+}
+
+/// Make the page's state in `mem` (`len` bytes, any alignment; the caller's
+/// until `sbx_wx_work_done`): no data, US units, background OFF, Wi-Fi off,
+/// no position. 0, -1 `mem` is NULL, -2 `len` under `sbx_wx_work_size()`
+/// (nothing written).
+///
+/// # Safety
+/// `mem` is null or `len` writable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_wx_work_init(mem: *mut c_void, len: u32) -> c_int {
+    // SAFETY: the caller's memory; each field is written in place.
+    unsafe {
+        work::place::<State>(mem, len, TAG, |p| {
+            core::ptr::addr_of_mut!((*p).wx).write(Weather::new());
+            core::ptr::addr_of_mut!((*p).plan).write(Planner::new());
+            core::ptr::addr_of_mut!((*p).units).write(Units::US);
+            core::ptr::addr_of_mut!((*p).wifi_on).write(false);
+            core::ptr::addr_of_mut!((*p).joined).write(false);
+            core::ptr::addr_of_mut!((*p).fix).write(None);
+            core::ptr::addr_of_mut!((*p).grid).write(Text::new());
+        })
+    }
+}
+
+/// Mark `work` unused (later calls with it are refused); the caller may
+/// then free it. Everything in it is gone (save the cache record first).
+///
+/// # Safety
+/// `work` is null or an area given to `sbx_wx_work_init`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_wx_work_done(work: *mut c_void) {
+    // SAFETY: as the caller promises.
+    unsafe { work::done::<State>(work, TAG) }
 }
 
 /// The request's User-Agent: "ShackBox" only (no call sign, no e-mail).
@@ -67,9 +106,13 @@ pub extern "C" fn sbx_wx_accept(res: c_int) -> *const c_char {
 }
 
 /// Forget everything (data, plan, settings stay: units and background).
+///
+/// # Safety
+/// `work` as for `sbx_wx_work_done`.
 #[no_mangle]
-pub extern "C" fn sbx_wx_reset() {
-    let s = g();
+pub unsafe extern "C" fn sbx_wx_reset_in(work: *mut c_void) {
+    // SAFETY: as documented.
+    let Some(s) = (unsafe { g(work) }) else { return };
     let bg = s.plan.background;
     s.wx = Weather::new();
     s.plan = Planner::new();
@@ -77,21 +120,36 @@ pub extern "C" fn sbx_wx_reset() {
 }
 
 /// The units settings byte (bit 0 °C, 1 km/h, 2 hPa, 3 km; 0 = US).
+///
+/// # Safety
+/// `work` as for `sbx_wx_work_done`.
 #[no_mangle]
-pub extern "C" fn sbx_wx_set_units(b: u8) {
-    g().units = Units::from_byte(b);
+pub unsafe extern "C" fn sbx_wx_set_units_in(work: *mut c_void, b: u8) {
+    // SAFETY: as documented.
+    if let Some(s) = unsafe { g(work) } {
+        s.units = Units::from_byte(b);
+    }
 }
 
+/// The units settings byte now (0, US, for a bad work).
+///
+/// # Safety
+/// `work` as for `sbx_wx_work_done`.
 #[no_mangle]
-pub extern "C" fn sbx_wx_units() -> u8 {
-    g().units.to_byte()
+pub unsafe extern "C" fn sbx_wx_units_in(work: *mut c_void) -> u8 {
+    // SAFETY: as documented.
+    unsafe { g(work) }.map_or(0, |s| s.units.to_byte())
 }
 
 /// 0 temperature ("F"/"C"), 1 speed ("mph"/"km/h"), 2 pressure
-/// ("inHg"/"hPa"), 3 distance ("mi"/"km"); "" otherwise.
+/// ("inHg"/"hPa"), 3 distance ("mi"/"km"); "" otherwise and for a bad work.
+///
+/// # Safety
+/// `work` as for `sbx_wx_work_done`.
 #[no_mangle]
-pub extern "C" fn sbx_wx_unit_label(quantity: c_int) -> *const c_char {
-    let u = g().units;
+pub unsafe extern "C" fn sbx_wx_unit_label_in(work: *mut c_void, quantity: c_int) -> *const c_char {
+    // SAFETY: as documented.
+    let Some(u) = (unsafe { g(work) }).map(|s| s.units) else { return c"".as_ptr() };
     let t: &CStr = match quantity {
         0 => if u.temp_label() == "C" { c"C" } else { c"F" },
         1 => if u.speed_label() == "mph" { c"mph" } else { c"km/h" },
@@ -104,15 +162,25 @@ pub extern "C" fn sbx_wx_unit_label(quantity: c_int) -> *const c_char {
 
 /// Background fetching (once an hour with the page closed): 0 OFF (the
 /// default), 1 ON.
+///
+/// # Safety
+/// `work` as for `sbx_wx_work_done`.
 #[no_mangle]
-pub extern "C" fn sbx_wx_set_background(on: c_int) {
-    g().plan.background = on != 0;
+pub unsafe extern "C" fn sbx_wx_set_background_in(work: *mut c_void, on: c_int) {
+    // SAFETY: as documented.
+    if let Some(s) = unsafe { g(work) } {
+        s.plan.background = on != 0;
+    }
 }
 
 /// Wi-Fi state for the "why no data" line.
+///
+/// # Safety
+/// `work` as for `sbx_wx_work_done`.
 #[no_mangle]
-pub extern "C" fn sbx_wx_set_net(wifi_on: c_int, joined: c_int) {
-    let s = g();
+pub unsafe extern "C" fn sbx_wx_set_net_in(work: *mut c_void, wifi_on: c_int, joined: c_int) {
+    // SAFETY: as documented.
+    let Some(s) = (unsafe { g(work) }) else { return };
     s.wifi_on = wifi_on != 0;
     s.joined = joined != 0;
 }
@@ -121,10 +189,12 @@ pub extern "C" fn sbx_wx_set_net(wifi_on: c_int, joined: c_int) {
 /// operator's grid square (NULL or "" if none) used when there is no fix.
 ///
 /// # Safety
-/// `grid` is NULL or a NUL-terminated string.
+/// `work` as for `sbx_wx_work_done`; `grid` is NULL or a NUL-terminated
+/// string.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_wx_set_position(have_fix: c_int, lat_e6: i32, lon_e6: i32, grid: *const c_char) {
-    let s = g();
+pub unsafe extern "C" fn sbx_wx_set_position_in(work: *mut c_void, have_fix: c_int, lat_e6: i32, lon_e6: i32, grid: *const c_char) {
+    // SAFETY: as documented.
+    let Some(s) = (unsafe { g(work) }) else { return };
     s.fix = (have_fix != 0).then_some((lat_e6, lon_e6));
     s.grid = if grid.is_null() {
         Text::new()
@@ -134,25 +204,27 @@ pub unsafe extern "C" fn sbx_wx_set_position(have_fix: c_int, lat_e6: i32, lon_e
     };
 }
 
-fn pos() -> Option<weather::store::Pos> {
-    let s = g();
+fn pos(s: &State) -> Option<weather::store::Pos> {
     why::position(s.fix, s.grid.as_bytes())
 }
 
 /// What to fetch now: its `SBX_WX_RES_*` code (the URL written to `url`,
-/// NUL-terminated, and the request counted as sent), or 0 for nothing.
+/// NUL-terminated, and the request counted as sent), or 0 for nothing (and
+/// for a bad work).
 ///
 /// # Safety
-/// `url` points to `url_len` bytes (256 is plenty).
+/// `work` as for `sbx_wx_work_done`; `url` points to `url_len` bytes (256
+/// is plenty).
 #[no_mangle]
-pub unsafe extern "C" fn sbx_wx_next(now: u32, page_open: c_int, url: *mut c_char, url_len: u32) -> c_int {
+pub unsafe extern "C" fn sbx_wx_next_in(work: *mut c_void, now: u32, page_open: c_int, url: *mut c_char, url_len: u32) -> c_int {
+    // SAFETY: as documented.
+    let Some(s) = (unsafe { g(work) }) else { return 0 };
     if url.is_null() || url_len < 2 {
         return 0;
     }
     // SAFETY: the caller's buffer.
     let buf = unsafe { core::slice::from_raw_parts_mut(url.cast::<u8>(), url_len as usize) };
-    let p = pos();
-    let s = g();
+    let p = pos(s);
     let Some(r) = s.plan.next(now, page_open != 0, p.as_ref()) else { return 0 };
     let room = buf.len() - 1;
     let Some(n) = buf.get_mut(..room).and_then(|b| request::url_for(r, &s.wx, p.as_ref(), b)) else {
@@ -176,8 +248,7 @@ pub const DONE_RATE_LIMITED: c_int = -4;
 pub const DONE_OUTSIDE: c_int = -5;
 pub const DONE_NO_ANSWER: c_int = -6;
 
-fn read(r: Res, now: u32, body: &[u8]) -> Result<(), Error> {
-    let wx = &mut g().wx;
+fn read(wx: &mut Weather, r: Res, now: u32, body: &[u8]) -> Result<(), Error> {
     match r {
         Res::Points => {
             let p = nws::parse_point(body)?;
@@ -216,12 +287,24 @@ fn read(r: Res, now: u32, body: &[u8]) -> Result<(), Error> {
 /// The answer to the request `sbx_wx_next` gave. `http_status` 0 = no
 /// answer at all (no route, DNS, TLS, time-out). `max_age` from
 /// `Cache-Control` (-1 none), `retry_after` seconds (-1 none). `body` may
-/// be NULL when `len` is 0. Returns `SBX_WX_DONE_*`.
+/// be NULL when `len` is 0. Returns `SBX_WX_DONE_*`, or `SBX_WX_BAD_WORK`.
 ///
 /// # Safety
-/// `body` is NULL or points to `len` bytes.
+/// `work` as for `sbx_wx_work_done`; `body` is NULL or points to `len`
+/// bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_wx_done(res: c_int, now: u32, http_status: c_int, body: *const u8, len: u32, max_age: i32, retry_after: i32) -> c_int {
+pub unsafe extern "C" fn sbx_wx_done_in(
+    work: *mut c_void,
+    res: c_int,
+    now: u32,
+    http_status: c_int,
+    body: *const u8,
+    len: u32,
+    max_age: i32,
+    retry_after: i32,
+) -> c_int {
+    // SAFETY: as documented.
+    let Some(s) = (unsafe { g(work) }) else { return SBX_WX_BAD_WORK };
     let Some(r) = Res::from_code(res) else { return DONE_BAD_RES };
     let body: &[u8] = if body.is_null() {
         &[]
@@ -229,12 +312,11 @@ pub unsafe extern "C" fn sbx_wx_done(res: c_int, now: u32, http_status: c_int, b
         // SAFETY: the caller's `len` bytes.
         unsafe { core::slice::from_raw_parts(body, len as usize) }
     };
-    let s = g();
     let ra = u32::try_from(retry_after).ok();
     let (outcome, code) = match http_status {
         0 => (Outcome::NoAnswer, DONE_NO_ANSWER),
         // A bad answer leaves the last good data as it was.
-        200 => match read(r, now, body) {
+        200 => match read(&mut s.wx, r, now, body) {
             Ok(()) => (Outcome::Ok { max_age: u32::try_from(max_age).ok() }, DONE_OK),
             Err(Error::Problem(404)) if r == Res::Points => (Outcome::Outside, DONE_OUTSIDE),
             Err(Error::Problem(_)) => (Outcome::Refused, DONE_REFUSED),
@@ -287,17 +369,19 @@ fn copy<const N: usize>(t: &Text<N>, out: &mut [c_char]) {
     t.copy_c(b);
 }
 
-/// The page's state line. Returns 0, or -1 for NULL.
+/// The page's state line. Returns 0, or -1 for NULL, `SBX_WX_BAD_WORK`.
 ///
 /// # Safety
-/// `out` is NULL or points to a `struct sbx_wx_status`.
+/// `work` as for `sbx_wx_work_done`; `out` is NULL or points to a `struct
+/// sbx_wx_status`.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_wx_status(now: u32, out: *mut SbxWxStatus) -> c_int {
+pub unsafe extern "C" fn sbx_wx_status_in(work: *mut c_void, now: u32, out: *mut SbxWxStatus) -> c_int {
+    // SAFETY: as documented.
+    let Some(s) = (unsafe { g(work) }) else { return SBX_WX_BAD_WORK };
     if out.is_null() {
         return -1;
     }
-    let p = pos();
-    let s = g();
+    let p = pos(s);
     let st = why::diagnose(&Inputs {
         now,
         wifi_on: s.wifi_on,
@@ -382,13 +466,15 @@ fn dir_name(d: Option<u16>, out: &mut [c_char; 4]) {
 }
 
 /// Period `i` (0 is the current one). Returns 0, or -1 for NULL or no
-/// such period.
+/// such period, `SBX_WX_BAD_WORK`.
 ///
 /// # Safety
-/// `out` is NULL or points to a `struct sbx_wx_period`.
+/// `work` as for `sbx_wx_work_done`; `out` is NULL or points to a `struct
+/// sbx_wx_period`.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_wx_period(i: c_int, out: *mut SbxWxPeriod) -> c_int {
-    let s = g();
+pub unsafe extern "C" fn sbx_wx_period_in(work: *mut c_void, i: c_int, out: *mut SbxWxPeriod) -> c_int {
+    // SAFETY: as documented.
+    let Some(s) = (unsafe { g(work) }) else { return SBX_WX_BAD_WORK };
     let Some(p) = usize::try_from(i).ok().and_then(|i| s.wx.forecast.periods().get(i)) else { return -1 };
     if out.is_null() {
         return -1;
@@ -440,13 +526,15 @@ pub struct SbxWxCurrent {
     pub station: [c_char; 9],
 }
 
-/// Returns 0, or -1 for NULL or no conditions yet.
+/// Returns 0, or -1 for NULL or no conditions yet, `SBX_WX_BAD_WORK`.
 ///
 /// # Safety
-/// `out` is NULL or points to a `struct sbx_wx_current`.
+/// `work` as for `sbx_wx_work_done`; `out` is NULL or points to a `struct
+/// sbx_wx_current`.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_wx_current(out: *mut SbxWxCurrent) -> c_int {
-    let s = g();
+pub unsafe extern "C" fn sbx_wx_current_in(work: *mut c_void, out: *mut SbxWxCurrent) -> c_int {
+    // SAFETY: as documented.
+    let Some(s) = (unsafe { g(work) }) else { return SBX_WX_BAD_WORK };
     let Some(c) = s.wx.obs else { return -1 };
     if out.is_null() {
         return -1;
@@ -500,13 +588,15 @@ pub struct SbxWxAlert {
 }
 
 /// The `i`th alert in force at `now`, most important first. Returns 0, or
-/// -1 for NULL or no such alert.
+/// -1 for NULL or no such alert, `SBX_WX_BAD_WORK`.
 ///
 /// # Safety
-/// `out` is NULL or points to a `struct sbx_wx_alert`.
+/// `work` as for `sbx_wx_work_done`; `out` is NULL or points to a `struct
+/// sbx_wx_alert`.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_wx_alert(now: u32, i: c_int, out: *mut SbxWxAlert) -> c_int {
-    let s = g();
+pub unsafe extern "C" fn sbx_wx_alert_in(work: *mut c_void, now: u32, i: c_int, out: *mut SbxWxAlert) -> c_int {
+    // SAFETY: as documented.
+    let Some(s) = (unsafe { g(work) }) else { return SBX_WX_BAD_WORK };
     let Some(a) = usize::try_from(i).ok().and_then(|i| s.wx.alerts.active(now, i)) else { return -1 };
     if out.is_null() {
         return -1;
@@ -546,16 +636,19 @@ pub struct SbxWxSpace {
     pub r_major_pct: [i32; 3],
 }
 
-/// Returns 0, or -1 for NULL.
+/// Returns 0, or -1 for NULL, `SBX_WX_BAD_WORK`.
 ///
 /// # Safety
-/// `out` is NULL or points to a `struct sbx_wx_space`.
+/// `work` as for `sbx_wx_work_done`; `out` is NULL or points to a `struct
+/// sbx_wx_space`.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_wx_space(out: *mut SbxWxSpace) -> c_int {
+pub unsafe extern "C" fn sbx_wx_space_in(work: *mut c_void, out: *mut SbxWxSpace) -> c_int {
+    // SAFETY: as documented.
+    let Some(s) = (unsafe { g(work) }) else { return SBX_WX_BAD_WORK };
     if out.is_null() {
         return -1;
     }
-    let sp = &g().wx.space;
+    let sp = &s.wx.space;
     let v = |x: Option<weather::swpc::At<u16>>| x.map_or((-1, 0), |a| (i32::from(a.v), a.t));
     let o8 = |x: Option<u8>| x.map_or(-1, i32::from);
     let (sfi_x10, sfi_t) = v(sp.solar.sfi_x10);
@@ -598,35 +691,38 @@ pub extern "C" fn sbx_wx_cache_size() -> u32 {
 }
 
 /// Write the cache record into `buf`. Returns its size, or -1 if `buf` is
-/// NULL or too small.
+/// NULL or too small, `SBX_WX_BAD_WORK`.
 ///
 /// # Safety
-/// `buf` is NULL or points to `len` bytes.
+/// `work` as for `sbx_wx_work_done`; `buf` is NULL or points to `len` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_wx_cache_save(buf: *mut u8, len: u32) -> c_int {
+pub unsafe extern "C" fn sbx_wx_cache_save_in(work: *mut c_void, buf: *mut u8, len: u32) -> c_int {
+    // SAFETY: as documented.
+    let Some(s) = (unsafe { g(work) }) else { return SBX_WX_BAD_WORK };
     if buf.is_null() {
         return -1;
     }
     // SAFETY: the caller's `len` bytes.
     let b = unsafe { core::slice::from_raw_parts_mut(buf, len as usize) };
-    cache::save(&g().wx, b).map_or(-1, |n| n as c_int)
+    cache::save(&s.wx, b).map_or(-1, |n| n as c_int)
 }
 
 /// Load a cache record (at start): the page shows it with its age, and
 /// what it holds is not fetched again until due. Returns 0, or -1 if it
-/// is not a sound record (nothing changes then).
+/// is not a sound record (nothing changes then), `SBX_WX_BAD_WORK`.
 ///
 /// # Safety
-/// `buf` is NULL or points to `len` bytes.
+/// `work` as for `sbx_wx_work_done`; `buf` is NULL or points to `len` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_wx_cache_load(buf: *const u8, len: u32) -> c_int {
+pub unsafe extern "C" fn sbx_wx_cache_load_in(work: *mut c_void, buf: *const u8, len: u32) -> c_int {
+    // SAFETY: as documented.
+    let Some(s) = (unsafe { g(work) }) else { return SBX_WX_BAD_WORK };
     if buf.is_null() {
         return -1;
     }
     // SAFETY: the caller's `len` bytes.
     let b = unsafe { core::slice::from_raw_parts(buf, len as usize) };
     let Some(wx) = cache::load(b) else { return -1 };
-    let s = g();
     let bg = s.plan.background;
     s.wx = wx;
     s.plan = Planner::from_weather(&s.wx);
@@ -639,6 +735,57 @@ pub unsafe extern "C" fn sbx_wx_cache_load(buf: *const u8, len: u32) -> c_int {
 mod tests {
     use super::*;
     use weather::why::Reason;
+
+    /// A work never made, done, NULL or short is refused by every call,
+    /// never a panic; one made at an odd address keeps its settings and
+    /// round-trips an empty cache record.
+    #[test]
+    fn lent_state_refused_until_made_and_after_done() {
+        let need = sbx_wx_work_size();
+        let mut m = vec![0u8; need as usize + 3];
+        let p = m[3..].as_mut_ptr().cast::<c_void>();
+        assert_eq!(unsafe { sbx_wx_work_init(core::ptr::null_mut(), need) }, work::WORK_NULL);
+        assert_eq!(unsafe { sbx_wx_work_init(p, need - 1) }, work::WORK_SMALL);
+        let mut url = [0u8; 256];
+        let mut rec = vec![0u8; sbx_wx_cache_size() as usize];
+        for w in [p, core::ptr::null_mut()] {
+            unsafe {
+                sbx_wx_reset_in(w);
+                sbx_wx_set_units_in(w, 0x0F);
+                assert_eq!(sbx_wx_units_in(w), 0);
+                assert_eq!(CStr::from_ptr(sbx_wx_unit_label_in(w, 0)).to_bytes(), b"");
+                sbx_wx_set_background_in(w, 1);
+                sbx_wx_set_net_in(w, 1, 1);
+                sbx_wx_set_position_in(w, 1, 40_000_000, -75_000_000, c"FN20".as_ptr());
+                assert_eq!(sbx_wx_next_in(w, 1_800_000_000, 1, url.as_mut_ptr().cast(), 256), 0);
+                assert_eq!(sbx_wx_done_in(w, 1, 1_800_000_000, 0, core::ptr::null(), 0, -1, -1), SBX_WX_BAD_WORK);
+                let mut st = core::mem::zeroed::<SbxWxStatus>();
+                assert_eq!(sbx_wx_status_in(w, 0, &mut st), SBX_WX_BAD_WORK);
+                let mut pe = core::mem::zeroed::<SbxWxPeriod>();
+                assert_eq!(sbx_wx_period_in(w, 0, &mut pe), SBX_WX_BAD_WORK);
+                let mut cu = core::mem::zeroed::<SbxWxCurrent>();
+                assert_eq!(sbx_wx_current_in(w, &mut cu), SBX_WX_BAD_WORK);
+                let mut al = core::mem::zeroed::<SbxWxAlert>();
+                assert_eq!(sbx_wx_alert_in(w, 0, 0, &mut al), SBX_WX_BAD_WORK);
+                let mut sp = core::mem::zeroed::<SbxWxSpace>();
+                assert_eq!(sbx_wx_space_in(w, &mut sp), SBX_WX_BAD_WORK);
+                assert_eq!(sbx_wx_cache_save_in(w, rec.as_mut_ptr(), rec.len() as u32), SBX_WX_BAD_WORK);
+                assert_eq!(sbx_wx_cache_load_in(w, rec.as_ptr(), rec.len() as u32), SBX_WX_BAD_WORK);
+            }
+        }
+        assert_eq!(unsafe { sbx_wx_work_init(p, need) }, 0);
+        unsafe {
+            assert_eq!(sbx_wx_units_in(p), 0);
+            sbx_wx_set_units_in(p, 0x0F);
+            assert_eq!(sbx_wx_units_in(p), 0x0F);
+            assert_eq!(CStr::from_ptr(sbx_wx_unit_label_in(p, 0)).to_bytes(), b"C");
+            let n = sbx_wx_cache_save_in(p, rec.as_mut_ptr(), rec.len() as u32);
+            assert_eq!(n, rec.len() as c_int);
+            assert_eq!(sbx_wx_cache_load_in(p, rec.as_ptr(), rec.len() as u32), 0);
+            sbx_wx_work_done(p);
+            assert_eq!(sbx_wx_units_in(p), 0);
+        }
+    }
 
     #[test]
     fn reason_lines_match_the_crate() {
