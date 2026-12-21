@@ -28,7 +28,8 @@
  * only, not through tx_guard.
  *
  * One task: the library's state is one task's (pskrep_run.c: main.c's
- * dsp task, which has the VFP the library is built for). */
+ * dsp task, which has the VFP the library is built for), in memory lent
+ * from the heap only while reporting is active. */
 #ifndef PSKREP_H
 #define PSKREP_H
 
@@ -36,14 +37,15 @@
 #include "ft8_slot.h"
 #include "wspr_slot.h"
 
-/* PSKREPORTER IN THE FIRMWARE: 0 until there is RAM for it. With 1 the
- * library's state (about 10.9 KB of .bss: 128 waiting spots and the calls
- * heard in the last hour) and its code (about 12 KB) leave 17,176 bytes
- * below the MMU table, under build.py's 32,768 floor (2026-12-20, from
- * 43,568 with 0). With 0 pskrep_poll and udp_psk_poll do nothing, the
- * library is not linked, the console's "pskrep" says why and SET >
- * Function > PSKReporter is greyed; the setting byte (861) stays. The glue
- * (pskrep.c) is host tested either way. docs/PSKREPORTER.md. */
+/* PSKREPORTER IN THE FIRMWARE: 0 leaves it out (pskrep_poll and
+ * udp_psk_poll do nothing, the library is not linked, the console's
+ * "pskrep" says why and SET > Function > PSKReporter is greyed; the
+ * setting byte (861) stays). The library's state (PSKREP_QUEUE waiting
+ * spots, the calls heard in the last hour: pskrep_work_bytes(), about
+ * 10.9 KB) is no longer its static: it is lent from the heap only while
+ * reporting is active and given back when it stops, so with 1 only the
+ * code counts below the MMU table (int18: see docs/PSKREPORTER.md for the
+ * bytes free). The glue (pskrep.c) is host tested either way. */
 #ifndef PSKREP_BUILD
 #define PSKREP_BUILD 0
 #endif
@@ -80,19 +82,33 @@ struct pskrep_in {
     uint32_t unix_s;                    /* the real time (GPS), 0 not known */
 };
 
+/* the library's queue and duplicate memory: shackbox-modes' own sizes */
+#define PSKREP_QUEUE 128                /* spots waiting (SBX_PSK_REP_QUEUE_MAX) */
+#define PSKREP_SEEN  256                /* calls remembered for the duplicate rules */
+
 /* the state: one, the task's own */
 struct pskrep {
     int active;                         /* the library on with our station */
     char call[13], grid[5];             /* the station given to the library */
     uint32_t datagrams;                 /* handed to the sender */
+    uint32_t seed;                      /* the next start's (random) */
+    uint32_t no_room;                   /* starts refused: no memory lent */
+    void *work;                         /* the library's state: lent while active, else 0 */
+    void *(*take)(uint32_t n);          /* lends @n bytes (any alignment), 0 none */
+    void (*give)(void *m);              /* gives back what take lent */
 };
 
-/* once: the library started with @seed (random: the session's identifier
- * and the send times come from it) */
-void pskrep_init(struct pskrep *p, uint32_t seed);
+/* the bytes lent while active (sbx_psk_rep_work_size) */
+uint32_t pskrep_work_bytes(void);
 
-/* every second: the library turned on or off as @in says (off: what was
- * waiting dropped), and a datagram due written into @out (@cap bytes,
+/* once: nothing active, nothing lent; @seed random (the session's
+ * identifier and the send times come from it); @take and @give lend the
+ * library's state while reporting is active (pskrep_step) */
+void pskrep_init(struct pskrep *p, uint32_t seed, void *(*take)(uint32_t n), void (*give)(void *m));
+
+/* every second: the library turned on or off as @in says (on: its state
+ * lent by p->take, nothing if refused, asked again the next second; off:
+ * what was waiting dropped and the memory given back), and a datagram due written into @out (@cap bytes,
  * SBX_PSK_REP_MAX_DATAGRAM is enough): its length, or 0 nothing to send
  * (off, no call, no locator, no Wi-Fi, not due) */
 int pskrep_step(struct pskrep *p, const struct pskrep_in *in, uint8_t *out, int cap);

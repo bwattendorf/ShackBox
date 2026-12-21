@@ -14,6 +14,7 @@
  * Made-up call signs only. Without the library's PC build only the parts
  * without it are checked (it says so). */
 #include <stdio.h>
+#include <stdlib.h>
 #include "host.h"
 #include "../app/ft8_slot.c"
 #include "../app/ft8_view.c"
@@ -25,14 +26,15 @@
 
 #ifdef PSKREP_NO_LIB
 /* no library: every call refused, so nothing is ever active */
-void sbx_psk_rep_init(uint32_t seed) { (void)seed; }
-int sbx_psk_rep_set_station(const char *c, const char *g, const char *a, const char *s) { return -10; }
-void sbx_psk_rep_enable(int on, uint32_t m) {}
-int sbx_psk_rep_enabled(void) { return 0; }
-void sbx_psk_rep_force_templates(void) {}
-int sbx_psk_rep_add(uint32_t m, const char *c, const char *g, uint32_t f, int mo, int snr, uint32_t s) { return -1; }
-int sbx_psk_rep_poll(uint32_t m, uint32_t u, uint8_t *o, uint32_t cap) { return 0; }
-int sbx_psk_rep_stats(sbx_psk_rep_stats_t *o) { return -10; }
+uint32_t sbx_psk_rep_work_size(int q, int s) { return 0; }
+int sbx_psk_rep_work_init(void *m, uint32_t l, int q, int s, uint32_t seed) { return -1; }
+void sbx_psk_rep_work_done(void *w) {}
+int sbx_psk_rep_set_station_in(void *w, const char *c, const char *g, const char *a, const char *s) { return -12; }
+void sbx_psk_rep_enable_in(void *w, int on, uint32_t m) {}
+void sbx_psk_rep_force_templates_in(void *w) {}
+int sbx_psk_rep_add_in(void *w, uint32_t m, const char *c, const char *g, uint32_t f, int mo, int snr, uint32_t s)
+{ return -12; }
+int sbx_psk_rep_poll_in(void *w, uint32_t m, uint32_t u, uint8_t *o, uint32_t cap) { return 0; }
 #endif
 
 static int contains(const uint8_t *b, int n, const void *s, int k)
@@ -110,6 +112,34 @@ static void pure_parts(void)
 static struct pskrep p;
 static uint8_t out[SBX_PSK_REP_MAX_DATAGRAM];
 
+/* the memory lent to the library: counted, and refused while @refuse */
+static int lent, refuse;
+static uint32_t lent_bytes;
+
+static void *take(uint32_t n)
+{
+    void *m;
+
+    if (refuse || !(m = malloc(n + 1)))
+        return 0;
+    lent++;
+    lent_bytes = n;
+    return (char *)m + 1;               /* an odd address: the library takes any alignment */
+}
+
+static void give(void *m)
+{
+    lent--;
+    free((char *)m - 1);
+}
+
+static void start(uint32_t seed)
+{
+    if (p.work)                         /* what an earlier test left lent */
+        give(p.work);
+    pskrep_init(&p, seed, take, give);
+}
+
 static struct ft8_line ft8(const char *text, uint32_t slot_s, uint32_t dial, int mode)
 {
     struct ft8_line l;
@@ -130,7 +160,7 @@ static int run(struct pskrep_in *in, int hours, uint32_t *at, int max)
 {
     int got = 0;
 
-    pskrep_init(&p, 12345);
+    start(12345);
     for (uint32_t t = 0; t < (uint32_t)hours * 3600u; t++) {
         in->mono_s = 1000 + t;
         in->unix_s = T0 + t;
@@ -176,10 +206,11 @@ static void nothing_without(void)
             sbx_psk_rep_stats_t st;
 
             CHECK_EQ(p.active, 1);      /* the spots wait for the network */
-            CHECK(!sbx_psk_rep_stats(&st) && st.queued > 0 && st.datagrams == 0);
+            CHECK(!sbx_psk_rep_stats_in(p.work, &st) && st.queued > 0 && st.datagrams == 0);
+            CHECK(p.work != 0 && lent == 1);
         } else {
             CHECK_EQ(p.active, 0);
-            CHECK_EQ(sbx_psk_rep_enabled(), 0);
+            CHECK(p.work == 0 && lent == 0);    /* inactive: nothing borrowed */
         }
     }
 }
@@ -231,7 +262,7 @@ static void the_bytes(void)
         rx_record[k++] = 0;
     rx_record[0] = 0x99, rx_record[1] = 0x92, rx_record[2] = 0, rx_record[3] = (uint8_t)k;
 
-    pskrep_init(&p, 777);
+    start(777);
     CHECK_EQ(pskrep_step(&p, &in, out, sizeof out), 0);     /* turned on: not due yet */
     CHECK_EQ(pskrep_ft8(&p, &l1, in.mono_s, in.unix_s), 0);
     CHECK_EQ(pskrep_ft8(&p, &l2, in.mono_s, in.unix_s), 0);
@@ -288,7 +319,7 @@ static void what_is_not_reported(void)
     struct wspr_spot w;
     sbx_psk_rep_stats_t st;
 
-    pskrep_init(&p, 99);
+    start(99);
     pskrep_step(&p, &in, out, sizeof out);
     l = ft8("CQ N0CALL FN42", 100, 14074000, FT8_M_FT8);
     CHECK_EQ(pskrep_ft8(&p, &l, 1000, T0), 1);
@@ -302,7 +333,7 @@ static void what_is_not_reported(void)
     CHECK_EQ(pskrep_ft8(&p, &l, 1000, T0), 1);
     l = ft8("CQ K4ABC FN20", 100, 14074000, FT8_M_FT8);
     CHECK_EQ(pskrep_ft8(&p, &l, 1000, 0), 1);
-    CHECK(!sbx_psk_rep_stats(&st) && st.queued == 0);
+    CHECK(!sbx_psk_rep_stats_in(p.work, &st) && st.queued == 0);
     memset(&w, 0, sizeof w);
     memcpy(w.call, "K5ABC", 6);
     memcpy(w.grid, "EM10", 5);
@@ -310,14 +341,16 @@ static void what_is_not_reported(void)
     w.dial_hz = 14095600;
     w.slot_s = (T0 - 120) % 86400u;
     CHECK_EQ(pskrep_wspr(&p, &w, 1000, T0), 0);
-    CHECK(!sbx_psk_rep_stats(&st) && st.queued == 1);
+    CHECK(!sbx_psk_rep_stats_in(p.work, &st) && st.queued == 1);
     /* inactive: nothing taken */
     in.on = 0;
     pskrep_step(&p, &in, out, sizeof out);
-    CHECK(!sbx_psk_rep_stats(&st) && st.queued == 0);    /* turned off: dropped */
+    CHECK(p.work == 0);                 /* turned off: dropped, the memory with it */
+    CHECK_EQ(sbx_psk_rep_stats_in(p.work, &st), SBX_PSK_REP_BAD_WORK);
     l = ft8("CQ K6ABC FN20", 100, 14074000, FT8_M_FT8);
     CHECK_EQ(pskrep_ft8(&p, &l, 1001, T0 + 1), 1);
     CHECK_EQ(pskrep_wspr(&p, &w, 1001, T0 + 1), 1);
+    CHECK(p.work == 0 && lent == 0);    /* turned off: the memory given back */
 }
 
 /* the station changed (another call, another square): the library starts
@@ -328,7 +361,7 @@ static void station_change(void)
     struct ft8_line l = ft8("CQ K7ABC FN20", (T0 - 15) % 86400u, 14074000, FT8_M_FT8);
     int n = 0;
 
-    pskrep_init(&p, 5);
+    start(5);
     pskrep_step(&p, &in, out, sizeof out);
     CHECK_EQ(pskrep_ft8(&p, &l, 1000, T0), 0);
     in.grid = "FN43ab";
@@ -346,6 +379,46 @@ static void station_change(void)
     CHECK(n > 16 && has_text(out, n, "FN43") && !has_text(out, n, "FN42"));
 }
 
+/* the library's state is borrowed only while reporting is active: taken
+ * when it starts, given back when it stops; no memory, nothing active and
+ * nothing queued (asked again the next second), never a crash */
+static void lent_only_while_active(void)
+{
+    struct pskrep_in in = { 1, "N0CALL", "FN42", 1, 1000, T0 };
+    struct ft8_line l = ft8("CQ K1ABC FN31", (T0 - 15) % 86400u, 14074000, FT8_M_FT8);
+
+    start(42);
+    CHECK(pskrep_work_bytes() > 0 && pskrep_work_bytes() < 16 * 1024);
+    CHECK(p.work == 0 && lent == 0);    /* nothing before the first step */
+    refuse = 1;
+    CHECK_EQ(pskrep_step(&p, &in, out, sizeof out), 0);
+    CHECK(p.active == 0 && p.work == 0 && lent == 0 && p.no_room == 1);
+    CHECK_EQ(pskrep_ft8(&p, &l, 1000, T0), 1);              /* not active: not taken */
+    pskrep_new_socket(&p);              /* nothing lent: nothing done */
+    in.mono_s++;
+    CHECK_EQ(pskrep_step(&p, &in, out, sizeof out), 0);
+    CHECK_EQ(p.no_room, 2);             /* asked again */
+    refuse = 0;
+    in.mono_s++;
+    CHECK_EQ(pskrep_step(&p, &in, out, sizeof out), 0);
+    CHECK(p.active == 1 && p.work != 0 && lent == 1 && lent_bytes == pskrep_work_bytes());
+    CHECK_EQ(pskrep_ft8(&p, &l, in.mono_s, T0), 0);
+    in.grid = "FN43";                   /* another station: the old memory back, a new one */
+    CHECK_EQ(pskrep_step(&p, &in, out, sizeof out), 0);
+    CHECK(p.active == 1 && lent == 1);
+    {
+        sbx_psk_rep_stats_t st;
+
+        CHECK(!sbx_psk_rep_stats_in(p.work, &st) && st.queued == 0);  /* the old spot not kept */
+    }
+    in.on = 0;
+    CHECK_EQ(pskrep_step(&p, &in, out, sizeof out), 0);
+    CHECK(p.active == 0 && p.work == 0 && lent == 0);
+    in.on = 1, in.call = "";            /* no call: still nothing borrowed */
+    CHECK_EQ(pskrep_step(&p, &in, out, sizeof out), 0);
+    CHECK(p.work == 0 && lent == 0);
+}
+
 #endif
 
 int main(void)
@@ -359,6 +432,9 @@ int main(void)
     the_bytes();
     what_is_not_reported();
     station_change();
+    lent_only_while_active();
+    start(1);                           /* what is still lent given back: none other */
+    CHECK_EQ(lent, 0);
 #endif
     return check_done("test_pskrep");
 }

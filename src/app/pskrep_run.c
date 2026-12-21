@@ -14,6 +14,7 @@
 #include "hc_feed.h"
 #include "ft8_rx.h"
 #include "wspr_rx.h"
+#include "heap_room.h"
 #include "pskrep.h"
 #include "shackbox_pskreport.h"
 #include "../wifi/wifi.h"
@@ -27,9 +28,21 @@ static int started;
 static volatile struct {
     int active, due;
     char call[13], grid[5];
-    uint32_t accepted, queued, duplicates, dropped, made;
+    uint32_t no_room, accepted, queued, duplicates, dropped, made;
 } seen;
 static uint32_t last_s = 0xFFFFFFFFu, ft8_seen, wspr_seen, opened_seen;
+
+/* the library's state, lent from the heap while reporting is active
+ * (pskrep.h): asked with heap_room first, so a full heap only says no */
+static void *lend(uint32_t n)
+{
+    return heap_room(n) ? pvPortMalloc(n) : 0;
+}
+
+static void give_back(void *m)
+{
+    vPortFree(m);
+}
 
 /* the GPS's UTC, Unix seconds; 0 not known */
 static uint32_t utc_now(uint32_t now_ms)
@@ -86,7 +99,7 @@ void pskrep_poll(uint32_t now_ms, const struct settings *s)
     last_s = mono_s;
     unix_s = utc_now(now_ms);
     if (!started) {
-        pskrep_init(&rep, (uint32_t)xTaskGetTickCount() * 2654435761u ^ unix_s ^ gps.rmc_ms);
+        pskrep_init(&rep, (uint32_t)xTaskGetTickCount() * 2654435761u ^ unix_s ^ gps.rmc_ms, lend, give_back);
         ft8_seen = ft8_rx_seq();        /* from now: nothing heard before it started */
         wspr_seen = wspr_rx_seq();
         started = 1;
@@ -113,11 +126,12 @@ void pskrep_poll(uint32_t now_ms, const struct settings *s)
         udp_psk_commit(n);
     {
         sbx_psk_rep_stats_t st;
-        int ok = rep.active && !sbx_psk_rep_stats(&st);
+        int ok = rep.active && !sbx_psk_rep_stats_in(rep.work, &st);
 
         taskENTER_CRITICAL();
         seen.active = ok;
-        seen.due = ok ? sbx_psk_rep_due_in(mono_s) : -1;
+        seen.due = ok ? sbx_psk_rep_due_in_in(rep.work, mono_s) : -1;
+        seen.no_room = rep.no_room;
         memcpy((char *)seen.call, rep.call, sizeof seen.call);
         memcpy((char *)seen.grid, rep.grid, sizeof seen.grid);
         seen.accepted = ok ? st.accepted : 0;
@@ -134,7 +148,7 @@ void pskrep_info(void)
     struct udp_psk_info u;
     char call[13], grid[5];
     int active, due;
-    uint32_t accepted, queued, duplicates, dropped, made;
+    uint32_t no_room, accepted, queued, duplicates, dropped, made;
 
     udp_psk_info(&u);
     taskENTER_CRITICAL();
@@ -144,10 +158,12 @@ void pskrep_info(void)
     memcpy(grid, (const char *)seen.grid, sizeof grid);
     accepted = seen.accepted, queued = seen.queued, duplicates = seen.duplicates, dropped = seen.dropped;
     made = seen.made;
+    no_room = seen.no_room;
     taskEXIT_CRITICAL();
     if (!active) {
-        say("pskrep: off (SET > Function > PSKReporter ON, a call and a locator needed); %lu datagrams sent\n",
-            (unsigned long)u.sent);
+        say("pskrep: off (SET > Function > PSKReporter ON, a call and a locator needed); %lu datagrams sent; "
+            "%lu starts without the %lu bytes it borrows\n",
+            (unsigned long)u.sent, (unsigned long)no_room, (unsigned long)pskrep_work_bytes());
         return;
     }
     say("pskrep: %s %s, socket %s, next report in %d s; spots %lu taken, %lu waiting, %lu repeats, %lu dropped; "

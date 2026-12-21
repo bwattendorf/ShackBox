@@ -2237,53 +2237,71 @@ void sbx_rtty_tx_stop(void)
 }
 
 /* ---- PSKReporter (shackbox_pskreport.h): the simulator has no network,
- * so the reporter is never on: every spot refused (-1 off), no datagram */
-void sbx_psk_rep_init(uint32_t random_seed)
+ * so no work is ever made (no memory borrowed) and the reporter is never
+ * on: every call refused as a bad work, no datagram */
+uint32_t sbx_psk_rep_work_size(int queue, int seen)
 {
-    (void)random_seed;
-}
-
-int sbx_psk_rep_set_station(const char *call, const char *grid, const char *antenna_or_null, const char *software)
-{
-    (void)call, (void)grid, (void)antenna_or_null, (void)software;
+    (void)queue, (void)seen;
     return 0;
 }
 
-void sbx_psk_rep_enable(int on, uint32_t mono_s)
+int sbx_psk_rep_work_init(void *mem, uint32_t len, int queue, int seen, uint32_t random_seed)
 {
-    (void)on, (void)mono_s;
-}
-
-int sbx_psk_rep_enabled(void)
-{
-    return 0;
-}
-
-void sbx_psk_rep_force_templates(void)
-{
-}
-
-int sbx_psk_rep_add(uint32_t mono_s, const char *call, const char *grid_or_null, uint32_t freq_hz, int mode,
-                    int snr_db, uint32_t start_unix)
-{
-    (void)mono_s, (void)call, (void)grid_or_null, (void)freq_hz, (void)mode, (void)snr_db, (void)start_unix;
+    (void)mem, (void)len, (void)queue, (void)seen, (void)random_seed;
     return -1;
 }
 
-int sbx_psk_rep_poll(uint32_t mono_s, uint32_t unix_s, uint8_t *out, uint32_t cap)
+void sbx_psk_rep_work_done(void *work)
 {
-    (void)mono_s, (void)unix_s, (void)out, (void)cap;
+    (void)work;
+}
+
+int sbx_psk_rep_set_station_in(void *work, const char *call, const char *grid, const char *antenna_or_null,
+                               const char *software)
+{
+    (void)work, (void)call, (void)grid, (void)antenna_or_null, (void)software;
+    return SBX_PSK_REP_BAD_WORK;
+}
+
+void sbx_psk_rep_enable_in(void *work, int on, uint32_t mono_s)
+{
+    (void)work, (void)on, (void)mono_s;
+}
+
+int sbx_psk_rep_enabled_in(void *work)
+{
+    (void)work;
     return 0;
 }
 
-int sbx_psk_rep_due_in(uint32_t mono_s)
+void sbx_psk_rep_force_templates_in(void *work)
 {
-    (void)mono_s;
+    (void)work;
+}
+
+int sbx_psk_rep_add_in(void *work, uint32_t mono_s, const char *call, const char *grid_or_null, uint32_t freq_hz,
+                       int mode, int snr_db, uint32_t start_unix)
+{
+    (void)work, (void)mono_s, (void)call, (void)grid_or_null, (void)freq_hz, (void)mode, (void)snr_db,
+        (void)start_unix;
+    return SBX_PSK_REP_BAD_WORK;
+}
+
+int sbx_psk_rep_poll_in(void *work, uint32_t mono_s, uint32_t unix_s, uint8_t *out, uint32_t cap)
+{
+    (void)work, (void)mono_s, (void)unix_s, (void)out, (void)cap;
+    return SBX_PSK_REP_BAD_WORK;
+}
+
+int sbx_psk_rep_due_in_in(void *work, uint32_t mono_s)
+{
+    (void)work, (void)mono_s;
     return -1;
 }
 
-int sbx_psk_rep_stats(sbx_psk_rep_stats_t *out)
+int sbx_psk_rep_stats_in(void *work, sbx_psk_rep_stats_t *out)
 {
+    (void)work;
     *out = (sbx_psk_rep_stats_t){ 0 };
-    return -1;
+    return SBX_PSK_REP_BAD_WORK;
 }
