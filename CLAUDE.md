@@ -1791,6 +1791,10 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   new to us. Verdict: this module will not connect to a Bluetooth keyboard
   (no HID host). Keyboard input goes the Wi-Fi web keyboard way (branch
   web-kbd); the scanner/pairing stays useful for headsets and data devices.
+  Bruce approves the Wi-Fi web keyboard as the keyboard route
+  (2026-12-21). It is on master (overnight merge: web_kbd, /kbd page);
+  still to do: check it on the radio once Wi-Fi is set (type into FT8,
+  PSK, RTTY, CW, BBS, logbook and on-screen keyboard fields).
 
 - Fix: start-up order (Bruce, 2026-12-18): the main screen shows, then the
   splash, then the main screen again. Cause by reading: the gui task draws
@@ -2281,6 +2285,11 @@ Licensing and release:
   and say AI-generated software may not connect without prior approval:
   no SOTA network code until the SOTA team approves (Bruce to ask).
   NOT on a radio.
+  Bruce approves SOTA spotting network code (2026-12-21). SOTA's own API
+  terms still need the SOTA team's prior approval for AI-written software
+  and API-consumers group membership: Bruce asks them; until they say yes,
+  build and test against recorded answers only, never connect to SOTA's
+  servers. Login masked, never logged, HTTPS only, OFF by default.
 
 - Scout mode (added 2026-12-16, Bruce's request; name not final): a
   receive-only band watch for picking a band. The radio hops the FT8
