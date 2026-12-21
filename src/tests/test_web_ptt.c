@@ -159,6 +159,7 @@ static void fresh(int tx_on)
     asked = 0;
     polled = 0;
     watch_cut = 0;
+    watch_seq = ask_seq;
     memset(&g, 0, sizeof g);
     asks = stops = other_src = 0;
     last_src = last_s = last_why = -1;
@@ -347,23 +348,23 @@ static void watch_stops(void)
 {
     fresh(1);
     web_ptt_config(1, "secret");
-    web_ptt_watch(100000);              /* nothing asked: nothing done */
+    web_ptt_watch(100000, 0);              /* nothing asked: nothing done */
     CHECK_EQ(stops, 0);
     press(1000);
     web_ptt_poll(1000);
-    web_ptt_watch(1000 + WEB_PTT_STALE_MS);
+    web_ptt_watch(1000 + WEB_PTT_STALE_MS, 0);
     CHECK_EQ(stops, 0);
-    web_ptt_watch(1000 + WEB_PTT_STALE_MS + 1);
+    web_ptt_watch(1000 + WEB_PTT_STALE_MS + 1, 0);
     CHECK_EQ(stops, 1);
     CHECK_EQ(last_src, TXG_SRC_WEB);
     CHECK_EQ(web_ptt_keyed(), 0);
-    web_ptt_watch(1000 + 3 * WEB_PTT_STALE_MS);
+    web_ptt_watch(1000 + 3 * WEB_PTT_STALE_MS, 0);
     CHECK_EQ(stops, 1);                 /* once */
     /* back, the gate still holding (keep-alives): not keyed again */
     for (uint32_t ms = 3200; ms < 6000; ms += 200) {
         cmd(ms, SBX_WEBPTT_KEEPALIVE);
         web_ptt_poll(ms);
-        web_ptt_watch(ms);
+        web_ptt_watch(ms, 0);
     }
     CHECK_EQ(asks, 1);
     cmd(6000, SBX_WEBPTT_PTT_OFF);
@@ -437,7 +438,7 @@ static void stuck_wifi_within_1s(void)
     web_ptt_poll(1000);
     CHECK_EQ(asks, 1);
     for (uint32_t ms = 1099; ms <= 4000 && !cut; ms += 100) {
-        web_ptt_watch(ms);
+        web_ptt_watch(ms, 0);
         if (stops)
             cut = ms;
     }
@@ -462,6 +463,79 @@ static void refused_without_login(void)
         web_ptt_poll(ms);
     CHECK_EQ(asks, 0);
     CHECK_EQ(web_ptt_keyed(), 0);
+}
+
+/* Bruce (2026-12-20): the radio's own PTT or any key on the radio cancels
+ * the web PTT. tx_guard counts every touch (a key, the screen, a dial, a
+ * press of the PTT); the gui task's watch (main.c, every 100 ms) stops
+ * the transmission at the first touch after it began; the page must let
+ * go and press again */
+static void touch_cancels(void)
+{
+    uint32_t t0;
+
+    /* the count: a touch and a PTT press each add one, a PTT held does not */
+    fresh(1);
+    t0 = tx_guard_touches();
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_touches(), t0 + 1);
+    tx_guard_ptt(1);
+    tx_guard_ptt(1);
+    CHECK_EQ(tx_guard_touches(), t0 + 2);
+    tx_guard_ptt(0);
+    CHECK_EQ(tx_guard_touches(), t0 + 2);
+
+    /* touches before the key-up do not stop it; one while keyed does */
+    for (int how = 0; how < 2; how++) {
+        fresh(1);
+        web_ptt_config(1, "secret");
+        tx_guard_operator();            /* the operator's hand just before */
+        press(1000);
+        web_ptt_poll(1000);
+        CHECK_EQ(asks, 1);
+        for (uint32_t ms = 1000; ms <= 1500; ms += 100) {
+            cmd(ms, SBX_WEBPTT_KEEPALIVE);
+            web_ptt_poll(ms);
+            web_ptt_watch(ms, tx_guard_touches());
+        }
+        CHECK_EQ(stops, 0);
+        if (how)
+            tx_guard_ptt(1);            /* the radio's own PTT pressed */
+        else
+            tx_guard_operator();        /* any key, the screen or a dial */
+        cmd(1550, SBX_WEBPTT_KEEPALIVE);
+        web_ptt_poll(1550);
+        web_ptt_watch(1600, tx_guard_touches());
+        CHECK_EQ(stops, 1);
+        CHECK_EQ(last_src, TXG_SRC_WEB);
+        CHECK_EQ(last_s, 0);
+        CHECK_EQ(web_ptt_keyed(), 0);
+        /* the page still holding: not asked again */
+        for (uint32_t ms = 1600; ms <= 3000; ms += 100) {
+            cmd(ms, SBX_WEBPTT_KEEPALIVE);
+            web_ptt_poll(ms);
+            web_ptt_watch(ms, tx_guard_touches());
+        }
+        CHECK_EQ(asks, 1);
+        CHECK_EQ(stops, 1);
+        if (how)
+            tx_guard_ptt(0);
+        /* let go and press again: keyed again, and a touch long ago does
+         * not stop the new one */
+        cmd(3100, SBX_WEBPTT_PTT_OFF);
+        web_ptt_poll(3100);
+        web_ptt_watch(3100, tx_guard_touches());
+        cmd(3200, SBX_WEBPTT_PTT_ON);
+        web_ptt_poll(3200);
+        CHECK_EQ(asks, 2);
+        for (uint32_t ms = 3200; ms <= 3800; ms += 100) {
+            cmd(ms, SBX_WEBPTT_KEEPALIVE);
+            web_ptt_poll(ms);
+            web_ptt_watch(ms, tx_guard_touches());
+        }
+        CHECK_EQ(stops, 1);
+        CHECK_EQ(web_ptt_keyed(), 1);
+    }
 }
 
 /* the bench lock (gen_tx.h GEN_TX_BENCH_WEBPTT 0): shut, the page cannot
@@ -566,6 +640,7 @@ int main(void)
     stuck_wifi_within_1s();
     refused_without_login();
     bench_lock();
+    touch_cancels();
     guard_holds_it();
     return check_done("test_web_ptt");
 }

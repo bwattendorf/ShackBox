@@ -1279,8 +1279,11 @@ def main():
        "web.c web_config() (in wifi.c's critical section) leaves the web PTT alone: no SimpleLink call there")
     ok("web_ptt_drop()" in body(web_c, "web_stop") and "web_ptt_drop()" in body(web_c, "web_lost"),
        "web.c: the server stopped or the module lost drops the web PTT")
-    ok(re.search(r"\bweb_ptt_watch\(", strip_comments((root / "app/main.c").read_text())) is not None,
-       "main.c: the gui task watches the Wi-Fi task's polling (web_ptt_watch)")
+    ok(re.search(r"\bweb_ptt_watch\([^;]*,\s*tx_guard_touches\(\)\)", strip_comments((root / "app/main.c").read_text())) is not None,
+       "main.c: the gui task watches the Wi-Fi task's polling and the operator's touches (web_ptt_watch)")
+    wwatch = body(wp, "web_ptt_watch")
+    ok(re.search(r"touches\s*!=\s*touches_at", wwatch) is not None and wwatch.find("touches != touches_at") < wwatch.find("radio_tx_ask(0, TXG_SRC_WEB)"),
+       "web_ptt_watch(): a touch on the radio (its own PTT, any key) stops the web PTT")
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
         if rel not in ("app/web_ptt.c", "drivers/tx_guard.c"):

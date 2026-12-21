@@ -43,6 +43,10 @@ radio serves is linked there and named in a document.
 - The page lets go (PTT off), or its keep-alives (every 250 ms) stop for
   800 ms: the page closed, the network lost, the browser hidden. The
   transmission ends within 1 s of the last keep-alive (Bruce, 2026-12-20).
+- The radio's own PTT is pressed, or any key, the screen or a dial on the
+  radio is touched (Bruce, 2026-12-20): stopped within 0.1 s (the gui
+  task's watch, from tx_guard's touch count); the page must let go and
+  press again.
 - 30 s after PTT on, whatever the page does (the gate's limit, and
   tx_guard's 31 s for this source); press again to go on.
 - Web PTT turned OFF, the console password changed, the web server stopped
@@ -90,6 +94,9 @@ radio. Changing it is Bruce's call after bench tests.
 5. Close the browser tab while holding: unkeys within 1 s.
 6. Pull the Wi-Fi (turn the access point off) while holding: unkeys within
    1 s.
-7. Hold past 30 s: unkeys at 30 s; a new press keys again.
-8. Leave the radio untouched 10 minutes: the page's PTT is refused ("no
+7. Hold the page's PTT, then press the radio's own PTT (and, a second
+   time, touch any key): the web transmission stops at once and does not
+   come back until the page's key is let go and pressed again.
+8. Hold past 30 s: unkeys at 30 s; a new press keys again.
+9. Leave the radio untouched 10 minutes: the page's PTT is refused ("no
    operator: touch a key") until a key on the radio is touched.

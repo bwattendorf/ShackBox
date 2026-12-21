@@ -777,6 +777,11 @@ void tx_guard_operator(void)
     au.touch++;
 }
 
+uint32_t tx_guard_touches(void)
+{
+    return au.touch;
+}
+
 void tx_guard_auto_used(int src, int *tries, int *hour_n)
 {
     int ok = src >= 0 && src < TXG_SRC_N && TXG_SRC_AUTOMATIC(src);

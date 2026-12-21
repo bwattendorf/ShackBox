@@ -25,6 +25,8 @@
  *     PTT on with keep-alives at least every heartbeat. When they stop (the
  *     page closed, the network gone), or after the gate's longest key-down,
  *     the transmission asked for is stopped (radio_tx_ask(0, TXG_SRC_WEB));
+ *   - the radio's own PTT or any key, the screen or a dial touched while
+ *     keyed stops it (web_ptt_watch, from tx_guard's touch count);
  *   - the Wi-Fi task must keep polling: another task (web_ptt_watch, the
  *     app's main loop) stops a transmission asked for here when the Wi-Fi
  *     task has not polled for WEB_PTT_STALE_MS.
@@ -89,8 +91,12 @@ void web_ptt_poll(uint32_t now_ms);
 void web_ptt_drop(void);
 
 /* Any other task (the app's main loop), often: a transmission asked for
- * here stopped when the Wi-Fi task has not polled for WEB_PTT_STALE_MS */
-void web_ptt_watch(uint32_t now_ms);
+ * here stopped when the Wi-Fi task has not polled for WEB_PTT_STALE_MS,
+ * or when @touches (tx_guard_touches(): a key, the screen, a dial, a
+ * press of the radio's own PTT) has changed since it began (Bruce,
+ * 2026-12-20: the radio's own PTT or any key cancels the web PTT). Either
+ * way the page must let go and press again */
+void web_ptt_watch(uint32_t now_ms, uint32_t touches);
 /* 1 while a transmission asked for here is held (for the page and log) */
 int web_ptt_keyed(void);
 
