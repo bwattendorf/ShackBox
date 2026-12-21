@@ -133,6 +133,19 @@ reader), cloud/pota-activator (10-count, park file, dupes, ADIF POTA
 fields; no network, no SOTA spotting), cloud/winlink-lib (compose/parse,
 card inbox/outbox, B2F handshake tests; no plain-text passwords).
 
+**CLOUD WORK STARTED 2026-12-21 15:46 ET (Bruce, 6 more):**
+cloud/update-radio (radio-side online update driving crates/update on the
+card file layer; firmware/ allowed for a new update module, its tests and
+a console command only, not wired into start-up or menus; card files only,
+never flash/EEPROM; power loss at every write tested), cloud/awards
+(extends crates/awards: DXCC/WAS/VUCC/POTA/SOTA, sync file formats only),
+cloud/p25-trunk (receive-only TSBK and grants, no decryption, 824-849 and
+869-894 MHz always refused), cloud/freedv-research (docs/FREEDV_RESEARCH.md,
+no code), cloud/radio-research (docs/RADIO_RESEARCH.md: IC-7100, IC-7110,
+IC-9700; no Icom files), cloud/settings-tx-matrix
+(docs/SETTINGS_TX_MATRIX.md from the code, plus PC-testable library
+modulators only; nothing unlocked).
+
 **CLOUD DEADLINE (Bruce, 2026-12-20 21:29 ET): every cloud/* branch
 pushed, finished and tested by Tuesday 2026-12-22 18:00 ET (23:00 UTC).**
 If something won't be finished, cut it back to what passes and list the
