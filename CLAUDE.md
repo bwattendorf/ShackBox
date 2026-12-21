@@ -737,6 +737,17 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
 
 ## Ideas list (after transmit is solid)
 
+- Hotspot full function (Bruce, 2026-12-21): build the hotspot and
+  Terminal mode completely, radio side AND RF transmit (this replaces the
+  earlier "RF relay stays receive-only"): handheld <-> 705 on RF, 705 <->
+  network over Wi-Fi, D-STAR first (link built), then DMR, YSF, M17, P25,
+  NXDN. RF transmit only through tx_guard (TXG_SRC_HOTSPOT: Transmit ON,
+  Max TX Power cap, SWR trip, watchdog; unattended limits from 12-18: 2 min
+  a call, 60 an hour, Transmit OFF stops it), bench-locked until Bruce's
+  bench check (dummy load, 1 %, a second radio decoding). Half duplex,
+  simplex. No GPL source (MMDVMHost, DMRGateway, YSFGateway, DMR2YSF,
+  Pi-Star, WPSD, OP25, DSD): published protocol documents only.
+
 - Fix (HIGH): USB plugged into a radio ShackBox has switched off makes the
   next POWER press start the STOCK firmware (found by Bruce 2026-12-20 on
   int16.3/fixed2; the same evening's 3rd cold start, a power-off with USB
