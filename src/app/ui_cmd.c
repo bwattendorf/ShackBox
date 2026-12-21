@@ -54,6 +54,7 @@
 #include "autoid_rx.h"
 #include "wifi.h"
 #include "replay.h"
+#include "pskrep.h"
 #include "../modes/rds.h"     /* (no -Imodes here: not the VFP's) */
 #include "sd_paths.h"
 
@@ -668,6 +669,15 @@ static int cmd_filter(int argc, char **argv)
 
 /* "rds [clear]": WFM's RDS (modes/rds.c), what the station sends and how
  * the decoder does */
+/* PSKReporter (pskrep.h): what it is doing */
+static int cmd_pskrep(int argc, char **argv)
+{
+    if (argc)
+        return CMD_USAGE;
+    pskrep_info();
+    return CMD_OK;
+}
+
 /* instant replay (replay.h): play, stop, save as the SPEECH key does; its state */
 static int cmd_replay(int argc, char **argv)
 {
@@ -815,6 +825,7 @@ const struct remote_command ui_commands[] = {
       "the shared transmit path: each mode locked, armed, transmitting; unlock for the bench (USB only, not saved, NOT bench-tested) (gen_tx.c)", gen_tx_cmd },
     { "dvtx", "[unlock|lock dmr|ysf|p25|nxdn|m17|mem|reply]", 0,
       "the DV modes' TX settings: what a PTT sends now (the fixed values while locked); unlock for the bench (USB only, not saved, NOT bench-tested) (dv_tx_cmd.c)", dv_tx_cmd },
+    { "pskrep", "", 0, "PSKReporter (SET > Function): on or off, our call and 4-character grid, the socket, the next report, the spots (pskrep_run.c)", cmd_pskrep },
     { "replay", "[play|stop|save]", 0, "instant replay (SET > Function, the SPEECH key): play, stop or save the last seconds heard; its state (replay.c)", cmd_replay },
     { "hotspot", "", 0, "the receive-only D-STAR hotspot (MENU > DV GW): the link, the calls, its stack and the heap (hotspot.c)", cmd_hotspot },
     { "netterm", "[on|off|unlock|lock]", 0,
