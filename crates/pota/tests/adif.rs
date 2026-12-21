@@ -1,6 +1,6 @@
 use pota::adif::{self, Cursor, Next, Reader};
 use pota::log::{Contact, Log, MyParks, Reject, TheirParks};
-use pota::{Ref, RefList};
+use pota::Ref;
 
 type L = Log<64, 4>;
 const D1: u32 = 20261221;

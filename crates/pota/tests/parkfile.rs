@@ -215,11 +215,11 @@ fn random_sorted_lists_answer_like_a_linear_scan() {
         refs.sort_by(|a, b| a.order(b));
         refs.dedup();
         let mut text = String::new();
-        if rng(&mut seed) % 2 == 0 {
+        if rng(&mut seed).is_multiple_of(2) {
             text += "reference,name\n";
         }
         for x in &refs {
-            if rng(&mut seed) % 5 == 0 {
+            if rng(&mut seed).is_multiple_of(5) {
                 text += "\n";
             }
             text += &format!("{},P\n", x.as_str());
