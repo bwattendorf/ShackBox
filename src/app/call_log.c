@@ -34,8 +34,11 @@ static int dirty;                       /* changed since the last write */
 static TickType_t changed;
 static int loaded;                      /* the card was read: writing may begin */
 
-/* the file, built here from a copy of the list (the GUI goes on meanwhile) */
-static uint8_t file[HEADER + sizeof list] __attribute__((aligned(4)));
+/* the file, built here from a copy of the list (the GUI goes on meanwhile);
+ * in whole sectors, as fat_load reads them: a full list's 23,216 bytes
+ * need 46 (23,552), and with room for 23,216 only a full list was never
+ * read back */
+static uint8_t file[(HEADER + sizeof list + 511) / 512 * 512] __attribute__((aligned(4)));
 
 static void put_le(uint8_t *p, uint32_t v, int k)
 {
@@ -138,7 +141,7 @@ void call_log_load(void)
 
     loaded = 1;
     if (sdp_file_dir(SDF_CALLLOG, &dir) || fat_find_in(dir, CALL_LOG_FILE, 0, &cluster, &size) || size < HEADER ||
-        size > sizeof file || fat_load(cluster, size, file, sizeof file))
+        size > HEADER + sizeof list || fat_load(cluster, size, file, sizeof file))
         return;
     k = le(file + 10, 2);
     if (memcmp(file, "IC705LOG", 8) || le(file + 8, 2) != VERSION || k > CALL_LOG_N ||

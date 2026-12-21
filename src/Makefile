@@ -322,6 +322,10 @@ export TEST_SRC_nt_net := -ffp-contract=off app/ysfnet.c modes/dmr_l2.c modes/m1
     vocoder/c2dec.c
 
 
+# test_call_log: the RX HISTORY's file on a card image
+TESTS += call_log
+export TEST_SRC_call_log := fs/fat.c fs/sd_paths.c
+
 # test_lang: its fuzzing under the address and undefined-behaviour checks
 export TEST_SRC_lang := -fsanitize=address,undefined -fno-sanitize-recover=all
 # test_themes: the .THM reader fuzzed under the same checks
