@@ -2155,6 +2155,15 @@ shackbox.app: certificate approved 10:12, HTTPS enforced.
   only; reads the sub-CPU's battery info already shown on the status bar
   (upstream #49). Not built.
 
+- Boot self-test (Bruce, 2026-12-21, by voice): at start-up, check the
+  SD card, the audio codec and the FPGA link, and show a clear pass/fail
+  with the reason. Catch a counterfeit/failing SD card (the fake-capacity
+  kind Bruce has seen at work: write-read-back a probe, check reported vs
+  real size) before it corrupts logs or a card write. Receive/diagnostic
+  only; ties into the lockup/start-order work (reset each part, time out
+  every wait) and the `info` readout. A failing part becomes an on-screen
+  error, never a frozen radio. Not built.
+
 ## From Bruce's email "ShackBox: ideas and to-dos" (2026-12-16)
 
 Status as of 2026-12-16. Firmware items are on the firmware branch
