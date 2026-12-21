@@ -131,6 +131,9 @@ pub struct Planner {
     have_station: bool,
     /// How the last NWS request went (for the "why no data" line).
     pub last_err: LastErr,
+    /// Wi-Fi on and joined to a network ([`Planner::set_net`]); down
+    /// until told otherwise.
+    net_up: bool,
 }
 
 impl Default for Planner {
@@ -180,7 +183,14 @@ impl Planner {
             have_point: false,
             have_station: false,
             last_err: LastErr::None,
+            net_up: false,
         }
+    }
+
+    /// The Wi-Fi state: nothing is asked for unless Wi-Fi is on and
+    /// joined to a network.
+    pub fn set_net(&mut self, wifi_on: bool, joined: bool) {
+        self.net_up = wifi_on && joined;
     }
 
     /// A planner that knows what a cache record (or the data in memory)
@@ -259,7 +269,7 @@ impl Planner {
     /// What to fetch now, if anything. `pos` is where the radio is (from
     /// [`crate::why::position`]).
     pub fn next(&mut self, now: u32, page_open: bool, pos: Option<&Pos>) -> Option<Res> {
-        if !page_open && !self.background {
+        if !self.net_up || (!page_open && !self.background) {
             return None;
         }
         if let Some((_, started, _)) = self.in_flight {
@@ -395,6 +405,13 @@ mod tests {
     /// Run the planner like the firmware would, every second from `from`
     /// for `secs`, answering every request with `outcome`; returns the
     /// requests made in order with their times.
+    /// A planner with Wi-Fi on and joined.
+    fn up() -> Planner {
+        let mut p = Planner::new();
+        p.set_net(true, true);
+        p
+    }
+
     fn run(p: &mut Planner, from: u32, secs: u32, open: bool, pos: Option<&Pos>, outcome: Outcome) -> Vec<(Res, u32)> {
         let mut out = vec![];
         for t in from..from + secs {
@@ -410,6 +427,23 @@ mod tests {
     const OK: Outcome = Outcome::Ok { max_age: None };
 
     #[test]
+    fn nothing_is_asked_for_while_wifi_is_down() {
+        for (on, joined) in [(false, false), (false, true), (true, false)] {
+            let mut p = Planner::new();
+            p.background = true;
+            p.set_net(on, joined);
+            assert!(run(&mut p, T0, 2 * 3600, true, Some(&A), OK).is_empty(), "wifi {on} joined {joined}");
+            assert!(run(&mut p, T0 + 2 * 3600, 2 * 3600, false, Some(&A), OK).is_empty());
+        }
+        // Up: everything is asked for; down again: nothing more.
+        let mut p = Planner::new();
+        p.set_net(true, true);
+        assert_eq!(run(&mut p, T0, 120, true, Some(&A), OK).len(), ALL.len());
+        p.set_net(true, false);
+        assert!(run(&mut p, T0 + 3600, 4 * 3600, true, Some(&A), OK).is_empty());
+    }
+
+    #[test]
     fn distances() {
         assert!((990..=1010).contains(&distance_m(&A, &NEAR)));
         assert!((19_900..=20_100).contains(&distance_m(&A, &FAR)));
@@ -420,13 +454,13 @@ mod tests {
 
     #[test]
     fn page_closed_and_background_off_fetches_nothing() {
-        let mut p = Planner::new();
+        let mut p = up();
         assert!(run(&mut p, T0, 4 * 3600, false, Some(&A), OK).is_empty());
     }
 
     #[test]
     fn page_open_fetches_everything_once_in_order_then_waits() {
-        let mut p = Planner::new();
+        let mut p = up();
         let got = run(&mut p, T0, 120, true, Some(&A), OK);
         let order: Vec<_> = got.iter().map(|g| g.0).collect();
         assert_eq!(order, ALL);
@@ -438,7 +472,7 @@ mod tests {
 
     #[test]
     fn no_position_fetches_only_space_weather() {
-        let mut p = Planner::new();
+        let mut p = up();
         let got: Vec<_> = run(&mut p, T0, 120, true, None, OK).iter().map(|g| g.0).collect();
         assert_eq!(got, [Res::Scales, Res::Kp, Res::F107, Res::Geomag]);
     }
@@ -449,7 +483,7 @@ mod tests {
 
     #[test]
     fn each_resource_no_more_often_than_its_interval() {
-        let mut p = Planner::new();
+        let mut p = up();
         let got = run(&mut p, T0, 6 * 3600, true, Some(&A), OK);
         for r in ALL {
             let n = count(&got, r);
@@ -466,7 +500,7 @@ mod tests {
 
     #[test]
     fn background_is_once_an_hour_at_most() {
-        let mut p = Planner::new();
+        let mut p = up();
         p.background = true;
         let got = run(&mut p, T0, 6 * 3600, false, Some(&A), OK);
         for r in ALL {
@@ -475,11 +509,11 @@ mod tests {
             assert!(times.windows(2).all(|w| w[1] - w[0] >= BACKGROUND_INTERVAL), "{r:?}");
         }
         // The page open fetches more often than the background.
-        let mut q = Planner::new();
+        let mut q = up();
         let open = run(&mut q, T0, 6 * 3600, true, Some(&A), OK);
         assert!(count(&open, Res::Alerts) > count(&got, Res::Alerts));
         // Moving in the background does not beat the hour.
-        let mut b = Planner::new();
+        let mut b = up();
         b.background = true;
         run(&mut b, T0, 60, false, Some(&A), OK);
         assert!(run(&mut b, T0 + 60, 1800, false, Some(&FAR), OK).is_empty());
@@ -487,7 +521,7 @@ mod tests {
 
     #[test]
     fn moving_far_triggers_a_new_lookup_sitting_still_does_not() {
-        let mut p = Planner::new();
+        let mut p = up();
         run(&mut p, T0, 120, true, Some(&A), OK);
         // 1 km: nothing.
         assert!(run(&mut p, T0 + 120, 120, true, Some(&NEAR), OK).is_empty());
@@ -498,7 +532,7 @@ mod tests {
         // And settled there: nothing more for a few minutes.
         assert!(run(&mut p, T0 + 360, 150, true, Some(&FAR), OK).is_empty());
         // Farther moves trigger, nearer ones do not, whatever the move_m.
-        let mut q = Planner::new();
+        let mut q = up();
         q.move_m = 25_000;
         run(&mut q, T0, 120, true, Some(&A), OK);
         assert!(run(&mut q, T0 + 120, 120, true, Some(&FAR), OK).is_empty());
@@ -506,7 +540,7 @@ mod tests {
 
     #[test]
     fn max_age_is_honoured_and_capped() {
-        let mut p = Planner::new();
+        let mut p = up();
         let long = Outcome::Ok { max_age: Some(3 * 3600) };
         run(&mut p, T0, 120, true, None, long);
         // The scales' interval is an hour, but the answer said 3 h.
@@ -515,7 +549,7 @@ mod tests {
         let got = run(&mut p, T0 + 3 * 3600 - 80, 200, true, None, OK);
         assert_eq!(count(&got, Res::Scales), 1);
         // A silly max-age is cut to a day.
-        let mut q = Planner::new();
+        let mut q = up();
         run(&mut q, T0, 120, true, None, Outcome::Ok { max_age: Some(u32::MAX) });
         assert!(run(&mut q, T0 + MAX_FRESH - 200, 120, true, None, OK).is_empty());
         let got = run(&mut q, T0 + MAX_FRESH, 120, true, None, OK);
@@ -524,7 +558,7 @@ mod tests {
 
     #[test]
     fn rate_limit_holds_the_whole_service() {
-        let mut p = Planner::new();
+        let mut p = up();
         assert_eq!(p.next(T0, true, Some(&A)), Some(Res::Points));
         p.started(Res::Points, T0, Some(&A));
         p.done(Res::Points, T0, Outcome::RateLimited { retry_after: Some(300) });
@@ -536,7 +570,7 @@ mod tests {
         assert_eq!(got.first().map(|g| g.0), Some(Res::Points));
         assert_eq!(p.last_err, LastErr::None);
         // A zero Retry-After still waits 5 s.
-        let mut q = Planner::new();
+        let mut q = up();
         q.next(T0, true, Some(&A));
         q.started(Res::Points, T0, Some(&A));
         q.done(Res::Points, T0, Outcome::RateLimited { retry_after: Some(0) });
@@ -545,7 +579,7 @@ mod tests {
 
     #[test]
     fn failures_back_off_and_grow() {
-        let mut p = Planner::new();
+        let mut p = up();
         let got = run(&mut p, T0, 3 * 3600, true, None, Outcome::NoAnswer);
         let times: Vec<_> = got.iter().filter(|g| g.0 == Res::Scales).map(|g| g.1).collect();
         let gaps: Vec<_> = times.windows(2).map(|w| w[1] - w[0]).collect();
@@ -559,7 +593,7 @@ mod tests {
 
     #[test]
     fn outside_the_us_is_not_asked_again_until_moved() {
-        let mut p = Planner::new();
+        let mut p = up();
         p.next(T0, true, Some(&A));
         p.started(Res::Points, T0, Some(&A));
         p.done(Res::Points, T0, Outcome::Outside);
@@ -573,7 +607,7 @@ mod tests {
 
     #[test]
     fn one_request_at_a_time() {
-        let mut p = Planner::new();
+        let mut p = up();
         let r = p.next(T0, true, Some(&A)).unwrap();
         p.started(r, T0, Some(&A));
         for t in T0..T0 + IN_FLIGHT_TIMEOUT {
@@ -594,6 +628,7 @@ mod tests {
         w.alerts_at = T0;
         w.space_at = T0;
         let mut p = Planner::from_weather(&w);
+        p.set_net(true, true);
         assert!(run(&mut p, T0 + 60, 200, true, Some(&A), OK).is_empty());
         let got = run(&mut p, T0 + 3600, 200, true, Some(&A), OK);
         assert_eq!(count(&got, Res::Forecast), 1);

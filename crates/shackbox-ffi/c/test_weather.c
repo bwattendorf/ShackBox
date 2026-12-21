@@ -58,6 +58,13 @@ int main(void)
     sbx_wx_set_position(0, 0, 0, "FN20");
     sbx_wx_status(NOW, &st);
     if (st.reason != SBX_WX_WHY_WAITING || st.pos_src != 2) FAIL("waiting: %d %d", st.reason, st.pos_src);
+    /* Wi-Fi down (off, or on but not joined): nothing is asked for even
+     * with the page open and a position. */
+    sbx_wx_set_net(0, 0);
+    if (sbx_wx_next(NOW, 1, url, sizeof url) != 0) FAIL("fetched with Wi-Fi off");
+    sbx_wx_set_net(1, 0);
+    if (sbx_wx_next(NOW, 1, url, sizeof url) != 0) FAIL("fetched with Wi-Fi not joined");
+    sbx_wx_set_net(1, 1);
 
     static const struct { int res; const char *file; const char *url; } steps[] = {
         { SBX_WX_RES_POINTS, "points.json", "https://api.weather.gov/points/40.5,-75" },

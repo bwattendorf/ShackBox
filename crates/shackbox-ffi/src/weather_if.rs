@@ -74,6 +74,7 @@ pub extern "C" fn sbx_wx_reset() {
     s.wx = Weather::new();
     s.plan = Planner::new();
     s.plan.background = bg;
+    s.plan.set_net(s.wifi_on, s.joined);
 }
 
 /// The units settings byte (bit 0 °C, 1 km/h, 2 hPa, 3 km; 0 = US).
@@ -109,12 +110,15 @@ pub extern "C" fn sbx_wx_set_background(on: c_int) {
     g().plan.background = on != 0;
 }
 
-/// Wi-Fi state for the "why no data" line.
+/// Wi-Fi state: the "why no data" line, and the planner asks for
+/// nothing unless Wi-Fi is on and joined.
 #[no_mangle]
 pub extern "C" fn sbx_wx_set_net(wifi_on: c_int, joined: c_int) {
     let s = g();
     s.wifi_on = wifi_on != 0;
     s.joined = joined != 0;
+    // The planner asks for nothing while Wi-Fi is down.
+    s.plan.set_net(s.wifi_on, s.joined);
 }
 
 /// Where the radio is: a GPS fix (`have_fix` 1, microdegrees), and the
@@ -631,6 +635,7 @@ pub unsafe extern "C" fn sbx_wx_cache_load(buf: *const u8, len: u32) -> c_int {
     s.wx = wx;
     s.plan = Planner::from_weather(&s.wx);
     s.plan.background = bg;
+    s.plan.set_net(s.wifi_on, s.joined);
     s.plan.last_err = LastErr::None;
     0
 }
