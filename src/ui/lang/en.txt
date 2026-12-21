@@ -2201,6 +2201,16 @@ KMEM_SAVED=KEYER.TXT saved
 KMEM_NO_FILE=No KEYER.TXT: the defaults (SAVE writes them out)
 KMEM_BUSY=KEYER.TXT: waiting for the card...
 KMEM_CARD=KEYER.TXT: card error, or too big
+# the text macros: RTTY's and PSK's TX line, KEYER's MACRO rows (app/macro_ui.c, app/kmem_ui.c)
+MACRO_KEY=MACRO
+MACRO_MEM_KEY=MEM
+MACRO_NO_HEAP=No heap for the macros: close other pages
+MACRO_REFUSED=%s: %s
+MACRO_EMPTY=a field it needs is empty (their CALL, or a name or QTH: not set here yet)
+MACRO_NOT_SENDABLE=a character this mode cannot send
+MACRO_LONG=too long for this mode
+MACRO_BAD=no such macro
+MACRO_SENDING=F%d: sending at %d WPM
 MENU_KEYER=KEYER
 NAV_DIGI_KEYER=KEYER
 NAV_DIGI_KEYER_CW_MEMORIES=CW keyer memories M1-M8, contest fields

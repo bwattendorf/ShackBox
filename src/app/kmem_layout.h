@@ -6,6 +6,7 @@
  *   > M1  CQ TEST N0CALL TEST                       [SEND]
  *     M2  K1ABC 599 001                             [LOAD]
  *     ...                                           [SAVE]
+ *                                                   [MACRO]
  *     M8  73
  *   [CALL K1ABC] [NR 001] [RST 599] [CUT off]
  *   TX: Transmit OFF (SET > Function > Transmit)
@@ -31,7 +32,7 @@
 #define KMEM_RET_W   88                 /* the return key (ui/popup.h UI_POPUP_RETURN_W, _H) */
 #define KMEM_RET_H   36
 
-enum { KMEM_K_CALL, KMEM_K_NR, KMEM_K_RST, KMEM_K_CUT, KMEM_K_SEND, KMEM_K_LOAD, KMEM_K_SAVE,
+enum { KMEM_K_CALL, KMEM_K_NR, KMEM_K_RST, KMEM_K_CUT, KMEM_K_SEND, KMEM_K_LOAD, KMEM_K_SAVE, KMEM_K_MACRO,
        KMEM_K_RETURN, KMEM_K_N };
 
 struct kmem_box {
@@ -62,6 +63,7 @@ static inline struct kmem_box kmem_key_box(int top, int k)
     case KMEM_K_SEND:
     case KMEM_K_LOAD:
     case KMEM_K_SAVE:
+    case KMEM_K_MACRO:                  /* the rows: the memories or the text macros */
         b.x = KMEM_KEYS_X, b.y = col + (k - KMEM_K_SEND) * (KMEM_KEY_H + KMEM_GAP);
         break;
     default:                            /* KMEM_K_RETURN, bottom right as every page's */

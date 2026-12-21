@@ -2207,6 +2207,16 @@ KMEM_SAVED=KEYER.TXTを保存しました
 KMEM_NO_FILE=KEYER.TXTなし: 初期値 (保存で書き出します)
 KMEM_BUSY=KEYER.TXT: カード待ち...
 KMEM_CARD=KEYER.TXT: カードエラー、または大きすぎます
+# the text macros: RTTY's and PSK's TX line, KEYER's MACRO rows (app/macro_ui.c, app/kmem_ui.c)
+MACRO_KEY=MACRO
+MACRO_MEM_KEY=MEM
+MACRO_NO_HEAP=マクロ用のヒープがありません: 他のページを閉じてください
+MACRO_REFUSED=%s: %s
+MACRO_EMPTY=必要な欄が空です (相手の CALL、または名前か QTH)
+MACRO_NOT_SENDABLE=このモードで送れない文字があります
+MACRO_LONG=このモードには長すぎます
+MACRO_BAD=そのマクロはありません
+MACRO_SENDING=F%d: %d WPMで送信中
 MENU_KEYER=KEYER
 NAV_DIGI_KEYER=KEYER
 NAV_DIGI_KEYER_CW_MEMORIES=CWキーヤーメモリー M1-M8、コンテスト欄

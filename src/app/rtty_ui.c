@@ -13,6 +13,7 @@
 #include "theme.h"
 #include "gen_tx_text.h"
 #include "lang.h"
+#include "macro_ui.h"
 
 #define SPAN_HZ  3000                   /* across the waterfall */
 #define STEP_HZ  10                     /* a MULTI step */
@@ -154,7 +155,8 @@ static void on_tx(lv_event_t *e)
     lv_obj_set_pos(r.kbd_ta, 10, 24);
     kb = lv_keyboard_create(r.kbd_panel);
     lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_TEXT_UPPER);
-    lv_obj_set_size(kb, LV_HOR_RES, ph - 66);
+    macro_ui_row(r.kbd_panel, 10, 64, LV_HOR_RES - 20, 24, SBX_MACRO_RTTY, r.kbd_ta);  /* into the line: ENTER sends */
+    lv_obj_set_size(kb, LV_HOR_RES, ph - 92);
     lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);
     lv_keyboard_set_textarea(kb, r.kbd_ta);
     lv_obj_add_event_cb(kb, on_line, LV_EVENT_READY, 0);
@@ -178,6 +180,7 @@ void rtty_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 
     load();                             /* as last saved */
     memset(&r, 0, sizeof r);
+    (void)macro_ui_open();              /* the macros lent while open; none: no macro keys */
     dig_page_build(&r.p, root, top, exit, SPAN_HZ, scale, DIG_RTTY_LO);
     lv_obj_add_event_cb(r.p.wf, on_wf, LV_EVENT_CLICKED, 0);
     r.space_line = dig_page_line(&r.p, UI_CYAN);
@@ -267,6 +270,7 @@ void rtty_ui_closed(void)
     rtty_tx_stop();                     /* nobody left to end it: now */
     r.kbd_panel = r.kbd_ta = 0;         /* deleted with the page */
     dig_page_closed(&r.p);       /* the waterfall's pixels given back */
+    macro_ui_close();                   /* the macros' memory back */
     dig_rx_off();
 }
 

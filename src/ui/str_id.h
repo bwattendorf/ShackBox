@@ -2059,6 +2059,15 @@ enum str_id {
     STR_KMEM_NO_FILE,
     STR_KMEM_BUSY,
     STR_KMEM_CARD,
+    STR_MACRO_KEY,
+    STR_MACRO_MEM_KEY,
+    STR_MACRO_NO_HEAP,
+    STR_MACRO_REFUSED,
+    STR_MACRO_EMPTY,
+    STR_MACRO_NOT_SENDABLE,
+    STR_MACRO_LONG,
+    STR_MACRO_BAD,
+    STR_MACRO_SENDING,
     STR_MENU_KEYER,
     STR_NAV_DIGI_KEYER,
     STR_NAV_DIGI_KEYER_CW_MEMORIES,
@@ -4492,6 +4501,15 @@ enum str_id {
 #define STR_KMEM_NO_FILE_EN "No KEYER.TXT: the defaults (SAVE writes them out)"
 #define STR_KMEM_BUSY_EN "KEYER.TXT: waiting for the card..."
 #define STR_KMEM_CARD_EN "KEYER.TXT: card error, or too big"
+#define STR_MACRO_KEY_EN "MACRO"
+#define STR_MACRO_MEM_KEY_EN "MEM"
+#define STR_MACRO_NO_HEAP_EN "No heap for the macros: close other pages"
+#define STR_MACRO_REFUSED_EN "%s: %s"
+#define STR_MACRO_EMPTY_EN "a field it needs is empty (their CALL, or a name or QTH: not set here yet)"
+#define STR_MACRO_NOT_SENDABLE_EN "a character this mode cannot send"
+#define STR_MACRO_LONG_EN "too long for this mode"
+#define STR_MACRO_BAD_EN "no such macro"
+#define STR_MACRO_SENDING_EN "F%d: sending at %d WPM"
 #define STR_MENU_KEYER_EN "KEYER"
 #define STR_NAV_DIGI_KEYER_EN "KEYER"
 #define STR_NAV_DIGI_KEYER_CW_MEMORIES_EN "CW keyer memories M1-M8, contest fields"
@@ -6925,6 +6943,15 @@ static const char *const lang_key_names[STR_N] = {
     "KMEM_NO_FILE",
     "KMEM_BUSY",
     "KMEM_CARD",
+    "MACRO_KEY",
+    "MACRO_MEM_KEY",
+    "MACRO_NO_HEAP",
+    "MACRO_REFUSED",
+    "MACRO_EMPTY",
+    "MACRO_NOT_SENDABLE",
+    "MACRO_LONG",
+    "MACRO_BAD",
+    "MACRO_SENDING",
     "MENU_KEYER",
     "NAV_DIGI_KEYER",
     "NAV_DIGI_KEYER_CW_MEMORIES",

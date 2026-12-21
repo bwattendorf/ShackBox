@@ -217,6 +217,42 @@ static void test_send(void)
     CHECK_EQ(cw_sends, 1);
 }
 
+/* a text macro's text (KEYER's MACRO rows) through kmem_send's
+ * KMEM_SEND_TEXT: the same one way out, Transmit OFF first, the same
+ * refusals; nothing (an empty text, one not ended) asks nothing */
+static void test_send_text(void)
+{
+    char out[32];
+
+    tx_guard_init();                    /* power-on: Transmit OFF */
+    cw_key_stop();
+    asks = cw_sends = 0;
+    strcpy(out, "CQ DE N0CALL K");
+    CHECK_EQ(kmem_send(KMEM_SEND_TEXT, 0, 0, 20, RADIO_CW, out, sizeof out), TXG_TX_OFF);
+    CHECK_EQ(asks, 0);
+    CHECK_EQ(cw_sends, 0);
+    tx_guard_set_enabled(TXG_ENABLE_ON);
+    CHECK_EQ(kmem_send(KMEM_SEND_TEXT, 0, 0, 20, RADIO_USB, out, sizeof out), TXG_NO_MODE);
+    CHECK_EQ(asks, 0);
+    out[0] = 0;
+    CHECK_EQ(kmem_send(KMEM_SEND_TEXT, 0, 0, 20, RADIO_CW, out, sizeof out), -3);
+    CHECK_EQ(kmem_send(KMEM_SEND_TEXT, 0, 0, 20, RADIO_CW, 0, sizeof out), -3);
+    memset(out, 'E', sizeof out);       /* not ended within the buffer: refused */
+    CHECK_EQ(kmem_send(KMEM_SEND_TEXT, 0, 0, 20, RADIO_CW, out, sizeof out), -5);
+    CHECK_EQ(asks, 0);
+    CHECK_EQ(cw_sends, 0);
+    strcpy(out, "CQ DE N0CALL K");
+    CHECK_EQ(kmem_send(KMEM_SEND_TEXT, 0, 0, 20, RADIO_CW, out, sizeof out), TXG_OK);
+    CHECK_STR(cw_text, "CQ DE N0CALL K");
+    CHECK_EQ(asks, 1);
+    CHECK_EQ(asked_src, TXG_SRC_CW);
+    CHECK_EQ(kmem_tx_why(), TXG_OK);    /* the TX line says it as a memory's */
+    cw_key_stop();
+    tx_guard_set_enabled(0);
+    CHECK_EQ(kmem_send(KMEM_SEND_TEXT, 0, 0, 20, RADIO_CW, out, sizeof out), TXG_TX_OFF);
+    CHECK_EQ(asks, 1);
+}
+
 /* KEYER SEND's speed (kmem_wpm, as kmem_ui.c on_send asks it): the
  * keyer's own, radio_key.wpm, never the settings' key_wpm. Found on the
  * radio 2026-12-19: the first SEND after start on a card with no KEY
@@ -377,6 +413,7 @@ int main(void)
     test_parse();
     test_format();
     test_send();
+    test_send_text();
     test_send_speed();
     test_tx_line();
     test_layout();

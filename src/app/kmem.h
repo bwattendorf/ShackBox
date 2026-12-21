@@ -44,6 +44,10 @@ int kmem_text(int i, const struct sbx_kmem_ctx *c, int cut, char *out, int cap);
  * going out, TXG_OK when the transmission was asked for (tx_guard may
  * still refuse it, and its note says why). */
 int kmem_send(int i, const struct sbx_kmem_ctx *c, int cut, int wpm, int mode, char *out, int cap);
+/* @i for kmem_send: not a memory but the text already in @out (a text
+ * macro, macro_set.h), sent as it is the same way with the same answers;
+ * -3 for an empty one, -5 for one not ended within @cap (nothing asked) */
+#define KMEM_SEND_TEXT 0x4B54
 /* the speed SEND keys at: the keyer's own, radio_key.wpm (drivers/radio.h),
  * what the paddle keys at and the console's "keyer" shows: set at start
  * from SETTINGS.BIN's KEY SPEED, 20 when none is saved (main.c), then by

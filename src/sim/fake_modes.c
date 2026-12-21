@@ -53,6 +53,7 @@
 #include "shackbox_dstar.h"
 #include "shackbox_kmem.h"
 #include "shackbox_pskreport.h"
+#include "shackbox_macro.h"
 #include "shackbox_webptt.h"
 #include "dig_rx.h"
 #include "psk_gen.h"
@@ -2304,4 +2305,42 @@ int sbx_psk_rep_stats_in(void *work, sbx_psk_rep_stats_t *out)
     (void)work;
     *out = (sbx_psk_rep_stats_t){ 0 };
     return SBX_PSK_REP_BAD_WORK;
+}
+
+/* ---- text macros (shackbox_macro.h): the simulator lends nothing, so
+ * the pages show no macro keys and KEYER's MACRO says there is no room */
+uint32_t sbx_macro_work_size(void)
+{
+    return 0;
+}
+
+int sbx_macro_work_init(void *mem, uint32_t len)
+{
+    (void)mem, (void)len;
+    return -1;
+}
+
+void sbx_macro_work_done(void *work)
+{
+    (void)work;
+}
+
+int sbx_macro_get_in(void *work, int mode, int slot, char *label, int label_cap, char *text, int text_cap)
+{
+    (void)work, (void)mode, (void)slot, (void)label_cap, (void)text_cap;
+    if (label && label_cap > 0)
+        label[0] = 0;
+    if (text && text_cap > 0)
+        text[0] = 0;
+    return SBX_MACRO_E_WORK;
+}
+
+int sbx_macro_expand_in(void *work, int mode, int slot, const struct sbx_macro_ctx *ctx, char *out, int cap, int *at)
+{
+    (void)work, (void)mode, (void)slot, (void)ctx;
+    if (out && cap > 0)
+        out[0] = 0;
+    if (at)
+        *at = -1;
+    return SBX_MACRO_E_WORK;
 }

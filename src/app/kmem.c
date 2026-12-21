@@ -92,15 +92,28 @@ static int remember(int r, unsigned before)
     return r;
 }
 
+/* the text in @out: its length (@cap if not ended within it), -3 none */
+static int text_len(const char *out, int cap)
+{
+    int n = 0;
+
+    if (!out || cap < 1 || !out[0])
+        return -3;
+    while (n < cap && out[n])
+        n++;
+    return n;
+}
+
 int kmem_send(int i, const struct sbx_kmem_ctx *c, int cut, int wpm, int mode, char *out, int cap)
 {
     int why;
     /* counted before the request: the radio task may refuse it at once */
     unsigned before = tx_guard_refusals(TXG_SRC_CW, &why);
-    int n = kmem_text(i, c, cut, out, cap);
+    /* a memory filled in, or (KMEM_SEND_TEXT) a text already made in @out */
+    int n = i == KMEM_SEND_TEXT ? text_len(out, cap) : kmem_text(i, c, cut, out, cap);
 
-    if (n < 0)
-        return remember(n, before);     /* never half a message */
+    if (n < 0 || n >= cap)
+        return remember(n < 0 ? n : -5, before);    /* never half a message */
     if (!tx_guard_enabled()) {
         remember(TXG_TX_OFF, before);
         return TXG_TX_OFF;              /* the master switch first */
