@@ -4,13 +4,13 @@
  * Reports what ShackBox's own decoders hear (FT8, FT4, WSPR, JT65, JT9,
  * PSK, the CW skimmer, Olivia, RTTY, Scout's FT8 scans) to PSKReporter,
  * as a receiving station. The library builds the datagrams; the firmware
- * sends them: one UDP datagram per non-zero sbx_psk_rep_poll() to
+ * sends them: one UDP datagram per non-zero sbx_psk_rep_poll_in() to
  * SBX_PSK_REP_HOST port SBX_PSK_REP_PORT, always from the same source
  * port. Format and rules from https://pskreporter.info/pskdev.html (see
  * docs/cloud/pskreporter.md).
  *
  * OFF by default: nothing is queued or sent until the operator turns it
- * on (sbx_psk_rep_enable). It sends only the operator's call, the
+ * on (sbx_psk_rep_enable_in). It sends only the operator's call, the
  * locator they typed (4 or 6 characters, their choice), the antenna text
  * they typed and the software name; a locator from the GPS only if they
  * picked that (sbx_psk_rep_grid_from_e6). At most one datagram every five
