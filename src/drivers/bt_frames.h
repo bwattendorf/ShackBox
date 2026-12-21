@@ -116,5 +116,12 @@ int bt_connect_data(uint8_t *out, int p, const uint8_t addr[6], int autob);
 /* "08 00 pp addr" into @out: 8 bytes; pp from the entry's kind as stock
  * (0x2000f9a0): 3 for kind 4, 1 for kind 2, else 0 */
 int bt_disconnect_data(uint8_t *out, int kind, const uint8_t addr[6]);
+/* How long to wait, ms, after a connect's answer before the next connect
+ * to the headset, @tries connects sent since start-up or the last link
+ * (0: none yet, at once). A connect to an absent headset is answered
+ * 07 01 20 after ~5.1 s; the waits make that one about every 6, 12, 30,
+ * 60, 120 s, then every 5 min (it was every 6 s for ever). A link (07 00,
+ * 16, 17, the headset's PTT) starts again from 0. */
+int bt_connect_gap_ms(int tries);
 
 #endif
