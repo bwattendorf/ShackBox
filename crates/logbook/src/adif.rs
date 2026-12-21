@@ -106,7 +106,9 @@ pub fn write_record(q: &Qso, my_call: &[u8], out: &mut [u8]) -> Option<usize> {
         let l = t.len;
         o.field("FREQ", &f[..l]);
     }
-    o.field("MODE", q.mode.as_bytes());
+    let (mode, submode) = crate::mode::to_adif(q.mode.as_bytes());
+    o.field("MODE", mode);
+    o.field("SUBMODE", submode);
     o.field("RST_SENT", q.rst_sent.as_bytes());
     o.field("RST_RCVD", q.rst_rcvd.as_bytes());
     o.field("NAME", q.name.as_bytes());
@@ -186,6 +188,9 @@ impl<'a> Reader<'a> {
         let mut sig_pota = false;
         let mut my_sig_pota = false;
         let mut band_text: Field<5> = Field::new();
+        // DIGITALVOICE is 12 characters; the longest submode the log keeps is 8.
+        let mut mode_text: Field<16> = Field::new();
+        let mut submode_text: Field<16> = Field::new();
         let mut sig_info: Field<10> = Field::new();
         let mut my_sig_info: Field<10> = Field::new();
         loop {
@@ -205,6 +210,8 @@ impl<'a> Reader<'a> {
                 sig_pota = false;
                 my_sig_pota = false;
                 band_text = Field::new();
+                mode_text = Field::new();
+                submode_text = Field::new();
                 sig_info = Field::new();
                 my_sig_info = Field::new();
                 continue;
@@ -216,6 +223,7 @@ impl<'a> Reader<'a> {
                 if q.band.is_empty() {
                     q.band = band_text;
                 }
+                crate::mode::from_adif(mode_text.as_bytes(), submode_text.as_bytes(), &mut q.mode);
                 if my_sig_pota {
                     q.my_park = my_sig_info;
                 }
@@ -245,7 +253,9 @@ impl<'a> Reader<'a> {
             } else if is("BAND") {
                 band_text.set_upper(value);
             } else if is("MODE") {
-                q.mode.set_upper(value);
+                mode_text.set_upper(value);
+            } else if is("SUBMODE") {
+                submode_text.set_upper(value);
             } else if is("RST_SENT") {
                 q.rst_sent.set(value);
             } else if is("RST_RCVD") {

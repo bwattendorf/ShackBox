@@ -84,6 +84,30 @@ fn reads_other_programs_spellings() {
     assert_eq!(r.next_record(), None);
 }
 
+/// MODE and SUBMODE as ADIF 3.1.8 lists them (III.B.10, III.B.25,
+/// https://adif.org/318/ADIF_318.htm): FT4 is MFSK/FT4, DMR is
+/// DIGITALVOICE/DMR, USB is SSB/USB; and they read back to the log's name.
+#[test]
+fn modes_are_written_with_their_adif_submode_and_read_back() {
+    let mut buf = [0u8; 1024];
+    for (ours, want) in [
+        ("FT4", "<MODE:4>MFSK <SUBMODE:3>FT4 "),
+        ("DMR", "<MODE:12>DIGITALVOICE <SUBMODE:3>DMR "),
+        ("USB", "<MODE:3>SSB <SUBMODE:3>USB "),
+        ("FT8", "<MODE:3>FT8 "),
+    ] {
+        let q = qso("K1ABC", 20261220, 120000, "20M", ours);
+        let n = write_record(&q, b"N0CALL", &mut buf).unwrap();
+        let text = String::from_utf8_lossy(&buf[..n]).to_string();
+        assert!(text.contains(want), "{ours}: {text}");
+        assert_eq!(Reader::new(&buf[..n]).next_record(), Some(q), "{ours}");
+    }
+    let other = b"<CALL:5>K1ABC <QSO_DATE:8>20261220 <TIME_ON:4>1200 <BAND:2>2m \
+        <MODE:12>DIGITALVOICE <SUBMODE:4>C4FM <EOR>";
+    let q = Reader::new(other).next_record().unwrap();
+    assert_eq!(q.base.mode.as_bytes(), b"C4FM");
+}
+
 #[test]
 fn pota_ref_wins_over_sig_info() {
     let text = b"<CALL:5>K1ABC<POTA_REF:13>K-0001,K-0002<SIG:4>POTA<SIG_INFO:6>K-9999<EOR>";

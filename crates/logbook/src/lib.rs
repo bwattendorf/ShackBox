@@ -15,6 +15,7 @@
 
 pub mod adif;
 pub mod band;
+pub mod mode;
 
 /// A fixed-capacity, upper-case, printable-ASCII text field.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -84,7 +85,9 @@ pub struct Qso {
     pub freq_hz: u32,
     /// Band name ("2M"); set from the frequency by [`Qso::set_freq`].
     pub band: Field<5>,
-    /// Mode ("CW", "SSB", "FM", "FT8", "WSPR", "PKT" ...).
+    /// Mode: an ADIF mode or submode name ("CW", "FT8", "FT4", "USB",
+    /// "PSK31", "DMR" ...) or a ShackBox digital voice name; [`mode`] maps
+    /// it to the ADIF MODE and SUBMODE.
     pub mode: Field<8>,
     pub rst_sent: Field<4>,
     pub rst_rcvd: Field<4>,
@@ -190,9 +193,14 @@ pub fn mode_group(mode: &[u8]) -> ModeGroup {
     let eq = |s: &str| mode.eq_ignore_ascii_case(s.as_bytes());
     if eq("CW") {
         ModeGroup::Cw
-    } else if ["SSB", "USB", "LSB", "FM", "AM", "DV", "DMR", "DSTAR", "C4FM", "M17"]
-        .iter()
-        .any(|m| eq(m))
+    } else if [
+        "SSB", "USB", "LSB", "FM", "AM",
+        // ADIF's DIGITALVOICE (III.B.10) and its submodes, and ShackBox's
+        // own digital voice names (see `mode`).
+        "DV", "DMR", "DSTAR", "C4FM", "M17", "FREEDV", "YSF", "P25", "NXDN",
+    ]
+    .iter()
+    .any(|m| eq(m))
     {
         ModeGroup::Phone
     } else {

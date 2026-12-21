@@ -90,7 +90,10 @@ fn a_cut_short_record_is_not_returned() {
 #[test]
 fn a_field_that_claims_more_bytes_than_exist_ends_the_read() {
     assert_eq!(Reader::new(b"<CALL:99>K1ABC <EOR>").next_record(), None);
-    assert_eq!(Reader::new(b"<CALL:4294967295>K1ABC <EOR>").next_record(), None);
+    assert_eq!(
+        Reader::new(b"<CALL:4294967295>K1ABC <EOR>").next_record(),
+        None
+    );
     assert_eq!(Reader::new(b"<CALL:x>K1ABC <EOR>").next_record(), None);
 }
 
@@ -110,8 +113,16 @@ fn a_small_buffer_gives_none_never_a_panic() {
 #[test]
 fn frequency_text_and_hertz_agree() {
     for hz in [
-        135_700, 1_840_000, 7_074_000, 10_136_000, 14_095_600, 50_313_000, 144_489_000,
-        146_520_000, 432_100_000, 1_296_100_000,
+        135_700,
+        1_840_000,
+        7_074_000,
+        10_136_000,
+        14_095_600,
+        50_313_000,
+        144_489_000,
+        146_520_000,
+        432_100_000,
+        1_296_100_000,
     ] {
         let q = qso("K1ABC", 20261215, 0, hz, "CW");
         let mut buf = [0u8; 300];
@@ -120,7 +131,11 @@ fn frequency_text_and_hertz_agree() {
         assert_eq!(back.freq_hz, hz);
     }
     assert_eq!(parse_mhz(b"14.0955"), Some(14_095_500));
-    assert_eq!(parse_mhz(b"14.0955009"), Some(14_095_500), "extra digits dropped");
+    assert_eq!(
+        parse_mhz(b"14.0955009"),
+        Some(14_095_500),
+        "extra digits dropped"
+    );
     assert_eq!(parse_mhz(b"144"), Some(144_000_000));
     for bad in [&b""[..], b".", b"1.2.3", b"abc", b"-1", b"99999"] {
         assert_eq!(parse_mhz(bad), None, "{bad:?}");
@@ -142,21 +157,42 @@ fn band_names_follow_the_edges() {
 #[test]
 fn dupes_need_same_call_band_day_and_kind_of_mode() {
     let mut log: Log<16> = Log::new();
-    log.add(qso("K1ABC", 20261215, 100, 14_062_000, "CW")).unwrap();
+    log.add(qso("K1ABC", 20261215, 100, 14_062_000, "CW"))
+        .unwrap();
     let again = |c, d, hz, m| log.is_dupe(&qso(c, d, 5, hz, m));
-    assert!(again("K1ABC", 20261215, 14_030_000, "CW"), "same band, later");
+    assert!(
+        again("K1ABC", 20261215, 14_030_000, "CW"),
+        "same band, later"
+    );
     assert!(again("k1abc", 20261215, 14_030_000, "cw"), "case");
     assert!(!again("K1ABC", 20261216, 14_030_000, "CW"), "next UTC day");
     assert!(!again("K1ABC", 20261215, 7_030_000, "CW"), "other band");
     assert!(!again("K1ABD", 20261215, 14_030_000, "CW"), "other call");
-    assert!(!again("K1ABC", 20261215, 14_030_000, "SSB"), "other kind of mode");
-    assert!(!again("K1ABC", 20261215, 14_074_000, "FT8"), "data is not CW");
+    assert!(
+        !again("K1ABC", 20261215, 14_030_000, "SSB"),
+        "other kind of mode"
+    );
+    assert!(
+        !again("K1ABC", 20261215, 14_074_000, "FT8"),
+        "data is not CW"
+    );
 
-    log.add(qso("N0CALL", 20261215, 100, 14_250_000, "SSB")).unwrap();
-    assert!(log.is_dupe(&qso("N0CALL", 20261215, 5, 14_200_000, "FM")), "phone is one group");
+    log.add(qso("N0CALL", 20261215, 100, 14_250_000, "SSB"))
+        .unwrap();
+    assert!(
+        log.is_dupe(&qso("N0CALL", 20261215, 5, 14_200_000, "FM")),
+        "phone is one group"
+    );
 }
 
-fn add_park<const N: usize>(log: &mut Log<N>, call: &str, date: u32, hz: u32, mode: &str, park: &str) {
+fn add_park<const N: usize>(
+    log: &mut Log<N>,
+    call: &str,
+    date: u32,
+    hz: u32,
+    mode: &str,
+    park: &str,
+) {
     let mut q = qso(call, date, 10, hz, mode);
     q.my_park.set_upper(park.as_bytes());
     log.add(q).unwrap();
@@ -166,7 +202,14 @@ fn add_park<const N: usize>(log: &mut Log<N>, call: &str, date: u32, hz: u32, mo
 fn only_unique_contacts_from_the_park_count_toward_an_activation() {
     let mut log: Log<32> = Log::new();
     for i in 0..10 {
-        add_park(&mut log, &format!("K1AA{}", (b'A' + i) as char), 20261215, 14_062_000, "CW", "K-1234");
+        add_park(
+            &mut log,
+            &format!("K1AA{}", (b'A' + i) as char),
+            20261215,
+            14_062_000,
+            "CW",
+            "K-1234",
+        );
     }
     assert_eq!(log.count_unique(20261215, b"K-1234"), 10);
     // Dupes are kept in the log but do not count.
@@ -195,14 +238,24 @@ fn bad_records_are_refused_and_a_full_log_says_so() {
         q
     };
     assert_eq!(log.add(with(|q| q.call.set(b"AB"))), Err(Reject::BadCall));
-    assert_eq!(log.add(with(|q| q.call.set(b"ABCDEF"))), Err(Reject::BadCall), "no digit");
-    assert_eq!(log.add(with(|q| q.call.set(b"K1 ABC"))), Err(Reject::BadCall));
+    assert_eq!(
+        log.add(with(|q| q.call.set(b"ABCDEF"))),
+        Err(Reject::BadCall),
+        "no digit"
+    );
+    assert_eq!(
+        log.add(with(|q| q.call.set(b"K1 ABC"))),
+        Err(Reject::BadCall)
+    );
     assert_eq!(log.add(with(|q| q.date = 20261301)), Err(Reject::BadDate));
     assert_eq!(log.add(with(|q| q.date = 20270229)), Err(Reject::BadDate));
     assert_eq!(log.add(with(|q| q.date = 20280229)), Ok(()));
     assert_eq!(log.add(with(|q| q.time = 240000)), Err(Reject::BadTime));
     assert_eq!(log.add(with(|q| q.time = 126000)), Err(Reject::BadTime));
-    assert_eq!(log.add(with(|q| q.mode = Default::default())), Err(Reject::NoMode));
+    assert_eq!(
+        log.add(with(|q| q.mode = Default::default())),
+        Err(Reject::NoMode)
+    );
     assert_eq!(log.len(), 1);
     assert_eq!(log.add(good), Ok(()));
     assert_eq!(log.add(good), Err(Reject::Full));

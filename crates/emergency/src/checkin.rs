@@ -3,9 +3,9 @@
 //! Each entry is written two ways for the card:
 //!
 //! - ADIF, through the `logbook` crate's record writer (CALL, QSO_DATE,
-//!   TIME_ON, BAND, FREQ, MODE, STATION_CALLSIGN), plus SUBMODE for USB
-//!   and LSB and a COMMENT holding the traffic type, the net, the time
-//!   source and the text (digital voice mode names: see [`adif_mode`]),
+//!   TIME_ON, BAND, FREQ, MODE and SUBMODE, STATION_CALLSIGN), plus a
+//!   COMMENT holding the traffic type, the net, the time source and the
+//!   text (mode names: see [`adif_mode`]),
 //!   and `logbook::adif::Reader` reads it back.
 //! - One plain text line, for reading on the radio or a phone:
 //!   `2026-12-17 15:53:00Z GPS | #3 | TEST VHF | 146.940000 MHz FM | W1ABC | CHECK-IN | text`
@@ -147,21 +147,22 @@ impl Default for Entry {
     }
 }
 
-/// The MODE written for a net mode. USB and LSB are SSB with a SUBMODE.
-/// The digital voice modes use the same short names as the rest of the
-/// ShackBox log (`logbook`, whose mode field holds 8 characters): DV,
-/// DMR, C4FM, P25, NXDN, M17. These are not all ADIF enumeration values
-/// (ADIF files them under a DIGITALVOICE mode), so another logging
-/// program may flag them; the mode's own name is also in the COMMENT.
+/// The log's mode name for a net mode; `logbook::mode` turns it into the
+/// ADIF MODE and SUBMODE (ADIF 3.1.8: USB and LSB are SSB with that
+/// SUBMODE; D-STAR's DV, DMR, Fusion's C4FM and M17 are DIGITALVOICE with
+/// their submode; P25 and NXDN, which have no ADIF submode, are
+/// DIGITALVOICE with their name as the SUBMODE text). The net mode's own
+/// name is also in the COMMENT.
 pub fn adif_mode(m: Mode) -> &'static str {
     match m {
         Mode::Fm | Mode::Nfm => "FM",
         Mode::Am => "AM",
-        Mode::Usb | Mode::Lsb => "SSB",
+        Mode::Usb => "USB",
+        Mode::Lsb => "LSB",
         Mode::Cw => "CW",
         Mode::Rtty => "RTTY",
         Mode::Pkt => "PKT",
-        Mode::Dv => "DV",
+        Mode::Dv => "DSTAR",
         Mode::Dmr => "DMR",
         Mode::Ysf => "C4FM",
         Mode::P25 => "P25",
@@ -311,11 +312,6 @@ pub fn write_adif(e: &Entry, my_call: &[u8], out: &mut [u8]) -> Option<usize> {
     let cl = comment(e, &mut c)?;
     let rest = out.get_mut(body..)?;
     let mut o = Out::new(rest);
-    match e.mode {
-        Mode::Usb => adif_field(&mut o, "SUBMODE", b"USB"),
-        Mode::Lsb => adif_field(&mut o, "SUBMODE", b"LSB"),
-        _ => {}
-    }
     adif_field(&mut o, "COMMENT", c.get(..cl)?);
     o.bytes(end);
     Some(body + o.done()?)
@@ -488,6 +484,46 @@ mod tests {
         assert!(text
             .contains("PRIORITY NET=TEST VHF MODE=LSB TIME=GPS: Shelter 2 needs water <urgent>"));
         assert!(text.contains("MODE=DV"));
+    }
+
+    /// Each net mode's ADIF MODE and SUBMODE, from ADIF 3.1.8 III.B.10 and
+    /// III.B.25 (https://adif.org/318/ADIF_318.htm): D-STAR's DV is
+    /// DIGITALVOICE/DSTAR, Fusion is DIGITALVOICE/C4FM, USB/LSB are SSB with
+    /// a SUBMODE, and no record carries SUBMODE twice.
+    #[test]
+    fn adif_mode_and_submode_follow_the_spec() {
+        let cases = [
+            (Mode::Fm, "FM", None),
+            (Mode::Nfm, "FM", None),
+            (Mode::Am, "AM", None),
+            (Mode::Usb, "SSB", Some("USB")),
+            (Mode::Lsb, "SSB", Some("LSB")),
+            (Mode::Cw, "CW", None),
+            (Mode::Rtty, "RTTY", None),
+            (Mode::Pkt, "PKT", None),
+            (Mode::Dv, "DIGITALVOICE", Some("DSTAR")),
+            (Mode::Dmr, "DIGITALVOICE", Some("DMR")),
+            (Mode::Ysf, "DIGITALVOICE", Some("C4FM")),
+            (Mode::M17, "DIGITALVOICE", Some("M17")),
+            (Mode::P25, "DIGITALVOICE", Some("P25")),
+            (Mode::Nxdn, "DIGITALVOICE", Some("NXDN")),
+        ];
+        for (m, mode, sub) in cases {
+            let e = entry("K1ABC", Kind::CheckIn, m, "");
+            let mut buf = [0u8; 512];
+            let n = write_adif(&e, b"W1BAW", &mut buf).unwrap_or(0);
+            let text = String::from_utf8_lossy(&buf[..n]).to_string();
+            let want = format!("<MODE:{}>{mode} ", mode.len());
+            assert!(text.contains(&want), "{m:?}: {text}");
+            assert!(text.matches("<SUBMODE:").count() <= 1, "{m:?}: {text}");
+            match sub {
+                Some(s) => assert!(
+                    text.contains(&format!("<SUBMODE:{}>{s} ", s.len())),
+                    "{m:?}: {text}"
+                ),
+                None => assert!(!text.contains("<SUBMODE:"), "{m:?}: {text}"),
+            }
+        }
     }
 
     /// Every mode's written name fits the log's 8-character mode field,
