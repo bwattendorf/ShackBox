@@ -5,170 +5,8 @@ use hamclock::feed::{feed_json, Header, Own, Radio};
 use hamclock::solar::{At, Solar, Xray};
 use hamclock::spots::{Fix, Source, Spot, Spots};
 
-#[derive(Debug, Clone, PartialEq)]
-enum J {
-    Null,
-    Bool(bool),
-    Num(String),
-    Str(String),
-    Arr(Vec<J>),
-    Obj(Vec<(String, J)>),
-}
-
-impl J {
-    fn get(&self, k: &str) -> Option<&J> {
-        match self {
-            J::Obj(m) => m.iter().find(|(n, _)| n == k).map(|(_, v)| v),
-            _ => None,
-        }
-    }
-    fn s(&self, k: &str) -> &str {
-        match self.get(k) {
-            Some(J::Str(s)) => s,
-            o => panic!("{k}: {o:?}"),
-        }
-    }
-    fn n(&self, k: &str) -> &str {
-        match self.get(k) {
-            Some(J::Num(s)) => s,
-            o => panic!("{k}: {o:?}"),
-        }
-    }
-    fn arr(&self, k: &str) -> &[J] {
-        match self.get(k) {
-            Some(J::Arr(a)) => a,
-            o => panic!("{k}: {o:?}"),
-        }
-    }
-}
-
-/// Strict JSON (RFC 8259) for what the feed can hold; `None` on any error.
-fn parse(s: &str) -> Option<J> {
-    struct P<'a>(&'a [u8], usize);
-    impl P<'_> {
-        fn ws(&mut self) {
-            while matches!(self.0.get(self.1), Some(b' ' | b'\n' | b'\r' | b'\t')) {
-                self.1 += 1;
-            }
-        }
-        fn lit(&mut self, l: &str) -> Option<()> {
-            self.0[self.1..].starts_with(l.as_bytes()).then(|| self.1 += l.len())
-        }
-        fn string(&mut self) -> Option<String> {
-            (*self.0.get(self.1)? == b'"').then_some(())?;
-            self.1 += 1;
-            let mut o = String::new();
-            loop {
-                let c = *self.0.get(self.1)?;
-                self.1 += 1;
-                match c {
-                    b'"' => return Some(o),
-                    b'\\' => {
-                        let e = *self.0.get(self.1)?;
-                        self.1 += 1;
-                        match e {
-                            b'"' | b'\\' | b'/' => o.push(e as char),
-                            _ => return None,
-                        }
-                    }
-                    0..=0x1f | 0x80.. => return None,
-                    c => o.push(c as char),
-                }
-            }
-        }
-        fn number(&mut self) -> Option<String> {
-            let st = self.1;
-            let d = |p: &mut Self| {
-                let s = p.1;
-                while p.0.get(p.1).is_some_and(u8::is_ascii_digit) {
-                    p.1 += 1;
-                }
-                p.1 - s
-            };
-            if self.0.get(self.1) == Some(&b'-') {
-                self.1 += 1;
-            }
-            if self.0.get(self.1) == Some(&b'0') {
-                self.1 += 1;
-            } else if d(self) == 0 {
-                return None;
-            }
-            if self.0.get(self.1) == Some(&b'.') {
-                self.1 += 1;
-                if d(self) == 0 {
-                    return None;
-                }
-            }
-            String::from_utf8(self.0[st..self.1].to_vec()).ok()
-        }
-        fn value(&mut self) -> Option<J> {
-            self.ws();
-            let v = match *self.0.get(self.1)? {
-                b'{' => {
-                    self.1 += 1;
-                    let mut m = Vec::new();
-                    self.ws();
-                    if self.0.get(self.1) == Some(&b'}') {
-                        self.1 += 1;
-                        return Some(J::Obj(m));
-                    }
-                    loop {
-                        self.ws();
-                        let k = self.string()?;
-                        self.ws();
-                        (*self.0.get(self.1)? == b':').then_some(())?;
-                        self.1 += 1;
-                        let v = self.value()?;
-                        if m.iter().any(|(n, _)| *n == k) {
-                            return None; // duplicate key
-                        }
-                        m.push((k, v));
-                        self.ws();
-                        match *self.0.get(self.1)? {
-                            b',' => self.1 += 1,
-                            b'}' => {
-                                self.1 += 1;
-                                break J::Obj(m);
-                            }
-                            _ => return None,
-                        }
-                    }
-                }
-                b'[' => {
-                    self.1 += 1;
-                    let mut a = Vec::new();
-                    self.ws();
-                    if self.0.get(self.1) == Some(&b']') {
-                        self.1 += 1;
-                        return Some(J::Arr(a));
-                    }
-                    loop {
-                        a.push(self.value()?);
-                        self.ws();
-                        match *self.0.get(self.1)? {
-                            b',' => self.1 += 1,
-                            b']' => {
-                                self.1 += 1;
-                                break J::Arr(a);
-                            }
-                            _ => return None,
-                        }
-                    }
-                }
-                b'"' => J::Str(self.string()?),
-                b't' => self.lit("true").map(|_| J::Bool(true))?,
-                b'f' => self.lit("false").map(|_| J::Bool(false))?,
-                b'n' => self.lit("null").map(|_| J::Null)?,
-                _ => J::Num(self.number()?),
-            };
-            Some(v)
-        }
-    }
-    let mut p = P(s.as_bytes(), 0);
-    let v = p.value()?;
-    p.ws();
-    (p.1 == s.len()).then_some(v)
-}
+mod common;
+use common::json::parse;
 
 fn feed<const N: usize>(h: &Header, t: &Spots<N>, cap: usize) -> String {
     let mut b = vec![0u8; cap];
@@ -298,4 +136,26 @@ fn a_full_station_table_of_long_records_still_fits_record_by_record() {
         }
     }
     assert_eq!(parse(&feed(&h, &t, 20_000)).unwrap().arr("stations").len(), 64);
+}
+
+#[test]
+fn stations_carry_their_fade_and_are_left_out_when_gone() {
+    let mut t: Spots<8> = Spots::new();
+    for (i, age) in [0u32, 900, 901, 2250, 3599, 3600, 9000].iter().enumerate() {
+        let call = format!("N{i}ABC");
+        t.add(Spot::at_grid(call.as_bytes(), b"FN42", Source::Ft8, 10_000 - age).unwrap());
+    }
+    let h = Header { now: 10_000, ..Header::default() };
+    let j = parse(&feed(&h, &t, 4096)).unwrap();
+    let got: Vec<(&str, &str)> = j.arr("stations").iter().map(|s| (s.n("age"), s.n("fade"))).collect();
+    assert_eq!(got, [("0", "100"), ("900", "100"), ("901", "100"), ("2250", "63"), ("3599", "26")], "3600 s and older are not sent");
+    // The fade never rises with age, and matches the shared rule.
+    for s in j.arr("stations") {
+        let age: u32 = s.n("age").parse().unwrap();
+        assert_eq!(s.n("fade"), hamclock::fade::percent(age).unwrap().to_string());
+    }
+    // A table of nothing but gone stations gives an empty list.
+    let mut old: Spots<2> = Spots::new();
+    old.add(Spot::at_grid(b"N0OLD", b"FN42", Source::Ft8, 0).unwrap());
+    assert_eq!(feed(&Header { now: 3600, ..Header::default() }, &old, 100), r#"{"v":1,"now":3600,"stations":[]}"#);
 }

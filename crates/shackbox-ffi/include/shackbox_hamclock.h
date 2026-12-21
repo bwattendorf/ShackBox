@@ -18,6 +18,8 @@
 
 #include <stdint.h>
 
+/* Endpoints the firmware serves from these calls: docs/HAMCLOCK_ENDPOINTS.md */
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -79,6 +81,55 @@ int  sbx_hamclock_solar_get(struct sbx_hamclock_solar *out);
 int  sbx_hamclock_json(uint32_t now, uint32_t utc, int has_own, int32_t own_lat_e6,
                        int32_t own_lon_e6, const char *grid, uint32_t hz,
                        const char *mode, char *out, uint32_t cap);
+/* Each station in the feed carries "age" and "fade" (percent: 100 for
+ * 15 min, then down to just above 25 at 1 h); stations an hour old or
+ * older are left out. */
+
+/* Bytes of .bss the HamClock state takes (stations, solar, callers). */
+uint32_t sbx_hamclock_state_size(void);
+
+/* --- Hotspot callers (GET /hamclock/hotspot.json) ---------------------
+ * The hotspot adds each over it carries. 16 kept: the same call replaces
+ * its entry (keeping a place already known when the new over has none),
+ * a full table gives up its oldest. */
+#define SBX_HC_DIR_RF   0   /* from a radio, heard by the 705 */
+#define SBX_HC_DIR_NET  1   /* from the network */
+#define SBX_HC_NO_PLACE (-1) /* fix: no place known (listed, not drawn) */
+void sbx_hamclock_hotspot_clear(void);
+int  sbx_hamclock_hotspot_count(void);
+void sbx_hamclock_hotspot_expire(uint32_t now, uint32_t max_age);
+/* mode: "DMR", "YSF", "D-STAR", "M17", "P25", "NXDN" (1-8 of A-Z 0-9 -).
+ * tg: talk group or numbered room, 0 = none, then room: a name (1-16 of
+ * letters, digits, space and -_./#) or NULL. fix: SBX_HC_NO_PLACE,
+ * SBX_HC_AT_GRID (grid), SBX_HC_AT_POS or SBX_HC_AT_PREFIX (lat/lon,
+ * microdegrees). now: the clock given to sbx_hamclock_hotspot_json.
+ * 0, or -1 if refused. */
+int  sbx_hamclock_hotspot_caller(const char *call, const char *mode, int dir,
+                                 uint32_t tg, const char *room, int fix,
+                                 const char *grid, int32_t lat_e6,
+                                 int32_t lon_e6, uint32_t now);
+/* The hotspot document: on 1 when running, its mode (NULL: left out),
+ * where it is linked (tg, else room, else none). Length (not
+ * NUL-terminated, whole JSON, the oldest callers left out if they do not
+ * fit), 0 if not even an empty list fits, -1 for NULL out or a bad room. */
+int  sbx_hamclock_hotspot_json(uint32_t now, int on, const char *mode,
+                               uint32_t tg, const char *room, char *out,
+                               uint32_t cap);
+
+/* --- Solar and propagation panel (GET /hamclock/space.json) -----------
+ * rec: the WEATHER cache record (sbx_wx_cache_save's bytes, or
+ * \SHACKBOX\CONFIG\WEATHER.BIN as read), NULL/0 for none; SWPC files
+ * given to sbx_hamclock_solar_file are merged in (newer wins). utc:
+ * seconds since 1970, 0 unknown. now: the stations' clock (for "heard"
+ * on each band group in the last 30 min). wx_why: the WEATHER page's
+ * SBX_WX_WHY_* from sbx_wx_status, 0 if none. Holds SFI, Kp, A, SSN,
+ * X-ray, NOAA R/S/G now and the next days, ages, source, a reason when
+ * there is no fresh data, and the band-condition ESTIMATE (day/night).
+ * Length (whole JSON; SBX_HC_SPACE_MAX is always enough), 0 if it does
+ * not fit, -1 for NULL out. Uses about 4 KB of stack. */
+#define SBX_HC_SPACE_MAX 1536
+int  sbx_hamclock_space_json(const uint8_t *rec, uint32_t rec_len, uint32_t utc,
+                             uint32_t now, int wx_why, char *out, uint32_t cap);
 
 #ifdef __cplusplus
 }

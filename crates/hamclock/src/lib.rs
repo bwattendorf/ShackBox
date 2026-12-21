@@ -17,11 +17,16 @@
 #![cfg_attr(not(test), no_std)]
 
 pub mod band;
+pub mod bands;
+pub mod fade;
+pub mod hotspot;
+mod jstr;
 pub mod feed;
 pub mod grid;
 pub mod jscan;
 pub mod num;
 pub mod solar;
+pub mod space;
 pub mod spots;
 pub mod time;
 mod writer;

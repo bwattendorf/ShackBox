@@ -14,11 +14,31 @@
   .val { font-size: clamp(14px, 1.6vw, 20px); font-variant-numeric: tabular-nums; }
   #mid { position: relative; min-height: 0; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: manipulation; }
-  #list { position: absolute; overflow: auto; font-size: 13px; font-variant-numeric: tabular-nums; display: none; }
-  #list table { border-collapse: collapse; width: 100%; }
-  #list td, #list th { padding: 2px 6px; text-align: left; white-space: nowrap; }
-  #list th { color: #8fa3b8; font-weight: normal; font-size: 11px; text-transform: uppercase; }
-  #list tr:nth-child(even) td { background: #ffffff08; }
+  #side { position: absolute; overflow: auto; font-size: 13px; font-variant-numeric: tabular-nums; display: none; box-sizing: border-box; padding: 2px 6px 8px; }
+  #side h2 { font-size: 11px; color: #8fa3b8; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; margin: 10px 0 4px; }
+  #side h2:first-child { margin-top: 4px; }
+  #side table { border-collapse: collapse; width: 100%; }
+  #side td, #side th { padding: 2px 4px; text-align: left; white-space: nowrap; }
+  #side td.wrap { white-space: normal; overflow-wrap: anywhere; }
+  #side.narrow .opt { display: none; }
+  .scroll { overflow-x: auto; }
+  #side th { color: #8fa3b8; font-weight: normal; font-size: 11px; text-transform: uppercase; }
+  #side tr:nth-child(even) td { background: #ffffff08; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 4px; }
+  .tile { background: #182231; border: 1px solid #243040; border-left-width: 4px; border-radius: 3px; padding: 3px 6px; }
+  .tile b { display: block; font-size: 18px; font-weight: 600; }
+  .tile small { color: #a9b8c9; font-size: 11px; }
+  .tile.good { border-left-color: #3fbf6a; } .tile.fair { border-left-color: #e0b030; } .tile.poor { border-left-color: #e5534b; }
+  .tile.old { opacity: 0.6; }
+  .note { color: #8fa3b8; font-size: 11px; margin: 4px 0; white-space: normal; }
+  .warn { color: #ffc45a; }
+  td.c { text-align: center; font-weight: 600; min-width: 46px; }
+  td.c.good { background: #1f5c34 !important; color: #c9f5d6; }
+  td.c.fair { background: #5c4a14 !important; color: #fbe7a6; }
+  td.c.poor { background: #5c1f1f !important; color: #f8c4c1; }
+  td.c.heard { background: #1d4a73 !important; color: #cfe6ff; }
+  td.c.unknown { color: #8fa3b8; font-weight: normal; }
+  td.c.now { outline: 2px solid #dde4ee; outline-offset: -2px; }
   #info { position: absolute; left: 8px; bottom: 8px; background: #000c; padding: 6px 10px; border-radius: 4px; white-space: pre-line; display: none; max-width: 80%; }
   #bot { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; padding: 5px 10px; background: #121a24; border-top: 1px solid #243040; font-size: 13px; }
   #bot button { background: #243040; color: #dde4ee; border: 1px solid #456; border-radius: 4px; padding: 4px 8px; font-size: 13px; }
@@ -38,11 +58,18 @@
     <span><span class="lbl">Radio</span><span id="radio" class="val">--</span></span>
     <span id="solar"><span class="lbl">Solar</span><span id="solarv" class="val">no data</span></span>
   </div>
-  <div id="mid"><canvas id="c"></canvas><div id="list"></div><div id="info"></div></div>
+  <div id="mid"><canvas id="c"></canvas>
+    <div id="side">
+      <h2>Sun and geomagnetic</h2><div id="tiles" class="tiles"></div><div id="sline" class="note"></div><div id="sdays"></div>
+      <h2>Bands <span id="bnote"></span></h2><div id="bands"></div>
+      <div class="note">Estimate from SFI, Kp, A and the NOAA scales: a rough guide, not a forecast. Heard: stations decoded here on those bands in the last 30 min. The outlined column is the time of day at your position.</div>
+      <h2>Hotspot <span id="hstate"></span></h2><div id="hot"></div>
+      <h2>Stations heard</h2><div id="list"></div>
+    </div>
+    <div id="info"></div></div>
   <div id="bot">
     <span id="legend"></span>
     <button id="centre" title="Put your longitude in the middle">Centre on me</button>
-    <button id="noaa" class="off" title="Fetch solar data from NOAA SWPC directly (needs internet on this device)">NOAA from here</button>
     <span id="credit"></span>
     <span id="status">no data yet</span>
   </div>
@@ -50,21 +77,25 @@
 <script src="hamclock.js"></script>
 <script>
 'use strict';
-// ShackBox's full-size HamClock page (docs/HAMCLOCK_WEB.md). The radio
-// sends one small JSON feed (/hamclock/feed.json, shackbox_hamclock.h) and
-// the world map file; everything is drawn here, so the radio's screen
-// stays free. No library and no outside request unless "NOAA from here"
-// is turned on. ?feed= and ?map= point elsewhere (tests, a PC copy).
+// ShackBox's full-size HamClock page (docs/HAMCLOCK_WEB.md, endpoints in
+// docs/HAMCLOCK_ENDPOINTS.md). The radio sends small JSON documents (the
+// station feed, the space weather panel, the hotspot) and the world map
+// file; everything is drawn here, so the radio's screen stays free. No
+// library, no request to anything but the radio, no tracking. ?feed=,
+// ?space=, ?hotspot= and ?map= point elsewhere (tests, a PC copy).
 var Q = new URLSearchParams(location.search);
 var FEED = Q.get('feed') || '/hamclock/feed.json', MAP = Q.get('map') || '/hamclock/world.map';
+var SPACE = Q.get('space') || '/hamclock/space.json', HOT = Q.get('hotspot') || '/hamclock/hotspot.json';
 var POLL = Math.max(2, +(Q.get('poll') || 5)) * 1000;
 var H = hamclock, cv = document.getElementById('c'), g = cv.getContext('2d');
+// Browser storage only remembers the "centre on me" choice; it may be
+// missing or refuse (private windows), and the page works without it.
+function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function save(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* not kept: fine */ } }
 var st = {
-  feed: null, got: 0, clockOff: null, map: null, mapCanvas: null, shade: null, shadeKey: '',
-  centre: localStorage.getItem('hc.centre') === '1', noaa: localStorage.getItem('hc.noaa') === '1',
-  noaaSolar: null, hide: {}, drawn: [], sel: null
+  feed: null, space: null, hot: null, got: 0, clockOff: null, map: null, mapCanvas: null, shade: null, shadeKey: '',
+  centre: load('hc.centre') === '1', hide: {}, drawn: [], sel: null, err: {}
 };
-var SWPC = 'https://services.swpc.noaa.gov/';
 
 function $(id) { return document.getElementById(id); }
 function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -148,41 +179,125 @@ function marker(s, x, y, sty, size) {
   g.globalAlpha = sty.alpha; g.fillStyle = sty.colour; g.strokeStyle = sty.colour; g.lineWidth = 2;
   g.beginPath();
   if (sty.shape === 'dot') { g.arc(x, y, size * 0.6, 0, 7); g.fill(); }
+  else if (sty.shape === 'diamond' || sty.shape === 'diamond-ring') {
+    var d = size * 0.75; g.moveTo(x, y - d); g.lineTo(x + d, y); g.lineTo(x, y + d); g.lineTo(x - d, y); g.closePath();
+    if (sty.shape === 'diamond') g.fill(); else g.stroke();
+  }
   else if (sty.shape === 'square') { g.rect(x - size / 2, y - size / 2, size, size); g.fill(); }
   else { g.arc(x, y, size * 0.6, 0, 7); g.stroke(); }
   g.globalAlpha = 1;
 }
 
-// Where the map and the station list go: a tall screen puts the map at the
-// top and the list under it; a wide one with room to spare puts the list
-// at the right; otherwise the map fills the space and there is no list.
+// Where the map and the panels go: a tall screen (a phone upright) puts
+// the map at the top and the panels under it; a wide one puts the panels
+// in a column at the right (at least 300 px); a small, wide one (a phone
+// on its side) gives the map all the room.
 function layout(w, h) {
-  if (h - w / 2 >= 120) return { map: { x: 0, y: 0, w: w, h: w / 2 }, list: { x: 0, y: w / 2 + 4, w: w, h: h - w / 2 - 4 } };
-  if (w - 2 * h >= 260) return { map: { x: 0, y: 0, w: 2 * h, h: h }, list: { x: 2 * h + 6, y: 0, w: w - 2 * h - 6, h: h } };
-  return { map: H.fitRect(w, h), list: null };
+  if (h - w / 2 >= 160) return { map: { x: 0, y: 0, w: w, h: w / 2 }, side: { x: 0, y: w / 2 + 4, w: w, h: h - w / 2 - 4 } };
+  if (w >= 640) {
+    var sw = Math.round(Math.max(360, Math.min(w * 0.36, w - 2 * h))), mw = w - sw - 6, mh = Math.min(h, mw / 2);
+    return { map: { x: 0, y: (h - mh) / 2, w: 2 * mh, h: mh }, side: { x: w - sw, y: 0, w: sw, h: h } };
+  }
+  return { map: H.fitRect(w, h), side: null };
 }
 
-function showList(box) {
-  var el = $('list'), f = st.feed;
-  if (!box || !f) { el.style.display = 'none'; return; }
+function placeSide(box) {
+  var el = $('side');
+  if (!box) { el.style.display = 'none'; return; }
   el.style.cssText = 'display:block;left:' + box.x + 'px;top:' + box.y + 'px;width:' + box.w + 'px;height:' + box.h + 'px';
+  // Narrow: the optional columns (SNR, distance) are hidden.
+  el.className = box.w < 440 ? 'narrow' : '';
+}
+
+// A table in a sideways-scrolling box; `wrap` lists the columns whose text
+// may wrap.
+function table(head, rows, wrap) {
+  var t = document.createElement('table'), hd = t.insertRow(), box = document.createElement('div');
+  head.forEach(function (k) { var th = document.createElement('th'); th.textContent = k; hd.appendChild(th); });
+  rows.forEach(function (r) {
+    var tr = t.insertRow();
+    r.forEach(function (v, i) { var td = tr.insertCell(); td.textContent = v; if (wrap && wrap.indexOf(i) >= 0) td.className = 'wrap'; });
+  });
+  box.className = 'scroll'; box.appendChild(t);
+  box.table = t;
+  return box;
+}
+
+function renderSpace() {
+  var sp = st.space, now = nowMs() / 1000, el = $('tiles');
+  el.textContent = '';
+  H.solarTiles(sp, sp && sp.utc ? sp.utc : now).forEach(function (t) {
+    var d = document.createElement('div'), b = document.createElement('b'), sm = document.createElement('small');
+    d.className = 'tile ' + (t.lvl[1] || '') + (t.old ? ' old' : '');
+    sm.textContent = t.k + (t.lvl[0] ? ' ' + t.lvl[0] : '') + (t.old ? ' (old)' : '');
+    b.textContent = t.v; d.appendChild(sm); d.appendChild(b); el.appendChild(d);
+  });
+  var line = st.err.space ? { text: 'Radio not answering for space weather', warn: true } : H.spaceLine(sp);
+  $('sline').textContent = line.text; $('sline').className = 'note' + (line.warn ? ' warn' : '');
+  // The next days of NOAA's scales, when sent.
+  var days = (sp && sp.scales && sp.scales.days) || [], dd = $('sdays');
+  dd.textContent = '';
+  if (days.length) {
+    var pct = function (v) { return typeof v === 'number' ? String(v) : '-'; };
+    dd.appendChild(table(['Day (UTC)', 'R1-2 %', 'R3+ %', 'S1+ %', 'G'], days.map(function (d) {
+      return [new Date(d.t * 1000).toISOString().slice(5, 10), pct(d.r_minor), pct(d.r_major), pct(d.s), typeof d.g === 'number' ? 'G' + d.g : '-'];
+    })));
+  }
+  var f = st.feed, own = f && f.own, isDay = H.isDayAt(own, nowMs());
+  var rows = H.bandRows(sp, isDay), t = document.createElement('table'), hd = t.insertRow();
+  ['Bands', 'Day', 'Night', 'Heard'].forEach(function (k, i) {
+    var th = document.createElement('th'); th.textContent = k; if (i === 1 || i === 2) th.style.textAlign = 'center'; hd.appendChild(th);
+  });
+  rows.forEach(function (r) {
+    var tr = t.insertRow();
+    tr.insertCell().textContent = r.band;
+    [['day', r.day], ['night', r.night]].forEach(function (c) {
+      var td = tr.insertCell(); td.textContent = c[1].text; td.className = 'c ' + c[1].cls + (r.now === c[0] ? ' now' : '');
+      td.title = c[1].cls === 'heard' ? 'Stations decoded here lately' : c[1].cls === 'unknown' ? 'No estimate: no solar flux' : 'Estimate';
+    });
+    tr.insertCell().textContent = r.heard ? r.heard + (r.heardAge != null ? ', ' + H.fmtAge(r.heardAge) + ' ago' : '') : '-';
+  });
+  $('bands').textContent = ''; $('bands').appendChild(t);
+  $('bnote').textContent = sp && sp.bands ? '(' + sp.bands.kind + ')' : '';
+}
+
+function renderHot() {
+  var h = st.hot, el = $('hot'), rows = H.hotspotRows(h);
+  $('hstate').textContent = st.err.hotspot ? '(radio not answering)' : !h ? '' : h.on ? '(on' + (h.mode ? ', ' + h.mode : '') +
+    (h.tg ? ', TG ' + h.tg : h.room ? ', ' + h.room : '') + ')' : '(off)';
+  el.textContent = '';
+  if (!rows.length) { var p = document.createElement('div'); p.className = 'note'; p.textContent = h ? 'Nobody on the hotspot in the last hour.' : 'No hotspot data.'; el.appendChild(p); return; }
+  var t = table(['Call', 'Mode', 'TG / room', 'Place', 'Age'], rows.map(function (r) {
+    return [r.call, r.mode + ' ' + r.dir, r.where, r.place + (r.approx && r.place !== '(prefix)' ? ' ~' : ''), H.fmtAge(r.age)];
+  }), [2]);
+  Array.prototype.forEach.call(t.table.rows, function (tr, i) { if (i) { tr.style.opacity = rows[i - 1].alpha; tr.cells[0].style.color = H.HOTSPOT_COLOUR; } });
+  el.appendChild(t);
+  var n = document.createElement('div'); n.className = 'note'; n.textContent = 'RF: from a radio heard by the 705. Net: from the network. ~ approximate place.';
+  el.appendChild(n);
+}
+
+function showList() {
+  var el = $('list'), f = st.feed;
+  el.textContent = '';
+  if (!f) { var p = document.createElement('div'); p.className = 'note'; p.textContent = 'No stations from the radio yet.'; el.appendChild(p); return; }
   var own = f.own, rows = (f.stations || []).filter(function (s) { return !st.hide[s.src] && H.stationStyle(s); });
+  if (!rows.length) { var q = document.createElement('div'); q.className = 'note'; q.textContent = 'No stations heard in the last hour.'; el.appendChild(q); return; }
   var t = document.createElement('table'), hd = t.insertRow();
-  ['Call', 'Src', 'Band', 'SNR', 'Grid', 'km', 'Age'].forEach(function (k) { var th = document.createElement('th'); th.textContent = k; hd.appendChild(th); });
+  ['Call', 'Src', 'Band', 'SNR', 'Grid', 'km', 'Age'].forEach(function (k, i) { var th = document.createElement('th'); th.textContent = k; if (i === 3 || i === 5) th.className = 'opt'; hd.appendChild(th); });
   rows.forEach(function (s) {
     var tr = t.insertRow(), sty = H.stationStyle(s);
     var cells = [s.call, s.mode && s.mode !== s.src ? s.src + ' ' + s.mode : s.src, s.band || '', s.snr != null ? s.snr : '',
       s.grid || (s.fix === 'prefix' ? '(prefix)' : ''), own ? Math.round(H.greatCircle(own, s).km) : '', H.fmtAge(s.age)];
-    cells.forEach(function (v, i) { var td = tr.insertCell(); td.textContent = v; if (i === 1) td.style.color = sty.colour; });
+    cells.forEach(function (v, i) { var td = tr.insertCell(); td.textContent = v; if (i === 1) td.style.color = sty.colour; if (i === 3 || i === 5) td.className = 'opt'; });
     tr.style.opacity = sty.alpha;
   });
-  el.textContent = ''; el.appendChild(t);
+  el.appendChild(t);
 }
 
 function draw() {
   var w = cv.clientWidth, h = cv.clientHeight; g.clearRect(0, 0, w, h);
-  var lay = layout(w, h), r = lay.map, c = centreLon(), ms = nowMs(), f = st.feed;
-  showList(lay.list);
+  var lay = layout(w, h), r = lay.map, c = centreLon(), c0 = c, ms = nowMs(), f = st.feed;
+  placeSide(lay.side);
   drawBase(r, c);
   g.drawImage(shadeImage(ms, c), r.x, r.y, r.w, r.h);
   var size = Math.max(5, Math.min(12, r.w / 160)), lab = r.w > 700;
@@ -208,6 +323,20 @@ function draw() {
       }
       st.drawn.push({ s: s, x: q[0], y: q[1] });
     });
+  }
+  if (st.hot && !st.hide.HOTSPOT) {
+    (st.hot.callers || []).slice().reverse().forEach(function (c) {
+      var sty = H.callerStyle(c); if (!sty) return;
+      var q = H.project(c.lat, c.lon, r, c0);
+      marker(c, q[0], q[1], sty, size * 1.1);
+      if (lab && c.age < 900) {
+        g.globalAlpha = sty.alpha; g.fillStyle = '#ffd6e4'; g.font = Math.round(size * 1.1) + 'px system-ui';
+        g.fillText(c.call, q[0] + size, q[1] + size * 1.4); g.globalAlpha = 1;
+      }
+      st.drawn.push({ c: c, x: q[0], y: q[1] });
+    });
+  }
+  if (f) {
     if (f.own) {
       var o = H.project(f.own.lat, f.own.lon, r, c);
       g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.beginPath();
@@ -220,6 +349,7 @@ function draw() {
 
 function fmtSolar(sol, now) {
   if (!sol) return 'no data';
+  if (sol.ok === false) return 'no data';
   var parts = [], old = function (t) { return t && now - t * 1000 > 2 * 86400e3 ? ' (old)' : ''; };
   if (sol.sfi != null) parts.push('SFI ' + Math.round(sol.sfi) + old(sol.sfi_t));
   if (sol.ssn != null) parts.push('SSN ' + sol.ssn + old(sol.ssn_t));
@@ -242,14 +372,24 @@ function legend() {
   var counts = {}, f = st.feed;
   ((f && f.stations) || []).forEach(function (s) { if (H.stationStyle(s)) counts[s.src] = (counts[s.src] || 0) + 1; });
   var el = $('legend'); el.textContent = '';
-  Object.keys(H.SRC_COLOUR).forEach(function (src) {
+  counts.HOTSPOT = H.hotspotRows(st.hot).length;
+  var colours = Object.assign({}, H.SRC_COLOUR, { HOTSPOT: H.HOTSPOT_COLOUR });
+  Object.keys(colours).forEach(function (src) {
     var b = document.createElement('button'), sw = document.createElement('span');
-    sw.className = 'sw'; sw.style.background = H.SRC_COLOUR[src];
+    sw.className = 'sw'; sw.style.background = colours[src];
     b.appendChild(sw); b.appendChild(document.createTextNode(src + ' ' + (counts[src] || 0)));
     b.className = st.hide[src] ? 'off' : ''; b.title = 'Show or hide ' + src;
-    b.onclick = function () { st.hide[src] = !st.hide[src]; legend(); draw(); };
+    b.onclick = function () { st.hide[src] = !st.hide[src]; legend(); showList(); draw(); };
     el.appendChild(b); el.appendChild(document.createTextNode(' '));
   });
+}
+
+// The header's solar line and the credits: the space panel's values when
+// the radio sends them, else the feed's.
+function showTop() {
+  var f = st.feed, sol = st.space && st.space.ok ? st.space : (f && f.solar) || null;
+  $('solarv').textContent = fmtSolar(sol, nowMs());
+  $('credit').textContent = (st.map ? 'Map: Natural Earth.' : '') + (sol ? ' Solar: NOAA SWPC.' : '');
 }
 
 function showFeed() {
@@ -258,58 +398,66 @@ function showFeed() {
   $('grid').textContent = f.own && f.own.grid ? f.own.grid : '----';
   var rd = f.radio;
   $('radio').textContent = rd ? (rd.hz / 1e6).toFixed(rd.hz >= 1e8 ? 4 : 3) + ' MHz' + (rd.band ? ' ' + rd.band : '') + (rd.mode ? ' ' + rd.mode : '') : '--';
-  var sol = f.solar || null;
-  if (st.noaa && st.noaaSolar) sol = Object.assign({}, sol || {}, st.noaaSolar);
-  $('solarv').textContent = fmtSolar(sol, nowMs());
-  $('credit').textContent = (st.map ? 'Map: Natural Earth.' : '') + (sol ? ' Solar: NOAA SWPC.' : '');
-  legend(); draw();
+  showTop(); showList(); renderSpace(); legend(); draw();
 }
 
-function poll() {
-  fetch(FEED, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (j) {
-    st.feed = j; st.got = Date.now(); showFeed();
-    $('status').textContent = (j.stations || []).length + ' stations, updated ' + new Date().toLocaleTimeString();
-  }).catch(function () { $('status').textContent = 'radio not answering'; });
+// Each document is polled on its own, every POLL (the space panel every
+// minute), backing off while the radio does not answer or sends something
+// that does not read; the page keeps showing the last good copy.
+function poller(kind, url, base, take) {
+  var fails = 0;
+  function go() {
+    fetch(url, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }).then(function (t) {
+      take(H.parseDoc(t, kind)); fails = 0; st.err[kind] = false;
+    }).catch(function () { fails++; st.err[kind] = true; take(null); }).then(function () {
+      setTimeout(go, H.nextDelay(base, fails));
+    });
+  }
+  go();
 }
 
-// Optional: this device fetches SWPC itself (SWPC allows browser requests).
-// No more than every 15 minutes; values merged over the radio's.
-function noaaFetch() {
-  if (!st.noaa) return;
-  var get = function (p) { return fetch(SWPC + p).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); };
-  Promise.allSettled([get('products/noaa-planetary-k-index.json'), get('json/f107_cm_flux.json'), get('json/goes/primary/xrays-6-hour.json')]).then(function (rs) {
-    var s = {}, v;
-    if (rs[0].status === 'fulfilled' && (v = H.kpLatest(rs[0].value))) { s.kp = v.v; s.kp_t = v.t / 1000; }
-    if (rs[1].status === 'fulfilled' && (v = H.f107Latest(rs[1].value))) { s.sfi = v.v; s.sfi_t = v.t / 1000; }
-    if (rs[2].status === 'fulfilled' && (v = H.xrayLatest(rs[2].value))) { s.xray = v.v; s.xray_t = v.t / 1000; }
-    st.noaaSolar = Object.keys(s).length ? s : null;
-    if (st.feed) showFeed();
+function startPolling() {
+  poller('feed', FEED, POLL, function (j) {
+    if (j) { st.feed = j; st.got = Date.now(); showFeed(); }
+    $('status').textContent = st.err.feed ? 'radio not answering' + (st.feed ? ' (showing the last copy)' : '') :
+      (st.feed.stations || []).length + ' stations, updated ' + new Date().toLocaleTimeString();
   });
+  poller('space', SPACE, Math.max(POLL, 60000), function (j) { if (j) st.space = j; renderSpace(); showTop(); });
+  poller('hotspot', HOT, POLL, function (j) { if (j) st.hot = j; renderHot(); legend(); draw(); });
 }
 
 cv.addEventListener('click', function (e) {
   var r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, best = null, bd = 20 * 20;
-  st.drawn.forEach(function (d) { var dd = (d.x - x) * (d.x - x) + (d.y - y) * (d.y - y); if (dd < bd) { bd = dd; best = d.s; } });
+  st.drawn.forEach(function (d) { var dd = (d.x - x) * (d.x - x) + (d.y - y) * (d.y - y); if (dd < bd) { bd = dd; best = d; } });
   var info = $('info');
   if (!best) { info.style.display = 'none'; return; }
-  var t = best.call + '  ' + best.src + (best.mode && best.mode !== best.src ? ' ' + best.mode : '') +
-    (best.band ? '  ' + best.band : '') + (best.snr != null ? '  ' + best.snr + ' dB' : '') + '\n' +
-    (best.grid ? best.grid + '  ' : '') + (best.fix === 'prefix' ? '(place from the call prefix)  ' : '') +
-    'heard ' + H.fmtAge(best.age) + ' ago';
+  var t, s = best.s, c = best.c;
+  if (c) {
+    t = c.call + '  hotspot ' + (c.mode || '') + (c.dir === 'rf' ? ' from RF' : ' from the network') +
+      (c.tg ? '  TG ' + c.tg : c.room ? '  ' + c.room : '') + '\n' + (c.grid ? c.grid + '  ' : '') +
+      (c.fix === 'prefix' ? '(place from the call prefix)  ' : c.approx ? '(approximate place)  ' : '') + 'heard ' + H.fmtAge(c.age) + ' ago';
+    s = c;
+  } else {
+    t = s.call + '  ' + s.src + (s.mode && s.mode !== s.src ? ' ' + s.mode : '') +
+      (s.band ? '  ' + s.band : '') + (s.snr != null ? '  ' + s.snr + ' dB' : '') + '\n' +
+      (s.grid ? s.grid + '  ' : '') + (s.fix === 'prefix' ? '(place from the call prefix)  ' : '') +
+      'heard ' + H.fmtAge(s.age) + ' ago';
+  }
   var own = st.feed && st.feed.own;
-  if (own) { var gc = H.greatCircle(own, best); t += '\n' + Math.round(gc.km) + ' km at ' + Math.round(gc.deg) + '°'; }
+  if (own) { var gc = H.greatCircle(own, s); t += '\n' + Math.round(gc.km) + ' km at ' + Math.round(gc.deg) + '\u00b0'; }
   info.textContent = t; info.style.display = 'block';
 });
 function setBtn(id, on) { $(id).className = on ? '' : 'off'; }
-$('centre').onclick = function () { st.centre = !st.centre; localStorage.setItem('hc.centre', st.centre ? '1' : '0'); setBtn('centre', st.centre); st.shadeKey = ''; draw(); };
-$('noaa').onclick = function () { st.noaa = !st.noaa; localStorage.setItem('hc.noaa', st.noaa ? '1' : '0'); setBtn('noaa', st.noaa); noaaFetch(); if (st.feed) showFeed(); };
-setBtn('centre', st.centre); setBtn('noaa', st.noaa);
+$('centre').onclick = function () { st.centre = !st.centre; save('hc.centre', st.centre ? '1' : '0'); setBtn('centre', st.centre); st.shadeKey = ''; draw(); };
+setBtn('centre', st.centre);
 
 fetch(MAP).then(function (r) { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(function (b) {
   st.map = H.parseWorldMap(b); st.mapCanvas = null; if (st.feed) showFeed(); else draw();
 }).catch(function () { st.map = null; });
-resize(); tick(); poll(); noaaFetch();
-setInterval(tick, 1000); setInterval(poll, POLL); setInterval(noaaFetch, 15 * 60 * 1000);
+resize(); tick(); showList(); renderSpace(); renderHot(); legend(); startPolling();
+setInterval(tick, 1000);
+// The band table's "now" column follows the sun: refresh it each minute.
+setInterval(renderSpace, 60000);
 </script>
 </body>
 </html>

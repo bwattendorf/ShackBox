@@ -42,12 +42,50 @@ int main(void) {
     CHECK(sbx_hamclock_json(1000, 0, 0, 0, 0, NULL, 0, NULL, b, 8) == 0);
     CHECK(sbx_hamclock_json(1000, 0, 0, 0, 0, NULL, 0, NULL, NULL, 8) == -1);
 
+    CHECK(strstr(b, "\"age\":10,\"fade\":100}") != NULL);
+
+    /* Space panel: no record, the Kp and flux given above, a 20 m decode
+     * (K1ABC FT8 heard at 970) counted as heard at now 1000. */
+    static char sp[SBX_HC_SPACE_MAX];
+    n = sbx_hamclock_space_json(NULL, 0, 1797600000u, 1000, 0, sp, sizeof sp - 1);
+    CHECK(n > 0);
+    sp[n > 0 ? n : 0] = 0;
+    CHECK(strstr(sp, "\"ok\":true") != NULL);
+    CHECK(strstr(sp, "\"sfi\":92.0") != NULL && strstr(sp, "\"kp\":1.67") != NULL);
+    CHECK(strstr(sp, "\"kind\":\"estimate\"") != NULL);
+    CHECK(strstr(sp, "{\"band\":\"30-20m\",\"day\":\"good\",\"night\":\"poor\",\"heard\":1,\"heard_age\":30}") != NULL);
+    CHECK(sbx_hamclock_space_json(NULL, 0, 0, 0, 0, sp, 20) == 0);
+    CHECK(sbx_hamclock_space_json(NULL, 0, 0, 0, 0, NULL, 20) == -1);
+    /* A record that is not sound is ignored. */
+    static const uint8_t junk[16] = {'S', 'B', 'W', 'X'};
+    sbx_hamclock_solar_clear();
+    n = sbx_hamclock_space_json(junk, sizeof junk, 1797600000u, 1000, 4, sp, sizeof sp - 1);
+    sp[n > 0 ? n : 0] = 0;
+    CHECK(n > 0 && strstr(sp, "\"ok\":false,\"why\":4,") != NULL);
+
+    /* Hotspot callers. */
+    sbx_hamclock_hotspot_clear();
+    CHECK(sbx_hamclock_hotspot_caller("K1ABC", "DMR", SBX_HC_DIR_NET, 3100, NULL, SBX_HC_AT_GRID, "FN42", 0, 0, 990) == 0);
+    CHECK(sbx_hamclock_hotspot_caller("N0CALL", "YSF", SBX_HC_DIR_RF, 0, "America-Link", SBX_HC_NO_PLACE, NULL, 0, 0, 995) == 0);
+    CHECK(sbx_hamclock_hotspot_caller("N0CALL", "YSF", 7, 0, NULL, SBX_HC_NO_PLACE, NULL, 0, 0, 995) == -1);
+    CHECK(sbx_hamclock_hotspot_count() == 2);
+    n = sbx_hamclock_hotspot_json(1000, 1, "DMR", 3100, NULL, b, sizeof b - 1);
+    CHECK(n > 0);
+    b[n > 0 ? n : 0] = 0;
+    CHECK(!strncmp(b, "{\"v\":1,\"now\":1000,\"on\":true,\"mode\":\"DMR\",\"tg\":3100,\"callers\":[{\"call\":\"N0CALL\"", 78));
+    CHECK(strstr(b, "\"fix\":\"grid\",\"approx\":true,\"age\":10,\"fade\":100}") != NULL);
+    CHECK(sbx_hamclock_hotspot_json(1000, 0, NULL, 0, NULL, NULL, 10) == -1);
+    sbx_hamclock_hotspot_expire(1000, 7);
+    CHECK(sbx_hamclock_hotspot_count() == 1);
+    sbx_hamclock_hotspot_clear();
+    CHECK(sbx_hamclock_state_size() > 0);
+
     sbx_hamclock_expire(1000, 20);
     CHECK(sbx_hamclock_count() == 1);
     sbx_hamclock_clear();
     CHECK(sbx_hamclock_count() == 0);
 
     if (fails) { printf("test_hamclock: %d failed\n", fails); return 1; }
-    printf("test_hamclock: ok\n");
+    printf("test_hamclock: ok (state %u bytes)\n", (unsigned)sbx_hamclock_state_size());
     return 0;
 }
