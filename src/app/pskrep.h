@@ -44,8 +44,10 @@
  * spots, the calls heard in the last hour: pskrep_work_bytes(), about
  * 10.9 KB) is no longer its static: it is lent from the heap only while
  * reporting is active and given back when it stops, so with 1 only the
- * code counts below the MMU table (int18: see docs/PSKREPORTER.md for the
- * bytes free). The glue (pskrep.c) is host tested either way. */
+ * code counts below the MMU table. Still 0 in int18: with 1 build.py
+ * found 18,888 bytes free there, under its 32,768 floor (35,840 with 0,
+ * 2026-12-20: the code is about 17 KB). The glue (pskrep.c) is host
+ * tested either way. */
 #ifndef PSKREP_BUILD
 #define PSKREP_BUILD 0
 #endif

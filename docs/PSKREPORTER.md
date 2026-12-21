@@ -4,10 +4,13 @@ ShackBox can report the stations its own decoders hear to
 [PSKReporter](https://pskreporter.info), as a receiving station, over
 the radio's Wi-Fi. Nothing goes on the air: this is Wi-Fi only.
 
-**Not in the firmware yet.** `PSKREP_BUILD` (`src/app/pskrep.h`) is 0:
-the library's state and code need about 27 KB, and with them build.py
-found 17,176 bytes free below the MMU table, under its 32,768 floor
-(43,344 with 0, 2026-12-20). With 0 the menu row is greyed, the console's
+**Not in the firmware yet.** `PSKREP_BUILD` (`src/app/pskrep.h`) is 0.
+The library's state (the queue of 128 spots and the calls heard, about
+10.9 KB) is no longer in its `.bss`: since int18 it is lent from the heap
+only while reporting is active (`sbx_psk_rep_work_*`) and given back when
+it stops. What is left is the code, about 17 KB: with 1, build.py found
+18,888 bytes free below the MMU table in int18, under its 32,768 floor
+(35,840 with 0, 2026-12-20). With 0 the menu row is greyed, the console's
 `pskrep` says why, and nothing is linked. Set it to 1 once RAM is found.
 
 ## What it does (with PSKREP_BUILD 1)
