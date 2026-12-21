@@ -89,6 +89,7 @@
 #include "pocsag_rx.h"
 #include "ais_rx.h"
 #include "web_ptt.h"
+#include "pskrep.h"
 #include "fox_card.h"
 #include "track_card.h"
 #include "eebackup.h"
@@ -738,6 +739,7 @@ static void dsp_task(void *arg)
              * after the last change (settings_poll) */
             settings_get(&s);
             replay_poll(s.replay_len);  /* instant replay: its store as set, its playback fed */
+            pskrep_poll(xTaskGetTickCount() * portTICK_PERIOD_MS, &s);     /* PSKReporter's spots, once a second (pskrep.h) */
             morse_play_poll();          /* MENU > DIGITAL > MORSE: its side tone fed (speaker only) */
             vmem_poll();                /* voice memories: recorded, played (while the page is open) */
             gen_tx_poll();              /* the shared transmit path (gen_tx.h): moved on, fed, ended */

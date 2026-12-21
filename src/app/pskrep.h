@@ -36,6 +36,18 @@
 #include "ft8_slot.h"
 #include "wspr_slot.h"
 
+/* PSKREPORTER IN THE FIRMWARE: 0 until there is RAM for it. With 1 the
+ * library's state (about 10.9 KB of .bss: 128 waiting spots and the calls
+ * heard in the last hour) and its code (about 12 KB) leave 17,176 bytes
+ * below the MMU table, under build.py's 32,768 floor (2026-12-20, from
+ * 43,568 with 0). With 0 pskrep_poll and udp_psk_poll do nothing, the
+ * library is not linked, the console's "pskrep" says why and SET >
+ * Function > PSKReporter is greyed; the setting byte (860) stays. The glue
+ * (pskrep.c) is host tested either way. docs/PSKREPORTER.md. */
+#ifndef PSKREP_BUILD
+#define PSKREP_BUILD 0
+#endif
+
 #ifndef SHACKBOX_VERSION
 #define SHACKBOX_VERSION "beta"         /* a release build may give its own */
 #endif
