@@ -1,0 +1,435 @@
+HTTP/1.1 200 OK
+Server: nginx
+Content-Type: application/geo+json
+Access-Control-Allow-Origin: *
+Access-Control-Expose-Headers: X-Correlation-Id, X-Request-Id, X-Server-Id
+X-Request-ID: 01a29676-40cb-7e08-b463-348e5a622fe5
+X-Correlation-ID: 5c5018f
+X-Server-ID: vm-bldr-api-ops-app9.ncep.noaa.gov
+Cache-Control: public, max-age=86400, s-maxage=86400
+Expires: Tue, 22 Dec 2026 02:37:42 GMT
+Date: Mon, 21 Dec 2026 02:37:42 GMT
+Transfer-Encoding:  chunked
+Connection: keep-alive
+Connection: Transfer-Encoding
+X-Edge-Request-ID: 527fd9ae
+Vary: Accept,Feature-Flags,Accept-Language
+Strict-Transport-Security: max-age=31536000 ; includeSubDomains ; preload
+
+2bc;x=1
+{
+    "@context": [
+        "https://geojson.org/geojson-ld/geojson-context.jsonld",
+        {
+            "@version": "1.1",
+            "wx": "https://api.weather.gov/ontology#",
+            "s": "https://schema.org/",
+            "geo": "http://www.opengis.net/ont/geosparql#",
+            "unit": "http://codes.wmo.int/common/unit/",
+            "@vocab": "https://api.weather.gov/ontology#",
+            "geometry": {
+                "@id": "s:GeoCoordinates",
+                "@type": "geo:wktLiteral"
+            },
+            "city": "s:addressLocality",
+            "state": "s:addressRegion",
+            "distance": {
+                "@id": "s:Distance",
+                "@type": "s:Quant
+2bc
+itativeValue"
+            },
+            "bearing": {
+                "@type": "s:QuantitativeValue"
+            },
+            "value": {
+                "@id": "s:value"
+            },
+            "unitCode": {
+                "@id": "s:unitCode",
+                "@type": "@id"
+            },
+            "forecastOffice": {
+                "@type": "@id"
+            },
+            "forecastGridData": {
+                "@type": "@id"
+            },
+            "publicZone": {
+                "@type": "@id"
+            },
+            "county": {
+                "@type": "@id"
+            },
+            "observationStations": {
+                "@container": "@list",
+                "@type": "
+2bc
+@id"
+            }
+        }
+    ],
+    "type": "FeatureCollection",
+    "features": [
+        {
+            "id": "https://api.weather.gov/stations/KUKT",
+            "type": "Feature",
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -75.38016,
+                    40.4368
+                ]
+            },
+            "properties": {
+                "@id": "https://api.weather.gov/stations/KUKT",
+                "@type": "wx:ObservationStation",
+                "elevation": {
+                    "unitCode": "wmoUnit:m",
+                    "value": 155.1432
+                },
+                "stationIdentifier": "KUKT",
+         
+2bc
+       "name": "Quakertown Airport",
+                "timeZone": "America/New_York",
+                "dataProviders": [
+                    "OTHER-MTR"
+                ],
+                "provider": "OTHER-MTR",
+                "subProvider": "",
+                "distance": {
+                    "unitCode": "wmoUnit:m",
+                    "value": 11874.233898446
+                },
+                "bearing": {
+                    "unitCode": "wmoUnit:degree_(angle)",
+                    "value": 129
+                },
+                "forecast": "https://api.weather.gov/zones/forecast/PAZ105",
+                "county": "https://api.weather.gov/zones/county/PAC017",
+                "fireWeat
+2bc
+herZone": "https://api.weather.gov/zones/fire/PAZ105"
+            }
+        },
+        {
+            "id": "https://api.weather.gov/stations/KABE",
+            "type": "Feature",
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -75.44771,
+                    40.64985
+                ]
+            },
+            "properties": {
+                "@id": "https://api.weather.gov/stations/KABE",
+                "@type": "wx:ObservationStation",
+                "elevation": {
+                    "unitCode": "wmoUnit:m",
+                    "value": 117.0432
+                },
+                "stationIdentifier": "KABE",
+                
+2bc
+"name": "Allentown, Lehigh Valley International Airport",
+                "timeZone": "America/New_York",
+                "dataProviders": [
+                    "ASOS",
+                    "ASOS-HFM"
+                ],
+                "provider": "ASOS",
+                "subProvider": "",
+                "distance": {
+                    "unitCode": "wmoUnit:m",
+                    "value": 16402.615068944
+                },
+                "bearing": {
+                    "unitCode": "wmoUnit:degree_(angle)",
+                    "value": 11
+                },
+                "forecast": "https://api.weather.gov/zones/forecast/PAZ061",
+                "county": "https://api.weather.gov/zones
+2bc
+/county/PAC077",
+                "fireWeatherZone": "https://api.weather.gov/zones/fire/PAZ061"
+            }
+        },
+        {
+            "id": "https://api.weather.gov/stations/KCKZ",
+            "type": "Feature",
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -75.29047,
+                    40.38919
+                ]
+            },
+            "properties": {
+                "@id": "https://api.weather.gov/stations/KCKZ",
+                "@type": "wx:ObservationStation",
+                "elevation": {
+                    "unitCode": "wmoUnit:m",
+                    "value": 173.1264
+                },
+                "st
+2bc
+ationIdentifier": "KCKZ",
+                "name": "Pennridge Airport",
+                "timeZone": "America/New_York",
+                "dataProviders": [
+                    "OTHER-MTR"
+                ],
+                "provider": "OTHER-MTR",
+                "subProvider": "",
+                "distance": {
+                    "unitCode": "wmoUnit:m",
+                    "value": 21109.398579709
+                },
+                "bearing": {
+                    "unitCode": "wmoUnit:degree_(angle)",
+                    "value": 127
+                },
+                "forecast": "https://api.weather.gov/zones/forecast/PAZ105",
+                "county": "https://api.weather.gov/zones/county/
+2bc
+PAC017",
+                "fireWeatherZone": "https://api.weather.gov/zones/fire/PAZ105"
+            }
+        },
+        {
+            "id": "https://api.weather.gov/stations/KPTW",
+            "type": "Feature",
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -75.55487,
+                    40.23802
+                ]
+            },
+            "properties": {
+                "@id": "https://api.weather.gov/stations/KPTW",
+                "@type": "wx:ObservationStation",
+                "elevation": {
+                    "unitCode": "wmoUnit:m",
+                    "value": 87.7824
+                },
+                "stationIden
+2bc
+tifier": "KPTW",
+                "name": "Pottstown, Pottstown Limerick Airport",
+                "timeZone": "America/New_York",
+                "dataProviders": [
+                    "ASOS",
+                    "ASOS-HFM"
+                ],
+                "provider": "ASOS",
+                "subProvider": "",
+                "distance": {
+                    "unitCode": "wmoUnit:m",
+                    "value": 30281.677166468
+                },
+                "bearing": {
+                    "unitCode": "wmoUnit:degree_(angle)",
+                    "value": 190
+                },
+                "forecast": "https://api.weather.gov/zones/forecast/PAZ103",
+                "county": "http
+2bc
+s://api.weather.gov/zones/county/PAC091",
+                "fireWeatherZone": "https://api.weather.gov/zones/fire/PAZ103"
+            }
+        },
+        {
+            "id": "https://api.weather.gov/stations/KDYL",
+            "type": "Feature",
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -75.12286,
+                    40.33016
+                ]
+            },
+            "properties": {
+                "@id": "https://api.weather.gov/stations/KDYL",
+                "@type": "wx:ObservationStation",
+                "elevation": {
+                    "unitCode": "wmoUnit:m",
+                    "value": 120.0912
+             
+2bc
+   },
+                "stationIdentifier": "KDYL",
+                "name": "Doylestown, Doylestown Airport",
+                "timeZone": "America/New_York",
+                "dataProviders": [
+                    "ASOS",
+                    "ASOS-HFM"
+                ],
+                "provider": "ASOS",
+                "subProvider": "",
+                "distance": {
+                    "unitCode": "wmoUnit:m",
+                    "value": 36520.237505893
+                },
+                "bearing": {
+                    "unitCode": "wmoUnit:degree_(angle)",
+                    "value": 122
+                },
+                "forecast": "https://api.weather.gov/zones/forecast/PAZ106",
+    
+2bc
+            "county": "https://api.weather.gov/zones/county/PAC017",
+                "fireWeatherZone": "https://api.weather.gov/zones/fire/PAZ106"
+            }
+        },
+        {
+            "id": "https://api.weather.gov/stations/K22N",
+            "type": "Feature",
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -75.7615,
+                    40.8095
+                ]
+            },
+            "properties": {
+                "@id": "https://api.weather.gov/stations/K22N",
+                "@type": "wx:ObservationStation",
+                "elevation": {
+                    "unitCode": "wmoUnit:m",
+                    "value
+2bc
+": 162.7632
+                },
+                "stationIdentifier": "K22N",
+                "name": "Lehighton Jake Arner Memorial Airport",
+                "timeZone": "America/New_York",
+                "dataProviders": [
+                    "NonFedAWOS",
+                    "NonFedAWOS:TG"
+                ],
+                "provider": "NonFedAWOS",
+                "subProvider": "",
+                "distance": {
+                    "unitCode": "wmoUnit:m",
+                    "value": 40943.986610458
+                },
+                "bearing": {
+                    "unitCode": "wmoUnit:degree_(angle)",
+                    "value": 325
+                },
+                "forecast": "htt
+2bc
+ps://api.weather.gov/zones/forecast/PAZ054",
+                "county": "https://api.weather.gov/zones/county/PAC025",
+                "fireWeatherZone": "https://api.weather.gov/zones/fire/PAZ054"
+            }
+        },
+        {
+            "id": "https://api.weather.gov/stations/KRDG",
+            "type": "Feature",
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -75.95944,
+                    40.37333
+                ]
+            },
+            "properties": {
+                "@id": "https://api.weather.gov/stations/KRDG",
+                "@type": "wx:ObservationStation",
+                "elevation": {
+                    
+2bc
+"unitCode": "wmoUnit:m",
+                    "value": 104.8512
+                },
+                "stationIdentifier": "KRDG",
+                "name": "Reading, Reading Regional Airport",
+                "timeZone": "America/New_York",
+                "dataProviders": [
+                    "ASOS",
+                    "ASOS-HFM"
+                ],
+                "provider": "ASOS",
+                "subProvider": "",
+                "distance": {
+                    "unitCode": "wmoUnit:m",
+                    "value": 42546.650137982
+                },
+                "bearing": {
+                    "unitCode": "wmoUnit:degree_(angle)",
+                    "value": 249
+                },
+  
+2bc
+              "forecast": "https://api.weather.gov/zones/forecast/PAZ060",
+                "county": "https://api.weather.gov/zones/county/PAC011",
+                "fireWeatherZone": "https://api.weather.gov/zones/fire/PAZ060"
+            }
+        },
+        {
+            "id": "https://api.weather.gov/stations/KPNE",
+            "type": "Feature",
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -75.01361,
+                    40.07889
+                ]
+            },
+            "properties": {
+                "@id": "https://api.weather.gov/stations/KPNE",
+                "@type": "wx:ObservationStation",
+                "elev
+2bc
+ation": {
+                    "unitCode": "wmoUnit:m",
+                    "value": 35.9664
+                },
+                "stationIdentifier": "KPNE",
+                "name": "Philadelphia, Northeast Philadelphia Airport",
+                "timeZone": "America/New_York",
+                "dataProviders": [
+                    "ASOS"
+                ],
+                "provider": "ASOS",
+                "subProvider": "",
+                "distance": {
+                    "unitCode": "wmoUnit:m",
+                    "value": 62181.563332162
+                },
+                "bearing": {
+                    "unitCode": "wmoUnit:degree_(angle)",
+                    "value": 139
+             
+2bc
+   },
+                "forecast": "https://api.weather.gov/zones/forecast/PAZ071",
+                "county": "https://api.weather.gov/zones/county/PAC101",
+                "fireWeatherZone": "https://api.weather.gov/zones/fire/PAZ071"
+            }
+        }
+    ],
+    "observationStations": [
+        "https://api.weather.gov/stations/KUKT",
+        "https://api.weather.gov/stations/KABE",
+        "https://api.weather.gov/stations/KCKZ",
+        "https://api.weather.gov/stations/KPTW",
+        "https://api.weather.gov/stations/KDYL",
+        "https://api.weather.gov/stations/K22N",
+        "https://api.weather.gov/stations/KRDG",
+        "https://api.weather.gov/stations/KPNE"
+    ],
+    "pa
+2bc
+gination": {
+        "next": "https://api.weather.gov/stations?id%5B0%5D=K12N&id%5B1%5D=K22N&id%5B2%5D=KABE&id%5B3%5D=KACY&id%5B4%5D=KADW&id%5B5%5D=KAVP&id%5B6%5D=KBDR&id%5B7%5D=KBLM&id%5B8%5D=KBWI&id%5B9%5D=KCDW&id%5B10%5D=KCJR&id%5B11%5D=KCKZ&id%5B12%5D=KCXY&id%5B13%5D=KDAA&id%5B14%5D=KDCA&id%5B15%5D=KDMH&id%5B16%5D=KDOV&id%5B17%5D=KDXR&id%5B18%5D=KDYL&id%5B19%5D=KEWR&id%5B20%5D=KFDK&id%5B21%5D=KFOK&id%5B22%5D=KFRG&id%5B23%5D=KFWN&id%5B24%5D=KGED&id%5B25%5D=KHEF&id%5B26%5D=KHGR&id%5B27%5D=KHPN&id%5B28%5D=KHVN&id%5B29%5D=KIAD&id%5B30%5D=KILG&id%5B31%5D=KIPT&id%5B32%5D=KISP&id%5B33%5D=KJFK&id%5B34%5D=KJYO&id%5B35%5D=KLGA&id%5B36%5D=KLKU&id%5B37%5D=KLNS&id%5B38%5D=KMDT&id%5B39%5D=KMGJ&id%5B40
+1f5
+%5D=KMIV&id%5B41%5D=KMMK&id%5B42%5D=KMMU&id%5B43%5D=KMPO&id%5B44%5D=KMQS&id%5B45%5D=KMRB&id%5B46%5D=KMSV&id%5B47%5D=KMUI&id%5B48%5D=KNAK&id%5B49%5D=KNHK&id%5B50%5D=KNYG&id%5B51%5D=KOMH&id%5B52%5D=KOXB&id%5B53%5D=KOXC&id%5B54%5D=KPHL&id%5B55%5D=KPNE&id%5B56%5D=KPOU&id%5B57%5D=KPTW&id%5B58%5D=KRDG&id%5B59%5D=KSBY&id%5B60%5D=KSEG&id%5B61%5D=KSMQ&id%5B62%5D=KSWF&id%5B63%5D=KTEB&id%5B64%5D=KTHV&id%5B65%5D=KTTN&id%5B66%5D=KUKT&id%5B67%5D=KUNV&id%5B68%5D=KWRI&id%5B69%5D=KWWD&cursor=eyJzIjo1MDB9"
+    }
+}
+0
+

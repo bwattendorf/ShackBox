@@ -2,7 +2,8 @@
  * it: the planner asks for each resource, the hand-made answers in
  * crates/weather/tests/data stand in for the network, then the page's
  * getters, the units switch, the why-no-data line, a rate limit, a place
- * outside the US and the cache record.
+ * outside the US and the cache record; then the library's own HTTP path
+ * (request, feed, finish, redirects) on saved real answers.
  *   make -C crates/shackbox-ffi/c test */
 #include <stdio.h>
 #include <stdlib.h>
@@ -12,6 +13,9 @@
 #define DATA "../../weather/tests/data/"
 /* The page's state, lent at an odd address as a heap may give. */
 static void *W;
+/* The answer buffer, lent per request (sbx_wx_fetch_buf_size()). */
+static uint8_t *ABUF;
+static uint32_t ABUF_LEN;
 
 #define FAIL(...) do { printf("FAIL weather: " __VA_ARGS__); printf("\n"); return 1; } while (0)
 
@@ -25,6 +29,26 @@ static uint8_t *load(const char *name, uint32_t *len)
     *len = (uint32_t)fread(b, 1, 65536, f);
     fclose(f);
     return b;
+}
+
+/* One connection's worth: the saved HTTP answer tests/data/http/<file>
+ * fed in pieces of `step`, then the connection ended with `how`. */
+static int over_the_wire(uint32_t now, const char *file, uint32_t step, int how)
+{
+    char host[32];
+    uint8_t req[400];
+    int n = sbx_wx_request_in(W, host, sizeof host, req, sizeof req);
+    if (n <= 0 || (strcmp(host, "api.weather.gov") && strcmp(host, "services.swpc.noaa.gov"))) return 100;
+    if (memcmp(req, "GET /", 5) != 0 || !strstr((char *)req, "\r\nUser-Agent: ShackBox\r\n")) return 101;
+    uint32_t len = 0;
+    uint8_t *b = file ? load(file, &len) : NULL;
+    if (file && !b) return 99;
+    for (uint32_t i = 0; i < len; i += step) {
+        uint32_t k = len - i < step ? len - i : step;
+        if (sbx_wx_feed_in(W, b + i, k, ABUF, ABUF_LEN) != SBX_WX_FEED_MORE) break;
+    }
+    free(b);
+    return sbx_wx_finish_in(W, now, how, ABUF, ABUF_LEN);
 }
 
 static int answer(int res, uint32_t now, const char *file)
@@ -68,6 +92,13 @@ int main(void)
     sbx_wx_set_position_in(W, 0, 0, 0, "FN20");
     sbx_wx_status_in(W, NOW, &st);
     if (st.reason != SBX_WX_WHY_WAITING || st.pos_src != 2) FAIL("waiting: %d %d", st.reason, st.pos_src);
+    /* Wi-Fi down (off, or on but not joined): nothing is asked for even
+     * with the page open and a position. */
+    sbx_wx_set_net_in(W, 0, 0);
+    if (sbx_wx_next_in(W, NOW, 1, url, sizeof url) != 0) FAIL("fetched with Wi-Fi off");
+    sbx_wx_set_net_in(W, 1, 0);
+    if (sbx_wx_next_in(W, NOW, 1, url, sizeof url) != 0) FAIL("fetched with Wi-Fi not joined");
+    sbx_wx_set_net_in(W, 1, 1);
 
     static const struct { int res; const char *file; const char *url; } steps[] = {
         { SBX_WX_RES_POINTS, "points.json", "https://api.weather.gov/points/40.5,-75" },
@@ -170,10 +201,94 @@ int main(void)
     sbx_wx_status_in(W, t, &st);
     if (st.reason != SBX_WX_WHY_OUTSIDE || strcmp(sbx_wx_reason_text(st.reason), "No NWS forecast for this position (US only)")) FAIL("why outside");
 
+    /* The library's own HTTP path, on real answers saved once (a made-up
+     * position, 40.5 N 75.5 W): request, feed, finish, redirects. */
+    ABUF_LEN = sbx_wx_fetch_buf_size();
+    if (ABUF_LEN != 16384) FAIL("answer buffer size %u", ABUF_LEN);
+    ABUF = malloc(ABUF_LEN);
+    if (!ABUF) FAIL("no memory");
+    sbx_wx_reset_in(W);
+    sbx_wx_set_position_in(W, 1, 40500000, -75500000, NULL);
+    t = NOW + 100000;
+    {
+        char host[32];
+        uint8_t req[400];
+        if (sbx_wx_request_in(W, host, sizeof host, req, sizeof req) != -1) FAIL("request with nothing started");
+        if (sbx_wx_finish_in(W, t, SBX_WX_END_CLOSED, ABUF, ABUF_LEN) != SBX_WX_DONE_BAD_RES) FAIL("finish with nothing started");
+    }
+    static const struct { int res; const char *file; uint32_t step; } wire[] = {
+        { SBX_WX_RES_ALERTS, "http/alerts.http", 1 },
+        { SBX_WX_RES_FORECAST, "http/forecast.http", 7 },
+        { SBX_WX_RES_STATIONS, "http/stations.http", 3 },   /* chunked */
+        { SBX_WX_RES_OBS, "http/obs.http", 1000 },
+        { SBX_WX_RES_SCALES, "http/scales.http", 2 },
+        { SBX_WX_RES_KP, "http/kp.http", 64 },
+        { SBX_WX_RES_F107, "http/f107.http", 1460 },
+        { SBX_WX_RES_GEOMAG, "http/geomag.http", 5 },
+    };
+    res = sbx_wx_next_in(W, t, 1, url, sizeof url);
+    if (res != SBX_WX_RES_POINTS || strcmp(url, "https://api.weather.gov/points/40.5,-75.5")) FAIL("wire points %d %s", res, url);
+    /* The NWS's precision redirect, then the answer at the new path. */
+    int r = over_the_wire(t, "http/redirect_precision.http", 50, SBX_WX_END_CLOSED);
+    if (r != SBX_WX_DONE_REDIRECT) FAIL("redirect %d", r);
+    {
+        char host[32];
+        uint8_t req[400];
+        int k = sbx_wx_request_in(W, host, sizeof host, req, sizeof req);
+        if (k <= 0 || memcmp(req, "GET /points/40.1235,-75.5 HTTP/1.1\r\nHost: api.weather.gov\r\n", 59)) FAIL("redirected request");
+    }
+    r = over_the_wire(t, "http/points.http", 13, SBX_WX_END_CLOSED);
+    if (r != SBX_WX_DONE_OK) FAIL("points over the wire %d", r);
+    for (unsigned i = 0; i < sizeof wire / sizeof wire[0]; i++) {
+        t += 3;
+        res = sbx_wx_next_in(W, t, 1, url, sizeof url);
+        if (res != wire[i].res) FAIL("wire order %u: %d (%s)", i, res, url);
+        r = over_the_wire(t, wire[i].file, wire[i].step, SBX_WX_END_CLOSED);
+        if (r != SBX_WX_DONE_OK) FAIL("%s: %d", wire[i].file, r);
+    }
+    sbx_wx_status_in(W, t, &st);
+    if (st.reason != SBX_WX_WHY_OK || st.periods < 10 || !st.have_current || !st.station[0] || !st.city[0]) FAIL("wire status %d %d %d '%s'", st.reason, st.periods, st.have_current, st.station);
+    {
+        struct sbx_wx_space wsp;
+        sbx_wx_space_in(W, &wsp);
+        if (wsp.sfi_x10 <= 0 || wsp.kp_x100 < 0 || wsp.a < 0 || wsp.r < 0) FAIL("wire space %d %d %d %d", wsp.sfi_x10, wsp.kp_x100, wsp.a, wsp.r);
+    }
+    /* A cut answer, no connection, a 429 over the wire. */
+    sbx_wx_reset_in(W);
+    t += 10000;
+    res = sbx_wx_next_in(W, t, 1, url, sizeof url);
+    {
+        /* Feed the first half of the points answer, then a reset. */
+        uint32_t hlen = 0;
+        uint8_t *hb = load("http/points.http", &hlen);
+        if (!hb) FAIL("load points");
+        if (sbx_wx_feed_in(W, hb, hlen / 2, ABUF, ABUF_LEN) != SBX_WX_FEED_MORE) FAIL("half fed");
+        free(hb);
+        if (sbx_wx_finish_in(W, t, SBX_WX_END_RESET, ABUF, ABUF_LEN) != SBX_WX_DONE_PARSE) FAIL("cut answer");
+    }
+    t += 3;
+    res = sbx_wx_next_in(W, t, 1, url, sizeof url);
+    if (res != SBX_WX_RES_ALERTS) FAIL("after the cut: %d", res);  /* points backs off */
+    if (over_the_wire(t, NULL, 1, SBX_WX_END_NO_CONNECTION) != SBX_WX_DONE_NO_ANSWER) FAIL("no connection");
+    t += 3;
+    res = sbx_wx_next_in(W, t, 1, url, sizeof url);
+    {
+        static const char a429[] = "HTTP/1.1 429 Too Many Requests\r\nRetry-After: 30\r\nContent-Length: 0\r\n\r\n";
+        if (sbx_wx_feed_in(W, (const uint8_t *)a429, sizeof a429 - 1, ABUF, ABUF_LEN) != SBX_WX_FEED_DONE) FAIL("429 fed");
+        if (sbx_wx_finish_in(W, t, SBX_WX_END_CLOSED, ABUF, ABUF_LEN) != SBX_WX_DONE_RATE_LIMITED) FAIL("429 over the wire");
+    }
+    if (sbx_wx_feed_in(W, (const uint8_t *)"x", 1, NULL, 0) != SBX_WX_FEED_ERROR) FAIL("feed without a buffer");
+    free(ABUF);
+
     sbx_wx_work_done(W);
     {
         struct sbx_wx_status d;
         if (sbx_wx_status_in(W, t, &d) != SBX_WX_BAD_WORK) FAIL("done but used");
+        char host[32];
+        uint8_t req[400], one[8];
+        if (sbx_wx_request_in(W, host, sizeof host, req, sizeof req) != SBX_WX_BAD_WORK) FAIL("request after done");
+        if (sbx_wx_feed_in(W, (const uint8_t *)"x", 1, one, sizeof one) != SBX_WX_BAD_WORK) FAIL("feed after done");
+        if (sbx_wx_finish_in(W, t, SBX_WX_END_CLOSED, one, sizeof one) != SBX_WX_BAD_WORK) FAIL("finish after done");
     }
     free(mem);
     printf("weather: ok (state %u bytes, cache record %u bytes)\n", sbx_wx_work_size(), n);
