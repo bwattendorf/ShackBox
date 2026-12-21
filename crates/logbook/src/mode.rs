@@ -307,11 +307,6 @@ pub fn to_adif(name: &[u8]) -> (&[u8], &[u8]) {
     (name, b"")
 }
 
-/// Is `mode` an ADIF mode value (written or import-only)?
-pub fn is_adif_mode(mode: &[u8]) -> bool {
-    MODES.iter().chain(IMPORT_ONLY.iter()).any(|m| eq(mode, m))
-}
-
 /// The log mode name for a file's MODE and SUBMODE (either may be empty).
 ///
 /// The submode is taken when it belongs to that mode (III.B.25, or a
