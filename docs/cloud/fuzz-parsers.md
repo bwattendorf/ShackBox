@@ -4,7 +4,8 @@ Built by a cloud session on 2026-12-20/21 with no radio (Bruce's task of
 2026-12-20: "Robustness before the release"). PC-tested only. Not merged;
 the laptop session reviews and merges it. Nothing here transmits, and
 nothing outside `crates/fuzzkit` changed except one line in the workspace
-`Cargo.toml` (the new member) and `Cargo.lock`.
+`Cargo.toml` (the new member), `Cargo.lock`, one row at the top of
+`docs/PROVENANCE.md` (the fuzz seeds) and this file.
 
 The bar, for every parser of over-the-air or card data: **never panic,
 never read out of bounds, never loop forever**; and where a check value
