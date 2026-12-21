@@ -84,7 +84,8 @@ wake.
 - The log line was wrong. DSSSR is cleared somewhere between the
   switch-off and APP.BIN: by the chip as it leaves deep standby, or by the
   stock loader as it handles the wake (it runs before the hook). Which one
-  is not known; the emulator keeps DSSSR, so its runs showed "POWER".
+  is not known; the emulator keeps it (BOARD.md, Deep standby in the
+  model), so it would show "POWER" there.
 - Fixed: the line now reads "wake sources left set (DSSSR)" (the header
   says it is not what was armed), with a test that the longest usual line still
   fits main.c's 256-byte buffer, register values included.
