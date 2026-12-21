@@ -25,28 +25,18 @@ pub const VERSION: u8 = 1;
 /// The record's size in bytes (checked by a test against the writer).
 pub const SIZE: usize = 3164;
 
-const fn crc_table() -> [u32; 256] {
-    let mut t = [0u32; 256];
-    let mut i = 0;
-    while i < 256 {
-        let mut c = i as u32;
-        let mut k = 0;
-        while k < 8 {
-            c = if c & 1 != 0 { 0xedb8_8320 ^ (c >> 1) } else { c >> 1 };
-            k += 1;
-        }
-        t[i] = c;
-        i += 1;
-    }
-    t
-}
-
-static CRC: [u32; 256] = crc_table();
-
 /// CRC-32 (IEEE 802.3, reflected, as zip): `crc32(b"123456789")` is
-/// 0xCBF43926.
+/// 0xCBF43926. Bit by bit, not with a 1 KB table: the record is read and
+/// written now and then, and the table would be RAM in the radio.
 pub fn crc32(data: &[u8]) -> u32 {
-    !data.iter().fold(!0u32, |c, &b| CRC.get(usize::from((c as u8) ^ b)).copied().unwrap_or(0) ^ (c >> 8))
+    let mut c = !0u32;
+    for &b in data {
+        c ^= u32::from(b);
+        for _ in 0..8 {
+            c = if c & 1 != 0 { 0xedb8_8320 ^ (c >> 1) } else { c >> 1 };
+        }
+    }
+    !c
 }
 
 struct W<'a> {

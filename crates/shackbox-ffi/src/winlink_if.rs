@@ -22,8 +22,7 @@ use core::ffi::{c_char, c_int, c_void, CStr};
 use core::mem::MaybeUninit;
 use winlink::lzhuf::{self, Lzhuf};
 use winlink::mailbox::{
-    BoxError, BoxStore, CardFs, Entry, FsError, Mailbox, MountReport, MsgState, PasswordLender,
-    ENTRY_LEN,
+    BoxError, CardFs, Entry, FsError, Mailbox, MountReport, MsgState, PasswordLender, ENTRY_LEN,
 };
 use winlink::message::{self, Date, Head, Writer, MID_LEN};
 use winlink::session::{Config, Error, Event, Role, Session, State};
@@ -340,6 +339,8 @@ struct Wl {
     // the card mailbox (sbx_wlbox_*)
     bx: MaybeUninit<Mailbox<'static, CFs>>,
     have_box: bool,
+    /// The mailbox as the session's store: set with `bx`, see `BoxStep`.
+    box_step: Option<BoxStep>,
     /// The session's store is the mailbox, not `ops`.
     use_box: bool,
     lend: CLend,
@@ -363,6 +364,7 @@ static G: Global = Global(UnsafeCell::new(Wl {
     have_login: false,
     bx: MaybeUninit::uninit(),
     have_box: false,
+    box_step: None,
     use_box: false,
     lend: CLend {
         f: None,
@@ -420,74 +422,53 @@ fn clock(s: &mut Wl, ms: u32) -> u64 {
     s.now
 }
 
-/// The session's store: the caller's callbacks, or the card mailbox.
-enum AnyStore<'m> {
-    C(CStore),
-    B(BoxStore<'m, 'static, CFs, CLend>),
+/// One session call from C, with what it brings or fills.
+enum Step<'a> {
+    Start,
+    Rx(&'a [u8]),
+    Tx(&'a mut [u8]),
+    CmsRx(&'a [u8]),
+    CmsTx(&'a mut [u8]),
 }
 
-impl Store for AnyStore<'_> {
-    fn outbox_len(&mut self) -> usize {
-        match self {
-            AnyStore::C(c) => c.outbox_len(),
-            AnyStore::B(b) => b.outbox_len(),
-        }
+/// Run `what` against `store`: a count for the Tx steps, else 0.
+fn step<S: Store>(
+    sn: &mut Session,
+    login: Option<&mut Login>,
+    store: &mut S,
+    what: Step,
+) -> c_int {
+    match (what, login) {
+        (Step::Start, _) => sn.start(0, store),
+        (Step::Rx(d), _) => sn.on_rx(d, store),
+        (Step::Tx(o), _) => return cap_i(sn.poll_tx(o, store)),
+        (Step::CmsRx(d), Some(l)) => l.rx(sn, d, store),
+        (Step::CmsTx(o), Some(l)) => return cap_i(l.tx(sn, o, store)),
+        (Step::CmsRx(_) | Step::CmsTx(_), None) => {}
     }
-    fn outbox_info(&mut self, index: usize) -> Option<OutInfo> {
-        match self {
-            AnyStore::C(c) => c.outbox_info(index),
-            AnyStore::B(b) => b.outbox_info(index),
-        }
-    }
-    fn outbox_read(&mut self, mid: &[u8], offset: u32, buf: &mut [u8]) -> usize {
-        match self {
-            AnyStore::C(c) => c.outbox_read(mid, offset, buf),
-            AnyStore::B(b) => b.outbox_read(mid, offset, buf),
-        }
-    }
-    fn outbox_result(&mut self, mid: &[u8], result: Delivery) {
-        match self {
-            AnyStore::C(c) => c.outbox_result(mid, result),
-            AnyStore::B(b) => b.outbox_result(mid, result),
-        }
-    }
-    fn inbox_offer(&mut self, mid: &[u8], size: u32, csize: u32) -> Answer {
-        match self {
-            AnyStore::C(c) => c.inbox_offer(mid, size, csize),
-            AnyStore::B(b) => b.inbox_offer(mid, size, csize),
-        }
-    }
-    fn inbox_write(&mut self, mid: &[u8], offset: u32, data: &[u8]) -> bool {
-        match self {
-            AnyStore::C(c) => c.inbox_write(mid, offset, data),
-            AnyStore::B(b) => b.inbox_write(mid, offset, data),
-        }
-    }
-    fn inbox_read(&mut self, mid: &[u8], offset: u32, buf: &mut [u8]) -> usize {
-        match self {
-            AnyStore::C(c) => c.inbox_read(mid, offset, buf),
-            AnyStore::B(b) => b.inbox_read(mid, offset, buf),
-        }
-    }
-    fn inbox_done(&mut self, mid: &[u8], ok: bool) {
-        match self {
-            AnyStore::C(c) => c.inbox_done(mid, ok),
-            AnyStore::B(b) => b.inbox_done(mid, ok),
-        }
-    }
-    fn password(&mut self, call: &[u8], out: &mut [u8]) -> usize {
-        match self {
-            AnyStore::C(c) => c.password(call, out),
-            AnyStore::B(b) => b.password(call, out),
-        }
-    }
+    0
 }
 
-/// Run `f` with the session, the CMS login (if begun) and the store in use.
-fn with_store<R>(
-    s: &mut Wl,
-    f: impl FnOnce(&mut Session, Option<&mut Login>, &mut AnyStore) -> R,
-) -> Option<R> {
+/// `step` with the card mailbox as the store. Only sbx_wlbox_mount names
+/// it (in `Wl::box_step`), so a firmware that never mounts the mailbox
+/// links none of the mailbox; a plain branch on `use_box` would link all
+/// of it, used or not.
+type BoxStep =
+    fn(&mut Session, Option<&mut Login>, &mut Mailbox<'static, CFs>, CLend, Step) -> c_int;
+
+fn box_step(
+    sn: &mut Session,
+    login: Option<&mut Login>,
+    mb: &mut Mailbox<'static, CFs>,
+    lend: CLend,
+    what: Step,
+) -> c_int {
+    step(sn, login, &mut mb.store(lend), what)
+}
+
+/// Run `what` with the session, the CMS login (if begun) and the store in
+/// use; None before sbx_wl_config.
+fn run_step(s: &mut Wl, what: Step) -> Option<c_int> {
     if !s.have_session {
         return None;
     }
@@ -499,14 +480,12 @@ fn with_store<R>(
     } else {
         None
     };
-    if s.use_box && s.have_box {
+    if let (true, true, Some(f)) = (s.use_box, s.have_box, s.box_step) {
         // SAFETY: written by sbx_wlbox_mount before the flag was set.
         let mb = unsafe { s.bx.assume_init_mut() };
-        let mut store = AnyStore::B(mb.store(s.lend));
-        Some(f(sn, login, &mut store))
+        Some(f(sn, login, mb, s.lend, what))
     } else {
-        let mut store = AnyStore::C(CStore(s.ops));
-        Some(f(sn, login, &mut store))
+        Some(step(sn, login, &mut CStore(s.ops), what))
     }
 }
 
@@ -586,14 +565,14 @@ pub extern "C" fn sbx_wl_start(now_ms: u32) {
     let s = st();
     s.last_ms32 = now_ms;
     s.now = 0;
-    with_store(s, |sn, _, store| sn.start(0, store));
+    run_step(s, Step::Start);
 }
 
 /// Bytes the link received.
 #[no_mangle]
 pub extern "C" fn sbx_wl_rx(data: *const u8, len: c_int) {
     let Some(d) = slice(data, len) else { return };
-    with_store(st(), |sn, _, store| sn.on_rx(d, store));
+    run_step(st(), Step::Rx(d));
 }
 
 /// Up to `cap` bytes for the link; returns the count (0: nothing now).
@@ -602,7 +581,7 @@ pub extern "C" fn sbx_wl_tx(out: *mut u8, cap: c_int) -> c_int {
     let Some(o) = slice_mut(out, cap) else {
         return 0;
     };
-    with_store(st(), |sn, _, store| cap_i(sn.poll_tx(o, store))).unwrap_or(0)
+    run_step(st(), Step::Tx(o)).unwrap_or(0)
 }
 
 /// Call often (every 100 ms is plenty). `link_idle`: nothing of ours is
@@ -1009,11 +988,7 @@ pub extern "C" fn sbx_wlcms_begin(access_code: *const c_char, now_ms: u32) -> c_
 #[no_mangle]
 pub extern "C" fn sbx_wlcms_rx(data: *const u8, len: c_int) {
     let Some(d) = slice(data, len) else { return };
-    with_store(st(), |sn, l, store| {
-        if let Some(l) = l {
-            l.rx(sn, d, store);
-        }
-    });
+    run_step(st(), Step::CmsRx(d));
 }
 
 /// Up to `cap` bytes for the TCP connection; the count (0: none now).
@@ -1022,9 +997,7 @@ pub extern "C" fn sbx_wlcms_tx(out: *mut u8, cap: c_int) -> c_int {
     let Some(o) = slice_mut(out, cap) else {
         return 0;
     };
-    with_store(st(), |sn, l, store| l.map(|l| cap_i(l.tx(sn, o, store))))
-        .flatten()
-        .unwrap_or(0)
+    run_step(st(), Step::CmsTx(o)).unwrap_or(0)
 }
 
 /// Call often. `link_idle`: everything sent has left the socket.
@@ -1299,6 +1272,7 @@ pub extern "C" fn sbx_wlbox_mount(
             let slots = mb.slots();
             s.bx.write(mb);
             s.have_box = true;
+            s.box_step = Some(box_step);
             cap_i(slots)
         }
         Err(e) => box_err(e),
