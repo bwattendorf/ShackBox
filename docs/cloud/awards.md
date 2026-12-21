@@ -1,11 +1,129 @@
 # cloud/awards: award tracking and log-sync formats
 
-Cloud session, 2026-12-18. No radio; everything below ran on a PC.
-Not merged: Bruce's local session reviews and merges. Nothing here keys a
-radio or touches the network. Details of formats, rules and the companion
-protocol: `docs/LOGSYNC.md`; sources: `docs/PROVENANCE.md`.
+Two cloud sessions, no radio; everything below ran on a PC. Not merged:
+Bruce merges. Nothing here keys a radio, touches the network, or holds a
+credential. Formats, rules and the companion protocol: `docs/LOGSYNC.md`;
+sources: `docs/PROVENANCE.md`.
 
-## What was built
+## Second pass (2026-12-21): what was added
+
+Task (Bruce, 2026-12-21): awards from the logbook with a DXCC entity table
+from a published source, WAS, VUCC, POTA/SOTA, progress per band and mode,
+C interface in caller-lent memory; sync formats only (LoTW/QRZ/Club Log
+files and ADIF), no network code, no credentials. The first pass
+(2026-12-18, below) had built most of the tracker; this pass adds:
+
+- **The DXCC entity list ships** (`crates/awards/src/entities.rs`): all
+  402 ADIF DXCC codes with name and Deleted flag, from the ADIF 3.1.8
+  enumeration (adif.org/318, released 2026-10-12; identical to 3.1.7's;
+  adif.org states no licence, ADIF is an open data-exchange standard).
+  340 current, 62 deleted: the ARRL's counts. In ARM `.rodata`: 4.8 kB of
+  entries plus about 5.4 kB of names.
+- **DXCC as the award counts it**: `dxcc_current` (current entities only),
+  `dxcc_deleted` (apart), `dxcc_needed_current` (from the shipped list, no
+  prefix table needed), `dxcc_has`; `Candidate::dxcc` so a spot that names
+  its entity gets the "new one?" check without a lookup.
+- **Country Files `cty.csv` as the prefix table** (`load_cty_csv`):
+  AD1C's Country Files are **MIT-licensed** (country-files.com/copyright
+  and `copyright.txt` in every zip, read 2026-12-21). The first pass had
+  found no licence and shipped no table. The file is still not committed
+  (tests use text written in its layout, an `#[ignore]`d test reads a real
+  copy via `SBX_CTY_CSV`), but MIT allows shipping it on the card with its
+  `copyright.txt`: **Bruce decides**. Whole calls (`=CALL`) can be left out
+  to halve the index (CTY-3639: 8920 keys with, 4819 without; about
+  112 kB or 63 kB on the ARM, plus the 108 kB text). WAE-only lines (`*`)
+  carry their DXCC parent's code. On CTY-3639 every code is in the ADIF
+  list and every current entity has a line; W1BAW, VE3, G, JA, KH6, KL7
+  resolve as expected.
+- **Confirmation import from any ADIF download** (`sync::confirm`):
+  Club Log / QRZ exports, another logger's file, a saved LoTW report;
+  `QSL_RCVD`/`LOTW_QSL_RCVD`/`EQSL_QSL_RCVD` Y or V, filtered by the kinds
+  the caller trusts from that source; nearest match by call, band, kind of
+  mode within 30 minutes; bits only ever added; empty details filled.
+- **ADIF for TQSL** (`adif::write_tqsl_record`, `adif::tqsl_ready`,
+  `export::export_tqsl` from memory and `export_tqsl_adif` from the log
+  file): only the fields LoTW uses (CALL, QSO_DATE, TIME_ON, BAND, FREQ,
+  MODE/SUBMODE per ADIF 3.1.8, PROP_MODE, SAT_NAME, STATION_CALLSIGN);
+  contacts TQSL could not sign (bad call, date before 1945-11-01 or bad
+  time, no band, no mode, satellite without SAT_NAME) are left out and
+  counted with the first one's number. TQSL on the PC signs (`.tq8`) with
+  the operator's own certificate; **nothing here signs or fakes signing**.
+- **`SAT_NAME`** (`AwardQso::sat`) read and written.
+- **cloud/adif-check is merged into this branch** (d0a14f9: ADIF 3.1.8
+  MODE/SUBMODE in `crates/logbook`), because LoTW needs FT4 as MFSK/FT4
+  and so on. Merge cloud/adif-check first (or with this branch); it was
+  clean against master.
+- **C interface** (`shackbox_awards.h`, `shackbox_logsync.h`):
+  `sbx_awards_cty_size`/`_cty_load`, `sbx_awards_dxcc_status`/`_name`/
+  `_count`/`_needed`, `sbx_awards_new_dxcc`, `sbx_logsync_confirm_read`
+  (callback with the SBX_QSL_* bits), `sbx_logsync_export_tqsl`
+  (`sbx_logsync_tqsl` result). Integers and pointers only; caller-lent
+  memory; covered by `abi_guard` (same source files) and `c/test_awards.c`.
+
+### Buffer sizes (ARM, unchanged where not said)
+
+- Tracker `RadioAwards` (`sbx_awards_work_size`): about 34 kB, as before.
+- Prefix index: 16 bytes an entity + 12 a key (`sbx_awards_table_size` /
+  `sbx_awards_cty_size`); the text stays in the caller's buffer.
+- `AwardQso` grew by `SAT_NAME` (16 bytes + length).
+- TQSL export: a 512-byte record scratch on the stack; output buffer the
+  caller's (a record is under 250 bytes).
+
+### Tests that ran in this pass
+
+See "Checks" at the end for the workspace numbers. New in
+`crates/awards`: `tests/entities.rs` (4: list shape and counts, spot
+checks incl. deleted Abu Ail / Aldabra / Bajo Nuevo, current vs deleted
+vs unknown codes worked and confirmed, needed list, new one by code),
+`tests/cty.rs` (7 + 1 ignored: counts, lookups incl. zone overrides,
+longest prefix, whole calls with and without, WAE line, maritime,
+portable forms; 13 bad lines with line and kind; too-small arrays; CR LF;
+10000 random corruptions without a panic; the real file),
+`tests/confirm_tqsl.rs` (9: SAT_NAME round trip, every TQSL problem,
+TQSL record fields and absence of others, read back through awards and
+through `logbook`, export skipping and resuming, file-text export equal
+to memory export at 5 markers x 4 buffer sizes x header, confirmations by
+kind/accept mask/nearest/across midnight/not removed/headerless, into the
+tracker's confirmed DXCC and WAS, every cut and 5000 corruptions).
+`c/test_awards.c` gained the new C calls (cty table at odd offsets, DXCC
+list and counts, confirm callback, TQSL export with a skip).
+
+### What the firmware pages must do (not built here)
+
+- Load the prefix table from the card at the awards page's open
+  (`SHACKBOX\CONFIG\CTY.CSV` or the own format), memory from the heap
+  while the page is open; show the load error's line and kind.
+- Stream the log file through `sbx_awards_add_adif`; show per award:
+  worked/confirmed, goal (`sbx_awards_goal`), by slot (mixed, CW, phone,
+  data, each band, SAT); DXCC as `sbx_awards_dxcc_count` current, deleted
+  shown apart; the needed lists.
+- Settings: which confirmations each award accepts; which kinds to trust
+  from an imported file (default: LoTW bits only from a LoTW report).
+- Mark "new one" on decodes, spots and the scanner (`sbx_awards_new_one`,
+  `sbx_awards_new_dxcc`).
+- Sync page: write the TQSL file to the card or hand it to the PC
+  companion, keep the marker only after the PC confirms TQSL has it; import
+  confirmation files the operator drops on the card. No network code in
+  this pass; uploads stay behind an operator switch, OFF by default.
+
+### Not done in this pass
+
+- Deleted entities by date: ADIF has no deletion date, so a contact
+  logged with a deleted code is credited as deleted whenever it was made.
+- A shipped `cty.csv` (licence allows it; Bruce decides), and the
+  firmware updating it.
+- The VUCC thresholds and WAS rule were not re-read this pass (sources as
+  recorded on 2026-12-18 in PROVENANCE).
+- SOTA points (need summit values), POTA hunter-by-band awards, WAS
+  endorsements by specific digital mode, WAZ/IOTA confirmation policies.
+- Club Log's own confirmation download format was not seen: the import
+  reads standard ADIF QSL fields only.
+- Pre-existing, noticed not changed: `export` (and the new TQSL export,
+  to match it) reports 0 bytes when no record fits, even with a header.
+
+## First pass (2026-12-18)
+
+### What was built
 
 - New crate `crates/awards` (no_std, no allocation, no floats; uses
   `logbook`'s `Qso` and fields):
@@ -54,7 +172,7 @@ protocol: `docs/LOGSYNC.md`; sources: `docs/PROVENANCE.md`.
 - `docs/LOGSYNC.md`: table format, the award rules as applied, what each
   service takes, the export and the companion protocol draft.
 
-## Tests that ran (all pass)
+### Tests that ran (all pass)
 
 - `cargo test --workspace --release`: 1117 passed, 0 failed, 26 ignored
   (the existing real-audio surveys). `cargo clippy --workspace
@@ -104,7 +222,7 @@ protocol: `docs/LOGSYNC.md`; sources: `docs/PROVENANCE.md`.
   Log / QRZ / eQSL bodies redacted, pairing keys and a frame each way with
   a replay refused, a bad `work` refused after `done`).
 
-## Not done
+### Not done (first pass)
 
 - Anything in the firmware: the award pages and maps, the operator-type
   view, the settings page for sync and pairing, loading the table and log
@@ -112,15 +230,16 @@ protocol: `docs/LOGSYNC.md`; sources: `docs/PROVENANCE.md`.
 - Any network code: uploads, the LoTW download, discovery of the PC.
 - LoTW signing (TQSL with the operator's certificate; planned on the PC
   companion, never on the radio). The PC companion program itself.
-- A prefix table to ship (licence not cleared) and a converter from other
-  formats; the operator supplies the file.
+- A prefix table to ship (second pass: the Country Files are MIT and
+  `cty.csv` is read directly; shipping it is Bruce's call).
 - eQSL's format checked against eQSL; reply parsing for eQSL; Club Log's
   API key (must be requested by the developer and kept out of this public
   repo); HRDLog, HamQTH, POTA and SOTA services.
 - Encryption of companion frames, and a password-authenticated key
   exchange for pairing (the 6-digit code can be brute-forced from a
   recorded pairing exchange: see `docs/LOGSYNC.md`).
-- Award rules not modelled: DXCC deleted entities and challenge, WAS
+- Award rules not modelled: DXCC challenge (deleted entities: done in the
+  second pass, without dates), WAS
   endorsements by specific digital mode, WAZ's own confirmation policy,
   IOTA's credit system, SOTA points (need summit values), POTA hunter
   awards by band.
