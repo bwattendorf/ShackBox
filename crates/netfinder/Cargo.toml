@@ -1,0 +1,10 @@
+[package]
+name = "netfinder"
+description = "no_std net finder and net calendar for ShackBox: a list of amateur radio nets (frequency, mode, offset/tone, weekly/daily/monthly schedule in UTC or a named time zone), CSV import and export, next nets, on now and reminders; tunes only, never transmits, no network code"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+tz = { path = "../tz" }

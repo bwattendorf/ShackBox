@@ -324,6 +324,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "netfinder"
+version = "0.1.0"
+dependencies = [
+ "tz",
+]
+
+[[package]]
 name = "nmea"
 version = "0.1.0"
 dependencies = [
@@ -449,6 +456,7 @@ dependencies = [
  "marschat",
  "morse_trainer",
  "navtex",
+ "netfinder",
  "nmea",
  "olivia",
  "p25trunk",
