@@ -217,7 +217,7 @@ fn hdlc_bits() {
 
 #[test]
 fn whole_chain_from_samples() {
-    fuzzkit::audio("aprs_chain", 200, 24_000 * 3, |x, rng| {
+    fuzzkit::audio("aprs_chain", 1_000_000, 24_000 * 3, |x, rng| {
         let mut a = Box::new(aprs::Aprs::new());
         a.init();
         let mut at = 0;

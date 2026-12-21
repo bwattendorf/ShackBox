@@ -105,7 +105,7 @@ fn ft8_sequencer_and_picker_on_heard_text() {
 
 #[test]
 fn ft8_and_ft4_receivers_audio() {
-    fuzzkit::audio("ft8_rx", 40, 12_000 * 15, |x, rng| {
+    fuzzkit::audio("ft8_rx", 1_000_000, 12_000 * 15, |x, rng| {
         if x.len() % 2 == 0 {
             let mut rx = Box::new(ft8::rx::Receiver::new());
             rx.start();
@@ -148,7 +148,7 @@ fn wspr_unpack_and_fano() {
 
 #[test]
 fn wspr_receiver_audio() {
-    fuzzkit::audio("wspr_rx", 8, 12_000 * 30, |x, rng| {
+    fuzzkit::audio("wspr_rx", 1_000_000, 12_000 * 30, |x, rng| {
         let mut rx = Box::new(wspr::rx::Receiver::new());
         rx.start();
         fuzzkit::feed(x, rng, |c| rx.push(c));
@@ -190,14 +190,14 @@ fn jt65_unpack_and_rs() {
 
 #[test]
 fn jt65_and_jt9_receivers_audio() {
-    fuzzkit::audio("jt65_rx", 6, 12_000 * 20, |x, rng| {
+    fuzzkit::audio("jt65_rx", 1_000_000, 12_000 * 20, |x, rng| {
         let mut rx = Box::new(jt65::rx::Receiver::new());
         rx.start();
         fuzzkit::feed(x, rng, |c| rx.push(c));
         let n = rx.finish();
         assert_eq!(n, rx.decodes().len());
     });
-    fuzzkit::audio("jt9_rx", 6, 12_000 * 20, |x, rng| {
+    fuzzkit::audio("jt9_rx", 1_000_000, 12_000 * 20, |x, rng| {
         let mut rx = Box::new(jt9::rx::Receiver::new());
         rx.start();
         fuzzkit::feed(x, rng, |c| rx.push(c));

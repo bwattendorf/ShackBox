@@ -41,7 +41,7 @@ fn ais_message_decode() {
 fn ais_receiver_audio() {
     let air = ais_tx::Air::new(48_000);
     let seeds = vec![air.signal(&ais_msgs()), ais_tx::Air::new(24_000).signal(&ais_msgs()[..2])];
-    fuzzkit::audio_from("ais_rx", 300, seeds, 48_000 * 2, |x, rng| {
+    fuzzkit::audio_from("ais_rx", 1_000_000, seeds, 48_000 * 2, |x, rng| {
         let rate = if x.len() % 2 == 0 { 48_000 } else { 24_000 };
         let mut rx = Box::new(ais::rx::Receiver::new(rate).unwrap());
         fuzzkit::feed(x, rng, |c| {
@@ -105,7 +105,7 @@ fn acars_framer_bits() {
 fn acars_receiver_audio() {
     let b = acars_blocks();
     let seeds = vec![acars_audio(&b), acars_audio(&b[..1])];
-    fuzzkit::audio_from("acars_rx", 300, seeds, 12_000 * 2, |x, rng| {
+    fuzzkit::audio_from("acars_rx", 1_000_000, seeds, 12_000 * 2, |x, rng| {
         let mut rx = Box::new(acars::rx::Receiver::new());
         let mut out = |m: &acars::message::Message| {
             let _ = black_box((m.registration(), m.flight(), m.position()));
@@ -184,7 +184,7 @@ fn pocsag_receiver_audio() {
         pocsag_tx::Fsk::new(24_000, 1200.0).signal(&pocsag_tx::bits(&cws, 576)),
         pocsag_tx::Fsk::new(24_000, 512.0).signal(&pocsag_tx::bits(&cws, 576)),
     ];
-    fuzzkit::audio_from("pocsag_rx", 300, seeds, 24_000 * 2, |x, rng| {
+    fuzzkit::audio_from("pocsag_rx", 1_000_000, seeds, 24_000 * 2, |x, rng| {
         let baud = [512, 1200, 2400][x.len() % 3];
         let mut rx = pocsag::Receiver::new(24_000, baud).unwrap();
         fuzzkit::feed(x, rng, |c| {
@@ -251,7 +251,7 @@ fn navtex_fec_bits() {
 fn navtex_receiver_audio() {
     let fsk = navtex_tx::Fsk::default();
     let seeds = vec![navtex_tx::to_i16(&fsk.audio(&navtex_bits(), 0.2))];
-    fuzzkit::audio_from("navtex_rx", 200, seeds, 8000 * 8, |x, rng| {
+    fuzzkit::audio_from("navtex_rx", 1_000_000, seeds, 8000 * 8, |x, rng| {
         let mut rx = Box::new(navtex::rx::Receiver::new(8000, 1000).unwrap());
         fuzzkit::feed(x, rng, |c| {
             rx.push(c, &mut |e| {
