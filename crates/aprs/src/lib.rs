@@ -13,6 +13,10 @@
 //! - [`ax25`]: address fields, UI frames, TNC2 text.
 //! - [`parse`]: APRS positions (plain, compressed, Mic-E), messages,
 //!   objects and status.
+//! - [`msg`]: building and fully parsing messages, acks, rejs,
+//!   reply-acks, bulletins and announcements.
+//! - [`msgbox`]: the message inbox/outbox state machine (retries,
+//!   duplicates); it returns frames, never transmits.
 //! - [`stations`]: a fixed-size table of stations heard, for the map.
 //! - [`Aprs`]: the whole receive and transmit chain in one struct.
 #![cfg_attr(not(test), no_std)]
@@ -22,9 +26,11 @@ pub mod ax25;
 pub mod crc;
 pub mod digi;
 pub mod freq;
-pub mod map;
 pub mod hdlc;
 pub mod json;
+pub mod map;
+pub mod msg;
+pub mod msgbox;
 pub mod parse;
 pub mod radar;
 pub mod smartbeacon;
