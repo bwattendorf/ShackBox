@@ -115,6 +115,21 @@ cloud/civ-safety (refuse CI-V 1A D0..EF and other dangerous writes; band
 plan by region vs firmware's table, differences listed for Bruce). Merge
 when they land.
 
+**CLOUD WORK STARTED 2026-12-20 evening ET (Bruce):** cloud/fd-rate
+(Field Day rate meter, Cabrillo/ADIF download), cloud/sat-uplink (uplink
+planner, Doppler, CTCSS, linear transponders; no keying), cloud/morse-extend
+(game save bytes and accuracy speed-up, QSO copy check, audiobook pause,
+paragraph skip, resume bytes), cloud/shackbox-sign (release signing tool,
+docs/RELEASE_KEY.md; test key only), cloud/adif-check (logbook bands and
+modes against the ADIF spec). Merge when they land.
+
+**CLOUD DEADLINE (Bruce, 2026-12-20 21:29 ET): every cloud/* branch
+pushed, finished and tested by Tuesday 2026-12-22 18:00 ET (23:00 UTC).**
+If something won't be finished, cut it back to what passes and list the
+rest as not done in its docs/cloud/ file. Never push half-working code.
+Laptop: a branch whose tests fail at the deadline is not merged; list it
+for Bruce.
+
 **DO TONIGHT, AS SOON AS YOU CAN (Bruce, 2026-12-17 08:50, before Friday's
 transmit tests and the freeze; ahead of everything else, including ideas):**
 1. Transmit switch and power cap in the test build: confirm, in the build
