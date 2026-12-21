@@ -73,6 +73,9 @@ pub struct AwardQso {
     pub vucc: Field<24>,
     /// ADIF propagation mode ("SAT", "RPT", "INTERNET" ...).
     pub prop: Field<8>,
+    /// Satellite name (`SAT_NAME`, "AO-91"), needed by LoTW for a
+    /// satellite contact.
+    pub sat: Field<16>,
     /// How it was confirmed: [`QSL_CARD`], [`QSL_LOTW`], [`QSL_EQSL`].
     pub qsl: u8,
 }
@@ -94,6 +97,7 @@ impl AwardQso {
             my_sota: Field::new(),
             vucc: Field::new(),
             prop: Field::new(),
+            sat: Field::new(),
             qsl: 0,
         }
     }
