@@ -461,6 +461,7 @@ dependencies = [
  "olivia",
  "p25trunk",
  "pocsag",
+ "pota",
  "presets",
  "psk",
  "pskreport",
