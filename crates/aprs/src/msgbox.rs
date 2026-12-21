@@ -748,13 +748,11 @@ impl MsgBox {
                 self.post(from, m.addressee, PostKind::Announcement, text, now)
             }
             Kind::Nws { text, .. } => self.post(from, m.addressee, PostKind::Nws, text, now),
-            Kind::Ack { id, reply } | Kind::Rej { id, reply } if for_me => {
-                let rej = matches!(m.kind, Kind::Rej { .. });
-                let r = self.settle(from, id, rej);
-                if let Reply::Ack(aa) = reply {
-                    let _ = self.settle(from, aa, false);
-                }
-                r
+            // An ack echoes the number field it answers, so in `ackMM}AA`
+            // the AA is the acker's own number (a reply-ack we sent it),
+            // not one of ours: only MM is matched (replyacks.txt).
+            Kind::Ack { id, .. } | Kind::Rej { id, .. } if for_me => {
+                self.settle(from, id, matches!(m.kind, Kind::Rej { .. }))
             }
             Kind::Ack { .. } | Kind::Rej { .. } => Rx::NotForUs,
             Kind::Message { text, id, reply } => {

@@ -212,7 +212,11 @@ fn reply_acks_off_sends_old_form() {
 }
 
 #[test]
-fn ack_in_reply_form_settles_both() {
+fn ack_in_reply_form_settles_only_its_number() {
+    // "ackMM}AA" echoes the field of OUR message MM, which carried AA, a
+    // reply-ack of THEIR message AA. AA is not one of our numbers, even if
+    // we happen to have a message with that number (both sides count
+    // from 01). Found by the two-station modem test at 50 % loss.
     let mut b = mb(ME);
     let s1 = b.send(YOU, b"one", 0).unwrap();
     let n1 = number_of(&first_frame(&mut b, 0));
@@ -220,7 +224,7 @@ fn ack_in_reply_form_settles_both() {
     let n2 = number_of(&first_frame(&mut b, 0));
     let ack = format!(":W1BAW-9  :ack{n2}}}{n1}");
     assert_eq!(b.receive(YOU, ack.as_bytes(), 1000), Rx::Acked { slot: s2 });
-    assert_eq!(b.out_get(s1).unwrap().state, OutState::Acked);
+    assert_eq!(b.out_get(s1).unwrap().state, OutState::Waiting);
 }
 
 #[test]
