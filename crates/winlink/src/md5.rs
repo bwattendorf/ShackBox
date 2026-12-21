@@ -63,8 +63,9 @@ impl Md5 {
             self.used += n;
             data = rest;
             if self.used == 64 {
-                let block = self.buf;
+                let mut block = self.buf;
                 self.block(&block);
+                crate::zero::wipe(&mut block);
                 self.used = 0;
             }
         }
@@ -81,8 +82,7 @@ impl Md5 {
         for (o, h) in out.chunks_exact_mut(4).zip(self.h.iter()) {
             o.copy_from_slice(&h.to_le_bytes());
         }
-        // the state may have held secret input: clear it
-        self.buf = [0; 64];
+        // the state may have held secret input: cleared when `self` drops
         out
     }
 
@@ -114,7 +114,18 @@ impl Md5 {
         self.h[1] = self.h[1].wrapping_add(bb);
         self.h[2] = self.h[2].wrapping_add(c);
         self.h[3] = self.h[3].wrapping_add(d);
-        m.fill(0);
+        crate::zero::wipe_u32(&mut m);
+    }
+}
+
+impl Drop for Md5 {
+    /// The state may have held secret input (the secure login hashes the
+    /// password): clear it on every path.
+    fn drop(&mut self) {
+        crate::zero::wipe(&mut self.buf);
+        crate::zero::wipe_u32(&mut self.h);
+        self.used = 0;
+        self.len = 0;
     }
 }
 

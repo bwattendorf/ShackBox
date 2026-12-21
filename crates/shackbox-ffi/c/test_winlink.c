@@ -63,9 +63,9 @@ static int pw(void *c, const char *call, char *out, int cap)
 {
     (void)c;
     asked++;
-    if (strcmp(call, "N0CALL") || cap < 10) return 0;
-    memcpy(out, "TestPass1", 9);
-    return 9;
+    if (strcmp(call, "N0CALL") || cap < 20) return 0;
+    memcpy(out, "test-not-a-password", 19);
+    return 19;
 }
 
 static uint8_t txb[CAP]; static int txn;
@@ -104,7 +104,7 @@ int main(void)
     sbx_wl_start(1000);
     feed("[WL2K-5.0-B2FWIHJM$]\r;PQ: 23753528\rCMS>\r");
     if (asked != 1 || sbx_wl_state() != 2) { printf("FAIL winlink: state %d asked %d\n", sbx_wl_state(), asked); return 12; }
-    if (memmem(txb, (size_t)txn, "TestPass1", 9)) { printf("FAIL winlink: password on the link\n"); return 13; }
+    if (memmem(txb, (size_t)txn, "test-not-a-password", 19)) { printf("FAIL winlink: password on the link\n"); return 13; }
     if (!memmem(txb, (size_t)txn, ";PR: ", 5) || !memmem(txb, (size_t)txn, "FC EM ", 6)) return 14;
     txn = 0;
     feed("FS +\r");

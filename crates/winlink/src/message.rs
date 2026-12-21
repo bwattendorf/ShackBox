@@ -75,8 +75,26 @@ impl Date {
             && self.year <= 9999
     }
 
-    /// `YYYY/MM/DD HH:MM` (also `.` or `-` between the date's parts).
+    /// `YYYY/MM/DD HH:MM` (also `.` or `-` between the date's parts, as
+    /// RMS Relay rewrites them), or `YYYYMMDDHHMMSS` (seconds checked and
+    /// dropped), the forms wl2k-go's tests list as seen on the air.
     pub fn parse(s: &[u8]) -> Option<Date> {
+        if s.len() == 14 && s.iter().all(u8::is_ascii_digit) {
+            let n = |a: usize, b: usize| -> u32 {
+                s.get(a..b)
+                    .unwrap_or(&[])
+                    .iter()
+                    .fold(0, |v, &c| v * 10 + (c - b'0') as u32)
+            };
+            let d = Date {
+                year: n(0, 4) as u16,
+                month: n(4, 6) as u8,
+                day: n(6, 8) as u8,
+                hour: n(8, 10) as u8,
+                minute: n(10, 12) as u8,
+            };
+            return (d.valid() && n(12, 14) < 60).then_some(d);
+        }
         if s.len() != 16 || s.get(10) != Some(&b' ') || s.get(13) != Some(&b':') {
             return None;
         }
@@ -104,6 +122,13 @@ impl Date {
         d.valid().then_some(d)
     }
 
+    /// The date as written in the `Date` header.
+    pub fn text(&self) -> [u8; 16] {
+        let mut t = [0u8; 16];
+        self.write(&mut t);
+        t
+    }
+
     fn write(&self, out: &mut [u8; 16]) {
         let mut put = |at: usize, v: u32, n: usize| {
             let mut v = v;
@@ -123,6 +148,63 @@ impl Date {
         out[7] = b'/';
         out[10] = b' ';
         out[13] = b':';
+    }
+}
+
+/// Copy text into `out` with every line ending made CRLF (a lone LF, a
+/// lone CR or CRLF in, CRLF out), as the message body is sent. Returns
+/// the length written, or `OutputFull`.
+pub fn crlf(text: &[u8], out: &mut [u8]) -> Result<usize, MsgError> {
+    let mut n = 0usize;
+    let mut put = |b: u8, n: &mut usize| -> Result<(), MsgError> {
+        *out.get_mut(*n).ok_or(MsgError::OutputFull)? = b;
+        *n += 1;
+        Ok(())
+    };
+    let mut i = 0;
+    while let Some(&c) = text.get(i) {
+        i += 1;
+        match c {
+            b'\r' => {
+                if text.get(i) == Some(&b'\n') {
+                    i += 1;
+                }
+                put(b'\r', &mut n)?;
+                put(b'\n', &mut n)?;
+            }
+            b'\n' => {
+                put(b'\r', &mut n)?;
+                put(b'\n', &mut n)?;
+            }
+            _ => put(c, &mut n)?,
+        }
+    }
+    Ok(n)
+}
+
+/// Winlink message precedence, carried in the subject as `//WL2K Z/`
+/// (flash), `O/` (immediate), `P/` (priority) or `R/` (routine, also
+/// anything without the mark). Lower is more urgent: send it first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Precedence {
+    Flash = 0,
+    Immediate = 1,
+    Priority = 2,
+    Routine = 3,
+}
+
+/// The precedence marked anywhere in a subject (so `Re: //WL2K O/...`
+/// counts), as wl2k-go reads it.
+pub fn precedence(subject: &[u8]) -> Precedence {
+    let has = |m: &[u8]| subject.windows(m.len()).any(|w| w == m);
+    if has(b"//WL2K Z/") {
+        Precedence::Flash
+    } else if has(b"//WL2K O/") {
+        Precedence::Immediate
+    } else if has(b"//WL2K P/") {
+        Precedence::Priority
+    } else {
+        Precedence::Routine
     }
 }
 
@@ -633,5 +715,81 @@ mod tests {
         assert_eq!(Date::parse(b"2026.12.18 09:05"), Some(d));
         assert_eq!(Date::parse(b"2026/13/18 09:05"), None);
         assert_eq!(Date::parse(b"2026/12/18 9:05"), None);
+    }
+
+    /// The date forms in wl2k-go's fbb/message_test.go (MIT): the
+    /// winlink.org form, RMS Relay's `.` and `-` forms and the 14-digit
+    /// form some BBS software writes. (Its RFC 5322 forms are not read.)
+    #[test]
+    fn date_forms_seen_on_the_air() {
+        let d = Date {
+            year: 2016,
+            month: 12,
+            day: 30,
+            hour: 1,
+            minute: 0,
+        };
+        for f in [
+            &b"2016/12/30 01:00"[..],
+            b"2016.12.30 01:00",
+            b"2016-12-30 01:00",
+            b"20161230010000",
+        ] {
+            assert_eq!(Date::parse(f), Some(d), "{}", String::from_utf8_lossy(f));
+        }
+        assert_eq!(Date::parse(b"20161230010060"), None);
+        assert_eq!(Date::parse(b"20161330010000"), None);
+        assert_eq!(&d.text(), b"2016/12/30 01:00");
+    }
+
+    #[test]
+    fn crlf_normalises_every_line_ending() {
+        let mut o = [0u8; 64];
+        let n = crlf(b"a\nb\r\nc\rd\n\n", &mut o).unwrap();
+        assert_eq!(&o[..n], b"a\r\nb\r\nc\r\nd\r\n\r\n");
+        let n = crlf(b"", &mut o).unwrap();
+        assert_eq!(n, 0);
+        assert_eq!(crlf(b"abc\n", &mut o[..4]), Err(MsgError::OutputFull));
+    }
+
+    /// The subjects in wl2k-go's TestSortProposals (MIT).
+    #[test]
+    fn precedence_marks() {
+        assert_eq!(
+            precedence(b"//WL2K Z/The world is on fire!"),
+            Precedence::Flash
+        );
+        assert_eq!(
+            precedence(b"Re://WL2K O/Very important"),
+            Precedence::Immediate
+        );
+        assert_eq!(
+            precedence(b"//WL2K P/ Pretty important"),
+            Precedence::Priority
+        );
+        assert_eq!(
+            precedence(b"//WL2K R/Read this sometime, or don't"),
+            Precedence::Routine
+        );
+        assert_eq!(precedence(b"Just a test"), Precedence::Routine);
+        assert!(Precedence::Flash < Precedence::Routine);
+    }
+
+    /// wl2k-go's TestReadMessageWithBadBodySize, TestEmptyMessageReadError
+    /// and TestReadMessageWithWhitespaceBeforeHeader, re-made here.
+    #[test]
+    fn bad_body_sizes_empty_and_leading_space() {
+        for size in ["-1", "2000000000"] {
+            let raw = format!(
+                "Mid: ABC123\r\nBody: {size}\r\nFrom: N0AAA\r\nTo: N0BBB\r\nSubject: x\r\n\r\nshort body\r\n"
+            );
+            assert!(parse(raw.as_bytes()).is_err(), "Body: {size}");
+        }
+        assert!(parse(b"").is_err());
+        assert!(parse(b"\r\n\r\nfoobar").is_err());
+        let ok = b"\r\n\r\n\t Mid: one-long-mid\r\nBody: 11\r\nFrom: W1BAW\r\nTo: N0CALL\r\n\r\nHello world";
+        let m = parse(ok).unwrap();
+        assert_eq!(m.mid(), b"one-long-mid");
+        assert_eq!(m.body(), b"Hello world");
     }
 }

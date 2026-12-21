@@ -8,7 +8,7 @@ use winlink::message::{Date, Head, Writer};
 use winlink::session::{Event, Session};
 use winlink::store::{Answer, Delivery, OutInfo, Store};
 
-pub const PASSWORD: &[u8] = b"TestPass1";
+pub const PASSWORD: &[u8] = b"test-not-a-password";
 
 /// (mid, uncompressed size, compressed bytes, title)
 pub type OutEntry = (Vec<u8>, u32, Vec<u8>, Vec<u8>);

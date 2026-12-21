@@ -21,6 +21,10 @@ use core::cell::UnsafeCell;
 use core::ffi::{c_char, c_int, c_void, CStr};
 use core::mem::MaybeUninit;
 use winlink::lzhuf::{self, Lzhuf};
+use winlink::mailbox::{
+    BoxError, BoxStore, CardFs, Entry, FsError, Mailbox, MountReport, MsgState, PasswordLender,
+    ENTRY_LEN,
+};
 use winlink::message::{self, Date, Head, Writer, MID_LEN};
 use winlink::session::{Config, Error, Event, Role, Session, State};
 use winlink::store::{Answer, Delivery, OutInfo, Store, TITLE_MAX};
@@ -333,6 +337,12 @@ struct Wl {
     // CMS telnet login (sbx_wlcms_*), in front of the same session
     login: MaybeUninit<Login>,
     have_login: bool,
+    // the card mailbox (sbx_wlbox_*)
+    bx: MaybeUninit<Mailbox<'static, CFs>>,
+    have_box: bool,
+    /// The session's store is the mailbox, not `ops`.
+    use_box: bool,
+    lend: CLend,
 }
 
 struct Global(UnsafeCell<Wl>);
@@ -351,6 +361,13 @@ static G: Global = Global(UnsafeCell::new(Wl {
     buf_cap: 0,
     login: MaybeUninit::uninit(),
     have_login: false,
+    bx: MaybeUninit::uninit(),
+    have_box: false,
+    use_box: false,
+    lend: CLend {
+        f: None,
+        ctx: core::ptr::null_mut(),
+    },
 }));
 
 struct Work(UnsafeCell<Lzhuf>);
@@ -401,6 +418,96 @@ fn clock(s: &mut Wl, ms: u32) -> u64 {
     s.now = s.now.wrapping_add(ms.wrapping_sub(s.last_ms32) as u64);
     s.last_ms32 = ms;
     s.now
+}
+
+/// The session's store: the caller's callbacks, or the card mailbox.
+enum AnyStore<'m> {
+    C(CStore),
+    B(BoxStore<'m, 'static, CFs, CLend>),
+}
+
+impl Store for AnyStore<'_> {
+    fn outbox_len(&mut self) -> usize {
+        match self {
+            AnyStore::C(c) => c.outbox_len(),
+            AnyStore::B(b) => b.outbox_len(),
+        }
+    }
+    fn outbox_info(&mut self, index: usize) -> Option<OutInfo> {
+        match self {
+            AnyStore::C(c) => c.outbox_info(index),
+            AnyStore::B(b) => b.outbox_info(index),
+        }
+    }
+    fn outbox_read(&mut self, mid: &[u8], offset: u32, buf: &mut [u8]) -> usize {
+        match self {
+            AnyStore::C(c) => c.outbox_read(mid, offset, buf),
+            AnyStore::B(b) => b.outbox_read(mid, offset, buf),
+        }
+    }
+    fn outbox_result(&mut self, mid: &[u8], result: Delivery) {
+        match self {
+            AnyStore::C(c) => c.outbox_result(mid, result),
+            AnyStore::B(b) => b.outbox_result(mid, result),
+        }
+    }
+    fn inbox_offer(&mut self, mid: &[u8], size: u32, csize: u32) -> Answer {
+        match self {
+            AnyStore::C(c) => c.inbox_offer(mid, size, csize),
+            AnyStore::B(b) => b.inbox_offer(mid, size, csize),
+        }
+    }
+    fn inbox_write(&mut self, mid: &[u8], offset: u32, data: &[u8]) -> bool {
+        match self {
+            AnyStore::C(c) => c.inbox_write(mid, offset, data),
+            AnyStore::B(b) => b.inbox_write(mid, offset, data),
+        }
+    }
+    fn inbox_read(&mut self, mid: &[u8], offset: u32, buf: &mut [u8]) -> usize {
+        match self {
+            AnyStore::C(c) => c.inbox_read(mid, offset, buf),
+            AnyStore::B(b) => b.inbox_read(mid, offset, buf),
+        }
+    }
+    fn inbox_done(&mut self, mid: &[u8], ok: bool) {
+        match self {
+            AnyStore::C(c) => c.inbox_done(mid, ok),
+            AnyStore::B(b) => b.inbox_done(mid, ok),
+        }
+    }
+    fn password(&mut self, call: &[u8], out: &mut [u8]) -> usize {
+        match self {
+            AnyStore::C(c) => c.password(call, out),
+            AnyStore::B(b) => b.password(call, out),
+        }
+    }
+}
+
+/// Run `f` with the session, the CMS login (if begun) and the store in use.
+fn with_store<R>(
+    s: &mut Wl,
+    f: impl FnOnce(&mut Session, Option<&mut Login>, &mut AnyStore) -> R,
+) -> Option<R> {
+    if !s.have_session {
+        return None;
+    }
+    // SAFETY: written by sbx_wl_config before the flag was set.
+    let sn = unsafe { s.session.assume_init_mut() };
+    let login = if s.have_login {
+        // SAFETY: written by sbx_wlcms_begin before the flag was set.
+        Some(unsafe { s.login.assume_init_mut() })
+    } else {
+        None
+    };
+    if s.use_box && s.have_box {
+        // SAFETY: written by sbx_wlbox_mount before the flag was set.
+        let mb = unsafe { s.bx.assume_init_mut() };
+        let mut store = AnyStore::B(mb.store(s.lend));
+        Some(f(sn, login, &mut store))
+    } else {
+        let mut store = AnyStore::C(CStore(s.ops));
+        Some(f(sn, login, &mut store))
+    }
 }
 
 // ---- session ---------------------------------------------------------------------
@@ -479,21 +586,14 @@ pub extern "C" fn sbx_wl_start(now_ms: u32) {
     let s = st();
     s.last_ms32 = now_ms;
     s.now = 0;
-    let mut store = CStore(s.ops);
-    if let Some(sn) = sess(s) {
-        sn.start(0, &mut store);
-    }
+    with_store(s, |sn, _, store| sn.start(0, store));
 }
 
 /// Bytes the link received.
 #[no_mangle]
 pub extern "C" fn sbx_wl_rx(data: *const u8, len: c_int) {
     let Some(d) = slice(data, len) else { return };
-    let s = st();
-    let mut store = CStore(s.ops);
-    if let Some(sn) = sess(s) {
-        sn.on_rx(d, &mut store);
-    }
+    with_store(st(), |sn, _, store| sn.on_rx(d, store));
 }
 
 /// Up to `cap` bytes for the link; returns the count (0: nothing now).
@@ -502,11 +602,7 @@ pub extern "C" fn sbx_wl_tx(out: *mut u8, cap: c_int) -> c_int {
     let Some(o) = slice_mut(out, cap) else {
         return 0;
     };
-    let s = st();
-    let mut store = CStore(s.ops);
-    sess(s)
-        .map(|sn| cap_i(sn.poll_tx(o, &mut store)))
-        .unwrap_or(0)
+    with_store(st(), |sn, _, store| cap_i(sn.poll_tx(o, store))).unwrap_or(0)
 }
 
 /// Call often (every 100 ms is plenty). `link_idle`: nothing of ours is
@@ -913,11 +1009,11 @@ pub extern "C" fn sbx_wlcms_begin(access_code: *const c_char, now_ms: u32) -> c_
 #[no_mangle]
 pub extern "C" fn sbx_wlcms_rx(data: *const u8, len: c_int) {
     let Some(d) = slice(data, len) else { return };
-    let s = st();
-    let mut store = CStore(s.ops);
-    if let Some((l, sn)) = cms(s) {
-        l.rx(sn, d, &mut store);
-    }
+    with_store(st(), |sn, l, store| {
+        if let Some(l) = l {
+            l.rx(sn, d, store);
+        }
+    });
 }
 
 /// Up to `cap` bytes for the TCP connection; the count (0: none now).
@@ -926,10 +1022,8 @@ pub extern "C" fn sbx_wlcms_tx(out: *mut u8, cap: c_int) -> c_int {
     let Some(o) = slice_mut(out, cap) else {
         return 0;
     };
-    let s = st();
-    let mut store = CStore(s.ops);
-    cms(s)
-        .map(|(l, sn)| cap_i(l.tx(sn, o, &mut store)))
+    with_store(st(), |sn, l, store| l.map(|l| cap_i(l.tx(sn, o, store))))
+        .flatten()
         .unwrap_or(0)
 }
 
@@ -999,4 +1093,440 @@ mod tests {
         s.now = 1000;
         assert_eq!(clock(s, 10), 1016);
     }
+}
+
+// ---- card mailbox (sbx_wlbox_*) ---------------------------------------------------
+
+/// The firmware's file callbacks, names inside `\SHACKBOX\WINLINK`.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SbxWlboxFsOps {
+    pub ctx: Ctx,
+    pub read: Option<unsafe extern "C" fn(Ctx, *const c_char, u32, *mut u8, c_int) -> c_int>,
+    pub write: Option<unsafe extern "C" fn(Ctx, *const c_char, u32, *const u8, c_int) -> c_int>,
+    pub size: Option<unsafe extern "C" fn(Ctx, *const c_char) -> i32>,
+    pub remove: Option<unsafe extern "C" fn(Ctx, *const c_char) -> c_int>,
+}
+
+#[derive(Clone, Copy)]
+pub struct CFs(SbxWlboxFsOps);
+
+fn name_z(name: &[u8]) -> [c_char; 13] {
+    let mut z = [0 as c_char; 13];
+    for (d, &b) in z.iter_mut().zip(name.iter().take(12)) {
+        *d = b as c_char;
+    }
+    z
+}
+
+impl CardFs for CFs {
+    fn read(&mut self, name: &[u8], offset: u32, buf: &mut [u8]) -> Result<usize, FsError> {
+        let f = self.0.read.ok_or(FsError)?;
+        let z = name_z(name);
+        // SAFETY: `buf` outlives the call; the name is NUL-terminated.
+        let n = unsafe {
+            f(
+                self.0.ctx,
+                z.as_ptr(),
+                offset,
+                buf.as_mut_ptr(),
+                cap_i(buf.len()),
+            )
+        };
+        if n < 0 {
+            return Err(FsError);
+        }
+        Ok((n as usize).min(buf.len()))
+    }
+    fn write(&mut self, name: &[u8], offset: u32, data: &[u8]) -> Result<(), FsError> {
+        let f = self.0.write.ok_or(FsError)?;
+        let z = name_z(name);
+        // SAFETY: as above.
+        let r = unsafe {
+            f(
+                self.0.ctx,
+                z.as_ptr(),
+                offset,
+                data.as_ptr(),
+                cap_i(data.len()),
+            )
+        };
+        if r == 0 {
+            Ok(())
+        } else {
+            Err(FsError)
+        }
+    }
+    fn size(&mut self, name: &[u8]) -> Option<u32> {
+        let f = self.0.size?;
+        let z = name_z(name);
+        // SAFETY: as above.
+        let n = unsafe { f(self.0.ctx, z.as_ptr()) };
+        u32::try_from(n).ok()
+    }
+    fn remove(&mut self, name: &[u8]) -> Result<(), FsError> {
+        let f = self.0.remove.ok_or(FsError)?;
+        let z = name_z(name);
+        // SAFETY: as above.
+        if unsafe { f(self.0.ctx, z.as_ptr()) } == 0 {
+            Ok(())
+        } else {
+            Err(FsError)
+        }
+    }
+}
+
+type PwFn = unsafe extern "C" fn(Ctx, *const c_char, *mut c_char, c_int) -> c_int;
+
+/// The password lender for the mailbox store.
+#[derive(Clone, Copy)]
+pub struct CLend {
+    f: Option<PwFn>,
+    ctx: Ctx,
+}
+
+impl PasswordLender for CLend {
+    fn lend(&mut self, call: &[u8], out: &mut [u8]) -> usize {
+        let Some(f) = self.f else { return 0 };
+        let mut z = [0 as c_char; 17];
+        for (d, &s) in z.iter_mut().zip(call.iter().take(16)) {
+            *d = s as c_char;
+        }
+        // SAFETY: `out` outlives the call; c_char and u8 have one layout.
+        let n = unsafe {
+            f(
+                self.ctx,
+                z.as_ptr(),
+                out.as_mut_ptr() as *mut c_char,
+                cap_i(out.len()),
+            )
+        };
+        count(n, out.len())
+    }
+}
+
+/// What a mount found (see the header).
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SbxWlboxReport {
+    pub fresh: c_int,
+    pub index_copy_bad: c_int,
+    pub index_lost: c_int,
+    pub recovered: c_int,
+    pub damaged: c_int,
+    pub orphans: c_int,
+}
+
+/// One message as listed (NUL-terminated text).
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SbxWlboxInfo {
+    pub state: c_int,
+    pub precedence: c_int,
+    pub summarized: c_int,
+    pub size: u32,
+    pub csize: u32,
+    pub seq: u32,
+    pub mid: [c_char; 13],
+    pub date: [c_char; 17],
+    pub from: [c_char; 25],
+    pub subject: [c_char; 81],
+}
+
+fn box_err(e: BoxError) -> c_int {
+    match e {
+        BoxError::Fs => -1,
+        BoxError::Full => -2,
+        BoxError::Duplicate => -3,
+        BoxError::Malformed(_) => -4,
+        BoxError::TooBig => -5,
+        BoxError::BadSlot => -6,
+        BoxError::Data => -7,
+        BoxError::Capacity => -8,
+    }
+}
+
+/// Not mounted, or a bad argument.
+const BOX_NONE: c_int = -9;
+
+fn state_of(v: c_int) -> Option<MsgState> {
+    Some(match v {
+        1 => MsgState::Draft,
+        2 => MsgState::Outbox,
+        3 => MsgState::Sent,
+        4 => MsgState::Unread,
+        5 => MsgState::Read,
+        6 => MsgState::Partial,
+        7 => MsgState::Recovered,
+        0 => MsgState::Free,
+        _ => return None,
+    })
+}
+
+fn mbox(s: &mut Wl) -> Option<&mut Mailbox<'static, CFs>> {
+    if s.have_box {
+        // SAFETY: written by sbx_wlbox_mount before the flag was set.
+        Some(unsafe { s.bx.assume_init_mut() })
+    } else {
+        None
+    }
+}
+
+fn slot_of(slot: c_int) -> usize {
+    usize::try_from(slot).unwrap_or(usize::MAX)
+}
+
+/// Mount the mailbox: `entries` is the caller's RAM for the index
+/// (`bytes` / SBX_WLBOX_ENTRY_BYTES slots, at most 1000), which must stay
+/// valid until sbx_wlbox_unmount. Not while a session uses the mailbox.
+/// Returns the number of slots, or a negative SBX_WLBOX_E_*.
+#[no_mangle]
+pub extern "C" fn sbx_wlbox_mount(
+    ops: *const SbxWlboxFsOps,
+    entries: *mut u8,
+    bytes: c_int,
+    report: *mut SbxWlboxReport,
+) -> c_int {
+    let s = st();
+    s.have_box = false;
+    s.use_box = false;
+    let (Some(ops), Some(ents)) = (read_fs_ops(ops), lent_entries(entries, bytes)) else {
+        return BOX_NONE;
+    };
+    match Mailbox::mount(CFs(ops), ents) {
+        Ok((mb, rep)) => {
+            put(report, report_c(rep));
+            let slots = mb.slots();
+            s.bx.write(mb);
+            s.have_box = true;
+            cap_i(slots)
+        }
+        Err(e) => box_err(e),
+    }
+}
+
+fn read_fs_ops(ops: *const SbxWlboxFsOps) -> Option<SbxWlboxFsOps> {
+    if ops.is_null() {
+        return None;
+    }
+    // SAFETY: a valid struct from the caller.
+    Some(unsafe { *ops })
+}
+
+/// The caller's index RAM as entries (bytes / 160 of them, at most 1000).
+fn lent_entries(entries: *mut u8, bytes: c_int) -> Option<&'static mut [Entry]> {
+    if entries.is_null() || bytes < ENTRY_LEN as c_int {
+        return None;
+    }
+    let n = (bytes as usize / ENTRY_LEN).min(winlink::mailbox::MAX_SLOTS);
+    // SAFETY: the caller lends `bytes` writable bytes until unmount; Entry
+    // is 160 plain bytes (repr(C), alignment 1), so any buffer will do.
+    Some(unsafe { core::slice::from_raw_parts_mut(entries as *mut Entry, n) })
+}
+
+fn report_c(r: MountReport) -> SbxWlboxReport {
+    SbxWlboxReport {
+        fresh: r.fresh as c_int,
+        index_copy_bad: r.index_copy_bad as c_int,
+        index_lost: r.index_lost as c_int,
+        recovered: r.recovered as c_int,
+        damaged: r.damaged as c_int,
+        orphans: r.orphans as c_int,
+    }
+}
+
+/// Forget the mailbox (the entries buffer is the caller's again).
+#[no_mangle]
+pub extern "C" fn sbx_wlbox_unmount() {
+    let s = st();
+    s.have_box = false;
+    s.use_box = false;
+}
+
+/// The password lender used when the session's store is the mailbox:
+/// copy the password of `call` into `out`, return its length (0: none).
+/// Never stored on the card or logged.
+#[no_mangle]
+pub extern "C" fn sbx_wlbox_set_password(f: Option<PwFn>, ctx: *mut c_void) {
+    st().lend = CLend { f, ctx };
+}
+
+/// 1: the session (sbx_wl_* and sbx_wlcms_*) uses the mailbox as its
+/// store; 0: the callbacks of sbx_wl_set_store. Returns 0, or -9 when not
+/// mounted. Change it only between sessions.
+#[no_mangle]
+pub extern "C" fn sbx_wlbox_use(on: c_int) -> c_int {
+    let s = st();
+    if on != 0 && !s.have_box {
+        return BOX_NONE;
+    }
+    s.use_box = on != 0;
+    0
+}
+
+/// Largest compressed message taken (default 120000).
+#[no_mangle]
+pub extern "C" fn sbx_wlbox_set_max(csize: u32) {
+    if let Some(mb) = mbox(st()) {
+        mb.set_max_csize(csize);
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn sbx_wlbox_slots() -> c_int {
+    mbox(st()).map(|m| cap_i(m.slots())).unwrap_or(BOX_NONE)
+}
+
+/// How many messages in `state` (SBX_WLBOX_*).
+#[no_mangle]
+pub extern "C" fn sbx_wlbox_count(state: c_int) -> c_int {
+    match (mbox(st()), state_of(state)) {
+        (Some(m), Some(st)) => cap_i(m.count(st)),
+        _ => BOX_NONE,
+    }
+}
+
+/// The slot of a MID, or -6.
+#[no_mangle]
+pub extern "C" fn sbx_wlbox_find(mid: *const c_char) -> c_int {
+    let Some(m) = mbox(st()) else { return BOX_NONE };
+    m.find(cbytes(mid))
+        .map(cap_i)
+        .unwrap_or(box_err(BoxError::BadSlot))
+}
+
+/// The `index`th outbox message in sending order, or -6.
+#[no_mangle]
+pub extern "C" fn sbx_wlbox_outbox_slot(index: c_int) -> c_int {
+    let Some(m) = mbox(st()) else { return BOX_NONE };
+    m.outbox_slot(slot_of(index))
+        .map(cap_i)
+        .unwrap_or(box_err(BoxError::BadSlot))
+}
+
+fn fill_z<const N: usize>(dst: &mut [c_char; N], s: &[u8]) {
+    *dst = [0; N];
+    for (d, &b) in dst.iter_mut().zip(s.iter().take(N - 1)) {
+        *d = b as c_char;
+    }
+}
+
+/// A slot's listing into *out; returns its state, or a negative error.
+#[no_mangle]
+pub extern "C" fn sbx_wlbox_info(slot: c_int, out: *mut SbxWlboxInfo) -> c_int {
+    let Some(m) = mbox(st()) else { return BOX_NONE };
+    let Some(e) = m.entry(slot_of(slot)) else {
+        return box_err(BoxError::BadSlot);
+    };
+    let mut i = SbxWlboxInfo {
+        state: e.state() as c_int,
+        precedence: e.precedence() as c_int,
+        summarized: e.summarized() as c_int,
+        size: e.size(),
+        csize: e.csize(),
+        seq: e.seq(),
+        mid: [0; 13],
+        date: [0; 17],
+        from: [0; 25],
+        subject: [0; 81],
+    };
+    fill_z(&mut i.mid, e.mid());
+    fill_z(&mut i.date, e.date());
+    fill_z(&mut i.from, e.from());
+    fill_z(&mut i.subject, e.subject());
+    put(out, i);
+    i.state
+}
+
+/// Add a message written with sbx_wl_msg_* (`raw`) as a draft (1) or to
+/// the outbox (2); `cbuf` holds the compressed copy meanwhile (the message
+/// length plus a little is plenty). Uses the shared 20 KB work area.
+/// Returns the slot, or a negative SBX_WLBOX_E_*.
+#[no_mangle]
+pub extern "C" fn sbx_wlbox_add(
+    raw: *const u8,
+    len: c_int,
+    state: c_int,
+    cbuf: *mut u8,
+    cap: c_int,
+) -> c_int {
+    let (Some(r), Some(c), Some(stt)) = (slice(raw, len), slice_mut(cbuf, cap), state_of(state))
+    else {
+        return BOX_NONE;
+    };
+    let Some(m) = mbox(st()) else { return BOX_NONE };
+    m.add(r, stt, work(), c).map(cap_i).unwrap_or_else(box_err)
+}
+
+fn done(r: Result<(), BoxError>) -> c_int {
+    r.map(|_| 0).unwrap_or_else(box_err)
+}
+
+/// send 1: draft to outbox; 0: outbox back to drafts.
+#[no_mangle]
+pub extern "C" fn sbx_wlbox_set_outbox(slot: c_int, send: c_int) -> c_int {
+    let Some(m) = mbox(st()) else { return BOX_NONE };
+    done(m.set_outbox(slot_of(slot), send != 0))
+}
+
+#[no_mangle]
+pub extern "C" fn sbx_wlbox_set_read(slot: c_int, read: c_int) -> c_int {
+    let Some(m) = mbox(st()) else { return BOX_NONE };
+    done(m.set_read(slot_of(slot), read != 0))
+}
+
+#[no_mangle]
+pub extern "C" fn sbx_wlbox_delete(slot: c_int) -> c_int {
+    let Some(m) = mbox(st()) else { return BOX_NONE };
+    done(m.delete(slot_of(slot)))
+}
+
+/// A whole message, decompressed into `out`; returns its length.
+#[no_mangle]
+pub extern "C" fn sbx_wlbox_read(
+    slot: c_int,
+    cbuf: *mut u8,
+    ccap: c_int,
+    out: *mut u8,
+    cap: c_int,
+) -> c_int {
+    let (Some(c), Some(o)) = (slice_mut(cbuf, ccap), slice_mut(out, cap)) else {
+        return BOX_NONE;
+    };
+    let Some(m) = mbox(st()) else { return BOX_NONE };
+    m.read(slot_of(slot), work(), c, o)
+        .map(cap_i)
+        .unwrap_or_else(box_err)
+}
+
+/// Fill a received message's list fields (after SBX_WL_EV_RECEIVED).
+#[no_mangle]
+pub extern "C" fn sbx_wlbox_summarize(
+    slot: c_int,
+    cbuf: *mut u8,
+    ccap: c_int,
+    out: *mut u8,
+    cap: c_int,
+) -> c_int {
+    let (Some(c), Some(o)) = (slice_mut(cbuf, ccap), slice_mut(out, cap)) else {
+        return BOX_NONE;
+    };
+    let Some(m) = mbox(st()) else { return BOX_NONE };
+    done(m.summarize(slot_of(slot), work(), c, o))
+}
+
+/// A recovered message back as a draft (see the header).
+#[no_mangle]
+pub extern "C" fn sbx_wlbox_recover(
+    slot: c_int,
+    cbuf: *mut u8,
+    ccap: c_int,
+    out: *mut u8,
+    cap: c_int,
+) -> c_int {
+    let (Some(c), Some(o)) = (slice_mut(cbuf, ccap), slice_mut(out, cap)) else {
+        return BOX_NONE;
+    };
+    let Some(m) = mbox(st()) else { return BOX_NONE };
+    done(m.recover(slot_of(slot), work(), c, o))
 }

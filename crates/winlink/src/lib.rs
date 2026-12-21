@@ -12,10 +12,14 @@
 //!   peer-to-peer session).
 //! - [`store`]: the outbox and inbox, behind a trait the firmware backs
 //!   with files on the SD card.
+//! - [`mailbox`]: that store on the SD card: the outbox, drafts, sent
+//!   and inbox in `\SHACKBOX\WINLINK`, crash-safe, through file
+//!   callbacks.
 //! - [`message`]: the Winlink message format (headers, body, attachments),
 //!   writing and reading, and message IDs.
 //! - [`lzhuf`]: the compression B2F uses, with its CRC.
 //! - [`secure`]: the secure-login answer.
+//! - [`zero`]: clearing memory that held a secret.
 //! - [`telnet`]: the login to the CMS over TCP ("telnet"), before the
 //!   B2F session runs over the same connection.
 //!
@@ -29,6 +33,7 @@
 
 pub mod crc;
 pub mod lzhuf;
+pub mod mailbox;
 pub mod md5;
 pub mod message;
 pub mod proto;
@@ -36,3 +41,4 @@ pub mod secure;
 pub mod session;
 pub mod store;
 pub mod telnet;
+pub mod zero;

@@ -178,6 +178,100 @@ int  sbx_wlcms_state(void);
 int  sbx_wlcms_login_error(void);
 int  sbx_wlcms_error_text(char *out, int cap);
 
+/* The outbox and inbox on the SD card, in \SHACKBOX\WINLINK (layout and
+ * power-cut rules: docs/WINLINK_CARD.md). The library decides; the
+ * firmware does the file I/O through these callbacks. Names given are
+ * 8.3 and inside that folder (INDEX.A, INDEX.B, MSGnnn.B2).
+ *   read:   up to cap bytes from offset; the count (short only at the
+ *           end), -1 if missing or the card failed
+ *   write:  make the file its first `offset` bytes followed by data
+ *           (offset 0 creates or replaces it); 0 ok, -1 failed. The data
+ *           must be on the card when it returns.
+ *   size:   the file's length, -1 if it does not exist
+ *   remove: 0 ok (also when it was not there), -1 failed
+ * The account password is never written to the card. */
+struct sbx_wlbox_fs_ops {
+    void *ctx;
+    int (*read)(void *ctx, const char *name, uint32_t offset, uint8_t *buf, int cap);
+    int (*write)(void *ctx, const char *name, uint32_t offset, const uint8_t *data, int len);
+    int32_t (*size)(void *ctx, const char *name);
+    int (*remove)(void *ctx, const char *name);
+};
+
+#define SBX_WLBOX_FOLDER      "\\SHACKBOX\\WINLINK"
+#define SBX_WLBOX_ENTRY_BYTES 160   /* RAM per slot, lent by the caller */
+
+/* states */
+#define SBX_WLBOX_FREE      0
+#define SBX_WLBOX_DRAFT     1
+#define SBX_WLBOX_OUTBOX    2
+#define SBX_WLBOX_SENT      3
+#define SBX_WLBOX_UNREAD    4
+#define SBX_WLBOX_READ      5
+#define SBX_WLBOX_PARTIAL   6   /* being received; resumed next session */
+#define SBX_WLBOX_RECOVERED 7   /* found after the index was lost */
+
+/* errors (negative returns) */
+#define SBX_WLBOX_E_FS        -1  /* card failed: nothing changed */
+#define SBX_WLBOX_E_FULL      -2
+#define SBX_WLBOX_E_DUPLICATE -3  /* that MID is already there */
+#define SBX_WLBOX_E_MALFORMED -4
+#define SBX_WLBOX_E_TOO_BIG   -5  /* bigger than allowed or than a buffer */
+#define SBX_WLBOX_E_BAD_SLOT  -6
+#define SBX_WLBOX_E_DATA      -7  /* stored data damaged */
+#define SBX_WLBOX_E_CAPACITY  -8  /* the card's index has more slots than lent */
+#define SBX_WLBOX_E_NONE      -9  /* not mounted, or a bad argument */
+
+struct sbx_wlbox_report {
+    int fresh;           /* no index yet: an empty mailbox */
+    int index_copy_bad;  /* one copy cut by a power loss; the other used */
+    int index_lost;      /* no good copy: files listed as RECOVERED */
+    int recovered;
+    int damaged;         /* listed messages whose file was missing or short */
+    int orphans;         /* stray files of free slots removed */
+};
+
+struct sbx_wlbox_info {
+    int state;           /* SBX_WLBOX_* */
+    int precedence;      /* 0 flash, 1 immediate, 2 priority, 3 routine */
+    int summarized;      /* list fields filled in */
+    uint32_t size, csize, seq;
+    char mid[13];
+    char date[17];       /* YYYY/MM/DD HH:MM UTC, or "" */
+    char from[25];
+    char subject[81];
+};
+
+/* entries: bytes/160 slots (at most 1000), kept until unmount. Returns
+ * the slot count or SBX_WLBOX_E_*. Not while a session uses it. */
+int  sbx_wlbox_mount(const struct sbx_wlbox_fs_ops *ops, uint8_t *entries,
+                     int bytes, struct sbx_wlbox_report *report);
+void sbx_wlbox_unmount(void);
+/* the password lender for sessions on the mailbox */
+void sbx_wlbox_set_password(int (*password)(void *ctx, const char *call,
+                                            char *out, int cap), void *ctx);
+/* 1: sbx_wl_* and sbx_wlcms_* sessions use the mailbox as their store
+ * (instead of sbx_wl_set_store's callbacks). Between sessions only. */
+int  sbx_wlbox_use(int on);
+void sbx_wlbox_set_max(uint32_t csize);   /* default 120000 */
+int  sbx_wlbox_slots(void);
+int  sbx_wlbox_count(int state);
+int  sbx_wlbox_find(const char *mid);
+int  sbx_wlbox_outbox_slot(int index);    /* sending order */
+int  sbx_wlbox_info(int slot, struct sbx_wlbox_info *out);   /* state */
+/* raw: a message from sbx_wl_msg_*; state DRAFT or OUTBOX; cbuf holds the
+ * compressed copy meanwhile. Returns the slot. Uses the 20 KB work area. */
+int  sbx_wlbox_add(const uint8_t *raw, int len, int state, uint8_t *cbuf, int cap);
+int  sbx_wlbox_set_outbox(int slot, int send);
+int  sbx_wlbox_set_read(int slot, int read);
+int  sbx_wlbox_delete(int slot);
+/* the whole message into out; its length */
+int  sbx_wlbox_read(int slot, uint8_t *cbuf, int ccap, uint8_t *out, int cap);
+/* after SBX_WL_EV_RECEIVED: fill the list fields from the text */
+int  sbx_wlbox_summarize(int slot, uint8_t *cbuf, int ccap, uint8_t *out, int cap);
+/* a RECOVERED message read back as a DRAFT (damaged ones stay) */
+int  sbx_wlbox_recover(int slot, uint8_t *cbuf, int ccap, uint8_t *out, int cap);
+
 #ifdef __cplusplus
 }
 #endif

@@ -27,7 +27,7 @@ pub fn login_response(challenge: &[u8], password: &[u8]) -> [u8; 8] {
     h.update(&SALT);
     let mut d = h.finish();
     let mut v = u32::from_le_bytes([d[0], d[1], d[2], d[3] & 0x3f]);
-    d.fill(0);
+    crate::zero::wipe(&mut d);
     let mut out = [b'0'; 8];
     for o in out.iter_mut().rev() {
         *o = b'0' + (v % 10) as u8;

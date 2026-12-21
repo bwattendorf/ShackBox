@@ -43,9 +43,12 @@ use crate::message::MID_LEN;
 use crate::proto::{self, Cursor, PropSum, Proposal, MAX_PROPS};
 use crate::secure;
 use crate::store::{Answer, Delivery, OutInfo, Store};
+use crate::zero::{self, Secret};
 
 /// Longest protocol line kept (longer ones are an error).
 pub const LINE_MAX: usize = 256;
+/// Longest account password the session borrows from the store.
+pub const PASSWORD_MAX: usize = 64;
 const TXQ: usize = 1024;
 const EVQ: usize = 16;
 /// MIDs deferred this session (not proposed again until the next one).
@@ -808,21 +811,22 @@ impl Session {
             self.send_parts(&[b";FW: ", me]);
             self.send_sid();
             if self.challenge_len > 0 {
-                let mut pw = [0u8; 64];
-                let n = store.password(me, &mut pw).min(pw.len());
-                if n == 0 {
-                    pw.fill(0);
+                // dropped (and so wiped) on every way out of this block
+                let mut pw = Secret::<PASSWORD_MAX>::new();
+                let n = store.password(me, pw.space());
+                pw.set_len(n);
+                if pw.is_empty() {
                     self.fail(Error::NoPassword, false);
                     return;
                 }
                 let ch = self.challenge;
                 let mut r = secure::login_response(
                     ch.get(..self.challenge_len as usize).unwrap_or(&[]),
-                    pw.get(..n).unwrap_or(&[]),
+                    pw.as_bytes(),
                 );
-                pw.fill(0);
+                drop(pw);
                 self.send_parts(&[b";PR: ", &r]);
-                r.fill(0);
+                zero::wipe(&mut r);
             }
             let cfg = self.cfg;
             let loc = cfg.locator();
@@ -862,14 +866,15 @@ impl Session {
             }
             let ch = self.cfg.challenge();
             if !ch.is_empty() {
-                let mut pw = [0u8; 64];
+                let mut pw = Secret::<PASSWORD_MAX>::new();
                 let call = self.remote_call;
                 let call = call.get(..self.remote_call_len as usize).unwrap_or(&[]);
-                let n = store.password(call, &mut pw).min(pw.len());
-                let mut want = secure::login_response(ch, pw.get(..n).unwrap_or(&[]));
-                pw.fill(0);
-                let ok = n > 0 && self.pr_seen && want == self.pr;
-                want.fill(0);
+                let n = store.password(call, pw.space());
+                pw.set_len(n);
+                let mut want = secure::login_response(ch, pw.as_bytes());
+                let ok = !pw.is_empty() && self.pr_seen && want == self.pr;
+                drop(pw);
+                zero::wipe(&mut want);
                 if !ok {
                     self.fail(Error::LoginFailed, true);
                     return;
