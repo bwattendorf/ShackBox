@@ -1,0 +1,27 @@
+HTTP/1.1 200 OK
+Server: nginx
+Content-Type: application/geo+json
+ETag: W/"d55720d4460ae51ab5dc4efabcb2cf29"
+Access-Control-Allow-Origin: *
+Access-Control-Expose-Headers: X-Correlation-Id, X-Request-Id, X-Server-Id
+X-Request-ID: 01a29676-2cd2-7f0e-b47f-e7eea253e0ec
+X-Correlation-ID: 13e0b2a3
+X-Server-ID: vm-bldr-api-ops-app1.ncep.noaa.gov
+Cache-Control: public, max-age=5, s-maxage=5
+Expires: Mon, 21 Dec 2026 02:37:41 GMT
+Date: Mon, 21 Dec 2026 02:37:36 GMT
+Content-Length: 227
+Connection: keep-alive
+X-Edge-Request-ID: 42b7b0ba
+Vary: Accept,Feature-Flags,Accept-Language
+Strict-Transport-Security: max-age=31536000 ; includeSubDomains ; preload
+
+{
+    "@context": {
+        "@version": "1.1"
+    },
+    "type": "FeatureCollection",
+    "features": [],
+    "title": "Current watches, warnings, and advisories for 40.5 N, 75.5 W",
+    "updated": "2026-12-21T02:33:41+00:00"
+}

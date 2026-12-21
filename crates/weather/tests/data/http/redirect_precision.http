@@ -1,0 +1,26 @@
+HTTP/1.1 301 Moved Permanently
+Server: nginx
+Content-Type: application/problem+json
+Location: /points/40.1235,-75.5
+X-Request-ID: 01a29676-4194-7edf-af49-16863fb875e9
+X-Correlation-ID: 67123dea
+X-Server-ID: vm-bldr-api-ops-app9.ncep.noaa.gov
+Access-Control-Allow-Origin: *
+Access-Control-Expose-Headers: Edge-Cache-Tag, X-Correlation-Id, X-Request-Id, X-Server-Id
+Content-Length: 463
+Cache-Control: private, max-age=86400
+Expires: Tue, 22 Dec 2026 02:37:42 GMT
+Date: Mon, 21 Dec 2026 02:37:42 GMT
+Connection: keep-alive
+X-Edge-Request-ID: 42b7f84e
+Vary: Accept,Feature-Flags,Accept-Language
+Strict-Transport-Security: max-age=31536000 ; includeSubDomains ; preload
+
+{
+    "correlationId": "67123dea",
+    "title": "Adjusting Precision Of Point Coordinate",
+    "type": "https://api.weather.gov/problems/AdjustPointPrecision",
+    "status": 301,
+    "detail": "The precision of latitude/longitude points is limited for efficiency. The location attribute contains your request mapped to the nearest supported point. If your client supports it, you will be redirected.",
+    "instance": "https://api.weather.gov/requests/67123dea"
+}

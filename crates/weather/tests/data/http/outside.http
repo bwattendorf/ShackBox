@@ -1,0 +1,25 @@
+HTTP/1.1 404 Not Found
+Server: nginx
+Content-Type: application/problem+json
+X-Request-ID: 01a29676-2de4-73f2-94d0-a9323e0d4de0
+X-Correlation-ID: 6712099a
+X-Server-ID: vm-bldr-api-ops-app1.ncep.noaa.gov
+Access-Control-Allow-Origin: *
+Access-Control-Expose-Headers: Edge-Cache-Tag, X-Correlation-Id, X-Request-Id, X-Server-Id
+Content-Length: 300
+Cache-Control: private, max-age=86400
+Expires: Tue, 22 Dec 2026 02:37:37 GMT
+Date: Mon, 21 Dec 2026 02:37:37 GMT
+Connection: keep-alive
+X-Edge-Request-ID: 4825067d
+Vary: Accept,Feature-Flags,Accept-Language
+Strict-Transport-Security: max-age=31536000 ; includeSubDomains ; preload
+
+{
+    "correlationId": "6712099a",
+    "title": "Data Unavailable For Requested Point",
+    "type": "https://api.weather.gov/problems/InvalidPoint",
+    "status": 404,
+    "detail": "Unable to provide data for requested point 51.5,-0.12",
+    "instance": "https://api.weather.gov/requests/6712099a"
+}
