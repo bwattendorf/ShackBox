@@ -205,7 +205,7 @@ $(OUT)/app/APP.BIN: $(OUT)/BOOT.BIN
 APP_HOT := app/main.c app/ft8_rx.c app/ft8_slot.c app/ft8_tx.c app/gen_tx.c app/wspr_rx.c \
            app/wspr_slot.c app/dig_rx.c app/psk_dec.c app/aprs_rx.c app/hell_rx.c app/hell_strip.c app/rec.c \
            app/sstv_rx.c app/sstv_pic.c app/sstv_pd.c app/home.c app/audio_ui.c app/af_scope.c app/audio_spec.c \
-           app/dtmf_det.c app/refcal.c app/voc_cmd.c app/dvstream.c app/dextra.c app/hotspot.c app/hs_net.c app/hs_frame.c \
+           app/dtmf_det.c app/refcal.c app/voc_cmd.c \
            app/pic.c app/autoid_rx.c app/sat_math.c app/sat_sgp4.c app/sat_look.c \
            app/replay_buf.c app/replay.c app/olivia_rx.c
 SIZE_OPT := $(filter-out $(APP_HOT),$(filter app/%.c,$(APP_SRC))) \

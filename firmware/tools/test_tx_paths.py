@@ -1212,6 +1212,94 @@ def main():
         ok(q.exists() and hit is None, "%s names a transmit entry point (%s)" % (name, hit.group(0) if hit else ""))
     ok("dv_send_mic(ring_mic.x[" in voc, "voc_cmd.c: the DV encoder's sample through dv_send_mic()")
 
+    # -- the hotspot's network -> RF path (docs/HOTSPOT_FULL.md): asked only
+    # by app/hs_air.c through its ops (hotspot.c's ask(): radio_tx_ask with
+    # the source given, TXG_SRC_HOTSPOT), only after the route (its bench
+    # lock last), Transmit ON, half duplex and the floor; the bench lock at
+    # 0 and opened only by the USB console; the network's frames go to the
+    # modes only while tx_guard says TXG_SRC_HOTSPOT keyed; radio.c refuses
+    # it outside a DV mode; the watchdog's hotspot exception is its own
+    # source's only and set only with the lock open and RF TX on; the
+    # relay (RF -> network) and the network side key nothing
+    air = strip_comments((root / "app/hs_air.c").read_text()) if (root / "app/hs_air.c").exists() else ""
+    ok(air != "", "app/hs_air.c is there")
+    ok(not re.search(r"\b(radio_tx_ask|radio_want_tx|tx_guard_may_key|tx_guard_keyed|tx_guard_ptt|tx_on|rf_dac|"
+                     r"pin_set|play_tx_put|play_audio_put)\b", air),
+       "hs_air.c asks only through its ops (no transmit entry point of its own)")
+    air_asks = re.findall(r"\bops->ask\(([^;]*)\)\s*;", air)
+    ok(len(air_asks) >= 2 and all(a.endswith(", TXG_SRC_HOTSPOT") for a in air_asks),
+       "hs_air.c: every ask is TXG_SRC_HOTSPOT's (got %s)" % air_asks)
+    ok([a for a in air_asks if not a.startswith("0,")] == ["s, TXG_SRC_HOTSPOT"],
+       "hs_air.c: one ask to key (ops->ask(s, TXG_SRC_HOTSPOT)), the rest let go")
+    beg = body(air, "hs_air_begin")
+    order = [beg.find(w) for w in ("hs_route_net(", "ops->tx_enabled()", "rd->hz != me->rx_hz", "rd->mode != r.to_mode",
+                                   "rd->rf_busy", "rd->nt_talking", "rd->other_tx", "hs_floor_take(",
+                                   "ops->ask(s, TXG_SRC_HOTSPOT)")]
+    ok(all(i >= 0 for i in order) and order == sorted(order),
+       "hs_air_begin(): the route (and lock), Transmit ON, FREQ, mode, half duplex, the floor, then ask")
+    ok(re.search(r"s\s*=\s*me->tot_s > 0 && me->tot_s < HS_AIR_ASK_MAX_S \? me->tot_s : HS_AIR_ASK_MAX_S;", beg)
+       is not None, "hs_air_begin(): asks its TOT, at most HS_AIR_ASK_MAX_S")
+    air_h = (root / "app/hs_air.h").read_text() if (root / "app/hs_air.h").exists() else ""
+    m = re.search(r"#define\s+HS_AIR_ASK_MAX_S\s+(\d+)", air_h)
+    ok(m is not None and int(m.group(1)) < 120, "hs_air.h: HS_AIR_ASK_MAX_S under TXG_SRC_HOTSPOT's 120 s")
+    pollb = body(air, "hs_air_poll")
+    ok(all(w in pollb for w in ("!ops->tx_enabled()", "cfg->tx_unlocked != 1", "cfg->rf_tx != 1", "!cfg->on",
+                                "rd->mode != a->mode", "rd->hz != me->rx_hz", "HS_FLOOR_LOST_MS")),
+       "hs_air_poll(): lets go at Transmit OFF, the lock, RF TX off, off, moved, lost")
+    core = strip_comments((root / "app/hs_core.c").read_text())
+    rn = body(core, "hs_route_net")
+    ok("tx_unlocked != 1" in rn and "HSW_TX_LOCKED" in rn, "hs_route_net(): refused unless the lock is open (exactly 1)")
+    ok(re.search(r"#define\s+GEN_TX_BENCH_HOTSPOT\s+0\b", (root / "app/hotspot_tx.h").read_text()) is not None,
+       "hotspot_tx.h: the bench lock at 0")
+    ok(re.search(r"if \(allowed != 1\)\s*return -1;", body(air, "hotspot_tx_unlock")) is not None,
+       "hotspot_tx_unlock(): opened only when allowed")
+    ok(re.search(r"return GEN_TX_BENCH_HOTSPOT == 1 \|\| console_unlocked == 1;", body(air, "hotspot_tx_unlocked"))
+       is not None and re.search(r"static volatile int console_unlocked\s*;", air) is not None,
+       "hotspot_tx_unlocked(): the build's lock or the console's (0 at start, never saved)")
+    hsc = strip_comments((root / "app/hotspot.c").read_text())
+    ok(re.findall(r"\bradio_tx_ask\(([^;]*)\)\s*;", hsc) == ["seconds, src"] and "radio_tx_ask(seconds, src)" in body(hsc, "ask"),
+       "hotspot.c: radio_tx_ask only in ask(), for hs_air.c")
+    ok(re.search(r"air_ops\s*=\s*\{\s*ask,\s*tx_guard_keyed_src,\s*tx_guard_enabled\s*\}", hsc) is not None,
+       "hotspot.c: hs_air's ops are radio_tx_ask, tx_guard_keyed_src, tx_guard_enabled")
+    ok(len(re.findall(r"\bhotspot_tx_unlock\(", hsc)) == 1
+       and "hotspot_tx_unlock(on, on && tx_guard_console_ok(\"unlock\", remote_local()))" in hsc,
+       "hotspot.c: unlocked only with tx_guard_console_ok(\"unlock\", ...) (USB)")
+    for q, s2 in files.items():
+        r2 = q.relative_to(root).as_posix()
+        if r2 not in ("app/hotspot.c",) and "tests" not in q.parts:
+            ok(not re.search(r"\bhotspot_tx_unlock\(|\btx_guard_hotspot_unattended\(", s2) or r2 in
+               ("app/hs_air.c", "app/hs_air.h", "drivers/tx_guard.c", "drivers/tx_guard.h"),
+               "%s opens the hotspot's lock or its unattended keying" % r2)
+        if r2 not in ("app/hotspot.c", "app/hs_air.c", "app/hs_air.h", "drivers/tx_guard.c", "drivers/tx_guard.h",
+                      "drivers/radio.c", "app/voc_cmd.c") and "tests" not in q.parts:
+            ok("TXG_SRC_HOTSPOT" not in s2, "%s names TXG_SRC_HOTSPOT (the hotspot's alone)" % r2)
+    un = re.findall(r"\btx_guard_hotspot_unattended\(([^;]*)\)\s*;", hsc)
+    ok(len(un) == 1 and "cfg.tx_unlocked == 1" in un[0] and "cfg.rf_tx == 1" in un[0],
+       "hotspot.c: unattended keying only with the lock open and RF TX on (got %s)" % un)
+    ac = body(guard, "auto_check")
+    ok("!(k == TXG_SRC_HOTSPOT && hs_unattended)" in ac and ac.find("au.stopped") < ac.find("hs_unattended"),
+       "auto_check(): the hotspot's exception its source's only; a cut (au.stopped) still holds it")
+    ok(re.search(r"hs_unattended\s*=\s*0;", body(guard, "tx_guard_init")) is not None,
+       "tx_guard_init(): the hotspot's unattended keying off at every start")
+    ok("src == TXG_SRC_HOTSPOT" in body(guard, "tx_guard_ask_max"), "tx_guard_ask_max(): the hotspot's 2 min")
+    ok(re.search(r"asked_src == TXG_SRC_HOTSPOT[^;]*!RADIO_MODE_DV\(radio\.mode\)\)\s*\{\s*why = TXG_NO_MODE;", tx_poll)
+       is not None and 0 <= tx_poll.find("asked_src == TXG_SRC_HOTSPOT") < tx_poll.find("why = tx_guard_may_key(by_key", tx_poll.find("asked_src == TXG_SRC_HOTSPOT")),
+       "tx_poll(): the hotspot refused outside a DV mode, before tx_guard_may_key")
+    feeds = re.findall(r"\bdv_feed\s*=\s*([^;=][^;]*);", voc)
+    ok(sorted(set(feeds)) == ["0", "tx_guard_keyed_src() == TXG_SRC_HOTSPOT ? dv_feed_hotspot : 0"],
+       "voc_cmd.c: the feed only while TXG_SRC_HOTSPOT keyed, else none (got %s)" % feeds)
+    for q in sorted((root / "modes").glob("*.c")):
+        s2 = files.get(q, strip_comments(q.read_text(errors="replace")))
+        if q.name == "dv_feed.c":
+            continue
+        ok(not re.search(r"\bdv_feed(_hotspot)?\s*=[^=]", s2), "%s sets the feed (voc_cmd.c's alone)" % q.name)
+    for name in ("app/hs_relay.c", "app/hs_net.c", "app/hs_core.c", "app/hs_set.c", "app/hs_frame.c",
+                 "modes/dv_feed.c", "modes/dv_call.c"):
+        q = root / name
+        s2 = strip_comments(q.read_text(errors="replace")) if q.exists() else ""
+        hit = re.search(entry, s2)
+        ok(q.exists() and hit is None, "%s names a transmit entry point (%s)" % (name, hit.group(0) if hit else ""))
+
     # -- MENU > DIGITAL > KEYER: one way out, kmem_send(), through tx_guard
     entry = (r"\b(radio_tx_ask|radio_want_tx|tx_guard_may_key|tx_guard_keyed|tx_guard_ptt|tx_guard_set_\w+|"
              r"tx_guard_clear|tx_guard_test_fpga_allow|tx_enable_\w+|radio_tx_hold|radio_tx_end|radio_tx_digital|"

@@ -505,12 +505,11 @@ void hotspot_ui_update(void)
     /* DMR / YSF / M17 (hs_net.h): who is talking (call, IDS.BIN's name,
      * talk group or room, mode, RF or NET) and the last heard */
     {
-        static struct hs_heard_list hl;
+        const struct hs_heard_list *hl = hs_net_heard_ui();
         static struct ids_info id;
 
-        hs_net_heard(&hl);
-        for (int i = 0; i < hl.n && i <= HOTSPOT_RECENT; i++) {
-            const struct hs_heard *h = &hl.h[i];
+        for (int i = 0; i < hl->n && i <= HOTSPOT_RECENT; i++) {
+            const struct hs_heard *h = &hl->h[i];
             char who[40], note[WST_NOTE];
             int r;
 
