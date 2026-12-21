@@ -3,15 +3,22 @@
 //! the stations they place, the web server asks for the JSON, and solar
 //! files fetched by whoever can are handed in to be read. Integers and
 //! pointers only; one task.
+//!
+//! The stations, solar values and hotspot callers live in memory the
+//! caller lends (about 6 kB, from its heap while the feed is wanted), not
+//! in a static: `sbx_hamclock_work_size`, `sbx_hamclock_work_init`, the
+//! `*_in` calls on that memory, `sbx_hamclock_work_done` before it is
+//! freed.
 
-use core::cell::UnsafeCell;
-use core::ffi::{c_char, c_int, CStr};
+use core::ffi::{c_char, c_int, c_void, CStr};
 use hamclock::bands;
 use hamclock::feed::{feed_json, Header, Own, Radio};
 use hamclock::hotspot::{self, Caller, Callers, Dir, Place, Target};
 use hamclock::solar::{self, Solar};
 use hamclock::space::{self, NoData, ScaleDay, ScalesNow, Space};
 use hamclock::spots::{Fix, Source, Spot, Spots};
+
+use crate::work;
 
 /// Stations kept (about 60 bytes each).
 pub const MAX_SPOTS: usize = 96;
@@ -24,15 +31,57 @@ struct State {
     callers: Callers<MAX_CALLERS>,
 }
 
-struct Global(UnsafeCell<State>);
-// One task only.
-unsafe impl Sync for Global {}
+const TAG: u32 = 0x4843_4b31; // "HCK1"
 
-static G: Global = Global(UnsafeCell::new(State { spots: Spots::new(), solar: Solar::new(), callers: Callers::new() }));
+/// What the `*_in` calls returning a value give for a `work` not made by
+/// `sbx_hamclock_work_init` (or after `sbx_hamclock_work_done`); the calls
+/// returning nothing do nothing.
+pub const SBX_HC_BAD_WORK: c_int = -9;
 
-fn g() -> &'static mut State {
-    // SAFETY: single task, no re-entry.
-    unsafe { &mut *G.0.get() }
+/// `work`'s state, if `sbx_hamclock_work_init` made it.
+///
+/// # Safety
+/// `work` is null or an area given to `sbx_hamclock_work_init` (not
+/// freed); one task; the reference is not kept past the call.
+unsafe fn g<'a>(work: *mut c_void) -> Option<&'a mut State> {
+    // SAFETY: as the caller promises.
+    unsafe { work::get::<State>(work, TAG) }
+}
+
+/// Bytes `sbx_hamclock_work_init` needs (about 6 kB).
+#[no_mangle]
+pub extern "C" fn sbx_hamclock_work_size() -> u32 {
+    work::size::<State>()
+}
+
+/// Make the feed's state in `mem` (`len` bytes, any alignment; the
+/// caller's until `sbx_hamclock_work_done`): no stations, no solar values,
+/// no hotspot callers. 0, -1 `mem` is NULL, -2 `len` under
+/// `sbx_hamclock_work_size()` (nothing written).
+///
+/// # Safety
+/// `mem` is null or `len` writable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_hamclock_work_init(mem: *mut c_void, len: u32) -> c_int {
+    // SAFETY: the caller's memory; each field is written in place.
+    unsafe {
+        work::place::<State>(mem, len, TAG, |p| {
+            core::ptr::addr_of_mut!((*p).spots).write(Spots::new());
+            core::ptr::addr_of_mut!((*p).solar).write(Solar::new());
+            core::ptr::addr_of_mut!((*p).callers).write(Callers::new());
+        })
+    }
+}
+
+/// Mark `work` unused (later calls with it are refused); the caller may
+/// then free it. Every station, solar value and caller in it is gone.
+///
+/// # Safety
+/// `work` is null or an area given to `sbx_hamclock_work_init`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_hamclock_work_done(work: *mut c_void) {
+    // SAFETY: as the caller promises.
+    unsafe { work::done::<State>(work, TAG) }
 }
 
 /// A NUL-terminated string's bytes, or empty for NULL.
@@ -49,34 +98,52 @@ unsafe fn bytes<'a>(p: *const c_char) -> &'a [u8] {
 }
 
 /// Forget every station.
+///
+/// # Safety
+/// `work` as for `sbx_hamclock_work_done`.
 #[no_mangle]
-pub extern "C" fn sbx_hamclock_clear() {
-    g().spots.clear();
+pub unsafe extern "C" fn sbx_hamclock_clear_in(work: *mut c_void) {
+    // SAFETY: as the caller promises.
+    if let Some(s) = unsafe { g(work) } {
+        s.spots.clear();
+    }
 }
 
-/// How many stations are kept.
+/// How many stations are kept (`SBX_HC_BAD_WORK` for a bad work).
+///
+/// # Safety
+/// `work` as for `sbx_hamclock_work_done`.
 #[no_mangle]
-pub extern "C" fn sbx_hamclock_count() -> c_int {
-    g().spots.len() as c_int
+pub unsafe extern "C" fn sbx_hamclock_count_in(work: *mut c_void) -> c_int {
+    // SAFETY: as the caller promises.
+    unsafe { g(work) }.map_or(SBX_HC_BAD_WORK, |s| s.spots.len() as c_int)
 }
 
 /// Forget stations heard more than `max_age` seconds before `now`.
+///
+/// # Safety
+/// `work` as for `sbx_hamclock_work_done`.
 #[no_mangle]
-pub extern "C" fn sbx_hamclock_expire(now: u32, max_age: u32) {
-    g().spots.expire(now, max_age);
+pub unsafe extern "C" fn sbx_hamclock_expire_in(work: *mut c_void, now: u32, max_age: u32) {
+    // SAFETY: as the caller promises.
+    if let Some(s) = unsafe { g(work) } {
+        s.spots.expire(now, max_age);
+    }
 }
 
 /// Add a heard station. `src`: 1 FT8, 2 FT4, 3 WSPR, 4 APRS, 5 DV.
 /// `fix`: 0 at the middle of `grid`; 1 at a position it sent
 /// (`lat_e6`/`lon_e6`); 2 at its prefix's point (`lat_e6`/`lon_e6`,
 /// approximate). `mode` may be NULL (the source's name is used). `khz` 0 =
-/// unknown; `snr` -128 = unknown. Returns 0, or -1 if refused (bad call,
-/// locator, position, source or fix).
+/// unknown; `snr` -128 = unknown. Returns 0, -1 if refused (bad call,
+/// locator, position, source or fix), or `SBX_HC_BAD_WORK`.
 ///
 /// # Safety
-/// `call`, and `grid` and `mode` unless NULL, are NUL-terminated strings.
+/// `work` as for `sbx_hamclock_work_done`; `call`, and `grid` and `mode`
+/// unless NULL, are NUL-terminated strings.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_hamclock_spot(
+pub unsafe extern "C" fn sbx_hamclock_spot_in(
+    work: *mut c_void,
     call: *const c_char,
     src: c_int,
     fix: c_int,
@@ -88,6 +155,8 @@ pub unsafe extern "C" fn sbx_hamclock_spot(
     snr: c_int,
     now: u32,
 ) -> c_int {
+    // SAFETY: as the caller promises.
+    let Some(st) = (unsafe { g(work) }) else { return SBX_HC_BAD_WORK };
     let Some(src) = Source::from_code(src) else { return -1 };
     // SAFETY: the caller's strings (see above).
     let (call, grid, mode) = unsafe { (bytes(call), bytes(grid), bytes(mode)) };
@@ -102,11 +171,11 @@ pub unsafe extern "C" fn sbx_hamclock_spot(
         spot = spot.with_mode(mode);
     }
     let snr = if snr == -128 { None } else { i8::try_from(snr).ok() };
-    g().spots.add(spot.with_signal(khz, snr));
+    st.spots.add(spot.with_signal(khz, snr));
     0
 }
 
-/// Which SWPC file `sbx_hamclock_solar_file` is given.
+/// Which SWPC file `sbx_hamclock_solar_file_in` is given.
 const KIND_KP_JSON: c_int = 1;
 const KIND_F107_JSON: c_int = 2;
 const KIND_XRAY_JSON: c_int = 3;
@@ -116,13 +185,17 @@ const KIND_DAILY_GEOMAG_TXT: c_int = 5;
 /// Read one whole SWPC file (`kind`: 1 noaa-planetary-k-index.json, 2
 /// f107_cm_flux.json, 3 xrays-6-hour.json (or -1-day / -3-day), 4
 /// daily-solar-indices.txt, 5 daily-geomagnetic-indices.txt) and keep its
-/// newest values where they are newer than those kept. Returns 0, or -1
-/// for a NULL buffer, an unknown kind or a file that does not read.
+/// newest values where they are newer than those kept. Returns 0, -1 for a
+/// NULL buffer, an unknown kind or a file that does not read, or
+/// `SBX_HC_BAD_WORK`.
 ///
 /// # Safety
-/// `buf` points to `len` bytes.
+/// `work` as for `sbx_hamclock_work_done`; `buf` is NULL or points to
+/// `len` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_hamclock_solar_file(kind: c_int, buf: *const u8, len: u32) -> c_int {
+pub unsafe extern "C" fn sbx_hamclock_solar_file_in(work: *mut c_void, kind: c_int, buf: *const u8, len: u32) -> c_int {
+    // SAFETY: as the caller promises.
+    let Some(st) = (unsafe { g(work) }) else { return SBX_HC_BAD_WORK };
     if buf.is_null() {
         return -1;
     }
@@ -138,7 +211,7 @@ pub unsafe extern "C" fn sbx_hamclock_solar_file(kind: c_int, buf: *const u8, le
     };
     match s {
         Some(s) => {
-            g().solar.merge(&s);
+            st.solar.merge(&s);
             0
         }
         None => -1,
@@ -146,9 +219,15 @@ pub unsafe extern "C" fn sbx_hamclock_solar_file(kind: c_int, buf: *const u8, le
 }
 
 /// Forget the solar values.
+///
+/// # Safety
+/// `work` as for `sbx_hamclock_work_done`.
 #[no_mangle]
-pub extern "C" fn sbx_hamclock_solar_clear() {
-    g().solar = Solar::new();
+pub unsafe extern "C" fn sbx_hamclock_solar_clear_in(work: *mut c_void) {
+    // SAFETY: as the caller promises.
+    if let Some(s) = unsafe { g(work) } {
+        s.solar = Solar::new();
+    }
 }
 
 /// The solar values for a screen (layout in the header). Each value is -1
@@ -168,16 +247,19 @@ pub struct SbxHamclockSolar {
     pub xray_t: u32,
 }
 
-/// Fill `out`; returns 0, or -1 for NULL.
+/// Fill `out`; returns 0, -1 for NULL, or `SBX_HC_BAD_WORK`.
 ///
 /// # Safety
-/// `out` is NULL or points to a `struct sbx_hamclock_solar`.
+/// `work` as for `sbx_hamclock_work_done`; `out` is NULL or points to a
+/// `struct sbx_hamclock_solar`.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_hamclock_solar_get(out: *mut SbxHamclockSolar) -> c_int {
+pub unsafe extern "C" fn sbx_hamclock_solar_get_in(work: *mut c_void, out: *mut SbxHamclockSolar) -> c_int {
+    // SAFETY: as the caller promises.
+    let Some(st) = (unsafe { g(work) }) else { return SBX_HC_BAD_WORK };
     if out.is_null() {
         return -1;
     }
-    let s = &g().solar;
+    let s = &st.solar;
     let v = |x: Option<solar::At<u16>>| x.map_or((-1, 0), |a| (i32::from(a.v), a.t));
     let (sfi_x10, sfi_t) = v(s.sfi_x10);
     let (ssn, ssn_t) = v(s.ssn);
@@ -208,13 +290,14 @@ pub unsafe extern "C" fn sbx_hamclock_solar_get(out: *mut SbxHamclockSolar) -> c
 /// works it out from the position. `hz` 0 leaves the radio out; `mode`
 /// may be NULL. Returns the length written (not NUL-terminated; always
 /// whole JSON, the oldest stations left out if they do not fit), 0 if not
-/// even an empty list fits, -1 for a NULL buffer.
+/// even an empty list fits, -1 for a NULL buffer, or `SBX_HC_BAD_WORK`.
 ///
 /// # Safety
-/// `out` points to `cap` bytes; `grid` and `mode` are NULL or
-/// NUL-terminated.
+/// `work` as for `sbx_hamclock_work_done`; `out` is NULL or points to
+/// `cap` bytes; `grid` and `mode` are NULL or NUL-terminated.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_hamclock_json(
+pub unsafe extern "C" fn sbx_hamclock_json_in(
+    work: *mut c_void,
     now: u32,
     utc: u32,
     has_own: c_int,
@@ -226,12 +309,13 @@ pub unsafe extern "C" fn sbx_hamclock_json(
     out: *mut c_char,
     cap: u32,
 ) -> c_int {
+    // SAFETY: as the caller promises.
+    let Some(st) = (unsafe { g(work) }) else { return SBX_HC_BAD_WORK };
     if out.is_null() {
         return -1;
     }
     // SAFETY: the caller's buffer and strings (see above).
     let (dst, grid, mode) = unsafe { (core::slice::from_raw_parts_mut(out as *mut u8, cap as usize), bytes(grid), bytes(mode)) };
-    let st = g();
     let h = Header {
         now,
         utc: (utc != 0).then_some(utc),
@@ -242,29 +326,38 @@ pub unsafe extern "C" fn sbx_hamclock_json(
     c_int::try_from(feed_json(&h, &st.spots, dst)).unwrap_or(0)
 }
 
-/// Bytes of `.bss` the HamClock state takes (stations, solar values and
-/// hotspot callers), for the memory checks.
-#[no_mangle]
-pub extern "C" fn sbx_hamclock_state_size() -> u32 {
-    core::mem::size_of::<State>() as u32
-}
-
 /// Forget every hotspot caller.
+///
+/// # Safety
+/// `work` as for `sbx_hamclock_work_done`.
 #[no_mangle]
-pub extern "C" fn sbx_hamclock_hotspot_clear() {
-    g().callers.clear();
+pub unsafe extern "C" fn sbx_hamclock_hotspot_clear_in(work: *mut c_void) {
+    // SAFETY: as the caller promises.
+    if let Some(s) = unsafe { g(work) } {
+        s.callers.clear();
+    }
 }
 
-/// How many hotspot callers are kept.
+/// How many hotspot callers are kept (`SBX_HC_BAD_WORK` for a bad work).
+///
+/// # Safety
+/// `work` as for `sbx_hamclock_work_done`.
 #[no_mangle]
-pub extern "C" fn sbx_hamclock_hotspot_count() -> c_int {
-    g().callers.len() as c_int
+pub unsafe extern "C" fn sbx_hamclock_hotspot_count_in(work: *mut c_void) -> c_int {
+    // SAFETY: as the caller promises.
+    unsafe { g(work) }.map_or(SBX_HC_BAD_WORK, |s| s.callers.len() as c_int)
 }
 
 /// Forget hotspot callers heard more than `max_age` seconds before `now`.
+///
+/// # Safety
+/// `work` as for `sbx_hamclock_work_done`.
 #[no_mangle]
-pub extern "C" fn sbx_hamclock_hotspot_expire(now: u32, max_age: u32) {
-    g().callers.expire(now, max_age);
+pub unsafe extern "C" fn sbx_hamclock_hotspot_expire_in(work: *mut c_void, now: u32, max_age: u32) {
+    // SAFETY: as the caller promises.
+    if let Some(s) = unsafe { g(work) } {
+        s.callers.expire(now, max_age);
+    }
 }
 
 /// A talk group (`tg` non-zero) or a room name (`room` non-NULL and not
@@ -285,15 +378,16 @@ fn target(tg: u32, room: &[u8]) -> Option<Target> {
 /// else `room` a name (1-16 of letters, digits, space and `-_./#`; NULL
 /// none). `fix`: -1 no place known (listed, not drawn), 0 the middle of
 /// `grid`, 1 a position it sent, 2 its prefix's point (approximate).
-/// `now` is the clock given to `sbx_hamclock_hotspot_json`. A new over
+/// `now` is the clock given to `sbx_hamclock_hotspot_json_in`. A new over
 /// from the same call replaces its entry, keeping a place already known
-/// when this one has none. Returns 0, or -1 if refused.
+/// when this one has none. Returns 0, -1 if refused, or `SBX_HC_BAD_WORK`.
 ///
 /// # Safety
-/// `call` and `mode` are NUL-terminated; `room` and `grid` are NULL or
-/// NUL-terminated.
+/// `work` as for `sbx_hamclock_work_done`; `call` and `mode` are
+/// NUL-terminated; `room` and `grid` are NULL or NUL-terminated.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_hamclock_hotspot_caller(
+pub unsafe extern "C" fn sbx_hamclock_hotspot_caller_in(
+    work: *mut c_void,
     call: *const c_char,
     mode: *const c_char,
     dir: c_int,
@@ -305,6 +399,8 @@ pub unsafe extern "C" fn sbx_hamclock_hotspot_caller(
     lon_e6: i32,
     now: u32,
 ) -> c_int {
+    // SAFETY: as the caller promises.
+    let Some(st) = (unsafe { g(work) }) else { return SBX_HC_BAD_WORK };
     // SAFETY: the caller's strings (see above).
     let (call, mode, room, grid) = unsafe { (bytes(call), bytes(mode), bytes(room), bytes(grid)) };
     let dir = match dir {
@@ -326,7 +422,7 @@ pub unsafe extern "C" fn sbx_hamclock_hotspot_caller(
         _ => return -1,
     };
     let Some(c) = Caller::new(call, mode, dir, tgt, place, now) else { return -1 };
-    g().callers.add(c);
+    st.callers.add(c);
     0
 }
 
@@ -335,13 +431,24 @@ pub unsafe extern "C" fn sbx_hamclock_hotspot_caller(
 /// out) and where it is linked (`tg`, else `room`). Returns the length
 /// (not NUL-terminated; always whole JSON, the oldest callers left out if
 /// they do not fit), 0 if not even an empty list fits, -1 for a NULL
-/// buffer or a room name that is not allowed.
+/// buffer or a room name that is not allowed, or `SBX_HC_BAD_WORK`.
 ///
 /// # Safety
-/// `out` points to `cap` bytes; `mode` and `room` are NULL or
-/// NUL-terminated.
+/// `work` as for `sbx_hamclock_work_done`; `out` is NULL or points to
+/// `cap` bytes; `mode` and `room` are NULL or NUL-terminated.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_hamclock_hotspot_json(now: u32, on: c_int, mode: *const c_char, tg: u32, room: *const c_char, out: *mut c_char, cap: u32) -> c_int {
+pub unsafe extern "C" fn sbx_hamclock_hotspot_json_in(
+    work: *mut c_void,
+    now: u32,
+    on: c_int,
+    mode: *const c_char,
+    tg: u32,
+    room: *const c_char,
+    out: *mut c_char,
+    cap: u32,
+) -> c_int {
+    // SAFETY: as the caller promises.
+    let Some(st) = (unsafe { g(work) }) else { return SBX_HC_BAD_WORK };
     if out.is_null() {
         return -1;
     }
@@ -349,14 +456,14 @@ pub unsafe extern "C" fn sbx_hamclock_hotspot_json(now: u32, on: c_int, mode: *c
     let (dst, mode, room) = unsafe { (core::slice::from_raw_parts_mut(out as *mut u8, cap as usize), bytes(mode), bytes(room)) };
     let Some(target) = target(tg, room) else { return -1 };
     let h = hotspot::Head { now, on: on != 0, mode, target };
-    c_int::try_from(hotspot::hotspot_json(&h, &g().callers, dst)).unwrap_or(0)
+    c_int::try_from(hotspot::hotspot_json(&h, &st.callers, dst)).unwrap_or(0)
 }
 
 /// The panel's space weather from a WEATHER cache record (the bytes
 /// `sbx_wx_cache_save` writes, or WEATHER.BIN as read from the card),
-/// merged with any SWPC files given to `sbx_hamclock_solar_file` (the
+/// merged with any SWPC files given to `sbx_hamclock_solar_file_in` (the
 /// newer value wins). A record that is missing or not sound gives none.
-fn space_from(rec: Option<&[u8]>, wx_why: c_int) -> Space {
+fn space_from(st: &State, rec: Option<&[u8]>, wx_why: c_int) -> Space {
     let mut sp = Space::default();
     if let Some(wx) = rec.and_then(weather::cache::load) {
         let s = wx.space;
@@ -373,7 +480,7 @@ fn space_from(rec: Option<&[u8]>, wx_why: c_int) -> Space {
         }
         sp.fetched = (wx.space_at != 0).then_some(wx.space_at);
     }
-    sp.solar.merge(&g().solar);
+    sp.solar.merge(&st.solar);
     // The WEATHER page's reason (SBX_WX_WHY_*), where it applies to NOAA:
     // the position and NWS-coverage reasons do not.
     sp.problem = match wx_why {
@@ -394,20 +501,32 @@ fn space_from(rec: Option<&[u8]>, wx_why: c_int) -> Space {
 /// days, their ages and source, the reason when there is no (fresh) data,
 /// and the band-condition estimate by day and night with the stations the
 /// decoders heard on each band group in the last 30 min (from the
-/// stations given to `sbx_hamclock_spot`, on the clock `now`). `rec` is a
-/// WEATHER cache record (`sbx_wx_cache_save`; NULL or 0 bytes: none);
+/// stations given to `sbx_hamclock_spot_in`, on the clock `now`). `rec` is
+/// a WEATHER cache record (`sbx_wx_cache_save`; NULL or 0 bytes: none);
 /// `utc` seconds since 1970 (0 unknown: ages not judged); `wx_why` the
 /// WEATHER page's `SBX_WX_WHY_*` reason (`sbx_wx_status`), 0 if none.
 /// Returns the length (not NUL-terminated, always whole JSON; 1536 bytes
-/// are always enough), 0 if it does not fit, -1 for a NULL buffer.
+/// are always enough), 0 if it does not fit, -1 for a NULL buffer, or
+/// `SBX_HC_BAD_WORK`.
 ///
 /// About 4 KB of stack while the record is read.
 ///
 /// # Safety
-/// `rec` is NULL or points to `rec_len` bytes; `out` points to `cap`
-/// bytes.
+/// `work` as for `sbx_hamclock_work_done`; `rec` is NULL or points to
+/// `rec_len` bytes; `out` is NULL or points to `cap` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_hamclock_space_json(rec: *const u8, rec_len: u32, utc: u32, now: u32, wx_why: c_int, out: *mut c_char, cap: u32) -> c_int {
+pub unsafe extern "C" fn sbx_hamclock_space_json_in(
+    work: *mut c_void,
+    rec: *const u8,
+    rec_len: u32,
+    utc: u32,
+    now: u32,
+    wx_why: c_int,
+    out: *mut c_char,
+    cap: u32,
+) -> c_int {
+    // SAFETY: as the caller promises.
+    let Some(st) = (unsafe { g(work) }) else { return SBX_HC_BAD_WORK };
     if out.is_null() {
         return -1;
     }
@@ -418,8 +537,8 @@ pub unsafe extern "C" fn sbx_hamclock_space_json(rec: *const u8, rec_len: u32, u
             core::slice::from_raw_parts_mut(out as *mut u8, cap as usize),
         )
     };
-    let sp = space_from(rec, wx_why);
-    let heard = bands::heard(&g().spots, now);
+    let sp = space_from(st, rec, wx_why);
+    let heard = bands::heard(&st.spots, now);
     c_int::try_from(space::space_json(&sp, &heard, utc, dst)).unwrap_or(0)
 }
 
@@ -427,69 +546,83 @@ pub unsafe extern "C" fn sbx_hamclock_space_json(rec: *const u8, rec_len: u32, u
 mod tests {
     use super::*;
     use core::ffi::c_char;
-    use std::sync::Mutex;
 
-    static LOCK: Mutex<()> = Mutex::new(());
+    /// A work area made for one test, freed after it.
+    struct Work(Vec<u8>);
 
-    fn json(cap: u32) -> (c_int, String) {
+    impl Work {
+        fn new() -> Self {
+            let mut m = vec![0u8; sbx_hamclock_work_size() as usize];
+            assert_eq!(unsafe { sbx_hamclock_work_init(m.as_mut_ptr().cast(), m.len() as u32) }, 0);
+            Work(m)
+        }
+        fn p(&mut self) -> *mut c_void {
+            self.0.as_mut_ptr().cast()
+        }
+    }
+
+    fn json(w: *mut c_void, cap: u32) -> (c_int, String) {
         let mut b = vec![0 as c_char; cap as usize];
-        let n = unsafe { sbx_hamclock_json(1000, 1_797_600_000, 1, 41_500_000, -73_000_000, core::ptr::null(), 14_074_000, c"USB".as_ptr(), b.as_mut_ptr(), cap) };
+        let n = unsafe { sbx_hamclock_json_in(w, 1000, 1_797_600_000, 1, 41_500_000, -73_000_000, core::ptr::null(), 14_074_000, c"USB".as_ptr(), b.as_mut_ptr(), cap) };
         (n, String::from_utf8(b[..n.max(0) as usize].iter().map(|&c| c as u8).collect()).unwrap())
     }
 
     #[test]
     fn stations_and_solar_come_out_through_the_c_calls() {
-        let _l = LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        sbx_hamclock_clear();
-        sbx_hamclock_solar_clear();
+        let mut wk = Work::new();
+        let w = wk.p();
         unsafe {
-            assert_eq!(sbx_hamclock_spot(c"K1ABC".as_ptr(), 1, 0, c"FN42".as_ptr(), 0, 0, core::ptr::null(), 14_075, -12, 970), 0);
-            assert_eq!(sbx_hamclock_spot(c"N0CALL-9".as_ptr(), 4, 1, core::ptr::null(), 41_250_000, -72_750_000, core::ptr::null(), 144_390, -128, 990), 0);
-            assert_eq!(sbx_hamclock_spot(c"K1ABC".as_ptr(), 5, 2, core::ptr::null(), 39_000_000, -98_000_000, c"DMR".as_ptr(), 0, -128, 950), 0);
+            assert_eq!(sbx_hamclock_spot_in(w, c"K1ABC".as_ptr(), 1, 0, c"FN42".as_ptr(), 0, 0, core::ptr::null(), 14_075, -12, 970), 0);
+            assert_eq!(sbx_hamclock_spot_in(w, c"N0CALL-9".as_ptr(), 4, 1, core::ptr::null(), 41_250_000, -72_750_000, core::ptr::null(), 144_390, -128, 990), 0);
+            assert_eq!(sbx_hamclock_spot_in(w, c"K1ABC".as_ptr(), 5, 2, core::ptr::null(), 39_000_000, -98_000_000, c"DMR".as_ptr(), 0, -128, 950), 0);
             // Refused: bad source, fix, locator, call.
-            assert_eq!(sbx_hamclock_spot(c"K1ABC".as_ptr(), 9, 0, c"FN42".as_ptr(), 0, 0, core::ptr::null(), 0, 0, 1), -1);
-            assert_eq!(sbx_hamclock_spot(c"K1ABC".as_ptr(), 1, 3, c"FN42".as_ptr(), 0, 0, core::ptr::null(), 0, 0, 1), -1);
-            assert_eq!(sbx_hamclock_spot(c"K1ABC".as_ptr(), 1, 0, core::ptr::null(), 0, 0, core::ptr::null(), 0, 0, 1), -1);
-            assert_eq!(sbx_hamclock_spot(core::ptr::null(), 1, 0, c"FN42".as_ptr(), 0, 0, core::ptr::null(), 0, 0, 1), -1);
+            assert_eq!(sbx_hamclock_spot_in(w, c"K1ABC".as_ptr(), 9, 0, c"FN42".as_ptr(), 0, 0, core::ptr::null(), 0, 0, 1), -1);
+            assert_eq!(sbx_hamclock_spot_in(w, c"K1ABC".as_ptr(), 1, 3, c"FN42".as_ptr(), 0, 0, core::ptr::null(), 0, 0, 1), -1);
+            assert_eq!(sbx_hamclock_spot_in(w, c"K1ABC".as_ptr(), 1, 0, core::ptr::null(), 0, 0, core::ptr::null(), 0, 0, 1), -1);
+            assert_eq!(sbx_hamclock_spot_in(w, core::ptr::null(), 1, 0, c"FN42".as_ptr(), 0, 0, core::ptr::null(), 0, 0, 1), -1);
         }
-        assert_eq!(sbx_hamclock_count(), 3);
+        assert_eq!(unsafe { sbx_hamclock_count_in(w) }, 3);
         let kp = br#"[{"time_tag":"2026-12-17T21:00:00","Kp":1.67,"a_running":6,"station_count":8}]"#;
-        assert_eq!(unsafe { sbx_hamclock_solar_file(1, kp.as_ptr(), kp.len() as u32) }, 0);
+        assert_eq!(unsafe { sbx_hamclock_solar_file_in(w, 1, kp.as_ptr(), kp.len() as u32) }, 0);
         let xr = br#"[{"time_tag":"2026-12-18T11:10:00Z","flux":5.67e-05,"energy":"0.1-0.8nm"}]"#;
-        assert_eq!(unsafe { sbx_hamclock_solar_file(3, xr.as_ptr(), xr.len() as u32) }, 0);
-        assert_eq!(unsafe { sbx_hamclock_solar_file(4, kp.as_ptr(), kp.len() as u32) }, -1, "the wrong reader");
-        assert_eq!(unsafe { sbx_hamclock_solar_file(9, kp.as_ptr(), kp.len() as u32) }, -1);
-        assert_eq!(unsafe { sbx_hamclock_solar_file(1, core::ptr::null(), 0) }, -1);
+        assert_eq!(unsafe { sbx_hamclock_solar_file_in(w, 3, xr.as_ptr(), xr.len() as u32) }, 0);
+        assert_eq!(unsafe { sbx_hamclock_solar_file_in(w, 4, kp.as_ptr(), kp.len() as u32) }, -1, "the wrong reader");
+        assert_eq!(unsafe { sbx_hamclock_solar_file_in(w, 9, kp.as_ptr(), kp.len() as u32) }, -1);
+        assert_eq!(unsafe { sbx_hamclock_solar_file_in(w, 1, core::ptr::null(), 0) }, -1);
 
-        let (n, s) = json(2000);
+        let (n, s) = json(w, 2000);
         assert!(n > 0);
         assert!(s.starts_with(r#"{"v":1,"now":1000,"utc":1797600000,"own":{"lat":41.500000,"lon":-73.000000,"grid":"FN31mm"},"radio":{"hz":14074000,"band":"20m","mode":"USB"},"solar":{"kp":1.67,"kp_t":1797541200,"xray":"M5.6","xray_t":1797592200},"stations":[{"call":"N0CALL-9""#), "{s}");
         assert!(s.contains(r#"{"call":"K1ABC","lat":39.000000,"lon":-98.000000,"fix":"prefix","src":"DV","mode":"DMR","age":50,"fade":100}"#), "{s}");
         assert!(s.ends_with("]}"));
         // Small buffers: whole JSON with fewer stations, then nothing.
-        let (n2, s2) = json(n as u32 - 1);
+        let (n2, s2) = json(w, n as u32 - 1);
         assert!(n2 > 0 && n2 < n && s2.ends_with("]}"));
-        assert_eq!(json(10).0, 0);
-        assert_eq!(unsafe { sbx_hamclock_json(0, 0, 0, 0, 0, core::ptr::null(), 0, core::ptr::null(), core::ptr::null_mut(), 10) }, -1);
+        assert_eq!(json(w, 10).0, 0);
+        assert_eq!(unsafe { sbx_hamclock_json_in(w, 0, 0, 0, 0, 0, core::ptr::null(), 0, core::ptr::null(), core::ptr::null_mut(), 10) }, -1);
 
         let mut o = SbxHamclockSolar { sfi_x10: 0, ssn: 0, a: 0, kp_x100: 0, xray: [0; 8], sfi_t: 9, ssn_t: 9, a_t: 9, kp_t: 9, xray_t: 9 };
-        assert_eq!(unsafe { sbx_hamclock_solar_get(&mut o) }, 0);
+        assert_eq!(unsafe { sbx_hamclock_solar_get_in(w, &mut o) }, 0);
         assert_eq!((o.sfi_x10, o.ssn, o.a, o.kp_x100), (-1, -1, -1, 167));
         assert_eq!((o.sfi_t, o.kp_t), (0, 1_797_541_200));
         assert_eq!(unsafe { CStr::from_ptr(o.xray.as_ptr()) }.to_bytes(), b"M5.6");
-        assert_eq!(unsafe { sbx_hamclock_solar_get(core::ptr::null_mut()) }, -1);
+        assert_eq!(unsafe { sbx_hamclock_solar_get_in(w, core::ptr::null_mut()) }, -1);
 
-        sbx_hamclock_expire(1000, 20);
-        assert_eq!(sbx_hamclock_count(), 1);
-        sbx_hamclock_clear();
-        sbx_hamclock_solar_clear();
-        assert_eq!(sbx_hamclock_count(), 0);
+        unsafe { sbx_hamclock_expire_in(w, 1000, 20) };
+        assert_eq!(unsafe { sbx_hamclock_count_in(w) }, 1);
+        unsafe {
+            sbx_hamclock_clear_in(w);
+            sbx_hamclock_solar_clear_in(w);
+        }
+        assert_eq!(unsafe { sbx_hamclock_count_in(w) }, 0);
+        assert_eq!(unsafe { sbx_hamclock_solar_get_in(w, &mut o) }, 0);
+        assert_eq!(o.kp_x100, -1);
     }
 
-    fn space(rec: Option<&[u8]>, utc: u32, now: u32, why: c_int) -> String {
+    fn space(w: *mut c_void, rec: Option<&[u8]>, utc: u32, now: u32, why: c_int) -> String {
         let mut b = vec![0 as c_char; 1536];
         let (p, l) = rec.map_or((core::ptr::null(), 0), |r| (r.as_ptr(), r.len() as u32));
-        let n = unsafe { sbx_hamclock_space_json(p, l, utc, now, why, b.as_mut_ptr(), 1536) };
+        let n = unsafe { sbx_hamclock_space_json_in(w, p, l, utc, now, why, b.as_mut_ptr(), 1536) };
         assert!(n > 0, "{n}");
         String::from_utf8(b[..n as usize].iter().map(|&c| c as u8).collect()).unwrap()
     }
@@ -497,9 +630,8 @@ mod tests {
     #[test]
     fn space_panel_from_a_weather_record() {
         use weather::swpc::{Day, Scales};
-        let _l = LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        sbx_hamclock_clear();
-        sbx_hamclock_solar_clear();
+        let mut wk = Work::new();
+        let w = wk.p();
         const UTC: u32 = 1_797_600_000;
         let mut wx = weather::Weather::new();
         wx.space.solar.sfi_x10 = Some(solar::At { v: 1500, t: UTC - 3600 });
@@ -511,8 +643,8 @@ mod tests {
         let mut rec = vec![0u8; weather::cache::SIZE];
         assert!(weather::cache::save(&wx, &mut rec).is_some());
         // A 20 m decode a minute ago.
-        unsafe { assert_eq!(sbx_hamclock_spot(c"K1ABC".as_ptr(), 1, 0, c"FN42".as_ptr(), 0, 0, core::ptr::null(), 14_075, -5, 940), 0) };
-        let s = space(Some(&rec), UTC, 1000, 0);
+        unsafe { assert_eq!(sbx_hamclock_spot_in(w, c"K1ABC".as_ptr(), 1, 0, c"FN42".as_ptr(), 0, 0, core::ptr::null(), 14_075, -5, 940), 0) };
+        let s = space(w, Some(&rec), UTC, 1000, 0);
         assert!(s.starts_with(r#"{"v":1,"utc":1797600000,"src":"NOAA SWPC","ok":true,"fetched":1797599700,"age":300,"sfi":150.0,"#), "{s}");
         assert!(s.contains(r#""kp":5.67,"#) && s.contains(r#""a":12,"#), "{s}");
         assert!(s.contains(r#""scales":{"t":1797599400,"r":0,"s":0,"g":1,"days":[{"t":1797600000,"r_minor":20,"r_major":1,"s":1,"g":1},{"t":1797686400,"#), "{s}");
@@ -522,53 +654,95 @@ mod tests {
         assert!(s.contains(r#"{"band":"160-80m","day":"poor","night":"fair","heard":0}"#), "{s}");
         // A broken record: nothing from it, the reason says why.
         rec[100] ^= 1;
-        let s = space(Some(&rec), UTC, 1000, 4);
+        let s = space(w, Some(&rec), UTC, 1000, 4);
         assert!(s.contains(r#""ok":false,"why":4,"why_text":"No internet through this Wi-Fi""#), "{s}");
         // No record: SWPC files given directly still show.
         let kp = br#"[{"time_tag":"2026-12-18T09:00:00","Kp":2.0,"a_running":6,"station_count":8}]"#;
-        assert_eq!(unsafe { sbx_hamclock_solar_file(1, kp.as_ptr(), kp.len() as u32) }, 0);
-        let s = space(None, UTC, 1000, 7);
+        assert_eq!(unsafe { sbx_hamclock_solar_file_in(w, 1, kp.as_ptr(), kp.len() as u32) }, 0);
+        let s = space(w, None, UTC, 1000, 7);
         assert!(s.contains(r#""ok":true"#) && s.contains(r#""kp":2.00"#) && !s.contains("why"), "position/NWS reasons do not apply: {s}");
-        sbx_hamclock_solar_clear();
-        assert!(space(None, 0, 0, 10).contains(r#""why":9,"#), "first fetch due");
-        assert!(space(None, 0, 0, 3).contains(r#""why":1,"#), "never fetched");
-        assert_eq!(unsafe { sbx_hamclock_space_json(core::ptr::null(), 0, 0, 0, 0, core::ptr::null_mut(), 10) }, -1);
+        unsafe { sbx_hamclock_solar_clear_in(w) };
+        assert!(space(w, None, 0, 0, 10).contains(r#""why":9,"#), "first fetch due");
+        assert!(space(w, None, 0, 0, 3).contains(r#""why":1,"#), "never fetched");
+        assert_eq!(unsafe { sbx_hamclock_space_json_in(w, core::ptr::null(), 0, 0, 0, 0, core::ptr::null_mut(), 10) }, -1);
         let mut small = [0 as c_char; 50];
-        assert_eq!(unsafe { sbx_hamclock_space_json(core::ptr::null(), 0, 0, 0, 0, small.as_mut_ptr(), 50) }, 0);
-        sbx_hamclock_clear();
+        assert_eq!(unsafe { sbx_hamclock_space_json_in(w, core::ptr::null(), 0, 0, 0, 0, small.as_mut_ptr(), 50) }, 0);
     }
 
     #[test]
     fn hotspot_callers_through_the_c_calls() {
-        let _l = LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        sbx_hamclock_hotspot_clear();
+        let mut wk = Work::new();
+        let w = wk.p();
         let n = core::ptr::null();
         unsafe {
-            assert_eq!(sbx_hamclock_hotspot_caller(c"K1ABC".as_ptr(), c"DMR".as_ptr(), 1, 3100, n, 0, c"FN42".as_ptr(), 0, 0, 90), 0);
-            assert_eq!(sbx_hamclock_hotspot_caller(c"N0CALL".as_ptr(), c"YSF".as_ptr(), 0, 0, c"America-Link".as_ptr(), -1, n, 0, 0, 95), 0);
-            assert_eq!(sbx_hamclock_hotspot_caller(c"N0CALL-7".as_ptr(), c"M17".as_ptr(), 1, 0, n, 2, n, 45_000_000, -79_000_000, 80), 0);
+            assert_eq!(sbx_hamclock_hotspot_caller_in(w, c"K1ABC".as_ptr(), c"DMR".as_ptr(), 1, 3100, n, 0, c"FN42".as_ptr(), 0, 0, 90), 0);
+            assert_eq!(sbx_hamclock_hotspot_caller_in(w, c"N0CALL".as_ptr(), c"YSF".as_ptr(), 0, 0, c"America-Link".as_ptr(), -1, n, 0, 0, 95), 0);
+            assert_eq!(sbx_hamclock_hotspot_caller_in(w, c"N0CALL-7".as_ptr(), c"M17".as_ptr(), 1, 0, n, 2, n, 45_000_000, -79_000_000, 80), 0);
             // Refused: direction, room, fix, grid, position, call, mode.
-            assert_eq!(sbx_hamclock_hotspot_caller(c"K1ABC".as_ptr(), c"DMR".as_ptr(), 2, 0, n, -1, n, 0, 0, 1), -1);
-            assert_eq!(sbx_hamclock_hotspot_caller(c"K1ABC".as_ptr(), c"DMR".as_ptr(), 0, 0, c"a\"b".as_ptr(), -1, n, 0, 0, 1), -1);
-            assert_eq!(sbx_hamclock_hotspot_caller(c"K1ABC".as_ptr(), c"DMR".as_ptr(), 0, 0, n, 3, n, 0, 0, 1), -1);
-            assert_eq!(sbx_hamclock_hotspot_caller(c"K1ABC".as_ptr(), c"DMR".as_ptr(), 0, 0, n, 0, n, 0, 0, 1), -1);
-            assert_eq!(sbx_hamclock_hotspot_caller(c"K1ABC".as_ptr(), c"DMR".as_ptr(), 0, 0, n, 1, n, 91_000_000, 0, 1), -1);
-            assert_eq!(sbx_hamclock_hotspot_caller(n, c"DMR".as_ptr(), 0, 0, n, -1, n, 0, 0, 1), -1);
-            assert_eq!(sbx_hamclock_hotspot_caller(c"K1ABC".as_ptr(), n, 0, 0, n, -1, n, 0, 0, 1), -1);
+            assert_eq!(sbx_hamclock_hotspot_caller_in(w, c"K1ABC".as_ptr(), c"DMR".as_ptr(), 2, 0, n, -1, n, 0, 0, 1), -1);
+            assert_eq!(sbx_hamclock_hotspot_caller_in(w, c"K1ABC".as_ptr(), c"DMR".as_ptr(), 0, 0, c"a\"b".as_ptr(), -1, n, 0, 0, 1), -1);
+            assert_eq!(sbx_hamclock_hotspot_caller_in(w, c"K1ABC".as_ptr(), c"DMR".as_ptr(), 0, 0, n, 3, n, 0, 0, 1), -1);
+            assert_eq!(sbx_hamclock_hotspot_caller_in(w, c"K1ABC".as_ptr(), c"DMR".as_ptr(), 0, 0, n, 0, n, 0, 0, 1), -1);
+            assert_eq!(sbx_hamclock_hotspot_caller_in(w, c"K1ABC".as_ptr(), c"DMR".as_ptr(), 0, 0, n, 1, n, 91_000_000, 0, 1), -1);
+            assert_eq!(sbx_hamclock_hotspot_caller_in(w, n, c"DMR".as_ptr(), 0, 0, n, -1, n, 0, 0, 1), -1);
+            assert_eq!(sbx_hamclock_hotspot_caller_in(w, c"K1ABC".as_ptr(), n, 0, 0, n, -1, n, 0, 0, 1), -1);
         }
-        assert_eq!(sbx_hamclock_hotspot_count(), 3);
+        assert_eq!(unsafe { sbx_hamclock_hotspot_count_in(w) }, 3);
         let mut b = [0 as c_char; 1024];
-        let len = unsafe { sbx_hamclock_hotspot_json(100, 1, c"DMR".as_ptr(), 3100, n, b.as_mut_ptr(), 1024) };
+        let len = unsafe { sbx_hamclock_hotspot_json_in(w, 100, 1, c"DMR".as_ptr(), 3100, n, b.as_mut_ptr(), 1024) };
         let s = String::from_utf8(b[..len as usize].iter().map(|&c| c as u8).collect()).unwrap();
         assert!(s.starts_with(r#"{"v":1,"now":100,"on":true,"mode":"DMR","tg":3100,"callers":[{"call":"N0CALL","mode":"YSF","dir":"rf","room":"America-Link","age":5,"fade":100},{"call":"K1ABC""#), "{s}");
         assert!(s.contains(r#""fix":"prefix","approx":true,"age":20"#) && s.ends_with("]}"), "{s}");
-        assert_eq!(unsafe { sbx_hamclock_hotspot_json(100, 0, n, 0, c"bad\"".as_ptr(), b.as_mut_ptr(), 1024) }, -1);
-        assert_eq!(unsafe { sbx_hamclock_hotspot_json(100, 0, n, 0, n, core::ptr::null_mut(), 1024) }, -1);
-        assert_eq!(unsafe { sbx_hamclock_hotspot_json(100, 0, n, 0, n, b.as_mut_ptr(), 10) }, 0);
-        sbx_hamclock_hotspot_expire(100, 12);
-        assert_eq!(sbx_hamclock_hotspot_count(), 2);
-        sbx_hamclock_hotspot_clear();
-        assert_eq!(sbx_hamclock_hotspot_count(), 0);
-        assert!(sbx_hamclock_state_size() > 0);
+        assert_eq!(unsafe { sbx_hamclock_hotspot_json_in(w, 100, 0, n, 0, c"bad\"".as_ptr(), b.as_mut_ptr(), 1024) }, -1);
+        assert_eq!(unsafe { sbx_hamclock_hotspot_json_in(w, 100, 0, n, 0, n, core::ptr::null_mut(), 1024) }, -1);
+        assert_eq!(unsafe { sbx_hamclock_hotspot_json_in(w, 100, 0, n, 0, n, b.as_mut_ptr(), 10) }, 0);
+        unsafe { sbx_hamclock_hotspot_expire_in(w, 100, 12) };
+        assert_eq!(unsafe { sbx_hamclock_hotspot_count_in(w) }, 2);
+        unsafe { sbx_hamclock_hotspot_clear_in(w) };
+        assert_eq!(unsafe { sbx_hamclock_hotspot_count_in(w) }, 0);
+    }
+
+    #[test]
+    fn a_work_never_made_or_done_is_refused() {
+        let need = sbx_hamclock_work_size() as usize;
+        assert!(need > 0);
+        let mut m = vec![0u8; need];
+        let p: *mut c_void = m.as_mut_ptr().cast();
+        assert_eq!(unsafe { sbx_hamclock_work_init(core::ptr::null_mut(), need as u32) }, work::WORK_NULL);
+        assert_eq!(unsafe { sbx_hamclock_work_init(p, need as u32 - 1) }, work::WORK_SMALL);
+        let n = core::ptr::null();
+        let mut b = [0 as c_char; 1536];
+        let mut o = SbxHamclockSolar { sfi_x10: 0, ssn: 0, a: 0, kp_x100: 0, xray: [0; 8], sfi_t: 0, ssn_t: 0, a_t: 0, kp_t: 0, xray_t: 0 };
+        let kp = br#"[{"time_tag":"2026-12-17T21:00:00","Kp":1.67,"a_running":6,"station_count":8}]"#;
+        let refused = |w: *mut c_void, o: &mut SbxHamclockSolar, b: &mut [c_char; 1536]| unsafe {
+            sbx_hamclock_clear_in(w);
+            sbx_hamclock_expire_in(w, 1, 1);
+            sbx_hamclock_solar_clear_in(w);
+            sbx_hamclock_hotspot_clear_in(w);
+            sbx_hamclock_hotspot_expire_in(w, 1, 1);
+            assert_eq!(sbx_hamclock_count_in(w), SBX_HC_BAD_WORK);
+            assert_eq!(sbx_hamclock_hotspot_count_in(w), SBX_HC_BAD_WORK);
+            assert_eq!(sbx_hamclock_spot_in(w, c"K1ABC".as_ptr(), 1, 0, c"FN42".as_ptr(), 0, 0, n, 0, 0, 1), SBX_HC_BAD_WORK);
+            assert_eq!(sbx_hamclock_solar_file_in(w, 1, kp.as_ptr(), kp.len() as u32), SBX_HC_BAD_WORK);
+            assert_eq!(sbx_hamclock_solar_get_in(w, o), SBX_HC_BAD_WORK);
+            assert_eq!(sbx_hamclock_json_in(w, 0, 0, 0, 0, 0, n, 0, n, b.as_mut_ptr(), 1536), SBX_HC_BAD_WORK);
+            assert_eq!(sbx_hamclock_hotspot_caller_in(w, c"K1ABC".as_ptr(), c"DMR".as_ptr(), 1, 3100, n, -1, n, 0, 0, 1), SBX_HC_BAD_WORK);
+            assert_eq!(sbx_hamclock_hotspot_json_in(w, 0, 0, n, 0, n, b.as_mut_ptr(), 1536), SBX_HC_BAD_WORK);
+            assert_eq!(sbx_hamclock_space_json_in(w, core::ptr::null(), 0, 0, 0, 0, b.as_mut_ptr(), 1536), SBX_HC_BAD_WORK);
+        };
+        // Never made (and NULL).
+        refused(p, &mut o, &mut b);
+        refused(core::ptr::null_mut(), &mut o, &mut b);
+        // Made, used, done: refused again, and done twice is harmless.
+        assert_eq!(unsafe { sbx_hamclock_work_init(p, need as u32) }, 0);
+        assert_eq!(unsafe { sbx_hamclock_spot_in(p, c"K1ABC".as_ptr(), 1, 0, c"FN42".as_ptr(), 0, 0, n, 0, 0, 1) }, 0);
+        assert_eq!(unsafe { sbx_hamclock_count_in(p) }, 1);
+        unsafe { sbx_hamclock_work_done(p) };
+        refused(p, &mut o, &mut b);
+        unsafe { sbx_hamclock_work_done(p) };
+        // Made again: empty.
+        assert_eq!(unsafe { sbx_hamclock_work_init(p, need as u32) }, 0);
+        assert_eq!(unsafe { sbx_hamclock_count_in(p) }, 0);
+        unsafe { sbx_hamclock_work_done(p) };
     }
 }

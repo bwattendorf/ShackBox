@@ -17,9 +17,9 @@ nothing has run on a radio**; this file is what the firmware (Open705
 | `/hamclock` (also `/hamclock.html`) | GET | `text/html; charset=utf-8` | the file `web/hamclock.html` | once |
 | `/hamclock.js` | GET | `application/javascript` | the file `web/hamclock.js` | once |
 | `/hamclock/world.map` | GET | `application/octet-stream` | the bytes of `\IC-705\WORLD.MAP` (5.6 KB) | once |
-| `/hamclock/feed.json` | GET | `application/json` | `sbx_hamclock_json` | every 5 s |
-| `/hamclock/space.json` | GET | `application/json` | `sbx_hamclock_space_json` | every 60 s |
-| `/hamclock/hotspot.json` | GET | `application/json` | `sbx_hamclock_hotspot_json` | every 5 s |
+| `/hamclock/feed.json` | GET | `application/json` | `sbx_hamclock_json_in` | every 5 s |
+| `/hamclock/space.json` | GET | `application/json` | `sbx_hamclock_space_json_in` | every 60 s |
+| `/hamclock/hotspot.json` | GET | `application/json` | `sbx_hamclock_hotspot_json_in` | every 5 s |
 
 All three JSON answers: `Cache-Control: no-store` (they change every
 poll), `Content-Length` set, no cookies, `Connection: close` is fine. The
@@ -59,12 +59,12 @@ The page's query parameters `?feed=`, `?space=`, `?hotspot=`, `?map=` and
 ## `/hamclock/feed.json`: decoded stations
 
 ```c
-int sbx_hamclock_json(uint32_t now, uint32_t utc, int has_own, int32_t own_lat_e6,
+int sbx_hamclock_json_in(void *work, uint32_t now, uint32_t utc, int has_own, int32_t own_lat_e6,
                       int32_t own_lon_e6, const char *grid, uint32_t hz,
                       const char *mode, char *out, uint32_t cap);
 ```
 
-Filled from the stations the decoders add with `sbx_hamclock_spot` (FT8,
+Filled from the stations the decoders add with `sbx_hamclock_spot_in` (FT8,
 FT4, WSPR, APRS, DV; 96 kept). Format version 1 as in
 docs/HAMCLOCK_WEB.md, now with `"fade"` after each station's `"age"` and
 stations an hour old left out. Example (`web/test/hamclock_feed.json`,
@@ -88,7 +88,7 @@ No data: `"stations":[]` and the parts the radio does not know left out.
 
 ```c
 #define SBX_HC_SPACE_MAX 1536
-int sbx_hamclock_space_json(const uint8_t *rec, uint32_t rec_len, uint32_t utc,
+int sbx_hamclock_space_json_in(void *work, const uint8_t *rec, uint32_t rec_len, uint32_t utc,
                             uint32_t now, int wx_why, char *out, uint32_t cap);
 ```
 
@@ -98,7 +98,7 @@ int sbx_hamclock_space_json(const uint8_t *rec, uint32_t rec_len, uint32_t utc,
   card. NULL/0 for none. A record that does not check out (magic, version,
   size, CRC, fields) is ignored as a whole. Only the space-weather part is
   used (flux, sunspot number, A, Kp, X-ray, NOAA scales, the time it was
-  fetched). SWPC files handed to `sbx_hamclock_solar_file` are merged in
+  fetched). SWPC files handed to `sbx_hamclock_solar_file_in` are merged in
   (the newer value wins), so a companion that fetches them also fills it.
 - `utc`: seconds since 1970, 0 when the radio does not know (then ages are
   not judged and everything known is used).
@@ -209,14 +209,14 @@ the night; G3 or R3 takes a good day to poor.
 ## `/hamclock/hotspot.json`: hotspot callers
 
 ```c
-int sbx_hamclock_hotspot_caller(const char *call, const char *mode, int dir,
+int sbx_hamclock_hotspot_caller_in(void *work, const char *call, const char *mode, int dir,
                                 uint32_t tg, const char *room, int fix,
                                 const char *grid, int32_t lat_e6, int32_t lon_e6, uint32_t now);
-int sbx_hamclock_hotspot_json(uint32_t now, int on, const char *mode,
+int sbx_hamclock_hotspot_json_in(void *work, uint32_t now, int on, const char *mode,
                               uint32_t tg, const char *room, char *out, uint32_t cap);
 ```
 
-The hotspot calls `sbx_hamclock_hotspot_caller` at the start of each over
+The hotspot calls `sbx_hamclock_hotspot_caller_in` at the start of each over
 (and may again as a position arrives): the call, the mode text, `dir`
 `SBX_HC_DIR_RF` (a radio heard by the 705) or `SBX_HC_DIR_NET`, the talk
 group (`tg`) or room name, and the place if known: `SBX_HC_AT_POS` a
@@ -224,7 +224,7 @@ position the station sent (YSF GPS, D-STAR DPRS, DMR GPS, M17),
 `SBX_HC_AT_GRID` a grid it sent, `SBX_HC_AT_PREFIX` its call prefix's
 point (approximate), or `SBX_HC_NO_PLACE`. 16 callers kept; the same call
 replaces its entry (a place already known is kept when the new over has
-none); `sbx_hamclock_hotspot_expire(now, 3600)` now and then. No
+none); `sbx_hamclock_hotspot_expire_in(work, now, 3600)` now and then. No
 account-based online lookups are made for this.
 
 Example (`web/test/hamclock_hotspot.json`, made-up stations; two shown):
@@ -249,7 +249,10 @@ holds all 16. Refresh: every 5 s. No data: `"callers":[]` (the page says
 
 ## RAM
 
-Measured on the PC (x86-64) with `sbx_hamclock_state_size()`; the ARM
-figure is in docs/cloud/hamclock-web.md. The JSON writers use fixed
+The stations, solar values and callers live in a work area the caller
+lends (`sbx_hamclock_work_size()` bytes, made with `sbx_hamclock_work_init`,
+given back after `sbx_hamclock_work_done`), not in a static: the firmware
+takes it from its heap while Wi-Fi is on. 6140 bytes on the PC (x86-64);
+the ARM figure is in docs/cloud/hamclock-web.md. The JSON writers use fixed
 scratch on the stack (at most 512 + 256 bytes) and no heap; the space
 answer reads the cache record into a `Weather` (about 3.6 KB of stack).
