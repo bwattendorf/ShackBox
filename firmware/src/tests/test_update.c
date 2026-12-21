@@ -1094,6 +1094,30 @@ int same_text(const char *a, const char *b)
 {
     return host_same(a, b);
 }
+/* FreeRTOS for the console's task: run at once, here */
+typedef void *TaskHandle_t;
+typedef uint32_t StackType_t;
+#define HEAP_ROOM_H
+#define HEAP_TASK(words) ((size_t)(words) * 4 + 512)
+#define tskIDLE_PRIORITY 0
+#define pdPASS 1
+static int heap_room(size_t n)
+{
+    return 1;
+}
+static int tasks_made;
+int xTaskCreate(void (*fn)(void *), const char *name, uint32_t words, void *arg, int prio, TaskHandle_t *t)
+{
+    tasks_made++;
+    fn(arg);
+    return pdPASS;
+}
+void vTaskDelete(void *t)
+{
+}
+void vTaskDelay(uint32_t ticks)
+{
+}
 volatile int radio_vd_mv = 7400;
 struct radio_tx_state radio_tx;
 void *page_mem_take(size_t n, const char *what)
@@ -1119,6 +1143,7 @@ static void test_console(void)
         }
         CHECK_EQ(put_file("SHACKBOX/UPDATE/IN/MANIFEST.TXT", r2.mf, r2.mf_len), 0);
     }
+    tasks_made = 0;
     argv[0] = a0;
     format(a0, sizeof a0, "check");
     host_text_clear();
@@ -1142,6 +1167,7 @@ static void test_console(void)
     CHECK(host_text_has("update:"));
     format(a0, sizeof a0, "nonsense");
     CHECK_EQ(cmd_update(1, argv), CMD_USAGE);
+    CHECK_EQ(tasks_made, 3);            /* check, install, rollback: each in the task */
     memcpy(image, base, image_size);
     power_on();
 }

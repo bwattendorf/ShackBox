@@ -4,8 +4,14 @@
  * file under its card path: IN\IC-705\APP.BIN ...) stands in for the
  * server. Not wired into start-up, menus or the Wi-Fi task; the trusted
  * release keys come from update_keys.h (none built in yet: then nothing
- * is accepted). Runs in the remote task, which owns the card. */
+ * is accepted). The command runs in the remote task, which owns the card;
+ * the work itself runs in a task of its own ("upd", STACK below: the
+ * library's signature check alone needs ~18 KB of stack on the ARM,
+ * more than the remote task has) while the remote task waits for it, so
+ * the card is still used by one task at a time. */
 #include "FreeRTOS.h"
+#include "task.h"
+#include "heap_room.h"
 #include "errors.h"
 #include "fat.h"
 #include "lib.h"
@@ -179,6 +185,58 @@ static int consent(int argc, char **argv)
     return c;
 }
 
+/* the work, in its own task while the remote task waits */
+#define STACK (24 * 1024 / 4)           /* words: tools/stack_depth.py checks it at the build */
+
+static struct {
+    volatile int busy;
+    int op, consent, result;
+} job;
+
+enum { OP_CHECK, OP_GET, OP_INSTALL, OP_ROLLBACK, OP_RECOVER };
+
+static void upd_task(void *arg)
+{
+    (void)arg;
+    switch (job.op) {
+    case OP_CHECK:
+        job.result = upd_check(0);
+        break;
+    case OP_GET:
+        job.result = upd_get(job.consent);
+        break;
+    case OP_INSTALL:
+        job.result = upd_install(job.consent);
+        break;
+    case OP_ROLLBACK:
+        job.result = upd_rollback();
+        break;
+    default:
+        job.result = upd_recover();
+        break;
+    }
+    job.busy = 0;
+    vTaskDelete(0);                     /* the stack back to the heap */
+}
+
+static int run_job(int op, int consent)
+{
+    TaskHandle_t t;
+
+    job.op = op;
+    job.consent = consent;
+    job.result = UPD_E_ARG;
+    job.busy = 1;
+    if (!heap_room(HEAP_TASK(STACK)) || xTaskCreate(upd_task, "upd", STACK, 0, tskIDLE_PRIORITY + 1, &t) != pdPASS) {
+        job.busy = 0;
+        fail("no room in the heap for the update's task\n");
+        return UPD_E_NOMEM;
+    }
+    while (job.busy)
+        vTaskDelay(pdMS_TO_TICKS(10));
+    return job.result;
+}
+
 int cmd_update(int argc, char **argv)
 {
     char line[200];
@@ -195,15 +253,15 @@ int cmd_update(int argc, char **argv)
         return CMD_OK;
     }
     if (same_text(argv[0], "check"))
-        r = upd_check(0);
+        r = run_job(OP_CHECK, 0);
     else if (same_text(argv[0], "get"))
-        r = upd_get(consent(argc, argv));
+        r = run_job(OP_GET, consent(argc, argv));
     else if (same_text(argv[0], "install"))
-        r = upd_install(consent(argc, argv));
+        r = run_job(OP_INSTALL, consent(argc, argv));
     else if (same_text(argv[0], "rollback"))
-        r = upd_rollback();
+        r = run_job(OP_ROLLBACK, 0);
     else if (same_text(argv[0], "recover"))
-        r = upd_recover();
+        r = run_job(OP_RECOVER, 0);
     else {
         close_work();
         return CMD_USAGE;
