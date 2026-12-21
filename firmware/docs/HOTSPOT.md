@@ -123,9 +123,13 @@ login's RPTC at 0.0001 degree; never logged; byte 613, hsx_pos, on only
 when exactly 1). My Call and the DMR ID are
 SET > My Station's. A settings file from before these bytes loads with
 them all 0: NET DExtra (DV GW as it was), RELAY off, RF transmit off.
-RELAY and RF TX have bytes (hsx_relay, hsx_rf_tx) but no keys yet: the
-RF-to-network relay is not wired in this firmware, and RF transmit is
-locked (below).
+SETUP's second page (RF, the key left of return) has the RF modes,
+RELAY, RF TX, TX MODE, TOT and HANG. RELAY ON sends the calls the radio
+hears on FREQ to the network (`app/hs_relay.c`); RF TX ON puts network
+calls on the air (`app/hs_air.c`, TXG_SRC_HOTSPOT through tx_guard), but
+only with the bench lock open (below; `hotspot unlock` on the USB console
+until restart). docs/HOTSPOT_FULL.md has the whole of it and the bench
+check still to do.
 
 Byte clash to settle at merge: branch tx-dv uses 412..451, the cloud
 settings-voice pass 450..599, settings-digital 600 on.
@@ -142,11 +146,14 @@ TG (byte 472, hsx_tg); the DMR password can come from the card's
 
 `src/app/hotspot_tx.h`: `GEN_TX_BENCH_HOTSPOT 0`. A network call is never
 put on the air (hs_route_net gives HSW_TX_LOCKED; test_hs_core checks the
-constant). tx_guard has the source ready, `TXG_SRC_HOTSPOT`: automatic,
-2 min a call, 10 calls in a row with nobody heard on RF, 60 an hour
-(docs/TX_WATCHDOG.md). gen_tx is not on this branch; nothing in the
-hotspot calls radio_tx_ask. Who may key an unattended hotspot (automatic
-control) is Bruce's question.
+constant) unless the USB console's `hotspot unlock` opened it (until
+restart, never saved; `hotspot lock` shuts it, and a call on the air
+ends). Unlocked, app/hs_air.c asks `radio_tx_ask(s, TXG_SRC_HOTSPOT)`
+and tx_guard decides at key-up: automatic, 2 min a call, 10 calls in a
+row with nobody heard on RF, 60 an hour (docs/TX_WATCHDOG.md). Bruce
+(2026-12-18): after the bench check it may key unattended with those
+limits; with the lock open and RF TX on, tx_guard's operator-idle stop
+does not hold the hotspot's source (`tx_guard_hotspot_unattended`).
 
 ## The map (CLOCK page) and where stations are
 

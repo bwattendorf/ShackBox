@@ -99,5 +99,60 @@ the commits of this branch.
 
 ## Status
 
-See the commits on branch hotspot-full; this section is updated at the
-end of the work.
+Built and host-tested on branch hotspot-full (2026-12-21); nothing of it
+has been on the radio yet.
+
+- Settings: SETUP's RF page (`hs_set.c`, `hotspot_ui.c`), read by the task
+  at each configure (`hs_set_cfg`, the hang time into `hs_floor`, the TOT
+  into the ask).
+- RF -> network: the tap (`modes/dv_call.h` `dv_call_tap`: the modes'
+  begin, IDs, text, end; `voc_cmd.c`'s voice frames; M17's own begin and
+  end) into a ring, drained by the hotspot task into `hs_relay_event`
+  (`hs_relay.c`) and Terminal's framer. D-STAR, DMR, YSF, M17 and NXDN
+  (reframed to DMR / YSF) as in the table; P25 refused (codec). A call heard
+  on RF is the hotspot's "reply" (`tx_guard_auto_reply(TXG_SRC_HOTSPOT)`).
+- Network -> RF: `hs_air.c` (pure, `tests/test_hs_air.c`), the hooks from
+  the DExtra stream and `hs_net.c`'s jitter buffer, `modes/dv_feed.h` read
+  by D-STAR, DMR, YSF, NXDN and M17's transmitters
+  (`tests/test_dv_feed_air.c`: each mode's air signal decoded by its own
+  receiver gives back the network's frames, in order, and the caller's
+  IDs; with no feed, the radio's own). While a call is on the air it is not
+  played on the speaker as well.
+- radio.c refuses `TXG_SRC_HOTSPOT` outside a DV mode (the hotspot never
+  sends the microphone); `tx_guard_ask_max` gives it its 120 s (hs_air asks
+  at most 115, or the TOT).
+- Bench lock: `GEN_TX_BENCH_HOTSPOT 0`; the USB console's `hotspot unlock`
+  opens it until restart (never saved), `hotspot lock` shuts it.
+  `tools/test_tx_paths.py` and `tests/test_tx_guard.c`
+  (`hotspot_unattended`) hold the rules above.
+- Memory: the hotspot's RF side and the task's own state (the DExtra
+  stream, its status, its packet and datagram buffers, the DMR / YSF / M17
+  link state, the jitter buffer, the heard list) are lent from the heap the
+  first time MENU > DV GW opens; `hotspot.c`, `hs_net.c`, `dextra.c`,
+  `dvstream.c` and `hs_frame.c` are now built -Os (network-paced, 50
+  frames a second at most); the pages share one copy of the heard list.
+
+Not done: P25 both ways (no published network format); transcoding
+(D-STAR <-> AMBE+2, IMBE, Codec 2); DMR duplex / two slots; DPlus, DCS,
+FCS. Before the lock is set to 1: the bench check below.
+
+### What the radio check needs
+
+Receive first: Wi-Fi to Bruce's network, the hotspot linked (DExtra, then
+DMR), a handheld on FREQ in the mode: its calls heard on the radio, then
+RELAY ON and the calls seen on the network (BrandMeister's last-heard, the
+reflector's dashboard). The console's `hotspot` shows "RF -> net" counts.
+
+### Bench check before the first RF transmit (lock still 0, console unlock)
+
+1. Dummy load on the antenna socket (the 50 dB / 50 W attenuator to the
+   tinySA), SET > Max TX Power 1 %, Transmit ON.
+2. A second radio (the handheld) on FREQ in the mode, decoding.
+3. `hotspot unlock` on the USB console, SETUP RF: RF TX ON, TX MODE, TOT 1
+   min. A network call: the console's `hotspot` shows "ON THE AIR", the
+   handheld shows the caller (D-STAR MY, DMR ID and TG) and plays it.
+4. Check each stop: Transmit OFF mid-call (unkeys at once), `hotspot lock`,
+   the call's end (unkeys after the frames), a call longer than the TOT,
+   the handheld keying first (the network call refused: half duplex).
+5. Transmit OFF and `hotspot lock` after; note the results in this file.
+   Only then may GEN_TX_BENCH_HOTSPOT be set to 1, by hand.

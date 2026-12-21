@@ -1084,6 +1084,21 @@ and cites the document letter.
   fields are as widely used; to be checked.
 - None of these is reached by the firmware: every lookup needs HTTPS and
   this radio has no TLS (hs_lookup.h). The tests use canned answers.
+## The hotspot's RF relay and network -> RF (`src/app/hs_relay.c`, `hs_air.c`, `src/modes/dv_feed.c`, the tap in `dv_call.c`; docs/HOTSPOT_FULL.md)
+
+Our own design, written 2026-12-21 for ShackBox, from the facts already
+restated in our headers for the network protocols (section above) and the
+air interfaces (the modes' own sections): which IDs each header carries
+(D-STAR MY1/MY2/RPT1/RPT2/UR: JARL's D-STAR specification; DMR source,
+destination and FLCO group or unit: ETSI TS 102 361-1/-2; YSF source and
+destination calls: Yaesu's published System Fusion description; M17 LSF
+source and destination: the M17 Project's specification; Homebrew's DMRD
+and the DExtra / YSF / M17 reflector packets: the documents cited above).
+No MMDVMHost, DMRGateway, YSFGateway, DMR2YSF, Pi-Star, WPSD,
+ircDDBGateway, OP25, DSD or codec2 source was read; the half-duplex floor,
+the relay's decisions, the hand-off of frames between the tasks and the
+transmit path through tx_guard are ours.
+
 ## The Morse trainer (`src/app/morse_*.c`, docs/MORSE.md)
 
 - **What it is:** a thin screen over shackbox-modes' Morse trainer
