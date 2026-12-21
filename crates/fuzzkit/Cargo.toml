@@ -68,3 +68,4 @@ tonesq = { path = "../tonesq" }
 g3ruh = { path = "../g3ruh" }
 bpsk1200 = { path = "../bpsk1200" }
 ascope = { path = "../ascope" }
+shackbox-ffi = { path = "../shackbox-ffi" }
