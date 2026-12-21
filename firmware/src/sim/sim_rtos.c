@@ -138,14 +138,17 @@ BaseType_t xTaskCreate(TaskFunction_t fn, const char *name, uint32_t words, void
         vPortFree(t);
         return -1;
     }
+    /* the slot taken before getcontext, which returns twice: nothing
+     * local is used after it (-Wclobbered with SAN=1); the task runs
+     * only from sim_tasks_run, so the order is the same to it */
+    tasks[i] = t;
+    if (out)
+        *out = t;
     getcontext(&t->ctx);
     t->ctx.uc_stack.ss_sp = t->host_stack;
     t->ctx.uc_stack.ss_size = HOST_STACK;
     t->ctx.uc_link = 0;
     makecontext(&t->ctx, task_start, 0);
-    tasks[i] = t;
-    if (out)
-        *out = t;
     return pdPASS;
 }
 
