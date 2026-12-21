@@ -1,0 +1,127 @@
+/* The hotspot's network -> RF path (hs_air.c): a call from the network put
+ * on the air to the handheld. Pure (no OS): the hotspot task (hotspot.c)
+ * runs it with the real radio_tx_ask and tx_guard; the host tests with
+ * their own (tests/test_hs_air.c). docs/HOTSPOT_FULL.md.
+ *
+ * It keys ONLY by asking: ops->ask(seconds, TXG_SRC_HOTSPOT), radio.h's
+ * radio_tx_ask, so radio.c's tx_guard decides at key-up (Transmit ON, Max
+ * TX Power, the band plan and the cellular block, the region, the SWR
+ * trip, the watchdog, the TOT, the source's own limits: 2 min a call, 10
+ * calls in a row with no RF call heard, 60 an hour). Before asking it
+ * refuses by itself, in this order:
+ *   HSA_ROUTE      hs_core.h hs_route_net says no (hotspot off, no network,
+ *                  RF TX off, the mode not on, another codec, and LAST the
+ *                  bench lock: hotspot_tx.h); route_why says which
+ *   HSA_TX_OFF     SET > Function > Transmit OFF
+ *   HSA_NO_FREQ    no hotspot frequency set (SETUP FREQ)
+ *   HSA_OFF_FREQ   the radio not on it
+ *   HSA_RADIO_MODE the radio not in the TX MODE
+ *   HSA_RF_BUSY    an RF call being received (half duplex)
+ *   HSA_TERMINAL   Network Terminal talking
+ *   HSA_BUSY       another transmission on or asked for
+ *   HSA_FLOOR      the RF side has the channel (its call or hang time)
+ * While asked or keyed it lets go (ask 0) at: the network call's end once
+ * its frames are out, its frames stopping (HS_FLOOR_LOST_MS), Transmit OFF,
+ * the lock shut, RF TX off or the hotspot off, the radio's mode or
+ * frequency changed, and it asks no more than its TOT (and never more than
+ * HS_AIR_ASK_MAX_S, under tx_guard's 120 s, so radio.c ends it before the
+ * source's key-down limit cuts it). Asked and not keyed within
+ * HS_AIR_REFUSED_MS: refused (tx_guard's note says why).
+ *
+ * The frames: the network's, in a ring here (the hotspot task puts, the
+ * voc task takes through modes/dv_feed.h); the IDs of the transmission in
+ * the feed: D-STAR MY the caller, RPT1 / RPT2 our call B / G; DMR the
+ * caller's ID and talk group, SETUP's colour code; YSF / M17 the caller. */
+#ifndef HS_AIR_H
+#define HS_AIR_H
+
+#include <stdint.h>
+#include "hs_core.h"
+#include "dv_feed.h"
+
+#define HS_AIR_RING        32           /* frames: 640 ms */
+#define HS_AIR_REFUSED_MS  1000
+#define HS_AIR_ASK_MAX_S   115          /* under TXG_SRC_HOTSPOT's 120 s */
+
+enum hs_air_state { HSA_IDLE, HSA_ASKED, HSA_ON, HSA_ENDING };
+
+enum hs_air_why {
+    HSA_OK,
+    HSA_ROUTE, HSA_TX_OFF, HSA_NO_FREQ, HSA_OFF_FREQ, HSA_RADIO_MODE, HSA_RF_BUSY, HSA_TERMINAL, HSA_BUSY,
+    HSA_FLOOR,
+    HSA_REFUSED,        /* asked; tx_guard (radio.c) did not key */
+    HSA_SENT,           /* the call on the air to its end */
+    HSA_CUT,            /* radio.c ended it first (SWR, TOT, the limit, Transmit OFF) */
+    HSA_STOPPED,        /* let go here: Transmit OFF, the lock, RF TX off, the radio moved, the network lost */
+    HSA_WHY_N
+};
+const char *hs_air_why_text(int why);
+
+/* the radio and tx_guard, as hotspot.c gives them (the tests their own) */
+struct hs_air_ops {
+    void (*ask)(int seconds, int src);  /* radio_tx_ask */
+    int (*keyed_src)(void);             /* tx_guard_keyed_src: -1 not keyed */
+    int (*tx_enabled)(void);            /* tx_guard_enabled */
+};
+
+/* the radio now */
+struct hs_air_radio {
+    int mode;                           /* HSM_* the radio is in; -1 not a DV mode */
+    uint32_t hz;
+    int rf_busy;                        /* an RF call being received */
+    int nt_talking;
+    int other_tx;                       /* a transmission not ours on or asked for */
+};
+
+/* the network's call */
+struct hs_air_call {
+    char call[12];                      /* D-STAR MY1, YSF / M17 source; "" none */
+    char sfx[5];
+    uint32_t src, dst;                  /* DMR IDs */
+    uint8_t priv;
+};
+
+/* who we are on the air */
+struct hs_air_me {
+    char call[9];                       /* our call (D-STAR RPT1/RPT2) */
+    uint8_t cc;                         /* DMR colour code */
+    uint32_t rx_hz;                     /* SETUP FREQ: 0 none */
+    int tot_s;                          /* SETUP TOT */
+};
+
+struct hs_air {
+    volatile uint8_t state;             /* HSA_* state */
+    uint8_t why, route_why;             /* the last refusal or end; HSW_* for HSA_ROUTE */
+    uint8_t codec, mode;                /* the frames' codec; the mode on the air (HSM_*) */
+    uint8_t net_ended;
+    struct dv_feed feed;
+    uint8_t ring[HS_AIR_RING][9];
+    volatile uint32_t wr, rd;
+    uint32_t asked_ms, frame_ms;
+    uint32_t calls, keyed, refused, frames, dropped, underruns;
+};
+
+void hs_air_init(struct hs_air *a);
+/* a network call begins (its mode: the network's): HSA_OK asked, else why not */
+int hs_air_begin(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air_radio *rd, const struct hs_air_me *me,
+                 struct hs_floor *fl, const struct hs_air_call *c, const struct hs_air_ops *ops, uint32_t now);
+/* a frame of it, due now (the jitter buffer's pace) */
+void hs_air_frame(struct hs_air *a, const uint8_t *f, struct hs_floor *fl, uint32_t now);
+/* its end from the network */
+void hs_air_end(struct hs_air *a);
+/* every tick: keyed, refused, ended, let go */
+void hs_air_poll(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air_radio *rd, const struct hs_air_me *me,
+                 struct hs_floor *fl, const struct hs_air_ops *ops, uint32_t now);
+/* 1 while asked or on the air (the speaker then plays nothing of it) */
+int hs_air_busy(const struct hs_air *a);
+/* the voc task, through the feed: the next frame of @codec, 1; 0 none */
+int hs_air_take(struct hs_air *a, int codec, uint8_t f[9]);
+
+/* The bench lock (hotspot_tx.h): GEN_TX_BENCH_HOTSPOT, or the USB
+ * console's "hotspot unlock" (never saved: shut at every start) */
+int hotspot_tx_unlocked(void);
+/* @on 1 unlocks, only with @allowed (tx_guard_console_ok: the USB
+ * console); 0 shuts from anywhere. 0, or -1 refused */
+int hotspot_tx_unlock(int on, int allowed);
+
+#endif

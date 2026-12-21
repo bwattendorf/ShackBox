@@ -2,7 +2,7 @@
  * the DMR IDs. Callsigns and IDs are placeholders. */
 #include "host.h"
 #include "../app/hs_core.c"
-#include "../app/hotspot_tx.h"
+#include "../app/hs_air.c"             /* the lock (hotspot_tx.h, hotspot_tx_unlocked) */
 
 static struct hs_cfg cfg(int net, unsigned modes)
 {
