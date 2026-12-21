@@ -7,6 +7,7 @@
  * screen as it was. */
 #include "chip.h"
 #include "freq.h"
+#include "heap_room.h"
 #include "json.h"
 #include "layout.h"
 #include "lib.h"
@@ -40,8 +41,14 @@ struct list {
     int key_hold[UI_SOFTKEYS_MAX];      /* ... and holds */
 };
 
-static char text_copy[UI_LAYOUT_MAX_TEXT + 1];
-static struct json pool[MAX_NODES];
+/* The file's text and its tree are needed only while a build runs (the
+ * widgets keep copies of every string), so they come from the heap for it
+ * and go back after: 50 KB that sat in .bss all the time (int17-pages,
+ * room for the pages that came after). */
+struct parse {
+    struct json pool[MAX_NODES];
+    char text[];                        /* the text's copy: json_parse writes into it */
+};
 static struct list lists[2];
 static struct list *live = &lists[0], *building;
 static const struct ui_layout_app *app;
@@ -422,11 +429,14 @@ static void build(lv_obj_t *parent, const struct json *n)
     }
 }
 
+static lv_obj_t *build_screen(struct parse *m, unsigned len, const char *text, const struct ui_layout_app *a,
+                              char *err, int err_size);
+
 lv_obj_t *ui_layout_build(const char *text, const struct ui_layout_app *a, char *err, int err_size)
 {
-    struct json_error je;
-    const struct json *root, *screen;
     unsigned len = strlen(text);
+    size_t need = sizeof(struct parse) + len + 1;
+    struct parse *m;
     lv_obj_t *scr;
 
     err[0] = 0;
@@ -434,8 +444,24 @@ lv_obj_t *ui_layout_build(const char *text, const struct ui_layout_app *a, char 
         format(err, err_size, "the file is over %d bytes", UI_LAYOUT_MAX_TEXT);
         return 0;
     }
-    memcpy(text_copy, text, len + 1);
-    if (!(root = json_parse(text_copy, pool, MAX_NODES, &je))) {
+    if (!heap_room(need) || !(m = pvPortMalloc(need))) {
+        format(err, err_size, "no memory for %u bytes", (unsigned)need);
+        return 0;
+    }
+    scr = build_screen(m, len, text, a, err, err_size);
+    vPortFree(m);                       /* nothing built keeps a pointer into it */
+    return scr;
+}
+
+static lv_obj_t *build_screen(struct parse *m, unsigned len, const char *text, const struct ui_layout_app *a,
+                              char *err, int err_size)
+{
+    struct json_error je;
+    const struct json *root, *screen;
+    lv_obj_t *scr;
+
+    memcpy(m->text, text, len + 1);
+    if (!(root = json_parse(m->text, m->pool, MAX_NODES, &je))) {
         format(err, err_size, "line %d, column %d: %s", je.line, je.column, je.what);
         return 0;
     }
@@ -462,6 +488,7 @@ lv_obj_t *ui_layout_build(const char *text, const struct ui_layout_app *a, char 
         lv_obj_set_style_bg_grad_color(scr, ui_c(colour(json_get(bg, "bottom"), UI_BG0)), 0);
     }
     children(scr, screen);
+    b.colours = b.styles = 0;           /* they point into the parse, given back next */
     if (b.failed) {
         lv_obj_delete(scr);
         return 0;
