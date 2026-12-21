@@ -3,7 +3,10 @@
 For owners of the Icom IC-705. This manual covers **test build int14**
 (2026-12-18), a beta.2 test build. It describes what that build does, in
 plain words, page by page. Where something is not finished, or has only
-been tried on a computer, it says so.
+been tried on a computer, it says so. What changed in the newer test
+builds (to 2026-12-20), and what is coming next, is in
+[New in December 2026](#new-in-december-2026) and
+[Known issues](#known-issues).
 
 Examples use made-up call signs (N0CALL, K1ABC), made-up park and summit
 references and made-up frequencies. Nothing in this manual is anyone's real
@@ -18,6 +21,7 @@ station, place or network.
 5. [The menus, page by page](#5-the-menus-page-by-page)
 6. [The SD card](#6-the-sd-card)
 7. [Troubleshooting, bug reports and FAQ](#7-troubleshooting-bug-reports-and-faq)
+   ([Known issues](#known-issues))
 8. [Glossary](#8-glossary)
 
 ### What the status labels mean
@@ -78,6 +82,27 @@ the ones ShackBox has been installed on. Version 1.41 (`705E141.dat`) and
 Japanese radios (`705J140.dat`) can be prepared by the setup tool only as
 **untested**: they have never been installed on a radio with ShackBox.
 
+### New in December 2026
+
+Newer test builds than int14 have run on the radio (the last ones on
+2026-12-20). What they change, and what is coming. "Works" means it ran on
+a radio; "beta" means it ran on a radio but needs more testing; "coming"
+means it is not in a build you can load yet, or has not run on a radio.
+Transmit always starts **OFF**, with Max TX Power at **1 %**.
+
+| What | State | In short |
+|---|---|---|
+| FPGA choice (SET > Function > FPGA) | Works (receive) | Stock or Open705's FPGA for the next start. From 2026-12-20, Open705's is the default when `FPGATEST.BIN` is on the card. Transmit on it is refused for now: use Stock to transmit |
+| KEYER | Beta | SEND has keyed CW into a dummy load on the radio. KEY SPEED 6 to 48 WPM; SEND only up to 40 WPM for now (up to 48 coming) |
+| PTT Lock | Beta | OFF at every start now. Transmit OFF and the 1 % cap still apply |
+| Web PTT | Coming | Not yet tried on a radio; leave it OFF ([Web PTT](#web-ptt)) |
+| Transmit band plans by country, the narrowest plan for unknown radios | Coming | Today: the US plan on every export radio ([Band and legal notes](#band-and-legal-notes)) |
+| 4 m (70 MHz) | Coming | UK-plan radios only, locked until bench-checked |
+| Holiday Morse greeting | Coming | On 24 and 25 December (local date), a Christmas greeting in Morse at switch-on, through the speaker only. It never keys the radio |
+| PRESETS page | Coming | One touch sets frequency, mode and filter and opens that page; it never touches transmit or power. File: `\SHACKBOX\CONFIG\PRESETS.TXT` (format in [PRESETS.md](PRESETS.md)) |
+| WEATHER page | Coming | US only, over Wi-Fi from the National Weather Service: conditions, 3 days, alerts. Sends your position to the NWS; background fetch OFF by default; says why when there is no data |
+| PSKReporter spotting | Coming | OFF by default. Reports what your decoders hear to the public PSKReporter map with your call and a 4-character grid. Receive only |
+
 ---
 
 ## 2. Safety first
@@ -115,9 +140,12 @@ Japanese radios (`705J140.dat`) can be prepared by the setup tool only as
 
 ### PTT Lock: SET > Function > PTT Lock
 
-PTT Lock is **ON at every power-up** and never saved. While it is on, the
-microphone and Bluetooth PTT key nothing. Turn it off at SET > Function >
-PTT Lock when you mean to transmit with the microphone.
+While PTT Lock is on, the microphone and Bluetooth PTT key nothing. It is
+never saved. In int14 it is **ON at every power-up**; in the newer test
+builds (from 2026-12-19) it is **OFF at every start**, and Transmit OFF
+and Max TX Power still hold the microphone back. If it reads ON, turn it
+off at SET > Function > PTT Lock when you mean to transmit with the
+microphone.
 
 ### What else protects the transmitter
 
@@ -136,13 +164,18 @@ These hold for every transmission, whatever page started it:
   times they may key without you touching the radio.
 - **Band plan.** Transmit is refused unless the signal lies inside an
   amateur band the IC-705 can use (SET > Function > TX Band Plan). Between
-  200 and 400 MHz the radio receives only.
+  200 and 400 MHz the radio receives only. Japanese radios get Japan's
+  plan; every export radio gets the US plan for now, also in Europe and
+  the UK (see [Band and legal notes](#band-and-legal-notes)).
 - **Receive-only pages.** While pages such as POCSAG, AIS, dPMR or DSB/ISB
   receive are open, every keying is refused ("TX refused: a receive-only
   page is open", or "mode is receive only (DSB/ISB)").
 - **Open705's test FPGA.** If you run Open705's test FPGA design (SET >
   Function > FPGA), every keying is refused until you allow it at SET >
   Function > TX on Test FPGA. That choice is asked again at every start.
+  Do not allow it on the air for now: SSB and data transmit on that FPGA
+  leave a weak copy on the other sideband (a fix is being made). Use
+  stock's FPGA to transmit.
 
 ### Bench first
 
@@ -175,16 +208,19 @@ FCC Part 97).
 **How to turn it on**
 
 1. MENU > SET > Function > **Transmit**: touch the row so it reads ON.
-2. SET > Function > **PTT Lock** is ON at every power-up. Touch it to OFF
-   to use the microphone's or a Bluetooth headset's PTT.
+2. SET > Function > **PTT Lock**: ON at every power-up in int14, OFF at
+   every start in newer test builds. If it reads ON, touch it to OFF to
+   use the microphone's or a Bluetooth headset's PTT.
 3. SET > Function > **Max TX Power** starts at 1 %. It is a ceiling for
    every feature and for the RF POWER knob. Touch the row to step it: 1,
    2, 5, 10, 25, 50, 100 %, then round to 1 % again. Above 10 % is
    untested: the build holds it to 10 %, and the row then shows, for
    example, "50% (10% max)".
-4. On Open705's test FPGA (SET > Function > FPGA: Open705 (test)), every
-   keying is refused until you allow it at SET > Function > **TX on Test
-   FPGA** (with a confirm). It is refused again at every start.
+4. **Transmit on stock's FPGA** (SET > Function > FPGA: Stock). On
+   Open705's test FPGA every keying is refused until you allow it at SET >
+   Function > **TX on Test FPGA** (with a confirm), and it is refused
+   again at every start. Do not allow it on the air until its sideband fix
+   is out.
 
 Transmit goes back to OFF after a fresh install or a settings reset (no
 `SETTINGS.BIN` on the card, or one from an older version). Some transmit
@@ -194,7 +230,8 @@ says which, page by page.
 **What still protects you while it is ON**
 
 - **Band plan:** keying is refused outside an amateur band the IC-705 can
-  use (SET > Function > TX Band Plan).
+  use (SET > Function > TX Band Plan). See
+  [Band and legal notes](#band-and-legal-notes) for radios outside the US.
 - **SWR trip:** over 3:1 the drive folds back to minimum for the rest of
   the transmission; over 5:1 the transmitter is cut and stays off until
   you let go of the PTT and clear it at SET > Function > TX Protection.
@@ -226,6 +263,22 @@ the **Beta bug report** form:
 
 ### Band and legal notes
 
+- **Transmit band plans by country.** Today ShackBox holds every export
+  (E) radio to the **US** band plan, and a Japanese (J) radio to Japan's
+  (locked). In Europe and the UK the US plan is wider than your licence
+  in places (for example 146-148 MHz and 440-450 MHz, and on a UK radio
+  parts of 160, 80, 40 and 6 m), and the stock firmware would refuse
+  them. **Keep to your own licence.** A radio whose region cannot be read
+  transmits nothing. **Coming:** each radio also kept to its own stock
+  band plan for its country, and the narrowest plan for a radio whose
+  plan cannot be read.
+- **4 m (70 MHz).** Refused today. **Coming:** 4 m for radios with the UK
+  stock plan only, locked until it has been checked on the bench.
+- **Online services send data about you.** PSKReporter spotting (coming,
+  OFF by default) sends your call and a 4-character grid square to a
+  public website. The WEATHER page (coming, US only) sends your position
+  to the US National Weather Service to ask for the forecast. Nothing is
+  sent while they are off.
 - **Automatic control (BBS, digipeater).** A packet mailbox that answers
   calls unattended runs under automatic control (FCC 97.221 in the US),
   which is allowed only on certain bands and sub-bands. ShackBox's BBS
@@ -673,10 +726,10 @@ The rows, top to bottom:
 | Beep Level, Screen Capture | Greyed: "not yet" | - |
 | **Transmit** | The master transmit switch, OFF by default ([Safety first](#2-safety-first)) | Transmit: bench only |
 | **Max TX Power** | The power ceiling: 1 % by default; steps 1, 2, 5, 10, 25, 50, 100 %; this build never goes above 10 % | Transmit: bench only |
-| PTT Lock | ON at every power-up; the mic and Bluetooth PTT key nothing while ON | Tested on the radio (earlier test build) |
+| PTT Lock | While ON, the mic and Bluetooth PTT key nothing. ON at every power-up in int14; OFF at every start in newer test builds | Tested on the radio (earlier test build) |
 | Time-Out Timer | 3 minutes by default, 1 to 30 | Tested on the radio (earlier test build) |
 | TX Protection | Shows a latched SWR trip or fault, and clears it (let go of the PTT first) | Transmit: bench only |
-| TX Band Plan | The transmit band plan: US, or Japan (narrower). A touch moves US to Japan; widening back to US is allowed from the USB console only (`tx region us`). On a Japanese radio: "Japan (locked)" | Transmit: bench only |
+| TX Band Plan | The transmit band plan: US, or Japan (narrower). A touch moves US to Japan; widening back to US is allowed from the USB console only (`tx region us`). On a Japanese radio: "Japan (locked)". Plans by country are coming ([Band and legal notes](#band-and-legal-notes)) | Transmit: bench only |
 | RDS | WFM broadcast station names (needs Open705's FPGA) | Tested on the radio (earlier test build) |
 | FT8 in Background | Keeps the FT8 receiver running with its page closed | In the test build, radio check pending |
 | Mode Labels on Scope | The mode detector's labels on the scope, OFF by default | In the test build, radio check pending |
@@ -686,16 +739,17 @@ The rows, top to bottom:
 | **CI-V Address** | A4h (the IC-705's, the default), or 94h, A2h, 98h, 88h, 70h | In the test build, radio check pending |
 | **USB Audio** | The receive audio to the PC, OFF by default ([USB audio](#usb-audio)) | In the test build, radio check pending |
 | **Web PTT** | A PTT key on the web page, OFF by default ([Web PTT](#web-ptt)) | Transmit: bench only |
-| **FPGA** | Stock (the default) or Open705 (test), used at the next start; it offers a restart | In the test build, radio check pending |
-| **FPGA Running** | Which FPGA runs now; a touch offers the restart | In the test build, radio check pending |
+| **FPGA** | Stock or Open705 (test), used at the next start; it offers a restart. Stock is the default in int14; from the 2026-12-20 builds Open705's is the default when `FPGATEST.BIN` is on the card (a saved Stock stays Stock). Transmit on Open705's is refused for now | Tested on the radio (receive, newer test builds) |
+| **FPGA Running** | Which FPGA runs now; a touch offers the restart | Tested on the radio (newer test builds) |
 | **TX on Test FPGA** | Allows transmit on the test FPGA until the next start (asks you to confirm) | Transmit: bench only |
 | **Emergency Key** | OFF (the default), CALL x5, CALL x4 ([EMERGENCY](#emergency)) | In the test build, radio check pending |
 | **GPS Logger** | The GPS track log, OFF by default ([GPS logger](#gps-logger)) | In the test build, radio check pending |
 | **GPS Log Interval** | Auto (the default), 1, 5, 10, 30, 60 s | In the test build, radio check pending |
 | **GPS Log Format** | GPX (the default) or CSV | In the test build, radio check pending |
 
-All of these are saved in `SETTINGS.BIN` except PTT Lock (always ON at
-power-up) and TX on Test FPGA (asked again at every start).
+All of these are saved in `SETTINGS.BIN` except PTT Lock (set at every
+start: ON in int14, OFF in newer test builds) and TX on Test FPGA (asked
+again at every start).
 
 #### SET > Tone Control/TBW
 
@@ -1390,17 +1444,20 @@ run, with fields filled in from the contact.
   A touch or MULTI picks one.
 - **CALL** (their call) and **NR** (the serial number) are typed; **RST**
   steps 599, 579, 559, 339; **CUT** steps off, `0=T 9=N`, all.
-- **SEND** sends the picked memory as CW at SET's KEY SPEED (5 to 40 WPM),
-  in CW or CW-R only, through the transmit guard: Transmit OFF refuses
+- **SEND** sends the picked memory as CW at KEY SPEED, in CW or CW-R
+  only. KEY SPEED (MULTI knob) goes from 6 to 48 WPM, but SEND works only
+  from 6 to 40 WPM in this build; above 40 it is refused (6 to 48 for
+  SEND is coming). When SEND is refused, the page may show the wrong
+  reason; the log (`LOG.TXT`) has the real one. SEND goes through the transmit guard: Transmit OFF refuses
   first, and the power cap, band plan, SWR trip, time-out timer and
   watchdogs all apply.
 - **LOAD** reads `\SHACKBOX\CONFIG\KEYER.TXT` again; **SAVE** writes all
   eight out. Edit the memories in that file on a PC (see
   [KEYER.TXT](#keyertxt)).
 
-Status: **In the test build, radio check pending**; SEND: **Transmit: bench
-only**. Seen in the simulator: the key row runs off the right edge of the
-screen.
+Status: SEND has **keyed CW on the radio** into a dummy load at 1 %
+(newer test build, December 2026); **Transmit: bench only**. Seen in the
+simulator: the key row runs off the right edge of the screen.
 
 ### SET > DV Modes > dPMR
 
@@ -1482,7 +1539,9 @@ has logged in (every command is signed, so it cannot be replayed).
   log in. Web PTT is treated as an automatic source: with nobody touching
   the radio for the watchdog's time (10 minutes by default), it is refused.
 
-Status: **Transmit: bench only** (not yet tried on a radio).
+Status: **Transmit: bench only** (not yet tried on a radio). Leave Web
+PTT OFF until the next build: a fix for how the Wi-Fi task runs this
+code is being made.
 
 ### Wi-Fi on the radio
 
@@ -1774,7 +1833,8 @@ The ShackBox tools never pack or overwrite these files.
 | A frozen screen, a crash, or no start after a hang | [Recovering from a crash or hang](#recovering-from-a-crash-or-hang), below |
 | A digital page decodes nothing | Open the squelch (SQL to 0); check the mode (USB for FT8, WSPR, PSK; FM for APRS, POCSAG); for FT8 and WSPR, the GPS must have the time |
 | "No UTC time" | The GPS has no fix. Go outside, wait a few minutes, or use MENU 2 > GPS > COLD |
-| Pressing PTT does nothing | PTT Lock is ON at every start, and Transmit is OFF by default. Both are on purpose; see [Safety first](#2-safety-first) |
+| Pressing PTT does nothing | Transmit is OFF by default, and in int14 PTT Lock is ON at every start. Both are on purpose; see [Safety first](#2-safety-first) |
+| A tap of POWER starts stock, though the card is in | The USB cable was plugged in while the radio was off, or stock ran last with USB or DC in. Switch off, unplug USB and DC, tap POWER. Plug USB in after ShackBox is running ([Known issues](#known-issues)) |
 | Transmit refused with TEST FPGA in the status bar | Set SET > Function > FPGA back to Stock, or allow TX on Test FPGA for this start (bench only) |
 | An SWR trip that will not clear | Fix the antenna, let go of PTT, then SET > Function > TX Protection |
 | A page's file is not read | 8.3 name, right folder (`\SHACKBOX\CONFIG` for most), plain text. The log (`LOG.TXT`) says which line was skipped and why |
@@ -1782,6 +1842,22 @@ The ShackBox tools never pack or overwrite these files.
 | Wi-Fi does not join | Check `WIFI.TXT` (SSID and PASSWORD), the radio's distance to the router; `POWER_SAVE=OFF`; SET > WLAN Set > Status |
 | `ic705.local` is not found | Use the address from SET > WLAN Set; check `POWER_SAVE=OFF` |
 | A key says "not yet" | That feature is not built yet. It is not a fault |
+
+### Known issues
+
+- **Plug the USB cable in after switching the radio on.** With USB plugged
+  into a radio ShackBox has switched off, the next tap of POWER can start
+  Icom's stock firmware. If it does: switch off, unplug USB and DC, and tap
+  POWER again. A fix is being worked on.
+- **Europe and UK:** transmit is held to the US band plan on every export
+  radio for now. Keep to your own licence.
+- **Open705's FPGA:** transmit is refused on it for now. Use Stock to
+  transmit.
+- **KEYER SEND above 40 WPM** is refused; the page may give the wrong
+  reason for a refusal.
+- **Web PTT:** leave it OFF until the next build.
+- **S-meter in FM on 2 m and 70 cm** can read S9 or more on an empty
+  channel: use it to compare, not as a true level.
 
 ### Recovering from a crash or hang
 
@@ -1890,7 +1966,8 @@ time. Copy those files somewhere safe and private.
 
 **Why will it not transmit?**
 Transmit is OFF until you turn it on in SET > Function > Transmit, PTT Lock
-is ON at every start, and the power is capped at 1 % by default and 10 % at
+is ON at every start in int14 (OFF in newer test builds), Open705's FPGA
+refuses transmit for now, and the power is capped at 1 % by default and 10 % at
 most in this build. Transmit features are for a bench with a dummy load
 until they are checked.
 

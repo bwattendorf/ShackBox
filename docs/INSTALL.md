@@ -43,6 +43,7 @@ zip. You do not need to be a programmer. Read it all once before you start.
   - [Recovering from a crash or hang](#recovering-from-a-crash-or-hang)
 - [9. Safety and the rules](#9-safety-and-the-rules)
   - [Turning transmit on (at your own risk)](#turning-transmit-on-at-your-own-risk)
+- [Known issues](#known-issues)
 - [What is tested and what is not](#what-is-tested-and-what-is-not)
 - [Release blockers](#release-blockers)
 - [Doing it by hand](#doing-it-by-hand)
@@ -231,6 +232,9 @@ Do this after installing the hook, after every update by card reader or
 4. **If Icom's firmware starts instead, do a cold start:** switch off, take
    the battery off for about 30 seconds (USB and DC still unplugged), put
    it back, and tap POWER again.
+5. **Plug the USB cable in only after ShackBox is running.** With USB
+   plugged into a radio that is switched off, the next tap of POWER can
+   start Icom's firmware instead (see [Known issues](#known-issues)).
 
 **Holding POWER for about half a second at switch-on starts Icom's
 firmware instead.** That is your way back; Icom's firmware is never
@@ -331,7 +335,7 @@ card reader.
 
 | What you see | What to do |
 |---|---|
-| A short press starts the stock firmware, though the card is in | Stock ran last and was switched off with DC or USB plugged in, or the radio restarted by itself (after an update, say). [Power down fully and tap POWER](#power-down-fully-then-power-up-into-shackbox); if stock still starts, the cold start there (battery off for about 30 seconds). |
+| A short press starts the stock firmware, though the card is in | Stock ran last and was switched off with DC or USB plugged in, the USB cable was plugged in while the radio was off (plug it in after switching on), or the radio restarted by itself (after an update, say). [Power down fully and tap POWER](#power-down-fully-then-power-up-into-shackbox); if stock still starts, the cold start there (battery off for about 30 seconds). |
 | Still only stock after a cold start | Check the card: `\IC-705\BOOT.BIN` at the top level of a FAT32 card (run `shackbox-setup` again; it checks the card and re-reads every file). Then try the **diagnostic hook** (below). || `shackbox-setup` says the card is exFAT or NTFS | Format it FAT32, best in the radio: MENU > SET > SD Card > Format (stock firmware). Cards over 32 GB: use a 32 GB or smaller card. |
 | `shackbox-setup` refuses the package | Use `705E140.dat` or `705E141.dat` straight from Icom's download (not changed). For `705E141.dat` (1.41) add `--untested`: it is accepted as untested, not yet installed on a radio with ShackBox. A damaged download: download it again. Another version: wait for a ShackBox release that lists it. |
 | "read back differs" or card errors | The card may be failing or was pulled out. Format it, or use another card. |
@@ -466,8 +470,9 @@ numbers, EEPROM files) and never paste WIFI.TXT or a password.
   spectrum measured). SET > Function > Transmit is OFF after a fresh
   install and after a settings reset, and while it is OFF nothing keys
   the radio. Max TX Power starts at 1 %, and the build holds every
-  transmission to 10 % whatever the settings say. PTT Lock is on at every
-  power-up (SET > Function). Some of ShackBox's own transmit features
+  transmission to 10 % whatever the settings say. PTT Lock (SET >
+  Function) is OFF at every start in the newer test builds and ON at
+  every start in older ones. Some of ShackBox's own transmit features
   (FT8 replies, the SWR sweep, the BBS, the hotspot's transmit and others)
   stay locked whatever the switch says. Open705 reports low-power
   transmit into a dummy load working for its digital-voice modes;
@@ -501,16 +506,21 @@ numbers, EEPROM files) and never paste WIFI.TXT or a password.
 **How to turn it on**
 
 1. MENU > SET > Function > **Transmit**: touch the row so it reads ON.
-2. SET > Function > **PTT Lock** is ON at every power-up. Touch it to OFF
-   to use the microphone's or a Bluetooth headset's PTT.
+2. SET > Function > **PTT Lock**: OFF at every start in the newer test
+   builds, ON at every start in older ones. If it reads ON, touch it to
+   OFF to use the microphone's or a Bluetooth headset's PTT.
 3. SET > Function > **Max TX Power** starts at 1 %. It is a ceiling for
    every feature and for the RF POWER knob. Touch the row to step it: 1,
    2, 5, 10, 25, 50, 100 %, then round to 1 % again. Above 10 % is
    untested: the build holds it to 10 %, and the row then shows, for
    example, "50% (10% max)".
-4. On Open705's test FPGA (SET > Function > FPGA: Open705 (test)), every
-   keying is refused until you allow it at SET > Function > **TX on Test
-   FPGA** (with a confirm). It is refused again at every start.
+4. **Transmit on stock's FPGA** (SET > Function > FPGA: Stock, then
+   restart). In builds from 2026-12-20 the radio starts on Open705's FPGA
+   when `FPGATEST.BIN` is on the card. On Open705's FPGA every keying is
+   refused until you allow it at SET > Function > **TX on Test FPGA**
+   (with a confirm), and it is refused again at every start. Do not allow
+   it on the air for now: SSB and data transmit on that FPGA leave a weak
+   copy on the other sideband (a fix is being made).
 
 Transmit goes back to OFF after a fresh install or a settings reset (no
 `SETTINGS.BIN` on the card, or one from an older version). Some transmit
@@ -520,7 +530,12 @@ feature tables mark them **TX LOCKED**.
 **What still protects you while it is ON**
 
 - **Band plan:** keying is refused outside an amateur band the IC-705 can
-  use (SET > Function > TX Band Plan).
+  use (SET > Function > TX Band Plan). Japanese radios get Japan's plan;
+  **every export radio gets the US plan for now, also in Europe and the
+  UK**, where it is wider than your licence in places. Keep to your own
+  licence. Plans by country (each radio kept to its own stock plan, the
+  narrowest for a radio whose plan cannot be read) and 4 m for UK-plan
+  radios are coming.
 - **SWR trip:** over 3:1 the drive folds back to minimum for the rest of
   the transmission; over 5:1 the transmitter is cut and stays off until
   you let go of the PTT and clear it at SET > Function > TX Protection.
@@ -550,6 +565,24 @@ a transmission that did not stop), turn Transmit OFF and report it with
 the **Beta bug report** form:
 <https://github.com/bwattendorf/ShackBox/issues/new?template=beta-bug.yml>.
 
+## Known issues
+
+- **Plug the USB cable in after switching the radio on.** If the USB cable
+  is plugged into a radio that ShackBox has switched off, the next tap of
+  POWER can start Icom's stock firmware instead of ShackBox. If stock comes
+  up: switch off, unplug USB and DC, and tap POWER again
+  ([Power down fully](#power-down-fully-then-power-up-into-shackbox)). A
+  fix is being worked on.
+- **Europe and UK:** transmit is held to the US band plan on every export
+  radio for now. Keep to your own licence.
+- **Transmit on Open705's FPGA** is refused for now. Use stock's FPGA
+  (SET > Function > FPGA: Stock) to transmit.
+- **KEYER SEND** works up to 40 WPM only, although KEY SPEED goes to 48.
+- **Web PTT:** leave it OFF until the next build.
+
+The README has the full list:
+[Known issues](../README.md#known-issues).
+
 ## What is tested and what is not
 
 | Step | Status |
@@ -561,7 +594,7 @@ the **Beta bug report** form:
 | `705E141.dat` 1.41 (export radios) | **Untested: checked on a computer, not yet installed on a radio with ShackBox.** Refused unless you add `--untested`. Known by SHA-256 (`707d4010...74c6`); its bootstrap is the stock one and its `FPGA.BIN`, aux, DSP and WLAN parts are byte-identical to 1.40's, only Icom's main program differs; its `705SDB40.dat` passes the hook package check, and the web installer's files are byte-identical to `shackbox-setup`'s. Other 1.41 files are refused. |
 | `705J140.dat` 1.40 (Japanese radios) | **Never tried on a radio.** Refused unless you add `--untested` (or its old name `--japanese-untested`). With it, `shackbox-setup` builds the card on a computer (known by SHA-256; its `705SDB40.dat` differs from `705J140.dat` only at the hook's places, checked; its `FPGA.BIN` is the same as from `705E140.dat`). Other Japanese versions are refused. |
 | EEPROM backup tool | Tested against a simulated radio only. |
-| Transmit on ShackBox builds | **Not bench-checked.** OFF by default, Max TX Power 1 %, held to 10 % by the build. |
+| Transmit on ShackBox builds | **Partly checked on the bench** (December 2026, into a dummy load at 1 %): the switch, the 1 % cap and the time-out timer held. Spectrum, deviation and spurs **not measured yet**. OFF by default, Max TX Power 1 %, held to 10 % by the build. |
 
 ## Release blockers
 
