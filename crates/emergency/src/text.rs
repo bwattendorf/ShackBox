@@ -3,7 +3,9 @@
 /// Printable-ASCII text of at most `N` bytes. Unlike `logbook::Field`,
 /// [`Text::try_set`] refuses text that is too long or not printable
 /// instead of cutting it, so a form or file error is reported, not hidden.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+/// Two texts are equal when their contents are (bytes past the length,
+/// left from an earlier longer value, do not count).
+#[derive(Clone, Copy, Debug)]
 pub struct Text<const N: usize> {
     buf: [u8; N],
     len: usize,
@@ -56,6 +58,14 @@ impl<const N: usize> Text<N> {
     }
 }
 
+impl<const N: usize> PartialEq for Text<N> {
+    fn eq(&self, other: &Self) -> bool {
+        self.as_bytes() == other.as_bytes()
+    }
+}
+
+impl<const N: usize> Eq for Text<N> {}
+
 impl<const N: usize> Default for Text<N> {
     fn default() -> Self {
         Self::new()
@@ -64,8 +74,9 @@ impl<const N: usize> Default for Text<N> {
 
 /// Printable-ASCII text of at most `N` bytes that may hold line breaks:
 /// a message body. Stored with LF line ends: [`Body::try_set`] turns
-/// CR LF and a lone CR into LF. Like [`Text`] it refuses rather than cuts.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+/// CR LF and a lone CR into LF. Like [`Text`] it refuses rather than cuts,
+/// and compares by content.
+#[derive(Clone, Copy, Debug)]
 pub struct Body<const N: usize> {
     buf: [u8; N],
     len: usize,
@@ -137,6 +148,14 @@ impl<const N: usize> Body<N> {
     }
 }
 
+impl<const N: usize> PartialEq for Body<N> {
+    fn eq(&self, other: &Self) -> bool {
+        self.as_bytes() == other.as_bytes()
+    }
+}
+
+impl<const N: usize> Eq for Body<N> {}
+
 impl<const N: usize> Default for Body<N> {
     fn default() -> Self {
         Self::new()
@@ -201,6 +220,16 @@ impl<'a> Out<'a> {
         self.len == 0
     }
 
+    /// Do the bytes written so far end with `s`?
+    pub fn ends_with(&self, s: &[u8]) -> bool {
+        self.buf.get(..self.len).is_some_and(|b| b.ends_with(s))
+    }
+
+    /// Forget all but the first `n` bytes written (no-op if fewer).
+    pub fn truncate(&mut self, n: usize) {
+        self.len = self.len.min(n);
+    }
+
     /// The length written, or `None` if anything did not fit.
     pub fn done(self) -> Option<usize> {
         (!self.full).then_some(self.len)
@@ -256,6 +285,30 @@ mod tests {
         assert!(!b.is_blank());
         assert_eq!(b.try_set(b" \n \n"), Ok(()));
         assert!(b.is_blank());
+    }
+
+    #[test]
+    fn equal_by_content() {
+        let mut a: Text<8> = Text::new();
+        let mut b: Text<8> = Text::new();
+        assert!(a.try_set(b"LONGER").is_ok());
+        assert!(a.try_set(b"AB").is_ok());
+        assert!(b.try_set(b"AB").is_ok());
+        assert_eq!(a, b);
+        assert!(b.try_set(b"AC").is_ok());
+        assert_ne!(a, b);
+        let mut c: Body<8> = Body::new();
+        let mut d: Body<8> = Body::new();
+        assert!(c.try_set(b"a\nbcdef").is_ok());
+        assert!(c.try_set(b"a").is_ok());
+        assert!(d.try_set(b"a").is_ok());
+        assert_eq!(c, d);
+        let mut buf = [0u8; 8];
+        let mut o = Out::new(&mut buf);
+        o.bytes(b"AB X");
+        assert!(o.ends_with(b" X"));
+        o.truncate(2);
+        assert_eq!(o.done(), Some(2));
     }
 
     #[test]
