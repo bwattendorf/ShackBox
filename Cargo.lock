@@ -405,6 +405,7 @@ name = "sat"
 version = "0.1.0"
 dependencies = [
  "libm",
+ "tonesq",
 ]
 
 [[package]]

@@ -64,3 +64,4 @@ crates/shackbox-ffi/c/test_p25t
 crates/shackbox-ffi/c/test_lookup
 crates/shackbox-ffi/c/test_fdfeed
 crates/shackbox-ffi/c/test_tonesq
+crates/shackbox-ffi/c/test_satup
