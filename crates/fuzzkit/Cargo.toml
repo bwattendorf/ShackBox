@@ -56,3 +56,15 @@ cwassist = { path = "../cwassist" }
 skimmer = { path = "../skimmer" }
 morse_trainer = { path = "../morse_trainer" }
 voicemem = { path = "../voicemem" }
+wefax = { path = "../wefax" }
+hell = { path = "../hell" }
+cw = { path = "../cw" }
+rtty = { path = "../rtty" }
+psk = { path = "../psk" }
+olivia = { path = "../olivia" }
+detect = { path = "../detect" }
+dpmr = { path = "../dpmr" }
+tonesq = { path = "../tonesq" }
+g3ruh = { path = "../g3ruh" }
+bpsk1200 = { path = "../bpsk1200" }
+ascope = { path = "../ascope" }
