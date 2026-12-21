@@ -1,6 +1,6 @@
 /* sdcard.c's speed test (SET > SD Card) on a FAT16 card image in RAM: its
- * 64 KB part taken from the heap for the test and given back after it
- * (none held before or after), the test done (written, read back, no
+ * 64 KB part and its 8 KB cluster map taken from the heap for the test,
+ * one block, and given back after it (none held before or after), the test done (written, read back, no
  * file left); without the room in the heap: E_NOMEM, nothing written,
  * nothing held, the radio going on; no card: E_NOCARD before any memory
  * is asked for. */
@@ -73,10 +73,12 @@ int main(void)
 
     /* the test runs: its part from the heap, given back, no clusters kept */
     CHECK(part == 0);
+    CHECK(lba == 0);
     v = speed_test();
     CHECK_EQ(v.done, SD_SPEED);
     CHECK_EQ(v.result, 0);
     CHECK(part == 0);
+    CHECK(lba == 0);
     CHECK_EQ(host_heap_used, used0);
     CHECK_EQ(host_heap_blocks, 0);
     CHECK_EQ(host_heap_full, 0);
@@ -97,6 +99,21 @@ int main(void)
     CHECK_EQ(host_heap_used, used0);
     CHECK_EQ(host_heap_full, 0);
     CHECK_EQ(free_now(), free0);
+    /* room for the part but not its cluster map (heap_room asks 64 bytes
+     * more, heap_4's header): refused the same */
+    host_heap_largest = PART + LBA_BYTES + 63;
+    v = speed_test();
+    CHECK_EQ(v.result, E_NOMEM);
+    CHECK(part == 0);
+    CHECK(lba == 0);
+    CHECK_EQ(host_heap_used, used0);
+    CHECK_EQ(host_heap_full, 0);
+    /* room for both, as one block: it runs */
+    host_heap_largest = PART + LBA_BYTES + 64;
+    v = speed_test();
+    CHECK_EQ(v.result, 0);
+    CHECK(lba == 0);
+    CHECK_EQ(host_heap_used, used0);
     host_heap_largest = (size_t)-1;
 
     /* room again: it runs */

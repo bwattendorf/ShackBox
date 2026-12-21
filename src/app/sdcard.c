@@ -26,10 +26,13 @@ static volatile int asked;              /* SD_*: the next job */
 static uint32_t count_at;               /* the next cluster to count; 0: not counting */
 static uint32_t free_clusters, clusters;
 
-/* the speed test's part: from the heap while the test runs (speed), not
- * 64 KB of .bss all the time; pvPortMalloc's blocks are 8-byte aligned */
+/* the speed test's part, and after it the sectors of the clusters it
+ * wrote (fat_map): one block from the heap while the test runs (speed),
+ * not 64 KB and 8 KB of .bss all the time; pvPortMalloc's blocks are
+ * 8-byte aligned, PART a multiple of 4 */
+#define LBA_BYTES (MAX_CLUSTERS * sizeof(uint32_t))
 static uint8_t *part;
-static uint32_t lba[MAX_CLUSTERS];
+static uint32_t *lba;                   /* in part's block, past the part; 0 with it */
 
 void sdcard_ask(int job)
 {
@@ -155,9 +158,9 @@ static int speed_with_part(void)
     return r < 0 ? r : 0;
 }
 
-/* SD_SPEED: 0 or an E_ code; the times into w. part[] from the heap for
- * the test only, given back after it (E_NOMEM, nothing written, without
- * the room) */
+/* SD_SPEED: 0 or an E_ code; the times into w. part[] and lba[] from the
+ * heap for the test only, given back after it (E_NOMEM, nothing written,
+ * without the room) */
 static int speed(void)
 {
     int r;
@@ -165,13 +168,15 @@ static int speed(void)
     w.write_ms = w.read_ms = 0;
     if (!ic705_dir)
         return E_NOCARD;
-    if (!heap_room(PART) || !(part = pvPortMalloc(PART))) {
+    if (!heap_room(PART + LBA_BYTES) || !(part = pvPortMalloc(PART + LBA_BYTES))) {
         part = 0;
         return E_NOMEM;
     }
+    lba = (uint32_t *)(part + PART);
     r = speed_with_part();
     vPortFree(part);
     part = 0;
+    lba = 0;
     return r;
 }
 
