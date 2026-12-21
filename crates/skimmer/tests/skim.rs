@@ -350,3 +350,31 @@ fn size() {
     eprintln!("Skimmer: {n} bytes");
     assert!(n < 96 * 1024, "{n}");
 }
+
+/// The reported speed, one station at a time at 20 dB SNR, within 4% of
+/// what it sends, and the speeds not high on the whole. The 20 ms channel
+/// sum shortens marks and lengthens gaps, so the decoder's own speed reads
+/// 4-8% high from 22 WPM up; the skimmer takes that back (3cfdd7db). The
+/// 15% the other tests allow let it through.
+#[test]
+fn speed_reported_as_sent() {
+    let mut sum = 0.0f32;
+    let speeds = [22.0f32, 28.0, 32.0, 35.0];
+    for (i, wpm) in speeds.into_iter().enumerate() {
+        let st = [Station::cq("W1ABC", 1000.0, wpm, 2000.0, 0.3)];
+        let audio = band(&st, 30.0, sigma_for(2000.0, 20.0), 100 + i as u64);
+        let spots = skim(&audio);
+        assert_eq!(spots.len(), 1, "{wpm} WPM:\n{}", show(&spots));
+        let got = spots[0].wpm;
+        let err = (got - wpm) / wpm;
+        eprintln!("{wpm} WPM sent: {got:.2} reported ({:+.1}%)", 100.0 * err);
+        assert!(err.abs() < 0.04, "{wpm} WPM sent, {got:.2} reported");
+        sum += err;
+    }
+    let mean = sum / speeds.len() as f32;
+    assert!(
+        mean.abs() < 0.03,
+        "the speeds {:+.1}% off on the whole",
+        100.0 * mean
+    );
+}
