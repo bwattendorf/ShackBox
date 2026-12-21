@@ -1,0 +1,103 @@
+# The hotspot, full function: plan and state (Bruce, 2026-12-21)
+
+The built-in hotspot (MENU > DV GW, docs/HOTSPOT.md) and Network Terminal
+(TERM, docs/NET_TERMINAL.md) taken to full function: a handheld talks to
+the IC-705 on one simplex frequency, the IC-705 talks to a network over
+Wi-Fi, both ways, RF transmit included. This replaces the earlier "the RF
+relay stays receive-only" (CLAUDE.md, Ideas list, 2026-12-21 entry).
+
+NOT TRIED ON A RADIO. Everything here is tested on the PC only.
+
+## What existed before this work (survey, branch hotspot-full at hs-base)
+
+| Part | Where | State |
+| --- | --- | --- |
+| The hotspot task, LINK, the page, `/hotspot` | `app/hotspot.c`, `hotspot_ui.c`, `hotspot_json.c` | built; receive from the network only |
+| D-STAR DExtra link and receive | `app/dextra.c`, `dvstream.c` | built, host-tested |
+| DMR Homebrew, YSF, M17 links and receive | `app/hbp.c`, `ysfnet.c`, `m17net.c`, `hs_net.c` | built, host-tested |
+| Each mode's network framing both ways | `app/hs_frame.c` | built (TX side used only by TERM) |
+| Network Terminal (mic -> network, no RF) | `app/nt*.c` | built: DExtra, DMR, YSF, M17; P25/NXDN refused (no published network format) |
+| The router: where a call may go, the floor, heard list | `app/hs_core.c` | built and tested; `hs_route_rf` / `hs_route_net` had NO caller |
+| Settings bytes 464..615 | `rtos/settings.h`, `app/hs_set.c` | NET page built; six bytes had no key and nothing read them: `hsx_rf_modes` 465, `hsx_relay` 466, `hsx_rf_tx` 467, `hsx_tx_mode` 478, `hsx_tot_min` 479, `hsx_hang_s` 612 |
+| The transmit source | `drivers/tx_guard.c` `TXG_SRC_HOTSPOT` | rule there (120 s a call, 10 tries, 60 an hour); nothing asked with it |
+| The bench lock | `app/hotspot_tx.h` `GEN_TX_BENCH_HOTSPOT 0` | a constant; no console unlock |
+| The RF side | `modes/*.c` receivers and transmitters | receivers hand frames to the vocoder (`dv_voice`) and the call to `dv_call`; transmitters encode the microphone only |
+
+## What is missing, and the plan (in this order, each step tested)
+
+1. **Settings** (`hs_set.c`, the SETUP panel's second page "RF"): the six
+   bytes get keys: one on/off per RF mode (D-STAR, DMR, YSF, P25, NXDN,
+   M17: `hsx_rf_modes`), RELAY, RF TX, TX MODE, TOT (1 or 2 min), HANG
+   (1..20 s). `hs_set_cfg()` turns the settings into `hs_core`'s
+   `struct hs_cfg`; the hotspot task reads it, the hang time into
+   `hs_floor`, the TOT into the transmit ask. FREQ (byte 468) is the
+   simplex frequency: RF and TX alike (TX = RX; the hotspot is simplex and
+   half duplex by Bruce's spec, so no separate TX frequency byte). Colour
+   code, DMR ID (SET > My Station), ESSID, talk group, server, port,
+   password (stars; `HOTSPOT.TXT` on the card like `WIFI.TXT`), options,
+   module and position were already on the NET page.
+2. **RF -> network** (`app/hs_relay.c` pure, `app/hs_rf.c` the tap): every
+   RF call the radio's own receivers hear (the voc task: `dv_call`'s
+   begin, IDs, text, end; `dv_voice`'s frames) is copied by a tap into a
+   ring borrowed from the heap while the hotspot runs; the hotspot task
+   reads it, asks `hs_route_rf` (hotspot on, that mode on, RELAY on, linked,
+   same codec), takes the floor (`hs_floor`, RF side), and sends the call
+   with Network Terminal's framer (`nt_tx.c`) with the handheld's IDs:
+   - D-STAR -> DExtra: MY1/MY2 the handheld's, RPT1 our call + `B`, RPT2
+     the reflector and module, UR CQCQCQ;
+   - DMR -> DMR: the handheld's source ID and talk group (a private call:
+     its destination ID); a call without IDs gets SET > My Station's DMR ID
+     and SETUP's TG;
+   - YSF -> YSF: the handheld's source call;
+   - M17 -> M17: the handheld's source call, to ALL;
+   - NXDN, YSF -> DMR, DMR/NXDN -> YSF (same codec, reframed): our DMR ID
+     and SETUP's TG (DMR), our call (YSF), as BrandMeister asks of
+     cross-mode traffic (docs/HOTSPOT.md);
+   - P25 (IMBE), D-STAR to AMBE+2 nets, M17 to others: refused (`HSW_CODEC`).
+   An RF call is not a transmission on the air: no tx_guard here.
+3. **Network -> RF** (`app/hs_air.c`): a network call put on the air to
+   the handheld ONLY by `radio_tx_ask(s, TXG_SRC_HOTSPOT)`, so radio.c's
+   tx_guard decides at key-up (Transmit ON, Max TX Power cap, band plan and
+   the cellular block, region, SWR trip, watchdog, TOT) and every limit of
+   the source holds (2 min a call, 60 an hour, 10 calls in a row with no
+   RF call heard). Before asking, the hotspot itself refuses when: the
+   bench lock is shut (`GEN_TX_BENCH_HOTSPOT 0` and no `hotspot unlock` on
+   the USB console), RF TX off, Transmit OFF, the radio not in the TX MODE
+   or not on FREQ, an RF call being received or the RF side's hang time
+   (half duplex), Network Terminal talking. While keyed it lets go at the
+   network call's end, at Transmit OFF (radio.c also cuts at once), at the
+   lock shutting, and at its TOT. The voice: the mode's own transmitter
+   (`modes/*.c`) takes the network's frames (`modes/dv_feed.h`) in place of
+   its encoder's, only while tx_guard says the hotspot keyed; the
+   microphone is never sent then. Headers: D-STAR MY the network caller,
+   RPT1/RPT2 our call (`B` / `G`), UR CQCQCQ; DMR the network caller's
+   source ID and talk group, SETUP's colour code; YSF the caller's call;
+   M17 the caller's call to ALL.
+   Unattended keying (Bruce, 2026-12-18): with the lock open and RF TX on,
+   the hotspot's source is excepted from the operator-idle stop of the
+   automatic-transmit watchdog (`tx_guard_hotspot_unattended`); every other
+   limit stays.
+4. **Cross-mode**: RF->network reframing for the AMBE+2 family comes with
+   step 2 (Terminal's framer already reframes). Network->RF cross-mode
+   (e.g. a DMR network call on the air in YSF) is the same frames in
+   another mode's transmitter: allowed by `hs_route_net` for same-codec
+   pairs. Transcoding: not done (docs/HOTSPOT.md says why).
+
+## Per mode at the end of this work
+
+| Mode | RF -> net | Net -> RF | Notes |
+| --- | --- | --- | --- |
+| D-STAR (DExtra) | built | built | DPlus / DCS: no published format |
+| DMR (Homebrew) | built | built | one slot (simplex); no duplex |
+| YSF | built | built | FCS: no published format |
+| M17 | built | built | |
+| NXDN | to DMR / YSF nets (reframed) | in NXDN from DMR / YSF nets | no NXDN network (no published voice payload) |
+| P25 | no | no | no P25 network (TIA-102.BAHA not freely published); IMBE |
+
+The final state of each row is in "Status" below, kept up to date by
+the commits of this branch.
+
+## Status
+
+See the commits on branch hotspot-full; this section is updated at the
+end of the work.
