@@ -56,8 +56,13 @@ shipped defaults stand (North American calling frequencies: check yours).
 
 The 8 KB file buffer comes from the heap when the page opens (or RELOAD)
 and goes back as soon as the file is read and handed to the library
-(`app/cfg_file.c`, the remote task reads the card). The library keeps the
-list (32 presets, 3.3 KB of its own `.data`).
+(`app/cfg_file.c`, the remote task reads the card). The list itself (32
+presets, about 3.3 KB: `sbx_preset_work_size()`) lives in memory the page
+lends the library from the heap (`preset_open`) while it is open and gives
+back when it closes (`preset_close`), so it costs nothing in `.bss` or
+`.data` the rest of the time; the list is read again from the card each
+time the page opens. A heap without the room shows "no room" and nothing
+else; RELOAD asks again.
 
 ## Never transmits
 

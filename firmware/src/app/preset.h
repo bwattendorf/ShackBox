@@ -38,15 +38,24 @@ enum {
 #define PRESET_RX_LIMITS 2
 extern const uint32_t preset_rx_limits[PRESET_RX_LIMITS * 2];
 
-/* preset @i of the library's list tuned: PRESET_*. Checked first against
+/* The library's list lives in memory lent from the heap (page_mem, about
+ * 3 KB: sbx_preset_work_size()) while MENU > DIGITAL > PRESETS is open, not
+ * in a static. preset_open takes it and makes the list empty: the work
+ * given to the calls below and to sbx_preset_*_in, or 0 if the heap has
+ * not the room (the page says HEAP_NO_ROOM; every call with 0 is refused);
+ * preset_close gives it back (0: nothing), the list gone with it. */
+void *preset_open(void);
+void preset_close(void *work);
+
+/* preset @i of the list in @work tuned: PRESET_*. Checked first against
  * the receiver's range and the radio's own tuning rule; refused, nothing
  * is asked of the radio. The filter (FIL1..3: the widest first) is set
  * only if the mode has it. */
-int preset_tune(int i, const struct preset_radio *r);
-/* PRESETS.TXT's @n bytes at @s as the library's list, a line at a time
+int preset_tune(void *work, int i, const struct preset_radio *r);
+/* PRESETS.TXT's @n bytes at @s as the list in @work, a line at a time
  * (its length, the CR of a CR LF left on it; the library numbers the
  * lines from 1 for those it refuses); the list as it was before is gone */
-void preset_load(const char *s, int n);
+void preset_load(void *work, const char *s, int n);
 /* the page preset @p opens (P_NONE: the radio's screen), and the DIGITAL
  * tile page it is on (0 if none) into *@digi */
 enum page preset_page(const struct sbx_preset *p, int *digi);

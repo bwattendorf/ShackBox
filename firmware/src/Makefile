@@ -349,7 +349,7 @@ export TEST_SRC_meter_draw := -Igui -Iui -I$(LVGL) -DLV_CONF_INCLUDE_SIMPLE -fsa
     -fno-sanitize-recover=all
 # test_preset: MENU > DIGITAL > PRESETS' decisions on shackbox-modes' presets, its PC
 # build when it has them, else the simulator's stand-in (sim/fake_presets.c)
-PRESET_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_preset_defaults' && echo $(SBX_MODES_HOST_LIB)))
+PRESET_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_preset_defaults_in' && echo $(SBX_MODES_HOST_LIB)))
 # test_layout_mem: ui/layout.c's parse from the counted heap only while a
 # screen is built, on stand-ins for LVGL and the widgets, under the address checker
 export TEST_SRC_layout_mem := -Igui -Iui -I$(LVGL) -DLV_CONF_INCLUDE_SIMPLE -fsanitize=address,undefined \
