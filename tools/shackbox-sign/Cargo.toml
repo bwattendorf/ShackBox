@@ -1,0 +1,20 @@
+[package]
+name = "shackbox-sign"
+description = "Offline PC tool for ShackBox releases: makes the Ed25519 release key pair, writes the update manifest (file list, sizes, SHA-256) and signs and verifies it with the same check the firmware runs (crates/update)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+# Signing is a PC-only feature of the update crate: it is never enabled for
+# the firmware's library (shackbox-ffi uses update's default features).
+update = { path = "../../crates/update", features = ["sign"] }
+webptt = { path = "../../crates/webptt" }
+# OS random source for keygen (already in the workspace, for shackbox-sync).
+getrandom = "0.2"
+
+[dev-dependencies]
+# The C interface the firmware links, to check the tool's output through
+# sbx_upd_* as well.
+shackbox-ffi = { path = "../../crates/shackbox-ffi" }
