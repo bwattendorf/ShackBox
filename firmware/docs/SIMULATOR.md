@@ -123,7 +123,12 @@ For each name, in a simulator of its own (a cold start): `ui open NAME`,
 go where `menu_nav_back` says, and EXIT again reaches the radio's screen
 within 8; the simulator must end with status 0 (a crash or a refused
 script line fails). Then every name in one simulator, one after the other
-(a warm run), each opened, checked and left with EXIT.
+(a warm run), each opened, checked and left with EXIT. Then each page
+with views of its own (`VIEWS` in the script; so far MORSE's GEN, ECHO,
+KOCH, GAME, BOOK and SET tabs, each reached by its touches and run a
+little, BOOK playing the card's made-up `SAMPLE.TXT`): `ui page` must stay
+the page, each view's shot (`NAME-VIEW.png`, also on the contact sheet)
+must not be blank, and EXIT must reach the radio's screen.
 
 **Blank**: below the title bar (y 45..271), fewer than 1500 pixels differ
 from that area's commonest colour, or fewer than 8 colours. A page drawn

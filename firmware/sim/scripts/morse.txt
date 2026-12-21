@@ -2,10 +2,12 @@
 # Speaker side tone only; nothing keys. The simulator's trainer is a
 # stand-in (sim/fake_morse.c: canned practice items, letters that fall at
 # a fixed pace, no keyed decoding); the radio's is shackbox-modes'. The
-# card's \IC-705\MORSE holds a good training file and a refused one.
+# card's \IC-705\MORSE holds a good training file, a refused one and a
+# made-up book (SAMPLE.TXT).
 #   src/build/sim/shackbox-sim -o OUT sim/scripts/morse.txt
-# Tabs at y 61: GEN 40, ECHO 120, KOCH 200, GAME 280, SET 360. Keys at x
-# 442: START y 70, KIND (LESSON +) y 111, FILE (LESSON -) y 149; DIT 100 243.
+# Tabs at y 61: GEN 33, ECHO 100, KOCH 167, GAME 234, BOOK 301, SET 368.
+# Keys at x 442: START (PLAY) y 70, KIND (LESSON +, BACK) y 111, FILE
+# (LESSON -, BOOK) y 149; DIT 100 243.
 utc 2026-12-19 15:00:00
 radio 7030000 CW
 wait 1500
@@ -34,7 +36,7 @@ wait 1500
 shot morse_4_file_refused.png
 
 # ECHO: it sends, you key it back on DIT / DAH (held: the touch keys)
-ui touch 120 61
+ui touch 100 61
 wait 300
 ui touch 442 70
 wait 1500
@@ -45,7 +47,7 @@ ui touch 442 70
 wait 300
 
 # KOCH: the lesson, its new character, what is learned; LESSON + twice
-ui touch 200 61
+ui touch 167 61
 wait 300
 ui touch 442 111
 wait 200
@@ -54,7 +56,7 @@ wait 300
 shot morse_6_koch.png
 
 # GAME: falling letters
-ui touch 280 61
+ui touch 234 61
 wait 300
 ui touch 442 70
 wait 4000
@@ -62,8 +64,28 @@ shot morse_7_game.png
 ui touch 442 70
 wait 300
 
+# BOOK: a book from the card (BOOK, the third file: SAMPLE), PLAY, PAUSE, BACK
+ui touch 301 61
+wait 300
+shot morse_7b_book.png
+ui touch 442 149
+wait 1500
+ui touch 442 149
+wait 1500
+ui touch 442 149
+wait 1500
+shot morse_7c_book_picked.png
+ui touch 442 70
+wait 6000
+shot morse_7d_book_playing.png
+ui touch 442 70
+wait 300
+shot morse_7e_book_paused.png
+ui touch 442 111
+wait 300
+
 # SET: the settings; the speed row picked, MULTI two detents up
-ui touch 360 61
+ui touch 368 61
 wait 300
 shot morse_8_set.png
 ui touch 100 111

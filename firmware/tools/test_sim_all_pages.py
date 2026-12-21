@@ -19,6 +19,10 @@ For each name, in a simulator of its own (a cold start):
   - the simulator must end with status 0 (no crash, no script line refused).
 Then all names in one simulator, one after the other (a warm run), the
 same page checks and EXIT, to catch a page that breaks the next one.
+Then each page with views of its own (VIEWS below: the tabs of a page,
+such as MORSE's GEN, ECHO, KOCH, GAME, BOOK and SET), in a simulator of
+its own: each view reached by its touches, `ui page` still the page, a
+shot (NAME-VIEW.png) not blank; then EXIT must reach the radio's screen.
 
 Blank: below the title bar (y 45..271), fewer than BLANK_MIN_PX pixels
 differ from that area's commonest colour, or it has fewer than
@@ -52,6 +56,23 @@ CONTENT_TOP = 45                # under the status bar (23) and the title bar (2
 BLANK_MIN_PX = 1500             # about 1.4 % of the 480 x 227 under the title bar
 BLANK_MIN_COLOURS = 8
 EXIT_MAX = 8
+
+# Pages with views of their own, reached by touches once the page is open:
+# the page's `ui open` name -> [(view, script lines)]. MORSE (app/morse_ui.c):
+# tabs at y 61, x 33 + 67 a tab; keys at x 442: START/PLAY y 70, FILE/BOOK
+# y 149. Its BOOK view picks the card's third file (sim/card's SAMPLE.TXT)
+# and plays it; GAME runs a while so letters fall.
+VIEWS = {
+    "MORSE": [
+        ("GEN", "ui touch 33 61\nwait 300\nui touch 442 70\nwait 2000\n"),
+        ("ECHO", "ui touch 100 61\nwait 300\nui touch 442 70\nwait 2000\n"),
+        ("KOCH", "ui touch 167 61\nwait 300\n"),
+        ("GAME", "ui touch 234 61\nwait 300\nui touch 442 70\nwait 3000\n"),
+        ("BOOK", "ui touch 301 61\nwait 300\n" + "ui touch 442 149\nwait 1500\n" * 3 +
+         "ui touch 442 70\nwait 4000\n"),
+        ("SET", "ui touch 368 61\nwait 300\n"),
+    ],
+}
 
 checks = failed = 0
 results = {}                    # name -> list of faults ("" for none)
@@ -155,10 +176,10 @@ def self_test():
     ok(png_read(os.path.join(d, "t.png"))[2] == busy, "the PNG reader reads back what was written")
 
 
-def sheet(out, names):
-    """the shots at half size, 8 a row, into out/sheet.png"""
+def sheet(out, names, extra=()):
+    """the shots at half size, 8 a row, into out/sheet.png (then the views')"""
     cols, tw, th = 8, W // 2, H // 2
-    shots = [os.path.join(out, slug(n) + "_1.png") for n in names]
+    shots = [os.path.join(out, slug(n) + "_1.png") for n in names] + [os.path.join(out, e + ".png") for e in extra]
     shots = [s for s in shots if os.path.exists(s)]
     if not shots:
         return
@@ -238,6 +259,40 @@ def one_page(sim, out, name, page, back, settle, san):
     ok("none" in after, "%s: EXIT %d times does not reach the radio's screen (%s)" % (name, EXIT_MAX, ", ".join(after)), name)
 
 
+def views(sim, out, name, settle, san):
+    """each of VIEWS[name], in one simulator, shot; then EXIT to the radio's screen"""
+    s = slug(name)
+    text = "ui open %s\nwait %d\n" % (name, settle)
+    for v, lines in VIEWS[name]:
+        text += lines + "ui page\nshot %s-%s.png\n" % (s, v)
+    text += "ui key EXIT\nwait 500\nui page\n" * EXIT_MAX
+    rc, err, rep = run(sim, out, text, "views_" + s)
+    if rc is None:
+        ok(False, "%s views: %s" % (name, rep[0]), name)
+        return []
+    ok(rc == 0, "%s views: the simulator ended with status %d (views_%s.err)" % (name, rc, s), name)
+    if san:
+        for line in rep:
+            ok(False, "%s views: sanitizer: %s" % (name, line.strip()), name)
+    a = answers(err)
+    page = a[0] if a else "(no answer)"
+    shots = []
+    for i, (v, _) in enumerate(VIEWS[name]):
+        got = a[i] if len(a) > i else "(no answer)"
+        ok(got == page and got != "none", "%s view %s: `ui page` says %r (the page left?)" % (name, v, got), name)
+        shot = os.path.join(out, "%s-%s.png" % (s, v))
+        if ok(os.path.exists(shot), "%s view %s: shot written" % (name, v), name):
+            _, _, rows = png_read(shot)
+            px, colours = content(rows, W)
+            ok(not blank(rows, W), "%s view %s: shot blank (%d pixels, %d colours under the title bar)"
+               % (name, v, px, colours), name)
+            shots.append("%s-%s" % (s, v))
+    after = a[len(VIEWS[name]):]
+    ok("none" in after, "%s views: EXIT %d times does not reach the radio's screen (%s)"
+       % (name, EXIT_MAX, ", ".join(after)), name)
+    return shots
+
+
 def warm(sim, out, names, settle, san):
     text = ""
     for name, _, _ in names:
@@ -285,7 +340,13 @@ def main():
         one_page(sim, out, n, p, b, args.settle, args.san)
     if not args.only:
         warm(sim, out, names, args.settle, args.san)
-    sheet(out, [n for n, _, _ in todo])
+    extra = []
+    for n, _, _ in todo:
+        if n in VIEWS:
+            extra += views(sim, out, n, args.settle, args.san)
+    for n in VIEWS:
+        ok(n in [m for m, _, _ in names], "VIEWS names %r, which `ui open` does not know" % n)
+    sheet(out, [n for n, _, _ in todo], extra)
     print("")
     for n, p, _ in todo:
         f = results.get(n, [])
