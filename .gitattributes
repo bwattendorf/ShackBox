@@ -2,3 +2,16 @@
 # checkout (core.autocrlf would turn them into CRLF on Windows).
 crates/xara-arq/tests/golden/*.txt text eol=lf
 crates/xara-phy/tests/vectors/*.txt text eol=lf
+
+# Golden files the Rust tests and the web page's node tests both compare
+# byte for byte (or that a test regenerates and compares): LF everywhere.
+web/test/fieldday.adi text eol=lf
+web/test/fieldday_log_pages.txt text eol=lf
+web/test/fieldday_feed.json text eol=lf
+web/test/hamclock_feed.json text eol=lf
+web/test/webmic.vectors text eol=lf
+web/test/webptt.vectors text eol=lf
+crates/shackbox-ffi/c/test_update_fixture.h text eol=lf
+crates/update/tests/vectors.txt text eol=lf
+# Cabrillo lines end in CR LF by its spec: keep the bytes exactly as stored.
+web/test/fieldday.cbr -text
