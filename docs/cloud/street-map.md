@@ -223,6 +223,15 @@ Workspace checks: see the end of this file.
    that is all a line map needs. Joining them into land polygons would need
    the whole coast and is left out.
 
+## Fixed on the way
+
+- The tiled baker broke a line into a new run wherever float rounding made
+  a segment's computed end (`a + (b - a) * 1.0`) differ from the next
+  segment's start: right pictures, but many more records. Found by
+  `lines_with_long_jumps_split_into_records_that_fit` (120 records instead of
+  2); ends are now taken exactly. The made-up files above came out the same
+  bytes before and after (the rounding is rare), so the measurements stand.
+
 ## Noticed, not fixed
 
 - Version 1's `put_line` (tools/mapbake/src/lib.rs) splits lines only by

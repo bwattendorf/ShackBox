@@ -718,3 +718,34 @@ fn measure_reads_for_a_window() {
         }
     }
 }
+
+#[test]
+fn lines_with_long_jumps_split_into_records_that_fit() {
+    // 240 points zig-zagging across a 10-degree area of open ocean: more
+    // bytes than one 1024-byte record holds.
+    let mut xml = String::from("<osm>\n");
+    for i in 0..240 {
+        // Each step jumps about 9.4 degrees east-west and 0.95 north-south:
+        // 3 + 2 bytes a point, about 1,200 bytes for the line.
+        let (lat, lon) = (10.0 + 0.95 * f64::from(i % 2) + 0.0001 * f64::from(i), if i % 2 == 0 { -44.7 } else { -35.3 });
+        xml += &format!(" <node id=\"{}\" lat=\"{lat:.4}\" lon=\"{lon:.4}\"/>\n", i + 1);
+    }
+    xml += " <way id=\"1\">";
+    for i in 0..240 {
+        xml += &format!("<nd ref=\"{}\"/>", i + 1);
+    }
+    xml += "<tag k=\"highway\" v=\"motorway\"/></way>\n</osm>\n";
+    let a = Area { min_lat_e6: 10_000_000, min_lon_e6: -45_000_000, max_lat_e6: 11_000_000, max_lon_e6: -35_000_000 };
+    let one = TileOptions { levels: vec![LevelSpec { min_m_per_px: 0, tile_m: 1.0e9, kinds: 0x1F, labels: 0x3F, tolerance_m: 0.0 }], ..TileOptions::default() };
+    let f = bake_tiled(&Osm::parse(&xml), a, None, &one).unwrap();
+    check_all(&f).unwrap();
+    let d = decode(&f);
+    let lines = &d.lines[0][0];
+    // Split by bytes (it fits 250 points), and only there: a run must not
+    // break where two segments meet (it once did, by float rounding).
+    assert!((2..=3).contains(&lines.len()), "split into {} records", lines.len());
+    assert_eq!(lines.iter().map(|(_, p)| p.len() - 1).sum::<usize>(), 239);
+    for w in lines.windows(2) {
+        assert_eq!(w[0].1.last(), w[1].1.first(), "pieces share their end points");
+    }
+}

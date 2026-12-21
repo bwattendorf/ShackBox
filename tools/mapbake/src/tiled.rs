@@ -122,6 +122,18 @@ fn simplify(pts: &[(f64, f64)], tol: f64) -> Vec<(f64, f64)> {
     pts.iter().zip(keep).filter(|(_, k)| *k).map(|(p, _)| *p).collect()
 }
 
+/// The point `t` of the way from `a` to `b`; exactly `a` and `b` at the
+/// ends, so a run is not broken by rounding where two segments meet.
+fn lerp(a: (f64, f64), b: (f64, f64), t: f64) -> (f64, f64) {
+    if t <= 0.0 {
+        a
+    } else if t >= 1.0 {
+        b
+    } else {
+        (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t)
+    }
+}
+
 /// Line records for a run of grid points, cut so each record holds at most
 /// `MAX_POINTS` points and `MAX_RECORD` bytes; pieces share end points.
 fn put_line2(out: &mut Vec<u8>, kind: Kind, pts: &[(i64, i64)]) {
@@ -204,7 +216,7 @@ pub fn bake_tiled(osm: &Osm, area: Area, step_e6: Option<u32>, opts: &TileOption
         for w in pts.windows(2) {
             match clip_param(w[0], w[1], (0.0, 0.0), (gx_hi, gy_hi)) {
                 Some((t0, t1)) => {
-                    let at = |t: f64| (w[0].0 + (w[1].0 - w[0].0) * t, w[0].1 + (w[1].1 - w[0].1) * t);
+                    let at = |t: f64| lerp(w[0], w[1], t);
                     let a = at(t0);
                     if run.last() != Some(&a) {
                         if !run.is_empty() {
@@ -265,8 +277,7 @@ pub fn bake_tiled(osm: &Osm, area: Area, step_e6: Option<u32>, opts: &TileOption
                         let lo = (f64::from(tx) * size, f64::from(ty) * size);
                         let hi = (f64::from(tx + 1) * size, f64::from(ty + 1) * size);
                         let Some((t0, t1)) = clip_param(a, b, lo, hi) else { continue };
-                        let at = |t: f64| (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t);
-                        let (p0, p1) = (at(t0), at(t1));
+                        let (p0, p1) = (lerp(a, b, t0), lerp(a, b, t1));
                         let (g0, g1) = ((q(p0.0), q(p0.1)), (q(p1.0), q(p1.1)));
                         // A piece that does not end where this one starts is finished.
                         if open.get(&t).is_some_and(|p| p.last() != Some(&g0)) {
