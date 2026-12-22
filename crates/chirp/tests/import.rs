@@ -556,9 +556,28 @@ fn the_tables_match_the_firmware() {
             .expect(name);
         let body = &src[start..];
         let body = &body[..body.find("};").expect("end")];
+        // the entries may come from a board file included inside the
+        // initializer (cloud/porting-layer: board/ic705/board_tx_bands_*.h)
+        let mut lines = String::new();
+        for line in body.lines() {
+            match line.trim().strip_prefix("#include \"") {
+                Some(inc) => {
+                    let file = inc.trim_end_matches('"');
+                    lines += &std::fs::read_to_string(format!(
+                        "{}/../../firmware/src/board/ic705/{file}",
+                        env!("CARGO_MANIFEST_DIR")
+                    ))
+                    .expect(file);
+                }
+                None => {
+                    lines += line;
+                    lines.push('\n');
+                }
+            }
+        }
         let mut out = Vec::new();
         let mut skip = false;
-        for line in body.lines() {
+        for line in lines.lines() {
             let t = line.trim();
             if t.starts_with("#if") {
                 skip = true; // the TX_GUARD_70CM_FROM_420 branch: off by default
