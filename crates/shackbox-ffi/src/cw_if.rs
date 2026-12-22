@@ -7,7 +7,7 @@
 
 use core::cell::UnsafeCell;
 use core::ffi::{c_char, c_int, CStr};
-use cw::{decoder::Decoder, keyer::Keyer};
+use cw::{decoder::Decoder, keyer::Keyer, matched::MatchedDecoder};
 
 /// Keyer tick rate, Hz.
 pub const TICK_HZ: u32 = 1000;
@@ -17,7 +17,13 @@ pub type TextCallback = Option<unsafe extern "C" fn(text: *const c_char)>;
 
 struct State {
     keyer: Keyer,
-    decoder: Option<Decoder>,
+    // The running receive decoder: at most one is `Some`. The default is the
+    // adaptive Goertzel decoder; the matched-filter one runs when the caller
+    // has turned it on. Separate fields rather than an enum so the small
+    // Goertzel state is not padded out to the matched decoder's size.
+    goertzel: Option<Decoder>,
+    matched: Option<MatchedDecoder>,
+    use_matched: bool,
     on_text: TextCallback,
 }
 
@@ -27,7 +33,9 @@ unsafe impl Sync for Global {}
 
 static G: Global = Global(UnsafeCell::new(State {
     keyer: Keyer::new(TICK_HZ),
-    decoder: None,
+    goertzel: None,
+    matched: None,
+    use_matched: false,
     on_text: None,
 }));
 
@@ -99,13 +107,30 @@ pub extern "C" fn sbx_cw_ptt() -> c_int {
     st().keyer.ptt() as c_int
 }
 
+/// Pick the receive decoder for the next `sbx_cw_rx_start`: 0 (default) the
+/// adaptive Goertzel decoder, non-zero the matched-filter decoder, which
+/// copies several dB deeper into the noise (see `cw::matched`) at the cost
+/// of the opening character while it locks at high speed. Takes effect at
+/// the next `sbx_cw_rx_start`.
+#[no_mangle]
+pub extern "C" fn sbx_cw_rx_use_matched(on: c_int) {
+    st().use_matched = on != 0;
+}
+
 /// Start the decoder on audio at `sample_rate` Hz with the tone at
 /// `pitch_hz` (e.g. 8000 and 700).
 #[no_mangle]
 pub extern "C" fn sbx_cw_rx_start(sample_rate: c_int, pitch_hz: c_int) {
     let rate = sample_rate.clamp(4000, 48000) as u32;
     let pitch = pitch_hz.clamp(200, 1500) as f32;
-    st().decoder = Some(Decoder::new(rate, pitch));
+    let s = st();
+    if s.use_matched {
+        s.goertzel = None;
+        s.matched = Some(MatchedDecoder::new(rate, pitch));
+    } else {
+        s.matched = None;
+        s.goertzel = Some(Decoder::new(rate, pitch));
+    }
 }
 
 /// Feed audio. Decoded characters go to the `sbx_cw_on_text` callback.
@@ -119,9 +144,8 @@ pub unsafe extern "C" fn sbx_cw_rx_samples(x: *const i16, n: c_int) {
     }
     let s = st();
     let cb = s.on_text;
-    let Some(d) = s.decoder.as_mut() else { return };
     let samples = unsafe { core::slice::from_raw_parts(x, n as usize) };
-    d.push(samples, &mut |t: &str| {
+    let mut emit = |t: &str| {
         if let Some(cb) = cb {
             let mut buf = [0u8; 16];
             let b = t.as_bytes();
@@ -129,7 +153,12 @@ pub unsafe extern "C" fn sbx_cw_rx_samples(x: *const i16, n: c_int) {
             buf[..k].copy_from_slice(&b[..k]);
             unsafe { cb(buf.as_ptr() as *const c_char) };
         }
-    });
+    };
+    if let Some(d) = s.goertzel.as_mut() {
+        d.push(samples, &mut emit);
+    } else if let Some(d) = s.matched.as_mut() {
+        d.push(samples, &mut emit);
+    }
 }
 
 /// Called with decoded text. NULL to stop.
@@ -141,7 +170,14 @@ pub extern "C" fn sbx_cw_on_text(cb: TextCallback) {
 /// The sender's speed as the decoder judges it, WPM (0 before `rx_start`).
 #[no_mangle]
 pub extern "C" fn sbx_cw_rx_wpm() -> c_int {
-    st().decoder.as_ref().map_or(0, |d| (d.wpm() + 0.5) as c_int)
+    let s = st();
+    if let Some(d) = s.goertzel.as_ref() {
+        (d.wpm() + 0.5) as c_int
+    } else if let Some(d) = s.matched.as_ref() {
+        (d.wpm() + 0.5) as c_int
+    } else {
+        0
+    }
 }
 
 #[cfg(test)]
@@ -182,6 +218,7 @@ pub(crate) mod tests {
     #[test]
     fn keyer_then_decoder_round_trip() {
         let _g = LOCK.lock().unwrap();
+        sbx_cw_rx_use_matched(0);
         let audio = audio_for("CQ DE W1BAW", 8000);
         HEARD.lock().unwrap().clear();
         sbx_cw_on_text(Some(collect));
@@ -190,6 +227,21 @@ pub(crate) mod tests {
         assert_eq!(HEARD.lock().unwrap().trim(), "CQ DE W1BAW");
         assert!((18..=22).contains(&sbx_cw_rx_wpm()));
         sbx_cw_on_text(None);
+    }
+
+    #[test]
+    fn matched_decoder_round_trip() {
+        let _g = LOCK.lock().unwrap();
+        sbx_cw_rx_use_matched(1);
+        let audio = audio_for("CQ DE W1BAW", 8000);
+        HEARD.lock().unwrap().clear();
+        sbx_cw_on_text(Some(collect));
+        sbx_cw_rx_start(8000, 700);
+        unsafe { sbx_cw_rx_samples(audio.as_ptr(), audio.len() as c_int) };
+        assert_eq!(HEARD.lock().unwrap().trim(), "CQ DE W1BAW");
+        assert!((18..=22).contains(&sbx_cw_rx_wpm()));
+        sbx_cw_on_text(None);
+        sbx_cw_rx_use_matched(0); // leave the default as the next test expects
     }
 
     #[test]
