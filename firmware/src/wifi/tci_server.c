@@ -209,11 +209,14 @@ static void accept_one(void)
 
 /* ------------------------------------------------------------ the Wi-Fi task's calls */
 
-void tci_server_config(int on)
+void tci_server_config(int on, int have_pass)
 {
-    if (!on && enabled)
+    int want = on && have_pass;         /* no login in the TCI protocol, so it
+                                         * stays closed until a console password
+                                         * is set (web-audit M2) */
+    if (!want && enabled)
         tci_server_stop();
-    enabled = on;
+    enabled = want;
 }
 
 void tci_server_open(void)

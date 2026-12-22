@@ -26,10 +26,18 @@ function show(j){
   for(const r of j.heard){const w=b.insertRow();
     for(const t of [r.utc,call(r),r.ur,r.r1,r.r2,r.src,r.dur+' s',r.msg])w.insertCell().textContent=t;}
 }
+// The login cookie (POST /login) authorises every request; the password
+// is never put in a URL.
+async function login(p){
+  try{const r=await fetch('/login',{method:'POST',body:p,cache:'no-store'});return r.ok;}
+  catch(e){return false;}
+}
 async function poll(){
   try{
-    const r=await fetch('/hotspot.json'+(pw?'?p='+encodeURIComponent(pw):''),{cache:'no-store'});
-    if(r.status===403){const p=prompt('IC-705 console password:');if(p!==null){pw=p;sessionStorage.setItem('pw',p);}}
+    const r=await fetch('/hotspot.json',{cache:'no-store'});
+    if(r.status===403){
+      if(!(pw&&await login(pw))){const p=prompt('IC-705 console password:');if(p!==null&&await login(p)){pw=p;sessionStorage.setItem('pw',p);}}
+    }
     else if(r.status===404)$('st').textContent='Hotspot not started: open MENU > DV GW on the radio';
     else if(r.ok){show(await r.json());$('st').textContent='';}
   }catch(e){$('st').textContent='the radio does not answer';}

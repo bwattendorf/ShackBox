@@ -288,6 +288,8 @@ partial, **A** absent.
 | PTT sources | risk | Mic PTT P5_5 **and a Bluetooth headset's PTT** [radio.c:1864; drivers/bt.c:766], live from boot. No PTT lock. |
 | **TX lock gates** | P (UI only) | AUTO TUNE, XFC and VOX keys call `no_transmit()` ("No transmit yet") [app/radio_ui.c:1463-1467, 1507-1509]. FT8 TX is locked at every start until console `ft8 unlock` (not saved) [app/ft8_tx.c:89-90, 365-369]. The BBS is compile-time locked (`BBS_TX_LOCKED`) [app/bbs.h:34; bbs.c:19-20]. **The mic PTT, the BT PTT and console `tx on` are not gated.** |
 | Console reach | risk | The `tx` command [remote/console.c:50] works over **USB, the network console and the web page** [app/main.c:501-503]. Password only if `CONSOLE_PASSWORD` is set in WIFI.TXT; empty means none [wifi/netcon.c:13-14; wifi/web.c:42]. *ShackBox (2026-12-22): with no `CONSOLE_PASSWORD` the web page serves only a "closed" note, every data request is 403 and port 7050 sends the client away (`web_guard_open`), so the password is required; `tx on`, `go` and `md` are USB console only.* `dsp w` raw words can also start the SHARC's full-scale IF test tone (7E 03) [dsp/tx.c:43-47]. |
+| Console reach | risk | The `tx` command [remote/console.c:50] works over **USB, the network console and the web page** [app/main.c:501-503]. Over the network console and the web a password is required only if `CONSOLE_PASSWORD` is set in WIFI.TXT; empty means none [wifi/netcon.c:13-14]. The web page logs in once with **POST /login** and is then authorised by an **HttpOnly session cookie** (web-audit M1), so the console password no longer travels in a URL or lands in browser history or the log [wifi/web.c; wifi/web_sess.c]; `p=` in the query is still accepted for command-line tools. `dsp w` raw words can also start the SHARC's full-scale IF test tone (7E 03) [dsp/tx.c:43-47]. |
+| TCI reach | p | TCI on TCP port 40001 is **receive only** (it never transmits; a client may tune and set the RX mode) and now opens **only with a `CONSOLE_PASSWORD` set** (the TCI protocol carries no login; web-audit M2) [wifi/tci_server.c; wifi/tci_server.h]. |
 | DV Repeater Monitor | risk | LISTEN INPUT tunes to the repeater **input**. The page says "Receive only: the shift is not used to transmit" [app/dv_rpt_ui.c:154], but a PTT then **transmits on the input frequency**, since TX = RX frequency. |
 | T/R sequence | P | Stock's order and timings are copied, bias last on, first off [radio.c:1714-1823]. HF relay set pulse 5 ms + command + 5 ms ≈ stock's 10 ms [radio.c:1765-1770]. Frequency changes wait while transmitting [radio.c:1976-1977]. |
 | AH-705 tuner | A | Not driven. AUTO TUNE gated. Behaviour with an AH-705 attached under Open705 is unknown. Keep it disconnected. |
@@ -518,6 +520,10 @@ over-1 W test.
   - `tx on` refused over the network or web unless `CONSOLE_PASSWORD` is
     set. (ShackBox: `tx on` is USB only, and with no `CONSOLE_PASSWORD`
     the network console and the web page's data are closed.)
+    set. On the web, the browser logs in once (POST /login) and is then
+    authorised by an HttpOnly session cookie, so the password never
+    travels in a URL or the log (web-audit M1); `p=` is still accepted for
+    command-line tools.
   - `tx on`, `tx drive`, `tx bias` and `dsp w 7E...` also need
     `tx expert on`.
 - **Host test:** the permission table.

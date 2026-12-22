@@ -73,18 +73,26 @@ var st = {
 var SWPC = 'https://services.swpc.noaa.gov/';
 var PW = sessionStorage.getItem('pw') || '', asking = null;
 
-// The radio's own paths carry the console password when one is set; a 403
-// asks for it once (other requests wait for the same answer).
-function withPw(u) { return u.charAt(0) === '/' && PW ? u + (u.indexOf('?') < 0 ? '?' : '&') + 'p=' + encodeURIComponent(PW) : u; }
+// The login cookie (POST /login) authorises the radio's own paths, so the
+// console password never goes in a URL. A 403 logs in once (other requests
+// wait for the same answer): a stored password quietly, else a prompt.
+function hcLogin(p) {
+  return fetch('/login', { method: 'POST', body: p, cache: 'no-store' })
+    .then(function (r) { return r.ok; }, function () { return false; });
+}
 function radioFetch(u, opt) {
-  return fetch(withPw(u), opt).then(function (r) {
+  return fetch(u, opt).then(function (r) {
     if (r.status !== 403 || u.charAt(0) !== '/') return r;
-    if (!asking) asking = new Promise(function (ok) {
+    if (!asking) asking = (PW ? hcLogin(PW) : Promise.resolve(false)).then(function (ok) {
+      if (ok) return true;
       var p = prompt('IC-705 console password:');
-      if (p !== null) { PW = p; sessionStorage.setItem('pw', p); }
-      ok(p !== null);
+      if (p === null) return false;
+      return hcLogin(p).then(function (ok2) {
+        if (ok2) { PW = p; sessionStorage.setItem('pw', p); }
+        return ok2;
+      });
     }).then(function (again) { asking = null; return again; });
-    return asking.then(function (again) { return again ? fetch(withPw(u), opt) : r; });
+    return asking.then(function (again) { return again ? fetch(u, opt) : r; });
   });
 }
 

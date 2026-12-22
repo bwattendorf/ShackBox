@@ -16,6 +16,9 @@ field is open are dropped, never kept for the next one.
 - The keys go behind the console password, as the rest of the web page
   (`POST /kbd/keys`, `GET /kbd/state`). With no `CONSOLE_PASSWORD` in
   `WIFI.TXT`, `/kbd` says only that the page is closed and both are `403`.
+  (`POST /kbd/keys`, `GET /kbd/state`): the page logs in once (POST /login)
+  and is authorised by its session cookie, so the password is never in a
+  request URL (web-audit M1, docs/WEB_LOGIN.md).
 
 ## It never transmits by itself
 

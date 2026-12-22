@@ -21,10 +21,20 @@ let pw=sessionStorage.getItem('pw')||'';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const when=(u,a)=>u?u+'z':a<60?a+'s':a<3600?(a/60|0)+'m':(a/3600|0)+'h';
+// The login cookie (POST /login) authorises every request; the password
+// is never put in a URL.
+async function login(p){
+  try{const r=await fetch('/login',{method:'POST',body:p,cache:'no-store'});return r.ok;}
+  catch(e){return false;}
+}
 async function get(u){
   for(;;){
-    const r=await fetch(u+(u.includes('?')?'&':'?')+'p='+encodeURIComponent(pw));
-    if(r.status===403){const p=prompt('IC-705 console password:');if(p===null)throw 'no password';pw=p;sessionStorage.setItem('pw',pw);continue;}
+    const r=await fetch(u,{cache:'no-store'});
+    if(r.status===403){
+      if(pw&&await login(pw))continue;                  // a stored password, tried quietly
+      const p=prompt('IC-705 console password:');if(p===null)throw 'no password';
+      if(await login(p)){pw=p;sessionStorage.setItem('pw',pw);}continue;
+    }
     if(!r.ok)throw 'HTTP '+r.status;
     return r.json();
   }

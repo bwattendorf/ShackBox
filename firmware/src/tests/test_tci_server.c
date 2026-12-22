@@ -92,7 +92,27 @@ int main(void)
 
     /* the state is the heap's: none until a client comes */
     CHECK(one > 16384);
-    tci_server_config(1);
+
+    /* web-audit M2: with no console password set, TCI never listens, even
+     * with TCI=ON, and accepts no client */
+    tci_server_config(1, 0);
+    turn();
+    CHECK(!tci_server_listening());
+    accepts_waiting = 1;
+    turn();
+    CHECK_EQ(tci_server_clients(), 0);
+    accepts_waiting = 0;
+    CHECK_EQ(host_heap_used, used0);
+    /* a password appears -> it may listen; it goes away -> closed again */
+    tci_server_config(1, 1);
+    turn();
+    CHECK(tci_server_listening());
+    tci_server_config(1, 0);
+    CHECK(!tci_server_listening());
+    tci_server_config(0, 0);
+    turn();
+
+    tci_server_config(1, 1);
     turn();
     CHECK(tci_server_listening());
     CHECK_EQ(tci_server_clients(), 0);
@@ -140,7 +160,7 @@ int main(void)
     CHECK_EQ(tci_server_clients(), 1);
     CHECK_EQ(host_heap_used, used0 + one);
     closes = 0;
-    tci_server_config(0);
+    tci_server_config(0, 1);
     CHECK_EQ(closes, 2);                /* the client and the server socket */
     CHECK_EQ(tci_server_clients(), 0);
     CHECK_EQ(host_heap_used, used0);
@@ -149,7 +169,7 @@ int main(void)
 
     /* no room in the heap: the client refused, its socket closed, nothing
      * held and the malloc-failed hook not reached; taken once there is room */
-    tci_server_config(1);
+    tci_server_config(1, 1);
     turn();
     host_heap_largest = one - 1;
     accepts_waiting = 1;

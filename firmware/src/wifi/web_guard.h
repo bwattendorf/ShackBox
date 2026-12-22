@@ -45,4 +45,11 @@ int web_guard_secret_eq(const char *typed, const char *secret);
  * a method in capitals, " HTTP/" before the line's end) */
 int web_guard_http_line(const char *p, int n);
 
+/* a Cookie header's value as header() gives it (@cookie, 0 if none): the
+ * value of the pair named @name, NUL-ended in @out (@size with the NUL).
+ * 1 if it is there and fits, else 0 and @out is left a NUL. The name is
+ * matched whole ("sbxauth" is not "xsbxauth"); a value runs to the next
+ * ';' or the line's end. */
+int web_guard_cookie(const char *cookie, const char *name, char *out, int size);
+
 #endif

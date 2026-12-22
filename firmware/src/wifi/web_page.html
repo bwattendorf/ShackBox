@@ -53,8 +53,14 @@ body{margin:0;background:#10141c;color:#ebebeb;font:13px/1.35 Consolas,monospace
 const $=id=>document.getElementById(id);
 const log=$('log'),cur=$('cur'),st=$('st'),auto=$('auto'),scr=$('scr'),g=scr.getContext('2d'),panel=$('panel');
 let pw=sessionStorage.getItem('pw')||'',sid=-1,tok=0,es=null;
-const q=()=>'s='+sid+'&t='+tok+'&p='+encodeURIComponent(pw);
+// The login cookie (POST /login) authorises every request, so the console
+// password never goes in a URL. pw is kept only to derive the web-PTT key.
+const q=()=>'s='+sid+'&t='+tok;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function login(p){
+  try{const r=await fetch('/login',{method:'POST',body:p,cache:'no-store'}); return r.ok;}
+  catch(e){ return false; }
+}
 
 // ---- the panel scaled to the window
 function fit(){const w=$('wrap').clientWidth,s=Math.min(0.9,(w-16)/1000);
@@ -290,7 +296,7 @@ const W=(()=>{
 const pttKey=$('ptt');
 let ptt={key:null,ch:null,n:0,held:false,timer:null,chain:Promise.resolve()};
 async function pttPost(what,args){
-  const r=await fetch('/ptt/'+what+'?'+args+'&p='+encodeURIComponent(pw),{method:'POST'});
+  const r=await fetch('/ptt/'+what+(args?'?'+args:''),{method:'POST'});
   return r.status===200?r.json():{ok:0,on:0};
 }
 async function pttHello(){
@@ -332,16 +338,18 @@ async function start(){
   sid=-1; st.textContent='connecting';
   for(;;){
     let r=null;
-    try{r=await fetch('/screen?s=0&t=0&p='+encodeURIComponent(pw));}catch(e){}
+    try{r=await fetch('/screen?s=0&t=0',{cache:'no-store'});}catch(e){}
     if(r&&r.status===403){
+      if(pw&&await login(pw)) continue;                 // a stored password, tried quietly
       const p=prompt('IC-705 console password:');
       if(p===null){st.textContent='no password'; return;}
-      pw=p; sessionStorage.setItem('pw',pw); continue;
+      if(await login(p)){pw=p; sessionStorage.setItem('pw',pw);}
+      continue;
     }
     if(r) break;
     st.textContent='radio not reachable'; await sleep(2000);
   }
-  es=new EventSource('/stream?p='+encodeURIComponent(pw));
+  es=new EventSource('/stream');
   es.addEventListener('hello',e=>{
     const a=e.data.split(' '); sid=+a[0]; tok=+a[1];
     clear(); st.textContent='connected'; log.focus({preventScroll:true});

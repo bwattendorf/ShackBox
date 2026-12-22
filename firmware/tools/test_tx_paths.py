@@ -1476,7 +1476,10 @@ def main():
     web_c = strip_comments((root / "wifi/web.c").read_text())
     ok(not re.search(r"\bradio_tx_ask\b|\bradio_want_tx\b|\btx_guard_\w+\s*\(", web_c), "wifi/web.c keys nothing itself")
     srv = body(web_c, "serve")
-    i_pw, i_ptt = srv.find("if (!authorised(q))"), srv.find('"/ptt/"')
+    # authorised() now takes the login cookie as well as the query (web-audit
+    # M1); the invariant checked is the same: the /ptt/ handler is reached
+    # only past the console-password gate.
+    i_pw, i_ptt = srv.find("if (!authorised(q, cookie))"), srv.find('"/ptt/"')
     ok(0 <= i_pw < i_ptt, "web.c serve(): /ptt/ only after the console password check")
     ok(re.search(r"web_guard_secret_eq\(pass, password\)", body(web_c, "authorised")) is not None,
        "web.c authorised(): the request's p= against the console password")

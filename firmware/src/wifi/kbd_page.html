@@ -31,13 +31,20 @@ let pw=sessionStorage.getItem('pw')||'',q=[],busy=0,pwField=0;
 const KEYS={Backspace:8,Delete:127,ArrowLeft:2,ArrowRight:6,Home:1,End:5,Enter:13,Escape:27};
 const NOTES=['','No text field open on the radio: open one, then type','Enter held back: this field transmits; press OK on the radio'];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+// The login cookie (POST /login) authorises every request; the password
+// is never put in a URL.
+async function login(p){
+  try{const r=await fetch('/login',{method:'POST',body:p,cache:'no-store'});return r.ok;}
+  catch(e){return false;}
+}
 async function req(path,body){
   for(;;){
-    const r=await fetch(path+(pw?'?p='+encodeURIComponent(pw):''),body?{method:'POST',body:body,cache:'no-store'}:{cache:'no-store'});
+    const r=await fetch(path,body?{method:'POST',body:body,cache:'no-store'}:{cache:'no-store'});
     if(r.status!==403)return r;
+    if(pw&&await login(pw))continue;                    // a stored password, tried quietly
     const p=prompt('IC-705 console password:');
     if(p===null)throw new Error('no password');
-    pw=p;sessionStorage.setItem('pw',pw);
+    if(await login(p)){pw=p;sessionStorage.setItem('pw',pw);}
   }
 }
 function boxType(){const t=pwField&&$('line').checked?'password':'text';if(T.type!==t)T.type=t;}
