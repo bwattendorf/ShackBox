@@ -272,7 +272,8 @@ static void rf_side(uint32_t now, int linked)
     air_tick_ms = now;
     if (!lent)
         return;
-    xtap_want = hs_xtap_want(&cfg, linked && !nt_talking());  /* the tap's transcoding (hs_xcode.h) */
+    /* the tap's transcoding (hs_xcode.h), none for a call the relay would refuse */
+    xtap_want = hs_relay_xc_want(hs_xtap_want(&cfg, linked && !nt_talking()), &nt_t, &fl, now);
     while (hs_rf_get(&lent->ring, &e)) {
         rf_last_ms = now;
         if (e.type == HSE_BEGIN)
@@ -286,6 +287,8 @@ static void rf_side(uint32_t now, int linked)
             LOGI("RF %s call relayed to %s", hs_mode_name(lent->relay.c.mode), hs_net_name(cfg.net));
         else if (was == HSRL_HEARD && lent->relay.state == HSRL_REFUSED && cfg.relay == 1)
             LOGI("RF %s call not relayed: %s", hs_mode_name(lent->relay.c.mode), hs_why_text(lent->relay.why));
+        if (lent->relay.state == HSRL_REFUSED)
+            lent->xtap.stop_id = hs_relay_tap_stop(&lent->relay);   /* its transcoder stops */
     }
     if (lent->relay.state == HSRL_SENDING && now - rf_last_ms >= HS_FLOOR_LOST_MS)
         hs_relay_lost(&lent->relay, &fl, now, nt_send, 0);     /* the receiver lost it with no end */

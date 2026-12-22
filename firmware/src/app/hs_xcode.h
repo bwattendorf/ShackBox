@@ -155,8 +155,11 @@ void hs_xslot_stop(struct hs_xslot *s, const struct hs_xc_env *env);
  * HSE_*), its frames transcoded on the way into the relay's ring when the
  * hotspot asks for it (@want: hs_xtap_want()). A call whose codec is the
  * network's goes through untouched. When the transcoder can not be lent,
- * or is too slow, an HSE_XFAIL event (a: hs_core.h HSW_XC_MEM or
- * HSW_XC_SLOW) tells the relay, which refuses or ends the call. */
+ * or is too slow, or the call turns out encrypted (HSE_IDS with
+ * CALL_CRYPT), an HSE_XFAIL event (a: hs_core.h HSW_XC_MEM, HSW_XC_SLOW or
+ * HSW_CRYPT) tells the relay, which refuses or ends the call. A call the
+ * relay refused for its own reasons stops through stop_id. The tap numbers
+ * each call: its HSE_BEGIN's src (hs_relay.h tap_id). */
 typedef int (*hs_xtap_put_fn)(void *arg, int type, int a, uint32_t src, uint32_t dst, const uint8_t *d, int n);
 
 struct hs_xtap {
@@ -164,7 +167,10 @@ struct hs_xtap {
     int8_t mode;                        /* HSM_* of the call now; -1 none */
     uint8_t to;                         /* HSC_* it is transcoded to; 0 not */
     uint8_t failed;                     /* HSE_XFAIL sent: the rest of the call dropped */
-    uint32_t ids;                       /* calls seen (the slot's id) */
+    uint32_t ids;                       /* calls seen (the slot's id; HSE_BEGIN's src to the relay) */
+    /* the hotspot task's word: the call the relay refused (hs_relay_tap_stop);
+       a call of that number being transcoded stops at its next frame */
+    volatile uint32_t stop_id;
 };
 
 /* what the hotspot task publishes for the tap: the network's codec when RF

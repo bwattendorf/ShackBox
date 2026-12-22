@@ -138,6 +138,8 @@ static void decide(struct hs_relay *r, const struct hs_cfg *cfg, int linked, str
        or (transcoded) the network's, as the tap gave them */
     if (why == HSW_OK && codec != hs_codec_of(rt.how == HSR_TRANSCODE ? rt.to_mode : r->c.mode))
         why = HSW_BAD_MODE;
+    if (why == HSW_OK && rt.how == HSR_TRANSCODE && r->c.crypt)
+        why = HSW_CRYPT;                /* its voice can not be decoded: noise to the network */
     if (why == HSW_OK)
         why = hs_relay_ctx(me, &r->c, &x);
     if (why == HSW_OK && !hs_floor_take(fl, HS_SIDE_RF, now))
@@ -167,6 +169,7 @@ int hs_relay_event(struct hs_relay *r, const struct hs_rf_ev *e, const struct hs
         end_call(r, fl, now, send, arg);        /* one before it with no end: over */
         memset(&r->c, 0, sizeof r->c);
         r->c.mode = (int8_t)hs_mode_of_call(e->a);
+        r->tap_id = e->src;             /* the tap's number (hs_xcode.c), else 0 */
         r->state = HSRL_HEARD;
         r->calls++;
         return r->c.mode >= 0;
@@ -174,6 +177,13 @@ int hs_relay_event(struct hs_relay *r, const struct hs_rf_ev *e, const struct hs
         r->c.src = e->src;
         r->c.dst = e->dst;
         r->c.group = (e->a & CALL_GROUP) != 0;
+        r->c.crypt |= (e->a & CALL_CRYPT) != 0;
+        if (r->c.crypt && r->state == HSRL_SENDING && r->xcoded) {  /* found out after it began */
+            end_call(r, fl, now, send, arg);
+            r->state = HSRL_REFUSED;
+            r->why = HSW_CRYPT;
+            r->refused++;
+        }
         return 0;
     case HSE_TEXT:
         if (e->a == CALL_T_SRC)
@@ -208,4 +218,23 @@ int hs_relay_event(struct hs_relay *r, const struct hs_rf_ev *e, const struct hs
 void hs_relay_lost(struct hs_relay *r, struct hs_floor *fl, uint32_t now, nt_send_fn send, void *arg)
 {
     end_call(r, fl, now, send, arg);
+}
+
+uint32_t hs_relay_xc_want(uint32_t want, const struct nt_tx_ctx *me, struct hs_floor *fl, uint32_t now)
+{
+    struct hs_rf_call c;
+    struct nt_tx_ctx x;
+
+    if (!(want & 0xFFu))
+        return want;
+    memset(&c, 0, sizeof c);
+    c.mode = -1;                        /* another mode than the network's: its IDs ours */
+    if (hs_relay_ctx(me, &c, &x) != HSW_OK || hs_floor_owner(fl, now) == HS_SIDE_NET)
+        return want & ~0xFFFFu;
+    return want;
+}
+
+uint32_t hs_relay_tap_stop(const struct hs_relay *r)
+{
+    return r->state == HSRL_REFUSED ? r->tap_id : 0;
 }

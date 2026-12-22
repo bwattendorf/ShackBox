@@ -76,6 +76,7 @@ enum hs_why {
     HSW_FLOOR,          /* the other side has the channel (half duplex), or its hang time */
     HSW_XC_MEM,         /* transcoding: no memory for the transcoder (the heap's floor holds) */
     HSW_XC_SLOW,        /* transcoding: a frame took too long (hs_xcode.h's CPU guard) */
+    HSW_CRYPT,          /* transcoding: the call is encrypted (its voice can not be decoded) */
     HSW_N
 };
 const char *hs_why_text(int why);

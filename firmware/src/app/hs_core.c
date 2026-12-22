@@ -79,6 +79,7 @@ const char *hs_why_text(int why)
         [HSW_FLOOR] = "the other side has the channel",
         [HSW_XC_MEM] = "no memory to transcode",
         [HSW_XC_SLOW] = "transcoding too slow",
+        [HSW_CRYPT] = "encrypted: not transcoded",
     };
 
     return why >= 0 && why < HSW_N ? t[why] : "?";

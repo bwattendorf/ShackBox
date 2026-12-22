@@ -1228,6 +1228,143 @@ static void xcode_off_midcall(void)
     }
 }
 
+
+/* ------------------------------------------------------------ calls the relay refuses, encrypted calls */
+static void tap_reset(void)
+{
+    hs_rf_ring_init(&ring);
+    hs_xtap_init(&tap);
+    hs_relay_init(&rl);
+    hs_floor_init(&fl, 3000);
+    net_kind = HSN_DMR;
+    net_n = net_pk = 0;
+    lent_now = 0;
+}
+
+static void refused_and_crypt(void)
+{
+    struct hs_cfg c = cfg_rf(HSN_DMR, HSM_P25, 1);
+    struct nt_tx_ctx me;
+    uint32_t want, full = hs_xtap_want(&c, 1);
+    int pk;
+
+    encode_all(HSC_IMBE, voice, NS, fa);
+    memset(&me, 0, sizeof me);
+    me.net = HSN_DMR;
+    format(me.call, sizeof me.call, "%s", "W1BAW");
+    me.src = 3176424;
+    me.dst = 91;
+    /* the word as the hotspot publishes it: the codec only for a call the
+       relay would send */
+    tap_reset();
+    CHECK(hs_relay_xc_want(full, &me, &fl, t_now += 10000) == full);
+    CHECK(hs_relay_xc_want(0, &me, &fl, t_now) == 0);
+    me.dst = 0;                         /* no talk group of ours: DMR would refuse (HSW_NO_ID) */
+    CHECK(hs_relay_xc_want(full, &me, &fl, t_now) == HS_XTAP_ON);
+    me.dst = 91;
+    me.call[0] = 0;                     /* no call of ours */
+    CHECK(hs_relay_xc_want(full, &me, &fl, t_now) == HS_XTAP_ON);
+    format(me.call, sizeof me.call, "%s", "W1BAW");
+    CHECK(hs_floor_take(&fl, HS_SIDE_NET, t_now));      /* the network's call (or the hotspot keying) */
+    want = hs_relay_xc_want(full, &me, &fl, t_now);
+    CHECK(want == HS_XTAP_ON);
+    /* ... so the tap lends nothing for an RF call then */
+    hs_xtap_event(&tap, &env, want, t_now, HSE_BEGIN, CALL_P25, 0, 0, 0, 0, tap_put, &c);
+    for (int k = 0; k < 5; k++)
+        hs_xtap_event(&tap, &env, want, t_now += 20, HSE_FRAME, HSC_IMBE, 0, 0, fa[k], 18, tap_put, &c);
+    CHECK_EQ((int)lent_now, 0);
+    CHECK_EQ(rl.state, HSRL_REFUSED);
+    CHECK_EQ(net_pk, 0);
+    hs_xtap_event(&tap, &env, want, t_now, HSE_END, 0, 0, 0, 0, 0, tap_put, &c);
+    hs_floor_end(&fl, HS_SIDE_NET, t_now);
+    CHECK(hs_relay_xc_want(full, &me, &fl, t_now + 3000) == full);     /* its hang time over */
+    /* the network took the floor after the word was published: lent at the
+       BEGIN, the relay refuses at the first frame, the hotspot tells the tap
+       (stop_id), its memory back at the next frame (or tick) */
+    tap_reset();
+    hs_xtap_event(&tap, &env, full, t_now += 10000, HSE_BEGIN, CALL_P25, 0, 0, 0, 0, tap_put, &c);
+    CHECK_EQ(rl.tap_id, tap.ids);       /* the tap's number reached the relay */
+    CHECK(tap.ids != 0);
+    CHECK((int)lent_now > 0);
+    CHECK(hs_floor_take(&fl, HS_SIDE_NET, t_now));
+    CHECK_EQ(hs_relay_tap_stop(&rl), 0u);
+    hs_xtap_event(&tap, &env, full, t_now += 20, HSE_FRAME, HSC_IMBE, 0, 0, fa[0], 18, tap_put, &c);
+    hs_xtap_event(&tap, &env, full, t_now += 20, HSE_FRAME, HSC_IMBE, 0, 0, fa[1], 18, tap_put, &c);
+    CHECK_EQ(rl.state, HSRL_REFUSED);
+    CHECK_EQ(rl.why, HSW_FLOOR);
+    tap.stop_id = hs_relay_tap_stop(&rl);       /* hotspot.c's rf_side */
+    CHECK_EQ(tap.stop_id, tap.ids);
+    hs_xtap_event(&tap, &env, full, t_now += 20, HSE_FRAME, HSC_IMBE, 0, 0, fa[2], 18, tap_put, &c);
+    CHECK_EQ((int)lent_now, 0);
+    CHECK_EQ(net_pk, 0);
+    hs_xtap_event(&tap, &env, full, t_now, HSE_END, 0, 0, 0, 0, 0, tap_put, &c);
+    /* ... and by the voc task's tick when no frame comes */
+    tap_reset();
+    hs_xtap_event(&tap, &env, full, t_now += 10000, HSE_BEGIN, CALL_P25, 0, 0, 0, 0, tap_put, &c);
+    CHECK((int)lent_now > 0);
+    tap.stop_id = tap.ids;
+    hs_xtap_tick(&tap, &env, t_now + 5);
+    CHECK_EQ((int)lent_now, 0);
+    /* the next call (a new number) is not stopped by the old word */
+    hs_xtap_event(&tap, &env, full, t_now += 100, HSE_END, 0, 0, 0, 0, 0, tap_put, &c);
+    hs_xtap_event(&tap, &env, full, t_now += 100, HSE_BEGIN, CALL_P25, 0, 0, 0, 0, tap_put, &c);
+    hs_xtap_event(&tap, &env, full, t_now += 20, HSE_FRAME, HSC_IMBE, 0, 0, fa[0], 18, tap_put, &c);
+    hs_xtap_event(&tap, &env, full, t_now += 20, HSE_FRAME, HSC_IMBE, 0, 0, fa[1], 18, tap_put, &c);
+    CHECK((int)lent_now > 0);           /* (the encoder's look-ahead: out from the second) */
+    CHECK_EQ(rl.state, HSRL_SENDING);
+    hs_xtap_event(&tap, &env, full, t_now, HSE_END, 0, 0, 0, 0, 0, tap_put, &c);
+    CHECK_EQ((int)lent_now, 0);
+    /* encrypted, found out during the call (P25: the LDU2's encryption
+       sync, told at the next LDU1's IDs): stopped, memory back, the network
+       call ended, why said, nothing more sent */
+    tap_reset();
+    hs_xtap_event(&tap, &env, full, t_now += 10000, HSE_BEGIN, CALL_P25, 0, 0, 0, 0, tap_put, &c);
+    for (int k = 0; k < 10; k++)
+        hs_xtap_event(&tap, &env, full, t_now += 20, HSE_FRAME, HSC_IMBE, 0, 0, fa[k], 18, tap_put, &c);
+    CHECK_EQ(rl.state, HSRL_SENDING);
+    hs_xtap_event(&tap, &env, full, t_now, HSE_IDS, CALL_GROUP | CALL_CRYPT, 3100001, 3100, 0, 0, tap_put, &c);
+    CHECK_EQ((int)lent_now, 0);
+    CHECK_EQ(rl.state, HSRL_REFUSED);
+    CHECK_EQ(rl.why, HSW_CRYPT);
+    CHECK_STR(hs_why_text(HSW_CRYPT), "encrypted: not transcoded");
+    pk = net_pk;
+    for (int k = 10; k < 20; k++)
+        hs_xtap_event(&tap, &env, full, t_now += 20, HSE_FRAME, HSC_IMBE, 0, 0, fa[k], 18, tap_put, &c);
+    CHECK_EQ(net_pk, pk);
+    hs_xtap_event(&tap, &env, full, t_now, HSE_END, 0, 0, 0, 0, 0, tap_put, &c);
+    /* encrypted from the start: nothing sent */
+    tap_reset();
+    hs_xtap_event(&tap, &env, full, t_now += 10000, HSE_BEGIN, CALL_P25, 0, 0, 0, 0, tap_put, &c);
+    hs_xtap_event(&tap, &env, full, t_now, HSE_IDS, CALL_GROUP | CALL_CRYPT, 0, 3100, 0, 0, tap_put, &c);
+    CHECK_EQ((int)lent_now, 0);
+    for (int k = 0; k < 10; k++)
+        hs_xtap_event(&tap, &env, full, t_now += 20, HSE_FRAME, HSC_IMBE, 0, 0, fa[k], 18, tap_put, &c);
+    CHECK_EQ(net_pk, 0);
+    CHECK_EQ(rl.state, HSRL_REFUSED);
+    CHECK_EQ(rl.why, HSW_CRYPT);
+    hs_xtap_event(&tap, &env, full, t_now, HSE_END, 0, 0, 0, 0, 0, tap_put, &c);
+    /* the relay alone (no tap): an encrypted call it would transcode is refused */
+    {
+        struct hs_rf_ev e;
+
+        tap_reset();
+        memset(&e, 0, sizeof e);
+        e.type = HSE_BEGIN;
+        e.a = CALL_P25;
+        hs_relay_event(&rl, &e, &c, 1, &fl, t_now += 10000, &me, 1, collect, 0);
+        e.type = HSE_IDS;
+        e.a = CALL_GROUP | CALL_CRYPT;
+        hs_relay_event(&rl, &e, &c, 1, &fl, t_now, &me, 1, collect, 0);
+        e.type = HSE_FRAME;
+        e.a = HSC_AMBE2;
+        e.n = 9;
+        hs_relay_event(&rl, &e, &c, 1, &fl, t_now, &me, 1, collect, 0);
+        CHECK_EQ(rl.state, HSRL_REFUSED);
+        CHECK_EQ(rl.why, HSW_CRYPT);
+        CHECK_EQ(net_pk, 0);
+    }
+}
+
 /* ------------------------------------------------------------ the host's time per pair */
 static void host_cpu(void)
 {
@@ -1268,6 +1405,7 @@ int main(void)
     rf_to_net();
     net_to_rf();
     xcode_off_midcall();
+    refused_and_crypt();
     host_cpu();
     return check_done("test_hs_xcode");
 }

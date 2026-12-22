@@ -257,7 +257,8 @@ void hs_xtap_event(struct hs_xtap *t, const struct hs_xc_env *env, uint32_t want
         t->failed = 0;
         t->ids++;
         t->slot.last_ms = now_ms;
-        put(arg, type, a, src, dst, d, n);
+        (void)src;                      /* dv_call.h's BEGIN carries none: the tap's number instead */
+        put(arg, type, a, t->ids, dst, d, n);
         if (t->mode < 0 || !to || !(modes & (int)HSM_BIT(t->mode)) || hs_codec_of(t->mode) == to)
             return;                     /* not transcoded: as it is */
         if (hs_xslot_start(&t->slot, env, hs_codec_of(t->mode), to, t->ids) != HSX_OK) {
@@ -277,6 +278,12 @@ void hs_xtap_event(struct hs_xtap *t, const struct hs_xc_env *env, uint32_t want
         t->slot.last_ms = now_ms;
         if (!(want & HS_XTAP_ON)) {     /* XCODE (or RELAY, the hotspot) turned off during it */
             tap_fail(t, env, HSW_CODEC, put, arg);
+            return;
+        }
+        if (t->stop_id == t->ids) {     /* the relay refused it: nothing to transcode for */
+            hs_xslot_stop(&t->slot, env);
+            t->to = 0;
+            t->failed = 1;
             return;
         }
         if (a != hs_codec_of(t->mode))
@@ -300,12 +307,19 @@ void hs_xtap_event(struct hs_xtap *t, const struct hs_xc_env *env, uint32_t want
         return;
     default:                            /* IDs, text: as they are */
         put(arg, type, a, src, dst, d, n);
+        if (type == HSE_IDS && (a & CALL_CRYPT) && t->to && !t->failed)
+            tap_fail(t, env, HSW_CRYPT, put, arg);      /* encrypted: its voice is noise once decoded */
         return;
     }
 }
 
 void hs_xtap_tick(struct hs_xtap *t, const struct hs_xc_env *env, uint32_t now_ms)
 {
+    if (t->slot.x && t->to && t->stop_id == t->ids) {
+        hs_xslot_stop(&t->slot, env);   /* the relay refused it, no frame since */
+        t->to = 0;
+        t->failed = 1;
+    }
     if (t->slot.x && now_ms - t->slot.last_ms >= HS_FLOOR_LOST_MS) {
         hs_xslot_stop(&t->slot, env);   /* lost with no end: the relay ends it (hs_relay_lost) */
         t->to = 0;

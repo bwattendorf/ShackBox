@@ -76,6 +76,7 @@ struct hs_rf_call {
     uint32_t src, dst;                  /* DMR / NXDN IDs; 0 none */
     char call[12];                      /* D-STAR MY1, YSF / M17 source; "" none */
     char sfx[5];                        /* D-STAR MY2 */
+    uint8_t crypt;                      /* the receiver said encrypted (call_rx.h CALL_CRYPT) */
 };
 
 enum hs_relay_state { HSRL_IDLE, HSRL_HEARD, HSRL_SENDING, HSRL_REFUSED };
@@ -88,6 +89,7 @@ struct hs_relay {
     uint8_t to_mode;                    /* HSM_* it went out in */
     uint8_t codec;                      /* hs_core.h HSC_* of the frames it sends (the network's) */
     uint8_t xcoded;                     /* 1: the call is transcoded (HSR_TRANSCODE) */
+    uint32_t tap_id;                    /* the tap's number for the call (its HSE_BEGIN's src) */
     uint32_t calls, sent, refused, frames, xcoded_calls;
 };
 
@@ -107,5 +109,15 @@ int hs_relay_event(struct hs_relay *r, const struct hs_rf_ev *e, const struct hs
 /* the floor's time passing with the call's frames stopped (the receiver
  * lost it with no end): ended as if its end came */
 void hs_relay_lost(struct hs_relay *r, struct hs_floor *fl, uint32_t now, nt_send_fn send, void *arg);
+
+/* The tap's word (hs_xcode.h hs_xtap_want) @want, its codec taken away
+ * (HS_XTAP_ON kept) when a new transcoded call would be refused anyway:
+ * no IDs to send it with (@me), or the floor @fl the network's (its call,
+ * the hotspot keying, or its hang time) at @now. So the voc task lends no
+ * transcoder for a call the relay will not send. */
+uint32_t hs_relay_xc_want(uint32_t want, const struct nt_tx_ctx *me, struct hs_floor *fl, uint32_t now);
+/* the tap's number of the call the relay refused (hs_xtap stop_id: its
+ * transcoder stops), 0 none */
+uint32_t hs_relay_tap_stop(const struct hs_relay *r);
 
 #endif
