@@ -15,6 +15,7 @@
 #include "dv_area.h"
 #include "dv_filter.h"
 #include "dv_feed.h"
+#include "dv_tx.h"
 #include "dv_call.h"
 #include "settings.h"
 #include "call_rx.h"
@@ -309,12 +310,33 @@ int main(void)
     CHECK(in_order(18) >= NF - 9);
     CHECK_EQ(h->src, 3100001u);
     CHECK_EQ(h->dst, 3100u);
-    /* a talk group too wide for P25's 16 bits, or a private call: SET's */
+    /* a talk group too wide for P25's 16 bits, or a private call: SET's
+       talk group (the fixed one while SET is locked; the saved one when
+       unlocked) */
     f.dst_id = 70000;
     make_frames(3);
     h = run(&dv_p25, DVF_P25, &f);
-    CHECK(h->dst != 70000u);
+    CHECK_EQ(h->dst, (uint32_t)DV_TX_P25_TG_FIXED);
     CHECK_EQ(h->src, 3100001u);
+    saved.dvtx_p25_tg = 4242;
+    CHECK_EQ(dv_tx_unlock(DVTX_P25, 1, 1), 0);
+    make_frames(3);
+    h = run(&dv_p25, DVF_P25, &f);
+    CHECK_EQ(h->dst, 4242u);
+    CHECK_EQ(h->src, 3100001u);
+    /* a private call to an ID that fits in 16 bits: not a talk group, SET's */
+    f.dst_id = 3100;
+    f.priv = 1;
+    make_frames(3);
+    h = run(&dv_p25, DVF_P25, &f);
+    CHECK_EQ(h->dst, 4242u);
+    CHECK_EQ(h->src, 3100001u);
+    f.priv = 0;                         /* and the same ID as a talk group: its own */
+    make_frames(3);
+    h = run(&dv_p25, DVF_P25, &f);
+    CHECK_EQ(h->dst, 3100u);
+    dv_tx_unlock(DVTX_P25, 0, 0);
+    saved.dvtx_p25_tg = 0;
     /* no feed: the radio's own, nothing taken */
     make_frames(3);
     h = run(&dv_p25, DVF_P25, 0);
