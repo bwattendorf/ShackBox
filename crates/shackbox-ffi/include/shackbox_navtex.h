@@ -48,6 +48,15 @@ struct sbx_navtex_counts {
 #define SBX_NAVTEX_REVERSED 4
 #define SBX_NAVTEX_TEXT_MAX 4096
 
+/* The NAVTEX state (about 12 kB, mostly the receiver) lives in memory the
+ * caller lends, not a static: sbx_navtex_work_init(mem,
+ * sbx_navtex_work_size()) before the calls below, sbx_navtex_work_done()
+ * before freeing it. With no area lent every call does nothing (returns 0 or
+ * nothing); the message filter and name helpers work either way. */
+uint32_t sbx_navtex_work_size(void);             /* bytes; any alignment */
+int  sbx_navtex_work_init(void *mem, uint32_t len); /* 0; -1 NULL, -2 small, -3 already lent */
+void sbx_navtex_work_done(void);                 /* every call does nothing until the next init */
+
 int  sbx_navtex_rx_init(int rate_hz, int center_hz);   /* 0, or -1; forgets everything */
 int  sbx_navtex_rx_retune(int center_hz);              /* 0, or -1; keeps the repeat list */
 void sbx_navtex_rx_push(const int16_t *x, int n);
