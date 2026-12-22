@@ -22,10 +22,14 @@
  * no OS; the memory and the clock come from the caller (struct hs_xc_env),
  * so the host tests run it all (tests/test_hs_xcode.c).
  *
- * Memory: a transcoder's state (one decoder, one encoder: up to ~21 KB for
- * an AMBE encoder) is lent from the heap only while a transcoded call runs
- * (hs_xslot), asked with heap_room() on the radio so the 32 KB floor
- * (HEAP_MARGIN) holds; refused (HSX_MEM) without the room.
+ * Memory: a transcoder's state (one decoder, one encoder: up to ~23 KB
+ * for D-STAR -> AMBE+2) is lent from the heap only while a transcoded call
+ * runs, with heap_room() on the radio so the 32 KB floor (HEAP_MARGIN)
+ * holds; refused without the room. RF -> network: taken by the voc task
+ * at the call's start (hs_xslot). Network -> RF: taken by the hotspot task
+ * in hs_air_begin BEFORE it asks to key (integer code: pvPortMalloc),
+ * set up here by the voc task (hs_xc_air), given back by the hotspot task
+ * after the call (hs_air.h), so no transcoded call keys without it.
  *
  * CPU guard: each frame's time (decode + encode) is measured; a frame
  * longer than HS_XC_HARD_US, or HS_XC_AVG_N frames averaging over
@@ -183,6 +187,27 @@ void hs_xtap_event(struct hs_xtap *t, const struct hs_xc_env *env, uint32_t want
 /* every few ms (the voc task): a call with no event for HS_FLOOR_LOST_MS
  * gives its transcoder back */
 void hs_xtap_tick(struct hs_xtap *t, const struct hs_xc_env *env, uint32_t now_ms);
+
+/* ------------------------------------------------------------ network -> RF (hs_air.h)
+ * The voc task's side of a transcoded network call: hs_air_begin (the
+ * hotspot task) took the memory (a->xc_mem, hs_xc_size(net codec, radio
+ * codec) bytes) before asking to key, and gives it back after the call;
+ * here it is set up at the call's first frame (a new a->calls) and used.
+ * hotspot.c's hs_air hook is this call with its clock. */
+struct hs_air;
+struct hs_xair {
+    struct hs_xc *x;                    /* the memory it set up last (a->xc_mem) */
+    uint32_t id;                        /* for call a->calls */
+    uint8_t ended;                      /* flushed to the end */
+    uint32_t calls, slow;
+};
+void hs_xair_init(struct hs_xair *l);
+/* a frame of the network's codec @in (@n bytes; shorter than the codec's
+ * frame: lost, never read past @n; @in 0: the end, flush) -> one of the
+ * radio's codec in @out: its length, 0 none yet, -HSA_XC_MEM (no memory)
+ * or -HSA_XC_SLOW (the CPU guard) */
+int hs_xc_air(struct hs_xair *l, const struct hs_xc_env *env, struct hs_air *a, const uint8_t *in, int n,
+              uint8_t *out);
 
 /* ------------------------------------------------------------ the bench ("voc xbench") */
 struct hs_xc_bench {

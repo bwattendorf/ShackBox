@@ -870,13 +870,15 @@ static void rf_to_net(void)
 
 /* ------------------------------------------------------------ network -> RF, end to end */
 static int asks, ask_s, keyed = -1;
+static int key_asks;                    /* asks to key (not the let-go ones) */
 static int room_ok = 1;
-static struct hs_xslot air_slot;
+static struct hs_xair air_xl;
 static const struct hs_xc_env *air_env = &env;
 
 static void t_ask(int s, int src)
 {
     asks++;
+    key_asks += s > 0;
     ask_s = s;
     (void)src;
 }
@@ -893,55 +895,62 @@ static int t_tx_on(void)
 
 static const struct hs_air_ops ops = { t_ask, t_keyed, t_tx_on };
 
-static int t_room(int from, int to)
+/* hotspot.c's xc_take (the hotspot task, before the ask): the counting heap */
+static int takes;
+
+static void *t_xc_take(int from, int to)
 {
-    return room_ok && hs_xc_size(from, to) <= heap_left;
+    takes++;
+    return room_ok ? t_alloc(hs_xc_size(from, to)) : 0;
 }
 
-/* hotspot.c's air_xc, the same steps */
-static int t_air_xc(struct hs_air *a, const uint8_t *in, uint8_t *out)
+/* hotspot.c's hook: the same call, the test's clock */
+static int t_air_xc(struct hs_air *a, const uint8_t *in, int n, uint8_t *out)
 {
-    uint32_t id = a->calls + 1u;
-    int r;
-
-    if (air_slot.id != id && hs_xslot_start(&air_slot, air_env, a->net_codec, a->codec, id) != HSX_OK)
-        return -HSA_XC_MEM;
-    if (!in)
-        return hs_xslot_flush(&air_slot, air_env, out);
-    r = hs_xslot_frame(&air_slot, air_env, in, hs_xc_bytes(a->net_codec), out);
-    if (r < 0)
-        return air_slot.why == HSX_SLOW ? -HSA_XC_SLOW : -HSA_XC_MEM;
-    return r;
+    return hs_xc_air(&air_xl, air_env, a, in, n, out);
 }
 
 static struct hs_air air;
+
+static void air_setup(struct hs_cfg *c, struct hs_air_radio *rd, int net, int rf_mode, int xcode)
+{
+    memset(c, 0, sizeof *c);
+    c->on = 1;
+    c->net = (uint8_t)net;
+    c->rf_modes = HSM_ALL;
+    c->rf_tx = 1;
+    c->rf_tx_mode = (uint8_t)rf_mode;
+    c->tx_unlocked = 1;
+    c->xcode = (uint8_t)xcode;
+    memset(rd, 0, sizeof *rd);
+    rd->mode = rf_mode;
+    rd->hz = 438500000u;
+}
+
+/* as hotspot_open: the hooks, then init (which keeps them) */
+static void air_open(void)
+{
+    air.xc = t_air_xc;
+    air.xc_take = t_xc_take;
+    air.xc_give = t_release;
+    hs_air_init(&air);
+    hs_xair_init(&air_xl);
+}
 
 /* a network call on @net, its @nf frames of @ncodec, on the air in @rf_mode */
 static int net_call(int net, int rf_mode, int xcode, uint8_t (*f)[HS_XC_MAX], int nf, int ncodec)
 {
     struct hs_cfg c;
-    struct hs_air_radio rd = { 0 };
+    struct hs_air_radio rd;
     struct hs_air_me me = { "W1BAW", 1, 438500000u, 120 };
     struct hs_air_call k = { "N0CALL", "", 3100001, 3100, 0 };
     int got = 0, why, rcodec = hs_codec_of(rf_mode);
 
-    memset(&c, 0, sizeof c);
-    c.on = 1;
-    c.net = (uint8_t)net;
-    c.rf_modes = HSM_ALL;
-    c.rf_tx = 1;
-    c.rf_tx_mode = (uint8_t)rf_mode;
-    c.tx_unlocked = 1;
-    c.xcode = (uint8_t)xcode;
-    rd.mode = rf_mode;
-    rd.hz = 438500000u;
+    air_setup(&c, &rd, net, rf_mode, xcode);
     asks = 0;
     keyed = -1;
     hs_floor_init(&fl, 3000);
-    hs_xslot_init(&air_slot);
-    air.xc = t_air_xc;
-    air.xc_room = t_room;
-    hs_air_init(&air);
+    air_open();
     t_now += 10000;
     why = hs_air_begin(&air, &c, &rd, &me, &fl, &k, &ops, t_now);
     if (why != HSA_OK)
@@ -970,7 +979,9 @@ static int net_call(int net, int rf_mode, int xcode, uint8_t (*f)[HS_XC_MAX], in
     }
     keyed = -1;                         /* radio.c let go */
     hs_air_poll(&air, &c, &rd, &me, &fl, &ops, t_now += 20);
-    hs_xslot_stop(&air_slot, air_env);  /* hotspot.c's xc_tick, the call over */
+    CHECK_EQ(air.state, HSA_IDLE);
+    hs_air_poll(&air, &c, &rd, &me, &fl, &ops, t_now += 5);    /* the next tick: the memory back */
+    CHECK(air.xc_mem == 0);
     return got;
 }
 
@@ -1010,51 +1021,109 @@ static void net_to_rf(void)
     CHECK_EQ(net_call(HSN_DMR, HSM_DSTAR, 0, fa, n, HSC_AMBE2), -HSA_ROUTE);
     CHECK_EQ(air.route_why, HSW_CODEC);
     CHECK_EQ(asks, 0);
-    /* no room before keying: refused, never asked */
+    /* no memory before keying: refused, never asked */
     room_ok = 0;
     CHECK_EQ(net_call(HSN_DMR, HSM_DSTAR, 1, fa, n, HSC_AMBE2), -HSA_XC_MEM);
     CHECK_EQ(asks, 0);
     room_ok = 1;
-    /* the room said yes, then the voc task found less: let go, why said */
-    air_env = &env;
+    /* the heap a byte short of the transcoder: the allocation itself fails
+       in hs_air_begin, so the radio is never asked (it was asked, then let
+       go, when the memory was taken at the first frame after keying) */
+    heap_left = hs_xc_size(HSC_AMBE2, HSC_DSTAR) - 1;
+    lent_now = 0;
+    takes = 0;
+    CHECK_EQ(net_call(HSN_DMR, HSM_DSTAR, 1, fa, n, HSC_AMBE2), -HSA_XC_MEM);
+    CHECK_EQ(asks, 0);
+    CHECK_EQ(takes, 1);
+    CHECK_EQ((int)lent_now, 0);
+    CHECK_EQ(air.why, HSA_XC_MEM);
+    CHECK_EQ((int)air.xc_refused, 1);
+    heap_left = 1 << 30;
+    /* back-to-back calls with room for one transcoder: the last call's block
+       (not given back yet: the call just ended) goes back first, so the next
+       is not refused */
     {
-        size_t keep = 5000;
+        struct hs_cfg c;
+        struct hs_air_radio rd;
+        struct hs_air_me me = { "W1BAW", 1, 438500000u, 120 };
+        struct hs_air_call k = { "N0CALL", "", 3100001, 3100, 0 };
+        uint8_t o[HS_AIR_FRAME];
+        size_t one = hs_xc_size(HSC_AMBE2, HSC_DSTAR);
 
-        heap_left = 1 << 30;            /* t_room's look passes ... */
-        /* ... then the heap shrinks before the first frame */
-        {
-            struct hs_cfg c;
-            struct hs_air_radio rd = { 0 };
-            struct hs_air_me me = { "W1BAW", 1, 438500000u, 120 };
-            struct hs_air_call k = { "N0CALL", "", 3100001, 3100, 0 };
-            uint8_t o[HS_AIR_FRAME];
-
-            memset(&c, 0, sizeof c);
-            c.on = 1; c.net = HSN_DMR; c.rf_modes = HSM_ALL; c.rf_tx = 1; c.rf_tx_mode = HSM_DSTAR;
-            c.tx_unlocked = 1; c.xcode = 1;
-            rd.mode = HSM_DSTAR;
-            rd.hz = 438500000u;
-            hs_floor_init(&fl, 3000);
-            hs_xslot_init(&air_slot);
-            hs_air_init(&air);
-            asks = 0;
-            CHECK_EQ(hs_air_begin(&air, &c, &rd, &me, &fl, &k, &ops, t_now += 10000), HSA_OK);
-            keyed = TXG_SRC_HOTSPOT;
-            hs_air_poll(&air, &c, &rd, &me, &fl, &ops, t_now);
-            heap_left = keep;
-            hs_air_frame(&air, fa[0], &fl, t_now += 20);
-            CHECK_EQ(hs_air_take(&air, HSC_DSTAR, o), 0);
-            CHECK_EQ(air.xc_why, HSA_XC_MEM);
-            hs_air_poll(&air, &c, &rd, &me, &fl, &ops, t_now += 20);
-            CHECK_EQ(air.state, HSA_ENDING);
-            CHECK_EQ(air.why, HSA_XC_MEM);
-            CHECK_EQ(ask_s, 0);         /* let go */
-            keyed = -1;
-            hs_air_poll(&air, &c, &rd, &me, &fl, &ops, t_now += 20);
-            CHECK_EQ(air.state, HSA_IDLE);
-            CHECK_EQ((int)lent_now, 0);
+        air_setup(&c, &rd, HSN_DMR, HSM_DSTAR, 1);
+        hs_floor_init(&fl, 3000);
+        air_open();
+        lent_now = 0;
+        heap_left = one;
+        key_asks = 0;
+        CHECK_EQ(hs_air_begin(&air, &c, &rd, &me, &fl, &k, &ops, t_now += 10000), HSA_OK);
+        CHECK_EQ((int)lent_now, (int)one);          /* taken before the ask */
+        CHECK_EQ(key_asks, 1);
+        keyed = TXG_SRC_HOTSPOT;
+        hs_air_poll(&air, &c, &rd, &me, &fl, &ops, t_now);
+        for (int i = 0; i < 5; i++) {
+            hs_air_frame(&air, fa[i], &fl, t_now += 20);
+            hs_air_take(&air, HSC_DSTAR, o);
         }
+        hs_air_end(&air);
+        for (int i = 0; i < 4; i++) {
+            hs_air_take(&air, HSC_DSTAR, o);
+            hs_air_poll(&air, &c, &rd, &me, &fl, &ops, t_now += 20);
+        }
+        keyed = -1;
+        hs_air_poll(&air, &c, &rd, &me, &fl, &ops, t_now += 20);
+        CHECK_EQ(air.state, HSA_IDLE);
+        CHECK((int)lent_now == (int)one);           /* not back yet */
+        CHECK_EQ(hs_air_begin(&air, &c, &rd, &me, &fl, &k, &ops, t_now += 20), HSA_OK);
+        CHECK_EQ((int)lent_now, (int)one);          /* the old one back, the new one taken */
+        CHECK_EQ(key_asks, 2);
+        /* the second call, its first frame: set up afresh in the new block */
+        keyed = TXG_SRC_HOTSPOT;
+        hs_air_poll(&air, &c, &rd, &me, &fl, &ops, t_now);
+        hs_air_frame(&air, fa[0], &fl, t_now += 20);
+        hs_air_take(&air, HSC_DSTAR, o);
+        CHECK_EQ((int)air_xl.id, (int)air.calls);
+        CHECK_EQ((int)air_xl.calls, 2);
+        /* over; the voc task still inside its take: not given back under it */
+        keyed = -1;
+        hs_air_poll(&air, &c, &rd, &me, &fl, &ops, t_now += 20);
+        CHECK_EQ(air.state, HSA_IDLE);
+        air.voc_in = 1;
+        hs_air_poll(&air, &c, &rd, &me, &fl, &ops, t_now += 5);
+        CHECK(air.xc_mem != 0);
+        CHECK_EQ(hs_air_take(&air, HSC_DSTAR, o), 0);       /* and the voc task finds it over */
+        hs_air_poll(&air, &c, &rd, &me, &fl, &ops, t_now += 5);
+        CHECK(air.xc_mem == 0);
+        CHECK_EQ((int)lent_now, 0);
+        /* the floor refused after the memory was taken: back at once */
+        hs_floor_init(&fl, 3000);
+        CHECK(hs_floor_take(&fl, HS_SIDE_RF, t_now));
         heap_left = 1 << 30;
+        CHECK_EQ(hs_air_begin(&air, &c, &rd, &me, &fl, &k, &ops, t_now += 20), HSA_FLOOR);
+        CHECK(air.xc_mem == 0);
+        CHECK_EQ((int)lent_now, 0);
+        CHECK_EQ(key_asks, 2);
+    }
+    /* a network codec with a longer frame than the ring's (none exists:
+       P25 has no network) is taken as lost, never read past the ring's 9 */
+    {
+        struct hs_air a2;
+        struct hs_xair l2;
+        uint8_t o[HS_XC_MAX];
+
+        memset(&a2, 0, sizeof a2);
+        hs_xair_init(&l2);
+        a2.xc_mem = t_alloc(hs_xc_size(HSC_IMBE, HSC_DSTAR));
+        a2.net_codec = HSC_IMBE;
+        a2.codec = HSC_DSTAR;
+        a2.calls = 1;
+        CHECK(hs_xc_air(&l2, &env, &a2, fa[0], HS_AIR_NET_FRAME, o) >= 0);
+        CHECK_EQ((int)((struct hs_xc *)a2.xc_mem)->lost, 1);
+        CHECK_EQ(hs_xc_air(&l2, &env, &a2, fa[0], HS_AIR_NET_FRAME, o) >= 0, 1);
+        CHECK_EQ((int)((struct hs_xc *)a2.xc_mem)->lost, 2);
+        t_release(a2.xc_mem);
+        a2.xc_mem = 0;
+        CHECK_EQ(hs_xc_air(&l2, &env, &a2, fa[0], 9, o), -HSA_XC_MEM);     /* no memory lent */
     }
     /* too slow on the air: let go */
     air_env = &env_clock;
@@ -1068,8 +1137,10 @@ static void net_to_rf(void)
     fake_step = 0;
     air_env = &env;
     /* same codec: no transcoder, the frames as they came */
+    takes = 0;
     got = net_call(HSN_DMR, HSM_YSF, 1, fa, 12, HSC_AMBE2);
     CHECK_EQ(got, 12);
+    CHECK_EQ(takes, 0);
     CHECK_EQ((int)air.xcoded, 0);
     for (int k = 0; k < 12; k++)
         CHECK(!memcmp(fb[k], fa[k], 9));

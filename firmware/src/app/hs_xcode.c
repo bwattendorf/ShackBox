@@ -4,6 +4,7 @@
 #include "vmath.h"
 #include "hs_core.h"
 #include "hs_relay.h"
+#include "hs_air.h"
 #include "hs_xcode.h"
 
 const char *hs_xc_err_text(int e)
@@ -306,6 +307,47 @@ void hs_xtap_tick(struct hs_xtap *t, const struct hs_xc_env *env, uint32_t now_m
         t->to = 0;
         t->failed = 1;
     }
+}
+
+/* ------------------------------------------------------------ network -> RF */
+
+void hs_xair_init(struct hs_xair *l)
+{
+    memset(l, 0, sizeof *l);
+}
+
+int hs_xc_air(struct hs_xair *l, const struct hs_xc_env *env, struct hs_air *a, const uint8_t *in, int n,
+              uint8_t *out)
+{
+    struct hs_xc *x = a->xc_mem;
+    uint32_t t0 = 0;
+    int r;
+
+    if (!x)
+        return -HSA_XC_MEM;
+    if (l->x != x || l->id != a->calls) {       /* a new call: set up in the memory lent for it */
+        if (hs_xc_init(x, a->net_codec, a->codec) != HSX_OK)
+            return -HSA_XC_MEM;
+        l->x = x;
+        l->id = a->calls;
+        l->ended = 0;
+        l->calls++;
+    }
+    if (!in) {                          /* the end: the look-ahead */
+        if (l->ended)
+            return 0;
+        if ((r = hs_xc_flush(x, out)) == 0)
+            l->ended = 1;
+        return r;
+    }
+    if (env->us)
+        t0 = env->us();
+    r = hs_xc_frame(x, in, n, out);
+    if (env->us && hs_xc_time(x, hs_xc_us_since(env, t0)) != HSX_OK) {
+        l->slow++;
+        return -HSA_XC_SLOW;            /* hs_air lets go; the memory goes back after the call */
+    }
+    return r;
 }
 
 /* ------------------------------------------------------------ the bench */

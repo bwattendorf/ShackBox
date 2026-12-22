@@ -21,9 +21,10 @@
  *   HSA_BUSY       another transmission on or asked for
  *   HSA_FLOOR      the RF side has the channel (its call or hang time)
  *   HSA_XC_MEM     transcoded (XCODE on, another codec): no transcoder
- *                  hook, or the heap has not the room for one (asked
- *                  BEFORE keying; the voc task may still find less room at
- *                  the first frame: then it lets go, as for HSA_XC_SLOW)
+ *                  hook, or the heap has not the room for one. The memory
+ *                  is TAKEN here, in the hotspot task, before the ask
+ *                  (xc_take: integer code only), so a call that can not be
+ *                  transcoded never keys the radio
  * While asked or keyed it lets go (ask 0) at: the network call's end once
  * its frames are out, its frames stopping (HS_FLOOR_LOST_MS), Transmit OFF,
  * the lock shut, RF TX off or the hotspot off, the radio's mode or
@@ -37,7 +38,13 @@
  * go through the hook xc on the way out, in the voc task, a frame of the
  * network's codec in, one of the radio's out (the encoder's look-ahead
  * frame flushed at the end before letting go); a transcode the CPU guard
- * stops lets go (HSA_XC_SLOW). The IDs of the transmission in
+ * stops lets go (HSA_XC_SLOW). The transcoder's memory (xc_mem) is taken
+ * by hs_air_begin and given back by the hotspot task once the call is over
+ * (HSA_IDLE) and the voc task is not inside hs_air_take (voc_in: the voc
+ * task marks itself in before it looks at the state; one CPU, so the
+ * hotspot task seeing voc_in 0 after HSA_IDLE means the voc task will see
+ * HSA_IDLE and not touch it). A stale block is given back first at the
+ * next hs_air_begin, so back-to-back calls are not refused for it. The IDs of the transmission in
  * the feed: D-STAR MY the caller, RPT1 / RPT2 our call B / G; DMR the
  * caller's ID and talk group, SETUP's colour code; YSF / M17 the caller. */
 #ifndef HS_AIR_H
@@ -100,13 +107,16 @@ struct hs_air_me {
 };
 
 struct hs_air;
-/* the transcoding hook (the voc task): a frame of the network's codec @in
- * (0: the call's end, flush) -> one of the radio's in @out (HS_AIR_FRAME
- * bytes): its length, 0 none yet, or -HSA_XC_* stopped. A new call is a
- * new a->calls. */
-typedef int (*hs_air_xc_fn)(struct hs_air *a, const uint8_t *in, uint8_t *out);
-
 #define HS_AIR_FRAME 18                 /* bytes of the longest frame taken (P25's IMBE) */
+#define HS_AIR_NET_FRAME 9              /* bytes of a network frame in the ring (AMBE+2, D-STAR; Codec 2's 8) */
+
+/* the transcoding hook (the voc task; hs_xcode.h hs_xc_air): a frame of
+ * the network's codec @in, @n bytes (HS_AIR_NET_FRAME: a codec with a
+ * longer frame takes it as lost, never reads past it; @in 0: the call's
+ * end, flush) -> one of the radio's in @out (HS_AIR_FRAME bytes): its
+ * length, 0 none yet, or -HSA_XC_* stopped. A new call is a new a->calls;
+ * its memory is a->xc_mem. */
+typedef int (*hs_air_xc_fn)(struct hs_air *a, const uint8_t *in, int n, uint8_t *out);
 
 struct hs_air {
     volatile uint8_t state;             /* HSA_* state */
@@ -118,14 +128,18 @@ struct hs_air {
     volatile uint8_t xc_why;            /* the voc task: HSA_XC_* the transcoder stopped on; 0 running */
     volatile uint8_t xc_done;           /* the voc task: the flush at the end is out */
     hs_air_xc_fn xc;                    /* the task's hook (kept by hs_air_init); 0 none */
-    /* the task's (kept by hs_air_init): 1 if the heap has the room for a
-       transcoder @from -> @to (HSC_*); 0, or none: a transcoded call refused */
-    int (*xc_room)(int from, int to);
+    /* the task's (kept by hs_air_init), called in hs_air_begin before the
+       ask: the memory for a transcoder @from -> @to (HSC_*), 0 no room
+       (heap_room + pvPortMalloc: integer code only); and its giving back */
+    void *(*xc_take)(int from, int to);
+    void (*xc_give)(void *p);
+    void *volatile xc_mem;              /* lent for the call (or the last one's, not given back yet) */
+    volatile uint8_t voc_in;            /* the voc task inside hs_air_take */
     struct dv_feed feed;
-    uint8_t ring[HS_AIR_RING][9];
+    uint8_t ring[HS_AIR_RING][HS_AIR_NET_FRAME];
     volatile uint32_t wr, rd;
     uint32_t asked_ms, frame_ms;
-    uint32_t calls, keyed, refused, frames, dropped, underruns, xcoded;
+    uint32_t calls, keyed, refused, frames, dropped, underruns, xcoded, xc_refused;
 };
 
 void hs_air_init(struct hs_air *a);

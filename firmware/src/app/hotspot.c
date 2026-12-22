@@ -115,7 +115,7 @@ struct hs_lent {
     /* the transcoders (hs_xcode.h): the voc task's only; their memory is
        lent from the heap for a transcoded call's time */
     struct hs_xtap xtap;                /* RF -> network */
-    struct hs_xslot air_xs;             /* network -> RF */
+    struct hs_xair air_xl;              /* network -> RF (its memory: air.xc_mem) */
 };
 static struct hs_lent *lent;
 static struct hs_cfg cfg;               /* the settings as hs_core takes them (configure) */
@@ -142,10 +142,14 @@ static uint32_t xc_us(void)
 /* the guard's clock: the ticks (6 a microsecond), wrapping at 2^32 */
 static const struct hs_xc_env xc_env = { xc_alloc, vPortFree, xc_us, TICKS_PER_MS / 1000 };
 
-/* hs_air_begin (the hotspot task), before keying: the room for one */
-static int xc_room(int from, int to)
+/* hs_air_begin (the hotspot task), before asking to key: the memory for a
+ * transcoder, the heap's floor kept (integer code only: this task has no
+ * VFP context; hs_xc_size is sizes only) */
+static void *xc_take(int from, int to)
 {
-    return heap_room(hs_xc_size(from, to)) != 0;
+    size_t n = hs_xc_size(from, to);
+
+    return n && heap_room(n) ? pvPortMalloc(n) : 0;
 }
 
 static int tap_put(void *arg, int type, int a, uint32_t src, uint32_t dst, const uint8_t *d, int n)
@@ -162,30 +166,17 @@ static void rf_tap(int type, int a, uint32_t src, uint32_t dst, const uint8_t *d
 }
 
 /* the voc task, through hs_air_take: a transcoded network call's frame */
-static int air_xc(struct hs_air *a, const uint8_t *in, uint8_t *out)
+static int air_xc(struct hs_air *a, const uint8_t *in, int n, uint8_t *out)
 {
-    struct hs_xslot *x = &lent->air_xs;
-    uint32_t id = a->calls + 1u;        /* never 0, the slot's id at start */
-    int r;
-
-    if (x->id != id && hs_xslot_start(x, &xc_env, a->net_codec, a->codec, id) != HSX_OK)
-        return -HSA_XC_MEM;
-    if (!in)
-        return hs_xslot_flush(x, &xc_env, out);
-    r = hs_xslot_frame(x, &xc_env, in, hs_xc_bytes(a->net_codec), out);
-    if (r < 0)
-        return x->why == HSX_SLOW ? -HSA_XC_SLOW : -HSA_XC_MEM;
-    return r;
+    return hs_xc_air(&lent->air_xl, &xc_env, a, in, n, out);
 }
 
-/* the voc task, every pass: transcoders no longer used give their memory back */
+/* the voc task, every pass: an RF call's transcoder lost with no end gives
+ * its memory back (the network -> RF one is hs_air's, the hotspot task's) */
 static void xc_tick(void)
 {
-    if (!lent)
-        return;
-    hs_xtap_tick(&lent->xtap, &xc_env, now_ms());
-    if (lent->air.state == HSA_IDLE && lent->air_xs.x)
-        hs_xslot_stop(&lent->air_xs, &xc_env);
+    if (lent)
+        hs_xtap_tick(&lent->xtap, &xc_env, now_ms());
 }
 
 /* the voc task, through modes/dv_feed.h: the network's next frame */
@@ -826,10 +817,11 @@ void hotspot_open(void)
     hs_relay_init(&lent->relay);
     lent->air.feed.take = feed_take;
     lent->air.xc = air_xc;
-    lent->air.xc_room = xc_room;
+    lent->air.xc_take = xc_take;
+    lent->air.xc_give = vPortFree;
     hs_air_init(&lent->air);
     hs_xtap_init(&lent->xtap);
-    hs_xslot_init(&lent->air_xs);
+    hs_xair_init(&lent->air_xl);
     voc_tick_hook = xc_tick;
     dv_feed_hotspot = &lent->air.feed;
     hs_net_hooks = &net_hooks;
@@ -990,9 +982,9 @@ int cmd_hotspot(int argc, char **argv)
         say("XCODE %s: RF -> net %lu calls (%lu refused, %lu too slow), net -> RF %lu calls (%lu refused, "
             "%lu too slow); lent now %lu bytes\n", cfg.xcode == 1 ? "on" : "off",
             (unsigned long)lent->xtap.slot.calls, (unsigned long)lent->xtap.slot.refused,
-            (unsigned long)lent->xtap.slot.slow, (unsigned long)a->xcoded, (unsigned long)lent->air_xs.refused,
-            (unsigned long)lent->air_xs.slow,
-            (unsigned long)(lent->xtap.slot.lent + lent->air_xs.lent));
+            (unsigned long)lent->xtap.slot.slow, (unsigned long)a->xcoded, (unsigned long)a->xc_refused,
+            (unsigned long)lent->air_xl.slow,
+            (unsigned long)(lent->xtap.slot.lent + (a->xc_mem ? hs_xc_size(a->net_codec, a->codec) : 0)));
     } else {
         say("RF side: not started (MENU > DV GW opens it)\n");
     }
