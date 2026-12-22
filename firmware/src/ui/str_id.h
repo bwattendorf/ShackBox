@@ -2484,6 +2484,8 @@ enum str_id {
     STR_MORSE_BOOK_AT,
     STR_MORSE_BOOK_END,
     STR_MORSE_BOOK_PAUSED,
+    STR_MENU_MY_CALL_FROM_STATION,
+    STR_MENU_MY_CALL_OWN,
     STR_N
 };
 
@@ -4967,6 +4969,8 @@ enum str_id {
 #define STR_MORSE_BOOK_AT_EN "%s: from chapter %d"
 #define STR_MORSE_BOOK_END_EN "The end of the book: PLAY starts it again"
 #define STR_MORSE_BOOK_PAUSED_EN "Paused: PLAY goes on from this sentence"
+#define STR_MENU_MY_CALL_FROM_STATION_EN "from My Station"
+#define STR_MENU_MY_CALL_OWN_EN "own"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -7450,6 +7454,8 @@ static const char *const lang_key_names[STR_N] = {
     "MORSE_BOOK_AT",
     "MORSE_BOOK_END",
     "MORSE_BOOK_PAUSED",
+    "MENU_MY_CALL_FROM_STATION",
+    "MENU_MY_CALL_OWN",
 };
 #endif
 

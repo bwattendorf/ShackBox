@@ -2644,3 +2644,7 @@ MORSE_BOOK_PICK=Pick a book: BOOK (a .TXT in SHACKBOX MORSE)
 MORSE_BOOK_AT=%s: from chapter %d
 MORSE_BOOK_END=The end of the book: PLAY starts it again
 MORSE_BOOK_PAUSED=Paused: PLAY goes on from this sentence
+
+# DV My Station (cloud/my-call): one call for everything
+MENU_MY_CALL_FROM_STATION=from My Station
+MENU_MY_CALL_OWN=own
