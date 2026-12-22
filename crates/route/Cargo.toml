@@ -1,0 +1,13 @@
+[package]
+name = "route"
+description = "no_std route-vs-repeater planner for ShackBox: parse a GPX track or a waypoint list, then list the user's repeaters near the route in travel order with their distance from the route and position along it; no transmit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+aprs = { path = "../aprs" }
+repeaters = { path = "../repeaters" }
+presets = { path = "../presets" }
+libm = "0.2"
