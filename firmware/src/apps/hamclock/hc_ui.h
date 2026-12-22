@@ -36,6 +36,9 @@ void hc_ui_set_start_utc(uint32_t utc, uint32_t at_ms);
  * app hands it the file it read from the card; the simulator a made-up
  * string. NULL or "" clears the map. Parsed at the next tick. */
 void hc_ui_set_stations(const char *csv);
+/* STATIONS.CSV was @size bytes, more than the app reads (@max): said on
+ * the screen in place of the stations; @size 0 clears it */
+void hc_ui_stations_too_big(uint32_t size, uint32_t max);
 /* The cached call records to show in the LOOKUP view, as
  * \SHACKBOX\CONFIG\LOOKUP.BIN's bytes (sbx_lookup_cache_* slots); NULL/0
  * none. The app hands it the file it read; the simulator a made-up one. */

@@ -40,9 +40,9 @@ def main():
     out = r.stdout + r.stderr
     states = [{k: (q if q else v) for k, v, q in re.findall(r'(\w+)=(?:"([^"]*)"|(\S+))', l)}
               for l in out.splitlines() if l.startswith("hamclock: ")]
-    check(len(states) == 4, f"{len(states)} state lines, not 4:\n{out[-2000:]}")
-    states += [{}] * (4 - len(states))
-    start, gps, nocall, look = states[:4]
+    check(len(states) == 5, f"{len(states)} state lines, not 5:\n{out[-2000:]}")
+    states += [{}] * (5 - len(states))
+    start, gps, nocall, look, big = states[:5]
     # the start: ShackBox's time from the hand-over, the sun placed at once
     check(start.get("time") == "shackbox", f"start: time {start.get('time')}, not from the hand-over")
     check(start.get("utc", "").startswith("00:00:0"), f"start: utc {start.get('utc')}")
@@ -63,6 +63,10 @@ def main():
     check("Example Ham" in look.get("line0", ""), f"tap: line0 {look.get('line0')!r}")
     # the record's age from the UTC clock (it was fetched 2 h before the start)
     check("2 h" in look.get("line1", ""), f"tap: line1 {look.get('line1')!r} gives no 2 h age")
+    # STATIONS.CSV too big: no stations, and the screen says why
+    check(big.get("stations") == "0", f"too big: stations {big.get('stations')}")
+    check("9000 bytes, too big" in big.get("file", ""), f"too big: file note {big.get('file')!r}")
+    check(start.get("file") == "", f"start: file note {start.get('file')!r} for a good file")
     print(f"test_sim_hamclock {checks} checks, {failed} failed")
     return 1 if failed else 0
 

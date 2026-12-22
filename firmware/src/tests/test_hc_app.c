@@ -65,6 +65,8 @@ int hc_ui_input(const struct input_event *e) { return 0; }
 void hc_ui_closed(void) {}
 void hc_ui_set_start_utc(uint32_t utc, uint32_t at_ms) { start_utc = utc; start_ms = at_ms; }
 void hc_ui_set_stations(const char *csv) { csv_set = csv; csv_calls++; }
+static uint32_t too_big_size = 0xFFFFFFFFu, too_big_max;
+void hc_ui_stations_too_big(uint32_t size, uint32_t max) { too_big_size = size; too_big_max = max; }
 void hc_ui_set_lookup(const uint8_t *file, uint32_t len) {}
 static char call_set[16];
 static int view_set = -1, gui_calls;
@@ -97,6 +99,25 @@ static void test_start(void)
     CHECK_EQ(gps_on_asked, 0);
 }
 
+/* STATIONS.CSV bigger than the app's buffer: no stations, and the screen
+   told why (not an empty map with no reason) */
+static void test_too_big(void)
+{
+    stations_size = 20;
+    app_def.card_ready();
+    CHECK(csv_set != 0);
+    CHECK_EQ(too_big_size, 0u);
+    stations_size = 9000;
+    app_def.card_ready();
+    CHECK(csv_set == 0);
+    CHECK_EQ(too_big_size, 9000u);
+    CHECK_EQ(too_big_max, 8191u);
+    stations_size = 8191;               /* the most it takes */
+    app_def.card_ready();
+    CHECK(csv_set != 0);
+    CHECK_EQ(too_big_size, 0u);
+}
+
 /* the console's "hc" runs in the remote task: it only asks; the GUI task
    (gui_tick) does it, LVGL being the GUI task's alone */
 static void test_console(void)
@@ -125,5 +146,6 @@ int main(void)
 {
     test_start();
     test_console();
+    test_too_big();
     return check_done("test_hc_app");
 }

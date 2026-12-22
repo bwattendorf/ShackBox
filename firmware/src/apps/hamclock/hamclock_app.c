@@ -105,9 +105,10 @@ static int on_input(const struct input_event *e)
     return hc_ui_input(e);
 }
 
-/* a \SHACKBOX\CONFIG file (SDF_*) into @dest (@room bytes): the bytes read
- * (*@len), or -1 for no card, no file or a file too big. Heap-free: the
- * remote task (the card's owner) reads it straight into the app's buffer. */
+/* a \SHACKBOX\CONFIG file (SDF_*) into @dest (@room bytes): 0 and the
+ * bytes read (*@len); -2 for a file too big (its size in *@len); -1 for no
+ * card, no file or a read error. Heap-free: the remote task (the card's
+ * owner) reads it straight into the app's buffer. */
 static int read_config(int sdf, uint8_t *dest, uint32_t room, uint32_t *len)
 {
     uint32_t dir, cluster, size;
@@ -117,8 +118,10 @@ static int read_config(int sdf, uint8_t *dest, uint32_t room, uint32_t *len)
         return -1;
     if (fat_find_in(dir, sdp_file_name(sdf), 0, &cluster, &size))
         return -1;
-    if (size > room)
-        return -1;
+    if (size > room) {
+        *len = size;
+        return -2;
+    }
     if (fat_load(cluster, size, dest, room))
         return -1;
     *len = size;
@@ -130,15 +133,18 @@ static void card_ready(void)
 {
     struct settings s;
     uint32_t len;
+    int r;
 
     settings_get(&s);
     gps_set_on(!s.gps_off);             /* on or off as ShackBox keeps it (SET > GPS) */
-    if (!read_config(SDF_STATIONS, (uint8_t *)stations_buf, sizeof stations_buf - 1, &len)) {
+    r = read_config(SDF_STATIONS, (uint8_t *)stations_buf, sizeof stations_buf - 1, &len);
+    if (!r) {
         stations_buf[len] = 0;
         hc_ui_set_stations(stations_buf);
     } else {
         hc_ui_set_stations(0);
     }
+    hc_ui_stations_too_big(r == -2 ? len : 0, sizeof stations_buf - 1);   /* said on the screen */
     if (!read_config(SDF_LOOKUP, look_buf, LOOKUP_FILE_MAX, &len))
         hc_ui_set_lookup(look_buf, len);
     else

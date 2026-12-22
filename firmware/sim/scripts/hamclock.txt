@@ -35,6 +35,11 @@ hamclock state
 shot hamclock_lookup.png
 hamclock map
 wait 150
+# a STATIONS.CSV too big for the app: said under the map
+hamclock toobig 9000
+wait 300
+hamclock state
+shot hamclock_toobig.png
 hamclock exit
 wait 150
 shot hamclock_after_exit.png

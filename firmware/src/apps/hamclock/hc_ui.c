@@ -43,6 +43,7 @@ static struct hc_clock clock;
 static struct {
     const char *volatile stations_csv;
     volatile uint32_t stations_gen;     /* moves on with each hc_ui_set_stations */
+    volatile uint32_t too_big, too_big_max;     /* STATIONS.CSV's size when too big; 0 not */
     const uint8_t *volatile look_file;
     volatile uint32_t look_len;
     char look_call[LOOKUP_CALL_MAX + 1];
@@ -52,7 +53,8 @@ enum { VIEW_MAP, VIEW_LOOKUP };
 
 static struct {
     lv_obj_t *root, *map, *note;
-    lv_obj_t *utc, *date, *grid_l, *sun_l, *moon_l, *count_l, *time_l;
+    lv_obj_t *utc, *date, *grid_l, *sun_l, *moon_l, *count_l, *time_l, *file_l;
+    struct hc_load load;                /* what the last STATIONS.CSV load made of it */
     lv_obj_t *look_box, *look_title, *look_line[LOOKUP_LINES], *look_none;
     void (*exit)(void);
     int view;
@@ -247,6 +249,15 @@ static void texts(void)
         lv_label_set_text(u.date, "--");
     }
     lv_label_set_text(u.time_l, from[u.time_src]);
+    if (in.too_big)
+        lv_snprintf(t, sizeof t, "STATIONS.CSV: %lu bytes, too big (%lu at most): not shown",
+                    (unsigned long)in.too_big, (unsigned long)in.too_big_max);
+    else if (u.load.skipped || u.load.over)
+        lv_snprintf(t, sizeof t, "STATIONS.CSV: %d lines skipped, %d past %d not shown", u.load.skipped,
+                    u.load.over, WST_N);
+    else
+        t[0] = 0;
+    lv_label_set_text(u.file_l, t);
 
     if (gps.on && gps.fix) {
         gps_grid(g);
@@ -424,6 +435,7 @@ void hc_ui_build(lv_obj_t *root, void (*exit)(void))
     u.moon_l = label(root, &lv_font_montserrat_14, 0xC8D0E0, PANEL_X, y + 86, -PANEL_W);
     u.count_l = label(root, &lv_font_montserrat_14, 0x40FF60, PANEL_X, y + 106, -PANEL_W);
     u.time_l = label(root, &lv_font_montserrat_14, 0x8890A0, MAP_X + 6, WMAP_H + 22, WMAP_W - 12);
+    u.file_l = label(root, &lv_font_montserrat_14, 0xFFC040, MAP_X + 6, WMAP_H + 40, -(WMAP_W - 12));
 
     button(root, "LOOKUP", PANEL_X, 182, PANEL_W, 1);
     button(root, "EXIT", PANEL_X, 182 + 40, PANEL_W, 0);
@@ -463,7 +475,7 @@ void hc_ui_tick(void)
     if (!u.root)
         return;
     u.now_s = lv_tick_get() / 1000;
-    hc_stations_load(&stations, in.stations_csv, u.now_s, 0);
+    hc_stations_load(&stations, in.stations_csv, u.now_s, &u.load);
 
     /* the sun and moon from the app's UTC (hc_clock.h: the hand-over's,
        then the GPS's) */
@@ -542,6 +554,12 @@ void hc_ui_set_stations(const char *csv)
     in.stations_gen++;
 }
 
+void hc_ui_stations_too_big(uint32_t size, uint32_t max)
+{
+    in.too_big_max = max;
+    in.too_big = size;
+}
+
 void hc_ui_set_lookup(const uint8_t *file, uint32_t len)
 {
     in.look_file = file;
@@ -572,9 +590,10 @@ void hc_ui_state(char *out, int size)
     for (int i = 0; i < stations.n; i++)
         if (wst_fade(&stations.s[i], u.now_s))
             count++;
-    lv_snprintf(out, (uint32_t)size, "time=%s utc=%s sun=%d stations=%d view=%s call=%s line0=\"%s\" line1=\"%s\" note=\"%s\"",
+    lv_snprintf(out, (uint32_t)size,
+                "time=%s utc=%s sun=%d stations=%d view=%s call=%s line0=\"%s\" line1=\"%s\" note=\"%s\" file=\"%s\"",
                 src[u.time_src], u.root ? lv_label_get_text(u.utc) : "-", u.have_sun, count,
                 u.view == VIEW_LOOKUP ? "lookup" : "map", in.look_call[0] ? in.look_call : "-",
                 u.root ? lv_label_get_text(u.look_line[0]) : "", u.root ? lv_label_get_text(u.look_line[1]) : "",
-                u.root ? lv_label_get_text(u.look_none) : "");
+                u.root ? lv_label_get_text(u.look_none) : "", u.root ? lv_label_get_text(u.file_l) : "");
 }

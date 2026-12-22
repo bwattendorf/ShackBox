@@ -752,8 +752,12 @@ int sim_command(char *line)
             hc_ui_view(0);
         } else if (same_text(w, "lookup")) {
             hc_ui_view(1);
+        } else if (same_text(w, "toobig") && argc == 3) {
+            /* as the app's card_ready finding a STATIONS.CSV too big */
+            hc_ui_set_stations(0);
+            hc_ui_stations_too_big((uint32_t)atol(argv[2]), 8191);
         } else if (same_text(w, "state")) {
-            char t[200];
+            char t[600];
 
             hc_ui_state(t, sizeof t);
             printf("hamclock: %s\n", t);
