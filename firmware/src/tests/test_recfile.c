@@ -9,6 +9,7 @@
  * recording, nothing left behind when there is nothing to save */
 #include <stdio.h>
 #include <stdlib.h>
+#include "rtos.h"                        /* the counted heap (host_heap_used/blocks): rec.c lends block[]/first[] from it */
 #include "host.h"
 #include "../fs/fat.c"
 #include "fat_fail.h"
@@ -171,6 +172,21 @@ static int fsck(void)
     fwrite(image, 1, image_size, fp);
     fclose(fp);
     return system("fsck.fat -n rec.img >fsck.out 2>&1 || { cat fsck.out; exit 1; }") == 0;
+}
+
+/* a card write error on @name's directory entry in @dir (the next write that
+ * covers that sector): fat_stream_end's naming then fails with a card error,
+ * so finish() abandons the recording/save */
+static void fail_entry(uint32_t dir, const char *name)
+{
+    char n83[11];
+    uint32_t lba;
+    int index, found;
+
+    name83(name, n83);
+    CHECK_EQ(dir_slot(dir, n83, &lba, &index, &found), 0);
+    CHECK(found);
+    host_card_fail_write(lba, 1);
 }
 
 /* the card's task's turns until the page's job is done */
@@ -366,6 +382,7 @@ static void test_not_freed(void)
 {
     struct rec_status s;
     uint32_t dir, size;
+    int b0;
 
     make_card32(1);
     CHECK(v.fat32);
@@ -376,6 +393,7 @@ static void test_not_freed(void)
     turns(300);
     rec_status(&s);
     CHECK_EQ(s.counted, 100);
+    b0 = host_heap_blocks;
     rec_ask(REC_START, 0);
     turns(1);
     rec_status(&s);
@@ -395,6 +413,7 @@ static void test_not_freed(void)
     CHECK(!host_text_has("disk check"));
     CHECK(holds("REC00001.WAV", 16000));
     CHECK_EQ(s.n, 1);
+    CHECK_EQ(host_heap_blocks, b0);     /* the lent block given back, card error and all */
     host_card_fail_after(0, 0);
 }
 
@@ -685,6 +704,218 @@ static void test_save_folders(void)
     CHECK(fsck());
 }
 
+/* ------------------------------------------------------------ the lent block
+ *
+ * block[] and first[] (~64 KB) are lent from the heap only while a recording
+ * or a save is being written (rec.c stage_take/stage_free), not kept in .bss.
+ * Every way out of a recording or a save must give them back. Each check of
+ * host_heap_blocks returning to its baseline is a leak check; the "lent while
+ * on" checks (host_heap_used/blocks UP during a recording or save) fail
+ * against the old .bss buffers, which allocate nothing. */
+static void heap_setup(void)
+{
+    struct rec_status s;
+
+    make_card();
+    st.open = st.looked = 0;
+    rec_dir = 0;
+    counted = 0;
+    max_no = 0;
+    rec_ask(REC_LOOK, 0);
+    turns(300);
+    rec_status(&s);
+    CHECK_EQ(s.counted, 100);
+}
+
+static void test_heap(void)
+{
+    struct rec_status s;
+    size_t h0;
+    int b0;
+    uint32_t dir, size;
+
+    heap_setup();
+    h0 = host_heap_used;
+    b0 = host_heap_blocks;
+
+    /* a recording: the block lent while on, given back when stopped */
+    rec_ask(REC_START, 0);
+    turns(1);
+    rec_status(&s);
+    CHECK(s.recording);
+    CHECK(host_heap_used > h0);         /* lent: 0 with the old .bss buffers */
+    CHECK_EQ(host_heap_blocks, b0 + 1);
+    feed_n(2000, 0);
+    turns(1);
+    rec_ask(REC_STOP, 0);
+    turns(1);
+    rec_status(&s);
+    CHECK(!s.recording);
+    CHECK(holds(s.name, 2000));         /* still byte-identical */
+    CHECK_EQ(host_heap_used, h0);       /* given back */
+    CHECK_EQ(host_heap_blocks, b0);
+
+    /* nothing heard: abandon() gives it back */
+    rec_ask(REC_START, 0);
+    turns(1);
+    CHECK_EQ(host_heap_blocks, b0 + 1);
+    rec_ask(REC_STOP, 0);
+    turns(1);
+    rec_status(&s);
+    CHECK(!s.recording);
+    CHECK_EQ(host_heap_blocks, b0);
+
+    /* a card write error naming the file: finish()'s abandon gives it back */
+    rec_ask(REC_START, 0);
+    turns(1);
+    rec_status(&s);
+    CHECK(s.recording);
+    feed_n(400, 0);
+    CHECK_EQ(fat_find_in(ic705_dir, "REC", 1, &dir, &size), 0);
+    fail_entry(dir, s.name);
+    host_text_clear();
+    rec_ask(REC_STOP, 0);
+    turns(1);
+    CHECK(host_card_failed());
+    rec_status(&s);
+    CHECK(!s.recording);
+    CHECK_EQ(host_heap_used, h0);       /* given back on the error path too */
+    CHECK_EQ(host_heap_blocks, b0);
+    host_card_fail_write(0, 0);
+
+    /* switched off while recording (rec_flush -> stop): given back */
+    rec_ask(REC_START, 0);
+    turns(1);
+    feed_n(600, 0);
+    rec_flush();
+    rec_status(&s);
+    CHECK(!s.recording);
+    CHECK(holds(s.name, 600));
+    CHECK_EQ(host_heap_blocks, b0);
+
+    /* no room in the heap: the recording refused, nothing lent */
+    host_heap_largest = 1000;           /* smaller than the block */
+    rec_ask(REC_START, 0);
+    turns(1);
+    rec_status(&s);
+    CHECK(!s.recording);
+    CHECK_EQ(s.error, E_NOMEM);
+    CHECK_EQ(host_heap_used, h0);
+    CHECK_EQ(host_heap_blocks, b0);
+    host_heap_largest = (size_t)-1;
+
+    /* ---- rec_save (instant replay) ---- */
+
+    /* a short save (one turn): lent during it, given back, byte-identical */
+    ramp_set(8000, 100);
+    rec_save(&ramp_src);
+    turns(1);
+    CHECK_EQ(ramp.done, 1);
+    CHECK_EQ(ramp.error, 0);
+    CHECK(holds8k(ramp.name, 8000, 100));
+    CHECK_EQ(host_heap_used, h0);
+    CHECK_EQ(host_heap_blocks, b0);
+
+    /* a long save: the block lent across turns, then given back */
+    ramp_set(100000, -5000);
+    rec_save(&ramp_src);
+    turns(1);
+    CHECK_EQ(host_heap_blocks, b0 + 1); /* still lent between turns */
+    CHECK_EQ(ramp.done, 0);
+    turns(5);
+    CHECK_EQ(ramp.done, 1);
+    CHECK(holds8k(ramp.name, 100000, -5000));
+    CHECK_EQ(host_heap_used, h0);
+    CHECK_EQ(host_heap_blocks, b0);
+
+    /* nothing to save: E_EMPTY, abandon gives it back */
+    ramp_set(0, 0);
+    rec_save(&ramp_src);
+    turns(1);
+    CHECK_EQ(ramp.error, E_EMPTY);
+    CHECK_EQ(host_heap_blocks, b0);
+
+    /* a card write error during a save: abandon gives it back */
+    ramp_set(100000, 3);
+    rec_save(&ramp_src);
+    turns(1);
+    rec_status(&s);
+    CHECK(s.saving);
+    CHECK_EQ(host_heap_blocks, b0 + 1);
+    CHECK_EQ(fat_find_in(ic705_dir, "REC", 1, &dir, &size), 0);
+    fail_entry(dir, s.name);
+    host_text_clear();
+    turns(10);
+    CHECK(host_card_failed());
+    CHECK_EQ(ramp.done, 1);
+    CHECK(ramp.error != 0);
+    CHECK_EQ(host_heap_blocks, b0);
+    host_card_fail_write(0, 0);
+
+    /* a save asked while recording: refused (E_BUSY) without taking the
+     * block, and the recording keeps the one it holds */
+    rec_ask(REC_START, 0);
+    turns(1);
+    rec_status(&s);
+    CHECK(s.recording);
+    CHECK_EQ(host_heap_blocks, b0 + 1);
+    ramp_set(100, 0);
+    rec_save(&ramp_src);
+    turns(1);
+    CHECK_EQ(ramp.error, E_BUSY);
+    rec_status(&s);
+    CHECK(s.recording);
+    CHECK_EQ(host_heap_blocks, b0 + 1); /* the recording's block was not freed under it */
+    feed_n(100, 0);
+    rec_ask(REC_STOP, 0);
+    turns(1);
+    rec_status(&s);
+    CHECK(!s.recording);
+    CHECK_EQ(host_heap_blocks, b0);
+
+    /* no room in the heap: the save refused, nothing lent */
+    host_heap_largest = 1000;
+    ramp_set(10, 0);
+    rec_save(&ramp_src);
+    turns(1);
+    CHECK_EQ(ramp.error, E_NOMEM);
+    CHECK_EQ(host_heap_blocks, b0);
+    host_heap_largest = (size_t)-1;
+
+    /* a save switched off mid-way (rec_flush -> abandon): given back */
+    ramp_set(100000, 0);
+    rec_save(&ramp_src);
+    turns(1);
+    CHECK_EQ(host_heap_blocks, b0 + 1);
+    rec_flush();
+    CHECK_EQ(ramp.done, 1);
+    CHECK(ramp.error != 0);
+    CHECK_EQ(host_heap_blocks, b0);
+
+    /* the card gone while recording: the lent block given back */
+    rec_ask(REC_START, 0);
+    turns(1);
+    CHECK_EQ(host_heap_blocks, b0 + 1);
+    ic705_dir = 0;
+    turns(1);
+    rec_status(&s);
+    CHECK(!s.recording);
+    CHECK_EQ(host_heap_blocks, b0);
+
+    /* the card gone while saving: the lent block given back */
+    heap_setup();
+    CHECK_EQ(host_heap_blocks, b0);
+    ramp_set(100000, 0);
+    rec_save(&ramp_src);
+    turns(1);
+    CHECK_EQ(host_heap_blocks, b0 + 1);
+    ic705_dir = 0;
+    turns(1);
+    CHECK_EQ(ramp.done, 1);
+    CHECK_EQ(ramp.error, E_NOCARD);
+    CHECK_EQ(host_heap_blocks, b0);
+}
+
 int main(void)
 {
     test_text();
@@ -694,5 +925,6 @@ int main(void)
     test_folders();
     test_save();
     test_save_folders();
+    test_heap();
     return check_done("test_recfile");
 }
