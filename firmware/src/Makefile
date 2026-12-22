@@ -284,6 +284,7 @@ export TEST_SRC_voc_bench := -ffp-contract=off -Ivocoder $(wildcard vocoder/ambe
 export TEST_SRC_transfer := lib/app_image.c app/sha256.c
 # test_web_guard: Host, Origin, the password compare (wifi/web_guard.h)
 TESTS += web_guard
+TESTS += md_net
 export TEST_SRC_web_guard := -Iwifi wifi/web_guard.c
 export TEST_SRC_psk_dec := app/psk_dec.c vocoder/vmath.c tests/host/psk_gen.c
 export TEST_SRC_dig_cfg := app/dig_tune.c app/pota.c
