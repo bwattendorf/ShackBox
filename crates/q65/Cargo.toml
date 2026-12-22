@@ -1,0 +1,11 @@
+[package]
+name = "q65"
+description = "no_std Q65 receive library for ShackBox: 65-FSK symbol detection, sync search, a Q-ary (63,15) code and CRC, and a receiver. Written from the published Q65 description; receive only, nothing transmits."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+libm = "0.2"
+ft8 = { path = "../ft8" }

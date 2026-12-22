@@ -485,6 +485,14 @@ name = "pskreport"
 version = "0.1.0"
 
 [[package]]
+name = "q65"
+version = "0.1.0"
+dependencies = [
+ "ft8",
+ "libm",
+]
+
+[[package]]
 name = "repeaters"
 version = "0.1.0"
 dependencies = [
