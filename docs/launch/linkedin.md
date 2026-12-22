@@ -18,7 +18,7 @@ ShackBox stands on VA3BPF's Open705, an open firmware project that did the harde
 
 What it adds is digital modes and pages on the radio itself, no laptop. Running on a real radio now: a 3D band scope, FT8 receive, a receive-only band watch that heard 7 FT8 stations on 80 m in six minutes, a world clock map and a satellite pass list with Doppler. Other pages are early, and the project site says plainly what has and has not run on a radio.
 
-As a QA lead, I set the safety rules first: transmit starts OFF, with a 1% power cap, and every new transmit path is checked on the bench into a dummy load before anyone keys up. That bench work is underway.
+As a QA lead, I set the safety rules first: transmit starts OFF, with a 1% power cap, and every new transmit path is checked on the bench into a dummy load before anyone keys up. The first of that bench work has passed: into a dummy load, the switch and the cap hold. Measuring the signal itself comes next.
 
 The goal: transmit working and in a release by Christmas, as a present to fellow 705 owners.
 
