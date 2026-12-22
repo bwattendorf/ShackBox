@@ -127,6 +127,8 @@ pub extern "C" fn sbx_axsw_set_params(window: c_int, paclen: c_int, n2: c_int, t
         t1_ms: t1_ms.clamp(500, 60_000) as u32,
         t3_ms: t3_ms.clamp(5_000, 3_600_000) as u32,
         extended: st().cfg.extended,
+        xid: st().cfg.xid,
+        srej: st().cfg.srej,
     };
     if st().sw.set_config(cfg) {
         st().cfg = cfg;
@@ -143,6 +145,35 @@ pub extern "C" fn sbx_axsw_set_params(window: c_int, paclen: c_int, n2: c_int, t
 pub extern "C" fn sbx_axsw_set_extended(on: c_int) -> c_int {
     let s = st();
     let cfg = Config { extended: on != 0, ..s.cfg };
+    if s.sw.set_config(cfg) {
+        s.cfg = cfg;
+        0
+    } else {
+        -1
+    }
+}
+
+/// XID parameter negotiation (AX.25 2.2) on every link: 1 on, 0 (default)
+/// off. Only while all are disconnected. 0 or -1.
+#[no_mangle]
+pub extern "C" fn sbx_axsw_set_xid(on: c_int) -> c_int {
+    let s = st();
+    let cfg = Config { xid: on != 0, ..s.cfg };
+    if s.sw.set_config(cfg) {
+        s.cfg = cfg;
+        0
+    } else {
+        -1
+    }
+}
+
+/// Selective reject (AX.25 2.2) on every link: 1 willing, 0 (default) REJ
+/// only. Needs XID on and a peer that offers it. Only while all are
+/// disconnected. 0 or -1.
+#[no_mangle]
+pub extern "C" fn sbx_axsw_set_srej(on: c_int) -> c_int {
+    let s = st();
+    let cfg = Config { srej: on != 0, ..s.cfg };
     if s.sw.set_config(cfg) {
         s.cfg = cfg;
         0
