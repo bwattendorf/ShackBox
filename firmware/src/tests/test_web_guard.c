@@ -90,11 +90,56 @@ static void test_http_line(void)
     CHECK_EQ(web_guard_http_line("", 0), 0);
 }
 
+/* 1 if @a and @b are the same NUL-ended string */
+static int streq(const char *a, const char *b)
+{
+    while (*a && *a == *b)
+        a++, b++;
+    return *a == *b;
+}
+
+static void test_cookie(void)
+{
+    char v[40];
+
+    CHECK_EQ(web_guard_cookie("sbxauth=abc123", "sbxauth", v, sizeof v), 1);
+    CHECK(streq(v, "abc123"));
+    CHECK_EQ(web_guard_cookie("a=1; sbxauth=deadbeef; b=2", "sbxauth", v, sizeof v), 1);
+    CHECK(streq(v, "deadbeef"));
+    CHECK_EQ(web_guard_cookie("a=1;sbxauth=tok;b=2", "sbxauth", v, sizeof v), 1);
+    CHECK(streq(v, "tok"));
+    /* the value runs to the next ';' or the line's end */
+    CHECK_EQ(web_guard_cookie("sbxauth=tok\r\nOther: x", "sbxauth", v, sizeof v), 1);
+    CHECK(streq(v, "tok"));
+    /* the name is matched whole: not a prefix or a suffix of another */
+    CHECK_EQ(web_guard_cookie("notsbxauth=x; sbxauth=y", "sbxauth", v, sizeof v), 1);
+    CHECK(streq(v, "y"));
+    CHECK_EQ(web_guard_cookie("sbxauthX=1; sbxauth=z", "sbxauth", v, sizeof v), 1);
+    CHECK(streq(v, "z"));
+    CHECK_EQ(web_guard_cookie("xsbxauth=1; sbxauth=w", "sbxauth", v, sizeof v), 1);
+    CHECK(streq(v, "w"));
+    /* not there */
+    v[0] = 'Z';
+    CHECK_EQ(web_guard_cookie("a=1; b=2", "sbxauth", v, sizeof v), 0);
+    CHECK_EQ(v[0], 0);                                   /* left a NUL */
+    CHECK_EQ(web_guard_cookie(0, "sbxauth", v, sizeof v), 0);
+    CHECK_EQ(web_guard_cookie("", "sbxauth", v, sizeof v), 0);
+    CHECK_EQ(web_guard_cookie("sbxauth=", "sbxauth", v, sizeof v), 1);
+    CHECK_EQ(v[0], 0);                                   /* an empty value */
+    /* too long for the buffer: refused whole, never a partial token */
+    char small[4];
+    CHECK_EQ(web_guard_cookie("sbxauth=toolong", "sbxauth", small, sizeof small), 0);
+    CHECK_EQ(small[0], 0);
+    CHECK_EQ(web_guard_cookie("sbxauth=abc", "sbxauth", small, sizeof small), 1);
+    CHECK(streq(small, "abc"));
+}
+
 int main(void)
 {
     test_host();
     test_origin();
     test_secret();
     test_http_line();
+    test_cookie();
     return check_done("web_guard");
 }

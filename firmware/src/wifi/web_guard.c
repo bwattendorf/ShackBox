@@ -153,6 +153,45 @@ int web_guard_secret_eq(const char *typed, const char *secret)
     return diff == 0;
 }
 
+int web_guard_cookie(const char *cookie, const char *name, char *out, int size)
+{
+    int nl = 0;
+
+    while (name[nl])
+        nl++;
+    if (size > 0)
+        out[0] = 0;
+    if (!cookie || size <= 0)
+        return 0;
+    while (!end_of(*cookie)) {
+        const char *p = cookie;
+        int i = 0;
+
+        while (*p == ' ' || *p == '\t')
+            p++;
+        while (i < nl && p[i] == name[i])
+            i++;
+        if (i == nl && p[nl] == '=') {
+            const char *v = p + nl + 1;
+            int k = 0;
+
+            while (!end_of(v[k]) && v[k] != ';')
+                k++;
+            if (k >= size)
+                return 0;               /* would not fit: no partial token */
+            for (i = 0; i < k; i++)
+                out[i] = v[i];
+            out[k] = 0;
+            return 1;
+        }
+        while (!end_of(*cookie) && *cookie != ';')      /* to the next pair */
+            cookie++;
+        if (*cookie == ';')
+            cookie++;
+    }
+    return 0;
+}
+
 int web_guard_http_line(const char *p, int n)
 {
     static const char *const methods[] = {
