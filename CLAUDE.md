@@ -834,6 +834,15 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   TX off and bench-locked, RELAY off. Not checked on the radio: a real
   CHIRP.CSV import and write, POTA LOG/SPOT, scanner AUTO mode on signals,
   hotspot linking (no Wi-Fi set).
+  Later 2026-12-22 (card-m1224, VA3BPF test FPGA running, receive only):
+  `region` reads E, plan us (the code's: us): retest passed. POTA LOG of a
+  made-up K1ABC at US-1234 counted 1/10 and wrote \SHACKBOX\LOGS\POTA\
+  A261222A.ADI; the same call again: "Dupe, not counted". CHIRP: a made-up
+  4-row CHIRP.CSV sent with `put` lands in \IC-705 and the next start
+  moves it to \SHACKBOX\CONFIG (CHIRP.OLD kept); IMPORT previewed 4
+  channels into 97-100 (0 in use, line 5 receive-only), IMPORT again kept
+  MEMORY.OLD and wrote them. Still not on a radio: POTA SPOT, scanner AUTO,
+  hotspot linking (needs WIFI.TXT, which Bruce writes).
 
 - Hotspot full function (Bruce, 2026-12-21): build the hotspot and
   Terminal mode completely, radio side AND RF transmit (this replaces the

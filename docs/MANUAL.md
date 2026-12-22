@@ -103,8 +103,8 @@ simulator). Transmit always starts **OFF**, with Max TX Power at **1 %**.
 | PTT Lock | Beta | OFF at every start now. Transmit OFF and the 1 % cap still hold the microphone back |
 | Start-up and page fixes | Works | The DSP and 2 m / 70 cm receive start after a full power-off; AIS and NAVTEX no longer restart the radio's software; APRS's return key goes back to DIGITAL; the AF knob works on the MENU and SET pages; big program files stream to the card over USB; a bare `tx` on the USB console no longer restarts the radio's software |
 | USB console `fpga stock` | Works | Refused at once, with a pointer to SET > Function > FPGA and a restart (it used to freeze the receiver). Checked on the radio 2026-12-22 |
-| POTA two-fers, P2P, park names | Page checked | Two-fer, park names line, P2P set and cleared, on the radio 2026-12-22. LOG and SPOT on a real contact: not yet ([POTA](#pota)) |
-| MEMORY > CHIRP import | Page checked | The panel opens, IMPORT answers "no such file" with no `CHIRP.CSV`, EXIT closes it. A real import: PC only ([MEMORY > CHIRP](#memory--chirp)) |
+| POTA two-fers, P2P, park names | Tested on the radio | Two-fer, park names line, P2P, and LOG (counted, written, dupe marked) on the radio 2026-12-22. SPOT: not yet ([POTA](#pota)) |
+| MEMORY > CHIRP import | Tested on the radio | A made-up 4-channel file imported and written on the radio 2026-12-22. A file from a real CHIRP: not yet ([MEMORY > CHIRP](#memory--chirp)) |
 | Hotspot (MENU 2 > DV GW) | Page checked | SETUP's network and RF pages open, RF transmit locked, RELAY off. No network linked from a radio yet ([DV GW](#dv-gw-hotspot)) |
 | Scanner groups, codes, AUTO, cellular block | Coming | `SCANNER.CSV` groups and times, a CODE column, AUTO channels. Receive only ([SCAN > SCANNER](#scan--scanner)) |
 | Morse trainer (DIGITAL > MORSE) | Coming | Generator, echo trainer, Koch lessons, a game and a BOOK view. Speaker only, never keys ([MORSE](#morse)) |
@@ -960,11 +960,12 @@ when PTT is pressed, as for any frequency.
 An import never touches the transmit switch, the power cap or the band
 limits, and never tunes the radio. CHIRP itself does not support the
 IC-705, so this uses CHIRP's generic CSV (File > Export to CSV in CHIRP).
-See [CHIRP.CSV](#chirpcsv) for the columns. Status: **Page checked on the
-radio** (2026-12-22: the panel opens, IMPORT answers "no such file" with
-no `CHIRP.CSV` on the card, EXIT closes it). A real import and write:
-**PC-tested, radio check pending** (not yet tried on a radio, nor with a
-file from a real CHIRP).
+See [CHIRP.CSV](#chirpcsv) for the columns. Status: **Tested on the
+radio** (2026-12-22): a made-up 4-channel file, sent over USB with
+`ic705_update.py CHIRP.CSV` (it lands in `\IC-705`; the next start moves
+it to `\SHACKBOX\CONFIG`), was imported: the preview named channels
+97-100, none in use, and one receive-only; IMPORT again kept `MEMORY.OLD`
+and wrote them. Not yet tried with a file from a real CHIRP.
 
 ![MEMORY > CHIRP: what IMPORT would do, before anything is written](../site/manual/img/chirp-import.png)
 
@@ -1361,8 +1362,10 @@ phase (POTA's permission first; nothing connects to SOTA until the SOTA
 team approves). Status: **Tested on the radio** (the page opens with
 sensible data, earlier build). The two-fer, P2P and park names: **Page
 checked on the radio** (2026-12-22: a two-fer taken, the park names line
-shown, P2P set and cleared). LOG and SPOT on a real contact: **PC-tested,
-radio check pending**.
+shown, P2P set and cleared). LOG: **Tested on the radio**
+(2026-12-22: a made-up contact counted 1/10 and written to the park's ADIF
+file; the same call again marked a dupe and not counted). SPOT:
+**PC-tested, radio check pending**.
 
 ![POTA, activator side, before a park is typed](../site/manual/img/pota-activator.png)
 
