@@ -805,6 +805,27 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
 
 ## Ideas list (after transmit is solid)
 
+- Fix (found on the radio 2026-12-22, card-m1224, receive only; retested
+  once, same): a scanner AUTO channel on an ANALOG station sticks in
+  D-STAR. Repeat: SCANNER.CSV `162.550000,AUTO,WX AUTO TEST,WX` (NOAA
+  weather, plain FM), restart, SCAN > SCANNER: the page shows "AUTO DV"
+  within 3 s and stays there 30 s+, never the documented "none in ~4 s:
+  FM, NO SYNC". After STOP/START it is "AUTO DV" at once (DV, "found",
+  is tried first). Cause by reading (app/scanner.c scanner_detect, app/
+  scanner_ui.c detect/counters): P25..YSF time out, then D-STAR's
+  dstar_stats.syncs moves on analog FM audio or noise, so "synced" is
+  true and det = 2 keeps DV for the whole reception: the analog audio is
+  muted on that channel. Fix: a real D-STAR frame sync (or a header/
+  voice frame) before "found", with a test feeding FM voice and noise to
+  the D-STAR receiver (no found) and a real D-STAR stream (found).
+  Screens: C:\open705\nightly\runs\2026-12-22\*scanner_retest*.
+- Fix (cosmetic, same run): the SCANNER page's bottom line overlaps:
+  "Nothing heard (receive only)" runs into
+  "\SHACKBOX\CONFIG\SCANNER.CSV: 3 ch, 2 groups, 0 bad".
+- KEYER refusal reason: retested on the radio 2026-12-22 (card-m1224,
+  Transmit OFF): SEND shows "TX: Transmit OFF (SET > Function >
+  Transmit)"; nothing keyed. Fixed (3f3c17a82) and Added.
+
 - Fix (2026-12-21, int21 on the radio, fixed2 FPGA): the console's
   `fpga stock` live switch fails: "RSPI transfer timed out" and receive
   freezes; `--restart` recovered (back to fixed2). The SET > Function >
