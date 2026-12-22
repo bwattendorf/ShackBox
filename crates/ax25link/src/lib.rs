@@ -214,13 +214,14 @@ pub struct Link {
     xid_done: bool,
     xid_rc: u8,
     xid_t: Option<u32>,
-    /// Selective-reject reorder store, indexed by offset from V(R) (1 up),
-    /// slot 0 unused. `srej_asked0` is the asked flag for V(R) itself.
+    /// Selective-reject reorder store, indexed by offset from V(R): slot `i`
+    /// holds the frame `V(R) + i`. Slot 0 is the next expected (only filled
+    /// by the shift when a gap closes). `srej_asked[i]` marks a frame we have
+    /// already asked the sender to resend.
     oos: [[u8; MAX_PACLEN]; SREJ_HELD],
     oos_len: [u16; SREJ_HELD],
     oos_have: [bool; SREJ_HELD],
     srej_asked: [bool; SREJ_HELD],
-    srej_asked0: bool,
     /// Sequence numbers the peer's SREJ asked us to resend.
     resend: [u8; SREJ_HELD],
     resend_n: usize,
@@ -282,7 +283,6 @@ impl Link {
             oos_len: [0; SREJ_HELD],
             oos_have: [false; SREJ_HELD],
             srej_asked: [false; SREJ_HELD],
-            srej_asked0: false,
             resend: [0; SREJ_HELD],
             resend_n: 0,
             t1: None,
@@ -367,6 +367,21 @@ impl Link {
     /// True while the link runs with modulo-128 sequence numbers.
     pub fn is_extended(&self) -> bool {
         self.ext
+    }
+
+    /// True once XID has agreed that both ends use selective reject.
+    pub fn uses_srej(&self) -> bool {
+        self.srej_ok
+    }
+
+    /// The working transmit window after any XID negotiation (at most 7).
+    pub fn effective_window(&self) -> u8 {
+        self.window_lim()
+    }
+
+    /// The working transmit I-field length in bytes after any XID negotiation.
+    pub fn effective_paclen(&self) -> usize {
+        self.paclen_lim()
     }
 
     /// End the link. A connected link says DISC and waits for the answer.
@@ -477,7 +492,6 @@ impl Link {
         self.oos_have = [false; SREJ_HELD];
         self.oos_len = [0; SREJ_HELD];
         self.srej_asked = [false; SREJ_HELD];
-        self.srej_asked0 = false;
         self.resend_n = 0;
     }
 
@@ -492,8 +506,12 @@ impl Link {
     }
 
     /// Transmit window, never above 7 (only 7 frames are ever outstanding).
+    /// With selective reject the modulo-8 window is held to 4 (half the
+    /// modulo), so a resent frame and a future frame can never share an
+    /// offset at the receiver; modulo 128 has room for the full 7.
     fn window_lim(&self) -> u8 {
-        self.eff_window.clamp(1, 7)
+        let hi = if self.srej_ok && !self.ext { 4 } else { 7 };
+        self.eff_window.clamp(1, hi)
     }
 
     /// Transmit I-field length in bytes.
@@ -969,19 +987,23 @@ impl Link {
 
     /// Selective-reject receive: hold frames that arrive out of order and ask
     /// only for the ones actually missing.
+    ///
+    /// The reorder store is indexed by offset from V(R): `oos[i]` holds the
+    /// frame `V(R) + i` (slot 0 is the next expected, only ever filled by the
+    /// shift when a gap closes). Every advance of V(R) shifts the store down
+    /// by one, so the index always means the current offset.
     fn on_i_srej(&mut self, ns: u8, pf: bool, info: &[u8]) {
         let mask = self.mask();
         let off = sub(ns, self.vr, mask) as usize;
         if off == 0 {
-            // In sequence. Deliver it, then any contiguous held frames.
+            // In sequence. Deliver it, then any held frames the gap uncovers.
             if self.own_busy || info.len() > self.rx_space() {
                 self.own_busy = true;
                 self.queue(Kind::Rnr, false, pf);
                 return;
             }
             self.deliver(info);
-            self.vr = (self.vr + 1) & mask;
-            self.srej_asked0 = false;
+            self.advance_vr();
             self.drain_oos();
             if pf {
                 self.queue(Kind::Rr, false, true);
@@ -997,11 +1019,7 @@ impl Link {
                 self.oos_len[off] = info.len() as u16;
                 self.oos_have[off] = true;
             }
-            if !self.srej_asked0 {
-                self.queue_srej(self.vr);
-                self.srej_asked0 = true;
-            }
-            for g in 1..off {
+            for g in 0..off {
                 if !self.oos_have[g] && !self.srej_asked[g] {
                     self.queue_srej((self.vr + g as u8) & mask);
                     self.srej_asked[g] = true;
@@ -1013,11 +1031,26 @@ impl Link {
         }
     }
 
-    /// Deliver held frames now that the gap has filled, shifting the store
-    /// down as each is consumed.
+    /// Advance V(R) by one and shift the reorder store down to match.
+    fn advance_vr(&mut self) {
+        self.vr = (self.vr + 1) & self.mask();
+        for i in 0..SREJ_HELD - 1 {
+            self.oos_have[i] = self.oos_have[i + 1];
+            self.oos_len[i] = self.oos_len[i + 1];
+            self.srej_asked[i] = self.srej_asked[i + 1];
+            self.oos[i] = self.oos[i + 1];
+        }
+        let last = SREJ_HELD - 1;
+        self.oos_have[last] = false;
+        self.oos_len[last] = 0;
+        self.srej_asked[last] = false;
+    }
+
+    /// Deliver held frames now that the gap has closed (slot 0 is the next
+    /// expected after a shift), advancing V(R) as each goes out.
     fn drain_oos(&mut self) {
-        while self.oos_have[1] {
-            let len = self.oos_len[1] as usize;
+        while self.oos_have[0] {
+            let len = self.oos_len[0] as usize;
             if len > self.rx_space() {
                 // No room yet: hold it, tell the sender to wait.
                 self.own_busy = true;
@@ -1025,28 +1058,11 @@ impl Link {
                 return;
             }
             for i in 0..len {
-                self.rxq[(self.rx_head + self.rx_len) % RXQ] = self.oos[1][i];
+                self.rxq[(self.rx_head + self.rx_len) % RXQ] = self.oos[0][i];
                 self.rx_len += 1;
             }
-            self.vr = (self.vr + 1) & self.mask();
-            self.shift_oos();
+            self.advance_vr();
         }
-    }
-
-    /// Move the reorder store down by one offset (frame at offset 1 just
-    /// left), carrying the "asked" flags with it.
-    fn shift_oos(&mut self) {
-        self.srej_asked0 = self.srej_asked[1];
-        for k in 1..SREJ_HELD - 1 {
-            self.oos_have[k] = self.oos_have[k + 1];
-            self.oos_len[k] = self.oos_len[k + 1];
-            self.srej_asked[k] = self.srej_asked[k + 1];
-            self.oos[k] = self.oos[k + 1];
-        }
-        let last = SREJ_HELD - 1;
-        self.oos_have[last] = false;
-        self.oos_len[last] = 0;
-        self.srej_asked[last] = false;
     }
 
     fn on_s(&mut self, f: &Frame, is_cmd: bool, pf: bool, nr: u8) {

@@ -26,6 +26,8 @@ int  sbx_axsw_links(void);                                    /* 4 */
 int  sbx_axsw_set_call(const char *call);                     /* "W1BAW-1" */
 int  sbx_axsw_set_params(int window, int paclen, int n2, int t1_ms, int t3_ms);
 int  sbx_axsw_set_extended(int on);                           /* modulo 128 (AX.25 2.2); default 0; 0 or -1 */
+int  sbx_axsw_set_xid(int on);                                /* XID negotiation (AX.25 2.2); default 0; 0 or -1 */
+int  sbx_axsw_set_srej(int on);                               /* willing to use selective reject; needs XID; default 0 */
 void sbx_axsw_listen(int on);
 void sbx_axsw_set_channel_busy(int busy);
 

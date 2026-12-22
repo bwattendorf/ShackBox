@@ -20,6 +20,9 @@ extern "C" {
 int  sbx_ax25_set_call(const char *call);                     /* "W1BAW-1" */
 int  sbx_ax25_set_params(int window, int paclen, int n2, int t1_ms, int t3_ms);
 int  sbx_ax25_set_extended(int on);                           /* modulo 128 (AX.25 2.2); default 0; 0 or -1 */
+int  sbx_ax25_set_xid(int on);                                /* XID negotiation (AX.25 2.2); default 0; 0 or -1 */
+int  sbx_ax25_set_srej(int on);                               /* willing to use selective reject; needs XID; default 0 */
+int  sbx_ax25_uses_srej(void);                                /* 1 if this link agreed SREJ by XID */
 void sbx_ax25_listen(int on);                                 /* accept incoming connects */
 void sbx_ax25_set_channel_busy(int busy);                     /* squelch open: hold frames */
 
