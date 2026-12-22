@@ -200,6 +200,18 @@ Bruce: "that should work, I want to hear RISCON" (RI's statewide
 public-safety 800 MHz system). Receive only, no decryption; heard or not
 depends on the bench-measured sensitivity, P25 phase and encryption.
 
+**CLOUD WORK STARTED 2026-12-22 afternoon (Bruce, 7 more):**
+cloud/ram-find (firmware/ allowed: free or lend >= 8 KB of static RAM;
+master is near the 32768 floor and sharc-rx leaves 296 B), cloud/test-fixes
+(firmware tests/sim/tools: test_update UPD_NO_LIB stubs, sim sbx_upd_*
+stand-ins, test_dsp_boot.py), cloud/settings-bytes (one byte map for master
++ sharc-rx 864..869, hs-transcode, rx800, freedv; overlap test),
+cloud/web-auth (firmware/src/wifi: web audit M1 password out of URLs, M2
+TCI login), cloud/my-call (firmware/: one call everywhere, DV editable),
+cloud/p25-phase2 (library, receive only, no vocoder, no decryption),
+cloud/riscon-research (docs/RISCON.md, public sources). The laptop does
+the nightly self-test additions. Merge when they land.
+
 **CLOUD DEADLINE (Bruce, 2026-12-20 21:29 ET): every cloud/* branch
 pushed, finished and tested by Tuesday 2026-12-22 18:00 ET (23:00 UTC).**
 If something won't be finished, cut it back to what passes and list the
