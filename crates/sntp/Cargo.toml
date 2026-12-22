@@ -1,0 +1,9 @@
+[package]
+name = "sntp"
+description = "no_std SNTP v4 client packet builder and parser for ShackBox: the request packet, the reply fields, kiss-of-death codes, the leap indicator, round-trip delay and clock offset, a GPS sanity check and the 2036 era rollover. No sockets or network code."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]

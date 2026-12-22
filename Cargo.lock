@@ -605,6 +605,7 @@ dependencies = [
  "sat",
  "sideband",
  "skimmer",
+ "sntp",
  "sotaspot",
  "sstv",
  "tonesq",
@@ -657,6 +658,10 @@ dependencies = [
  "cw",
  "libm",
 ]
+
+[[package]]
+name = "sntp"
+version = "0.1.0"
 
 [[package]]
 name = "sotaspot"

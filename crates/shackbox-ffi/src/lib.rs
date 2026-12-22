@@ -69,6 +69,7 @@ pub mod emergency_if;
 pub mod traffic_if;
 pub mod map_if;
 pub mod rxmode_if;
+pub mod sntp_if;
 pub mod wsprrx_if;
 pub mod marschat_if;
 pub mod vara_rx_if;
@@ -677,6 +678,7 @@ mod abi_guard {
             include_str!("civ_if.rs"),
             include_str!("dpmr_if.rs"),
             include_str!("crossmode_if.rs"),
+            include_str!("sntp_if.rs"),
             include_str!("winlink_if.rs"),
             include_str!("hamclock_if.rs"),
             include_str!("weather_if.rs"),
@@ -791,6 +793,7 @@ mod abi_guard {
             include_str!("../include/shackbox_p25t.h"),
             include_str!("../include/shackbox_lookup.h"),
             include_str!("../include/shackbox_sota.h"),
+            include_str!("../include/shackbox_sntp.h"),
             include_str!("../include/shackbox_heard.h"),
         ];
         for line in hs
