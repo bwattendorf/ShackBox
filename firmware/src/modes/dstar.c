@@ -510,5 +510,5 @@ static int dstar_tx_sample(int16_t mic, int16_t out[LINK_TX_PER])
 }
 
 const struct dv_mode dv_dstar = {
-    "D-STAR", dstar_rx_start, dstar_rx_samples, dstar_tx_start, dstar_tx_sample, dstar_tx_stop
+    "D-STAR", dstar_rx_start, dstar_rx_samples, dstar_tx_start, dstar_tx_sample, dstar_tx_stop, 0, 0     /* tx_per, tx_step: LINK_TX_PER, LINK_STEP */
 };

@@ -833,6 +833,11 @@ static int dv_ready(int mode)
     return dsp_from_sd;
 }
 
+/* BOOT.BIN links radio.c without rtos/settings.c (as remote/dsp_cmd.c):
+ * there FreeDV's mode reads 700D and is not kept */
+void settings_get(struct settings *s) __attribute__((weak));
+void settings_set(const struct settings *s) __attribute__((weak));
+
 const char *radio_fdv_name(int m)
 {
     static const char *const names[RADIO_FDV_MODES] = { "700D", "700E", "1600" };
@@ -844,6 +849,8 @@ int radio_fdv_mode(void)
 {
     struct settings s;
 
+    if (!settings_get)
+        return RADIO_FDV_700D;
     settings_get(&s);
     return s.fdv_mode < RADIO_FDV_MODES ? s.fdv_mode : RADIO_FDV_700D;
 }
@@ -853,7 +860,7 @@ void radio_set_fdv_mode(int m)
 {
     struct settings s;
 
-    if (m < 0 || m >= RADIO_FDV_MODES)
+    if (m < 0 || m >= RADIO_FDV_MODES || !settings_get || !settings_set)
         return;
     settings_get(&s);
     s.fdv_mode = (uint8_t)m;

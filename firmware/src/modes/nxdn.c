@@ -377,9 +377,9 @@ static int tx_sample(int16_t mic, int16_t out[LINK_TX_PER])
 }
 
 const struct dv_mode dv_nxdn48 = {
-    "NXDN48", nxdn48_rx_start, nxdn_rx_samples_, tx_start, tx_sample, tx_stop
+    "NXDN48", nxdn48_rx_start, nxdn_rx_samples_, tx_start, tx_sample, tx_stop, 0, 0
 };
 
 const struct dv_mode dv_nxdn96 = {
-    "NXDN96", nxdn96_rx_start, nxdn_rx_samples_, tx_start, tx_sample, tx_stop
+    "NXDN96", nxdn96_rx_start, nxdn_rx_samples_, tx_start, tx_sample, tx_stop, 0, 0
 };
