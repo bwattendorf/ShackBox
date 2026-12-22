@@ -139,7 +139,7 @@ has been on the radio yet.
   `tests/test_hs_xcode.c`; docs/HOTSPOT.md "Transcoding"). RF -> net in
   the voc task's tap, net -> RF in `hs_air_take`; P25's transmitter now
   reads `dv_feed`. Memory lent per call, a CPU guard per frame. Not on
-  the radio: `voc xbench` (ARM time per pair) is the first check.
+  the radio: `voc xbench` (ARM time per pair; a `make XBENCH=1` build) is the first check.
 
 Not done: a P25 network (no published network format); DMR duplex /
 two slots; DPlus, DCS, FCS. Before the lock is set to 1: the bench check below.
