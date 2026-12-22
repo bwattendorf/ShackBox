@@ -65,7 +65,7 @@ LIB     := lib/lib.c lib/draw.c lib/log.c lib/log_card.c lib/mmu.c lib/json.c li
            lib/app_image.c lib/handover.c app/sha256.c
 DRIVERS := drivers/sd.c drivers/usb.c drivers/usb_desc.c drivers/lcd.c drivers/power.c drivers/sublink.c \
            drivers/keys.c drivers/dials.c drivers/adc.c drivers/touch.c \
-           drivers/eeprom.c drivers/i2c.c drivers/charger.c drivers/input.c drivers/dsp.c drivers/rf.c drivers/radio.c drivers/fpga_link.c \
+           drivers/eeprom.c drivers/i2c.c drivers/charger.c drivers/input.c drivers/dsp.c drivers/rf.c drivers/radio.c drivers/radio_band.c drivers/rx800.c drivers/fpga_link.c \
            drivers/scope_rx.c drivers/call_rx.c drivers/bt.c drivers/bt_frames.c drivers/gps.c \
            drivers/play_tx.c drivers/passband.c drivers/filpreset.c drivers/codec_info.c drivers/dsp_load.c drivers/tx_guard.c drivers/ssb_rx.c \
            drivers/fpga_test.c drivers/wdt.c drivers/cw_key.c drivers/alc_peak.c drivers/audio_pair.c drivers/flash_wait.c
@@ -109,6 +109,20 @@ UPDATE ?= 0
 ifeq ($(UPDATE),1)
 APP_SRC += app/update.c app/upd_sweep.c app/update_cmd.c
 $(OUT)/obj/app/ui_cmd.o: CFLAGS += -DSBX_UPDATE
+endif
+
+# The 800 MHz receive-only build option (drivers/rx800.h, docs/RX800.md):
+# on only with RX800=1 (make clean first: radio.c, radio_band.c, menu_ui.c
+# and main.c change with -DSBX_RX800). Opens 851..868 MHz (the 800 MHz
+# public-safety band) for RECEIVE ONLY by the V/UHF LO's harmonic, minus
+# whatever would let the passband, an image or a harmonic product reach the
+# US cellular segments; nothing transmits up there. drivers/rx800.c is in
+# DRIVERS (COMMON) in every build, so BOOT, APP and the apps (KIT_SRC) all
+# link it; without RX800=1 nothing calls it and --gc-sections drops it.
+# The SET item (SET > Function > 800 MHz RX) is OFF by default.
+RX800 ?= 0
+ifeq ($(RX800),1)
+CFLAGS += -DSBX_RX800
 endif
 
 # the board's link scripts and load addresses; it may change the lists above
@@ -272,11 +286,17 @@ $(OUT)/obj/%.o: %.S
 # names kept apart from the C library's; no format checks, as uint32_t is
 # unsigned long on ARM (%lu) and unsigned int here
 HOSTCC ?= gcc
-TESTS := lib log boot_gap app_image apps web_enc voc_bench log_card nwp wdt sd divsi3 fat settings touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec others display meters sd_text dig_text dig_half dig_tune aprs_view station mpad passband conn apo timeset af_scope recfile dv_filter dv_cs rpt dv_set dtmf picfile pic dextra dvstream hotspot_json hs_core hbp m17net ysfnet hs_frame hs_pos hs_set bbs_msg bbs_mon bbs_json hell_strip sstv_pic sstv_pd sstv_modes ft8_view maiden dtmf_det home_cfg home_seq http_req mqtt_pkt ssb_tx codec_detect dsp_load tx_guard tx_guard_jp tx_enable radio_region wspr_slot dsp_files wspr_rx dig_rx hell_rx sstv_rx aprs_rx scope_view sun world_map prefix world_st ft8_bg fpga_choice dv_area eebackup menu_nav dmm_line dmm_stat console transfer navtex_msg navtex_rx tz autoid psk_dec dprs dstar_pos rx_filt filpreset sat_sgp4 sat_list sat_sky page_mem log_all pack sd_layout lang lang_card pota pota_spot pota_card scout replay fox_log fox_card chirp_csv chirp_file scanner acars_msg acars_rx dpmr_rx ais_msg ais_rx pocsag_msg pocsag_rx lang_font civ usb_desc uac_rate usb_audio fpga_link dsb_isb ssb_rx web_ptt kmem dr aprs_note vmem rptdir track themes theme_card contest contest_card rtty_tx hell_tx aprs_tx gen_tx sweep_tx wspr_tx ft8_tx sstv_tx psk_tx ssb_comp cw_key emg rptdir_sim rptdir_lib meter_draw fd_net fd_net_sim hc_feed hc_card sdcard refcal wl_text tcp_stream wl_run wlgw_run dv_tx dv_tx_air dv_send olivia_tx tx_auto pkt_csma pkt_auto bbs_cmd pkt_link aprs_timer pkt_cfg guard audio_pair splash start_why batt_low voice_set dig_cfg dig_cfg2 tci tci_server board recover morse flash_wait web_kbd bt_frames usb_pkt layout_mem cfg_file preset wx pskrep nfm_meter macro_set
+TESTS := lib log boot_gap app_image apps web_enc voc_bench log_card nwp wdt sd divsi3 fat settings touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec others display meters sd_text dig_text dig_half dig_tune aprs_view station mpad passband conn apo timeset af_scope recfile dv_filter dv_cs rpt dv_set dtmf picfile pic dextra dvstream hotspot_json hs_core hbp m17net ysfnet hs_frame hs_pos hs_set bbs_msg bbs_mon bbs_json hell_strip sstv_pic sstv_pd sstv_modes ft8_view maiden dtmf_det home_cfg home_seq http_req mqtt_pkt ssb_tx codec_detect dsp_load tx_guard tx_guard_jp tx_enable radio_region rx800 radio_band radio_band800 wspr_slot dsp_files wspr_rx dig_rx hell_rx sstv_rx aprs_rx scope_view sun world_map prefix world_st ft8_bg fpga_choice dv_area eebackup menu_nav dmm_line dmm_stat console transfer navtex_msg navtex_rx tz autoid psk_dec dprs dstar_pos rx_filt filpreset sat_sgp4 sat_list sat_sky page_mem log_all pack sd_layout lang lang_card pota pota_spot pota_card scout replay fox_log fox_card chirp_csv chirp_file scanner acars_msg acars_rx dpmr_rx ais_msg ais_rx pocsag_msg pocsag_rx lang_font civ usb_desc uac_rate usb_audio fpga_link dsb_isb ssb_rx web_ptt kmem dr aprs_note vmem rptdir track themes theme_card contest contest_card rtty_tx hell_tx aprs_tx gen_tx sweep_tx wspr_tx ft8_tx sstv_tx psk_tx ssb_comp cw_key emg rptdir_sim rptdir_lib meter_draw fd_net fd_net_sim hc_feed hc_card sdcard refcal wl_text tcp_stream wl_run wlgw_run dv_tx dv_tx_air dv_send olivia_tx tx_auto pkt_csma pkt_auto bbs_cmd pkt_link aprs_timer pkt_cfg guard audio_pair splash start_why batt_low voice_set dig_cfg dig_cfg2 tci tci_server board recover morse flash_wait web_kbd bt_frames usb_pkt layout_mem cfg_file preset wx pskrep nfm_meter macro_set
 # a test's sources besides its own, lib.c and the stubs: TEST_SRC_name
 export TEST_SRC_boot_gap := rtos/boot_gap.c
 export TEST_SRC_web_enc := -Iwifi wifi/web_enc.c
 export TEST_SRC_web_kbd := app/web_kbd.c -fsanitize=address,undefined -fno-sanitize-recover=all
+# test_radio_band: radio_can_tune, the route and the 800 MHz watch
+# (drivers/radio_band.c) as the radio builds them, without the 800 MHz
+# option (test_radio_band) and with it (test_radio_band800, the same file
+# with -DSBX_RX800)
+export TEST_SRC_radio_band := drivers/radio_band.c drivers/rx800.c
+export TEST_SRC_radio_band800 := -DSBX_RX800 drivers/radio_band.c drivers/rx800.c
 # test_dig_half under UBSan: a negative sample shifted left is undefined in C
 # (found by the simulator's SAN=1 build, dig_half.c's middle tap)
 export TEST_SRC_dig_half := -fsanitize=address,undefined -fno-sanitize-recover=all

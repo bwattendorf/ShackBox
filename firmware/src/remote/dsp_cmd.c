@@ -160,6 +160,11 @@ static void load(int clear)
     say("%s\n", line);
 }
 
+/* "tx sub": the sub-CPU's registers 3..10 hold the frequency (6..10 its
+ * BCD Hz, radio_sub_apply; 3..5 next to it, not known): never by hand */
+#define SUB_FREQ_REG_FIRST 3
+#define SUB_FREQ_REG_LAST 10
+
 /* raw words to the hardware that could key the transmitter ("dsp w",
  * "dac", "f40", "f24", "tx sub", "tx subcmd"): the USB console, with SET >
  * Function > Transmit ON (tx_guard_raw_ok) */
@@ -852,6 +857,13 @@ int cmd_tx(int argc, char **argv)
         v = parse_number(argv[2], 16, &ok);
         if (!ok || v < 0 || v > 0xFF)
             return CMD_USAGE;
+        if (r >= SUB_FREQ_REG_FIRST && r <= SUB_FREQ_REG_LAST) {
+            /* the sub-CPU's frequency registers: only radio_set() writes
+             * them, after radio_can_tune (cellular never, 47 CFR 15.121) */
+            say("tx sub %d: refused; registers %d..%d are the frequency: tune it instead\n",
+                r, SUB_FREQ_REG_FIRST, SUB_FREQ_REG_LAST);
+            return CMD_OK;
+        }
         if (!raw_hw_ok("tx sub"))
             return CMD_OK;
         radio_sub_val = v;

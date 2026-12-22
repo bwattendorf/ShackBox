@@ -127,6 +127,40 @@ static void modes(void)
     CHECK_EQ(tx_guard_freq(MHZ(29.697), RADIO_FM, 1), TXG_OUT_OF_BAND);
 }
 
+/* From 470 MHz up (the 800 MHz receive-only option, drivers/rx800.h) and
+ * in the US cellular segments: nothing transmits, in any mode, in any
+ * region's plan. No plan reaches that high today, so this holds even
+ * without tx_guard_freq's rx800_tx_refused (tested in test_rx800): it
+ * guards against a plan ever reaching up there. */
+static void rx800_tx(void)
+{
+    static const int regions[] = { TXG_REGION_US, TXG_REGION_JP, TXG_REGION_UK, TXG_REGION_EU, TXG_REGION_NARROW };
+
+    for (unsigned r = 0; r < sizeof regions / sizeof regions[0]; r++) {
+        init_transmit_on();
+        tx_guard_set_region(regions[r], 1);
+        /* across the whole extended range, every 1 MHz, and both edges */
+        for (uint32_t hz = MHZ(470.0); hz <= MHZ(900.0); hz += MHZ(1.0))
+            for (int mode = 0; mode < RADIO_MODES; mode++)
+                for (int digital = 0; digital < 2; digital++)
+                    CHECK(tx_guard_freq(hz, mode, digital) != TXG_OK);
+        /* the four cellular edges and just inside them */
+        {
+            static const uint32_t cell[] = {
+                824000000u, 824000001u, 849000000u, 848999999u,
+                869000000u, 869000001u, 894000000u, 893999999u,
+                836500000u, 881500000u,
+            };
+
+            for (unsigned i = 0; i < sizeof cell / sizeof cell[0]; i++)
+                for (int mode = 0; mode < RADIO_MODES; mode++)
+                    for (int digital = 0; digital < 2; digital++)
+                        CHECK_EQ(tx_guard_freq(cell[i], mode, digital) == TXG_OK, 0);
+        }
+    }
+    init_transmit_on();
+}
+
 static void not_amateur(void)
 {
     /* the ones the audit names */
@@ -3192,6 +3226,7 @@ int main(void)
     plan_rules();
     plan_choice();
     four_metres();
+    rx800_tx();
     sidebands();
     modes();
     not_amateur();

@@ -25,6 +25,17 @@ static int get(int ch, struct mem_ch *out)
     return mems[ch].hz != 0;
 }
 
+/* the radio's own refusals (radio_mode_ok), as cfg.ok sees them */
+static int refuse_144060(int mode, uint32_t hz)
+{
+    return hz != 144060000u;
+}
+
+static int refuse_all(int mode, uint32_t hz)
+{
+    return 0;
+}
+
 static int open_at(uint32_t hz)
 {
     for (int i = 0; i < r.n_open; i++)
@@ -63,7 +74,7 @@ static void reset(uint32_t hz)
 int main(void)
 {
     struct scan s;
-    struct scan_cfg prog = { SCAN_PROG, 144000000, 144100000, 20000, 1, RADIO_FM, 1, 0 };
+    struct scan_cfg prog = { SCAN_PROG, 144000000, 144100000, 20000, 1, RADIO_FM, 1, 0, 0 };
     uint32_t now = 1000;
 
     /* up from where it is, along the grid, round from the top edge to the bottom */
@@ -115,7 +126,7 @@ int main(void)
 
     /* 8.33 kHz: the air band's channels, 25000 / 3 Hz apart */
     {
-        struct scan_cfg air = { SCAN_PROG, 118000000, 118050000, 25000, 3, RADIO_AM, 1, 0 };
+        struct scan_cfg air = { SCAN_PROG, 118000000, 118050000, 25000, 3, RADIO_AM, 1, 0, 0 };
 
         reset(118000000);
         CHECK_EQ(scan_start(&s, &air, 118000000, now), 0);
@@ -138,6 +149,41 @@ int main(void)
     run(&s, &now, SCAN_TUNE_MS + SCAN_SETTLE_MS + SCAN_DWELL_MS + 50);
     CHECK_EQ(r.n_visited, 2);
 
+    /* a radio that refuses the channel stays where it was, with the old
+     * channel's squelch open: skipped after SCAN_TUNE_MS, never listened
+     * to or held (it held there, showing a refused frequency) */
+    reset(144000000);
+    r.never_there = 1;
+    r.open_hz[r.n_open++] = 144000000;
+    scan_start(&s, &prog, 144000000, now);
+    run(&s, &now, SCAN_TUNE_MS + SCAN_SETTLE_MS + SCAN_DWELL_MS + 50);
+    CHECK(s.state != SCAN_HOLDING);
+    CHECK(s.state == SCAN_WAITING);
+    CHECK_EQ(r.n_visited, 2);
+
+    /* a radio that says nothing (0, not receiving): on anyway, as before */
+    reset(0);
+    r.never_there = 1;
+    scan_start(&s, &prog, 144000000, now);
+    run(&s, &now, SCAN_TUNE_MS + SCAN_SETTLE_MS / 2);
+    CHECK_EQ(s.state, SCAN_SETTLING);
+    CHECK_EQ(r.n_visited, 1);
+
+    /* channels the radio refuses (cfg.ok) are passed over, never asked for */
+    reset(144040000);
+    prog.ok = refuse_144060;
+    CHECK_EQ(scan_start(&s, &prog, 144040000, now), 0);
+    run(&s, &now, 3000);
+    CHECK(r.n_visited >= 6);
+    CHECK_EQ(r.visited[0], 144080000u);
+    for (int i = 0; i < r.n_visited; i++)
+        CHECK(r.visited[i] != 144060000u);
+    /* every channel refused: nothing to scan */
+    prog.ok = refuse_all;
+    CHECK_EQ(scan_start(&s, &prog, 144040000, now), -1);
+    CHECK(!scan_running(&s));
+    prog.ok = 0;
+
     /* nothing to scan */
     {
         struct scan_cfg bad = prog;
@@ -153,7 +199,7 @@ int main(void)
     /* the memories: only the channels that hold one, from the one the radio
      * is on, round the end; each in its own mode */
     {
-        struct scan_cfg mem = { SCAN_MEM, 0, 0, 0, 0, 0, 1, get };
+        struct scan_cfg mem = { SCAN_MEM, 0, 0, 0, 0, 0, 1, get, 0 };
 
         memset(mems, 0, sizeof mems);
         CHECK_EQ(scan_start(&s, &mem, 146520000, now), -1);     /* none */
