@@ -519,7 +519,18 @@ struct settings {
      * until it is set up) and every file from before it. Nothing is sent
      * without our call, a locator and the Wi-Fi, whatever it says */
     uint8_t pskrep;
-    uint8_t pad862[2];                  /* 862..863: padding, saved as 0 */
+    /* 862 (cloud/my-call): one call for everything. DV My Station's call
+     * (my_call, byte 280, read by every DV mode) follows SET > My Station's
+     * call (ft8_call) unless the operator has set a DV call of their own.
+     * 0 (every file before it, and a reset): following, so my_call is kept
+     * as ft8_call's value (empty, or ft8_call when it is 8 characters or
+     * fewer, a DV call being at most 8). Non-zero: the operator's own DV
+     * call, kept in my_call until it is cleared, when it follows again (see
+     * settings_dv_call_follow; the editor is menu_ui.c MY_CALL). An older
+     * file whose my_call differs from ft8_call is read as an own call
+     * (settings_dv_call_migrate) so a DV call set before this is not lost. */
+    uint8_t dv_call_own;
+    uint8_t pad863;                     /* 863: padding, saved as 0 */
     /* 864 and up: the agreed allocation and merge order is in
      * docs/SETTINGS_MAP.md's "Forward plan" (sharc-rx 864..869,
      * hs-transcode 870, freedv 871, rx800 872); a branch takes its byte
@@ -567,6 +578,18 @@ void settings_set(const struct settings *s);
 void settings_poll(void);
 #define SETTINGS_SAVE_DELAY_MS 5000
 void settings_info(void);               /* a line for "info" */
+
+/* One call for everything (docs/SETTINGS_MAP.md byte 862). While the DV
+ * call follows (!@s->dv_call_own), set @s->my_call, the call the DV modes
+ * read, to @s->ft8_call when that is a DV call (1 to 8 characters), else
+ * "". Does nothing when the operator owns the DV call. settings_set runs
+ * it, so the mirror holds after any change to either call. */
+void settings_dv_call_follow(struct settings *s);
+/* At load, decide an older file's dv_call_own (which read 0 for want of
+ * the byte): a non-empty my_call that differs from the followed ft8_call
+ * was the operator's own DV call, so it is kept (dv_call_own := 1); else
+ * the call follows. Then settings_dv_call_follow. */
+void settings_dv_call_migrate(struct settings *s);
 
 /* A copy kept apart (SET > SD Card), in the files' layout; the remote
  * task. _save: the settings now into it, 0 or an E_ code (E_UNUSABLE: a

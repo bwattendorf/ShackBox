@@ -474,7 +474,8 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, navtex_center), 856);
     CHECK_EQ((int)offsetof(struct settings, wx_units), 860);  /* MENU > DIGITAL > WEATHER */
     CHECK_EQ((int)offsetof(struct settings, pskrep), 861);    /* SET > Function > PSKReporter */
-    CHECK_EQ((int)offsetof(struct settings, pad862), 862);
+    CHECK_EQ((int)offsetof(struct settings, dv_call_own), 862);   /* cloud/my-call */
+    CHECK_EQ((int)offsetof(struct settings, pad863), 863);
     CHECK_EQ((int)offsetof(struct settings, pad864), 864);    /* left for sharc-rx, hs-transcode, freedv-app */
     CHECK_EQ((int)offsetof(struct settings, rx800_on), 872);  /* SET > Function > 800 MHz RX (rx800.h) */
     CHECK_EQ((int)sizeof(struct settings), 876);        /* rx800_on 872 + padding 873..875 */
@@ -1800,7 +1801,8 @@ static void test_pskrep_byte(void)
     CHECK_EQ(s.wlgw_band, 4);
     CHECK_EQ(s.pskrep, 0);              /* OFF */
     CHECK_EQ(s.wx_units, 0);            /* the US units */
-    CHECK_EQ(s.pad862[0] | s.pad862[1], 0);
+    CHECK_EQ(s.dv_call_own, 0);         /* no byte 862: the DV call follows */
+    CHECK_EQ(s.pad863, 0);
     CHECK_EQ(s.tx_enable, 0);
     /* a full-size version 3 file full of 0xFF: its byte as it is (not ON) */
     memset(old, 0xFF, sizeof old);
@@ -2098,7 +2100,8 @@ static void test_wx_units_byte(void)
         settings_get(&s);
         CHECK_EQ(s.wx_units, 0);
         CHECK_EQ(s.pskrep, 0);          /* PSKReporter's byte, after the units: ON */
-        CHECK_EQ(s.pad862[0] | s.pad862[1], 0);
+        CHECK_EQ(s.dv_call_own, 0);     /* no byte 862: the DV call follows */
+        CHECK_EQ(s.pad863, 0);
         CHECK_EQ(s.tx_enable, 0);
     }
     put_version = 1;
@@ -2318,6 +2321,167 @@ static void test_startup_cw_bytes(void)
     CHECK_EQ(s.tx_enable, 0);
 }
 
+/* One call for everything (byte 862, dv_call_own): DV My Station's call
+ * (my_call, read by every DV mode) follows SET > My Station's call
+ * (ft8_call) until the operator sets a DV call of their own, then follows
+ * again when it is cleared. An older file's distinct DV call is kept. */
+static void test_dv_call(void)
+{
+    struct settings s;
+
+    /* fresh card: following, both calls empty (empty My Station) */
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.dv_call_own, 0);
+    CHECK_EQ(s.my_call[0], 0);
+
+    /* follow: setting My Station's call sets the DV call to match */
+    memset(s.ft8_call, 0, sizeof s.ft8_call);
+    memcpy(s.ft8_call, "W1BAW", 5);
+    settings_set(&s);
+    settings_get(&s);
+    CHECK_EQ(s.dv_call_own, 0);
+    CHECK_STR(s.my_call, "W1BAW");
+
+    /* it keeps following when My Station's call changes */
+    memset(s.ft8_call, 0, sizeof s.ft8_call);
+    memcpy(s.ft8_call, "K1XYZ", 5);
+    settings_set(&s);
+    settings_get(&s);
+    CHECK_STR(s.my_call, "K1XYZ");
+
+    /* a My Station call too long for a DV call (over 8) leaves none */
+    memset(s.ft8_call, 0, sizeof s.ft8_call);
+    memcpy(s.ft8_call, "VE3/K1XYZ/P", 11);
+    settings_set(&s);
+    settings_get(&s);
+    CHECK_EQ(s.my_call[0], 0);
+    memset(s.ft8_call, 0, sizeof s.ft8_call);
+    memcpy(s.ft8_call, "K1XYZ", 5);
+    settings_set(&s);
+
+    /* edit: an own DV call is kept and does not follow My Station */
+    settings_get(&s);
+    s.dv_call_own = 1;
+    memset(s.my_call, 0, sizeof s.my_call);
+    memcpy(s.my_call, "N0CALL", 6);
+    settings_set(&s);
+    settings_get(&s);
+    CHECK_EQ(s.dv_call_own, 1);
+    CHECK_STR(s.my_call, "N0CALL");
+    memset(s.ft8_call, 0, sizeof s.ft8_call);
+    memcpy(s.ft8_call, "W2AAA", 5);
+    settings_set(&s);
+    settings_get(&s);
+    CHECK_STR(s.my_call, "N0CALL");    /* unchanged: the operator's own */
+
+    /* an own call that happens to equal My Station's is still own */
+    settings_get(&s);
+    s.dv_call_own = 1;
+    memset(s.my_call, 0, sizeof s.my_call);
+    memcpy(s.my_call, "W2AAA", 5);     /* == ft8_call */
+    settings_set(&s);
+    memset(s.ft8_call, 0, sizeof s.ft8_call);
+    memcpy(s.ft8_call, "K9QQQ", 5);
+    settings_set(&s);
+    settings_get(&s);
+    CHECK_EQ(s.dv_call_own, 1);
+    CHECK_STR(s.my_call, "W2AAA");     /* did not follow the change */
+
+    /* an own call saved and read back stays own (the stored flag, not
+     * re-derived from the calls matching or not) */
+    CHECK_EQ(settings_save(), 0);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.dv_call_own, 1);
+    CHECK_STR(s.my_call, "W2AAA");
+    CHECK_STR(s.ft8_call, "K9QQQ");
+
+    /* clear: an empty DV call follows My Station again */
+    settings_get(&s);
+    s.dv_call_own = 0;
+    memset(s.my_call, 0, sizeof s.my_call);
+    settings_set(&s);
+    settings_get(&s);
+    CHECK_EQ(s.dv_call_own, 0);
+    CHECK_STR(s.my_call, "K9QQQ");     /* My Station's call */
+
+    /* an own DV call with no My Station call is kept (empty My Station) */
+    settings_get(&s);
+    memset(s.ft8_call, 0, sizeof s.ft8_call);
+    s.dv_call_own = 1;
+    memset(s.my_call, 0, sizeof s.my_call);
+    memcpy(s.my_call, "N0CALL", 6);
+    settings_set(&s);
+    settings_get(&s);
+    CHECK_STR(s.my_call, "N0CALL");
+
+    /* an older file (no dv_call_own byte): a DV call different from My
+     * Station's was the operator's own, so it is kept */
+    {
+        static uint8_t old[sizeof(struct settings)];
+        struct settings f;
+
+        memset(&f, 0, sizeof f);
+        memcpy(f.ft8_call, "W1BAW", 5);
+        memcpy(f.my_call, "N0CALL", 6);
+        memcpy(old, &f, sizeof f);
+        put_version = 3;
+        put_file("SETTINGS.BIN", 3000, old, 862, 1);   /* no byte 862 */
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.dv_call_own, 1);
+        CHECK_STR(s.my_call, "N0CALL");
+
+        /* a DV call equal to My Station's counts as following */
+        memset(&f, 0, sizeof f);
+        memcpy(f.ft8_call, "W1BAW", 5);
+        memcpy(f.my_call, "W1BAW", 5);
+        memcpy(old, &f, sizeof f);
+        put_file("SETTINGS.BIN", 3001, old, 862, 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.dv_call_own, 0);
+        CHECK_STR(s.my_call, "W1BAW");
+
+        /* no DV call in the old file: it follows My Station */
+        memset(&f, 0, sizeof f);
+        memcpy(f.ft8_call, "W1BAW", 5);
+        memcpy(old, &f, sizeof f);
+        put_file("SETTINGS.BIN", 3002, old, 862, 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.dv_call_own, 0);
+        CHECK_STR(s.my_call, "W1BAW");
+
+        /* a full older file with byte 862 padding 0 and a distinct DV call
+         * is still read as the operator's own */
+        memset(&f, 0, sizeof f);
+        memcpy(f.ft8_call, "W1BAW", 5);
+        memcpy(f.my_call, "N0CALL", 6);
+        f.dv_call_own = 0;              /* the byte was padding before */
+        memcpy(old, &f, sizeof f);
+        put_file("SETTINGS.BIN", 3003, old, sizeof f, 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.dv_call_own, 1);
+        CHECK_STR(s.my_call, "N0CALL");
+    }
+    put_version = 1;
+    make_card();
+}
+
 int main(void)
 {
     make_card();
@@ -2375,6 +2539,8 @@ int main(void)
     test_wx_units_byte();
     make_card();
     test_versions();
+    make_card();
+    test_dv_call();
     make_card();
     test_second_read_fails();
     return check_done("test_settings");

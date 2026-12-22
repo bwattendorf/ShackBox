@@ -2032,9 +2032,18 @@ static void my_value(char *t, int size, int i)
     struct settings s;
 
     settings_get(&s);
-    if (i == MY_CALL || i == MY_NOTE)
-        lv_snprintf(t, size, "%s", (i == MY_CALL ? s.my_call : s.my_note)[0]
-                    ? (i == MY_CALL ? s.my_call : s.my_note) : "-");
+    if (i == MY_CALL) {
+        /* one call for everything: my_call follows SET > My Station's call
+         * (settings.h dv_call_own) until the operator sets a DV call of
+         * their own, so the row says which one the DV modes use */
+        const char *which = s.dv_call_own ? tr(STR_MENU_MY_CALL_OWN) : tr(STR_MENU_MY_CALL_FROM_STATION);
+
+        if (s.my_call[0])
+            lv_snprintf(t, size, "%s (%s)", s.my_call, which);
+        else
+            lv_snprintf(t, size, "%s", "-");
+    } else if (i == MY_NOTE)
+        lv_snprintf(t, size, "%s", s.my_note[0] ? s.my_note : "-");
     else if (my_id(&s, i))
         lv_snprintf(t, size, "%lu", (unsigned long)my_id(&s, i));
     else
@@ -2061,6 +2070,11 @@ static void my_done(const char *text)
             n--;
         while (n < size)
             to[n++] = 0;
+        if (i == MY_CALL)
+            /* a DV call entered is the operator's own (kept even if it
+             * matches My Station); cleared, it follows again (settings.c
+             * settings_dv_call_follow puts My Station's call back) */
+            s.dv_call_own = to[0] ? 1 : 0;
     } else {
         uint32_t v = 0;
 
@@ -2089,8 +2103,13 @@ static void my_open(int i)
     settings_get(&s);
     my_editing = i;
     if (i == MY_CALL || i == MY_NOTE) {
+        /* while the DV call follows My Station (!dv_call_own), the editor
+         * starts empty so a typed call becomes the operator's own and an
+         * empty entry keeps following (my_done) */
+        const char *pre = i == MY_NOTE ? s.my_note : s.dv_call_own ? s.my_call : "";
+
         ui_entry_open(i == MY_CALL ? tr(STR_MENU_MY_CALL_SIGN_2) : tr(STR_MENU_MY_CALL_NOTE), UI_ENTRY_CALL,
-                      i == MY_CALL ? s.my_call : s.my_note, i == MY_CALL ? 8 : 4, my_done);
+                      pre, i == MY_CALL ? 8 : 4, my_done);
         ui_entry_web_enter_ok();        /* its ENT sends nothing (entry.h) */
     } else {
         if (my_id(&s, i))

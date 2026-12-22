@@ -26,7 +26,7 @@ version 3: files of 864 or more read whole up to their own size, the rest 0.
 | 776..811 | the data pages' second pass (app/dig_cfg2.h): FT8 TX offset 776 and mode 778, Olivia mode 779 and centre 780, ARDOP bandwidth 782 and target 784..794, Winlink route 795 and ARDOP gateway 796..806 (never the password), APRS TIMER minutes 807, KEYER NR 808..811 | cloud/settings-digital2 (800..835 there) | 0: each page's default |
 | 812..855 | APRS beacon words (console `aprs set`): SSID 812, path 813, symbol 814, padding 815, comment 816..852, padding 853..855 | cloud/settings-digital2 (836..879 there) | 0: the frame as always sent (-7, WIDE1-1,WIDE2-1, `/[`, "ShackBox") |
 | 856..859 | NAVTEX tone centre 856, WL GATEWAYS BAND 858 and MODE 859 filters | cloud/settings-digital2 (880..883 there) | 0: 1000 Hz, all bands, all modes |
-| 860..863 | MENU > DIGITAL > WEATHER's units 860 (`SBX_WX_UNIT_*` bits, each set metric; docs/WEATHER.md), SET > Function > PSKReporter 861 (app/pskrep.h: 2 ON, anything else OFF; until 2026-12-22 it was 0 ON, 1 OFF), padding 862..863 | int17-pages (860) and pskreporter-send (which had PSKReporter at 860; int18 moved it to 861) | 0: F, mph, inHg, mi; PSKReporter OFF (Bruce's default since 2026-12-22: off until it is set up) |
+| 860..863 | MENU > DIGITAL > WEATHER's units 860 (`SBX_WX_UNIT_*` bits, each set metric; docs/WEATHER.md), SET > Function > PSKReporter 861 (app/pskrep.h: 2 ON, anything else OFF; until 2026-12-22 it was 0 ON, 1 OFF), DV call follows My Station 862 (`dv_call_own`: 0 following, non-zero the operator's own DV call; see below), padding 863 | int17-pages (860) and pskreporter-send (which had PSKReporter at 860; int18 moved it to 861); cloud/my-call (862, was the first padding byte) | 0: F, mph, inHg, mi; PSKReporter OFF (Bruce's default since 2026-12-22: off until it is set up); the DV call follows My Station |
 | 864..871 | left free on this branch (rx800-fix): sharc-rx took 864..869 (WFM de-emphasis, NB, NR, monitor), hs-transcode 864 (`hsx_xcode`), freedv-app 864 (`fdv_mode`); whichever merges first keeps them, the others move | (see the merge order note below) | 0 |
 | 872..875 | SET > Function > 800 MHz RX 872 (drivers/rx800.h: exactly 0x5A ON, anything else OFF; only read by an `RX800=1` build), padding 873..875 | cloud/rx800-build (864 there; moved 2026-12-22 by the review, rx800-fix) | 0: OFF |
 
@@ -111,6 +111,26 @@ outside the normal bands, use a distinctive ON value (e.g. `0x5A`), not
   plain `1`/index ON value is fine for them. A `cloud/rx800-build` card
   (868 bytes, byte 864 = 1) loaded on the merged build reads that `1` as
   WFM de-emphasis = 1 (50 µs), which is benign.
+
+### Byte 862: the DV call follows My Station (cloud/my-call)
+
+One call for everything (Bruce). DV My Station's call (`my_call`, byte
+280, read by every DV mode) follows SET > My Station's call (`ft8_call`)
+unless the operator has set a DV call of their own. `dv_call_own` 0 (every
+file before it, and a reset): following, so `settings_set` keeps `my_call`
+equal to `ft8_call` when that is a DV call (1 to 8 characters; a DV call
+is at most 8), else empty. Non-zero: the operator's own DV call, kept in
+`my_call` until it is cleared, when it follows again. The DV My Station
+page (menu_ui.c MY_CALL) shows which (`from My Station` / `own`), starts
+its editor empty while following, and sets the flag from what is entered
+(a call is own; cleared, it follows). An older file has no byte 862 (reads
+0): `settings_dv_call_migrate` keeps a `my_call` that differs from the
+followed `ft8_call` as the operator's own, so a DV call set before this is
+not lost; one equal to it, or empty, follows. The byte was the first of
+the two padding bytes at 862..863; it is cloud/my-call's, renumbered if it
+clashes at the merge. Tests: `test_settings` `test_dv_call` (follow, edit,
+clear, own-equals-My-Station, save/read, old file distinct and equal,
+empty My Station).
 
 ### Byte 313: the transmit band plan
 

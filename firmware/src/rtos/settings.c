@@ -132,6 +132,7 @@ void settings_load(void)
         if (n > 0)                      /* read well the first time, not now (a card error): the defaults */
             memcpy(&s, buf + HEADER, n < (int)sizeof s ? n : (int)sizeof s);
     }
+    settings_dv_call_migrate(&s);       /* an older file's DV call kept or made to follow */
     s.starts++;
     settings_set(&s);
     dirty = 0;                          /* a start alone is not worth a write */
@@ -189,6 +190,7 @@ int settings_copy_load(void)
         memcpy(&s, buf + HEADER, n < (int)sizeof s ? n : (int)sizeof s);
         s.starts = starts;
     }
+    settings_dv_call_migrate(&s);       /* an older copy's DV call kept or made to follow */
     taskENTER_CRITICAL();
     now = s;
     held = 1;                           /* the running program's changes not over it */
@@ -208,11 +210,79 @@ void settings_get(struct settings *s)
     taskEXIT_CRITICAL();
 }
 
+/* @ft8_call (up to 11 characters + NUL) as a DV call into @out (9 bytes):
+ * it when 1 to 8 characters, a DV call being at most 8; else "" */
+static void dv_follow(const char *ft8_call, char *out)
+{
+    int n = 0;
+
+    while (n < 9 && ft8_call[n])         /* 9: enough to see it is too long */
+        n++;
+    if (n >= 1 && n <= 8) {
+        for (int i = 0; i < n; i++)
+            out[i] = ft8_call[i];
+        out[n] = 0;
+    } else {
+        out[0] = 0;
+    }
+}
+
+/* @c looks like a stored DV call (1 to 8 of A-Z 0-9 '/', NUL-ended):
+ * enough to tell a real call from a damaged or 0xFF-filled field, so the
+ * migration keeps a genuine DV call and does not read binary noise as one */
+static int dv_call_textlike(const char *c)
+{
+    int n = 0;
+
+    while (n < 9 && c[n]) {
+        char ch = c[n];
+
+        if (!((ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '/'))
+            return 0;
+        n++;
+    }
+    return n >= 1 && n <= 8;
+}
+
+/* @a and @b (NUL-ended DV calls, 8 characters at most) the same text */
+static int call_eq(const char *a, const char *b)
+{
+    for (int i = 0; i < 9; i++) {
+        if (a[i] != b[i])
+            return 0;
+        if (!a[i])
+            return 1;
+    }
+    return 1;
+}
+
+void settings_dv_call_follow(struct settings *s)
+{
+    if (!s->dv_call_own)
+        dv_follow(s->ft8_call, s->my_call);
+}
+
+void settings_dv_call_migrate(struct settings *s)
+{
+    char followed[9];
+
+    if (s->dv_call_own)                  /* the operator's own: kept */
+        return;
+    dv_follow(s->ft8_call, followed);
+    if (dv_call_textlike(s->my_call) && !call_eq(s->my_call, followed))
+        s->dv_call_own = 1;              /* an older file's distinct DV call */
+    else
+        settings_dv_call_follow(s);
+}
+
 void settings_set(const struct settings *s)
 {
+    struct settings t = *s;
+
+    settings_dv_call_follow(&t);         /* my_call mirrors ft8_call while following */
     taskENTER_CRITICAL();
-    if (!held && memcmp(&now, s, sizeof now)) {
-        now = *s;
+    if (!held && memcmp(&now, &t, sizeof now)) {
+        now = t;
         dirty = 1;
         changed = xTaskGetTickCount();
     }
