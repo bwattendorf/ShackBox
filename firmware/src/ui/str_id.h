@@ -843,6 +843,8 @@ enum str_id {
     STR_MEM_CHIRP,
     STR_MEM_CHIRP_SKIPPED,
     STR_MEM_CHIRP_SKIPPED_ROW,
+    STR_MEM_CHIRP_RXONLY,
+    STR_MEM_CHIRP_RXONLY_ROW,
     STR_MEM_CHIRP_NOT_KEPT,
     STR_MEM_CHIRP_ROWS,
     STR_MEM_CHIRP_NO_CHANNEL,
@@ -868,6 +870,11 @@ enum str_id {
     STR_MEM_CHIRP_CANCEL,
     STR_MEM_CHIRP_BACK,
     STR_MEM_CHIRP_OK,
+    STR_MEM_CHIRP_BACKUP,
+    STR_MEM_CHIRP_APPLYING,
+    STR_MEM_CHIRP_SAVED,
+    STR_MEM_CHIRP_EXT_FAILED,
+    STR_MEM_CHIRP_NO_BACKUP,
     STR_CHIRP_WHY_LOCATION,
     STR_CHIRP_WHY_FREQUENCY,
     STR_CHIRP_WHY_OUT_OF_RANGE,
@@ -3292,9 +3299,11 @@ enum str_id {
 #define STR_MEM_SURE_EN "SURE?"
 #define STR_MEM_OF_EN "%d-%d of %d"
 #define STR_MEM_CHIRP_EN "CHIRP"
-#define STR_MEM_CHIRP_SKIPPED_EN "\nSkipped %d row%s:"
-#define STR_MEM_CHIRP_SKIPPED_ROW_EN "%s line %d %s \"%s\""
-#define STR_MEM_CHIRP_NOT_KEPT_EN "\nNot kept (no room in a channel):"
+#define STR_MEM_CHIRP_SKIPPED_EN "\nRefused %d row%s:"
+#define STR_MEM_CHIRP_SKIPPED_ROW_EN "%s line %d: %s"
+#define STR_MEM_CHIRP_RXONLY_EN "\nReceive-only %d:"
+#define STR_MEM_CHIRP_RXONLY_ROW_EN "%s line %d (ch %d) %s"
+#define STR_MEM_CHIRP_NOT_KEPT_EN "\nChanged or not kept:"
 #define STR_MEM_CHIRP_ROWS_EN "%s: %d row%s.\n"
 #define STR_MEM_CHIRP_NO_CHANNEL_EN "No channel to import."
 #define STR_MEM_CHIRP_INTO_EN "%d channel%s into %s; %d of them in use now, replaced. The others stay."
@@ -3319,6 +3328,11 @@ enum str_id {
 #define STR_MEM_CHIRP_CANCEL_EN "CANCEL"
 #define STR_MEM_CHIRP_BACK_EN "BACK"
 #define STR_MEM_CHIRP_OK_EN "OK"
+#define STR_MEM_CHIRP_BACKUP_EN "\nMEMORY.CSV and MEMEXT.CSV kept as .OLD first."
+#define STR_MEM_CHIRP_APPLYING_EN "Copying MEMORY.CSV and MEMEXT.CSV to .OLD, then importing ..."
+#define STR_MEM_CHIRP_SAVED_EN "\nMEMORY.CSV and MEMEXT.CSV written; what was there before is kept as .OLD."
+#define STR_MEM_CHIRP_EXT_FAILED_EN "\nMEMORY.CSV written, MEMEXT.CSV NOT written (the log says why); the old ones are .OLD."
+#define STR_MEM_CHIRP_NO_BACKUP_EN "not imported: MEMORY.OLD or MEMEXT.OLD could not be made; nothing changed"
 #define STR_CHIRP_WHY_LOCATION_EN "location"
 #define STR_CHIRP_WHY_FREQUENCY_EN "frequency"
 #define STR_CHIRP_WHY_OUT_OF_RANGE_EN "out of range"
@@ -5745,6 +5759,8 @@ static const char *const lang_key_names[STR_N] = {
     "MEM_CHIRP",
     "MEM_CHIRP_SKIPPED",
     "MEM_CHIRP_SKIPPED_ROW",
+    "MEM_CHIRP_RXONLY",
+    "MEM_CHIRP_RXONLY_ROW",
     "MEM_CHIRP_NOT_KEPT",
     "MEM_CHIRP_ROWS",
     "MEM_CHIRP_NO_CHANNEL",
@@ -5770,6 +5786,11 @@ static const char *const lang_key_names[STR_N] = {
     "MEM_CHIRP_CANCEL",
     "MEM_CHIRP_BACK",
     "MEM_CHIRP_OK",
+    "MEM_CHIRP_BACKUP",
+    "MEM_CHIRP_APPLYING",
+    "MEM_CHIRP_SAVED",
+    "MEM_CHIRP_EXT_FAILED",
+    "MEM_CHIRP_NO_BACKUP",
     "CHIRP_WHY_LOCATION",
     "CHIRP_WHY_FREQUENCY",
     "CHIRP_WHY_OUT_OF_RANGE",

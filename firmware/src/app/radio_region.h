@@ -105,6 +105,10 @@ struct radio_region {
     int plan;                           /* the transmit plan given (TXG_REGION_*) */
 };
 const struct radio_region *radio_region_get(void);
+/* 1 if the transmit plan in force is Japan's (tx_guard_region), read
+ * only: for a page that marks channels against the bands (chirp_file.c)
+ * without naming tx_guard */
+int radio_region_jp(void);
 
 /* the app at start, before any task can key: transmit held until known */
 void radio_region_begin(void);

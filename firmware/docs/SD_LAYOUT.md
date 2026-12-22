@@ -31,6 +31,10 @@ is decided in `src/fs/sd_paths.c`. No other source spells a card name
     CONFIG\                 the files you edit on a PC: MEMORY.CSV, MPAD.CSV, DTMF.CSV,
                             CALLLOG.BIN, CHIRP.CSV, HOME.CSV, RPT.CSV, DMM.TXT,
                             SCANNER.CSV, LAYOUT.JSN, REPEATER.CSV (moved from \IC-705 once);
+                            MEMEXT.CSV (the memory channels' extras from a CHIRP import:
+                            tones, offsets, the receive-only mark; docs/CHIRP.md), new here;
+                            MEMORY.OLD and MEMEXT.OLD (the two as they were before the
+                            last CHIRP import)
                             KEYER.TXT (the CW keyer's memories, new here);
                             WINLINK.TXT (Winlink's settings and your own API key, private),
                             WLGW.BIN (the Winlink gateway list; WLGW.TMP while a new one

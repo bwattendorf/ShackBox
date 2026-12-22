@@ -1,6 +1,8 @@
-# MENU > MEMORY > CHIRP (docs/CHIRP.md): IMPORT of sim/card/IC-705/CHIRP.CSV
+# MENU > MEMORY > CHIRP (docs/CHIRP.md): IMPORT of sim/card/SHACKBOX/CONFIG/CHIRP.CSV
 # (made-up channels: tests/data/chirp/full.csv and two bad rows), its
-# confirm and summary, then EXPORT, which asks before it replaces the file.
+# confirm (counts, the refused rows and the receive-only channels by line),
+# the import (MEMORY.OLD and MEMEXT.OLD first, then MEMORY.CSV and
+# MEMEXT.CSV), then EXPORT, which asks before it replaces the file.
 # The card is an image in RAM: sim/card is not written.
 #
 #   src/build/sim/shackbox-sim sim/scripts/chirp.txt

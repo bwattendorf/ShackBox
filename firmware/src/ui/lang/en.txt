@@ -900,9 +900,11 @@ MEM_CLEAR=CLEAR
 MEM_SURE=SURE?
 MEM_OF=%d-%d of %d
 MEM_CHIRP=CHIRP
-MEM_CHIRP_SKIPPED=\nSkipped %d row%s:
-MEM_CHIRP_SKIPPED_ROW=%s line %d %s "%s"
-MEM_CHIRP_NOT_KEPT=\nNot kept (no room in a channel):
+MEM_CHIRP_SKIPPED=\nRefused %d row%s:
+MEM_CHIRP_SKIPPED_ROW=%s line %d: %s
+MEM_CHIRP_RXONLY=\nReceive-only %d:
+MEM_CHIRP_RXONLY_ROW=%s line %d (ch %d) %s
+MEM_CHIRP_NOT_KEPT=\nChanged or not kept:
 MEM_CHIRP_ROWS=%s: %d row%s.\n
 MEM_CHIRP_NO_CHANNEL=No channel to import.
 MEM_CHIRP_INTO=%d channel%s into %s; %d of them in use now, replaced. The others stay.
@@ -927,6 +929,11 @@ MEM_CHIRP_REPLACE=REPLACE
 MEM_CHIRP_CANCEL=CANCEL
 MEM_CHIRP_BACK=BACK
 MEM_CHIRP_OK=OK
+MEM_CHIRP_BACKUP=\nMEMORY.CSV and MEMEXT.CSV kept as .OLD first.
+MEM_CHIRP_APPLYING=Copying MEMORY.CSV and MEMEXT.CSV to .OLD, then importing ...
+MEM_CHIRP_SAVED=\nMEMORY.CSV and MEMEXT.CSV written; what was there before is kept as .OLD.
+MEM_CHIRP_EXT_FAILED=\nMEMORY.CSV written, MEMEXT.CSV NOT written (the log says why); the old ones are .OLD.
+MEM_CHIRP_NO_BACKUP=not imported: MEMORY.OLD or MEMEXT.OLD could not be made; nothing changed
 
 # src/app/chirp_csv.c: why a row was skipped, what an imported channel lost
 CHIRP_WHY_LOCATION=location

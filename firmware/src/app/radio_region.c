@@ -86,6 +86,11 @@ const struct radio_region *radio_region_get(void)
     return &rr;
 }
 
+int radio_region_jp(void)
+{
+    return tx_guard_region() == TXG_REGION_JP;
+}
+
 void radio_region_begin(void)
 {
     tx_guard_hold(TXG_HOLD_WAIT);

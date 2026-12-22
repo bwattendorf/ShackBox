@@ -60,6 +60,10 @@
  * in \SHACKBOX\LOGS, not moved. */
 #define MEM_FILE        "MEMORY.CSV"    /* memory.c */
 #define CHIRP_FILE      "CHIRP.CSV"     /* chirp_file.c: MENU > MEMORY's CHIRP import and export, private */
+#define MEMEXT_FILE     "MEMEXT.CSV"    /* chirp_file.c: the channels' extras beside MEMORY.CSV (tones, offset,
+                                         * receive-only mark), written by a CHIRP import; private */
+#define MEM_OLD_FILE    "MEMORY.OLD"    /* chirp_file.c: MEMORY.CSV as it was before an import, private */
+#define MEMEXT_OLD_FILE "MEMEXT.OLD"    /* chirp_file.c: MEMEXT.CSV as it was before an import, private */
 #define SCAN_FILE       "SCANNER.CSV"   /* scanner_file.c: SCAN > SCANNER's channel list, read only, private */
 #define SCAN_LOG        "SCANLOG.CSV"   /* scanner_log.c: what the scanner heard, private */
 #define SCAN_LOG_OLD    "SCANLOG1.CSV"  /* ... its older part */
@@ -217,6 +221,7 @@ enum sdp_file {
     SDF_PRESETS,                        /* PRESETS.TXT, CONFIG, new */
     SDF_WEATHER,                        /* WEATHER.BIN, CONFIG, new */
     SDF_LOOKUP,                         /* LOOKUP.BIN, CONFIG, new */
+    SDF_MEMEXT,                         /* MEMEXT.CSV, CONFIG, new (beside MEMORY.CSV) */
     SDF_FILES
 };
 

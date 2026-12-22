@@ -908,9 +908,11 @@ MEM_CLEAR=消去
 MEM_SURE=本当に?
 MEM_OF=%d-%d / %d
 MEM_CHIRP=CHIRP
-MEM_CHIRP_SKIPPED=\nスキップ %d 行%.0s:
-MEM_CHIRP_SKIPPED_ROW=%s %d 行目 %s "%s"
-MEM_CHIRP_NOT_KEPT=\n保持できず (ch に入りきらない):
+MEM_CHIRP_SKIPPED=\n取込不可 %d 行%.0s:
+MEM_CHIRP_SKIPPED_ROW=%s %d 行目: %s
+MEM_CHIRP_RXONLY=\n受信専用 %d:
+MEM_CHIRP_RXONLY_ROW=%s %d 行目 (ch %d) %s
+MEM_CHIRP_NOT_KEPT=\n変更・保持なし:
 MEM_CHIRP_ROWS=%s: %d 行%.0s。\n
 MEM_CHIRP_NO_CHANNEL=取り込む ch がありません。
 MEM_CHIRP_INTO=%d ch%.0s を %s へ; うち使用中 %d 件を置換。他はそのまま。
@@ -935,6 +937,11 @@ MEM_CHIRP_REPLACE=置換
 MEM_CHIRP_CANCEL=取消
 MEM_CHIRP_BACK=戻る
 MEM_CHIRP_OK=OK
+MEM_CHIRP_BACKUP=\n先に MEMORY.CSV と MEMEXT.CSV を .OLD に保存。
+MEM_CHIRP_APPLYING=MEMORY.CSV と MEMEXT.CSV を .OLD に複写して取込中 ...
+MEM_CHIRP_SAVED=\nMEMORY.CSV と MEMEXT.CSV を書込; 以前のものは .OLD に保存。
+MEM_CHIRP_EXT_FAILED=\nMEMORY.CSV は書込、MEMEXT.CSV は書けず (理由はログ); 元のものは .OLD。
+MEM_CHIRP_NO_BACKUP=取込なし: MEMORY.OLD か MEMEXT.OLD を作れず; 何も変更なし
 
 # src/app/chirp_csv.c: why a row was skipped, what an imported channel lost
 CHIRP_WHY_LOCATION=位置番号

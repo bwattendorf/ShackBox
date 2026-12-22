@@ -18,23 +18,41 @@ itself (the simulator and the host tests only).
 
 MENU > MEMORY has a CHIRP key. It opens a panel over the page:
 
-- **IMPORT** reads `\SHACKBOX\CONFIG\CHIRP.CSV` and changes nothing yet. The panel
-  says how many rows there were, how many channels would be written and
-  which (`1-12, 100`), how many of those hold a channel now (they are
-  replaced), the first rows skipped and why (`line 15 mode "Auto"`), and
-  what the channels cannot keep (`offset 4, tone 9, ...`). IMPORT again
-  writes them; CANCEL leaves every channel as it was. Only the channels the
-  file names are written: the others stay. The channels go to
-  `MEMORY.CSV` a few seconds later, as any change on the page does.
+- **IMPORT** reads `\SHACKBOX\CONFIG\CHIRP.CSV` through shackbox-modes'
+  CHIRP reader (`crates/chirp`, `sbx_chirp_*`, docs/cloud/chirp-import.md)
+  and changes nothing yet. The panel says how many rows there were, how
+  many channels would be written and which (`1-12, 100`), how many of those
+  hold a channel now (they are replaced), the rows refused by the file's
+  line and why (`line 15: mode`), the channels marked **receive-only** by
+  line and channel (`line 6 (ch 5) duplex off`: Duplex off, WFM, or the
+  receive or transmit frequency outside the amateur bands of the plan in
+  force), and what was changed or not kept (`power 2`, `D-STAR calls 1`).
+  IMPORT again writes them; CANCEL leaves every channel and file as it was.
+  The write is a job on the card's task: first `MEMORY.CSV` is copied to
+  `MEMORY.OLD` and `MEMEXT.CSV` to `MEMEXT.OLD` (each if there; if a copy
+  cannot be made nothing is changed: "MEMORY.OLD or MEMEXT.OLD could not be
+  made"), then the channels go in, `MEMORY.CSV` is written at once and
+  `MEMEXT.CSV` after it. Only the channels the file names are written: the
+  others stay, and their `MEMEXT.CSV` lines too.
 - **EXPORT** writes every channel to `\SHACKBOX\CONFIG\CHIRP.CSV`. If the file is
   there already, it asks first (REPLACE or CANCEL).
 - BACK, or EXIT, closes the panel; a staged import is let go.
 
 Importing never touches transmit: not SET > Function > Transmit, not the
-power cap, not the band limits, and it never tunes the radio. A channel
-outside the band plan is stored like any other; whether it may transmit is
-decided by tx_guard when the PTT is pressed, as for every frequency
-(`tools/test_tx_paths.py` checks this in the code).
+power cap, not the band limits, and it never tunes the radio. The
+receive-only mark is only a mark in `MEMEXT.CSV` (`TX` column
+`RXONLY:off`, `RXONLY:mode`, `RXONLY:rx-band`, `RXONLY:tx-band`); whether a
+frequency may transmit is decided by tx_guard when the PTT is pressed, as
+for every frequency (`tools/test_tx_paths.py` checks this in the code).
+
+`MEMORY.CSV` keeps exactly `CH,FREQUENCY,MODE,NAME`, so every build reads
+it. `MEMEXT.CSV` beside it (`\SHACKBOX\CONFIG`) holds what a channel has
+besides frequency, mode and name, one line a channel, a line counting only
+while its CH and FREQUENCY match `MEMORY.CSV` (format in
+docs/cloud/chirp-import.md): duplex and offset, TX and RX tone or DCS,
+skip, narrow, the receive-only mark and the comment. The radio does not
+use those extras yet (no tone encoder, no repeater shift in a recall): a
+memory recall sets frequency and mode as before.
 
 ## The format
 
@@ -55,62 +73,47 @@ code is GPL and was not read.
 
 ### Columns read
 
-| Column | Becomes | Notes |
-|---|---|---|
-| Location | the channel, 1..100 | 0, past 100, or not a number: the row is skipped ("location") |
-| Frequency | the frequency | MHz, up to 6 decimals ("146.52", "146.520000", "146"); empty or not a number: skipped ("frequency"); outside what the receiver covers (radio_can_tune): skipped ("out of range") |
-| Mode | the mode | FM, WFM, AM, USB, LSB, CW, DV as they are; NFM as FM (said: "narrow"); DN as YSF; also the radio's own names (RTTY, DMR, P25, M17, NXDN-N, NXDN), which our export writes for modes CHIRP has no name for. Missing or empty: FM. Anything else (Auto, CW-R, ...): skipped ("mode") |
-| Name | the name | printable ASCII only, a comma as a space (MEMORY.CSV has no quoting), trimmed, cut to 16; any change is said ("name") |
-| Duplex | not kept | `+`, `-`, `split`: the channel keeps the receive frequency, without the offset (said: "offset"); `off`: transmit-off is not kept (said: "TX off"); blank: nothing; anything else: skipped ("duplex") |
-| Offset | not kept | the channel has no offset |
-| Tone | not kept | `Tone`, `TSQL`, `DTCS`, `Cross`: the channel has no tone squelch (said: "tone"); blank: nothing; anything else: skipped ("tone mode") |
-| rToneFreq, cToneFreq, DtcsCode, DtcsPolarity, RxDtcsCode, CrossMode | not kept | read only through Tone |
-| Skip | not kept | `S`, `P`: no scan skip or priority yet (said: "skip"); blank: nothing; anything else: skipped ("skip") |
-| URCALL, RPT1CALL, RPT2CALL, DVCODE | not kept | any call, or a DV code not 0: said ("D-STAR calls"); a memory channel has no place for them (DV MEMORY's repeater list is separate) |
-| Power, TStep, Comment | ignored | nothing in an import touches transmit power |
-
-A Location given twice: the first row counts, the second is skipped
-("location again").
-
-### Columns written (EXPORT)
-
-All 21 columns of CHIRP's current header, in its order:
-
-    Location,Name,Frequency,Duplex,Offset,Tone,rToneFreq,cToneFreq,DtcsCode,DtcsPolarity,RxDtcsCode,CrossMode,Mode,TStep,Skip,Power,Comment,URCALL,RPT1CALL,RPT2CALL,DVCODE
-
-Each channel: its number, name (in quotes if it has a quote or blanks at
-its ends), frequency in MHz with 6 decimals, and mode (YSF as `DN`). The
-rest are values CHIRP documents that mean nothing with Duplex and Tone
-blank: Offset `0.000000`, rToneFreq and cToneFreq `88.5`, DtcsCode and
-RxDtcsCode `023`, DtcsPolarity `NN`, CrossMode `Tone->Tone`, TStep `5.00`;
-Skip, Power, Comment and the D-STAR columns empty. CRLF line ends.
-Channels in RTTY, DMR, P25, M17, NXDN-N or NXDN are written with those
-names; CHIRP may refuse those rows (not checked). Empty channels are not
-written. Exported and imported back, the channels are the same (host test).
+The reader is the library's: its column table, tone and DCS rules and the
+receive-only rule are in docs/cloud/chirp-import.md. In short: Location
+(1..100; again: refused "location again"), Frequency (MHz, receivable, else
+refused), Mode (FM, NFM as FM + narrow, AM, USB, LSB, CW, RTTY, WFM, DV, DN
+as YSF, the radio's own names; else refused), Duplex and Offset, Tone /
+rToneFreq / cToneFreq / DtcsCode / DtcsPolarity / RxDtcsCode / CrossMode,
+Skip, Name (16 printable characters), Comment (32) are kept; Power is never
+imported; D-STAR calls are not kept (said); TStep is ignored. (The
+firmware's own reader in `chirp_csv.c` and its tests stay, for reference;
+the firmware's IMPORT no longer calls it, so the link leaves it out.)
 
 ## Not done
 
 - The stock IC-705's own memory CSV (what CS-705 and the stock radio's SD
   card import/export write): its columns are not published; they will be
   taken from a file exported on the bench radio, never guessed.
-- Tones, offsets, skip and D-STAR calls in a memory channel (the channel
-  holds frequency, mode and name only; Open705 has no CTCSS yet).
+- Using the extras in `MEMEXT.CSV` on the air (tone encode/decode, repeater
+  shift and split on recall, refusing PTT on a receive-only channel with
+  its reason: tx_guard refuses out-of-band anyway); EXPORT writing them
+  back to CHIRP's columns.
 - The scanner's channel lists, and a live CI-V port for CHIRP, RT Systems
   and the like (CLAUDE.md, "Programming software").
+- A file exported by a real CHIRP (fixtures are hand-written).
 
 ## Code and tests
 
-- `src/app/chirp_csv.c`: the reader (streaming, a byte at a time) and the
-  writer; no card, no radio.
-- `src/app/chirp_file.c`: the card jobs in the remote task, the staged
-  import, applying it with `memory_put`; the one place for the file's
-  folder and name (`chirp_file_dir`, `chirp_file_path`).
+- `src/app/chirp_file.c`: the card jobs in the remote task: IMPORT a
+  sector at a time into `sbx_chirp_feed_in` (work area and staged channels
+  in one heap block while the panel shows them), APPLY (the .OLD copies,
+  `memory_put`, `memory_flush`, `MEMEXT.CSV`), EXPORT; the one place for
+  the file's folder and name (`chirp_file_dir`, `chirp_file_path`).
+- `src/app/chirp_csv.c`: EXPORT's rows (and the older reader, unused).
 - `src/app/memory_ui.c`: the CHIRP key and panel.
-- `src/tests/test_chirp_csv.c`: every documented spelling, reordered and
-  missing columns, quoting, line ends, chunked reads, bad rows, limits (100
-  channels, 16-character names), fuzzed input, round trip, and the card
-  jobs on a FAT16 image (import, cancel, export without and with replace,
-  no card, no heap, a file too big). Fixtures in `src/tests/data/chirp/`
-  (docs/PROVENANCE.md).
+- `src/tests/test_chirp_file.c`: the card jobs on a FAT16 image with the
+  library's PC build when there (else `sim/fake_chirp.c`): counts, refused
+  and receive-only rows by line, nothing before the confirm, the .OLD
+  copies and nothing changed when one fails, MEMEXT.CSV's lines (old lines
+  of other channels kept), Japan's plan, cancel, export, no card, no heap,
+  a big and a too-big file.
+- `src/tests/test_chirp_csv.c`: the C reader and writer (every documented
+  spelling, quoting, line ends, chunked reads, fuzzing, round trip).
 - `sim/scripts/chirp.txt`: the panel in the simulator, with
-  `sim/card/IC-705/CHIRP.CSV`.
+  `sim/card/SHACKBOX/CONFIG/CHIRP.CSV` (sim/fake_chirp.c stands in for the
+  library).

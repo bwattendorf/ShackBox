@@ -62,8 +62,13 @@ flagged encrypted and skipped, a group turned off, a lockout, the chip on
 the main screen and any key stopping it.
 
 `sim/scripts/chirp.txt` works MENU > MEMORY's CHIRP panel: IMPORT of
-`sim/card/IC-705/CHIRP.CSV` (its confirm and summary), then EXPORT, which
-asks before it replaces the file (docs/CHIRP.md).
+`sim/card/SHACKBOX/CONFIG/CHIRP.CSV` through sim/fake_chirp.c (the CHIRP
+library's stand-in): its confirm (counts, refused rows and receive-only
+channels by line), the import (MEMORY.OLD and MEMEXT.OLD first), then
+EXPORT, which asks before it replaces the file (docs/CHIRP.md).
+`MEMORY.CSV` and `CHIRP.CSV` are in `sim/card/SHACKBOX/CONFIG/` because
+the simulator's `\IC-705\` (a FAT32 image of 512-byte clusters, one
+cluster a folder) has no room for another entry.
 
 `sim/scripts/filters.txt` works the FILTER popup (presets, SHAPE), the
 PBT dial and the filter chip in USB, AM and FM; `python3
@@ -234,7 +239,8 @@ The callsigns in the canned data are made up, apart from W1AW.
 ### Adding canned data
 
 - **Files on the card**: put them in `sim/card/IC-705/` (the card's
-  `\IC-705\`): `MEMORY.CSV` is there as an example, and made-up
+  `\IC-705\`; it is full: new ones go in `sim/card/SHACKBOX/...`):
+  `SHACKBOX/CONFIG/MEMORY.CSV` is there as an example, and made-up
   `REPEATER.CSV` (RPT DIR), `RPT.CSV` (DV MEMORY) and `HOME.CSV` (HOME,
   an address in a documentation range; nothing is sent); `MPAD.CSV`,
   `DTMF.CSV`, `HOME.CSV`, `LAYOUT.JSN`, `SPLASH.BMP` and a radio's

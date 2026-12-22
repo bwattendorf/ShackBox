@@ -1033,7 +1033,9 @@ def main():
         rel = p.relative_to(root).as_posix()
         if rel not in ("drivers/ssb_rx.c", "drivers/tx_guard.c"):
             ok(not re.search(r"\btx_guard_set_rx_only\(", s), "%s sets the DSB/ISB refusal (ssb_rx.c only)" % rel)
-            ok(not re.search(r"\brx_only\s*=", s), "%s writes rx_only" % rel)
+            # tx_guard's rx_only, not a struct's member of that name (a CHIRP
+            # channel's receive-only mark, shackbox_chirp.h)
+            ok(not re.search(r"(?<![.>])\brx_only\s*=", s), "%s writes rx_only" % rel)
     sr = strip_comments((root / "drivers/ssb_rx.c").read_text())
     st = body(sr, "ssb_rx_set")
     i_on, i_how = st.find("tx_guard_set_rx_only(1)"), st.find("how = (uint8_t)h")
@@ -1076,11 +1078,37 @@ def main():
         hit = re.search(tx_words, text)
         ok(hit is None, "%s touches transmit, tuning or settings (%s)" % (name, hit.group(0) if hit else ""))
     chirp_file = strip_comments((root / "app/chirp_file.c").read_text()) if (root / "app/chirp_file.c").exists() else ""
-    apply = body(chirp_file, "chirp_file_apply")
-    ok("memory_put(" in apply, "chirp_file_apply() writes the channels with memory_put()")
-    calls = set(re.findall(r"\b([a-z_][a-z0-9_]*)\s*\(", apply)) - {"if", "for", "while", "return"}
-    ok(calls <= {"memory_put", "LOGI", "chirp_file_done"},
-       "chirp_file_apply() calls only memory_put, LOGI, chirp_file_done (got %s)" % sorted(calls))
+    # the confirm only asks the card's task; its job (apply) copies the
+    # files to .OLD, writes the channels by memory_put(), MEMORY.CSV and
+    # MEMEXT.CSV, and nothing else
+    calls = set(re.findall(r"\b([a-z_][a-z0-9_]*)\s*\(", body(chirp_file, "chirp_file_apply"))) - {"if", "return"}
+    ok(calls == {"ask"}, "chirp_file_apply() only asks for the job (got %s)" % sorted(calls))
+    apply = body(chirp_file, "apply")
+    ok("memory_put(" in apply, "chirp_file.c apply() writes the channels with memory_put()")
+    ok(apply.find("backup(") >= 0 and apply.find("backup(") < apply.find("memory_put("),
+       "chirp_file.c apply(): the .OLD copies before any channel is written")
+    calls = set(re.findall(r"\b([a-z_][a-z0-9_]*)\s*\(", re.sub(r'"(?:\\.|[^"\\])*"', '""', apply)))
+    calls -= {"if", "for", "while", "return"}
+    ok(calls <= {"chirp_file_dir", "sdp_file_dir", "backup", "memset", "memcpy", "memory_put", "memory_flush",
+                 "heap_room", "pvPortMalloc", "vPortFree", "ext_text", "fat_done", "fat_write", "LOGI", "LOGW",
+                 "error_name"},
+       "chirp_file.c apply() calls only the card's, the heap's and memory_put/flush (got %s)" % sorted(calls))
+    # the library's CHIRP reader (shackbox_chirp.h) is given the receiver's
+    # coverage and the region only, and is used by chirp_file.c alone (the
+    # page shows its reasons); its receive-only mark is a mark in
+    # MEMEXT.CSV, never a transmit setting
+    for p, s in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/chirp_file.c", "app/memory_ui.c") and "sim" not in p.parts:
+            ok(not re.search(r"\bsbx_chirp_", s), "%s calls the CHIRP library (chirp_file.c only)" % rel)
+    ok(re.search(r"sbx_chirp_(feed_in|end_in|init_in|work_done|header_in|ext_line|work_size)", chirp_file)
+       is not None, "chirp_file.c reads CHIRP.CSV through the library")
+    ok(set(re.findall(r"\bsbx_\w+", chirp_file)) <= {
+        "sbx_chirp_work_size", "sbx_chirp_init_in", "sbx_chirp_work_done", "sbx_chirp_feed_in",
+        "sbx_chirp_end_in", "sbx_chirp_header_in", "sbx_chirp_ext_line", "sbx_chirp_opts", "sbx_chirp_chan",
+        "sbx_chirp_report"}, "chirp_file.c calls no other library function")
+    ok(re.search(r"\.can_tune\s*=\s*radio_can_tune\s*;", chirp_file) is not None,
+       "chirp_file.c gives the reader the receiver's coverage (radio_can_tune)")
     mem_ui = strip_comments((root / "app/memory_ui.c").read_text())
     for fn in ("panel_show", "body_add", "body_losses", "show_confirm", "show_outcome", "on_csv",
                "on_panel_key", "panel_build"):

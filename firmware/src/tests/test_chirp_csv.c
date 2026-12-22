@@ -1,6 +1,6 @@
-/* chirp_csv.c and chirp_file.c: CHIRP's generic CSV read and written
- * (docs/CHIRP.md), and CHIRP.CSV imported from and exported to a FAT16
- * card image in RAM (as test_memory.c).
+/* chirp_csv.c: CHIRP's generic CSV read and written (docs/CHIRP.md). The
+ * card's CHIRP.CSV, imported through shackbox-modes' reader and exported
+ * with chirp_csv.c's rows, is tests/test_chirp_file.c's.
  *
  * The fixtures (tests/data/chirp/, docs/PROVENANCE.md) and the strings
  * here are written by hand from CHIRP's public CSV documentation, with
@@ -13,7 +13,6 @@
 #include "../fs/sd_paths.c"
 #include "../app/memory.c"
 #include "../app/chirp_csv.c"
-#include "../app/chirp_file.c"
 
 /* the IC-705's receive coverage (Icom's published specification): 30 kHz
  * to 199.999999 MHz and 400 to 470 MHz. The firmware passes radio.c's
@@ -219,8 +218,6 @@ static void test_bad_fixture(void)
         { 14, CHIRP_W_SKIP }, { 15, CHIRP_OK }, { 16, CHIRP_OK }, { 17, CHIRP_W_FREQ },
     };
     int n = load_fixture("bad.csv");
-    static struct chirp_import imp;
-    static struct chirp_rd rd;
 
     CHECK_EQ(read_text(file_buf, n, 0), CHIRP_R_OK);
     CHECK_EQ(n_rows, 16);
@@ -231,39 +228,6 @@ static void test_bad_fixture(void)
     CHECK_STR(rows[0].what, "0");
     CHECK_STR(rows[5].what, "1296.000000");
     CHECK_STR(rows[8].what, "Auto");
-    /* staged: the second row for channel 40 is skipped, the first kept */
-    memset(&imp, 0, sizeof imp);
-    chirp_rd_init(&rd, radio_can_tune, chirp_file_stage, &imp);
-    chirp_rd_feed(&rd, file_buf, n);
-    CHECK_EQ(chirp_rd_end(&rd), CHIRP_R_OK);
-    CHECK_EQ(imp.rows, 16);
-    CHECK_EQ(imp.taken, 1);
-    CHECK_EQ(imp.skipped, 15);
-    CHECK(imp.set[39] && imp.ch[39].hz == 146520000);
-    CHECK_STR(imp.ch[39].name, "GOOD");
-    CHECK_EQ(imp.n_first, CHIRP_FIRST);
-    CHECK_EQ(imp.first[0].line, 2);
-    CHECK_EQ(imp.first[0].why, CHIRP_W_LOCATION);
-    CHECK_STR(imp.first[0].what, "0");
-    CHECK_EQ(imp.first[2].line, 4);
-    CHECK_STR(imp.first[2].what, "abc");
-}
-
-static void test_repeat_reason(void)
-{
-    static struct chirp_import imp;
-    static struct chirp_rd rd;
-    const char *t = "Location,Frequency\n7,146.52\n7,146.55\n";
-
-    memset(&imp, 0, sizeof imp);
-    chirp_rd_init(&rd, radio_can_tune, chirp_file_stage, &imp);
-    chirp_rd_feed(&rd, t, (int)strlen(t));
-    chirp_rd_end(&rd);
-    CHECK_EQ(imp.taken, 1);
-    CHECK_EQ(imp.ch[6].hz, 146520000);
-    CHECK_EQ(imp.first[0].why, CHIRP_W_REPEAT);
-    CHECK_EQ(imp.first[0].line, 3);
-    CHECK_STR(imp.first[0].what, "7");
 }
 
 static void test_headers(void)
@@ -599,275 +563,6 @@ static void test_fuzz(void)
     CHECK_EQ(bad, 0);
 }
 
-/* ------------------------------------------------------------ the card */
-
-static uint8_t image[16 << 20];
-static uint8_t zeros[64 * 512] __attribute__((aligned(4)));
-
-static void make_card(void)
-{
-    uint32_t cluster, size;
-    FILE *fp;
-
-    if (system("rm -f chirp.img; mkfs.vfat -C -F 16 chirp.img 16384 >/dev/null") ||
-        !(fp = fopen("chirp.img", "rb"))) {
-        CHECK(!"mkfs.vfat made an image");
-        exit(1);
-    }
-    CHECK_EQ(fread(image, 1, sizeof image, fp), sizeof image);
-    fclose(fp);
-    host_card(image, sizeof image);
-    CHECK_EQ(fat_mount(), 0);
-    CHECK(v.spc * 512 <= sizeof zeros);
-    CHECK_EQ(fat_write(0, "IC-705", zeros, 512 * v.spc, 0x5B87, 0), 0);
-    for (uint32_t i = 0; i < v.root_sectors * 512; i += 32) {
-        uint8_t *e = image + v.root_lba * 512 + i;
-
-        if (!memcmp(e, "IC-705     ", 11)) {
-            e[11] = 0x10;
-            e[28] = e[29] = e[30] = e[31] = 0;
-        }
-    }
-    cache_valid = 0;
-    CHECK_EQ(fat_find_in(0, "IC-705", 1, &cluster, &size), 0);
-    ic705_dir = cluster;
-}
-
-static void put_file(const char *text, int n)
-{
-    static uint8_t aligned[64 * 1024] __attribute__((aligned(4)));
-
-    memcpy(aligned, text, (unsigned)n);
-    CHECK_EQ(fat_done(fat_write(ic705_dir, CHIRP_FILE, aligned, (uint32_t)n, 0x5B87, 0)), 0);
-}
-
-static int run_job(void)
-{
-    CHECK_EQ(chirp_file_state(), CHIRP_F_BUSY);
-    chirp_file_poll();
-    return chirp_file_state();
-}
-
-static void test_card(void)
-{
-    const struct chirp_import *imp;
-    struct mem_ch c;
-    char t[64];
-    size_t heap = host_heap_used;
-    int n;
-
-    make_card();
-    for (int ch = 0; ch < MEM_N; ch++)
-        memory_put(ch, 0);
-    CHECK_STR(chirp_file_path(), "\\IC-705\\CHIRP.CSV");
-
-    /* no file */
-    chirp_file_import();
-    CHECK_EQ(run_job(), CHIRP_F_NOFILE);
-    CHECK(chirp_file_import_list() == 0);
-    chirp_file_done();
-    CHECK_EQ(host_heap_used, heap);
-
-    /* the full fixture: staged, nothing changed until applied */
-    memory_put(0, &(struct mem_ch){ 7074000, RADIO_USB, "OLD" });
-    memory_put(49, &(struct mem_ch){ 7074000, RADIO_USB, "KEPT" });
-    n = load_fixture("full.csv");
-    put_file(file_buf, n);
-    chirp_file_import();
-    CHECK_EQ(run_job(), CHIRP_F_READ);
-    CHECK(host_heap_used > heap);
-    CHECK((imp = chirp_file_import_list()) != 0);
-    if (imp) {
-        CHECK_EQ(imp->taken, 13);
-        CHECK_EQ(imp->skipped, 0);
-        CHECK_EQ(imp->drops[0], 4);             /* offset: 2, 3, 4, 11 */
-        CHECK_EQ(imp->drops[1], 1);             /* TX off: 5 */
-        CHECK_EQ(imp->drops[2], 9);             /* tone: 2-10 */
-        CHECK_EQ(imp->drops[3], 2);             /* skip: 3, 4 */
-        CHECK_EQ(imp->drops[4], 1);             /* D-STAR: 11 */
-        CHECK_EQ(imp->drops[6], 1);             /* narrow: 3 */
-        chirp_file_ranges(t, sizeof t, imp);
-        CHECK_STR(t, "1-12, 100");
-    }
-    CHECK(memory_get(0, &c) && c.hz == 7074000);    /* not yet */
-    CHECK(!memory_get(1, &c));
-    CHECK_EQ(chirp_file_apply(), 13);
-    CHECK_EQ(chirp_file_state(), CHIRP_F_IDLE);
-    CHECK_EQ(host_heap_used, heap);
-    CHECK(memory_get(0, &c) && c.hz == 146520000 && c.mode == RADIO_FM);
-    CHECK_STR(c.name, "N0CALL");
-    CHECK(memory_get(99, &c) && c.hz == 446500000);
-    CHECK(memory_get(49, &c) && c.hz == 7074000);   /* not in the file: kept */
-    CHECK_STR(c.name, "KEPT");
-
-    /* cancelled: nothing changes, the heap given back */
-    put_file("Location,Frequency\r\n50,146.55\r\n", 31);
-    chirp_file_import();
-    CHECK_EQ(run_job(), CHIRP_F_READ);
-    chirp_file_done();
-    CHECK_EQ(host_heap_used, heap);
-    CHECK(memory_get(49, &c) && c.hz == 7074000);
-    CHECK_EQ(chirp_file_apply(), 0);
-
-    /* done while the job waits: its outcome let go */
-    chirp_file_import();
-    chirp_file_done();
-    CHECK_EQ(run_job(), CHIRP_F_IDLE);
-    CHECK_EQ(host_heap_used, heap);
-
-    /* not CHIRP's; empty */
-    put_file("CH,FREQUENCY,MODE,NAME\r\n1,146.52,FM,X\r\n", 39);
-    chirp_file_import();
-    CHECK_EQ(run_job(), CHIRP_F_NOTCHIRP);
-    chirp_file_done();
-    put_file("", 0);
-    chirp_file_import();
-    CHECK_EQ(run_job(), CHIRP_F_EMPTY);
-    chirp_file_done();
-    CHECK_EQ(host_heap_used, heap);
-
-    /* a file of many sectors and clusters, a row across each sector's end */
-    {
-        static char big[60000];
-        int len = format(big, sizeof big, "Location,Name,Frequency,Mode,Comment\r\n");
-
-        for (int i = 0; len < (int)sizeof big - 200; i++)
-            len += format(big + len, (int)sizeof big - len, "%d,ROW %d,146.%03d,FM,padding padding padding\r\n",
-                          i % 120 + 1, i, i % 1000);
-        put_file(big, len);
-        chirp_file_import();
-        CHECK_EQ(run_job(), CHIRP_F_READ);
-        imp = chirp_file_import_list();
-        CHECK(imp && imp->taken == MEM_N && imp->rows > 900);
-        CHECK(imp && imp->skipped == imp->rows - MEM_N);
-        CHECK(imp && imp->ch[99].hz == 146099000);
-        chirp_file_done();
-    }
-
-    /* too big */
-    {
-        static char huge[CHIRP_FILE_MAX + 2];
-
-        memset(huge, 'x', sizeof huge);
-        memcpy(huge, "Location,Frequency\n", 19);
-        CHECK_EQ(fat_done(fat_write(ic705_dir, CHIRP_FILE, (const uint8_t *)huge, sizeof huge - 1, 0x5B87, 0)), 0);
-        chirp_file_import();
-        CHECK_EQ(run_job(), CHIRP_F_BIG);
-        chirp_file_done();
-        CHECK_EQ(host_heap_used, heap);
-    }
-
-    /* no heap: refused, nothing changes */
-    host_heap_largest = 1000;
-    put_file("Location,Frequency\r\n1,146.55\r\n", 30);
-    chirp_file_import();
-    CHECK_EQ(run_job(), CHIRP_F_NOMEM);
-    chirp_file_done();
-    chirp_file_export(1);
-    CHECK_EQ(run_job(), CHIRP_F_NOMEM);
-    chirp_file_done();
-    host_heap_largest = (size_t)-1;
-    CHECK_EQ(host_heap_full, 0);
-    CHECK(memory_get(0, &c) && c.hz == 146520000);
-
-    /* EXPORT: never over a file without being asked */
-    chirp_file_export(0);
-    CHECK_EQ(run_job(), CHIRP_F_EXISTS);
-    chirp_file_done();
-    {
-        uint32_t cl, sz;
-
-        CHECK_EQ(fat_find_in(ic705_dir, CHIRP_FILE, 0, &cl, &sz), 0);
-        CHECK_EQ(sz, 30);                       /* the last one put there */
-    }
-    chirp_file_export(1);
-    CHECK_EQ(run_job(), CHIRP_F_WROTE);
-    CHECK_EQ(chirp_file_exported(), 14);        /* 13 imported, 1 kept */
-    chirp_file_done();
-    CHECK_EQ(host_heap_used, heap);
-
-    /* and back: the same channels */
-    {
-        static struct mem_ch before[MEM_N];
-
-        for (int ch = 0; ch < MEM_N; ch++)
-            memory_get(ch, &before[ch]);
-        for (int ch = 0; ch < MEM_N; ch++)
-            memory_put(ch, 0);
-        chirp_file_import();
-        CHECK_EQ(run_job(), CHIRP_F_READ);
-        imp = chirp_file_import_list();
-        CHECK(imp && imp->taken == 14 && imp->skipped == 0);
-        for (int i = 0; imp && i < CHIRP_DROPS; i++)
-            CHECK_EQ(imp->drops[i], 0);
-        CHECK_EQ(chirp_file_apply(), 14);
-        for (int ch = 0; ch < MEM_N; ch++) {
-            CHECK(memory_get(ch, &c) == (before[ch].hz != 0));
-            CHECK_EQ(c.hz, before[ch].hz);
-            if (before[ch].hz) {
-                CHECK_EQ(c.mode, before[ch].mode);
-                CHECK_STR(c.name, before[ch].name);
-            }
-        }
-    }
-
-    /* with \SHACKBOX\CONFIG (sd_paths.h): \IC-705's used while it is
-     * there (not moved), else CONFIG, the panel saying which */
-    {
-        static const char head[12] __attribute__((aligned(4))) = "Location\r\n";
-        uint32_t home, cfg, cl, sz;
-
-        CHECK_EQ(fat_mkdir(0, SDP_NEW_HOME, 0x5B87, 0, &home), 0);
-        CHECK_EQ(fat_mkdir(home, SDP_D_CONFIG, 0x5B87, 0, &cfg), 0);
-        CHECK_EQ(fat_done(fat_write(ic705_dir, CHIRP_FILE, (const uint8_t *)head, 10, 0x5B87, 0)), 0);
-        CHECK_EQ(chirp_file_dir(), ic705_dir);
-        CHECK_STR(chirp_file_path(), "\\IC-705\\CHIRP.CSV");
-        CHECK_EQ(fat_done(fat_delete(ic705_dir, CHIRP_FILE)), 0);
-        CHECK_EQ(chirp_file_dir(), cfg);
-        CHECK_STR(chirp_file_path(), "\\SHACKBOX\\CONFIG\\CHIRP.CSV");
-        chirp_file_export(1);
-        CHECK_EQ(run_job(), CHIRP_F_WROTE);
-        chirp_file_done();
-        CHECK_EQ(fat_find_in(cfg, CHIRP_FILE, 0, &cl, &sz), 0);
-        CHECK_EQ(fat_find_in(ic705_dir, CHIRP_FILE, 0, &cl, &sz), E_NOFILE);
-    }
-
-    /* no card */
-    ic705_dir = 0;
-    chirp_file_import();
-    CHECK_EQ(run_job(), CHIRP_F_NOCARD);
-    chirp_file_done();
-    chirp_file_export(1);
-    CHECK_EQ(run_job(), CHIRP_F_NOCARD);
-    chirp_file_done();
-}
-
-static int has_end(const char *s, const char *end)
-{
-    size_t a = strlen(s), b = strlen(end);
-
-    return a >= b && !strcmp(s + a - b, end);
-}
-
-static void test_ranges(void)
-{
-    static struct chirp_import imp;
-    char t[64];
-
-    memset(&imp, 0, sizeof imp);
-    chirp_file_ranges(t, sizeof t, &imp);
-    CHECK_STR(t, "");
-    imp.set[0] = imp.set[2] = imp.set[3] = imp.set[4] = imp.set[99] = 1;
-    chirp_file_ranges(t, sizeof t, &imp);
-    CHECK_STR(t, "1, 3-5, 100");
-    memset(imp.set, 0, sizeof imp.set);
-    for (int ch = 0; ch < MEM_N; ch += 2)
-        imp.set[ch] = 1;
-    chirp_file_ranges(t, 24, &imp);
-    CHECK(strlen(t) < 24);
-    CHECK(has_end(t, "..."));
-}
-
 int main(void)
 {
     test_mhz();
@@ -875,7 +570,6 @@ int main(void)
     test_full_fixture();
     test_reordered_fixture();
     test_bad_fixture();
-    test_repeat_reason();
     test_headers();
     test_line_ends();
     test_quoting();
@@ -885,7 +579,5 @@ int main(void)
     test_header_out();
     test_round_trip();
     test_fuzz();
-    test_ranges();
-    test_card();
     return check_done("test_chirp_csv");
 }
