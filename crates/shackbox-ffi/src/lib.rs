@@ -62,6 +62,7 @@ pub mod dstar_if;
 pub mod voicemem_if;
 pub mod nmea_if;
 pub mod mapfile_if;
+pub mod ids_if;
 pub mod webmap_if;
 pub mod detect_if;
 pub mod digi_if;

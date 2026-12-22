@@ -1,0 +1,9 @@
+[package]
+name = "ids"
+description = "no_std DMR/P25 contact picker over the existing on-card IDS.BIN (OpenDMR ODID) database: search by ID prefix (via the file's block index), by callsign prefix, or by name, returning sorted pages of results; caller-lent working memory only, nothing transmits"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
