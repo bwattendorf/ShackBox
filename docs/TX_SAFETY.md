@@ -11,8 +11,9 @@ power ceiling (sections 2 and 3, item 2). ShackBox has one now. In
 `drivers/tx_guard.c/.h`, host-tested, not yet checked on the bench with a
 power meter:
 
-- **Transmit switch.** SET > Function > Transmit is OFF after a fresh
-  install or a settings reset (settings byte 344, ON only for exactly 1).
+- **Transmit switch.** SET > Function > Transmit is OFF at every start,
+  whatever settings byte 344 says (`tx_enable_load`, 2026-12-22); the
+  operator turns it on, on the radio, each time. The byte is still saved.
   While it is OFF, `tx_guard_may_key` refuses every source first.
 - **Max TX Power**, SET > Function: the operator's ceiling, 1..100 % of
   RF POWER, stepped 1, 2, 5, 10, 25, 50, 100 % on the radio
@@ -307,8 +308,8 @@ The ranking weighs likelihood × harm (to the radio, the load or the rules).
 > **Status in ShackBox (2026-12-17, firmware/ beta2-next):** this list is
 > the audit of Open705 as it stood on 2026-12-15. Since then ShackBox has
 > added, host-tested only (not yet bench-tested with a power meter):
-> - **SET > Function > Transmit**, OFF by default and OFF again after a
->   fresh install or settings reset (`tx_enable_load`); `tx_guard_may_key`
+> - **SET > Function > Transmit**, OFF at every start whatever was saved
+>   (`tx_enable_load`, 2026-12-22); `tx_guard_may_key`
 >   refuses every source with "transmit is off" before any other check,
 >   and turning it OFF cuts a transmission (`tx_poll`).
 > - **SET > Function > Max TX Power**, default **1 %**

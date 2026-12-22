@@ -123,16 +123,15 @@ simulator). Transmit always starts **OFF**, with Max TX Power at **1 %**.
 ## 2. Safety first
 
 > **Nothing transmits until you turn transmit on.** ShackBox starts with
-> transmit **OFF**, after a fresh install and again after any settings
-> reset. Every transmit feature in this release is for the bench only:
+> transmit **OFF** at every start, whatever was saved. Every transmit feature in this release is for the bench only:
 > check it into a dummy load first.
 
 ### The transmit switch: SET > Function > Transmit
 
-- **Transmit** is the master switch. It is **OFF** by default and OFF
-  again whenever the settings are reset (no `SETTINGS.BIN` on the card, or
-  one from an older version). Only you can turn it ON, on the radio itself:
-  MENU > SET > Function > Transmit, touch the row so it reads ON.
+- **Transmit** is the master switch. It is **OFF at every start**,
+  whatever was saved. Only you can turn it ON, on the radio itself, each
+  time: MENU > SET > Function > Transmit, touch the row so it reads ON.
+  Max TX Power is kept.
 - While it is OFF, nothing keys the radio: not the microphone's PTT, not a
   Bluetooth headset's PTT, not the web page, not FT8, CW, RTTY or any other
   feature. The screen says "transmit is off (SET > Function)" instead.
@@ -232,8 +231,8 @@ FCC Part 97).
    release. (SET > Function > **TX on Test FPGA** can allow it until the
    next start, with a confirm, for a dummy-load test only.)
 
-Transmit goes back to OFF after a fresh install or a settings reset (no
-`SETTINGS.BIN` on the card, or one from an older version). Some transmit
+Transmit goes back to OFF at every start, whatever was saved: turn it on,
+on the radio, each time. Max TX Power is kept. Some transmit
 features stay locked in this release whatever the switch says: FT8
 transmit, the BBS, the SWR sweep, DTMF SEND, SSTV and PICTURE send, VOICE
 MEM's SEND and the hotspot's RF transmit. This manual says which, page by
@@ -757,7 +756,7 @@ The rows, top to bottom:
 | MAIN Dial Auto TS | The dial's speed-up | Tested on the radio (earlier build) |
 | Auto Power OFF | Switches off after a time with no use | Tested on the radio (earlier build) |
 | Beep Level, Screen Capture | Greyed: "not yet" | - |
-| **Transmit** | The master transmit switch, OFF by default ([Safety first](#2-safety-first)) | Transmit: bench only |
+| **Transmit** | The master transmit switch, OFF at every start ([Safety first](#2-safety-first)) | Transmit: bench only |
 | **Max TX Power** | The power ceiling: 1 % by default; steps 1, 2, 5, 10, 25, 50, 100 %; this release never goes above 10 % | Transmit: bench only |
 | PTT Lock | While ON, the mic, Bluetooth PTT and the key jack key nothing. OFF at every start | Tested on the radio (earlier build) |
 | Time-Out Timer | 3 minutes by default, 1 to 30 | Tested on the radio (earlier build) |
@@ -2217,7 +2216,7 @@ The ShackBox tools never pack or overwrite these files.
 | A frozen screen, a crash, or no start after a hang | [Recovering from a crash or hang](#recovering-from-a-crash-or-hang), below |
 | A digital page decodes nothing | Open the squelch (SQL to 0); check the mode (USB for FT8, WSPR, PSK; FM for APRS, POCSAG); for FT8 and WSPR, the GPS must have the time |
 | "No UTC time" | The GPS has no fix. Go outside, wait a few minutes, or use MENU 2 > GPS > COLD |
-| Pressing PTT does nothing | Transmit is OFF by default (on purpose); check also that PTT Lock is OFF and that the radio runs stock's FPGA. See [Safety first](#2-safety-first) |
+| Pressing PTT does nothing | Transmit is OFF at every start (on purpose); check also that PTT Lock is OFF and that the radio runs stock's FPGA. See [Safety first](#2-safety-first) |
 | A tap of POWER starts stock, though the card is in | The USB cable was plugged in while the radio was off, or stock ran last with USB or DC in. Switch off, unplug USB and DC, tap POWER. Plug USB in after ShackBox is running ([Known issues](#known-issues)) |
 | Transmit refused with TEST FPGA in the status bar | Transmit is refused on Open705's FPGA. Set SET > Function > FPGA to Stock and take the restart it offers |
 | The USB console's `fpga stock` says "no \"fpga try\" trial to end" | On purpose: switching a running radio's FPGA froze the receiver. Use SET > Function > FPGA, then restart |
@@ -2370,7 +2369,7 @@ ShackBox only reads the EEPROMs, and keeps a backup on the card the first
 time. Copy those files somewhere safe and private.
 
 **Why will it not transmit?**
-Transmit is OFF until you turn it on in SET > Function > Transmit, PTT Lock
+Transmit is OFF at every start until you turn it on in SET > Function > Transmit, PTT Lock
 (OFF at every start) must be OFF, Open705's FPGA refuses transmit (use
 Stock), the band plan may refuse the frequency, and the power is capped at
 1 % by default and 10 % at most in this release. Transmit features are for

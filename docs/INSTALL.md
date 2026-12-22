@@ -22,8 +22,8 @@ zip. You do not need to be a programmer. Read it all once before you start.
 > [Release blockers](#release-blockers) at the end.
 >
 > **Transmit starts OFF.** No ShackBox build has been bench-checked for
-> transmit yet. Transmit is OFF after a fresh install, and Max TX Power is
-> 1 %. See [step 9, Safety](#9-safety-and-the-rules) before you turn it on.
+> transmit yet. Transmit is OFF at every start, and Max TX Power is
+> 1 % after a fresh install. See [step 9, Safety](#9-safety-and-the-rules) before you turn it on.
 
 ![The ShackBox start screen](images/start-screen.png)
 
@@ -467,9 +467,9 @@ numbers, EEPROM files) and never paste WIFI.TXT or a password.
 
 - **Transmit starts OFF in this beta.** No ShackBox build has been
   bench-checked for transmit (low power into a dummy load, deviation and
-  spectrum measured). SET > Function > Transmit is OFF after a fresh
-  install and after a settings reset, and while it is OFF nothing keys
-  the radio. Max TX Power starts at 1 %, and the build holds every
+  spectrum measured). SET > Function > Transmit is OFF at every start,
+  whatever was saved: you turn it on, on the radio, each time. While it
+  is OFF nothing keys the radio. Max TX Power starts at 1 %, and the build holds every
   transmission to 10 % whatever the settings say. PTT Lock (SET >
   Function) is OFF at every start in the newer test builds and ON at
   every start in older ones. Some of ShackBox's own transmit features
@@ -522,8 +522,8 @@ numbers, EEPROM files) and never paste WIFI.TXT or a password.
    it on the air for now: SSB and data transmit on that FPGA leave a weak
    copy on the other sideband (a fix is being made).
 
-Transmit goes back to OFF after a fresh install or a settings reset (no
-`SETTINGS.BIN` on the card, or one from an older version). Some transmit
+Transmit goes back to OFF at every start, whatever was saved: turn it on,
+on the radio, each time. Max TX Power is kept. Some transmit
 features stay locked in this build whatever the switch says; the README's
 feature tables mark them **TX LOCKED**.
 
