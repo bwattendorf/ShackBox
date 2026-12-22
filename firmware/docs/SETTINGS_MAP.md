@@ -3,13 +3,14 @@
 `\IC-705\SETTINGS.BIN` and `SETTINGS.BAK` (`src/rtos/settings.c`): a
 20-byte header (`"IC705SET"`, u16 version, u16 size, u32 count, u32
 CRC-32), then `struct settings` (`src/rtos/settings.h`). int17 writes
-**version 3**, 868 bytes of data (888 with the header; the file buffer is
-1024 bytes, checked at build time; 868 is a multiple of 4; 864 before
-the hotspot's XCODE byte, branch hs-transcode: an 864-byte file reads
-XCODE 0, OFF). int17 itself
+**version 3**, 876 bytes of data (896 with the header; the file buffer is
+1024 bytes, checked at build time; 876 is a multiple of 4). Before the
+800 MHz option's byte 872 it wrote 864 (884 with the header). int17 itself
 wrote 860 (the same version 3, before WEATHER's byte 860 and PSKReporter's
-861 were appended: such a file reads both 0, US units and PSKReporter ON).
-int16 wrote version 2, 728 bytes.
+861 were appended: such a file reads both 0, US units and PSKReporter OFF; until 2026-12-22 a 0 here meant ON).
+int16 wrote version 2, 728 bytes. With rx800-fix (the 800 MHz receive
+option's byte at 872) the data is 876 bytes (896 with the header), still
+version 3: files of 864 or more read whole up to their own size, the rest 0.
 
 | Bytes | What | Where it came from | Older file / reset reads |
 |---|---|---|---|
@@ -25,14 +26,121 @@ int16 wrote version 2, 728 bytes.
 | 776..811 | the data pages' second pass (app/dig_cfg2.h): FT8 TX offset 776 and mode 778, Olivia mode 779 and centre 780, ARDOP bandwidth 782 and target 784..794, Winlink route 795 and ARDOP gateway 796..806 (never the password), APRS TIMER minutes 807, KEYER NR 808..811 | cloud/settings-digital2 (800..835 there) | 0: each page's default |
 | 812..855 | APRS beacon words (console `aprs set`): SSID 812, path 813, symbol 814, padding 815, comment 816..852, padding 853..855 | cloud/settings-digital2 (836..879 there) | 0: the frame as always sent (-7, WIDE1-1,WIDE2-1, `/[`, "ShackBox") |
 | 856..859 | NAVTEX tone centre 856, WL GATEWAYS BAND 858 and MODE 859 filters | cloud/settings-digital2 (880..883 there) | 0: 1000 Hz, all bands, all modes |
-| 860..863 | MENU > DIGITAL > WEATHER's units 860 (`SBX_WX_UNIT_*` bits, each set metric; docs/WEATHER.md), SET > Function > PSKReporter 861 (app/pskrep.h: 0 ON, 1 OFF, anything else OFF), padding 862..863 | int17-pages (860) and pskreporter-send (which had PSKReporter at 860; int18 moved it to 861) | 0: F, mph, inHg, mi; PSKReporter ON (Bruce's default; nothing is sent without our call, a locator and the Wi-Fi) |
-| 864..867 | DV GW > SETUP > RF > XCODE 864 (`hsx_xcode`: ON only when exactly 1; other-codec hotspot calls transcoded, docs/HOTSPOT.md "Transcoding"), padding 865..867 | hs-transcode | 0: OFF (nothing transcoded, other-codec calls refused as before; P25 not a TX MODE) |
+| 860..863 | MENU > DIGITAL > WEATHER's units 860 (`SBX_WX_UNIT_*` bits, each set metric; docs/WEATHER.md), SET > Function > PSKReporter 861 (app/pskrep.h: 2 ON, anything else OFF; until 2026-12-22 it was 0 ON, 1 OFF), DV call follows My Station 862 (`dv_call_own`: 0 following, non-zero the operator's own DV call; see below), padding 863 | int17-pages (860) and pskreporter-send (which had PSKReporter at 860; int18 moved it to 861); cloud/my-call (862, was the first padding byte) | 0: F, mph, inHg, mi; PSKReporter OFF (Bruce's default since 2026-12-22: off until it is set up); the DV call follows My Station |
+| 864..869 | padding, left for sharc-rx (WFM de-emphasis 864, NB 865..867, NR 868, monitor 869; the Forward plan below) | (sharc-rx, not merged yet) | 0 |
+| 870..871 | DV GW > SETUP > RF > XCODE 870 (`hsx_xcode`: exactly `HSX_XCODE_ON` 0x5A ON, anything else OFF; other-codec hotspot calls transcoded and so put on the air through tx_guard, docs/HOTSPOT.md "Transcoding"), padding 871 (freedv's `fdv_mode` in the plan) | hs-transcode (864 there, ON as 1; moved 2026-12-22 at its merge with libs-1222) | 0: OFF (nothing transcoded, other-codec calls refused as before; P25 not a TX MODE). The hs-transcode branch's own files (868 bytes, 1 at 864) read OFF too |
+| 872..875 | SET > Function > 800 MHz RX 872 (drivers/rx800.h: exactly 0x5A ON, anything else OFF; only read by an `RX800=1` build), padding 873..875 | cloud/rx800-build (864 there; moved 2026-12-22 by the review, rx800-fix) | 0: OFF |
+
+
+**Merge order for the bytes after 863 (2026-12-22):** rx800-fix keeps its
+byte at 872 with a distinctive ON value (0x5A), so it collides with none of
+the others and no other branch's byte can read as ON. hs-transcode merged
+second, at 870 (the Forward plan's byte), also with 0x5A as its only ON
+value (XCODE puts transcoded calls on the air), so its own branch's files
+(XCODE 1 at 864) and every other branch's read it OFF (`test_settings`
+`test_xcode_byte`, `test_hs_set`). sharc-rx (864..869) and freedv-app
+(864 on its branch, 871 in the plan) move to their Forward plan bytes when
+they merge, each with an old-file test like `test_rx800_byte`. If 870 or
+872 ever has to move, keep 0x5A as the ON value.
 
 The cloud branches' named padding (their `pad400`, and
 cloud/settings-digital2's `pad728[72]` left for the voice pass) is not
 taken: their fields follow the ones before them directly. Renumbered once,
 at the int17 merge; nothing overlaps (`test_settings` checks every
-offset and the size).
+offset and the size, and `tools/test_settings_bytes.py` checks that every
+field's documented byte is where the compiler puts it, that offsets never
+go backward, and that this table's ranges tile `0..size-1` with the
+declared size).
+
+## Forward plan: bytes 864 and up (not yet in master)
+
+The struct ends at byte 863; **864 is the first free byte**. Several
+in-flight branches each append a field there, so without one plan a merge
+would put two different fields at 864. This is the agreed allocation and
+the merge order. It is a plan, not the master layout: none of these fields
+is in `struct settings` yet, and `src/rtos/settings.h`'s own byte map and
+`test_settings_bytes.py` stay at size 864 until a branch lands and this
+section's rows move up into the table above.
+
+Merge order and final bytes (each branch is renumbered to the byte here,
+in this order, so the ones already pushed do not need editing until they
+are merged):
+
+1. **sharc-rx** (SHARC receive-audio DSP settings; keeps 864..869, it is
+   first):
+   - `864` WFM de-emphasis (75 µs default / 50 µs)
+   - `865` NB level, `866` NB depth, `867` NB width
+   - `868` NR level
+   - `869` MULTI monitor level
+2. **hs-transcode** (hotspot cross-mode): `870` XCODE (cross-mode
+   transcode; its branch had it at 864). MERGED at 870 (2026-12-22, with
+   libs-1222): ON only as 0x5A (`HSX_XCODE_ON`), in the table above
+3. **rx800** (merged first, from rx800-fix): `872` `rx800_on`, ON only
+   as 0x5A (the 851.0-861.494 MHz receive-only option); 864..871 stay
+   padding until the branches above land
+4. **freedv** (FreeDV): `871` `fdv_mode` (its branch has it at 864,
+   renumber to 871)
+
+Then one padding block `873..875` to the struct's 4-byte end, so the final
+size is **876** (version stays 3, a longer layout: an older or shorter
+file zero-fills the new bytes, so each reads its OFF/default).
+
+As of 2026-12-22 only `cloud/rx800-build` is pushed to origin and claims
+byte 864; sharc-rx, hs-transcode and freedv-app are described by Bruce but
+not yet on origin, so their field names above are provisional. When each
+lands, the laptop renumbers that branch's bytes to the slot here (it never
+reuses a lower byte, so no older file is misread), moves the field into the
+table and into `settings.h`, bumps the declared size, and keeps
+`test_settings_bytes.py` green.
+
+### ON values that must be distinctive
+
+A new byte past the current end reads 0 (OFF/default) from every older or
+shorter file, so a plain `1`-means-ON byte is safe against older files. The
+risk is a **cross-branch** file: a card saved by one branch's build has
+that branch's field at the byte, which the merged build reads as whatever
+field the plan put there. For anything that enables transmit or receive
+outside the normal bands, use a distinctive ON value (e.g. `0x5A`), not
+`1`, so a stray byte from a different field cannot switch it on:
+
+- `rx800_on` (opens 470..900 MHz receive): at the merge, change its ON
+  value from `RX800_ON = 1` to `0x5A`. Its branch writes byte 864 = 1; in
+  the merged layout byte 864 is sharc-rx's WFM de-emphasis (a harmless
+  receive-audio value), and `rx800_on` is at 871, which no current file
+  has, so it reads 0 = off. The distinctive value guards against any later
+  reshuffle as well. The US cellular segments (824..849, 869..894 MHz) stay
+  blocked in `rx800.c` whatever the byte says.
+- XCODE (`hsx_xcode`, 870): ON only as 0x5A (`HSX_XCODE_ON`). It does
+  enable a transmit path (other-codec network calls transcoded and put on
+  the air, P25 as a TX MODE; still only through `tx_guard`,
+  TXG_SRC_HOTSPOT, and the bench lock), so it takes the distinctive value
+  too: the hs-transcode branch's own files (1 at 864), a stray `1` from any
+  branch and a full 0xFF file all read OFF (`test_xcode_byte`).
+- `fdv_mode` and the sharc-rx audio bytes do **not** enable transmit or
+  out-of-band receive (FreeDV keys only through `tx_guard`), so a plain
+  `1`/index ON value is fine for them. A `cloud/rx800-build` card
+  (868 bytes, byte 864 = 1) loaded on the merged build reads that `1` as
+  WFM de-emphasis = 1 (50 µs), which is benign.
+
+### Byte 862: the DV call follows My Station (cloud/my-call)
+
+One call for everything (Bruce). DV My Station's call (`my_call`, byte
+280, read by every DV mode) follows SET > My Station's call (`ft8_call`)
+unless the operator has set a DV call of their own. `dv_call_own` 0 (every
+file before it, and a reset): following, so `settings_set` keeps `my_call`
+equal to `ft8_call` when that is a DV call (1 to 8 characters; a DV call
+is at most 8), else empty. Non-zero: the operator's own DV call, kept in
+`my_call` until it is cleared, when it follows again. The DV My Station
+page (menu_ui.c MY_CALL) shows which (`from My Station` / `own`), starts
+its editor empty while following, and sets the flag from what is entered
+(a call is own; cleared, it follows). An older file has no byte 862 (reads
+0): `settings_dv_call_migrate` keeps a `my_call` that differs from the
+followed `ft8_call` as the operator's own, so a DV call set before this is
+not lost; one equal to it, or empty, follows. The byte was the first of
+the two padding bytes at 862..863; it is cloud/my-call's, renumbered if it
+clashes at the merge. Tests: `test_settings` `test_dv_call` (follow, edit,
+clear, own-equals-My-Station, save/read, old file distinct and equal,
+empty My Station).
 
 ### Byte 313: the transmit band plan
 
@@ -96,4 +204,6 @@ files of 729..884 bytes (the cloud branches' among them) read to 728,
 the 760-byte one with its Start-up Morse bytes, a version 3 file read
 whole, and the version saved), `test_dig_cfg`, `test_dig_cfg2`,
 `test_voice_set`, `test_dv_filter`, `test_hs_set`, `test_fpga_choice`
-(the struct's size), `test_tx_guard` (byte 313).
+(the struct's size), `test_tx_guard` (byte 313), and
+`tools/test_settings_bytes.py` (the layout parsed from `settings.h` against
+every field's documented byte and against this file's table and size).

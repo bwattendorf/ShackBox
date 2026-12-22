@@ -3,6 +3,7 @@ crates/shackbox-ffi/c/test_host
 crates/shackbox-ffi/c/test_update
 crates/shackbox-ffi/c/test_weather
 crates/shackbox-ffi/c/test_sota
+crates/shackbox-ffi/c/test_heard
 crates/shackbox-ffi/c/test_wspr
 crates/shackbox-ffi/c/test_ft8
 crates/shackbox-ffi/c/test_rtty
@@ -72,6 +73,7 @@ crates/shackbox-ffi/c/test_p25t
 crates/shackbox-ffi/c/test_lookup
 crates/shackbox-ffi/c/test_fdfeed
 crates/shackbox-ffi/c/test_tonesq
+crates/shackbox-ffi/c/test_rxgrp
 crates/shackbox-ffi/c/test_satup
 # shackbox-sign key files: never commit a key (docs/RELEASE_KEY.md)
 *.secret
@@ -79,3 +81,6 @@ crates/shackbox-ffi/c/test_satup
 *.sbxkey
 crates/shackbox-ffi/c/test_mapfile
 crates/shackbox-ffi/c/test_netfinder
+crates/shackbox-ffi/c/test_sntp
+crates/shackbox-ffi/c/test_dxc
+crates/shackbox-ffi/c/test_aprsmsg

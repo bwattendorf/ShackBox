@@ -6,7 +6,7 @@
 
 int pskrep_on_of(int saved)
 {
-    return saved == 0;
+    return saved == PSKREP_SAVED_ON;
 }
 
 static int pr_letter(char c, char lo, char hi)

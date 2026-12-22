@@ -514,18 +514,49 @@ struct settings {
      * PSKReporter (app/pskrep.h); int18 put the two branches' bytes (both
      * claimed 860) one after the other */
     uint8_t wx_units;                   /* 860 SBX_WX_UNIT_* bits, each set metric; 0 F, mph, inHg, mi */
-    /* 861 SET > Function > PSKReporter (app/pskrep.h): 0 ON, the default
-     * (Bruce, 2026-12-20) and every file from before it; PSKREP_SAVED_OFF
-     * (1) OFF; anything else OFF. Nothing is sent without our call, a
-     * locator and the Wi-Fi, whatever it says */
+    /* 861 SET > Function > PSKReporter (app/pskrep.h): PSKREP_SAVED_ON
+     * (2) ON; anything else OFF, 0 the default (Bruce, 2026-12-22: OFF
+     * until it is set up) and every file from before it. Nothing is sent
+     * without our call, a locator and the Wi-Fi, whatever it says */
     uint8_t pskrep;
-    uint8_t pad862[2];                  /* 862..863: padding, saved as 0 */
-    /* 864 MENU > DV GW > SETUP RF: XCODE (app/hs_xcode.h), exactly 1 ON:
-     * network and RF calls of another voice codec transcoded (D-STAR,
-     * P25, M17 to and from AMBE+2 and each other); anything else OFF, the
-     * default and every file from before it (refused, as before) */
+    /* 862 (cloud/my-call): one call for everything. DV My Station's call
+     * (my_call, byte 280, read by every DV mode) follows SET > My Station's
+     * call (ft8_call) unless the operator has set a DV call of their own.
+     * 0 (every file before it, and a reset): following, so my_call is kept
+     * as ft8_call's value (empty, or ft8_call when it is 8 characters or
+     * fewer, a DV call being at most 8). Non-zero: the operator's own DV
+     * call, kept in my_call until it is cleared, when it follows again (see
+     * settings_dv_call_follow; the editor is menu_ui.c MY_CALL). An older
+     * file whose my_call differs from ft8_call is read as an own call
+     * (settings_dv_call_migrate) so a DV call set before this is not lost. */
+    uint8_t dv_call_own;
+    uint8_t pad863;                     /* 863: padding, saved as 0 */
+    /* 864 and up: the agreed allocation and merge order is in
+     * docs/SETTINGS_MAP.md's "Forward plan" (sharc-rx 864..869,
+     * hs-transcode 870, freedv 871, rx800 872); a branch takes its byte
+     * from there, never a new byte below 864, so older and shorter files
+     * keep reading the new ones as 0. tools/test_settings_bytes.py fails
+     * if a field's documented byte is not where it lies or if this struct
+     * and the map disagree. */
+    /* 864..869: left free for sharc-rx (WFM de-emphasis, NB, NR, monitor;
+     * docs/SETTINGS_MAP.md's Forward plan). Saved as 0 here. */
+    uint8_t pad864[6];
+    /* 870 MENU > DV GW > SETUP RF: XCODE (app/hs_xcode.h): exactly
+     * HSX_XCODE_ON (0x5A) ON: network and RF calls of another voice codec
+     * transcoded (D-STAR, P25, M17 to and from AMBE+2 and each other), and
+     * so put on the air (only through tx_guard, TXG_SRC_HOTSPOT). Anything
+     * else OFF: the default, a reset, every shorter file, the hs-transcode
+     * branch's own files (its XCODE was 1 at byte 864) and any byte another
+     * branch wrote here. If it moves at a merge, keep 0x5A as ON. */
     uint8_t hsx_xcode;
-    uint8_t pad865[3];                  /* 865..867: padding, saved as 0 */
+    uint8_t pad871;                     /* 871: padding (freedv's fdv_mode in the plan), saved as 0 */
+    /* 872 SET > Function > 800 MHz RX (drivers/rx800.h): exactly RX800_ON
+     * (0x5A) on; anything else OFF: the default, a reset, every shorter
+     * file, and any byte another branch wrote here. Receive only: it never
+     * turns transmit on, and the US cellular segments stay refused
+     * whatever it says. If it moves at a merge, keep 0x5A as ON. */
+    uint8_t rx800_on;
+    uint8_t pad873[3];                  /* 873..875: padding, saved as 0 (struct a multiple of 4) */
 };
 
 
@@ -535,6 +566,15 @@ struct settings {
 static inline int settings_hw_wdt_on(const struct settings *s)
 {
     return s->hw_wdt == 1;
+}
+
+/* the hotspot's XCODE (byte 870) ON: exactly this value, so no other
+ * branch's byte and no older file (hs-transcode's own had 1 at 864) can
+ * turn on a path that puts transcoded calls on the air */
+#define HSX_XCODE_ON 0x5A
+static inline int settings_hsx_xcode_on(const struct settings *s)
+{
+    return s->hsx_xcode == HSX_XCODE_ON;
 }
 
 /* the remote task, once the card is open: the newer good file, or the
@@ -553,6 +593,18 @@ void settings_set(const struct settings *s);
 void settings_poll(void);
 #define SETTINGS_SAVE_DELAY_MS 5000
 void settings_info(void);               /* a line for "info" */
+
+/* One call for everything (docs/SETTINGS_MAP.md byte 862). While the DV
+ * call follows (!@s->dv_call_own), set @s->my_call, the call the DV modes
+ * read, to @s->ft8_call when that is a DV call (1 to 8 characters), else
+ * "". Does nothing when the operator owns the DV call. settings_set runs
+ * it, so the mirror holds after any change to either call. */
+void settings_dv_call_follow(struct settings *s);
+/* At load, decide an older file's dv_call_own (which read 0 for want of
+ * the byte): a non-empty my_call that differs from the followed ft8_call
+ * was the operator's own DV call, so it is kept (dv_call_own := 1); else
+ * the call follows. Then settings_dv_call_follow. */
+void settings_dv_call_migrate(struct settings *s);
 
 /* A copy kept apart (SET > SD Card), in the files' layout; the remote
  * task. _save: the settings now into it, 0 or an E_ code (E_UNUSABLE: a

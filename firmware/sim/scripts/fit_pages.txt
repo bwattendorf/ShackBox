@@ -187,3 +187,22 @@ ui key EXIT
 wait 300
 ui key EXIT
 wait 800
+
+# SCAN > SCANNER, scanning (sim/card's list): its file's line over
+# "Nothing heard (receive only)" (2026-12-22); as sim/scripts/scanner.txt
+busy none
+ui key SCAN
+wait 300
+ui touch 200 244
+wait 1500
+echo page scanner
+fit
+shot fit_scanner.png
+ui key EXIT
+wait 500
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 800

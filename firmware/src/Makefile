@@ -65,7 +65,7 @@ LIB     := lib/lib.c lib/draw.c lib/log.c lib/log_card.c lib/mmu.c lib/json.c li
            lib/app_image.c lib/handover.c app/sha256.c
 DRIVERS := drivers/sd.c drivers/usb.c drivers/usb_desc.c drivers/lcd.c drivers/power.c drivers/sublink.c \
            drivers/keys.c drivers/dials.c drivers/adc.c drivers/touch.c \
-           drivers/eeprom.c drivers/i2c.c drivers/charger.c drivers/input.c drivers/dsp.c drivers/rf.c drivers/radio.c drivers/fpga_link.c \
+           drivers/eeprom.c drivers/i2c.c drivers/charger.c drivers/input.c drivers/dsp.c drivers/rf.c drivers/radio.c drivers/radio_band.c drivers/rx800.c drivers/fpga_link.c \
            drivers/scope_rx.c drivers/call_rx.c drivers/bt.c drivers/bt_frames.c drivers/gps.c \
            drivers/play_tx.c drivers/passband.c drivers/filpreset.c drivers/codec_info.c drivers/dsp_load.c drivers/tx_guard.c drivers/ssb_rx.c \
            drivers/fpga_test.c drivers/wdt.c drivers/cw_key.c drivers/alc_peak.c drivers/audio_pair.c drivers/flash_wait.c
@@ -98,12 +98,13 @@ MODES      := modes/m17.c modes/m17_core.c modes/m17_demod.c modes/fsk4.c modes/
 WIFI       := wifi/nwp.c wifi/wifi.c wifi/netcon.c wifi/web.c wifi/web_enc.c wifi/web_guard.c wifi/web_page.S wifi/hamclock_page.S wifi/udp_peer.c wifi/udp_bcast.c wifi/udp_psk.c wifi/tcp_client.c wifi/tcp_stream.c wifi/tci.c wifi/tci_server.c \
               $(addprefix $(SL_SRC)/,device.c driver.c flowcont.c fs.c netapp.c netcfg.c netutil.c nonos.c \
                                      sl_socket.c wlan.c)
-APP_SRC := app/main.c fs/sd_move.c app/eebackup.c app/radio_region.c app/tx_enable.c app/radio_ui.c app/ui_cmd.c app/dsp_files.c app/fpga_choice.c app/ids.c app/call_log.c app/call_ui.c app/menu_ui.c app/menu_nav.c app/gps_ui.c app/track_log.c app/track_card.c app/refcal.c app/refcal_ui.c app/wifi_ui.c app/battery_ui.c app/memory.c app/memory_ui.c app/chirp_csv.c app/chirp_file.c app/scan.c app/scanner.c app/scanner_log.c app/scanner_file.c app/scanner_ui.c app/scan_ui.c app/ft8_slot.c app/ft8_rx.c app/ft8_ui.c app/audio_spec.c app/ft8_tx.c app/dig_text.c app/dig_half.c app/dig_tune.c app/dig_rx.c app/psk_dec.c app/psk_tx.c app/dig_ui.c app/cw_ui.c app/rtty_ui.c app/rtty_tx.c app/hell_tx.c app/gen_tx.c app/dv_tx_cmd.c app/dv_send.c app/dv_send_ui.c app/sweep_tx.c app/navtex_msg.c app/navtex_rx.c app/navtex_ui.c app/psk_ui.c app/bt_ui.c app/bt_cmd.c app/others.c app/others_ui.c app/display.c app/display_ui.c app/meters.c app/meter_ui.c app/swr_ui.c app/sd_text.c app/sdcard.c app/sdcard_ui.c app/aprs_view.c app/aprs_note.c app/aprs_rx.c app/aprs_tx.c app/aprs_timer.c app/aprs_ui.c app/log_ui.c app/mpad.c app/mpad_ui.c app/station.c app/station_ui.c app/tone_ui.c app/conn.c app/conn_ui.c app/apo.c app/timeset.c app/tz.c app/tz_tab.c app/tz_clock.c app/dv_cs.c app/rpt.c app/kmem.c app/kmem_file.c app/kmem_ui.c app/dr.c app/dr_ui.c app/cs_ui.c app/rpt_file.c app/dvmem_ui.c app/dv_set.c app/dv_set_ui.c app/dv_rpt_ui.c app/dv_reply_ui.c app/dtmf.c app/dtmf_ui.c app/picfile.c app/pic.c app/pic_ui.c app/dextra.c app/dvstream.c app/hotspot.c app/hotspot_json.c app/hotspot_ui.c app/hs_core.c app/hbp.c app/m17net.c app/ysfnet.c app/hs_frame.c app/hs_pos.c app/hs_lookup.c app/hs_net.c app/hs_card.c app/hs_set.c app/hs_relay.c app/hs_air.c app/hs_xcode.c app/nt_core.c app/nt_tx.c app/nt_mic.c app/nt_enc.c app/nt.c wifi/bbs_page.S app/bbs_msg.c app/bbs_card.c app/bbs_mon.c app/bbs.c app/bbs_ui.c app/bbs_json.c app/bbs_cmd.c app/pkt_csma.c app/pkt_auto.c app/pkt_cfg.c app/pkt_link.c app/voc_wait.c app/voc_cmd.c $(WIFI) $(VOCODER) $(MODES) $(GUI) $(RTOS) $(COMMON) app/af_scope.c app/audio_ui.c app/recfile.c app/rec.c app/rec_ui.c app/dvmode_ui.c app/hell_strip.c app/hell_rx.c app/hell_ui.c app/sstv_pic.c app/sstv_pd.c app/sstv_rx.c app/sstv_tx.c app/sstv_ui.c app/ft8_view.c app/ft8_bg.c app/maiden.c app/dtmf_det.c app/home_cfg.c app/home_seq.c app/http_req.c app/mqtt_pkt.c app/home.c app/home_ui.c app/wspr_slot.c app/wspr_rx.c app/wspr_tx.c app/wspr_ui.c app/splash.c app/start_why.c app/batt_low.c app/lang_card.c app/sun.c app/world_map.c app/prefix.c app/prefix_tab.c app/world_st.c app/world_feed.c app/world_file.c app/world_ui.c app/dmm_line.c app/dmm_stat.c app/dmm.c app/dmm_ui.c app/sat_math.c app/sat_sgp4.c app/sat_look.c app/sat_list.c app/sat_tune.c app/sat_sky.c app/sat_trk.c app/sat_ui.c app/pota.c app/pota_spot.c app/pota_tune.c app/pota_card.c app/pota_ui.c app/scout.c app/scout_run.c app/scout_ui.c app/fox_log.c app/fox_card.c app/fox_ui.c app/rptdir.c app/rptdir_file.c app/rptdir_ui.c app/acars_msg.c app/acars_rx.c app/acars_ui.c app/fd_net.c app/fd_ui.c app/dpmr_rx.c app/dpmr_ui.c app/ais_msg.c app/ais_rx.c app/ais_ui.c app/pocsag_msg.c app/pocsag_rx.c app/pocsag_ui.c app/autoid.c app/autoid_rx.c app/page_mem.c app/replay_buf.c app/replay.c app/vmem.c app/vmem_card.c app/vmem_ui.c app/civ.c app/civ_usb.c app/uac_rate.c app/usb_audio.c app/web_ptt.c app/theme_card.c app/contest.c app/contest_lib.c app/contest_card.c app/contest_ui.c app/emg.c app/emg_card.c app/emg_ui.c app/olivia_rx.c app/olivia_tx.c app/olivia_ui.c app/voice_set.c app/voice_radio.c app/voice_ui.c app/dig_cfg.c app/dig_cfg2.c app/morse_play.c app/startup_cw.c app/morse_card.c app/morse_run.c app/morse_ui.c app/web_kbd.c app/web_kbd_lv.c app/cfg_file.c app/preset.c app/preset_ui.c app/wx.c app/wx_ui.c app/pskrep.c app/pskrep_run.c app/macro_set.c app/macro_ui.c app/lookup_view.c app/lookup_ui.c
+APP_SRC := app/main.c fs/sd_move.c app/eebackup.c app/radio_region.c app/tx_enable.c app/radio_ui.c app/ui_cmd.c app/dsp_files.c app/fpga_choice.c app/ids.c app/call_log.c app/call_ui.c app/menu_ui.c app/menu_nav.c app/gps_ui.c app/track_log.c app/track_card.c app/refcal.c app/refcal_ui.c app/wifi_ui.c app/battery_ui.c app/memory.c app/memory_ui.c app/chirp_csv.c app/chirp_file.c app/scan.c app/scanner.c app/scanner_found.c app/scanner_log.c app/scanner_file.c app/scanner_ui.c app/scan_ui.c app/ft8_slot.c app/ft8_rx.c app/ft8_ui.c app/audio_spec.c app/ft8_tx.c app/dig_text.c app/dig_half.c app/dig_tune.c app/dig_rx.c app/psk_dec.c app/psk_tx.c app/dig_ui.c app/cw_ui.c app/rtty_ui.c app/rtty_tx.c app/hell_tx.c app/gen_tx.c app/dv_tx_cmd.c app/dv_send.c app/dv_send_ui.c app/sweep_tx.c app/navtex_msg.c app/navtex_rx.c app/navtex_ui.c app/psk_ui.c app/bt_ui.c app/bt_cmd.c app/others.c app/others_ui.c app/display.c app/display_ui.c app/meters.c app/meter_ui.c app/swr_ui.c app/sd_text.c app/sdcard.c app/sdcard_ui.c app/aprs_view.c app/aprs_note.c app/aprs_rx.c app/aprs_tx.c app/aprs_timer.c app/aprs_ui.c app/log_ui.c app/mpad.c app/mpad_ui.c app/station.c app/station_ui.c app/tone_ui.c app/conn.c app/conn_ui.c app/apo.c app/timeset.c app/tz.c app/tz_tab.c app/tz_clock.c app/dv_cs.c app/rpt.c app/kmem.c app/kmem_file.c app/kmem_ui.c app/dr.c app/dr_ui.c app/cs_ui.c app/rpt_file.c app/dvmem_ui.c app/dv_set.c app/dv_set_ui.c app/dv_rpt_ui.c app/dv_reply_ui.c app/dtmf.c app/dtmf_ui.c app/picfile.c app/pic.c app/pic_ui.c app/dextra.c app/dvstream.c app/hotspot.c app/hotspot_json.c app/hotspot_ui.c app/hs_core.c app/hbp.c app/m17net.c app/ysfnet.c app/hs_frame.c app/hs_pos.c app/hs_lookup.c app/hs_net.c app/hs_card.c app/hs_set.c app/hs_relay.c app/hs_air.c app/hs_xcode.c app/nt_core.c app/nt_tx.c app/nt_mic.c app/nt_enc.c app/nt.c wifi/bbs_page.S app/bbs_msg.c app/bbs_card.c app/bbs_mon.c app/bbs.c app/bbs_ui.c app/bbs_json.c app/bbs_cmd.c app/pkt_csma.c app/pkt_auto.c app/pkt_cfg.c app/pkt_link.c app/voc_wait.c app/voc_cmd.c $(WIFI) $(VOCODER) $(MODES) $(GUI) $(RTOS) $(COMMON) app/af_scope.c app/audio_ui.c app/recfile.c app/rec.c app/rec_ui.c app/dvmode_ui.c app/hell_strip.c app/hell_rx.c app/hell_ui.c app/sstv_pic.c app/sstv_pd.c app/sstv_rx.c app/sstv_tx.c app/sstv_ui.c app/ft8_view.c app/ft8_bg.c app/maiden.c app/dtmf_det.c app/home_cfg.c app/home_seq.c app/http_req.c app/mqtt_pkt.c app/home.c app/home_ui.c app/wspr_slot.c app/wspr_rx.c app/wspr_tx.c app/wspr_ui.c app/splash.c app/start_why.c app/batt_low.c app/lang_card.c app/sun.c app/world_map.c app/prefix.c app/prefix_tab.c app/world_st.c app/world_feed.c app/world_file.c app/world_ui.c app/dmm_line.c app/dmm_stat.c app/dmm.c app/dmm_ui.c app/sat_math.c app/sat_sgp4.c app/sat_look.c app/sat_list.c app/sat_tune.c app/sat_sky.c app/sat_trk.c app/sat_ui.c app/pota.c app/pota_spot.c app/pota_tune.c app/pota_card.c app/pota_ui.c app/scout.c app/scout_run.c app/scout_ui.c app/fox_log.c app/fox_card.c app/fox_ui.c app/rptdir.c app/rptdir_file.c app/rptdir_ui.c app/acars_msg.c app/acars_rx.c app/acars_ui.c app/fd_net.c app/fd_ui.c app/dpmr_rx.c app/dpmr_ui.c app/ais_msg.c app/ais_rx.c app/ais_ui.c app/pocsag_msg.c app/pocsag_rx.c app/pocsag_ui.c app/autoid.c app/autoid_rx.c app/page_mem.c app/replay_buf.c app/replay.c app/vmem.c app/vmem_card.c app/vmem_ui.c app/civ.c app/civ_usb.c app/uac_rate.c app/usb_audio.c app/web_ptt.c app/theme_card.c app/contest.c app/contest_lib.c app/contest_card.c app/contest_ui.c app/emg.c app/emg_card.c app/emg_ui.c app/olivia_rx.c app/olivia_tx.c app/olivia_ui.c app/voice_set.c app/voice_radio.c app/voice_ui.c app/dig_cfg.c app/dig_cfg2.c app/morse_play.c app/startup_cw.c app/morse_card.c app/morse_run.c app/morse_ui.c app/web_kbd.c app/web_kbd_lv.c app/cfg_file.c app/preset.c app/preset_ui.c app/wx.c app/wx_ui.c app/pskrep.c app/pskrep_run.c app/macro_set.c app/macro_ui.c app/lookup_view.c app/lookup_ui.c
 # The online update's radio side (app/update.c, docs/cloud/update-radio.md):
 # built only with UPDATE=1 (make clean first: ui_cmd.c's console entry
-# depends on it). It costs about 40 KB of the program's RAM (the library's
-# planner and checks, ~34 KB of code and 5.5 KB of data, its own code), more
-# than the RAM floor (ram_margin) leaves today: room must be made first.
+# depends on it). It costs about 35 KB of the program's RAM (the library's
+# planner and checks, ~34 KB of code, and its own code; the planner's 5.5 KB
+# state comes from the heap with the session's work memory, update_cmd.c),
+# more than the RAM floor (ram_margin) may leave: measure first.
 UPDATE ?= 0
 ifeq ($(UPDATE),1)
 APP_SRC += app/update.c app/upd_sweep.c app/update_cmd.c
@@ -116,6 +117,20 @@ endif
 XBENCH ?= 0
 ifeq ($(XBENCH),1)
 $(OUT)/obj/app/voc_cmd.o $(OUT)/obj/app/hs_xcode.o: CFLAGS += -DHS_XC_BENCH=1
+endif
+
+# The 800 MHz receive-only build option (drivers/rx800.h, docs/RX800.md):
+# on only with RX800=1 (make clean first: radio.c, radio_band.c, menu_ui.c
+# and main.c change with -DSBX_RX800). Opens 851..868 MHz (the 800 MHz
+# public-safety band) for RECEIVE ONLY by the V/UHF LO's harmonic, minus
+# whatever would let the passband, an image or a harmonic product reach the
+# US cellular segments; nothing transmits up there. drivers/rx800.c is in
+# DRIVERS (COMMON) in every build, so BOOT, APP and the apps (KIT_SRC) all
+# link it; without RX800=1 nothing calls it and --gc-sections drops it.
+# The SET item (SET > Function > 800 MHz RX) is OFF by default.
+RX800 ?= 0
+ifeq ($(RX800),1)
+CFLAGS += -DSBX_RX800
 endif
 
 # the board's link scripts and load addresses; it may change the lists above
@@ -253,7 +268,7 @@ $(OUT)/obj/app/rtty_tx.o $(OUT)/obj/app/hell_tx.o $(OUT)/obj/app/ft8_tx.o $(OUT)
 $(OUT)/obj/app/gen_tx.o $(OUT)/obj/app/pkt_link.o: CFLAGS += -Imodes
 $(OUT)/obj/app/dvmode_ui.o: CFLAGS += -Imodes
 # the scanner reads the P25, DMR and NXDN decoders' counters (what a signal is)
-$(OUT)/obj/app/scanner_ui.o: CFLAGS += -Imodes
+$(OUT)/obj/app/scanner_ui.o $(OUT)/obj/app/scanner_found.o: CFLAGS += -Imodes
 $(OUT)/obj/app/pocsag_rx.o: CFLAGS += -Imodes
 $(OUT)/obj/app/ais_rx.o: CFLAGS += -Imodes
 $(OUT)/obj/app/dpmr_rx.o: CFLAGS += -Imodes
@@ -281,11 +296,17 @@ $(OUT)/obj/%.o: %.S
 # names kept apart from the C library's; no format checks, as uint32_t is
 # unsigned long on ARM (%lu) and unsigned int here
 HOSTCC ?= gcc
-TESTS := lib log boot_gap app_image apps web_enc voc_bench log_card nwp wdt sd divsi3 fat settings touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec others display meters sd_text dig_text dig_half dig_tune aprs_view station mpad passband conn apo timeset af_scope recfile dv_filter dv_cs rpt dv_set dtmf picfile pic dextra dvstream hotspot_json hs_core hbp m17net ysfnet hs_frame hs_pos hs_set bbs_msg bbs_mon bbs_json hell_strip sstv_pic sstv_pd sstv_modes ft8_view maiden dtmf_det home_cfg home_seq http_req mqtt_pkt ssb_tx codec_detect dsp_load tx_guard tx_guard_jp tx_enable radio_region wspr_slot dsp_files wspr_rx dig_rx hell_rx sstv_rx aprs_rx scope_view sun world_map prefix world_st ft8_bg fpga_choice dv_area eebackup menu_nav dmm_line dmm_stat console transfer navtex_msg navtex_rx tz autoid psk_dec dprs dstar_pos rx_filt filpreset sat_sgp4 sat_list sat_sky page_mem log_all pack sd_layout lang lang_card pota pota_spot pota_card scout replay fox_log fox_card chirp_csv chirp_file scanner acars_msg acars_rx dpmr_rx ais_msg ais_rx pocsag_msg pocsag_rx lang_font civ usb_desc uac_rate usb_audio fpga_link dsb_isb ssb_rx web_ptt kmem dr aprs_note vmem rptdir track themes theme_card contest contest_card rtty_tx hell_tx aprs_tx gen_tx sweep_tx wspr_tx ft8_tx sstv_tx psk_tx ssb_comp cw_key emg rptdir_sim rptdir_lib meter_draw fd_net fd_net_sim hc_feed hc_card sdcard refcal wl_text tcp_stream wl_run wlgw_run dv_tx dv_tx_air dv_send olivia_tx tx_auto pkt_csma pkt_auto bbs_cmd pkt_link aprs_timer pkt_cfg guard audio_pair splash start_why batt_low voice_set dig_cfg dig_cfg2 tci tci_server board recover morse flash_wait web_kbd bt_frames usb_pkt layout_mem cfg_file preset wx pskrep nfm_meter macro_set
+TESTS := lib log boot_gap app_image apps web_enc voc_bench log_card nwp wdt sd divsi3 fat settings touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec others display meters sd_text dig_text dig_half dig_tune aprs_view station mpad passband conn apo timeset af_scope recfile dv_filter dv_cs rpt dv_set dtmf picfile pic dextra dvstream hotspot_json hs_core hbp m17net ysfnet hs_frame hs_pos hs_set bbs_msg bbs_mon bbs_json hell_strip sstv_pic sstv_pd sstv_modes ft8_view maiden dtmf_det home_cfg home_seq http_req mqtt_pkt ssb_tx codec_detect dsp_load tx_guard tx_guard_jp tx_enable radio_region rx800 radio_band radio_band800 wspr_slot dsp_files wspr_rx dig_rx hell_rx sstv_rx aprs_rx scope_view sun world_map prefix world_st ft8_bg fpga_choice dv_area eebackup menu_nav dmm_line dmm_stat console transfer navtex_msg navtex_rx tz autoid psk_dec dprs dstar_pos rx_filt filpreset sat_sgp4 sat_list sat_sky page_mem log_all pack sd_layout lang lang_card pota pota_spot pota_card scout replay fox_log fox_card chirp_csv chirp_file scanner acars_msg acars_rx dpmr_rx ais_msg ais_rx pocsag_msg pocsag_rx lang_font civ usb_desc uac_rate usb_audio fpga_link dsb_isb ssb_rx web_ptt kmem dr aprs_note vmem rptdir track themes theme_card contest contest_card rtty_tx hell_tx aprs_tx gen_tx sweep_tx wspr_tx ft8_tx sstv_tx psk_tx ssb_comp cw_key emg rptdir_sim rptdir_lib meter_draw fd_net fd_net_sim hc_feed hc_card sdcard refcal wl_text tcp_stream wl_run wlgw_run dv_tx dv_tx_air dv_send olivia_tx tx_auto pkt_csma pkt_auto bbs_cmd pkt_link aprs_timer pkt_cfg guard audio_pair splash start_why batt_low voice_set dig_cfg dig_cfg2 tci tci_server board recover morse flash_wait web_kbd bt_frames usb_pkt layout_mem cfg_file preset wx pskrep nfm_meter macro_set
 # a test's sources besides its own, lib.c and the stubs: TEST_SRC_name
 export TEST_SRC_boot_gap := rtos/boot_gap.c
 export TEST_SRC_web_enc := -Iwifi wifi/web_enc.c
 export TEST_SRC_web_kbd := app/web_kbd.c -fsanitize=address,undefined -fno-sanitize-recover=all
+# test_radio_band: radio_can_tune, the route and the 800 MHz watch
+# (drivers/radio_band.c) as the radio builds them, without the 800 MHz
+# option (test_radio_band) and with it (test_radio_band800, the same file
+# with -DSBX_RX800)
+export TEST_SRC_radio_band := drivers/radio_band.c drivers/rx800.c
+export TEST_SRC_radio_band800 := -DSBX_RX800 drivers/radio_band.c drivers/rx800.c
 # test_dig_half under UBSan: a negative sample shifted left is undefined in C
 # (found by the simulator's SAN=1 build, dig_half.c's middle tap)
 export TEST_SRC_dig_half := -fsanitize=address,undefined -fno-sanitize-recover=all
@@ -294,6 +315,7 @@ export TEST_SRC_voc_bench := -ffp-contract=off -Ivocoder $(wildcard vocoder/ambe
 export TEST_SRC_transfer := lib/app_image.c app/sha256.c
 # test_web_guard: Host, Origin, the password compare (wifi/web_guard.h)
 TESTS += web_guard
+TESTS += md_net
 export TEST_SRC_web_guard := -Iwifi wifi/web_guard.c
 export TEST_SRC_psk_dec := app/psk_dec.c vocoder/vmath.c tests/host/psk_gen.c
 export TEST_SRC_dig_cfg := app/dig_tune.c app/pota.c
@@ -319,6 +341,9 @@ export TEST_SRC_dv_area := $(filter-out modes/rds.c,$(MODES)) app/dr.c tests/hos
                                ambe_dstar_tables.c vmath.c imbe_ana.c imbe_ana_tables.c imbe_enc.c \
                                imbe_frame.c imbe_parms.c imbe_tables.c)
 export TEST_SRC_dprs := modes/dprs.c modes/crc.c
+# test_scanner_found: SCAN's AUTO "found" (app/scanner_found.c) against the decoders as linked for test_dv_area
+TESTS += scanner_found
+export TEST_SRC_scanner_found := $(TEST_SRC_dv_area) app/scanner_found.c
 # test_dv_tx_air: each DV mode sends its TX settings, heard back by its own receiver
 export TEST_SRC_dv_tx_air := $(TEST_SRC_dv_area)
 TESTS += dv_feed_air
@@ -593,6 +618,8 @@ test:
 	[ $$s -le 1 ] || echo "test_audio_mono: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_sd_paths.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_sd_paths: stopped (status $$s), 1 checks, 1 failed"; \
+	python3 ../tools/test_settings_bytes.py; s=$$?; \
+	[ $$s -le 1 ] || echo "test_settings_bytes: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_log_secrets.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_log_secrets: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_device_ids.py; s=$$?; \

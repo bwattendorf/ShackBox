@@ -30,24 +30,32 @@
 #include "host.h"
 
 #ifdef UPD_NO_LIB
-/* no PC build of shackbox-modes: stand-ins so this links; main says so */
+/* no PC build of shackbox-modes: stand-ins so this links; main says so.
+ * Include the real header first: the structs (sbx_upd_info, sbx_upd_action)
+ * are then file-scope, so the stand-ins below are definitions of the
+ * header's own prototypes and the compiler refuses to let them drift from
+ * it (a stub with a different signature no longer builds). */
+#include "shackbox_update.h"
 #define STUB(name, ...) int name(__VA_ARGS__) { return -10; }
-STUB(sbx_upd_init, const uint8_t *k, int32_t n, uint32_t s, int32_t c, int32_t a)
-STUB(sbx_upd_offer, const uint8_t *m, uint32_t l, const uint8_t *i, uint32_t il, uint32_t t)
-STUB(sbx_upd_offer_info, struct sbx_upd_info *o)
-STUB(sbx_upd_file_info, uint32_t i, char *p, uint32_t *s)
-STUB(sbx_upd_start, int32_t b, int32_t t, int32_t c)
-STUB(sbx_upd_next, int32_t b, int32_t t, struct sbx_upd_action *o)
-STUB(sbx_upd_done, int32_t ok)
-STUB(sbx_upd_data, const uint8_t *d, uint32_t l, int32_t b, int32_t t)
-STUB(sbx_upd_is_downloading, void)
-STUB(sbx_upd_file_end, void)
-STUB(sbx_upd_download_failed, void)
-STUB(sbx_upd_rollback, const uint8_t *i, uint32_t il, const uint8_t *p, uint32_t pl, int32_t b, int32_t t)
-STUB(sbx_upd_recover, const uint8_t *p, uint32_t pl, const uint8_t *i, uint32_t il, const uint8_t *v, uint32_t vl)
-STUB(sbx_upd_state, void)
-STUB(sbx_upd_reason, void)
-void sbx_upd_progress(uint32_t *d, uint32_t *t) { *d = *t = 0; }
+uint32_t sbx_upd_work_size(void) { return 64; }
+STUB(sbx_upd_work_init, void *m, uint32_t l)
+void sbx_upd_work_done(void *w) { (void)w; }
+STUB(sbx_upd_init_in, void *w, const uint8_t *k, int32_t n, uint32_t s, int32_t c, int32_t a)
+STUB(sbx_upd_offer_in, void *w, const uint8_t *m, uint32_t l, const uint8_t *i, uint32_t il, uint32_t t)
+STUB(sbx_upd_offer_info_in, void *w, struct sbx_upd_info *o)
+STUB(sbx_upd_file_info_in, void *w, uint32_t i, char *p, uint32_t *s)
+STUB(sbx_upd_start_in, void *w, int32_t b, int32_t t, int32_t c)
+STUB(sbx_upd_next_in, void *w, int32_t b, int32_t t, struct sbx_upd_action *o)
+STUB(sbx_upd_done_in, void *w, int32_t ok)
+STUB(sbx_upd_data_in, void *w, const uint8_t *d, uint32_t l, int32_t b, int32_t t)
+STUB(sbx_upd_is_downloading_in, void *w)
+STUB(sbx_upd_file_end_in, void *w)
+STUB(sbx_upd_download_failed_in, void *w)
+STUB(sbx_upd_rollback_in, void *w, const uint8_t *i, uint32_t il, const uint8_t *p, uint32_t pl, int32_t b, int32_t t)
+STUB(sbx_upd_recover_in, void *w, const uint8_t *p, uint32_t pl, const uint8_t *i, uint32_t il, const uint8_t *v, uint32_t vl)
+STUB(sbx_upd_state_in, void *w)
+STUB(sbx_upd_reason_in, void *w)
+void sbx_upd_progress_in(void *w, uint32_t *d, uint32_t *t) { *d = *t = 0; }
 #endif
 
 #include "../fs/fat.c"
@@ -468,26 +476,26 @@ static void test_names(void)
     power_on();
     upd_radio_init(1);
     serving = &r2;
-    CHECK_EQ(sbx_upd_offer(r2.mf, r2.mf_len, 0, 0, 0), 0);
-    CHECK_EQ(sbx_upd_start(1, 0, 0), 0);
+    CHECK_EQ(sbx_upd_offer_in(u.plan, r2.mf, r2.mf_len, 0, 0, 0), 0);
+    CHECK_EQ(sbx_upd_start_in(u.plan, 1, 0, 0), 0);
     for (int i = 0; i < r2.n; i++) {
-        CHECK_EQ(sbx_upd_next(1, 0, &a), SBX_UPD_DOWNLOAD);
-        CHECK_EQ(sbx_upd_file_info(a.index, p, &size), 0);
+        CHECK_EQ(sbx_upd_next_in(u.plan, 1, 0, &a), SBX_UPD_DOWNLOAD);
+        CHECK_EQ(sbx_upd_file_info_in(u.plan, a.index, p, &size), 0);
         CHECK_EQ(upd_temp_path(p, t), 0);
         CHECK_STR(a.path, t);
         CHECK(upd_path_allowed(a.path));
-        CHECK_EQ(sbx_upd_data(r2.data[i], r2.size[i], 1, 0), 0);
-        CHECK_EQ(sbx_upd_file_end(), 0);
+        CHECK_EQ(sbx_upd_data_in(u.plan, r2.data[i], r2.size[i], 1, 0), 0);
+        CHECK_EQ(sbx_upd_file_end_in(u.plan), 0);
     }
-    CHECK_EQ(sbx_upd_next(1, 0, &a), SBX_UPD_DELETE);
+    CHECK_EQ(sbx_upd_next_in(u.plan, 1, 0, &a), SBX_UPD_DELETE);
     bookkeeping_path(p, sizeof p, SDP_UPD_PREV);
     CHECK_STR(a.path, p);
-    for (int k = 0; k < 20 && sbx_upd_next(1, 0, &a) != SBX_UPD_SAVE_PENDING; k++)
-        sbx_upd_done(1);
+    for (int k = 0; k < 20 && sbx_upd_next_in(u.plan, 1, 0, &a) != SBX_UPD_SAVE_PENDING; k++)
+        sbx_upd_done_in(u.plan, 1);
     bookkeeping_path(p, sizeof p, SDP_UPD_PENDING);
     CHECK_STR(a.path, p);
     for (int k = 0; k < 40; k++) {
-        int kind = sbx_upd_next(1, 0, &a);
+        int kind = sbx_upd_next_in(u.plan, 1, 0, &a);
 
         if (kind == SBX_UPD_RENAME && !strcmp(a.path, p)) {
             bookkeeping_path(t, sizeof t, SDP_UPD_INSTALL);
@@ -496,7 +504,7 @@ static void test_names(void)
         }
         CHECK(kind != SBX_UPD_NONE);
         CHECK(upd_path_allowed(a.path));
-        sbx_upd_done(1);
+        sbx_upd_done_in(u.plan, 1);
     }
 
     /* the allow-list */
@@ -1085,9 +1093,17 @@ static void test_get(void)
 #define UPD_CHANNEL 1
 static const uint8_t *upd_keys = keys;
 #include "radio.h"
+/* the heap: what the console's update holds, and whether the planner in a
+ * block was still live (not marked done) when the block went back */
+static int heap_out, heap_short, freed_live;
 void vPortFree(void *p);
 void vPortFree(void *p)
 {
+    if (p) {
+        heap_out--;
+        if (sbx_upd_state_in(p) >= 0)   /* the planner sits at the block's head */
+            freed_live++;
+    }
     free(p);
 }
 int same_text(const char *a, const char *b)
@@ -1123,7 +1139,14 @@ volatile int radio_vd_mv = 7400;
 struct radio_tx_state radio_tx;
 void *page_mem_take(size_t n, const char *what)
 {
-    return malloc(n);
+    void *p;
+
+    (void)what;
+    if (heap_short)                     /* the heap has not the room: refused, as page_mem.c does */
+        return 0;
+    if ((p = malloc(n)))
+        heap_out++;
+    return p;
 }
 #include "../app/update_cmd.c"
 
@@ -1169,6 +1192,55 @@ static void test_console(void)
     format(a0, sizeof a0, "nonsense");
     CHECK_EQ(cmd_update(1, argv), CMD_USAGE);
     CHECK_EQ(tasks_made, 3);            /* check, install, rollback: each in the task */
+    /* every session gave its memory back, the planner marked done first */
+    CHECK(work == 0);
+    CHECK_EQ(heap_out, 0);
+    CHECK_EQ(freed_live, 0);
+
+    /* no room in the heap: refused with a note, no task, no planner, the
+     * card untouched; with room again it works */
+    {
+        uint8_t *before = malloc(image_size);
+
+        memcpy(before, image, image_size);
+        heap_short = 1;
+        host_text_clear();
+        format(a0, sizeof a0, "check");
+        CHECK_EQ(cmd_update(1, argv), CMD_OK);
+        CHECK(host_text_has("no room in the heap for the update"));
+        CHECK(!host_text_has("update check:"));
+        CHECK_EQ(tasks_made, 3);
+        CHECK(work == 0);
+        CHECK_EQ(heap_out, 0);
+        CHECK(u.plan == 0);              /* no planner made */
+        CHECK(!memcmp(before, image, image_size));
+        heap_short = 0;
+        host_text_clear();
+        CHECK_EQ(cmd_update(1, argv), CMD_OK);
+        CHECK(host_text_has("update check: 0"));
+        CHECK_EQ(tasks_made, 4);
+        CHECK(work != 0);                /* a release on offer: kept for the next step */
+        CHECK_EQ(heap_out, 1);
+        format(a0, sizeof a0, "nonsense");
+        CHECK_EQ(cmd_update(1, argv), CMD_USAGE);
+        CHECK(work != 0);                /* still on offer */
+        free(before);
+    }
+    /* the planner ended with the session: its old memory is refused */
+    {
+        uint8_t *plan = (uint8_t *)u.plan;
+
+        CHECK(plan == work);
+        CHECK(sbx_upd_state_in(plan) >= 0);
+        upd_end();
+        CHECK(sbx_upd_state_in(plan) < 0);
+        CHECK(u.plan == 0);
+        CHECK_EQ(upd_check(0), UPD_E_ARG);
+        vPortFree(work);
+        work = 0;
+        CHECK_EQ(heap_out, 0);
+        CHECK_EQ(freed_live, 0);
+    }
     memcpy(image, base, image_size);
     power_on();
 }

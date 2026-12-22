@@ -1,0 +1,9 @@
+[package]
+name = "rotator"
+description = "no_std antenna rotator control for ShackBox: Yaesu GS-232A/B and SPID ROT2PROG command builders and reply parsers, plus an az/el tracker with soft limits, 360/450 overlap and a deadband"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]

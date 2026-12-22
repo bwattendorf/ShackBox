@@ -115,7 +115,7 @@ touch on the panel; console input is no touch), 1 s apart; the session's
 limit ends with DISC, STOP, Transmit OFF, or 10 minutes with no frame.
 The operator-idle stop, the band plan, the SWR trip, the time-out timer,
 Max TX Power (1 % unless saved) and the Transmit switch (OFF at
-power-on) hold as for everything else. A frame refused or cut ends the
+every start) hold as for everything else. A frame refused or cut ends the
 session; nothing retries by itself. The station's CW ID is the
 library's own (at the end of a session and every 10 minutes in it),
 part of the modem's audio. The firmware never turns the library's

@@ -159,7 +159,8 @@ The radio's web page (`http://<radio>/`) links the BBS's own page, `/bbs`
 (BBS in its top bar, in a new tab): the connect requests to the BBS's
 call, what was heard and the mail list, a message opened by a click
 (`/bbs.json`, `/bbs/msg`, behind the console password as the rest of the
-web page). Read only: nothing on the web sends, deletes, writes or turns
+web page; with no `CONSOLE_PASSWORD` the page is closed and both are
+`403`). Read only: nothing on the web sends, deletes, writes or turns
 AUTO on. Until the BBS page has been opened on the radio, `/bbs` says so.
 
 ## RAM

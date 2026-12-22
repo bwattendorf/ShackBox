@@ -1,0 +1,112 @@
+/* A stand-in for shackbox-modes' online-update planner (shackbox_update.h),
+ * for the screen simulator, which links no Rust library. app/update.c,
+ * app/upd_sweep.c and app/update_cmd.c are built into the simulator (the
+ * wildcard over app in sim/sim.mk), so these symbols have to resolve. The
+ * simulator has no way to fetch a manifest or files, so the planner here
+ * is inert: it never offers an update, is always idle, and drives
+ * update.c's action loop straight to "nothing to do" (SBX_UPD_NONE). It
+ * is NOT the planner: the real rules live in shackbox-modes (crates/update)
+ * and are exercised by tests/test_update.c against its PC build.
+ *
+ * Including the real header keeps these stand-ins honest: each definition
+ * below is of a header prototype, so the compiler refuses to build a
+ * stand-in whose signature has drifted from shackbox_update.h, and a new
+ * sbx_upd_* the firmware starts to call shows up as a link error here
+ * (add its stand-in) rather than silently. */
+#include <string.h>
+#include "shackbox_update.h"
+
+int sbx_upd_init(const uint8_t *keys32, int32_t nkeys, uint32_t installed_seq, int32_t channel,
+                 int32_t auto_check)
+{
+    return 0;                           /* ready; nothing to fetch in the simulator */
+}
+
+int sbx_upd_offer(const uint8_t *manifest, uint32_t len, const uint8_t *installed_or_null,
+                  uint32_t ilen, uint32_t now_s)
+{
+    return -2;                          /* no offer */
+}
+
+int sbx_upd_offer_info(struct sbx_upd_info *out)
+{
+    if (out)
+        memset(out, 0, sizeof *out);
+    return -2;                          /* no offer */
+}
+
+int sbx_upd_file_info(uint32_t i, char *path48_out, uint32_t *size_out)
+{
+    if (path48_out)
+        path48_out[0] = 0;
+    if (size_out)
+        *size_out = 0;
+    return -10;                         /* no such file */
+}
+
+int sbx_upd_start(int32_t battery_ok, int32_t transmitting, int32_t consent)
+{
+    return -2;                          /* no offer to start */
+}
+
+int sbx_upd_next(int32_t battery_ok, int32_t transmitting, struct sbx_upd_action *out)
+{
+    if (out)
+        memset(out, 0, sizeof *out);    /* kind = SBX_UPD_NONE */
+    return SBX_UPD_NONE;                /* the action loop stops at once */
+}
+
+int sbx_upd_done(int32_t ok)
+{
+    return 0;
+}
+
+int sbx_upd_data(const uint8_t *data, uint32_t len, int32_t battery_ok, int32_t transmitting)
+{
+    return 0;
+}
+
+int sbx_upd_is_downloading(void)
+{
+    return 0;
+}
+
+int sbx_upd_file_end(void)
+{
+    return 0;
+}
+
+int sbx_upd_download_failed(void)
+{
+    return 0;
+}
+
+int sbx_upd_rollback(const uint8_t *installed, uint32_t ilen, const uint8_t *previous, uint32_t plen,
+                     int32_t battery_ok, int32_t transmitting)
+{
+    return -8;                          /* nothing to roll back */
+}
+
+int sbx_upd_recover(const uint8_t *pending, uint32_t plen, const uint8_t *installed_or_null,
+                    uint32_t ilen, const uint8_t *previous_or_null, uint32_t prevlen)
+{
+    return 0;                           /* nothing pending to recover */
+}
+
+int sbx_upd_state(void)
+{
+    return 0;                           /* idle */
+}
+
+int sbx_upd_reason(void)
+{
+    return 0;                           /* none */
+}
+
+void sbx_upd_progress(uint32_t *done, uint32_t *total)
+{
+    if (done)
+        *done = 0;
+    if (total)
+        *total = 0;
+}

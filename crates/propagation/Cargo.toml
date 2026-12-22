@@ -1,0 +1,10 @@
+[package]
+name = "propagation"
+description = "no_std HF propagation estimate for ShackBox: MUF and LUF for a path between two Maidenhead grids from solar flux, the K index and the time of day, with a per-hour band-open table. An estimate from published textbook/ITU relations, never measured data. No network code; nothing transmits."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+libm = "0.2"

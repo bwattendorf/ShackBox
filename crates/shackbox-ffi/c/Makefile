@@ -3,8 +3,11 @@ OPEN705 ?= ../../../../Open705
 ROOT    := ../../..
 LIB     := $(ROOT)/target/release/libshackbox_modes.a
 
-test: test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_satup test_sstv test_contest test_emergency test_traffic test_fx25 test_il2p test_olivia test_skim test_wefax test_jt65 test_jt9 test_sideband test_dstar test_voicemem test_g3ruh test_bpsk1200 test_aprsfreq test_aprsmsg test_ft8pick test_rptdir test_presets test_chirp test_eq test_ascope test_p25t test_track test_fdnet test_fdfeed test_kmem test_macro test_pocsag test_tonesq test_tz test_webptt test_webmic test_update test_pskreport test_civ test_dpmr test_nmea test_ais test_cw_sidetone test_awards test_pota test_winlink test_wlbox test_ft4tx test_hamclock test_weather test_wlcms test_wlgw test_xara test_morse test_lookup test_mapfile test_mod_tx test_netfinder test_sota test_crossmode test_skimalert test_route test_battery test_beacon test_tx_only_size
+test: test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_satup test_sstv test_contest test_emergency test_traffic test_fx25 test_il2p test_olivia test_skim test_wefax test_jt65 test_jt9 test_sideband test_dstar test_voicemem test_g3ruh test_bpsk1200 test_aprsfreq test_aprsmsg test_ft8pick test_rptdir test_presets test_chirp test_eq test_ascope test_p25t test_track test_rotator test_fdnet test_fdfeed test_kmem test_macro test_pocsag test_tonesq test_tz test_webptt test_webmic test_update test_pskreport test_civ test_dpmr test_nmea test_ais test_cw_sidetone test_awards test_pota test_winlink test_wlbox test_ft4tx test_hamclock test_weather test_wlcms test_wlgw test_xara test_morse test_lookup test_mapfile test_ids test_prop test_mod_tx test_netfinder test_sota test_msk144 test_fst4w test_dxc test_crossmode test_skimalert test_route test_battery test_beacon test_heard test_rxgrp test_sntp test_tx_only_size
 	./test_host
+	./test_sntp
+	./test_rxgrp
+	./test_heard
 	./test_wspr
 	./test_ft8
 	./test_rtty
@@ -47,6 +50,7 @@ test: test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx 
 	./test_battery
 	./test_ascope
 	./test_track
+	./test_rotator
 	./test_fdnet
 	./test_fdfeed
 	./test_kmem
@@ -71,6 +75,7 @@ test: test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx 
 	./test_hamclock
 	./test_weather
 	./test_mapfile
+	./test_ids
 	./test_wlcms
 	./test_wlgw
 	./test_xara
@@ -79,6 +84,10 @@ test: test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx 
 	./test_lookup
 	./test_netfinder
 	./test_sota
+	./test_prop
+	./test_dxc
+	./test_fst4w
+	./test_msk144
 
 $(LIB):
 	cd $(ROOT) && cargo build --release -p shackbox-ffi
@@ -126,6 +135,12 @@ test_jt65: test_jt65.c ../include/shackbox_jt65.h ../include/shackbox_rxmode.h $
 test_jt9: test_jt9.c ../include/shackbox_jt9.h ../include/shackbox_rxmode.h $(LIB)
 	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
 		test_jt9.c $(LIB) -lm -lpthread -ldl -o $@
+
+test_fst4w: test_fst4w.c ../include/shackbox_fst4w.h $(LIB)
+	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
+		test_fst4w.c $(LIB) -lm -lpthread -ldl -o $@
+test_msk144: test_msk144.c ../include/shackbox_msk144.h $(LIB)
+		test_msk144.c $(LIB) -lm -lpthread -ldl -o $@
 
 test_psk: test_psk.c ../include/shackbox_psk.h $(LIB)
 	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
@@ -259,6 +274,10 @@ test_track: test_track.c ../include/shackbox_track.h $(LIB)
 	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
 		test_track.c $(LIB) -lm -lpthread -ldl -o $@
 
+test_rotator: test_rotator.c ../include/shackbox_rotator.h $(LIB)
+	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
+		test_rotator.c $(LIB) -lm -lpthread -ldl -o $@
+
 test_fdnet: test_fdnet.c ../include/shackbox_fdnet.h $(LIB)
 	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
 		test_fdnet.c $(LIB) -lm -lpthread -ldl -o $@
@@ -295,9 +314,17 @@ test_tonesq: test_tonesq.c ../include/shackbox_tonesq.h $(LIB)
 	$(CC) -std=c11 -D_DEFAULT_SOURCE -Wall -Wextra -Werror -O2 -I../include \
 		test_tonesq.c $(LIB) -lm -lpthread -ldl -o $@
 
+test_prop: test_prop.c ../include/shackbox_prop.h $(LIB)
+	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
+		test_prop.c $(LIB) -lm -lpthread -ldl -o $@
+
 test_mapfile: test_mapfile.c ../include/shackbox_mapfile.h ../include/shackbox_map.h $(LIB)
 	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
 		test_mapfile.c $(LIB) -lm -lpthread -ldl -o $@
+
+test_ids: test_ids.c ../include/shackbox_ids.h $(LIB)
+	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
+		test_ids.c $(LIB) -lm -lpthread -ldl -o $@
 
 test_netfinder: test_netfinder.c ../include/shackbox_netfinder.h $(LIB)
 	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
@@ -310,6 +337,10 @@ test_tz: test_tz.c ../include/shackbox_tz.h $(LIB)
 test_sota: test_sota.c ../include/shackbox_sota.h $(LIB)
 	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
 		test_sota.c $(LIB) -lm -lpthread -ldl -o $@
+
+test_dxc: test_dxc.c ../include/shackbox_dxc.h $(LIB)
+	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
+		test_dxc.c $(LIB) -lm -lpthread -ldl -o $@
 
 test_pskreport: test_pskreport.c ../include/shackbox_pskreport.h $(LIB)
 	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
@@ -351,8 +382,20 @@ test_ais: test_ais.c ../include/shackbox_ais.h $(LIB)
 	$(CC) -std=c11 -D_DEFAULT_SOURCE -Wall -Wextra -Werror -O2 -I../include \
 		test_ais.c $(LIB) -lm -lpthread -ldl -o $@
 
+test_heard: test_heard.c ../include/shackbox_heard.h $(LIB)
+	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
+		test_heard.c $(LIB) -lm -lpthread -ldl -o $@
+
+test_rxgrp: test_rxgrp.c ../include/shackbox_rxgrp.h $(LIB)
+	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
+		test_rxgrp.c $(LIB) -lm -lpthread -ldl -o $@
+
+test_sntp: test_sntp.c ../include/shackbox_sntp.h $(LIB)
+	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
+		test_sntp.c $(LIB) -lm -lpthread -ldl -o $@
+
 clean:
-	rm -f test_aprsmsg test_satup test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_satup test_sstv test_contest test_emergency test_traffic test_fx25 test_il2p test_olivia test_skim test_wefax test_jt65 test_jt9 test_sideband test_dstar test_voicemem test_g3ruh test_bpsk1200 test_aprsfreq test_ft8pick test_rptdir test_presets test_chirp test_eq test_ascope test_track test_fdnet test_fdfeed test_kmem test_macro test_pocsag test_tonesq test_tz test_webptt test_webmic test_update test_pskreport test_civ test_dpmr test_nmea test_ais test_awards test_winlink test_wlbox test_hamclock test_weather test_wlcms test_wlgw test_xara test_morse test_lookup test_mapfile test_tx_only test_p25t test_mod_tx test_netfinder test_sota test_crossmode test_skimalert test_route test_battery test_beacon
+	rm -f test_aprsmsg test_satup test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_satup test_sstv test_contest test_emergency test_traffic test_fx25 test_il2p test_olivia test_skim test_wefax test_jt65 test_jt9 test_sideband test_dstar test_voicemem test_g3ruh test_bpsk1200 test_aprsfreq test_ft8pick test_rptdir test_presets test_chirp test_eq test_ascope test_track test_rotator test_fdnet test_fdfeed test_kmem test_macro test_pocsag test_tonesq test_tz test_webptt test_webmic test_update test_pskreport test_civ test_dpmr test_nmea test_ais test_awards test_winlink test_wlbox test_hamclock test_weather test_wlcms test_wlgw test_xara test_morse test_lookup test_mapfile test_ids test_prop test_tx_only test_p25t test_mod_tx test_netfinder test_sota test_msk144 test_fst4w test_dxc test_crossmode test_skimalert test_route test_battery test_beacon test_heard test_rxgrp test_sntp
 
 .PHONY: test clean test_tx_only_size $(LIB)
 

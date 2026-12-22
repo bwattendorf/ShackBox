@@ -1,0 +1,10 @@
+[package]
+name = "rxgrp"
+description = "no_std receive group filters for ShackBox: P25 talk-group and NXDN RAN/group filters (allowed list, ANY, private call to our own ID) and D-STAR DSQL call-sign squelch on the header call fields"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+dstar-dr = { path = "../dstar-dr" }

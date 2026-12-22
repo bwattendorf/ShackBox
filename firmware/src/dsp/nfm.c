@@ -12,7 +12,22 @@
    No AGC: the discriminator does not follow the signal's level.
 
        z --> low-pass BW/2 --> angle(y y'*) --> low-pass 3 kHz
-           --> de-emphasis --> DC blocker --> x K_GAIN */
+           --> de-emphasis --> DC blocker --> x K_GAIN
+
+   The S-meter (power()): the carrier's power, not the channel's noise.
+   The IQ's power after the channel low-pass is the carrier's plus all
+   the noise in 15 kHz, so an empty channel read some 15 dB over the same
+   noise in CW, S9 and more on V/UHF (Fix 2026-12-19, 144.390 FM).
+   An FM signal's envelope is constant, whatever its modulation; noise's
+   is not. From the averages of p = |y|^2 and p^2 (100 ms):
+       E[p] = C + N,  E[p^2] = C^2 + 4CN + 2N^2  =>  C^2 = 2E[p]^2 - E[p^2]
+   (the second- and fourth-moment estimate of a constant envelope in
+   complex Gaussian noise). Noise alone gives about 0 with a spread of
+   2 / sqrt(K) of E[p]^2, K the independent samples averaged (the
+   channel's width x 0.2 s): the carrier is counted only above four of
+   those, fully from eight. The rest, the noise, is shown as the
+   NOISE_REF_HZ of it a CW filter would pass, so an empty channel reads
+   as the same noise does in CW, and a carrier reads its power. */
 
 #include "rx.h"
 #include "filt.h"
@@ -24,11 +39,18 @@
    1 kHz tone at 3 kHz deviation to about 0.1, agc.c's AGC_REF, the level
    of the other modes */
 #define K_GAIN   0.8f
+#define K_SM     (1.0f / 4800.0f)       /* the meter's averages: 100 ms */
+#define SM_EVERY 48                     /* frames between meter estimates: 1 ms */
+#define NOISE_REF_HZ 500.0f             /* the noise shown: as much as CW's filter passes */
 
 static struct lp lp_i, lp_q, lp_a;
 static float pa, pb;            /* y[n-1] */
 static float d, x1, h;          /* de-emphasis, DC blocker */
-static float pwr;
+static float m2, m4;            /* the averages of |y|^2 and |y|^4 */
+static float gate;              /* the carrier counted above this share of m2^2 */
+static float noise_k;           /* the share of the channel's noise shown */
+static float meter;             /* the last estimate (power()) */
+static int sm_n;
 
 static void nfm_reset(const struct rx_setup *s)
 {
@@ -37,7 +59,31 @@ static void nfm_reset(const struct rx_setup *s)
   lp_design(&lp_i, bw > 0.0f ? 0.5f * bw : 7500.0f);
   lp_copy(&lp_q, &lp_i);
   lp_design(&lp_a, 3000.0f);
-  pa = pb = d = x1 = h = pwr = 0.0f;
+  pa = pb = d = x1 = h = 0.0f;
+  m2 = m4 = meter = 0.0f;
+  sm_n = 0;
+  if (bw <= 0.0f)
+    bw = 15000.0f;
+  gate = 8.0f / sqrt_(0.2f * bw);       /* 4 spreads of noise's estimate */
+  noise_k = bw > NOISE_REF_HZ ? NOISE_REF_HZ / bw : 1.0f;
+}
+
+/* the carrier's power from the averages, plus the share of the noise
+   shown (see the top) */
+static float meter_now(void)
+{
+  float f = 2.0f * m2 * m2 - m4, c = 0.0f, w;
+
+  if (m2 <= 0.0f)
+    return 0.0f;
+  if (f > 0.0f) {
+    w = (f / (m2 * m2) - gate) / gate;  /* 0 at the gate, 1 at twice it */
+    if (w > 0.0f)
+      c = sqrt_(f) * (w < 1.0f ? w : 1.0f);
+  }
+  if (c > m2)
+    c = m2;
+  return c + (m2 - c) * noise_k;
 }
 
 static float nfm_frame(const struct rx_frame *f)
@@ -47,7 +93,13 @@ static float nfm_frame(const struct rx_frame *f)
   rx_iq(f, &x, &y);
   a = lp_run(&lp_i, x);
   b = lp_run(&lp_q, y);
-  pwr = a * a + b * b;
+  v = a * a + b * b;
+  m2 += K_SM * (v - m2);
+  m4 += K_SM * (v * v - m4);
+  if (++sm_n >= SM_EVERY) {
+    sm_n = 0;
+    meter = meter_now();
+  }
   /* angle of (a + jb)(pa - j pb) */
   v = atan2_(b * pa - a * pb, a * pa + b * pb) * K_DEV;
   pa = a;
@@ -61,7 +113,7 @@ static float nfm_frame(const struct rx_frame *f)
 
 static float nfm_power(void)
 {
-  return pwr;
+  return meter;
 }
 
 const struct rx_machine rx_nfm = { "FM", nfm_reset, nfm_frame, nfm_power };

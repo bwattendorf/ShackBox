@@ -528,6 +528,40 @@ def gets(d):
         os.chdir(here)
 
 
+def net_login():
+    """Over Wi-Fi a radio with no console password sends the tool away
+    (web_guard_open): it says why; one with a password asks for it."""
+    class Port:
+        def __init__(self, data):
+            self.data, self.sent = data, b""
+            self.in_waiting = 0
+
+        def read(self, n):
+            d, self.data = self.data, b""
+            return d
+
+        def write(self, d):
+            self.sent += d
+
+    def try_login(data, password):
+        r = U.Radio.__new__(U.Radio)
+        r.s, r.buf = Port(data), b""
+        try:
+            r.login(password)
+        except SystemExit as e:
+            return str(e), r.s.sent
+        return None, r.s.sent
+
+    why, sent = try_login(b"no console password: put CONSOLE_PASSWORD=... in \\IC-705\\WIFI.TXT\r\n", "pw")
+    ok(why is not None and "CONSOLE_PASSWORD" in why and sent == b"", "no console password: why, nothing sent")
+    why, sent = try_login(b"password: ", None)
+    ok(why is not None and "--password" in why and sent == b"", "asked, none given: why")
+    why, sent = try_login(b"password: ", "pw")
+    ok(why is None and sent == b"pw\r", "asked: the password sent")
+    why, sent = try_login(b"ic705> ", None)
+    ok(why is None and sent == b"", "an open console: nothing to send")
+
+
 def main():
     with tempfile.TemporaryDirectory() as d:
         gets(d)
@@ -637,6 +671,7 @@ def main():
             ok(False, "the tool has no file check: %s" % e)
 
     find_console()
+    net_login()
     print("test_ic705_update: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0
 

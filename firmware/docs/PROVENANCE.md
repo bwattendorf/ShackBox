@@ -438,7 +438,7 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
   range (Icom's specification), as a stand-in for the firmware's
   `radio_can_tune`.
 
-## Scanner (`src/app/scanner.c`, `src/tests/test_scanner.c`, `sim/card/IC-705/SCANNER.CSV`)
+## Scanner (`src/app/scanner.c`, `src/tests/test_scanner.c`, `sim/card/SHACKBOX/CONFIG/SCANNER.CSV`)
 
 - **The format** (SCANNER.CSV, SCANLOG.CSV): ours, documented in
   docs/SCANNER.md; the scan's behaviour (priority, hold, lockout, carrier

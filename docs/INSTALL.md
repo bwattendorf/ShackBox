@@ -22,8 +22,8 @@ zip. You do not need to be a programmer. Read it all once before you start.
 > [Release blockers](#release-blockers) at the end.
 >
 > **Transmit starts OFF.** No ShackBox build has been bench-checked for
-> transmit yet. Transmit is OFF after a fresh install, and Max TX Power is
-> 1 %. See [step 9, Safety](#9-safety-and-the-rules) before you turn it on.
+> transmit yet. Transmit is OFF at every start, and Max TX Power is
+> 1 % after a fresh install. See [step 9, Safety](#9-safety-and-the-rules) before you turn it on.
 
 ![The ShackBox start screen](images/start-screen.png)
 
@@ -254,7 +254,7 @@ hook (step 8) blinks why it did not start the card.
    Optional second copy over USB, with ShackBox running and the USB cable
    in: `python3 tools/eeprom_backup.py --serial COM5` (Windows; your COM
    port) or `--serial /dev/ttyACM0` (Linux), or over Wi-Fi once set up,
-   `python3 tools/eeprom_backup.py --tcp ic705.local`. It needs pyserial
+   `python3 tools/eeprom_backup.py --tcp ic705.local --password PW` (PW: your `CONSOLE_PASSWORD`). It needs pyserial
    for USB (`pip install pyserial`).
 
 ![SET, on page 2 of the ShackBox MENU](images/menu-page2.png)
@@ -284,11 +284,18 @@ All on the radio: MENU, then SET (page 2 of the MENU).
   CONSOLE_PASSWORD=pick-one
   ```
 
+  **`CONSOLE_PASSWORD` is required.** Without it the radio's web page
+  only says it is closed, and the network console (port 7050) and the
+  update tool over Wi-Fi are refused. Why: anyone on the same network (an
+  RV park's or a hotel's Wi-Fi, say) could otherwise see the radio's
+  screen, hear its audio and drive it. Pick a password of your own, not
+  the Wi-Fi one.
+
   The radio is then found as `ic705.local`, and a browser at
-  `http://ic705.local/` shows its front panel, screen, receive audio and
-  console. The password is stored in plain text on the card: never share
-  `WIFI.TXT` or paste it into a bug report. Set `CONSOLE_PASSWORD` if
-  others share the network.
+  `http://ic705.local/` asks for the console password, then shows the
+  radio's front panel, screen, receive audio and console. The passwords
+  are stored in plain text on the card: never share `WIFI.TXT` or paste
+  it into a bug report.
 
 ## 6. Updating later
 
@@ -308,7 +315,7 @@ your computer first.
   The tool sends the files, then restarts ShackBox with them.
 - **Over Wi-Fi:**
   `python3 tools/ic705_update.py --host ic705.local IC-705/BOOT.BIN IC-705/APP.BIN IC-705/DSPPROG.BIN --restart`
-  (add `--password` if you set `CONSOLE_PASSWORD`).
+  (add `--password` followed by your `CONSOLE_PASSWORD`).
 
 After a USB or Wi-Fi update the radio restarts by itself. If it then
 shows Icom's firmware, or nothing,
@@ -467,9 +474,9 @@ numbers, EEPROM files) and never paste WIFI.TXT or a password.
 
 - **Transmit starts OFF in this beta.** No ShackBox build has been
   bench-checked for transmit (low power into a dummy load, deviation and
-  spectrum measured). SET > Function > Transmit is OFF after a fresh
-  install and after a settings reset, and while it is OFF nothing keys
-  the radio. Max TX Power starts at 1 %, and the build holds every
+  spectrum measured). SET > Function > Transmit is OFF at every start,
+  whatever was saved: you turn it on, on the radio, each time. While it
+  is OFF nothing keys the radio. Max TX Power starts at 1 %, and the build holds every
   transmission to 10 % whatever the settings say. PTT Lock (SET >
   Function) is OFF at every start in the newer test builds and ON at
   every start in older ones. Some of ShackBox's own transmit features
@@ -522,20 +529,20 @@ numbers, EEPROM files) and never paste WIFI.TXT or a password.
    it on the air for now: SSB and data transmit on that FPGA leave a weak
    copy on the other sideband (a fix is being made).
 
-Transmit goes back to OFF after a fresh install or a settings reset (no
-`SETTINGS.BIN` on the card, or one from an older version). Some transmit
+Transmit goes back to OFF at every start, whatever was saved: turn it on,
+on the radio, each time. Max TX Power is kept. Some transmit
 features stay locked in this build whatever the switch says; the README's
 feature tables mark them **TX LOCKED**.
 
 **What still protects you while it is ON**
 
 - **Band plan:** keying is refused outside an amateur band the IC-705 can
-  use (SET > Function > TX Band Plan). Japanese radios get Japan's plan;
-  **every export radio gets the US plan for now, also in Europe and the
-  UK**, where it is wider than your licence in places. Keep to your own
-  licence. Plans by country (each radio kept to its own stock plan, the
-  narrowest for a radio whose plan cannot be read) and 4 m for UK-plan
-  radios are coming.
+  use (SET > Function > TX Band Plan). Japanese radios get Japan's plan.
+  **Every other radio starts on the Narrowest plan**, US radios included
+  (for example 80 m 3.500-3.540 MHz, 2 m 144-146 MHz). To widen it to
+  your own country's plan, use `tx region us|uk|eu|jp` over the USB
+  console with Transmit OFF; it is kept for the next start. Keep to your
+  own licence. 4 m (UK plan) stays locked until it is bench-checked.
 - **SWR trip:** over 3:1 the drive folds back to minimum for the rest of
   the transmission; over 5:1 the transmitter is cut and stays off until
   you let go of the PTT and clear it at SET > Function > TX Protection.
@@ -573,12 +580,14 @@ the **Beta bug report** form:
   up: switch off, unplug USB and DC, and tap POWER again
   ([Power down fully](#power-down-fully-then-power-up-into-shackbox)). A
   fix is being worked on.
-- **Europe and UK:** transmit is held to the US band plan on every export
-  radio for now. Keep to your own licence.
+- **Band plan:** every radio but a Japanese one starts on the Narrowest
+  plan; widen it with `tx region` over USB (see above). Not yet checked
+  on a radio.
 - **Transmit on Open705's FPGA** is refused for now. Use stock's FPGA
   (SET > Function > FPGA: Stock) to transmit.
-- **KEYER SEND** works up to 40 WPM only, although KEY SPEED goes to 48.
-- **Web PTT:** leave it OFF until the next build.
+- **KEYER SEND** 6 to 48 WPM: fixed, radio check pending.
+- **Web PTT:** locked for bench checks (its login is refused); leave it
+  OFF.
 
 The README has the full list:
 [Known issues](../README.md#known-issues).

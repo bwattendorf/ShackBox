@@ -164,6 +164,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "dxcluster"
+version = "0.1.0"
+
+[[package]]
 name = "emergency"
 version = "0.1.0"
 dependencies = [
@@ -183,6 +187,14 @@ version = "0.1.0"
 dependencies = [
  "contest",
  "logbook",
+]
+
+[[package]]
+name = "fst4w"
+version = "0.1.0"
+dependencies = [
+ "libm",
+ "wspr",
 ]
 
 [[package]]
@@ -288,6 +300,13 @@ dependencies = [
 [[package]]
 name = "hamclock"
 version = "0.1.0"
+
+[[package]]
+name = "heardmap"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
 
 [[package]]
 name = "hell"
@@ -404,6 +423,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "msk144"
+version = "0.1.0"
+dependencies = [
+ "jt65",
+ "libm",
+]
+
+[[package]]
 name = "navtex"
 version = "0.1.0"
 dependencies = [
@@ -478,6 +505,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "propagation"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "psk"
 version = "0.1.0"
 dependencies = [
@@ -522,6 +556,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "rxgrp"
+version = "0.1.0"
+dependencies = [
+ "dstar-dr",
+]
+
+[[package]]
 name = "sat"
 version = "0.1.0"
 dependencies = [
@@ -554,13 +595,16 @@ dependencies = [
  "detect",
  "dpmr",
  "dstar-dr",
+ "dxcluster",
  "emergency",
  "eq",
  "fdnet",
+ "fst4w",
  "ft8",
  "fx25",
  "g3ruh",
  "hamclock",
+ "heardmap",
  "hell",
  "il2p",
  "jt65",
@@ -573,6 +617,7 @@ dependencies = [
  "mapfile",
  "marschat",
  "morse_trainer",
+ "msk144",
  "navtex",
  "netfinder",
  "nmea",
@@ -581,14 +626,17 @@ dependencies = [
  "pocsag",
  "pota",
  "presets",
+ "propagation",
  "psk",
  "pskreport",
  "repeaters",
  "route",
  "rtty",
+ "rxgrp",
  "sat",
  "sideband",
  "skimmer",
+ "sntp",
  "sotaspot",
  "sstv",
  "tonesq",
@@ -641,6 +689,10 @@ dependencies = [
  "cw",
  "libm",
 ]
+
+[[package]]
+name = "sntp"
+version = "0.1.0"
 
 [[package]]
 name = "sotaspot"

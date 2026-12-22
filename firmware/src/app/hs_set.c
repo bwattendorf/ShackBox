@@ -133,7 +133,7 @@ int hs_set_cycles(int f)
 int hs_set_tx_mode(const struct settings *s)
 {
     if (s->hsx_tx_mode == HSM_P25)      /* no P25 network: only transcoded */
-        return s->hsx_xcode == 1 ? HSM_P25 : HSM_DMR;
+        return settings_hsx_xcode_on(s) ? HSM_P25 : HSM_DMR;
     return s->hsx_tx_mode < HSM_N ? s->hsx_tx_mode : HSM_DMR;
 }
 
@@ -171,7 +171,7 @@ void hs_set_cfg(const struct settings *s, int on, int unlocked, struct hs_cfg *c
     c->rf_tx = s->hsx_rf_tx == 1;
     c->rf_tx_mode = (uint8_t)hs_set_tx_mode(s);
     c->tx_unlocked = unlocked == 1;
-    c->xcode = s->hsx_xcode == 1;
+    c->xcode = settings_hsx_xcode_on(s);
 }
 
 void hs_set_next(struct settings *s, int f)
@@ -194,11 +194,11 @@ void hs_set_next(struct settings *s, int f)
         };
         int m = hs_set_tx_mode(s);
 
-        s->hsx_tx_mode = m == HSM_DSTAR && s->hsx_xcode == 1 ? HSM_P25 : next[m];
+        s->hsx_tx_mode = m == HSM_DSTAR && settings_hsx_xcode_on(s) ? HSM_P25 : next[m];
         return;
     }
     case HSF_XCODE:
-        s->hsx_xcode = s->hsx_xcode == 1 ? 0 : 1;
+        s->hsx_xcode = settings_hsx_xcode_on(s) ? 0 : HSX_XCODE_ON;
         return;
     case HSF_TOT:
         s->hsx_tot_min = s->hsx_tot_min == 1 ? 2 : 1;
@@ -315,7 +315,7 @@ void hs_set_text(const struct settings *s, int f, char *out, int size)
         format(out, size, "%d s", hang_s(s));
         return;
     case HSF_XCODE:
-        format(out, size, "%s", s->hsx_xcode == 1 ? "ON" : "OFF");
+        format(out, size, "%s", settings_hsx_xcode_on(s) ? "ON" : "OFF");
         return;
     }
     if (f >= HSF_RF_DSTAR && f <= HSF_RF_M17) {

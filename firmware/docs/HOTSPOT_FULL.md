@@ -20,7 +20,7 @@ NOT TRIED ON A RADIO. Everything here is tested on the PC only.
 | The router: where a call may go, the floor, heard list | `app/hs_core.c` | built and tested; `hs_route_rf` / `hs_route_net` had NO caller |
 | Settings bytes 464..615 | `rtos/settings.h`, `app/hs_set.c` | NET page built; six bytes had no key and nothing read them: `hsx_rf_modes` 465, `hsx_relay` 466, `hsx_rf_tx` 467, `hsx_tx_mode` 478, `hsx_tot_min` 479, `hsx_hang_s` 612 |
 | The transmit source | `drivers/tx_guard.c` `TXG_SRC_HOTSPOT` | rule there (120 s a call, 10 tries, 60 an hour); nothing asked with it |
-| The bench lock | `app/hotspot_tx.h` `GEN_TX_BENCH_HOTSPOT 0` | a constant; no console unlock |
+| The bench lock | `app/hotspot_tx.h` `GEN_TX_BENCH_HOTSPOT 0` | a constant; at this survey there was no console unlock. Now: `hotspot unlock` on the USB console opens it until the next start (never saved), `hotspot lock` shuts it (app/hotspot.c, app/ui_cmd.c; see "Bench lock" below) |
 | The RF side | `modes/*.c` receivers and transmitters | receivers hand frames to the vocoder (`dv_voice`) and the call to `dv_call`; transmitters encode the microphone only |
 
 ## What is missing, and the plan (in this order, each step tested)
@@ -133,7 +133,7 @@ has been on the radio yet.
   frames a second at most); the pages share one copy of the heard list.
 
 - Transcoding (branch hs-transcode, 2026-12-22; host-tested only):
-  SETUP > RF > XCODE (byte 864, OFF by default) turns the "no (codec)"
+  SETUP > RF > XCODE (byte 870, ON only as 0x5A, OFF by default) turns the "no (codec)"
   pairs into transcoded calls, all 12 pairs of AMBE+2, D-STAR AMBE, IMBE
   and Codec 2, both directions, P25 included (`app/hs_xcode.c`,
   `tests/test_hs_xcode.c`; docs/HOTSPOT.md "Transcoding"). RF -> net in

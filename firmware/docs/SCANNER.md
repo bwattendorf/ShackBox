@@ -188,7 +188,9 @@ digital mode you do not know, or that carries more than one. When its
 squelch opens, the radio's own decoders are tried in turn, each for
 0.6 s from when the radio is in its mode: P25, DMR, NXDN (9600), NXDN-N
 (4800), YSF, D-STAR. The first whose frames it hears (P25 data units,
-DMR or NXDN frame syncs, YSF FICHs, D-STAR syncs) is kept for the rest of
+DMR bursts, three NXDN SACCHs with a good CRC, YSF FICHs, a D-STAR call
+begun: a good header, or its data sync found again 21 frames on; none of
+these on noise or FM audio, `app/scanner_found.c`) is kept for the rest of
 the reception, and from then on it is the call display's as on any
 channel of that mode: the unit and talkgroup IDs (P25, DMR, NXDN), the
 code heard, VOICE / DATA / NO SYNC, ENCRYPTED: skipped (P25). The page

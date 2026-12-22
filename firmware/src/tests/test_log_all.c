@@ -26,6 +26,7 @@ static uint32_t got_n;
 static char queue[4096];
 static uint32_t q_tail;
 static const char *input;
+static uint32_t input_set, input_delay; /* typed @input_delay ticks after run() starts */
 
 /* the other tasks: a line every @every ticks while the console works,
  * until @until (so that a test of a "log all" that would never end, ends) */
@@ -41,6 +42,8 @@ int usb_read(uint8_t *buf, int max)
 {
     int n = 0;
 
+    if (host_ticks - input_set < input_delay)
+        return 0;                       /* not typed yet */
     while (input && *input && n < max)
         buf[n++] = (uint8_t)*input++;
     return n;
@@ -111,6 +114,7 @@ static int run(const char *line, uint32_t ms)
     uint32_t t0 = host_ticks;
 
     input = line;
+    input_set = t0;
     while (host_ticks - t0 < ms * TICKS_PER_MS) {
         if (!(input && *input) && !pending)
             return 1;
@@ -221,5 +225,28 @@ int main(void)
     CHECK(run("log\r", 60000));
     CHECK_EQ(count("one more"), 1);
     CHECK_EQ(count("before "), 0);
+
+    /* "log on" (every session starts so) on that slow link, lines still
+     * coming faster than it takes them, and a command typed a second
+     * later: answered within seconds, not when the lines stop (Fix
+     * 2026-12-22: follow_log read up to the log's moving end, so it never
+     * returned and nothing typed was read) */
+    rate = 2000;
+    CHECK(run("log on\r", 1000));
+    every = 15 * TICKS_PER_MS, last_line = host_ticks, until = host_ticks + 300 * TICKS_PER_SEC;
+    phase = 3;
+    got_n = 0;
+    input_delay = TICKS_PER_SEC;
+    {
+        uint32_t t0 = host_ticks;
+
+        /* each remote task round ends: run() stops after 5 s, the
+         * answer is there by then (it would have come only after the
+         * five minutes of lines, in one round that long) */
+        run("echo typed while following\r", 5000);
+        CHECK(host_ticks - t0 < 10 * TICKS_PER_SEC);
+        CHECK(count("\ntyped while following\r\n") == 1);
+    }
+    input_delay = 0;
     return check_done("test_log_all");
 }

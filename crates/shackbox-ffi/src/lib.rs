@@ -38,12 +38,16 @@ pub mod chirp_if;
 pub mod eq_if;
 pub mod battery_if;
 pub mod track_if;
+pub mod rotator_if;
 pub mod civ_if;
 pub mod dpmr_if;
 pub mod crossmode_if;
 pub mod xara_heap;
 pub mod xara_if;
 pub mod p25t_if;
+pub mod heard_if;
+pub mod prop_if;
+pub mod msk144_if;
 /// Tests that use the shared station table or the map window take this.
 #[cfg(test)]
 pub(crate) static SHARED: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -60,6 +64,7 @@ pub mod dstar_if;
 pub mod voicemem_if;
 pub mod nmea_if;
 pub mod mapfile_if;
+pub mod ids_if;
 pub mod webmap_if;
 pub mod detect_if;
 pub mod digi_if;
@@ -68,7 +73,9 @@ pub mod emergency_if;
 pub mod traffic_if;
 pub mod map_if;
 pub mod rxmode_if;
+pub mod sntp_if;
 pub mod wsprrx_if;
+pub mod fst4w_if;
 pub mod marschat_if;
 pub mod vara_rx_if;
 pub mod ft4_if;
@@ -90,6 +97,7 @@ pub mod cwassist_if;
 pub mod macro_if;
 pub mod pocsag_if;
 pub mod tonesq_if;
+pub mod rxgrp_if;
 pub mod tz_if;
 pub mod webptt_if;
 pub mod pskrep_if;
@@ -115,6 +123,7 @@ mod lent;
 mod line_tx;
 pub mod net_if;
 pub mod sota_if;
+pub mod dxc_if;
 
 use aprs::ax25::{self, Addr, SliceWriter};
 use aprs::Aprs;
@@ -626,6 +635,7 @@ mod abi_guard {
             include_str!("macro_if.rs"),
             include_str!("pocsag_if.rs"),
             include_str!("tonesq_if.rs"),
+            include_str!("rxgrp_if.rs"),
             include_str!("tz_if.rs"),
             include_str!("webptt_if.rs"),
             include_str!("pskrep_if.rs"),
@@ -671,9 +681,11 @@ mod abi_guard {
             include_str!("eq_if.rs"),
             include_str!("battery_if.rs"),
             include_str!("track_if.rs"),
+            include_str!("rotator_if.rs"),
             include_str!("civ_if.rs"),
             include_str!("dpmr_if.rs"),
             include_str!("crossmode_if.rs"),
+            include_str!("sntp_if.rs"),
             include_str!("winlink_if.rs"),
             include_str!("hamclock_if.rs"),
             include_str!("weather_if.rs"),
@@ -683,6 +695,8 @@ mod abi_guard {
             include_str!("xara_heap.rs"),
             include_str!("p25t_if.rs"),
             include_str!("net_if.rs"),
+            include_str!("heard_if.rs"),
+            include_str!("msk144_if.rs"),
         ];
         let mut sig = String::new();
         let mut in_sig = false;
@@ -737,6 +751,7 @@ mod abi_guard {
             include_str!("../include/shackbox_macro.h"),
             include_str!("../include/shackbox_pocsag.h"),
             include_str!("../include/shackbox_tonesq.h"),
+            include_str!("../include/shackbox_rxgrp.h"),
             include_str!("../include/shackbox_tz.h"),
             include_str!("../include/shackbox_netfinder.h"),
             include_str!("../include/shackbox_webptt.h"),
@@ -786,6 +801,9 @@ mod abi_guard {
             include_str!("../include/shackbox_p25t.h"),
             include_str!("../include/shackbox_lookup.h"),
             include_str!("../include/shackbox_sota.h"),
+            include_str!("../include/shackbox_sntp.h"),
+            include_str!("../include/shackbox_heard.h"),
+            include_str!("../include/shackbox_msk144.h"),
         ];
         for line in hs
             .iter()

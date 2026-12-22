@@ -16,6 +16,7 @@ cw = { path = "../cw" }
 morse_trainer = { path = "../morse_trainer" }
 skimmer = { path = "../skimmer" }
 wspr = { path = "../wspr" }
+fst4w = { path = "../fst4w" }
 marschat = { path = "../marschat" }
 vara = { path = "../vara" }
 ft8 = { path = "../ft8" }
@@ -39,8 +40,10 @@ cwassist = { path = "../cwassist" }
 macros = { path = "../macros" }
 pocsag = { path = "../pocsag" }
 tonesq = { path = "../tonesq" }
+rxgrp = { path = "../rxgrp" }
 tz = { path = "../tz" }
 netfinder = { path = "../netfinder" }
+dxcluster = { path = "../dxcluster" }
 webptt = { path = "../webptt" }
 pskreport = { path = "../pskreport" }
 sotaspot = { path = "../sotaspot" }
@@ -57,6 +60,7 @@ audio = { path = "../audio" }
 sstv = { path = "../sstv" }
 wefax = { path = "../wefax" }
 mapfile = { path = "../mapfile" }
+ids = { path = "../ids" }
 ardop = { path = "../ardop" }
 sat = { path = "../sat" }
 dstar-dr = { path = "../dstar-dr" }
@@ -83,4 +87,9 @@ wlgw = { path = "../wlgw" }
 xara-phy = { path = "../xara-phy" }
 xara-arq = { path = "../xara-arq" }
 p25trunk = { path = "../p25trunk" }
+sntp = { path = "../sntp" }
+propagation = { path = "../propagation" }
+rotator = { path = "../rotator" }
+msk144 = { path = "../msk144" }
 libm = "0.2"
+heardmap = { path = "../heardmap" }

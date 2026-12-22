@@ -1,0 +1,9 @@
+[package]
+name = "dxcluster"
+description = "no_std DX cluster parsing for ShackBox: telnet-stream line parser (DX spots, WWV/WCY, announcements; login prompts and chatter skipped), a fixed-size spot store with dedup and age-out, band/mode/continent filters from a built-in callsign-prefix table, and needed marks against the log's worked list. Parses only; nothing transmits and there is no network code"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]

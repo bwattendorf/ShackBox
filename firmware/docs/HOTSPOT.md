@@ -24,7 +24,9 @@ simulated servers; nothing has linked to a real network from ShackBox.
 - `app/hotspot_ui.c`: LINK, the reflector (XRF and three digits), its
   module, an optional host; the call now and the last three.
   `app/hotspot_json.c` and `wifi/hotspot_page.html`: the same on the web
-  page `/hotspot`. The CLOCK page's panel shows the link and the last call.
+  page `/hotspot` (behind the console password; with no `CONSOLE_PASSWORD`
+  the page is closed and `/hotspot.json` is `403`). The CLOCK page's panel
+  shows the link and the last call.
 - Settings: `hs_ref`, `hs_mod`, `hs_host` (bytes 220..267); the call sign
   is SET > My Station's.
 - One receiver: LINK is refused while Scout runs, and Scout does not start
@@ -215,8 +217,10 @@ The Cortex-A9 will be many times slower than the PC; whether every pair
 fits in 20 ms there is unknown until `voc xbench` runs on the radio. The
 guard refuses a pair that does not fit.
 
-The setting: SETUP > RF > XCODE, OFF/ON, settings byte 864 (`hsx_xcode`,
-ON only when exactly 1). OFF by default (a new file, a reset, and every
+The setting: SETUP > RF > XCODE, OFF/ON, settings byte 870 (`hsx_xcode`,
+ON only when exactly 0x5A, `HSX_XCODE_ON`; it was byte 864, ON as 1, on
+this branch before its merge with libs-1222, and such a file reads OFF:
+docs/SETTINGS_MAP.md). OFF by default (a new file, a reset, and every
 older settings file, which is shorter and reads 0), because: the ARM's
 CPU cost is unmeasured; a call lends up to 23 KB of heap; two vocoders
 in a row lower the voice quality; and OFF keeps the hotspot exactly as it

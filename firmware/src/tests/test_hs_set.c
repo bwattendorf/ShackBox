@@ -255,10 +255,30 @@ int main(void)
         CHECK_EQ(c.rf_tx_mode, HSM_DMR);
         hs_set_text(&z, HSF_TXMODE, t, sizeof t);
         CHECK_STR(t, "DMR");
-        /* XCODE: ON only when exactly 1; P25 on the air only with it
-           (no P25 network: always transcoded) */
+        /* XCODE: ON only when exactly HSX_XCODE_ON (0x5A, byte 870); P25
+           on the air only with it (no P25 network: always transcoded).
+           The 1 that meant ON on the hs-transcode branch (byte 864) is OFF,
+           and so is every other byte but 0x5A */
+        {
+            static const uint8_t not_on[] = { 1, 2, 0x5B, 0xA5, 0xFF };
+
+            for (int k = 0; k < (int)sizeof not_on; k++) {
+                z.hsx_xcode = not_on[k];
+                hs_set_text(&z, HSF_XCODE, t, sizeof t);
+                CHECK_STR(t, "OFF");
+                hs_set_cfg(&z, 1, 1, &c);
+                CHECK_EQ(c.xcode, 0);
+                z.hsx_tx_mode = HSM_P25;
+                CHECK_EQ(hs_set_tx_mode(&z), HSM_DMR);
+                z.hsx_tx_mode = HSM_DMR;
+                hs_set_next(&z, HSF_XCODE);     /* a tap from a stray byte: ON, the real value */
+                CHECK_EQ(z.hsx_xcode, HSX_XCODE_ON);
+            }
+            z.hsx_xcode = 0;
+        }
         hs_set_next(&z, HSF_XCODE);
-        CHECK_EQ(z.hsx_xcode, 1);
+        CHECK_EQ(z.hsx_xcode, HSX_XCODE_ON);
+        CHECK_EQ(z.hsx_xcode, 0x5A);
         hs_set_text(&z, HSF_XCODE, t, sizeof t);
         CHECK_STR(t, "ON");
         hs_set_cfg(&z, 1, 0, &c);

@@ -17,7 +17,7 @@ ShackBox is free, open firmware for the Icom IC-705, now in open beta. It is bui
 
 Running on my radio now: the 3D band scope, FT8 receive, SCOUT (a receive-only band watch; it heard 7 FT8 stations on 80 m in six minutes), a CLOCK world map with the grey line, and a satellite pass list with Doppler. The POTA, fox-hunting and ACARS pages open with live data, but they are early days. Plenty more is coming, and the site marks what has really run on a radio.
 
-Transmit: it starts OFF, with a 1% power cap. You turn it on yourself at SET > Function > Transmit, and raise the cap at Max TX Power. Transmit is still being bench-tested into a dummy load, so treat it as coming.
+Transmit: it starts OFF, with a 1% power cap. You turn it on yourself at SET > Function > Transmit, and raise the cap at Max TX Power. The first bench checks into a dummy load passed (the OFF switch and the 1% cap hold), but the signal itself has not been measured yet, so treat transmit as coming.
 
 Please back up first (the backup guide is in the first comment). Hold POWER at switch-on any time to start Icom's stock firmware.
 

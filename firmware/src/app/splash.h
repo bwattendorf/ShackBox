@@ -3,7 +3,9 @@
  * its memory given back. A 480 x 272 BMP, 16-bit (5-6-5 or 5-5-5) or
  * 24-bit, uncompressed, top or bottom row first (app/sstv_pic.h's
  * reader; tools/png2bmp.py makes one). SET > Display > Start screen OFF
- * (struct settings splash_off) leaves it out. Read into the heap (about
+ * (struct settings splash_off) leaves it out, and so does the way back
+ * from an app (apps_back): APP.BIN starts again then, but the radio
+ * does not. Read into the heap (about
  * 260 KB, asked with heap_room first): no room, another size or not a
  * BMP the reader takes, and it is left out with a line in the log; no
  * file, nothing. A touch takes it away sooner.
@@ -12,7 +14,9 @@
  * splash_load has finished (picture read, no file, OFF, or not read),
  * SPLASH_WAIT_MS at most, so the first lit frame is the picture (or the
  * main screen when there is none), never the main screen, then the
- * picture, then the main screen again. */
+ * picture, then the main screen again. A picture read only after the
+ * screen lit without it (the wait ran out: a slow card, a busy start)
+ * is dropped, never shown over the main screen (splash_too_late). */
 #ifndef APP_SPLASH_H
 #define APP_SPLASH_H
 
@@ -33,6 +37,14 @@ static inline int splash_hold(int settled, uint32_t waited_ms)
     return !settled && waited_ms < SPLASH_WAIT_MS;
 }
 
+/* 1 when a picture read now must not be shown: the screen has lit
+ * (@lit) and the picture is not already up (@shown 0), so it would come
+ * between the main screen and the main screen again */
+static inline int splash_too_late(int lit, int shown)
+{
+    return lit && !shown;
+}
+
 /* the remote task, once the card is open and the settings read */
 void splash_load(void);
 /* 1 once splash_load has finished, whatever came of it (any task) */
@@ -40,5 +52,8 @@ int splash_settled(void);
 /* the gui task, every tenth: the picture shown once read, then taken
  * away and freed */
 void splash_poll(void);
+/* the gui task, once the LCD is first lit: from then on a picture read
+ * late is dropped (splash_too_late) */
+void splash_lit(void);
 
 #endif

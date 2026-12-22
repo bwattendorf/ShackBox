@@ -474,9 +474,13 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, navtex_center), 856);
     CHECK_EQ((int)offsetof(struct settings, wx_units), 860);  /* MENU > DIGITAL > WEATHER */
     CHECK_EQ((int)offsetof(struct settings, pskrep), 861);    /* SET > Function > PSKReporter */
-    CHECK_EQ((int)offsetof(struct settings, pad862), 862);
-    CHECK_EQ((int)offsetof(struct settings, hsx_xcode), 864); /* DV GW RF > XCODE */
-    CHECK_EQ((int)sizeof(struct settings), 868);
+    CHECK_EQ((int)offsetof(struct settings, dv_call_own), 862);   /* cloud/my-call */
+    CHECK_EQ((int)offsetof(struct settings, pad863), 863);
+    CHECK_EQ((int)offsetof(struct settings, pad864), 864);    /* left for sharc-rx (864..869) */
+    CHECK_EQ((int)offsetof(struct settings, hsx_xcode), 870); /* DV GW RF > XCODE (hs-transcode, 864 on its branch) */
+    CHECK_EQ((int)offsetof(struct settings, pad871), 871);
+    CHECK_EQ((int)offsetof(struct settings, rx800_on), 872);  /* SET > Function > 800 MHz RX (rx800.h) */
+    CHECK_EQ((int)sizeof(struct settings), 876);        /* rx800_on 872 + padding 873..875 */
     CHECK_EQ((int)sizeof(struct settings) % 4, 0);
     CHECK(HEADER + sizeof(struct settings) <= sizeof buf);     /* a file still fits settings.c's buffer */
     {
@@ -998,7 +1002,9 @@ static void test_transmit_off(void)
     tx_enable_load(&s);
     CHECK_EQ(tx_guard_enabled(), 0);
     CHECK_EQ(tx_guard_max_power(), 1);
-    /* ON and 25 % saved and read back; then a damaged byte: OFF, 1 % */
+    /* ON and 25 % saved and read back: the cap is kept, but Transmit
+     * starts OFF whatever was saved (Bruce, 2026-12-22; tx_enable_load);
+     * then a damaged byte: OFF, 1 % */
     s.tx_enable = TXG_ENABLE_ON;
     s.tx_max_pct = 25;
     settings_set(&s);
@@ -1006,8 +1012,10 @@ static void test_transmit_off(void)
     restart();
     settings_load();
     settings_get(&s);
+    CHECK_EQ(s.tx_enable, TXG_ENABLE_ON);
+    tx_guard_set_enabled(1);
     tx_enable_load(&s);
-    CHECK_EQ(tx_guard_enabled(), 1);
+    CHECK_EQ(tx_guard_enabled(), 0);
     CHECK_EQ(tx_guard_max_power(), 25);
     memset(old, 0, sizeof old);
     old[344] = 2;
@@ -1760,7 +1768,7 @@ static void test_versions(void)
     CHECK_EQ(s.tx_enable, 0);
 
     /* version 3 of 864 bytes (before XCODE), full of 0xFF: read whole,
-       XCODE (864) off as the default, Transmit as the file has it OFF */
+       XCODE (870) off as the default, Transmit as the file has it OFF */
     {
         static uint8_t v3[864];
 
@@ -1788,9 +1796,9 @@ static void test_versions(void)
 
 /* SET > Function > PSKReporter (byte 861, app/pskrep.h): int17's own file
  * (860 bytes, version 3, from before it) and every older file read it 0,
- * ON, Bruce's default (nothing is sent without a call, a locator and the
- * Wi-Fi); a full-size file's own byte is read as it is (0xFF: not ON,
- * pskrep_on_of, test_pskrep); OFF saved and read back; nothing round it
+ * OFF, Bruce's default since 2026-12-22 (pskrep_on_of, test_pskrep); a
+ * full-size file's own byte is read as it is (0xFF: not ON); ON (2,
+ * PSKREP_SAVED_ON) saved and read back; nothing round it
  * moved, Transmit untouched */
 static void test_pskrep_byte(void)
 {
@@ -1811,9 +1819,10 @@ static void test_pskrep_byte(void)
     settings_get(&s);
     CHECK_EQ(s.wlgw_fam, 3);            /* the file's own, read */
     CHECK_EQ(s.wlgw_band, 4);
-    CHECK_EQ(s.pskrep, 0);              /* ON */
+    CHECK_EQ(s.pskrep, 0);              /* OFF */
     CHECK_EQ(s.wx_units, 0);            /* the US units */
-    CHECK_EQ(s.pad862[0] | s.pad862[1], 0);
+    CHECK_EQ(s.dv_call_own, 0);         /* no byte 862: the DV call follows */
+    CHECK_EQ(s.pad863, 0);
     CHECK_EQ(s.tx_enable, 0);
     /* a full-size version 3 file full of 0xFF: its byte as it is (not ON) */
     memset(old, 0xFF, sizeof old);
@@ -1836,22 +1845,179 @@ static void test_pskrep_byte(void)
             CHECK_EQ(s.tx_enable, 0);
         }
     put_version = 1;
-    /* a reset: 0; OFF saved and read back */
+    /* a reset: 0 (OFF); ON (PSKREP_SAVED_ON, 2) saved and read back */
     make_card();
     restart();
     settings_load();
     settings_get(&s);
     CHECK_EQ(s.pskrep, 0);
-    s.pskrep = 1;
+    s.pskrep = 2;
     s.wlgw_fam = 2;
     settings_set(&s);
     CHECK_EQ(settings_save(), 0);
     restart();
     settings_load();
     settings_get(&s);
-    CHECK_EQ(s.pskrep, 1);
+    CHECK_EQ(s.pskrep, 2);
     CHECK_EQ(s.wx_units, 0);            /* the byte before it untouched */
     CHECK_EQ(s.wlgw_fam, 2);
+    CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
+}
+
+/* SET > Function > 800 MHz RX (byte 872, drivers/rx800.h): ON only as
+ * exactly RX800_ON (0x5A). Files from master (864 bytes), from
+ * hs-transcode and freedv-app (868, their own byte at 864) and from
+ * sharc-rx (872, bytes 864..869 its own) read it OFF; a full-size file of
+ * 0xFF keeps 0xFF, which is not ON; ON saved and read back; Transmit
+ * untouched. */
+static void test_rx800_byte(void)
+{
+    static uint8_t old[sizeof(struct settings)];
+    static const struct { int size, at, val; } other[] = {
+        { 864, -1, 0 },                 /* master today */
+        { 868, 864, 1 },                /* hs-transcode: hsx_xcode on */
+        { 868, 864, 2 },                /* freedv-app: fdv_mode */
+        { 872, 864, 0xFF },             /* sharc-rx: 864..869 its own */
+    };
+    struct settings s;
+
+    for (int i = 0; i < (int)(sizeof other / sizeof other[0]); i++) {
+        memset(old, 0, sizeof old);
+        if (other[i].at >= 0)
+            memset(old + other[i].at, other[i].val, (size_t)(other[i].size - other[i].at));
+        old[(int)offsetof(struct settings, wlgw_fam)] = 3;
+        put_version = 3;
+        put_file("SETTINGS.BIN", 2400 + i, old, other[i].size, 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        CHECK(from >= 0);
+        settings_get(&s);
+        CHECK_EQ(s.wlgw_fam, 3);        /* the file's own, read */
+        CHECK_EQ(s.rx800_on, 0);
+        CHECK(s.rx800_on != RX800_ON);
+        CHECK_EQ(s.tx_enable, 0);
+    }
+    /* a full-size file of 0xFF: its byte as it is, not ON */
+    memset(old, 0xFF, sizeof old);
+    old[344] = 0;
+    put_file("SETTINGS.BIN", 2410, old, (int)sizeof old, 1);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.rx800_on, 0xFF);
+    CHECK(s.rx800_on != RX800_ON);
+    CHECK_EQ(s.tx_enable, 0);
+    /* a reset: OFF; ON saved and read back, the bytes round it untouched */
+    put_version = 1;
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.rx800_on, 0);
+    s.rx800_on = RX800_ON;
+    s.pskrep = 2;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK(s.rx800_on == RX800_ON);
+    CHECK_EQ(s.rx800_on, 0x5A);
+    CHECK_EQ(s.pskrep, 2);
+    for (int i = 0; i < 6; i++)
+        CHECK_EQ(s.pad864[i], 0);
+    CHECK_EQ(s.hsx_xcode | s.pad871, 0);
+    CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
+}
+
+/* DV GW > SETUP > RF > XCODE (byte 870, settings_hsx_xcode_on): ON only as
+ * exactly HSX_XCODE_ON (0x5A), because ON puts transcoded calls on the air
+ * (through tx_guard). The hs-transcode branch's own files (868 bytes, its
+ * XCODE at 864: 1 ON, and any other byte there), master's (864),
+ * libs-1222's (876, 870 padding 0), freedv-app's (868, fdv_mode at 864)
+ * and sharc-rx's (872, 864..869 its own) all read it OFF; only 0x5A at
+ * 870 is ON; a full-size file of 0xFF or 1 at 870 is not ON; ON saved and
+ * read back with the bytes round it untouched; Transmit untouched. */
+static void test_xcode_byte(void)
+{
+    static uint8_t old[sizeof(struct settings)];
+    static const struct { int size, at, val; } other[] = {
+        { 864, -1, 0 },                 /* master before the merge */
+        { 868, 864, 1 },                /* hs-transcode before the merge: XCODE ON (1 at 864) */
+        { 868, 864, 0xFF },             /* ... and any other byte there */
+        { 868, 864, 2 },                /* freedv-app: fdv_mode */
+        { 872, 864, 0xFF },             /* sharc-rx: 864..869 its own */
+        { 876, -1, 0 },                 /* libs-1222: 870 padding, 0 */
+        { 876, 870, 1 },                /* a 1 at 870 (the old ON value, one byte on) */
+        { 876, 864, 0x01 },             /* 864..875 all 1 */
+    };
+    struct settings s;
+
+    for (int i = 0; i < (int)(sizeof other / sizeof other[0]); i++) {
+        memset(old, 0, sizeof old);
+        if (other[i].at >= 0)
+            memset(old + other[i].at, other[i].val, (size_t)(other[i].size - other[i].at));
+        old[(int)offsetof(struct settings, wlgw_fam)] = 3;
+        put_version = 3;
+        put_file("SETTINGS.BIN", 2420 + i, old, other[i].size, 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        CHECK(from >= 0);
+        settings_get(&s);
+        CHECK_EQ(s.wlgw_fam, 3);        /* the file's own, read */
+        CHECK(!settings_hsx_xcode_on(&s));
+        CHECK(s.hsx_xcode != HSX_XCODE_ON);
+        CHECK_EQ(s.tx_enable, 0);
+    }
+    /* the same files with 0x5A at 870 (the only ON): ON, whatever 864..869 hold */
+    for (int i = 0; i < 3; i++) {
+        static const int fill[] = { 0, 1, 0xFF };
+
+        memset(old, 0, sizeof old);
+        memset(old + 864, fill[i], 6);
+        old[870] = HSX_XCODE_ON;
+        put_version = 3;
+        put_file("SETTINGS.BIN", 2440 + i, old, (int)sizeof old, 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK(settings_hsx_xcode_on(&s));
+        CHECK_EQ(s.hsx_xcode, 0x5A);
+        CHECK_EQ(s.rx800_on, 0);        /* its neighbour not touched */
+        CHECK_EQ(s.tx_enable, 0);
+    }
+    /* a full-size file of 0xFF: its byte as it is, not ON */
+    memset(old, 0xFF, sizeof old);
+    old[344] = 0;
+    put_file("SETTINGS.BIN", 2450, old, (int)sizeof old, 1);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.hsx_xcode, 0xFF);
+    CHECK(!settings_hsx_xcode_on(&s));
+    CHECK_EQ(s.tx_enable, 0);
+    /* a reset: OFF; ON saved and read back, the bytes round it untouched */
+    put_version = 1;
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.hsx_xcode, 0);
+    CHECK(!settings_hsx_xcode_on(&s));
+    s.hsx_xcode = HSX_XCODE_ON;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK(settings_hsx_xcode_on(&s));
+    CHECK_EQ(s.hsx_xcode, 0x5A);
+    for (int i = 0; i < 6; i++)
+        CHECK_EQ(s.pad864[i], 0);
+    CHECK_EQ(s.pad871 | s.rx800_on, 0);
     CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
 }
 
@@ -2045,7 +2211,8 @@ static void test_wx_units_byte(void)
         settings_get(&s);
         CHECK_EQ(s.wx_units, 0);
         CHECK_EQ(s.pskrep, 0);          /* PSKReporter's byte, after the units: ON */
-        CHECK_EQ(s.pad862[0] | s.pad862[1], 0);
+        CHECK_EQ(s.dv_call_own, 0);     /* no byte 862: the DV call follows */
+        CHECK_EQ(s.pad863, 0);
         CHECK_EQ(s.tx_enable, 0);
     }
     put_version = 1;
@@ -2265,6 +2432,167 @@ static void test_startup_cw_bytes(void)
     CHECK_EQ(s.tx_enable, 0);
 }
 
+/* One call for everything (byte 862, dv_call_own): DV My Station's call
+ * (my_call, read by every DV mode) follows SET > My Station's call
+ * (ft8_call) until the operator sets a DV call of their own, then follows
+ * again when it is cleared. An older file's distinct DV call is kept. */
+static void test_dv_call(void)
+{
+    struct settings s;
+
+    /* fresh card: following, both calls empty (empty My Station) */
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.dv_call_own, 0);
+    CHECK_EQ(s.my_call[0], 0);
+
+    /* follow: setting My Station's call sets the DV call to match */
+    memset(s.ft8_call, 0, sizeof s.ft8_call);
+    memcpy(s.ft8_call, "W1BAW", 5);
+    settings_set(&s);
+    settings_get(&s);
+    CHECK_EQ(s.dv_call_own, 0);
+    CHECK_STR(s.my_call, "W1BAW");
+
+    /* it keeps following when My Station's call changes */
+    memset(s.ft8_call, 0, sizeof s.ft8_call);
+    memcpy(s.ft8_call, "K1XYZ", 5);
+    settings_set(&s);
+    settings_get(&s);
+    CHECK_STR(s.my_call, "K1XYZ");
+
+    /* a My Station call too long for a DV call (over 8) leaves none */
+    memset(s.ft8_call, 0, sizeof s.ft8_call);
+    memcpy(s.ft8_call, "VE3/K1XYZ/P", 11);
+    settings_set(&s);
+    settings_get(&s);
+    CHECK_EQ(s.my_call[0], 0);
+    memset(s.ft8_call, 0, sizeof s.ft8_call);
+    memcpy(s.ft8_call, "K1XYZ", 5);
+    settings_set(&s);
+
+    /* edit: an own DV call is kept and does not follow My Station */
+    settings_get(&s);
+    s.dv_call_own = 1;
+    memset(s.my_call, 0, sizeof s.my_call);
+    memcpy(s.my_call, "N0CALL", 6);
+    settings_set(&s);
+    settings_get(&s);
+    CHECK_EQ(s.dv_call_own, 1);
+    CHECK_STR(s.my_call, "N0CALL");
+    memset(s.ft8_call, 0, sizeof s.ft8_call);
+    memcpy(s.ft8_call, "W2AAA", 5);
+    settings_set(&s);
+    settings_get(&s);
+    CHECK_STR(s.my_call, "N0CALL");    /* unchanged: the operator's own */
+
+    /* an own call that happens to equal My Station's is still own */
+    settings_get(&s);
+    s.dv_call_own = 1;
+    memset(s.my_call, 0, sizeof s.my_call);
+    memcpy(s.my_call, "W2AAA", 5);     /* == ft8_call */
+    settings_set(&s);
+    memset(s.ft8_call, 0, sizeof s.ft8_call);
+    memcpy(s.ft8_call, "K9QQQ", 5);
+    settings_set(&s);
+    settings_get(&s);
+    CHECK_EQ(s.dv_call_own, 1);
+    CHECK_STR(s.my_call, "W2AAA");     /* did not follow the change */
+
+    /* an own call saved and read back stays own (the stored flag, not
+     * re-derived from the calls matching or not) */
+    CHECK_EQ(settings_save(), 0);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.dv_call_own, 1);
+    CHECK_STR(s.my_call, "W2AAA");
+    CHECK_STR(s.ft8_call, "K9QQQ");
+
+    /* clear: an empty DV call follows My Station again */
+    settings_get(&s);
+    s.dv_call_own = 0;
+    memset(s.my_call, 0, sizeof s.my_call);
+    settings_set(&s);
+    settings_get(&s);
+    CHECK_EQ(s.dv_call_own, 0);
+    CHECK_STR(s.my_call, "K9QQQ");     /* My Station's call */
+
+    /* an own DV call with no My Station call is kept (empty My Station) */
+    settings_get(&s);
+    memset(s.ft8_call, 0, sizeof s.ft8_call);
+    s.dv_call_own = 1;
+    memset(s.my_call, 0, sizeof s.my_call);
+    memcpy(s.my_call, "N0CALL", 6);
+    settings_set(&s);
+    settings_get(&s);
+    CHECK_STR(s.my_call, "N0CALL");
+
+    /* an older file (no dv_call_own byte): a DV call different from My
+     * Station's was the operator's own, so it is kept */
+    {
+        static uint8_t old[sizeof(struct settings)];
+        struct settings f;
+
+        memset(&f, 0, sizeof f);
+        memcpy(f.ft8_call, "W1BAW", 5);
+        memcpy(f.my_call, "N0CALL", 6);
+        memcpy(old, &f, sizeof f);
+        put_version = 3;
+        put_file("SETTINGS.BIN", 3000, old, 862, 1);   /* no byte 862 */
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.dv_call_own, 1);
+        CHECK_STR(s.my_call, "N0CALL");
+
+        /* a DV call equal to My Station's counts as following */
+        memset(&f, 0, sizeof f);
+        memcpy(f.ft8_call, "W1BAW", 5);
+        memcpy(f.my_call, "W1BAW", 5);
+        memcpy(old, &f, sizeof f);
+        put_file("SETTINGS.BIN", 3001, old, 862, 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.dv_call_own, 0);
+        CHECK_STR(s.my_call, "W1BAW");
+
+        /* no DV call in the old file: it follows My Station */
+        memset(&f, 0, sizeof f);
+        memcpy(f.ft8_call, "W1BAW", 5);
+        memcpy(old, &f, sizeof f);
+        put_file("SETTINGS.BIN", 3002, old, 862, 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.dv_call_own, 0);
+        CHECK_STR(s.my_call, "W1BAW");
+
+        /* a full older file with byte 862 padding 0 and a distinct DV call
+         * is still read as the operator's own */
+        memset(&f, 0, sizeof f);
+        memcpy(f.ft8_call, "W1BAW", 5);
+        memcpy(f.my_call, "N0CALL", 6);
+        f.dv_call_own = 0;              /* the byte was padding before */
+        memcpy(old, &f, sizeof f);
+        put_file("SETTINGS.BIN", 3003, old, sizeof f, 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.dv_call_own, 1);
+        CHECK_STR(s.my_call, "N0CALL");
+    }
+    put_version = 1;
+    make_card();
+}
+
 int main(void)
 {
     make_card();
@@ -2301,6 +2629,9 @@ int main(void)
     test_fd_last();
     make_card();
     test_pskrep_byte();
+    test_rx800_byte();
+    make_card();
+    test_xcode_byte();
     make_card();
     test_comp_on();
     make_card();
@@ -2321,6 +2652,8 @@ int main(void)
     test_wx_units_byte();
     make_card();
     test_versions();
+    make_card();
+    test_dv_call();
     make_card();
     test_second_read_fails();
     return check_done("test_settings");

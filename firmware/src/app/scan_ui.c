@@ -112,6 +112,7 @@ static void start(enum scan_kind kind)
     c.kind = kind;
     c.resume = !hold();
     c.get = memory_get;
+    c.ok = radio_mode_ok;               /* refused channels skipped (radio.h) */
     if (kind == SCAN_PROG) {
         if (!prog_range(&c.lo, &c.hi)) {
             menu_ui_note(tr(STR_SCAN_SCAN_NO_RANGE_HERE));

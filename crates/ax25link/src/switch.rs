@@ -36,6 +36,25 @@ impl<const N: usize> Switch<N> {
         Switch { links: [IDLE_LINK; N], next_tx: 0, next_ev: 0 }
     }
 
+    /// Make the same switch as [`Switch::new`] at `p` without building it
+    /// on the stack first (each link is about 6.5 kB; the firmware's task
+    /// stacks are small).
+    ///
+    /// # Safety
+    /// `p` is valid for writes and aligned for `Switch<N>`.
+    pub unsafe fn init_at(p: *mut Self) {
+        // SAFETY: as the caller promises; each field is written through a
+        // raw pointer, no reference to uninitialised memory is made.
+        unsafe {
+            core::ptr::addr_of_mut!((*p).next_tx).write(0);
+            core::ptr::addr_of_mut!((*p).next_ev).write(0);
+            let links = core::ptr::addr_of_mut!((*p).links).cast::<Link>();
+            for i in 0..N {
+                links.add(i).write(IDLE_LINK);
+            }
+        }
+    }
+
     /// Our callsign, for every link. False (nothing changed) unless all are
     /// disconnected.
     pub fn set_call(&mut self, local: Addr) -> bool {

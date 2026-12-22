@@ -1,6 +1,7 @@
 /* The start screen: see splash.h */
 #include "FreeRTOS.h"
 #include "task.h"
+#include "apps.h"
 #include "fat.h"
 #include "heap_room.h"
 #include "lib.h"
@@ -24,6 +25,7 @@ static lv_obj_t *canvas;
 static TickType_t shown_at;
 static volatile int touched;
 static volatile int settled;            /* splash_load has finished (splash_settled) */
+static int lit;                         /* the LCD lit (splash_lit): the gui task's */
 
 /* @size bytes of the file at @cluster into @px; 0, or -1 (said in the log) */
 static int read_into(uint32_t cluster, uint32_t size, uint16_t *px, struct sstv_rd *rd, uint32_t *lba,
@@ -78,8 +80,10 @@ static void load(void)
     uint8_t *buf;
 
     settings_get(&set);
-    if (set.splash_off || !ic705_dir || sdp_find(SDP_SPLASH, SPLASH_NAME, &dir, &cluster, &size))
-        return;                         /* OFF, or no file (\SHACKBOX\SPLASH, else \IC-705): nothing to say */
+    if (set.splash_off || apps_back(0))
+        return;                         /* OFF, or back from an app (not a start): nothing to say */
+    if (!ic705_dir || sdp_find(SDP_SPLASH, SPLASH_NAME, &dir, &cluster, &size))
+        return;                         /* no file (\SHACKBOX\SPLASH, else \IC-705): nothing to say */
     if (size < 54 || size > SPLASH_MAX_FILE) {
         LOGW(SPLASH_NAME ": %lu bytes, not a %d x %d BMP: not shown", (unsigned long)size, SPLASH_W, SPLASH_H);
         return;
@@ -112,6 +116,11 @@ void splash_load(void)
     settled = 1;                        /* read, missing, OFF or not read: the screen may light */
 }
 
+void splash_lit(void)
+{
+    lit = 1;
+}
+
 static void on_touch(lv_event_t *e)
 {
     (void)e;
@@ -124,6 +133,12 @@ void splash_poll(void)
 
     if (!px)
         return;
+    if (splash_too_late(lit, canvas != 0)) {
+        LOGW(SPLASH_NAME " read after the screen lit: not shown");
+        ready = 0;
+        vPortFree(px);
+        return;
+    }
     if (!canvas) {
         canvas = lv_canvas_create(lv_layer_top());
         lv_obj_remove_style_all(canvas);

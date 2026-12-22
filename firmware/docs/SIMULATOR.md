@@ -56,7 +56,7 @@ DIGITAL, FT8, DMM (and back to DIGITAL on its row), CLOCK, SET, SET >
 Display and SET > Time Set.
 
 `sim/scripts/scanner.txt` works SCAN > SCANNER (docs/SCANNER.md):
-`sim/card/IC-705/SCANNER.CSV` (made-up channels, one bad line) read and
+`sim/card/SHACKBOX/CONFIG/SCANNER.CSV` (made-up channels, one bad line) read and
 scanned, a signal received and logged, a P25 call with its IDs, one
 flagged encrypted and skipped, a group turned off, a lockout, the chip on
 the main screen and any key stopping it.
@@ -192,7 +192,7 @@ pictures every time.
 | `gps off`, `gps on` | the GPS switched off (no fix, no time) and on again |
 | `ptt` | the microphone's PTT pressed (PTT Lock off): tx_guard answers as on the radio, and its note shows (with SET > Function > Transmit OFF: "transmit is off"); nothing transmits |
 | `echo TEXT` | TEXT on stdout |
-| `fit` | the page opened last and the popups checked for a key partly off the screen or a text covered by a box drawn over it (`src/sim/fit.c`): each fault a `fit: ...` line, then `fit: N faults`; `sim/scripts/fit_pages.txt` and `python3 tools/test_sim_fit.py` run it on pages found faulty on the radio |
+| `fit` | the page opened last and the popups checked for a key partly off the screen, a text covered by a box drawn over it, or two texts printed over each other (`src/sim/fit.c`): each fault a `fit: ...` line, then `fit: N faults`; `sim/scripts/fit_pages.txt` and `python3 tools/test_sim_fit.py` run it on pages found faulty on the radio |
 | `nav` | on stderr, from `app/menu_nav.c`: a `nav name NAME\|PAGE\|BACK` line for each name `ui open` takes (the page it opens, where EXIT goes from it), then a `nav page PAGE` line for each page; for `tools/test_sim_all_pages.py` |
 | `dprs CALL LINE` | a D-STAR GPS line heard from CALL (its header's MY call; `-` none), as the slow data would bring it: through the same parser and checks (`modes/dprs.c`, the CRC included) into the CLOCK page's map; LINE without spaces, e.g. `$$CRCCE3E,AE5PL-T>API282,DSTAR*:!3302.39N/09644.66W>/` |
 | `dvheard CALL` | a D-STAR call from CALL ended, into the RX HISTORY (so the CLOCK page places it by its prefix); one a second of the radio's time |
