@@ -64,8 +64,15 @@ struct rx_setup {
 #define RX_M17    0x24
 #define RX_NXDN48 0x25
 #define RX_NXDN96 0x26
-/* A digital voice mode: its receiver is armlink.c's, its sound the ARM's */
-#define RX_LINK(mode) ((mode) >= RX_DSTAR && (mode) <= RX_NXDN96)
+/* FreeDV (700D, 700E, 1600): an audio modem on the upper sideband. The
+   SSB receiver's audio goes to the ARM (rx_fdv, armlink.h), which runs
+   codec2's modem and vocoder; it sends back the speech, and while
+   transmitting the modem's audio for tx.c's USB */
+#define RX_FDV    0x27
+/* A digital voice mode or FreeDV: its receiver is armlink.c's, its sound
+   the ARM's (upstream tests mode >= RX_DSTAR; ShackBox's DSB/ISB codes
+   0x30.. are past it, so the list is spelled out) */
+#define RX_LINK(mode) (((mode) >= RX_DSTAR && (mode) <= RX_NXDN96) || (mode) == RX_FDV)
 /* Our own codes for the receive-only modes inside SSB (radio.c sends them
    in LSB and USB with DSB or ISB chosen, drivers/ssb_rx.h,
    docs/DSB_ISB.md; stock's program does not have them). The transmitter
@@ -99,7 +106,8 @@ extern const struct rx_machine rx_dsb;          /* dsb.c */
 extern const struct rx_machine rx_isb;          /* isb.c: RX_ISB, RX_ISB_U, RX_ISB_L */
 /* ISB's two sides' last samples, before the AGC (isb.c) */
 void isb_side(float *upper, float *lower);
-/* the digital voice modes' (RX_DSTAR .. RX_NXDN96): rx_link, armlink.h */
+/* the digital voice modes' (RX_DSTAR .. RX_NXDN96): rx_link, armlink.h;
+   FreeDV's (RX_FDV): rx_fdv, there too */
 
 /* A frame's IQ as the baseband sample *x + j *y, full scale 1 */
 void rx_iq(const struct rx_frame *f, float *x, float *y);

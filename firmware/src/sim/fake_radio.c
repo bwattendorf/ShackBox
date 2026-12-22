@@ -151,14 +151,14 @@ static int preamp_of(int band)
     return hf_pre[band] - 1;
 }
 
-/* the filters, as radio.c's: stock's three (DV one, WFM none), in SSB two
- * wider before them (5.0k, 4.0k: our DSP program's, which the simulator
- * has) */
+/* the filters, as radio.c's: stock's three (DV and FreeDV one, WFM none),
+ * in SSB two wider before them (5.0k, 4.0k: our DSP program's, which the
+ * simulator has) */
 int radio_filter_count(int mode)
 {
     if (mode < 0 || mode >= RADIO_MODES || mode == RADIO_WFM)
         return 0;
-    if (RADIO_MODE_DV(mode))
+    if (RADIO_MODE_DV(mode) || RADIO_MODE_FDV(mode))
         return 1;
     return mode == RADIO_LSB || mode == RADIO_USB ? 5 : 3;
 }
@@ -183,7 +183,7 @@ static int filter_of(int mode)
 
     if (!n)
         return -1;
-    if (RADIO_MODE_DV(mode))
+    if (RADIO_MODE_DV(mode) || RADIO_MODE_FDV(mode))
         return 0;
     f = mode_filter[mode] - 1;
     if (!mode_filter[mode] || !radio_filter_ok(mode, f))

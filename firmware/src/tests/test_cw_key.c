@@ -30,6 +30,7 @@
 
 void link_tx_start(void) {}
 float link_tx(float mic) { return 0.0f; }
+float link_tx_audio(float mic) { return 0.0f; }   /* FreeDV's (armlink.c) */
 
 /* ---- the ARM's side; its ticks through a seam, for the stuck key */
 static int tick_stuck;                  /* 1: the keyer's key held down */

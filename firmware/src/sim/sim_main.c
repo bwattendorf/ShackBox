@@ -585,7 +585,7 @@ int sim_command(char *line)
     if (same_text(argv[0], "radio") && (argc == 2 || argc == 3)) {  /* radio 7074000 USB */
         static const char *const modes[RADIO_MODES] = {
             "LSB", "USB", "CW", "CW-R", "RTTY", "AM", "FM", "WFM",
-            "DV", "DMR", "YSF", "P25", "M17", "NXDN48", "NXDN96",
+            "DV", "DMR", "YSF", "P25", "M17", "NXDN48", "NXDN96", "FDV",
         };
         int mode = -1;
 

@@ -24,6 +24,7 @@
 
 void link_tx_start(void) {}
 float link_tx(float mic) { return 0.0f; }
+float link_tx_audio(float mic) { return 0.0f; }   /* FreeDV's (armlink.c) */
 
 #define N_RUN 48000                     /* 1 s a measurement */
 #define N_DFT 24000                     /* its last 0.5 s: 2 Hz bins */

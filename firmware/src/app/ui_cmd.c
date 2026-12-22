@@ -850,7 +850,7 @@ const struct remote_command ui_commands[] = {
     { "update", "[status|check|get|install|rollback|recover] [older] [channel]", 0,
       "the online update, from a release copied to the card's update folder IN (no Wi-Fi yet): check, download and check, install, go back, mend a cut one (update_cmd.c; PC-tested only)", cmd_update },
 #endif
-    { "voc", "bench [N]|rx [clear]|frames [FIRST [N]]|play on|off|test|link [clear]", 1, "the vocoders on the ARM (all of them): bench, the frames received, the sound to the DSP, self-tests; the modes on the ARM (link) (voc_cmd.c)", cmd_voc },
+    { "voc", "bench [N]|rx [clear]|frames [FIRST [N]]|play on|off|test|link [clear]|fdv [700D|700E|1600]", 1, "the vocoders on the ARM (all of them): bench, the frames received, the sound to the DSP, self-tests; the modes on the ARM (link); FreeDV's mode (voc_cmd.c)", cmd_voc },
 };
 const int ui_n_commands = sizeof ui_commands / sizeof ui_commands[0];
 

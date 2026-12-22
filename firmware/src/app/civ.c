@@ -71,7 +71,8 @@ int64_t civ_freq_of(const uint8_t in[5])
 }
 
 /* Icom's mode codes, in RADIO_* order up to DV; the other digital voice
- * modes are received through FM's front end and read as FM (05) */
+ * modes are received through FM's front end and read as FM (05); FreeDV,
+ * an audio modem on the upper sideband, reads as USB (01) */
 static const uint8_t mode_codes[] = {
     [RADIO_LSB] = 0x00, [RADIO_USB] = 0x01, [RADIO_CW] = 0x03, [RADIO_CWR] = 0x07,
     [RADIO_RTTY] = 0x04, [RADIO_AM] = 0x02, [RADIO_FM] = 0x05, [RADIO_WFM] = 0x06,
@@ -84,6 +85,8 @@ int civ_mode_code(int mode)
         return -1;
     if (mode < (int)sizeof mode_codes)
         return mode_codes[mode];
+    if (RADIO_MODE_FDV(mode))
+        return mode_codes[RADIO_USB];
     return 0x05;
 }
 

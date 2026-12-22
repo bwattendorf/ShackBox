@@ -396,7 +396,8 @@ int tx_guard_held(void)
 
 /* Each mode's emission around the frequency shown, Hz. Wider than the
  * signal (dsp/tx.c) so a small error stays inside:
- *   SSB: 300..2700 Hz audio on one side, taken as 0..3000;
+ *   SSB: 300..2700 Hz audio on one side, taken as 0..3000; FreeDV (an
+ *     audio modem through USB's modulator, dsp/tx.c) as USB;
  *   CW, RTTY: a keyed carrier on the frequency; +-1000 Hz, room for the
  *     keying's sidebands and for a later CW offset by the pitch (<= 900);
  *   AM: 3 kHz audio both sides, +-5000;
@@ -418,6 +419,7 @@ int tx_guard_emission(int mode, int digital, uint32_t hz, int32_t *lo, int32_t *
     if (digital && !RADIO_MODE_DV(mode) && mode != RADIO_WFM && mode != RADIO_FM)
         mode = mode == RADIO_LSB ? RADIO_LSB : RADIO_USB;
     switch (mode) {
+    case RADIO_FDV:
     case RADIO_USB:
         *lo = both ? -SSB_W : 0;
         *hi = SSB_W;
@@ -1116,6 +1118,7 @@ int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
               : test_fpga && !test_fpga_ok ? TXG_TEST_FPGA
               : tx_guard_rx_only_mode(mode) ? TXG_RX_ONLY       /* DSB, ISB: receive only */
               : rx_page ? TXG_RX_PAGE                           /* POCSAG, AIS, dPMR: receive only */
+              : mode == RADIO_FDV ? TXG_LOCKED                  /* FreeDV: not bench-checked here yet */
               : (src == TXG_SRC_MIC || src == TXG_SRC_BT || src == TXG_SRC_KEY) && ptt_lock ? TXG_PTT_LOCK
               : tx_guard_latched();
 

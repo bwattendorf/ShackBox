@@ -21,6 +21,12 @@
 
 #define W   480
 #define HH  UI_SCOPE_HEAD_H
+/* the header's middle (ui_scope_middle()): upstream's starts right of PEAK
+ * (x 46); ShackBox's view chip (UI_SCOPE_VIEW_CHIP_X, "SP+WF" at its widest,
+ * to about x 94) is there, so it starts after it and ends where upstream's
+ * does, short of CENTER / FIX */
+#define MID_X 100
+#define MID_W 248
 #define MAXR UI_SCOPE_ROWS_MAX
 #define SH  (s->sh)                     /* the spectrum's rows now (0: not shown) */
 #define WH  (s->wh)                     /* the waterfall's */
@@ -64,6 +70,7 @@ static struct scope3d hist3d;
 
 struct scope {
     lv_obj_t *spec, *wf, *frame, *note, *marker_wf, *spot[UI_SCOPE_SPOTS], *flag;
+    lv_obj_t *title, *middle;            /* "SPECTRUM SCOPE"; the room round it */
     lv_obj_t *mode, *grid, *edge[2], *axis[COLS - 1], *tick[COLS - 1];
     void (*mode_cb)(void);
     void (*grid_cb)(void);
@@ -573,8 +580,12 @@ lv_obj_t *ui_scope_create(lv_obj_t *parent, int y)
     lv_obj_set_ext_click_area(l, 6);
     lv_obj_add_flag(l, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(l, on_view, LV_EVENT_CLICKED, s);
-    l = label(h, UI_FG, tr(STR_SCOPE_SPECTRUM_SCOPE));
-    lv_obj_align(l, LV_ALIGN_CENTER, 0, 0);
+    s->title = label(h, UI_FG, tr(STR_SCOPE_SPECTRUM_SCOPE));
+    lv_obj_align(s->title, LV_ALIGN_CENTER, 0, 0);
+    /* between the view chip and the CENTER / FIX chip (which starts near
+     * x 355 at its widest): room for others' text, in place of the title */
+    s->middle = ui_box(h, MID_X, 0, MID_W, HH);
+    lv_obj_remove_flag(s->middle, LV_OBJ_FLAG_CLICKABLE);
     s->mode = label(h, 0xDCEBFF, tr(STR_SCOPE_CENTER));
     lv_obj_set_style_bg_opa(s->mode, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(s->mode, ui_c(0x1E508C), 0);
@@ -864,4 +875,23 @@ void ui_scope_clear(lv_obj_t *o, const char *note)
     lv_label_set_text(s->note, note ? note : tr(STR_SCOPE_NO_SCOPE_DATA));
     lv_obj_remove_flag(s->note, LV_OBJ_FLAG_HIDDEN);
     place_spots(s);
+}
+
+lv_obj_t *ui_scope_middle(lv_obj_t *scope)
+{
+    struct scope *s = lv_obj_get_user_data(scope);
+
+    return s->middle;
+}
+
+void ui_scope_show_title(lv_obj_t *scope, bool on)
+{
+    struct scope *s = lv_obj_get_user_data(scope);
+
+    if (on == lv_obj_has_flag(s->title, LV_OBJ_FLAG_HIDDEN)) {
+        if (on)
+            lv_obj_remove_flag(s->title, LV_OBJ_FLAG_HIDDEN);
+        else
+            lv_obj_add_flag(s->title, LV_OBJ_FLAG_HIDDEN);
+    }
 }

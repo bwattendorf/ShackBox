@@ -184,7 +184,7 @@ static void test_bcd(void)
 static void test_modes_and_meter(void)
 {
     static const int code[RADIO_MODES] = { 0x00, 0x01, 0x03, 0x07, 0x04, 0x02, 0x05, 0x06, 0x17,
-                                           0x05, 0x05, 0x05, 0x05, 0x05, 0x05 };
+                                           0x05, 0x05, 0x05, 0x05, 0x05, 0x05, 0x01 /* FreeDV: USB */ };
 
     for (int m = 0; m < RADIO_MODES; m++)
         CHECK_EQ(civ_mode_code(m), code[m]);

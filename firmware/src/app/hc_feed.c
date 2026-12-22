@@ -53,7 +53,7 @@ const char *hc_mode_name(int mode)
     /* the radio's own names (memory.c's, radio_ui.c's) */
     static const char *const names[RADIO_MODES] = {
         "LSB", "USB", "CW", "CW-R", "RTTY", "AM", "FM", "WFM",
-        "DV", "DMR", "YSF", "P25", "M17", "NXDN-N", "NXDN",
+        "DV", "DMR", "YSF", "P25", "M17", "NXDN-N", "NXDN", "FreeDV",
     };
 
     return mode >= 0 && mode < RADIO_MODES ? names[mode] : "";

@@ -19,10 +19,13 @@
 #include "keys.h"
 #include "layout.h"
 #include "popup.h"
+#include "scope.h"
 #include "settings.h"
 #include "softkeys.h"
 #include "theme.h"
 #include "lang.h"
+#include "radio.h"
+#include "../modes/fdv.h"
 
 #define HOLD_MS 5000                    /* a call stays on show this long after it ends */
 #define ROWS    7                       /* the history list's rows on a page */
@@ -53,6 +56,7 @@ static const char *mode_name(int mode)
     case CALL_M17:    return "M17";
     case CALL_NXDN48: return "NXDN-N";
     case CALL_NXDN96: return "NXDN";
+    case CALL_FDV:    return "FreeDV";
     default:          return "?";
     }
 }
@@ -132,7 +136,7 @@ static void describe(const struct call_entry *e, struct desc *d)
             d->place_msg = 1;
         }
         break;
-    default: {                          /* YSF, M17: the callsigns */
+    default: {                          /* YSF, M17: the callsigns; FreeDV's text */
         const char *s = t[CALL_T_DST];
 
         while (*s == '*')
@@ -236,7 +240,17 @@ static void on_call_tap(lv_event_t *e)
 
 static struct {
     lv_obj_t *box, *caller, *name, *dst, *time, *mode;
+    lv_obj_t *scope;                    /* whose header it is in */
 } line;
+
+/* the line, or the scope's title in its place */
+static void show_line(int on)
+{
+    if (!line.box)
+        return;
+    show(line.box, on);
+    ui_scope_show_title(line.scope, !on);
+}
 
 static struct {
     lv_obj_t *box, *caller, *sub, *name, *place, *dst, *time, *extra, *rx;
@@ -244,31 +258,28 @@ static struct {
 
 void call_ui_attach(lv_obj_t *screen)
 {
-    lv_obj_t *f = ui_layout_find("freq"), *sc = ui_layout_find("scope"), *row, *o;
+    lv_obj_t *sc = ui_layout_find("scope"), *row, *o;
 
     lv_memzero(&line, sizeof line);
     lv_memzero(&card, sizeof card);
-    if (f) {                            /* the chips' row, in the VFO panel */
-        lv_obj_t *panel = lv_obj_get_parent(f);
+    if (sc) {                           /* the line: in the scope's header, for its title */
+        lv_obj_t *mid = ui_scope_middle(sc);
+        int w = lv_obj_get_width(mid);
 
-        int w;
-
-        lv_obj_update_layout(panel);
-        w = lv_obj_get_width(panel) - 134 - 6;
-        o = line.box = ui_box(panel, 134, 52, w, 23);
-        ui_panel_style(o, 5, UI_PANEL, UI_PANEL_HI, 0x2E6E86);
+        line.scope = sc;
+        o = line.box = ui_box(mid, 0, 0, w, UI_SCOPE_HEAD_H);
         lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(o, on_call_tap, LV_EVENT_CLICKED, 0);
-        row = ui_box(o, 6, 0, w - 6 - 52, 23);     /* the mode at the right end */
+        row = ui_box(o, 0, 0, w - 64, UI_SCOPE_HEAD_H);     /* the mode at the right end */
         lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
         lv_obj_set_style_pad_column(row, 8, 0);
-        line.caller = ui_text(row, &ui_font_bold_16, UI_FG, "");
-        line.name = ui_text(row, &ui_font_semi_14, UI_FG, "");
-        line.dst = ui_text(row, &ui_font_semi_14, UI_CYAN, "");
-        line.time = ui_text(row, &ui_font_semi_14, UI_GREEN, "");
-        line.mode = ui_text(o, &ui_font_semi_12, UI_DIM, "");
-        lv_obj_align(line.mode, LV_ALIGN_RIGHT_MID, -6, 0);
+        line.caller = ui_text(row, &ui_font_semi_12, UI_FG, "");
+        line.name = ui_text(row, &ui_font_semi_10, UI_FG, "");
+        line.dst = ui_text(row, &ui_font_semi_10, UI_CYAN, "");
+        line.time = ui_text(row, &ui_font_semi_10, UI_GREEN, "");
+        line.mode = ui_text(o, &ui_font_semi_10, UI_DIM, "");
+        lv_obj_align(line.mode, LV_ALIGN_RIGHT_MID, 0, 0);
         show(o, 0);
     }
     if (sc) {                           /* over the top of the scope */
@@ -687,6 +698,39 @@ int call_ui_input(const struct input_event *e)
 
 /* ------------------------------------------------------------ the update */
 
+/* FreeDV's text: shown this long after it came */
+#define FDV_TEXT_MS 60000
+
+void call_ui_fdv(int on)
+{
+    static char snr[16], mode[16];
+    static uint32_t sync_ms;            /* when it was last in sync */
+    int sync = fdv_status.sync;
+    uint32_t now = now_ms();
+
+    if (!on || !line.box)
+        return;
+    if (card.box && !lv_obj_has_flag(card.box, LV_OBJ_FLAG_HIDDEN))
+        return;                         /* CARD: a call with the text on show */
+    /* shown, as a DV call's, only while in sync and HOLD_MS after; else
+     * call_ui_update() hid it and the scope's title is back */
+    if (sync)
+        sync_ms = now;
+    else if (!sync_ms || now - sync_ms >= HOLD_MS)
+        return;
+    lv_snprintf(mode, sizeof mode, "FreeDV %s", radio_fdv_name(radio_fdv_mode()));
+    lv_snprintf(snr, sizeof snr, "SNR %d dB", fdv_status.snr);
+    set(line.caller, "SYNC");
+    set_colour(line.caller, sync ? UI_GREEN : UI_FAINT);
+    set(line.name, sync ? snr : "");
+    set_colour(line.name, UI_FG);
+    set(line.dst, fdv_status.text[0] && now - fdv_status.text_ms < FDV_TEXT_MS
+                  ? (const char *)fdv_status.text : "");
+    set(line.time, "");
+    set(line.mode, mode);
+    show_line(1);
+}
+
 void call_ui_update(uint32_t hz, int dv, int sig_db)
 {
     static struct call c;
@@ -727,7 +771,7 @@ void call_ui_update(uint32_t hz, int dv, int sig_db)
         if (mode == CALL_SHOW_CARD && card.box)
             update_card(&e, &d, t, c.active);
     }
-    show(line.box, on && mode == CALL_SHOW_LINE);
+    show_line(on && mode == CALL_SHOW_LINE);
     show(card.box, on && mode == CALL_SHOW_CARD);
 
     if (pg.want != W_STAY) {            /* a page asked for by a touch or key */

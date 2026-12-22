@@ -30,6 +30,7 @@ static float alc_peak(void)
 /* the seams: the digital voice modes' transmitter (armlink.c) */
 void link_tx_start(void) {}
 float link_tx(float mic) { return 0.0f; }
+float link_tx_audio(float mic) { return 0.0f; }   /* FreeDV's (armlink.c) */
 
 #define N_DFT 24000                     /* 0.5 s: 2 Hz bins */
 static double zr[N_DFT], zj[N_DFT], win[N_DFT];

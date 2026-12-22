@@ -520,6 +520,15 @@ struct settings {
      * locator and the Wi-Fi, whatever it says */
     uint8_t pskrep;
     uint8_t pad862[2];                  /* 862..863: padding, saved as 0 */
+    /* 864 FreeDV's mode (modes/fdv.h FDV_*: 0 700D, 1 700E, 2 1600), as
+     * FIL left it (upstream's va3bpf/Open705 #71 fdv_mode, which upstream
+     * appends right after its batt_bars where ShackBox has other fields:
+     * renumbered past ours). Every file before it is 864 bytes or shorter,
+     * so it is not there and reads 0: 700D; so does a reset. radio.c takes
+     * only FDV_* values, anything else 700D. Only the receive/transmit
+     * sub-mode: FreeDV transmit stays bench-locked (tx_guard) whatever it is */
+    uint8_t fdv_mode;
+    uint8_t pad865[3];                  /* 865..867: padding, saved as 0 */
 };
 
 
