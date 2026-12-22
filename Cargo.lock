@@ -529,6 +529,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "rxgrp"
+version = "0.1.0"
+dependencies = [
+ "dstar-dr",
+]
+
+[[package]]
 name = "sat"
 version = "0.1.0"
 dependencies = [
@@ -594,6 +601,7 @@ dependencies = [
  "repeaters",
  "route",
  "rtty",
+ "rxgrp",
  "sat",
  "sideband",
  "skimmer",

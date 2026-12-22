@@ -39,6 +39,7 @@ cwassist = { path = "../cwassist" }
 macros = { path = "../macros" }
 pocsag = { path = "../pocsag" }
 tonesq = { path = "../tonesq" }
+rxgrp = { path = "../rxgrp" }
 tz = { path = "../tz" }
 netfinder = { path = "../netfinder" }
 webptt = { path = "../webptt" }
