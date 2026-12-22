@@ -3,7 +3,9 @@
  * its memory given back. A 480 x 272 BMP, 16-bit (5-6-5 or 5-5-5) or
  * 24-bit, uncompressed, top or bottom row first (app/sstv_pic.h's
  * reader; tools/png2bmp.py makes one). SET > Display > Start screen OFF
- * (struct settings splash_off) leaves it out. Read into the heap (about
+ * (struct settings splash_off) leaves it out, and so does the way back
+ * from an app (apps_back): APP.BIN starts again then, but the radio
+ * does not. Read into the heap (about
  * 260 KB, asked with heap_room first): no room, another size or not a
  * BMP the reader takes, and it is left out with a line in the log; no
  * file, nothing. A touch takes it away sooner.

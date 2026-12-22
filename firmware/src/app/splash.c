@@ -1,6 +1,7 @@
 /* The start screen: see splash.h */
 #include "FreeRTOS.h"
 #include "task.h"
+#include "apps.h"
 #include "fat.h"
 #include "heap_room.h"
 #include "lib.h"
@@ -79,8 +80,10 @@ static void load(void)
     uint8_t *buf;
 
     settings_get(&set);
-    if (set.splash_off || !ic705_dir || sdp_find(SDP_SPLASH, SPLASH_NAME, &dir, &cluster, &size))
-        return;                         /* OFF, or no file (\SHACKBOX\SPLASH, else \IC-705): nothing to say */
+    if (set.splash_off || apps_back(0))
+        return;                         /* OFF, or back from an app (not a start): nothing to say */
+    if (!ic705_dir || sdp_find(SDP_SPLASH, SPLASH_NAME, &dir, &cluster, &size))
+        return;                         /* no file (\SHACKBOX\SPLASH, else \IC-705): nothing to say */
     if (size < 54 || size > SPLASH_MAX_FILE) {
         LOGW(SPLASH_NAME ": %lu bytes, not a %d x %d BMP: not shown", (unsigned long)size, SPLASH_W, SPLASH_H);
         return;

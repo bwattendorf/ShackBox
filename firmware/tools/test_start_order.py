@@ -106,6 +106,14 @@ def splash_problems(splash_c):
         return ["splash_load is not load(); settled = 1;"]
     if body(no_comments(splash_c), "int splash_settled(void)") is None:
         return ["no splash_settled"]
+    # Fix 2026-12-22: not again on the way back from an app (APP.BIN
+    # started a second time, the radio not)
+    ld = body(no_comments(splash_c), "static void load(void)")
+    if ld is None:
+        return ["no load"]
+    back = ld.find("apps_back(")
+    if back < 0 or (ld.find("sdp_find(") >= 0 and back > ld.find("sdp_find(")):
+        return ["load reads the start screen on the way back from an app"]
     # Fix 2026-12-22: a picture read after the screen lit is dropped
     p = body(no_comments(splash_c), "void splash_poll(void)")
     if p is None:
@@ -213,6 +221,11 @@ def main():
         ok(gui_problems(main_c.replace(b, no_wait)), "no wait is found")
         no_lit = b.replace("splash_lit();", "", 1)
         ok(no_lit != b and gui_problems(main_c.replace(b, no_lit)), "splash_lit missing is found")
+    ld = body(splash_c, "static void load(void)")
+    ok(ld is not None and "apps_back(0)" in ld, "load found with its apps_back")
+    if ld is not None:
+        ok(splash_problems(splash_c.replace(ld, ld.replace("apps_back(0)", "0", 1))),
+           "a start screen on the way back from an app is found")
     p = body(splash_c, "void splash_poll(void)")
     ok(p is not None and "splash_too_late(" in p, "splash_poll found with its splash_too_late")
     if p is not None:
