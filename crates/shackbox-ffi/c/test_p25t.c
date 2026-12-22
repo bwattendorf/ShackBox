@@ -169,6 +169,17 @@ int main(void)
     quiet(5000);
     CHECK(sbx_p25t_poll(now, &t) == 0);
 
+    /* receive-range guard: a VHF/UHF radio that cannot reach 700/800 MHz */
+    sbx_p25t_init();
+    CHECK(sbx_p25t_rx_range_add(420000000, 450000000) == 1);
+    CHECK(sbx_p25t_rx_range_add(144000000, 148000000) == 1);
+    CHECK(sbx_p25t_cc_add(853000000) == 0);      /* outside the receive ranges */
+    CHECK(sbx_p25t_cc_add(445000000) == 1);      /* inside */
+    CHECK(sbx_p25t_cc_add(446000000) == 1);
+    sbx_p25t_rx_range_clear();                   /* unrestricted again */
+    CHECK(sbx_p25t_cc_add(853000000) == 1);      /* now allowed */
+    CHECK(sbx_p25t_cc_add(870000000) == 0);      /* cellular: still blocked */
+
     printf("p25t: %s (%d failures)\n", fails ? "FAILED" : "ok", fails);
     return fails != 0;
 }

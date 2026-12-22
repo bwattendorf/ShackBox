@@ -9,7 +9,10 @@
  * the control channel is lost. Encrypted calls (the grant's protected bit,
  * or an algorithm ID other than 0x80 from the voice decoder) are reported
  * and skipped, never decrypted. Frequencies in the US cellular bands
- * (824-849 and 869-894 MHz, 47 CFR 15.121) are never requested. Phase 2
+ * (824-849 and 869-894 MHz, 47 CFR 15.121) are never requested; nor is
+ * anything outside the radio's receive ranges once the firmware sets them
+ * with sbx_p25t_rx_range_add (e.g. the IC-705's 0.03-200 and 400-470 MHz,
+ * which cannot reach 700/800 MHz P25). Phase 2
  * (TDMA) calls are reported, not followed. PC-tested only, on synthetic
  * signals: not tried on a radio or a real system. Integers and pointers
  * only; one task. */
@@ -44,6 +47,7 @@ struct sbx_p25t_tune {
 #define SBX_P25T_EV_CC_LOST    9
 #define SBX_P25T_EV_SITE      10   /* wacn, sysid, rfss, site */
 #define SBX_P25T_EV_UNKNOWN   11   /* raw: a TSBK not decoded (once per kind every 10 s) */
+#define SBX_P25T_EV_OUT_OF_RANGE 12 /* tg, freq_hz: outside the radio's receive ranges, not tuned */
 
 struct sbx_p25t_event {
     uint8_t  kind;      /* SBX_P25T_EV_* */
@@ -90,6 +94,8 @@ void sbx_p25t_set_times(uint32_t hang_ms, uint32_t voice_timeout_ms,
                         uint32_t cc_lost_ms, uint32_t hunt_dwell_ms); /* 0 = default */
 void sbx_p25t_set_polarity(int p);                 /* 0 auto, 1 normal, 2 inverted */
 int  sbx_p25t_block_add(uint32_t lo_hz, uint32_t hi_hz); /* more blocked ranges (2 free) */
+int  sbx_p25t_rx_range_add(uint32_t lo_hz, uint32_t hi_hz); /* the radio's receive ranges (up to 6); empty = unrestricted */
+void sbx_p25t_rx_range_clear(void);                /* back to unrestricted (blocks still apply) */
 
 /* Running */
 void sbx_p25t_start(uint32_t now_ms);

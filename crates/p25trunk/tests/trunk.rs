@@ -523,3 +523,100 @@ fn stop_and_idle() {
     assert_eq!(t.take_tune(), None);
     assert_eq!(t.control_freq(), 0);
 }
+
+#[test]
+fn rx_range_edges_and_combines_with_blocked() {
+    let mut t = Trunk::new();
+    // No range set: everything that is not blocked is in range.
+    assert!(t.in_rx_range(0) && t.in_rx_range(999_999_999));
+    assert!(t.add_rx_range(144_000_000, 148_000_000));
+    assert!(t.add_rx_range(420_000_000, 450_000_000));
+    // Edges, +-1 Hz.
+    assert!(!t.in_rx_range(143_999_999));
+    assert!(t.in_rx_range(144_000_000));
+    assert!(t.in_rx_range(148_000_000));
+    assert!(!t.in_rx_range(148_000_001));
+    assert!(!t.in_rx_range(419_999_999));
+    assert!(t.in_rx_range(420_000_000) && t.in_rx_range(450_000_000));
+    assert!(!t.in_rx_range(450_000_001));
+    // Between the two ranges: out.
+    assert!(!t.in_rx_range(200_000_000));
+    // An empty range (hi below lo) is refused.
+    assert!(!t.add_rx_range(2, 1));
+    // The list fills at MAX_RX (two already added).
+    assert!(t.add_rx_range(1, 2));
+    assert!(t.add_rx_range(3, 4));
+    assert!(t.add_rx_range(5, 6));
+    assert!(t.add_rx_range(7, 8));
+    assert!(!t.add_rx_range(9, 10), "full at MAX_RX");
+
+    // A frequency inside a receive range is still refused if it is blocked:
+    // the cellular deny always wins.
+    let mut t2 = Trunk::new();
+    assert!(t2.add_rx_range(800_000_000, 900_000_000));
+    assert!(
+        !t2.is_tunable(870_000_000),
+        "cellular, even inside rx range"
+    );
+    assert!(!t2.is_tunable(824_000_000) && !t2.is_tunable(849_000_000));
+    assert!(t2.is_tunable(860_000_000), "in range, not cellular");
+    assert!(!t2.is_tunable(700_000_000), "outside the rx range");
+}
+
+#[test]
+fn control_outside_rx_range_refused() {
+    let mut t = Trunk::new();
+    t.add_rx_range(420_000_000, 450_000_000);
+    // A 700/800 MHz control channel on a radio that cannot reach it.
+    assert!(!t.add_control(851_012_500), "outside rx range");
+    assert!(!t.add_control(770_000_000), "outside rx range");
+    assert!(t.add_control(445_000_000), "inside rx range");
+    // Clearing the ranges makes it unrestricted again (blocks still apply).
+    t.clear_rx_ranges();
+    assert!(t.add_control(851_012_500));
+    assert!(!t.add_control(870_000_000), "cellular still blocked");
+}
+
+#[test]
+fn grant_outside_rx_range_is_not_tuned() {
+    // Control channel inside a UHF receive range; the granted voice channel
+    // lands outside it, so it is reported and never tuned.
+    let mut t = Trunk::new();
+    assert!(t.add_rx_range(440_000_000, 450_000_000));
+    assert!(t.add_control(445_000_000));
+    t.add_talkgroup(100, 5, false);
+    t.start(0);
+    t.take_tune();
+    cc(
+        &mut t,
+        10,
+        &[
+            // identifier 4, channel 0 -> 460 MHz, outside 440..450
+            iden_vu(4, 460_000_000, 12_500, false),
+            grant(0, 0x4000, 100, 1),
+        ],
+    );
+    assert_eq!(t.take_tune(), None, "out-of-range grant not tuned");
+    assert!(events(&mut t).contains(&Event::OutOfRange {
+        tg: 100,
+        freq_hz: 460_000_000,
+    }));
+    // A grant inside the range (a second identifier at 445 MHz) is followed.
+    cc(
+        &mut t,
+        2000,
+        &[
+            iden_vu(5, 445_000_000, 12_500, false),
+            grant(0, 0x5000, 100, 2), // identifier 5, channel 0 -> 445 MHz
+        ],
+    );
+    assert_eq!(
+        t.take_tune(),
+        Some(Tune {
+            freq_hz: 445_000_000,
+            kind: TuneKind::Voice,
+            tg: 100,
+            src: 2,
+        })
+    );
+}
