@@ -40,6 +40,7 @@ macros = { path = "../macros" }
 pocsag = { path = "../pocsag" }
 tonesq = { path = "../tonesq" }
 tz = { path = "../tz" }
+netfinder = { path = "../netfinder" }
 webptt = { path = "../webptt" }
 pskreport = { path = "../pskreport" }
 update = { path = "../update" }

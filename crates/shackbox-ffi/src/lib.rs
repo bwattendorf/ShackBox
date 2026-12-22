@@ -108,6 +108,7 @@ pub mod update_if;
 pub mod lookup_if;
 mod lent;
 mod line_tx;
+pub mod net_if;
 
 use aprs::ax25::{self, Addr, SliceWriter};
 use aprs::Aprs;
@@ -669,6 +670,7 @@ mod abi_guard {
             include_str!("xara_if.rs"),
             include_str!("xara_heap.rs"),
             include_str!("p25t_if.rs"),
+            include_str!("net_if.rs"),
         ];
         let mut sig = String::new();
         let mut in_sig = false;
@@ -724,6 +726,7 @@ mod abi_guard {
             include_str!("../include/shackbox_pocsag.h"),
             include_str!("../include/shackbox_tonesq.h"),
             include_str!("../include/shackbox_tz.h"),
+            include_str!("../include/shackbox_netfinder.h"),
             include_str!("../include/shackbox_webptt.h"),
             include_str!("../include/shackbox_update.h"),
             include_str!("../include/shackbox_webmic.h"),

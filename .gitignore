@@ -75,3 +75,4 @@ crates/shackbox-ffi/c/test_satup
 *.key
 *.sbxkey
 crates/shackbox-ffi/c/test_mapfile
+crates/shackbox-ffi/c/test_netfinder
