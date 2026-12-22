@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include "host.h"
+#include "rtos.h"
 #include "../fs/fat.c"
 #include "fat_fail.h"
 #include "../fs/sd_paths.c"
@@ -133,7 +133,11 @@ static void test_round_trip(void)
         a[i] = (struct mem_ch){ 470000000 + (uint32_t)i, RADIO_NXDN48, "" };
         memset(a[i].name, 'W', MEM_NAME);
     }
-    CHECK(memory_format(file_text, sizeof file_text, a) > 0);
+    {
+        static struct file_job j;
+
+        CHECK(memory_format(j.text, TEXT_MAX, a) > 0);
+    }
     /* too small a buffer: -1, not a cut file */
     CHECK_EQ(memory_format(t, 300, a), -1);
 }
@@ -188,6 +192,29 @@ static void test_card(void)
     CHECK_EQ(memory_get(6, &out), 1);
     CHECK_EQ(out.hz, 162550000u);
     host_card_fail_after(0, 0);
+
+    /* the file's text and channels from the heap only while read or
+     * written; no room: not written now, still unsaved, written later */
+    CHECK_EQ(host_heap_used, 0);
+    memory_put(7, &c);
+    host_heap_largest = sizeof(struct file_job) - 1;
+    host_rtos_ticks += SAVE_DELAY;
+    memory_poll();
+    CHECK_EQ(unsaved, 1);
+    CHECK_EQ(host_heap_full, 0);
+    memset(chans, 0, sizeof chans);
+    memory_load();                      /* no room to read: nothing changed */
+    CHECK_EQ(memory_get(6, &out), 0);
+    host_heap_largest = (size_t)-1;
+    memory_put(7, &c);
+    host_rtos_ticks += SAVE_DELAY;
+    memory_poll();
+    CHECK_EQ(unsaved, 0);
+    memset(chans, 0, sizeof chans);
+    memory_load();
+    CHECK_EQ(memory_get(7, &out), 1);
+    CHECK_EQ(memory_get(6, &out), 0);   /* (emptied by the memset before the write) */
+    CHECK_EQ(host_heap_used, 0);
 }
 
 /* with \SHACKBOX\CONFIG on the card: written and read there; one left

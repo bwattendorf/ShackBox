@@ -3,7 +3,7 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include "host.h"
+#include "rtos.h"
 #include "../fs/fat.c"
 #include "../fs/sd_paths.c"
 #include "fat_fail.h"

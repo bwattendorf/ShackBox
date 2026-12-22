@@ -4,6 +4,7 @@
 #include "task.h"
 #include "errors.h"
 #include "fat.h"
+#include "heap_room.h"
 #include "lib.h"
 #include "log.h"
 #include "memory.h"
@@ -21,8 +22,19 @@ static int unsaved;
 static TickType_t changed_at;
 static int card_read;                      /* the card was read: writing may begin */
 
-/* the file's text, both ways: every channel's line, and the comments */
-static char file_text[MEM_N * LINE_MAX + 512] __attribute__((aligned(4)));
+/* the file's text, both ways (every channel's line, and the comments),
+ * and the channels read or to write: from the heap while the card's task
+ * reads or writes the file, not kept (about 11 KB) */
+#define TEXT_MAX (MEM_N * LINE_MAX + 512)
+struct file_job {
+    struct mem_ch ch[MEM_N];
+    char text[TEXT_MAX] __attribute__((aligned(4)));
+};
+
+static struct file_job *job_take(void)
+{
+    return heap_room(sizeof(struct file_job)) ? pvPortMalloc(sizeof(struct file_job)) : 0;
+}
 
 /* the radio's own names (radio_ui.c), for the file */
 static const char *const names[RADIO_MODES] = {
@@ -252,23 +264,29 @@ int memory_format(char *out, int size, const struct mem_ch *in)
 
 void memory_load(void)
 {
-    static struct mem_ch read[MEM_N];
+    struct file_job *j;
     uint32_t dir, cluster, size;
     int found, bad;
 
     card_read = 1;
     if (!ic705_dir || sdp_file_dir(SDF_MEMORY, &dir) || fat_find_in(dir, MEM_FILE, 0, &cluster, &size))
         return;                         /* none yet: written at the first change */
-    if (size >= sizeof file_text || fat_load(cluster, size, (uint8_t *)file_text, sizeof file_text)) {
-        LOGW("%s: too big, or not read", MEM_FILE);
+    if (!(j = job_take())) {
+        LOGW("%s: no room in the heap to read it", MEM_FILE);
         return;
     }
-    file_text[size] = 0;
-    found = memory_parse(file_text, read, &bad);
+    if (size >= TEXT_MAX || fat_load(cluster, size, (uint8_t *)j->text, TEXT_MAX)) {
+        LOGW("%s: too big, or not read", MEM_FILE);
+        vPortFree(j);
+        return;
+    }
+    j->text[size] = 0;
+    found = memory_parse(j->text, j->ch, &bad);
     taskENTER_CRITICAL();
-    memcpy(chans, read, sizeof chans);
+    memcpy(chans, j->ch, sizeof chans);
     chans_seq++;
     taskEXIT_CRITICAL();
+    vPortFree(j);
     if (bad)
         LOGW("%s: %d channels, %d lines skipped (not CH,FREQUENCY,MODE,NAME)", MEM_FILE, found, bad);
     else
@@ -277,21 +295,32 @@ void memory_load(void)
 
 static void save(void)
 {
-    static struct mem_ch copy[MEM_N];
+    struct file_job *j = job_take();
     uint32_t dir;
     int n, r;
 
-    taskENTER_CRITICAL();
-    memcpy(copy, chans, sizeof copy);
-    unsaved = 0;                          /* a change from here on writes again */
-    taskEXIT_CRITICAL();
-    n = memory_format(file_text, sizeof file_text, copy);
-    if (n < 0) {
-        LOGW("%s: does not fit", MEM_FILE);
+    if (!j) {
+        LOGW("%s: no room in the heap to write it: tried again", MEM_FILE);
+        taskENTER_CRITICAL();
+        changed_at = xTaskGetTickCount();   /* still unsaved: again in a while */
+        taskEXIT_CRITICAL();
         return;
     }
-    if ((r = sdp_file_dir(SDF_MEMORY, &dir)) ||
-        (r = fat_done(fat_write(dir, MEM_FILE, (const uint8_t *)file_text, (uint32_t)n, DATE, 0)))) {
+    taskENTER_CRITICAL();
+    memcpy(j->ch, chans, sizeof j->ch);
+    unsaved = 0;                          /* a change from here on writes again */
+    taskEXIT_CRITICAL();
+    n = memory_format(j->text, TEXT_MAX, j->ch);
+    if (n < 0) {
+        LOGW("%s: does not fit", MEM_FILE);
+        vPortFree(j);
+        return;
+    }
+    r = sdp_file_dir(SDF_MEMORY, &dir);
+    if (!r)
+        r = fat_done(fat_write(dir, MEM_FILE, (const uint8_t *)j->text, (uint32_t)n, DATE, 0));
+    vPortFree(j);
+    if (r) {
         LOGW("%s: %s", MEM_FILE, error_name(r));
         taskENTER_CRITICAL();
         unsaved = 1;                      /* again in a while */
