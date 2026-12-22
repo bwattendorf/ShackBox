@@ -22,22 +22,23 @@
 #define KEY_H   20
 #define GREY_H  14
 #define ROWS    4
+/* the NB row: LEVEL, WIDTH and DEPTH keys after its label */
+static const int nb_x[3] = { 40, 108, 176 }, nb_w[3] = { 64, 64, 56 };
 
 static const int row_mode[ROWS] = { RADIO_LSB, RADIO_USB, RADIO_AM, RADIO_FM };
 static const char *const row_name[ROWS] = { "LSB", "USB", "AM", "FM" };
 
 /* the receive-side settings that are not here yet, and why */
 static const uint16_t not_yet[][2] = {
-    { STR_VOICE_MONITOR, STR_VOICE_NOT_YET_MONITOR },
     { STR_VOICE_TONES, STR_VOICE_NOT_YET_TX },     /* CTCSS/DCS, offset, VOX, TX EQ */
     { STR_VOICE_DV, STR_VOICE_DV_WHERE },
 };
 
 static struct {
     lv_obj_t *root;
-    lv_obj_t *agc[ROWS], *fil[ROWS], *now[ROWS], *start, *wfm, *tbw, *deemph;
+    lv_obj_t *agc[ROWS], *fil[ROWS], *now[ROWS], *start, *wfm, *tbw, *deemph, *nb[3];
     void (*exit)(void);
-    int agc_shown[ROWS], fil_shown[ROWS], now_shown[ROWS], start_shown, wfm_shown, tbw_shown, deemph_shown;
+    int agc_shown[ROWS], fil_shown[ROWS], now_shown[ROWS], start_shown, wfm_shown, tbw_shown, deemph_shown, nb_shown[3];
 } v;
 
 static void on_return(lv_event_t *e)
@@ -109,6 +110,22 @@ static void on_deemph(lv_event_t *e)
     (void)e;
     settings_get(&s);
     voice_set_req = VOICE_REQ(VOICE_REQ_DEEMPH, 0, voice_set_next_deemph(voice_set_deemph(&s)));
+}
+
+/* The NB's LEVEL, WIDTH (10 up) and DEPTH (1 up), as stock's 24 word.
+ * Receive only (drivers/rx_dsp.h) */
+static void on_nb(lv_event_t *e)
+{
+    int k = (int)(intptr_t)lv_event_get_user_data(e);
+    struct settings s;
+
+    settings_get(&s);
+    if (k == 0)
+        voice_set_req = VOICE_REQ(VOICE_REQ_NB_LEVEL, 0, voice_set_next_nb_pct(voice_set_nb_level(&s)));
+    else if (k == 1)
+        voice_set_req = VOICE_REQ(VOICE_REQ_NB_WIDTH, 0, voice_set_next_nb_pct(voice_set_nb_width(&s)));
+    else
+        voice_set_req = VOICE_REQ(VOICE_REQ_NB_DEPTH, 0, voice_set_next_nb_depth(voice_set_nb_depth(&s)));
 }
 
 /* SSB's TX bandwidth: WIDE -> MID -> NAR. Only the transmit audio's
@@ -183,8 +200,14 @@ void voice_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     y += ROW_H;
     text(LBL_X, y + 3, tr(STR_VOICE_TBW), UI_DIM);
     key(FIL_X, y, KEY_W, KEY_H, on_tbw, 0, &v.tbw);
+    small(NOW_X, y + 4, tr(STR_VOICE_MONITOR_NOT_YET), UI_FAINT);   /* MULTI > MONITOR */
     y += ROW_H;
-    y += 2;
+    text(LBL_X, y + 3, tr(STR_VOICE_NB), UI_DIM);
+    for (int k = 0; k < 3; k++) {
+        v.nb_shown[k] = -1;
+        key(nb_x[k], y, nb_w[k], KEY_H, on_nb, k, &v.nb[k]);
+    }
+    y += ROW_H;
     for (unsigned i = 0; i < sizeof not_yet / sizeof not_yet[0]; i++, y += GREY_H) {
         small(LBL_X, y, tr_id(not_yet[i][0]), UI_FAINT);
         small(GREY_X, y, tr_id(not_yet[i][1]), UI_FAINT);
@@ -256,6 +279,17 @@ void voice_ui_update(void)
             lv_label_set_text(v.tbw, tbw == PASSBAND_TBW_WIDE ? tr(STR_VOICE_TBW_WIDE)
                                      : tbw == PASSBAND_TBW_NAR ? tr(STR_VOICE_TBW_NAR) : tr(STR_VOICE_TBW_MID));
         }
+    }
+    {
+        static const uint16_t fmt[3] = { STR_VOICE_NB_LEVEL, STR_VOICE_NB_WIDTH, STR_VOICE_NB_DEPTH };
+        int nb[3] = { voice_set_nb_level(&s), voice_set_nb_width(&s), voice_set_nb_depth(&s) };
+
+        for (int k = 0; k < 3; k++)
+            if (nb[k] != v.nb_shown[k]) {
+                v.nb_shown[k] = nb[k];
+                format(t, sizeof t, tr_id(fmt[k]), nb[k]);
+                lv_label_set_text(v.nb[k], t);
+            }
     }
 }
 

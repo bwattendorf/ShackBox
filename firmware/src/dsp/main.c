@@ -41,6 +41,7 @@
        replay.c instant replay: the ARM's sound in place of the receive
                 audio (the 69 word)
        rxopt.c  ShackBox's receive options, the 5D word (rxopt.h)
+       nb.c     ShackBox's noise blanker, on the IQ (nb.h)
 
    g21k's C: int and float are 32 bits, C89 (declarations first). */
 
@@ -61,6 +62,7 @@
 #include "replay.h"
 #include "cwkey.h"
 #include "rxopt.h"
+#include "nb.h"
 
 /* Read by tools/sharc/test_dsp_boot.py through the build's symbol dump:
    keep their names. */
@@ -351,8 +353,9 @@ static int probe_word(void)
 
 /* One command word from the ARM: its polls and version requests
    (status.c), the AF gain, the receiver's set-up and RF gain, the
-   squelch, the scope's span, and our debugging words (7x, 6E). The
-   others (NB, NR, notch, ... in docs/ic705/DSP.md) are not used yet. */
+   squelch, the scope's span, and our debugging words (7x, 6E); the NB's
+   24 word and the 00 word's NB bit (nb.h). The others (NR, notch, ...
+   in docs/ic705/DSP.md) are not used yet. */
 static void command(int w)
 {
   int top = (w >> 24) & 0xFF;
@@ -431,9 +434,12 @@ static void command(int w)
     cwkey_word(w);              /* ShackBox: the keyer memories' runs, into keyer.c (cwkey.h; was 71) */
   else if (top == 0x5D)
     rxopt_word(w);              /* ShackBox: the receive options (rxopt.h) */
+  else if (top == 0x24)
+    nb_word(w);                 /* stock's NB depth, width, level; ShackBox's blanker (nb.h) */
   else if (top == 0x00) {
     transmitting = (w >> 23) & 1;
     rf_txrx(w);
+    nb_funcs(w);                /* bit 14: NB on (nb.h); read only */
   }
   else
     receiver_word(w);
@@ -567,7 +573,7 @@ int main(void)
   play_sync();
 
   for (;;) {
-    struct rx_frame f;
+    struct rx_frame f, g;
     float a, side, d, l, r;
     int t, t0, t1, t2, t3;
     int l0 = cycles(), lt, words = 0;   /* for load_avg, load_max (sharc-load) */
@@ -626,7 +632,12 @@ int main(void)
       f.i = to_word(clamp(li));
       f.q = to_word(clamp(lq));
     }
-    a = transmitting && RX_LINK(setup.mode) ? 0.0f : clamp(rx->frame(&f));
+    /* the noise blanker (ShackBox, nb.h) on a copy: fcal_frame keeps the
+       IQ as it came; only while receiving, in the IQ machines */
+    g = f;
+    if (nb_on && !transmitting && !loopback && setup.mode != RX_WFM && !RX_LINK(setup.mode))
+      nb_frame(&g);
+    a = transmitting && RX_LINK(setup.mode) ? 0.0f : clamp(rx->frame(&g));
     d = setup.mode == RX_WFM && !transmitting ? wfm_side() : 0.0f;   /* stereo's L-R */
     l = a;
     a = play_out(a, setup.mode);

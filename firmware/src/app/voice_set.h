@@ -53,7 +53,7 @@ int voice_set_track(struct settings *s, const struct voice_now *n);
  * The page never writes these settings itself, so the radio task's
  * tracking cannot put an older value over a change. */
 enum { VOICE_REQ_AGC = 1, VOICE_REQ_FILTER, VOICE_REQ_START, VOICE_REQ_WFM_MONO, VOICE_REQ_TBW,
-       VOICE_REQ_DEEMPH };
+       VOICE_REQ_DEEMPH, VOICE_REQ_NB_LEVEL, VOICE_REQ_NB_WIDTH, VOICE_REQ_NB_DEPTH };
 #define VOICE_REQ(kind, mode, value) ((kind) << 16 | ((mode) & 0xFF) << 8 | ((value) & 0xFF))
 extern volatile int voice_set_req;
 /* @req into @s; 1 if it was a request this file knows (then settings_set
@@ -91,6 +91,21 @@ int voice_set_deemph(const struct settings *s);
 int voice_set_deemph50(const struct settings *s, int region_us);
 /* the page's step: AUTO -> 75 -> 50 -> AUTO */
 int voice_set_next_deemph(int d);
+
+/* The noise blanker's settings as stock shows them (bytes 865..867, its
+ * 24 word: drivers/rx_dsp.h): LEVEL 0..100 % (default 50), WIDTH 0..100
+ * (default 50), DEPTH 1..10 (default 8). Old files and bytes out of range
+ * read the defaults. NB on or off stays NB/NR/notch as left. */
+#define VOICE_NB_LEVEL_DEF 50
+#define VOICE_NB_WIDTH_DEF 50
+#define VOICE_NB_DEPTH_DEF 8
+int voice_set_nb_level(const struct settings *s);
+int voice_set_nb_width(const struct settings *s);
+int voice_set_nb_depth(const struct settings *s);
+/* the page's steps: LEVEL and WIDTH 10 up (100 -> 0; others to the next
+ * ten), DEPTH 1 up (10 -> 1) */
+int voice_set_next_nb_pct(int v);
+int voice_set_next_nb_depth(int d);
 
 /* SET > DV Modes > dPMR (dpmr_ui.c): its channel kept, 1..VOICE_DPMR_CHANS
  * (dpmr_rx.h DPMR446_CHANS), 0 none; and the page's voice, polarity and

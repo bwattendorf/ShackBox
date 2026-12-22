@@ -38,7 +38,7 @@ ran on a radio.
 | SSB RX HPF / LPF | LSB, USB | SET > Tone Control/TBW | OFF | `ssb_hpf`, `ssb_lpf` (161, 162) | main.c -> radio_ssb_hpf/lpf | AM/FM HPF/LPF: not in the DSP |
 | AGC | LSB..AM (FM/WFM fixed) | main screen, SET > Voice Modes | MID | `vs_agc[6]` (616..621) | voice_radio.c | AGC time constants: no DSP word known |
 | NB on/off | SSB, AM, CW | FUNCTION | OFF | `vs_funcs` (630) bit | voice_radio.c at start | - |
-| NB level / depth / width | as NB | none | stock 50 % / 8 / 50 | no | - | the stock 24 word is known (DSP.md), but our SHARC program does not read it: **needs DSP work (laptop)** |
+| NB level / depth / width | as NB | SET > Voice Modes, the NB row (LVL, WID, DPT) | stock 50 % / 8 / 50 | `vs_nb_level`, `vs_nb_width`, `vs_nb_depth` (865..867) | voice_radio -> rx_dsp (stock's 24 word), dsp/nb.c | built on sharc-rx (docs/SHARC_RX.md); radio check pending |
 | NR on/off | SSB, AM, FM | FUNCTION | OFF | `vs_funcs` bit | voice_radio.c | - |
 | NR level | as NR | none | 4 (radio.c sends 46000004) | no | - | our SHARC program does not read the 46 word: **DSP work (laptop)** |
 | Auto notch | SSB, AM | FUNCTION | OFF | `vs_funcs` bit | voice_radio.c | - |
@@ -183,9 +183,10 @@ no task stack use beyond a 96-byte line buffer in the gui task).
    monitor audio path in the SHARC program, or take it out of MULTI.
 5. **Bug: `tpf`** (MULTI > TPF) is saved but read by nothing (RTTY, data
    side).
-6. **NB level/depth/width, NR level, manual notch**: stock's words are
-   known (docs/ic705/DSP.md), but our SHARC program does not read them;
-   DSP work first, then settings.
+6. **NB level/depth/width**: built on branch sharc-rx (docs/SHARC_RX.md;
+   our SHARC program's own blanker, stock's 24 word); radio check pending.
+   **NR level, manual notch**: stock's words are known (docs/ic705/DSP.md),
+   but our SHARC program does not read them; DSP work first, then settings.
 7. **WFM de-emphasis** (75/50 us): built on branch sharc-rx (docs/SHARC_RX.md);
    radio check pending.
 8. **P25 RX talk-group filter, NXDN RX group filter**: the receivers report

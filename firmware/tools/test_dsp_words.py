@@ -40,6 +40,7 @@ OWNERS = {
 SHARC_ONLY = {
     0x64: "cwkey_word",
     0x5D: "rxopt_word",         # the receive options (dsp/rxopt.h; sent by drivers/rx_dsp.c)
+    0x24: "nb_word",            # stock's NB settings word, ShackBox's blanker (dsp/nb.h)
 }
 CWKEY_WORD = 0x64
 # ours: the SHARC's receive options, 5D kk vv vv (dsp/rxopt.h, drivers/rx_dsp.h)

@@ -25,7 +25,7 @@ int16 wrote version 2, 728 bytes.
 | 812..855 | APRS beacon words (console `aprs set`): SSID 812, path 813, symbol 814, padding 815, comment 816..852, padding 853..855 | cloud/settings-digital2 (836..879 there) | 0: the frame as always sent (-7, WIDE1-1,WIDE2-1, `/[`, "ShackBox") |
 | 856..859 | NAVTEX tone centre 856, WL GATEWAYS BAND 858 and MODE 859 filters | cloud/settings-digital2 (880..883 there) | 0: 1000 Hz, all bands, all modes |
 | 860..863 | MENU > DIGITAL > WEATHER's units 860 (`SBX_WX_UNIT_*` bits, each set metric; docs/WEATHER.md), SET > Function > PSKReporter 861 (app/pskrep.h: 2 ON, anything else OFF; until 2026-12-22 it was 0 ON, 1 OFF), padding 862..863 | int17-pages (860) and pskreporter-send (which had PSKReporter at 860; int18 moved it to 861) | 0: F, mph, inHg, mi; PSKReporter OFF (Bruce's default since 2026-12-22: off until it is set up) |
-| 864..867 | SET > Voice Modes, the SHARC's receive options (docs/SHARC_RX.md): WFM de-emphasis 864 (1 75 us, 2 50 us, anything else AUTO: by the region), padding 865..867 | sharc-rx | 0: AUTO (75 us on the US plan, 50 us elsewhere) |
+| 864..867 | SET > Voice Modes, the SHARC's receive options (docs/SHARC_RX.md): WFM de-emphasis 864 (1 75 us, 2 50 us, anything else AUTO: by the region), the noise blanker's LEVEL 865 and WIDTH 866 (the value + 1, 0..100) and DEPTH 867 (1..10) | sharc-rx | 0: AUTO (75 us on the US plan, 50 us elsewhere); NB LEVEL 50 %, WIDTH 50, DEPTH 8 (stock's 24077F80) |
 
 The cloud branches' named padding (their `pad400`, and
 cloud/settings-digital2's `pad728[72]` left for the voice pass) is not
@@ -69,7 +69,7 @@ plan whatever the byte says.
   read up to our own size.
 - **Builds before sharc-rx** read this 868-byte file as a later, longer
   layout of version 3, up to their own 864 bytes: everything but the
-  de-emphasis, which they do not have.
+  SHARC's receive options (864 on), which they do not have.
 - **Older builds and int17's file**: the size is 864 (int17 wrote 860;
   the two bytes after it, WEATHER's units and PSKReporter's, read 0 from
   such a file: US units, ON). int17 reads this file whole up to its own

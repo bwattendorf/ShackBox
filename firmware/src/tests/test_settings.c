@@ -476,7 +476,9 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, pskrep), 861);    /* SET > Function > PSKReporter */
     CHECK_EQ((int)offsetof(struct settings, pad862), 862);
     CHECK_EQ((int)offsetof(struct settings, vs_wfm_deemph), 864);    /* SET > Voice Modes: WFM de-emphasis */
-    CHECK_EQ((int)offsetof(struct settings, pad865), 865);
+    CHECK_EQ((int)offsetof(struct settings, vs_nb_level), 865);      /* ... the NB's LEVEL, WIDTH, DEPTH */
+    CHECK_EQ((int)offsetof(struct settings, vs_nb_width), 866);
+    CHECK_EQ((int)offsetof(struct settings, vs_nb_depth), 867);
     CHECK_EQ((int)sizeof(struct settings), 868);
     CHECK_EQ((int)sizeof(struct settings) % 4, 0);
     CHECK(HEADER + sizeof(struct settings) <= sizeof buf);     /* a file still fits settings.c's buffer */
@@ -2052,7 +2054,7 @@ static void test_wx_units_byte(void)
 /* SET > Voice Modes, the SHARC's receive options (bytes 864..867, branch
  * sharc-rx, app/voice_set.h): every older file, int18's own 864-byte
  * version 3 file full of 0xFF included, reads them 0 (WFM de-emphasis by
- * the region), with Transmit as the file had it (OFF); values saved are
+ * the region, the NB's defaults), with Transmit as the file had it (OFF); values saved are
  * read back and the bytes before them stay as they were */
 static void test_sharc_rx_bytes(void)
 {
@@ -2072,7 +2074,7 @@ static void test_sharc_rx_bytes(void)
         settings_load();
         settings_get(&s);
         CHECK_EQ(s.vs_wfm_deemph, 0);
-        CHECK_EQ(s.pad865[0] | s.pad865[1] | s.pad865[2], 0);
+        CHECK_EQ(s.vs_nb_level | s.vs_nb_width | s.vs_nb_depth, 0);
         CHECK_EQ(s.tx_enable, 0);
     }
     put_version = 1;
@@ -2081,6 +2083,9 @@ static void test_sharc_rx_bytes(void)
     settings_load();
     settings_get(&s);
     s.vs_wfm_deemph = 2;                /* 50 us */
+    s.vs_nb_level = 61;                 /* NB LEVEL 60 %, WIDTH 10, DEPTH 3 */
+    s.vs_nb_width = 11;
+    s.vs_nb_depth = 3;
     s.pskrep = 2;
     settings_set(&s);
     CHECK_EQ(settings_save(), 0);
@@ -2090,6 +2095,9 @@ static void test_sharc_rx_bytes(void)
     CHECK(from >= 0);
     settings_get(&s);
     CHECK_EQ(s.vs_wfm_deemph, 2);
+    CHECK_EQ(s.vs_nb_level, 61);
+    CHECK_EQ(s.vs_nb_width, 11);
+    CHECK_EQ(s.vs_nb_depth, 3);
     CHECK_EQ(s.pskrep, 2);              /* the byte before them untouched */
     CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
 }

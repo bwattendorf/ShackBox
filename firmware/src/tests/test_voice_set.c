@@ -170,14 +170,14 @@ static void start(uint32_t hz, int mode)
 }
 
 /* the bytes outside 616..634 (450..468 on cloud/settings-voice),
- * 760..761 (the second pass) and 864 (the SHARC's receive options) equal:
+ * 760..761 (the second pass) and 864 on (the SHARC's receive options) equal:
  * nothing else changed */
 static int others_same(const struct settings *a, const struct settings *b)
 {
     const uint8_t *x = (const uint8_t *)a, *y = (const uint8_t *)b;
     size_t lo = offsetof(struct settings, vs_agc), hi = offsetof(struct settings, pad635);
     size_t lo2 = offsetof(struct settings, vs_wfm_mono), hi2 = offsetof(struct settings, pad762);
-    size_t lo3 = offsetof(struct settings, vs_wfm_deemph), hi3 = offsetof(struct settings, pad865);
+    size_t lo3 = offsetof(struct settings, vs_wfm_deemph), hi3 = sizeof(struct settings);
 
     for (size_t i = 0; i < sizeof *a; i++)
         if ((i < lo || i >= hi) && (i < lo2 || i >= hi2) && (i < lo3 || i >= hi3) && x[i] != y[i])
@@ -551,7 +551,7 @@ static void test_wfm_tbw(void)
 static void test_deemph(void)
 {
     struct settings s;
-    struct rx_dsp want, sent = { -1 };
+    struct rx_dsp want = { -1, 0 }, sent = { -1, 0 };
     uint32_t w[RX_DSP_MAX_WORDS];
     int m;
 
@@ -610,6 +610,95 @@ static void test_deemph(void)
     CHECK_EQ(w[0] >> 24, RX_DSP_WORD);  /* only ever the receive options' word */
 }
 
+/* The noise blanker's LEVEL, WIDTH and DEPTH (bytes 865..867): old files
+ * and bytes out of range read stock's defaults, which make stock's word
+ * 24077F80; the word matches stock's bytes as DSP.md has them; the page's
+ * steps; the requests kept and refused; the radio task's word follows,
+ * sent once on a change and again on a resend, beside the de-emphasis */
+static void test_nb(void)
+{
+    static const struct { int lvl; uint32_t ll; } lv[] = {
+        { 50, 0x80 }, { 51, 0x83 }, { 52, 0x85 }, { 53, 0x88 },
+    };
+    static const struct { int wid; uint32_t ww; } wd[] = {
+        { 48, 0x7A }, { 49, 0x7C }, { 50, 0x7F }, { 52, 0x84 },
+    };
+    struct settings s;
+    struct rx_dsp want = { -1, 0 }, sent = { -1, 0 };
+    uint32_t w[RX_DSP_MAX_WORDS];
+    int m;
+
+    memset(&s, 0, sizeof s);            /* every file before them */
+    CHECK_EQ(voice_set_nb_level(&s), 50);
+    CHECK_EQ(voice_set_nb_width(&s), 50);
+    CHECK_EQ(voice_set_nb_depth(&s), 8);
+    CHECK_EQ(rx_dsp_nb_word(voice_set_nb_level(&s), voice_set_nb_width(&s), voice_set_nb_depth(&s)), 0x24077F80u);
+    for (int v = 0; v < 256; v++) {     /* any byte: in range, else the default */
+        s.vs_nb_level = s.vs_nb_width = s.vs_nb_depth = (uint8_t)v;
+        CHECK_EQ(voice_set_nb_level(&s), v >= 1 && v <= 101 ? v - 1 : 50);
+        CHECK_EQ(voice_set_nb_width(&s), v >= 1 && v <= 101 ? v - 1 : 50);
+        CHECK_EQ(voice_set_nb_depth(&s), v >= 1 && v <= 10 ? v : 8);
+    }
+    /* stock's bytes (DSP.md): LEVEL 50..53 % exactly, WIDTH where read */
+    for (unsigned i = 0; i < sizeof lv / sizeof lv[0]; i++)
+        CHECK_EQ(rx_dsp_nb_word(lv[i].lvl, 50, 8) & 0xFF, lv[i].ll);
+    for (unsigned i = 0; i < sizeof wd / sizeof wd[0]; i++)
+        CHECK_EQ(rx_dsp_nb_word(50, wd[i].wid, 8) >> 8 & 0xFF, wd[i].ww);
+    CHECK_EQ(rx_dsp_nb_word(50, 50, 9) >> 16 & 0xFF, 0x08u);    /* DEPTH 9: 08 */
+    CHECK_EQ(rx_dsp_nb_word(50, 50, 10) >> 16 & 0xFF, 0x09u);
+    CHECK_EQ(rx_dsp_nb_word(-5, 300, 0), 0x2400FF00u);          /* held to the ranges */
+    CHECK_EQ(rx_dsp_nb_word(100, 0, 11), 0x240900FFu);
+    /* the page's steps */
+    CHECK_EQ(voice_set_next_nb_pct(50), 60);
+    CHECK_EQ(voice_set_next_nb_pct(95), 100);
+    CHECK_EQ(voice_set_next_nb_pct(100), 0);
+    CHECK_EQ(voice_set_next_nb_pct(0), 10);
+    CHECK_EQ(voice_set_next_nb_depth(8), 9);
+    CHECK_EQ(voice_set_next_nb_depth(10), 1);
+    /* requests: in range kept (+ 1 for LEVEL and WIDTH), else refused */
+    memset(&s, 0, sizeof s);
+    CHECK_EQ(voice_set_take(&s, VOICE_REQ(VOICE_REQ_NB_LEVEL, 0, 101), &m), 0);
+    CHECK_EQ(voice_set_take(&s, VOICE_REQ(VOICE_REQ_NB_WIDTH, 0, 101), &m), 0);
+    CHECK_EQ(voice_set_take(&s, VOICE_REQ(VOICE_REQ_NB_DEPTH, 0, 0), &m), 0);
+    CHECK_EQ(voice_set_take(&s, VOICE_REQ(VOICE_REQ_NB_DEPTH, 0, 11), &m), 0);
+    CHECK_EQ(s.vs_nb_level | s.vs_nb_width | s.vs_nb_depth, 0);
+    CHECK_EQ(voice_set_take(&s, VOICE_REQ(VOICE_REQ_NB_LEVEL, 0, 0), &m), 1);
+    CHECK_EQ(voice_set_nb_level(&s), 0);
+    CHECK_EQ(voice_set_take(&s, VOICE_REQ(VOICE_REQ_NB_WIDTH, 0, 100), &m), 1);
+    CHECK_EQ(voice_set_nb_width(&s), 100);
+    CHECK_EQ(voice_set_take(&s, VOICE_REQ(VOICE_REQ_NB_DEPTH, 0, 1), &m), 1);
+    CHECK_EQ(voice_set_nb_depth(&s), 1);
+    CHECK_EQ(m, -1);
+
+    /* the radio task's word: the default at start, the page's after */
+    memset(&set, 0, sizeof set);
+    start(14200000, RADIO_USB);
+    CHECK_EQ(rx_dsp_nb, 0x24077F80u);
+    voice_set_req = VOICE_REQ(VOICE_REQ_NB_DEPTH, 0, 10);
+    voice_radio_poll();
+    voice_radio_poll();
+    CHECK_EQ(set.vs_nb_depth, 10);
+    CHECK_EQ(rx_dsp_nb, 0x24097F80u);
+    start(14200000, RADIO_USB);         /* kept over a power cycle */
+    CHECK_EQ(rx_dsp_nb, 0x24097F80u);
+    CHECK_EQ(radio.nb, 0);              /* NB on or off is not these bytes' */
+    CHECK_EQ(set.tx_enable, 0);
+
+    /* the words: both options, once; again on a resend */
+    want.deemph50 = 0;
+    want.nb = 0x24077F80u;
+    CHECK_EQ(rx_dsp_words(&want, &sent, 0, w), 2);
+    CHECK_EQ(w[0], 0x5D010000u);
+    CHECK_EQ(w[1], 0x24077F80u);
+    CHECK_EQ(rx_dsp_words(&want, &sent, 0, w), 0);
+    want.nb = 0x24087F80u;
+    CHECK_EQ(rx_dsp_words(&want, &sent, 0, w), 1);
+    CHECK_EQ(w[0], 0x24087F80u);
+    CHECK_EQ(rx_dsp_words(&want, &sent, 1, w), 2);
+    for (int i = 0; i < 2; i++)         /* only ever these two words */
+        CHECK(w[i] >> 24 == RX_DSP_WORD || w[i] >> 24 == RX_DSP_NB_WORD);
+}
+
 /* the voice bytes' layout as voice_set.c uses it */
 static void test_layout(void)
 {
@@ -637,6 +726,7 @@ int main(void)
     test_dpmr();
     test_wfm_tbw();
     test_deemph();
+    test_nb();
     test_nothing_else();
     return check_done("test_voice_set");
 }

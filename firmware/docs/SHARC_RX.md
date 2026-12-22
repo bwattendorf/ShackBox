@@ -14,6 +14,9 @@ One ShackBox word carries every option (`src/dsp/rxopt.h`,
 |---|---|---|
 | `01` | WFM's de-emphasis | `0000` 75 us, `0001` 50 us |
 
+The noise blanker takes stock's own words instead (below): the 00 word's
+NB bit and `24 DD WW LL`, which the SHARC reads in `nb.c`.
+
 `5D` is not one of the words the stock firmware sends at start
 (`drivers/dsp.c` startup_words) nor one upstream's SHARC program takes
 (Open705 numbers its own words from `7F` down, ShackBox's other words are
@@ -24,11 +27,11 @@ with a newer DSP program, or a newer ARM with an older program (stock's
 included, which ignores `5D`), stays as it was.
 
 **The ARM's side** (`src/drivers/rx_dsp.c`, `rx_dsp.h`): the tasks set
-what they want (`rx_dsp_deemph50`, by `app/voice_radio.c` from the
+what they want (`rx_dsp_deemph50`, `rx_dsp_nb`, by `app/voice_radio.c` from the
 settings); the radio task sends a word when its option changes and all of
 them again after a mode change (`radio_key_poll`, beside the 66 word, and
 only to our own DSP program: `dsp_from_sd`, receiving, not held). Host
-test `tests/test_voice_set.c` (`test_deemph`).
+test `tests/test_voice_set.c` (`test_deemph`, `test_nb`).
 
 ## WFM de-emphasis (75 or 50 us)
 
@@ -67,3 +70,77 @@ the wrong one, European stations sound dull or American ones shrill.
 - **Radio check (not done)**: a broadcast station in WFM, AUTO on the US
   radio shows "AUTO 75us"; 50 us sounds brighter; the console's word
   trace shows `5D010000` / `5D010001` once, and again after a mode change.
+
+## Noise blanker
+
+Impulse noise (ignition, power lines, electric fences) is short and far
+stronger than the signal while it lasts; once the receive filters have
+spread it, it is a loud click that also pulls the AGC down. The blanker
+(`src/dsp/nb.c`) gates it off in the main receiver's IQ at 48 kHz,
+before the receive machine's filters, where it is still short.
+
+- **Method** (textbook, our own code): each frame's power against the
+  average power (one pole, about 5 ms, learnt only from frames below the
+  threshold, so pulses do not raise it). A frame above the threshold
+  shuts the gate: a 4-frame delay line (the look-ahead) lets the gain
+  ramp down in 4 steps before the pulse comes out, the gate stays shut
+  WIDTH frames after the last frame above, and opens in 4 steps. A run
+  above the threshold longer than any pulse (2 WIDTH + 4 frames) is a
+  signal that came on: the average jumps to it and the gate opens. While
+  nothing is gated, the output is the input 4 frames (83 us) late, bit
+  for bit.
+- **Words** (stock's, docs/ic705/DSP.md "NB and NR levels"): the 00
+  word's bit 14 turns it on (as before: the FUNCTION screen's NB,
+  `radio.c` func_word; turned on, it learns its average afresh);
+  `24 DD WW LL` sets DEPTH (DD + 1: the gate's floor 6 dB a step, 1..10,
+  -6..-60 dB), WIDTH (WW: 2 to 34 frames held after the pulse, 0.04 to
+  0.7 ms) and LEVEL (LL: a frame 40 to 8 times the average power, 16 to
+  9 dB, sets it off; linear in LL). The SHARC's start and stock's default:
+  24077F80 (DEPTH 8, WIDTH 50, LEVEL 50 %). How stock's own blanker
+  uses these numbers is not known; the ranges are ours.
+- **Where it runs** (`main.c`): only while receiving, not in loopback, not
+  in WFM (its audio is the FPGA's own demodulator) nor the digital voice
+  modes; on a copy of the frame, so the calibration's IQ (`fcal.c`) and
+  the WFM samples stay as they came. The ARM sends the NB bit only in the
+  modes where NB is offered (not FM, WFM, DV: `radio_func_ok`).
+- **Setting**: SET > Voice Modes, the NB row: LVL (LEVEL, 10 % a touch,
+  100 then 0), WID (WIDTH, 10 a touch), DPT (DEPTH, 1 a touch, 10 then
+  1). Saved in bytes 865..867 (LEVEL and WIDTH + 1, DEPTH 1..10; 0 and
+  anything out of range read stock's defaults). The radio task sends the
+  24 word on a change and after each mode change (`rx_dsp_words`), to our
+  DSP program only. The ARM's byte for LEVEL is stock's exactly for the
+  four values read off stock's screen (50..53 %: 80 83 85 88); WIDTH's
+  matches stock's at 48, 49, 50 and 52, one less at 51 and 53.
+- **Test** (`tests/test_nb.c`, float32 as on the SHARC; made-up IQ: a
+  tone 40 dB under full scale, noise 30 dB under the tone, three-frame
+  pulses 34 dB over it 20 times a second). Measured with the default
+  word: the IQ's error against the clean tone 21.9 dB lower, the peak
+  0.503 down to 0.011 (the tone's 0.010), the tone -0.15 dB (it loses
+  the 1 % of frames gated), 494 frames of 48 000 gated. The tone and
+  noise alone: nothing gated, the output bit for bit the input, also at
+  the most sensitive LEVEL. DEPTH 1 halves a pulse (6.0 dB), DEPTH 10
+  takes it to the tone's level; WIDTH 255 gates each pulse 28..34 frames
+  longer than WIDTH 0 (measured 30.4); a pulse 11 dB over the average is
+  left at LEVEL 0 and gated at LEVEL 255; a signal 29.5 dB stronger
+  that comes on is gated 41 frames at most (limit 46), then left alone.
+  Through the SSB machine (USB 300..2700 Hz, AGC 0.3 s), a weak station
+  (20 dB over the noise in the passband): tone against the rest of the
+  audio 20.5 dB without pulses, -5.9 dB with them (the clicks, and the
+  AGC held down 19.5 dB), 18.1 dB with the blanker (the tone within
+  0.1 dB of the pulse-free level); the checks ask for 10 dB better and
+  the tone within 1 dB. With a strong station the gate's own holes are
+  heard (a carrier 30 dB over the noise: the holes' products about 20 dB
+  under it at 20 pulses a second), as with any blanker: keep it OFF on
+  strong signals. The test does not build without `nb.c`.
+- **Cost**: about 100 SHARC cycles a frame (counted from the compiled
+  assembly's longest path: no gate or a gate, about 80 instructions and
+  the jumps' delays; not measured on the SHARC) of the 5120 a frame has,
+  only while NB is on; 290 more instructions (10 673 of 21 376), 19 more
+  data words (11 954 of 28 640). The ARM side: the 24 word in the radio
+  task, 4 bytes of RAM.
+- **Radio check (not done)**: an AM or SSB station with a noise source
+  nearby (a car, a mains-powered switcher): NB ON with the default
+  settings should take the clicks out; LEVEL 100 % should not chop a
+  clean strong SSB station badly (if it does, the LEVEL range needs
+  moving); the console's word trace shows `24077F80` once after start,
+  and the new word after each touch.

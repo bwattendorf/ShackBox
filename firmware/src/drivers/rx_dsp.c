@@ -2,10 +2,28 @@
 #include "rx_dsp.h"
 
 volatile int rx_dsp_deemph50 = -1;
+volatile uint32_t rx_dsp_nb;
 
 uint32_t rx_dsp_deemph_word(int us50)
 {
     return RX_DSP_WORD << 24 | RX_DSP_DEEMPH << 16 | (us50 ? 1u : 0u);
+}
+
+static uint32_t clip(int v, int lo, int hi)
+{
+    return (uint32_t)(v < lo ? lo : v > hi ? hi : v);
+}
+
+/* stock's bytes, as its screen shows them (docs/ic705/DSP.md): LEVEL
+ * 50..53 % were 80 83 85 88, the % x 255 / 100 rounded up; WIDTH 48..53
+ * were 7A 7C 7F 81 84 86, close to the width x 255 / 100 rounded down */
+uint32_t rx_dsp_nb_word(int level_pct, int width, int depth)
+{
+    uint32_t ll = (clip(level_pct, 0, 100) * 255u + 99u) / 100u;
+    uint32_t ww = clip(width, 0, 100) * 255u / 100u;
+    uint32_t dd = clip(depth, 1, 10) - 1u;
+
+    return RX_DSP_NB_WORD << 24 | dd << 16 | ww << 8 | ll;
 }
 
 int rx_dsp_words(const struct rx_dsp *want, struct rx_dsp *sent, int resend, uint32_t *out)
@@ -15,6 +33,10 @@ int rx_dsp_words(const struct rx_dsp *want, struct rx_dsp *sent, int resend, uin
     if (want->deemph50 >= 0 && (resend || want->deemph50 != sent->deemph50)) {
         out[n++] = rx_dsp_deemph_word(want->deemph50);
         sent->deemph50 = want->deemph50;
+    }
+    if (want->nb && (resend || want->nb != sent->nb)) {
+        out[n++] = want->nb;
+        sent->nb = want->nb;
     }
     return n;
 }

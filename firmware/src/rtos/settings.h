@@ -529,7 +529,11 @@ struct settings {
      * (2) 50 us; 0 or anything else by the radio's region (US 75 us, every
      * other plan 50 us) */
     uint8_t vs_wfm_deemph;
-    uint8_t pad865[3];                  /* 865..867: padding, saved as 0 */
+    /* 865..867: the noise blanker (stock's 24 word): LEVEL 865 (0 the default
+     * 50 %, else the % + 1), WIDTH 866 (0 the default 50, else the width
+     * + 1), DEPTH 867 (0 the default 8, else 1..10); anything out of range
+     * reads the default */
+    uint8_t vs_nb_level, vs_nb_width, vs_nb_depth;
 };
 
 
