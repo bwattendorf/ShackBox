@@ -9,7 +9,7 @@
 use core::cell::UnsafeCell;
 use core::ffi::c_int;
 use tonesq::dcs::Code;
-use tonesq::{Ctcss, CtcssTx, Dcs, DcsTx, CTCSS_DHZ, DCS_CODES};
+use tonesq::{freq, Ctcss, CtcssTx, Dcs, DcsTx, CTCSS_DHZ, DCS_CODES};
 
 struct State {
     ctcss: Option<Ctcss>,
@@ -303,5 +303,67 @@ pub unsafe extern "C" fn sbx_tonesq_dcs_tx_fill(out: *mut i16, n: c_int) {
 pub extern "C" fn sbx_tonesq_dcs_tx_turn_off() {
     if let Some(e) = st().dtx.as_mut() {
         e.turn_off();
+    }
+}
+
+/// The Open705 FM frequency sample rate the FM encoders use (24000).
+#[no_mangle]
+pub extern "C" fn sbx_tonesq_fm_rate() -> c_int {
+    freq::LINK_RATE as c_int
+}
+
+/// The default sub-audible peak deviation, tenths of a hertz (7500 =
+/// 750 Hz). Use less on a narrow channel.
+#[no_mangle]
+pub extern "C" fn sbx_tonesq_fm_default_dev_dhz() -> c_int {
+    c_int::from(freq::DEFAULT_DEV_DHZ)
+}
+
+/// CTCSS encoder for the FM frequency path: tone `dhz` (one of the 50,
+/// tenths of a hertz) at `dev_dhz` tenths of a hertz peak deviation
+/// (`sbx_tonesq_fm_default_dev_dhz()` is the usual value). The output
+/// then comes from `sbx_tonesq_ctcss_tx_fill` (and `..._reverse`) as
+/// `sbx_tonesq_fm_rate()` Q15-of-4000-Hz frequency samples, three to each
+/// 8 kHz mic sample. 0, or -1 if refused (nothing changed). Replaces any
+/// CTCSS encoder set by `sbx_tonesq_ctcss_tx_init`.
+#[no_mangle]
+pub extern "C" fn sbx_tonesq_ctcss_fm_init(dhz: c_int, dev_dhz: c_int) -> c_int {
+    let (Ok(t), Ok(d)) = (u16::try_from(dhz), u16::try_from(dev_dhz)) else {
+        return -1;
+    };
+    match freq::ctcss_fm(t, d) {
+        Some(e) => {
+            st().ctx = Some(e);
+            0
+        }
+        None => -1,
+    }
+}
+
+/// DCS encoder for the FM frequency path: `code` (0..0777), `inverted`
+/// 0/1, at `dev_dhz` tenths of a hertz peak deviation. The output then
+/// comes from `sbx_tonesq_dcs_tx_fill` (and `..._turn_off`) as
+/// `sbx_tonesq_fm_rate()` Q15-of-4000-Hz frequency samples. 0, or -1 if
+/// refused. Replaces any DCS encoder set by `sbx_tonesq_dcs_tx_init`.
+#[no_mangle]
+pub extern "C" fn sbx_tonesq_dcs_fm_init(code: c_int, inverted: c_int, dev_dhz: c_int) -> c_int {
+    let (Ok(c), Ok(d)) = (u16::try_from(code), u16::try_from(dev_dhz)) else {
+        return -1;
+    };
+    if c > 0o777 {
+        return -1;
+    }
+    match freq::dcs_fm(
+        Code {
+            code: c,
+            inverted: inverted != 0,
+        },
+        d,
+    ) {
+        Some(e) => {
+            st().dtx = Some(e);
+            0
+        }
+        None => -1,
     }
 }
