@@ -226,6 +226,13 @@ receive only), cloud/small-fixes (KEY SPEED range, FPGATEST re-check,
 cloud/heard-fetch (who-heard-me fetch and CLOCK layer, OFF by default),
 cloud/release-notes-refresh (docs/site text). Merge when they land.
 
+**LATER, NOT STARTED (Bruce, 2026-12-22 evening: "good for later"):** the
+four site "Planned" items nobody has touched: control dashboard (browser
+radio control over Wi-Fi or USB), one-click bug report (logs, settings,
+version, screenshot in one card file), setup wizard (call, grid from GPS,
+band plan, Wi-Fi), start-up card check (fake-capacity SD). Cloud tasks
+after the release; the other ten "Planned" items are already in progress.
+
 **CLOUD DEADLINE (Bruce, 2026-12-20 21:29 ET): every cloud/* branch
 pushed, finished and tested by Tuesday 2026-12-22 18:00 ET (23:00 UTC).**
 If something won't be finished, cut it back to what passes and list the

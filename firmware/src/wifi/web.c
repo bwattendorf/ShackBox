@@ -100,6 +100,7 @@
  * The NWP's own web server (TI's, port 80 too) is stopped for the
  * module's session: nothing here is persistent. */
 #define LOG_TAG "web"
+#include "sd_paths.h"
 #include "FreeRTOS.h"
 #include "task.h"
 #include "heap_room.h"
@@ -155,7 +156,7 @@ extern const char hotspot_page[], hotspot_page_end[];
 static const char no_password[] =
     "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>IC-705</title></head>"
     "<body>No console password is set, so this page is closed. Put a line "
-    "CONSOLE_PASSWORD=... in \\IC-705\\WIFI.TXT on the card and restart the radio.</body></html>";
+    "CONSOLE_PASSWORD=... in " SDP_IN_OLD(WIFI_FILE) " on the card and restart the radio.</body></html>";
 static const char hotspot_none[] =
     "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>IC-705 hotspot</title></head>"
     "<body>Hotspot not started: open MENU &gt; DV GW on the radio</body></html>";
