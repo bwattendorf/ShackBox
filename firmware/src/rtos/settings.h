@@ -520,6 +520,14 @@ struct settings {
      * locator and the Wi-Fi, whatever it says */
     uint8_t pskrep;
     uint8_t pad862[2];                  /* 862..863: padding, saved as 0 */
+    /* The struct ends here; the first free byte is 864. Several in-flight
+     * branches each want to append a field there, so the agreed allocation
+     * and merge order for 864 and up (sharc-rx 864..869, hs-transcode 870,
+     * rx800 871, freedv 872) live in docs/SETTINGS_MAP.md's "Forward plan"
+     * section; a branch takes its byte from there, never a new byte below
+     * 864, so older and shorter files keep reading the new ones as 0.
+     * tools/test_settings_bytes.py fails if a field's documented byte is
+     * not where it lies or if this struct and the map disagree. */
 };
 
 

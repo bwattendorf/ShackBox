@@ -29,7 +29,74 @@ The cloud branches' named padding (their `pad400`, and
 cloud/settings-digital2's `pad728[72]` left for the voice pass) is not
 taken: their fields follow the ones before them directly. Renumbered once,
 at the int17 merge; nothing overlaps (`test_settings` checks every
-offset and the size).
+offset and the size, and `tools/test_settings_bytes.py` checks that every
+field's documented byte is where the compiler puts it, that offsets never
+go backward, and that this table's ranges tile `0..size-1` with the
+declared size).
+
+## Forward plan: bytes 864 and up (not yet in master)
+
+The struct ends at byte 863; **864 is the first free byte**. Several
+in-flight branches each append a field there, so without one plan a merge
+would put two different fields at 864. This is the agreed allocation and
+the merge order. It is a plan, not the master layout: none of these fields
+is in `struct settings` yet, and `src/rtos/settings.h`'s own byte map and
+`test_settings_bytes.py` stay at size 864 until a branch lands and this
+section's rows move up into the table above.
+
+Merge order and final bytes (each branch is renumbered to the byte here,
+in this order, so the ones already pushed do not need editing until they
+are merged):
+
+1. **sharc-rx** (SHARC receive-audio DSP settings; keeps 864..869, it is
+   first):
+   - `864` WFM de-emphasis (75 µs default / 50 µs)
+   - `865` NB level, `866` NB depth, `867` NB width
+   - `868` NR level
+   - `869` MULTI monitor level
+2. **hs-transcode** (hotspot cross-mode): `870` XCODE (cross-mode
+   transcode; its branch has it at 864, renumber to 870)
+3. **rx800** (`cloud/rx800-build`, pushed; its branch has `rx800_on` at 864
+   with `pad865[3]`): move to `871` `rx800_on` (extended 470..900 MHz
+   receive-only range)
+4. **freedv** (FreeDV): `872` `fdv_mode` (its branch has it at 864,
+   renumber to 872)
+
+Then one padding block `873..875` to the struct's 4-byte end, so the final
+size is **876** (version stays 3, a longer layout: an older or shorter
+file zero-fills the new bytes, so each reads its OFF/default).
+
+As of 2026-12-22 only `cloud/rx800-build` is pushed to origin and claims
+byte 864; sharc-rx, hs-transcode and freedv-app are described by Bruce but
+not yet on origin, so their field names above are provisional. When each
+lands, the laptop renumbers that branch's bytes to the slot here (it never
+reuses a lower byte, so no older file is misread), moves the field into the
+table and into `settings.h`, bumps the declared size, and keeps
+`test_settings_bytes.py` green.
+
+### ON values that must be distinctive
+
+A new byte past the current end reads 0 (OFF/default) from every older or
+shorter file, so a plain `1`-means-ON byte is safe against older files. The
+risk is a **cross-branch** file: a card saved by one branch's build has
+that branch's field at the byte, which the merged build reads as whatever
+field the plan put there. For anything that enables transmit or receive
+outside the normal bands, use a distinctive ON value (e.g. `0x5A`), not
+`1`, so a stray byte from a different field cannot switch it on:
+
+- `rx800_on` (opens 470..900 MHz receive): at the merge, change its ON
+  value from `RX800_ON = 1` to `0x5A`. Its branch writes byte 864 = 1; in
+  the merged layout byte 864 is sharc-rx's WFM de-emphasis (a harmless
+  receive-audio value), and `rx800_on` is at 871, which no current file
+  has, so it reads 0 = off. The distinctive value guards against any later
+  reshuffle as well. The US cellular segments (824..849, 869..894 MHz) stay
+  blocked in `rx800.c` whatever the byte says.
+- XCODE, `fdv_mode`, and the sharc-rx audio bytes do **not** enable
+  transmit or out-of-band receive (RF transmit stays behind `tx_guard` and
+  the bench lock; FreeDV and the hotspot key only through `tx_guard`), so a
+  plain `1`/index ON value is fine for them. A `cloud/rx800-build` card
+  (868 bytes, byte 864 = 1) loaded on the merged build reads that `1` as
+  WFM de-emphasis = 1 (50 µs), which is benign.
 
 ### Byte 313: the transmit band plan
 
@@ -93,4 +160,6 @@ files of 729..884 bytes (the cloud branches' among them) read to 728,
 the 760-byte one with its Start-up Morse bytes, a version 3 file read
 whole, and the version saved), `test_dig_cfg`, `test_dig_cfg2`,
 `test_voice_set`, `test_dv_filter`, `test_hs_set`, `test_fpga_choice`
-(the struct's size), `test_tx_guard` (byte 313).
+(the struct's size), `test_tx_guard` (byte 313), and
+`tools/test_settings_bytes.py` (the layout parsed from `settings.h` against
+every field's documented byte and against this file's table and size).
