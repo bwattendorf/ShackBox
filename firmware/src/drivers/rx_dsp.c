@@ -4,6 +4,7 @@
 volatile int rx_dsp_deemph50 = -1;
 volatile uint32_t rx_dsp_nb;
 volatile uint32_t rx_dsp_nr;
+volatile uint32_t rx_dsp_tpf;
 
 uint32_t rx_dsp_deemph_word(int us50)
 {
@@ -32,6 +33,11 @@ uint32_t rx_dsp_nr_word(int level)
     return RX_DSP_NR_WORD << 24 | clip(level, 0, 15);
 }
 
+uint32_t rx_dsp_tpf_word(int on, int shift_hz)
+{
+    return RX_DSP_WORD << 24 | RX_DSP_TPF << 16 | (on ? 0x8000u : 0u) | clip(shift_hz, 0, 0xFFF);
+}
+
 int rx_dsp_words(const struct rx_dsp *want, struct rx_dsp *sent, int resend, uint32_t *out)
 {
     int n = 0;
@@ -47,6 +53,10 @@ int rx_dsp_words(const struct rx_dsp *want, struct rx_dsp *sent, int resend, uin
     if (want->nr && (resend || want->nr != sent->nr)) {
         out[n++] = want->nr;
         sent->nr = want->nr;
+    }
+    if (want->tpf && (resend || want->tpf != sent->tpf)) {
+        out[n++] = want->tpf;
+        sent->tpf = want->tpf;
     }
     return n;
 }

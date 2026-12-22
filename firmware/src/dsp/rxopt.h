@@ -5,6 +5,8 @@
    handler takes it. The ARM builds the words in drivers/rx_dsp.c.
 
      5D 01 00 0v   WFM's de-emphasis: v 0 75 us (the default), 1 50 us
+     5D 02 vv vv   RTTY's twin peak filter: bit 15 on, bits 11..0 the
+                   shift, Hz (tpf.h)
 
    An option not known here is left alone. Receive only: nothing here
    reaches the transmitter (tx.c) or the words that key the radio. */
@@ -14,6 +16,7 @@
 
 #define RXOPT_WORD   0x5D       /* the word's number (top byte) */
 #define RXOPT_DEEMPH 0x01       /* kk: WFM's de-emphasis */
+#define RXOPT_TPF    0x02       /* kk: RTTY's twin peak filter (tpf.h) */
 
 void rxopt_word(int w);
 

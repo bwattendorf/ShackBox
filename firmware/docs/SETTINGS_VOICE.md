@@ -52,7 +52,7 @@ ran on a radio.
 | ALC | SSB, AM (TX) | none (upstream #47's loop) | - | no | - | not a setting in stock either |
 | SSB TX bandwidth (TBW) WIDE/MID/NAR | LSB, USB (TX) | SET > Voice Modes (new) | MID | `vs_ssb_tbw` (761) | voice_radio.c -> radio_ssb_tbw (22 word); before: nothing set it | **BUILT here**; TX side, only inside the transmit path |
 | Monitor level | all (TX) | MULTI | 50 % | `monitor` (multi) | **nothing** | **BUG**: saved, read by no code (no monitor audio path in our DSP). Laptop: a DSP path, or drop it from MULTI |
-| RTTY TPF | RTTY (data, listed because it sits in MULTI) | MULTI | OFF | `tpf` | **nothing** | **BUG**: saved, read by none (for the data pass / laptop) |
+| RTTY TPF | RTTY (data, listed because it sits in MULTI) | MULTI | OFF | `tpf` | voice_radio -> rx_dsp (5D 02 word, with the RTTY page's shift), dsp/tpf.c | built on sharc-rx (docs/SHARC_RX.md); radio check pending |
 | VOX (on, gain, anti-VOX, delay) | SSB, AM, FM (TX) | VOX key says "no transmit" | - | no | - | would key the radio: **not built in a cloud pass** (laptop, behind tx_guard, bench) |
 | CTCSS / DCS tone (encode) | FM (TX) | none | - | no | - | no tone path on transmit: laptop, bench |
 | Tone squelch (TSQL / DCS decode) | FM | none | - | no | - | needs a tone decoder on the receive audio: laptop (PC-testable decoder could be a library crate) |
@@ -94,7 +94,8 @@ ran on a radio.
    laptop (needs a monitor audio path in the SHARC program, or the item
    removed from MULTI); not changed here.
 2. `tpf` (MULTI > TPF, RTTY): saved, read by nothing. Data side; noted for
-   cloud/settings-digital2 and the laptop.
+   cloud/settings-digital2 and the laptop. Built since on branch sharc-rx
+   (the SHARC's twin peak filter, docs/SHARC_RX.md).
 3. `radio_wfm_mono`: the driver honours it, nothing sets it. Fixed here.
 4. `radio_ssb_tbw`: the driver honours it, nothing sets it. Fixed here
    (setting + start + page), default MID as always sent.
@@ -181,8 +182,8 @@ no task stack use beyond a 96-byte line buffer in the gui task).
    SHARC's inferred edges): check no splatter at WIDE.
 4. **Bug: `monitor`** (MULTI > MONITOR) is saved but read by nothing: a
    monitor audio path in the SHARC program, or take it out of MULTI.
-5. **Bug: `tpf`** (MULTI > TPF) is saved but read by nothing (RTTY, data
-   side).
+5. **`tpf`** (MULTI > TPF): built on branch sharc-rx, the SHARC's twin
+   peak filter in RTTY (docs/SHARC_RX.md); radio check pending.
 6. **NB level/depth/width**: built on branch sharc-rx (docs/SHARC_RX.md;
    our SHARC program's own blanker, stock's 24 word); radio check pending.
    **NR level**: built on branch sharc-rx (our own small NR, stock's 46

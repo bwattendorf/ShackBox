@@ -1,8 +1,9 @@
 /* What the MULTI popup's places set (radio_ui.c), one line each: its
  * settings field and whether the radio uses it yet. A place that is not
  * live shows "not yet" and does not change: nothing reads its setting
- * (MONITOR: no monitor audio path in our SHARC program; TPF: no RTTY
- * twin-peak filter yet). tools/test_multi_live.py checks each line against
+ * (MONITOR: no monitor audio path in our SHARC program). TPF is live:
+ * RTTY's twin peak filter in our SHARC program (dsp/tpf.c), read by
+ * voice_radio.c. tools/test_multi_live.py checks each line against
  * the code: a live place's field is read outside the menu, a place that is
  * not live has no reader. */
 #ifndef MULTI_PLACE_H
@@ -16,7 +17,7 @@
     X(M_MONITOR,    monitor,   0)       \
     X(M_KEY_SPEED,  key_wpm,   1)       \
     X(M_CW_PITCH,   cw_pitch,  1)       \
-    X(M_TPF,        tpf,       0)       \
+    X(M_TPF,        tpf,       1)       \
     X(M_BKIN_DELAY, key_delay, 1)
 
 #define MULTI_PLACE_ENUM(p, f, l) p,

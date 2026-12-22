@@ -1980,13 +1980,14 @@ static void phones_word(void)
 /* The SHARC's receive options (rx_dsp.h): each when it changes, all again
  * after a mode change (key_resend, as the keyer's words); only to our own
  * DSP program (radio_key_poll's callers). Receive only: rx_dsp_words()
- * makes nothing but 5D, 24 and 46 words (the NB's and NR's settings; on
- * or off stays in the 00 word, func_word). */
-static struct rx_dsp rx_dsp_sent = { -1, 0, 0 };
+ * makes nothing but 5D, 24 and 46 words (the NB's and NR's settings, on
+ * or off staying in the 00 word, func_word; WFM's de-emphasis and RTTY's
+ * TPF). */
+static struct rx_dsp rx_dsp_sent = { -1, 0, 0, 0 };
 
 static void rx_dsp_send(void)
 {
-    struct rx_dsp want = { rx_dsp_deemph50, rx_dsp_nb, rx_dsp_nr };
+    struct rx_dsp want = { rx_dsp_deemph50, rx_dsp_nb, rx_dsp_nr, rx_dsp_tpf };
     uint32_t w[RX_DSP_MAX_WORDS];
     int n = rx_dsp_words(&want, &rx_dsp_sent, key_resend, w);
 

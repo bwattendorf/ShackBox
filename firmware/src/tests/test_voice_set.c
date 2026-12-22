@@ -757,6 +757,63 @@ static void test_nr_level(void)
         CHECK(w[i] >> 24 == RX_DSP_WORD || w[i] >> 24 == RX_DSP_NB_WORD || w[i] >> 24 == RX_DSP_NR_WORD);
 }
 
+/* MULTI > TPF (settings byte tpf, RTTY): its word follows the setting as
+ * MULTI shows it (OFF until MULTI's values are saved, as radio_ui.c's
+ * multi_settings), with the RTTY page's shift; sent once, again on a
+ * resend; nothing else in the settings changes */
+static void test_tpf(void)
+{
+    static const struct { int byte, hz; } shifts[] = {
+        { 0, 170 }, { 1, 170 }, { 2, 200 }, { 3, 425 }, { 4, 850 }, { 5, 170 }, { 255, 170 },
+    };
+    struct rx_dsp want = { -1, 0, 0, 0 }, sent = { -1, 0, 0, 0 };
+    uint32_t w[RX_DSP_MAX_WORDS];
+    struct settings before;
+
+    CHECK_EQ(rx_dsp_tpf_word(1, 170), 0x5D0280AAu);
+    CHECK_EQ(rx_dsp_tpf_word(0, 850), 0x5D020352u);
+    CHECK_EQ(rx_dsp_tpf_word(1, 5000), 0x5D028FFFu);   /* held to 12 bits */
+    CHECK_EQ(rx_dsp_tpf_word(1, -1), 0x5D028000u);
+
+    memset(&set, 0, sizeof set);
+    start(14080000, RADIO_RTTY);
+    CHECK_EQ(rx_dsp_tpf, 0x5D0200AAu);  /* a fresh radio: OFF, 170 Hz */
+    set.tpf = 1;                        /* not saved by MULTI: still OFF */
+    voice_radio_poll();
+    CHECK_EQ(rx_dsp_tpf, 0x5D0200AAu);
+    set.multi_saved = 1;
+    voice_radio_poll();
+    CHECK_EQ(rx_dsp_tpf, 0x5D0280AAu);
+    for (unsigned i = 0; i < sizeof shifts / sizeof shifts[0]; i++) {
+        set.rtty_shift = (uint8_t)shifts[i].byte;
+        voice_radio_poll();
+        CHECK_EQ(rx_dsp_tpf, 0x5D028000u | (uint32_t)shifts[i].hz);
+    }
+    set.rtty_shift = 4;
+    set.tpf = 2;                        /* a damaged byte: OFF */
+    voice_radio_poll();
+    CHECK_EQ(rx_dsp_tpf, 0x5D020352u);
+    set.tpf = 0;
+    before = set;
+    voice_radio_poll();
+    CHECK_EQ(rx_dsp_tpf, 0x5D020352u);
+    CHECK(memcmp(&before, &set, sizeof set) == 0);      /* only read */
+    CHECK_EQ(set.tx_enable, 0);
+
+    want.tpf = 0x5D0280AAu;
+    CHECK_EQ(rx_dsp_words(&want, &sent, 0, w), 1);
+    CHECK_EQ(w[0], 0x5D0280AAu);
+    CHECK_EQ(rx_dsp_words(&want, &sent, 0, w), 0);
+    want.tpf = 0x5D0200AAu;
+    CHECK_EQ(rx_dsp_words(&want, &sent, 0, w), 1);
+    CHECK_EQ(w[0], 0x5D0200AAu);
+    want.deemph50 = 0;
+    want.nb = 0x24077F80u;
+    want.nr = 0x46000004u;
+    CHECK_EQ(rx_dsp_words(&want, &sent, 1, w), 4);      /* RX_DSP_MAX_WORDS */
+    CHECK_EQ(w[3], 0x5D0200AAu);
+}
+
 /* the voice bytes' layout as voice_set.c uses it */
 static void test_layout(void)
 {
@@ -786,6 +843,7 @@ int main(void)
     test_deemph();
     test_nb();
     test_nr_level();
+    test_tpf();
     test_nothing_else();
     return check_done("test_voice_set");
 }

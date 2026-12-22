@@ -3,6 +3,8 @@
  * words that tell our DSP program:
  *
  *     5D 01 00 0v   ShackBox's: WFM's de-emphasis, v 0 75 us, 1 50 us
+ *     5D 02 vv vv   ShackBox's: RTTY's twin peak filter (MULTI > TPF), bit 15
+ *                   on, bits 11..0 the RTTY page's shift, Hz
  *     24 DD WW LL   stock's: the noise blanker's DEPTH - 1, WIDTH and
  *                   LEVEL as 0..255 (docs/ic705/DSP.md, "NB and NR levels")
  *     46 00 00 LL   stock's: the noise reduction's level, 0..15
@@ -20,19 +22,22 @@
 
 #define RX_DSP_WORD     0x5Du           /* src/dsp/rxopt.h RXOPT_WORD */
 #define RX_DSP_DEEMPH   0x01u           /* kk: WFM's de-emphasis */
+#define RX_DSP_TPF      0x02u           /* kk: RTTY's twin peak filter */
 #define RX_DSP_NB_WORD  0x24u           /* stock's NB word (src/dsp/nb.h) */
 #define RX_DSP_NR_WORD  0x46u           /* stock's NR word (src/dsp/nr.h) */
-#define RX_DSP_MAX_WORDS 3              /* rx_dsp_words()'s most */
+#define RX_DSP_MAX_WORDS 4              /* rx_dsp_words()'s most */
 
 /* what the options are to be (set by any task, read by the radio task) */
 struct rx_dsp {
     int deemph50;                       /* 1 50 us, 0 75 us; -1 not known yet */
     uint32_t nb;                        /* the 24 word; 0 not known yet */
     uint32_t nr;                        /* the 46 word; 0 not known yet */
+    uint32_t tpf;                       /* the 5D 02 word; 0 not known yet */
 };
 extern volatile int rx_dsp_deemph50;    /* the wanted de-emphasis, -1 none yet */
 extern volatile uint32_t rx_dsp_nb;     /* the wanted NB word, 0 none yet */
 extern volatile uint32_t rx_dsp_nr;     /* the wanted NR word, 0 none yet */
+extern volatile uint32_t rx_dsp_tpf;    /* the wanted TPF word, 0 none yet */
 
 /* the de-emphasis word for 50 us (@us50 1) or 75 us */
 uint32_t rx_dsp_deemph_word(int us50);
@@ -42,6 +47,8 @@ uint32_t rx_dsp_deemph_word(int us50);
 uint32_t rx_dsp_nb_word(int level_pct, int width, int depth);
 /* the NR word for level @level (0..15, held to it) */
 uint32_t rx_dsp_nr_word(int level);
+/* the TPF word: on if @on, the shift @shift_hz (held to 0..4095) */
+uint32_t rx_dsp_tpf_word(int on, int shift_hz);
 
 /* The words for @want that @sent does not have yet (all of @want's known
  * options when @resend) into @out (RX_DSP_MAX_WORDS of room); @sent

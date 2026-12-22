@@ -43,6 +43,7 @@
        rxopt.c  ShackBox's receive options, the 5D word (rxopt.h)
        nb.c     ShackBox's noise blanker, on the IQ (nb.h)
        nr.c     ShackBox's noise reduction, on the audio (nr.h)
+       tpf.c    ShackBox's RTTY twin peak filter (tpf.h)
 
    g21k's C: int and float are 32 bits, C89 (declarations first). */
 
@@ -65,6 +66,7 @@
 #include "rxopt.h"
 #include "nb.h"
 #include "nr.h"
+#include "tpf.h"
 
 /* Read by tools/sharc/test_dsp_boot.py through the build's symbol dump:
    keep their names. */
@@ -643,6 +645,9 @@ int main(void)
     if (nb_on && !transmitting && !loopback && setup.mode != RX_WFM && !RX_LINK(setup.mode))
       nb_frame(&g);
     a = transmitting && RX_LINK(setup.mode) ? 0.0f : clamp(rx->frame(&g));
+    /* RTTY's twin peak filter (ShackBox, tpf.h): RTTY and RTTY-R only */
+    if (tpf_on && !transmitting && !loopback)
+      a = clamp(tpf_frame(a, setup.mode, setup.bfo));
     /* the noise reduction (ShackBox, nr.h) on the audio, in the same modes */
     if (nr_on && !transmitting && !loopback && setup.mode != RX_WFM && !RX_LINK(setup.mode))
       a = clamp(nr_frame(a));

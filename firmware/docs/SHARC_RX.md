@@ -13,6 +13,7 @@ One ShackBox word carries every option (`src/dsp/rxopt.h`,
 | kk | Option | vv vv |
 |---|---|---|
 | `01` | WFM's de-emphasis | `0000` 75 us, `0001` 50 us |
+| `02` | RTTY's twin peak filter (MULTI > TPF) | bit 15 on, bits 11..0 the shift, Hz |
 
 The noise blanker and the noise reduction take stock's own words instead
 (below): the 00 word's NB and NR bits, `24 DD WW LL` (read in `nb.c`) and
@@ -28,11 +29,11 @@ with a newer DSP program, or a newer ARM with an older program (stock's
 included, which ignores `5D`), stays as it was.
 
 **The ARM's side** (`src/drivers/rx_dsp.c`, `rx_dsp.h`): the tasks set
-what they want (`rx_dsp_deemph50`, `rx_dsp_nb`, `rx_dsp_nr`, by `app/voice_radio.c` from the
+what they want (`rx_dsp_deemph50`, `rx_dsp_nb`, `rx_dsp_nr`, `rx_dsp_tpf`, by `app/voice_radio.c` from the
 settings); the radio task sends a word when its option changes and all of
 them again after a mode change (`radio_key_poll`, beside the 66 word, and
 only to our own DSP program: `dsp_from_sd`, receiving, not held). Host
-test `tests/test_voice_set.c` (`test_deemph`, `test_nb`, `test_nr_level`).
+test `tests/test_voice_set.c` (`test_deemph`, `test_nb`, `test_nr_level`, `test_tpf`).
 
 ## WFM de-emphasis (75 or 50 us)
 
@@ -206,3 +207,49 @@ enhancer (`src/dsp/nr.c`, our own code from the textbook method):
   (the most a frame must stay well under 5120); the console's word trace
   shows `46000004` once after start and the new level after each touch;
   FT8 decodes with NR OFF unchanged.
+
+## RTTY twin peak filter (MULTI > TPF)
+
+MULTI > TPF in RTTY was saved but read by nothing ("not yet" since
+6cc2bab4a); it is live now. Two textbook resonators (`src/dsp/tpf.c`, our
+own code), one on the mark tone and one on the space tone, summed: the
+tones pass, the noise round and between them is cut, as stock's TPF does
+for listening and for the decoders on the ARM (they hear the same audio).
+
+- **Where**: on the RTTY machine's audio (RTTY and RTTY-R only), before
+  NR, only while receiving and not in loopback. The mark is the 11
+  word's BFO (2125 Hz); the space is the mark + the shift in RTTY (lower
+  sideband: lower on air, higher in the audio) and the mark - the shift
+  in RTTY-R. Each peak is 80 Hz wide at -3 dB; the two are designed again
+  when the mark, the shift or the mode change. In every other mode the
+  audio passes untouched.
+- **Words**: `5D 02 vv vv`, bit 15 on, bits 11..0 the shift (50..1000 Hz
+  taken, anything else ignored). The ARM (`app/voice_radio.c`) sends it
+  from MULTI > TPF (ON only once MULTI's values are saved, as the popup
+  shows it) and the RTTY page's SHIFT (`dig_cfg_rtty_shift_hz`: 170, 200,
+  425 or 850 Hz), when either changes and after each mode change.
+- **MULTI**: TPF shows ON or OFF and turns ON to the right, OFF to the left
+  (`app/radio_ui.c`); `app/multi_place.h` marks it live;
+  `tools/test_multi_live.py` checks that something outside the menu reads
+  it (`voice_radio.c`).
+- **Test** (`tests/test_tpf.c`, float32, made-up audio): steady mark and
+  space tones within 1 dB for every shift in RTTY and RTTY-R (+0.58 and
+  +0.66 dB at 170 Hz, +0.02 / +0.04 at 850: the other peak adds a little);
+  a tone half-way between (2210 Hz) -9.0 dB, one at 1500 Hz -20.8 dB,
+  noise low-passed to 3 kHz -10.3 dB; a 45.45 baud 170 Hz RTTY signal in
+  that noise at 0 dB SNR: the signal +0.13 dB, the SNR 0.0 -> 10.5 dB;
+  every other mode's audio bit for bit; the words through `rxopt_word()`
+  (4 of the 34 checks fail on the old `rxopt.c`, which had no `02`).
+  `test_voice_set` (`test_tpf`): the word follows the settings and the
+  shift, OFF until MULTI's values are saved, nothing else changed.
+- **Cost**: about 120 SHARC cycles a frame in RTTY with TPF on (two
+  biquads and the checks, counted from the assembly, not measured); 237
+  more instructions (11 189 of 21 376), 18 more data words (12 250 of
+  28 640). The ARM side: the 5D 02 word, 8 bytes of RAM, no settings
+  byte (`tpf` was there).
+- **Radio check (not done)**: an RTTY station (or the RTTY page's own
+  test signal on a second radio) in RTTY with FIL2: TPF ON should sound
+  like two clean tones with the hiss between them gone, and the RTTY
+  decoder's copy should not get worse (better in noise); try the 850 Hz
+  shift too; the console's word trace shows `5D0280AA` after MULTI > TPF
+  ON.

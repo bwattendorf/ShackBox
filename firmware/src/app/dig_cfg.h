@@ -70,6 +70,9 @@ void dig_cfg_read(const struct settings *s, struct dig_cfg *c);
 /* @c into @s's bytes 640..727; nothing else in @s changes. A value out of
  * range is kept as the default (0) */
 void dig_cfg_write(struct settings *s, const struct dig_cfg *c);
+/* the RTTY page's SHIFT in @s, Hz (dig_shift_hz[], 170 when not set): what
+ * MULTI > TPF's second peak follows (voice_radio.c) */
+int dig_cfg_rtty_shift_hz(const struct settings *s);
 /* the settings now, read; and @c into them (saved SETTINGS_SAVE_DELAY_MS
  * later, settings.h) */
 void dig_cfg_load(struct dig_cfg *c);
