@@ -303,6 +303,7 @@ static void gui_task(void *arg)
         uint32_t from = ticks() / TICKS_PER_MS;
 
         lcd_on((const void *)FB);       /* the sub-CPU reset and started too (sublink_start) */
+        splash_lit();                   /* a start screen read from now on is not shown (splash.h) */
         radio_note_sub_start(from);     /* when, against radio_init's LO init (radio.h) */
     }
     lv_label_set_text_fmt(link, "Sub-CPU link: %u/%u frames acknowledged",

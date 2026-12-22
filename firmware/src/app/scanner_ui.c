@@ -19,6 +19,7 @@
 #include "recfile.h"
 #include "scanner.h"
 #include "scanner_file.h"
+#include "scanner_found.h"
 #include "scanner_ui.h"
 #include "settings.h"
 #include "theme.h"
@@ -39,7 +40,7 @@ static struct {
     int chip_rx;                        /* what the chip shows: -1 nothing yet */
     const struct scanner_ch *chip_ch;
     int det_mode;                       /* AUTO: the radio's mode the count below is of; -1 none */
-    uint32_t det_sync0;                 /* ... its decoder's syncs when it came to it */
+    uint32_t det_sync0;                 /* ... its decoder's found count when it came to it (scanner_found.h) */
 } s = { .chip_rx = -1, .det_mode = -1 };
 
 static struct {
@@ -184,17 +185,15 @@ static int detect(uint32_t now, uint32_t *hz, int *mode)
 {
     struct scanner_mem *m = s.m;
     const struct scanner_ch *c = scanner_cur(&m->sc);
-    uint32_t syncs, voice;
     int mode_now = radio.mode;
 
     if (!c || !(c->flags & SCNR_AUTO) || !s.in_rx)
         return 0;
-    counters(mode_now, &syncs, &voice);
     if (mode_now != s.det_mode) {       /* the radio came to a mode: its count from here */
         s.det_mode = mode_now;
-        s.det_sync0 = syncs;
+        s.det_sync0 = scanner_found_count(mode_now);
     }
-    if (!scanner_detect(&m->sc, now, mode_now, syncs != s.det_sync0, mode))
+    if (!scanner_detect(&m->sc, now, mode_now, scanner_found(mode_now, s.det_sync0), mode))
         return 0;
     *hz = c->hz;
     s.det_mode = -1;
@@ -450,8 +449,6 @@ void scanner_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     v.root = root;
     v.exit = exit;
     v.status = line(top + 2, &ui_font_bold_16, UI_AMBER);
-    v.source = ui_text(root, &ui_font_semi_12, UI_DIM, "");
-    lv_obj_align(v.source, LV_ALIGN_TOP_RIGHT, -10, top + 122);
     v.name = line(top + 18, &ui_font_bold_28, UI_FG);
     v.detail = line(top + 52, &ui_font_semi_14, UI_CYAN);
     v.ids = line(top + 70, &ui_font_semi_14, UI_FG);
@@ -461,9 +458,15 @@ void scanner_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         lv_obj_center(v.group_text[g]);
         lv_obj_add_flag(v.group[g], LV_OBJ_FLAG_HIDDEN);
     }
-    v.heard_head = line(top + 122, &ui_font_semi_12, UI_DIM);
+    /* the heard list, then the list's file on a line of its own above the
+     * keys (2026-12-22: at the right of the list's head it ran over
+     * "Nothing heard (receive only)" with the radio's longer path) */
+    v.heard_head = line(top + 120, &ui_font_semi_12, UI_DIM);
     for (int i = 0; i < SCNR_RECENT; i++)
-        v.heard[i] = line(top + 136 + i * 13, &ui_font_semi_12, UI_FG);
+        v.heard[i] = line(top + 133 + i * 13, &ui_font_semi_12, UI_FG);
+    v.source = line(top + 133 + SCNR_RECENT * 13, &ui_font_semi_12, UI_DIM);
+    lv_label_set_long_mode(v.source, LV_LABEL_LONG_DOT);
+    lv_obj_set_width(v.source, LV_HOR_RES - 20);
     v.run_text = key_text(key(8, top + 188, 64, 36, on_run, 0), "");
     v.hold_key = key(76, top + 188, 58, 36, on_hold, 0);
     key_text(v.hold_key, tr(STR_SCANNER_HOLD));
