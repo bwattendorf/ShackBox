@@ -844,6 +844,21 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   MEMORY.OLD and wrote them. Still not on a radio: POTA SPOT, scanner AUTO,
   hotspot linking (needs WIFI.TXT, which Bruce writes).
 
+- Where my signal went (Bruce, 2026-12-22): after sending WSPR (and FT8),
+  fetch the spots of OUR call ("who heard me") from the public spot sites
+  over Wi-Fi and plot them on the CLOCK/HamClock world map: a marker per
+  receiving station, a line from our position, its report (SNR, distance,
+  band, time), newest first, aged out. Sources, each within its published
+  terms and rate limits (check before any code): wspr.live (WSPR spots,
+  public query API), PSKReporter's retrieve interface (FT8 and others;
+  at most one query every 5 minutes). Only our own call is sent, User-Agent
+  "ShackBox", nothing personal; OFF until Bruce sets it up (like
+  PSKReporter); results cached on the card. Library first (query planner,
+  answer parsers on saved sample answers, map points), then the firmware
+  fetch (shares the HTTPS path WEATHER needs) and the CLOCK layer; the
+  /hamclock web page and HAMCLOCK.BIN (cloud/hamclock-app) show the same.
+  Receive and Wi-Fi only; nothing transmits for it.
+
 - Hotspot full function (Bruce, 2026-12-21): build the hotspot and
   Terminal mode completely, radio side AND RF transmit (this replaces the
   earlier "RF relay stays receive-only"): handheld <-> 705 on RF, 705 <->
