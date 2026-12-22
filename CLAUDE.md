@@ -192,6 +192,25 @@ cloud/nr-lab, cloud/rds, cloud/ft8-ab, cloud/aprs-pos, cloud/hs-dash. The
 laptop keeps the SHARC DSP work (NB/NR, WFM de-emphasis, monitor path,
 RTTY TPF) and hotspot transcoding (branch hs-transcode). Review rx800-build
 and hamclock-app at high effort before merging.
+800 MHz range (Bruce, 2026-12-22): the high-effort review found the
+harmonic receive also hears an image 78.7 MHz up (800.000 shown hears
+878.7 cellular), so the option is narrowed to 851-868 MHz (its image is
+~930-947 MHz, not cellular), with a 1 MHz guard on each cellular edge.
+Bruce: "that should work, I want to hear RISCON" (RI's statewide
+public-safety 800 MHz system). Receive only, no decryption; heard or not
+depends on the bench-measured sensitivity, P25 phase and encryption.
+
+**CLOUD WORK STARTED 2026-12-22 afternoon (Bruce, 7 more):**
+cloud/ram-find (firmware/ allowed: free or lend >= 8 KB of static RAM;
+master is near the 32768 floor and sharc-rx leaves 296 B), cloud/test-fixes
+(firmware tests/sim/tools: test_update UPD_NO_LIB stubs, sim sbx_upd_*
+stand-ins, test_dsp_boot.py), cloud/settings-bytes (one byte map for master
++ sharc-rx 864..869, hs-transcode, rx800, freedv; overlap test),
+cloud/web-auth (firmware/src/wifi: web audit M1 password out of URLs, M2
+TCI login), cloud/my-call (firmware/: one call everywhere, DV editable),
+cloud/p25-phase2 (library, receive only, no vocoder, no decryption),
+cloud/riscon-research (docs/RISCON.md, public sources). The laptop does
+the nightly self-test additions. Merge when they land.
 
 **CLOUD DEADLINE (Bruce, 2026-12-20 21:29 ET): every cloud/* branch
 pushed, finished and tested by Tuesday 2026-12-22 18:00 ET (23:00 UTC).**
@@ -971,6 +990,9 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   hsx_hang_s (612). hs_core's hs_route_rf/hs_route_net have no caller in
   the firmware, so the hotspot's RF side is not wired. RF transmit work:
   bench-locked, through tx_guard; RF relay stays receive-only.
+  Not a bug any more (bug-fix agent, 2026-12-22, checked in the code):
+  all six are read on master (app/hs_set.c into hs_set_cfg, air_me.tot_s,
+  fl.hang_ms), wired 2026-12-21 (717e3f57c, 520eedd32, e05a9b690).
 - Fix (decision for Bruce): two "my call" fields that nothing keeps in
   step: ft8_call (SET > My Station) is used by FT8, WSPR, APRS, BBS,
   ARDOP, Winlink, XARA, contest, hotspot, sweep ID and KEYER; my_call /

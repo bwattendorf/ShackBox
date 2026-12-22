@@ -38,6 +38,8 @@ findings.
 
 ### H1. `md` (console memory read) is not refused over the network: discloses the Wi-Fi/console passwords from RAM, and can crash the radio
 
+*Fixed 2026-12-22 (6271ce21f): `md` is USB console only.*
+
 `firmware/src/remote/debug.c:47` (`cmd_md`), header comment `debug.c:1-11`.
 
 `cmd_md ADDR [COUNT] [8|16|32]` reads arbitrary memory and prints it, with
@@ -76,6 +78,10 @@ peripheral space. The crash-on-bad-address risk argues for USB-only
 regardless.
 
 ### H2. With no `CONSOLE_PASSWORD`, the whole radio is remote-controllable, unauthenticated, from the LAN
+
+*Fixed 2026-12-22 (3cb523c03): with no `CONSOLE_PASSWORD` the pages say
+only that they are closed, every data request is `403` and port 7050
+sends the client away (`web_guard_open`).*
 
 `web.c:authorised()` (`web.c:770-785`): `if (!password[0]) return 1;`.
 `netcon.c:198-204`: a port-7050 client with no password set is given the

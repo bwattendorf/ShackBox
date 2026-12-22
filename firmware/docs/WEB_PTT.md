@@ -18,8 +18,10 @@ radio serves is linked there and named in a document.
 2. **SET > Function > Web PTT** is ON (OFF by default, and after a reset or
    with a settings file from before it; saved in byte 399).
 3. The console password is set (`CONSOLE_PASSWORD` in `WIFI.TXT`). With no
-   password the gate has no key: the page never shows the key and every
-   login is refused.
+   password the whole web page is closed (since 2026-12-22,
+   `web_guard_open`): the page says only "No console password is set, so
+   this page is closed...", every data request is `403`, and the gate has
+   no key, so every login is refused.
 4. The page logs in to the gate (shackbox-modes `crates/webptt`): the radio
    gives a random salt and a challenge; the page answers with
    HMAC-SHA256 under a key made from the password and the salt (the radio
@@ -102,7 +104,8 @@ HF_TX_SSB.md's checks). Note what was read on each line.
    same word from the Wi-Fi console is refused).
 1. Web PTT OFF: the page shows no PTT key; `POST /ptt/hello` answers
    `{"on":0}`.
-2. Web PTT ON, no console password: still no key.
+2. Web PTT ON, no console password: the page says it is closed; no key,
+   and `POST /ptt/hello` is `403`.
 3. Web PTT ON, password set, Transmit OFF: the key shows; holding it gives
    the "transmit is off" note on the radio and no RF.
 4. Transmit ON, 1 %, dummy load: holding it keys (TX LED on the page),

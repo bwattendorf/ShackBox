@@ -14,7 +14,8 @@ field is open are dropped, never kept for the next one.
   shows as stars. Nothing typed is logged.
 - The radio shows **WEB KBD** at the top right while a page is connected.
 - The keys go behind the console password, as the rest of the web page
-  (`POST /kbd/keys`, `GET /kbd/state`).
+  (`POST /kbd/keys`, `GET /kbd/state`). With no `CONSOLE_PASSWORD` in
+  `WIFI.TXT`, `/kbd` says only that the page is closed and both are `403`.
 
 ## It never transmits by itself
 

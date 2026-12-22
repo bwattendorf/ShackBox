@@ -192,10 +192,18 @@ class Radio:
         self.buf = b""
 
     def login(self, password):
-        """The network console asks for its password first, if it has one."""
-        if password is None:
+        """The network console asks for its password first. A radio with
+        none set sends the client away (web_guard_open): say so plainly."""
+        got = self.until(b"no console password", b"password: ", b"> ", timeout=5)   # its line holds "password: " too
+        if got.endswith(b"> "):         # a console already open (an older build, or the cable)
             return
-        self.until(b"password: ", timeout=5)
+        if got.endswith(b"no console password"):
+            raise SystemExit("the radio has no console password, so its network console is closed: "
+                             "put CONSOLE_PASSWORD=... in \\IC-705\\WIFI.TXT (over the USB cable) "
+                             "and restart the radio")
+        if password is None:
+            raise SystemExit("the radio asks for its console password: give --password "
+                             "or set IC705_CONSOLE_PASSWORD")
         self.s.write(password.encode() + b"\r")
 
     def until(self, *marks, timeout=5.0):
@@ -736,7 +744,7 @@ def args():
     ap.add_argument("--host", help="the radio's IP address: its command line over Wi-Fi, "
                     "TCP port %d" % NET_PORT)
     ap.add_argument("--password", default=os.environ.get("IC705_CONSOLE_PASSWORD"),
-                    help="the network console's password, if WIFI.TXT sets one")
+                    help="the network console's password (CONSOLE_PASSWORD in WIFI.TXT: needed over Wi-Fi)")
     ap.add_argument("--restart", action="store_true",
                     help="APP.BIN again from the card afterwards (USB or network)")
     ap.add_argument("--wait", type=float, default=30, help="seconds to wait for the port")
@@ -793,7 +801,7 @@ def put_all(r, specs):
 def run(a):
     sys.stdout.reconfigure(errors="replace")    # whatever the radio sends
     r = Radio(a.port or find_port(a.wait))
-    if a.port.startswith("socket://") and a.password is not None:
+    if a.port and a.port.startswith("socket://"):
         r.login(a.password)
     r.sync()
     if getattr(a, "card", None):

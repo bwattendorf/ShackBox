@@ -212,7 +212,9 @@ plan, power cap, or latches. They are ranked by how much they matter.
 
 ### MEDIUM — accepted-by-design holes worth a second look
 
-- **M1. Transmit ON persists across power cycles.**
+- **M1. Transmit ON persists across power cycles.** *Done 2026-12-22
+  (992b454d5): `tx_enable_load` now sets Transmit OFF at every start,
+  whatever the byte says; Max TX Power is still kept.*
   `tx_enable_toggle` saves the state to `s.tx_enable` (`app/tx_enable.c:14-15`)
   and `tx_enable_load` restores it (`tx_enable.c:9`), so a radio whose
   operator turned Transmit ON and saved comes back **ON** after a restart —

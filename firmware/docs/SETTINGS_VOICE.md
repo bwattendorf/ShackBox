@@ -113,8 +113,8 @@ there would make every int16 file read wrong. So this branch appends
 after 727 instead, from **byte 728**, and **the laptop renumbers them at
 the merge** (cloud/settings-digital2 may also take 728 on: one of the two
 moves). Every older file (728 bytes or shorter) reads 0 there: each new
-setting's default, and Transmit stays as the file has it (OFF unless
-saved ON at 344).
+setting's default. Transmit is OFF at every start whatever byte 344
+says (2026-12-22).
 
 ## Built on this branch
 
