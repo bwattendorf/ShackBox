@@ -72,10 +72,14 @@ radio. Changing it is Bruce's call after bench tests.
   digital voice, but the firmware has no transmit path for it yet (its
   header is not in src/include and nothing feeds a DV encoder from it), so
   web PTT keys with the radio's own microphone in every mode.
-- **Nothing is encrypted.** The page is plain HTTP, and the existing page
-  already sends the console password as `p=` with each request (as before
-  this feature); anyone on the same Wi-Fi who sees that can log in. The gate
-  stops replays and forged commands, not an eavesdropper with the password.
+- **Nothing is encrypted.** The page is plain HTTP. The page logs in once
+  (POST /login) and is then authorised by its session cookie, so the
+  password is no longer in the request URLs (web-audit M1); but on plain
+  HTTP anyone on the same Wi-Fi who sees the login, or the cookie, can act
+  as the page. The PTT gate's own key is derived from the password the
+  operator types (kept in the browser, never sent in a URL) and the salt;
+  it stops replays and forged commands, not an eavesdropper with the
+  password.
   Anyone on the Wi-Fi can also end a session by asking for a new challenge
   (that only ever unkeys).
 - **Random salt and challenges** come from the Wi-Fi module's true random

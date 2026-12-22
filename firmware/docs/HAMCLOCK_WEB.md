@@ -19,8 +19,9 @@ nothing from the internet.
 Open the radio's web page (its address on your network, port 80) and
 click **HamClock** in the top bar, or go straight to
 `http://<radio>/hamclock`. With a console password set, the page asks for
-it once (as the BBS and hotspot pages do) and keeps it for the browser
-session.
+it once (as the BBS and hotspot pages do), logs in with POST /login and is
+then authorised by the session cookie the browser carries; the password is
+never put in a request URL (web-audit M1).
 
 Stations appear while their decoders run: FT8/FT4 (the FT8 page, or FT8
 in the background), WSPR (its page), APRS (its page or the BBS), D-STAR
@@ -72,8 +73,11 @@ Values over two days old are marked "old" on the page.
 | `POST /hamclock/solar?k=KIND&p=PW` | an SWPC file (`KIND` `kp`, `f107`, `xray`, `dsolar`, `dgeomag`), at most 16384 bytes, the body taken into the heap as it comes: `204`, `400` if it does not read, `413` if longer, `503` when the heap had no room for the stations |
 | `POST /hamclock/reload?p=PW` | the card's SWPC files read again at the remote task's next turn: `204` |
 
-`p=` is the console password, needed only when one is set; a wrong one
-gets `403`, as `/bbs.json` and `/hotspot.json`. From a PC, e.g.:
+These paths need authorisation only when a console password is set; a
+request without it gets `403`, as `/bbs.json` and `/hotspot.json`. The
+browser is authorised by its login cookie (POST /login), so the pages send
+no `p=`. A command-line tool may still pass the password as `p=` in the
+query (shown here); the page never does. From a PC, e.g.:
 
 ```
 curl --data-binary @noaa-planetary-k-index.json "http://<radio>/hamclock/solar?k=kp&p=PW"
