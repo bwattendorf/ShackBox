@@ -33,76 +33,21 @@ const char *tx_guard_why_text(int why)
 
 /* -------------------------------------------------------- the band plan */
 
-/* US amateur allocations the IC-705 transmits on (160 m .. 70 cm), from
- * 47 CFR 97.301(a)-(d) and 97.303 as read on eCFR 2026-12-01 (a
- * programmer's reading, not legal advice). The union over the licence
- * classes: the class is not known here. Left out on purpose:
- *   - 2200 m, 630 m: below the radio's 160 m filter, and 97.303(g).
- *   - 60 m: five channels (97.303(h)) of 2.8 kHz each, plus the
- *     5351.5-5366.5 kHz segment at 9.15 W ERP (97.313(i)), an ERP that
- *     depends on the antenna. Refused here until it is done properly.
- *   - 4 m (70 MHz): no US allocation.
- *   - 1.25 m and up: the IC-705 does not transmit there.
- *   - 420-430 MHz: see TX_GUARD_70CM_FROM_420 (Line A).
- *   - 4630 kHz (Alaska emergency, 97.401(c)): not amateur service. */
+/* The entries come from the radio's board (board/NAME/board_tx_bands_us.h
+ * and _jp.h; the IC-705's by default, with their sources and what is left
+ * out on purpose): which legal amateur segments its transmitter covers.
+ * Only the values come from the board: the arrays, their names and every
+ * decision below stay here (docs/PORTING.md). */
+
+/* the US plan (TXG_REGION_US) */
 const struct tx_guard_band tx_guard_bands[] = {
-    {   1800000,   2000000, "160 m" },
-    {   3500000,   4000000, "80 m" },
-    {   7000000,   7300000, "40 m" },
-    {  10100000,  10150000, "30 m" },
-    {  14000000,  14350000, "20 m" },
-    {  18068000,  18168000, "17 m" },
-    {  21000000,  21450000, "15 m" },
-    {  24890000,  24990000, "12 m" },
-    {  28000000,  29700000, "10 m" },
-    {  50000000,  54000000, "6 m" },
-    { 144000000, 148000000, "2 m" },
-#if TX_GUARD_70CM_FROM_420
-    { 420000000, 450000000, "70 cm" },
-#else
-    { 430000000, 450000000, "70 cm" },
-#endif
+#include "board_tx_bands_us.h"
 };
 const int tx_guard_n_bands = (int)(sizeof tx_guard_bands / sizeof tx_guard_bands[0]);
 
-/* Japan's amateur allocations the IC-705 transmits on (1.9 MHz .. 430 MHz),
- * from the MIC's 「アマチュア業務に使用する電波の型式及び周波数の使用区別」
- * (令和5年3月22日 総務省告示第80号, in force 2023-09-25; last amended by
- * 令和7年7月17日 総務省告示第259号, which changed only 2.4 GHz and up), as
- * drawn in the MIC's chart of it (soumu.go.jp main_content/001040318.pdf),
- * checked edge by edge against the JARL band plan in force from
- * 2025-07-17 (jarl.org .../A-3_Band_Plan/bandplan20250717.pdf); read
- * 2026-12-16. A programmer's reading, not legal advice. Each band's
- * segments by emission are not modelled (as with the US plan): the
- * whole emission is only kept inside a segment. Notes:
- *   - 1.9 MHz is two pieces: 1800-1875 kHz and 1907.5-1912.5 kHz, the
- *     latter for emissions of 500 Hz or less (no SSB or AM phone).
- *   - 3.5 MHz and 3.8 MHz are six pieces, with gaps between them.
- *   - 10 MHz: 10.12-10.15 for 2 kHz or less; HF in general for 3 kHz or
- *     less (A3E 6 kHz): narrower than FM's width here, see below.
- *   - 4630 kHz: the emergency frequency (非常通信) is not an amateur
- *     allocation in the use classification: refused, as in the US plan.
- *   - 135 kHz, 475 kHz: below the radio's transmit range. 4 m, 60 m:
- *     none in Japan. 1200 MHz and up: not this radio. */
+/* Japan's (TXG_REGION_JP) */
 const struct tx_guard_band tx_guard_bands_jp[] = {
-    {   1800000,   1875000, "1.9 MHz" },
-    {   1907500,   1912500, "1.9 MHz" },
-    {   3500000,   3580000, "3.5 MHz" },
-    {   3599000,   3612000, "3.5 MHz" },
-    {   3662000,   3687000, "3.5 MHz" },
-    {   3702000,   3716000, "3.8 MHz" },
-    {   3745000,   3770000, "3.8 MHz" },
-    {   3791000,   3805000, "3.8 MHz" },
-    {   7000000,   7200000, "7 MHz" },
-    {  10100000,  10150000, "10 MHz" },
-    {  14000000,  14350000, "14 MHz" },
-    {  18068000,  18168000, "18 MHz" },
-    {  21000000,  21450000, "21 MHz" },
-    {  24890000,  24990000, "24 MHz" },
-    {  28000000,  29700000, "28 MHz" },
-    {  50000000,  54000000, "50 MHz" },
-    { 144000000, 146000000, "144 MHz" },
-    { 430000000, 440000000, "430 MHz" },
+#include "board_tx_bands_jp.h"
 };
 const int tx_guard_n_bands_jp = (int)(sizeof tx_guard_bands_jp / sizeof tx_guard_bands_jp[0]);
 
