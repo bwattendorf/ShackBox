@@ -153,6 +153,21 @@ def main():
     ok(len(stock) > 20, "drivers/dsp.c: startup_words found")
     ok(REPLAY_WORD not in stock, "the replay word %02X is one stock sends at start" % REPLAY_WORD)
     ok(RXOPT_WORD not in stock, "the receive options' word %02X is one stock sends at start" % RXOPT_WORD)
+
+    # the transmit monitor (5D 03, dsp/mon.h): its sample is made once and
+    # goes into the speaker codec's l and r alone; nothing the transmitter,
+    # the USB codec or the web page gets ever names it
+    code = re.sub(r"(?m)^\s*#[^\n]*", "", main_c)    # not the #include lines
+    stmts = [re.sub(r"\s+", " ", s).strip() for s in re.findall(r"[^;{}]*\bmon\b[^;{}]*;", code)]
+    allowed = [r"float a, side, d, l, r, mon;",
+               r"mon = mon_frame\(\(float\)src_word\(\) \* \(src_gain\(\) / 2147483648\.0f\), "
+               r"transmitting, phones, setup\.mode, loopback\);",
+               r"l \+= mon;", r"r \+= mon;"]
+    ok(len(stmts) == 4 and all(any(re.fullmatch(a, s) for a in allowed) for s in stmts),
+       "dsp/main.c: the monitor's sample only made and added to l and r (%s)" % stmts)
+    ok(main_c.count("mon_frame(") == 1, "dsp/main.c: mon_frame() called once")
+    for s in re.findall(r"[^;{}]*(?:tx_frame\(|buf_x\[|buf_o\[|link_audio\()[^;{}]*;", main_c):
+        ok(re.search(r"\bmon", s) is None, "dsp/main.c: the monitor reaches %s" % re.sub(r"\s+", " ", s).strip())
     up = None
     for ref in ("upclone/develop", "up/develop"):
         try:

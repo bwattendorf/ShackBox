@@ -21,9 +21,10 @@ static int extras(const struct settings *s)
 
 /* The SHARC's receive options (drivers/rx_dsp.h) as kept: the radio task
  * sends each when it changes: the NB's settings (stock's 24 word), NR's
- * level (stock's 46 word), RTTY's TPF, and WFM's de-emphasis, whose
- * AUTO goes by the region (75 us for the US plan, and while the region is
- * not known yet, as the DSP program starts; 50 us for every other plan). */
+ * level (stock's 46 word), RTTY's TPF, the transmit monitor, and WFM's
+ * de-emphasis, whose AUTO goes by the region (75 us for the US plan, and
+ * while the region is not known yet, as the DSP program starts; 50 us
+ * for every other plan). */
 static void rx_dsp_options(const struct settings *s)
 {
     const struct radio_region *r = radio_region_get();
@@ -35,6 +36,8 @@ static void rx_dsp_options(const struct settings *s)
     /* MULTI > TPF in RTTY (radio_ui.c: OFF until MULTI's values are saved),
        its second peak at the RTTY page's shift */
     rx_dsp_tpf = rx_dsp_tpf_word(s->multi_saved && s->tpf == 1, dig_cfg_rtty_shift_hz(s));
+    /* the transmit monitor: SET > Voice Modes' MON, MULTI > MONITOR's level */
+    rx_dsp_mon = rx_dsp_mon_word(voice_set_monitor(s), voice_set_monitor_level(s));
 }
 
 void voice_radio_keep(const struct settings *s)

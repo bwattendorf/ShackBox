@@ -3,6 +3,7 @@
 
 #include "rx.h"
 #include "rxopt.h"
+#include "mon.h"
 #include "tpf.h"
 
 void rxopt_word(int w)
@@ -13,4 +14,6 @@ void rxopt_word(int w)
     wfm_deemph(v & 1);
   else if (kk == RXOPT_TPF)
     tpf_word(v);
+  else if (kk == RXOPT_MON)
+    mon_word(v);
 }

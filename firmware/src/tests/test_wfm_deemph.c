@@ -27,6 +27,7 @@
 #include "../dsp/rds.c"
 #include "../dsp/wfm.c"
 #include "../dsp/tpf.c"
+#include "../dsp/mon.c"
 #include "../dsp/rxopt.c"
 
 int rx_ours;                            /* main.c's: stock's FPGA formats */

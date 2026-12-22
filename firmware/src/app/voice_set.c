@@ -109,6 +109,11 @@ int voice_set_take(struct settings *s, int req, int *mode)
             return 0;
         s->vs_nr_level = (uint8_t)(v + 1);
         return 1;
+    case VOICE_REQ_MONITOR:
+        if (v > 1)
+            return 0;
+        s->vs_monitor = (uint8_t)v;
+        return 1;
     default:
         return 0;
     }
@@ -216,6 +221,18 @@ int voice_set_nr_level(const struct settings *s)
 int voice_set_next_nr_level(int l)
 {
     return l >= 15 || l < 0 ? 0 : l + 1;
+}
+
+int voice_set_monitor(const struct settings *s)
+{
+    return s->vs_monitor == 1;
+}
+
+int voice_set_monitor_level(const struct settings *s)
+{
+    if (!s->multi_saved)
+        return 50;
+    return s->monitor > 100 ? 100 : s->monitor;
 }
 
 int voice_set_dpmr_chan(const struct settings *s)

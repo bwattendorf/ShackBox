@@ -814,6 +814,69 @@ static void test_tpf(void)
     CHECK_EQ(w[3], 0x5D0200AAu);
 }
 
+/* The transmit monitor: SET > Voice Modes' MON (byte 869, exactly 1 ON),
+ * its level MULTI > MONITOR's (stock's 50 until MULTI's values are saved,
+ * at most 100); the 5D 03 word follows; requests kept and refused; it
+ * never touches Transmit, the power or PTT */
+static void test_monitor(void)
+{
+    struct rx_dsp want = { -1, 0, 0, 0, 0 }, sent = { -1, 0, 0, 0, 0 };
+    uint32_t w[RX_DSP_MAX_WORDS];
+    struct settings s;
+    int m;
+
+    memset(&s, 0, sizeof s);
+    for (int v = 0; v < 256; v++) {
+        s.vs_monitor = (uint8_t)v;
+        CHECK_EQ(voice_set_monitor(&s), v == 1);
+    }
+    s.monitor = 80;
+    CHECK_EQ(voice_set_monitor_level(&s), 50);         /* MULTI not saved: stock's */
+    s.multi_saved = 1;
+    CHECK_EQ(voice_set_monitor_level(&s), 80);
+    s.monitor = 200;
+    CHECK_EQ(voice_set_monitor_level(&s), 100);
+    CHECK_EQ(rx_dsp_mon_word(1, 50), 0x5D038032u);
+    CHECK_EQ(rx_dsp_mon_word(0, 50), 0x5D030032u);
+    CHECK_EQ(rx_dsp_mon_word(1, 300), 0x5D038064u);
+    CHECK_EQ(rx_dsp_mon_word(1, -3), 0x5D038000u);
+    memset(&s, 0, sizeof s);
+    CHECK_EQ(voice_set_take(&s, VOICE_REQ(VOICE_REQ_MONITOR, 0, 2), &m), 0);
+    CHECK_EQ(s.vs_monitor, 0);
+    CHECK_EQ(voice_set_take(&s, VOICE_REQ(VOICE_REQ_MONITOR, 0, 1), &m), 1);
+    CHECK_EQ(voice_set_monitor(&s), 1);
+    CHECK_EQ(voice_set_take(&s, VOICE_REQ(VOICE_REQ_MONITOR, 0, 0), &m), 1);
+    CHECK_EQ(voice_set_monitor(&s), 0);
+
+    memset(&set, 0, sizeof set);
+    start(146520000, RADIO_FM);
+    CHECK_EQ(rx_dsp_mon, 0x5D030032u);  /* a fresh radio: OFF, 50 % */
+    voice_set_req = VOICE_REQ(VOICE_REQ_MONITOR, 0, 1);
+    voice_radio_poll();
+    voice_radio_poll();
+    CHECK_EQ(set.vs_monitor, 1);
+    CHECK_EQ(rx_dsp_mon, 0x5D038032u);
+    set.multi_saved = 1;                /* as MULTI > MONITOR saves it */
+    set.monitor = 70;
+    voice_radio_poll();
+    CHECK_EQ(rx_dsp_mon, 0x5D038046u);
+    start(146520000, RADIO_FM);         /* kept over a power cycle */
+    CHECK_EQ(rx_dsp_mon, 0x5D038046u);
+    CHECK_EQ(set.tx_enable | set.tx_max_pct | set.rf_power, 0);    /* nothing of transmit */
+
+    want.mon = 0x5D038046u;
+    CHECK_EQ(rx_dsp_words(&want, &sent, 0, w), 1);
+    CHECK_EQ(w[0], 0x5D038046u);
+    CHECK_EQ(rx_dsp_words(&want, &sent, 0, w), 0);
+    want.deemph50 = 0;
+    want.nb = 0x24077F80u;
+    want.nr = 0x46000004u;
+    want.tpf = 0x5D0200AAu;
+    CHECK_EQ(rx_dsp_words(&want, &sent, 1, w), RX_DSP_MAX_WORDS);
+    for (int i = 0; i < RX_DSP_MAX_WORDS; i++)     /* only the receive options' words */
+        CHECK(w[i] >> 24 == RX_DSP_WORD || w[i] >> 24 == RX_DSP_NB_WORD || w[i] >> 24 == RX_DSP_NR_WORD);
+}
+
 /* the voice bytes' layout as voice_set.c uses it */
 static void test_layout(void)
 {
@@ -844,6 +907,7 @@ int main(void)
     test_nb();
     test_nr_level();
     test_tpf();
+    test_monitor();
     test_nothing_else();
     return check_done("test_voice_set");
 }

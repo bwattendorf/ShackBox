@@ -51,7 +51,7 @@ ran on a radio.
 | Compressor on / level | SSB (TX) | FUNCTION COMP, MULTI | OFF / 5 | `comp_on` (408), `comp` | main.c -> radio_comp_* | upstream #47's, as merged |
 | ALC | SSB, AM (TX) | none (upstream #47's loop) | - | no | - | not a setting in stock either |
 | SSB TX bandwidth (TBW) WIDE/MID/NAR | LSB, USB (TX) | SET > Voice Modes (new) | MID | `vs_ssb_tbw` (761) | voice_radio.c -> radio_ssb_tbw (22 word); before: nothing set it | **BUILT here**; TX side, only inside the transmit path |
-| Monitor level | all (TX) | MULTI | 50 % | `monitor` (multi) | **nothing** | **BUG**: saved, read by no code (no monitor audio path in our DSP). Laptop: a DSP path, or drop it from MULTI |
+| Monitor level | all (TX) | MULTI | 50 % | `monitor` (multi) | voice_set -> rx_dsp (5D 03 word), dsp/mon.c | built on sharc-rx (docs/SHARC_RX.md): to the headphones only, on/off SET > Voice Modes MON (byte 869); radio check pending |
 | RTTY TPF | RTTY (data, listed because it sits in MULTI) | MULTI | OFF | `tpf` | voice_radio -> rx_dsp (5D 02 word, with the RTTY page's shift), dsp/tpf.c | built on sharc-rx (docs/SHARC_RX.md); radio check pending |
 | VOX (on, gain, anti-VOX, delay) | SSB, AM, FM (TX) | VOX key says "no transmit" | - | no | - | would key the radio: **not built in a cloud pass** (laptop, behind tx_guard, bench) |
 | CTCSS / DCS tone (encode) | FM (TX) | none | - | no | - | no tone path on transmit: laptop, bench |
@@ -92,7 +92,8 @@ ran on a radio.
 
 1. `monitor` (MULTI > MONITOR): saved, read by nothing. Left for the
    laptop (needs a monitor audio path in the SHARC program, or the item
-   removed from MULTI); not changed here.
+   removed from MULTI); not changed here. Built since on branch sharc-rx
+   (docs/SHARC_RX.md, the transmit monitor).
 2. `tpf` (MULTI > TPF, RTTY): saved, read by nothing. Data side; noted for
    cloud/settings-digital2 and the laptop. Built since on branch sharc-rx
    (the SHARC's twin peak filter, docs/SHARC_RX.md).
@@ -180,8 +181,9 @@ no task stack use beyond a 96-byte line buffer in the gui task).
 3. **Bench (Bruce, dummy load, 1 %, SDR)**: TBW's effect on the SSB
    transmit passband (WIDE 100..2900, MID 300..2700, NAR 500..2500 are the
    SHARC's inferred edges): check no splatter at WIDE.
-4. **Bug: `monitor`** (MULTI > MONITOR) is saved but read by nothing: a
-   monitor audio path in the SHARC program, or take it out of MULTI.
+4. **`monitor`** (MULTI > MONITOR): built on branch sharc-rx, the
+   SHARC's transmit monitor to the headphones, receive side only
+   (docs/SHARC_RX.md); radio check pending.
 5. **`tpf`** (MULTI > TPF): built on branch sharc-rx, the SHARC's twin
    peak filter in RTTY (docs/SHARC_RX.md); radio check pending.
 6. **NB level/depth/width**: built on branch sharc-rx (docs/SHARC_RX.md;

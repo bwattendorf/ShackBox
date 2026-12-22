@@ -1981,13 +1981,15 @@ static void phones_word(void)
  * after a mode change (key_resend, as the keyer's words); only to our own
  * DSP program (radio_key_poll's callers). Receive only: rx_dsp_words()
  * makes nothing but 5D, 24 and 46 words (the NB's and NR's settings, on
- * or off staying in the 00 word, func_word; WFM's de-emphasis and RTTY's
- * TPF). */
-static struct rx_dsp rx_dsp_sent = { -1, 0, 0, 0 };
+ * or off staying in the 00 word, func_word; WFM's de-emphasis, RTTY's
+ * TPF and the transmit monitor). The monitor's word goes only while
+ * receiving, like the others: it sets the SHARC up for the next
+ * transmission and never keys anything. */
+static struct rx_dsp rx_dsp_sent = { -1, 0, 0, 0, 0 };
 
 static void rx_dsp_send(void)
 {
-    struct rx_dsp want = { rx_dsp_deemph50, rx_dsp_nb, rx_dsp_nr, rx_dsp_tpf };
+    struct rx_dsp want = { rx_dsp_deemph50, rx_dsp_nb, rx_dsp_nr, rx_dsp_tpf, rx_dsp_mon };
     uint32_t w[RX_DSP_MAX_WORDS];
     int n = rx_dsp_words(&want, &rx_dsp_sent, key_resend, w);
 

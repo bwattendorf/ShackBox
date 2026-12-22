@@ -54,7 +54,7 @@ int voice_set_track(struct settings *s, const struct voice_now *n);
  * tracking cannot put an older value over a change. */
 enum { VOICE_REQ_AGC = 1, VOICE_REQ_FILTER, VOICE_REQ_START, VOICE_REQ_WFM_MONO, VOICE_REQ_TBW,
        VOICE_REQ_DEEMPH, VOICE_REQ_NB_LEVEL, VOICE_REQ_NB_WIDTH, VOICE_REQ_NB_DEPTH,
-       VOICE_REQ_NR_LEVEL };
+       VOICE_REQ_NR_LEVEL, VOICE_REQ_MONITOR };
 #define VOICE_REQ(kind, mode, value) ((kind) << 16 | ((mode) & 0xFF) << 8 | ((value) & 0xFF))
 extern volatile int voice_set_req;
 /* @req into @s; 1 if it was a request this file knows (then settings_set
@@ -114,6 +114,12 @@ int voice_set_next_nb_depth(int d);
 #define VOICE_NR_LEVEL_DEF 4
 int voice_set_nr_level(const struct settings *s);
 int voice_set_next_nr_level(int l);
+
+/* The transmit monitor (byte 869; MULTI > MONITOR its level): 1 ON, 0 OFF;
+ * only a byte of exactly 1 is ON (old files: OFF). Its level as MULTI
+ * shows it, 0..100 % (stock's 50 until MULTI's values are saved) */
+int voice_set_monitor(const struct settings *s);
+int voice_set_monitor_level(const struct settings *s);
 
 /* SET > DV Modes > dPMR (dpmr_ui.c): its channel kept, 1..VOICE_DPMR_CHANS
  * (dpmr_rx.h DPMR446_CHANS), 0 none; and the page's voice, polarity and

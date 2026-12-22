@@ -664,7 +664,8 @@ enum str_id {
     STR_VOICE_TBW_MID,
     STR_VOICE_TBW_NAR,
     STR_VOICE_NO_FILTER,
-    STR_VOICE_MONITOR_NOT_YET,
+    STR_VOICE_MON_OFF,
+    STR_VOICE_MON_ON,
     STR_VOICE_TONES,
     STR_VOICE_NOT_YET_TX,
     STR_VOICE_DV,
@@ -3156,7 +3157,8 @@ enum str_id {
 #define STR_VOICE_TBW_MID_EN "MID"
 #define STR_VOICE_TBW_NAR_EN "NAR"
 #define STR_VOICE_NO_FILTER_EN "no other filter to choose in this mode"
-#define STR_VOICE_MONITOR_NOT_YET_EN "Monitor: not yet"
+#define STR_VOICE_MON_OFF_EN "MON OFF"
+#define STR_VOICE_MON_ON_EN "MON ON"
 #define STR_VOICE_TONES_EN "Tones, offset, VOX, EQ"
 #define STR_VOICE_NOT_YET_TX_EN "not yet: TX not bench-checked"
 #define STR_VOICE_DV_EN "Digital voice"
@@ -5648,7 +5650,8 @@ static const char *const lang_key_names[STR_N] = {
     "VOICE_TBW_MID",
     "VOICE_TBW_NAR",
     "VOICE_NO_FILTER",
-    "VOICE_MONITOR_NOT_YET",
+    "VOICE_MON_OFF",
+    "VOICE_MON_ON",
     "VOICE_TONES",
     "VOICE_NOT_YET_TX",
     "VOICE_DV",

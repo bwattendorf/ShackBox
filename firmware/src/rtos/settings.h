@@ -537,7 +537,10 @@ struct settings {
     /* 868: the noise reduction's level (stock's 46 word): 0 the default 4,
      * else the level + 1 (0..15); anything out of range reads 4 */
     uint8_t vs_nr_level;
-    uint8_t pad869[3];                  /* 869..871: padding, saved as 0 */
+    /* 869: MULTI > MONITOR on (the transmit monitor, to the headphones):
+     * exactly 1 ON; 0 and anything else OFF. Its level is MULTI's monitor */
+    uint8_t vs_monitor;
+    uint8_t pad870[2];                  /* 870..871: padding, saved as 0 */
 };
 
 

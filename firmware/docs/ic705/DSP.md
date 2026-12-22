@@ -188,7 +188,8 @@ own: `65 00 00 0r` instant replay (it was `6F` until upstream's ALC took
 that number, va3bpf/Open705 bf75c78, then `69` until upstream's CW keyer
 took that, 9bd89ef), `64` the keyer memories' runs into upstream's keyer
 (`71` until upstream's twin PBT took that, 5a44c68), `5D kk vv vv` the
-receive options (WFM de-emphasis; `docs/SHARC_RX.md`); of stock's words it
+receive options (WFM de-emphasis, RTTY's TPF, the transmit monitor;
+`docs/SHARC_RX.md`); of stock's words it
 also reads `24` (the noise blanker's settings, `src/dsp/nb.c`) and `46`
 (NR's level, `src/dsp/nr.c`). Upstream's numbers
 win: when Open705 takes a number ShackBox used, ShackBox's word moves.

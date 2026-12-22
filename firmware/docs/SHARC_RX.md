@@ -14,6 +14,7 @@ One ShackBox word carries every option (`src/dsp/rxopt.h`,
 |---|---|---|
 | `01` | WFM's de-emphasis | `0000` 75 us, `0001` 50 us |
 | `02` | RTTY's twin peak filter (MULTI > TPF) | bit 15 on, bits 11..0 the shift, Hz |
+| `03` | the transmit monitor (MULTI > MONITOR), to the headphones | bit 15 on, bits 7..0 the level, 0..100 % |
 
 The noise blanker and the noise reduction take stock's own words instead
 (below): the 00 word's NB and NR bits, `24 DD WW LL` (read in `nb.c`) and
@@ -29,11 +30,11 @@ with a newer DSP program, or a newer ARM with an older program (stock's
 included, which ignores `5D`), stays as it was.
 
 **The ARM's side** (`src/drivers/rx_dsp.c`, `rx_dsp.h`): the tasks set
-what they want (`rx_dsp_deemph50`, `rx_dsp_nb`, `rx_dsp_nr`, `rx_dsp_tpf`, by `app/voice_radio.c` from the
+what they want (`rx_dsp_deemph50`, `rx_dsp_nb`, `rx_dsp_nr`, `rx_dsp_tpf`, `rx_dsp_mon`, by `app/voice_radio.c` from the
 settings); the radio task sends a word when its option changes and all of
 them again after a mode change (`radio_key_poll`, beside the 66 word, and
 only to our own DSP program: `dsp_from_sd`, receiving, not held). Host
-test `tests/test_voice_set.c` (`test_deemph`, `test_nb`, `test_nr_level`, `test_tpf`).
+test `tests/test_voice_set.c` (`test_deemph`, `test_nb`, `test_nr_level`, `test_tpf`, `test_monitor`).
 
 ## WFM de-emphasis (75 or 50 us)
 
@@ -253,3 +254,56 @@ for listening and for the decoders on the ARM (they hear the same audio).
   decoder's copy should not get worse (better in noise); try the 850 Hz
   shift too; the console's word trace shows `5D0280AA` after MULTI > TPF
   ON.
+
+## Transmit monitor (MULTI > MONITOR)
+
+MULTI > MONITOR was saved but read by nothing ("not yet" since
+6cc2bab4a). It is built now, on the receive side only: while
+transmitting, the transmit audio's source is played into the headphones.
+
+- **What you hear**: the source `tx_frame()` takes (the microphone, the
+  USB codec or the ARM's sound, chosen by the 7B word) as MIC GAIN sets
+  it, before `tx.c`'s compressor, filter and modulator: a check of the
+  microphone and its level, not of the processed signal (stock monitors
+  the processed audio; ours cannot without reading the transmitter's
+  internals, which stays untouched). At the monitor's level (MULTI >
+  MONITOR, 0..100 %, stock's 50 % until MULTI's values are saved) and
+  the AF gain.
+- **Nothing reaches the transmitter**: `main.c` reads the source again
+  with `src_word()` (a plain read of the same sample `tx_frame()` reads
+  that frame) and adds the monitor to the speaker codec's two slots
+  (`buf_s`) alone, after the web page's audio and the USB codec's slots
+  are made; `tx_frame()`, `buf_x`, `buf_o` and `link_audio()` are as they
+  were. `tools/test_dsp_words.py` checks that the monitor's sample is
+  only made and added to `l` and `r`, and that no `tx_frame`, `buf_x`,
+  `buf_o` or `link_audio` statement names it (a mutation that added it to
+  `buf_o` failed two checks). Only with headphones in (the 66 word): from
+  the speaker the microphone would hear it, feeding the monitor back into
+  the transmitter; with headphones the speaker is off. Not in CW or CW-R
+  (the side tone is their monitor) nor in loopback.
+- **Words**: `5D 03 vv vv`, bit 15 on, bits 7..0 the level (above 100:
+  100). Like the other receive options it is sent only while receiving
+  (on a change and after each mode change), so the SHARC is set up
+  before the next transmission; a change made while transmitting goes
+  after it.
+- **Setting**: SET > Voice Modes, MON OFF / MON ON on the SSB TX bandwidth
+  row; byte 869, exactly 1 ON (old files: OFF). The level stays MULTI >
+  MONITOR's (now live: shows the % and turns 1 % a step).
+- **Test**: `tests/test_mon.c` (59 checks: off by default; the level times
+  the source only while transmitting with headphones in, in every
+  non-CW mode tested, 0 when receiving, without headphones, in CW/CW-R
+  and in loopback; the words through `rxopt_word()`);
+  `test_voice_set` (`test_monitor`: the byte, the level from MULTI, the
+  word, requests kept and refused, Transmit, Max TX Power and RF POWER
+  untouched); `test_settings` (byte 869, old files OFF);
+  `tools/test_multi_live.py` (MONITOR live with its reader in
+  `voice_set.c`).
+- **Cost**: about 40 SHARC cycles a frame while it is on (the source read
+  and one call; from the assembly, not measured); 86 more instructions
+  (11 275 of 21 376), 2 more data words (12 252 of 28 640).
+- **Radio check (not done; Bruce at the bench, dummy load, 1 %)**:
+  headphones in, MON ON, key up in USB and FM and speak: the voice in the
+  headphones, louder with MULTI > MONITOR and the AF gain; nothing with
+  the headphones out; FORL and the SDR's picture the same with MON ON and
+  OFF (the transmit chain must not change); CW keys with only the side
+  tone.

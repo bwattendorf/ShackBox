@@ -44,6 +44,7 @@
        nb.c     ShackBox's noise blanker, on the IQ (nb.h)
        nr.c     ShackBox's noise reduction, on the audio (nr.h)
        tpf.c    ShackBox's RTTY twin peak filter (tpf.h)
+       mon.c    ShackBox's transmit monitor, to the headphones (mon.h)
 
    g21k's C: int and float are 32 bits, C89 (declarations first). */
 
@@ -67,6 +68,7 @@
 #include "nb.h"
 #include "nr.h"
 #include "tpf.h"
+#include "mon.h"
 
 /* Read by tools/sharc/test_dsp_boot.py through the build's symbol dump:
    keep their names. */
@@ -581,7 +583,7 @@ int main(void)
 
   for (;;) {
     struct rx_frame f, g;
-    float a, side, d, l, r;
+    float a, side, d, l, r, mon;
     int t, t0, t1, t2, t3;
     int l0 = cycles(), lt, words = 0;   /* for load_avg, load_max (sharc-load) */
 
@@ -692,6 +694,15 @@ int main(void)
     buf_o[wr] = to_word(audio_out & 2 ? clamp(a * (audio_out & 1 ? speaker_gain : bt_af_gain) + side)
                         : 0.0f);
     buf_o[wr + 1] = to_word(a);
+    /* the transmit monitor (ShackBox, mon.h): the transmit source as
+       tx_frame() below reads it (src_word() only reads), into the
+       headphones' two slots alone, while transmitting */
+    if (mon_on) {
+      mon = mon_frame((float)src_word() * (src_gain() / 2147483648.0f),
+                      transmitting, phones, setup.mode, loopback);
+      l += mon;
+      r += mon;
+    }
     /* the speaker codec: L and R with headphones; the sum on the left,
        the speaker's, without (the 66 word) */
     if (!phones)

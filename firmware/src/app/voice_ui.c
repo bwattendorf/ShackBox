@@ -40,9 +40,9 @@ static const uint16_t not_yet[][2] = {
 
 static struct {
     lv_obj_t *root;
-    lv_obj_t *agc[ROWS], *fil[ROWS], *now[ROWS], *start, *wfm, *tbw, *deemph, *nb[3], *nr;
+    lv_obj_t *agc[ROWS], *fil[ROWS], *now[ROWS], *start, *wfm, *tbw, *deemph, *nb[3], *nr, *mon;
     void (*exit)(void);
-    int agc_shown[ROWS], fil_shown[ROWS], now_shown[ROWS], start_shown, wfm_shown, tbw_shown, deemph_shown, nb_shown[3], nr_shown;
+    int agc_shown[ROWS], fil_shown[ROWS], now_shown[ROWS], start_shown, wfm_shown, tbw_shown, deemph_shown, nb_shown[3], nr_shown, mon_shown;
 } v;
 
 static void on_return(lv_event_t *e)
@@ -144,6 +144,17 @@ static void on_nr(lv_event_t *e)
 
 /* SSB's TX bandwidth: WIDE -> MID -> NAR. Only the transmit audio's
  * passband: it keys nothing (voice_set.h) */
+/* the transmit monitor, OFF <-> ON (to the headphones only; its level
+ * MULTI > MONITOR). Receive side: the SHARC's headphones audio */
+static void on_mon(lv_event_t *e)
+{
+    struct settings s;
+
+    (void)e;
+    settings_get(&s);
+    voice_set_req = VOICE_REQ(VOICE_REQ_MONITOR, 0, !voice_set_monitor(&s));
+}
+
 static void on_tbw(lv_event_t *e)
 {
     struct settings s;
@@ -207,14 +218,14 @@ void voice_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     text(LBL_X, y + 3, tr(STR_VOICE_FUNCS_AT_START), UI_DIM);
     key(FIL_X, y, KEY_W, KEY_H, on_start, 0, &v.start);
     y += ROW_H;
-    v.wfm_shown = v.tbw_shown = v.deemph_shown = -1;
+    v.wfm_shown = v.tbw_shown = v.deemph_shown = v.mon_shown = -1;
     text(LBL_X, y + 3, tr(STR_VOICE_WFM_AUDIO), UI_DIM);
     key(FIL_X, y, KEY_W, KEY_H, on_wfm, 0, &v.wfm);
     key(NOW_X, y, KEY_W, KEY_H, on_deemph, 0, &v.deemph);     /* its de-emphasis */
     y += ROW_H;
     text(LBL_X, y + 3, tr(STR_VOICE_TBW), UI_DIM);
     key(FIL_X, y, KEY_W, KEY_H, on_tbw, 0, &v.tbw);
-    small(NOW_X, y + 4, tr(STR_VOICE_MONITOR_NOT_YET), UI_FAINT);   /* MULTI > MONITOR */
+    key(NOW_X, y, KEY_W, KEY_H, on_mon, 0, &v.mon);   /* the transmit monitor; its level MULTI's */
     y += ROW_H;
     text(LBL_X, y + 3, tr(STR_VOICE_NB), UI_DIM);
     for (int k = 0; k < 3; k++) {
@@ -295,6 +306,10 @@ void voice_ui_update(void)
             v.tbw_shown = tbw;
             lv_label_set_text(v.tbw, tbw == PASSBAND_TBW_WIDE ? tr(STR_VOICE_TBW_WIDE)
                                      : tbw == PASSBAND_TBW_NAR ? tr(STR_VOICE_TBW_NAR) : tr(STR_VOICE_TBW_MID));
+        }
+        if (voice_set_monitor(&s) != v.mon_shown) {
+            v.mon_shown = voice_set_monitor(&s);
+            lv_label_set_text(v.mon, v.mon_shown ? tr(STR_VOICE_MON_ON) : tr(STR_VOICE_MON_OFF));
         }
     }
     {
