@@ -593,6 +593,8 @@ test:
 	[ $$s -le 1 ] || echo "test_layout_fonts.py: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_cmd_table.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_cmd_table.py: stopped (status $$s), 1 checks, 1 failed"; \
+	python3 ../tools/test_multi_live.py; s=$$?; \
+	[ $$s -le 1 ] || echo "test_multi_live.py: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_relink.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_relink.py: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_stack_depth.py; s=$$?; \

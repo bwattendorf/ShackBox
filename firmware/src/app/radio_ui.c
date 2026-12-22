@@ -81,6 +81,7 @@
 #include "layout.h"
 #include "level_box.h"
 #include "meter.h"
+#include "multi_place.h"
 #include "emg_ui.h"
 #include "menu_ui.h"
 #include "mode_popup.h"
@@ -541,7 +542,7 @@ static void knob_push(void)
 /* What stock puts in the MULTI column, mode by mode (the stock screens in
  * the emulator, 2026-12-10). Most are transmit settings: they are kept
  * and saved, but do nothing while transmit is locked. */
-enum { M_NONE, M_RF_POWER, M_MIC_GAIN, M_COMP, M_MONITOR, M_KEY_SPEED, M_CW_PITCH, M_TPF, M_BKIN_DELAY };
+/* the places and whether each is live yet: multi_place.h */
 
 static const uint8_t multi_places[RADIO_MODES][UI_MULTI_PLACES] = {
     [RADIO_LSB]  = { M_RF_POWER, M_MIC_GAIN, M_COMP, M_MONITOR },
@@ -617,11 +618,9 @@ static void multi_values(void)
             format(it->value, sizeof it->value, "%d", s.comp);
             it->level = s.comp * 10;
             break;
-        case M_MONITOR:
+        case M_MONITOR:                 /* not live yet (multi_place.h) */
             it->name = tr(STR_RADIO_MONITOR);
-            format(it->left, sizeof it->left, tr(STR_RADIO_OFF));
-            format(it->value, sizeof it->value, "%d%%", s.monitor);
-            it->level = s.monitor;
+            format(it->value, sizeof it->value, "%s", tr(STR_DISP_NOT_YET));
             break;
         case M_KEY_SPEED:
             it->name = tr(STR_RADIO_KEY_SPEED);
@@ -638,9 +637,9 @@ static void multi_values(void)
             format(it->value, sizeof it->value, "%d.%d", radio_key.delay10 / 10, radio_key.delay10 % 10);
             it->level = (radio_key.delay10 - 20) * 100 / (130 - 20);
             break;
-        case M_TPF:
+        case M_TPF:                     /* not live yet (multi_place.h) */
             it->name = tr(STR_RADIO_TPF);
-            format(it->value, sizeof it->value, "%s", s.tpf ? tr(STR_RADIO_ON) : tr(STR_RADIO_OFF));
+            format(it->value, sizeof it->value, "%s", tr(STR_DISP_NOT_YET));
             break;
         }
     }
@@ -657,15 +656,15 @@ static void multi_adjust(int k, int steps)
 {
     struct settings s;
 
+    if (!multi_place_live(multi_places[multi_mode][k]))
+        return;                         /* nothing reads it yet: it stays as it is */
     multi_settings(&s);
     switch (multi_places[multi_mode][k]) {
     case M_RF_POWER:  s.rf_power = clamp(s.rf_power + steps, 0, tx_guard_ceiling()); break;    /* Max TX Power */
     case M_MIC_GAIN:  s.mic_gain = clamp(s.mic_gain + steps, 0, 100); break;
     case M_COMP:      s.comp = clamp(s.comp + steps, 0, 10); break;
-    case M_MONITOR:   s.monitor = clamp(s.monitor + steps, 0, 100); break;
     case M_KEY_SPEED: s.key_wpm = cw_key_wpm_clamp(s.key_wpm + steps); break;    /* SEND's range (cw_key.h) */
     case M_CW_PITCH:  s.cw_pitch = clamp(s.cw_pitch + steps * 5, 300, 900); break;
-    case M_TPF:       s.tpf = !s.tpf; break;
     case M_BKIN_DELAY:
         radio_key.delay10 = clamp(radio_key.delay10 + steps, 20, 130);
         radio_ui_keyer_save();
