@@ -179,6 +179,67 @@ fn divmod(a: &Poly, b: &Poly) -> (Poly, Poly) {
     (q, r)
 }
 
+/// Encode one shortened block. `data` is `k` message symbols, most-
+/// significant first. `punctured` parity symbols at the least-significant
+/// end are dropped. Writes the transmitted symbols (the `k` data symbols,
+/// then the `NROOTS - punctured` kept parity symbols, each most-significant
+/// first) into `out`, and returns how many were written.
+pub fn encode_block(data: &[u8], punctured: usize, out: &mut [u8]) -> usize {
+    let par = encode_parity(data);
+    let k = data.len();
+    let mut n = 0;
+    for &d in data {
+        if n < out.len() {
+            out[n] = d;
+        }
+        n += 1;
+    }
+    // parity most-significant first: x^27 down to x^{punctured}
+    let keep = NROOTS.saturating_sub(punctured);
+    for j in 0..keep {
+        let power = NROOTS - 1 - j; // 27, 26, ...
+        if n < out.len() {
+            out[n] = par[power];
+        }
+        n += 1;
+    }
+    let _ = k;
+    n
+}
+
+/// Decode one shortened+punctured block. `rx` are the received transmitted
+/// symbols: `k` data (most-significant first) then the kept parity (most-
+/// significant first); the `punctured` least-significant parity symbols are
+/// treated as erasures. On success writes the `k` recovered data symbols
+/// (most-significant first) into `out[..k]` and returns Some(errata fixed).
+pub fn decode_block(rx: &[u8], k: usize, punctured: usize, out: &mut [u8]) -> Option<usize> {
+    if k > 35 || punctured > NROOTS || k + (NROOTS - punctured) > N {
+        return None;
+    }
+    let keep = NROOTS - punctured;
+    if rx.len() < k + keep || out.len() < k {
+        return None;
+    }
+    let mut c = [0u8; N];
+    // data at powers x^{27+k} down to x^28
+    for i in 0..k {
+        c[27 + k - i] = rx[i];
+    }
+    // kept parity at powers x^27 down to x^{punctured}
+    for j in 0..keep {
+        c[NROOTS - 1 - j] = rx[k + j];
+    }
+    let mut erasures = [0usize; NROOTS];
+    for (i, e) in erasures.iter_mut().enumerate().take(punctured) {
+        *e = i; // powers 0..punctured-1
+    }
+    let fixed = decode(&mut c, &erasures[..punctured])?;
+    for i in 0..k {
+        out[i] = c[27 + k - i];
+    }
+    Some(fixed)
+}
+
 /// Decode a full 63-symbol codeword in place; `c[j]` is the coefficient of
 /// x^j. `erasures` lists the powers (0..63) known to be missing (set them
 /// to 0 before calling). Returns `Some(count)` of errata corrected and
