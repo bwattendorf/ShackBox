@@ -102,6 +102,10 @@ Transmit always starts **OFF**, with Max TX Power at **1 %**.
 | PRESETS page | Coming | One touch sets frequency, mode and filter and opens that page; it never touches transmit or power. File: `\SHACKBOX\CONFIG\PRESETS.TXT` (format in [PRESETS.md](PRESETS.md)) |
 | WEATHER page | Coming | US only, over Wi-Fi from the National Weather Service: conditions, 3 days, alerts. Sends your position to the NWS; background fetch OFF by default; says why when there is no data |
 | PSKReporter spotting | Coming | OFF by default. Reports what your decoders hear to the public PSKReporter map with your call and a 4-character grid. Receive only |
+| POTA two-fers, P2P, park names | Coming | Not yet on a radio ([POTA](#pota)) |
+| MEMORY > CHIRP through the CHIRP library | Coming | `.OLD` copies before writing, receive-only marks, `MEMEXT.CSV`. Not yet on a radio ([MEMORY > CHIRP](#memory--chirp)) |
+| Scanner codes, SET times, AUTO, cellular block | Coming | Receive only. Not yet on a radio ([SCAN > SCANNER](#scan--scanner)) |
+| Hotspot relay both ways | Coming | Handheld to network; network to handheld locked until the bench check ([DV GW](#dv-gw-hotspot)) |
 
 ---
 
@@ -882,22 +886,40 @@ the radio** (earlier test build).
 #### MEMORY > CHIRP
 
 The **CHIRP** key on MEMORY opens a panel that brings channel lists in from
-and out to CHIRP's generic CSV file, `\SHACKBOX\CONFIG\CHIRP.CSV`:
+and out to CHIRP's generic CSV file, `\SHACKBOX\CONFIG\CHIRP.CSV`. (On a
+card from an older build, `\IC-705\CHIRP.CSV` is moved there once at
+start; the old copy is kept as `CHIRP.OLD`.)
 
-- **IMPORT** reads the file and changes nothing yet: it says how many rows
-  there were, which channels would be written and replaced, which rows are
-  skipped and why, and what the channels cannot keep (offsets, tones,
-  D-STAR calls). **IMPORT again** writes them; **CANCEL** changes nothing.
-  Only the channels the file names are written.
+- **IMPORT** reads the file and changes nothing yet. It says how many rows
+  there were, which channels would be written (`1-12, 100`) and how many of
+  them hold a channel now (they are replaced), the rows refused with their
+  line and the reason (`line 15: mode`), the channels marked
+  **receive-only** (Duplex off, or the receive or transmit frequency outside
+  the amateur bands of the plan in force), and what was not kept (Power is
+  never imported; D-STAR calls are not kept).
+- **IMPORT again** writes them. First it copies `MEMORY.CSV` to
+  `MEMORY.OLD` and `MEMEXT.CSV` to `MEMEXT.OLD`. If a copy cannot be made,
+  nothing is changed and the panel says so. Then the channels go in. Only
+  the channels the file names are written; the others stay.
+- **CANCEL** changes nothing.
 - **EXPORT** writes every channel to `CHIRP.CSV` (REPLACE or CANCEL if the
   file is there).
 - **BACK** (or EXIT) closes the panel.
+
+A memory channel still holds a frequency, a mode and a name. What else the
+file had (duplex and offset, tones and DCS, skip, narrow, the receive-only
+mark, the comment) is kept beside it in `\SHACKBOX\CONFIG\MEMEXT.CSV`, but
+the radio does not use those yet: a recall sets frequency and mode only.
+The receive-only mark is a note, not a lock; the transmit check decides
+when PTT is pressed, as for any frequency.
 
 An import never touches the transmit switch, the power cap or the band
 limits, and never tunes the radio. CHIRP itself does not support the
 IC-705, so this uses CHIRP's generic CSV (File > Export to CSV in CHIRP).
 See [CHIRP.CSV](#chirpcsv) for the columns. Status: **In the test build,
-radio check pending** (not yet tried with a file from a real CHIRP).
+radio check pending** (the import through the CHIRP library, the `.OLD`
+copies and `MEMEXT.CSV` came on 2026-12-21; not yet tried with a file
+from a real CHIRP).
 
 ![MEMORY > CHIRP: what IMPORT would do, before anything is written](../site/manual/img/chirp-import.png)
 
@@ -919,11 +941,25 @@ SCAN's **SCANNER** key opens it and starts scanning.
 - The top line says SCANNING, RECEIVING, PRIORITY, HOLD, ENCRYPTED: skipped,
   or ALL GROUPS OFF; under it the channel's name, frequency, mode and
   group, and for a DMR, NXDN or P25 call the IDs ("TG 100 from 1234567").
+  On a digital channel it also shows the code heard (`NAC 293`, `CC 1 TS 2`,
+  `RAN 5`) and what the signal is: VOICE, DATA, or NO SYNC (a carrier
+  without the mode's frames).
 - One key per group: touch it to turn the group off (grey) or on.
 - **STOP / START**, **HOLD** (stay here), **SKIP** (leave it for a minute),
   **LOCKOUT** (never stop here again), **UNLOCK n** (clear every lockout).
 - The priority channel is looked at every 2 s. A carrier open for 60 s is
-  skipped for 60 s. After a signal ends, scanning resumes in 2 s.
+  skipped for 60 s. After a signal ends, scanning resumes in 2 s. These
+  times, and the time each channel is listened to, can be changed with
+  `SET` lines in the file.
+- A channel with a **CODE** stops only for calls with that code; a call
+  with another code is passed by (OTHER CODE: skipped, not logged).
+- A channel whose mode is **AUTO** tries the radio's decoders in turn (P25,
+  DMR, NXDN, NXDN-N, YSF, D-STAR) when its squelch opens, and keeps the
+  first one that hears the mode's frames. The page shows, for example,
+  `AUTO DMR`. If none is found in about 4 s, it plays the signal as FM
+  and shows NO SYNC. The mode found is tried first next time.
+- 824-849 and 869-894 MHz (US cellular) are never scanned: such a line in
+  the file is skipped, and memory channels there are left out.
 - Encrypted calls are never decoded (only P25 flags encryption today).
 - Leaving the page leaves the scanner running (a chip at the top of the
   main screen); touch the chip or press any key to stop it.
@@ -934,7 +970,8 @@ SCAN's **SCANNER** key opens it and starts scanning.
 No frequencies ship with ShackBox: you write your own list. Trunked systems
 are not followed yet. Check the law where you are (see
 [Band and legal notes](#band-and-legal-notes)). Status: **In the test
-build, radio check pending**.
+build, radio check pending** (the CODE column, SET lines, AUTO and the
+cellular block came on 2026-12-21).
 
 ![SCAN > SCANNER receiving a made-up channel](../site/manual/img/scanner-receiving.png)
 
@@ -1009,13 +1046,38 @@ pending**; sending: **Transmit: bench only** (locked).
 
 #### DV GW (HOTSPOT)
 
-MENU > DV GW: a **receive-only** D-STAR link to a reflector over Wi-Fi
-(DExtra: XRF reflectors such as XRF012, with a module letter). **LINK**
-links; HEARD and RECENT show who was heard; the voice plays through the
-radio's D-STAR receive path. A dashboard is at `/hotspot` on the web page.
-It needs Wi-Fi and SET > My Station's call. LINK is refused while SCOUT
-runs (one receiver). Transmit to the reflector: "TX locked (bench check
-first)". Status: **In the test build, radio check pending**.
+MENU > DV GW: the built-in hotspot. A handheld talks to the IC-705 on one
+simplex frequency, and the IC-705 talks to a network over Wi-Fi. Half
+duplex: one call at a time.
+
+- **LINK** links to the network chosen in SETUP; HEARD and RECENT show who
+  was heard; network calls play through the radio's own receive path. A
+  dashboard is at `/hotspot` on the web page. It needs Wi-Fi and SET > My
+  Station's call (and DMR ID for DMR). LINK is refused while SCOUT runs
+  (one receiver).
+- **SETUP**, network page: NET (DExtra for D-STAR, DMR, YSF or M17),
+  SERVER, PORT, PASSWORD (shown as stars, never logged; the DMR password
+  can also come from `\SHACKBOX\CONFIG\HOTSPOT.TXT`), OPTIONS (DMR talk
+  groups as the network takes them), SLOT, CC, ESSID, FREQ (the hotspot
+  frequency), MODULE (M17) and POSITION (NONE by default, or the GPS
+  position sent to the DMR network).
+- **SETUP**, RF page (the key left of return): each DV mode on or off,
+  RELAY, RF TX, TX MODE, TOT (1 or 2 min) and HANG (1 to 20 s).
+- **RELAY ON** sends the calls the radio hears on FREQ to the network:
+  D-STAR to DExtra, DMR to DMR, YSF to YSF, M17 to M17, and NXDN reframed
+  to DMR or YSF. This is not a transmission on the air. P25 is not relayed.
+- **RF TX** puts network calls on the air to the handheld. It is built but
+  **locked until the bench check** (dummy load, 1 %, a second radio
+  decoding). Even then it goes through the transmit check like everything
+  else: Transmit ON, Max TX Power, band plan, 2 minutes a call, 60 an
+  hour, and Transmit OFF stops it at once.
+- **TERM** (Network Terminal) talks to the linked network on the radio's
+  own microphone, never on the air.
+
+Settings from an older build load with NET DExtra, RELAY off and RF TX
+off. Status: **In the test build, radio check pending**; nothing has
+linked to a real network from ShackBox yet. RF transmit: **Transmit: bench
+only** (locked). Details: `firmware/docs/HOTSPOT.md`.
 
 #### PICTURE
 
@@ -1217,20 +1279,37 @@ contact, receive and logging only.
 - **Activator:** touch MY PARK (or MY SUMMIT) and type your reference (POTA
   like `US-1234`, SOTA like `W1/AM-001`; only the form is checked). **LOG**
   asks for their call and logs the contact with the radio's frequency and
-  mode and the GPS's UTC time. The count shows today's (UTC) contacts out of
-  **10** (POTA) or **4** (SOTA); a dupe is logged but does not count.
+  mode and the GPS's UTC time (no GPS time: not logged, the page says so).
+  The count shows today's (UTC) contacts out of **10** (POTA) or **4**
+  (SOTA); a dupe is logged but does not count. Your own call is refused.
   **SPOT** writes a self-spot line to a queue file: nothing sends it yet.
+- **Two-fer** (POTA): type two parks in MY PARK joined by `/`
+  (`US-1234/US-1235`; the keyboard has no comma; 16 characters at most).
+  Each contact counts for both parks and goes in both parks' files. The big
+  count is the park with fewer; the line under the contacts shows each
+  park's count.
+- **P2P** (POTA, the activator's fifth key): their park, or two joined by
+  `/`, for the next contact only. It is logged as park to park, and the
+  recent line shows `P2P US-0005`. An empty entry clears it.
+- **Park names:** if your POTA folder has a `PARKS.CSV` (your own list,
+  sorted by reference; none ships with ShackBox), the line under the
+  contacts shows each park's name and location, "(not in PARKS.CSV)", or
+  why the file could not be read. Format:
+  `reference,name,location,grid,latitude,longitude`, one park a line.
 - **Hunter:** the spot list from the card (`POTASPOT.JSN`, `SOTASPOT.JSN`,
   copied there by hand for now), newest first; **MORE** pages, **READ**
   reads the file again. **Touch a spot to tune to it**; LOG logs their call
   with their reference.
-- Logs go to `\SHACKBOX\LOGS\POTA\` as ADIF, ready to upload:
-  `A<yymmdd><k>.ADI` for an activation, `H<yymmdd>.ADI` for the day's
-  hunted contacts.
+- Logs go to `\SHACKBOX\LOGS\POTA\` as ADIF, ready to upload, one file per
+  park per UTC day: `A<yymmdd><k>.ADI` for an activation (`k` is A for the
+  day's first park, B the second ...), `H<yymmdd>.ADI` for the day's
+  hunted contacts. Each contact is written as it is logged.
 
 No network code yet: spots over Wi-Fi and sending self-spots are a later
-phase (POTA's permission first; SOTA's terms need their approval). Status:
-**Tested on the radio** (the page opens with sensible data).
+phase (POTA's permission first; nothing connects to SOTA until the SOTA
+team approves). Status: **Tested on the radio** (the page opens with
+sensible data, earlier test build); the two-fer, P2P and PARKS.CSV parts
+(2026-12-21): **In the test build, radio check pending**.
 
 ![POTA, activator side, before a park is typed](../site/manual/img/pota-activator.png)
 
@@ -1696,17 +1775,31 @@ says otherwise.
 #### SCANNER.CSV
 
 ```text
-FREQUENCY,MODE,NAME,GROUP,PRIORITY,LOCKOUT
+FREQUENCY,MODE,NAME,GROUP,PRIORITY,LOCKOUT,CODE
 162.550,FM,NOAA WX,WEATHER,,
 155.475,FM,Example Fire,FIRE,Y,
+460.500,P25,Example North,POLICE,,,293
+460.600,DMR,Example Tac,POLICE,,,1/2
+460.700,AUTO,Example Mixed,POLICE
+SET,RESUME_S,4
 ```
 
+(The frequencies are made up.)
+
 - FREQUENCY: MHz (`155.475`) or Hz without a point.
-- MODE: `FM` (or `NFM`), `AM`, `P25`, `DMR`, `NXDN`, `NXDN-N`, `DV`, `YSF`.
+- MODE: `FM` (or `NFM`), `AM`, `P25`, `DMR`, `NXDN`, `NXDN-N`, `DV`, `YSF`,
+  or `AUTO` (also `DIGITAL`): the digital mode found on the air.
 - NAME: up to 16 characters (in double quotes if it has a comma).
 - GROUP: up to 10 characters; empty is OTHER; at most 8 groups.
 - PRIORITY, LOCKOUT: `Y`, `YES` or `1`; empty for no. May be left off.
-- At most 200 channels and 64 KB. The header line is optional.
+- CODE (digital channels of one mode, not AUTO; empty for any): P25 the
+  NAC in hex (`293`), DMR the colour code and a slot after a slash (`1/2`),
+  NXDN the RAN (`1` to `63`).
+- `SET,NAME,number` lines change the times: `DWELL_MS` (150; 50 to 5000),
+  `RESUME_S` (2; 0 to 60), `PRIORITY_S` (2; 1 to 60), `BUSY_S` (60; 0 or
+  10 to 3600), `SKIP_S` (60; 5 to 3600).
+- At most 200 channels and 64 KB. The header line is optional. A bad line
+  (or one in 824-849 or 869-894 MHz) is skipped and counted on the page.
 
 #### EMNETS.CSV
 
@@ -1751,14 +1844,18 @@ Frequency,Offset,Tone,Mode,Call,Name,Lat,Lon
 
 #### CHIRP.CSV
 
-CHIRP's generic CSV, all 21 columns:
+CHIRP's generic CSV:
 
 ```text
 Location,Name,Frequency,Duplex,Offset,Tone,rToneFreq,cToneFreq,DtcsCode,DtcsPolarity,RxDtcsCode,CrossMode,Mode,TStep,Skip,Power,Comment,URCALL,RPT1CALL,RPT2CALL,DVCODE
 ```
 
-Location is the channel (1 to 100). ShackBox keeps the frequency, mode and
-name; offsets, tones, skip and D-STAR calls are dropped (IMPORT says so).
+Location must be the first column (the channel, 1 to 100); the others are
+found by name, in any order, and unknown columns are ignored. ShackBox
+keeps the frequency, mode and name in `MEMORY.CSV`, and duplex, offset,
+tones, DCS, skip and the comment in `MEMEXT.CSV` (not used on the air
+yet). Power is never imported; D-STAR calls are not kept; IMPORT says so.
+Up to 256 KB.
 
 #### KEYER.TXT
 
