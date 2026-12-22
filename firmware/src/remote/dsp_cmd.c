@@ -597,12 +597,27 @@ int cmd_fpga(int argc, char **argv)
 
         int was_held = radio_hold;
 
+        /* Only a console trial ("fpga try") is ended here. Switching a
+         * running radio from the FPGA it started with froze the receiver
+         * (2026-12-21, fixed2: "RSPI transfer timed out"): the start's
+         * order (flash, FPGA, SHARC, before any task uses the link) is
+         * the menu's way, with a restart. */
+        if (!fpga_trial) {
+            say("fpga stock: no \"fpga try\" trial to end. To change the FPGA the radio "
+                "started with: SET > Function > FPGA, then restart\n");
+            return CMD_OK;
+        }
         radio_hold = 1;                 /* no key-up meanwhile: radio_poll waits */
         for (int i = 0; i < 100 && !radio_held; i++)
             delay_ms(10);
         if (radio_tx.on) {              /* radio_poll ignores the hold while keyed */
             radio_hold = was_held;
             say("fpga stock: refused while transmitting\n");
+            return CMD_OK;
+        }
+        if (!radio_held) {              /* the dsp task still has the link */
+            radio_hold = was_held;
+            say("fpga stock: refused, the receiver did not let go of the DSP link\n");
             return CMD_OK;
         }
         if (dsp_files_wait)

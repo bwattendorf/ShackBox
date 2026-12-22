@@ -151,7 +151,8 @@ uint32_t dsp_word(uint32_t w) { return 0; }
 int fpga_test_config(const struct dsp_image *img, uint32_t *bytes) { return 0; }
 void fpga_test_frm(uint32_t ms, uint32_t *edges, uint32_t *dt) { *edges = *dt = 0; }
 void fpga_test_read(uint32_t *w, int n, uint32_t *at) {}
-int fpga_test_stock(const struct dsp_image *prog) { return 0; }
+static int stock_loads;
+int fpga_test_stock(const struct dsp_image *prog) { stock_loads++; return 0; }
 
 struct gps_state gps;
 int gps_request(const char *cmd) { return 0; }
@@ -209,6 +210,40 @@ int main(void)
         CHECK_EQ(cmd_tx(2, argv), CMD_OK);
         CHECK(host_text_has("reference trim 1a0 of 1ff"));
         CHECK_EQ(ref_trims, 1);
+    }
+    /* "fpga stock" with no console trial: refused, the menu's way named,
+     * nothing reloaded (a live switch froze the receiver, 2026-12-21) */
+    {
+        char w0[] = "stock", *argv[] = { w0, NULL };
+
+        radio_fpga_ours = 1;
+        radio_hold = 0;
+        radio_held = 0;
+        host_text_clear();
+        CHECK_EQ(cmd_fpga(1, argv), CMD_OK);
+        CHECK(host_text_has("SET > Function > FPGA, then restart"));
+        CHECK_EQ(stock_loads, 0);
+        CHECK_EQ(radio_hold, 0);
+        CHECK_EQ(radio_fpga_ours, 1);
+
+        /* a trial whose receiver never let go of the link: refused too */
+        fpga_trial = 1;
+        host_text_clear();
+        CHECK_EQ(cmd_fpga(1, argv), CMD_OK);
+        CHECK(host_text_has("did not let go of the DSP link"));
+        CHECK_EQ(stock_loads, 0);
+        CHECK_EQ(radio_hold, 0);
+        CHECK_EQ(fpga_trial, 1);
+
+        /* a trial with the link let go: stock's FPGA back, the trial over */
+        radio_held = 1;
+        host_text_clear();
+        CHECK_EQ(cmd_fpga(1, argv), CMD_OK);
+        CHECK_EQ(stock_loads, 1);
+        CHECK_EQ(radio_fpga_ours, 0);
+        CHECK_EQ(fpga_trial, 0);
+        CHECK_EQ(radio_hold, 0);
+        radio_held = 0;
     }
     return check_done("test_tx_cmd");
 }
