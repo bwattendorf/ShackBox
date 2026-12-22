@@ -799,6 +799,18 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   slot on fixed2 and 0-2 on the stock FPGA, so not the FPGA; band
   conditions or decoder sensitivity. Part of the FT8 A-B test vs WSJT-X.
 
+- On the radio 2026-12-22 (card-m1222 = master f268ee30b: hotspot, scanner
+  groups, CHIRP import, POTA activator; fixed2 FPGA, receive only): full UI
+  self-test 237 passed, 0 failed. New self-test checks (C:\open705\nightly
+  ui_selftest.py: test_pota, test_chirp, test_hotspot_setup) 20 passed, 0
+  failed, 1 skipped (own-call refusal: no call set). Checked: POTA MY PARK
+  two-fer US-1234/US-1235 taken, the parks' names line, P2P set and cleared,
+  MY PARK cleared; MEMORY > CHIRP panel, IMPORT answers (no CHIRP.CSV on the
+  card: "no such file"), EXIT closes it; DV GW SETUP and RF views open, RF
+  TX off and bench-locked, RELAY off. Not checked on the radio: a real
+  CHIRP.CSV import and write, POTA LOG/SPOT, scanner AUTO mode on signals,
+  hotspot linking (no Wi-Fi set).
+
 - Hotspot full function (Bruce, 2026-12-21): build the hotspot and
   Terminal mode completely, radio side AND RF transmit (this replaces the
   earlier "RF relay stays receive-only"): handheld <-> 705 on RF, 705 <->
