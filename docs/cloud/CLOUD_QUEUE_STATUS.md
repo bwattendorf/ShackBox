@@ -76,3 +76,21 @@ low-conflict (comments/docs). riscon-research, p25-phase2, tinysa-tool are libra
   not duplicates. RISCON research should tell you which phase RI actually uses before leaning
   on either.
 - tinysa-tool has the tomorrow-evening deadline for the bench; it's the one to check first.
+
+## Update ~14:52 ET — one duplicate caught, one narrowed task fired
+
+- A "cloud/hs-networks-research" task (research + build hotspot network framing for
+  P25 / NXDN / YSF-FCS / D-STAR DPlus+DCS) was proposed but NOT fired: it duplicates
+  cloud/hotspot-nets, which already built crates/hsnet (commit 2026-12-22 12:15) with
+  exactly those formats + link state machine, 33 unit + 4 integration tests passing.
+  **crates/hsnet on branch cloud/hotspot-nets is the build of record for these networks.**
+- Instead fired cloud/hs-provenance (DOCS ONLY, run 14:52 ET): a provenance/licence
+  audit of the formats already in crates/hsnet — for each network, cite the public
+  non-GPL source (URL, date, licence) and confirm it could have been built without
+  reading GPL source (Pi-Star/WPSD/the Gateways/OpenSpot are off-limits); flag any
+  format that can't be backed by a clean public source for Bruce to review. Plus the
+  open question: does P25's standardized network side (TIA-102.BAHA ISSI/CSSI) have a
+  usable public description, or is the hobby P25-reflector UDP format the only one.
+  It does NOT touch crates/hsnet or any code — docs/HS_NETWORKS.md + PROVENANCE.md only.
+- Net: 14 cloud tasks fired today total. hs-provenance's output tells you whether to
+  trust crates/hsnet's formats as clean before merging cloud/hotspot-nets.
