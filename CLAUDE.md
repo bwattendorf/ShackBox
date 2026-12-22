@@ -871,6 +871,14 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   plan's edges +-1 Hz. Table: crates/civ/src/bandplan.rs; differences:
   docs/cloud/civ-safety.md and `cargo test -p civ --test bandplan --
   --nocapture`.
+  Status 2026-12-22: built in the firmware (int21, 1d9a74754): tx_guard's
+  US/JP/UK/EU/narrow tables, app/radio_region.c picks the plan from the
+  radio's code (radio_region_codes: only the development radio's, US);
+  an unknown code gets the narrowest plan; narrowing from anywhere,
+  widening only from USB with Transmit OFF (tests/test_radio_region.c).
+  cloud/region-plans (merged 2026-12-22) adds the library cross-check.
+  Left: the codes of real EU/UK radios (from owners' `region` output),
+  and a radio retest of `region` on the US radio before Added.
 
 - From the settings pass (cloud/settings-digital2, 2026-12-20; details in
   that branch's firmware/docs/SETTINGS_DIGITAL.md "Remaining for the
