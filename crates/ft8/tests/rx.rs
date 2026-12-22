@@ -130,6 +130,80 @@ fn several_signals_at_once_all_decode() {
     }
 }
 
+/// Push `early_s` seconds of audio, take an early decode, then push the rest
+/// and take the full decode. Returns (early texts, full texts).
+fn receive_early_then_full(a: Vec<f32>, early_s: f32) -> (Vec<String>, Vec<String>) {
+    std::thread::Builder::new()
+        .stack_size(16 << 20)
+        .spawn(move || {
+            let mut rx = Box::new(Receiver::new());
+            rx.start();
+            let i: Vec<i16> = a.iter().map(|&x| x.clamp(-32000.0, 32000.0) as i16).collect();
+            let split = (early_s * RATE) as usize;
+            for c in i[..split].chunks(960) {
+                rx.push(c);
+            }
+            let mut out = [None; MAX_SPOTS];
+            let n = rx.finish_early(&mut out);
+            let early: Vec<String> = out.iter().take(n).flatten().map(|s| s.text.as_str().to_string()).collect();
+            for c in i[split..].chunks(960) {
+                rx.push(c);
+            }
+            let n = rx.finish(&mut out);
+            let full: Vec<String> = out.iter().take(n).flatten().map(|s| s.text.as_str().to_string()).collect();
+            (early, full)
+        })
+        .unwrap()
+        .join()
+        .unwrap()
+}
+
+#[test]
+fn an_early_pass_part_way_through_the_slot_decodes_and_does_not_weaken_the_full_decode() {
+    // On-time signals at a range of strengths.
+    let sigs = [
+        ("CQ W1BAW FN42", 500.0, 0.5, -3.0),
+        ("W1BAW K1ABC R-12", 1100.0, 0.5, -7.0),
+        ("K9XYZ W1BAW 73", 1800.0, 0.5, -11.0),
+        ("CQ DX JA1ZZZ PM95", 2400.0, 0.5, -14.0),
+    ];
+    let a = slot(&sigs, -3.0, 9);
+    let (early, with_early) = receive_early_then_full(a.clone(), 11.8);
+    // The early look (11.8 s in, ~8 symbols short) gets at least the
+    // strongest signal, well before the slot ends.
+    assert!(early.contains(&"CQ W1BAW FN42".to_string()), "early got {early:?}");
+    // The full decode after an early call finds everything, as it would with
+    // no early call: the early pass must not take anything out of the audio.
+    let full_only: Vec<String> = receive(a).iter().map(|s| s.text.as_str().to_string()).collect();
+    let mut a1 = with_early.clone();
+    let mut a2 = full_only.clone();
+    a1.sort();
+    a2.sort();
+    assert_eq!(a1, a2, "full decode changed by the early pass: with {with_early:?} vs without {full_only:?}");
+    for (t, ..) in sigs {
+        assert!(with_early.contains(&t.to_string()), "full decode missing {t}: {with_early:?}");
+    }
+}
+
+/// How many on-time signals the early look (11.8 s) gets against the full
+/// decode (15 s), by SNR. `cargo test --release -p ft8 --test rx -- --ignored
+/// --nocapture early_decode_rate`
+#[test]
+#[ignore]
+fn early_decode_rate() {
+    for snr in [-3.0f32, -6.0, -9.0, -12.0, -15.0, -18.0] {
+        let (mut early_hits, mut full_hits) = (0, 0);
+        for seed in 0..10u64 {
+            let text = "CQ W1BAW FN42";
+            let a = slot(&[(text, 700.0 + seed as f32 * 90.0, 0.5, snr)], snr, 500 + seed);
+            let (early, full) = receive_early_then_full(a, 11.8);
+            early_hits += early.iter().any(|t| t == text) as i32;
+            full_hits += full.iter().any(|t| t == text) as i32;
+        }
+        println!("{snr:>5} dB: early {early_hits}/10, full {full_hits}/10");
+    }
+}
+
 #[test]
 fn noise_alone_decodes_nothing() {
     for seed in 10..16 {
