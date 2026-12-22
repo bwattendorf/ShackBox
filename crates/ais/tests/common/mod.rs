@@ -35,8 +35,12 @@ impl Rng {
 pub struct W(pub Vec<u8>);
 impl W {
     pub fn u(&mut self, v: u64, n: usize) -> &mut Self {
+        // MSB first. `n` may exceed 64 (e.g. the 130 spare bits of a
+        // type-21 message); bits above bit 63 of a `u64` are zero, so emit
+        // 0 there rather than shifting by 64 or more (which panics).
         for k in (0..n).rev() {
-            self.0.push(((v >> k) & 1) as u8);
+            let bit = if k < 64 { ((v >> k) & 1) as u8 } else { 0 };
+            self.0.push(bit);
         }
         self
     }

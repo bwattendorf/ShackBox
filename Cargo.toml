@@ -14,6 +14,19 @@ repository = "https://github.com/bwattendorf/ShackBox"
 [profile.dev]
 panic = "abort"
 
+# The update crate's Ed25519 check (RFC 8032) is written as clean, by-value
+# field/point arithmetic. At opt-level 0 the compiler gives every one of
+# those 128-byte field-element subexpressions its own stack slot and reuses
+# none, so a signature check needs tens of KB of stack in a debug build. The
+# firmware ships it optimised (opt-level "s", below), where return-value
+# optimisation and inlining make the whole check-and-update run in a few KB
+# — which is what crates/update/tests/memory.rs's 24 KB stack test is meant
+# to prove ("on the PC; the ARM's frames differ"). Build update at the
+# shipped opt-level in dev too, so that test measures the code as it runs on
+# the radio rather than an unoptimised debug artefact.
+[profile.dev.package.update]
+opt-level = "s"
+
 [profile.release]
 panic = "abort"
 # "s": the firmware's code lives in the radio's RAM with everything else
