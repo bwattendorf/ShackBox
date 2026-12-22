@@ -237,16 +237,27 @@ static int next_frame(void)
  * ends early when something was asked, or when the module switched itself
  * off; the task then powers it off and does what was asked. */
 
-/* Connecting the headset (ours; stock tries 3 times at most, only with
- * its auto-connect setting on): for as long as it is not connected, a
- * connect bt_connect_gap_ms(conn_tries) after the last one's answer: a
- * headset may come and go at any time, but one that is away is not asked
- * for every 6 s all day (bt_frames.h: 6, 12, 30, 60, 120 s, then 5 min; a
- * link starts again). A connect that fails is answered 07 01 20 after
- * 5.1 s (the page time-out). The first LOST_WAIT_MS after a link was
- * lost: a connect sent 5 ms after "17" was never answered [HW,
- * 2026-12-12]. CONNECT_ANSWER_MS without any answer: logged (the
- * receive side's state with it), and the connects go on. */
+/* Connecting the headset: CONNECT_TRIES connects (stock: 3) after the
+ * module's start and again after a link was lost, then none, and a
+ * headset switched on connects by itself (VA3BPF, Open705 #68). A
+ * headset left on was found by the first page, 0.4 to 4.2 s after the
+ * module's start [HW, 2026-12-21]. A connect that fails is answered
+ * 07 01 20 after 5.1 s (the page time-out). Between tries, if
+ * CONNECT_TRIES is raised: bt_connect_gap_ms(conn_tries) (bt_frames.h).
+ * The first LOST_WAIT_MS after a link was lost: a connect sent 5 ms after
+ * "17" was never answered [HW, 2026-12-12]. CONNECT_ANSWER_MS without
+ * any answer: logged (the receive side's state with it), and counted as
+ * a try. bt_prefer's choice of headset is read before each (ours).
+ *
+ * Not for ever, as before (ours backed off to every 5 min; Open705 paged
+ * every 6.1 s): paging fills the 2.4 GHz band a few cm from the Wi-Fi
+ * module's antenna. With the headset away (5.1 s of every 6.1 s paging)
+ * a third of the pings to the radio took 100 ms or more and the web page
+ * crawled; with the module off, or the headset connected, pings were 2
+ * to 26 ms [HW, VA3BPF, 2026-12-21]. No command he found shortens or
+ * stops a page: 01 00 only hides its answer, 04, 08, 10, 11, 14, 27,
+ * 28 00, 29, 83, 84 leave it running; 00 switches the module off. */
+#define CONNECT_TRIES   1                   /* 5.1 s */
 #define LOST_WAIT_MS    2000
 #define CONNECT_ANSWER_MS 8000
 #define AUDIO_GAP_MS    5000                /* a 1A again after one failed (ours) */
@@ -968,9 +979,12 @@ static void disconnect_headset(void)
     wait_frame(0x08, 1500);
 }
 
-/* 07 00 addr 01: connect the first paired device, profile 0, automatic
- * (stock's automatic connect, 0x200120ec). Answer (stock step 61): 07 00
- * 00 addr 00 connected, 07 01 20 not this time. 0 if no answer at all. */
+/* 07 00 addr 01: connect the first paired device, profile 0, one page
+ * (stock's automatic connect, 0x200120ec). The last byte is how many
+ * pages: 01 failed after 5.1 s, 02 after 12.3 s, 00 (or 03, stock's
+ * Manual Connect) after 19.4 s [HW, 2026-12-21]. Answer (stock step 61):
+ * 07 00 00 addr 00 connected, 07 01 20 not this time, 07 01 02 busy (a
+ * page still going). 0 if no answer at all. */
 static int connect_headset(void)
 {
     uint8_t c[8] = { 0 };
@@ -1040,18 +1054,19 @@ static void idle(void)
         was_connected = bt.connected;
 
         /* not connected: connect (the headset may also connect by itself
-         * meanwhile: connect_headset()); how often: bt_connect_gap_ms above */
+         * meanwhile: connect_headset()); how often and how many times:
+         * CONNECT_TRIES, bt_connect_gap_ms above */
         uint32_t gap = conn_tries ? (uint32_t)bt_connect_gap_ms(conn_tries) : conn_lost ? LOST_WAIT_MS : 0;
 
-        if (bt.paired && !bt.connected && ticks() - conn_t0 >= gap * TICKS_PER_MS) {
+        if (bt.paired && !bt.connected && conn_tries < CONNECT_TRIES &&
+            ticks() - conn_t0 >= gap * TICKS_PER_MS) {
             asked_to = 1;
             choose();                       /* bt_prefer may have come since (the card's settings) */
             if (connect_headset()) {
                 unanswered = 0;
             } else {
-                /* again every ~9 s while it does not answer: the
-                 * registers once a run of them, not three lines each */
-                LOGW("BT: no answer to the connect (%d in a row); again", ++unanswered);
+                /* the registers once a run of them, not three lines each */
+                LOGW("BT: no answer to the connect (%d in a row)", ++unanswered);
                 if (unanswered == 1) {
                     LOGW("BT: rx irqs %u bytes %u, SCSCR %04x SCFSR %04x SCFDR %04x SCLSR %04x, RXD pin %d",
                          bt.rx_irqs, bt.rx_bytes, SCSCR, SCFSR, SCFDR, SCLSR, !!(PPR(7) & BT_RXD));
@@ -1059,6 +1074,10 @@ static void idle(void)
                          PMC(7), PFC(7), PFCE(7), PFCAE(7), PIPC(7), BT_TXD | BT_RXD);
                 }
             }
+            if (!bt.connected)
+                asked_to = 0;               /* a connect after this one is its own */
+            if (conn_tries == CONNECT_TRIES && !bt.connected)
+                LOGI("BT: no headset; waiting for it to connect");
             continue;
         }
 
