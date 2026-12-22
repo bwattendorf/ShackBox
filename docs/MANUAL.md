@@ -298,8 +298,8 @@ the **Beta bug report** form:
 - **4 m (70 MHz).** In the UK plan only, and locked until it has been
   checked on the bench ("4 m: not bench-checked yet").
 - **Online services send data about you.** PSKReporter spotting sends
-  your call and a 4-character grid square to a public website once Wi-Fi
-  is joined (see [PSKReporter](#pskreporter): check its setting). The
+  your call and a 4-character grid square to a public website, but only
+  if you turn it ON (it starts OFF; see [PSKReporter](#pskreporter)). The
   WEATHER page fetches nothing in this release; when it does, it will send
   your position to the US National Weather Service.
 - **Automatic control (BBS, digipeater).** A packet mailbox that answers
@@ -1742,9 +1742,8 @@ over Wi-Fi, as a receiving station. Nothing goes on the air.
 - **When:** only while the row reads ON, your call and grid are set, the
   GPS has the time and Wi-Fi is joined. At most one report every 5
   minutes.
-- **The row's default in this release is ON** (the code's default),
-  although the release notes say OFF. If you do not want your call and
-  4-character grid on a public map, set it to OFF before you join Wi-Fi.
+- **OFF by default**, also after a settings reset and on a card from an
+  older build. Nothing is sent until you set the row to ON.
 - The USB console's `pskrep` shows its state.
 
 Status: **PC-tested, radio check pending**: nothing has been sent to
