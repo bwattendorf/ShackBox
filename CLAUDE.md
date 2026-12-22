@@ -192,6 +192,13 @@ cloud/nr-lab, cloud/rds, cloud/ft8-ab, cloud/aprs-pos, cloud/hs-dash. The
 laptop keeps the SHARC DSP work (NB/NR, WFM de-emphasis, monitor path,
 RTTY TPF) and hotspot transcoding (branch hs-transcode). Review rx800-build
 and hamclock-app at high effort before merging.
+800 MHz range (Bruce, 2026-12-22): the high-effort review found the
+harmonic receive also hears an image 78.7 MHz up (800.000 shown hears
+878.7 cellular), so the option is narrowed to 851-868 MHz (its image is
+~930-947 MHz, not cellular), with a 1 MHz guard on each cellular edge.
+Bruce: "that should work, I want to hear RISCON" (RI's statewide
+public-safety 800 MHz system). Receive only, no decryption; heard or not
+depends on the bench-measured sensitivity, P25 phase and encryption.
 
 **CLOUD DEADLINE (Bruce, 2026-12-20 21:29 ET): every cloud/* branch
 pushed, finished and tested by Tuesday 2026-12-22 18:00 ET (23:00 UTC).**
