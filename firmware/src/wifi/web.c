@@ -139,6 +139,10 @@
 
 extern const char web_page[], web_page_end[];
 extern const char hotspot_page[], hotspot_page_end[];
+static const char no_password[] =
+    "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>IC-705</title></head>"
+    "<body>No console password is set, so this page is closed. Put a line "
+    "CONSOLE_PASSWORD=... in \\IC-705\\WIFI.TXT on the card and restart the radio.</body></html>";
 static const char hotspot_none[] =
     "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>IC-705 hotspot</title></head>"
     "<body>Hotspot not started: open MENU &gt; DV GW on the radio</body></html>";
@@ -765,15 +769,16 @@ static int param(const char *q, const char *name, char *v, int size)
     return 0;
 }
 
-/* the request's p= is the console password (or none is set). A wrong
- * one: none taken for PASS_PAUSE_MS, so that guesses come slowly. */
+/* the request's p= is the console password. None set: nothing but the
+ * pages themselves (web_guard_open). A wrong one: none taken for
+ * PASS_PAUSE_MS, so that guesses come slowly. */
 static int authorised(const char *q)
 {
     char pass[WIFI_PASS_MAX + 1];
     uint32_t now = now_ms();
 
-    if (!password[0])
-        return 1;
+    if (!web_guard_open(password))
+        return 0;
     if (pass_failed_at && now - pass_failed_at < PASS_PAUSE_MS)
         return 0;
     pass_failed_at = 0;
@@ -1141,6 +1146,10 @@ static void serve(struct conn *c, char *body, int body_len)
         *q++ = 0;
     if (!guarded(c, host, origin, site, path))
         return;
+    if (!web_guard_open(password) && a_page(path)) {     /* closed: say why */
+        reply_page(c, no_password, sizeof no_password - 1);
+        return;
+    }
     if (!strcmp(path, "/") || !strcmp(path, "/index.html")) {
         reply_gz_page(c, web_page, web_page_end - web_page);
         return;

@@ -195,13 +195,14 @@ static void accept_client(void)
     fresh = 1;
     LOGI("client %lu.%lu.%lu.%lu", client_ip >> 24 & 255, client_ip >> 16 & 255,
          client_ip >> 8 & 255, client_ip & 255);
-    if (password[0]) {
-        asking = 1;
-        typed_len = 0;
-        say_raw("password: ");
-    } else {
-        client_ready();
+    if (!web_guard_open(password)) {    /* no console password: closed (web_guard.h) */
+        say_raw("no console password: put CONSOLE_PASSWORD=... in \\IC-705\\WIFI.TXT and restart\r\n");
+        client_close(1);
+        return;
     }
+    asking = 1;
+    typed_len = 0;
+    say_raw("password: ");
 }
 
 /* the password's characters; the rest of @p after its line goes to the

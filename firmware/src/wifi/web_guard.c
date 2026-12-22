@@ -139,6 +139,11 @@ int web_guard_same_origin(const char *host, const char *origin, const char *fetc
     return 1;
 }
 
+int web_guard_open(const char *secret)
+{
+    return secret && secret[0];
+}
+
 int web_guard_secret_eq(const char *typed, const char *secret)
 {
     unsigned ta = 0, sa = 0, diff;
