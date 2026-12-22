@@ -27,6 +27,10 @@ Release notes: docs/release/v0.6.0-beta.0.md. Bruce posts the launch posts.
 Timing (Bruce, 2026-12-22): publish as soon as the release card passes
 (full host tests and the full UI self-test on the radio, 0 failed); do
 not wait for Wednesday's tinySA bench.
+Region codes (Bruce, 2026-12-22): fine with his radio's region code being
+the known one in the code. Every other radio, US ones included, starts on
+the Narrowest plan and is widened with `tx region` over USB (Transmit
+OFF); the launch posts say so.
 Then (Bruce, 2026-12-22): a non-beta release after the full tinySA bench
 test (attenuator loss, sideband and spurs, transmit on each band at 1 %
 into the dummy load) and the fixes it finds; each fix with its test and
