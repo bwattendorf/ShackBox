@@ -976,6 +976,14 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   ARDOP, Winlink, XARA, contest, hotspot, sweep ID and KEYER; my_call /
   dv_my (DV My Station, MENU > CS) by DV. One call for everything, or a
   copy-across prompt.
+  Decided (Bruce, 2026-12-22): ONE call for everything, DV included, and
+  DV may still be edited on its own if wanted. So: SET > My Station's
+  call is used by DV too while DV My Station's call is empty or was
+  never changed by hand (follows it); once the operator edits DV My
+  Station, that one is DV's own until cleared (then it follows again).
+  The DV page shows which ("from My Station" / "own"). Old settings
+  files: a DV call equal to My Station's counts as following. Tests:
+  follow, edit, clear, old file. After v0.6.0-beta.0.
 - Merge cloud/settings-digital2 (20 commits, 2,725,637 host checks, 0
   failed; simulator checked; NOT built for ARM, NOT on a radio): bytes
   800..883 (app/dig_cfg2) keep FT8 TX offset and mode, Olivia mode and
