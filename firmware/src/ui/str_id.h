@@ -172,6 +172,8 @@ enum str_id {
     STR_MENU_WEB_PTT_NOTE,
     STR_MENU_PSKREPORTER,
     STR_MENU_PSKREPORTER_NOTE,
+    STR_MENU_HEARD_MAP,
+    STR_MENU_HEARD_MAP_NOTE,
     STR_MENU_SOFT,
     STR_MENU_SHARP,
     STR_MENU_FPGA,
@@ -2655,6 +2657,8 @@ enum str_id {
 #define STR_MENU_WEB_PTT_NOTE_EN "Web PTT ON: the web page's PTT works only with Transmit ON and the console password set (WIFI.TXT), and keys the radio's own microphone"
 #define STR_MENU_PSKREPORTER_EN "PSKReporter"
 #define STR_MENU_PSKREPORTER_NOTE_EN "PSKReporter ON: the stations FT8, FT4, JT65 and WSPR decode are reported over Wi-Fi with your call and 4-character grid (never 6), every 5 minutes at most"
+#define STR_MENU_HEARD_MAP_EN "Heard Map"
+#define STR_MENU_HEARD_MAP_NOTE_EN "Heard Map ON: the stations that reported your own call to wspr.live and PSKReporter are drawn on the CLOCK map over Wi-Fi; receive only, nothing transmits"
 #define STR_MENU_SOFT_EN "SOFT"
 #define STR_MENU_SHARP_EN "SHARP"
 #define STR_MENU_FPGA_EN "FPGA"
@@ -5138,6 +5142,8 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_WEB_PTT_NOTE",
     "MENU_PSKREPORTER",
     "MENU_PSKREPORTER_NOTE",
+    "MENU_HEARD_MAP",
+    "MENU_HEARD_MAP_NOTE",
     "MENU_SOFT",
     "MENU_SHARP",
     "MENU_FPGA",
