@@ -141,18 +141,47 @@ def build_sim():
     print("  a tour of the screens into sim/out/: src/build/sim/shackbox-sim sim/scripts/tour.txt")
 
 
+# the apps src/Makefile builds (docs/APPS.md), each with the call
+# shackbox-modes' library (SBX_MODES_LIB) must have for it to link
+APPS = (
+    ("XARA.BIN", "sbx_xara_heap_add", "XARA's heap"),
+    ("HAMCLOCK.BIN", "sbx_lookup_cache_find", "the lookup cache"),
+)
+
+
 def app_images(env):
-    """The apps src/Makefile can build ("make apps", docs/APPS.md): XARA.BIN
-    when shackbox-modes' library (SBX_MODES_LIB) has XARA's heap calls."""
+    """The apps src/Makefile can build with this library: each whose
+    library call is there (the others are named, not built)."""
     lib = env.get("SBX_MODES_LIB") or str(Path.home() / "shackbox-modes" / "target" / "armv7a-none-eabihf"
                                            / "release" / "libshackbox_modes.a")
     if not Path(lib).exists():
+        print(f"build: no shackbox-modes library at {lib}: no apps built")
         return []
     nm = subprocess.run(["arm-none-eabi-nm", "--defined-only", lib], env=env, capture_output=True, text=True)
-    if " T sbx_xara_heap_add" not in nm.stdout:
-        print("build: the library has no XARA heap (sbx_xara_heap_add): XARA.BIN not built")
-        return []
-    return ["XARA.BIN"]
+    apps = []
+    for name, symbol, what in APPS:
+        if f" T {symbol}" in nm.stdout:
+            apps.append(name)
+        else:
+            print(f"build: the library has no {what} ({symbol}): {name} not built")
+    return apps
+
+
+def build_apps(env, jobs, apps):
+    """Each app on its own make, so that one that fails (a link error) is
+    named; the others are still built. The apps built; exits naming the
+    ones that failed."""
+    failed = []
+    for name in apps:
+        cmd = ["make", "-C", REPO / "src", "-j" + jobs, "build/apps/" + name]
+        print("+ " + " ".join(str(c) for c in cmd), flush=True)
+        r = subprocess.run([str(c) for c in cmd], env=env)
+        if r.returncode:
+            print(f"build: {name} FAILED (make {r.returncode}): see the errors above", flush=True)
+            failed.append(name)
+    if failed:
+        sys.exit("build: failed: " + ", ".join(failed) + " (the apps did not build; nothing put on the card)")
+    return apps
 
 
 def build_linux(args):
@@ -168,9 +197,7 @@ def build_linux(args):
 
     run(["make", "-C", REPO / "src", "-j" + jobs, "all"], env=env)
     # the apps (docs/APPS.md), when the library has what they need
-    apps = app_images(env)
-    if apps:
-        run(["make", "-C", REPO / "src", "-j" + jobs, "apps"], env=env)
+    apps = build_apps(env, jobs, app_images(env))
     if args.test:
         run(["make", "-C", REPO / "src", "test"], env=env)
 

@@ -579,6 +579,8 @@ test:
 	[ $$s -le 1 ] || echo "test_release: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_shackbox_setup.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_shackbox_setup: stopped (status $$s), 1 checks, 1 failed"; \
+	python3 ../tools/test_build_apps.py; s=$$?; \
+	[ $$s -le 1 ] || echo "test_build_apps: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_make_release.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_make_release: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_eeprom_backup.py; s=$$?; \

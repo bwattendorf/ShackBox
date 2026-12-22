@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""build.py's apps (docs/APPS.md): every app in src/Makefile's APPS list is
+one build.py knows and puts on the card (XARA.BIN and HAMCLOCK.BIN), each
+picked by the call its library needs; each is built on its own make, so
+that a link failure of one is named and fails the build (the others are
+still tried). subprocess is stood in for: nothing is compiled.
+
+Usage: python3 tools/test_build_apps.py; prints "test_build_apps N checks,
+M failed" as the host tests do; exit status 1 on a failure.
+"""
+import importlib.util
+import io
+import pathlib
+import re
+import subprocess
+import sys
+import tempfile
+from contextlib import redirect_stdout
+
+REPO = pathlib.Path(__file__).resolve().parent.parent
+
+
+def load_build():
+    spec = importlib.util.spec_from_file_location("build_under_test", REPO / "build.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+class Done:
+    def __init__(self, returncode=0, stdout=""):
+        self.returncode = returncode
+        self.stdout = stdout
+
+
+def main():
+    checks = failed = 0
+
+    def check(ok, what):
+        nonlocal checks, failed
+        checks += 1
+        if not ok:
+            failed += 1
+            print(f"test_build_apps: {what}")
+
+    build = load_build()
+    # src/Makefile's apps, all known to build.py
+    mk = (REPO / "src" / "Makefile").read_text()
+    m = re.search(r"^APPS\s*:=\s*(.*)$", mk, re.M)
+    in_make = re.findall(r"apps/(\w+\.BIN)", m.group(1)) if m else []
+    check(set(in_make) == {"XARA.BIN", "HAMCLOCK.BIN"}, f"src/Makefile APPS: {in_make}")
+    known = [a[0] for a in getattr(build, "APPS", ())]
+    for name in in_make:
+        check(name in known, f"{name} is in src/Makefile's APPS but build.py does not build it")
+
+    made = []
+
+    def fake_run(cmd, env=None, capture_output=False, text=False, **kw):
+        cmd = [str(c) for c in cmd]
+        if cmd[0] == "arm-none-eabi-nm":
+            return Done(0, nm_out)
+        made.append(cmd[-1])
+        return Done(2 if cmd[-1].endswith(fail_app) else 0)
+
+    with tempfile.NamedTemporaryFile(suffix=".a") as lib:
+        env = {"SBX_MODES_LIB": lib.name}
+        real = subprocess.run
+        build.subprocess.run = fake_run
+        try:
+            # a library with both calls: both apps
+            nm_out = "00000000 T sbx_xara_heap_add\n00000000 T sbx_lookup_cache_find\n"
+            fail_app = "-"
+            with redirect_stdout(io.StringIO()):
+                apps = build.app_images(env)
+            check(sorted(apps) == ["HAMCLOCK.BIN", "XARA.BIN"], f"both calls: {apps}")
+            # one without XARA's heap: HAMCLOCK.BIN still, XARA.BIN named
+            nm_out = "00000000 T sbx_lookup_cache_find\n"
+            out = io.StringIO()
+            with redirect_stdout(out):
+                apps = build.app_images(env)
+            check(apps == ["HAMCLOCK.BIN"], f"no XARA heap: {apps}")
+            check("XARA.BIN not built" in out.getvalue(), "XARA.BIN left out without saying so")
+            # each app on its own make; all built: the list back
+            if hasattr(build, "build_apps"):
+                made.clear()
+                with redirect_stdout(io.StringIO()):
+                    got = build.build_apps(env, "2", ["XARA.BIN", "HAMCLOCK.BIN"])
+                check(got == ["XARA.BIN", "HAMCLOCK.BIN"], f"build_apps: {got}")
+                check(made == ["build/apps/XARA.BIN", "build/apps/HAMCLOCK.BIN"], f"made {made}")
+                # HAMCLOCK.BIN fails to link: XARA.BIN still made, the build
+                # fails naming HAMCLOCK.BIN
+                made.clear()
+                fail_app = "HAMCLOCK.BIN"
+                out = io.StringIO()
+                why = ""
+                try:
+                    with redirect_stdout(out):
+                        build.build_apps(env, "2", ["HAMCLOCK.BIN", "XARA.BIN"])
+                except SystemExit as e:
+                    why = str(e.code)
+                check("HAMCLOCK.BIN" in why, f"a failed app does not stop the build by name: {why!r}")
+                check("XARA.BIN" not in why, f"XARA.BIN named as failed: {why!r}")
+                check("build/apps/XARA.BIN" in made, "XARA.BIN not tried after HAMCLOCK.BIN failed")
+                check("HAMCLOCK.BIN FAILED" in out.getvalue(), "no FAILED line for HAMCLOCK.BIN")
+            else:
+                check(False, "build.py has no build_apps: the apps are one make, a failure not named")
+        finally:
+            build.subprocess.run = real
+    print(f"test_build_apps {checks} checks, {failed} failed")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
