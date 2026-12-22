@@ -423,6 +423,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "msk144"
+version = "0.1.0"
+dependencies = [
+ "jt65",
+ "libm",
+]
+
+[[package]]
 name = "navtex"
 version = "0.1.0"
 dependencies = [
@@ -609,6 +617,7 @@ dependencies = [
  "mapfile",
  "marschat",
  "morse_trainer",
+ "msk144",
  "navtex",
  "netfinder",
  "nmea",

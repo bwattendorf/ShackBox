@@ -47,6 +47,7 @@ pub mod xara_if;
 pub mod p25t_if;
 pub mod heard_if;
 pub mod prop_if;
+pub mod msk144_if;
 /// Tests that use the shared station table or the map window take this.
 #[cfg(test)]
 pub(crate) static SHARED: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -695,6 +696,7 @@ mod abi_guard {
             include_str!("p25t_if.rs"),
             include_str!("net_if.rs"),
             include_str!("heard_if.rs"),
+            include_str!("msk144_if.rs"),
         ];
         let mut sig = String::new();
         let mut in_sig = false;
@@ -801,6 +803,7 @@ mod abi_guard {
             include_str!("../include/shackbox_sota.h"),
             include_str!("../include/shackbox_sntp.h"),
             include_str!("../include/shackbox_heard.h"),
+            include_str!("../include/shackbox_msk144.h"),
         ];
         for line in hs
             .iter()

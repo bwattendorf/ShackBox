@@ -90,5 +90,6 @@ p25trunk = { path = "../p25trunk" }
 sntp = { path = "../sntp" }
 propagation = { path = "../propagation" }
 rotator = { path = "../rotator" }
+msk144 = { path = "../msk144" }
 libm = "0.2"
 heardmap = { path = "../heardmap" }
