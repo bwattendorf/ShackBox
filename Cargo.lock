@@ -478,6 +478,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "route"
+version = "0.1.0"
+dependencies = [
+ "aprs",
+ "libm",
+ "presets",
+ "repeaters",
+]
+
+[[package]]
 name = "rtty"
 version = "0.1.0"
 dependencies = [
@@ -544,6 +554,7 @@ dependencies = [
  "psk",
  "pskreport",
  "repeaters",
+ "route",
  "rtty",
  "sat",
  "sideband",
