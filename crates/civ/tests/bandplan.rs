@@ -11,7 +11,10 @@
 //! Japanese table never where any stock plan with the same bands does
 //! not. Everything else is printed for Bruce (docs/cloud/civ-safety.md).
 
-use civ::bandplan::{plan, Plan, Range, PLANS};
+use civ::bandplan::{
+    effective_allows, intersect, plan, plan_for_destination, ranges_allow, Plan, Range, DEST_EUROPE, DEST_USA,
+    PLANS, PLAN_NARROWEST,
+};
 
 /// Inclusive Hz spans.
 type Spans = Vec<(u32, u32)>;
@@ -224,4 +227,153 @@ fn firmware_band_table_against_stock() {
     for n in [0, 1] {
         assert_eq!(minus(&jp_t, &spans(plan(n).unwrap().ranges)), vec![], "ShackBox JP outside stock plan {n}");
     }
+}
+
+// -- destination code -> stock plan, and the effective (intersected) table.
+
+/// Read one firmware tx_guard table by its C symbol name.
+fn fw_named(symbol: &str, name: &'static str) -> FwTable {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../firmware/src/drivers/tx_guard.c");
+    let src = std::fs::read_to_string(path).expect("firmware/src/drivers/tx_guard.c");
+    parse_table(&src, symbol, name)
+}
+
+#[test]
+fn destination_maps_to_the_right_plan() {
+    // The two destinations the source names, and the narrowest plan for
+    // every other (unknown) destination.
+    assert_eq!(plan_for_destination(DEST_USA).number, 1);
+    assert_eq!(plan_for_destination(DEST_EUROPE).number, 0);
+    assert_eq!(DEST_USA, 12);
+    assert_eq!(DEST_EUROPE, 13);
+    for dest in [0u8, 1, 2, 3, 4, 11, 14, 99, 200, 255] {
+        assert_eq!(
+            plan_for_destination(dest).number,
+            PLAN_NARROWEST.number,
+            "unknown destination {dest} must get the narrowest plan"
+        );
+    }
+    // The narrowest plan is not one of the five stock plans.
+    assert!(!PLANS.iter().any(|p| p.number == PLAN_NARROWEST.number));
+}
+
+#[test]
+fn narrowest_is_the_intersection_of_all_plans() {
+    // Fold the five stock plans together with `intersect` and compare with
+    // the hand-written PLAN_NARROWEST, so neither can drift from the other.
+    let mut acc: Vec<Range> = PLANS[0].ranges.to_vec();
+    for p in PLANS.iter().skip(1) {
+        let mut out = vec![Range { lo: 0, hi: 0, name: "" }; acc.len() + p.ranges.len()];
+        let n = intersect(&acc, p.ranges, &mut out);
+        assert!(n <= out.len(), "intersection overflowed the buffer");
+        out.truncate(n);
+        acc = out;
+    }
+    let got: Vec<(u32, u32)> = acc.iter().map(|r| (r.lo, r.hi)).collect();
+    let want: Vec<(u32, u32)> = PLAN_NARROWEST.ranges.iter().map(|r| (r.lo, r.hi)).collect();
+    assert_eq!(got, want, "PLAN_NARROWEST must equal the live intersection of plans 0..=4");
+}
+
+#[test]
+fn every_plan_edge_plus_and_minus_one_hz() {
+    // The task's edge test: for each plan (the five stock plans and the
+    // narrowest), each band [lo,hi] is allowed at lo, at hi and one hertz
+    // inside each edge; one hertz outside each edge is refused, unless that
+    // hertz happens to fall inside another of the plan's bands (it never
+    // does here, but the guard keeps the test honest if the data changes).
+    let all: Vec<&Plan> = PLANS.iter().chain(std::iter::once(&PLAN_NARROWEST)).collect();
+    for p in all {
+        for band in p.ranges {
+            let (lo, hi) = (band.lo, band.hi);
+            assert!(p.allows(lo, lo), "plan {} {} lo inside", p.number, band.name);
+            assert!(p.allows(hi, hi), "plan {} {} hi inside", p.number, band.name);
+            assert!(p.allows(lo, hi), "plan {} {} whole span", p.number, band.name);
+            if lo < hi {
+                assert!(p.allows(lo + 1, lo + 1), "plan {} {} lo+1 inside", p.number, band.name);
+                assert!(p.allows(hi - 1, hi - 1), "plan {} {} hi-1 inside", p.number, band.name);
+            }
+            let covers = |f: u32| p.ranges.iter().any(|r| r.lo <= f && f <= r.hi);
+            if lo > 0 && !covers(lo - 1) {
+                assert!(!p.allows(lo - 1, lo - 1), "plan {} {} lo-1 outside must be refused", p.number, band.name);
+            }
+            if !covers(hi + 1) {
+                assert!(!p.allows(hi + 1, hi + 1), "plan {} {} hi+1 outside must be refused", p.number, band.name);
+            }
+        }
+    }
+}
+
+#[test]
+fn effective_table_is_the_intersection_and_never_widens() {
+    // For each firmware region table and the stock plan it sits under, the
+    // effective transmit table is the intersection: inside the plan AND
+    // inside the legal table. It can only be narrower than either.
+    let plan0 = plan(0).expect("plan 0");
+    let plan1 = plan(1).expect("plan 1");
+    let plan2 = plan(2).expect("plan 2");
+    let pairs: [(&str, &Plan); 4] = [
+        ("tx_guard_bands", plan1),        // US legal table under stock plan 1
+        ("tx_guard_bands_eu", plan0),     // EU legal table under stock plan 0
+        ("tx_guard_bands_uk", plan2),     // UK legal table under stock plan 2 (UK/EU + 4 m)
+        ("tx_guard_bands_narrow", &PLAN_NARROWEST), // narrow table under the narrowest plan
+    ];
+    for (symbol, p) in pairs {
+        let legal_fw = fw_named(symbol, "region");
+        let legal = &legal_fw.if_false; // default build branch
+        let mut out = vec![Range { lo: 0, hi: 0, name: "" }; legal.len() + p.ranges.len()];
+        let n = intersect(p.ranges, legal, &mut out);
+        assert!(n <= out.len(), "{symbol}: intersection overflowed");
+        out.truncate(n);
+        // Every effective range is inside both inputs: nothing was widened.
+        for r in &out {
+            assert!(p.allows(r.lo, r.hi), "{symbol}: effective {}-{} outside stock plan {}", r.lo, r.hi, p.number);
+            assert!(ranges_allow(legal, r.lo, r.hi), "{symbol}: effective {}-{} outside the legal table", r.lo, r.hi);
+        }
+        // The firmware's legal table already lies inside its stock plan
+        // (the HIGH fix), so here the intersection equals the legal table.
+        let eff = spans(&out);
+        let leg = spans(legal);
+        assert_eq!(eff, leg, "{symbol}: the legal table is already inside stock plan {}, so the effective table equals it", p.number);
+        // The point form (effective_allows) agrees with the table form.
+        for r in p.ranges {
+            for f in [r.lo, r.hi, r.lo.saturating_add(1), r.hi.saturating_sub(1)] {
+                let point = effective_allows(p, legal, f, f);
+                let in_table = out.iter().any(|e| e.lo <= f && f <= e.hi);
+                assert_eq!(point, in_table, "{symbol}: {f} Hz point vs table");
+            }
+        }
+    }
+}
+
+#[test]
+fn intersect_handles_gaps_and_the_point_form() {
+    // A single plan band split by a legal table with a gap gives two
+    // effective ranges (as the UK/narrow 70 cm 430-431 / 432-440 does), and
+    // a frequency in the gap is refused.
+    let plan_band = [Range { lo: 430_000_000, hi: 440_000_000, name: "70 cm" }];
+    let legal = [
+        Range { lo: 430_000_000, hi: 431_000_000, name: "70 cm" },
+        Range { lo: 432_000_000, hi: 440_000_000, name: "70 cm" },
+    ];
+    let mut out = [Range { lo: 0, hi: 0, name: "" }; 4];
+    let n = intersect(&plan_band, &legal, &mut out);
+    assert_eq!(n, 2);
+    assert_eq!((out[0].lo, out[0].hi), (430_000_000, 431_000_000));
+    assert_eq!((out[1].lo, out[1].hi), (432_000_000, 440_000_000));
+    assert!(ranges_allow(&legal, 430_500_000, 430_500_000));
+    assert!(!ranges_allow(&legal, 431_500_000, 431_500_000));
+    // A whole span that crosses the legal table's gap is refused as one
+    // span, while each piece on its own is allowed. Plan 2 (UK/EU + 4 m)
+    // allows the whole 430-440 MHz, so the plan is not what refuses it.
+    let plan2 = plan(2).expect("plan 2");
+    assert!(plan2.allows(430_000_000, 440_000_000));
+    assert!(!effective_allows(plan2, &legal, 430_000_000, 440_000_000), "a span across the legal gap must be refused");
+    assert!(effective_allows(plan2, &legal, 430_500_000, 430_500_000));
+    assert!(effective_allows(plan2, &legal, 439_000_000, 439_000_000));
+    assert!(!effective_allows(plan2, &legal, 431_500_000, 431_500_000));
+    // Empty intersection: disjoint ranges give nothing.
+    let a = [Range { lo: 1_000, hi: 2_000, name: "a" }];
+    let b = [Range { lo: 3_000, hi: 4_000, name: "b" }];
+    let mut none = [Range { lo: 0, hi: 0, name: "" }; 2];
+    assert_eq!(intersect(&a, &b, &mut none), 0);
 }
