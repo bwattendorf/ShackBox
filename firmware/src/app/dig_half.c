@@ -26,7 +26,7 @@ int dig_half_put(struct dig_half *h, int16_t s, int16_t *out)
     h->odd = !h->odd;
     if (h->odd)
         return 0;
-    acc = (int32_t)w[MID] << 14;
+    acc = (int32_t)w[MID] * (1 << 14);  /* 0.5 in Q15; not << (a negative sample: undefined) */
     for (int k = 0; k <= MID / 2; k++)
         acc += tap[k] * ((int32_t)w[MID - 1 - 2 * k] + w[MID + 1 + 2 * k]);
     acc = (acc + (1 << 14)) >> 15;

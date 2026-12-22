@@ -264,6 +264,9 @@ TESTS := lib log boot_gap app_image apps web_enc voc_bench log_card nwp wdt sd d
 export TEST_SRC_boot_gap := rtos/boot_gap.c
 export TEST_SRC_web_enc := -Iwifi wifi/web_enc.c
 export TEST_SRC_web_kbd := app/web_kbd.c -fsanitize=address,undefined -fno-sanitize-recover=all
+# test_dig_half under UBSan: a negative sample shifted left is undefined in C
+# (found by the simulator's SAN=1 build, dig_half.c's middle tap)
+export TEST_SRC_dig_half := -fsanitize=address,undefined -fno-sanitize-recover=all
 export TEST_SRC_voc_bench := -ffp-contract=off -Ivocoder $(wildcard vocoder/ambe_*.c) vocoder/vmath.c vocoder/voc_bench.c
 # test_transfer: the apps' check, for put's APPS\NAME.BIN, and SHA-256 (Icom's files)
 export TEST_SRC_transfer := lib/app_image.c app/sha256.c
