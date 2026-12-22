@@ -38,6 +38,7 @@ pub mod chirp_if;
 pub mod eq_if;
 pub mod battery_if;
 pub mod track_if;
+pub mod rotator_if;
 pub mod civ_if;
 pub mod dpmr_if;
 pub mod crossmode_if;
@@ -677,6 +678,7 @@ mod abi_guard {
             include_str!("eq_if.rs"),
             include_str!("battery_if.rs"),
             include_str!("track_if.rs"),
+            include_str!("rotator_if.rs"),
             include_str!("civ_if.rs"),
             include_str!("dpmr_if.rs"),
             include_str!("crossmode_if.rs"),

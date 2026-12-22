@@ -87,5 +87,6 @@ xara-arq = { path = "../xara-arq" }
 p25trunk = { path = "../p25trunk" }
 sntp = { path = "../sntp" }
 propagation = { path = "../propagation" }
+rotator = { path = "../rotator" }
 libm = "0.2"
 heardmap = { path = "../heardmap" }
