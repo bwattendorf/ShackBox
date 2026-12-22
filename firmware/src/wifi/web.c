@@ -784,13 +784,10 @@ static int param(const char *q, const char *name, char *v, int size)
     return 0;
 }
 
-/* the request's p= is the console password. None set: nothing but the
- * pages themselves (web_guard_open). A wrong one: none taken for
- * PASS_PAUSE_MS, so that guesses come slowly. */
-static int authorised(const char *q)
 /* the request carries a live login cookie (POST /login made it: the usual
  * way, the password never in a URL), or its p= is the console password (a
- * command-line tool's way: the pages never send it). None set: open. A
+ * command-line tool's way: the pages never send it). None set: closed,
+ * nothing but the no-password page (web_guard_open). A
  * wrong p=: none taken for PASS_PAUSE_MS, so that guesses come slowly. A
  * request simply without the cookie (a probe, a login about to come) is
  * not a wrong guess and does not slow the next one. */
@@ -829,8 +826,8 @@ static void serve_login(struct conn *c, char *body, int body_len)
     uint8_t rnd[16];
     int n = body_len;
 
-    if (!password[0]) {                 /* open: no login needed */
-        reply_short(c, "204 No Content");
+    if (!web_guard_open(password)) {    /* no password set: closed, nothing to log in to */
+        reply_short(c, "403 Forbidden");
         return;
     }
     if (pass_failed_at && now - pass_failed_at < PASS_PAUSE_MS) {

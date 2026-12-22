@@ -25,8 +25,9 @@ logs and in the page source. On plain HTTP that is an avoidable leak.
 
   The token is 16 bytes from the NWP's true random generator. A wrong
   password is `403` and slows the next attempt (`PASS_PAUSE_MS`, as before).
-  With no `CONSOLE_PASSWORD` set the server is open and `/login` answers
-  `204` with no cookie (nothing to log in to).
+  With no `CONSOLE_PASSWORD` set the web page is closed (`web_guard_open`,
+  2026-12-22): `/login` answers `403`, the pages show only the "No console
+  password is set" note and every data request is `403`.
 
 - **The cookie authorises the rest.** `authorised()` accepts a request that
   carries a live `sbxauth` cookie (`web_sess_ok`): a token still within its
