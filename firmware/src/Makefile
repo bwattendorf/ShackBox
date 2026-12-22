@@ -250,6 +250,8 @@ $(OUT)/obj/app/pocsag_rx.o: CFLAGS += -Imodes
 $(OUT)/obj/app/ais_rx.o: CFLAGS += -Imodes
 $(OUT)/obj/app/dpmr_rx.o: CFLAGS += -Imodes
 $(OUT)/obj/app/dextra.o $(OUT)/obj/app/m17net.o $(OUT)/obj/app/hs_frame.o $(OUT)/obj/app/hotspot.o $(OUT)/obj/app/hs_air.o $(OUT)/obj/app/hs_relay.o: CFLAGS += -Imodes
+# hotspot.c: hs_xcode.h's state sizes (vocoder/ types only; it runs no vocoder code)
+$(OUT)/obj/app/hotspot.o: CFLAGS += -Ivocoder
 # Network Terminal (app/nt.h): the encoders' runner in the voc task with the
 # vocoders' flags; the rest (the radio task's filter among them) without
 $(OUT)/obj/app/nt_enc.o: CFLAGS += $(FPU_CFLAGS) -Imodes
