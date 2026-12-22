@@ -39,6 +39,8 @@ typedef struct {
     char grid[9];
     char iota[8];
     char cont[3];
+    char prop[8];   /* PROP_MODE ("SAT", "RPT", ...); empty if none */
+    char sat[16];   /* SAT_NAME ("AO-91"); empty if not a satellite contact */
     uint32_t date;
     uint32_t time;
     uint16_t dxcc;
@@ -51,9 +53,11 @@ typedef void (*sbx_lotw_cb)(void *ctx, const sbx_lotw_qsl *qsl);
 /* Confirmations in a report (cb for each), or -1 not a report. */
 int sbx_logsync_lotw_read(const uint8_t *report, uint32_t len, sbx_lotw_cb cb, void *ctx,
                           char *last_qsl, uint32_t cap);
-/* 1 if `qsl` confirms this contact (call, band, kind of mode, 30 minutes). */
+/* 1 if `qsl` confirms this contact (call, band, kind of mode, 30 minutes,
+ * and, for a satellite contact, the same SAT_NAME). `sat` is the log
+ * contact's SAT_NAME (null/empty if terrestrial). */
 int sbx_logsync_lotw_match(const sbx_lotw_qsl *qsl, const char *call, const char *band,
-                           const char *mode, uint32_t date, uint32_t time);
+                           const char *mode, const char *sat, uint32_t date, uint32_t time);
 /* Query string for lotwreport.adi (holds the password). */
 int sbx_logsync_lotw_query(const char *login, const char *password, const char *since,
                            char *out, uint32_t cap);
