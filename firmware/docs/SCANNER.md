@@ -266,9 +266,102 @@ radio), receive only throughout:
    or NO SYNC (a carrier without the mode's sync: analog, or another
    mode). The heard log gains `code` and `kind` columns at the end.
 
-Not in this round (needs the decoders, not the scanner): trunk tracking,
-P25 Phase 2, a CTCSS/DCS check on analog channels, decoding data content.
-No encrypted voice is ever decoded.
+Not in this round (needs the decoders, not the scanner): P25 Phase 2, a
+CTCSS/DCS check on analog channels, decoding data content. No encrypted
+voice is ever decoded.
+
+## P25 Phase 1 trunk following (receive only)
+
+Conventional scanning steps through a list of fixed channels. A trunked
+system is different: calls move around a pool of frequencies, and a
+control channel carries the messages that say which. P25 Phase 1 trunk
+following (`src/app/p25_trunk.c`, `p25_trunk.h`) parks on the control
+channel, reads its trunking messages, and when a call the operator wants
+is granted it tunes to that voice frequency for the call and returns to
+the control channel afterwards.
+
+It is receive only. Nothing here keys, transmits or touches a transmit
+setting; it only says where to tune. Encrypted calls are shown and
+skipped, never decoded. **Every tune goes through `radio_can_tune`**, so a
+frequency the receiver cannot reach is skipped and counted, never tuned —
+in particular the US cellular blocks 824-849 and 869-894 MHz (47 CFR
+15.121), and, on a radio that cannot reach 700/800 MHz at all (the IC-705
+tops out near 470 MHz), the whole P25 800 MHz band. P25 on VHF high
+(150-174 MHz) and UHF (450-470 MHz) is in reach; the 800 MHz option's
+851.0-861.494 MHz window is reached only on a build that opens it, and the
+cellular blocks stay refused there too.
+
+### How it follows a call
+
+The decoding and following are done by the P25 trunk follower in
+shackbox-modes (`crates/p25trunk`, through `sbx_p25t_*` in
+`include/shackbox_p25t.h`): C4FM from the FM discriminator, frame sync,
+the network ID, and the trunking messages (TSBKs) — grants, grant
+updates, the identifier-update (IDEN_UP) blocks that turn a grant's
+channel number into a frequency, and the site-status messages. See that
+crate for the signal path; nothing is duplicated here.
+
+1. **Park and hunt.** `p25_trunk_start` asks the follower to tune the
+   first control channel; if it goes quiet the follower hunts the rest of
+   the list.
+2. **Grant.** A group voice grant names a talkgroup and a channel. The
+   channel is turned into a frequency with the IDEN_UP blocks heard on
+   the control channel.
+3. **Want?** The talkgroup is followed only if it is allowed (in the list
+   and not denied, or any talkgroup when UNLISTED is on). Higher priority
+   wins when two calls are granted at once.
+4. **Tune.** If `radio_can_tune` accepts the voice frequency, the radio
+   is tuned there (P25 mode) for the call; a refused frequency is skipped
+   and counted. A Phase 2 (TDMA) grant, an encrypted grant, or a channel
+   with no identifier yet is shown and not followed.
+5. **Return.** When the call ends (a terminator, or no voice for the
+   voice timeout) the radio returns to the control channel.
+
+One receiver, so while on a call no other grants are seen.
+
+### TRUNK.CSV
+
+The control channels and the talkgroup allow/deny list are the operator's
+own card file, read a piece at a time (`p25t_rd_*`), the same shape as
+SCANNER.CSV. No frequencies or talkgroups are shipped. A line:
+
+```
+# a comment; a header line is skipped as a bad line and counted
+CC,453.012500            a control channel (MHz, or Hz without a '.')
+TG,1001                  follow talkgroup 1001 (priority 0)
+TG,1002,5                ... with priority 5 (higher wins)
+TG,1003,DENY             never follow talkgroup 1003 (also LOCKOUT / NO)
+TG,1004,PRI,9            priority 9
+NAC,293                  only this NAC (hex 000..FFF; 0x293 too)
+UNLISTED,ON              follow talkgroups not in the list as well
+SET,HANG_MS,2500         timers: HANG_MS, VOICE_MS, CC_LOST_MS, DWELL_MS
+```
+
+A bad line is skipped and counted (the first few kept with their line and
+reason). A control channel in a cellular band or outside the receive
+ranges is refused and counted, never added. Timers are each held within a
+range (refused, not clamped).
+
+### What is built and what is not
+
+Built and host-tested (`src/tests/test_p25_trunk.c`, 91 checks): the
+TRUNK.CSV reader (control channels, the talkgroup allow/deny/priority
+list, NAC, UNLISTED and the timers; bad lines counted with their reasons;
+a cellular or out-of-range control channel refused; the list full; a
+too-long line), the follower driver's setup mapping into `sbx_p25t_*`,
+and the `radio_can_tune` tune gate (grant -> tune -> return, a refused
+frequency skipped and counted, hunting the control list, stop blocking
+tunes, the discriminator feed passed through). The follower itself
+(grant -> voice -> control from a synthetic TSBK stream made by our own
+encoder, an encrypted call left at once, an encrypted grant never tuned,
+the control channel lost and hunted) is tested end to end in
+`crates/p25trunk/tests/e2e.rs`.
+
+Not done (needs the radio build; left for the laptop): wiring the module
+into `APP.BIN` (the Makefile `APP_SRC`), a TRUNK.CSV path in `sd_paths`,
+the radio task feeding the discriminator and calling `p25_trunk_poll`, the
+SCAN page's trunk mode and its screen, a console command, and the
+settings. Nothing has run on a radio.
 
 ## The code
 
@@ -279,3 +372,6 @@ No encrypted voice is ever decoded.
 | `src/app/scanner_file.c` | the remote task: SCANNER.CSV read, the log written, the heap block |
 | `src/app/scanner_ui.c` | the page, the chip, the scan driven from the GUI task |
 | `src/tests/test_scanner_rx.c` | every path of scanner.c with tx_guard linked in: never a transmit request, every tune a receive mode, never cellular |
+| `src/app/p25_trunk.c` | P25 Phase 1 trunk following: the TRUNK.CSV reader and the follower driver (over `sbx_p25t_*`); every tune through `radio_can_tune`, never cellular, nothing keyed |
+| `src/tests/test_p25_trunk.c` | the TRUNK.CSV reader and the driver's tune gate (grant -> tune -> return, a refused frequency skipped and counted) with a scriptable follower stand-in |
+| `crates/p25trunk` (shackbox-modes) | the follower itself: C4FM, NID, TSBK grants, IDEN_UP, follow and hunt; `tests/e2e.rs` drives it from a synthetic TSBK stream (grant -> voice -> control, encrypted skipped, control lost) |
