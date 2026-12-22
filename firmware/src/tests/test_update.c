@@ -1101,6 +1101,7 @@ typedef uint32_t StackType_t;
 #define HEAP_TASK(words) ((size_t)(words) * 4 + 512)
 #define tskIDLE_PRIORITY 0
 #define pdPASS 1
+#define portTASK_USES_FLOATING_POINT()     /* the FPU is always there on the PC */
 static int heap_room(size_t n)
 {
     return 1;
