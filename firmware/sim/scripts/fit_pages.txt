@@ -187,3 +187,23 @@ ui key EXIT
 wait 300
 ui key EXIT
 wait 800
+
+# SCAN > SCANNER: the SCANNER.CSV source line and "Nothing heard (receive
+# only)" shared the bottom row and ran into each other (2026-12-22); now
+# the source line is on the status row. Open with no channel list: both
+# lines show at their longest.
+ui key SCAN
+wait 400
+ui touch 200 244
+wait 800
+echo page scanner
+fit
+shot fit_scanner.png
+ui key EXIT
+wait 500
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 800

@@ -9,6 +9,12 @@
  *               with a background, drawn over it, overlaps by FIT_MIN
  *               pixels or more each way (Field Day's NODE popup title under
  *               the entry field, 2026-12-18).
+ *   over text   two texts (labels) of the same parent, both with text, that
+ *               overlap by FIT_MIN pixels or more each way, so one runs into
+ *               the other (SCANNER's source line over "Nothing heard
+ *               (receive only)", 2026-12-22). Labels merely side by side,
+ *               or one above another, touch by a pixel or two of line
+ *               spacing and are not a fault.
  *
  * The page or panel opened last (the screen's last visible child: what
  * lies under it is not seen) and the top layer (the popups), visible
@@ -49,6 +55,19 @@ static int overlap(const lv_area_t *a, const lv_area_t *b)
     return w >= FIT_MIN && h >= FIT_MIN;
 }
 
+/* two labels run into each other: FIT_MIN or more of horizontal overlap AND
+ * on the same baseline (their vertical centres within FIT_MIN). Labels
+ * stacked as a name over its value (a softkey's two lines) are offset in y
+ * and so are not flagged; labels side by side with a gap do not overlap. */
+static int runs_in(const lv_area_t *a, const lv_area_t *b)
+{
+    int w = (a->x2 < b->x2 ? a->x2 : b->x2) - (a->x1 > b->x1 ? a->x1 : b->x1) + 1;
+    int ca = (a->y1 + a->y2) / 2, cb = (b->y1 + b->y2) / 2;
+    int dy = ca > cb ? ca - cb : cb - ca;
+
+    return w >= FIT_MIN && dy <= FIT_MIN;
+}
+
 static void walk(lv_obj_t *parent);
 
 /* @parent's child @i, and all under it */
@@ -69,13 +88,14 @@ static void check(lv_obj_t *parent, uint32_t i)
     if (lv_obj_check_type(c, &lv_label_class) && lv_label_get_text(c)[0])
         for (uint32_t j = i + 1; j < n; j++) {
             lv_obj_t *s = lv_obj_get_child(parent, (int32_t)j);
+            int s_text = lv_obj_check_type(s, &lv_label_class) && lv_label_get_text(s)[0];
             lv_area_t b;
 
-            if (lv_obj_has_flag(s, LV_OBJ_FLAG_HIDDEN) || !hides(s))
+            if (lv_obj_has_flag(s, LV_OBJ_FLAG_HIDDEN) || !(hides(s) || s_text))
                 continue;
             lv_obj_get_coords(s, &b);
-            if (overlap(&a, &b)) {
-                say_area("covered", c, &a);
+            if (s_text ? runs_in(&a, &b) : overlap(&a, &b)) {
+                say_area(s_text ? "over text" : "covered", c, &a);
                 say_area("  by", s, &b);
                 faults++;
             }

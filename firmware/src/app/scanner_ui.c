@@ -451,8 +451,11 @@ void scanner_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     v.root = root;
     v.exit = exit;
     v.status = line(top + 2, &ui_font_bold_16, UI_AMBER);
+    /* the SCANNER.CSV source line: top-right, on the status word's row (a
+     * short amber word), NOT the heard-head row (top + 122), where the long
+     * "Nothing heard (receive only)" would run into it */
     v.source = ui_text(root, &ui_font_semi_12, UI_DIM, "");
-    lv_obj_align(v.source, LV_ALIGN_TOP_RIGHT, -10, top + 122);
+    lv_obj_align(v.source, LV_ALIGN_TOP_RIGHT, -10, top + 6);
     v.name = line(top + 18, &ui_font_bold_28, UI_FG);
     v.detail = line(top + 52, &ui_font_semi_14, UI_CYAN);
     v.ids = line(top + 70, &ui_font_semi_14, UI_FG);
