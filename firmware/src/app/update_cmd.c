@@ -198,6 +198,7 @@ enum { OP_CHECK, OP_GET, OP_INSTALL, OP_ROLLBACK, OP_RECOVER };
 static void upd_task(void *arg)
 {
     (void)arg;
+    portTASK_USES_FLOATING_POINT();     /* the library is built hard-float (VFP, NEON) */
     switch (job.op) {
     case OP_CHECK:
         job.result = upd_check(0);
