@@ -2535,6 +2535,7 @@ MORSE_READING=カードを読んでいます...
 MORSE_NO_FILES=SHACKBOX MORSE に練習ファイルがありません
 MORSE_NO_CARD=カードがありません
 MORSE_NO_MEM=今はメモリーが足りません
+MORSE_NO_ROOM=トレーナーのメモリーが足りません: ページを閉じて、もう一度
 MORSE_CARD_ERROR=カードのエラー
 MORSE_FILE_ITEMS=%s: %d 項目
 MORSE_FILE_REFUSED=%s 使用できません、%d 行: %s

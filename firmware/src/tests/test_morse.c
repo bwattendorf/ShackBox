@@ -23,6 +23,11 @@
  *   sentence's offset; PLAY goes on from that sentence; BACK plays the
  *   one before; closed and opened, the book and its place are taken up
  *   from BOOK.MRK; the end said, and PLAY then starts it again;
+ * - the trainer's memory (sbx_morse_work_*): the heap's from the page's
+ *   open to its close and given back, opened and closed many times without
+ *   a leak; the library refusing while the page is closed; a full heap:
+ *   the page says so and nothing is practised, read or saved; the start-up
+ *   greeting needs none of it;
  * - NEVER TRANSMITS: this file stands in for no transmit entry point
  *   (radio_tx_ask, tx_guard_*, radio_want_tx), so the trainer links
  *   without any; the transmit state stays off and the library's own
@@ -41,6 +46,7 @@
 #include "../app/morse_play.c"
 #include "../app/morse_card.c"
 #include "../app/morse_run.c"
+#include "../app/page_mem.c"
 
 /* @s holds @part */
 static int has(const char *s, const char *part)
@@ -130,6 +136,10 @@ static void run_ms(int ms)
         }
     }
 }
+
+/* heap blocks while the page is open, nothing else going on: the
+ * trainer's work area */
+#define OPEN_BLOCKS 1
 
 /* ---- the card */
 static uint8_t image[16 << 20];
@@ -604,7 +614,7 @@ static void test_settings(void)
     CHECK(get_file(SDP_MORSE_PROG, b, sizeof b) > 0);
     CHECK((n = get_file(SDP_MORSE_SCORE, b, sizeof b)) > 0 && n <= MORSE_SCORES_MAX);
     CHECK(get_file(SDP_MORSE_TMP, b, sizeof b) < 0);    /* none left over */
-    CHECK_EQ(host_heap_blocks, 0);      /* the files' buffers the heap's only while a job has them */
+    CHECK_EQ(host_heap_blocks, OPEN_BLOCKS);    /* the files' buffers the heap's only while a job has them */
     morse_run_close(now);
     card_turn();
     CHECK_EQ(host_heap_blocks, 0);
@@ -615,7 +625,7 @@ static void test_settings(void)
     CHECK_EQ(sbx_morse_get(SBX_MORSE_WPM), wpm);
     CHECK_EQ(sbx_morse_get(SBX_MORSE_PITCH_HZ), pitch);
     CHECK_EQ(sbx_morse_get(SBX_MORSE_GROUP_MIN), 3);
-    CHECK_EQ(host_heap_blocks, 0);      /* the load's buffers back once taken */
+    CHECK_EQ(host_heap_blocks, OPEN_BLOCKS);    /* the load's buffers back once taken */
     morse_run_close(now);
     card_turn();
     /* a damaged file: the defaults, and a note */
@@ -692,7 +702,7 @@ static void test_files(void)
     CHECK(has(M.note, "BADBYTE"));
     CHECK(has(M.note, "line 3:"));
     CHECK(has(M.note, tr(STR_MORSE_FILE_NOT_TEXT)));
-    CHECK_EQ(host_heap_blocks, 0);
+    CHECK_EQ(host_heap_blocks, OPEN_BLOCKS);
     /* a line too long: refused, its reason said */
     format(M.file_name, sizeof M.file_name, "LONGLINE");
     morse_card_read("LONGLINE");
@@ -905,6 +915,108 @@ static void test_book(void)
     CHECK(!tx_seen);
 }
 
+/* ------------------------------------------------------------ the trainer's memory */
+
+static void test_work(void)
+{
+    static uint8_t b[4096] __attribute__((aligned(4))), b2[4096] __attribute__((aligned(4)));
+    static const int views[] = { MR_GEN, MR_ECHO, MR_KOCH, MR_GAME, MR_BOOK, MR_SET };
+    struct morse_tone t = { 20, 0, 50, 0, 0, 700, 5, 4 };
+    size_t used = host_heap_used;
+    int blocks = host_heap_blocks, full, n, n2, k, cs;
+
+    /* closed: nothing lent, the library refuses */
+    CHECK(!morse_run_ready());
+    CHECK_EQ(sbx_morse_get(SBX_MORSE_WPM), -1);
+    /* open: the work area from the heap, the trainer works */
+    morse_run_open(now);
+    CHECK(morse_run_ready());
+    CHECK_EQ(host_heap_blocks, blocks + 1);
+    CHECK(host_heap_used >= used + sbx_morse_work_size());
+    CHECK(sbx_morse_get(SBX_MORSE_WPM) > 0);
+    card_turn();
+    CHECK(M.loaded);
+    morse_run_close(now);
+    card_turn();
+    /* closed: given back, and the library refuses again */
+    CHECK_EQ(host_heap_blocks, blocks);
+    CHECK_EQ(host_heap_used, used);
+    CHECK(!morse_run_ready());
+    CHECK_EQ(sbx_morse_get(SBX_MORSE_WPM), -1);
+    /* opened and closed many times: no leak */
+    for (int i = 0; i < 20; i++) {
+        morse_run_open(now);
+        card_turn();
+        morse_run_close(now);
+        card_turn();
+    }
+    CHECK_EQ(host_heap_blocks, blocks);
+    CHECK_EQ(host_heap_used, used);
+
+    /* a full heap (no block big enough): the page says so; nothing is
+     * practised, read from the card or saved over its files */
+    n = get_file(SDP_MORSE_SET, b, sizeof b);
+    CHECK(n > 0);
+    host_heap_largest = sbx_morse_work_size();  /* (heap_room wants a little more) */
+    full = host_heap_full;
+    cs = morse_card_state();            /* (the last close's save, as it was left) */
+    morse_run_open(now);
+    CHECK(!morse_run_ready());
+    CHECK_EQ(M.note_id, STR_MORSE_NO_ROOM);
+    CHECK_EQ(host_heap_blocks, blocks);
+    CHECK_EQ(host_heap_full, full);     /* asked first: the malloc-failed hook never reached */
+    CHECK_EQ(morse_card_state(), cs);   /* the card not asked */
+    CHECK_EQ(morse_play_paddle(3, 3), 0);   /* the paddle still kept from the DSP's keyer */
+    for (unsigned v = 0; v < sizeof views / sizeof views[0]; v++) {
+        morse_run_view(views[v]);
+        morse_run_start(now);
+        CHECK(!M.running);
+        CHECK_EQ(M.note_id, STR_MORSE_NO_ROOM);
+        run_ms(100);
+    }
+    CHECK_EQ(morse_run_adjust(1, 1), -1);
+    morse_run_koch(1);
+    morse_run_kind_next();
+    morse_run_file_next();
+    morse_run_book_next();
+    CHECK_EQ(M.note_id, STR_MORSE_NO_ROOM);
+    CHECK_EQ(morse_card_state(), cs);
+    run_ms(500);
+    CHECK(!morse_play_busy());
+    morse_run_close(now);
+    card_turn();
+    card_turn();
+    CHECK_EQ(host_heap_blocks, blocks);
+    CHECK_EQ(host_heap_full, full);
+    n2 = get_file(SDP_MORSE_SET, b2, sizeof b2);
+    CHECK_EQ(n2, n);
+    CHECK(n2 == n && !memcmp(b, b2, (unsigned)n));  /* the card's settings as they were */
+    host_heap_largest = (size_t)-1;
+    /* room again: it works */
+    morse_run_open(now);
+    CHECK(morse_run_ready());
+    card_turn();
+    CHECK(M.loaded);
+    morse_run_close(now);
+    card_turn();
+    CHECK_EQ(host_heap_blocks, blocks);
+
+    /* the start-up greeting (morse_play_greet, with the page closed) plays
+     * on the side tone alone: no work area lent, nothing taken */
+    heard_n = 0;
+    CHECK_EQ(morse_play_greet("HI", &t), 0);
+    CHECK(morse_play_greeting());
+    for (k = 0; k < 1000 && morse_play_greeting(); k++) {
+        run_ms(10);
+        CHECK_EQ(host_heap_blocks, blocks);
+    }
+    CHECK(!morse_play_greeting());
+    CHECK(heard_n > 0);
+    CHECK_EQ(host_heap_blocks, blocks);
+    CHECK_EQ(sbx_morse_get(SBX_MORSE_WPM), -1);
+    CHECK(!tx_seen);
+}
+
 #endif
 
 int main(void)
@@ -919,6 +1031,7 @@ int main(void)
     test_settings();
     test_files();
     test_book();
+    test_work();
     CHECK(!tx_seen);                    /* nothing of the transmitter's, ever */
 #else
     printf("test_morse: shackbox-modes' PC build with the Morse trainer not found: the paddle only\n");

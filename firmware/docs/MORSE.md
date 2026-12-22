@@ -143,8 +143,17 @@ are saved in the same file.
 
 ## RAM
 
-The library's trainer: about 13.4 KB of static memory (its
-docs/cloud/morse-trainer.md); the page: the rings and buffers in
+The library's trainer: its whole state (settings, progress, the games,
+the training file's index, the copy scorer, the book's chapters; about
+9.3 KB, `sbx_morse_work_size()`) is a work area lent from the heap while
+the page is open (morse_run.c: `sbx_morse_work_init` as it opens,
+`sbx_morse_work_done` and back to the heap as it closes), no static
+memory; with no area lent every `sbx_morse_*` call that needs the state
+refuses. If the heap has not the room as the page opens, the page says
+so ("Not enough memory for the trainer: close the page, try again") and
+nothing runs, is read or is saved. The start-up greeting needs none of
+it (the side tone in morse_play.c alone). The poll's key buffers (1.5 KB)
+come in the same heap block. The page: the rings and buffers in
 morse_play.c, morse_run.c and morse_card.c (about 6.5 KB with BOOK's
 sentence, history and 512-byte card piece; ARM .bss measured with
 arm-none-eabi-gcc 13.2 on the four files: 6578 B, 1372 B more than

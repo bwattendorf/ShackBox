@@ -5,6 +5,7 @@
  * transmit keyer must stay idle (the trainer never transmits).
  *   make -C crates/shackbox-ffi/c test */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "shackbox_cw.h"
 #include "shackbox_morse.h"
@@ -17,6 +18,14 @@ int main(void)
 {
     char out[256];
     uint8_t file[1024];
+
+    /* The state lives in a work area the firmware lends while the page is
+     * open: nothing works before it, everything after. */
+    CHECK(sbx_morse_get(SBX_MORSE_WPM) == -1 && sbx_morse_key_tick(1, 0) == 0, "no work area: refused");
+    uint32_t wsize = sbx_morse_work_size();
+    void *work = malloc(wsize + 1);
+    CHECK(work && sbx_morse_work_init((char *)work + 1, wsize) == 0, "work area lent (odd address)");
+    if (fails) return 1;
 
     /* Settings: refused out of range, saved and loaded, damage = defaults. */
     sbx_morse_defaults();
@@ -211,6 +220,11 @@ int main(void)
     sbx_morse_timing_t tm;
     CHECK(sbx_morse_book_timing(&tm) == 0 && tm.char_wpm >= tm.wpm && tm.wpm >= 5, "book timing");
     TX_IDLE();
+
+    sbx_morse_work_done();
+    CHECK(sbx_morse_get(SBX_MORSE_WPM) == -1 && sbx_morse_gen_next(out, sizeof out) == -1, "work area taken back: refused");
+    free(work);
+    if (fails) return 1;
 
     printf("PASS morse: settings, generator, file, echo, paddle, copy, QSO bot and copy check, game with save, progress, book with paragraphs and marks; transmit keyer idle throughout\n");
     return 0;

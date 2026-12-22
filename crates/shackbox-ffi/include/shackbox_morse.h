@@ -10,9 +10,19 @@
  * NEVER TRANSMITS. Everything here is text, a tone on/off for the SPEAKER
  * sidetone (sbx_cw_sidetone_* in shackbox_cw.h plays text), and scores. It
  * has no key line, PTT or transmit request and never touches sbx_cw_send.
- * Tested on the PC only. Integers and pointers only; static memory; one
- * task, never an interrupt. Text out: NUL-terminated, the length returned,
- * -1 when it does not fit in `cap` bytes. */
+ * Tested on the PC only. Integers and pointers only; one task, never an
+ * interrupt. Text out: NUL-terminated, the length returned, -1 when it
+ * does not fit in `cap` bytes.
+ *
+ * Memory: the trainer's whole state (about 9 KB) lives in a work area the
+ * caller lends while the trainer is in use (the page open), none of it in
+ * a static: sbx_morse_work_init(mem, sbx_morse_work_size()) first,
+ * sbx_morse_work_done() before freeing it. With no area lent every call
+ * that needs the state does nothing and gives its "none" value (-1, or 0
+ * where 0 means none: no tone from _key_tick, no event from _game_event,
+ * no new best from _record_scores, no line from _file_error_line; 0 from
+ * _get_practice) and writes nothing; the limits, names, characters, Koch
+ * lessons, sizes and saved-place bytes need no area. */
 #ifndef SHACKBOX_MORSE_H
 #define SHACKBOX_MORSE_H
 
@@ -21,6 +31,12 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+/* ---- the work area ---- */
+uint32_t sbx_morse_work_size(void);      /* bytes; any alignment */
+/* 0; -1 mem NULL, -2 len too small, -3 an area is lent already */
+int  sbx_morse_work_init(void *mem, uint32_t len);
+void sbx_morse_work_done(void);          /* every call refuses until the next init */
 
 /* ---- settings (ids for sbx_morse_set / sbx_morse_get) ---- */
 #define SBX_MORSE_KEYER_MODE       0  /* 0 iambic A, 1 B, 2 ultimatic, 3 non-squeeze, 4 straight */

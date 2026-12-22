@@ -8,10 +8,21 @@
 //! sidetone and scores; it has no key line, PTT or transmit request, and
 //! does not touch the transmit keyer in `cw_if.rs` (a test below checks
 //! both). Integers and pointers only (soft-float caller, hard-float
-//! library). Static memory only; call from one task, never an interrupt.
+//! library). Call from one task, never an interrupt.
+//!
+//! **Memory the caller lends** (`work.rs`): the trainer's whole state (about
+//! 9 KB: settings, progress, the games, the training file's index, the
+//! copy scorer, the book's chapters) lives in one work area the caller
+//! gives with `sbx_morse_work_init` while the trainer is in use (the page
+//! open) and takes back after `sbx_morse_work_done`; nothing of it sits in
+//! a static. With no area lent every call that needs the state does
+//! nothing and gives its "none" value (-1 for most, 0 where 0 means none:
+//! no tone, no event, no new best), never touching memory. The calls that
+//! need no state (setting limits and names, characters, Koch lessons,
+//! sizes, saved-place bytes) work either way.
 
-use core::cell::UnsafeCell;
-use core::ffi::{c_char, c_int, CStr};
+use core::ffi::{c_char, c_int, c_void, CStr};
+use core::sync::atomic::{AtomicPtr, Ordering};
 use cw::keyin::{KeyDecoder, KeyOut};
 use cw::paddle::{Paddle, PaddleMode};
 use morse_trainer::book::{timing, Book, Chapters, Mark, MARK_BYTES};
@@ -28,9 +39,12 @@ use morse_trainer::qso::{fact, Outcome, QsoBot};
 use morse_trainer::settings::{f, Load, SetError, Settings, Snapshots, SPECS};
 use morse_trainer::util::Text;
 
+use crate::work;
+
 /// Key ticks a second (`sbx_morse_key_tick` every 1 ms).
 const KEY_TPS: u32 = 1000;
 
+/// The work area's contents: everything the trainer keeps between calls.
 struct State {
     s: Settings,
     snaps: Snapshots,
@@ -48,59 +62,98 @@ struct State {
     chain: Option<Chain>,
     pile: Option<Pileup>,
     book: Book,
+    /// The lent training file's line index.
+    file: FileIndex,
+    scorer: Scorer,
+    /// The book's chapter starts, as read.
+    chapters: Chapters,
 }
 
-/// One task only (module comment).
-struct Global<T>(UnsafeCell<T>);
-unsafe impl<T> Sync for Global<T> {}
+const TAG: u32 = 0x4d4f_5231; // "MOR1"
 
-impl<T> Global<T> {
-    fn get(&'static self) -> &'static mut T {
-        cell(self.0.get())
-    }
+/// The lent work area (`sbx_morse_work_init`), or null.
+static WORK: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
+
+/// The trainer's state, if a work area is lent. Not inlined: some eighty
+/// calls each asking for it inline cost about 3 KB of code on the ARM.
+#[inline(never)]
+fn st() -> Option<&'static mut State> {
+    // SAFETY: WORK is null or the area given to sbx_morse_work_init, the
+    // caller's until sbx_morse_work_done (which clears WORK first); one
+    // task, no re-entry (module comment), and no call keeps the reference
+    // past its return or asks for a second one while it holds one.
+    unsafe { work::get::<State>(WORK.load(Ordering::Acquire), TAG) }
 }
 
-fn cell<T>(p: *mut T) -> &'static mut T {
-    // SAFETY: the pointer is one of this file's statics; single task, no
-    // re-entry (module comment), and callers never hold two references to
-    // the same static at once.
-    unsafe { &mut *p }
-}
-
-static G: Global<State> = Global(UnsafeCell::new(State {
-    s: Settings::new(),
-    snaps: Snapshots::new(),
-    prog: Progress::new(),
-    gen: None,
-    file_ptr: core::ptr::null(),
-    file_len: 0,
-    file_err_line: 0,
-    echo: None,
-    paddle: Paddle::new(KEY_TPS),
-    keyin: None,
-    key_text: Text::new(),
-    qso: None,
-    game: None,
-    chain: None,
-    pile: None,
-    book: Book::new(),
-}));
-// The big tables start all zero, so they cost no space in the program file.
-static FILE: Global<FileIndex> = Global(UnsafeCell::new(FileIndex::new()));
-static SCORER: Global<Scorer> = Global(UnsafeCell::new(Scorer::new()));
-static CHAPTERS: Global<Chapters> = Global(UnsafeCell::new(Chapters::new()));
-
-fn st() -> &'static mut State {
-    G.get()
-}
-
-/// Bytes of static memory this interface uses.
-pub const RAM_BYTES: usize = core::mem::size_of::<State>()
-    + core::mem::size_of::<FileIndex>()
-    + core::mem::size_of::<Scorer>()
-    + core::mem::size_of::<Chapters>();
-// Budget: the trainer's static memory stays under 24 KB.
+/// Bytes of RAM the trainer's state takes: the work area's size (lent while
+/// in use, not static).
+pub const RAM_BYTES: usize = work::size::<State>() as usize;
+// Budget: the trainer's work area stays under 24 KB.
 const _: () = assert!(RAM_BYTES < 24 * 1024);
+
+/// Bytes `sbx_morse_work_init` needs (about 9 KB; any alignment: the
+/// state starts at the first aligned address, which the size allows for).
+#[no_mangle]
+pub extern "C" fn sbx_morse_work_size() -> u32 {
+    work::size::<State>()
+}
+
+/// Lend `mem` (`len` bytes, the caller's until `sbx_morse_work_done`) and
+/// start the trainer in it: settings at their defaults, progress and
+/// snapshots empty, nothing running. 0; -1 `mem` NULL, -2 `len` under
+/// `sbx_morse_work_size()`, -3 an area is lent already (done it first);
+/// refused, nothing is written and nothing changes.
+///
+/// # Safety
+/// `mem` is NULL or `len` writable bytes nothing else uses until
+/// `sbx_morse_work_done`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_morse_work_init(mem: *mut c_void, len: u32) -> c_int {
+    if st().is_some() {
+        return -3;
+    }
+    // SAFETY: the caller's memory, as promised; each field is written in
+    // place (the state is too big for the calling task's stack).
+    let r = unsafe {
+        work::place::<State>(mem, len, TAG, |p| {
+            use core::ptr::addr_of_mut;
+            addr_of_mut!((*p).s).write(Settings::new());
+            addr_of_mut!((*p).snaps).write(Snapshots::new());
+            addr_of_mut!((*p).prog).write(Progress::new());
+            addr_of_mut!((*p).gen).write(None);
+            addr_of_mut!((*p).file_ptr).write(core::ptr::null());
+            addr_of_mut!((*p).file_len).write(0);
+            addr_of_mut!((*p).file_err_line).write(0);
+            addr_of_mut!((*p).echo).write(None);
+            addr_of_mut!((*p).paddle).write(Paddle::new(KEY_TPS));
+            addr_of_mut!((*p).keyin).write(None);
+            addr_of_mut!((*p).key_text).write(Text::new());
+            addr_of_mut!((*p).qso).write(None);
+            addr_of_mut!((*p).game).write(None);
+            addr_of_mut!((*p).chain).write(None);
+            addr_of_mut!((*p).pile).write(None);
+            addr_of_mut!((*p).book).write(Book::new());
+            addr_of_mut!((*p).file).write(FileIndex::new());
+            addr_of_mut!((*p).scorer).write(Scorer::new());
+            addr_of_mut!((*p).chapters).write(Chapters::new());
+        })
+    };
+    if r == 0 {
+        WORK.store(mem, Ordering::Release);
+    }
+    r
+}
+
+/// Take the work area back: every call after this refuses (as with none
+/// lent) until the next `sbx_morse_work_init`; the caller may then free
+/// it. The lent training file is let go with it. Nothing lent: nothing.
+#[no_mangle]
+pub extern "C" fn sbx_morse_work_done() {
+    let mem = WORK.swap(core::ptr::null_mut(), Ordering::AcqRel);
+    // SAFETY: mem is null or the area given to sbx_morse_work_init, still
+    // the caller's (they free it only after this call).
+    unsafe { work::done::<State>(mem, TAG) };
+}
 
 unsafe fn cstr<'a>(p: *const c_char) -> Option<&'a str> {
     if p.is_null() {
@@ -145,17 +198,19 @@ fn file_data(ptr: *const u8, len: usize) -> &'static [u8] {
 /// Every setting back to its default (progress and snapshots are kept).
 #[no_mangle]
 pub extern "C" fn sbx_morse_defaults() {
-    st().s = Settings::new();
+    let Some(g) = st() else { return };
+    g.s = Settings::new();
 }
 
 /// Set setting `id` (`SBX_MORSE_*`). 0, -1 no such setting, -2 out of
 /// range, -3 conflicts with another setting.
 #[no_mangle]
 pub extern "C" fn sbx_morse_set(id: c_int, value: c_int) -> c_int {
+    let Some(g) = st() else { return -1 };
     let (Ok(id), Ok(v)) = (u8::try_from(id), u16::try_from(value)) else {
         return if (0..SPECS.len() as c_int).contains(&id) { -2 } else { -1 };
     };
-    match st().s.set(id, v) {
+    match g.s.set(id, v) {
         Ok(()) => 0,
         Err(SetError::NoSuchSetting) => -1,
         Err(SetError::OutOfRange) | Err(SetError::BadValue) => -2,
@@ -166,8 +221,9 @@ pub extern "C" fn sbx_morse_set(id: c_int, value: c_int) -> c_int {
 /// A setting's value, or -1 for no such setting.
 #[no_mangle]
 pub extern "C" fn sbx_morse_get(id: c_int) -> c_int {
+    let Some(g) = st() else { return -1 };
     match u8::try_from(id) {
-        Ok(i) if (i as usize) < SPECS.len() => st().s.get(i) as c_int,
+        Ok(i) if (i as usize) < SPECS.len() => g.s.get(i) as c_int,
         _ => -1,
     }
 }
@@ -219,7 +275,8 @@ pub unsafe extern "C" fn sbx_morse_setting_name(id: c_int, out: *mut c_char, cap
 /// for an empty set or bits past the last character.
 #[no_mangle]
 pub extern "C" fn sbx_morse_set_practice(mask: u64) -> c_int {
-    if st().s.set_practice_set(mask).is_ok() {
+    let Some(g) = st() else { return -1 };
+    if g.s.set_practice_set(mask).is_ok() {
         0
     } else {
         -1
@@ -228,7 +285,8 @@ pub extern "C" fn sbx_morse_set_practice(mask: u64) -> c_int {
 
 #[no_mangle]
 pub extern "C" fn sbx_morse_get_practice() -> u64 {
-    st().s.practice_set()
+    let Some(g) = st() else { return 0 };
+    g.s.practice_set()
 }
 
 /// Own call sign for the QSO bot (A-Z, 0-9, '/', up to 10; "" clears).
@@ -238,8 +296,9 @@ pub extern "C" fn sbx_morse_get_practice() -> u64 {
 /// `call` is NUL-terminated or NULL.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_morse_set_call(call: *const c_char) -> c_int {
+    let Some(g) = st() else { return -1 };
     match unsafe { cstr(call) } {
-        Some(c) if st().s.set_call(c).is_ok() => 0,
+        Some(c) if g.s.set_call(c).is_ok() => 0,
         _ => -1,
     }
 }
@@ -250,8 +309,9 @@ pub unsafe extern "C" fn sbx_morse_set_call(call: *const c_char) -> c_int {
 /// `name` is NUL-terminated or NULL.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_morse_set_name(name: *const c_char) -> c_int {
+    let Some(g) = st() else { return -1 };
     match unsafe { cstr(name) } {
-        Some(n) if st().s.set_name(n).is_ok() => 0,
+        Some(n) if g.s.set_name(n).is_ok() => 0,
         _ => -1,
     }
 }
@@ -268,11 +328,12 @@ pub extern "C" fn sbx_morse_settings_bytes() -> c_int {
 /// `out` has room for `cap` bytes.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_morse_settings_save(out: *mut u8, cap: c_int) -> c_int {
+    let Some(g) = st() else { return -1 };
     if out.is_null() || cap < Settings::BYTES as c_int {
         return -1;
     }
     let mut b = [0u8; Settings::BYTES];
-    st().s.to_bytes(&mut b);
+    g.s.to_bytes(&mut b);
     unsafe { core::ptr::copy_nonoverlapping(b.as_ptr(), out, b.len()) };
     Settings::BYTES as c_int
 }
@@ -284,13 +345,14 @@ pub unsafe extern "C" fn sbx_morse_settings_save(out: *mut u8, cap: c_int) -> c_
 /// `buf` has `len` bytes (or is NULL).
 #[no_mangle]
 pub unsafe extern "C" fn sbx_morse_settings_load(buf: *const u8, len: c_int) -> c_int {
+    let Some(g) = st() else { return -1 };
     let data = if buf.is_null() || len <= 0 {
         &[][..]
     } else {
         unsafe { core::slice::from_raw_parts(buf, len as usize) }
     };
     let (s, how) = Settings::from_bytes(data);
-    st().s = s;
+    g.s = s;
     match how {
         Load::Ok => 0,
         Load::Upgraded => 1,
@@ -301,7 +363,7 @@ pub unsafe extern "C" fn sbx_morse_settings_load(buf: *const u8, len: c_int) -> 
 /// Store the settings in snapshot slot 0..7. 0, or -1.
 #[no_mangle]
 pub extern "C" fn sbx_morse_snap_store(slot: c_int) -> c_int {
-    let g = st();
+    let Some(g) = st() else { return -1 };
     let s = g.s;
     match usize::try_from(slot) {
         Ok(i) if g.snaps.store(i, &s) => 0,
@@ -312,7 +374,7 @@ pub extern "C" fn sbx_morse_snap_store(slot: c_int) -> c_int {
 /// Recall snapshot `slot`. 0, or -1 (empty or no such slot).
 #[no_mangle]
 pub extern "C" fn sbx_morse_snap_recall(slot: c_int) -> c_int {
-    let g = st();
+    let Some(g) = st() else { return -1 };
     match usize::try_from(slot).ok().and_then(|i| g.snaps.recall(i)) {
         Some(s) => {
             g.s = s;
@@ -325,8 +387,9 @@ pub extern "C" fn sbx_morse_snap_recall(slot: c_int) -> c_int {
 /// Delete snapshot `slot`. 0, or -1 (already empty or no such slot).
 #[no_mangle]
 pub extern "C" fn sbx_morse_snap_delete(slot: c_int) -> c_int {
+    let Some(g) = st() else { return -1 };
     match usize::try_from(slot) {
-        Ok(i) if st().snaps.delete(i) => 0,
+        Ok(i) if g.snaps.delete(i) => 0,
         _ => -1,
     }
 }
@@ -342,11 +405,12 @@ pub extern "C" fn sbx_morse_snaps_bytes() -> c_int {
 /// `out` has room for `cap` bytes.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_morse_snaps_save(out: *mut u8, cap: c_int) -> c_int {
+    let Some(g) = st() else { return -1 };
     if out.is_null() || cap < Snapshots::BYTES as c_int {
         return -1;
     }
     let mut b = [0u8; Snapshots::BYTES];
-    st().snaps.to_bytes(&mut b);
+    g.snaps.to_bytes(&mut b);
     unsafe { core::ptr::copy_nonoverlapping(b.as_ptr(), out, b.len()) };
     Snapshots::BYTES as c_int
 }
@@ -357,12 +421,12 @@ pub unsafe extern "C" fn sbx_morse_snaps_save(out: *mut u8, cap: c_int) -> c_int
 /// `buf` has `len` bytes (or is NULL).
 #[no_mangle]
 pub unsafe extern "C" fn sbx_morse_snaps_load(buf: *const u8, len: c_int) -> c_int {
+    let Some(g) = st() else { return -1 };
     let data = if buf.is_null() || len <= 0 {
         &[][..]
     } else {
         unsafe { core::slice::from_raw_parts(buf, len as usize) }
     };
-    let g = st();
     g.snaps = Snapshots::from_bytes(data);
     (0..Snapshots::SLOTS).filter(|&i| g.snaps.recall(i).is_some()).count() as c_int
 }
@@ -412,12 +476,13 @@ pub unsafe extern "C" fn sbx_morse_koch_new(lesson: c_int, out: *mut c_char, cap
 /// the Koch characters learned. 0, or -1 for an unknown kind.
 #[no_mangle]
 pub extern "C" fn sbx_morse_gen_start(kind: c_int, seed: u32, koch_only: c_int) -> c_int {
+    let Some(g) = st() else { return -1 };
     let Some(k) = u8::try_from(kind).ok().and_then(Kind::from_u8) else {
         return -1;
     };
-    let mut g = Generator::new(k, seed);
-    g.set_koch_filter(koch_only != 0);
-    st().gen = Some(g);
+    let mut gen = Generator::new(k, seed);
+    gen.set_koch_filter(koch_only != 0);
+    g.gen = Some(gen);
     0
 }
 
@@ -428,11 +493,11 @@ pub extern "C" fn sbx_morse_gen_start(kind: c_int, seed: u32, koch_only: c_int) 
 /// `out` has room for `cap` bytes.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_morse_gen_next(out: *mut c_char, cap: c_int) -> c_int {
-    let g = st();
+    let Some(g) = st() else { return -1 };
     let data = file_data(g.file_ptr, g.file_len);
     let ctx = Ctx {
         progress: Some(&g.prog),
-        file: (!data.is_empty()).then_some((&*FILE.get(), data)),
+        file: (!data.is_empty()).then_some((&g.file, data)),
     };
     let Some(gen) = g.gen.as_mut() else { return -1 };
     match gen.next(&g.s, &ctx) {
@@ -447,7 +512,8 @@ pub unsafe extern "C" fn sbx_morse_gen_next(out: *mut c_char, cap: c_int) -> c_i
 /// `out` has room for `cap` bytes.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_morse_gen_repeat(out: *mut c_char, cap: c_int) -> c_int {
-    match st().gen.as_ref() {
+    let Some(g) = st() else { return -1 };
+    match g.gen.as_ref() {
         Some(g) => unsafe { put(g.last().as_str(), out, cap) },
         None => -1,
     }
@@ -457,13 +523,15 @@ pub unsafe extern "C" fn sbx_morse_gen_repeat(out: *mut c_char, cap: c_int) -> c
 /// or -1.
 #[no_mangle]
 pub extern "C" fn sbx_morse_gen_file_line() -> c_int {
-    st().gen.as_ref().map_or(-1, |g| g.file_line() as c_int)
+    let Some(g) = st() else { return -1 };
+    g.gen.as_ref().map_or(-1, |g| g.file_line() as c_int)
 }
 
 /// Continue a training file from line `line`. 0, or -1.
 #[no_mangle]
 pub extern "C" fn sbx_morse_gen_seek_line(line: c_int) -> c_int {
-    match (st().gen.as_mut(), usize::try_from(line)) {
+    let Some(g) = st() else { return -1 };
+    match (g.gen.as_mut(), usize::try_from(line)) {
         (Some(g), Ok(l)) => {
             g.seek_file_line(l);
             0
@@ -485,7 +553,7 @@ pub extern "C" fn sbx_morse_gen_seek_line(line: c_int) -> c_int {
 /// `data` points to `len` bytes that stay valid as above.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_morse_file_lend(data: *const u8, len: c_int) -> c_int {
-    let g = st();
+    let Some(g) = st() else { return -1 };
     g.file_ptr = core::ptr::null();
     g.file_len = 0;
     g.file_err_line = 0;
@@ -493,7 +561,7 @@ pub unsafe extern "C" fn sbx_morse_file_lend(data: *const u8, len: c_int) -> c_i
         return -2;
     }
     let bytes = unsafe { core::slice::from_raw_parts(data, len as usize) };
-    match FILE.get().build(bytes) {
+    match g.file.build(bytes) {
         Ok(n) => {
             g.file_ptr = data;
             g.file_len = len as usize;
@@ -517,16 +585,17 @@ pub unsafe extern "C" fn sbx_morse_file_lend(data: *const u8, len: c_int) -> c_i
 /// The line of the last refused file's error (1-based; 0 none).
 #[no_mangle]
 pub extern "C" fn sbx_morse_file_error_line() -> c_int {
-    st().file_err_line as c_int
+    let Some(g) = st() else { return 0 };
+    g.file_err_line as c_int
 }
 
 /// Stop using the lent file (the caller may free it after this).
 #[no_mangle]
 pub extern "C" fn sbx_morse_file_release() {
-    let g = st();
+    let Some(g) = st() else { return };
     g.file_ptr = core::ptr::null();
     g.file_len = 0;
-    FILE.get().clear();
+    g.file.clear();
 }
 
 // -------------------------------------------------------------- echo
@@ -534,7 +603,7 @@ pub extern "C" fn sbx_morse_file_release() {
 /// Start the echo trainer at the speed setting.
 #[no_mangle]
 pub extern "C" fn sbx_morse_echo_start() {
-    let g = st();
+    let Some(g) = st() else { return };
     g.echo = Some(Echo::new(&g.s));
 }
 
@@ -544,7 +613,8 @@ pub extern "C" fn sbx_morse_echo_start() {
 /// `item` is NUL-terminated or NULL.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_morse_echo_prompt(item: *const c_char) -> c_int {
-    match (st().echo.as_mut(), unsafe { cstr(item) }) {
+    let Some(g) = st() else { return -1 };
+    match (g.echo.as_mut(), unsafe { cstr(item) }) {
         (Some(e), Some(t)) => {
             if e.prompt(t) {
                 0
@@ -563,7 +633,7 @@ pub unsafe extern "C" fn sbx_morse_echo_prompt(item: *const c_char) -> c_int {
 /// `text` is NUL-terminated or NULL.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_morse_echo_answer(text: *const c_char) -> c_int {
-    let g = st();
+    let Some(g) = st() else { return -1 };
     let t = unsafe { cstr(text) }.unwrap_or("");
     let Some(e) = g.echo.as_mut() else { return -1 };
     match e.answer(&g.s, t, Some(&mut g.prog)) {
@@ -577,7 +647,8 @@ pub unsafe extern "C" fn sbx_morse_echo_answer(text: *const c_char) -> c_int {
 /// Speed for the next echo item, WPM (-1 not started).
 #[no_mangle]
 pub extern "C" fn sbx_morse_echo_wpm() -> c_int {
-    st().echo.as_ref().map_or(-1, |e| e.wpm() as c_int)
+    let Some(g) = st() else { return -1 };
+    g.echo.as_ref().map_or(-1, |e| e.wpm() as c_int)
 }
 
 // ------------------------------------------------- paddle and key decoder
@@ -587,7 +658,7 @@ pub extern "C" fn sbx_morse_echo_wpm() -> c_int {
 /// space, paddle reverse), at a 1 ms tick.
 #[no_mangle]
 pub extern "C" fn sbx_morse_key_start() {
-    let g = st();
+    let Some(g) = st() else { return };
     let s = g.s;
     let mode = PaddleMode::from_u8(s.get(f::KEYER_MODE) as u8).unwrap_or(PaddleMode::IambicB);
     let mut p = Paddle::new(KEY_TPS);
@@ -609,7 +680,7 @@ pub extern "C" fn sbx_morse_key_start() {
 /// they are now. Returns 1 while the sidetone should sound. Speaker only.
 #[no_mangle]
 pub extern "C" fn sbx_morse_key_tick(dit: c_int, dah: c_int) -> c_int {
-    let g = st();
+    let Some(g) = st() else { return 0 };
     let tone = g.paddle.tick(dit != 0, dah != 0);
     let Some(k) = g.keyin.as_mut() else {
         return tone as c_int;
@@ -631,7 +702,7 @@ pub extern "C" fn sbx_morse_key_tick(dit: c_int, dah: c_int) -> c_int {
 /// The operator stopped keying: give out the last character.
 #[no_mangle]
 pub extern "C" fn sbx_morse_key_flush() {
-    let g = st();
+    let Some(g) = st() else { return };
     let Some(k) = g.keyin.as_mut() else { return };
     k.flush();
     while let Some(o) = k.pop() {
@@ -648,7 +719,7 @@ pub extern "C" fn sbx_morse_key_flush() {
 /// `out` has room for `cap` bytes.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_morse_key_read(out: *mut c_char, cap: c_int) -> c_int {
-    let g = st();
+    let Some(g) = st() else { return -1 };
     let n = unsafe { put(g.key_text.as_str(), out, cap) };
     if n >= 0 {
         g.key_text.clear();
@@ -679,15 +750,15 @@ pub unsafe extern "C" fn sbx_morse_copy_score(
     got: *const c_char,
     out: *mut SbxMorseCopy,
 ) -> c_int {
+    let Some(g) = st() else { return -1 };
     let (Some(a), Some(b)) = (unsafe { cstr(sent) }, unsafe { cstr(got) }) else {
         return -1;
     };
     if out.is_null() {
         return -1;
     }
-    let g = st();
     let keep = g.s.get(f::KEEP_STATS) == 1;
-    let r = SCORER.get().score(a, b, if keep { Some(&mut g.prog) } else { None });
+    let r = g.scorer.score(a, b, if keep { Some(&mut g.prog) } else { None });
     g.prog.offer(best::COPY_RUN, r.best_run as u32);
     unsafe {
         *out = SbxMorseCopy {
@@ -707,7 +778,7 @@ pub unsafe extern "C" fn sbx_morse_copy_score(
 /// `bot_calls` 1: it calls CQ first (read it with `sbx_morse_qso_reply`).
 #[no_mangle]
 pub extern "C" fn sbx_morse_qso_start(seed: u32, bot_calls: c_int) {
-    let g = st();
+    let Some(g) = st() else { return };
     g.qso = Some(QsoBot::new(&g.s, seed, bot_calls != 0));
 }
 
@@ -717,7 +788,7 @@ pub extern "C" fn sbx_morse_qso_start(seed: u32, bot_calls: c_int) {
 /// `text` is NUL-terminated or NULL.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_morse_qso_hear(text: *const c_char) -> c_int {
-    let g = st();
+    let Some(g) = st() else { return -1 };
     let t = unsafe { cstr(text) }.unwrap_or("");
     match g.qso.as_mut() {
         Some(b) => {
@@ -734,7 +805,8 @@ pub unsafe extern "C" fn sbx_morse_qso_hear(text: *const c_char) -> c_int {
 /// `out` has room for `cap` bytes.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_morse_qso_reply(out: *mut c_char, cap: c_int) -> c_int {
-    match st().qso.as_ref() {
+    let Some(g) = st() else { return -1 };
+    match g.qso.as_ref() {
         Some(b) => unsafe { put(b.reply(), out, cap) },
         None => -1,
     }
@@ -743,13 +815,15 @@ pub unsafe extern "C" fn sbx_morse_qso_reply(out: *mut c_char, cap: c_int) -> c_
 /// The bot's speed, WPM (-1 no bot).
 #[no_mangle]
 pub extern "C" fn sbx_morse_qso_wpm() -> c_int {
-    st().qso.as_ref().map_or(-1, |b| b.wpm() as c_int)
+    let Some(g) = st() else { return -1 };
+    g.qso.as_ref().map_or(-1, |b| b.wpm() as c_int)
 }
 
 /// 0 going, 1 complete, 2 the bot gave up, -1 no bot.
 #[no_mangle]
 pub extern "C" fn sbx_morse_qso_state() -> c_int {
-    match st().qso.as_ref().map(|b| b.outcome()) {
+    let Some(g) = st() else { return -1 };
+    match g.qso.as_ref().map(|b| b.outcome()) {
         Some(Outcome::Going) => 0,
         Some(Outcome::Complete) => 1,
         Some(Outcome::GaveUp) => 2,
@@ -763,7 +837,8 @@ pub extern "C" fn sbx_morse_qso_state() -> c_int {
 /// `out` has room for `cap` bytes.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_morse_qso_call(out: *mut c_char, cap: c_int) -> c_int {
-    match st().qso.as_ref() {
+    let Some(g) = st() else { return -1 };
+    match g.qso.as_ref() {
         Some(b) => unsafe { put(b.call(), out, cap) },
         None => -1,
     }
@@ -772,7 +847,8 @@ pub unsafe extern "C" fn sbx_morse_qso_call(out: *mut c_char, cap: c_int) -> c_i
 /// Facts in the bot's current over (`SBX_MORSE_FACT_*` bits), -1 no bot.
 #[no_mangle]
 pub extern "C" fn sbx_morse_qso_facts() -> c_int {
-    st().qso.as_ref().map_or(-1, |b| b.facts() as c_int)
+    let Some(g) = st() else { return -1 };
+    g.qso.as_ref().map_or(-1, |b| b.facts() as c_int)
 }
 
 /// The value the bot last sent for one fact (one `SBX_MORSE_FACT_*` bit):
@@ -782,7 +858,8 @@ pub extern "C" fn sbx_morse_qso_facts() -> c_int {
 /// `out` has room for `cap` bytes.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_morse_qso_fact(which: c_int, out: *mut c_char, cap: c_int) -> c_int {
-    let Some(b) = st().qso.as_ref() else { return -1 };
+    let Some(g) = st() else { return -1 };
+    let Some(b) = g.qso.as_ref() else { return -1 };
     let Ok(w) = u8::try_from(which) else { return -1 };
     if w == 0 || w & fact::ALL != w || !w.is_power_of_two() {
         return -1;
@@ -808,14 +885,14 @@ pub struct SbxMorseQsoCheck {
 /// `copied` is NUL-terminated; `out` points to a struct.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_morse_qso_check(copied: *const c_char, out: *mut SbxMorseQsoCheck) -> c_int {
+    let Some(g) = st() else { return -1 };
     let Some(t) = (unsafe { cstr(copied) }) else { return -1 };
     if out.is_null() {
         return -1;
     }
-    let g = st();
     let Some(b) = g.qso.as_ref() else { return -1 };
     let keep = g.s.get(f::KEEP_STATS) == 1;
-    let r = b.check_copy(t, SCORER.get(), if keep { Some(&mut g.prog) } else { None });
+    let r = b.check_copy(t, &mut g.scorer, if keep { Some(&mut g.prog) } else { None });
     let c = r.score;
     unsafe {
         *out = SbxMorseQsoCheck {
@@ -847,14 +924,15 @@ fn pool(s: &Settings) -> u64 {
 /// set in custom order) at the game speed setting.
 #[no_mangle]
 pub extern "C" fn sbx_morse_game_start(seed: u32) {
-    let g = st();
+    let Some(g) = st() else { return };
     g.game = Some(Falling::new(seed, pool(&g.s), g.s.get(f::GAME_SPEED)));
 }
 
 /// Let `ms` (0..1000) pass.
 #[no_mangle]
 pub extern "C" fn sbx_morse_game_tick(ms: c_int) {
-    if let Some(game) = st().game.as_mut() {
+    let Some(g) = st() else { return };
+    if let Some(game) = g.game.as_mut() {
         game.tick(u32::try_from(ms).unwrap_or(0));
     }
 }
@@ -866,8 +944,9 @@ pub extern "C" fn sbx_morse_game_tick(ms: c_int) {
 /// `text` is NUL-terminated or NULL.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_morse_game_key(text: *const c_char) -> c_int {
+    let Some(g) = st() else { return -1 };
     let t = unsafe { cstr(text) }.unwrap_or("");
-    st().game
+    g.game
         .as_mut()
         .and_then(|game| game.key(t))
         .map_or(-1, |p| p.min(i32::MAX as u32) as c_int)
@@ -887,7 +966,8 @@ pub unsafe extern "C" fn sbx_morse_game_letter(
     x: *mut c_int,
     y: *mut c_int,
 ) -> c_int {
-    let Some(game) = st().game.as_ref() else { return -1 };
+    let Some(g) = st() else { return -1 };
+    let Some(game) = g.game.as_ref() else { return -1 };
     let Some(l) = usize::try_from(i).ok().filter(|&i| i < MAX_LETTERS).and_then(|i| game.letters().get(i)) else {
         return -1;
     };
@@ -909,7 +989,8 @@ pub unsafe extern "C" fn sbx_morse_game_letter(
 /// `a` and `b` are NULL or point to ints.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_morse_game_event(a: *mut c_int, b: *mut c_int) -> c_int {
-    let Some(e) = st().game.as_mut().and_then(|g| g.event()) else { return 0 };
+    let Some(g) = st() else { return 0 };
+    let Some(e) = g.game.as_mut().and_then(|g| g.event()) else { return 0 };
     let (k, va, vb) = match e {
         Event::Spawn(s) => (1, s as c_int, 0),
         Event::Cleared { slot, points } => (2, slot as c_int, points.min(i32::MAX as u32) as c_int),
@@ -936,7 +1017,8 @@ pub unsafe extern "C" fn sbx_morse_game_status(
     lives: *mut c_int,
     level: *mut c_int,
 ) -> c_int {
-    let Some(game) = st().game.as_ref() else { return -1 };
+    let Some(g) = st() else { return -1 };
+    let Some(game) = g.game.as_ref() else { return -1 };
     unsafe {
         set_out(score, game.score.min(i32::MAX as u32) as c_int);
         set_out(lives, game.lives as c_int);
@@ -958,7 +1040,8 @@ pub extern "C" fn sbx_morse_game_save_bytes() -> c_int {
 /// `out` has room for `cap` bytes.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_morse_game_save(out: *mut u8, cap: c_int) -> c_int {
-    let Some(game) = st().game.as_ref() else { return -1 };
+    let Some(g) = st() else { return -1 };
+    let Some(game) = g.game.as_ref() else { return -1 };
     if out.is_null() || cap < GAME_BYTES as c_int {
         return -1;
     }
@@ -974,13 +1057,14 @@ pub unsafe extern "C" fn sbx_morse_game_save(out: *mut u8, cap: c_int) -> c_int 
 /// `buf` points to `len` bytes.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_morse_game_load(buf: *const u8, len: c_int) -> c_int {
+    let Some(g) = st() else { return -1 };
     if buf.is_null() || len < 0 {
         return -1;
     }
     let data = unsafe { core::slice::from_raw_parts(buf, len as usize) };
     match Falling::load(data) {
-        Some(g) => {
-            st().game = Some(g);
+        Some(game) => {
+            g.game = Some(game);
             0
         }
         None => -1,
@@ -999,7 +1083,8 @@ pub unsafe extern "C" fn sbx_morse_game_accuracy(
     landed: *mut c_int,
     run: *mut c_int,
 ) -> c_int {
-    let Some(game) = st().game.as_ref() else { return -1 };
+    let Some(g) = st() else { return -1 };
+    let Some(game) = g.game.as_ref() else { return -1 };
     let c = |v: u32| v.min(i32::MAX as u32) as c_int;
     unsafe {
         set_out(hits, c(game.hits()));
@@ -1013,7 +1098,7 @@ pub unsafe extern "C" fn sbx_morse_game_accuracy(
 /// Start the memory chain with the learned characters.
 #[no_mangle]
 pub extern "C" fn sbx_morse_chain_start(seed: u32) {
-    let g = st();
+    let Some(g) = st() else { return };
     g.chain = Some(Chain::new(seed, pool(&g.s)));
 }
 
@@ -1023,7 +1108,8 @@ pub extern "C" fn sbx_morse_chain_start(seed: u32) {
 /// `out` has room for `cap` bytes.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_morse_chain_prompt(out: *mut c_char, cap: c_int) -> c_int {
-    match st().chain.as_ref() {
+    let Some(g) = st() else { return -1 };
+    match g.chain.as_ref() {
         Some(c) => unsafe { put(c.prompt().as_str(), out, cap) },
         None => -1,
     }
@@ -1036,8 +1122,9 @@ pub unsafe extern "C" fn sbx_morse_chain_prompt(out: *mut c_char, cap: c_int) ->
 /// `text` is NUL-terminated or NULL.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_morse_chain_answer(text: *const c_char) -> c_int {
+    let Some(g) = st() else { return -1 };
     let t = unsafe { cstr(text) }.unwrap_or("");
-    match st().chain.as_mut().map(|c| c.answer(t)) {
+    match g.chain.as_mut().map(|c| c.answer(t)) {
         Some(ChainResult::Grew(_)) => 1,
         Some(ChainResult::Over(_)) => 0,
         None => -1,
@@ -1047,20 +1134,22 @@ pub unsafe extern "C" fn sbx_morse_chain_answer(text: *const c_char) -> c_int {
 /// Longest chain repeated (-1 no game).
 #[no_mangle]
 pub extern "C" fn sbx_morse_chain_score() -> c_int {
-    st().chain.as_ref().map_or(-1, |c| c.score as c_int)
+    let Some(g) = st() else { return -1 };
+    g.chain.as_ref().map_or(-1, |c| c.score as c_int)
 }
 
 /// Start a pileup around the speed setting, calls from the region setting.
 #[no_mangle]
 pub extern "C" fn sbx_morse_pile_start(seed: u32) {
-    let g = st();
+    let Some(g) = st() else { return };
     g.pile = Some(Pileup::new(seed, g.s.get(f::WPM), g.s.get(f::CALL_REGION) as u8));
 }
 
 /// Callers this round (-1 no game).
 #[no_mangle]
 pub extern "C" fn sbx_morse_pile_count() -> c_int {
-    st().pile.as_ref().map_or(-1, |p| p.callers().len() as c_int)
+    let Some(g) = st() else { return -1 };
+    g.pile.as_ref().map_or(-1, |p| p.callers().len() as c_int)
 }
 
 /// Caller `i`: call to `out`, pitch offset Hz, WPM, start delay ms, worked
@@ -1078,7 +1167,8 @@ pub unsafe extern "C" fn sbx_morse_pile_caller(
     delay_ms: *mut c_int,
     worked: *mut c_int,
 ) -> c_int {
-    let Some(p) = st().pile.as_ref() else { return -1 };
+    let Some(g) = st() else { return -1 };
+    let Some(p) = g.pile.as_ref() else { return -1 };
     let Some(c) = usize::try_from(i).ok().and_then(|i| p.callers().get(i)) else {
         return -1;
     };
@@ -1098,8 +1188,9 @@ pub unsafe extern "C" fn sbx_morse_pile_caller(
 /// `text` is NUL-terminated or NULL; `who` is NULL or points to an int.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_morse_pile_answer(text: *const c_char, who: *mut c_int) -> c_int {
+    let Some(g) = st() else { return -1 };
     let t = unsafe { cstr(text) }.unwrap_or("");
-    let Some(p) = st().pile.as_mut() else { return -1 };
+    let Some(p) = g.pile.as_mut() else { return -1 };
     match p.answer(t) {
         Answer::Worked { caller, .. } => {
             unsafe { set_out(who, caller as c_int) };
@@ -1116,7 +1207,8 @@ pub unsafe extern "C" fn sbx_morse_pile_answer(text: *const c_char, who: *mut c_
 /// Pileup score (-1 no game).
 #[no_mangle]
 pub extern "C" fn sbx_morse_pile_score() -> c_int {
-    st().pile.as_ref().map_or(-1, |p| p.score.min(i32::MAX as u32) as c_int)
+    let Some(g) = st() else { return -1 };
+    g.pile.as_ref().map_or(-1, |p| p.score.min(i32::MAX as u32) as c_int)
 }
 
 // --------------------------------------------------------------- progress
@@ -1125,7 +1217,7 @@ pub extern "C" fn sbx_morse_pile_score() -> c_int {
 /// of new bests (bit `SBX_MORSE_BEST_*`).
 #[no_mangle]
 pub extern "C" fn sbx_morse_record_scores() -> c_int {
-    let g = st();
+    let Some(g) = st() else { return 0 };
     let mut m = 0;
     if g.game.as_ref().is_some_and(|x| x.record(&mut g.prog)) {
         m |= 1 << best::FALLING;
@@ -1142,9 +1234,10 @@ pub extern "C" fn sbx_morse_record_scores() -> c_int {
 /// High score `slot` (`SBX_MORSE_BEST_*`), or -1.
 #[no_mangle]
 pub extern "C" fn sbx_morse_best(slot: c_int) -> c_int {
+    let Some(g) = st() else { return -1 };
     match usize::try_from(slot) {
         Ok(s) if s < morse_trainer::progress::N_BEST => {
-            st().prog.best(s).min(i32::MAX as u32) as c_int
+            g.prog.best(s).min(i32::MAX as u32) as c_int
         }
         _ => -1,
     }
@@ -1152,12 +1245,14 @@ pub extern "C" fn sbx_morse_best(slot: c_int) -> c_int {
 
 #[no_mangle]
 pub extern "C" fn sbx_morse_reset_scores() {
-    st().prog.reset_scores();
+    let Some(g) = st() else { return };
+    g.prog.reset_scores();
 }
 
 #[no_mangle]
 pub extern "C" fn sbx_morse_reset_stats() {
-    st().prog.reset_stats();
+    let Some(g) = st() else { return };
+    g.prog.reset_stats();
 }
 
 /// Tries and misses of character `i`. 0, or -1.
@@ -1166,10 +1261,11 @@ pub extern "C" fn sbx_morse_reset_stats() {
 /// `tries` and `misses` are NULL or point to ints.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_morse_char_stats(i: c_int, tries: *mut c_int, misses: *mut c_int) -> c_int {
+    let Some(g) = st() else { return -1 };
     let Some(i) = usize::try_from(i).ok().filter(|&i| i < CHARS.len()) else {
         return -1;
     };
-    let (t, m) = st().prog.stats(i);
+    let (t, m) = g.prog.stats(i);
     unsafe {
         set_out(tries, t as c_int);
         set_out(misses, m as c_int);
@@ -1180,9 +1276,10 @@ pub unsafe extern "C" fn sbx_morse_char_stats(i: c_int, tries: *mut c_int, misse
 /// Koch lesson passed (the screen sets it when the operator moves on).
 #[no_mangle]
 pub extern "C" fn sbx_morse_set_koch_level(level: c_int) -> c_int {
+    let Some(g) = st() else { return -1 };
     match u8::try_from(level) {
         Ok(l) if l as u16 <= morse_trainer::chars::KOCH_LESSONS => {
-            st().prog.koch_level = l;
+            g.prog.koch_level = l;
             0
         }
         _ => -1,
@@ -1191,13 +1288,15 @@ pub extern "C" fn sbx_morse_set_koch_level(level: c_int) -> c_int {
 
 #[no_mangle]
 pub extern "C" fn sbx_morse_koch_level() -> c_int {
-    st().prog.koch_level as c_int
+    let Some(g) = st() else { return -1 };
+    g.prog.koch_level as c_int
 }
 
 /// Add practice minutes.
 #[no_mangle]
 pub extern "C" fn sbx_morse_add_minutes(min: c_int) {
-    let p = &mut st().prog;
+    let Some(g) = st() else { return };
+    let p = &mut g.prog;
     p.minutes = p.minutes.saturating_add(u32::try_from(min).unwrap_or(0));
 }
 
@@ -1212,11 +1311,12 @@ pub extern "C" fn sbx_morse_progress_bytes() -> c_int {
 /// `out` has room for `cap` bytes.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_morse_progress_save(out: *mut u8, cap: c_int) -> c_int {
+    let Some(g) = st() else { return -1 };
     if out.is_null() || cap < Progress::BYTES as c_int {
         return -1;
     }
     let mut b = [0u8; Progress::BYTES];
-    st().prog.to_bytes(&mut b);
+    g.prog.to_bytes(&mut b);
     unsafe { core::ptr::copy_nonoverlapping(b.as_ptr(), out, b.len()) };
     Progress::BYTES as c_int
 }
@@ -1227,6 +1327,7 @@ pub unsafe extern "C" fn sbx_morse_progress_save(out: *mut u8, cap: c_int) -> c_
 /// `buf` has `len` bytes (or is NULL).
 #[no_mangle]
 pub unsafe extern "C" fn sbx_morse_progress_load(buf: *const u8, len: c_int) -> c_int {
+    let Some(g) = st() else { return -1 };
     let data = if buf.is_null() || len <= 0 {
         &[][..]
     } else {
@@ -1234,11 +1335,11 @@ pub unsafe extern "C" fn sbx_morse_progress_load(buf: *const u8, len: c_int) -> 
     };
     match Progress::from_bytes(data) {
         Some(p) => {
-            st().prog = p;
+            g.prog = p;
             0
         }
         None => {
-            st().prog = Progress::new();
+            g.prog = Progress::new();
             -1
         }
     }
@@ -1250,10 +1351,10 @@ pub unsafe extern "C" fn sbx_morse_progress_load(buf: *const u8, len: c_int) -> 
 /// the file from that offset.
 #[no_mangle]
 pub extern "C" fn sbx_morse_book_start(offset: u64, chapter: c_int) {
-    let g = st();
+    let Some(g) = st() else { return };
     g.book.start_at(offset, u16::try_from(chapter).unwrap_or(0));
     if offset == 0 {
-        CHAPTERS.get().clear();
+        g.chapters.clear();
     }
 }
 
@@ -1264,17 +1365,19 @@ pub extern "C" fn sbx_morse_book_start(offset: u64, chapter: c_int) {
 /// `data` points to `len` bytes.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_morse_book_push(data: *const u8, len: c_int) -> c_int {
+    let Some(g) = st() else { return -1 };
     if data.is_null() || len < 0 {
         return -1;
     }
     let b = unsafe { core::slice::from_raw_parts(data, len as usize) };
-    st().book.push(b) as c_int
+    g.book.push(b) as c_int
 }
 
 /// End of the book file: the last sentence becomes ready.
 #[no_mangle]
 pub extern "C" fn sbx_morse_book_finish() {
-    st().book.finish();
+    let Some(g) = st() else { return };
+    g.book.finish();
 }
 
 /// The ready sentence: text to `out`, file offset of its start to `start`
@@ -1291,15 +1394,15 @@ pub unsafe extern "C" fn sbx_morse_book_sentence(
     chapter: *mut c_int,
     heading: *mut c_int,
 ) -> c_int {
+    let Some(g) = st() else { return -1 };
     if out.is_null() || cap <= morse_trainer::book::MAX_SENTENCE as c_int {
         return -1;
     }
-    let g = st();
     let Some(s) = g.book.take() else {
         unsafe { put("", out, cap) };
         return 0;
     };
-    CHAPTERS.get().note(&s);
+    g.chapters.note(&s);
     unsafe {
         set_out(start, s.start);
         set_out(chapter, s.chapter as c_int);
@@ -1315,7 +1418,8 @@ pub unsafe extern "C" fn sbx_morse_book_sentence(
 /// `start` and `chapter` are NULL or valid.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_morse_book_back(n: c_int, start: *mut u64, chapter: *mut c_int) -> c_int {
-    match usize::try_from(n).ok().and_then(|n| st().book.back(n)) {
+    let Some(g) = st() else { return -1 };
+    match usize::try_from(n).ok().and_then(|n| g.book.back(n)) {
         Some(m) => {
             unsafe {
                 set_out(start, m.start);
@@ -1334,7 +1438,8 @@ pub unsafe extern "C" fn sbx_morse_book_back(n: c_int, start: *mut u64, chapter:
 /// `start` is NULL or valid.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_morse_book_chapter(chapter: c_int, start: *mut u64) -> c_int {
-    match u16::try_from(chapter).ok().and_then(|c| CHAPTERS.get().find(c)) {
+    let Some(g) = st() else { return -1 };
+    match u16::try_from(chapter).ok().and_then(|c| g.chapters.find(c)) {
         Some(m) => {
             unsafe { set_out(start, m.start) };
             0
@@ -1348,29 +1453,32 @@ pub unsafe extern "C" fn sbx_morse_book_chapter(chapter: c_int, start: *mut u64)
 /// `sbx_morse_book_back_para`).
 #[no_mangle]
 pub extern "C" fn sbx_morse_book_start_para(offset: u64, chapter: c_int, para: c_int) {
-    let g = st();
+    let Some(g) = st() else { return };
     g.book.start_at_para(offset, u16::try_from(chapter).unwrap_or(0), para != 0);
     if offset == 0 {
-        CHAPTERS.get().clear();
+        g.chapters.clear();
     }
 }
 
 /// Pause (1) or go on (0): while paused no sentence is given out.
 #[no_mangle]
 pub extern "C" fn sbx_morse_book_pause(paused: c_int) {
-    st().book.set_paused(paused != 0);
+    let Some(g) = st() else { return };
+    g.book.set_paused(paused != 0);
 }
 
 /// 1 paused, 0 playing.
 #[no_mangle]
 pub extern "C" fn sbx_morse_book_paused() -> c_int {
-    st().book.paused() as c_int
+    let Some(g) = st() else { return -1 };
+    g.book.paused() as c_int
 }
 
 /// 1 when the sentence last read starts a paragraph.
 #[no_mangle]
 pub extern "C" fn sbx_morse_book_paragraph() -> c_int {
-    st().book.paragraph() as c_int
+    let Some(g) = st() else { return -1 };
+    g.book.paragraph() as c_int
 }
 
 /// Where to resume to skip back a paragraph: the start of the current
@@ -1382,7 +1490,8 @@ pub extern "C" fn sbx_morse_book_paragraph() -> c_int {
 /// Each pointer is NULL or valid.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_morse_book_back_para(start: *mut u64, chapter: *mut c_int, para: *mut c_int) -> c_int {
-    match st().book.back_paragraph() {
+    let Some(g) = st() else { return -1 };
+    match g.book.back_paragraph() {
         Some((m, p)) => {
             unsafe {
                 set_out(start, m.start);
@@ -1408,7 +1517,8 @@ pub extern "C" fn sbx_morse_book_mark_bytes() -> c_int {
 /// `out` has room for `cap` bytes.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_morse_book_mark_save(out: *mut u8, cap: c_int) -> c_int {
-    let Some((m, p)) = st().book.current() else { return -1 };
+    let Some(g) = st() else { return -1 };
+    let Some((m, p)) = g.book.current() else { return -1 };
     unsafe { mark_out(m, p, out, cap) }
 }
 
@@ -1487,10 +1597,11 @@ pub struct SbxMorseTiming {
 /// `out` points to a struct.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_morse_book_timing(out: *mut SbxMorseTiming) -> c_int {
+    let Some(g) = st() else { return -1 };
     if out.is_null() {
         return -1;
     }
-    let t = timing(&st().s);
+    let t = timing(&g.s);
     unsafe {
         *out = SbxMorseTiming {
             wpm: t.wpm as c_int,
@@ -1514,6 +1625,28 @@ mod tests {
 
     pub(crate) static LOCK: Mutex<()> = Mutex::new(());
 
+    /// A work area lent for one test, taken back (done) when dropped, also
+    /// when the test fails.
+    pub(crate) struct Lent(Vec<u8>);
+
+    impl Lent {
+        pub(crate) fn new() -> Self {
+            let mut v = vec![0u8; sbx_morse_work_size() as usize];
+            let r = unsafe { sbx_morse_work_init(v.as_mut_ptr().cast(), v.len() as u32) };
+            assert_eq!(r, 0);
+            Lent(v)
+        }
+    }
+
+    impl Drop for Lent {
+        fn drop(&mut self) {
+            sbx_morse_work_done();
+            // The memory is the caller's again: spoil it, so a later use
+            // of it by the trainer would show.
+            self.0.fill(0xEE);
+        }
+    }
+
     fn buf() -> [c_char; 256] {
         [0; 256]
     }
@@ -1524,6 +1657,7 @@ mod tests {
     #[test]
     fn settings_through_the_interface() {
         let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _w = Lent::new();
         sbx_morse_defaults();
         assert_eq!(sbx_morse_set(1, 25), 0);
         assert_eq!(sbx_morse_get(1), 25);
@@ -1557,6 +1691,7 @@ mod tests {
     #[test]
     fn generator_file_and_echo() {
         let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _w = Lent::new();
         sbx_morse_defaults();
         let mut b = buf();
         assert_eq!(sbx_morse_gen_start(99, 1, 0), -1);
@@ -1593,6 +1728,7 @@ mod tests {
     #[test]
     fn paddle_keys_text_back() {
         let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _w = Lent::new();
         sbx_morse_defaults();
         sbx_morse_set(1, 20);
         sbx_morse_key_start();
@@ -1611,6 +1747,7 @@ mod tests {
     #[test]
     fn qso_games_book_progress() {
         let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _w = Lent::new();
         sbx_morse_defaults();
         unsafe { sbx_morse_set_call(c"K1ABC".as_ptr()) };
         let mut b = buf();
@@ -1691,6 +1828,7 @@ mod tests {
     #[test]
     fn game_save_qso_check_book_marks() {
         let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _w = Lent::new();
         sbx_morse_defaults();
         unsafe { sbx_morse_set_call(c"K1ABC".as_ptr()) };
         let mut b = buf();
@@ -1794,6 +1932,7 @@ mod tests {
     #[test]
     fn never_transmits() {
         let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _w = Lent::new();
         let _k = cw_if::tests::LOCK.lock().unwrap_or_else(|e| e.into_inner());
         cw_if::sbx_cw_abort();
         // Behaviour: driving every part of the trainer leaves the transmit
@@ -1865,5 +2004,198 @@ mod tests {
                 assert!(!code.contains(bad), "morse_trainer mentions {bad}");
             }
         }
+    }
+
+    /// Every call that needs the state, made with no work area lent:
+    /// each gives its "none" value and writes nothing to its outputs.
+    fn all_refuse() {
+        let mut b = [0x55 as c_char; 256];
+        let mut u = [0xAAu8; 512];
+        let good = b"K1ABC\nN0CALL\n";
+        let mut i1 = 77;
+        let mut i2 = 77;
+        let mut i3 = 77;
+        let mut i4 = 77;
+        let mut w = 77u64;
+        let untouched = |b: &[c_char; 256], u: &[u8; 512]| b.iter().all(|&c| c == 0x55) && u.iter().all(|&x| x == 0xAA);
+        unsafe {
+            sbx_morse_defaults();
+            assert_eq!(sbx_morse_set(1, 25), -1);
+            assert_eq!(sbx_morse_get(1), -1);
+            assert_eq!(sbx_morse_set_practice(1), -1);
+            assert_eq!(sbx_morse_get_practice(), 0);
+            assert_eq!(sbx_morse_set_call(c"K1ABC".as_ptr()), -1);
+            assert_eq!(sbx_morse_set_name(c"BOB".as_ptr()), -1);
+            assert_eq!(sbx_morse_settings_save(u.as_mut_ptr(), 512), -1);
+            assert_eq!(sbx_morse_settings_load(u.as_ptr(), 64), -1);
+            assert_eq!(sbx_morse_snap_store(0), -1);
+            assert_eq!(sbx_morse_snap_recall(0), -1);
+            assert_eq!(sbx_morse_snap_delete(0), -1);
+            assert_eq!(sbx_morse_snaps_save(u.as_mut_ptr(), 512), -1);
+            assert_eq!(sbx_morse_snaps_load(u.as_ptr(), 64), -1);
+            assert_eq!(sbx_morse_gen_start(2, 1, 0), -1);
+            assert_eq!(sbx_morse_gen_next(b.as_mut_ptr(), 256), -1);
+            assert_eq!(sbx_morse_gen_repeat(b.as_mut_ptr(), 256), -1);
+            assert_eq!(sbx_morse_gen_file_line(), -1);
+            assert_eq!(sbx_morse_gen_seek_line(0), -1);
+            assert_eq!(sbx_morse_file_lend(good.as_ptr(), good.len() as c_int), -1);
+            assert_eq!(sbx_morse_file_error_line(), 0);
+            sbx_morse_file_release();
+            sbx_morse_echo_start();
+            assert_eq!(sbx_morse_echo_prompt(c"PARIS".as_ptr()), -1);
+            assert_eq!(sbx_morse_echo_answer(c"PARIS".as_ptr()), -1);
+            assert_eq!(sbx_morse_echo_wpm(), -1);
+            sbx_morse_key_start();
+            assert_eq!(sbx_morse_key_tick(1, 1), 0, "no tone");
+            sbx_morse_key_flush();
+            assert_eq!(sbx_morse_key_read(b.as_mut_ptr(), 256), -1);
+            let mut cp = SbxMorseCopy { sent: 77, ..Default::default() };
+            assert_eq!(sbx_morse_copy_score(c"AB".as_ptr(), c"AB".as_ptr(), &mut cp), -1);
+            assert_eq!(cp.sent, 77);
+            sbx_morse_qso_start(1, 1);
+            assert_eq!(sbx_morse_qso_hear(c"CQ".as_ptr()), -1);
+            assert_eq!(sbx_morse_qso_reply(b.as_mut_ptr(), 256), -1);
+            assert_eq!(sbx_morse_qso_wpm(), -1);
+            assert_eq!(sbx_morse_qso_state(), -1);
+            assert_eq!(sbx_morse_qso_call(b.as_mut_ptr(), 256), -1);
+            assert_eq!(sbx_morse_qso_facts(), -1);
+            assert_eq!(sbx_morse_qso_fact(1, b.as_mut_ptr(), 256), -1);
+            let mut qc = SbxMorseQsoCheck { sent: 77, ..Default::default() };
+            assert_eq!(sbx_morse_qso_check(c"K1ABC".as_ptr(), &mut qc), -1);
+            assert_eq!(qc.sent, 77);
+            sbx_morse_game_start(1);
+            sbx_morse_game_tick(100);
+            assert_eq!(sbx_morse_game_key(c"E".as_ptr()), -1);
+            assert_eq!(sbx_morse_game_letter(0, b.as_mut_ptr(), 256, &mut i1, &mut i2), -1);
+            assert_eq!(sbx_morse_game_event(&mut i1, &mut i2), 0, "no event");
+            assert_eq!(sbx_morse_game_status(&mut i1, &mut i2, &mut i3), -1);
+            assert_eq!(sbx_morse_game_save(u.as_mut_ptr(), 512), -1);
+            assert_eq!(sbx_morse_game_accuracy(&mut i1, &mut i2, &mut i3, &mut i4), -1);
+            sbx_morse_chain_start(1);
+            assert_eq!(sbx_morse_chain_prompt(b.as_mut_ptr(), 256), -1);
+            assert_eq!(sbx_morse_chain_answer(c"E".as_ptr()), -1);
+            assert_eq!(sbx_morse_chain_score(), -1);
+            sbx_morse_pile_start(1);
+            assert_eq!(sbx_morse_pile_count(), -1);
+            assert_eq!(sbx_morse_pile_caller(0, b.as_mut_ptr(), 256, &mut i1, &mut i2, &mut i3, &mut i4), -1);
+            assert_eq!(sbx_morse_pile_answer(c"K1ABC".as_ptr(), &mut i1), -1);
+            assert_eq!(sbx_morse_pile_score(), -1);
+            assert_eq!(sbx_morse_record_scores(), 0, "no new best");
+            assert_eq!(sbx_morse_best(0), -1);
+            sbx_morse_reset_scores();
+            sbx_morse_reset_stats();
+            assert_eq!(sbx_morse_char_stats(0, &mut i1, &mut i2), -1);
+            assert_eq!(sbx_morse_set_koch_level(1), -1);
+            assert_eq!(sbx_morse_koch_level(), -1);
+            sbx_morse_add_minutes(5);
+            assert_eq!(sbx_morse_progress_save(u.as_mut_ptr(), 512), -1);
+            assert_eq!(sbx_morse_progress_load(u.as_ptr(), 64), -1);
+            sbx_morse_book_start(0, 0);
+            assert_eq!(sbx_morse_book_push(good.as_ptr(), good.len() as c_int), -1);
+            sbx_morse_book_finish();
+            assert_eq!(sbx_morse_book_sentence(b.as_mut_ptr(), 256, &mut w, &mut i1, &mut i2), -1);
+            assert_eq!(sbx_morse_book_back(0, &mut w, &mut i1), -1);
+            assert_eq!(sbx_morse_book_chapter(1, &mut w), -1);
+            sbx_morse_book_start_para(0, 0, 1);
+            sbx_morse_book_pause(1);
+            assert_eq!(sbx_morse_book_paused(), -1);
+            assert_eq!(sbx_morse_book_paragraph(), -1);
+            assert_eq!(sbx_morse_book_back_para(&mut w, &mut i1, &mut i2), -1);
+            assert_eq!(sbx_morse_book_mark_save(u.as_mut_ptr(), 512), -1);
+            let mut t = SbxMorseTiming { wpm: 77, ..Default::default() };
+            assert_eq!(sbx_morse_book_timing(&mut t), -1);
+            assert_eq!(t.wpm, 77);
+        }
+        assert!(untouched(&b, &u), "an output written with no work area");
+        assert_eq!((i1, i2, i3, i4, w), (77, 77, 77, 77, 77), "an output written with no work area");
+        // What needs no state works either way.
+        assert!(sbx_morse_settings_count() > 0 && sbx_morse_chars() > 0);
+        assert_eq!(sbx_morse_settings_bytes(), Settings::BYTES as c_int);
+        assert!(unsafe { sbx_morse_char(0, b.as_mut_ptr(), 256) } > 0);
+    }
+
+    #[test]
+    fn no_work_area_every_call_refuses() {
+        let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        sbx_morse_work_done();
+        all_refuse();
+        // A saved game is refused too (made while an area was lent).
+        let mut save = [0u8; 64];
+        {
+            let _w = Lent::new();
+            sbx_morse_game_start(4);
+            assert_eq!(unsafe { sbx_morse_game_save(save.as_mut_ptr(), 64) }, 64);
+        }
+        assert_eq!(unsafe { sbx_morse_game_load(save.as_ptr(), 64) }, -1);
+        assert_eq!(sbx_morse_game_save_bytes(), 64);
+    }
+
+    #[test]
+    fn lent_works_and_done_refuses_again() {
+        let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let n = sbx_morse_work_size() as usize;
+        assert!((RAM_BYTES..24 * 1024).contains(&n));
+        // Refused: NULL, one byte short, a second area while one is lent;
+        // nothing is lent after a refusal.
+        let mut mem = vec![0u8; n + 8];
+        assert_eq!(unsafe { sbx_morse_work_init(core::ptr::null_mut(), n as u32) }, -1);
+        assert_eq!(unsafe { sbx_morse_work_init(mem.as_mut_ptr().cast(), n as u32 - 1) }, -2);
+        assert_eq!(sbx_morse_get(1), -1);
+        // Any alignment: an odd address works.
+        let p = unsafe { mem.as_mut_ptr().add(1) }.cast::<c_void>();
+        assert_eq!(unsafe { sbx_morse_work_init(p, n as u32) }, 0);
+        let mut other = vec![0u8; n];
+        assert_eq!(unsafe { sbx_morse_work_init(other.as_mut_ptr().cast(), n as u32) }, -3);
+        // Works: defaults, a setting kept, a training file lent.
+        assert_eq!(sbx_morse_get(1), 20);
+        assert_eq!(sbx_morse_set(1, 25), 0);
+        assert_eq!(sbx_morse_get(1), 25);
+        let good: &'static [u8] = b"K1ABC\nN0CALL\n";
+        assert_eq!(unsafe { sbx_morse_file_lend(good.as_ptr(), good.len() as c_int) }, 2);
+        sbx_morse_key_start();
+        let tone: c_int = (0..200).map(|_| sbx_morse_key_tick(1, 0)).sum();
+        assert!(tone > 0, "the paddle sounds with an area lent");
+        // Done: refused again everywhere, and the memory is the caller's.
+        sbx_morse_work_done();
+        all_refuse();
+        sbx_morse_work_done(); // twice: nothing
+        mem.fill(0xEE);
+        assert_eq!(sbx_morse_get(1), -1, "the old memory is not read");
+        // Lent again: a fresh start (defaults, no file).
+        assert_eq!(unsafe { sbx_morse_work_init(other.as_mut_ptr().cast(), n as u32) }, 0);
+        assert_eq!(sbx_morse_get(1), 20);
+        assert_eq!(sbx_morse_gen_start(10, 1, 0), 0);
+        let mut b = buf();
+        assert_eq!(unsafe { sbx_morse_gen_next(b.as_mut_ptr(), 256) }, 0, "no file lent in the new area");
+        sbx_morse_work_done();
+    }
+
+    #[test]
+    fn every_call_that_uses_the_state_checks_for_it_first() {
+        // Source: each exported function that reaches the state does so
+        // through the let-else as its first statement, and nothing reaches
+        // it another way.
+        let src = include_str!("morse_if.rs");
+        let code = src.split("#[cfg(test)]").next().unwrap();
+        let mut checked = 0;
+        for f in code.split("extern \"C\" fn ").skip(1) {
+            let name = f.split('(').next().unwrap();
+            if name.starts_with("sbx_morse_work_") {
+                continue; // lending itself
+            }
+            let body = &f[f.find("{\n").unwrap() + 2..];
+            let body = &body[..body.find("\n}\n").unwrap()];
+            let uses = body
+                .match_indices("st()")
+                .filter(|&(i, _)| !body[..i].ends_with(|c: char| c.is_alphanumeric() || c == '_'))
+                .count();
+            if uses > 0 {
+                assert_eq!(uses, 1, "{name}: the state asked for more than once");
+                assert!(body.trim_start().starts_with("let Some(g) = st() else"), "{name}: the state used without the check first");
+                checked += 1;
+            }
+            assert!(!body.contains("WORK.load"), "{name}: the area reached around st()");
+        }
+        assert!(checked >= 75, "only {checked} functions checked");
     }
 }

@@ -8,12 +8,23 @@
 #include "morse_card.h"
 #include "morse_play.h"
 #include "morse_run.h"
+#include "page_mem.h"
 #include "shackbox_morse.h"
 
 struct morse_run morse_run;
 #define M morse_run
 
 static uint32_t poll_last;               /* the last poll's time, ms */
+
+/* the page's memory, one block from the heap while it is open (0 when
+ * the heap had not the room: the page says so): the poll's key buffers,
+ * then the library's trainer state (sbx_morse_work_*) at LIB_AT */
+struct keys_mem {
+    uint8_t c[MORSE_PLAY_RING];         /* the contacts since the last poll */
+    uint8_t tone[2 * MORSE_PLAY_RING];  /* the keyer's tone, 1 ms a step */
+};
+#define LIB_AT ((sizeof(struct keys_mem) + 7) & ~(size_t)7)
+static void *work;
 
 /* the book: BOOK.MRK as read (one book's place: the last one played) and
  * the piece of the book the card read last (its buffer, morse_card.c's) */
@@ -80,9 +91,26 @@ static void add_text(char *buf, int cap, const char *t)
     memcpy(buf + n, t, (unsigned)k + 1);
 }
 
+int morse_run_ready(void)
+{
+    return work != 0;
+}
+
+/* no work area (the heap was full when the page opened): said, 1 */
+static int no_work(void)
+{
+    if (work)
+        return 0;
+    note_id(STR_MORSE_NO_ROOM);
+    return 1;
+}
+
 void morse_run_tone(int wpm)
 {
     struct morse_tone t;
+
+    if (!work)
+        return;                         /* (no settings to take it from) */
 
     t.wpm = wpm > 0 ? wpm : sbx_morse_get(SBX_MORSE_WPM);
     t.char_wpm = sbx_morse_get(SBX_MORSE_CHAR_WPM);
@@ -125,9 +153,15 @@ void morse_run_open(uint32_t now)
     M.e_last = -1;
     M.opened_at = now;
     poll_last = now;
-    sbx_morse_defaults();               /* until the card's are read */
-    morse_play_open(1);
-    settings_taken();
+    morse_play_open(1);                 /* (the paddle kept from the DSP's keyer either way) */
+    work = page_mem_take(LIB_AT + sbx_morse_work_size(), "Morse trainer");
+    if (work && sbx_morse_work_init((uint8_t *)work + LIB_AT, sbx_morse_work_size())) {
+        vPortFree(work);
+        work = 0;
+    }
+    if (no_work())
+        return;                         /* nothing read, nothing to practise, nothing saved */
+    settings_taken();                   /* the defaults until the card's are read */
     morse_card_load();
     note_id(STR_MORSE_SPEAKER_ONLY);
 }
@@ -168,6 +202,11 @@ void morse_run_close(uint32_t now)
     if (M.loaded)                       /* (never the defaults over a card's file not yet read) */
         save_all();
     morse_play_open(0);
+    if (work) {                         /* the trainer's memory back to the heap */
+        sbx_morse_work_done();
+        vPortFree(work);
+        work = 0;
+    }
     (void)now;
 }
 
@@ -314,7 +353,7 @@ static void book_listed(void)
 
 void morse_run_book_next(void)
 {
-    if (morse_card_state() == MORSE_C_BUSY)
+    if (no_work() || morse_card_state() == MORSE_C_BUSY)
         return;
     morse_run_stop();
     M.b_list_for_book = 1;
@@ -519,7 +558,7 @@ static void card_poll(void)
 
 void morse_run_file_next(void)
 {
-    if (morse_card_state() == MORSE_C_BUSY)
+    if (no_work() || morse_card_state() == MORSE_C_BUSY)
         return;
     morse_run_stop();
     morse_card_list();                  /* (listed again: the card may have changed) */
@@ -578,6 +617,8 @@ static int gen_kind(void)
 void morse_run_start(uint32_t now)
 {
     morse_run_stop();
+    if (no_work())
+        return;
     if (morse_play_refused()) {
         note_id(morse_play_refused());
         return;
@@ -650,7 +691,7 @@ int morse_run_adjust(int row, int dir)
 {
     int r;
 
-    if (row < 0 || row >= MR_SET_ROWS || !dir)
+    if (row < 0 || row >= MR_SET_ROWS || !dir || no_work())
         return -1;
     r = set_stepped(morse_run_set_ids[row], dir > 0 ? 1 : -1);
     if (!r) {
@@ -665,6 +706,8 @@ void morse_run_koch(int dir)
     int v = sbx_morse_get(SBX_MORSE_KOCH_LESSON) + (dir > 0 ? 1 : -1);
 
     morse_run_stop();
+    if (no_work())
+        return;
     if (!sbx_morse_set(SBX_MORSE_KOCH_LESSON, v))
         M.dirty = 1;
 }
@@ -727,9 +770,10 @@ void morse_run_value_text(int row, char *out, int cap)
  * the new text into @got */
 static void keys(uint32_t now, char *got, int cap)
 {
-    static uint8_t c[MORSE_PLAY_RING], tone[2 * MORSE_PLAY_RING];
+    struct keys_mem *m = work;          /* (the poll runs only with it) */
+    uint8_t *c = m->c, *tone = m->tone;
     static int was_on;                  /* the last poll's tone sounded */
-    int n = morse_play_contacts(c, sizeof c), k = 0, any = 0, on = 0;
+    int n = morse_play_contacts(c, sizeof m->c), k = 0, any = 0, on = 0;
 
     for (int i = 0; i < n; i++) {
         int dit = c[i] & 1, dah = (c[i] >> 1) & 1;
@@ -916,6 +960,10 @@ void morse_run_poll(uint32_t now)
 {
     char got[MR_KEYED + 1];
 
+    if (!work) {
+        poll_last = now;
+        return;                         /* nothing lent: nothing runs (the page says why) */
+    }
     card_poll();
     keys(now, got, sizeof got);
     if (M.running) {

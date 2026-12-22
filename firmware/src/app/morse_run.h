@@ -91,6 +91,10 @@ extern struct morse_run morse_run;
 void morse_run_open(uint32_t now);      /* the page opened: settings read, practice on */
 void morse_run_poll(uint32_t now);      /* often (every GUI update) */
 void morse_run_close(uint32_t now);     /* the page closed: saved, practice off */
+/* 1 while the trainer's memory is lent (the heap's, from open to close);
+ * 0 when the heap had not the room as the page opened: nothing works then
+ * and the page says so (STR_MORSE_NO_ROOM) */
+int morse_run_ready(void);
 
 void morse_run_view(int v);             /* a view picked: what ran stops */
 void morse_run_start(uint32_t now);     /* START in GEN, ECHO or GAME */

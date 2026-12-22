@@ -52,6 +52,34 @@ void sbx_morse_defaults(void)
         val[i] = range[i].def;
 }
 
+/* the work area: the stand-in keeps its few values in statics, so it only
+ * checks the memory as the library does and starts from the defaults (the
+ * library's trainer, lent, starts so) */
+static void *lent;
+
+uint32_t sbx_morse_work_size(void)
+{
+    return 64;
+}
+
+int sbx_morse_work_init(void *mem, uint32_t len)
+{
+    if (!mem)
+        return -1;
+    if (len < sbx_morse_work_size())
+        return -2;
+    if (lent)
+        return -3;
+    lent = mem;
+    sbx_morse_defaults();
+    return 0;
+}
+
+void sbx_morse_work_done(void)
+{
+    lent = 0;
+}
+
 int sbx_morse_set(int id, int v)
 {
     if (id < 0 || id >= N_SET)

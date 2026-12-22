@@ -2373,6 +2373,7 @@ enum str_id {
     STR_MORSE_NO_FILES,
     STR_MORSE_NO_CARD,
     STR_MORSE_NO_MEM,
+    STR_MORSE_NO_ROOM,
     STR_MORSE_CARD_ERROR,
     STR_MORSE_FILE_ITEMS,
     STR_MORSE_FILE_REFUSED,
@@ -4855,6 +4856,7 @@ enum str_id {
 #define STR_MORSE_NO_FILES_EN "No training files in SHACKBOX MORSE"
 #define STR_MORSE_NO_CARD_EN "No card"
 #define STR_MORSE_NO_MEM_EN "No memory for that now"
+#define STR_MORSE_NO_ROOM_EN "Not enough memory for the trainer: close the page, try again"
 #define STR_MORSE_CARD_ERROR_EN "The card could not do that"
 #define STR_MORSE_FILE_ITEMS_EN "%s: %d items"
 #define STR_MORSE_FILE_REFUSED_EN "%s refused, line %d: %s"
@@ -7337,6 +7339,7 @@ static const char *const lang_key_names[STR_N] = {
     "MORSE_NO_FILES",
     "MORSE_NO_CARD",
     "MORSE_NO_MEM",
+    "MORSE_NO_ROOM",
     "MORSE_CARD_ERROR",
     "MORSE_FILE_ITEMS",
     "MORSE_FILE_REFUSED",
