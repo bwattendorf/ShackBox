@@ -1,0 +1,11 @@
+[package]
+name = "msk144"
+description = "no_std MSK144 (meteor scatter) for ShackBox: message, own (128,80) LDPC, MSK/OQPSK modulator and a ping-finding receiver"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+libm = "0.2"
+jt65 = { path = "../jt65" }
