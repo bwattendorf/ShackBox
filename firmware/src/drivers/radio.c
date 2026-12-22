@@ -26,6 +26,7 @@
 #include "passband.h"
 #include "play_tx.h"
 #include "radio.h"
+#include "rx800.h"
 #include "fpga_link.h"
 #include "rf.h"
 #include "scope_rx.h"
@@ -368,6 +369,11 @@ static const uint32_t band_from[29] = {
  * stock refused them (2026-12-15) [VM]. */
 #define HF_TOP_BAND 24
 
+/* The extended receive range (470..900 MHz, drivers/rx800.h) borrows the
+ * UHF front end, band record 28 (400..470 MHz), the nearest the IC-705
+ * has; its tracking filter cannot reach up there, so reception is weak. */
+#define RX800_FRONT_BAND 28
+
 /* HF band-pass filter: byte 1 of the 40-bit frame, record byte 17 [VM] */
 static const uint8_t hf_bpf[HF_TOP_BAND + 1] = {
     0x0E, 0x46, 0x2A, 0x62, 0x62, 0x62, 0x1C, 0x1C, 0x1C, 0x1C,
@@ -395,8 +401,23 @@ int radio_can_tune(uint32_t hz)
      * front end is stock's tables, not checked on the bench (receiving 4 m:
      * docs/TX_4M.md). 200 .. 400 MHz, which stock does
      * not receive, is open: band record 27's front end (the 144 MHz path),
-     * to see what comes through */
+     * to see what comes through.
+     *
+     * The gate is rx800_tune_ok (drivers/rx800.h): it blocks the US
+     * cellular segments (824-849, 869-894 MHz) always, whatever the build
+     * or setting (47 CFR 15.121), and opens the extended range
+     * (470..900 MHz, the harmonic method) only when SET > Function >
+     * 800 MHz RX is on. Every tuning entry point (the dial, a typed
+     * frequency, a memory channel, the scanner, the console, CI-V) reaches
+     * the hardware through radio_set, which calls this, so the cellular
+     * block holds at the one choke point. The extended range is a build
+     * option (RX800=1); without it the radio tunes only the normal bands,
+     * exactly as before. */
+#ifdef SBX_RX800
+    return rx800_tune_ok(hz, b >= 0);
+#else
     return b >= 0;
+#endif
 }
 
 /* DAC 2 channel 2: the tuning voltage of a tracking band-pass filter in
@@ -1208,9 +1229,22 @@ int radio_set(uint32_t shown, int mode)
 {
     uint32_t hz = radio_rx_hz(shown);
     int band = band_of(hz);
+    uint32_t sub = hz;
 
     if (!radio_mode_ok(mode, hz))
         return -1;
+#ifdef SBX_RX800
+    /* the extended range (470..900 MHz, SET > Function > 800 MHz RX): the
+     * UHF front end (band 28) and the harmonic sub-CPU frequency, so the
+     * LO's second harmonic mixes @hz down to the IF (drivers/rx800.h). The
+     * front end cannot track up there, so reception is weak and UNTESTED
+     * (docs/RX800.md); the gate (radio_can_tune) has already blocked the
+     * cellular segments and checked the option is on. */
+    if (band < 0 && rx800_extended(hz)) {
+        band = RX800_FRONT_BAND;
+        sub = rx800_sub_hz(hz);
+    }
+#endif
     front_end(band, hz);
     if (mode != radio.mode || band != radio.band || !radio.rx)
         mode_words(mode, band);
@@ -1225,7 +1259,7 @@ int radio_set(uint32_t shown, int mode)
     radio.squelch_open = 1;                     /* squelch() closes it again if it must */
     radio.rx = 1;
     radio.hz = shown;
-    sub_hz = hz;
+    sub_hz = sub;
     if (radio.scope_khz > radio_scope_max_khz())     /* stock's FPGA: the scope */
         radio_scope_span(radio_scope_max_khz());     /* to what it has */
     return 0;

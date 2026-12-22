@@ -520,6 +520,13 @@ struct settings {
      * locator and the Wi-Fi, whatever it says */
     uint8_t pskrep;
     uint8_t pad862[2];                  /* 862..863: padding, saved as 0 */
+    /* 864 SET > Function > 800 MHz RX (drivers/rx800.h): RX800_ON (1) the
+     * extended 470..900 MHz receive-only range is on; 0 off, the default
+     * and every file from before it (864 bytes or shorter reads 0) and a
+     * reset. Receive only: it never turns transmit on, and the US cellular
+     * segments stay blocked whatever it says. */
+    uint8_t rx800_on;
+    uint8_t pad865[3];                  /* 865..867: padding, saved as 0 (struct a multiple of 4) */
 };
 
 

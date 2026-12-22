@@ -475,7 +475,8 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, wx_units), 860);  /* MENU > DIGITAL > WEATHER */
     CHECK_EQ((int)offsetof(struct settings, pskrep), 861);    /* SET > Function > PSKReporter */
     CHECK_EQ((int)offsetof(struct settings, pad862), 862);
-    CHECK_EQ((int)sizeof(struct settings), 864);
+    CHECK_EQ((int)offsetof(struct settings, rx800_on), 864);  /* SET > Function > 800 MHz RX (rx800.h) */
+    CHECK_EQ((int)sizeof(struct settings), 868);        /* 864 + rx800_on (864) + padding 865..867 */
     CHECK_EQ((int)sizeof(struct settings) % 4, 0);
     CHECK(HEADER + sizeof(struct settings) <= sizeof buf);     /* a file still fits settings.c's buffer */
     {

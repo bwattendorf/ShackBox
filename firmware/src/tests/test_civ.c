@@ -21,6 +21,7 @@
 #include "host.h"
 #include "../app/civ.c"
 #include "../app/civ_usb.c"
+#include "../drivers/rx800.c"           /* the real tune gate, so CI-V's cellular block is the live one */
 
 /* ------------------------------------------------- the radio, stood in for */
 
@@ -41,10 +42,15 @@ void radio_request(uint32_t hz, int mode)
     req_mode = radio_want_mode = mode;
 }
 
-/* as radio.c's: 30 kHz .. 470 MHz, with its holes left out (a model) */
+/* as radio.c's radio_can_tune: the normal band table (30 kHz .. 470 MHz,
+ * a hole modelled) handed to the real gate rx800_tune_ok, so CI-V refuses
+ * the cellular segments through the same code the radio uses, and (with
+ * SET > Function > 800 MHz RX on) could reach the extended range */
 int radio_can_tune(uint32_t hz)
 {
-    return hz >= 30000 && hz <= 470000000 && !(hz > 200000000 && hz < 200000100);
+    int in_band = hz >= 30000 && hz <= 470000000 && !(hz > 200000000 && hz < 200000100);
+
+    return rx800_tune_ok(hz, in_band);
 }
 
 int radio_mode_ok(int mode, uint32_t hz)
@@ -896,6 +902,44 @@ static void test_cat_ptt(void)
     cat_calls = 0;
 }
 
+/* CI-V set-frequency: the US cellular segments are refused even with the
+ * 800 MHz RX option on (so the extended range is otherwise reachable),
+ * and nothing is asked of the radio for them. A non-cellular extended
+ * frequency in the same range is accepted, so the refusal is the cellular
+ * block, not merely "above 470 MHz". With the option off the whole
+ * extended range is refused. */
+static void test_rx800_cellular(void)
+{
+    rx800_set_enabled(1);
+    /* 835 MHz (cellular band 1): NG, nothing asked */
+    fresh();
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x05, 0x00, 0x00, 0x00, 0x35, 0x08, 0xFD);
+    REPLIED(NG_FRAME);
+    CHECK_EQ(requests, 0);
+    /* 880 MHz (cellular band 2): NG, nothing asked */
+    fresh();
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x05, 0x00, 0x00, 0x00, 0x80, 0x08, 0xFD);
+    REPLIED(NG_FRAME);
+    CHECK_EQ(requests, 0);
+    /* 860 MHz (extended, between the two cellular bands): accepted */
+    fresh();
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x05, 0x00, 0x00, 0x00, 0x60, 0x08, 0xFD);
+    REPLIED(OK_FRAME);
+    CHECK_EQ(requests, 1);
+    CHECK_EQ(req_hz, 860000000);
+    /* with the option off: the extended range is refused */
+    rx800_set_enabled(0);
+    fresh();
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x05, 0x00, 0x00, 0x00, 0x60, 0x08, 0xFD);
+    REPLIED(NG_FRAME);
+    CHECK_EQ(requests, 0);
+    /* and the cellular block still holds with the option off */
+    fresh();
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x05, 0x00, 0x00, 0x00, 0x35, 0x08, 0xFD);
+    REPLIED(NG_FRAME);
+    CHECK_EQ(requests, 0);
+}
+
 int main(void)
 {
     test_bcd();
@@ -904,6 +948,7 @@ int main(void)
     test_frames();
     test_read();
     test_set();
+    test_rx800_cellular();
     test_transmit_refused();
     test_service_refused();
     test_cat_ptt();
