@@ -181,15 +181,16 @@ PSKReporter/skimmer hook are small follow-ups once that is decided.
 - `cargo test -p shackbox-ffi --release cw_if::tests`: pass (incl. the new
   matched round-trip and the ABI guard).
 - `cargo clippy -p cw -p shackbox-ffi --all-targets --release -- -D warnings`:
-  clean.
+  clean (these are the only two crates changed).
 - `cargo build -p cw --release --target armv7a-none-eabihf` and
   `-p shackbox-ffi`: both build for the firmware target.
-- Full `cargo test --workspace --release`: the workspace is ~90 crates built
-  with LTO and takes far longer than a single run allows in this environment;
-  the two touched crates and their dependents pass. Two tests fail on master
-  independently of this work and are documented as pre-existing in the repo
-  handoff (crates/ais `rx other_types_give_type_and_mmsi`, `update --test
-  memory`); this branch does not touch them.
+- Full `cargo test --workspace --release`: completed green — 360 test-result
+  summaries ok, 0 failed, 0 errors (incl. cw's lib/decode/levels/matched
+  binaries and the shackbox-ffi cw_if tests with the new matched round-trip).
+  The two tests the repo handoff lists as pre-existing failures (crates/ais
+  `other_types_give_type_and_mmsi`, `update --test memory`) both passed in
+  this environment; this branch does not touch them either way. (The build is
+  ~90 crates with LTO and takes ~40 min, so it was run in the background.)
 - The C-ABI test harness (`crates/shackbox-ffi/c/Makefile`) needs the release
   static library plus an Open705 clone and builds ~60 C programs; not run here
   (the same `sbx_cw_*` C entry points, including the new flag, are exercised
