@@ -278,3 +278,4 @@ No encrypted voice is ever decoded.
 | `src/app/scanner_log.c` | the log appended and turned over (tested on a FAT16 image) |
 | `src/app/scanner_file.c` | the remote task: SCANNER.CSV read, the log written, the heap block |
 | `src/app/scanner_ui.c` | the page, the chip, the scan driven from the GUI task |
+| `src/tests/test_scanner_rx.c` | every path of scanner.c with tx_guard linked in: never a transmit request, every tune a receive mode, never cellular |

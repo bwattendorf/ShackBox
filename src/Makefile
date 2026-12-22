@@ -603,6 +603,10 @@ export TEST_SRC_feld_tx := drivers/tx_guard.c \
 # and on its stand-in always, whatever library there is (tests/test_feld_tx_sim.c)
 TESTS += feld_tx_sim
 export TEST_SRC_feld_tx_sim := drivers/tx_guard.c
+# test_scanner_rx: the scanner through every path with tx_guard linked in:
+# it never asks to transmit, every tune a receive mode, never cellular
+TESTS += scanner_rx
+export TEST_SRC_scanner_rx := drivers/tx_guard.c
 # test_dtmf_tx: DTMF send on the FREQ carrier (FM), the tones made here
 TESTS += dtmf_tx
 export TEST_SRC_dtmf_tx := drivers/tx_guard.c
