@@ -1158,11 +1158,11 @@ for the next):
 
 Each page goes back to its DIGITAL tile page, except CLOCK, which goes
 straight back to the main screen. The most used ones are also on MENU 3.
-OLIVIA, ARDOP, WINLINK, WL GW, PC TX, FIELD DAY and APPS are in the
-release but not yet described in this manual, and not on the release
-notes' list of what ran on a radio: treat them as coming. Anything on them
-that could transmit goes through the same transmit guard (Transmit OFF by
-default, the 1 % cap) and is for the bench only.
+OLIVIA, ARDOP, WINLINK, WL GW, PC TX, FIELD DAY and APPS have not run on a
+radio yet: treat them as coming (see their sections below). Anything on
+them that could transmit goes through the same transmit guard (Transmit
+OFF by default, the 1 % cap), is locked in this release, and is for the
+bench only.
 
 Most digital pages decode the receive audio as the speaker gets it, before
 the volume knob: **the squelch must be open** (SQL to 0 for SSB work). Many
@@ -1643,6 +1643,158 @@ fetches nothing**: the page reads a cached file,
 `\SHACKBOX\CONFIG\WEATHER.BIN`, and with none it says why there is no
 data. Receive and Wi-Fi only. Status: **PC-tested, radio check pending**
 (simulator only so far).
+
+#### OLIVIA
+
+DIGITAL > OLIVIA: an Olivia receiver. Put the radio in USB; the decoded
+text runs in the box, newest at the bottom. The top line shows the mode,
+the audio band, and whether the receiver is locked or searching. While
+the page is open FT8 receive gives way (they share one work area).
+
+- **MODE** steps 8/250, 8/500, 16/500, 32/1000, 4/250 and 16/1000 (tones
+  and bandwidth in Hz).
+- **CENTRE** puts the centre back at 1500 Hz; MULTI moves it 10 Hz a step
+  (300 to 2700 Hz). MODE and CENTRE are kept for next time.
+- **CLEAR** empties the text.
+- **TX** opens a keyboard for one line (up to 48 characters), sent in the
+  page's mode, USB and HF only. **STOP** ends a line being sent; closing
+  the page does too.
+
+TX is **locked** in this release ("Olivia TX: locked (bench check
+first)"). Our transmitter sends its own constant-envelope waveform, and
+receiver and transmitter have been tested only against each other, not
+against other Olivia programs. Status: **PC-tested, radio check
+pending**; TX: **Transmit: bench only** (locked).
+
+#### ARDOP
+
+DIGITAL > ARDOP: one ARDOP ARQ session (a link to one other station).
+Opening the page starts the receiver; closing it ends a session in order.
+It never answers calls by itself.
+
+- **CALL** types the station to call (`CALL` or `CALL-SSID`).
+- The second key steps the bandwidth asked: 200, 500, 1000 or 2000 Hz.
+- **CONNECT** calls that station; while a session runs it reads **DISC**
+  and ends it (DISC, then a CW station ID).
+- **STOP** ends everything at once, without the ID: identify by hand.
+
+The page shows the state (idle, calling, connected, ending), who
+answered, the bandwidth, the frames heard and sent, the last frame's
+quality and S/N, and the last refusal. It needs your own call (SET > My
+Station); without one it only receives.
+
+CONNECT is **locked** in this release ("CONNECT: locked (bench check
+first)"), and the radio's transmit audio from the ARM is off in this
+build, so nothing keys. When unlocked, every frame goes through the
+transmit guard, up to 240 frames an hour while your session runs. Our
+ARDOP has been tested on a PC against ardopcf, never against a station on
+the air. Status: **PC-tested, radio check pending**; transmit:
+**Transmit: bench only** (locked).
+
+#### WINLINK
+
+DIGITAL > WINLINK: Winlink mail, kept on the card in `\SHACKBOX\WINLINK`
+(one file a message; the folder is private: it is your mail).
+
+- **INBOX**, **OUTBOX**, **SENT**: the box listed, newest first. A touch
+  on a row opens the message: **DELETE** removes it; on a reply to a
+  gateway list request, **LIST** reads its gateways into WL GW.
+- **NEW** writes a message: **TO** (up to 4 calls or addresses, `;`
+  between), **SUBJ**, **TEXT**, then **SEND** puts it in the outbox (it
+  needs the GPS time). **REQ** puts a gateway list request in the outbox
+  instead.
+- **ROUTE**: the Winlink server (CMS) over Wi-Fi, or an RMS gateway over
+  ARDOP (its call typed).
+- **PASS** types your Winlink password. It is kept in memory only: never
+  on the card, never in the log, gone at power-off. An empty one forgets
+  it.
+- **CONNECT** starts the session (**STOP** while it runs): the outbox
+  goes and new mail comes in. Messages over 64 KB are left at the server.
+
+Over Wi-Fi nothing is keyed: it is a network connection. Over ARDOP the
+CONNECT is ARDOP's own and is **locked** in this release (see
+[ARDOP](#ardop)). Status: **PC-tested, radio check pending** (host tests
+and the simulator; never connected to Winlink from a radio); ARDOP route:
+**Transmit: bench only** (locked).
+
+#### WL GW
+
+DIGITAL > WL GW (WL GATEWAYS): Winlink gateways, nearest first (from the
+GPS, else your grid), with distance, bearing, mode and the list's age.
+
+- A touch on a row **tunes** the receiver to that gateway (USB data, or
+  FM). It never keys.
+- **BAND** and **MODE** filter the list.
+- **REFRESH** fetches the list over Wi-Fi with your own Winlink API key
+  (HTTPS; refused before the key is sent if the server cannot be
+  checked). Not yet tried from a radio.
+- **IMPORT** reads `\SHACKBOX\CONFIG\WLGW.JSN`, the same list saved on a
+  PC.
+- **SETUP**: **KEY** types your API key (masked, saved in
+  `\SHACKBOX\CONFIG\WINLINK.TXT`, never shown again; **FORGET** removes
+  it), **AUTO** ON or OFF (OFF by default), and how often AUTO refreshes
+  the list while the page is open: 12, 24 (the default), 48, 72, 168 or
+  720 hours.
+
+ShackBox ships no API key: ask Winlink for your own. Receive and Wi-Fi
+only. Status: **PC-tested, radio check pending**.
+
+#### PC TX
+
+DIGITAL > PC TX: sends what a PC program (VARA, WSJT-X and the like)
+plays into the radio's USB sound card, in USB or LSB.
+
+- **TX**: one touch, one transmission, 30 s at most. Start the PC's sound
+  first. It ends when the PC goes quiet, when its sound sits at full
+  scale (turn the PC's level down), when the level cannot be watched, on
+  **STOP** (the same key), or when the page closes.
+- **CAT ON / CAT OFF**: with CAT ON, the PC's PTT over the USB CI-V port
+  keys PC TX (each key-up 30 s at most); PTT off, the PC going quiet or the
+  USB link going ends it at once. No other CI-V command keys.
+
+The page shows on the air or not, the PC's level, and the lock. PC TX is
+**locked** in this release ("PC TX: locked (bench check first)"), and the
+transmit source it needs is off in this build, so nothing keys. When
+unlocked, every key-up goes through the transmit guard (Transmit ON, the
+power cap, the band plan, the SWR trip). Status: **PC-tested, radio check
+pending**; **Transmit: bench only** (locked).
+
+#### FIELD DAY
+
+DIGITAL > FIELD DAY: one Field Day log shared over Wi-Fi by every
+ShackBox radio on the same network. A contact logged on one shows on the
+others within a few seconds.
+
+- **NODE**: this radio's number, 1 to 255, a different one on each radio.
+  Set it first. Setting it again starts this radio's log over (the others
+  send it back).
+- **CHECK**: type a call; it says if it is a dupe on this band and mode.
+- **LOG**: type a call, then the class and section (`2A CT`). It is
+  logged with the radio's frequency and mode and the GPS time.
+- **STRIKE**: strikes out this radio's newest contact.
+
+The top lines show the node, frequency and mode, the network state, and
+the totals (contacts by CW, phone and digital, dupes, struck, points).
+The log is in memory only: a radio that restarts gets it back from the
+others, but if every radio is off, it is gone. Keep a paper log too. The
+page only reads the frequency and mode: it never tunes or keys the radio.
+Status: **PC-tested, radio check pending** (never tried on two radios).
+
+#### APPS
+
+DIGITAL > APPS: programs that run in ShackBox's place, from
+`\IC-705\APPS` on the card. Each row shows an app's name, version and
+size, or why it is refused (each file is checked whole before it is
+listed). Touch one, then **START**: ShackBox saves its settings and hands
+the radio to the app. **EXIT** in the app brings ShackBox back on the
+same frequency, mode and page. **RELOAD** reads the folder again. Nothing
+is written to the radio's flash: an app is loaded into memory each time.
+
+The first app is **XARA.BIN**, the XARA ARQ modem (it needs more memory
+than ShackBox can spare beside its other pages). An app marked "may
+transmit" can key only through the transmit guard, and is **locked**
+until bench-checked: XARA receives only in this release. Status:
+**PC-tested, radio check pending**.
 
 ### SET > DV Modes > dPMR
 
