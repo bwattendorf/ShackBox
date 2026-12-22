@@ -1724,6 +1724,10 @@ has logged in (every command is signed, so it cannot be replayed).
 - The page is plain HTTP: anyone on your Wi-Fi who sees the password can
   log in. Web PTT is treated as an automatic source: with nobody touching
   the radio for the watchdog's time (10 minutes by default), it is refused.
+- **Bench-locked in this release.** Until it has been checked on the
+  bench, the page's login is refused whatever the settings say. The USB
+  console's `gen_tx unlock webptt` lifts the lock for the bench only,
+  until the next start.
 
 Status: **Transmit: bench only** (not yet tried on a radio). **Leave Web
 PTT OFF** in this release (see [Known issues](#known-issues)).
