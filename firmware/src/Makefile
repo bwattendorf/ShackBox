@@ -224,6 +224,12 @@ KIT_SRC  := apps/kit/app_kit.c app/gen_tx.c app/dsp_files.c app/fpga_choice.c ap
 # app's free RAM (about 7 MB)
 XARA_SRC := apps/xara/xara.c apps/xara/xara_tx.c apps/xara/xara_q.c apps/xara/xara_app.c app/sstv_pic.c \
             $(KIT_SRC)
+# FreeDV (apps/freedv, docs/FREEDV.md): VA3BPF's FreeDV mode (modes/fdv.c)
+# and codec2 (LGPL-2.1: fetched, built and linked as it is), the radio put
+# in RADIO_FDV, the modem's task (fdv_run.c) and its page; the kit with a
+# 1 MB FreeRTOS heap for codec2's malloc (fdv_kit.c), in its .bss
+FREEDV_SRC := apps/freedv/fdv_app.c apps/freedv/fdv_run.c apps/freedv/fdv_kit.c modes/dv_call.c \
+              vocoder/voc_up6.c vocoder/vmath.c $(FDV_SRC) $(filter-out apps/kit/app_kit.c,$(KIT_SRC))
 # HAMCLOCK (apps/hamclock/hc_ui.h): the full-size world map (gray line, sun,
 # moon, our place, the card's stations) and the LOOKUP view of the card's
 # cached call records. Receive and display only; no heap (static buffers,
@@ -233,9 +239,10 @@ HAMCLOCK_SRC := apps/hamclock/hamclock_app.c apps/hamclock/hc_ui.c apps/hamclock
             app/moon.c app/sun.c app/maiden.c app/world_map.c app/world_st.c \
             app/lookup_view.c app/timeset.c app/hs_pos.c apps/hamclock/hc_clock.c \
             $(KIT_SRC)
-APPS     := $(OUT)/apps/XARA.BIN $(OUT)/apps/HAMCLOCK.BIN
+APPS     := $(OUT)/apps/XARA.BIN $(OUT)/apps/HAMCLOCK.BIN $(OUT)/apps/FREEDV.BIN
 apps: $(APPS)
 $(OUT)/obj/apps/%.o: CFLAGS += -Iapps/kit -Iapps/xara -Iapps/hamclock -Iapp
+$(OUT)/obj/apps/freedv/%.o: CFLAGS += -Imodes -Ivocoder
 # shackbox-modes' library (below): its default set here, before the first
 # := line that reads it (tools/test_relink.py)
 SBX_MODES_LIB ?= $(HOME)/shackbox-modes/target/armv7a-none-eabihf/release/libshackbox_modes.a
@@ -252,6 +259,22 @@ $(OUT)/apps/HAMCLOCK.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LD
 $(eval $(call image,apps/HAMCLOCK.BIN,$(call objs,$(HAMCLOCK_SRC)),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/HAMCLOCK.elf,\
     --app HAMCLOCK --app-version 0.1))
+# FREEDV.BIN: its heap is its own (.bss): nothing more needed from the spans; its
+# modem task's stack against the deepest codec2 goes (the receiver's and
+# transmitter's callbacks are called through dv_fdv)
+FDV_VIA := fdv_rx_start,fdv_rx_samples,fdv_tx_start,fdv_tx_sample,fdv_tx_stop,pcm_in,on_text
+# codec2's functions with a frame sized at run time (a variable-length
+# array, sized by the mode: no static bound), found in FREEDV.elf by
+# stack_depth.py ("sizes its frame at run time"), not from codec2's
+# source: their own fixed frame counted, the arrays not. Hence 16 KB
+# wanted left over, not 2 KB; "fdv" on the console says what was used
+FDV_VLA := ofdm_generate_preamble,gp_interleave_bits,freedv_comprx,freedv_bits_to_speech,freedv_comp_short_rx_ofdm,freedv_comptx
+$(OUT)/apps/FREEDV.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LIBM) $(LDLIBS)
+$(eval $(call image,apps/FREEDV.BIN,$(call objs,$(FREEDV_SRC)),apps/kit/app.ld,0x20010400,\
+    @python3 ../tools/app_room.py $(NM) $(OUT)/apps/FREEDV.elf --need 0 && \
+     python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/FREEDV.elf fdv_task apps/freedv/fdv_run.h:FDV_STACK \
+       16384 --via $(FDV_VIA) --stop $(FDV_VLA),\
+    --app FREEDV --app-version 0.1 --app-tx))
 # XARA.BIN's "xara bench" on the PC, for comparison (docs/XARA_APP.md): the
 # host library (SBX_MODES_HOST_LIB, below), the same noise
 xara-bench-pc: $(OUT)/test/xara_bench_pc
@@ -573,7 +596,7 @@ export TEST_SRC_chirp_file := $(LANG_SRC) $(if $(CHIRP_HOST_LIB),$(CHIRP_HOST_LI
 # to the ARM library by default; without it that part of the test says so
 # a new library links again what links it (tools/test_relink.py): here,
 # where both are set; none when it is not there (the link says so)
-$(OUT)/app/APP.BIN $(OUT)/apps/XARA.BIN $(OUT)/apps/HAMCLOCK.BIN: $(wildcard $(SBX_MODES_LIB))
+$(OUT)/app/APP.BIN $(OUT)/apps/XARA.BIN $(OUT)/apps/HAMCLOCK.BIN $(OUT)/apps/FREEDV.BIN: $(wildcard $(SBX_MODES_LIB))
 $(OUT)/test/xara_bench_pc: $(wildcard $(SBX_MODES_HOST_LIB))
 export TEST_SRC_acars_rx := app/sstv_pic.c $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DACARS_NO_LIB)
 # test_update: the online update's radio side (app/update.c, app/upd_sweep.c,

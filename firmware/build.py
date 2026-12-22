@@ -146,21 +146,24 @@ def build_sim():
 APPS = (
     ("XARA.BIN", "sbx_xara_heap_add", "XARA's heap"),
     ("HAMCLOCK.BIN", "sbx_lookup_cache_find", "the lookup cache"),
+    ("FREEDV.BIN", None, "FreeDV (codec2, built into the app)"),
 )
 
 
 def app_images(env):
     """The apps src/Makefile can build with this library: each whose
-    library call is there (the others are named, not built)."""
+    library call is there (the others are named, not built); FREEDV.BIN
+    (docs/FREEDV.md) needs only the library every app's base links."""
     lib = env.get("SBX_MODES_LIB") or str(Path.home() / "shackbox-modes" / "target" / "armv7a-none-eabihf"
                                            / "release" / "libshackbox_modes.a")
     if not Path(lib).exists():
         print(f"build: no shackbox-modes library at {lib}: no apps built")
         return []
+    apps = ["FREEDV.BIN"]
     nm = subprocess.run(["arm-none-eabi-nm", "--defined-only", lib], env=env, capture_output=True, text=True)
     apps = []
     for name, symbol, what in APPS:
-        if f" T {symbol}" in nm.stdout:
+        if symbol is None or f" T {symbol}" in nm.stdout:
             apps.append(name)
         else:
             print(f"build: the library has no {what} ({symbol}): {name} not built")

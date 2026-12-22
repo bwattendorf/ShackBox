@@ -7,7 +7,8 @@ new libshackbox_modes.a left APP.BIN as it was, make saw nothing new).
 Runs make -n in SRC (default src/ next to this folder) on a scratch
 build folder and a scratch copy of the library (an empty file is
 enough: nothing is built or linked), for each target that links it:
-build/app/APP.BIN and build/apps/XARA.BIN (SBX_MODES_LIB) and
+build/app/APP.BIN, build/apps/XARA.BIN and build/apps/FREEDV.BIN
+(SBX_MODES_LIB) and
 xara_bench_pc (SBX_MODES_HOST_LIB). With the target newer than all its
 prerequisites make has nothing to do; with the library touched after
 it, make must link it again.
@@ -61,7 +62,7 @@ with tempfile.TemporaryDirectory() as tmp:
         p.write_bytes(b"!<arch>\n")
     common = ["OUT=" + str(out), "SBX_MODES_LIB=" + str(lib), "SBX_MODES_HOST_LIB=" + str(host)]
     for target, used in ((out / "app" / "APP.BIN", lib), (out / "apps" / "XARA.BIN", lib),
-                         (out / "test" / "xara_bench_pc", host)):
+                         (out / "apps" / "FREEDV.BIN", lib), (out / "test" / "xara_bench_pc", host)):
         name = target.relative_to(out).as_posix()
         pre = prerequisites(common, str(target))
         check(pre is not None, "%s: a rule for it" % name)
@@ -96,7 +97,7 @@ with tempfile.TemporaryDirectory() as home:
     r = subprocess.run(["make", "--no-print-directory", "-C", str(SRC), "OUT=" + home + "/out", "-p", "-q",
                         "--eval", "sbx-relink-noop: ;", "sbx-relink-noop"],
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
-    for name in ("app/APP.BIN", "apps/XARA.BIN"):
+    for name in ("app/APP.BIN", "apps/XARA.BIN", "apps/FREEDV.BIN"):
         target = home + "/out/" + name
         ldlibs = [line for line in r.stdout.splitlines()
                   if line.startswith(target + ": LDLIBS") or line.startswith(target + ":LDLIBS")]
