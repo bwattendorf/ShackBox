@@ -27,6 +27,10 @@ Release notes: docs/release/v0.6.0-beta.0.md. Bruce posts the launch posts.
 Timing (Bruce, 2026-12-22): publish as soon as the release card passes
 (full host tests and the full UI self-test on the radio, 0 failed); do
 not wait for Wednesday's tinySA bench.
+Then (Bruce, 2026-12-22): a non-beta release after the full tinySA bench
+test (attenuator loss, sideband and spurs, transmit on each band at 1 %
+into the dummy load) and the fixes it finds; each fix with its test and
+a radio retest before that release.
 
 **NOW (Bruce, 2026-12-17 08:52): push what is done and test it.** Do not
 wait for the weekend listen test. (1) Push the firmware work that is
