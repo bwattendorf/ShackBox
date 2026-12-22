@@ -102,7 +102,7 @@ const RING: usize = 32;
 impl Demod {
     /// A demodulator with a fixed polarity (the aligner/ISCH can resolve it
     /// on a radio; the default is Normal).
-    pub fn new(polarity: Polarity) -> Self {
+    pub const fn new(polarity: Polarity) -> Self {
         Demod {
             polarity,
             box_buf: [0; 4],

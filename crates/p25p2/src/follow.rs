@@ -96,14 +96,19 @@ impl Default for Follow {
 impl Follow {
     /// A follower that does not yet know the system (so it cannot descramble
     /// until [`Self::set_system`] is called or a network-status MAC is read).
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Follow {
             scr: Scrambler::new(0, 0, 0),
             have_system: false,
             wacn: 0,
             sysid: 0,
             color: 0,
-            slots: [Slot::default(); 2],
+            slots: [Slot {
+                active: false,
+                group: 0,
+                source: 0,
+                encrypted: false,
+            }; 2],
             have_prev: false,
             prev: [0; DIBITS],
             evq: [Event::CallEnd { slot: 0, group: 0 }; EVQ],
@@ -138,6 +143,11 @@ impl Follow {
             self.evq[self.evq_head] = e;
             self.evq_head = (self.evq_head + 1) % EVQ;
         }
+    }
+
+    /// The learned system identity: (known, wacn, sysid, color).
+    pub fn system(&self) -> (bool, u32, u16, u16) {
+        (self.have_system, self.wacn, self.sysid, self.color)
     }
 
     /// Next event, or `None`.

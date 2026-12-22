@@ -39,6 +39,7 @@ pub mod civ_if;
 pub mod dpmr_if;
 pub mod xara_heap;
 pub mod xara_if;
+pub mod p25p2_if;
 pub mod p25t_if;
 /// Tests that use the shared station table or the map window take this.
 #[cfg(test)]
@@ -672,6 +673,7 @@ mod abi_guard {
             include_str!("xara_if.rs"),
             include_str!("xara_heap.rs"),
             include_str!("p25t_if.rs"),
+            include_str!("p25p2_if.rs"),
             include_str!("net_if.rs"),
         ];
         let mut sig = String::new();
@@ -771,6 +773,7 @@ mod abi_guard {
             include_str!("../include/shackbox_weather.h"),
             include_str!("../include/shackbox_wlgw.h"),
             include_str!("../include/shackbox_p25t.h"),
+            include_str!("../include/shackbox_p25p2.h"),
             include_str!("../include/shackbox_lookup.h"),
             include_str!("../include/shackbox_sota.h"),
         ];

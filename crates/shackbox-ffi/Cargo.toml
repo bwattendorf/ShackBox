@@ -80,4 +80,5 @@ wlgw = { path = "../wlgw" }
 xara-phy = { path = "../xara-phy" }
 xara-arq = { path = "../xara-arq" }
 p25trunk = { path = "../p25trunk" }
+p25p2 = { path = "../p25p2" }
 libm = "0.2"

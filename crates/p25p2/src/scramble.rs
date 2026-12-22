@@ -29,10 +29,10 @@ pub struct Scrambler {
 impl Scrambler {
     /// Seed from WACN (20 bits), system ID (12 bits) and colour code
     /// (12 bits). An all-zero seed becomes all ones, as the standard says.
-    pub fn new(wacn: u32, sysid: u16, color: u16) -> Self {
-        let mut seed = ((u64::from(wacn) & 0xF_FFFF) << 24)
-            | ((u64::from(sysid) & 0xFFF) << 12)
-            | (u64::from(color) & 0xFFF);
+    pub const fn new(wacn: u32, sysid: u16, color: u16) -> Self {
+        let mut seed = ((wacn as u64 & 0xF_FFFF) << 24)
+            | ((sysid as u64 & 0xFFF) << 12)
+            | (color as u64 & 0xFFF);
         seed &= MASK;
         if seed == 0 {
             seed = MASK;
