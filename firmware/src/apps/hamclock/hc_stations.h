@@ -20,10 +20,12 @@ struct hc_load {
     int over;                           /* good lines past the list's WST_N */
 };
 
-/* @csv (NUL-ended) into @l (cleared first), each placeable line one
- * station at @now_s, source WST_APRS, not approximate. The first WST_N
- * placeable lines are kept; the rest are counted in @st->over (@st may
- * be 0). The count placed. */
+/* @csv (NUL-ended) into @l, each placeable line one station, source
+ * WST_APRS, not approximate. A call already on @l keeps the time it was
+ * first placed (so it fades, world_st.h); only a call new to @l is
+ * stamped @now_s; calls no longer in @csv go. The first WST_N placeable
+ * lines are kept; the rest are counted in @st->over (@st may be 0). The
+ * count placed. */
 int hc_stations_load(struct wst_list *l, const char *csv, uint32_t now_s, struct hc_load *st);
 
 #endif

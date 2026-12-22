@@ -31,6 +31,7 @@ int main(void)
     int32_t v;
     const struct wst *s;
 
+    wst_clear(&l);
     /* the decimal parser the loader uses */
     CHECK_EQ(deg("41.5", 0, &v), 0);
     CHECK_EQ(v, 41500000);
@@ -111,6 +112,34 @@ int main(void)
     CHECK(wst_find(&l, "K99AB") != 0);
     CHECK(wst_find(&l, "K100AB") == 0);
     CHECK(wst_find(&l, "K104AB") == 0);
+
+    /* loaded again (the file read again): a station still there keeps the
+     * time it was first placed, so it fades; only a new one is stamped
+     * now; one gone from the file goes from the map; one moved in the file
+     * moves but is not made new */
+    wst_clear(&l);
+    CHECK_EQ(hc_stations_load(&l, "K1ABC,FN42\nG0ABC,IO91\nVK3ABC,QF22\n", 100, 0), 3);
+    CHECK_EQ(hc_stations_load(&l, "K1ABC,FN42\nVK3ABC,QF23\nJA1ABC,PM95\n", 100 + WST_FADE_S + 60, 0), 3);
+    s = wst_find(&l, "K1ABC");
+    CHECK(s && s->heard_s == 100);
+    CHECK(s && wst_fade(s, 100 + WST_FADE_S + 60) < 255);
+    s = wst_find(&l, "VK3ABC");
+    CHECK(s && s->heard_s == 100);
+    CHECK(s && s->lat_e6 != 0);
+    {
+        int32_t la, lo;
+
+        CHECK_EQ(maiden_pos("QF23", &la, &lo), 0);
+        CHECK(s && s->lat_e6 == la && s->lon_e6 == lo);
+    }
+    s = wst_find(&l, "JA1ABC");
+    CHECK(s && s->heard_s == 100 + WST_FADE_S + 60);
+    CHECK(wst_find(&l, "G0ABC") == 0);
+    /* the same file every tick: nobody is made new */
+    for (uint32_t t = 200; t < 200 + WST_AGE_S; t += 600)
+        hc_stations_load(&l, "K1ABC,FN42\n", t, 0);
+    s = wst_find(&l, "K1ABC");
+    CHECK(s && s->heard_s == 100);
 
     return check_done("test_hc_stations");
 }
