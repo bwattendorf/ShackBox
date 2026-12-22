@@ -40,6 +40,13 @@ test (attenuator loss, sideband and spurs, transmit on each band at 1 %
 into the dummy load) and the fixes it finds; each fix with its test and
 a radio retest before that release.
 
+**v0.6.0-beta.0 PUBLISHED 2026-12-22 (pre-release, tag at 203d19371):**
+ShackBox-0.6.0-beta.0.zip, sha256 cef5dd8d...8573d. Card from master
+142844608 (APP dcd78f8d, BOOT cccf2c56, DSPPROG d205c52b), same bytes as
+the card tested on the radio: screen self-test 253 passed, 0 failed, 2
+skipped; Rust 2,771/0, firmware 2,983,730/0; RAM 122,488 B free.
+Next: the non-beta after the tinySA bench.
+
 **NOW (Bruce, 2026-12-17 08:52): push what is done and test it.** Do not
 wait for the weekend listen test. (1) Push the firmware work that is
 finished and passing to GitHub now: the combined build beta2-next
