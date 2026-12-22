@@ -20,6 +20,9 @@ by name across the files through
   - direct calls, and
   - functions named without a call in a body it reaches (a callback
     handed over, e.g. pskrep_init(.., lend, give_back)),
+  - a mode on the ARM named in a body it reaches (a struct dv_mode, as
+    dv_fdv: modes.h): every function its initializer names (the voc
+    task's and FREEDV.BIN's modem task call them through the struct),
 
 and, for the gui task, everything LVGL calls back (every function named
 in lv_obj_add_event_cb(), lv_timer_create() or lv_async_call()). If any
@@ -81,6 +84,8 @@ KEYWORDS = {"if", "for", "while", "switch", "return", "sizeof", "do", "else"}
 IDENT = re.compile(r"\b([A-Za-z_]\w*)\b(\s*\()?")
 LIB_CALL = re.compile(r"\b(?:sbx_|freedv_|codec2_)\w+\s*\(")
 LIB_PREFIX = ("sbx_", "freedv_", "codec2_")
+# a file-scope "struct dv_mode NAME = { ... };" (modes.h): its functions
+DV_MODE = re.compile(r"^(static\s+)?(?:const\s+)?struct\s+dv_mode\s+([A-Za-z_]\w*)\s*=\s*\{", re.M)
 GUI_CALLBACKS = re.compile(r"\b(?:lv_obj_add_event_cb\s*\([^,]*,|lv_timer_create\s*\(|lv_async_call\s*\()"
                            r"\s*([A-Za-z_]\w*)")
 
@@ -135,6 +140,14 @@ for path_ in sources():
             local[rel].add(name)
         else:
             public.setdefault(name, []).append(key)
+    for m in DV_MODE.finditer(s):       # a mode's table: a "body" naming its functions
+        j = s.find("};", m.end())
+        key = (rel, m.group(2))
+        bodies[key] = bodies.get(key, "") + "\n" + s[m.end():j]
+        if m.group(1):
+            local[rel].add(m.group(2))
+        else:
+            public.setdefault(m.group(2), []).append(key)
     named += [(rel, m.group(1)) for m in re.finditer(r"\bxTaskCreate\s*\(\s*([A-Za-z_]\w*)", s)]
     gui_callbacks += [(rel, n) for n in GUI_CALLBACKS.findall(s)]
 
