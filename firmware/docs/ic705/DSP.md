@@ -187,7 +187,8 @@ for every mode, so a mode change needs no load.
 own: `65 00 00 0r` instant replay (it was `6F` until upstream's ALC took
 that number, va3bpf/Open705 bf75c78, then `69` until upstream's CW keyer
 took that, 9bd89ef), `64` the keyer memories' runs into upstream's keyer
-(`71` until upstream's twin PBT took that, 5a44c68). Upstream's numbers
+(`71` until upstream's twin PBT took that, 5a44c68), `5D kk vv vv` the
+receive options (WFM de-emphasis; `docs/SHARC_RX.md`). Upstream's numbers
 win: when Open705 takes a number ShackBox used, ShackBox's word moves.
 
 The stream after the kernel goes by RSPI3 at 16.7 MHz, set up before the

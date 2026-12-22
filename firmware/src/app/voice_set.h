@@ -52,7 +52,8 @@ int voice_set_track(struct settings *s, const struct voice_now *n);
  * (voice_set_take: into the settings) and sets the radio to it. -1 none.
  * The page never writes these settings itself, so the radio task's
  * tracking cannot put an older value over a change. */
-enum { VOICE_REQ_AGC = 1, VOICE_REQ_FILTER, VOICE_REQ_START, VOICE_REQ_WFM_MONO, VOICE_REQ_TBW };
+enum { VOICE_REQ_AGC = 1, VOICE_REQ_FILTER, VOICE_REQ_START, VOICE_REQ_WFM_MONO, VOICE_REQ_TBW,
+       VOICE_REQ_DEEMPH };
 #define VOICE_REQ(kind, mode, value) ((kind) << 16 | ((mode) & 0xFF) << 8 | ((value) & 0xFF))
 extern volatile int voice_set_req;
 /* @req into @s; 1 if it was a request this file knows (then settings_set
@@ -78,6 +79,18 @@ int voice_set_wfm_mono(const struct settings *s);
 int voice_set_tbw(const struct settings *s);
 /* the page's step: WIDE -> MID -> NAR -> WIDE (another value: MID's next) */
 int voice_set_next_tbw(int tbw);
+
+/* The SHARC's receive options (rtos/settings.h bytes 864..867;
+ * docs/SHARC_RX.md). WFM's de-emphasis: AUTO (0, the default: by the
+ * radio's region), 75 us or 50 us. Receive only. */
+enum { VOICE_DEEMPH_AUTO, VOICE_DEEMPH_75, VOICE_DEEMPH_50 };
+/* the choice kept: VOICE_DEEMPH_*; AUTO for 0 and any byte out of range */
+int voice_set_deemph(const struct settings *s);
+/* 1: 50 us, 0: 75 us. AUTO: 75 us when @region_us (the transmit plan is
+ * the US one, the Americas' 75 us), 50 us for every other region */
+int voice_set_deemph50(const struct settings *s, int region_us);
+/* the page's step: AUTO -> 75 -> 50 -> AUTO */
+int voice_set_next_deemph(int d);
 
 /* SET > DV Modes > dPMR (dpmr_ui.c): its channel kept, 1..VOICE_DPMR_CHANS
  * (dpmr_rx.h DPMR446_CHANS), 0 none; and the page's voice, polarity and

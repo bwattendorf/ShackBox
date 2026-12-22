@@ -39,8 +39,11 @@ OWNERS = {
 # is checked here: the keyer memories' runs (off 0x71, upstream's PBT word)
 SHARC_ONLY = {
     0x64: "cwkey_word",
+    0x5D: "rxopt_word",         # the receive options (dsp/rxopt.h; sent by drivers/rx_dsp.c)
 }
 CWKEY_WORD = 0x64
+# ours: the SHARC's receive options, 5D kk vv vv (dsp/rxopt.h, drivers/rx_dsp.h)
+RXOPT_WORD = 0x5D
 # upstream's numbers (va3bpf/Open705): free here, or taken by its handler
 UPSTREAM = {}
 REPLAY_WORD = 0x65
@@ -105,6 +108,14 @@ def main():
     cwh = strip_comments((ROOT / "drivers/cw_key.h").read_text())
     for m in re.finditer(r"0x([0-9A-Fa-f]{2})[0-9A-Fa-f]{6}u", cwh):
         ok(int(m.group(1), 16) == CWKEY_WORD, "drivers/cw_key.h: a word %s, not %02X" % (m.group(0), CWKEY_WORD))
+    # the receive options: both sides name the same number, and only
+    # drivers/rx_dsp.c makes the word (no cmd(0x5D...) anywhere)
+    rxh = strip_comments((ROOT / "dsp/rxopt.h").read_text())
+    m = re.search(r"#define\s+RXOPT_WORD\s+0x([0-9A-Fa-f]{2})", rxh)
+    ok(m is not None and int(m.group(1), 16) == RXOPT_WORD, "dsp/rxopt.h: RXOPT_WORD is %02X" % RXOPT_WORD)
+    arm = strip_comments((ROOT / "drivers/rx_dsp.h").read_text())
+    m = re.search(r"#define\s+RX_DSP_WORD\s+0x([0-9A-Fa-f]{2})u", arm)
+    ok(m is not None and int(m.group(1), 16) == RXOPT_WORD, "drivers/rx_dsp.h: RX_DSP_WORD is %02X" % RXOPT_WORD)
     for n, call in seen.items():
         if call in OWNERS.values():
             ok(OWNERS.get(n) == call, "dsp/main.c: %s takes word %02X, not its own" % (call, n))
@@ -117,6 +128,7 @@ def main():
         s = strip_comments(p.read_text(errors="replace"))
         for m in re.finditer(r"\bcmd\(\s*0x([0-9A-Fa-f]{2})[0-9A-Fa-f]{6}", s):
             n = int(m.group(1), 16)
+            ok(n != RXOPT_WORD, "%s sends the receive options' word itself (drivers/rx_dsp.c makes it)" % p.name)
             if n in senders:
                 senders[n].append(p.relative_to(ROOT).as_posix())
     for n in OWNERS:
@@ -134,6 +146,7 @@ def main():
     stock = {int(w, 16) >> 24 for w in re.findall(r"0x([0-9A-Fa-f]{8})", start.group(1))} if start else set()
     ok(len(stock) > 20, "drivers/dsp.c: startup_words found")
     ok(REPLAY_WORD not in stock, "the replay word %02X is one stock sends at start" % REPLAY_WORD)
+    ok(RXOPT_WORD not in stock, "the receive options' word %02X is one stock sends at start" % RXOPT_WORD)
     up = None
     for ref in ("upclone/develop", "up/develop"):
         try:
@@ -147,6 +160,7 @@ def main():
         up_tops = {n for n, _ in tops(strip_comments(up))}
         ok(REPLAY_WORD not in up_tops, "the replay word %02X is taken by upstream's SHARC program" % REPLAY_WORD)
         ok(CWKEY_WORD not in up_tops, "the keyer memories' word %02X is taken by upstream's SHARC program" % CWKEY_WORD)
+        ok(RXOPT_WORD not in up_tops, "the receive options' word %02X is taken by upstream's SHARC program" % RXOPT_WORD)
 
     print("test_dsp_words: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0

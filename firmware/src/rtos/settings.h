@@ -520,6 +520,16 @@ struct settings {
      * without our call, a locator and the Wi-Fi, whatever it says */
     uint8_t pskrep;
     uint8_t pad862[2];                  /* 862..863: padding, saved as 0 */
+    /* 864..867: SET > Voice Modes, the SHARC's receive options
+     * (app/voice_set.h, drivers/rx_dsp.h, docs/SHARC_RX.md; branch
+     * sharc-rx). Every file before them is 864 bytes or shorter, so they
+     * read 0, each option's default; so does a reset. Receive only: none
+     * of them reaches the transmitter or the power. */
+    /* 864: WFM's de-emphasis: VOICE_DEEMPH_75 (1) 75 us, VOICE_DEEMPH_50
+     * (2) 50 us; 0 or anything else by the radio's region (US 75 us, every
+     * other plan 50 us) */
+    uint8_t vs_wfm_deemph;
+    uint8_t pad865[3];                  /* 865..867: padding, saved as 0 */
 };
 
 

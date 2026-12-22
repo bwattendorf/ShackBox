@@ -1,6 +1,8 @@
 /* SET > Voice Modes, the radio task's side: see voice_radio.h */
 #include "passband.h"
 #include "radio.h"
+#include "radio_region.h"
+#include "rx_dsp.h"
 #include "settings.h"
 #include "voice_radio.h"
 #include "voice_set.h"
@@ -16,11 +18,24 @@ static int extras(const struct settings *s)
     return changed;
 }
 
+/* The SHARC's receive options (drivers/rx_dsp.h) as kept: the radio task
+ * sends each when it changes. WFM's de-emphasis AUTO goes by the region
+ * (75 us for the US plan, and while the region is not known yet, as the
+ * DSP program starts; 50 us for every other plan). */
+static void rx_dsp_options(const struct settings *s)
+{
+    const struct radio_region *r = radio_region_get();
+    int us = r->state == 0 || radio_region_us();
+
+    rx_dsp_deemph50 = voice_set_deemph50(s, us);
+}
+
 void voice_radio_keep(const struct settings *s)
 {
     for (int m = 0; m < RADIO_MODES; m++)
         radio_mode_keep(m, voice_set_filter(s, m), voice_set_agc(s, m));
     extras(s);                                  /* before the first radio_set: its words carry them */
+    rx_dsp_options(s);
 }
 
 void voice_radio_funcs(const struct settings *s)
@@ -36,6 +51,7 @@ void voice_radio_poll(void)
     int req = voice_set_req, mode;
 
     settings_get(&s);
+    rx_dsp_options(&s);
     if (req >= 0) {
         voice_set_req = -1;
         if (voice_set_take(&s, req, &mode)) {

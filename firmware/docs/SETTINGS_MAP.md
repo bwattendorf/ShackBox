@@ -3,8 +3,9 @@
 `\IC-705\SETTINGS.BIN` and `SETTINGS.BAK` (`src/rtos/settings.c`): a
 20-byte header (`"IC705SET"`, u16 version, u16 size, u32 count, u32
 CRC-32), then `struct settings` (`src/rtos/settings.h`). int17 writes
-**version 3**, 864 bytes of data (884 with the header; the file buffer is
-1024 bytes, checked at build time; 864 is a multiple of 4). int17 itself
+**version 3**, 868 bytes of data (888 with the header; the file buffer is
+1024 bytes, checked at build time; 868 is a multiple of 4; 864 until
+the SHARC's receive options, sharc-rx, whose bytes such a file reads 0). int17 itself
 wrote 860 (the same version 3, before WEATHER's byte 860 and PSKReporter's
 861 were appended: such a file reads both 0, US units and PSKReporter OFF; until 2026-12-22 a 0 here meant ON).
 int16 wrote version 2, 728 bytes.
@@ -24,6 +25,7 @@ int16 wrote version 2, 728 bytes.
 | 812..855 | APRS beacon words (console `aprs set`): SSID 812, path 813, symbol 814, padding 815, comment 816..852, padding 853..855 | cloud/settings-digital2 (836..879 there) | 0: the frame as always sent (-7, WIDE1-1,WIDE2-1, `/[`, "ShackBox") |
 | 856..859 | NAVTEX tone centre 856, WL GATEWAYS BAND 858 and MODE 859 filters | cloud/settings-digital2 (880..883 there) | 0: 1000 Hz, all bands, all modes |
 | 860..863 | MENU > DIGITAL > WEATHER's units 860 (`SBX_WX_UNIT_*` bits, each set metric; docs/WEATHER.md), SET > Function > PSKReporter 861 (app/pskrep.h: 2 ON, anything else OFF; until 2026-12-22 it was 0 ON, 1 OFF), padding 862..863 | int17-pages (860) and pskreporter-send (which had PSKReporter at 860; int18 moved it to 861) | 0: F, mph, inHg, mi; PSKReporter OFF (Bruce's default since 2026-12-22: off until it is set up) |
+| 864..867 | SET > Voice Modes, the SHARC's receive options (docs/SHARC_RX.md): WFM de-emphasis 864 (1 75 us, 2 50 us, anything else AUTO: by the region), padding 865..867 | sharc-rx | 0: AUTO (75 us on the US plan, 50 us elsewhere) |
 
 The cloud branches' named padding (their `pad400`, and
 cloud/settings-digital2's `pad728[72]` left for the voice pass) is not
@@ -65,6 +67,9 @@ plan whatever the byte says.
   its default; Transmit, Max TX Power and byte 313 as the file has them.
 - **Version 3**: int17's layout, read whole. A later, longer layout is
   read up to our own size.
+- **Builds before sharc-rx** read this 868-byte file as a later, longer
+  layout of version 3, up to their own 864 bytes: everything but the
+  de-emphasis, which they do not have.
 - **Older builds and int17's file**: the size is 864 (int17 wrote 860;
   the two bytes after it, WEATHER's units and PSKReporter's, read 0 from
   such a file: US units, ON). int17 reads this file whole up to its own
@@ -87,7 +92,9 @@ of 0, 116, 344, 399, 400, 408, 412, 424, 464, 616, 640, 727, 728, 760
 and 776 bytes, version 1 and 2, full of 0xFF where it matters, read with
 the new fields 0 and Transmit not ON (`test_startup_cw_bytes`,
 `test_voice2_fields`, `test_dig2_bytes`, `test_wx_units_byte`, which
-also reads int17's 860-byte version 3 file); `test_versions`: a voice-branch
+also reads int17's 860-byte version 3 file); `test_sharc_rx_bytes`: version
+1, 2 and 3 files up to 864 bytes and a version 2 file of 884, full of 0xFF,
+read byte 864 as 0; `test_versions`: a voice-branch
 and a hotspot-branch version 1 file, int16's version 2 file, version 2
 files of 729..884 bytes (the cloud branches' among them) read to 728,
 the 760-byte one with its Start-up Morse bytes, a version 3 file read

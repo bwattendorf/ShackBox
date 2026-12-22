@@ -46,7 +46,7 @@ ran on a radio.
 | NB/NR/notch at start | all | SET > Voice Modes | AS LEFT | `vs_funcs_start` (631) | voice_set.c | - |
 | WFM stereo / mono | WFM | SET > Voice Modes (new) | stereo (on the phones) | `vs_wfm_mono` (760) | voice_radio.c -> radio_wfm_mono (66 word bit 1); before: nothing set it | **BUILT here** |
 | WFM RDS line | WFM | SET > Function | ON | `rds_off` (306) | yes | - |
-| WFM de-emphasis (75/50 us) | WFM | none | as our DSP | no | - | DSP work (laptop) |
+| WFM de-emphasis (75/50 us) | WFM | SET > Voice Modes (right of WFM on phones) | AUTO: 75 us on the US plan, 50 us elsewhere | `vs_wfm_deemph` (864) | voice_radio -> rx_dsp (5D 01 word), dsp/wfm.c | built on sharc-rx (docs/SHARC_RX.md); radio check pending |
 | Mic gain | SSB, AM, FM (TX) | MULTI | 50 % | `mic_gain` (multi) | main.c, radio_ui -> radio_mic_gain (DSP) | - |
 | Compressor on / level | SSB (TX) | FUNCTION COMP, MULTI | OFF / 5 | `comp_on` (408), `comp` | main.c -> radio_comp_* | upstream #47's, as merged |
 | ALC | SSB, AM (TX) | none (upstream #47's loop) | - | no | - | not a setting in stock either |
@@ -186,7 +186,8 @@ no task stack use beyond a 96-byte line buffer in the gui task).
 6. **NB level/depth/width, NR level, manual notch**: stock's words are
    known (docs/ic705/DSP.md), but our SHARC program does not read them;
    DSP work first, then settings.
-7. **WFM de-emphasis** (75/50 us): DSP work.
+7. **WFM de-emphasis** (75/50 us): built on branch sharc-rx (docs/SHARC_RX.md);
+   radio check pending.
 8. **P25 RX talk-group filter, NXDN RX group filter**: the receivers report
    the destination (dvf_heard_ids); a filter like DMR's talk group needs
    the receive-side gate in p25.c / nxdn.c and a row on their pages.

@@ -1,0 +1,20 @@
+/* ShackBox's receive options (rxopt.c): the ARM's word 5D kk vv vv, one
+   word number for every option, kk the option, vvvv its value. Stock's
+   program has no 5D word, nor does upstream's (va3bpf/Open705, whose own
+   numbers run down from 7F); tools/test_dsp_words.py checks that no other
+   handler takes it. The ARM builds the words in drivers/rx_dsp.c.
+
+     5D 01 00 0v   WFM's de-emphasis: v 0 75 us (the default), 1 50 us
+
+   An option not known here is left alone. Receive only: nothing here
+   reaches the transmitter (tx.c) or the words that key the radio. */
+
+#ifndef RXOPT_H
+#define RXOPT_H
+
+#define RXOPT_WORD   0x5D       /* the word's number (top byte) */
+#define RXOPT_DEEMPH 0x01       /* kk: WFM's de-emphasis */
+
+void rxopt_word(int w);
+
+#endif

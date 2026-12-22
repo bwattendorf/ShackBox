@@ -40,6 +40,7 @@
        rds.c    WFM's RDS subcarrier to baseband for the ARM (src/modes/rds.c)
        replay.c instant replay: the ARM's sound in place of the receive
                 audio (the 69 word)
+       rxopt.c  ShackBox's receive options, the 5D word (rxopt.h)
 
    g21k's C: int and float are 32 bits, C89 (declarations first). */
 
@@ -59,6 +60,7 @@
 #include "filt.h"
 #include "replay.h"
 #include "cwkey.h"
+#include "rxopt.h"
 
 /* Read by tools/sharc/test_dsp_boot.py through the build's symbol dump:
    keep their names. */
@@ -427,6 +429,8 @@ static void command(int w)
     replay_word(w);             /* ShackBox: instant replay (replay.h; 69 until upstream's keyer took it) */
   else if (top == 0x64)
     cwkey_word(w);              /* ShackBox: the keyer memories' runs, into keyer.c (cwkey.h; was 71) */
+  else if (top == 0x5D)
+    rxopt_word(w);              /* ShackBox: the receive options (rxopt.h) */
   else if (top == 0x00) {
     transmitting = (w >> 23) & 1;
     rf_txrx(w);

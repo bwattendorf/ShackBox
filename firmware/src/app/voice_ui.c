@@ -6,6 +6,7 @@
 #include "menu_ui.h"
 #include "popup.h"
 #include "radio.h"
+#include "rx_dsp.h"
 #include "settings.h"
 #include "theme.h"
 #include "voice_set.h"
@@ -34,9 +35,9 @@ static const uint16_t not_yet[][2] = {
 
 static struct {
     lv_obj_t *root;
-    lv_obj_t *agc[ROWS], *fil[ROWS], *now[ROWS], *start, *wfm, *tbw;
+    lv_obj_t *agc[ROWS], *fil[ROWS], *now[ROWS], *start, *wfm, *tbw, *deemph;
     void (*exit)(void);
-    int agc_shown[ROWS], fil_shown[ROWS], now_shown[ROWS], start_shown, wfm_shown, tbw_shown;
+    int agc_shown[ROWS], fil_shown[ROWS], now_shown[ROWS], start_shown, wfm_shown, tbw_shown, deemph_shown;
 } v;
 
 static void on_return(lv_event_t *e)
@@ -97,6 +98,17 @@ static void on_wfm(lv_event_t *e)
     (void)e;
     settings_get(&s);
     voice_set_req = VOICE_REQ(VOICE_REQ_WFM_MONO, 0, voice_set_wfm_mono(&s) ? 0 : VOICE_WFM_MONO);
+}
+
+/* WFM's de-emphasis: AUTO (by the region) -> 75 us -> 50 us. Receive
+ * only: the SHARC's WFM audio (drivers/rx_dsp.h) */
+static void on_deemph(lv_event_t *e)
+{
+    struct settings s;
+
+    (void)e;
+    settings_get(&s);
+    voice_set_req = VOICE_REQ(VOICE_REQ_DEEMPH, 0, voice_set_next_deemph(voice_set_deemph(&s)));
 }
 
 /* SSB's TX bandwidth: WIDE -> MID -> NAR. Only the transmit audio's
@@ -164,9 +176,10 @@ void voice_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     text(LBL_X, y + 3, tr(STR_VOICE_FUNCS_AT_START), UI_DIM);
     key(FIL_X, y, KEY_W, KEY_H, on_start, 0, &v.start);
     y += ROW_H;
-    v.wfm_shown = v.tbw_shown = -1;
+    v.wfm_shown = v.tbw_shown = v.deemph_shown = -1;
     text(LBL_X, y + 3, tr(STR_VOICE_WFM_AUDIO), UI_DIM);
     key(FIL_X, y, KEY_W, KEY_H, on_wfm, 0, &v.wfm);
+    key(NOW_X, y, KEY_W, KEY_H, on_deemph, 0, &v.deemph);     /* its de-emphasis */
     y += ROW_H;
     text(LBL_X, y + 3, tr(STR_VOICE_TBW), UI_DIM);
     key(FIL_X, y, KEY_W, KEY_H, on_tbw, 0, &v.tbw);
@@ -224,10 +237,19 @@ void voice_ui_update(void)
     }
     {
         int mono = voice_set_wfm_mono(&s), tbw = voice_set_tbw(&s);
+        /* the de-emphasis: AUTO shows what the region made of it (the radio task's choice) */
+        int d = voice_set_deemph(&s), us50 = rx_dsp_deemph50 == 1;
+        int shown = d == VOICE_DEEMPH_AUTO ? 3 + us50 : d;
 
         if (mono != v.wfm_shown) {
             v.wfm_shown = mono;
             lv_label_set_text(v.wfm, mono ? tr(STR_VOICE_MONO) : tr(STR_VOICE_STEREO));
+        }
+        if (shown != v.deemph_shown) {
+            v.deemph_shown = shown;
+            lv_label_set_text(v.deemph, d == VOICE_DEEMPH_75 ? tr(STR_VOICE_DEEMPH_75)
+                                        : d == VOICE_DEEMPH_50 ? tr(STR_VOICE_DEEMPH_50)
+                                        : us50 ? tr(STR_VOICE_DEEMPH_AUTO50) : tr(STR_VOICE_DEEMPH_AUTO75));
         }
         if (tbw != v.tbw_shown) {
             v.tbw_shown = tbw;

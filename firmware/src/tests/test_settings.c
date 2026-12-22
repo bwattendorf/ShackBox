@@ -475,7 +475,9 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, wx_units), 860);  /* MENU > DIGITAL > WEATHER */
     CHECK_EQ((int)offsetof(struct settings, pskrep), 861);    /* SET > Function > PSKReporter */
     CHECK_EQ((int)offsetof(struct settings, pad862), 862);
-    CHECK_EQ((int)sizeof(struct settings), 864);
+    CHECK_EQ((int)offsetof(struct settings, vs_wfm_deemph), 864);    /* SET > Voice Modes: WFM de-emphasis */
+    CHECK_EQ((int)offsetof(struct settings, pad865), 865);
+    CHECK_EQ((int)sizeof(struct settings), 868);
     CHECK_EQ((int)sizeof(struct settings) % 4, 0);
     CHECK(HEADER + sizeof(struct settings) <= sizeof buf);     /* a file still fits settings.c's buffer */
     {
@@ -2047,6 +2049,51 @@ static void test_wx_units_byte(void)
     CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
 }
 
+/* SET > Voice Modes, the SHARC's receive options (bytes 864..867, branch
+ * sharc-rx, app/voice_set.h): every older file, int18's own 864-byte
+ * version 3 file full of 0xFF included, reads them 0 (WFM de-emphasis by
+ * the region), with Transmit as the file had it (OFF); values saved are
+ * read back and the bytes before them stay as they were */
+static void test_sharc_rx_bytes(void)
+{
+    static const struct { int v, size; } old_files[] = {
+        { 1, 344 }, { 1, 424 }, { 2, 728 }, { 2, 760 }, { 2, 884 }, { 3, 776 }, { 3, 860 }, { 3, 864 },
+    };
+    static uint8_t old[1024];
+    struct settings s;
+
+    for (int i = 0; i < (int)(sizeof old_files / sizeof old_files[0]); i++) {
+        memset(old, 0xFF, sizeof old);
+        old[344] = 0;                   /* Transmit as an older file saved it: OFF */
+        put_version = old_files[i].v;
+        put_file("SETTINGS.BIN", 2500 + i, old, old_files[i].size, 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.vs_wfm_deemph, 0);
+        CHECK_EQ(s.pad865[0] | s.pad865[1] | s.pad865[2], 0);
+        CHECK_EQ(s.tx_enable, 0);
+    }
+    put_version = 1;
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    s.vs_wfm_deemph = 2;                /* 50 us */
+    s.pskrep = 2;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    CHECK(from >= 0);
+    settings_get(&s);
+    CHECK_EQ(s.vs_wfm_deemph, 2);
+    CHECK_EQ(s.pskrep, 2);              /* the byte before them untouched */
+    CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
+}
+
 /* SET > Voice Modes (bytes 616..634; 450..468 on cloud/settings-voice,
  * app/voice_set.h): every older file, even one full of 0xFF, reads them 0,
  * each mode's default, and Transmit stays OFF; values saved are read back;
@@ -2300,6 +2347,8 @@ int main(void)
     make_card();
     test_dig2_bytes();
     test_wx_units_byte();
+    make_card();
+    test_sharc_rx_bytes();
     make_card();
     test_versions();
     make_card();

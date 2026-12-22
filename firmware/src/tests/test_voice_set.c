@@ -14,6 +14,7 @@
 #include "settings.h"
 #include "../app/voice_set.c"
 #include "../app/voice_radio.c"
+#include "../drivers/rx_dsp.c"
 
 /* ------------------------------------------------- the stand-in radio */
 
@@ -23,6 +24,20 @@ volatile int radio_want_nb = -1, radio_want_nr = -1, radio_want_notch = -1;
 int radio_wfm_mono;                     /* radio.c's: the 66 word's bit 1 */
 volatile int radio_ssb_tbw = PASSBAND_TBW_MID;  /* radio.c's: SSB's 22 word's low byte */
 volatile int radio_want_passband;       /* radio.c's: the passband words again */
+
+/* radio_region.c's: decided (or not yet), the US plan or not */
+static struct radio_region region = { .state = 1 };
+static int region_us = 1;
+
+const struct radio_region *radio_region_get(void)
+{
+    return &region;
+}
+
+int radio_region_us(void)
+{
+    return region_us;
+}
 
 static uint8_t keep_filter[RADIO_MODES], keep_agc[RADIO_MODES];  /* as radio.c's tables, + 1 */
 static int sent_filter, sent_agc, sent_funcs;                    /* words "sent" */
@@ -154,16 +169,18 @@ static void start(uint32_t hz, int mode)
     voice_radio_funcs(&s);
 }
 
-/* the bytes outside 616..634 (450..468 on cloud/settings-voice) and
- * 760..761 (the second pass) equal: nothing else changed */
+/* the bytes outside 616..634 (450..468 on cloud/settings-voice),
+ * 760..761 (the second pass) and 864 (the SHARC's receive options) equal:
+ * nothing else changed */
 static int others_same(const struct settings *a, const struct settings *b)
 {
     const uint8_t *x = (const uint8_t *)a, *y = (const uint8_t *)b;
     size_t lo = offsetof(struct settings, vs_agc), hi = offsetof(struct settings, pad635);
     size_t lo2 = offsetof(struct settings, vs_wfm_mono), hi2 = offsetof(struct settings, pad762);
+    size_t lo3 = offsetof(struct settings, vs_wfm_deemph), hi3 = offsetof(struct settings, pad865);
 
     for (size_t i = 0; i < sizeof *a; i++)
-        if ((i < lo || i >= hi) && (i < lo2 || i >= hi2) && x[i] != y[i])
+        if ((i < lo || i >= hi) && (i < lo2 || i >= hi2) && (i < lo3 || i >= hi3) && x[i] != y[i])
             return 0;
     return 1;
 }
@@ -526,6 +543,73 @@ static void test_wfm_tbw(void)
     CHECK_EQ(set.tx_max_pct, 0);
 }
 
+/* WFM's de-emphasis (byte 864, the SHARC's receive options): old files
+ * and damaged bytes read AUTO; AUTO is 75 us on the US plan (and while
+ * the region is not known yet), 50 us on every other; the page's choice
+ * is kept and wins over the region; the word the radio task sends follows
+ * (drivers/rx_dsp.c), once a change and again on a resend */
+static void test_deemph(void)
+{
+    struct settings s;
+    struct rx_dsp want, sent = { -1 };
+    uint32_t w[RX_DSP_MAX_WORDS];
+    int m;
+
+    memset(&s, 0, sizeof s);            /* every file before it */
+    CHECK_EQ(voice_set_deemph(&s), VOICE_DEEMPH_AUTO);
+    for (int v = 0; v < 256; v++) {
+        s.vs_wfm_deemph = (uint8_t)v;
+        CHECK_EQ(voice_set_deemph(&s), v == 1 || v == 2 ? v : VOICE_DEEMPH_AUTO);
+        CHECK_EQ(voice_set_deemph50(&s, 1), v == 2);
+        CHECK_EQ(voice_set_deemph50(&s, 0), v != 1);
+    }
+    CHECK_EQ(voice_set_next_deemph(VOICE_DEEMPH_AUTO), VOICE_DEEMPH_75);
+    CHECK_EQ(voice_set_next_deemph(VOICE_DEEMPH_75), VOICE_DEEMPH_50);
+    CHECK_EQ(voice_set_next_deemph(VOICE_DEEMPH_50), VOICE_DEEMPH_AUTO);
+    memset(&s, 0, sizeof s);
+    CHECK_EQ(voice_set_take(&s, VOICE_REQ(VOICE_REQ_DEEMPH, 0, 3), &m), 0);
+    CHECK_EQ(s.vs_wfm_deemph, 0);
+    CHECK_EQ(voice_set_take(&s, VOICE_REQ(VOICE_REQ_DEEMPH, 0, VOICE_DEEMPH_50), &m), 1);
+    CHECK_EQ(s.vs_wfm_deemph, VOICE_DEEMPH_50);
+    CHECK_EQ(m, -1);
+
+    /* the radio task's variable: AUTO by the region */
+    memset(&set, 0, sizeof set);
+    region.state = 0;                   /* not known yet: 75 us, as the DSP starts */
+    region_us = 0;
+    start(102100000, RADIO_WFM);
+    CHECK_EQ(rx_dsp_deemph50, 0);
+    region.state = 1;                   /* decided: not the US plan */
+    voice_radio_poll();
+    CHECK_EQ(rx_dsp_deemph50, 1);
+    region_us = 1;                      /* the US plan */
+    voice_radio_poll();
+    CHECK_EQ(rx_dsp_deemph50, 0);
+    /* the page's 50 us wins over the US plan, kept over a power cycle */
+    voice_set_req = VOICE_REQ(VOICE_REQ_DEEMPH, 0, VOICE_DEEMPH_50);
+    voice_radio_poll();
+    voice_radio_poll();
+    CHECK_EQ(set.vs_wfm_deemph, VOICE_DEEMPH_50);
+    CHECK_EQ(rx_dsp_deemph50, 1);
+    start(102100000, RADIO_WFM);
+    CHECK_EQ(rx_dsp_deemph50, 1);
+    CHECK_EQ(set.tx_enable, 0);
+
+    /* the words: none while not known, one on a change, none again, all on a resend */
+    want.deemph50 = -1;
+    CHECK_EQ(rx_dsp_words(&want, &sent, 1, w), 0);
+    want.deemph50 = 1;
+    CHECK_EQ(rx_dsp_words(&want, &sent, 0, w), 1);
+    CHECK_EQ(w[0], 0x5D010001u);
+    CHECK_EQ(rx_dsp_words(&want, &sent, 0, w), 0);
+    CHECK_EQ(rx_dsp_words(&want, &sent, 1, w), 1);
+    CHECK_EQ(w[0], 0x5D010001u);
+    want.deemph50 = 0;
+    CHECK_EQ(rx_dsp_words(&want, &sent, 0, w), 1);
+    CHECK_EQ(w[0], 0x5D010000u);
+    CHECK_EQ(w[0] >> 24, RX_DSP_WORD);  /* only ever the receive options' word */
+}
+
 /* the voice bytes' layout as voice_set.c uses it */
 static void test_layout(void)
 {
@@ -552,6 +636,7 @@ int main(void)
     test_steps();
     test_dpmr();
     test_wfm_tbw();
+    test_deemph();
     test_nothing_else();
     return check_done("test_voice_set");
 }

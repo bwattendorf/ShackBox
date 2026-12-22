@@ -85,6 +85,11 @@ int voice_set_take(struct settings *s, int req, int *mode)
             return 0;
         s->vs_ssb_tbw = (uint8_t)(v + 1);
         return 1;
+    case VOICE_REQ_DEEMPH:
+        if (v > VOICE_DEEMPH_50)
+            return 0;
+        s->vs_wfm_deemph = (uint8_t)v;
+        return 1;
     default:
         return 0;
     }
@@ -127,6 +132,27 @@ int voice_set_next_tbw(int tbw)
     if (tbw < PASSBAND_TBW_WIDE || tbw > PASSBAND_TBW_NAR)
         tbw = PASSBAND_TBW_MID;
     return tbw == PASSBAND_TBW_NAR ? PASSBAND_TBW_WIDE : tbw + 1;
+}
+
+int voice_set_deemph(const struct settings *s)
+{
+    int v = s->vs_wfm_deemph;
+
+    return v == VOICE_DEEMPH_75 || v == VOICE_DEEMPH_50 ? v : VOICE_DEEMPH_AUTO;
+}
+
+int voice_set_deemph50(const struct settings *s, int region_us)
+{
+    int d = voice_set_deemph(s);
+
+    if (d == VOICE_DEEMPH_AUTO)
+        return !region_us;
+    return d == VOICE_DEEMPH_50;
+}
+
+int voice_set_next_deemph(int d)
+{
+    return d == VOICE_DEEMPH_AUTO ? VOICE_DEEMPH_75 : d == VOICE_DEEMPH_75 ? VOICE_DEEMPH_50 : VOICE_DEEMPH_AUTO;
 }
 
 int voice_set_dpmr_chan(const struct settings *s)

@@ -38,6 +38,7 @@
 #include "alc_peak.h"
 #include "cw_key.h"
 #include "ssb_rx.h"
+#include "rx_dsp.h"
 #include "../app/morse_play.h"
 #include "ptt_route.h"
 
@@ -1975,6 +1976,22 @@ static void phones_word(void)
     }
 }
 
+/* The SHARC's receive options (rx_dsp.h): each when it changes, all again
+ * after a mode change (key_resend, as the keyer's words); only to our own
+ * DSP program (radio_key_poll's callers). Receive only: rx_dsp_words()
+ * makes nothing but 5D words. */
+static struct rx_dsp rx_dsp_sent = { -1 };
+
+static void rx_dsp_send(void)
+{
+    struct rx_dsp want = { rx_dsp_deemph50 };
+    uint32_t w[RX_DSP_MAX_WORDS];
+    int n = rx_dsp_words(&want, &rx_dsp_sent, key_resend, w);
+
+    for (int i = 0; i < n; i++)
+        cmd(w[i]);
+}
+
 void radio_key_poll(void)
 {
     int on = dsp_from_sd && radio.rx && is_cw(radio.mode) && !radio_hold, p = 0, raw = 0;
@@ -1984,6 +2001,7 @@ void radio_key_poll(void)
         return;                         /* no DSP of ours to tell */
     }
     phones_word();                      /* before key_words() clears key_resend */
+    rx_dsp_send();                      /* the same */
     key_words(on);
     if (on || morse_play_practice()) {
         int dot = adc_read(4) < KEY_PRESSED, dash = adc_read(5) < KEY_PRESSED;

@@ -5,14 +5,21 @@
    demodulated signal (the composite, with its 19 kHz pilot), 48 000
    samples a second. What is left to do here:
 
-     x --> DC blocker --> de-emphasis (75 us) --> 15 kHz low-pass --> x K_GAIN
+     x --> DC blocker --> de-emphasis (75 or 50 us) --> 15 kHz low-pass --> x K_GAIN
 
    - The DC blocker: h[n] = x[n] - x[n-1] + K_DC h[n-1], a high-pass at
      about 8 Hz. The demodulator's output has an offset when the station
      is off the tuned frequency.
-   - The de-emphasis: one pole, y[n] = y[n-1] + K_DEEMPH (h[n] - y[n-1]),
-     the 75 us of North American broadcasts (Europe and Asia use 50 us).
-     It also takes the pilot down by about 13 dB.
+   - The de-emphasis: one pole, y[n] = y[n-1] + k (h[n] - y[n-1]),
+     k = 1 - exp(-1 / (48 kHz tau)): tau 75 us, the Americas' and Korea's
+     broadcasts (the default, as at the start), or 50 us, Europe's, Asia's
+     and Australia's, when the ARM's word 5D 01 00 01 asks (rxopt.c; SET >
+     Voice Modes > WFM de-emphasis, by the radio's region unless chosen).
+     It is the analog RC's impulse response sampled; with the low-pass
+     after it the -3 dB corner comes 2.2 % (75 us) and 3.2 % (50 us)
+     above the RC's 1 / (2 pi tau) (2122 Hz, 3183 Hz), and at 15 kHz it
+     is about 1.5 dB less down than the RC (tests/test_wfm_deemph.c).
+     It also takes the pilot down by about 13 dB (50 us: about 10 dB).
    - The low-pass: flat to 15 kHz (the end of broadcast audio), at least
      60 dB down from 18 kHz, so the 19 kHz stereo pilot goes (70 dB down).
      Without it the pilot was a clear line in the USB audio [HW, 98.1 MHz].
@@ -74,7 +81,8 @@
 #define PI 3.14159265f
 
 #define K_DC     0.999f         /* DC blocker pole: about 8 Hz */
-#define K_DEEMPH 0.2425f        /* 1 - exp(-1 / (48 kHz * 75 us)) */
+#define K_DEEMPH_75 0.2425f     /* 1 - exp(-1 / (48 kHz * 75 us)) */
+#define K_DEEMPH_50 0.3408f     /* 1 - exp(-1 / (48 kHz * 50 us)) */
 #define K_GAIN   0.5f
 
 /* The low-pass's biquads: b0, b1, b2, a1, a2 (a0 = 1), from the scipy
@@ -94,6 +102,7 @@ struct chan {
   float s1[NBQ], s2[NBQ];       /* the biquads' states */
 };
 static struct chan sum, dif;
+static float k_deemph = K_DEEMPH_75;    /* the de-emphasis's k (wfm_deemph) */
 static float pwr;               /* the IQ's power, for the S-meter */
 
 /* The stereo decoder (at 192 kHz) */
@@ -279,7 +288,7 @@ static float filters(struct chan *c, float x)
 {
   c->h = (x - c->x1) + c->h * K_DC;
   c->x1 = x;
-  c->y = c->y + (c->h - c->y) * K_DEEMPH;
+  c->y = c->y + (c->h - c->y) * k_deemph;
   return lowpass(c, c->y) * K_GAIN;
 }
 
@@ -295,6 +304,13 @@ static float wfm_frame(const struct rx_frame *f)
 
   d_out = filters(&dif, d);     /* always, so its filters are ready */
   return filters(&sum, x);
+}
+
+/* The de-emphasis: 50 us if us50, else 75 us (the 5D 01 word, rxopt.c).
+   Kept across resets: the ARM sends it only when it changes. */
+void wfm_deemph(int us50)
+{
+  k_deemph = us50 ? K_DEEMPH_50 : K_DEEMPH_75;
 }
 
 /* The stereo difference D for this frame, as the sum's level: L = S + D,

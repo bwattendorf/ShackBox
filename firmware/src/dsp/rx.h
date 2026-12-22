@@ -92,6 +92,8 @@ extern const struct rx_machine rx_wfm;          /* wfm.c */
 float wfm_side(void);
 int wfm_stereo(void);
 extern int wfm_mono;
+/* WFM's de-emphasis: 50 us if us50, else 75 us, the default (wfm.c) */
+void wfm_deemph(int us50);
 extern const struct rx_machine rx_ssb;          /* ssb.c */
 extern const struct rx_machine rx_am;           /* am.c */
 extern const struct rx_machine rx_nfm;          /* nfm.c */
