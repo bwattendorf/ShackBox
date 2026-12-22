@@ -2363,6 +2363,55 @@ def main():
        "xara_connect(): Transmit OFF first, then the arming (bench lock, touch), then the session")
     ok(not re.search(r"\btx_guard_xara_session\(\s*1", xt), "xara_tx.c only ends the session limit")
 
+    # FREEDV.BIN (apps/freedv, docs/FREEDV.md): no transmit path of its
+    #    own. A transmission in FreeDV is the operator's PTT, asked of
+    #    tx_guard by radio.c (the same object as APP.BIN's): Transmit OFF,
+    #    Max TX Power and FreeDV's bench lock hold there. The app's modem
+    #    task gives modem audio and holds the transmitter only with the
+    #    microphone's samples, which the SHARC sends only while it
+    #    transmits, and only in FreeDV; EXIT stops it
+    fr = files.get(root / "apps/freedv/fdv_run.c", "")
+    fa = files.get(root / "apps/freedv/fdv_app.c", "")
+    ok(fr != "" and fa != "", "apps/freedv/fdv_run.c and fdv_app.c are there")
+    for p, s2 in files.items():
+        r = p.relative_to(root).as_posix()
+        if not r.startswith("apps/freedv/"):
+            continue
+        ok(not re.search(r"\b(radio_tx_ask|tx_guard_may_key|tx_guard_keyed|tx_guard_set_\w+|tx_guard_clear|"
+                         r"tx_guard_test_fpga\w*|tx_guard_ptt\w*|tx_enable_\w+|gen_tx_start|gen_tx_arm|gen_tx_unlock|"
+                         r"radio_tx_digital|radio_tx_audio_\w+|rf_dac|rf_frame|tx_on|dsp_word|cmd|pin_set|"
+                         r"radio_tx_power_set|radio_restart)\s*\(", s2)
+           and not re.search(r"\b(radio_want_tx|radio_tx_power|radio_tx_end)\s*=[^=]", s2),
+           "%s keys, unlocks or sets no transmit state (the operator's PTT through tx_guard only)" % r)
+        if r != "apps/freedv/fdv_run.c":
+            ok(not re.search(r"\bplay_tx_put\(|\bradio_tx_hold\b", s2),
+               "%s feeds or holds the transmitter (fdv_run.c's run() only)" % r)
+    rn = body(fr, "run")
+    mic = rn[rn.find("if (ring_mic.wr != ring_mic.rd)"):rn.find("} else if (st.transmitting")]
+    ok(len(re.findall(r"\bplay_tx_put\(", fr)) == 1 and "play_tx_put(" in mic,
+       "fdv_run.c: modem audio to the SHARC only in run(), with the microphone's samples")
+    ok(re.findall(r"radio_tx_hold\s*=\s*1\b", fr) == ["radio_tx_hold = 1"] and "radio_tx_hold = 1" in mic
+       and "m->tx_start()" in mic,
+       "fdv_run.c: the transmitter held (and the modem's transmitter started) only with the microphone's samples")
+    ok(re.search(r"if\s*\(\s*stopped\s*\|\|\s*radio\.mode\s*!=\s*RADIO_FDV\s*\)\s*\{[^}]*radio_tx_hold\s*=\s*0;"
+                 r"[^}]*\}\s*drop\(\);\s*return;", rn) is not None and rn.find("stopped ||") < rn.find("ring_mic.wr"),
+       "fdv_run.c run(): outside FreeDV or after EXIT, the samples dropped and nothing held, before anything is sent")
+    st_ = body(fr, "fdv_run_stop")
+    ok("stopped = 1" in st_ and "radio_tx_hold = 0" in st_ and "fdv_run_stop()" in body(fa, "leaving")
+       and "fdv_run_stop()" in fa[fa.find("K_EXIT) {"):],
+       "FREEDV.BIN: EXIT and leaving() stop the modem task, nothing held")
+    ok(re.findall(r"\bradio_fdv_here\s*=\s*([^;]*);", fa) == ["1"] and "radio_fdv_here = 1" in body(fa, "start"),
+       "fdv_app.c: FreeDV made choosable only at the app's start")
+    ok(re.search(r'\{\s*"gen_tx",[^}]*\bgen_tx_cmd\s*\}', fa) is not None,
+       "fdv_app.c: the bench unlock is gen_tx.c's own console command (USB only, not saved)")
+    mk = (root / "Makefile").read_text()
+    fsrc = re.search(r"^FREEDV_SRC\s*:=((?:.*\\\n)*.*)$", mk, flags=re.M)
+    ok(fsrc is not None and "$(KIT_SRC)" in fsrc.group(1)
+       and not re.search(r"tx_guard|gen_tx|radio\.c|tx_enable", fsrc.group(1)),
+       "Makefile: FREEDV.BIN takes tx_guard, gen_tx, radio.c and tx_enable from the kit, as every app")
+    ok(re.search(r"#define GEN_TX_BENCH_FDV\s+0\b", (root / "app/gen_tx.h").read_text()) is not None,
+       "gen_tx.h: GEN_TX_BENCH_FDV 0 (FreeDV locked until its bench check)")
+
     # -- the web keyboard (app/web_kbd*, Bruce 2026-12-19): typing on a
     # phone or laptop never keys the radio by itself. Its files name no
     # transmit entry point, no transmit switch, power cap or setting, and

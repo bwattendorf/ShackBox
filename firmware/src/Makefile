@@ -663,6 +663,10 @@ export TEST_SRC_ssb_comp := dsp/keyer.c
 export TEST_SRC_gen_tx := drivers/tx_guard.c
 # test_fdv_tx: FreeDV's transmit bench lock in tx_guard (#includes tx_guard.c)
 TESTS += fdv_tx
+# test_fdv_app: FREEDV.BIN's modem task sends and holds only while the PTT
+# tx_guard allowed transmits (#includes apps/freedv/fdv_run.c, links tx_guard.c)
+TESTS += fdv_app
+export TEST_SRC_fdv_app := drivers/tx_guard.c
 # test_tx_cmd: the console's "tx" (remote/dsp_cmd.c, #included) with no
 # words reads no argv; the rest it links, stand-ins in the test
 TESTS += tx_cmd
