@@ -167,6 +167,17 @@ cloud/porting-layer (docs/PORTING.md from the code, then ONE piece, band
 tables or screen size, behind a per-radio interface with no behaviour
 change; firmware/ allowed for this task).
 
+**CLOUD WORK STARTED 2026-12-22 (Bruce):** firmware/ allowed for these two
+tasks only: cloud/rx800-build (470-900 MHz receive option, OFF by default,
+824-849 and 869-894 MHz refused from every entry point, never transmits)
+and cloud/hamclock-app (HAMCLOCK.BIN through the app loader; QRZ/HamQTH/
+RadioID lookups OFF until the user's own credentials, masked, never logged,
+HTTPS only). Also offered the same day (library/tools/web only):
+cloud/nr-lab, cloud/rds, cloud/ft8-ab, cloud/aprs-pos, cloud/hs-dash. The
+laptop keeps the SHARC DSP work (NB/NR, WFM de-emphasis, monitor path,
+RTTY TPF) and hotspot transcoding (branch hs-transcode). Review rx800-build
+and hamclock-app at high effort before merging.
+
 **CLOUD DEADLINE (Bruce, 2026-12-20 21:29 ET): every cloud/* branch
 pushed, finished and tested by Tuesday 2026-12-22 18:00 ET (23:00 UTC).**
 If something won't be finished, cut it back to what passes and list the
