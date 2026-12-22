@@ -781,7 +781,9 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   live switch or have the console refuse it and point to the menu.
   Fixed on master 2026-12-22: the console refuses it unless a "fpga try"
   trial runs, and points to the menu (test_tx_cmd 7 of 29 fail without).
-  Radio retest pending (the next card).
+  Radio retest 2026-12-22 (card-m1224 = master 95a1bf9ab): `fpga stock`
+  answers the refusal at once, no freeze. Added. UI self-test on that card
+  257 passed, 0 failed, 1 skipped (own call: none set).
 - Fixed (2026-12-21): a bare `tx` on the console crashed the radio (data
   abort in same_text: argv past argc unset). int21 92f1604c/fdd65649,
   test_console args 50 checks (19 failed before), test_tx_cmd 14 checks
