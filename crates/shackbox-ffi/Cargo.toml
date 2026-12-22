@@ -16,6 +16,7 @@ cw = { path = "../cw" }
 morse_trainer = { path = "../morse_trainer" }
 skimmer = { path = "../skimmer" }
 wspr = { path = "../wspr" }
+fst4w = { path = "../fst4w" }
 marschat = { path = "../marschat" }
 vara = { path = "../vara" }
 ft8 = { path = "../ft8" }

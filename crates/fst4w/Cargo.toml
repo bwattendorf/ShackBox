@@ -1,0 +1,11 @@
+[package]
+name = "fst4w"
+description = "no_std FST4W-style beacon modem for ShackBox: 50-bit WSPR payload, CRC-24, an own IRA-LDPC(240,74), 4-GFSK framing, and a receiver that emits WSPR spots"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+wspr = { path = "../wspr" }
+libm = "0.2"

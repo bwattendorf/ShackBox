@@ -65,6 +65,7 @@ pub mod traffic_if;
 pub mod map_if;
 pub mod rxmode_if;
 pub mod wsprrx_if;
+pub mod fst4w_if;
 pub mod marschat_if;
 pub mod vara_rx_if;
 pub mod ft4_if;
