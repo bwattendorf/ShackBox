@@ -110,6 +110,14 @@ APP_SRC += app/update.c app/upd_sweep.c app/update_cmd.c
 $(OUT)/obj/app/ui_cmd.o: CFLAGS += -DSBX_UPDATE
 endif
 
+# "voc xbench" (the hotspot's transcoder timed per pair, app/voc_cmd.c) and
+# its bench code in hs_xcode.c: built only with XBENCH=1 (make clean first),
+# to keep them out of the radio's RAM otherwise
+XBENCH ?= 0
+ifeq ($(XBENCH),1)
+$(OUT)/obj/app/voc_cmd.o $(OUT)/obj/app/hs_xcode.o: CFLAGS += -DHS_XC_BENCH=1
+endif
+
 # the board's link scripts and load addresses; it may change the lists above
 include board/$(BOARD)/build.mk
 
@@ -342,7 +350,7 @@ export TEST_SRC_hs_air :=
 # codecs on a made-up voice, lost frames, the memory and the CPU guard, and
 # calls through the tap, the relay and the network -> RF path
 TESTS += hs_xcode
-export TEST_SRC_hs_xcode := -ffp-contract=off $(wildcard vocoder/ambe_*.c) vocoder/vmath.c vocoder/c2dec.c \
+export TEST_SRC_hs_xcode := -ffp-contract=off -DHS_XC_BENCH=1 $(wildcard vocoder/ambe_*.c) vocoder/vmath.c vocoder/c2dec.c \
     vocoder/imbe_dec.c vocoder/imbe_frame.c vocoder/imbe_parms.c vocoder/imbe_tables.c vocoder/imbe_enc.c \
     vocoder/imbe_ana.c vocoder/imbe_ana_tables.c modes/c2enc.c modes/dsp_math.c app/ysfnet.c modes/dmr_l2.c \
     modes/m17_core.c modes/dstar_core.c modes/ysf_core.c modes/crc.c modes/p25_fec.c app/hs_frame.c app/nt_tx.c \

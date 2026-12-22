@@ -22,7 +22,8 @@
  * shares the CPU with the others of its priority (the dsp task's), so the
  * longest can include theirs.
  *
- * "voc xbench [N]": the hotspot's transcoder (app/hs_xcode.h), each pair of
+ * "voc xbench [N]" (bench builds only: make XBENCH=1, else it says so):
+ * the hotspot's transcoder (app/hs_xcode.h), each pair of
  * codecs (AMBE+2, D-STAR, IMBE, Codec 2: twelve) in turn: N frames (50 by
  * default) of a made-up voice encoded in the first codec (not timed), then
  * each frame decoded and encoded in the second, timed: microseconds a
@@ -128,6 +129,7 @@ static int bench_frames;
 static struct voc_bench_result bench;
 static int32_t test_sum[2];             /* "voc test": IMBE, Codec 2 */
 static int test_no_room;                /* "voc test": its decoders not taken */
+#if HS_XC_BENCH
 /* "voc xbench": the pairs' results, in a block from the heap for the
    command's time (the job's res: voc_wait.h says whose) */
 #define XB_PAIRS 12
@@ -138,6 +140,8 @@ struct xb_res {
     struct hs_xc_bench r[XB_PAIRS];
     uint8_t pair[XB_PAIRS][2];
 };
+#endif
+
 void (*volatile voc_tick_hook)(void);
 
 /* the frames received */
@@ -522,6 +526,7 @@ static void voc_bench_run(void)
     vPortFree(w);
 }
 
+#if HS_XC_BENCH
 /* "voc xbench": the transcoder's memory from the heap, a pair at a time */
 static void *xb_alloc(size_t n)
 {
@@ -551,6 +556,8 @@ static void voc_xbench_run(struct xb_res *x)
             x->done = ++k;
         }
 }
+
+#endif
 
 /* a waited-for job's end: its command told, or (given up) its block freed */
 static void job_done(const struct job *j)
@@ -601,10 +608,12 @@ static void voc_task(void *arg)
             job_done(&j);
             break;
         case JOB_XBENCH:
+#if HS_XC_BENCH
             voc_bench_on = 1;
             if (j.res)
                 voc_xbench_run(j.res);
             voc_bench_on = 0;
+#endif
             job_done(&j);
             break;
         }
@@ -864,6 +873,7 @@ static int cmd_test(void)
     return CMD_OK;
 }
 
+#if HS_XC_BENCH
 static int cmd_xbench(int argc, char **argv)
 {
     static const char *const name[5] = { "?", "AMBE+2", "D-STAR", "IMBE", "Codec 2" };
@@ -906,6 +916,13 @@ static int cmd_xbench(int argc, char **argv)
     vPortFree(x);
     return CMD_OK;
 }
+#else
+static int cmd_xbench(int argc, char **argv)
+{
+    say("not in this build (make XBENCH=1)\n");
+    return CMD_OK;
+}
+#endif
 
 int cmd_voc(int argc, char **argv)
 {

@@ -369,6 +369,7 @@ int hs_xc_air(struct hs_xair *l, const struct hs_xc_env *env, struct hs_air *a, 
 }
 
 /* ------------------------------------------------------------ the bench */
+#if HS_XC_BENCH
 
 void hs_xc_voice(long k, int16_t pcm[HS_XC_N])
 {
@@ -452,3 +453,4 @@ void hs_xc_bench_pair(const struct hs_xc_env *env, int from, int to, int frames,
     hs_xslot_stop(&s, env);
     env->release(bits);
 }
+#endif

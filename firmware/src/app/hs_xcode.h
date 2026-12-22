@@ -221,7 +221,10 @@ void hs_xair_init(struct hs_xair *l);
 int hs_xc_air(struct hs_xair *l, const struct hs_xc_env *env, struct hs_air *a, const uint8_t *in, int n,
               uint8_t *out);
 
-/* ------------------------------------------------------------ the bench ("voc xbench") */
+/* ------------------------------------------------------------ the bench ("voc xbench")
+ * Built only in bench builds (make XBENCH=1: HS_XC_BENCH; the PC test
+ * always), to keep its code out of the radio's RAM otherwise. */
+#if HS_XC_BENCH
 struct hs_xc_bench {
     int frames;                         /* frames timed */
     int out;                            /* frames out */
@@ -233,5 +236,6 @@ struct hs_xc_bench {
 void hs_xc_bench_pair(const struct hs_xc_env *env, int from, int to, int frames, struct hs_xc_bench *r);
 /* frame @k of the bench's made-up voice (8 kHz) */
 void hs_xc_voice(long k, int16_t pcm[HS_XC_N]);
+#endif
 
 #endif
