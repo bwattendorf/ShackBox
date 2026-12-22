@@ -1,0 +1,95 @@
+# Routine host tests for ShackBox, run on GitHub's runners instead of the
+# laptop. On every pull request and every push to master it runs:
+#
+#   - cargo fmt --all --check            (formatting)
+#   - cargo clippy ... -D warnings       (lints; warnings are errors)
+#   - cargo test --workspace --release   (the Rust crates' host tests)
+#   - make test  (firmware/src)          (the C host tests, linked against
+#                                         the HOST build of the Rust library)
+#   - tools/test_lang.py                 (the language-table checker)
+#
+# It deliberately does NOT build the ARM firmware (APP.BIN / BOOT.BIN /
+# DSPPROG.BIN) and uses NO secrets, so it never signs, deploys or touches a
+# radio. The ARM build and anything on-radio stays on the laptop/bench.
+#
+# See docs/CI.md for what each job checks and how to read a failure.
+name: CI (host tests)
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+# One run per branch or PR; a newer push cancels an older run still going.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # Formatting only: fast, no full compile (rustfmt reads the source).
+  format:
+    name: cargo fmt --check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # rustup honours rust-toolchain.toml here (channel 1.97.0 + rustfmt).
+      - name: Toolchain
+        run: rustc --version && cargo fmt --version
+      - name: cargo fmt --all --check
+        run: cargo fmt --all --check
+
+  # Lints for the whole workspace and every target (tests, benches), with
+  # warnings promoted to errors.
+  clippy:
+    name: cargo clippy -D warnings
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: rustc --version && cargo clippy --version
+      - name: Cache cargo registry and target
+        uses: Swatinem/rust-cache@v2
+      - name: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+  # The Rust host tests, then the C host tests. They share one release build:
+  # the C tests (make test) link against the host build of libshackbox_modes,
+  # which the release build above has already produced, so building the FFI
+  # staticlib here is cheap.
+  rust-and-c-tests:
+    name: cargo test (release) + C host tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      # make test links each C test against the HOST build of the Rust modes
+      # library. The firmware Makefile reads SBX_MODES_LIB to find it; the
+      # host .a lives at target/release/libshackbox_modes.a and make test
+      # never needs the ARM build, so point it straight there.
+      SBX_MODES_LIB: ${{ github.workspace }}/target/release/libshackbox_modes.a
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: rustc --version && cargo --version
+      - name: Cache cargo registry and target
+        uses: Swatinem/rust-cache@v2
+      # mkfs.vfat / fsck.vfat for the FAT and SD-card host tests.
+      - name: Install dosfstools
+        run: sudo apt-get update && sudo apt-get install -y dosfstools
+      - name: cargo test --workspace --release
+        run: cargo test --workspace --release
+      - name: Build the host modes library (for the C tests)
+        run: cargo build --release -p shackbox-ffi
+      - name: C host tests (make test)
+        working-directory: firmware/src
+        run: make test
+      - name: Language table check (tools/test_lang.py)
+        working-directory: firmware/src
+        run: python3 ../tools/test_lang.py
