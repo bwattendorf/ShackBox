@@ -1781,6 +1781,16 @@ POTA_N_SPOTS=%d spots%s
 POTA_NO_SPOTS_IN_LIST=No spots in the list%s
 POTA_FILE_DAMAGED= (the file is damaged after them)
 POTA_NO_UTC_GPS=no UTC time (GPS)
+POTA_P2P=P2P
+POTA_THEIR_PARK=THEIR PARK
+POTA_P2P_NEXT=Next contact park to park with %s
+POTA_P2P_CLEARED=Park to park cleared
+POTA_OWN_CALL=That is your own call: not logged
+POTA_TWO_PARKS_AT_MOST=Two parks at most, joined by / (US-1234/US-5678)
+POTA_PARK_LINE_P2P=P2P next: %s.
+POTA_PARK_NOT_LISTED=(not in %s)
+POTA_PARK_NO_FILE=(no %s\\%s for park names)
+POTA_PARK_BAD_FILE=(%s not read, error %d)
 
 # src/app/scout_ui.c
 SCOUT_BAND=BAND

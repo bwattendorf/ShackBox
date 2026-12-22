@@ -11,6 +11,7 @@
 #include "pota_card.h"
 #include "remote.h"
 #include "sd_paths.h"
+#include "shackbox_pota.h"
 
 #define RETRY pdMS_TO_TICKS(10000)      /* a card that failed: tried again after this */
 
@@ -22,8 +23,16 @@
 struct pota_mem {
     struct pota_log list;               /* the contacts kept: the day's, and new ones */
     struct pota_spots spots;
+    uint32_t list_gen, lib_gen;         /* list changed; the library's log made from list_gen */
+    int lib_ok;                         /* the library's work made (sbx_pota_work_init) */
+    int park_state, park_err, park_n;   /* the park names asked (POTA_PARK_*) */
+    struct pota_park_name park[POTA_CARD_PARKS];
+    uint8_t lib[] __attribute__((aligned(8)));  /* the library's work: sbx_pota_work_size() */
 };
 static struct pota_mem *mem;
+static char station[POTA_CALL_MAX + 1];  /* pota_card_station's */
+static char park_want[POTA_REF_MAX + 1];  /* the park names to look up, "" none */
+static int park_asked;
 
 /* under the critical section, the page open or not */
 static struct {
@@ -67,15 +76,22 @@ static void note(const char *fmt, const char *a, const char *b)
 
 /* ---------------------------------------------------------- GUI side */
 
+static uint32_t mem_size(void)
+{
+    return (uint32_t)sizeof(struct pota_mem) + sbx_pota_work_size();
+}
+
 int pota_card_open(void)
 {
     struct pota_mem *m;
 
     if (mem)
         return 0;
-    if (!(m = page_mem_take(sizeof *m, "POTA page")))
+    if (!(m = page_mem_take(mem_size(), "POTA page")))
         return -1;
     memset(m, 0, sizeof *m);
+    m->lib_ok = sbx_pota_work_init(m->lib, sbx_pota_work_size()) == 0;
+    m->list_gen = 1;                    /* the library's log to be made */
     taskENTER_CRITICAL();
     mem = m;
     spots_state = POTA_SPOTS_NONE;
@@ -93,8 +109,11 @@ void pota_card_close(void)
     mem = 0;
     want_date = 0;                      /* nothing to read into now */
     want_spots = 0;
+    park_asked = 0;
     changed();
     taskEXIT_CRITICAL();
+    if (m && m->lib_ok)                 /* used by this task only (count, dupe) */
+        sbx_pota_work_done(m->lib);
     vPortFree(m);                       /* the contacts not yet written stay in pend */
 }
 
@@ -110,21 +129,57 @@ void pota_card_load(uint32_t date)
     taskEXIT_CRITICAL();
 }
 
+int pota_card_split(const char *list, char out[][POTA_REF_MAX + 1], int max)
+{
+    int n = 0;
+
+    while (list && *list) {
+        int k = 0;
+
+        if (n == max)
+            return -1;
+        for (; list[k] && list[k] != ','; k++)
+            if (k == POTA_REF_MAX)
+                return -1;
+            else
+                out[n][k] = list[k];
+        out[n++][k] = 0;
+        list += k + (list[k] == ',');
+    }
+    return n;
+}
+
 int pota_card_log(const struct pota_qso *q, const char *my_call)
 {
-    int r = -1, k;
+    char mine[POTA_CARD_PARKS][POTA_REF_MAX + 1], theirs[POTA_CARD_PARKS][POTA_REF_MAX + 1];
+    int r = -1, k, n_mine, n_theirs;
 
-    if (pota_qso_ok(q))
+    if (pota_qso_ok(q) || (n_mine = pota_card_split(q->my_ref, mine, POTA_CARD_PARKS)) < 0 ||
+        (n_theirs = pota_card_split(q->their_ref, theirs, POTA_CARD_PARKS)) < 0)
         return -2;
+    if (!n_mine)
+        mine[n_mine++][0] = 0;
+    if (!n_theirs)
+        theirs[n_theirs++][0] = 0;
     taskENTER_CRITICAL();
-    if (mem && pend_n < POTA_CARD_PEND && mem->list.n < POTA_LOG_N) {
-        if (!loading)                   /* else the end of the reading adds it */
-            pota_log_add(&mem->list, q);
-        pend[pend_n].q = *q;
-        for (k = 0; my_call && my_call[k] && k < POTA_CALL_MAX; k++)
-            pend[pend_n].my_call[k] = my_call[k];
-        pend[pend_n].my_call[k] = 0;
-        pend_n++;
+    if (mem && pend_n + n_mine * n_theirs <= POTA_CARD_PEND && mem->list.n + n_mine * n_theirs <= POTA_LOG_N) {
+        /* a row for each park of ours and of theirs: each park's file
+         * gets the contact, park to park once per park of theirs */
+        for (int i = 0; i < n_mine; i++)
+            for (int j = 0; j < n_theirs; j++) {
+                struct pota_qso *row = &pend[pend_n].q;
+
+                *row = *q;
+                memcpy(row->my_ref, mine[i], sizeof row->my_ref);
+                memcpy(row->their_ref, theirs[j], sizeof row->their_ref);
+                if (!loading)           /* else the end of the reading adds it */
+                    pota_log_add(&mem->list, row);
+                for (k = 0; my_call && my_call[k] && k < POTA_CALL_MAX; k++)
+                    pend[pend_n].my_call[k] = my_call[k];
+                pend[pend_n].my_call[k] = 0;
+                pend_n++;
+            }
+        mem->list_gen++;
         changed();
         r = 0;
     }
@@ -132,13 +187,125 @@ int pota_card_log(const struct pota_qso *q, const char *my_call)
     return r;
 }
 
+void pota_card_station(const char *call)
+{
+    char c[POTA_CALL_MAX + 1];
+
+    format(c, sizeof c, "%s", call ? call : "");
+    taskENTER_CRITICAL();
+    if (strcmp(c, station)) {
+        memcpy(station, c, sizeof c);
+        if (mem)
+            mem->list_gen++;            /* the library's log made again with it */
+    }
+    taskEXIT_CRITICAL();
+}
+
+/* @a and @b the same station: their longest parts between "/" the same,
+ * case ignored ("w1baw/p" is W1BAW) */
+static void base_call(const char *c, const char **at, int *n)
+{
+    *n = 0;
+    *at = c;
+    while (*c) {
+        int k = 0;
+
+        while (c[k] && c[k] != '/')
+            k++;
+        if (k > *n)
+            *at = c, *n = k;
+        c += k + (c[k] == '/');
+    }
+}
+
+static int same_station(const char *a, const char *b)
+{
+    const char *pa, *pb;
+    int na, nb;
+
+    base_call(a, &pa, &na);
+    base_call(b, &pb, &nb);
+    if (!na || na != nb)
+        return 0;
+    for (int i = 0; i < na; i++)
+        if ((pa[i] | 0x20) != (pb[i] | 0x20))
+            return 0;
+    return 1;
+}
+
+/* row @b the same contact as row @a, for another park of theirs (park to park) */
+static int same_contact(const struct pota_qso *a, const struct pota_qso *b)
+{
+    return b->their_prog == POTA_PROG_POTA && b->their_ref[0] && strcmp(a->their_ref, b->their_ref) &&
+           a->date == b->date && a->time == b->time && a->hz == b->hz && !strcmp(a->call, b->call) &&
+           !strcmp(a->mode, b->mode) && !strcmp(a->my_ref, b->my_ref);
+}
+
+/* @q as the library's contact, with @their its parks of theirs ("" none) */
+static void lib_qso(struct sbx_pota_qso *l, const struct pota_qso *q, const char *their)
+{
+    const char *m, *sub;
+
+    pota_adif_mode(q->mode, &m, &sub);
+    memset(l, 0, sizeof *l);
+    l->call = q->call;
+    l->date = q->date;
+    l->time = q->time;
+    l->freq_hz = q->hz;
+    l->band = pota_band(q->hz);
+    l->mode = m;
+    l->submode = sub[0] ? sub : 0;
+    l->rst_sent = q->rst_sent;
+    l->rst_rcvd = q->rst_rcvd;
+    l->their_parks = their[0] ? their : 0;
+}
+
+/* the library's log made again from the contacts kept, if they changed:
+ * POTA activations only, each row at its park; a contact's rows for more
+ * parks of theirs together (one contact, as the library counts it). The
+ * other tasks held (the list is the card task's too) */
+static void lib_sync(struct pota_mem *m)
+{
+    void *w = m->lib;
+
+    if (m->lib_gen == m->list_gen)
+        return;
+    sbx_pota_clear(w);
+    sbx_pota_set_station(w, station);
+    for (int i = 0; i < m->list.n;) {
+        const struct pota_qso *q = &m->list.q[i];
+        char their[SBX_POTA_THEIR_PARKS * (POTA_REF_MAX + 1)];
+        struct sbx_pota_qso l;
+        int j = i + 1, n;
+
+        if (q->my_prog != POTA_PROG_POTA || !q->my_ref[0]) {
+            i++;
+            continue;
+        }
+        n = format(their, sizeof their, "%s", q->their_prog == POTA_PROG_POTA ? q->their_ref : "");
+        for (; their[0] && j < m->list.n && j - i < SBX_POTA_THEIR_PARKS && same_contact(q, &m->list.q[j]); j++)
+            n += format(their + n, (int)sizeof their - n, ",%s", m->list.q[j].their_ref);
+        if (sbx_pota_set_parks(w, q->my_ref) >= 0) {
+            lib_qso(&l, q, their);
+            sbx_pota_log(w, &l);        /* refused (not a contact by POTA's rule): not counted */
+        }
+        i = j;
+    }
+    m->lib_gen = m->list_gen;
+}
+
 int pota_card_count(int prog, const char *ref, uint32_t date)
 {
     int n = 0;
 
     vTaskSuspendAll();                  /* long: tasks held, interrupts left on */
-    if (mem)
+    if (mem && prog == POTA_PROG_POTA && mem->lib_ok) {
+        lib_sync(mem);
+        if ((n = sbx_pota_count(mem->lib, date, ref)) < 0)
+            n = 0;
+    } else if (mem) {
         n = pota_count(&mem->list, prog, ref, date);
+    }
     xTaskResumeAll();
     return n;
 }
@@ -147,11 +314,51 @@ int pota_card_dupe(int prog, const struct pota_qso *q)
 {
     int d = 0;
 
+    if (prog == POTA_PROG_POTA && same_station(q->call, station))
+        return mem ? POTA_CARD_SELF : 0;   /* POTA: a station cannot work itself */
     vTaskSuspendAll();
-    if (mem)
+    if (mem && prog == POTA_PROG_POTA && mem->lib_ok) {
+        struct sbx_pota_qso l;
+
+        lib_sync(mem);
+        if (q->my_ref[0] && sbx_pota_set_parks(mem->lib, q->my_ref) >= 0) {
+            lib_qso(&l, q, q->their_prog == POTA_PROG_POTA ? q->their_ref : "");
+            d = sbx_pota_is_dupe(mem->lib, &l) == 1;
+        }
+    } else if (mem) {
         d = pota_is_dupe(&mem->list, prog, q);
+    }
     xTaskResumeAll();
     return d;
+}
+
+void pota_card_park_ask(const char *list)
+{
+    taskENTER_CRITICAL();
+    if (mem) {
+        format(park_want, sizeof park_want, "%s", list ? list : "");
+        park_asked = 1;
+        mem->park_state = park_want[0] ? POTA_PARK_LOOKING : POTA_PARK_NONE;
+        mem->park_n = 0;
+        changed();
+    }
+    taskEXIT_CRITICAL();
+}
+
+int pota_card_park(int i, struct pota_park_name *out, int *err)
+{
+    int st;
+
+    taskENTER_CRITICAL();
+    st = mem ? mem->park_state : POTA_PARK_NONE;
+    if (err)
+        *err = mem ? mem->park_err : 0;
+    if (mem && i >= 0 && i < mem->park_n && out)
+        *out = mem->park[i];
+    else if (out)
+        memset(out, 0, sizeof *out);
+    taskEXIT_CRITICAL();
+    return st;
 }
 
 int pota_card_recent(int i, struct pota_qso *q)
@@ -463,6 +670,7 @@ static void load(uint32_t date)
     open = mem != 0;
     if (open) {
         mem->list.n = 0;
+        mem->list_gen++;
         loading = 1;
     }
     taskEXIT_CRITICAL();
@@ -492,12 +700,95 @@ static void load(uint32_t date)
     }
     taskENTER_CRITICAL();
     loading = 0;
-    if (mem)
+    if (mem) {
         for (int i = 0; i < pend_n; i++)    /* not on the card yet */
             pota_log_add(&mem->list, &pend[i].q);
+        mem->list_gen++;
+    }
     changed();
     taskEXIT_CRITICAL();
     LOGI("%lu: %lu contacts read", (unsigned long)date, (unsigned long)got);
+}
+
+/* the park file read through the library's callback: a sector at a time */
+struct park_job {
+    struct fat_reader r;
+    uint32_t at;                        /* the sector in sec: its offset, or ~0 */
+    uint8_t sec[512], line[SBX_POTA_LINE_MAX];
+    struct sbx_pota_park p;
+};
+
+static int park_read(void *ctx, uint32_t off, uint8_t *buf, uint32_t cap)
+{
+    struct park_job *j = ctx;
+    uint32_t got = 0;
+
+    while (got < cap && off + got < j->r.size) {
+        uint32_t at = off + got, s = at / 512 * 512, n = 512 - (at - s);
+
+        if (s != j->at) {               /* (fat_read_at: no bytes asked past the end) */
+            if (fat_read_at(&j->r, s, j->sec, j->r.size - s < 512 ? j->r.size - s : 512))
+                return -1;
+            j->at = s;
+        }
+        if (n > cap - got)
+            n = cap - got;
+        if (n > j->r.size - at)
+            n = j->r.size - at;
+        memcpy(buf + got, j->sec + (at - s), n);
+        got += n;
+    }
+    return (int)got;
+}
+
+/* the names of @list's parks from the park file */
+static void park_names(const char *list)
+{
+    struct pota_park_name got[POTA_CARD_PARKS];
+    char refs[POTA_CARD_PARKS][POTA_REF_MAX + 1];
+    struct park_job *j = 0;
+    uint32_t in, cluster, size;
+    int n = pota_card_split(list, refs, POTA_CARD_PARKS), st = POTA_PARK_DONE, err = 0, k;
+
+    memset(got, 0, sizeof got);
+    if (n < 0)
+        n = 0;
+    if (open_dir(0, 0))
+        st = ic705_dir ? POTA_PARK_NOFILE : POTA_PARK_NOCARD;
+    else if (sdp_find(SDP_POTA, POTA_PARKS_FILE, &in, &cluster, &size))
+        st = POTA_PARK_NOFILE;
+    else if (!heap_room(sizeof *j) || !(j = pvPortMalloc(sizeof *j)))
+        st = POTA_PARK_NOMEM;
+    for (k = 0; j && k < n; k++) {
+        int r;
+
+        fat_reader_open(&j->r, cluster, size);
+        j->at = ~0u;
+        memcpy(got[k].ref, refs[k], sizeof got[k].ref);
+        r = sbx_pota_park_find(park_read, j, size, j->line, sizeof j->line, refs[k], &j->p);
+        if (r < 0) {
+            st = POTA_PARK_BAD;
+            err = r;
+            LOGW("%s: %s not looked up (%d)", POTA_PARKS_FILE, refs[k], r);
+            break;
+        }
+        got[k].found = r == 1;
+        if (r == 1) {
+            format(got[k].name, sizeof got[k].name, "%s", j->p.name);
+            format(got[k].location, sizeof got[k].location, "%s", j->p.location);
+            format(got[k].grid, sizeof got[k].grid, "%s", j->p.grid);
+        }
+    }
+    vPortFree(j);
+    taskENTER_CRITICAL();
+    if (mem && !park_asked) {           /* still open, not asked again meanwhile */
+        memcpy(mem->park, got, sizeof got);
+        mem->park_n = n;
+        mem->park_state = st;
+        mem->park_err = err;
+    }
+    changed();
+    taskEXIT_CRITICAL();
 }
 
 static void read_spots(int prog)
@@ -536,7 +827,8 @@ static void read_spots(int prog)
 void pota_card_poll(void)
 {
     uint32_t date;
-    int prog;
+    int prog, park;
+    char parks[POTA_REF_MAX + 1];
 
     if (failed && xTaskGetTickCount() - failed_at < RETRY)
         return;
@@ -550,9 +842,14 @@ void pota_card_poll(void)
     want_date = 0;
     prog = want_spots;
     want_spots = 0;
+    park = park_asked;
+    park_asked = 0;
+    memcpy(parks, park_want, sizeof parks);
     taskEXIT_CRITICAL();
     if (date)
         load(date);
     if (prog)
         read_spots(prog);
+    if (park)
+        park_names(parks);
 }

@@ -39,7 +39,7 @@ static struct {
 
 static struct {
     lv_obj_t *root, *key[K_N], *key_lbl[K_N], *side_lbl, *ref_lbl, *ref_box, *ref_text, *clock, *count, *count_what,
-             *recent[RECENT], *head, *row[ROWS], *cell[ROWS][5], *note;
+             *recent[RECENT], *park, *head, *row[ROWS], *cell[ROWS][5], *note;
     void (*exit)(void);
     int built, first, sel;              /* sel: the picked spot (its index in spots), -1 none */
     uint32_t seq_shown, date_loaded;
@@ -50,6 +50,7 @@ static struct {
     char note_text[80];
     char card_note[64];                 /* the card's last note shown */
     int dupe;                           /* the contact being written is a dupe */
+    char their[POTA_REF_MAX + 1];       /* POTA park to park: the next contact's parks of theirs */
 } u;
 
 static void st_load(void)
@@ -134,6 +135,31 @@ static const char *mode_name(int m)
     }
 }
 
+/* @text one reference of @prog, or for POTA up to two parks joined by
+ * "/" (the call keyboard's) or ",", into @out ("US-1234,US-5678"): 1, or
+ * 0 not that (@out "") */
+static int refs_valid(int prog, const char *text, char *out)
+{
+    char t[POTA_REF_MAX + 1], one[POTA_REF_MAX + 1], refs[POTA_CARD_PARKS][POTA_REF_MAX + 1];
+    int n, k = 0;
+
+    out[0] = 0;
+    if (prog != POTA_PROG_POTA)
+        return pota_ref_valid(prog, text, out);
+    lv_snprintf(t, sizeof t, "%s", text);
+    for (char *c = t; *c; c++)
+        if (*c == '/')
+            *c = ',';
+    if ((n = pota_card_split(t, refs, POTA_CARD_PARKS)) < 1)
+        return 0;
+    for (int i = 0; i < n; i++) {
+        if (!pota_ref_valid(prog, refs[i], one) || k + (int)strlen(one) + (i > 0) > POTA_REF_MAX)
+            return out[0] = 0, 0;
+        k += lv_snprintf(out + k, POTA_REF_MAX + 1 - k, "%s%s", i ? "," : "", one);
+    }
+    return 1;
+}
+
 static const struct pota_spot *picked(void)
 {
     return u.sel >= 0 && u.sel < u.spots_n ? &u.sel_spot : 0;
@@ -150,6 +176,8 @@ static void log_done(const char *text)
     int r, dupe;
 
     memset(&q, 0, sizeof q);
+    settings_get(&s);
+    pota_card_station(s.ft8_call);
     if (!text || !text[0])
         return;
     if (st.hunter && !sp) {
@@ -185,10 +213,19 @@ static void log_done(const char *text)
     } else {
         q.my_prog = (uint8_t)st.prog;
         lv_snprintf(q.my_ref, sizeof q.my_ref, "%s", st.ref[prog_i()]);
+        if (st.prog == POTA_PROG_POTA && u.their[0]) {     /* park to park */
+            q.their_prog = POTA_PROG_POTA;
+            memcpy(q.their_ref, u.their, sizeof q.their_ref);
+        }
     }
-    dupe = !st.hunter && pota_card_dupe(st.prog, &q);
-    settings_get(&s);
+    dupe = st.hunter ? 0 : pota_card_dupe(st.prog, &q);
+    if (dupe == POTA_CARD_SELF) {
+        say(tr(STR_POTA_OWN_CALL));
+        return;
+    }
     r = pota_card_log(&q, s.ft8_call);
+    if (!r && q.their_ref[0] && !st.hunter)
+        u.their[0] = 0;                 /* park to park: for that contact only */
     if (r == -2)
         say(tr(STR_POTA_NOT_A_CALL_SIGN));
     else if (r)
@@ -227,13 +264,37 @@ static void ref_done(const char *text)
     if (!text[0]) {
         st.ref[prog_i()][0] = 0;
         say(tr(STR_POTA_REFERENCE_CLEARED));
-    } else if (pota_ref_valid(st.prog, text, t)) {
+    } else if (refs_valid(st.prog, text, t)) {
         memcpy(st.ref[prog_i()], t, sizeof t);
         say("");
+    } else if (st.prog == POTA_PROG_POTA && strchr(text, '/')) {
+        say(tr(STR_POTA_TWO_PARKS_AT_MOST));
     } else {
         say(st.prog == POTA_PROG_SOTA ? tr(STR_POTA_NOT_A_SUMMIT_REF) : tr(STR_POTA_NOT_A_PARK_REF));
     }
     st_save();
+    if (st.prog == POTA_PROG_POTA)
+        pota_card_park_ask(st.ref[0]);
+    u.seq_shown = 0;
+}
+
+/* P2P's entry: their parks for the next contact */
+static void their_done(const char *text)
+{
+    char t[POTA_REF_MAX + 1], d[80];
+
+    if (!text)
+        return;
+    if (!text[0]) {
+        u.their[0] = 0;
+        say(tr(STR_POTA_P2P_CLEARED));
+    } else if (refs_valid(POTA_PROG_POTA, text, t)) {
+        memcpy(u.their, t, sizeof t);
+        lv_snprintf(d, sizeof d, tr(STR_POTA_P2P_NEXT), u.their);
+        say(d);
+    } else {
+        say(strchr(text, '/') ? tr(STR_POTA_TWO_PARKS_AT_MOST) : tr(STR_POTA_NOT_A_PARK_REF));
+    }
     u.seq_shown = 0;
 }
 
@@ -278,6 +339,8 @@ static void on_key(lv_event_t *e)
         st.prog = st.prog == POTA_PROG_POTA ? POTA_PROG_SOTA : POTA_PROG_POTA;
         u.sel = -1;
         u.first = 0;
+        if (st.prog == POTA_PROG_POTA)
+            pota_card_park_ask(st.ref[0]);
         if (st.hunter) {
             pota_card_spots_ask(st.prog);
             u.spots_state = POTA_SPOTS_READING;
@@ -308,6 +371,11 @@ static void on_key(lv_event_t *e)
         }
         break;
     case K_MORE:
+        if (!st.hunter) {               /* the activator's P2P */
+            ui_entry_open(tr(STR_POTA_THEIR_PARK), UI_ENTRY_CALL, u.their, POTA_REF_MAX, their_done);
+            ui_entry_web_enter_ok();
+            return;
+        }
         u.first = u.first + ROWS < u.spots_n ? u.first + ROWS : 0;
         break;
     }
@@ -390,7 +458,8 @@ static void show_side(void)
     lv_label_set_text(u.key_lbl[K_PROG], st.prog == POTA_PROG_SOTA ? tr(STR_POTA_SOTA) : tr(STR_POTA_POTA));
     lv_label_set_text(u.key_lbl[K_SIDE], h ? tr(STR_POTA_HUNTER) : tr(STR_POTA_ACTIVATE));
     lv_label_set_text(u.key_lbl[K_SPOT], h ? tr(STR_POTA_READ) : tr(STR_POTA_SPOT));
-    hide(u.key[K_MORE], !h);
+    lv_label_set_text(u.key_lbl[K_MORE], h ? tr(STR_POTA_MORE) : tr(STR_POTA_P2P));
+    hide(u.key[K_MORE], !h && st.prog != POTA_PROG_POTA);
     lv_label_set_text(u.side_lbl, h ? (st.prog == POTA_PROG_SOTA ? tr(STR_POTA_HUNTER_SOTA_SPOTS)
                                                                  : tr(STR_POTA_HUNTER_POTA_SPOTS))
                                     : tr(STR_POTA_ACTIVATOR));
@@ -400,6 +469,7 @@ static void show_side(void)
     hide(u.count_what, h);
     for (int i = 0; i < RECENT; i++)
         hide(u.recent[i], h);
+    hide(u.park, h || st.prog != POTA_PROG_POTA);
     hide(u.head, !h);
     for (int i = 0; i < ROWS; i++)
         hide(u.row[i], !h);
@@ -442,6 +512,7 @@ void pota_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     y += 40;
     for (int i = 0; i < RECENT; i++)
         u.recent[i] = text(root, 6, y + i * 17, LEFT_W, &ui_font_semi_14, UI_FG);
+    u.park = text(root, 6, y + RECENT * 17 + 1, LEFT_W, &ui_font_semi_12, UI_DIM);  /* park names, P2P */
     /* the hunter's side */
     y = top + 22;
     u.head = ui_box(root, 4, y, LEFT_W - 4, 14);
@@ -466,6 +537,8 @@ void pota_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         pota_card_spots_ask(st.prog);
         u.spots_state = POTA_SPOTS_READING;
     }
+    if (!u.no_room && st.ref[0][0])
+        pota_card_park_ask(st.ref[0]);  /* the names of our parks */
     pota_ui_update();
 }
 
@@ -478,16 +551,67 @@ void pota_ui_closed(void)
 
 /* ------------------------------------------------------------ drawing */
 
+/* the park line: P2P's parks waiting, then each park of ours with its
+ * name from PARKS.CSV (and its count, for a two-fer), or why not */
+static void draw_parks(const char (*parks)[POTA_REF_MAX + 1], int n_parks, const int *counts)
+{
+    char t[160], path[32];
+    int k = 0, err = 0, st_ = POTA_PARK_NONE;
+
+    t[0] = 0;
+    if (u.their[0])
+        k += lv_snprintf(t + k, sizeof t - k, tr(STR_POTA_PARK_LINE_P2P), u.their);
+    if (u.their[0] && k < (int)sizeof t - 3)
+        k += lv_snprintf(t + k, sizeof t - k, "  ");
+    for (int i = 0; i < n_parks && k < (int)sizeof t - 1; i++) {
+        struct pota_park_name p;
+
+        st_ = pota_card_park(i, &p, &err);
+        k += lv_snprintf(t + k, sizeof t - k, "%s%s", i ? ";  " : "", parks[i]);
+        if (n_parks > 1)
+            k += lv_snprintf(t + k, sizeof t - k, " (%d)", counts[i]);
+        if (st_ == POTA_PARK_DONE && p.found && !strcmp(p.ref, parks[i]))
+            k += lv_snprintf(t + k, sizeof t - k, " %s%s%s", p.name, p.location[0] ? ", " : "", p.location);
+        else if (st_ == POTA_PARK_DONE && !strcmp(p.ref, parks[i]))
+            k += lv_snprintf(t + k, sizeof t - k, " ") + lv_snprintf(t + k + 1, sizeof t - k - 1, tr(STR_POTA_PARK_NOT_LISTED), POTA_PARKS_FILE);
+    }
+    if (k < (int)sizeof t - 3 && n_parks && st_ != POTA_PARK_DONE && st_ != POTA_PARK_LOOKING) {
+        k += lv_snprintf(t + k, sizeof t - k, "  ");
+        sdp_path(SDP_POTA, SDP_AT_WRITE, path, sizeof path);
+        if (st_ == POTA_PARK_NOFILE)
+            lv_snprintf(t + k, sizeof t - k, tr(STR_POTA_PARK_NO_FILE), path, POTA_PARKS_FILE);
+        else if (st_ == POTA_PARK_BAD)
+            lv_snprintf(t + k, sizeof t - k, tr(STR_POTA_PARK_BAD_FILE), POTA_PARKS_FILE, err);
+        else if (st_ == POTA_PARK_NOMEM)
+            lv_snprintf(t + k, sizeof t - k, "%s", HEAP_NO_ROOM);
+    }
+    lv_label_set_text(u.park, t);
+}
+
 static void draw_activator(uint32_t date)
 {
-    char t[80];
-    const char *ref = st.ref[prog_i()];
-    int need = st.prog == POTA_PROG_SOTA ? SOTA_NEED : POTA_NEED, n = 0, shown = 0;
+    char t[80], parks[POTA_CARD_PARKS][POTA_REF_MAX + 1], last_call[POTA_CALL_MAX + 1] = "";
+    const char *ref = st.ref[prog_i()], *first = ref;
+    int need = st.prog == POTA_PROG_SOTA ? SOTA_NEED : POTA_NEED, n = 0, shown = 0, n_parks = 1;
+    int counts[POTA_CARD_PARKS] = { 0 };
+    uint32_t last_time = 0;
 
     lv_label_set_text(u.ref_text, ref[0] ? ref : tr(STR_POTA_TOUCH_TO_TYPE));
     lv_obj_set_style_text_color(u.ref_text, ui_c(ref[0] ? UI_FG : UI_DIM), 0);
-    if (ref[0] && date)
+    if (st.prog == POTA_PROG_POTA) {    /* a two-fer: the park with fewer counts */
+        n_parks = pota_card_split(ref, parks, POTA_CARD_PARKS);
+        if (n_parks < 0)
+            n_parks = 0;
+        for (int i = 0; i < n_parks && date; i++)
+            counts[i] = pota_card_count(st.prog, parks[i], date);
+        n = n_parks ? counts[0] : 0;
+        if (n_parks > 1 && counts[1] < n)
+            n = counts[1];
+        first = n_parks ? parks[0] : "";
+        draw_parks(parks, n_parks, counts);
+    } else if (ref[0] && date) {
         n = pota_card_count(st.prog, ref, date);
+    }
     lv_snprintf(t, sizeof t, "%d / %d", n, need);
     lv_label_set_text(u.count, t);
     lv_obj_set_style_text_color(u.count, ui_c(n >= need ? UI_GREEN : UI_AMBER), 0);
@@ -509,10 +633,13 @@ static void draw_activator(uint32_t date)
 
         if (!pota_card_recent(i, &q))
             break;
-        if (q.my_prog != st.prog || strcmp(q.my_ref, ref))
+        /* a contact's row of our first park; once for its parks of theirs */
+        if (q.my_prog != st.prog || strcmp(q.my_ref, first) || (q.time == last_time && !strcmp(q.call, last_call)))
             continue;
-        lv_snprintf(t, sizeof t, "%02d:%02d  %-10s %-5s %s", (int)(q.time / 10000), (int)(q.time / 100 % 100),
-                    q.call, pota_band(q.hz), q.mode);
+        last_time = q.time;
+        memcpy(last_call, q.call, sizeof last_call);
+        lv_snprintf(t, sizeof t, "%02d:%02d  %-10s %-5s %s%s%s", (int)(q.time / 10000), (int)(q.time / 100 % 100),
+                    q.call, pota_band(q.hz), q.mode, q.their_ref[0] ? "  P2P " : "", q.their_ref);
         lv_label_set_text(u.recent[shown++], t);
     }
     while (shown < RECENT)

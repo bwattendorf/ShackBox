@@ -1,7 +1,10 @@
 /* pota_card.c: the POTA page's lists from the heap only while it is open
  * (taken, given back, nothing kept over many rounds), refused without a
  * crash when the heap has not the room, the contacts still reaching the
- * card with the page closed, and read back when it opens again. The card
+ * card with the page closed, and read back when it opens again; POTA's
+ * count and dupe check through the activator library (its PC build when
+ * there, else sim/fake_pota.c): two-fers, park to park, our own call,
+ * read back the same from the card; park names from PARKS.CSV. The card
  * is a few files in RAM here (the fat_* calls pota_card.c makes). */
 #include "rtos.h"
 #include "lib.h"
@@ -119,6 +122,30 @@ int fat_append(uint32_t dir, const char *name, const uint8_t *data, uint32_t n, 
     return 0;
 }
 
+static int sector_reads;
+
+void fat_reader_open(struct fat_reader *r, uint32_t cluster, uint32_t size)
+{
+    r->first = cluster;
+    r->size = size;
+    r->cluster = cluster;
+    r->index = 0;
+}
+
+int fat_read_at(struct fat_reader *r, uint32_t offset, uint8_t *dest, uint32_t n)
+{
+    int i = (int)r->first - 100;
+
+    if (offset % 512 || offset > r->size || n > r->size - offset)   /* as fat.c's */
+        return E_TOOBIG;
+    n = (n + 511) / 512 * 512;
+    if (i < 0 || i >= nfiles || offset + n > sizeof files[i].data)
+        return E_UNUSABLE;
+    memcpy(dest, files[i].data + offset, n);
+    sector_reads += (int)(n / 512);
+    return 0;
+}
+
 int fat_dir(uint32_t dir, void (*fn)(const char *name, uint32_t size, int is_dir, void *ctx), void *ctx)
 {
     return E_NOFILE;                    /* (sd_paths.c's sdp_each: not used by pota_card.c) */
@@ -169,7 +196,8 @@ static void open_close(void)
     CHECK_EQ(pota_card_is_open(), 0);
     CHECK_EQ(pota_card_open(), 0);
     CHECK_EQ(pota_card_is_open(), 1);
-    CHECK_EQ(host_heap_used, base + sizeof(struct pota_mem));
+    CHECK_EQ(host_heap_used, base + mem_size());     /* the lists and the library's work */
+    CHECK(mem->lib_ok);
     CHECK_EQ(pota_card_open(), 0);              /* again: the same block */
     CHECK_EQ(host_heap_blocks, blocks + 1);
     pota_card_close();
@@ -193,7 +221,7 @@ static void no_room(void)
     int n = -1, bad = -1;
     size_t base = host_heap_used;
 
-    host_heap_largest = sizeof(struct pota_mem) - 1;   /* a heap cut up */
+    host_heap_largest = mem_size() - 1;         /* a heap cut up */
     CHECK_EQ(pota_card_open(), -1);
     CHECK_EQ(host_heap_full, 0);                /* refused before pvPortMalloc would fail */
     CHECK_EQ(pota_card_is_open(), 0);
@@ -341,6 +369,171 @@ static void new_folder(void)
     dir = 0;
 }
 
+/* the file @name of the POTA folder, @text in it */
+static int file_has(const char *name, const char *text)
+{
+    int i = find(DIR_POTA, name);
+    size_t n = strlen(text);
+
+    for (uint32_t k = 0; i >= 0 && k + n <= files[i].n; k++)
+        if (!memcmp(files[i].data + k, text, n))
+            return 1;
+    return 0;
+}
+
+/* POTA through the library: a two-fer counts for both parks and goes to
+ * both parks' files; park to park with their two-fer is one contact (two
+ * rows in our park's file, one count); a dupe by POTA's key; our own call
+ * refused; the same counts and dupes after reading the files back */
+static void twofer_and_p2p(void)
+{
+    struct pota_qso a = qso("N5CALL", 14062000, "XX-0101,XX-0102"), b = qso("N6CALL", 14062000, "XX-0101"), c, r;
+    const uint32_t day = 20261217;
+
+    CHECK_EQ(pota_card_open(), 0);
+    pota_card_station("N9CALL");
+    pota_card_load(day);
+    pota_card_poll();
+    CHECK_EQ(pota_card_dupe(POTA_PROG_POTA, &a), 0);
+    CHECK_EQ(pota_card_log(&a, "N9CALL"), 0);
+    CHECK_EQ(pend_n, 2);                        /* a row for each park */
+    CHECK_EQ(pota_card_count(POTA_PROG_POTA, "XX-0101", day), 1);
+    CHECK_EQ(pota_card_count(POTA_PROG_POTA, "XX-0102", day), 1);
+    CHECK_EQ(pota_card_dupe(POTA_PROG_POTA, &a), 1);        /* again at the two-fer */
+    c = qso("N5CALL", 14062000, "XX-0102");
+    CHECK_EQ(pota_card_dupe(POTA_PROG_POTA, &c), 1);        /* at one of its parks */
+    c = qso("N5CALL", 14062000, "XX-0103");
+    CHECK_EQ(pota_card_dupe(POTA_PROG_POTA, &c), 0);        /* another park: new */
+    c = qso("N5CALL", 7030000, "XX-0101,XX-0102");
+    CHECK_EQ(pota_card_dupe(POTA_PROG_POTA, &c), 0);        /* another band */
+    c = qso("N5CALL", 14062000, "XX-0101,XX-0102");
+    strcpy(c.mode, "FT4");
+    CHECK_EQ(pota_card_dupe(POTA_PROG_POTA, &c), 0);        /* another mode (MFSK FT4) */
+    c = qso("n9call", 14062000, "XX-0101");
+    CHECK_EQ(pota_card_dupe(POTA_PROG_POTA, &c), POTA_CARD_SELF);
+    c = qso("N9CALL/P", 14062000, "XX-0101");
+    CHECK_EQ(pota_card_dupe(POTA_PROG_POTA, &c), POTA_CARD_SELF);
+    c = qso("N9CAL", 14062000, "XX-0101");
+    CHECK_EQ(pota_card_dupe(POTA_PROG_POTA, &c), 0);
+    CHECK_EQ(pota_card_dupe(POTA_PROG_SOTA, &c), 0);       /* SOTA: pota.c's rule */
+    /* park to park: their two-fer, one contact */
+    b.their_prog = POTA_PROG_POTA;
+    strcpy(b.their_ref, "XX-0201,XX-0202");
+    CHECK_EQ(pota_card_dupe(POTA_PROG_POTA, &b), 0);
+    CHECK_EQ(pota_card_log(&b, "N9CALL"), 0);
+    CHECK_EQ(pend_n, 4);
+    CHECK_EQ(pota_card_count(POTA_PROG_POTA, "XX-0101", day), 2);   /* not 3 */
+    CHECK_EQ(pota_card_dupe(POTA_PROG_POTA, &b), 1);
+    strcpy(b.their_ref, "XX-0203");                         /* a park of theirs not logged: a new row */
+    CHECK_EQ(pota_card_dupe(POTA_PROG_POTA, &b), 0);
+    strcpy(b.their_ref, "XX-0201");
+    CHECK_EQ(pota_card_dupe(POTA_PROG_POTA, &b), 1);
+    CHECK_EQ(pota_card_recent(0, &r), 1);
+    CHECK_STR(r.their_ref, "XX-0202");
+    CHECK_STR(r.my_ref, "XX-0101");
+    /* our two-fer and their two-fer: four rows, one contact for each park */
+    c = qso("N7CALL", 14062000, "XX-0101,XX-0102");
+    c.their_prog = POTA_PROG_POTA;
+    strcpy(c.their_ref, "XX-0201,XX-0202");
+    CHECK_EQ(pota_card_log(&c, "N9CALL"), 0);
+    CHECK_EQ(pend_n, 8);
+    CHECK_EQ(pota_card_count(POTA_PROG_POTA, "XX-0101", day), 3);
+    CHECK_EQ(pota_card_count(POTA_PROG_POTA, "XX-0102", day), 2);
+    c = qso("N8CALL", 14062000, "XX-0101");
+    CHECK_EQ(pota_card_log(&c, "N9CALL"), -1);              /* the card's queue full: refused */
+    CHECK_EQ(pend_n, 8);
+    strcpy(c.my_ref, "XX-0101,XX-0102,XX-0103");
+    CHECK_EQ(pota_card_log(&c, "N9CALL"), -2);              /* three parks: not ours */
+    pota_card_poll();
+    CHECK_EQ(pend_n, 0);
+    /* one file a park a day (\IC-705\POTA's A and B were there, C made
+     * in the new folder), each with its own MY_SIG_INFO; P2P's SIG_INFO */
+    CHECK(file_has("A261217C.ADI", "<MY_SIG_INFO:7>XX-0101"));
+    CHECK(file_has("A261217D.ADI", "<MY_SIG_INFO:7>XX-0102"));
+    CHECK(!file_has("A261217C.ADI", "<MY_SIG_INFO:7>XX-0102"));
+    CHECK(file_has("A261217C.ADI", "<CALL:6>N5CALL"));
+    CHECK(file_has("A261217D.ADI", "<CALL:6>N5CALL"));
+    CHECK(file_has("A261217C.ADI", "<SIG_INFO:7>XX-0201"));
+    CHECK(file_has("A261217C.ADI", "<SIG_INFO:7>XX-0202"));
+    CHECK(!file_has("A261217D.ADI", "N6CALL"));
+    pota_card_close();
+    /* read back: the same */
+    CHECK_EQ(pota_card_open(), 0);
+    pota_card_load(day);
+    pota_card_poll();
+    CHECK_EQ(pota_card_count(POTA_PROG_POTA, "XX-0101", day), 3);
+    CHECK_EQ(pota_card_count(POTA_PROG_POTA, "XX-0102", day), 2);
+    CHECK_EQ(pota_card_dupe(POTA_PROG_POTA, &a), 1);
+    strcpy(b.their_ref, "XX-0201,XX-0202");
+    CHECK_EQ(pota_card_dupe(POTA_PROG_POTA, &b), 1);
+    strcpy(b.their_ref, "XX-0203");
+    CHECK_EQ(pota_card_dupe(POTA_PROG_POTA, &b), 0);
+    CHECK_EQ(pota_card_count(POTA_PROG_SOTA, "W9/XX-001", day), 0);  /* SOTA still pota.c's */
+    pota_card_close();
+    CHECK_EQ(pota_card_split("XX-0001,XX-0002", (char (*)[POTA_REF_MAX + 1])r.my_ref, 1), -1);
+}
+
+/* park names from PARKS.CSV: found, not listed, no file, no card, a bad
+ * file; the job's memory given back */
+static void park_names_from_file(void)
+{
+    struct pota_park_name p;
+    size_t base = host_heap_used;
+    int err;
+
+    CHECK_EQ(pota_card_open(), 0);
+    pota_card_park_ask("XX-0101,XX-0104");
+    CHECK_EQ(pota_card_park(0, &p, &err), POTA_PARK_LOOKING);
+    pota_card_poll();
+    CHECK_EQ(pota_card_park(0, &p, &err), POTA_PARK_NOFILE);
+    put_file("PARKS.CSV", "reference,name,location,grid,latitude,longitude\r\n"
+                          "XX-0100,Made-up Park 100,XX-AA,FN42,,\r\n"
+                          "XX-0101,\"Made-up Park, East\",XX-AA,FN42ab,42.25,-71.5\r\n"
+                          "XX-0102,Made-up Park 102,XX-BB,,,\r\n"
+                          "XX-0105,Made-up Park 105,XX-BB,FN43,,\r\n");
+    sector_reads = 0;
+    pota_card_park_ask("XX-0101,XX-0104");
+    pota_card_poll();
+    CHECK_EQ(pota_card_park(0, &p, &err), POTA_PARK_DONE);
+    CHECK_STR(p.ref, "XX-0101");
+    CHECK_EQ(p.found, 1);
+    CHECK_STR(p.name, "Made-up Park, East");
+    CHECK_STR(p.location, "XX-AA");
+    CHECK_STR(p.grid, "FN42ab");
+    CHECK_EQ(pota_card_park(1, &p, &err), POTA_PARK_DONE);
+    CHECK_STR(p.ref, "XX-0104");
+    CHECK_EQ(p.found, 0);
+    CHECK(sector_reads > 0);
+    CHECK_EQ(host_heap_used, base + mem_size());    /* the job's block given back */
+    /* asked, then closed before the card's turn: nothing kept */
+    pota_card_park_ask("XX-0101");
+    pota_card_close();
+    pota_card_poll();
+    CHECK_EQ(pota_card_park(0, &p, &err), POTA_PARK_NONE);
+    CHECK_EQ(host_heap_used, base);
+    /* a bad line */
+    put_file("PARKS.CSV", "reference,name,location,grid\nXX-0101,One,,\nXX-0109,Three,XX-AA,FN4\n");
+    CHECK_EQ(pota_card_open(), 0);
+    pota_card_park_ask("XX-0109");
+    pota_card_poll();
+    CHECK_EQ(pota_card_park(0, &p, &err), POTA_PARK_BAD);
+    CHECK(err < 0);
+    pota_card_close();
+    /* no card */
+    card_in = 0;
+    ic705_dir = 0;
+    dir = 0;
+    CHECK_EQ(pota_card_open(), 0);
+    pota_card_park_ask("XX-0101");
+    pota_card_poll();
+    CHECK_EQ(pota_card_park(0, &p, &err), POTA_PARK_NOCARD);
+    pota_card_close();
+    card_in = 1;
+    host_rtos_ticks += RETRY;
+    pota_card_poll();
+    CHECK_EQ(host_heap_used, base);
+}
+
 int main(void)
 {
     open_close();
@@ -349,6 +542,8 @@ int main(void)
     no_card();
     spots();
     new_folder();
+    twofer_and_p2p();
+    park_names_from_file();
     CHECK_EQ(host_heap_used, 0);
     return check_done("test_pota_card");
 }

@@ -1,6 +1,6 @@
 # MENU > DIGITAL > POTA (docs/POTA_SOTA.md) with the simulator's card
-# (sim/card/IC-705/POTA: hand-written spot lists, N0CALL-style calls and
-# made-up references). The contacts go to the card image in memory:
+# (sim/card/IC-705/POTA: hand-written spot lists, a made-up PARKS.CSV,
+# N0CALL-style calls and made-up references). The contacts go to the card image in memory:
 #   src/build/sim/shackbox-sim -o OUT sim/scripts/pota.txt
 utc 2026-12-16 14:46:55
 radio 14062000 CW
@@ -87,6 +87,88 @@ wait 150
 ui touch 330 239
 wait 3000
 shot pota_3_logged.png
+
+# P2P (the activator's MORE key): their park US-0005 for the next contact,
+# then N2CALL logged park to park (one row with SIG_INFO US-0005)
+ui touch 442 208
+wait 300
+ui touch 308 119
+wait 150
+ui touch 83 159
+wait 150
+ui touch 353 199
+wait 150
+ui touch 443 79
+wait 150
+ui touch 443 79
+wait 150
+ui touch 443 79
+wait 150
+ui touch 218 79
+wait 150
+shot pota_3a_p2p_entry.png
+ui touch 330 239
+wait 1000
+shot pota_3b_p2p_next.png
+radio 14063000 CW
+ui touch 442 137
+wait 300
+ui touch 263 199
+wait 150
+ui touch 83 79
+wait 150
+ui touch 128 199
+wait 150
+ui touch 38 159
+wait 150
+ui touch 398 159
+wait 150
+ui touch 398 159
+wait 150
+ui touch 330 239
+wait 3000
+shot pota_3c_p2p_logged.png
+
+# a two-fer: MY PARK US-1234/US-1235 (the names from PARKS.CSV, each
+# park's count), then a contact counted for both
+ui touch 179 85
+wait 300
+ui touch 443 159
+wait 150
+ui touch 308 119
+wait 150
+ui touch 83 159
+wait 150
+ui touch 353 199
+wait 150
+ui touch 38 79
+wait 150
+ui touch 83 79
+wait 150
+ui touch 128 79
+wait 150
+ui touch 218 79
+wait 150
+ui touch 330 239
+wait 2000
+radio 14064000 CW
+ui touch 442 137
+wait 300
+ui touch 263 199
+wait 150
+ui touch 173 79
+wait 150
+ui touch 128 199
+wait 150
+ui touch 38 159
+wait 150
+ui touch 398 159
+wait 150
+ui touch 398 159
+wait 150
+ui touch 330 239
+wait 3000
+shot pota_3d_twofer.png
 
 # SPOT: a self-spot queued on the card (sending is phase 2)
 ui touch 442 172

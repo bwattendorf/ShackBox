@@ -380,6 +380,11 @@ export TEST_SRC_dstar_pos := $(TEST_SRC_dv_area)
 export TEST_SRC_scout := app/world_map.c app/sun.c $(LANG_SRC)
 export TEST_SRC_replay := $(LANG_SRC)
 export TEST_SRC_chirp_csv := $(LANG_SRC)
+# test_pota_card: POTA's count and dupe check through shackbox-modes'
+# activator, its PC build when there (with sbx_pota_park_find), else
+# sim/fake_pota.c
+POTA_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_pota_park_find' && echo $(SBX_MODES_HOST_LIB)))
+export TEST_SRC_pota_card := $(if $(POTA_HOST_LIB),$(POTA_HOST_LIB) -lpthread -ldl,sim/fake_pota.c -DPOTA_FAKE_LIB)
 # test_chirp_file: CHIRP.CSV imported through shackbox-modes' reader, its PC
 # build when there (with sbx_chirp_feed_in), else sim/fake_chirp.c
 CHIRP_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_chirp_feed_in' && echo $(SBX_MODES_HOST_LIB)))

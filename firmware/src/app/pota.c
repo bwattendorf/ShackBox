@@ -227,8 +227,7 @@ int pota_adif_header(char *out, int size)
     return o.full ? -1 : o.len;
 }
 
-/* the ADIF MODE and SUBMODE for our mode name */
-static void adif_mode(const char *mode, const char **m, const char **sub)
+void pota_adif_mode(const char *mode, const char **m, const char **sub)
 {
     *sub = "";
     *m = mode;
@@ -261,7 +260,7 @@ int pota_adif_record(char *out, int size, const struct pota_qso *q, const char *
         format(t, sizeof t, "%u.%06u", (unsigned)(q->hz / 1000000), (unsigned)(q->hz % 1000000));
         field(&o, "FREQ", t);
     }
-    adif_mode(q->mode, &m, &sub);
+    pota_adif_mode(q->mode, &m, &sub);
     field(&o, "MODE", m);
     field(&o, "SUBMODE", sub);
     field(&o, "RST_SENT", q->rst_sent);

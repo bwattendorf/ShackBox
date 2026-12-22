@@ -18,7 +18,19 @@
  * back when it closes; while it is closed only the contacts still to be
  * written (POTA_CARD_PEND) and the self-spots to queue stay, so they still
  * reach the card. Without the page open, the functions below answer
- * "none" (no contacts, no spots, 0 counted) and logging is refused. */
+ * "none" (no contacts, no spots, 0 counted) and logging is refused.
+ *
+ * POTA activations go through shackbox-modes' activator (shackbox_pota.h,
+ * docs/cloud/pota-activator.md): its log, lent with the page's lists
+ * (about 36 KB more of the heap while the page is open), is made again
+ * from the contacts kept whenever they change, and gives the count toward
+ * the 10 and the dupe check by POTA's rule (call, band, mode or submode,
+ * UTC day, our park, their park). SOTA's stay pota.c's.
+ * A contact's my_ref may be a two-fer ("US-1234,US-5678") and its
+ * their_ref park to park's parks of theirs: pota_card_log keeps and
+ * writes one row per park of ours and park of theirs, each in its own
+ * park's file of the day (A<yymmdd><k>.ADI), so each park has one upload
+ * file a day. Nothing here transmits or touches the network. */
 #ifndef POTA_CARD_H
 #define POTA_CARD_H
 
@@ -26,7 +38,9 @@
 #include "pota.h"
 #include "pota_spot.h"
 
-#define POTA_CARD_PEND     8            /* contacts waiting for the card at most */
+#define POTA_CARD_PEND     8            /* contacts waiting for the card at most (rows) */
+#define POTA_CARD_PARKS    2            /* parks in a two-fer, or of theirs park to park */
+#define POTA_CARD_SELF     (-1)         /* pota_card_dupe: their call is ours (not logged) */
 #define POTA_SPOT_FILE_MAX (64 * 1024)  /* a spot list read at most (the rest left) */
 #define POTA_ADIF_FILE_MAX (48 * 1024)  /* an ADIF file read at most */
 
@@ -43,9 +57,32 @@ void pota_card_load(uint32_t date);
  * may be ""): 0; -1 the page is not open, or the RAM list or the card's
  * queue is full; -2 not a contact (pota_qso_ok) */
 int pota_card_log(const struct pota_qso *q, const char *my_call);
-/* pota.h's count and dupe check on the contacts kept */
+/* the count of @ref (one park, or summit) on UTC @date; whether @q (its
+ * my_ref one park or a two-fer, their_ref empty or their parks) would be
+ * a dupe: 1, 0, or POTA_CARD_SELF (POTA: their call is ours). POTA's from
+ * the library, SOTA's from pota.h */
 int pota_card_count(int prog, const char *ref, uint32_t date);
 int pota_card_dupe(int prog, const struct pota_qso *q);
+/* our call (STATION_CALLSIGN), for POTA's "a station cannot work itself" */
+void pota_card_station(const char *call);
+/* @list ("US-1234", "US-1234,US-5678") split into @out: the number of
+ * references (0 for ""), or -1 more than @max or one too long */
+int pota_card_split(const char *list, char out[][POTA_REF_MAX + 1], int max);
+
+/* Park names from POTA_PARKS_FILE (PARKS.CSV, your own list: sorted CSV,
+ * docs/POTA_SOTA.md) in the POTA folder, looked up by the card's task
+ * with the library (sbx_pota_park_find, a few sectors read, never the
+ * whole file): the parks of @list asked; pota_card_park gives the state
+ * (POTA_PARK_*) and park @i's answer into *@out (when there). */
+enum { POTA_PARK_NONE, POTA_PARK_LOOKING, POTA_PARK_DONE, POTA_PARK_NOCARD, POTA_PARK_NOFILE, POTA_PARK_NOMEM,
+       POTA_PARK_BAD };
+struct pota_park_name {
+    char ref[POTA_REF_MAX + 1];
+    int found;                          /* 1 in the file, 0 not */
+    char name[49], location[25], grid[9];
+};
+void pota_card_park_ask(const char *list);
+int pota_card_park(int i, struct pota_park_name *out, int *err);
 /* contact @i, 0 the newest, into *@q: 1, or 0 none */
 int pota_card_recent(int i, struct pota_qso *q);
 /* a self-spot added to the queue file (POTA_QUEUE_FILE): 0, -1 full or bad */

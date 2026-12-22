@@ -28,6 +28,9 @@ the code that keys asks it, and that nothing else keys:
     and tunes by radio_request() only (no shift, no tone);
   - MENU > DIGITAL > WEATHER (app/wx*) names no transmit entry point and
     no network call: it reads the card's cache and fetches nothing;
+  - MENU > DIGITAL > POTA's activator library (shackbox_pota.h) is
+    called from app/pota_card.c alone, which names no transmit, tuning,
+    setting or network call (the log, the count, the park file only);
   - the one-tap presets (app/preset*, and app/cfg_file.* that reads their
     file) name no transmit entry point; a preset tunes by radio_request()
     and the filter only, and writes no setting (the transmit switch, the
@@ -387,6 +390,25 @@ def main():
            "%s: no transmit path (receive and logging only)" % p.relative_to(root))
     tune = body(files.get(root / "app/pota_tune.c", ""), "pota_tune_to")
     ok("radio_request(hz, mode)" in tune, "pota_tune_to(): tunes by radio_request() only")
+    # the activator library (shackbox_pota.h: the log, the count, the dupe
+    # check, the park file) is called from pota_card.c alone, which names
+    # no tx_guard call, no tuning, no setting and no network; the page's
+    # park-to-park entry and park names only fill the log
+    pc = strip_comments(files.get(root / "app/pota_card.c", ""))
+    ok(re.search(r"\bsbx_pota_log\(", pc) is not None and re.search(r"\bsbx_pota_park_find\(", pc) is not None,
+       "pota_card.c: the activator library logs and finds parks")
+    ok(not re.search(r"\btx_guard\w*|radio_request|radio_want_\w+|\bsettings_set\(|\bwifi_\w+|\bhttp_\w+|"
+                     r"\bnet_\w+|\bsock\w*\(", pc),
+       "pota_card.c: no transmit, tuning, setting or network call")
+    for p, s_ in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel != "app/pota_card.c" and "sim" not in p.parts:
+            ok(not re.search(r"\bsbx_pota_", s_), "%s calls the POTA library (pota_card.c only)" % rel)
+    pu = strip_comments(files.get(root / "app/pota_ui.c", ""))
+    ok(len(re.findall(r"\bradio_request\(|\bpota_tune_to\(", pu)) == 1,
+       "pota_ui.c: tunes only on a spot's touch (pota_tune_to, once)")
+    ok(not re.search(r"\btx_guard\w*|radio_tx_\w+", body(pu, "their_done") + body(pu, "draw_parks")),
+       "pota_ui.c: park to park and the park names name no transmit path")
     # -- receive-only pages: MENU > DIGITAL > FOX (the hound's side) names
     # no transmit entry point at all: no identifier with "tx" or "ptt" in
     # it (radio_tx_ask, radio_want_tx, tx_guard_*, play_tx_*, ft8_tx_*,

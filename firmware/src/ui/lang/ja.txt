@@ -1789,6 +1789,16 @@ POTA_N_SPOTS=スポット %d%s
 POTA_NO_SPOTS_IN_LIST=リストにスポットなし%s
 POTA_FILE_DAMAGED= (その後のファイルが破損)
 POTA_NO_UTC_GPS=UTCなし (GPS)
+POTA_P2P=P2P
+POTA_THEIR_PARK=相手の公園
+POTA_P2P_NEXT=次の交信は %s とのパーク・トゥ・パーク
+POTA_P2P_CLEARED=パーク・トゥ・パークを解除
+POTA_OWN_CALL=自局のコールです: 記録しません
+POTA_TWO_PARKS_AT_MOST=公園は2つまで、/ でつなぐ (US-1234/US-5678)
+POTA_PARK_LINE_P2P=次の P2P: %s。
+POTA_PARK_NOT_LISTED=(%s にありません)
+POTA_PARK_NO_FILE=(公園名の %s\\%s がありません)
+POTA_PARK_BAD_FILE=(%s を読めません、エラー %d)
 
 # src/app/scout_ui.c
 SCOUT_BAND=バンド

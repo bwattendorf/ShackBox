@@ -1662,6 +1662,16 @@ enum str_id {
     STR_POTA_NO_SPOTS_IN_LIST,
     STR_POTA_FILE_DAMAGED,
     STR_POTA_NO_UTC_GPS,
+    STR_POTA_P2P,
+    STR_POTA_THEIR_PARK,
+    STR_POTA_P2P_NEXT,
+    STR_POTA_P2P_CLEARED,
+    STR_POTA_OWN_CALL,
+    STR_POTA_TWO_PARKS_AT_MOST,
+    STR_POTA_PARK_LINE_P2P,
+    STR_POTA_PARK_NOT_LISTED,
+    STR_POTA_PARK_NO_FILE,
+    STR_POTA_PARK_BAD_FILE,
     STR_SCOUT_BAND,
     STR_SCOUT_DEC,
     STR_SCOUT_FAR_KM,
@@ -4120,6 +4130,16 @@ enum str_id {
 #define STR_POTA_NO_SPOTS_IN_LIST_EN "No spots in the list%s"
 #define STR_POTA_FILE_DAMAGED_EN " (the file is damaged after them)"
 #define STR_POTA_NO_UTC_GPS_EN "no UTC time (GPS)"
+#define STR_POTA_P2P_EN "P2P"
+#define STR_POTA_THEIR_PARK_EN "THEIR PARK"
+#define STR_POTA_P2P_NEXT_EN "Next contact park to park with %s"
+#define STR_POTA_P2P_CLEARED_EN "Park to park cleared"
+#define STR_POTA_OWN_CALL_EN "That is your own call: not logged"
+#define STR_POTA_TWO_PARKS_AT_MOST_EN "Two parks at most, joined by / (US-1234/US-5678)"
+#define STR_POTA_PARK_LINE_P2P_EN "P2P next: %s."
+#define STR_POTA_PARK_NOT_LISTED_EN "(not in %s)"
+#define STR_POTA_PARK_NO_FILE_EN "(no %s\\%s for park names)"
+#define STR_POTA_PARK_BAD_FILE_EN "(%s not read, error %d)"
 #define STR_SCOUT_BAND_EN "BAND"
 #define STR_SCOUT_DEC_EN "DEC"
 #define STR_SCOUT_FAR_KM_EN "FAR km"
@@ -6578,6 +6598,16 @@ static const char *const lang_key_names[STR_N] = {
     "POTA_NO_SPOTS_IN_LIST",
     "POTA_FILE_DAMAGED",
     "POTA_NO_UTC_GPS",
+    "POTA_P2P",
+    "POTA_THEIR_PARK",
+    "POTA_P2P_NEXT",
+    "POTA_P2P_CLEARED",
+    "POTA_OWN_CALL",
+    "POTA_TWO_PARKS_AT_MOST",
+    "POTA_PARK_LINE_P2P",
+    "POTA_PARK_NOT_LISTED",
+    "POTA_PARK_NO_FILE",
+    "POTA_PARK_BAD_FILE",
     "SCOUT_BAND",
     "SCOUT_DEC",
     "SCOUT_FAR_KM",

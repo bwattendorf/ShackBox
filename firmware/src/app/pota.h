@@ -86,6 +86,9 @@ int pota_qso_ok(const struct pota_qso *q);
  * with a newline, @my_call as STATION_CALLSIGN ("" left out). Bytes
  * written, -1 if @size is too small (POTA_ADIF_REC_MAX always does). */
 #define POTA_ADIF_REC_MAX 400
+/* the ADIF MODE and SUBMODE ("" none) for our mode name ("FT4": MFSK and
+ * FT4; "DSTAR", "DMR", "C4FM", "M17": DIGITALVOICE and the name) */
+void pota_adif_mode(const char *mode, const char **m, const char **sub);
 int pota_adif_header(char *out, int size);
 int pota_adif_record(char *out, int size, const struct pota_qso *q, const char *my_call);
 /* The next record of ADIF text @s (@n bytes) from *@at on, into *@q: 1, or

@@ -54,7 +54,8 @@ is decided in `src/fs/sd_paths.c`. No other source spells a card name
                             the contest log CONTEST.TXT, older ones CONT0001.TXT ..,
                             its exports FD260627.LOG (Cabrillo) and FD260627.ADI (ADIF)
         DMM\                the meter's day logs, yyyymmdd.CSV, NOTIME.CSV
-        POTA\               POTA/SOTA's ADIF logs A/H<yymmdd>.ADI, SPOTQ.TXT, the spot lists
+        POTA\               POTA/SOTA's ADIF logs A/H<yymmdd>.ADI, SPOTQ.TXT, the spot lists,
+                            PARKS.CSV (your park list for the names, read only)
         FOX\                fox hunts' tracks, FOX0001.CSV ..
         TRACK\              the GPS track log, TRK0001.GPX or TRK0001.CSV ..
     THEMES\                 colour themes, NAME.THM (docs/THEMES.md)

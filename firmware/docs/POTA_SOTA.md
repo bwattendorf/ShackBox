@@ -14,6 +14,24 @@ in the simulator (`sim/scripts/pota.txt`); **not yet run on a radio**.
     dash, 4 or 5 digits: `US-1234`, `K-1234` (the US prefix before
     2024-03-20), `VE-0001`, `US-10012`.
   - SOTA `ASSOC/RR-NNN`: `W1/AM-001`, `G/LD-001`, `VK3/VC-012`, `W7W/KG-001`.
+  - **Two-fer** (POTA): two parks joined by `/` on the keyboard
+    (`US-1234/US-1235`; stored as `US-1234,US-1235`; 16 characters at
+    most, so two parks of 4-digit numbers). Each contact counts for both
+    parks and is written to both parks' files; the big count is the park
+    with fewer, the line under the contacts shows each park's.
+  - **Park names**: if the POTA folder has a `PARKS.CSV` (your own list,
+    sorted, format in docs/cloud/pota-activator.md, "Park file"), the
+    line under the contacts shows each park's name and location, "(not in
+    PARKS.CSV)", or why it could not be read. It is looked up a few sectors
+    at a time by the card's task (shackbox-modes' `sbx_pota_park_find`),
+    never loaded whole. No park list ships with ShackBox: POTA's own list's
+    terms were not found (docs/cloud/pota-activator.md).
+  - **P2P** (POTA, the activator's fifth key): their park, or two joined
+    by `/`, for the next contact only: it is logged park to park
+    (`SIG=POTA`, `SIG_INFO`, `POTA_REF`), one row per park of theirs, and
+    the recent line shows `P2P US-0005`. An empty entry clears it.
+  - Their call the same station as `STATION_CALLSIGN` (portable suffixes
+    ignored): not logged ("That is your own call").
 
   **LOG** asks for their call and logs the contact with the frequency and
   mode the radio is on and the UTC time from the GPS (no GPS time: not
@@ -32,7 +50,8 @@ in the simulator (`sim/scripts/pota.txt`); **not yet run on a radio**.
 - The program, side and references stay in RAM while the radio is on (not
   in SETTINGS.BIN); the day's contacts are read back from the card when the
   page opens or the UTC day changes.
-- RAM: the day's contacts (128 kept) and the spot list, about 11.5 KB,
+- RAM: the day's contacts (128 kept), the spot list and the POTA
+  library's work, about 48 KB,
   are taken from the heap when the page opens (`pota_card_open`,
   `page_mem_take`) and given back when it closes. With no room the page
   says "Not enough memory: close the page, try again" and does nothing
@@ -46,12 +65,15 @@ in the simulator (`sim/scripts/pota.txt`); **not yet run on a radio**.
 | POTA | call, band, mode (as logged), UTC day, park | 10 in one UTC day | POTA rules, docs.pota.app/docs/rules.html: 10 QSOs from one park in one UTC day; the upload tool rejects dupes on CALL, MODE (SUBMODE if given), QSO_DATE, BAND, MY_SIG_INFO, SIG_INFO |
 | SOTA | call, UTC day, summit (any band or mode) | 4 different stations | SOTA General Rules (4 QSOs with different stations for the points; read through secondary summaries, the official rules page could not be fetched: to check) |
 
-The logbook crate of shackbox-modes (`crates/logbook/src/lib.rs`,
-`Log::count_unique`) groups modes into CW, phone and data, so it counts SSB
-and FM on one band once, which is stricter than POTA, and it has no SOTA
-reference. The page therefore uses its own C (`src/app/pota.c`) until the
-library has both. **To do in the library:** POTA's mode-as-logged rule, a
-SOTA reference and SOTA's rule.
+POTA's count and dupe check come from shackbox-modes' activator
+(`crates/pota`, `include/shackbox_pota.h`, docs/cloud/pota-activator.md):
+POTA's key above with SUBMODE and their park (park to park) in it, two-fers
+and park-to-park n-fers counted once per park. Its log is made again from
+the contacts kept (`pota_card.c lib_sync`) whenever they change, so the
+card's files stay the one record. Its work area (about 36 KB on the
+radio) is lent from the heap with the page's lists while the page is open
+and given back when it closes (`sbx_pota_work_done`). SOTA keeps the C
+rule (`src/app/pota.c`): the library has no SOTA.
 
 ## The card
 
@@ -156,12 +178,23 @@ team's approval (below).
   nested JSON, 50 000 fuzzed inputs, the newest-kept order, times,
   frequencies, ages; every spot touched gives one receive request and no
   transmit entry point is called.
+- `src/tests/test_pota_card.c`: the page's memory (lists and library
+  work) taken and given back, two-fers (both counts, both files, each its
+  MY_SIG_INFO), park to park with their two-fer (one count, a row each),
+  dupes by band, mode (FT4 as MFSK/FT4) and park, our own call (also
+  `/P`), the queue full, the same counts and dupes after reading the files
+  back; PARKS.CSV: found, not listed, no file, a bad line, no card, asked
+  then closed. With the library's PC build when there, else
+  `sim/fake_pota.c`.
 - `tools/test_tx_paths.py`: no `app/pota*.c` names a transmit path;
-  `pota_tune_to` tunes by `radio_request()`.
+  `pota_tune_to` tunes by `radio_request()`; the library is called from
+  `pota_card.c` alone, which names no transmit, tuning, setting or network
+  call.
 - `src/tests/test_menu_nav.c`: the DIGITAL row, the way back, the name.
 - `tools/test_release.py`, `tools/test_shackbox_setup.py`: the folder is
   private.
-- Simulator: `sim/scripts/pota.txt` (the card is an image in memory made
+- Simulator: `sim/scripts/pota.txt`, with a made-up `PARKS.CSV` (park to
+  park, a two-fer, the names; the card is an image in memory made
   from `sim/card` at each start, so the logging there writes nothing to disk).
 
 **Not tested:** anything on a real radio (the card writes, the tuning, the
