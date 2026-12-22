@@ -41,6 +41,7 @@ pocsag = { path = "../pocsag" }
 tonesq = { path = "../tonesq" }
 tz = { path = "../tz" }
 netfinder = { path = "../netfinder" }
+dxcluster = { path = "../dxcluster" }
 webptt = { path = "../webptt" }
 pskreport = { path = "../pskreport" }
 sotaspot = { path = "../sotaspot" }

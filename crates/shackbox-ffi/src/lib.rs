@@ -110,6 +110,7 @@ mod lent;
 mod line_tx;
 pub mod net_if;
 pub mod sota_if;
+pub mod dxc_if;
 
 use aprs::ax25::{self, Addr, SliceWriter};
 use aprs::Aprs;
