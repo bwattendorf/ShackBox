@@ -76,6 +76,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "battery"
+version = "0.1.0"
+
+[[package]]
 name = "bbs"
 version = "0.1.0"
 
@@ -538,6 +542,7 @@ dependencies = [
  "audio",
  "awards",
  "ax25link",
+ "battery",
  "bbs",
  "bpsk1200",
  "chirp",

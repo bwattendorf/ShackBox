@@ -35,6 +35,7 @@ pub mod preset_if;
 pub mod route_if;
 pub mod chirp_if;
 pub mod eq_if;
+pub mod battery_if;
 pub mod track_if;
 pub mod civ_if;
 pub mod dpmr_if;
@@ -666,6 +667,7 @@ mod abi_guard {
             include_str!("route_if.rs"),
             include_str!("chirp_if.rs"),
             include_str!("eq_if.rs"),
+            include_str!("battery_if.rs"),
             include_str!("track_if.rs"),
             include_str!("civ_if.rs"),
             include_str!("dpmr_if.rs"),
@@ -767,6 +769,7 @@ mod abi_guard {
             include_str!("../include/shackbox_route.h"),
             include_str!("../include/shackbox_chirp.h"),
             include_str!("../include/shackbox_eq.h"),
+            include_str!("../include/shackbox_battery.h"),
             include_str!("../include/shackbox_track.h"),
             include_str!("../include/shackbox_civ.h"),
             include_str!("../include/shackbox_dpmr.h"),

@@ -42,6 +42,7 @@ crates/shackbox-ffi/c/test_route
 crates/shackbox-ffi/c/test_presets
 crates/shackbox-ffi/c/test_chirp
 crates/shackbox-ffi/c/test_eq
+crates/shackbox-ffi/c/test_battery
 crates/shackbox-ffi/c/test_ascope
 crates/shackbox-ffi/c/test_track
 crates/shackbox-ffi/c/test_fdnet

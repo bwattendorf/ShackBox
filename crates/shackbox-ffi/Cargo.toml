@@ -70,6 +70,7 @@ presets = { path = "../presets" }
 route = { path = "../route" }
 chirp = { path = "../chirp" }
 eq = { path = "../eq" }
+battery = { path = "../battery" }
 track = { path = "../track" }
 civ = { path = "../civ" }
 dpmr = { path = "../dpmr" }
