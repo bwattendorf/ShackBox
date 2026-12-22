@@ -1,0 +1,6 @@
+# Made-up DMR master list in the published DMR_Hosts.txt format:
+#   name dmrid host password port   (whitespace separated)
+# The password is read and DROPPED; it is never written to DVDIR.BIN.
+BM_3100   3100  master.example.org   S3CR3TPW   62031
+TGIF_1    0     tgif.example.org     passw0rd   62031
+FreeDMR_1 0     freedmr.example.org  hunter2    62031

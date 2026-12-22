@@ -1,0 +1,3 @@
+# Made-up DExtra (XRF) list: name host   (DExtra is the link ShackBox builds)
+XRF999  xrf999.example.org
+XRF123  xrf123.example.org

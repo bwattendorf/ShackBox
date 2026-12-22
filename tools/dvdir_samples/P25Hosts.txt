@@ -1,0 +1,3 @@
+# Made-up P25 list: number host port
+10100  p25a.example.org  41000
+10200  p25b.example.org  41000

@@ -1,0 +1,2 @@
+# Made-up DCS list: name host   (not supported yet: greyed out)
+DCS002  dcs002.example.org

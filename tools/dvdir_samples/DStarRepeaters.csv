@@ -1,0 +1,4 @@
+# Made-up user D-STAR repeater CSV (gateway/link info)
+CALL,GATEWAY,MODULE,FREQUENCY,LAT,LON,LOCATION
+W1ABC,w1abc.example.org,B,145.670,42.0000000,-71.5000000,Anytown
+W2DEF,w2def.example.org,C,440.100,41.8000000,-71.4000000,Elsewhere

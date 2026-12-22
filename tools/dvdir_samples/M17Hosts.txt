@@ -1,0 +1,3 @@
+# Made-up M17 list: name host port   (module chosen at link time)
+M17-XYZ  m17xyz.example.org  17000
+M17-RV   m17rv.example.org   17000
