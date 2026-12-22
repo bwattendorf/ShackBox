@@ -18,6 +18,17 @@ int timeset_ok(const struct gps_state *g, uint32_t now);
 void timeset_date(char *out, int size, const struct gps_state *g, uint32_t now);
 void timeset_utc(char *out, int size, const struct gps_state *g, uint32_t now);
 void timeset_local(char *out, int size, const struct gps_state *g, uint32_t now, int offset_q);
+/* the GPS's UTC at @now as Unix seconds (its last RMC's time and the ms
+ * since it came), 0 when the time is not current (timeset_ok) */
+uint32_t timeset_unix(const struct gps_state *g, uint32_t now);
+/* a UTC date and time as Unix seconds (1970..2105), 0 for one that is
+ * not a date */
+uint32_t timeset_unix_of(int year, int month, int day, int hh, int mm, int ss);
+/* Unix seconds back to the UTC date and time */
+struct timeset_tm {
+    int year, month, day, hh, mm, ss;
+};
+void timeset_civil(uint32_t unix_s, struct timeset_tm *t);
 /* where the clock is: "GPS off", "waiting for the GPS", "lost 12 s ago",
  * "from the GPS" */
 void timeset_sync(char *out, int size, const struct gps_state *g, uint32_t now);

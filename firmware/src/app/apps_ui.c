@@ -1,5 +1,7 @@
 /* MENU > DIGITAL > APPS: see apps_ui.h. The card's work is apps.c's (the
  * remote task); this page asks and shows. */
+#include "FreeRTOS.h"
+#include "task.h"
 #include "apps.h"
 #include "apps_ui.h"
 #include "dig_ui.h"
@@ -10,6 +12,7 @@
 #include "popup.h"
 #include "radio.h"
 #include "theme.h"
+#include "timeset.h"
 
 #define ROW_X 6
 #define ROW_W (DIG_UI_KEYS_X - 12)
@@ -57,7 +60,8 @@ static void on_start(lv_event_t *e)
     (void)e;
     if (u.pick < 0 || u.pick >= u.n || u.list[u.pick].why)
         return;
-    if (apps_start(u.list[u.pick].file, radio.hz, radio.mode, P_APPS))
+    if (apps_start(u.list[u.pick].file, radio.hz, radio.mode, P_APPS,
+                   timeset_unix(&gps, (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS))))
         return;
     lv_snprintf(t, sizeof t, tr(STR_APPS_STARTING), u.list[u.pick].name);
     lv_label_set_text(u.head, t);

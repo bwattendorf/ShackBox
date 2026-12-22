@@ -24,6 +24,7 @@ static struct {
     char go[APP_FILE_MAX + 1];          /* START asked for this file */
     uint32_t hz;
     int mode, page;
+    uint32_t utc, utc_ms;               /* START's time (0 not known), and when it was asked, task ms */
     const char *note;                   /* START's refusal, for the gui */
 } s;
 
@@ -72,7 +73,7 @@ int apps_list(struct apps_entry *out, int max)
     return n;
 }
 
-int apps_start(const char *file, uint32_t hz, int mode, int page)
+int apps_start(const char *file, uint32_t hz, int mode, int page, uint32_t utc)
 {
     int r = -1;
 
@@ -84,6 +85,8 @@ int apps_start(const char *file, uint32_t hz, int mode, int page)
         s.hz = hz;
         s.mode = mode;
         s.page = page;
+        s.utc = utc;
+        s.utc_ms = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
         s.state = APPS_STARTING;
         r = 0;
     }
@@ -215,7 +218,9 @@ static void go(void)
         why = apps_check(dir, file, size, &e);  /* again: the card may have changed */
     if (!why && fat_find_in(ic705_dir, SDP_BOOT, 0, &cl, &size))
         why = SDP_BOOT " is not on the card";   /* before anything is stopped */
-    if (!why && handover_put(HANDOVER, s.hz, s.mode + 1, s.page, file))
+    if (!why && handover_put(HANDOVER, s.hz, s.mode + 1, s.page, file,
+                             s.utc ? s.utc + ((uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS) - s.utc_ms) / 1000
+                                   : 0))
         why = "not an app's file name";
     if (!why) {
         LOGI("starting %s (%s %s)", file, e.name, e.version);

@@ -33,10 +33,11 @@ void apps_scan(void);
 int apps_state(void);
 int apps_list(struct apps_entry *out, int max);
 /* gui task, START on @file: checked again by the remote task, then the
- * hand-over (@hz, @mode RADIO_*, @page enum page), the settings saved
- * and BOOT.BIN started with it. 0 asked, -1 busy. If it cannot go, the
- * remote task leaves why for apps_note and ShackBox stays. */
-int apps_start(const char *file, uint32_t hz, int mode, int page);
+ * hand-over (@hz, @mode RADIO_*, @page enum page, @utc the time now in
+ * Unix seconds or 0), the settings saved and BOOT.BIN started with it. 0
+ * asked, -1 busy. If it cannot go, the remote task leaves why for
+ * apps_note and ShackBox stays. */
+int apps_start(const char *file, uint32_t hz, int mode, int page, uint32_t utc);
 /* gui task: the last START's refusal, once ("" none) */
 const char *apps_note(void);
 /* the remote task, every turn */
