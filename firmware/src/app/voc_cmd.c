@@ -225,7 +225,9 @@ static const struct dv_mode *mode_of(int m)
     case RADIO_NXDN48: return &dv_nxdn48;
     case RADIO_NXDN96: return &dv_nxdn96;
     case RADIO_DV: return &dv_dstar;
-    case RADIO_FDV: return &dv_fdv;
+#ifdef SBX_FREEDV
+    case RADIO_FDV: return &dv_fdv;     /* FREEDV=1 only; else FREEDV.BIN (docs/FREEDV.md) */
+#endif
     default: return 0;
     }
 }
@@ -624,8 +626,10 @@ static void voc_task(void *arg)
     }
 }
 
+#ifdef SBX_FREEDV
 /* speech a mode decoded itself (modes.h dv_pcm, FreeDV): 8 kHz, at most
- * 256 samples, to the DSP as the vocoders' */
+ * 256 samples, to the DSP as the vocoders'. Only with FreeDV here: dv_pcm
+ * is fdv.c's, not linked without FREEDV=1 */
 static void pcm_in(const int16_t *s, int n)
 {
     static int16_t pcm[256], s48[256 * UP6];
@@ -638,6 +642,7 @@ static void pcm_in(const int16_t *s, int n)
     voc_up6(&up, pcm, n, s48);
     play_audio_put(s48, n * UP6);
 }
+#endif
 
 /* a mode's voice frame (modes.h dv_voice): this task's, decoded at once */
 static void voice_in(int codec, const uint8_t *b, int n)
@@ -672,8 +677,11 @@ void voc_start(void)
     xTaskCreate(voc_task, "voc", VOC_STACK, 0, 1, &voc_handle);
     call_rx_frame = frame_in;
     dv_voice = voice_in;
-    dv_pcm = pcm_in;
     scope_rx_sample = link_sample;
+#ifdef SBX_FREEDV
+    dv_pcm = pcm_in;
+    radio_fdv_here = 1;                 /* FreeDV's modem here (mode_of): RADIO_FDV may be chosen */
+#endif
     dstar_tx_ur = dv_send_ur;           /* a D-STAR auto reply's header (dv_send.c) */
 }
 
@@ -773,7 +781,9 @@ static int cmd_link(int argc, char **argv)
         memset(&ysf_stats, 0, sizeof ysf_stats);
         memset(&nxdn_stats, 0, sizeof nxdn_stats);
         memset(&dstar_stats, 0, sizeof dstar_stats);
+#ifdef SBX_FREEDV
         memset(&fdv_stats, 0, sizeof fdv_stats);
+#endif
         say("cleared\n");
         return CMD_OK;
     }
@@ -782,7 +792,7 @@ static int cmd_link(int argc, char **argv)
         (unsigned long)link.rx, (unsigned long)link.mic, (unsigned long)link.lost,
         (unsigned long)link.tx_out);
     say("receiver %lu us a second of samples (batch most %lu), transmitter %lu (most %lu)\n",
-        link.rx ? us((uint32_t)((uint64_t)link.rx_busy * (link_mode == &dv_fdv ? 8000 : LINK_RATE) / link.rx)) : 0,
+        link.rx ? us((uint32_t)((uint64_t)link.rx_busy * (link_mode && link_mode->tx_per == 1 ? 8000 : LINK_RATE) / link.rx)) : 0,
         us(link.rx_max),
         link.mic ? us((uint32_t)((uint64_t)link.tx_busy * LINK_AUDIO_RATE / link.mic)) : 0, us(link.tx_max));
     say("M17: syncs %lu, LSFs %lu, stream frames %lu (%lu bad), calls %lu; tx %lu starts, %lu frames, "
@@ -828,6 +838,7 @@ static int cmd_link(int argc, char **argv)
             (unsigned long)g->lines, (unsigned long)g->crc_bad, (unsigned long)g->sum_bad,
             (unsigned long)g->no_pos, (unsigned long)g->gaps, (unsigned long)dstar_pos_seq());
     }
+#ifdef SBX_FREEDV
     say("FreeDV %s: %s, SNR %d dB, text \"%s\"; %lu samples, %lu blocks (most %lu us), %lu speech, "
         "%lu syncs, %lu texts, %lu dry\n",
         radio_fdv_name(radio_fdv_mode()), fdv_status.sync ? "sync" : "no sync", fdv_status.snr,
@@ -838,6 +849,9 @@ static int cmd_link(int argc, char **argv)
         (unsigned long)fdv_stats.tx_frames, (unsigned long)fdv_stats.tx_max_us, fdv_stats.tx_peak,
         fdv_stats.tx_text, fdv_stats.open_fail);
     fdv_stats.tx_peak = 0;
+#else
+    say("FreeDV: not in this build (FREEDV.BIN, MENU > DIGITAL > APPS)\n");
+#endif
     m17_stats.tx_peak = 0;
     dmr_stats.tx_peak = 0;
     p25_stats.tx_peak = 0;
@@ -976,6 +990,7 @@ int cmd_voc(int argc, char **argv)
         return cmd_xbench(argc, argv);
     if (same_text(argv[0], "link"))
         return cmd_link(argc, argv);
+#ifdef SBX_FREEDV
     if (same_text(argv[0], "fdv")) {          /* "voc fdv [700D|700E|1600]": FreeDV's mode */
         for (int m = 0; argc >= 2 && m < RADIO_FDV_MODES; m++)
             if (same_text(argv[1], radio_fdv_name(m)))
@@ -983,5 +998,6 @@ int cmd_voc(int argc, char **argv)
         say("FreeDV %s\n", radio_fdv_name(radio_fdv_mode()));
         return CMD_OK;
     }
+#endif
     return CMD_USAGE;
 }

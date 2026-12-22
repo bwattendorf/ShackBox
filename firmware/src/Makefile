@@ -66,9 +66,10 @@ CFLAGS := -mcpu=cortex-a9 -marm -O2 -ffreestanding -nostdlib \
           -Iinclude -Ilib -Idrivers -Ifs -Iremote \
           -Irtos -I$(FREERTOS)/include -I$(PORT) \
           -Igui -Iui -I$(LVGL) -DLV_CONF_INCLUDE_SIMPLE -Iwifi
-# newlib's libm, its build for the VFP (codec2's maths, modes/fdv_port.c)
+# newlib's libm, its build for the VFP (codec2's maths, modes/fdv_port.c):
+# linked only where FreeDV is (FREEDV below)
 LIBM   := $(shell $(CC) -mcpu=cortex-a9 -marm -mfloat-abi=softfp -mfpu=neon -print-file-name=libm.a)
-LDLIBS := -Wl,--gc-sections $(LIBM) -lgcc
+LDLIBS := -Wl,--gc-sections -lgcc
 
 LIB     := lib/lib.c lib/draw.c lib/log.c lib/log_card.c lib/mmu.c lib/json.c lib/mmu_off.S \
            lib/app_image.c lib/handover.c app/sha256.c
@@ -102,8 +103,7 @@ MODES      := modes/m17.c modes/m17_core.c modes/m17_demod.c modes/fsk4.c modes/
               modes/p25.c modes/p25_demod.c modes/p25_frame.c modes/p25_fec.c modes/p25_tsbk.c \
               modes/ysf.c modes/ysf_core.c modes/nxdn.c modes/nxdn_core.c \
               modes/dstar.c modes/dstar_core.c modes/dstar_demod.c modes/dv_filter.c modes/rds.c \
-              modes/dv_area.c modes/dprs.c modes/dv_tx.c \
-              modes/fdv.c modes/fdv_port.c modes/fdv_neon.c
+              modes/dv_area.c modes/dprs.c modes/dv_tx.c
 # FreeDV 700D, 700E and 1600 from codec2 (modes/fdv.c): the library's files
 # those modes use, and its codebooks, made from its tables by its own
 # generate_codebook, built for the PC
@@ -118,11 +118,14 @@ C2_GEN     := $(OUT)/gen
 C2_BOOKS   := codebook codebookd codebookjmv codebookge codebooknewamp1 codebooknewamp1_energy
 C2_BOOK_C  := $(patsubst %,$(C2_GEN)/%.c,$(C2_BOOKS))
 CODEC2_SRC := $(C2_SRC) $(C2_BOOK_C)
+# FreeDV's mode on the ARM (VA3BPF's) and codec2: FREEDV.BIN's (apps/freedv),
+# APP.BIN's only with FREEDV=1 (below)
+FDV_SRC    := modes/fdv.c modes/fdv_port.c modes/fdv_neon.c $(CODEC2_SRC)
 # Wi-Fi: the module's port and task, and TI's host driver
 WIFI       := wifi/nwp.c wifi/wifi.c wifi/netcon.c wifi/web.c wifi/web_enc.c wifi/web_guard.c wifi/web_sess.c wifi/web_page.S wifi/hamclock_page.S wifi/udp_peer.c wifi/udp_bcast.c wifi/udp_psk.c wifi/tcp_client.c wifi/tcp_stream.c wifi/tci.c wifi/tci_server.c \
               $(addprefix $(SL_SRC)/,device.c driver.c flowcont.c fs.c netapp.c netcfg.c netutil.c nonos.c \
                                      sl_socket.c wlan.c)
-APP_SRC := app/main.c fs/sd_move.c app/eebackup.c app/radio_region.c app/tx_enable.c app/radio_ui.c app/ui_cmd.c app/dsp_files.c app/fpga_choice.c app/ids.c app/call_log.c app/call_ui.c app/menu_ui.c app/menu_nav.c app/gps_ui.c app/track_log.c app/track_card.c app/refcal.c app/refcal_ui.c app/wifi_ui.c app/battery_ui.c app/memory.c app/memory_ui.c app/chirp_csv.c app/chirp_file.c app/scan.c app/scanner.c app/scanner_found.c app/scanner_log.c app/scanner_file.c app/scanner_ui.c app/scan_ui.c app/ft8_slot.c app/ft8_rx.c app/ft8_ui.c app/audio_spec.c app/ft8_tx.c app/dig_text.c app/dig_half.c app/dig_tune.c app/dig_rx.c app/psk_dec.c app/psk_tx.c app/dig_ui.c app/cw_ui.c app/rtty_ui.c app/rtty_tx.c app/hell_tx.c app/gen_tx.c app/dv_tx_cmd.c app/dv_send.c app/dv_send_ui.c app/sweep_tx.c app/navtex_msg.c app/navtex_rx.c app/navtex_ui.c app/psk_ui.c app/bt_ui.c app/bt_cmd.c app/others.c app/others_ui.c app/display.c app/display_ui.c app/meters.c app/meter_ui.c app/swr_ui.c app/sd_text.c app/sdcard.c app/sdcard_ui.c app/aprs_view.c app/aprs_note.c app/aprs_rx.c app/aprs_tx.c app/aprs_timer.c app/aprs_ui.c app/log_ui.c app/mpad.c app/mpad_ui.c app/station.c app/station_ui.c app/tone_ui.c app/conn.c app/conn_ui.c app/apo.c app/timeset.c app/tz.c app/tz_tab.c app/tz_clock.c app/dv_cs.c app/rpt.c app/kmem.c app/kmem_file.c app/kmem_ui.c app/dr.c app/dr_ui.c app/cs_ui.c app/rpt_file.c app/dvmem_ui.c app/dv_set.c app/dv_set_ui.c app/dv_rpt_ui.c app/dv_reply_ui.c app/dtmf.c app/dtmf_ui.c app/picfile.c app/pic.c app/pic_ui.c app/dextra.c app/dvstream.c app/hotspot.c app/hotspot_json.c app/hotspot_ui.c app/hs_core.c app/hbp.c app/m17net.c app/ysfnet.c app/hs_frame.c app/hs_pos.c app/hs_lookup.c app/hs_net.c app/hs_card.c app/hs_set.c app/hs_relay.c app/hs_air.c app/hs_xcode.c app/nt_core.c app/nt_tx.c app/nt_mic.c app/nt_enc.c app/nt.c wifi/bbs_page.S app/bbs_msg.c app/bbs_card.c app/bbs_mon.c app/bbs.c app/bbs_ui.c app/bbs_json.c app/bbs_cmd.c app/pkt_csma.c app/pkt_auto.c app/pkt_cfg.c app/pkt_link.c app/voc_wait.c app/voc_cmd.c $(WIFI) $(VOCODER) $(MODES) $(GUI) $(RTOS) $(COMMON) app/af_scope.c app/audio_ui.c app/recfile.c app/rec.c app/rec_ui.c app/dvmode_ui.c app/hell_strip.c app/hell_rx.c app/hell_ui.c app/sstv_pic.c app/sstv_pd.c app/sstv_rx.c app/sstv_tx.c app/sstv_ui.c app/ft8_view.c app/ft8_bg.c app/maiden.c app/dtmf_det.c app/home_cfg.c app/home_seq.c app/http_req.c app/mqtt_pkt.c app/home.c app/home_ui.c app/wspr_slot.c app/wspr_rx.c app/wspr_tx.c app/wspr_ui.c app/splash.c app/start_why.c app/batt_low.c app/lang_card.c app/sun.c app/world_map.c app/prefix.c app/prefix_tab.c app/world_st.c app/world_feed.c app/world_file.c app/world_ui.c app/dmm_line.c app/dmm_stat.c app/dmm.c app/dmm_ui.c app/sat_math.c app/sat_sgp4.c app/sat_look.c app/sat_list.c app/sat_tune.c app/sat_sky.c app/sat_trk.c app/sat_ui.c app/pota.c app/pota_spot.c app/pota_tune.c app/pota_card.c app/pota_ui.c app/scout.c app/scout_run.c app/scout_ui.c app/fox_log.c app/fox_card.c app/fox_ui.c app/rptdir.c app/rptdir_file.c app/rptdir_ui.c app/acars_msg.c app/acars_rx.c app/acars_ui.c app/fd_net.c app/fd_ui.c app/dpmr_rx.c app/dpmr_ui.c app/ais_msg.c app/ais_rx.c app/ais_ui.c app/pocsag_msg.c app/pocsag_rx.c app/pocsag_ui.c app/autoid.c app/autoid_rx.c app/page_mem.c app/replay_buf.c app/replay.c app/vmem.c app/vmem_card.c app/vmem_ui.c app/civ.c app/civ_usb.c app/uac_rate.c app/usb_audio.c app/web_ptt.c app/theme_card.c app/contest.c app/contest_lib.c app/contest_card.c app/contest_ui.c app/emg.c app/emg_card.c app/emg_ui.c app/olivia_rx.c app/olivia_tx.c app/olivia_ui.c app/voice_set.c app/voice_radio.c app/voice_ui.c app/dig_cfg.c app/dig_cfg2.c app/morse_play.c app/startup_cw.c app/morse_card.c app/morse_run.c app/morse_ui.c app/web_kbd.c app/web_kbd_lv.c app/cfg_file.c app/preset.c app/preset_ui.c app/wx.c app/wx_ui.c app/pskrep.c app/pskrep_run.c app/macro_set.c app/macro_ui.c app/lookup_view.c app/lookup_ui.c app/https_get.c app/heard.c app/heard_run.c $(CODEC2_SRC)
+APP_SRC := app/main.c fs/sd_move.c app/eebackup.c app/radio_region.c app/tx_enable.c app/radio_ui.c app/ui_cmd.c app/dsp_files.c app/fpga_choice.c app/ids.c app/call_log.c app/call_ui.c app/menu_ui.c app/menu_nav.c app/gps_ui.c app/track_log.c app/track_card.c app/refcal.c app/refcal_ui.c app/wifi_ui.c app/battery_ui.c app/memory.c app/memory_ui.c app/chirp_csv.c app/chirp_file.c app/scan.c app/scanner.c app/scanner_found.c app/scanner_log.c app/scanner_file.c app/scanner_ui.c app/scan_ui.c app/ft8_slot.c app/ft8_rx.c app/ft8_ui.c app/audio_spec.c app/ft8_tx.c app/dig_text.c app/dig_half.c app/dig_tune.c app/dig_rx.c app/psk_dec.c app/psk_tx.c app/dig_ui.c app/cw_ui.c app/rtty_ui.c app/rtty_tx.c app/hell_tx.c app/gen_tx.c app/dv_tx_cmd.c app/dv_send.c app/dv_send_ui.c app/sweep_tx.c app/navtex_msg.c app/navtex_rx.c app/navtex_ui.c app/psk_ui.c app/bt_ui.c app/bt_cmd.c app/others.c app/others_ui.c app/display.c app/display_ui.c app/meters.c app/meter_ui.c app/swr_ui.c app/sd_text.c app/sdcard.c app/sdcard_ui.c app/aprs_view.c app/aprs_note.c app/aprs_rx.c app/aprs_tx.c app/aprs_timer.c app/aprs_ui.c app/log_ui.c app/mpad.c app/mpad_ui.c app/station.c app/station_ui.c app/tone_ui.c app/conn.c app/conn_ui.c app/apo.c app/timeset.c app/tz.c app/tz_tab.c app/tz_clock.c app/dv_cs.c app/rpt.c app/kmem.c app/kmem_file.c app/kmem_ui.c app/dr.c app/dr_ui.c app/cs_ui.c app/rpt_file.c app/dvmem_ui.c app/dv_set.c app/dv_set_ui.c app/dv_rpt_ui.c app/dv_reply_ui.c app/dtmf.c app/dtmf_ui.c app/picfile.c app/pic.c app/pic_ui.c app/dextra.c app/dvstream.c app/hotspot.c app/hotspot_json.c app/hotspot_ui.c app/hs_core.c app/hbp.c app/m17net.c app/ysfnet.c app/hs_frame.c app/hs_pos.c app/hs_lookup.c app/hs_net.c app/hs_card.c app/hs_set.c app/hs_relay.c app/hs_air.c app/hs_xcode.c app/nt_core.c app/nt_tx.c app/nt_mic.c app/nt_enc.c app/nt.c wifi/bbs_page.S app/bbs_msg.c app/bbs_card.c app/bbs_mon.c app/bbs.c app/bbs_ui.c app/bbs_json.c app/bbs_cmd.c app/pkt_csma.c app/pkt_auto.c app/pkt_cfg.c app/pkt_link.c app/voc_wait.c app/voc_cmd.c $(WIFI) $(VOCODER) $(MODES) $(GUI) $(RTOS) $(COMMON) app/af_scope.c app/audio_ui.c app/recfile.c app/rec.c app/rec_ui.c app/dvmode_ui.c app/hell_strip.c app/hell_rx.c app/hell_ui.c app/sstv_pic.c app/sstv_pd.c app/sstv_rx.c app/sstv_tx.c app/sstv_ui.c app/ft8_view.c app/ft8_bg.c app/maiden.c app/dtmf_det.c app/home_cfg.c app/home_seq.c app/http_req.c app/mqtt_pkt.c app/home.c app/home_ui.c app/wspr_slot.c app/wspr_rx.c app/wspr_tx.c app/wspr_ui.c app/splash.c app/start_why.c app/batt_low.c app/lang_card.c app/sun.c app/world_map.c app/prefix.c app/prefix_tab.c app/world_st.c app/world_feed.c app/world_file.c app/world_ui.c app/dmm_line.c app/dmm_stat.c app/dmm.c app/dmm_ui.c app/sat_math.c app/sat_sgp4.c app/sat_look.c app/sat_list.c app/sat_tune.c app/sat_sky.c app/sat_trk.c app/sat_ui.c app/pota.c app/pota_spot.c app/pota_tune.c app/pota_card.c app/pota_ui.c app/scout.c app/scout_run.c app/scout_ui.c app/fox_log.c app/fox_card.c app/fox_ui.c app/rptdir.c app/rptdir_file.c app/rptdir_ui.c app/acars_msg.c app/acars_rx.c app/acars_ui.c app/fd_net.c app/fd_ui.c app/dpmr_rx.c app/dpmr_ui.c app/ais_msg.c app/ais_rx.c app/ais_ui.c app/pocsag_msg.c app/pocsag_rx.c app/pocsag_ui.c app/autoid.c app/autoid_rx.c app/page_mem.c app/replay_buf.c app/replay.c app/vmem.c app/vmem_card.c app/vmem_ui.c app/civ.c app/civ_usb.c app/uac_rate.c app/usb_audio.c app/web_ptt.c app/theme_card.c app/contest.c app/contest_lib.c app/contest_card.c app/contest_ui.c app/emg.c app/emg_card.c app/emg_ui.c app/olivia_rx.c app/olivia_tx.c app/olivia_ui.c app/voice_set.c app/voice_radio.c app/voice_ui.c app/dig_cfg.c app/dig_cfg2.c app/morse_play.c app/startup_cw.c app/morse_card.c app/morse_run.c app/morse_ui.c app/web_kbd.c app/web_kbd_lv.c app/cfg_file.c app/preset.c app/preset_ui.c app/wx.c app/wx_ui.c app/pskrep.c app/pskrep_run.c app/macro_set.c app/macro_ui.c app/lookup_view.c app/lookup_ui.c app/https_get.c app/heard.c app/heard_run.c
 # The online update's radio side (app/update.c, docs/cloud/update-radio.md):
 # built only with UPDATE=1 (make clean first: ui_cmd.c's console entry
 # depends on it). It costs about 35 KB of the program's RAM (the library's
@@ -155,6 +158,21 @@ endif
 RX800 ?= 0
 ifeq ($(RX800),1)
 CFLAGS += -DSBX_RX800
+endif
+
+# FreeDV (modes/fdv.c on codec2, VA3BPF's #71) is an app of its own,
+# FREEDV.BIN (apps/freedv, docs/FREEDV.md): APP.BIN runs from RAM, and
+# codec2 and the modem take about 435 KB of it, more than the RAM floor
+# (RAM_MARGIN) leaves. FREEDV=1 builds it into APP.BIN as well (make clean
+# first: voc_cmd.c, radio_ui.c, call_ui.c and ui_cmd.c depend on it); room
+# must be made first, as for UPDATE=1. With FREEDV=0 APP.BIN has no FreeDV
+# mode (radio_fdv_here 0: refused by radio_mode_ok), no codec2 (fdv_absent.py
+# checks the link) and no "voc fdv".
+FREEDV ?= 0
+ifeq ($(FREEDV),1)
+APP_SRC += $(FDV_SRC)
+APP_LIBM := $(LIBM)
+$(OUT)/obj/app/voc_cmd.o $(OUT)/obj/app/radio_ui.o $(OUT)/obj/app/call_ui.o $(OUT)/obj/app/ui_cmd.o: CFLAGS += -DSBX_FREEDV
 endif
 
 # the board's link scripts and load addresses; it may change the lists above
@@ -244,7 +262,7 @@ $(OUT)/test/xara_bench_pc: tests/xara_bench_pc.c
 # hard-float with integers and pointers only across, so the softfp
 # objects here link with it once ld is told not to mind the tag (its
 # default, SBX_MODES_LIB, is set above XARA.BIN's link)
-$(OUT)/app/APP.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
+$(OUT)/app/APP.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(APP_LIBM) $(LDLIBS)
 # The room left in the 6 MB under the MMU table (rtos/app.ld), printed
 # each build; the build fails under RAM_MARGIN bytes, so that a merge that
 # eats it up shows at once. Then the heap's part in BOOT.BIN's megabyte
@@ -266,7 +284,8 @@ $(eval $(call image,app/APP.BIN,$(call objs,$(APP_SRC)),$(APP_LINK),$(APP_LOAD),
     @python3 ../tools/ram_margin.py $(NM) $(OUT)/app/APP.elf $(RAM_MARGIN) && \
      python3 ../tools/boot_gap.py $(NM) $(OUT)/BOOT.elf $(OUT)/BOOT.raw $(OUT)/app/APP.elf && \
      python3 ../tools/web_gz.py check $(NM) $(OUT)/app/APP.elf $(WEB_GZ_CHECK) && \
-     python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/app/APP.elf $(STACK_CHECK)))
+     python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/app/APP.elf $(STACK_CHECK)$(if $(filter 1,$(FREEDV)),, && \
+     python3 ../tools/fdv_absent.py $(NM) $(OUT)/app/APP.elf)))
 $(OUT)/app/APP.BIN: $(OUT)/BOOT.BIN
 
 # -Os, for room in RAM (the code is in the 6 MB with everything else),
@@ -299,7 +318,7 @@ $(OUT)/obj/$(PORT)/port.o: CFLAGS += -mfloat-abi=softfp -mfpu=vfpv3-d16
 # multiply-adds, so that the results are those of the PC
 # (tests/voc_bench_pc.c). Their tasks call portTASK_USES_FLOATING_POINT().
 FPU_CFLAGS := -mfloat-abi=softfp -mfpu=neon -ffp-contract=off -fsingle-precision-constant -Ivocoder
-$(patsubst %,$(OUT)/obj/%.o,$(basename $(VOCODER) $(MODES)) app/voc_cmd app/refcal app/psk_dec app/hs_xcode): CFLAGS += $(FPU_CFLAGS) -Imodes
+$(patsubst %,$(OUT)/obj/%.o,$(basename $(VOCODER) $(MODES) $(filter modes/%,$(FDV_SRC))) app/voc_cmd app/refcal app/psk_dec app/hs_xcode): CFLAGS += $(FPU_CFLAGS) -Imodes
 # The satellite orbits (MENU > DIGITAL > SAT) in double on the VFP, called
 # only from the sat task (sat_trk.c), which calls portTASK_USES_FLOATING_POINT().
 # vfpv3-d16: the registers the port saves. Not FPU_CFLAGS: its
@@ -709,6 +728,8 @@ test:
 	[ $$s -le 1 ] || echo "mktz: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_tx_paths.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_tx_paths: stopped (status $$s), 1 checks, 1 failed"; \
+	python3 ../tools/fdv_absent.py --self-test; s=$$?; \
+	[ $$s -le 1 ] || echo "test_fdv_absent: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_ui_open.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_ui_open: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_tx_fp.py; s=$$?; \

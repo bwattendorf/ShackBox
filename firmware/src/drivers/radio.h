@@ -24,6 +24,11 @@ enum { RADIO_FDV_700D, RADIO_FDV_700E, RADIO_FDV_1600, RADIO_FDV_MODES };
 int radio_fdv_mode(void);
 const char *radio_fdv_name(int m);    /* "700D" */
 void radio_set_fdv_mode(int m);
+/* 1: this program has FreeDV's modem (FREEDV.BIN, apps/freedv; or APP.BIN
+ * built with FREEDV=1, app/voc_cmd.c), so RADIO_FDV may be chosen
+ * (radio_mode_ok); 0 (the default, APP.BIN): refused everywhere, the
+ * MODE screen, CI-V, memories, a saved mode */
+extern volatile int radio_fdv_here;
 
 /* P.AMP / ATT on HF, in the order the stock P.AMP key steps through them */
 enum { RADIO_PAMP1, RADIO_PAMP2, RADIO_PAMP_OFF, RADIO_ATT, RADIO_PREAMPS };

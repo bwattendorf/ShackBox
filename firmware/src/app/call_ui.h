@@ -42,7 +42,8 @@ const char *call_ui_show_name(int show);        /* "OFF", "LINE", "CARD" */
  *   VA3BPF                       (the call sign its text channel brought)
  *   SYNC  SNR 6 dB
  * while in sync and a few seconds after; SYNC green in sync, dim after;
- * the call sign: the last, for a minute */
+ * the call sign: the last, for a minute. Only in a build with FreeDV's
+ * modem (FREEDV=1, SBX_FREEDV) */
 void call_ui_fdv(int on);
 
 void call_ui_history_open(void);

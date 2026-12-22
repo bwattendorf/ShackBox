@@ -806,6 +806,8 @@ static int dv_ready(int mode)
 void settings_get(struct settings *s) __attribute__((weak));
 void settings_set(const struct settings *s) __attribute__((weak));
 
+volatile int radio_fdv_here;
+
 const char *radio_fdv_name(int m)
 {
     static const char *const names[RADIO_FDV_MODES] = { "700D", "700E", "1600" };
@@ -841,7 +843,9 @@ int radio_mode_ok(int mode, uint32_t hz)
         return 0;
     if (mode == RADIO_CWR)
         return 0;                       /* its mode code is not known yet */
-    if (RADIO_MODE_DV(mode) || RADIO_MODE_FDV(mode))
+    if (RADIO_MODE_FDV(mode))
+        return radio_fdv_here && dv_ready(mode);    /* only where the modem is */
+    if (RADIO_MODE_DV(mode))
         return dv_ready(mode);
     /* every mode anywhere the radio tunes (WFM too, which stock keeps to the
      * broadcast band): the dial keeps the mode across the bands */

@@ -25,7 +25,9 @@
 #include "theme.h"
 #include "lang.h"
 #include "radio.h"
+#ifdef SBX_FREEDV
 #include "../modes/fdv.h"
+#endif
 
 #define HOLD_MS 5000                    /* a call stays on show this long after it ends */
 #define ROWS    7                       /* the history list's rows on a page */
@@ -750,6 +752,7 @@ int call_ui_input(const struct input_event *e)
 
 /* ------------------------------------------------------------ the update */
 
+#ifdef SBX_FREEDV
 /* FreeDV's text: shown this long after it came */
 #define FDV_TEXT_MS 60000
 
@@ -799,6 +802,7 @@ void call_ui_fdv(int on)
     }
     set(l->time, "");
 }
+#endif
 
 void call_ui_update(uint32_t hz, int dv, int sig_db)
 {

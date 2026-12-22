@@ -785,13 +785,22 @@ static void mode_chosen(int mode)
     radio_request(tuned(), mode);
 }
 
-/* the modes: those the radio can do at this frequency */
+/* the modes: those the radio can do at this frequency. FreeDV (the last)
+ * only in a build with its modem (FREEDV=1); else it is an app, FREEDV.BIN
+ * (MENU > DIGITAL > APPS), and not on this screen */
+#ifdef SBX_FREEDV
+#define MODE_SCREEN RADIO_MODES
+#else
+#define MODE_SCREEN RADIO_FDV
+#endif
 static void open_mode_popup(void)
 {
-    for (int i = 0; i < RADIO_MODES; i++)
+    for (int i = 0; i < MODE_SCREEN; i++)
         modes[i].enabled = radio_mode_ok(i, tuned());
+#ifdef SBX_FREEDV
     modes[RADIO_FDV].sub = radio_fdv_name(radio_fdv_mode());
-    ui_mode_popup_open(modes, RADIO_MODES, tuned_mode(), where_text(), mode_chosen);
+#endif
+    ui_mode_popup_open(modes, MODE_SCREEN, tuned_mode(), where_text(), mode_chosen);
 }
 
 static void filter_chosen(int filter)
@@ -886,6 +895,7 @@ static int shape_touched(void)
     return s.rx_soft & bit ? PASSBAND_SOFT : PASSBAND_SHARP;
 }
 
+#ifdef SBX_FREEDV
 /* FreeDV's FIL: its three modes, as the TS popup's tiles */
 static void fdv_chosen(int i)
 {
@@ -901,6 +911,7 @@ static void open_fdv_popup(void)
         names[i] = radio_fdv_name(i);
     ui_ts_popup_open(tr(STR_RADIO_FDV), names, RADIO_FDV_MODES, radio_fdv_mode(), where_text(), fdv_chosen);
 }
+#endif
 
 /* the filters of the mode the radio is in: none while it is not receiving,
  * and none in a mode without them (WFM); in LSB .. AM the preset widths
@@ -911,10 +922,12 @@ static void open_filter_popup(void)
     static char title[24];
     int mode = radio.mode, nf = radio_filter_count(mode), n = filp_count(mode);
 
+#ifdef SBX_FREEDV
     if (radio.rx && RADIO_MODE_FDV(mode)) {
         open_fdv_popup();
         return;
     }
+#endif
     if (!radio.rx || !radio_func_ok(RADIO_FUNC_FILTER, mode))
         return;
     for (int i = 0; i < nf; i++) {
@@ -2833,7 +2846,9 @@ void radio_ui_update(void)
     menu_ui_update(RADIO_MODE_DV(radio.mode));
     call_ui_update(rx_hz(), radio.rx && (RADIO_MODE_DV(radio.mode) || RADIO_MODE_FDV(radio.mode)),
                    radio.rx && radio.smeter >= 0 ? radio_smeter_db(radio.smeter) : -128);
+#ifdef SBX_FREEDV
     call_ui_fdv(radio.rx && RADIO_MODE_FDV(radio.mode));
+#endif
 }
 
 void radio_ui_demo(int on)
