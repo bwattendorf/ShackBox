@@ -77,15 +77,21 @@ struct refcal_state refcal = { .scan_at = -1, .station = -1 };
 
 /* ------------------------------------------------------------ the samples */
 
-/* The ring (64 KB): from the heap while a run or a measurement is under
- * way (rings_take, rings_give), not in .bss all the time. The radio task
- * keeps samples only while it is there. */
+/* The ring (64 KB) and coarse()'s FFT scratch (12 KB of float): from the
+ * heap while a run or a measurement is under way (rings_take, rings_give),
+ * not in .bss all the time. The radio task keeps samples only while the
+ * ring is there; coarse() runs on the refcal task between the take and the
+ * give, so fre/fim/power are valid exactly when it needs them. */
 struct rings {
     int16_t i[RING], q[RING];
+    float fre[NFFT], fim[NFFT], power[NFFT];
 };
 static struct rings *volatile rings;
 #define ring_i (rings->i)
 #define ring_q (rings->q)
+#define fre (rings->fre)
+#define fim (rings->fim)
+#define power (rings->power)
 static volatile uint32_t n_in;          /* samples received */
 static int16_t pending_i;
 static int have_i;
@@ -199,8 +205,6 @@ static float wrap(float a)              /* to -pi..pi */
         a += 2.0f * PI;
     return a;
 }
-
-static float fre[NFFT], fim[NFFT], power[NFFT];
 
 /* in place, radix 2 */
 static void fft(float *re, float *im, int n)
