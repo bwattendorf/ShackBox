@@ -18,11 +18,13 @@
 //! - [`msgbox`]: the message inbox/outbox state machine (retries,
 //!   duplicates); it returns frames, never transmits.
 //! - [`stations`]: a fixed-size table of stations heard, for the map.
+//! - [`beacon`]: settings blocks (fixed position, SmartBeaconing, WSPR TX).
 //! - [`Aprs`]: the whole receive and transmit chain in one struct.
 #![cfg_attr(not(test), no_std)]
 
 pub mod afsk;
 pub mod ax25;
+pub mod beacon;
 pub mod crc;
 pub mod digi;
 pub mod freq;

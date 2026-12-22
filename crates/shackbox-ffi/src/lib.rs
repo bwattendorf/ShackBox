@@ -30,6 +30,7 @@ pub mod cw_sidetone_if;
 pub mod morse_if;
 pub mod aprsfreq_if;
 pub mod aprsmsg_if;
+pub mod beacon_if;
 pub mod rptdir_if;
 pub mod preset_if;
 pub mod chirp_if;
@@ -648,6 +649,7 @@ mod abi_guard {
             include_str!("wspr_if.rs"),
             include_str!("ardop_if.rs"),
             include_str!("aprsfreq_if.rs"),
+            include_str!("beacon_if.rs"),
             include_str!("aprsmsg_if.rs"),
             include_str!("ft8pick_if.rs"),
             include_str!("rptdir_if.rs"),
@@ -746,6 +748,7 @@ mod abi_guard {
             include_str!("../include/shackbox_wspr.h"),
             include_str!("../include/shackbox_ardop.h"),
             include_str!("../include/shackbox_aprsfreq.h"),
+            include_str!("../include/shackbox_beacon.h"),
             include_str!("../include/shackbox_ft8pick.h"),
             include_str!("../include/shackbox_rptdir.h"),
             include_str!("../include/shackbox_presets.h"),
