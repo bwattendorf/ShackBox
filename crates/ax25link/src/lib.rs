@@ -22,16 +22,21 @@
 //! side resets the link with SABM or disconnects. A received FRMR resets the
 //! link from our side (SABM), which loses any data not yet acknowledged.
 //! Modulo 128 (SABME, falling back to SABM) is done when `Config::extended`
-//! is on. What is not done: the rest of version 2.2 (XID parameter
-//! negotiation, SREJ); the modulo-128 FRMR layout is from memory of the
-//! standard and has not been checked against it or another station. One [`Link`] is
-//! one connection; [`switch::Switch`] runs several at once (a second caller
-//! gets a free link, and DM only when all are busy).
+//! is on. Version 2.2 XID parameter negotiation and selective reject (SREJ)
+//! are done when `Config::xid` / `Config::srej` are on (see the [`xid`]
+//! module and the notes on [`Config`]); both default off, so a plain link
+//! behaves exactly as version 2.0 / the earlier modulo-128 work did. The
+//! modulo-128 FRMR layout is from memory of the standard and has not been
+//! checked against it or another station. One [`Link`] is one connection;
+//! [`switch::Switch`] runs several at once (a second caller gets a free link,
+//! and DM only when all are busy).
 //!
-//! `no_std`, no allocation: about 4.5 kB of buffers in each [`Link`].
+//! `no_std`, no allocation: about 4.5 kB of buffers in each [`Link`], plus a
+//! small selective-reject reorder store when `srej` is on.
 #![cfg_attr(not(test), no_std)]
 
 pub mod switch;
+pub mod xid;
 
 use aprs::ax25::{encode_frame, Addr, CmdResp, Fields, Frame, MAX_DIGIS};
 
@@ -59,6 +64,21 @@ pub struct Config {
     /// (SABME, falling back to SABM if the peer will not) and accept them
     /// when called. Off, the link is version 2.0 and refuses SABME.
     pub extended: bool,
+    /// XID parameter negotiation (version 2.2): when calling, send an XID
+    /// command once the link is up and adjust the working window, I-field
+    /// length, T1 and N2 to the peer's answer; when called, answer an XID
+    /// command and adjust the same way. If the peer does not understand XID
+    /// (it answers FRMR, or never answers), the defaults stand and the link
+    /// is unaffected. Off, no XID is sent and an XID command is ignored, as
+    /// before.
+    pub xid: bool,
+    /// Selective reject (version 2.2): when a gap is seen, ask the sender to
+    /// resend only the missing frame(s), not everything after them, and
+    /// honour SREJ from the peer the same way. Only used once XID has agreed
+    /// that both sides do SREJ (so `xid` must also be on); otherwise the link
+    /// keeps implicit reject (REJ, go-back-N) and still answers a peer's SREJ
+    /// with FRMR, exactly as version 2.0 does. Off, REJ only.
+    pub srej: bool,
 }
 
 impl Config {
@@ -69,6 +89,8 @@ impl Config {
         t1_ms: 4000,
         t3_ms: 180_000,
         extended: false,
+        xid: false,
+        srej: false,
     };
 }
 
@@ -105,11 +127,13 @@ enum Kind {
     Rr,
     Rnr,
     Rej,
+    Srej,
     Sabm,
     Sabme,
     Disc,
     Ua,
     Frmr,
+    Xid,
 }
 
 #[derive(Clone, Copy)]
@@ -117,7 +141,14 @@ struct Ctl {
     kind: Kind,
     cmd: bool,
     pf: bool,
+    /// N(R) for an SREJ (the frame to resend); unused by the others, which
+    /// carry V(R).
+    nr: u8,
 }
+
+/// How many out-of-order frames the selective-reject reorder store holds; a
+/// gap wider than this falls back to waiting for the sender's timeout.
+const SREJ_HELD: usize = 8;
 
 /// FRMR flag bits (third information byte).
 const REJ_W: u8 = 1; // control field undefined or not implemented
@@ -136,6 +167,7 @@ const NO_CTL: Ctl = Ctl {
     kind: Kind::Rr,
     cmd: false,
     pf: false,
+    nr: 0,
 };
 
 fn sub(a: u8, b: u8, mask: u8) -> u8 {
@@ -169,6 +201,29 @@ pub struct Link {
     ext: bool,
     /// We sent SABME and have not been answered yet.
     trying_ext: bool,
+    /// Selective reject agreed by XID: send and honour SREJ.
+    srej_ok: bool,
+    /// Working parameters, from [`Config`] and then from XID negotiation.
+    eff_window: u8,
+    eff_paclen: u16,
+    eff_t1: u32,
+    eff_n2: u8,
+    /// XID (version 2.2): a command is out and we await the response.
+    xid_pending: bool,
+    /// XID negotiation is finished (done, given up, or not wanted).
+    xid_done: bool,
+    xid_rc: u8,
+    xid_t: Option<u32>,
+    /// Selective-reject reorder store, indexed by offset from V(R) (1 up),
+    /// slot 0 unused. `srej_asked0` is the asked flag for V(R) itself.
+    oos: [[u8; MAX_PACLEN]; SREJ_HELD],
+    oos_len: [u16; SREJ_HELD],
+    oos_have: [bool; SREJ_HELD],
+    srej_asked: [bool; SREJ_HELD],
+    srej_asked0: bool,
+    /// Sequence numbers the peer's SREJ asked us to resend.
+    resend: [u8; SREJ_HELD],
+    resend_n: usize,
     t1: Option<u32>,
     t3: Option<u32>,
     // Buffers.
@@ -214,6 +269,22 @@ impl Link {
             frmr_len: 3,
             ext: false,
             trying_ext: false,
+            srej_ok: false,
+            eff_window: cfg.window,
+            eff_paclen: cfg.paclen,
+            eff_t1: cfg.t1_ms,
+            eff_n2: cfg.n2,
+            xid_pending: false,
+            xid_done: false,
+            xid_rc: 0,
+            xid_t: None,
+            oos: [[0; MAX_PACLEN]; SREJ_HELD],
+            oos_len: [0; SREJ_HELD],
+            oos_have: [false; SREJ_HELD],
+            srej_asked: [false; SREJ_HELD],
+            srej_asked0: false,
+            resend: [0; SREJ_HELD],
+            resend_n: 0,
             t1: None,
             t3: None,
             win: [[0; MAX_PACLEN]; 8],
@@ -289,7 +360,7 @@ impl Link {
         self.trying_ext = self.cfg.extended;
         self.ext = false;
         self.queue(if self.trying_ext { Kind::Sabme } else { Kind::Sabm }, true, true);
-        self.t1 = Some(self.cfg.t1_ms);
+        self.t1 = Some(self.t1v());
         true
     }
 
@@ -306,7 +377,7 @@ impl Link {
                 self.rc = 0;
                 self.t3 = None;
                 self.queue(Kind::Disc, true, true);
-                self.t1 = Some(self.cfg.t1_ms);
+                self.t1 = Some(self.t1v());
             }
             State::Connecting => {
                 self.finish(Reason::Local);
@@ -393,6 +464,41 @@ impl Link {
         self.tx_head = 0;
         self.tx_len = 0;
         self.ctl_n = 0;
+        // Version 2.2 state back to the configured defaults.
+        self.srej_ok = false;
+        self.eff_window = self.cfg.window;
+        self.eff_paclen = self.cfg.paclen;
+        self.eff_t1 = self.cfg.t1_ms;
+        self.eff_n2 = self.cfg.n2;
+        self.xid_pending = false;
+        self.xid_done = false;
+        self.xid_rc = 0;
+        self.xid_t = None;
+        self.oos_have = [false; SREJ_HELD];
+        self.oos_len = [0; SREJ_HELD];
+        self.srej_asked = [false; SREJ_HELD];
+        self.srej_asked0 = false;
+        self.resend_n = 0;
+    }
+
+    // ---- working parameters (from Config, then XID negotiation) ----------
+
+    fn t1v(&self) -> u32 {
+        self.eff_t1.max(1)
+    }
+
+    fn n2v(&self) -> u8 {
+        self.eff_n2
+    }
+
+    /// Transmit window, never above 7 (only 7 frames are ever outstanding).
+    fn window_lim(&self) -> u8 {
+        self.eff_window.clamp(1, 7)
+    }
+
+    /// Transmit I-field length in bytes.
+    fn paclen_lim(&self) -> usize {
+        self.eff_paclen.clamp(1, MAX_PACLEN as u16) as usize
     }
 
     fn finish(&mut self, why: Reason) {
@@ -403,7 +509,15 @@ impl Link {
 
     fn queue(&mut self, kind: Kind, cmd: bool, pf: bool) {
         if self.ctl_n < CTLQ {
-            self.ctl[self.ctl_n] = Ctl { kind, cmd, pf };
+            self.ctl[self.ctl_n] = Ctl { kind, cmd, pf, nr: 0 };
+            self.ctl_n += 1;
+        }
+    }
+
+    /// Queue a selective reject naming the frame `nr` to be resent (P = 0).
+    fn queue_srej(&mut self, nr: u8) {
+        if self.ctl_n < CTLQ {
+            self.ctl[self.ctl_n] = Ctl { kind: Kind::Srej, cmd: false, pf: false, nr };
             self.ctl_n += 1;
         }
     }
@@ -434,6 +548,7 @@ impl Link {
         }
         if acked > 0 {
             self.rc = 0;
+            self.prune_resend();
         }
         if self.va == self.vs {
             if !self.recovery {
@@ -443,9 +558,22 @@ impl Link {
                 }
             }
         } else if acked > 0 {
-            self.t1 = Some(self.cfg.t1_ms);
+            self.t1 = Some(self.t1v());
         }
         true
+    }
+
+    /// Drop selectively-resent frames that have now been acknowledged.
+    fn prune_resend(&mut self) {
+        let mut w = 0;
+        for r in 0..self.resend_n {
+            let seq = self.resend[r];
+            if sub(seq, self.va, self.mask()) < self.outstanding() {
+                self.resend[w] = seq;
+                w += 1;
+            }
+        }
+        self.resend_n = w;
     }
 
     fn matches_us(&self, f: &Frame) -> bool {
@@ -473,7 +601,7 @@ impl Link {
             0x6F => return self.on_sabm(&f, u_pf, true),  // SABME
             0x43 => return self.on_disc(&f, u_pf, from_peer), // DISC
             0x63 | 0x0F => return self.on_ua_dm(f.control & !0x10 == 0x63, u_pf, from_peer), // UA, DM
-            0x87 => return self.on_frmr(from_peer), // FRMR
+            0x87 => return self.on_frmr(from_peer, f.info.first().copied()), // FRMR
             _ => {}
         }
         if !from_peer || self.state == State::Disconnected {
@@ -519,18 +647,25 @@ impl Link {
                 self.on_i(&f, ns, nr, pf, info);
             }
         } else if f.control & 3 == 1 {
+            let srej = (f.control >> 2) & 3 == 3;
             if !info.is_empty() {
                 self.reject(&f, pf, REJ_X);
-            } else if (f.control >> 2) & 3 == 3 {
-                self.reject(&f, pf, REJ_W); // SREJ: not supported
+            } else if srej && !self.srej_ok {
+                self.reject(&f, pf, REJ_W); // SREJ: not negotiated on this link
             } else {
                 self.on_s(&f, is_cmd, pf, nr);
             }
         } else {
-            // U frames. UI, XID and TEST are not for this layer; the
-            // connection ones were handled above; anything else is undefined.
+            // U frames. The connection ones were handled above; UI and TEST
+            // are not for this layer; XID is version 2.2 parameter
+            // negotiation (only when turned on); anything else is undefined.
             match f.control & !0x10 {
-                0x03 | 0xAF | 0xE3 => {}
+                0x03 | 0xE3 => {}
+                xid::XID_CONTROL => {
+                    if self.cfg.xid {
+                        self.on_xid(&f, is_cmd, u_pf);
+                    }
+                }
                 _ => self.reject(&f, pf, REJ_W),
             }
         }
@@ -555,9 +690,19 @@ impl Link {
         self.queue(Kind::Frmr, false, pf);
     }
 
-    /// The peer rejected a frame of ours: reset the link by connecting again.
-    fn on_frmr(&mut self, from_peer: bool) {
+    /// The peer rejected a frame of ours. `rejected` is the control byte it
+    /// names (the first FRMR information byte), used to tell an XID refusal
+    /// apart: a station that does not understand XID answers it with FRMR, so
+    /// that is a safe fall-back (keep the defaults), not a link error.
+    fn on_frmr(&mut self, from_peer: bool, rejected: Option<u8>) {
         if !from_peer {
+            return;
+        }
+        if self.xid_pending && rejected.map(|c| c & !0x10) == Some(xid::XID_CONTROL) {
+            // The peer cannot do XID: the configured defaults stand.
+            self.xid_pending = false;
+            self.xid_done = true;
+            self.xid_t = None;
             return;
         }
         if self.state == State::Connecting && self.trying_ext {
@@ -574,7 +719,7 @@ impl Link {
         self.trying_ext = self.ext; // a reset keeps what was agreed
         let kind = if self.trying_ext { Kind::Sabme } else { Kind::Sabm };
         self.queue(kind, true, true);
-        self.t1 = Some(self.cfg.t1_ms);
+        self.t1 = Some(self.t1v());
     }
 
     /// SABME was not understood: call again with SABM.
@@ -584,7 +729,78 @@ impl Link {
         self.ctl_n = 0;
         self.rc = 0;
         self.queue(Kind::Sabm, true, true);
-        self.t1 = Some(self.cfg.t1_ms);
+        self.t1 = Some(self.t1v());
+    }
+
+    // ---- XID parameter negotiation (version 2.2) -------------------------
+
+    /// The parameters we offer: what we are willing to receive, our T1 and
+    /// N2, whether we do SREJ, and our modulo (already fixed by SABM/SABME).
+    fn our_xid(&self) -> xid::XidParams {
+        xid::XidParams {
+            srej: self.cfg.srej,
+            rej: true,
+            modulo128: self.ext,
+            rx_window: self.cfg.window,
+            rx_paclen: self.cfg.paclen,
+            t1_ms: self.cfg.t1_ms,
+            n2: self.cfg.n2,
+        }
+    }
+
+    /// Adopt the negotiated working parameters. Modulo is not touched here;
+    /// it was set by SABM/SABME.
+    fn apply_xid(&mut self, peer: &xid::XidParams) {
+        let neg = xid::negotiate(&self.our_xid(), peer);
+        self.srej_ok = neg.srej;
+        self.eff_window = neg.tx_window.max(1);
+        self.eff_paclen = neg.tx_paclen.max(1);
+        self.eff_t1 = neg.t1_ms.max(1);
+        self.eff_n2 = neg.n2;
+    }
+
+    /// Once connected as the caller, start the XID exchange if it is on.
+    fn maybe_start_xid(&mut self) {
+        if self.cfg.xid && !self.xid_done {
+            self.xid_pending = true;
+            self.xid_rc = 0;
+            self.queue(Kind::Xid, true, true);
+            self.xid_t = Some(self.t1v());
+        } else {
+            self.xid_done = true;
+        }
+    }
+
+    /// An XID frame arrived (only when `cfg.xid`): negotiate, and answer a
+    /// command with a response.
+    fn on_xid(&mut self, f: &Frame, is_cmd: bool, pf: bool) {
+        let Some(peer) = xid::XidParams::decode(f.info) else {
+            return;
+        };
+        self.apply_xid(&peer);
+        if is_cmd {
+            self.queue(Kind::Xid, false, pf); // response, F = received P
+        } else {
+            self.xid_pending = false;
+            self.xid_done = true;
+            self.xid_t = None;
+        }
+    }
+
+    /// The XID command went unanswered: retry up to N2, then give up (the
+    /// defaults stand; the link is fine).
+    fn xid_timeout(&mut self) {
+        if !self.xid_pending {
+            return;
+        }
+        self.xid_rc += 1;
+        if self.xid_rc > self.n2v() {
+            self.xid_pending = false;
+            self.xid_done = true;
+        } else {
+            self.queue(Kind::Xid, true, true);
+            self.xid_t = Some(self.t1v());
+        }
     }
 
     /// Point replies at the sender of `f` (before it is our peer).
@@ -687,6 +903,7 @@ impl Link {
                 self.t1 = None;
                 self.t3 = Some(self.cfg.t3_ms);
                 self.event(Event::Connected { incoming: false });
+                self.maybe_start_xid(); // the caller negotiates parameters
             }
             (State::Connecting, false) if self.trying_ext => self.fall_back(),
             (State::Connecting, false) => self.finish(Reason::Refused),
@@ -711,6 +928,10 @@ impl Link {
             return;
         }
         self.peer_busy = false; // it is sending, so it can hear us
+        if self.srej_ok {
+            self.on_i_srej(ns, pf, info);
+            return;
+        }
         if ns == self.vr {
             if self.own_busy || info.len() > self.rx_space() {
                 // No room: refuse it, the sender will try again.
@@ -738,8 +959,102 @@ impl Link {
         }
     }
 
+    /// Put `info` on the receive queue (no room check; caller has made sure).
+    fn deliver(&mut self, info: &[u8]) {
+        for &b in info {
+            self.rxq[(self.rx_head + self.rx_len) % RXQ] = b;
+            self.rx_len += 1;
+        }
+    }
+
+    /// Selective-reject receive: hold frames that arrive out of order and ask
+    /// only for the ones actually missing.
+    fn on_i_srej(&mut self, ns: u8, pf: bool, info: &[u8]) {
+        let mask = self.mask();
+        let off = sub(ns, self.vr, mask) as usize;
+        if off == 0 {
+            // In sequence. Deliver it, then any contiguous held frames.
+            if self.own_busy || info.len() > self.rx_space() {
+                self.own_busy = true;
+                self.queue(Kind::Rnr, false, pf);
+                return;
+            }
+            self.deliver(info);
+            self.vr = (self.vr + 1) & mask;
+            self.srej_asked0 = false;
+            self.drain_oos();
+            if pf {
+                self.queue(Kind::Rr, false, true);
+                self.ack_pending = false;
+            } else {
+                self.ack_pending = true;
+            }
+        } else if off < SREJ_HELD && off < self.window_lim() as usize {
+            // A frame within the window but ahead of the gap: hold it and ask
+            // for every frame still missing between V(R) and it.
+            if !self.oos_have[off] && info.len() <= MAX_PACLEN {
+                self.oos[off][..info.len()].copy_from_slice(info);
+                self.oos_len[off] = info.len() as u16;
+                self.oos_have[off] = true;
+            }
+            if !self.srej_asked0 {
+                self.queue_srej(self.vr);
+                self.srej_asked0 = true;
+            }
+            for g in 1..off {
+                if !self.oos_have[g] && !self.srej_asked[g] {
+                    self.queue_srej((self.vr + g as u8) & mask);
+                    self.srej_asked[g] = true;
+                }
+            }
+        } else if pf {
+            // Out of range, or an old duplicate: just reaffirm where we are.
+            self.queue(Kind::Rr, false, true);
+        }
+    }
+
+    /// Deliver held frames now that the gap has filled, shifting the store
+    /// down as each is consumed.
+    fn drain_oos(&mut self) {
+        while self.oos_have[1] {
+            let len = self.oos_len[1] as usize;
+            if len > self.rx_space() {
+                // No room yet: hold it, tell the sender to wait.
+                self.own_busy = true;
+                self.queue(Kind::Rnr, false, false);
+                return;
+            }
+            for i in 0..len {
+                self.rxq[(self.rx_head + self.rx_len) % RXQ] = self.oos[1][i];
+                self.rx_len += 1;
+            }
+            self.vr = (self.vr + 1) & self.mask();
+            self.shift_oos();
+        }
+    }
+
+    /// Move the reorder store down by one offset (frame at offset 1 just
+    /// left), carrying the "asked" flags with it.
+    fn shift_oos(&mut self) {
+        self.srej_asked0 = self.srej_asked[1];
+        for k in 1..SREJ_HELD - 1 {
+            self.oos_have[k] = self.oos_have[k + 1];
+            self.oos_len[k] = self.oos_len[k + 1];
+            self.srej_asked[k] = self.srej_asked[k + 1];
+            self.oos[k] = self.oos[k + 1];
+        }
+        let last = SREJ_HELD - 1;
+        self.oos_have[last] = false;
+        self.oos_len[last] = 0;
+        self.srej_asked[last] = false;
+    }
+
     fn on_s(&mut self, f: &Frame, is_cmd: bool, pf: bool, nr: u8) {
         let kind = (f.control >> 2) & 3;
+        if kind == 3 && self.srej_ok {
+            // Selective reject: resend only the named frame.
+            return self.on_srej(f, pf, nr);
+        }
         if !self.ack(nr) {
             self.reject(f, pf, REJ_Z);
             return;
@@ -750,7 +1065,7 @@ impl Link {
                 self.peer_busy = true;
                 self.t3 = None;
                 if self.t1.is_none() {
-                    self.t1 = Some(self.cfg.t1_ms); // keep asking until it is ready
+                    self.t1 = Some(self.t1v()); // keep asking until it is ready
                 }
             }
             _ => {
@@ -765,13 +1080,33 @@ impl Link {
             self.rc = 0;
             if self.outstanding() > 0 {
                 self.nxt = self.va; // whatever is still unacknowledged goes again
-                self.t1 = Some(self.cfg.t1_ms);
+                self.t1 = Some(self.t1v());
             } else if self.peer_busy {
-                self.t1 = Some(self.cfg.t1_ms);
+                self.t1 = Some(self.t1v());
             } else {
                 self.t1 = None;
                 self.t3 = Some(self.cfg.t3_ms);
             }
+        }
+    }
+
+    /// A selective reject from the peer: with the F bit, it also acknowledges
+    /// everything below N(R); either way, resend only frame N(R).
+    fn on_srej(&mut self, f: &Frame, pf: bool, nr: u8) {
+        self.peer_busy = false;
+        if pf && !self.ack(nr) {
+            self.reject(f, pf, REJ_Z);
+            return;
+        }
+        let off = sub(nr, self.va, self.mask());
+        if off < self.outstanding() {
+            self.push_resend(nr);
+            if self.t1.is_none() {
+                self.t1 = Some(self.t1v());
+            }
+        } else if !pf {
+            // N(R) is not outstanding and the F bit implied no acknowledgement.
+            self.reject(f, pf, REJ_Z);
         }
     }
 
@@ -797,28 +1132,36 @@ impl Link {
                 self.t1 = Some(t - dt_ms);
             }
         }
+        if let Some(t) = self.xid_t {
+            if t <= dt_ms {
+                self.xid_t = None;
+                self.xid_timeout();
+            } else {
+                self.xid_t = Some(t - dt_ms);
+            }
+        }
     }
 
     fn poll(&mut self) {
         self.recovery = true;
         self.queue(Kind::Rr, true, true);
-        self.t1 = Some(self.cfg.t1_ms);
+        self.t1 = Some(self.t1v());
     }
 
     fn t1_expired(&mut self) {
         self.rc += 1;
-        if self.rc > self.cfg.n2 {
+        if self.rc > self.n2v() {
             self.finish(Reason::Timeout);
             return;
         }
         match self.state {
             State::Connecting => {
                 self.queue(if self.trying_ext { Kind::Sabme } else { Kind::Sabm }, true, true);
-                self.t1 = Some(self.cfg.t1_ms);
+                self.t1 = Some(self.t1v());
             }
             State::Disconnecting => {
                 self.queue(Kind::Disc, true, true);
-                self.t1 = Some(self.cfg.t1_ms);
+                self.t1 = Some(self.t1v());
             }
             State::Connected => self.poll(),
             State::Disconnected => {}
@@ -829,7 +1172,11 @@ impl Link {
 
     /// True if [`poll_tx`](Self::poll_tx) has a frame.
     pub fn has_tx(&self) -> bool {
-        self.refusal_len > 0 || self.ctl_n > 0 || self.ack_pending || self.next_i().is_some()
+        self.refusal_len > 0
+            || self.ctl_n > 0
+            || self.ack_pending
+            || self.resend_pending()
+            || self.next_i().is_some()
     }
 
     /// The next I frame to send: its sequence number, if there is one.
@@ -840,10 +1187,46 @@ impl Link {
         if self.nxt != self.vs {
             return Some(self.nxt);
         }
-        if self.outstanding() < self.cfg.window.clamp(1, 7) && self.tx_len > 0 {
+        if self.outstanding() < self.window_lim() && self.tx_len > 0 {
             return Some(self.vs);
         }
         None
+    }
+
+    /// True if a selectively-rejected frame is waiting to be resent.
+    fn resend_pending(&self) -> bool {
+        self.resend_n > 0 && self.state == State::Connected && !self.peer_busy
+    }
+
+    /// The next frame a peer's SREJ asked for (dropping any since acked).
+    fn next_resend(&mut self) -> Option<u8> {
+        if self.state != State::Connected || self.peer_busy {
+            return None;
+        }
+        while self.resend_n > 0 {
+            let seq = self.resend[0];
+            self.resend.copy_within(1.., 0);
+            self.resend_n -= 1;
+            if sub(seq, self.va, self.mask()) < self.outstanding() {
+                return Some(seq); // still outstanding
+            }
+        }
+        None
+    }
+
+    /// Note a frame the peer wants resent (ignoring repeats and anything not
+    /// outstanding).
+    fn push_resend(&mut self, nr: u8) {
+        if sub(nr, self.va, self.mask()) >= self.outstanding() {
+            return;
+        }
+        if self.resend[..self.resend_n].contains(&nr) {
+            return;
+        }
+        if self.resend_n < self.resend.len() {
+            self.resend[self.resend_n] = nr;
+            self.resend_n += 1;
+        }
     }
 
     /// The next frame to send, built into `out`; its length. None when
@@ -864,8 +1247,12 @@ impl Link {
             self.ctl_n -= 1;
             return self.build_ctl(c, out);
         }
+        // A frame a peer's SREJ asked for goes out before any new one.
+        if let Some(seq) = self.next_resend() {
+            return self.build_i_at(seq, false, out);
+        }
         if let Some(seq) = self.next_i() {
-            return self.build_i(seq, out);
+            return self.build_i_at(seq, true, out);
         }
         if self.ack_pending {
             self.ack_pending = false;
@@ -874,6 +1261,7 @@ impl Link {
                     kind: Kind::Rr,
                     cmd: false,
                     pf: false,
+                    nr: 0,
                 },
                 out,
             );
@@ -890,25 +1278,36 @@ impl Link {
         let busy = self.own_busy;
         let frmr = self.frmr;
         let frmr_len = self.frmr_len;
+        // RR/RNR/REJ carry V(R); an SREJ carries the frame it wants resent.
+        let nr = if c.kind == Kind::Srej { c.nr } else { self.vr };
         // Modulo 128: an S frame's second control byte rides as information.
-        let c2 = [(self.vr << 1) | c.pf as u8];
+        let c2 = [(nr << 1) | c.pf as u8];
         let kind_bits = match c.kind {
             Kind::Rr if busy => Some(0x05),
             Kind::Rr => Some(0x01),
             Kind::Rnr => Some(0x05),
             Kind::Rej => Some(0x09),
+            Kind::Srej => Some(0x0D),
             _ => None,
         };
+        // An XID carries its parameter field, built here.
+        let mut xid_buf = [0u8; xid::XID_MAX];
+        let mut xid_len = 0usize;
+        if c.kind == Kind::Xid {
+            xid_len = self.our_xid().encode(&mut xid_buf).unwrap_or(0);
+        }
         let control = match (kind_bits, c.kind) {
             (Some(b), _) if self.ext => b,
-            (Some(b), _) => b | pf | (self.vr << 5),
+            (Some(b), _) => b | pf | (nr << 5),
             (None, Kind::Sabm) => 0x2F | pf,
             (None, Kind::Sabme) => 0x6F | pf,
             (None, Kind::Disc) => 0x43 | pf,
             (None, Kind::Ua) => 0x63 | pf,
+            (None, Kind::Xid) => xid::XID_CONTROL | pf,
             (None, _) => 0x87 | pf, // FRMR
         };
-        if kind_bits.is_some() {
+        // An SREJ (P = 0) does not acknowledge, so it leaves a pending RR be.
+        if kind_bits.is_some() && c.kind != Kind::Srej {
             self.ack_pending = false; // this carries N(R)
         }
         let mut src = self.local;
@@ -917,6 +1316,8 @@ impl Link {
         dst.flag = false;
         let info: &[u8] = if c.kind == Kind::Frmr {
             &frmr[..frmr_len]
+        } else if c.kind == Kind::Xid {
+            &xid_buf[..xid_len]
         } else if kind_bits.is_some() && self.ext {
             &c2
         } else {
@@ -938,12 +1339,15 @@ impl Link {
         encode_frame(&fields, out)
     }
 
-    fn build_i(&mut self, seq: u8, out: &mut [u8]) -> Option<usize> {
+    /// Build the I frame for sequence `seq`. `advance_nxt` moves the
+    /// send pointer past it (a normal send or go-back-N); a selective resend
+    /// leaves it, so the normal flow is not disturbed.
+    fn build_i_at(&mut self, seq: u8, advance_nxt: bool, out: &mut [u8]) -> Option<usize> {
         let mask = self.mask();
         let slot = (seq & 7) as usize; // at most 7 are ever outstanding
         if seq == self.vs {
             // A new frame: take its bytes from the queue.
-            let n = self.tx_len.min(self.cfg.paclen.clamp(1, MAX_PACLEN as u16) as usize);
+            let n = self.tx_len.min(self.paclen_lim());
             for i in 0..n {
                 self.win[slot][i] = self.txq[(self.tx_head + i) % TXQ];
             }
@@ -985,11 +1389,13 @@ impl Link {
             };
             encode_frame(&fields, out)?
         };
-        self.nxt = (seq + 1) & mask;
+        if advance_nxt {
+            self.nxt = (seq + 1) & mask;
+        }
         self.ack_pending = false; // N(R) went with it
         self.t3 = None;
         if self.t1.is_none() {
-            self.t1 = Some(self.cfg.t1_ms);
+            self.t1 = Some(self.t1v());
         }
         Some(n)
     }
