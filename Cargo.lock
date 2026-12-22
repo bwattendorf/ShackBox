@@ -190,6 +190,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "fst4w"
+version = "0.1.0"
+dependencies = [
+ "libm",
+ "wspr",
+]
+
+[[package]]
 name = "ft8"
 version = "0.1.0"
 dependencies = [
@@ -583,6 +591,7 @@ dependencies = [
  "emergency",
  "eq",
  "fdnet",
+ "fst4w",
  "ft8",
  "fx25",
  "g3ruh",
