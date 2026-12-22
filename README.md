@@ -212,7 +212,7 @@ through automatically every night by the [nightly test](#tools-and-testing).
 | SET > Display > Theme: Tiles | **PC-TESTED** (in the test build, radio check pending) | The Tiles card theme, and the tile style lines in theme files and the theme editor (`tile_radius`, `tile_shape` raised or flat, `list_style` lines or tiles). See [firmware/docs/THEMES.md](firmware/docs/THEMES.md). |
 | QUICK MENU > SSB RX: DSB, ISB | **PC-TESTED** (in the test build, radio check pending), **RX ONLY** | DSB (suppressed carrier, both sides demodulated together) and ISB (two programmes, one in each sideband) inside SSB, with ISB Listen: both, USB or LSB. The audio to the jack is one channel for now, so ISB is not yet in stereo. Every keying is refused while either is chosen. See [firmware/docs/DSB_ISB.md](firmware/docs/DSB_ISB.md). |
 | SET > Function > FPGA | **ON RADIO** (receive) | Chooses stock's FPGA (Stock) or Open705's FPGA (Open705 (test), the file `FPGATEST.BIN`) for the next start; it offers a restart. SET > Function > FPGA Running shows which one runs. If `FPGATEST.BIN` is missing or fails, stock's runs. In builds from 2026-12-20 the default is Open705's FPGA when `FPGATEST.BIN` is on the card (a Stock choice you saved stays Stock); older builds start on Stock. Receive works on both (checked on the radio, December 2026). On Open705's FPGA the status bar says "TEST FPGA" and **transmit is refused**: SSB and data transmit on it leave a weak copy on the other sideband, and a fix is being made. SET > Function > TX on Test FPGA can allow it until the next start, for the bench only. For transmit, use Stock. |
-| SET > Function > TX Band Plan | **PC-TESTED** (in the firmware); **COMING**: plans by country | Which band plan transmit is held to. Today: the US plan on every export (E) radio, Japan's on a Japanese (J) radio (locked); a radio whose region cannot be read transmits nothing. Moving to the narrower Japanese plan works from the screen; going back to the US plan only from the USB console. **Coming:** each radio also kept to its own stock band plan for its country (Europe, UK, US and others), and a radio whose plan cannot be read given the narrowest plan. See [New in December 2026](#new-in-december-2026). |
+| SET > Function > TX Band Plan | **PC-TESTED** (in the test build) | Which band plan transmit is held to: US, Japan, UK, EU (CEPT) or Narrowest. A US (export) radio starts on the US plan and a Japanese radio on Japan's (locked, greyed); **every other radio starts on the Narrowest plan** (the part common to the US, UK and EU allocations), because European and UK destination codes are not read yet. A touch on the radio only narrows the plan; widening it, or a sideways change (say US to UK), is the USB console's `tx region us\|uk\|eu\|jp` alone, and only with Transmit OFF. The choice is saved. See [New in December 2026](#new-in-december-2026). |
 | SET > Function > FT8 in Background | **PC-TESTED** (new, in the firmware), **RX ONLY** | Keeps FT8 (or FT4) decoding with the FT8 page closed while the radio is in USB on an FT8 dial frequency, so the band scope and the CLOCK page still get calls. Off by default. It lets the receiver go when you tune away or open WSPR. Added on 2026-12-16; not yet checked on the radio. |
 | SET > Display | **ON RADIO** | LCD backlight (auto from the light sensor or fixed), screen saver, start screen on or off. |
 | Holiday Morse greeting | **COMING** | At switch-on on 24 and 25 December (by the radio's local date), a short Christmas greeting in Morse through the **speaker only**. It never keys the radio and never touches the transmit path. A setting to turn it off is planned. Today only the Morse sound part is built and PC-tested; it is not in a build you can load yet. |
@@ -363,7 +363,7 @@ bridge, which needs checking against a wattmeter.
 | Transmit switch (newer test build) | SET > Function > Transmit: OFF after a fresh install or a settings reset, and OFF until you turn it ON on the radio. While it is OFF the guard refuses every keying path and the screen says "transmit is off" instead of keying; a transmission in progress is cut when it goes OFF. Host-tested, including a check of every transmit path in the sources, and **checked on the radio** on the bench (December 2026): refused while OFF, and a key-up cut within a few milliseconds of turning it OFF. |
 | Max TX Power (newer test build) | SET > Function > Max TX Power: a ceiling in percent of RF POWER that no feature or knob goes above, 1 % by default. The build's own 10 % limit (below) still applies; the row shows what is in force. Higher power is untested until power control is checked on the bench with a power meter. Host-tested and **checked on the radio** on the bench (December 2026): at 1 %, setting RF POWER to 50 % did not raise the output. |
 | Test FPGA (newer test build) | On Open705's test FPGA every keying is refused until you allow it at SET > Function > TX on Test FPGA, asked again at every start. Please do not allow it on the air: SSB and data transmit on that FPGA leave a weak copy on the other sideband (a fix is being made), and its harmonics and spurs are not checked yet. |
-| Band-plan allow-list | Transmit is refused unless the whole emission lies inside a US amateur allocation the IC-705 can use (a programmer's reading of 47 CFR 97.301/97.303; 70 cm starts at 430 MHz unless you are known to be south of Line A). On HF, SSB and digital emissions must fit on both sides of the carrier until the HF sideband has been checked. Japanese radios get Japan's plan. **Every export (E) radio gets the US plan today, also in Europe and the UK**, where it is wider than your licence in places (for example 146-148 MHz and 440-450 MHz, and on a UK radio parts of 160, 80, 40 and 6 m): keep to your own licence. **Coming:** each radio also kept to its own stock band plan, and the narrowest plan for a radio whose plan cannot be read; 4 m (70 MHz) for UK-plan radios only, locked until bench-checked. |
+| Band-plan allow-list | Transmit is refused unless the whole emission lies inside a US amateur allocation the IC-705 can use (a programmer's reading of 47 CFR 97.301/97.303; 70 cm starts at 430 MHz unless you are known to be south of Line A). On HF, SSB and digital emissions must fit on both sides of the carrier until the HF sideband has been checked. Japanese radios are held to Japan's plan (locked). A US (export) radio is held to the US plan; **every other export radio starts on the Narrowest plan** (the part common to the US, UK and EU allocations), because European and UK destination codes are not read yet. You can narrow the plan on the radio (SET > Function > TX Band Plan) and widen it — to US, UK, EU (CEPT) or Japan — only from the USB console (`tx region`) with Transmit OFF; the choice is saved. **Keep to your own licence**: these plans are a programmer's reading, not legal advice. 4 m (70 MHz) is in the UK plan only and stays locked until bench-checked. |
 | 10% power ceiling | Drive is held at or under the radio's own calibrated 10% point (about 1 W), whatever RF POWER says. It is raised one point at a time, as bench tests pass. Drive moves one step at a time, as stock's does. |
 | SWR fold-back and latch | Over 3:1 the drive folds back to minimum for the rest of the transmission; over 5:1 the transmitter goes off and stays off until the PTT is released and the trip is cleared on the screen. |
 | Time-out timer | 3 minutes by default (1 to 30 at SET > Function). Console transmit stops after 30 s and FT8 after 14 s. |
@@ -534,7 +534,7 @@ into a dummy load first.
 | KEYER (CW memories) | **BETA** | SEND has keyed CW into a dummy load on the radio. KEY SPEED goes 6 to 48 WPM, but SEND works only up to 40 WPM for now; 6 to 48 for SEND is coming. |
 | PTT Lock | **BETA** | Now OFF at every start. Transmit OFF and the 1 % cap still hold the microphone back. |
 | Web PTT | **COMING** | In the test build, not yet tried on a radio. OFF by default, needs the console password, stops after 30 s or when the page closes. Leave it OFF for now (a fix is being made). |
-| Transmit band plans by country | **COMING** | Today every export radio gets the US plan and Japanese radios Japan's. Coming: each radio kept to its own country's stock plan too, and the narrowest plan for a radio whose plan cannot be read. Outside the US, keep to your own licence until then. |
+| Transmit band plans | **PC-TESTED** (in the test build) | US, Japan, UK, EU (CEPT) and Narrowest plans. A US radio starts on the US plan, a Japanese radio on Japan's (locked); **every other radio starts on the Narrowest plan** until its country's code can be read. Narrow it on the radio; widen it only from the USB console (`tx region`) with Transmit OFF. Keep to your own licence. |
 | 4 m (70 MHz) | **COMING** | For radios with the UK stock plan only, and locked until bench-checked. Refused today. |
 | Holiday Morse greeting | **COMING** | 24 and 25 December, at switch-on, through the speaker only. It never keys the radio. |
 | PRESETS page | **COMING** | One touch sets frequency, mode and filter and opens the page. Never touches transmit. |
@@ -619,9 +619,11 @@ LRPT.
   happens: switch off, unplug the USB cable (and DC), and tap POWER again;
   see [docs/INSTALL.md](docs/INSTALL.md#power-down-fully-then-power-up-into-shackbox).
   A fix is being worked on.
-- **Europe and UK:** transmit is held to the US band plan on every export
-  radio for now, which is wider than some licences. Keep to your own
-  licence (see [Transmit safety](#transmit-safety)).
+- **Europe, UK and elsewhere outside the US:** a radio whose country
+  ShackBox cannot read yet starts on the **Narrowest** band plan. If that is
+  tighter than your licence, widen it from the USB console (`tx region
+  uk|eu`, with Transmit OFF); keep to your own licence (see
+  [Transmit safety](#transmit-safety)).
 - **KEYER SEND above 40 WPM** is refused, although KEY SPEED goes to 48.
   The KEYER page may also show the wrong reason for a refusal.
 - **Open705's FPGA:** transmit is refused on it for now (SSB and data leave
@@ -686,7 +688,11 @@ using Open705's `tools/ic705_update.py` (needs `pyserial`):
 - **Over Wi-Fi.** With the radio on your network, the same tool talks to the
   radio's command line on TCP port 7050:
   `python3 tools/ic705_update.py --host <radio address> APP.BIN --restart`.
-  Set `CONSOLE_PASSWORD=` in `WIFI.TXT` if others share the network.
+  Sending files over Wi-Fi needs `CONSOLE_PASSWORD=` set in `WIFI.TXT`
+  (without one the radio refuses `put` over the network, so no one else can
+  replace its programs); pass it to the tool with `--password` (or the
+  `IC705_CONSOLE_PASSWORD` environment variable). The web page (port 80) and
+  the port-7050 console ask for that same password.
 - **With a card reader.** Copy the files to `\IC-705\`, put the card back,
   then power down fully (USB and DC unplugged) and tap POWER.
 
@@ -786,9 +792,9 @@ not the newest master, whose added crates take about 26 KB more RAM. See
   a dummy load, and deviation and spectrum measured on test equipment.
 - **You are the control operator.** The licence, the band, the power and
   what goes out on the air are your responsibility, under your country's
-  rules. The transmit guard's band plan is a programmer's reading of the US
-  rules, not legal advice, and it knows nothing of your licence class or of
-  the sub-bands by emission type.
+  rules. The transmit guard's band plans (US, Japan, UK, EU, Narrowest) are
+  a programmer's reading of the published rules, not legal advice, and know
+  nothing of your licence class or of the sub-bands by emission type.
 - **Automatic control (US Part 97).** A BBS or digipeater that answers
   unattended runs under automatic control (47 CFR 97.221). That is allowed
   for data on 6 m and shorter bands and only in certain HF segments. The
