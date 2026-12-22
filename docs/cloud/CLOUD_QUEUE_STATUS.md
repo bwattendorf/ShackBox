@@ -94,3 +94,17 @@ low-conflict (comments/docs). riscon-research, p25-phase2, tinysa-tool are libra
   It does NOT touch crates/hsnet or any code — docs/HS_NETWORKS.md + PROVENANCE.md only.
 - Net: 14 cloud tasks fired today total. hs-provenance's output tells you whether to
   trust crates/hsnet's formats as clean before merging cloud/hotspot-nets.
+
+## Update ~14:55 ET — cloud/dv-directory fired (15th task)
+
+- cloud/dv-directory: a browsable DV-network directory (DVDIR.BIN) + picker for MENU > DV GW
+  and DR mode LINK + PC tool tools/dvdir_fetch.py. Library + PC tool first; firmware picker/
+  pages/web only if time (told to stub, not push half-working firmware).
+- NOT a duplicate of cloud/ids-pick: ids-pick is the per-CONTACT picker over IDS.BIN (who you
+  talk to, DMR/P25 IDs <-> callsigns); dv-directory is the NETWORK/SERVER directory (which
+  master/reflector/module to link). Different card files. dv-directory was told NOT to build a
+  second talk-group picker over IDS.BIN — keep the TG-name UI in one place.
+- Consistency with cloud/hotspot-nets: firmware links DExtra only for D-STAR, so DPlus REF and
+  DCS are greyed out "not supported yet" in the directory.
+- Shares the Wi-Fi HTTPS fetch path with weather/propagation/pskreporter/heard-fetch (on-radio
+  refresh, OFF by default) — same thin-shared-layer caveat.
