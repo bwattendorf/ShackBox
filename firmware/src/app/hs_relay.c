@@ -78,8 +78,13 @@ int hs_relay_ctx(const struct nt_tx_ctx *me, const struct hs_rf_call *c, struct 
     if (!me->call[0])
         return HSW_NO_ID;               /* our own call: the gateway's name on every network */
     switch (me->net) {
-    case HSN_DEXTRA:                    /* D-STAR only (hs_route_rf): the speaker's MY */
-        if (c->mode != HSM_DSTAR || !c->call[0])
+    case HSN_DEXTRA:                    /* the speaker's MY */
+        if (c->mode != HSM_DSTAR) {     /* transcoded: its call if it sent one, else ours */
+            if (c->call[0])
+                format(out->my, sizeof out->my, "%s", c->call);
+            return HSW_OK;
+        }
+        if (!c->call[0])
             return HSW_NO_ID;
         format(out->my, sizeof out->my, "%s", c->call);
         format(out->my2, sizeof out->my2, "%s", c->sfx);
@@ -99,7 +104,12 @@ int hs_relay_ctx(const struct nt_tx_ctx *me, const struct hs_rf_call *c, struct 
             format(out->my, sizeof out->my, "%s", c->call);
         return HSW_OK;                  /* cross-mode: our call */
     case HSN_M17:
-        if (c->mode != HSM_M17 || !c->call[0])
+        if (c->mode != HSM_M17) {       /* transcoded: its call if it sent one, else ours */
+            if (c->call[0])
+                format(out->my, sizeof out->my, "%s", c->call);
+            return HSW_OK;
+        }
+        if (!c->call[0])
             return HSW_NO_ID;
         format(out->my, sizeof out->my, "%s", c->call);
         return HSW_OK;
@@ -116,14 +126,20 @@ static void end_call(struct hs_relay *r, struct hs_floor *fl, uint32_t now, nt_s
     r->state = HSRL_IDLE;
 }
 
-/* the call's first frame: out or not */
+/* the call's first frame (of @codec): out or not */
 static void decide(struct hs_relay *r, const struct hs_cfg *cfg, int linked, struct hs_floor *fl, uint32_t now,
-                   const struct nt_tx_ctx *me, uint32_t stream)
+                   const struct nt_tx_ctx *me, uint32_t stream, int codec)
 {
     struct hs_route rt = hs_route_rf(cfg, r->c.mode, linked);
     struct nt_tx_ctx x;
     int why = rt.why;
 
+    /* the frames must be in the codec the route sends: the mode's own,
+       or (transcoded) the network's, as the tap gave them */
+    if (why == HSW_OK && codec != hs_codec_of(rt.how == HSR_TRANSCODE ? rt.to_mode : r->c.mode))
+        why = HSW_BAD_MODE;
+    if (why == HSW_OK && rt.how == HSR_TRANSCODE && r->c.crypt)
+        why = HSW_CRYPT;                /* its voice can not be decoded: noise to the network */
     if (why == HSW_OK)
         why = hs_relay_ctx(me, &r->c, &x);
     if (why == HSW_OK && !hs_floor_take(fl, HS_SIDE_RF, now))
@@ -135,6 +151,10 @@ static void decide(struct hs_relay *r, const struct hs_cfg *cfg, int linked, str
         return;
     }
     r->to_mode = rt.to_mode;
+    r->codec = (uint8_t)codec;
+    r->xcoded = rt.how == HSR_TRANSCODE;
+    if (r->xcoded)
+        r->xcoded_calls++;
     nt_tx_begin(&r->t, &x, stream);
     r->state = HSRL_SENDING;
     r->sent++;
@@ -149,6 +169,7 @@ int hs_relay_event(struct hs_relay *r, const struct hs_rf_ev *e, const struct hs
         end_call(r, fl, now, send, arg);        /* one before it with no end: over */
         memset(&r->c, 0, sizeof r->c);
         r->c.mode = (int8_t)hs_mode_of_call(e->a);
+        r->tap_id = e->src;             /* the tap's number (hs_xcode.c), else 0 */
         r->state = HSRL_HEARD;
         r->calls++;
         return r->c.mode >= 0;
@@ -156,6 +177,13 @@ int hs_relay_event(struct hs_relay *r, const struct hs_rf_ev *e, const struct hs
         r->c.src = e->src;
         r->c.dst = e->dst;
         r->c.group = (e->a & CALL_GROUP) != 0;
+        r->c.crypt |= (e->a & CALL_CRYPT) != 0;
+        if (r->c.crypt && r->state == HSRL_SENDING && r->xcoded) {  /* found out after it began */
+            end_call(r, fl, now, send, arg);
+            r->state = HSRL_REFUSED;
+            r->why = HSW_CRYPT;
+            r->refused++;
+        }
         return 0;
     case HSE_TEXT:
         if (e->a == CALL_T_SRC)
@@ -164,16 +192,9 @@ int hs_relay_event(struct hs_relay *r, const struct hs_rf_ev *e, const struct hs
             field(r->c.sfx, sizeof r->c.sfx, e->d, e->n);
         return 0;
     case HSE_FRAME:
-        if (r->state == HSRL_HEARD) {
-            if (e->a != hs_codec_of(r->c.mode)) {
-                r->state = HSRL_REFUSED;        /* not this call's codec: not ours to pass on */
-                r->why = HSW_BAD_MODE;
-                r->refused++;
-                return 0;
-            }
-            decide(r, cfg, linked, fl, now, me, stream);
-        }
-        if (r->state == HSRL_SENDING && e->a == hs_codec_of(r->c.mode)) {
+        if (r->state == HSRL_HEARD)
+            decide(r, cfg, linked, fl, now, me, stream, e->a);  /* another codec than the route's: refused */
+        if (r->state == HSRL_SENDING && e->a == r->codec) {
             nt_tx_frame(&r->t, e->d, send, arg);
             hs_floor_frame(fl, HS_SIDE_RF, now);
             r->frames++;
@@ -182,6 +203,14 @@ int hs_relay_event(struct hs_relay *r, const struct hs_rf_ev *e, const struct hs
     case HSE_END:
         end_call(r, fl, now, send, arg);
         return 0;
+    case HSE_XFAIL:                     /* the transcoder could not start, or was too slow */
+        if (r->state == HSRL_HEARD || r->state == HSRL_SENDING) {
+            end_call(r, fl, now, send, arg);    /* what was sent ends cleanly */
+            r->state = HSRL_REFUSED;
+            r->why = e->a;
+            r->refused++;
+        }
+        return 0;
     }
     return 0;
 }
@@ -189,4 +218,23 @@ int hs_relay_event(struct hs_relay *r, const struct hs_rf_ev *e, const struct hs
 void hs_relay_lost(struct hs_relay *r, struct hs_floor *fl, uint32_t now, nt_send_fn send, void *arg)
 {
     end_call(r, fl, now, send, arg);
+}
+
+uint32_t hs_relay_xc_want(uint32_t want, const struct nt_tx_ctx *me, struct hs_floor *fl, uint32_t now)
+{
+    struct hs_rf_call c;
+    struct nt_tx_ctx x;
+
+    if (!(want & 0xFFu))
+        return want;
+    memset(&c, 0, sizeof c);
+    c.mode = -1;                        /* another mode than the network's: its IDs ours */
+    if (hs_relay_ctx(me, &c, &x) != HSW_OK || hs_floor_owner(fl, now) == HS_SIDE_NET)
+        return want & ~0xFFFFu;
+    return want;
+}
+
+uint32_t hs_relay_tap_stop(const struct hs_relay *r)
+{
+    return r->state == HSRL_REFUSED ? r->tap_id : 0;
 }

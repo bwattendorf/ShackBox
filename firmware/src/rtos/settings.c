@@ -13,6 +13,7 @@
  * SETTINGS_COPY, a third file of the same layout, is written and read
  * only when asked (SET > SD Card). */
 #define LOG_TAG "set"
+#include <stddef.h>
 #include "FreeRTOS.h"
 #include "task.h"
 #include "errors.h"
@@ -277,12 +278,22 @@ void settings_dv_call_migrate(struct settings *s)
 
 void settings_set(const struct settings *s)
 {
-    struct settings t = *s;
+    /* @s as settings_dv_call_follow would leave it, without a copy of the
+     * whole struct on the caller's stack (876 bytes on top of the caller's
+     * own struct settings: refcal's task went over its stack): only the
+     * DV call is worked out apart, my_call mirroring ft8_call while
+     * following */
+    enum { AT = offsetof(struct settings, my_call), N = sizeof s->my_call };
+    char call[N];
 
-    settings_dv_call_follow(&t);         /* my_call mirrors ft8_call while following */
+    memcpy(call, s->my_call, N);
+    if (!s->dv_call_own)
+        dv_follow(s->ft8_call, call);
     taskENTER_CRITICAL();
-    if (!held && memcmp(&now, &t, sizeof now)) {
-        now = t;
+    if (!held && (memcmp(&now, s, AT) || memcmp(now.my_call, call, N) ||
+                  memcmp((const char *)&now + AT + N, (const char *)s + AT + N, sizeof now - AT - N))) {
+        memcpy(&now, s, sizeof now);
+        memcpy(now.my_call, call, N);
         dirty = 1;
         changed = xTaskGetTickCount();
     }

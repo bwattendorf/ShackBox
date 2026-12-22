@@ -64,6 +64,8 @@ operator to have turned the hotspot and RELAY on.
 
 ## Cross-mode
 
+With SETUP > RF > XCODE OFF (the default):
+
 | RF mode | DMR net | YSF net | M17 net | DExtra net |
 | --- | --- | --- | --- | --- |
 | DMR | same | reframed | no (codec) | no (codec) |
@@ -73,13 +75,28 @@ operator to have turned the hotspot and RELAY on.
 | M17 | no | no | same | no |
 | P25 | no | no | no | no (no P25 network) |
 
+With XCODE ON every "no" above becomes "transcoded" (P25 included, both
+ways: P25 handhelds reach every network, and network calls go on the air
+in P25 when TX MODE is P25). Same-codec pairs stay as they were.
+
 "Reframed": the AMBE+2 voice frames go across untouched; the framing
 around them (DMR bursts with their LC, YSF V/D mode 2 frames with their
 FICH and callsigns, NXDN frames with their SACCH) is built new.
 
-"No (codec)": D-STAR's AMBE, M17's Codec 2 and P25's IMBE are other voice
-codecs. Crossing to AMBE+2 would need each 20 ms frame decoded to audio
-and encoded again on the ARM. Not done: see "Transcoding" below.
+"Transcoded": each 20 ms voice frame is decoded to 8 kHz audio by the
+radio's own decoder for its codec and encoded again by the other codec's
+encoder (`app/hs_xcode.c`). The codecs on the ARM (src/vocoder, modes/):
+
+| Codec | Modes | Frame | Decoder | Encoder |
+| --- | --- | --- | --- | --- |
+| AMBE+2 3600x2450 | DMR, YSF V/D, NXDN | 9 bytes | yes | yes |
+| D-STAR AMBE 3600x2400 | D-STAR | 9 bytes | yes | yes (`ambe_enc_init_dstar`) |
+| IMBE 4400 (P25 phase 1) | P25 | 18 bytes | yes | yes |
+| Codec 2 3200 | M17 | 8 bytes | yes (`c2dec.c`) | yes (`modes/c2enc.c`, ShackBox's own) |
+
+(The earlier text here said there was no D-STAR AMBE encoder and no
+Codec 2 encoder; both are there and used by the radio's own D-STAR and
+M17 transmitters.)
 
 ## Not done, and why
 
@@ -92,27 +109,135 @@ and encoded again on the ARM. Not done: see "Transcoding" below.
 - D-STAR DPlus (REF) and DCS: no published description found; DExtra
   stays the D-STAR network.
 - YSF's FCS rooms: no published description found.
-- Transcoding (D-STAR <-> AMBE+2, M17 <-> anything, P25 <-> anything): see
-  below.
+- P25 has no network, so a P25 handheld reaches the others only through
+  XCODE (below).
 
-## Transcoding (not done)
+## Transcoding (XCODE, `app/hs_xcode.c`)
 
-What the ARM has (src/vocoder): an AMBE+2 encoder and decoder, a D-STAR
-AMBE decoder (no encoder), an IMBE encoder and decoder, a Codec 2
-decoder (no encoder). So, in principle, one way only for some pairs:
+Every pair of the four codecs (12 pairs) goes the same way: decode one
+frame of A to 160 samples, encode them in B. All codecs use 20 ms frames,
+so one frame comes out for each frame in; the superframes (3 a DMR burst,
+5 a YSF frame, 9 a P25 LDU, 2 an M17 packet, D-STAR's 21 with slow data)
+are built afterwards by the same framing code the same-codec calls use.
 
-| From | To | Possible with what is there | Missing |
-| --- | --- | --- | --- |
-| D-STAR AMBE | AMBE+2 (DMR, YSF, NXDN) | decode, then encode AMBE+2 | the other way: a D-STAR AMBE encoder |
-| M17 Codec 2 | AMBE+2 | decode, then encode AMBE+2 | the other way: a Codec 2 encoder |
-| P25 IMBE | AMBE+2 | both ways (IMBE and AMBE+2 each have both) | a P25 network (none published) |
+Per call, per direction:
 
-Not built: the CPU and the delay were not measured on the radio (this
-work never touches it), and a one-way bridge is a poor hotspot. To
-measure: the console's `voc bench` times the AMBE+2 encoder and decoder
-per 20 ms frame on the radio; a transcode is about one decode plus one
-encode a frame, with 20 ms of delay added at least. The router says why
-it refuses such a call: `HSW_CODEC` (hs_core.h).
+- RF -> network: in the tap the voc task already runs for each RF frame
+  (`hotspot.c rf_tap`, `hs_xtap_event`). The transcoded frame goes into
+  the relay's ring in the network's codec; the relay sends it as for a
+  same-codec call. Call metadata: to DMR our DMR ID and SETUP's talk
+  group (BrandMeister's cross-mode rule: a registered DMR ID as source);
+  to YSF our call; to M17 and DExtra the handheld's call when its mode
+  sent one (D-STAR MY, YSF, M17 source), else ours.
+- network -> RF: in `hs_air_take`, where the mode's transmitter takes its
+  next frame through `dv_feed` (also in the voc task). P25's transmitter
+  now takes frames from `dv_feed` as the others do; its header gets the
+  network call's source ID (24 bit) and talk group.
+- The encoders of AMBE+2, D-STAR AMBE and IMBE look one frame ahead: the
+  first frame comes out one frame late and the last is flushed at the
+  call's end with a silent frame, so the frame count holds.
+- Lost frame (a Codec 2 frame M17 marked not to play, a missing or short
+  frame): the last frame's audio again at half level, at most twice, then
+  silence; the count still holds.
+- Same codec: never transcoded (no memory lent, frames untouched).
+- XCODE turned OFF during a transcoded call stops that call at its next
+  frame (RF -> network: the relay ends what it sent, "other voice codec:
+  XCODE off"; network -> RF: the hotspot lets go, `HSA_STOPPED`).
+- Encrypted calls are not transcoded (their voice decodes to noise): a
+  call the receiver marks encrypted (P25's encryption sync; told with the
+  next IDs) is refused, or ended if it already began, "encrypted: not
+  transcoded" (`HSW_CRYPT`). A same-codec call passes as it is.
+
+Memory: the decoder and encoder states are lent from the heap only while
+a transcoded call runs (6.4 to 22.9 KB a call, by pair; D-STAR AMBE ->
+AMBE+2 the largest), and given back at the call's end, at a refusal, or
+after the floor's lost-call time with no frame. `heap_room` keeps the
+32 KB floor free as for every other lender: short of it, the call is
+refused, never squeezed.
+
+- Network -> RF: the hotspot task takes the memory in `hs_air_begin`
+  BEFORE it asks tx_guard to key (`pvPortMalloc`, integer code); without
+  it the call is refused and the radio is never asked, so a call that
+  cannot be transcoded never keys the radio. The voc task sets the
+  transcoder up in that memory at the call's first frame (`hs_xc_air`).
+  The hotspot task gives it back once the call is over and the voc task
+  is not inside its take; a call right after another gets the last one's
+  block back first, so it is not refused for it.
+- RF -> network: the voc task's tap takes it at the call's start, but
+  not for a call the relay would refuse anyway: the hotspot's word to the
+  tap (`hs_relay_xc_want`) carries no codec while the network has the
+  floor (its call, the hotspot keying, its hang time) or there are no
+  call or IDs of ours to send with. A call the relay refuses after all
+  (it took the floor in between) has its transcoder stopped at the next
+  frame (`hs_relay_tap_stop`, the tap's `stop_id`).
+
+CPU guard: every frame is timed. One frame over 40 ms, or the last 8
+averaging over 14 ms (70 % of a frame), stops the transcoding: RF ->
+network the relay ends what it sent and refuses the rest ("transcoding
+too slow"); network -> RF the hotspot lets go of the key the same way as
+for a network loss (`HSA_XC_SLOW`). Never a stall. Short of memory:
+"no memory to transcode" (`HSW_XC_MEM`, `HSA_XC_MEM`).
+
+The voc task is the only task that runs vocoders; it declares
+`portTASK_USES_FLOATING_POINT`. The hotspot task calls nothing in
+hs_xcode.c, only the inline size checks in its header (`hs_xc_size`) and
+integer code in hs_relay.c and hs_air.c. This is by design and review:
+tools/test_task_fp.py checks only the tasks' calls into the Rust library
+(`sbx_*`), not the C vocoders. tools/stack_depth.py shows the voc task's
+deepest path through the transcoder and its 32 KB stack.
+
+Quality and delay (host test `tests/test_hs_xcode.c`, our own made-up
+voice: a pulse train through three formant filters, a vowel each 400 ms
+at 100..175 Hz): every pair keeps the level within the test's bounds
+(0.25..4; measured 1.5..1.8 against 1.2..1.3 for one codec alone), the
+spectral envelope of each vowel (correlation 0.97..0.98 against
+0.98..0.99 for one codec alone, and 0.10..0.13 against the next vowel),
+the pitch (within 10 % on 8 of 8 vowels for 11 pairs, 6 of 8 for D-STAR
+-> Codec 2), silence as silence. Delay through the pair: 62..95 ms
+(Codec 2 alone 20, the others alone 42..45). Two vocoders in a row
+always sound worse than one: expect a duller, more "robotic" voice than
+a same-codec call. None of this was listened to; it is a measure on a
+synthetic voice, not on speech.
+
+Host time per frame (decode + encode; `voc xbench` on the radio measures
+the same thing on the ARM, in firmware built with `make XBENCH=1` only;
+NOT measured on the radio yet). The radio refuses `voc xbench` and
+`voc bench` while it transmits or the hotspot has a call on the air, and
+the hotspot keys nothing while one runs. Host PC,
+x86-64, -O1, 250 frames, average (most):
+
+| From \ To | AMBE+2 | D-STAR | IMBE | Codec 2 |
+| --- | --- | --- | --- | --- |
+| AMBE+2 | - | 421 (951) us | 165 (335) | 134 (236) |
+| D-STAR | 392 (1096) | - | 240 (670) | 191 (457) |
+| IMBE | 228 (435) | 224 (492) | - | 58 (143) |
+| Codec 2 | 246 (451) | 238 (448) | 102 (217) | - |
+
+The Cortex-A9 will be many times slower than the PC; whether every pair
+fits in 20 ms there is unknown until `voc xbench` runs on the radio. The
+guard refuses a pair that does not fit.
+
+The setting: SETUP > RF > XCODE, OFF/ON, settings byte 870 (`hsx_xcode`,
+ON only when exactly 0x5A, `HSX_XCODE_ON`; it was byte 864, ON as 1, on
+this branch before its merge with libs-1222, and such a file reads OFF:
+docs/SETTINGS_MAP.md). OFF by default (a new file, a reset, and every
+older settings file, which is shorter and reads 0), because: the ARM's
+CPU cost is unmeasured; a call lends up to 23 KB of heap; two vocoders
+in a row lower the voice quality; and OFF keeps the hotspot exactly as it
+was. Bruce decides whether the default changes after the radio checks.
+With XCODE OFF, P25 is not offered as TX MODE (a saved P25 reads as DMR).
+
+Transmit: network -> RF transcoded calls go on the air only through the
+existing hotspot path (RF TX ON, the bench lock `GEN_TX_BENCH_HOTSPOT`,
+tx_guard's TXG_SRC_HOTSPOT with Transmit ON, Max TX Power, SWR trip,
+the unattended limits). Nothing new keys the radio.
+
+Untested (all of it needs the radio or the air): the ARM's time per
+pair (`voc xbench`), the heap on the radio during a call, a real
+handheld of each mode through the hotspot to each network and back,
+listening to the result, every network's acceptance of a transcoded
+call (BrandMeister's cross-mode source rule above), P25 transmit through
+the feed, and the bench check of RF transmit (still locked).
 
 ## Settings (MENU > DV GW > SETUP; settings bytes 464..615, 412..563 on branch hotspot; docs/SETTINGS_MAP.md)
 
@@ -126,7 +251,7 @@ when exactly 1). My Call and the DMR ID are
 SET > My Station's. A settings file from before these bytes loads with
 them all 0: NET DExtra (DV GW as it was), RELAY off, RF transmit off.
 SETUP's second page (RF, the key left of return) has the RF modes,
-RELAY, RF TX, TX MODE, TOT and HANG. RELAY ON sends the calls the radio
+RELAY, RF TX, TX MODE, TOT, HANG and XCODE (above, "Transcoding"). RELAY ON sends the calls the radio
 hears on FREQ to the network (`app/hs_relay.c`); RF TX ON puts network
 calls on the air (`app/hs_air.c`, TXG_SRC_HOTSPOT through tx_guard), but
 only with the bench lock open (below; `hotspot unlock` on the USB console

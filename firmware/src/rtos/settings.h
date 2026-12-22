@@ -551,7 +551,15 @@ struct settings {
     /* 869: MULTI > MONITOR on (the transmit monitor, to the headphones):
      * exactly 1 ON; 0 and anything else OFF. Its level is MULTI's monitor */
     uint8_t vs_monitor;
-    uint8_t pad870[2];                  /* 870..871: padding, saved as 0 */
+    /* 870 MENU > DV GW > SETUP RF: XCODE (app/hs_xcode.h): exactly
+     * HSX_XCODE_ON (0x5A) ON: network and RF calls of another voice codec
+     * transcoded (D-STAR, P25, M17 to and from AMBE+2 and each other), and
+     * so put on the air (only through tx_guard, TXG_SRC_HOTSPOT). Anything
+     * else OFF: the default, a reset, every shorter file, the hs-transcode
+     * branch's own files (its XCODE was 1 at byte 864) and any byte another
+     * branch wrote here. If it moves at a merge, keep 0x5A as ON. */
+    uint8_t hsx_xcode;
+    uint8_t pad871;                     /* 871: padding (freedv's fdv_mode in the plan), saved as 0 */
     /* 872 SET > Function > 800 MHz RX (drivers/rx800.h): exactly RX800_ON
      * (0x5A) on; anything else OFF: the default, a reset, every shorter
      * file, and any byte another branch wrote here. Receive only: it never
@@ -568,6 +576,15 @@ struct settings {
 static inline int settings_hw_wdt_on(const struct settings *s)
 {
     return s->hw_wdt == 1;
+}
+
+/* the hotspot's XCODE (byte 870) ON: exactly this value, so no other
+ * branch's byte and no older file (hs-transcode's own had 1 at 864) can
+ * turn on a path that puts transcoded calls on the air */
+#define HSX_XCODE_ON 0x5A
+static inline int settings_hsx_xcode_on(const struct settings *s)
+{
+    return s->hsx_xcode == HSX_XCODE_ON;
 }
 
 /* the remote task, once the card is open: the newer good file, or the

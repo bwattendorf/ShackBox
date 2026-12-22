@@ -33,6 +33,7 @@ enum hs_field {
     HSF_TXMODE,         /* the RF mode network calls go on the air in (hsx_tx_mode) */
     HSF_TOT,            /* the hotspot's own transmit time-out, 1 or 2 min (hsx_tot_min) */
     HSF_HANG,           /* the hang time, s (hsx_hang_s) */
+    HSF_XCODE,          /* ON/OFF: other-codec calls transcoded (hsx_xcode, hs_xcode.h) */
     HSF_N
 };
 #define HSF_PAGE_N   12                 /* fields a SETUP page: NET from HSF_NET, RF from HSF_RF_FIRST */
@@ -61,7 +62,8 @@ int hs_set_cycles(int f);
  * settings.h comments say. @on: LINK on; @unlocked: the bench lock open
  * (hotspot_tx.h). */
 void hs_set_cfg(const struct settings *s, int on, int unlocked, struct hs_cfg *c);
-/* hsx_tx_mode: HSM_* (not P25: no network to come from), else HSM_DMR */
+/* hsx_tx_mode: HSM_* (P25 only with XCODE on: no P25 network, so its
+ * calls come transcoded), else HSM_DMR */
 int hs_set_tx_mode(const struct settings *s);
 /* hsx_hang_s 1..20 as ms, else 3 s */
 uint32_t hs_set_hang_ms(const struct settings *s);

@@ -73,6 +73,7 @@ struct hs_status {
 void hotspot_open(void);                /* the page opened: the task, the first time */
 void hotspot_link(int on);              /* LINK */
 void hotspot_status(struct hs_status *s);       /* any task: a copy */
+int hotspot_air_busy(void);             /* any task: 1 a network call on the air (asked, on, ending) */
 /* switching off, restarting: the unlink sent, the socket closed */
 void hotspot_off_wait(uint32_t ms);
 /* the page's settings (gui task): 0, or a note why not taken */

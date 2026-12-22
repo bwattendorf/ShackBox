@@ -518,7 +518,7 @@ static void sim_hc_open(void)
        ShackBox's UTC; then, as the app's start (hamclock_app.c), a new
        program whose own GPS has no time yet (the script's "gps on" is
        that GPS getting it), the clock from the hand-over */
-    handover_put(HANDOVER, 14074000, 2, 69, "HAMCLOCK.BIN", timeset_unix(&gps, lv_tick_get()));
+    handover_put(HANDOVER, 14074000, 2, 69, SDP_APP_HAMCLOCK, timeset_unix(&gps, lv_tick_get()));
     gps_set_on(0);
     if (!handover_peek(HANDOVER, &h))
         h.utc = 0;

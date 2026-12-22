@@ -17,7 +17,7 @@ const char *hs_set_name(int f)
 {
     static const char *const names[HSF_N] = {
         "NET", "SERVER", "PORT", "PASSWORD", "OPTIONS", "SLOT", "CC", "ESSID", "FREQ", "MODULE", "POSITION", "TG",
-        "D-STAR", "DMR", "YSF", "P25", "NXDN", "M17", "RELAY", "RF TX", "TX MODE", "TOT", "HANG",
+        "D-STAR", "DMR", "YSF", "P25", "NXDN", "M17", "RELAY", "RF TX", "TX MODE", "TOT", "HANG", "XCODE",
     };
 
     return f >= 0 && f < HSF_N ? names[f] : "";
@@ -132,7 +132,9 @@ int hs_set_cycles(int f)
 
 int hs_set_tx_mode(const struct settings *s)
 {
-    return s->hsx_tx_mode < HSM_N && s->hsx_tx_mode != HSM_P25 ? s->hsx_tx_mode : HSM_DMR;
+    if (s->hsx_tx_mode == HSM_P25)      /* no P25 network: only transcoded */
+        return settings_hsx_xcode_on(s) ? HSM_P25 : HSM_DMR;
+    return s->hsx_tx_mode < HSM_N ? s->hsx_tx_mode : HSM_DMR;
 }
 
 /* the hang times a tap goes through, s */
@@ -169,6 +171,7 @@ void hs_set_cfg(const struct settings *s, int on, int unlocked, struct hs_cfg *c
     c->rf_tx = s->hsx_rf_tx == 1;
     c->rf_tx_mode = (uint8_t)hs_set_tx_mode(s);
     c->tx_unlocked = unlocked == 1;
+    c->xcode = settings_hsx_xcode_on(s);
 }
 
 void hs_set_next(struct settings *s, int f)
@@ -184,15 +187,19 @@ void hs_set_next(struct settings *s, int f)
     case HSF_RFTX:
         s->hsx_rf_tx = s->hsx_rf_tx == 1 ? 0 : 1;
         return;
-    case HSF_TXMODE: {  /* DMR, YSF, NXDN, M17, D-STAR, DMR (P25: no network to come from) */
+    case HSF_TXMODE: {  /* DMR, YSF, NXDN, M17, D-STAR, (P25 with XCODE on,) DMR */
         static const uint8_t next[HSM_N] = {
             [HSM_DSTAR] = HSM_DMR, [HSM_DMR] = HSM_YSF, [HSM_YSF] = HSM_NXDN,
             [HSM_P25] = HSM_DMR, [HSM_NXDN] = HSM_M17, [HSM_M17] = HSM_DSTAR,
         };
+        int m = hs_set_tx_mode(s);
 
-        s->hsx_tx_mode = next[hs_set_tx_mode(s)];
+        s->hsx_tx_mode = m == HSM_DSTAR && settings_hsx_xcode_on(s) ? HSM_P25 : next[m];
         return;
     }
+    case HSF_XCODE:
+        s->hsx_xcode = settings_hsx_xcode_on(s) ? 0 : HSX_XCODE_ON;
+        return;
     case HSF_TOT:
         s->hsx_tot_min = s->hsx_tot_min == 1 ? 2 : 1;
         return;
@@ -306,6 +313,9 @@ void hs_set_text(const struct settings *s, int f, char *out, int size)
         return;
     case HSF_HANG:
         format(out, size, "%d s", hang_s(s));
+        return;
+    case HSF_XCODE:
+        format(out, size, "%s", settings_hsx_xcode_on(s) ? "ON" : "OFF");
         return;
     }
     if (f >= HSF_RF_DSTAR && f <= HSF_RF_M17) {

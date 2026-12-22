@@ -482,8 +482,8 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, vs_nb_depth), 867);
     CHECK_EQ((int)offsetof(struct settings, vs_nr_level), 868);      /* ... NR's level */
     CHECK_EQ((int)offsetof(struct settings, vs_monitor), 869);       /* ... MULTI > MONITOR on */
-    CHECK_EQ((int)offsetof(struct settings, pad870), 870);
-    CHECK_EQ((int)offsetof(struct settings, pad870), 870);       /* 870..871: hs-transcode 870, freedv 871 (forward plan) */
+    CHECK_EQ((int)offsetof(struct settings, hsx_xcode), 870); /* DV GW RF > XCODE (hs-transcode, 864 on its branch) */
+    CHECK_EQ((int)offsetof(struct settings, pad871), 871);
     CHECK_EQ((int)offsetof(struct settings, rx800_on), 872);  /* SET > Function > 800 MHz RX (rx800.h) */
     CHECK_EQ((int)sizeof(struct settings), 876);        /* rx800_on 872 + padding 873..875 */
     CHECK_EQ((int)sizeof(struct settings) % 4, 0);
@@ -1771,6 +1771,24 @@ static void test_versions(void)
     CHECK_EQ(s.vs_wfm_mono, 1);
     CHECK_EQ(s.wlgw_fam, 2);
     CHECK_EQ(s.tx_enable, 0);
+
+    /* version 3 of 864 bytes (before XCODE), full of 0xFF: read whole,
+       XCODE (870) off as the default, Transmit as the file has it OFF */
+    {
+        static uint8_t v3[864];
+
+        memset(v3, 0xFF, sizeof v3);
+        v3[344] = 0;
+        v3[345] = 1;
+        put_file("SETTINGS.BIN", 2122, v3, (int)sizeof v3, 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.pskrep, 0xFF);       /* the old file's last field: read */
+        CHECK_EQ(s.hsx_xcode, 0);
+        CHECK_EQ(s.tx_enable, 0);
+    }
     put_version = 1;
 
     /* saved: version 3 */
@@ -1912,8 +1930,99 @@ static void test_rx800_byte(void)
     CHECK(s.rx800_on == RX800_ON);
     CHECK_EQ(s.rx800_on, 0x5A);
     CHECK_EQ(s.pskrep, 2);
-    for (int i = 0; i < 8; i++)
-        CHECK_EQ(s.pad864[i], 0);
+    CHECK_EQ(s.vs_wfm_deemph | s.vs_nb_level | s.vs_nb_width | s.vs_nb_depth, 0);   /* sharc-rx 864..869 untouched */
+    CHECK_EQ(s.vs_nr_level | s.vs_monitor, 0);
+    CHECK_EQ(s.hsx_xcode | s.pad871, 0);
+    CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
+}
+
+/* DV GW > SETUP > RF > XCODE (byte 870, settings_hsx_xcode_on): ON only as
+ * exactly HSX_XCODE_ON (0x5A), because ON puts transcoded calls on the air
+ * (through tx_guard). The hs-transcode branch's own files (868 bytes, its
+ * XCODE at 864: 1 ON, and any other byte there), master's (864),
+ * libs-1222's (876, 870 padding 0), freedv-app's (868, fdv_mode at 864)
+ * and sharc-rx's (872, 864..869 its own) all read it OFF; only 0x5A at
+ * 870 is ON; a full-size file of 0xFF or 1 at 870 is not ON; ON saved and
+ * read back with the bytes round it untouched; Transmit untouched. */
+static void test_xcode_byte(void)
+{
+    static uint8_t old[sizeof(struct settings)];
+    static const struct { int size, at, val; } other[] = {
+        { 864, -1, 0 },                 /* master before the merge */
+        { 868, 864, 1 },                /* hs-transcode before the merge: XCODE ON (1 at 864) */
+        { 868, 864, 0xFF },             /* ... and any other byte there */
+        { 868, 864, 2 },                /* freedv-app: fdv_mode */
+        { 872, 864, 0xFF },             /* sharc-rx: 864..869 its own */
+        { 876, -1, 0 },                 /* libs-1222: 870 padding, 0 */
+        { 876, 870, 1 },                /* a 1 at 870 (the old ON value, one byte on) */
+        { 876, 864, 0x01 },             /* 864..875 all 1 */
+    };
+    struct settings s;
+
+    for (int i = 0; i < (int)(sizeof other / sizeof other[0]); i++) {
+        memset(old, 0, sizeof old);
+        if (other[i].at >= 0)
+            memset(old + other[i].at, other[i].val, (size_t)(other[i].size - other[i].at));
+        old[(int)offsetof(struct settings, wlgw_fam)] = 3;
+        put_version = 3;
+        put_file("SETTINGS.BIN", 2420 + i, old, other[i].size, 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        CHECK(from >= 0);
+        settings_get(&s);
+        CHECK_EQ(s.wlgw_fam, 3);        /* the file's own, read */
+        CHECK(!settings_hsx_xcode_on(&s));
+        CHECK(s.hsx_xcode != HSX_XCODE_ON);
+        CHECK_EQ(s.tx_enable, 0);
+    }
+    /* the same files with 0x5A at 870 (the only ON): ON, whatever 864..869 hold */
+    for (int i = 0; i < 3; i++) {
+        static const int fill[] = { 0, 1, 0xFF };
+
+        memset(old, 0, sizeof old);
+        memset(old + 864, fill[i], 6);
+        old[870] = HSX_XCODE_ON;
+        put_version = 3;
+        put_file("SETTINGS.BIN", 2440 + i, old, (int)sizeof old, 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK(settings_hsx_xcode_on(&s));
+        CHECK_EQ(s.hsx_xcode, 0x5A);
+        CHECK_EQ(s.rx800_on, 0);        /* its neighbour not touched */
+        CHECK_EQ(s.tx_enable, 0);
+    }
+    /* a full-size file of 0xFF: its byte as it is, not ON */
+    memset(old, 0xFF, sizeof old);
+    old[344] = 0;
+    put_file("SETTINGS.BIN", 2450, old, (int)sizeof old, 1);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.hsx_xcode, 0xFF);
+    CHECK(!settings_hsx_xcode_on(&s));
+    CHECK_EQ(s.tx_enable, 0);
+    /* a reset: OFF; ON saved and read back, the bytes round it untouched */
+    put_version = 1;
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.hsx_xcode, 0);
+    CHECK(!settings_hsx_xcode_on(&s));
+    s.hsx_xcode = HSX_XCODE_ON;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK(settings_hsx_xcode_on(&s));
+    CHECK_EQ(s.hsx_xcode, 0x5A);
+    CHECK_EQ(s.vs_wfm_deemph | s.vs_nb_level | s.vs_nb_width | s.vs_nb_depth, 0);   /* sharc-rx 864..869 untouched */
+    CHECK_EQ(s.vs_nr_level | s.vs_monitor, 0);
+    CHECK_EQ(s.pad871 | s.rx800_on, 0);
     CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
 }
 
@@ -2157,7 +2266,7 @@ static void test_sharc_rx_bytes(void)
         }
         CHECK_EQ(s.vs_nr_level, 0);     /* the 868-byte files before it too */
         CHECK_EQ(s.vs_monitor, 0);       /* OFF */
-        CHECK_EQ(s.pad870[0] | s.pad870[1], 0);
+        CHECK_EQ(s.hsx_xcode | s.pad871, 0);   /* XCODE OFF, 871 padding */
         CHECK_EQ(s.tx_enable, 0);
     }
     put_version = 1;
@@ -2586,6 +2695,8 @@ int main(void)
     make_card();
     test_pskrep_byte();
     test_rx800_byte();
+    make_card();
+    test_xcode_byte();
     make_card();
     test_comp_on();
     make_card();

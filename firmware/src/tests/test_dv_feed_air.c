@@ -15,10 +15,12 @@
 #include "dv_area.h"
 #include "dv_filter.h"
 #include "dv_feed.h"
+#include "dv_tx.h"
 #include "dv_call.h"
 #include "settings.h"
 #include "call_rx.h"
 #include "ambe.h"
+#include "imbe.h"
 #include "../app/dv_set.h"
 
 #define NF     40                       /* frames fed: 800 ms */
@@ -53,10 +55,10 @@ void dv_set_read(int *dsql, char my[16])
 }
 
 /* the network's frames, each unlike the others */
-static uint8_t fed[NF][9];
+static uint8_t fed[NF][DV_FEED_MAX];
 static int fed_n, fed_codec, fed_wrong;
 
-static int take(int codec, uint8_t f[9])
+static int take(int codec, uint8_t *f)
 {
     if (codec != fed_codec) {
         fed_wrong++;
@@ -64,19 +66,19 @@ static int take(int codec, uint8_t f[9])
     }
     if (fed_n >= NF)
         return 0;                       /* none now: the mode's silence */
-    memcpy(f, fed[fed_n++], 9);
+    memcpy(f, fed[fed_n++], codec == 3 ? 18 : 9);    /* IMBE (P25): 18 bytes */
     return 1;
 }
 
 /* what the receiver heard */
-static uint8_t heard[HEARD_MAX][9];
+static uint8_t heard[HEARD_MAX][DV_FEED_MAX];
 static int heard_n;
 
 static void voice(int codec, const uint8_t *b, int n)
 {
     if (heard_n < HEARD_MAX && n >= 8) {
-        memset(heard[heard_n], 0, 9);
-        memcpy(heard[heard_n], b, (unsigned)(n > 9 ? 9 : n));
+        memset(heard[heard_n], 0, DV_FEED_MAX);
+        memcpy(heard[heard_n], b, (unsigned)(n > DV_FEED_MAX ? DV_FEED_MAX : n));
         heard_n++;
     }
 }
@@ -139,6 +141,24 @@ static void make_frames(int codec)
                 d49[k] = (uint8_t)(((i * 37 + k * 11 + 1) >> (k % 5)) & 1);
             ambe_encode_frame(d49, fed[i]);
         }
+    if (codec == 3) {                   /* IMBE: real frames, from its encoder (a rising tone) */
+        static imbe_encoder e;
+        int16_t pcm[IMBE_N];
+        uint8_t first[18];
+        int got = 0, skip = 1;          /* its first frame is near silence: the radio's own could match it */
+
+        imbe_enc_init(&e);
+        for (int k = 0; got < NF && k < NF + 6; k++) {
+            for (int i = 0; i < IMBE_N; i++)
+                pcm[i] = (int16_t)(6000.0 * sin(2 * 3.14159265 * (300.0 + 20 * k) * (k * IMBE_N + i) / 8000.0));
+            if (imbe_enc_frame18(&e, pcm, skip ? first : fed[got])) {
+                if (skip)
+                    skip = 0;
+                else
+                    got++;
+            }
+        }
+    }
     fed_n = fed_wrong = 0;
     fed_codec = codec;
 }
@@ -275,5 +295,53 @@ int main(void)
     CHECK_EQ(tap_begin, 1);
     h = run(&dv_m17, DVF_M17, 0);
     CHECK_STR(h->src_call, "W1BAW");
+
+    /* P25 (the hotspot's transcoded calls, XCODE on): IMBE frames of 18
+       bytes, the caller's unit ID and the talk group */
+    memset(&f, 0, sizeof f);
+    f.take = take;
+    f.src_id = 3100001;
+    f.dst_id = 3100;
+    f.cc = 0xFF;
+    make_frames(3);
+    h = run(&dv_p25, DVF_P25, &f);
+    CHECK_EQ(fed_wrong, 0);
+    CHECK(fed_n >= NF - 9);             /* the last LDU may be cut */
+    CHECK(in_order(18) >= NF - 9);
+    CHECK_EQ(h->src, 3100001u);
+    CHECK_EQ(h->dst, 3100u);
+    /* a talk group too wide for P25's 16 bits, or a private call: SET's
+       talk group (the fixed one while SET is locked; the saved one when
+       unlocked) */
+    f.dst_id = 70000;
+    make_frames(3);
+    h = run(&dv_p25, DVF_P25, &f);
+    CHECK_EQ(h->dst, (uint32_t)DV_TX_P25_TG_FIXED);
+    CHECK_EQ(h->src, 3100001u);
+    saved.dvtx_p25_tg = 4242;
+    CHECK_EQ(dv_tx_unlock(DVTX_P25, 1, 1), 0);
+    make_frames(3);
+    h = run(&dv_p25, DVF_P25, &f);
+    CHECK_EQ(h->dst, 4242u);
+    CHECK_EQ(h->src, 3100001u);
+    /* a private call to an ID that fits in 16 bits: not a talk group, SET's */
+    f.dst_id = 3100;
+    f.priv = 1;
+    make_frames(3);
+    h = run(&dv_p25, DVF_P25, &f);
+    CHECK_EQ(h->dst, 4242u);
+    CHECK_EQ(h->src, 3100001u);
+    f.priv = 0;                         /* and the same ID as a talk group: its own */
+    make_frames(3);
+    h = run(&dv_p25, DVF_P25, &f);
+    CHECK_EQ(h->dst, 3100u);
+    dv_tx_unlock(DVTX_P25, 0, 0);
+    saved.dvtx_p25_tg = 0;
+    /* no feed: the radio's own, nothing taken */
+    make_frames(3);
+    h = run(&dv_p25, DVF_P25, 0);
+    CHECK_EQ(fed_n, 0);
+    CHECK_EQ(in_order(18), 0);
+    CHECK(h->src != 3100001u);
     return check_done("test_dv_feed_air");
 }

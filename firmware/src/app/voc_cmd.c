@@ -22,6 +22,20 @@
  * shares the CPU with the others of its priority (the dsp task's), so the
  * longest can include theirs.
  *
+ * "voc xbench [N]" (bench builds only: make XBENCH=1, else it says so):
+ * the hotspot's transcoder (app/hs_xcode.h), each pair of
+ * codecs (AMBE+2, D-STAR, IMBE, Codec 2: twelve) in turn: N frames (50 by
+ * default) of a made-up voice encoded in the first codec (not timed), then
+ * each frame decoded and encoded in the second, timed: microseconds a
+ * frame, average and most (N at most 250). A transcoder's memory from the
+ * heap for its pair's time (refused, and said so, without the room).
+ * Both benches hold this task for seconds, when it feeds no transmitter:
+ * they are refused while the radio transmits (or is asked to), a mode on
+ * the ARM transmits, or the hotspot has a call on the air; while one runs
+ * the hotspot asks for no transmission (voc_bench_on), and xbench stops
+ * between pairs if one begins anyway. The console waits for a bench as
+ * long as its frames could take (voc_wait_secs); a bench that ends after
+ * the console gave up answers no later command (voc_wait.h).
  * "voc rx [clear]": the frames received: how many of each codec and kind,
  * the decoder's time, the CRC of all the sound since the last clear (the
  * decoder starts again there and when the codec changes).
@@ -85,13 +99,16 @@
 #include "nt.h"
 #include "dv_feed.h"
 #include "dv_call.h"
+#include "hs_xcode.h"
+#include "hotspot.h"
+#include "voc_wait.h"
 
 #define VOC_STACK   8192                /* words: 32 KB */
 #define BENCH_MAX   3000                /* frames: 60 s of voice */
 #define QUEUE_LEN   32                  /* jobs waiting: 0.6 s of frames */
 #define RX_KEEP     1500                /* frames kept: 30 s */
 
-enum { JOB_FRAME, JOB_BENCH, JOB_CLEAR, JOB_TEST };
+enum { JOB_FRAME, JOB_BENCH, JOB_CLEAR, JOB_TEST, JOB_XBENCH };
 
 #define FRAME_MAX   18                  /* bytes: IMBE's */
 #define PCM_N       160                 /* samples a frame, every codec's */
@@ -99,15 +116,33 @@ enum { JOB_FRAME, JOB_BENCH, JOB_CLEAR, JOB_TEST };
 struct job {
     uint8_t what, codec, n;
     uint8_t bits[FRAME_MAX];
+    uint8_t seq;                        /* a waited-for job's number (voc_wait.h) */
+    void *res;                          /* its result block (xbench), the waiter's or this task's */
 };
 
 static TaskHandle_t voc_handle;         /* the task */
 static QueueHandle_t voc_queue;
 static TaskHandle_t voc_waiter;         /* who waits for the bench's end */
+static struct voc_wait voc_wait;        /* which job's end answers it */
+volatile int voc_bench_on;
 static int bench_frames;
 static struct voc_bench_result bench;
 static int32_t test_sum[2];             /* "voc test": IMBE, Codec 2 */
 static int test_no_room;                /* "voc test": its decoders not taken */
+#if HS_XC_BENCH
+/* "voc xbench": the pairs' results, in a block from the heap for the
+   command's time (the job's res: voc_wait.h says whose) */
+#define XB_PAIRS 12
+#define XB_MAX   250                    /* frames a pair: 5 s of voice */
+struct xb_res {
+    int frames;
+    int done;                           /* pairs run (a transmission stops the rest) */
+    struct hs_xc_bench r[XB_PAIRS];
+    uint8_t pair[XB_PAIRS][2];
+};
+#endif
+
+void (*volatile voc_tick_hook)(void);
 
 /* the frames received */
 static struct {
@@ -491,6 +526,53 @@ static void voc_bench_run(void)
     vPortFree(w);
 }
 
+#if HS_XC_BENCH
+/* "voc xbench": the transcoder's memory from the heap, a pair at a time */
+static void *xb_alloc(size_t n)
+{
+    return heap_room(n) ? pvPortMalloc(n) : 0;
+}
+
+static uint32_t xb_us(void)
+{
+    return ticks();
+}
+
+static void voc_xbench_run(struct xb_res *x)
+{
+    static const struct hs_xc_env env = { xb_alloc, vPortFree, xb_us, TICKS_PER_MS / 1000 };
+    int k = 0;
+
+    for (int from = HSC_AMBE2; from <= HSC_C2; from++)
+        for (int to = HSC_AMBE2; to <= HSC_C2; to++) {
+            if (from == to || k >= XB_PAIRS)
+                continue;
+            if (radio_tx.on || radio_want_tx > 0)
+                return;                 /* something transmits: the rest not run (x->done says) */
+            x->pair[k][0] = (uint8_t)from;
+            x->pair[k][1] = (uint8_t)to;
+            hs_xc_bench_pair(&env, from, to, x->frames, &x->r[k]);
+            watchdog_feed();
+            x->done = ++k;
+        }
+}
+
+#endif
+
+/* a waited-for job's end: its command told, or (given up) its block freed */
+static void job_done(const struct job *j)
+{
+    int mine;
+
+    taskENTER_CRITICAL();
+    mine = voc_wait_done(&voc_wait, j->seq);
+    taskEXIT_CRITICAL();
+    if (mine)
+        xTaskNotifyGive(voc_waiter);
+    else if (j->res)
+        vPortFree(j->res);
+}
+
 static void voc_task(void *arg)
 {
     struct job j;
@@ -502,6 +584,8 @@ static void voc_task(void *arg)
         int got = xQueueReceive(voc_queue, &j, pdMS_TO_TICKS(5)) == pdTRUE;
 
         link_run();
+        if (voc_tick_hook)
+            voc_tick_hook();            /* the hotspot's transcoders (hs_xcode.h) */
         if (!got)
             continue;
         switch (j.what) {
@@ -513,12 +597,24 @@ static void voc_task(void *arg)
             keep_refused = 0;           /* asked again at the next frame */
             break;
         case JOB_BENCH:
-            voc_bench_run();
-            xTaskNotifyGive(voc_waiter);
+            voc_bench_on = 1;
+            if (!radio_tx.on)
+                voc_bench_run();
+            voc_bench_on = 0;
+            job_done(&j);
             break;
         case JOB_TEST:
             voc_test();
-            xTaskNotifyGive(voc_waiter);
+            job_done(&j);
+            break;
+        case JOB_XBENCH:
+#if HS_XC_BENCH
+            voc_bench_on = 1;
+            if (j.res)
+                voc_xbench_run(j.res);
+            voc_bench_on = 0;
+#endif
+            job_done(&j);
             break;
         }
     }
@@ -527,7 +623,7 @@ static void voc_task(void *arg)
 /* a mode's voice frame (modes.h dv_voice): this task's, decoded at once */
 static void voice_in(int codec, const uint8_t *b, int n)
 {
-    struct job j = { JOB_FRAME, (uint8_t)codec, 0, { 0 } };
+    struct job j = { JOB_FRAME, (uint8_t)codec, 0, { 0 }, 0, 0 };
 
     if (n > FRAME_MAX)
         n = FRAME_MAX;
@@ -541,7 +637,7 @@ static void voice_in(int codec, const uint8_t *b, int n)
 /* call_rx.c's hook (the dsp task): a frame from the DSP */
 static void frame_in(int codec, const uint8_t *b, int n)
 {
-    struct job j = { JOB_FRAME, (uint8_t)codec, 0, { 0 } };
+    struct job j = { JOB_FRAME, (uint8_t)codec, 0, { 0 }, 0, 0 };
 
     if (n > FRAME_MAX)
         n = FRAME_MAX;
@@ -567,28 +663,30 @@ static unsigned long us(uint32_t t)
     return (unsigned long)(t / (TICKS_PER_MS / 1000));
 }
 
+static int run_job(int what, void *res, int secs);
+
+/* the benches hold this task for seconds: none of its transmitters fed then */
+static int voc_tx_busy(void)
+{
+    return radio_tx.on || radio_want_tx > 0 || transmitting || hotspot_air_busy();
+}
+
 static int cmd_bench(int argc, char **argv)
 {
     int ok = 1, n = 250;
-    struct job j = { JOB_BENCH, 0, 0, { 0 } };
 
     if (argc >= 2)
         n = parse_number(argv[1], 10, &ok);
     if (!ok || n < 1 || n > BENCH_MAX)
         return CMD_USAGE;
-    bench_frames = n;
-    voc_waiter = xTaskGetCurrentTaskHandle();
-    xQueueSend(voc_queue, &j, portMAX_DELAY);
-    /* the watchdog wants food every 5 s (watchdog.h): wait in steps */
-    for (int i = 0; ; i++) {
-        if (ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(1000)))
-            break;
-        watchdog_feed();
-        if (i == 60) {
-            say("no answer from the voc task\n");
-            return CMD_OK;
-        }
+    if (voc_tx_busy()) {
+        say("not while transmitting (or the hotspot's call on the air)\n");
+        return CMD_OK;
     }
+    bench_frames = n;
+    memset(&bench, 0, sizeof bench);
+    if (!run_job(JOB_BENCH, 0, voc_wait_secs(n, 2)))
+        return CMD_OK;
     if (bench.frames < 1) {
         say("%s\n", bench.frames < 0 ? HEAP_NO_ROOM : "no frames");
         return CMD_OK;
@@ -605,7 +703,7 @@ static int cmd_rx(int argc, char **argv)
     uint32_t n = rx.frames[0] + rx.frames[1] + rx.frames[2] + rx.frames[3] + rx.frames[4];
 
     if (argc >= 2 && same_text(argv[1], "clear")) {
-        struct job j = { JOB_CLEAR, 0, 0, { 0 } };
+        struct job j = { JOB_CLEAR, 0, 0, { 0 }, 0, 0 };
 
         xQueueSend(voc_queue, &j, portMAX_DELAY);
         say("cleared\n");
@@ -731,25 +829,41 @@ static int cmd_play(int argc, char **argv)
     return CMD_OK;
 }
 
-/* the voc task's job @what, waited for (feeding the watchdog) */
-static int run_job(int what)
+/* the voc task's job @what with result block @res (0 none), waited for
+ * up to @secs (feeding the watchdog): 1 done (@res the caller's to free),
+ * 0 no answer (@res the voc task's: voc_wait.h) */
+static int run_job(int what, void *res, int secs)
 {
-    struct job j = { (uint8_t)what, 0, 0, { 0 } };
+    struct job j = { (uint8_t)what, 0, 0, { 0 }, 0, res };
+    int got;
 
     voc_waiter = xTaskGetCurrentTaskHandle();
+    ulTaskNotifyTake(pdTRUE, 0);        /* a late end's notify of an earlier command: not this one's */
+    taskENTER_CRITICAL();
+    j.seq = voc_wait_begin(&voc_wait);
+    taskEXIT_CRITICAL();
     xQueueSend(voc_queue, &j, portMAX_DELAY);
-    for (int i = 0; i <= 60; i++) {
-        if (ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(1000)))
+    for (int i = 0; i < secs; i++) {
+        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(1000));
+        taskENTER_CRITICAL();
+        got = voc_wait_got(&voc_wait, j.seq);
+        taskEXIT_CRITICAL();
+        if (got)
             return 1;
-        watchdog_feed();
+        watchdog_feed();                /* it wants food every 5 s (watchdog.h) */
     }
+    taskENTER_CRITICAL();
+    got = voc_wait_give_up(&voc_wait, j.seq);
+    taskEXIT_CRITICAL();
+    if (got)
+        return 1;
     say("no answer from the voc task\n");
     return 0;
 }
 
 static int cmd_test(void)
 {
-    if (!run_job(JOB_TEST))
+    if (!run_job(JOB_TEST, 0, 30))
         return CMD_OK;
     if (test_no_room)
         say("%s\n", HEAP_NO_ROOM);
@@ -758,6 +872,57 @@ static int cmd_test(void)
             (unsigned long)(uint32_t)test_sum[0], (unsigned long)(uint32_t)test_sum[1]);
     return CMD_OK;
 }
+
+#if HS_XC_BENCH
+static int cmd_xbench(int argc, char **argv)
+{
+    static const char *const name[5] = { "?", "AMBE+2", "D-STAR", "IMBE", "Codec 2" };
+    int ok = 1, n = 50;
+    struct xb_res *x;
+
+    if (argc >= 2)
+        n = parse_number(argv[1], 10, &ok);
+    if (!ok || n < 1 || n > XB_MAX)
+        return CMD_USAGE;
+    if (voc_tx_busy()) {
+        say("not while transmitting (or the hotspot's call on the air)\n");
+        return CMD_OK;
+    }
+    if (!heap_room(sizeof *x) || !(x = pvPortMalloc(sizeof *x))) {
+        say("%s\n", HEAP_NO_ROOM);
+        return CMD_OK;
+    }
+    memset(x, 0, sizeof *x);
+    x->frames = n;
+    /* each pair: the frames encoded, then decoded and encoded again */
+    if (!run_job(JOB_XBENCH, x, voc_wait_secs(n, 3 * XB_PAIRS)))
+        return CMD_OK;                  /* the block is the voc task's now */
+    if (x->done < XB_PAIRS)
+        say("stopped: a transmission began (%d of %d pairs run)\n", x->done, XB_PAIRS);
+    for (int k = 0; k < x->done; k++) {
+        const struct hs_xc_bench *b = &x->r[k];
+        int f = x->pair[k][0], t = x->pair[k][1];
+
+        if (f > 4 || t > 4)
+            continue;
+        if (b->why || b->frames < 1)
+            say("%-7s -> %-7s: %s\n", name[f], name[t], b->why == HSX_MEM ? HEAP_NO_ROOM : "no frames");
+        else
+            say("%-7s -> %-7s: %lu us a frame (most %lu), %d frames in, %d out\n", name[f], name[t],
+                (unsigned long)(b->total_us / (uint32_t)b->frames), (unsigned long)b->max_us, b->frames, b->out);
+    }
+    say("a frame is 20000 us; the guard stops a call over %d us a frame (average of %d) or %d once\n",
+        HS_XC_AVG_US, HS_XC_AVG_N, HS_XC_HARD_US);
+    vPortFree(x);
+    return CMD_OK;
+}
+#else
+static int cmd_xbench(int argc, char **argv)
+{
+    say("not in this build (make XBENCH=1)\n");
+    return CMD_OK;
+}
+#endif
 
 int cmd_voc(int argc, char **argv)
 {
@@ -775,6 +940,8 @@ int cmd_voc(int argc, char **argv)
         return cmd_play(argc, argv);
     if (same_text(argv[0], "test"))
         return cmd_test();
+    if (same_text(argv[0], "xbench"))
+        return cmd_xbench(argc, argv);
     if (same_text(argv[0], "link"))
         return cmd_link(argc, argv);
     return CMD_USAGE;

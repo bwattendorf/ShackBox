@@ -39,12 +39,12 @@ static void decode(void)
     CHECK_STR(fpga_choice_name(FPGA_STOCK), "Stock");
     CHECK_STR(fpga_choice_name(FPGA_OURS), "Open705 (test)");
     CHECK_STR(fpga_choice_name(-1), "Stock");
-    /* where it is in SETTINGS.BIN: byte 348, the struct 872 (the scanner's bytes, CI-V's, the theme's, the GPS Logger's, Web PTT, Field Day's, COMP's, upstream's keyer and battery bytes, the DV TX settings and the hotspot's after it) */
+    /* where it is in SETTINGS.BIN: byte 348, the struct 876 (the scanner's bytes, CI-V's, the theme's, the GPS Logger's, Web PTT, Field Day's, COMP's, upstream's keyer and battery bytes, the DV TX settings and the hotspot's after it) */
     CHECK_EQ((int)offsetof(struct settings, tx_enable), 344);
     CHECK_EQ((int)offsetof(struct settings, fpga_choice), 348);
     CHECK_EQ((int)offsetof(struct settings, hw_wdt), 349);
     CHECK_EQ((int)offsetof(struct settings, aprs_comment), 816);
-    CHECK_EQ((int)sizeof(struct settings), 876);  /* keyer 412..423, DV TX 424..463, hotspot 464..615, voice 616..639, data pages 640..727, start-up Morse 728..759, voice pass 2 760..775, data pass 2 776..859, weather units 860, PSKReporter 861, padding 862..863, other branches' 864..871, 800 MHz RX 872, padding 873..875 (test_settings) */
+    CHECK_EQ((int)sizeof(struct settings), 876);  /* keyer 412..423, DV TX 424..463, hotspot 464..615, voice 616..639, data pages 640..727, start-up Morse 728..759, voice pass 2 760..775, data pass 2 776..859, weather units 860, PSKReporter 861, padding 862..863, sharc-rx's 864..869 (padding), hotspot XCODE 870, padding 871, 800 MHz RX 872, padding 873..875 (test_settings) */
     /* a saved 0 (Stock chosen, or saved by a build before the default
      * changed): stock's */
     {

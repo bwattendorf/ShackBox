@@ -71,12 +71,15 @@ const char *hs_why_text(int why)
         [HSW_MODE_OFF] = "mode not on the hotspot",
         [HSW_NO_NET] = "no network linked",
         [HSW_RELAY_OFF] = "RELAY off: local only",
-        [HSW_CODEC] = "other voice codec: not relayed",
+        [HSW_CODEC] = "other voice codec: XCODE off",
         [HSW_RF_TX_OFF] = "RF TX off: heard only",
         [HSW_TX_LOCKED] = "RF TX locked (bench check first)",
         [HSW_BAD_MODE] = "unknown mode",
         [HSW_NO_ID] = "no call or ID to send",
         [HSW_FLOOR] = "the other side has the channel",
+        [HSW_XC_MEM] = "no memory to transcode",
+        [HSW_XC_SLOW] = "transcoding too slow",
+        [HSW_CRYPT] = "encrypted: not transcoded",
     };
 
     return why >= 0 && why < HSW_N ? t[why] : "?";
@@ -116,7 +119,7 @@ struct hs_route hs_route_rf(const struct hs_cfg *c, int mode, int linked)
     if (c->relay != 1)
         return route(HSR_NONE, HSW_RELAY_OFF, to);
     how = how_between(mode, to);
-    if (how == HSR_TRANSCODE)           /* not done: docs/HOTSPOT.md */
+    if (how == HSR_TRANSCODE && c->xcode != 1)  /* XCODE off: docs/HOTSPOT.md */
         return route(HSR_NONE, HSW_CODEC, to);
     return route(how, HSW_OK, to);
 }
@@ -136,7 +139,7 @@ struct hs_route hs_route_net(const struct hs_cfg *c)
     if (!(c->rf_modes & HSM_BIT(to)))
         return route(HSR_NONE, HSW_MODE_OFF, to);
     how = how_between(from, to);
-    if (how == HSR_TRANSCODE)
+    if (how == HSR_TRANSCODE && c->xcode != 1)
         return route(HSR_NONE, HSW_CODEC, to);
     if (c->tx_unlocked != 1)            /* last: everything else said first */
         return route(HSR_NONE, HSW_TX_LOCKED, to);

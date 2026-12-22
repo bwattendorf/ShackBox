@@ -44,7 +44,7 @@ def main():
     states += [{}] * (7 - len(states))
     start, gps, nocall, look, big, idle0, idle1 = states[:7]
     # the start: ShackBox's time from the hand-over, the sun placed at once
-    check(start.get("time") == "shackbox", f"start: time {start.get('time')}, not from the hand-over")
+    check(start.get("time") == "handover", f"start: time {start.get('time')}, not from the hand-over")
     check(start.get("utc", "").startswith("00:00:0"), f"start: utc {start.get('utc')}")
     check(start.get("sun") == "1", "start: no sun (no time)")
     check(start.get("stations") == "7", f"start: stations {start.get('stations')}, not 7")

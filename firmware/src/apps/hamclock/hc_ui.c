@@ -609,7 +609,7 @@ void hc_ui_view(int lookup)
 
 void hc_ui_state(char *out, int size)
 {
-    static const char *const src[] = { "none", "shackbox", "gps", "held" };
+    static const char *const src[] = { "none", "handover", "gps", "held" };
     int count = 0;
 
     for (int i = 0; i < stations.n; i++)

@@ -4,7 +4,7 @@
 const struct dv_feed *volatile dv_feed;
 const struct dv_feed *volatile dv_feed_hotspot;
 
-int dv_feed_step(int *nin, int codec, uint8_t f[9])
+int dv_feed_step(int *nin, int codec, uint8_t *f)
 {
     const struct dv_feed *d = dv_feed;
 

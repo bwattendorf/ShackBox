@@ -54,6 +54,9 @@
 #include "tx_guard.h"
 #include "dv_call.h"
 #include "dv_feed.h"
+#include "hs_xcode.h"
+#include "voc_cmd.h"
+#include "board.h"
 
 #define HS_STACK    1280                /* words: 5 KB; 2368 bytes deep (tools/stack_depth.py) */
 #define HS_TICK_MS  5                   /* the frames are 20 ms apart */
@@ -109,6 +112,10 @@ struct hs_lent {
     uint8_t out_pkt[HS_NET_OUT_MAX];    /* a packet to send: not on the stack */
     struct hs_status shown;             /* any task's copy (hotspot_status, under the lock) */
     struct rx_pkt rx;                   /* the Wi-Fi task's datagram: not on its stack */
+    /* the transcoders (hs_xcode.h): the voc task's only; their memory is
+       lent from the heap for a transcoded call's time */
+    struct hs_xtap xtap;                /* RF -> network */
+    struct hs_xair air_xl;              /* network -> RF (its memory: air.xc_mem) */
 };
 static struct hs_lent *lent;
 static struct hs_cfg cfg;               /* the settings as hs_core takes them (configure) */
@@ -117,16 +124,63 @@ static struct hs_floor fl;
 static uint32_t rf_last_ms;             /* the relay's last RF event */
 static uint32_t rf_stream;              /* a stream ID a relayed call */
 static uint32_t air_tick_ms;            /* the network -> RF path's clock, as the hooks see it */
+static volatile uint32_t xtap_want;     /* the hotspot task's word for the tap (hs_xtap_want) */
 
-/* the voc task: a copy of an RF call's events (dv_call.h) */
+static uint32_t now_ms(void);
+
+/* the transcoders' memory (the heap, its floor kept: heap_room) and clock */
+static void *xc_alloc(size_t n)
+{
+    return heap_room(n) ? pvPortMalloc(n) : 0;
+}
+
+static uint32_t xc_us(void)
+{
+    return ticks();
+}
+
+/* the guard's clock: the ticks (6 a microsecond), wrapping at 2^32 */
+static const struct hs_xc_env xc_env = { xc_alloc, vPortFree, xc_us, TICKS_PER_MS / 1000 };
+
+/* hs_air_begin (the hotspot task), before asking to key: the memory for a
+ * transcoder, the heap's floor kept (integer code only: this task has no
+ * VFP context; hs_xc_size is sizes only) */
+static void *xc_take(int from, int to)
+{
+    size_t n = hs_xc_size(from, to);
+
+    return n && heap_room(n) ? pvPortMalloc(n) : 0;
+}
+
+static int tap_put(void *arg, int type, int a, uint32_t src, uint32_t dst, const uint8_t *d, int n)
+{
+    return hs_rf_put(arg, type, a, src, dst, d, n);
+}
+
+/* the voc task: a copy of an RF call's events (dv_call.h), transcoded on
+ * the way when the hotspot asks for it (hs_xcode.h) */
 static void rf_tap(int type, int a, uint32_t src, uint32_t dst, const uint8_t *d, int n)
 {
     if (lent)
-        hs_rf_put(&lent->ring, type, a, src, dst, d, n);
+        hs_xtap_event(&lent->xtap, &xc_env, xtap_want, now_ms(), type, a, src, dst, d, n, tap_put, &lent->ring);
+}
+
+/* the voc task, through hs_air_take: a transcoded network call's frame */
+static int air_xc(struct hs_air *a, const uint8_t *in, int n, uint8_t *out)
+{
+    return hs_xc_air(&lent->air_xl, &xc_env, a, in, n, out);
+}
+
+/* the voc task, every pass: an RF call's transcoder lost with no end gives
+ * its memory back (the network -> RF one is hs_air's, the hotspot task's) */
+static void xc_tick(void)
+{
+    if (lent)
+        hs_xtap_tick(&lent->xtap, &xc_env, now_ms());
 }
 
 /* the voc task, through modes/dv_feed.h: the network's next frame */
-static int feed_take(int codec, uint8_t f[9])
+static int feed_take(int codec, uint8_t *f)
 {
     return lent ? hs_air_take(&lent->air, codec, f) : 0;
 }
@@ -159,7 +213,8 @@ static void radio_now(struct hs_air_radio *r)
     r->hz = radio.hz;
     r->rf_busy = dv_call_active() || (lent && lent->relay.state != HSRL_IDLE);  /* M17 has its own */
     r->nt_talking = nt_talking();
-    r->other_tx = (radio_tx.on && tx_guard_keyed_src() != TXG_SRC_HOTSPOT) || radio_want_tx > 0;
+    r->other_tx = (radio_tx.on && tx_guard_keyed_src() != TXG_SRC_HOTSPOT) || radio_want_tx > 0 ||
+                  voc_bench_on;         /* the voc task benched: it would feed nothing (voc_cmd.h) */
 }
 
 /* a network call (DExtra's stream or hs_net's): to the air too, if it may */
@@ -218,6 +273,8 @@ static void rf_side(uint32_t now, int linked)
     air_tick_ms = now;
     if (!lent)
         return;
+    /* the tap's transcoding (hs_xcode.h), none for a call the relay would refuse */
+    xtap_want = hs_relay_xc_want(hs_xtap_want(&cfg, linked && !nt_talking()), &nt_t, &fl, now);
     while (hs_rf_get(&lent->ring, &e)) {
         rf_last_ms = now;
         if (e.type == HSE_BEGIN)
@@ -231,6 +288,8 @@ static void rf_side(uint32_t now, int linked)
             LOGI("RF %s call relayed to %s", hs_mode_name(lent->relay.c.mode), hs_net_name(cfg.net));
         else if (was == HSRL_HEARD && lent->relay.state == HSRL_REFUSED && cfg.relay == 1)
             LOGI("RF %s call not relayed: %s", hs_mode_name(lent->relay.c.mode), hs_why_text(lent->relay.why));
+        if (lent->relay.state == HSRL_REFUSED)
+            lent->xtap.stop_id = hs_relay_tap_stop(&lent->relay);   /* its transcoder stops */
     }
     if (lent->relay.state == HSRL_SENDING && now - rf_last_ms >= HS_FLOOR_LOST_MS)
         hs_relay_lost(&lent->relay, &fl, now, nt_send, 0);     /* the receiver lost it with no end */
@@ -761,7 +820,13 @@ void hotspot_open(void)
     hs_rf_ring_init(&lent->ring);
     hs_relay_init(&lent->relay);
     lent->air.feed.take = feed_take;
+    lent->air.xc = air_xc;
+    lent->air.xc_take = xc_take;
+    lent->air.xc_give = vPortFree;
     hs_air_init(&lent->air);
+    hs_xtap_init(&lent->xtap);
+    hs_xair_init(&lent->air_xl);
+    voc_tick_hook = xc_tick;
     dv_feed_hotspot = &lent->air.feed;
     hs_net_hooks = &net_hooks;
     dv_call_tap = rf_tap;
@@ -787,6 +852,11 @@ void hotspot_link(int on)
     }
     link_on = !!on;
     LOGI("LINK %s", on ? "on" : "off");
+}
+
+int hotspot_air_busy(void)
+{
+    return lent && lent->air.state != HSA_IDLE;
 }
 
 void hotspot_status(struct hs_status *s)
@@ -918,6 +988,12 @@ int cmd_hotspot(int argc, char **argv)
             (unsigned long)a->calls, (unsigned long)a->keyed, (unsigned long)a->refused, (unsigned long)a->frames,
             (unsigned long)a->underruns, hs_air_why_text(a->why), a->why == HSA_ROUTE ? ": " : "",
             a->why == HSA_ROUTE ? hs_why_text(a->route_why) : "");
+        say("XCODE %s: RF -> net %lu calls (%lu refused, %lu too slow), net -> RF %lu calls (%lu refused, "
+            "%lu too slow); lent now %lu bytes\n", cfg.xcode == 1 ? "on" : "off",
+            (unsigned long)lent->xtap.slot.calls, (unsigned long)lent->xtap.slot.refused,
+            (unsigned long)lent->xtap.slot.slow, (unsigned long)a->xcoded, (unsigned long)a->xc_refused,
+            (unsigned long)lent->air_xl.slow,
+            (unsigned long)(lent->xtap.slot.lent + (a->xc_mem ? hs_xc_size(a->net_codec, a->codec) : 0)));
     } else {
         say("RF side: not started (MENU > DV GW opens it)\n");
     }
