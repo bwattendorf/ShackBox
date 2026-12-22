@@ -289,6 +289,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "ids"
+version = "0.1.0"
+
+[[package]]
 name = "il2p"
 version = "0.1.0"
 dependencies = [
@@ -530,6 +534,7 @@ dependencies = [
  "g3ruh",
  "hamclock",
  "hell",
+ "ids",
  "il2p",
  "jt65",
  "jt9",

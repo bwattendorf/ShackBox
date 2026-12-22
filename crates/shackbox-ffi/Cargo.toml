@@ -57,6 +57,7 @@ audio = { path = "../audio" }
 sstv = { path = "../sstv" }
 wefax = { path = "../wefax" }
 mapfile = { path = "../mapfile" }
+ids = { path = "../ids" }
 ardop = { path = "../ardop" }
 sat = { path = "../sat" }
 dstar-dr = { path = "../dstar-dr" }
