@@ -116,7 +116,7 @@ fn unhex32(s: &str) -> Option<[u8; 32]> {
 }
 
 /// The public key as the line for the firmware's trusted-key table (a C
-/// initialiser of 32 bytes; up to 4 keys are given to `sbx_upd_init`).
+/// initialiser of 32 bytes; up to 4 keys are given to `sbx_upd_init_in`).
 pub fn firmware_line(pk: &[u8; 32]) -> String {
     let bytes: Vec<String> = pk.iter().map(|b| format!("0x{b:02x}")).collect();
     format!("{{ {} }}, /* ShackBox release key {} */", bytes.join(", "), hex(pk.get(..8).unwrap_or(&[])))
