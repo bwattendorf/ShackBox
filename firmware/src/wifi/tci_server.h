@@ -1,9 +1,11 @@
 /* The TCI server (tci_server.c): TCI (tci.h) on TCP port TCI_PORT, for at
- * most TCI_CLIENTS programs at once, receive only. It runs while TCI=ON in
- * WIFI.TXT and the network console (CONSOLE) is on, as the web page does;
- * netcon_poll serves it in the same sl_Select. TCI has no password: anyone
- * on the network can tune the radio and hear it, so it is off unless asked
- * for. */
+ * most TCI_CLIENTS programs at once, receive only (it never transmits; a
+ * client may tune and set the receive mode). It runs while TCI=ON in
+ * WIFI.TXT, the network console (CONSOLE) is on, and a CONSOLE_PASSWORD is
+ * set; netcon_poll serves it in the same sl_Select. The TCI protocol
+ * carries no login of its own, so without a console password anyone on the
+ * network could tune the radio and hear it: it stays closed until one is
+ * set (web-audit M2). */
 #ifndef TCI_SERVER_H
 #define TCI_SERVER_H
 
@@ -11,7 +13,7 @@
 
 #define TCI_CLIENTS 2
 
-void tci_server_config(int on);         /* TCI in WIFI.TXT */
+void tci_server_config(int on, int have_pass);  /* TCI=ON, a CONSOLE_PASSWORD set */
 void tci_server_open(void);             /* the server socket, if on and not yet */
 int tci_server_send(void);              /* 1 if output is left that the NWP would not take */
 void tci_server_fds(SlFdSet_t *rd, int *nfds);

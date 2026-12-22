@@ -50,7 +50,7 @@ static struct {
     char console_pass[WIFI_PASS_MAX + 1];
     char name[WIFI_NAME_MAX + 1];
     int power_save;
-    int tci;                            /* off unless asked for: TCI has no password */
+    int tci;                            /* TCI=ON; it opens only with a console password (web-audit M2) */
 } cfg = { .console = 1, .name = WIFI_NAME };
 static volatile int file_dirty;         /* cfg changed on the radio: to the card */
 static volatile int connect_asked, scan_asked;
@@ -492,7 +492,7 @@ static void wifi_task(void *arg)
         vTaskDelay(pdMS_TO_TICKS(50));
     cfg.loaded = 1;
     for (;;) {
-        int want = cfg.on && !off_asked, busy, tci;
+        int want = cfg.on && !off_asked, busy, tci, tci_pass;
 
         if (want && !running && st.state != WIFI_FAILED)
             start();
@@ -529,8 +529,11 @@ static void wifi_task(void *arg)
         taskENTER_CRITICAL();
         netcon_config(cfg.console, cfg.console_pass);
         tci = cfg.tci;
+        tci_pass = cfg.console_pass[0] != 0;
         taskEXIT_CRITICAL();
-        tci_server_config(tci);         /* outside: switching off closes sockets */
+        /* TCI has no login of its own: it opens only with a console password
+         * set (web-audit M2). Outside the lock: switching off closes sockets. */
+        tci_server_config(tci, tci_pass);
         if (running && cfg.power_save != ps_set)
             set_power_save(cfg.power_save);
         /* serving the network console: its sl_Select is the wait */
@@ -797,7 +800,8 @@ void wifi_file_poll(void)
                "# CONSOLE_PASSWORD empty: none asked for.\r\n"
                "# NAME: the radio on the network is NAME.local (letters, digits, '-').\r\n"
                "# POWER_SAVE ON: less current, but slower and NAME.local not found.\r\n"
-               "# TCI ON: receive-only TCI on TCP port %d, with the console; no password.\r\n"
+               "# TCI ON: receive-only TCI on TCP port %d; it opens only with a\r\n"
+               "#   CONSOLE_PASSWORD set (the TCI protocol carries no login).\r\n"
                "# The radio rewrites this file when they are changed on it.\r\n"
                "WLAN=%s\r\nSSID=%s\r\nPASSWORD=%s\r\nCONSOLE=%s\r\nCONSOLE_PASSWORD=%s\r\n"
                "NAME=%s\r\nPOWER_SAVE=%s\r\nTCI=%s\r\n",
