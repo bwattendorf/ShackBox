@@ -292,9 +292,8 @@ the **Beta bug report** form:
   a narrower one. A wider plan can be chosen only from the USB console,
   with Transmit OFF (`tx region us`, `uk`, `eu` or `jp`). Whatever the
   plan, **keep to your own licence**: the plans do not know your licence
-  class. Status: PC-tested, radio check pending. (The release notes still
-  describe the older rule, "the US plan on every export radio"; see
-  [Known issues](#known-issues).)
+  class. The plan you choose is kept for the next start. Status:
+  PC-tested, radio check pending.
 - **4 m (70 MHz).** In the UK plan only, and locked until it has been
   checked on the bench ("4 m: not bench-checked yet").
 - **Online services send data about you.** PSKReporter spotting sends
@@ -2081,14 +2080,16 @@ These are the release notes' known issues for v0.6.0-beta.0.
   radio ShackBox has switched off, the next tap of POWER can start Icom's
   stock firmware. If it does: switch off, unplug USB and DC, and tap
   POWER again.
-- **Europe and UK:** the release notes say transmit is held to the US band
-  plan on every export radio for now, which is wider than some licences
-  (for example 146-148 and 440-450 MHz). The firmware in this release
-  goes further: a radio whose destination code it does not know (so far
-  every radio but a US one) gets the Narrowest plan (see
-  [Band and legal notes](#band-and-legal-notes)); not yet checked on a
-  radio. Either way, keep to your own licence. A fix (each country's own
-  plan) is being made.
+- **Transmit band plans:** a radio gets the US plan only when ShackBox
+  knows its destination code (so far one US radio's code is known). Every
+  other export radio, in the US too, gets the **Narrowest** plan: only
+  what the US, UK and EU plans all allow (for example 80 m is 3.500-3.540
+  MHz and 2 m is 144-146 MHz). A Japanese radio keeps Japan's plan. A
+  wider plan can be chosen only from the USB console, with Transmit OFF
+  (`tx region us`, `uk`, `eu` or `jp`); SET > Function > TX Band Plan
+  only moves to a narrower one. The choice is kept for the next start.
+  Not yet checked on a radio. Whatever the plan, keep to your own licence
+  (see [Band and legal notes](#band-and-legal-notes)).
 - **Open705's FPGA:** transmit is refused on it (it leaves a weak copy on
   the other sideband). Use Stock to transmit.
 - **KEYER:** SEND above 40 WPM has been refused although KEY SPEED goes to
