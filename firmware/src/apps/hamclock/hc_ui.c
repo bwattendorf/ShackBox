@@ -36,6 +36,17 @@ static struct wst_list stations;
 /* the clock: set by the app's start (hc_ui_set_start_utc), which may come
  * before hc_ui_build, so it is kept out of u (which the build clears) */
 static struct hc_clock clock;
+/* what the app hands the screen (the card's files, the call to look up):
+ * from the remote task (card_ready) or the GUI task, before or after
+ * hc_ui_build, so it is kept out of u as well. A file's pointer and
+ * length are set once, before its generation moves on. */
+static struct {
+    const char *volatile stations_csv;
+    volatile uint32_t stations_gen;     /* moves on with each hc_ui_set_stations */
+    const uint8_t *volatile look_file;
+    volatile uint32_t look_len;
+    char look_call[LOOKUP_CALL_MAX + 1];
+} in;
 
 enum { VIEW_MAP, VIEW_LOOKUP };
 
@@ -53,10 +64,6 @@ static struct {
     int32_t minute;                     /* the shading's minute of the UTC day, -1 none */
     int time_src;                       /* hc_clock.h HC_T_* */
     uint32_t utc;                       /* Unix seconds now; 0 not known */
-    const char *stations_csv;
-    const uint8_t *look_file;
-    uint32_t look_len;
-    char look_call[LOOKUP_CALL_MAX + 1];
     uint32_t now_s;                     /* a seconds clock for the station fade */
 } u;
 
@@ -283,10 +290,10 @@ static void lookup_fill(void)
     char title[40];
     int found, aprsfi = 0;
 
-    lv_snprintf(title, sizeof title, "LOOKUP  %s", u.look_call[0] ? u.look_call : "(none)");
+    lv_snprintf(title, sizeof title, "LOOKUP  %s", in.look_call[0] ? in.look_call : "(none)");
     lv_label_set_text(u.look_title, title);
-    found = u.look_call[0]
-            ? lookup_view_lines(u.look_file, u.look_len, u.look_call, u.now_s, lines, &aprsfi)
+    found = in.look_call[0]
+            ? lookup_view_lines(in.look_file, in.look_len, in.look_call, u.now_s, lines, &aprsfi)
             : 0;
     for (int i = 0; i < LOOKUP_LINES; i++)
         lv_label_set_text(u.look_line[i], lines[i]);
@@ -431,7 +438,7 @@ void hc_ui_tick(void)
     if (!u.root)
         return;
     u.now_s = lv_tick_get() / 1000;
-    hc_stations_load(&stations, u.stations_csv, u.now_s, 0);
+    hc_stations_load(&stations, in.stations_csv, u.now_s, 0);
 
     /* the sun and moon from the app's UTC (hc_clock.h: the hand-over's,
        then the GPS's) */
@@ -506,13 +513,14 @@ void hc_ui_set_start_utc(uint32_t utc, uint32_t at_ms)
 
 void hc_ui_set_stations(const char *csv)
 {
-    u.stations_csv = csv && csv[0] ? csv : 0;
+    in.stations_csv = csv && csv[0] ? csv : 0;
+    in.stations_gen++;
 }
 
 void hc_ui_set_lookup(const uint8_t *file, uint32_t len)
 {
-    u.look_file = file;
-    u.look_len = len;
+    in.look_file = file;
+    in.look_len = len;
 }
 
 void hc_ui_lookup_call(const char *call)
@@ -521,8 +529,8 @@ void hc_ui_lookup_call(const char *call)
 
     if (call)
         for (; call[i] && i < LOOKUP_CALL_MAX; i++)
-            u.look_call[i] = call[i];
-    u.look_call[i] = 0;
+            in.look_call[i] = call[i];
+    in.look_call[i] = 0;
 }
 
 void hc_ui_view(int lookup)

@@ -522,10 +522,8 @@ static void sim_hc_open(void)
     gps_set_on(0);
     if (handover_peek(HANDOVER, &h))
         hc_ui_set_start_utc(h.utc, lv_tick_get());
-    sim_hc_prev = lv_screen_active();
-    sim_hc_screen = lv_obj_create(NULL);
-    lv_obj_set_style_bg_color(sim_hc_screen, lv_color_hex(0x0A0E16), 0);
-    hc_ui_build(sim_hc_screen, sim_hc_exit);
+    /* the card's files: on the radio the remote task's card_ready may hand
+       them over before the GUI task builds the screen, so here before */
     hc_ui_set_stations(sim_hc_stations);
 
     memset(&r, 0, sizeof r);
@@ -544,6 +542,10 @@ static void sim_hc_open(void)
     hc_ui_set_lookup(sim_hc_lookup, len > 0 ? (uint32_t)len : 0);
     hc_ui_lookup_call("K1ABC");
 
+    sim_hc_prev = lv_screen_active();
+    sim_hc_screen = lv_obj_create(NULL);
+    lv_obj_set_style_bg_color(sim_hc_screen, lv_color_hex(0x0A0E16), 0);
+    hc_ui_build(sim_hc_screen, sim_hc_exit);
     lv_screen_load(sim_hc_screen);
     sim_hc_active = 1;
     hc_ui_tick();
