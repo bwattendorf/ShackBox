@@ -411,7 +411,7 @@ void hc_ui_tick(void)
     if (!u.root)
         return;
     u.now_s = lv_tick_get() / 1000;
-    hc_stations_load(&stations, u.stations_csv, u.now_s);
+    hc_stations_load(&stations, u.stations_csv, u.now_s, 0);
 
     /* the sun and moon from the GPS's UTC */
     if (gps.on && gps.time_ok) {

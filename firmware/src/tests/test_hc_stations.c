@@ -1,22 +1,37 @@
 /* hc_stations.c: STATIONS.CSV into the world map's station list, and the
- * decimal-degrees parser under it (fictional calls and places only). */
+ * decimal-degrees parser under it, hs_pos_deg (fictional calls and places
+ * only). */
 #include "host.h"
+#include <stdio.h>
+#include "lib.h"
 #include "maiden.h"
 #include "world_st.h"
+#include "hs_pos.h"
 #include "hc_stations.h"
 
 static int deg(const char *s, int lon, int32_t *out)
 {
-    return hc_deg(s, (int)strlen(s), lon, out);
+    return hs_pos_deg(s, (int)strlen(s), lon, out);
+}
+
+/* @n made-up stations "K<i>AB,<lat>,<lon>" into @out */
+static void many(char *out, int size, int n)
+{
+    int at = 0;
+
+    for (int i = 0; i < n && at < size - 40; i++)
+        at += snprintf(out + at, (size_t)(size - at), "K%dAB,%d.5,%d.25\n", i, i % 80, -(i % 170));
 }
 
 int main(void)
 {
+    static char big[8192];
     struct wst_list l;
+    struct hc_load st;
     int32_t v;
     const struct wst *s;
 
-    /* the decimal parser */
+    /* the decimal parser the loader uses */
     CHECK_EQ(deg("41.5", 0, &v), 0);
     CHECK_EQ(v, 41500000);
     CHECK_EQ(deg("-71.25", 1, &v), 0);
@@ -37,7 +52,7 @@ int main(void)
     CHECK_EQ(v, -1);
 
     /* a mixed STATIONS.CSV: a grid line, a lat/lon line, a comment, a
-     * blank line, a bad line */
+     * blank line, two bad lines */
     CHECK_EQ(hc_stations_load(&l,
         "# my stations\n"
         "K1ABC,FN42\n"
@@ -45,8 +60,11 @@ int main(void)
         "W1AW,41.714,-72.727\n"
         "BADLINE\n"
         "N0CALL,ZZ99\n"             /* not a locator: skipped */
-        "VK3ABC,QF22\n", 100), 3);
+        "VK3ABC,QF22\n", 100, &st), 3);
     CHECK_EQ(l.n, 3);
+    CHECK_EQ(st.placed, 3);
+    CHECK_EQ(st.skipped, 2);
+    CHECK_EQ(st.over, 0);
     s = wst_find(&l, "K1ABC");
     CHECK(s != 0);
     s = wst_find(&l, "W1AW");
@@ -57,14 +75,42 @@ int main(void)
     CHECK(wst_find(&l, "N0CALL") == 0);
 
     /* NULL and empty clear the list */
-    CHECK_EQ(hc_stations_load(&l, 0, 100), 0);
+    CHECK_EQ(hc_stations_load(&l, 0, 100, &st), 0);
     CHECK_EQ(l.n, 0);
-    CHECK_EQ(hc_stations_load(&l, "", 100), 0);
+    CHECK_EQ(hc_stations_load(&l, "", 100, 0), 0);
 
-    /* \r\n line endings, and an over-long line's tail dropped without a
-     * crash (the call is still taken if it is short) */
-    CHECK_EQ(hc_stations_load(&l, "G0ABC,IO91\r\nJA1ABC,PM95\r\n", 100), 2);
+    /* \r\n line endings */
+    CHECK_EQ(hc_stations_load(&l, "G0ABC,IO91\r\nJA1ABC,PM95\r\n", 100, 0), 2);
     CHECK_EQ(l.n, 2);
+
+    /* an over-long line is skipped whole and counted, never read half: cut
+     * at HC_LINE_MAX this one would read as 41.5,-71.1 (a wrong place);
+     * a long comment is still a comment; the lines around them still load */
+    {
+        char t[300];
+
+        snprintf(t, sizeof t,
+                 "K1ABC,FN42\n"
+                 "W1AW,41.5,-71.1%060d\n"
+                 "# a long comment %0100d\n"
+                 "G0ABC,IO91\n", 7, 0);
+        CHECK_EQ(hc_stations_load(&l, t, 100, &st), 2);
+        CHECK(wst_find(&l, "W1AW") == 0);
+        CHECK(wst_find(&l, "K1ABC") != 0);
+        CHECK(wst_find(&l, "G0ABC") != 0);
+        CHECK_EQ(st.skipped, 1);
+    }
+
+    /* more than the list holds: the file's first WST_N are kept (none of
+     * them pushed out by the later ones), the rest counted */
+    many(big, sizeof big, WST_N + 5);
+    CHECK_EQ(hc_stations_load(&l, big, 100, &st), WST_N);
+    CHECK_EQ(l.n, WST_N);
+    CHECK_EQ(st.over, 5);
+    CHECK(wst_find(&l, "K0AB") != 0);
+    CHECK(wst_find(&l, "K99AB") != 0);
+    CHECK(wst_find(&l, "K100AB") == 0);
+    CHECK(wst_find(&l, "K104AB") == 0);
 
     return check_done("test_hc_stations");
 }

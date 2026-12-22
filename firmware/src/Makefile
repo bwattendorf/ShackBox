@@ -167,7 +167,7 @@ XARA_SRC := apps/xara/xara.c apps/xara/xara_tx.c apps/xara/xara_q.c apps/xara/xa
 # follow-up (docs/cloud/hamclock-app.md).
 HAMCLOCK_SRC := apps/hamclock/hamclock_app.c apps/hamclock/hc_ui.c apps/hamclock/hc_stations.c \
             app/moon.c app/sun.c app/maiden.c app/world_map.c app/world_st.c \
-            app/lookup_view.c app/timeset.c \
+            app/lookup_view.c app/timeset.c app/hs_pos.c \
             $(KIT_SRC)
 APPS     := $(OUT)/apps/XARA.BIN $(OUT)/apps/HAMCLOCK.BIN
 apps: $(APPS)
@@ -375,7 +375,7 @@ export TEST_SRC_lookup_view := $(if $(LOOKUP_HOST_LIB),$(LOOKUP_HOST_LIB) -lpthr
 TESTS += moon
 # test_hc_stations: STATIONS.CSV into the HamClock app's station list
 TESTS += hc_stations
-export TEST_SRC_hc_stations := app/maiden.c app/world_st.c apps/hamclock/hc_stations.c
+export TEST_SRC_hc_stations := app/maiden.c app/world_st.c app/hs_pos.c app/hs_core.c app/prefix.c app/prefix_tab.c apps/hamclock/hc_stations.c
 # test_call_log: the RX HISTORY's file on a card image
 TESTS += call_log
 export TEST_SRC_call_log := fs/fat.c fs/sd_paths.c

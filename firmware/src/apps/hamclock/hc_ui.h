@@ -5,11 +5,11 @@
  * view of the cached call records on the card (lookup_view.h). Receive
  * and display only: it fetches nothing, keys nothing, writes nothing.
  *
- * Pure LVGL on the pure helpers (world_map.h, sun.h, moon.h, world_file.h,
- * world_st.h) and the card readers; no ShackBox pages, so it links into a
- * standalone app (apps/kit, docs/APPS.md) and the screen simulator alike.
- * The app's app_def (hamclock_app.c) drives it; the simulator renders it
- * with made-up data (sim/sim_main.c). */
+ * Pure LVGL on the pure helpers (world_map.h, sun.h, moon.h, world_st.h,
+ * hc_stations.h) and the card readers; no ShackBox pages, so it links
+ * into a standalone app (apps/kit, docs/APPS.md) and the screen simulator
+ * alike. The app's app_def (hamclock_app.c) drives it; the simulator
+ * renders it with made-up data (sim/sim_main.c). */
 #ifndef HC_UI_H
 #define HC_UI_H
 
@@ -17,8 +17,8 @@
 
 /* the GUI task: build the screen on @root, @exit called for EXIT/return */
 void hc_ui_build(lv_obj_t *root, void (*exit)(void));
-/* the GUI task, about once a second while open: the map's shading, the
- * sun and moon, the stations and the texts */
+/* the GUI task, every 100 ms while open (the app kit's gui_tick): the
+ * map's shading, the sun and moon, the stations and the texts */
 void hc_ui_tick(void);
 /* the GUI task: a key or dial the LVGL widgets did not take; 1 if used */
 struct input_event;
@@ -28,8 +28,8 @@ void hc_ui_closed(void);
 
 /* The stations to plot, as \SHACKBOX\CONFIG\STATIONS.CSV's text
  * (NUL-ended; "CALL,GRID" or "CALL,LAT,LON" lines, '#' a comment). The
- * app hands it hs_card_stations(); the simulator a made-up string. NULL
- * or "" clears the map. Parsed at the next tick. */
+ * app hands it the file it read from the card; the simulator a made-up
+ * string. NULL or "" clears the map. Parsed at the next tick. */
 void hc_ui_set_stations(const char *csv);
 /* The cached call records to show in the LOOKUP view, as
  * \SHACKBOX\CONFIG\LOOKUP.BIN's bytes (sbx_lookup_cache_* slots); NULL/0
