@@ -1769,9 +1769,9 @@ static void test_versions(void)
 
 /* SET > Function > PSKReporter (byte 861, app/pskrep.h): int17's own file
  * (860 bytes, version 3, from before it) and every older file read it 0,
- * ON, Bruce's default (nothing is sent without a call, a locator and the
- * Wi-Fi); a full-size file's own byte is read as it is (0xFF: not ON,
- * pskrep_on_of, test_pskrep); OFF saved and read back; nothing round it
+ * OFF, Bruce's default since 2026-12-22 (pskrep_on_of, test_pskrep); a
+ * full-size file's own byte is read as it is (0xFF: not ON); ON (2,
+ * PSKREP_SAVED_ON) saved and read back; nothing round it
  * moved, Transmit untouched */
 static void test_pskrep_byte(void)
 {
@@ -1792,7 +1792,7 @@ static void test_pskrep_byte(void)
     settings_get(&s);
     CHECK_EQ(s.wlgw_fam, 3);            /* the file's own, read */
     CHECK_EQ(s.wlgw_band, 4);
-    CHECK_EQ(s.pskrep, 0);              /* ON */
+    CHECK_EQ(s.pskrep, 0);              /* OFF */
     CHECK_EQ(s.wx_units, 0);            /* the US units */
     CHECK_EQ(s.pad862[0] | s.pad862[1], 0);
     CHECK_EQ(s.tx_enable, 0);
@@ -1817,20 +1817,20 @@ static void test_pskrep_byte(void)
             CHECK_EQ(s.tx_enable, 0);
         }
     put_version = 1;
-    /* a reset: 0; OFF saved and read back */
+    /* a reset: 0 (OFF); ON (PSKREP_SAVED_ON, 2) saved and read back */
     make_card();
     restart();
     settings_load();
     settings_get(&s);
     CHECK_EQ(s.pskrep, 0);
-    s.pskrep = 1;
+    s.pskrep = 2;
     s.wlgw_fam = 2;
     settings_set(&s);
     CHECK_EQ(settings_save(), 0);
     restart();
     settings_load();
     settings_get(&s);
-    CHECK_EQ(s.pskrep, 1);
+    CHECK_EQ(s.pskrep, 2);
     CHECK_EQ(s.wx_units, 0);            /* the byte before it untouched */
     CHECK_EQ(s.wlgw_fam, 2);
     CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
