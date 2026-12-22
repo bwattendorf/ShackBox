@@ -540,7 +540,7 @@ static void sim_hc_open(void)
     r.itu = 8;
     len = sbx_lookup_cache_pack(&r, sim_hc_lookup, sizeof sim_hc_lookup);
     hc_ui_set_lookup(sim_hc_lookup, len > 0 ? (uint32_t)len : 0);
-    hc_ui_lookup_call("K1ABC");
+    hc_ui_lookup_call("");              /* as the app: no call until a station is tapped */
 
     sim_hc_prev = lv_screen_active();
     sim_hc_screen = lv_obj_create(NULL);

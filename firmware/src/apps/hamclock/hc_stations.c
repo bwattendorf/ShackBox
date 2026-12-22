@@ -3,6 +3,7 @@
 #include <string.h>
 #include "hs_pos.h"
 #include "maiden.h"
+#include "world_map.h"
 
 /* one line (NUL-ended, no newline): 1 a station placed in @lat/@lon with
  * its call in @call, 0 nothing on it (blank, a comment), -1 malformed.
@@ -106,4 +107,23 @@ int hc_stations_load(struct wst_list *l, const char *csv, uint32_t now_s, struct
     if (st)
         *st = t;
     return t.placed;
+}
+
+int hc_stations_hit(const struct wst_list *l, int x, int y, int w, int h, int r, uint32_t now_s)
+{
+    int best = -1, best_d = r * r;
+
+    for (int i = 0; i < l->n; i++) {
+        int sx, sy, d;
+
+        if (!wst_fade(&l->s[i], now_s))
+            continue;
+        wmap_xy(l->s[i].lat_e6, l->s[i].lon_e6, w, h, &sx, &sy);
+        d = (sx - x) * (sx - x) + (sy - y) * (sy - y);
+        if (d <= best_d) {
+            best = i;
+            best_d = d;
+        }
+    }
+    return best;
 }

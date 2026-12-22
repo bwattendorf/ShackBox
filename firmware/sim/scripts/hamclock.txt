@@ -21,8 +21,16 @@ gps on
 wait 1500
 hamclock state
 shot hamclock_map.png
+# LOOKUP with no call yet: says to tap a station
 hamclock lookup
 wait 150
+hamclock state
+shot hamclock_lookup_nocall.png
+hamclock map
+wait 150
+# a tap on K1ABC (FN42: x 109, y 47 on the map) looks it up
+ui touch 109 47 100
+wait 300
 hamclock state
 shot hamclock_lookup.png
 hamclock map

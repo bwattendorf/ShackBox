@@ -8,6 +8,7 @@
 #include "world_st.h"
 #include "hs_pos.h"
 #include "hc_stations.h"
+#include "world_map.h"
 
 static int deg(const char *s, int lon, int32_t *out)
 {
@@ -140,6 +141,22 @@ int main(void)
         hc_stations_load(&l, "K1ABC,FN42\n", t, 0);
     s = wst_find(&l, "K1ABC");
     CHECK(s && s->heard_s == 100);
+
+    /* a tap on the map picks the nearest station within the radius */
+    {
+        int x, y, i;
+
+        wst_clear(&l);
+        hc_stations_load(&l, "K1ABC,FN42\nW1AW,FN31pr\nVK3ABC,QF22\n", 100, 0);
+        CHECK(wmap_grid_xy("FN42", 360, 180, &x, &y) == 0);
+        i = hc_stations_hit(&l, x, y, 360, 180, 8, 100);
+        CHECK(i >= 0 && !strcmp(l.s[i].call, "K1ABC"));
+        CHECK(wmap_grid_xy("FN31pr", 360, 180, &x, &y) == 0);
+        i = hc_stations_hit(&l, x + 1, y, 360, 180, 8, 100);
+        CHECK(i >= 0 && !strcmp(l.s[i].call, "W1AW"));
+        CHECK_EQ(hc_stations_hit(&l, 300, 10, 360, 180, 8, 100), -1);       /* open sea */
+        CHECK_EQ(hc_stations_hit(&l, x, y, 360, 180, 8, 100 + WST_AGE_S + 1), -1);  /* gone */
+    }
 
     return check_done("test_hc_stations");
 }

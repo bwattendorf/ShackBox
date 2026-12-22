@@ -38,10 +38,11 @@ def main():
                        timeout=600)
     check(r.returncode == 0, f"simulator exit status {r.returncode}")
     out = r.stdout + r.stderr
-    states = [dict(re.findall(r"(\w+)=(\S+)", l)) for l in out.splitlines() if l.startswith("hamclock: ")]
-    check(len(states) == 3, f"{len(states)} state lines, not 3:\n{out[-2000:]}")
-    states += [{}] * (3 - len(states))
-    start, gps, look = states[:3]
+    states = [{k: (q if q else v) for k, v, q in re.findall(r'(\w+)=(?:"([^"]*)"|(\S+))', l)}
+              for l in out.splitlines() if l.startswith("hamclock: ")]
+    check(len(states) == 4, f"{len(states)} state lines, not 4:\n{out[-2000:]}")
+    states += [{}] * (4 - len(states))
+    start, gps, nocall, look = states[:4]
     # the start: ShackBox's time from the hand-over, the sun placed at once
     check(start.get("time") == "shackbox", f"start: time {start.get('time')}, not from the hand-over")
     check(start.get("utc", "").startswith("00:00:0"), f"start: utc {start.get('utc')}")
@@ -50,7 +51,16 @@ def main():
     # the app's GPS has the time: it takes over
     check(gps.get("time") == "gps", f"after gps on: time {gps.get('time')}")
     check(gps.get("sun") == "1", "after gps on: no sun")
-    check(look.get("view") == "lookup", f"lookup: view {look.get('view')}")
+    # LOOKUP before any station was tapped: no call, empty lines, says how
+    check(nocall.get("view") == "lookup", f"lookup: view {nocall.get('view')}")
+    check(nocall.get("call") == "-", f"lookup: call {nocall.get('call')} before any tap")
+    check(nocall.get("line0") == "" and nocall.get("line1") == "",
+          f"lookup with no call shows lines {nocall.get('line0')!r} {nocall.get('line1')!r}")
+    check("tap a station" in nocall.get("note", ""), f"lookup with no call: note {nocall.get('note')!r}")
+    # a tap on a station on the map: its call looked up in the card's cache
+    check(look.get("view") == "lookup", f"tap: view {look.get('view')}")
+    check(look.get("call") == "K1ABC", f"tap: call {look.get('call')}")
+    check("Example Ham" in look.get("line0", ""), f"tap: line0 {look.get('line0')!r}")
     print(f"test_sim_hamclock {checks} checks, {failed} failed")
     return 1 if failed else 0
 

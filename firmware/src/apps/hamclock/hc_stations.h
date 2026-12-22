@@ -28,4 +28,9 @@ struct hc_load {
  * count placed. */
 int hc_stations_load(struct wst_list *l, const char *csv, uint32_t now_s, struct hc_load *st);
 
+/* a tap at @x, @y on a @w x @h world map (world_map.h's projection): the
+ * station on the map at @now_s nearest to it within @r pixels, its index
+ * in @l; -1 none */
+int hc_stations_hit(const struct wst_list *l, int x, int y, int w, int h, int r, uint32_t now_s);
+
 #endif

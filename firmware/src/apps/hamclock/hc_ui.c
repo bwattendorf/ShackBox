@@ -288,20 +288,22 @@ static void lookup_fill(void)
 {
     char lines[LOOKUP_LINES][LOOKUP_LINE_MAX];
     char title[40];
-    int found, aprsfi = 0;
+    int found = 0, aprsfi = 0;
 
-    lv_snprintf(title, sizeof title, "LOOKUP  %s", in.look_call[0] ? in.look_call : "(none)");
+    memset(lines, 0, sizeof lines);     /* no call, or fewer records: empty lines */
+    lv_snprintf(title, sizeof title, "LOOKUP  %s", in.look_call[0] ? in.look_call : "(no call)");
     lv_label_set_text(u.look_title, title);
-    found = in.look_call[0]
-            ? lookup_view_lines(in.look_file, in.look_len, in.look_call, u.now_s, lines, &aprsfi)
-            : 0;
+    if (in.look_call[0])
+        found = lookup_view_lines(in.look_file, in.look_len, in.look_call, u.now_s, lines, &aprsfi);
     for (int i = 0; i < LOOKUP_LINES; i++)
         lv_label_set_text(u.look_line[i], lines[i]);
     /* Online lookups fetch nothing on this radio: every service (QRZ,
      * HamQTH, RadioID) is off until the operator sets it up in ShackBox,
      * and needs HTTPS, which this radio does not have yet. The card's
      * cached records are shown offline. */
-    if (!found)
+    if (!in.look_call[0])
+        lv_label_set_text(u.look_none, "No call: tap a station on the map (MAP) to look it up.");
+    else if (!found)
         lv_label_set_text(u.look_none,
                           "No cached record for this call.\n"
                           "Online lookups (QRZ, HamQTH, RadioID) are off until set up "
@@ -324,6 +326,27 @@ static void show_view(int v)
         lv_obj_add_flag(u.map, LV_OBJ_FLAG_HIDDEN);
         lookup_fill();
     }
+}
+
+/* a tap on the map: the station nearest to it (within HIT_R pixels) into
+ * the LOOKUP view */
+#define HIT_R 10
+static void on_map_click(lv_event_t *e)
+{
+    lv_indev_t *ind = lv_indev_active();
+    lv_point_t p;
+    lv_area_t a;
+    int i;
+
+    if (!ind)
+        return;
+    lv_indev_get_point(ind, &p);
+    lv_obj_get_coords(lv_event_get_target(e), &a);
+    i = hc_stations_hit(&stations, p.x - a.x1, p.y - a.y1, WMAP_W, WMAP_H, HIT_R, u.now_s);
+    if (i < 0)
+        return;
+    hc_ui_lookup_call(stations.s[i].call);
+    show_view(VIEW_LOOKUP);
 }
 
 /* ------------------------------------------------------------- the build */
@@ -387,6 +410,8 @@ void hc_ui_build(lv_obj_t *root, void (*exit)(void))
     lv_obj_set_size(u.map, WMAP_W, WMAP_H);
     lv_obj_clear_flag(u.map, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_event_cb(u.map, on_map_draw, LV_EVENT_DRAW_MAIN, 0);
+    lv_obj_add_flag(u.map, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(u.map, on_map_click, LV_EVENT_CLICKED, 0);
 
     u.note = label(root, &lv_font_montserrat_14, 0xFFC040, MAP_X + 20, WMAP_H / 2 - 8, WMAP_W - 40);
     lv_obj_set_style_text_align(u.note, LV_TEXT_ALIGN_CENTER, 0);
@@ -547,7 +572,9 @@ void hc_ui_state(char *out, int size)
     for (int i = 0; i < stations.n; i++)
         if (wst_fade(&stations.s[i], u.now_s))
             count++;
-    lv_snprintf(out, (uint32_t)size, "time=%s utc=%s sun=%d stations=%d view=%s",
+    lv_snprintf(out, (uint32_t)size, "time=%s utc=%s sun=%d stations=%d view=%s call=%s line0=\"%s\" line1=\"%s\" note=\"%s\"",
                 src[u.time_src], u.root ? lv_label_get_text(u.utc) : "-", u.have_sun, count,
-                u.view == VIEW_LOOKUP ? "lookup" : "map");
+                u.view == VIEW_LOOKUP ? "lookup" : "map", in.look_call[0] ? in.look_call : "-",
+                u.root ? lv_label_get_text(u.look_line[0]) : "", u.root ? lv_label_get_text(u.look_line[1]) : "",
+                u.root ? lv_label_get_text(u.look_none) : "");
 }
