@@ -18,3 +18,5 @@ web/test/fieldday.cbr -text
 # Saved HTTP answers (weather fetch tests): CR LF heads and the body
 # bytes exactly as the server sent them.
 crates/weather/tests/data/http/*.http -text
+# The Morse book page's golden output is read byte for byte by a Rust test.
+web/test/morsebook_sample.txt text eol=lf
