@@ -73,22 +73,23 @@ static int heard_fetch(int which, const char *req, int req_len)
  * paced on the attempt, so a query is tried at most once an interval. */
 static void do_query(int which, const char *call, int call_len, int64_t utc)
 {
-    char target[320];
-    char req[448];
+    char target[512];
+    char req[640];
     int32_t tn;
     int rn;
     const char *host;
 
     if (which == HEARD_DO_WSPR) {
         host = sbx_heard_wspr_host();
+        /* one byte kept for the NUL below */
         tn = sbx_heard_wspr_query((const uint8_t *)call, (uint32_t)call_len, 24, 200, (uint8_t *)target,
-                                  sizeof target);
+                                  sizeof target - 1);
     } else {
         host = sbx_heard_psk_host();
         tn = sbx_heard_psk_query((const uint8_t *)call, (uint32_t)call_len, 86400, 200, 0, 0, (uint8_t *)target,
-                                 sizeof target);
+                                 sizeof target - 1);
     }
-    if (tn <= 0)                        /* the library refused (a bad call, no room): try later */
+    if (tn <= 0 || tn >= (int32_t)sizeof target)        /* refused (bad call, no room), or oddly long */
         return;
     target[tn] = 0;
     rn = https_get_build(req, sizeof req, host, 443, target, HEARD_USER_AGENT, 0);
