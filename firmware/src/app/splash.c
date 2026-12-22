@@ -24,6 +24,7 @@ static lv_obj_t *canvas;
 static TickType_t shown_at;
 static volatile int touched;
 static volatile int settled;            /* splash_load has finished (splash_settled) */
+static int lit;                         /* the LCD lit (splash_lit): the gui task's */
 
 /* @size bytes of the file at @cluster into @px; 0, or -1 (said in the log) */
 static int read_into(uint32_t cluster, uint32_t size, uint16_t *px, struct sstv_rd *rd, uint32_t *lba,
@@ -112,6 +113,11 @@ void splash_load(void)
     settled = 1;                        /* read, missing, OFF or not read: the screen may light */
 }
 
+void splash_lit(void)
+{
+    lit = 1;
+}
+
 static void on_touch(lv_event_t *e)
 {
     (void)e;
@@ -124,6 +130,12 @@ void splash_poll(void)
 
     if (!px)
         return;
+    if (splash_too_late(lit, canvas != 0)) {
+        LOGW(SPLASH_NAME " read after the screen lit: not shown");
+        ready = 0;
+        vPortFree(px);
+        return;
+    }
     if (!canvas) {
         canvas = lv_canvas_create(lv_layer_top());
         lv_obj_remove_style_all(canvas);

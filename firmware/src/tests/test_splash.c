@@ -21,8 +21,23 @@ static void hold(void)
     CHECK(SPLASH_WAIT_MS > 0 && SPLASH_WAIT_MS <= 3000);
 }
 
+/* Fix 2026-12-22 (the start screen seen again after the main screen): a
+ * picture read only after the wait ran out and the screen lit is dropped,
+ * never put over the main screen; one already up stays its 2 s */
+static void late(void)
+{
+    /* not lit yet: the picture is the first thing lit */
+    CHECK(!splash_too_late(0, 0));
+    CHECK(!splash_too_late(0, 1));
+    /* lit without it: dropped */
+    CHECK(splash_too_late(1, 0));
+    /* lit with it up (the normal start): left up for its time */
+    CHECK(!splash_too_late(1, 1));
+}
+
 int main(void)
 {
     hold();
+    late();
     return check_done("test_splash");
 }

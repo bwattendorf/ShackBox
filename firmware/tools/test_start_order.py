@@ -90,6 +90,11 @@ def gui_problems(main_c):
         out.append("splash_poll is called before the wait for the start screen")
     if draw < 0 or (poll >= 0 and draw < poll) or (lit >= 0 and draw > lit):
         out.append("the first frame is not drawn between splash_poll and lcd_on")
+    told = b.find("splash_lit(")
+    if told < 0 or (lit >= 0 and told < lit):
+        out.append("splash_lit() is not called once the LCD is lit")
+    elif b.find("splash_poll(", lit) >= 0 and b.find("splash_poll(", lit) < told:
+        out.append("splash_poll runs between lcd_on and splash_lit")
     return out
 
 
@@ -101,6 +106,16 @@ def splash_problems(splash_c):
         return ["splash_load is not load(); settled = 1;"]
     if body(no_comments(splash_c), "int splash_settled(void)") is None:
         return ["no splash_settled"]
+    # Fix 2026-12-22: a picture read after the screen lit is dropped
+    p = body(no_comments(splash_c), "void splash_poll(void)")
+    if p is None:
+        return ["no splash_poll"]
+    late = p.find("splash_too_late(lit, canvas != 0)")
+    make = p.find("lv_canvas_create(")
+    if late < 0 or (make >= 0 and late > make):
+        return ["splash_poll can show a picture read after the screen lit"]
+    if "vPortFree(px)" not in p[late:make]:
+        return ["splash_poll does not free a picture read too late"]
     return []
 
 
@@ -196,6 +211,13 @@ def main():
         ok(gui_problems(main_c.replace(b, no_poll)), "splash_poll missing before lcd_on is found")
         no_wait = b.replace("splash_hold(", "never_hold(", 1)
         ok(gui_problems(main_c.replace(b, no_wait)), "no wait is found")
+        no_lit = b.replace("splash_lit();", "", 1)
+        ok(no_lit != b and gui_problems(main_c.replace(b, no_lit)), "splash_lit missing is found")
+    p = body(splash_c, "void splash_poll(void)")
+    ok(p is not None and "splash_too_late(" in p, "splash_poll found with its splash_too_late")
+    if p is not None:
+        shows_late = p.replace("splash_too_late(lit, canvas != 0)", "0", 1)
+        ok(splash_problems(splash_c.replace(p, shows_late)), "a late picture shown is found")
     early = splash_c.replace("load();\n    settled = 1;", "settled = 1;\n    load();", 1)
     ok(early != splash_c and splash_problems(early), "settled before the load is found")
 

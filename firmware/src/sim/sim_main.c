@@ -798,7 +798,9 @@ int main(int argc, char **argv)
     lv_port_init();
     radio_ui_create();
     radio_ui_show();
+    splash_poll();                      /* as main.c: the start screen over the first frame */
     lv_refr_now(0);
+    splash_lit();
     /* the other tasks, the radio where it was left */
     pic_init();
     ft8_rx_init();
