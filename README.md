@@ -666,6 +666,15 @@ LRPT.
   page's login is refused until it has been checked on the bench.
 - **S-meter in FM on 2 m and 70 cm** can read S9 or more on an empty
   channel. Use it to compare, not as a true signal level.
+- **MULTI menu:** MONITOR level and RTTY TPF show "not yet" (no audio
+  path for them yet).
+- **USB console:** `log all` can go unanswered after the radio has run a
+  while. (`fpga stock` from the console is refused; use the SET menu's
+  FPGA row and restart.)
+- **Start screen:** the main screen can show briefly before and after the
+  start picture.
+- **Two call fields:** SET > My Station's call (FT8, APRS, KEYER and
+  others) and DV My Station's call are kept apart; set both.
 
 Report anything else with the
 [Beta bug report](https://github.com/bwattendorf/ShackBox/issues/new?template=beta-bug.yml)
