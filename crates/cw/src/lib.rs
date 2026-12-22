@@ -7,6 +7,9 @@
 //!   (5 ms raised cosine), so the keyer only does timing.
 //! - [`decoder`]: CW audio (the SSB/CW audio tap) to text, with an adaptive
 //!   threshold and speed tracking.
+//! - [`matched`]: an alternative CW decoder that integrates the complex
+//!   baseband coherently over a dot (a matched filter) with its own
+//!   symbol-timing recovery, for better weak-signal copy.
 //! - [`keyin`]: a key's on/off state (straight key or paddle keyer) to text.
 //! - [`paddle`]: dit/dah paddle contacts to a tone on/off (iambic A/B,
 //!   ultimatic, non-squeeze, straight key), for the trainer's sidetone.
@@ -18,6 +21,7 @@
 
 pub mod decoder;
 pub mod keyer;
+pub mod matched;
 pub mod keyin;
 pub mod morse;
 pub mod paddle;
