@@ -217,12 +217,14 @@ static void test_start(void)
     make(0, "XARA.BIN", "XARA", 3000, APP_F_TX);
     n_files = 1;
     /* refused before the card is read: a bad name */
-    CHECK_EQ(apps_start("xara.bin", 7074000, 1, 9), -1);
-    CHECK_EQ(apps_start("BOOT.BIN", 7074000, 1, 9), -1);
+    CHECK_EQ(apps_start("xara.bin", 7074000, 1, 9, 0), -1);
+    CHECK_EQ(apps_start("BOOT.BIN", 7074000, 1, 9, 0), -1);
     /* START: checked again, the hand-over written, then gone */
-    CHECK_EQ(apps_start("XARA.BIN", 7074000, 1 /* USB */, 69), 0);
-    CHECK_EQ(apps_start("XARA.BIN", 7074000, 1, 69), -1);  /* one at a time */
+    host_rtos_ticks = 1000;
+    CHECK_EQ(apps_start("XARA.BIN", 7074000, 1 /* USB */, 69, 1797897600u), 0);
+    CHECK_EQ(apps_start("XARA.BIN", 7074000, 1, 69, 0), -1);  /* one at a time */
     CHECK_EQ(apps_state(), APPS_STARTING);
+    host_rtos_ticks += 3000;                    /* the file checked again meanwhile (1 ms ticks) */
     apps_card_poll();
     CHECK_EQ(ran, 1);
     CHECK_STR(ran_file, "XARA.BIN");
@@ -231,6 +233,7 @@ static void test_start(void)
     CHECK_EQ(ran_with.mode, 2);         /* RADIO_x + 1 */
     CHECK_EQ(ran_with.page, 69);
     CHECK_STR(ran_with.app, "XARA.BIN");
+    CHECK_EQ(ran_with.utc, 1797897600u + 3);    /* the time at the hand-over, not at START */
     /* (here, back from remote_task_run_app: BOOT.BIN could not be loaded)
        the hand-over wiped, why said once, the page listed again */
     CHECK_EQ(handover_take(HANDOVER, &h), 0);
@@ -239,7 +242,7 @@ static void test_start(void)
     CHECK_EQ(apps_state(), APPS_LISTED);
     /* no BOOT.BIN on the card: said before anything is stopped */
     boot_there = 0;
-    CHECK_EQ(apps_start("XARA.BIN", 7074000, 1, 69), 0);
+    CHECK_EQ(apps_start("XARA.BIN", 7074000, 1, 69, 0), 0);
     apps_card_poll();
     CHECK_EQ(ran, 1);
     CHECK(has(apps_note(), "BOOT.BIN is not on the card"));
@@ -248,14 +251,14 @@ static void test_start(void)
     /* the file damaged since the list: not started, the hand-over not written */
     card[0].data[600] ^= 0x80;
     ran = 0;
-    CHECK_EQ(apps_start("XARA.BIN", 7074000, 1, 69), 0);
+    CHECK_EQ(apps_start("XARA.BIN", 7074000, 1, 69, 0), 0);
     apps_card_poll();
     CHECK_EQ(ran, 0);
     CHECK(has(apps_note(), "checksum") != 0);
     CHECK_EQ(handover_take(HANDOVER, &h), 0);
     /* gone from the card */
     n_files = 0;
-    CHECK_EQ(apps_start("XARA.BIN", 7074000, 1, 69), 0);
+    CHECK_EQ(apps_start("XARA.BIN", 7074000, 1, 69, 0), 0);
     apps_card_poll();
     CHECK_EQ(ran, 0);
     CHECK(has(apps_note(), "not on the card") != 0);
@@ -271,7 +274,7 @@ static void test_back(void)
     apps_back_take();
     CHECK_EQ(apps_back(&h), 0);
     /* back from an app: taken, kept for the tasks, and wiped in RAM */
-    CHECK_EQ(handover_put(HANDOVER, 14105000, 1 + 1, 69, "XARA.BIN"), 0);
+    CHECK_EQ(handover_put(HANDOVER, 14105000, 1 + 1, 69, "XARA.BIN", 0), 0);
     apps_back_take();
     CHECK_EQ(apps_back(&h), 1);
     CHECK_EQ(h.hz, 14105000u);

@@ -236,6 +236,7 @@ enum sdp_file {
     SDF_WEATHER,                        /* WEATHER.BIN, CONFIG, new */
     SDF_LOOKUP,                         /* LOOKUP.BIN, CONFIG, new */
     SDF_MEMEXT,                         /* MEMEXT.CSV, CONFIG, new (beside MEMORY.CSV) */
+    SDF_STATIONS,                       /* STATIONS.CSV, CONFIG (the HamClock app reads it; hs_pos.c too) */
     SDF_FILES
 };
 

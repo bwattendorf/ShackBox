@@ -12,7 +12,6 @@
 #include "sd_paths.h"
 #include "theme.h"
 #include "timeset.h"
-#include "track_log.h"
 
 #define PX      16                      /* the card on the screen */
 #define PY      26
@@ -36,17 +35,7 @@ static uint32_t now_ms(void)
 /* the GPS's UTC time as Unix seconds; 0 with no time */
 static uint32_t utc_now(void)
 {
-    uint32_t at;
-    int y, mo, d, hh, mm, ss;
-
-    if (!timeset_ok(&gps, now_ms()))
-        return 0;
-    do {
-        at = gps.rmc_ms;
-        y = gps.year, mo = gps.month, d = gps.day;
-        hh = gps.hh, mm = gps.mm, ss = gps.ss;
-    } while (at != gps.rmc_ms);
-    return track_unix(y, mo, d, hh, mm, ss);
+    return timeset_unix(&gps, now_ms());
 }
 
 /* the file's memory back (a read under way let go first) */

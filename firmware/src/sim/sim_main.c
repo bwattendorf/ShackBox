@@ -106,6 +106,11 @@
 #include "wl_run.h"
 #include "wlgw_run.h"
 #include "apps.h"
+#include "handover.h"
+#include "hc_ui.h"
+#include "timeset.h"
+#include "shackbox_lookup.h"
+#include "keys.h"
 #include "morse_card.h"
 #include "morse_play.h"
 
@@ -296,12 +301,25 @@ static void inputs(void)
     web_kbd_lv_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);   /* as the gui task's loop */
 }
 
+/* the HamClock app (apps/hamclock/hc_ui.h), shown by the "hamclock" script
+ * command. The simulator does not run the real BOOT.BIN -> app path (that
+ * is the radio's, docs/APPS.md); it mounts the app's screen on a fresh
+ * LVGL screen with made-up data, so its map and LOOKUP view can be
+ * screenshotted and EXIT shown to return to ShackBox. */
+static int sim_hc_active;
+static lv_obj_t *sim_hc_screen, *sim_hc_prev;
+
 /* every 100 ms, as the gui task's */
 static void tenth(void)
 {
     struct settings set;
     char t[64];
 
+    if (sim_hc_active) {
+        sim_hw_poll();                  /* the app's own GPS (when the script switches it on) */
+        hc_ui_tick();
+        return;                         /* the app owns the screen now */
+    }
     sim_hw_poll();
     display_ui_tick();
     scout_run_poll();
@@ -456,6 +474,82 @@ static int touch_held(char **argv)
     snprintf(line, sizeof line, "touch up %s %s", argv[1], argv[2]);
     ui_remote_input(line);
     return 0;
+}
+
+/* EXIT from the HamClock app: back to ShackBox's screen */
+static void sim_hc_exit(void)
+{
+    if (sim_hc_prev)
+        lv_screen_load(sim_hc_prev);
+    if (sim_hc_screen) {
+        hc_ui_closed();
+        lv_obj_delete(sim_hc_screen);
+        sim_hc_screen = 0;
+    }
+    sim_hc_active = 0;
+    {
+        struct handover back;
+
+        handover_take(HANDOVER, &back); /* ShackBox's way back takes it */
+    }
+    printf("app EXIT: back to ShackBox\n");
+}
+
+/* made-up stations and a made-up cached lookup record, so the map and the
+ * LOOKUP view show something without a card (fictional calls and places,
+ * repo convention) */
+static const char sim_hc_stations[] =
+    "K1ABC,FN42\n"
+    "W1AW,FN31pr\n"
+    "VK3ABC,QF22\n"
+    "JA1ABC,PM95\n"
+    "G0ABC,IO91\n"
+    "ZL1ABC,RF73\n"
+    "LU1ABC,GF05\n";
+static uint8_t sim_hc_lookup[SBX_LOOKUP_CACHE_LEN];
+
+static void sim_hc_open(void)
+{
+    struct sbx_lookup_rec r;
+    struct handover h;
+    int len;
+
+    /* as APPS START (app/apps_ui.c, apps.c): the hand-over with
+       ShackBox's UTC; then, as the app's start (hamclock_app.c), a new
+       program whose own GPS has no time yet (the script's "gps on" is
+       that GPS getting it), the clock from the hand-over */
+    handover_put(HANDOVER, 14074000, 2, 69, "HAMCLOCK.BIN", timeset_unix(&gps, lv_tick_get()));
+    gps_set_on(0);
+    if (!handover_peek(HANDOVER, &h))
+        h.utc = 0;
+    hc_ui_set_start_utc(h.utc, lv_tick_get());
+    /* the card's files: on the radio the remote task's card_ready may hand
+       them over before the GUI task builds the screen, so here before */
+    hc_ui_set_stations(sim_hc_stations);
+
+    memset(&r, 0, sizeof r);
+    r.source = SBX_LOOKUP_QRZ;
+    r.fetched = h.utc ? h.utc - 2 * 3600 : 0;     /* UTC (Unix seconds), as the cache keeps it: 2 h ago */
+    strcpy(r.call, "K1ABC");
+    strcpy(r.name, "Example Ham");
+    strcpy(r.qth, "Anytown");
+    strcpy(r.state, "RI");
+    strcpy(r.country, "United States");
+    strcpy(r.grid, "FN42");
+    r.dxcc = 291;
+    r.cq = 5;
+    r.itu = 8;
+    len = sbx_lookup_cache_pack(&r, sim_hc_lookup, sizeof sim_hc_lookup);
+    hc_ui_set_lookup(sim_hc_lookup, len > 0 ? (uint32_t)len : 0);
+    hc_ui_lookup_call("");              /* as the app: no call until a station is tapped */
+
+    sim_hc_prev = lv_screen_active();
+    sim_hc_screen = lv_obj_create(NULL);
+    lv_obj_set_style_bg_color(sim_hc_screen, lv_color_hex(0x0A0E16), 0);
+    hc_ui_build(sim_hc_screen, sim_hc_exit);
+    lv_screen_load(sim_hc_screen);
+    sim_hc_active = 1;
+    hc_ui_tick();
 }
 
 int sim_command(char *line)
@@ -643,6 +737,40 @@ int sim_command(char *line)
      * BACK" line for each name `ui open` takes (PAGE: the page it opens,
      * BACK: where EXIT goes from it), then a "nav page PAGE" line for each
      * page there is, so a page without a name to open it by shows */
+    /* "hamclock [open|map|lookup|exit]": the HamClock app's screen, with
+     * made-up data (no BOOT.BIN here; docs/cloud/hamclock-app.md) */
+    if (same_text(argv[0], "hamclock")) {
+        const char *w = argc >= 2 ? argv[1] : "open";
+
+        if (same_text(w, "open")) {
+            if (!sim_hc_active)
+                sim_hc_open();
+        } else if (!sim_hc_active) {
+            fprintf(stderr, "sim: hamclock: open it first\n");
+            return -1;
+        } else if (same_text(w, "map")) {
+            hc_ui_view(0);
+        } else if (same_text(w, "lookup")) {
+            hc_ui_view(1);
+        } else if (same_text(w, "toobig") && argc == 3) {
+            /* as the app's card_ready finding a STATIONS.CSV too big */
+            hc_ui_set_stations(0);
+            hc_ui_stations_too_big((uint32_t)atol(argv[2]), 8191);
+        } else if (same_text(w, "state")) {
+            char t[600];
+
+            hc_ui_state(t, sizeof t);
+            printf("hamclock: %s\n", t);
+        } else if (same_text(w, "exit")) {
+            struct input_event e = { .type = INPUT_KEY, .id = KEY_EXIT, .value = 1 };
+
+            if (!hc_ui_input(&e))
+                sim_hc_exit();
+        } else {
+            goto usage;
+        }
+        return 0;
+    }
     if (same_text(argv[0], "nav") && argc == 1) {
         for (int i = 0; menu_nav_open_name(i); i++) {
             int digi;

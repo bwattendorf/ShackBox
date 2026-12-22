@@ -154,25 +154,38 @@ static void test_handover(void)
     CHECK_EQ(handover_take(&h, &got), 0);
     CHECK(!memcmp(&h, zero, sizeof h));
     /* put, then taken once: the same back */
-    CHECK_EQ(handover_put(&h, 14105000, 2, 63, "XARA.BIN"), 0);
+    CHECK_EQ(handover_put(&h, 14105000, 2, 63, "XARA.BIN", 0), 0);
     CHECK_EQ(handover_take(&h, &got), 1);
     CHECK_EQ(got.hz, 14105000);
     CHECK_EQ(got.mode, 2);
     CHECK_EQ(got.page, 63);
     CHECK_STR(got.app, "XARA.BIN");
     CHECK_EQ(handover_take(&h, &got), 0);       /* the second time: gone */
+    /* ShackBox's UTC goes with it; the app peeks (it stays for the way
+       back), ShackBox takes */
+    CHECK_EQ(handover_put(&h, 14105000, 2, 63, "HAMCLOCK.BIN", 1797897600u), 0);
+    memset(&got, 0, sizeof got);
+    CHECK_EQ(handover_peek(&h, &got), 1);
+    CHECK_EQ(got.utc, 1797897600u);
+    CHECK_STR(got.app, "HAMCLOCK.BIN");
+    memset(&got, 0, sizeof got);
+    CHECK_EQ(handover_peek(&h, &got), 1);       /* still there */
+    CHECK_EQ(handover_take(&h, &got), 1);
+    CHECK_EQ(got.utc, 1797897600u);
+    CHECK_EQ(got.hz, 14105000);
+    CHECK_EQ(handover_peek(&h, &got), 0);       /* taken: gone */
     /* one bit changed anywhere: refused */
     for (unsigned i = 0; i < sizeof h; i++) {
-        CHECK_EQ(handover_put(&h, 7074000, 1, 5, "XARA.BIN"), 0);
+        CHECK_EQ(handover_put(&h, 7074000, 1, 5, "XARA.BIN", 0), 0);
         ((uint8_t *)&h)[i] ^= 0x10;
         CHECK_EQ(handover_take(&h, &got), 0);
     }
     /* nothing written for a name BOOT.BIN would not take, or a bad page */
     memset(&h, 0, sizeof h);
-    CHECK_EQ(handover_put(&h, 1, 1, 1, "APP.BIN"), -1);
-    CHECK_EQ(handover_put(&h, 1, 1, 1, "TOOLONGNAME.BIN"), -1);
-    CHECK_EQ(handover_put(&h, 1, 1, 256, "XARA.BIN"), -1);
-    CHECK_EQ(handover_put(&h, 1, -1, 1, "XARA.BIN"), -1);
+    CHECK_EQ(handover_put(&h, 1, 1, 1, "APP.BIN", 0), -1);
+    CHECK_EQ(handover_put(&h, 1, 1, 1, "TOOLONGNAME.BIN", 0), -1);
+    CHECK_EQ(handover_put(&h, 1, 1, 256, "XARA.BIN", 0), -1);
+    CHECK_EQ(handover_put(&h, 1, -1, 1, "XARA.BIN", 0), -1);
     CHECK(!memcmp(&h, zero, sizeof h));
     /* in the free RAM between the copy loop's words and the log */
     CHECK(RAM_HANDOVER >= RAM_TRAMP + 0x104 + REMOTE_WHY_SIZE);

@@ -28,10 +28,11 @@ SIM_SRC := $(filter-out $(SIM_NOT),$(wildcard app/*.c)) \
            lib/lib.c lib/json.c lib/app_image.c lib/handover.c fs/fat.c fs/sd_paths.c tests/host/host.c tests/host/psk_gen.c \
            $(wildcard modes/*.c vocoder/*.c) rtos/settings.c remote/card.c \
            drivers/keys.c drivers/dials.c drivers/bt_frames.c drivers/passband.c drivers/filpreset.c drivers/tx_guard.c drivers/ssb_rx.c drivers/cw_key.c drivers/flash_wait.c \
+           apps/hamclock/hc_ui.c apps/hamclock/hc_stations.c apps/hamclock/hc_clock.c \
            $(wildcard sim/*.c)
 LVGL_SRC := $(shell find $(LVGL)/src -name '*.c' 2>/dev/null)
 
-SIM_INC := -Isim/include -Isim -Iapp -Itests/host -Iinclude -Ilib -Idrivers -Ifs -Iremote -Irtos \
+SIM_INC := -Isim/include -Isim -Iapp -Iapps/hamclock -Itests/host -Iinclude -Ilib -Idrivers -Ifs -Iremote -Irtos \
            -Igui -Iui -I$(LVGL) -Iwifi -Imodes -Ivocoder -DLV_CONF_INCLUDE_SIMPLE
 # as the host tests (src/Makefile, test): no format checks, as uint32_t is
 # unsigned long on ARM (%lu) and unsigned int here

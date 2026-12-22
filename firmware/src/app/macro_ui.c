@@ -12,7 +12,6 @@
 #include "settings.h"
 #include "theme.h"
 #include "timeset.h"
-#include "track_log.h"
 
 static struct macro_set set;
 static struct {
@@ -53,17 +52,7 @@ struct macro_set *macro_ui_set(void)
 /* the GPS's UTC, Unix seconds; 0 not known */
 static uint32_t utc_now(void)
 {
-    uint32_t at, now = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
-    int y, mo, d, hh, mm, ss;
-
-    if (!timeset_ok(&gps, now))
-        return 0;
-    do {
-        at = gps.rmc_ms;
-        y = gps.year, mo = gps.month, d = gps.day;
-        hh = gps.hh, mm = gps.mm, ss = gps.ss;
-    } while (at != gps.rmc_ms);
-    return track_unix(y, mo, d, hh, mm, ss);
+    return timeset_unix(&gps, (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS));
 }
 
 /* @from (at most @n bytes, NUL-ended or not) into @to (@size), ended */

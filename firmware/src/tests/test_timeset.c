@@ -101,8 +101,48 @@ static void lines(void)
     CHECK(!timeset_ok(&g, 0xFFFFFF00u + TIMESET_STALE_MS + 1));
 }
 
+/* Unix seconds both ways */
+static void unix_time(void)
+{
+    struct timeset_tm t;
+    uint32_t last = 0;
+
+    CHECK_EQ(timeset_unix_of(2000, 1, 1, 0, 0, 0), 946684800u);
+    CHECK_EQ(timeset_unix_of(2026, 12, 22, 0, 0, 0), 1797897600u);
+    CHECK_EQ(timeset_unix_of(2028, 2, 29, 23, 59, 59), 1835481599u);
+    CHECK_EQ(timeset_unix_of(2027, 2, 29, 0, 0, 0), 0u);    /* not a leap year */
+    CHECK_EQ(timeset_unix_of(2100, 2, 29, 0, 0, 0), 0u);    /* nor is 2100 */
+    CHECK_EQ(timeset_unix_of(2026, 13, 1, 0, 0, 0), 0u);
+    CHECK_EQ(timeset_unix_of(2026, 4, 31, 0, 0, 0), 0u);
+    /* every day from 2020 to 2040: one day apart, and back again */
+    for (int y = 2020; y < 2040; y++)
+        for (int m = 1; m <= 12; m++)
+            for (int d = 1; d <= 31; d++) {
+                uint32_t u = timeset_unix_of(y, m, d, 23, 59, 58);
+
+                if (!u)
+                    continue;
+                if (last)
+                    CHECK_EQ(u - last, 86400u);
+                last = u;
+                timeset_civil(u, &t);
+                CHECK(t.year == y && t.month == m && t.day == d && t.hh == 23 && t.mm == 59 && t.ss == 58);
+            }
+    /* the GPS's time: its RMC and the ms since; 0 while not current */
+    at(12, 34, 56);
+    CHECK_EQ(timeset_unix(&g, 50000), timeset_unix_of(2026, 12, 15, 12, 34, 56));
+    CHECK_EQ(timeset_unix(&g, 52500), timeset_unix_of(2026, 12, 15, 12, 34, 58));
+    CHECK_EQ(timeset_unix(&g, 50000 + TIMESET_STALE_MS + 1), 0u);
+    g.time_ok = 0;
+    CHECK_EQ(timeset_unix(&g, 50000), 0u);
+    g.time_ok = 1;
+    g.on = 0;
+    CHECK_EQ(timeset_unix(&g, 50000), 0u);
+}
+
 int main(void)
 {
     lines();
+    unix_time();
     return check_done("test_timeset");
 }

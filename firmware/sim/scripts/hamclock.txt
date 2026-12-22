@@ -1,0 +1,51 @@
+# The HamClock app (apps/hamclock, docs/cloud/hamclock-app.md): the map
+# with the gray line, the sun and the moon, our place and the card's
+# stations, then the LOOKUP view, then EXIT back to ShackBox. The
+# simulator shows the app's screen with made-up data (it does not run the
+# real BOOT.BIN -> app path; that is the radio's). No WORLD.MAP here (no
+# card in the build), so the map is the grid and the gray line.
+# tools/test_sim_hamclock.py checks the "hamclock state" lines.
+#
+# ShackBox's GPS has the time when APPS START is pressed; the app is a new
+# program whose own GPS has none yet ("hamclock open" switches the
+# simulator's GPS off, as on the radio): the time comes from the
+# hand-over until "gps on" (the app's GPS getting the time).
+utc 2026-12-22 00:00:00
+pos 41.7 -71.4
+wait 200
+hamclock open
+wait 300
+hamclock state
+shot hamclock_map_start.png
+gps on
+wait 1500
+hamclock state
+shot hamclock_map.png
+# LOOKUP with no call yet: says to tap a station
+hamclock lookup
+wait 150
+hamclock state
+shot hamclock_lookup_nocall.png
+hamclock map
+wait 150
+# a tap on K1ABC (FN42: x 109, y 47 on the map) looks it up
+ui touch 109 47 100
+wait 300
+hamclock state
+shot hamclock_lookup.png
+hamclock map
+wait 150
+# a STATIONS.CSV too big for the app: said under the map
+hamclock toobig 9000
+wait 300
+hamclock state
+shot hamclock_toobig.png
+# 3 s with nothing new: the map redrawn about once a second, the file
+# not parsed again
+wait 1000
+hamclock state
+wait 3000
+hamclock state
+hamclock exit
+wait 150
+shot hamclock_after_exit.png
