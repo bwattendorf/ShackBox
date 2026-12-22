@@ -32,12 +32,12 @@ Built and tested with Claude. The goal: transmit working and in a release by Chr
 Running on the radio now: 3D band scope, FT8 receive, SCOUT band watch (7 FT8 stations on 80 m in 6 min), CLOCK world map, SAT pass list with Doppler.
 ```
 
-### Reply 2 (224 characters)
+### Reply 2 (261 characters)
 
 ```
 Opening with live data, early days: POTA, FOX hunting and ACARS pages.
 
-Coming: transmit (bench tests into a dummy load are underway), more modes, the hotspot. Everything not yet run on a radio is marked as such on the site.
+Coming: transmit (first dummy-load checks at 1% passed; the signal itself is still to be measured), the hotspot, more modes. Everything not yet run on a radio is marked as such on the site.
 ```
 
 ### Reply 3 (187 characters)
