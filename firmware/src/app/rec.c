@@ -5,6 +5,7 @@
 #include "errors.h"
 #include "fat.h"
 #include "gps.h"
+#include "heap_room.h"
 #include "lib.h"
 #include "log.h"
 #include "radio.h"
@@ -31,9 +32,17 @@ static struct rec_file list[REC_LIST];
 static int asked;
 static char asked_name[13];
 
-/* the remote task's own */
-static uint8_t block[BLOCK] __attribute__((aligned(4)));
-static uint8_t first[512] __attribute__((aligned(4)));     /* the file's first sector */
+/* the remote task's own. block[] (a part written) and first[] (the file's
+ * first sector, its header patched in at the end) are touched only while a
+ * recording or a save is being written, so they are lent from the heap then
+ * (stage_take) and given back on every way out (stage_free), not ~64 KB of
+ * .bss the rest of the time. sector[] stays in .bss: length_of() reads a
+ * file's header with it during look(), when nothing is being recorded. */
+struct rec_stage {
+    uint8_t block[BLOCK] __attribute__((aligned(4)));
+    uint8_t first[512] __attribute__((aligned(4)));     /* the file's first sector */
+};
+static struct rec_stage *stage;         /* lent while recording or saving, else 0 */
 static uint8_t sector[512] __attribute__((aligned(4)));
 static uint32_t fill;                   /* bytes in block[] */
 static struct fat_stream stream;
@@ -223,6 +232,32 @@ static void count_turn(void)
 
 /* ------------------------------------------------------------ recording */
 
+/* block[] and first[] from the heap while a recording or a save is being
+ * written: 0, or -1 without the room (heap_room first, so a refused job
+ * says so instead of the malloc-failed hook stopping the program). Taken
+ * once a session begins and held across the card task's turns until it
+ * ends. Idempotent. */
+static int stage_take(void)
+{
+    if (stage)
+        return 0;
+    if (!heap_room(sizeof *stage) || !(stage = pvPortMalloc(sizeof *stage))) {
+        stage = 0;
+        return -1;
+    }
+    return 0;
+}
+
+/* block[] and first[] back to the heap; idempotent, on every way out of a
+ * recording or a save (stop, abandon, save_done, the card gone) */
+static void stage_free(void)
+{
+    if (stage) {
+        vPortFree(stage);
+        stage = 0;
+    }
+}
+
 static void feed(int on)
 {
     if (on)
@@ -246,6 +281,7 @@ static void abandon(const char *why, int r)
         fat_done(fat_delete(rec_dir, name));   /* ours: the empty file start() made */
     note(r, "%s: %s", name, why);
     look();
+    stage_free();
 }
 
 static void start(void)
@@ -270,6 +306,10 @@ static void start(void)
         note(E_FULL, "The card is full");
         return;
     }
+    if (stage_take()) {                 /* block[] and first[] from the heap, before the card is touched */
+        note(E_NOMEM, "Not enough memory to record");
+        return;
+    }
     stamp(&date, &time);
     had = !sdp_new_dir(SDP_RECORD, &d) || !sdp_old_dir(SDP_RECORD, &d);
     if ((r = sdp_write_dir(SDP_RECORD, date, time, &rec_dir))) {
@@ -278,6 +318,7 @@ static void start(void)
         rec_dir = 0;
         sdp_path(SDP_RECORD, SDP_AT_WRITE, where, sizeof where);
         note(r, "%s not made", where);
+        stage_free();
         return;
     }
     if (!had)
@@ -285,15 +326,17 @@ static void start(void)
     look();                             /* the highest number in either folder, as it is now */
     if (max_no >= REC_MAX_NO) {
         note(E_DIRFULL, "No names left: delete REC99999.WAV");
+        stage_free();
         return;
     }
     rec_name(name, max_no + 1);
-    if ((r = fat_done(fat_write(rec_dir, name, block, 0, date, time)))) {     /* the name kept, empty */
+    if ((r = fat_done(fat_write(rec_dir, name, stage->block, 0, date, time)))) {     /* the name kept, empty */
         note(r, r == E_DIRFULL ? "The REC folder is full" : "%s not made", name);
+        stage_free();
         return;
     }
     stream.first = stream.last = stream.size = 0;
-    memset(block, 0, REC_HEADER);       /* the header: its lengths at the end */
+    memset(stage->block, 0, REC_HEADER);        /* the header: its lengths at the end */
     fill = REC_HEADER;
     taskENTER_CRITICAL();
     memcpy(st.name, name, sizeof name);
@@ -313,8 +356,8 @@ static int put_block(void)
     int r;
 
     if (!stream.first)
-        memcpy(first, block, sizeof first);
-    if ((r = fat_stream_add(&stream, block, fill))) {
+        memcpy(stage->first, stage->block, sizeof stage->first);
+    if ((r = fat_stream_add(&stream, stage->block, fill))) {
         abandon(r == E_FULL ? "the card is full, not kept" : "not written, not kept", r);
         return r;
     }
@@ -328,7 +371,7 @@ static int drain(void)
 {
     uint32_t n;
 
-    while ((n = rec_ring_take(&ring, (int16_t *)(void *)(block + fill), (BLOCK - fill) / 2))) {
+    while ((n = rec_ring_take(&ring, (int16_t *)(void *)(stage->block + fill), (BLOCK - fill) / 2))) {
         fill += n * 2;
         taskENTER_CRITICAL();
         st.bytes += n * 2;
@@ -353,7 +396,7 @@ static int finish(uint32_t rate, uint32_t bytes)
     memcpy(name, st.name, sizeof name);
     patch = stream.first != 0;          /* the header already on the card */
     if (!patch)
-        rec_wav_header(block, rate, bytes);
+        rec_wav_header(stage->block, rate, bytes);
     if (fill && put_block())
         return -1;
     cluster = stream.first;
@@ -363,9 +406,9 @@ static int finish(uint32_t rate, uint32_t bytes)
         return -1;
     }
     if (patch) {                        /* the lengths into the first sector, read back */
-        rec_wav_header(first, rate, bytes);
-        if ((r = fat_map(cluster, 1, &lba, 1, &spc)) != 1 || (r = sd_write(lba, 1, first)) ||
-            (r = sd_read(lba, 1, sector)) || (r = memcmp(sector, first, sizeof first) ? E_VERIFY : 0))
+        rec_wav_header(stage->first, rate, bytes);
+        if ((r = fat_map(cluster, 1, &lba, 1, &spc)) != 1 || (r = sd_write(lba, 1, stage->first)) ||
+            (r = sd_read(lba, 1, sector)) || (r = memcmp(sector, stage->first, sizeof stage->first) ? E_VERIFY : 0))
             note(r < 0 ? r : E_CHAIN, "%s: its header's lengths not written", name);
     }
     return 0;
@@ -392,6 +435,7 @@ static void stop(const char *why)
     taskENTER_CRITICAL();
     st.recording = 0;
     taskEXIT_CRITICAL();
+    stage_free();
     {
         char t[12];
 
@@ -426,6 +470,10 @@ static void save_done(int error, const char *name, uint32_t bytes)
     st.saving = save_asked != 0;
     taskEXIT_CRITICAL();
     src->done(src->ctx, error, name, bytes);
+    /* the save's buffer back, unless a recording owns it (a save asked while
+     * recording is refused here without taking it: st.recording is set then) */
+    if (!st.recording)
+        stage_free();
 }
 
 /* the next 64 KB of the source written (or what is left, and the file
@@ -436,7 +484,7 @@ static void save_turn(void)
     char name[13];
 
     while (fill < BLOCK && n) {
-        n = saving->take(saving->ctx, (int16_t *)(void *)(block + fill), (BLOCK - fill) / 2);
+        n = saving->take(saving->ctx, (int16_t *)(void *)(stage->block + fill), (BLOCK - fill) / 2);
         fill += n * 2;
         taskENTER_CRITICAL();
         st.bytes += n * 2;
@@ -484,6 +532,11 @@ static void save_begin(const struct rec_source *src)
         save_done(E_BUSY, "", 0);
         return;
     }
+    if (stage_take()) {                 /* block[] and first[] from the heap, before the card is touched */
+        note(E_NOMEM, "Not enough memory to save");
+        save_done(E_NOMEM, "", 0);
+        return;
+    }
     stamp(&date, &time);
     /* the folder as start()'s: \SHACKBOX\RECORD if it is there, else \IC-705\REC */
     had = !sdp_new_dir(SDP_RECORD, &d) || !sdp_old_dir(SDP_RECORD, &d);
@@ -505,13 +558,13 @@ static void save_begin(const struct rec_source *src)
         return;
     }
     rec_name(name, max_no + 1);
-    if ((r = fat_done(fat_write(rec_dir, name, block, 0, date, time)))) {     /* the name kept, empty */
+    if ((r = fat_done(fat_write(rec_dir, name, stage->block, 0, date, time)))) {     /* the name kept, empty */
         note(r, r == E_DIRFULL ? "The REC folder is full" : "%s not made", name);
         save_done(r, "", 0);
         return;
     }
     stream.first = stream.last = stream.size = 0;
-    memset(block, 0, REC_HEADER);       /* the header: its lengths at the end */
+    memset(stage->block, 0, REC_HEADER);        /* the header: its lengths at the end */
     fill = REC_HEADER;
     taskENTER_CRITICAL();
     memcpy(st.name, name, sizeof name);
@@ -584,6 +637,7 @@ void rec_poll(void)
             st.recording = 0;
             taskEXIT_CRITICAL();
             note(E_NOCARD, "The card is gone: the recording is lost");
+            stage_free();
         }
         if (job) {
             taskENTER_CRITICAL();
