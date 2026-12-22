@@ -92,7 +92,7 @@ NOT TRIED ON A RADIO. Everything here is tested on the PC only.
 | YSF | built | built | FCS: no published format |
 | M17 | built | built | |
 | NXDN | to DMR / YSF nets (reframed) | in NXDN from DMR / YSF nets | no NXDN network (no published voice payload) |
-| P25 | no | no | no P25 network (TIA-102.BAHA not freely published); IMBE |
+| P25 | to every net, transcoded (XCODE ON) | from every net, transcoded (XCODE ON, TX MODE P25) | no P25 network (TIA-102.BAHA not freely published); IMBE |
 
 The final state of each row is in "Status" below, kept up to date by
 the commits of this branch.
@@ -132,9 +132,17 @@ has been on the radio yet.
   `dvstream.c` and `hs_frame.c` are now built -Os (network-paced, 50
   frames a second at most); the pages share one copy of the heard list.
 
-Not done: P25 both ways (no published network format); transcoding
-(D-STAR <-> AMBE+2, IMBE, Codec 2); DMR duplex / two slots; DPlus, DCS,
-FCS. Before the lock is set to 1: the bench check below.
+- Transcoding (branch hs-transcode, 2026-12-22; host-tested only):
+  SETUP > RF > XCODE (byte 864, OFF by default) turns the "no (codec)"
+  pairs into transcoded calls, all 12 pairs of AMBE+2, D-STAR AMBE, IMBE
+  and Codec 2, both directions, P25 included (`app/hs_xcode.c`,
+  `tests/test_hs_xcode.c`; docs/HOTSPOT.md "Transcoding"). RF -> net in
+  the voc task's tap, net -> RF in `hs_air_take`; P25's transmitter now
+  reads `dv_feed`. Memory lent per call, a CPU guard per frame. Not on
+  the radio: `voc xbench` (ARM time per pair) is the first check.
+
+Not done: a P25 network (no published network format); DMR duplex /
+two slots; DPlus, DCS, FCS. Before the lock is set to 1: the bench check below.
 
 ### What the radio check needs
 
