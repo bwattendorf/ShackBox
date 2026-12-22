@@ -7,7 +7,9 @@ CRC-32), then `struct settings` (`src/rtos/settings.h`). int17 writes
 1024 bytes, checked at build time; 864 is a multiple of 4). int17 itself
 wrote 860 (the same version 3, before WEATHER's byte 860 and PSKReporter's
 861 were appended: such a file reads both 0, US units and PSKReporter OFF; until 2026-12-22 a 0 here meant ON).
-int16 wrote version 2, 728 bytes.
+int16 wrote version 2, 728 bytes. With rx800-fix (the 800 MHz receive
+option's byte at 872) the data is 876 bytes (896 with the header), still
+version 3: files of 864 or more read whole up to their own size, the rest 0.
 
 | Bytes | What | Where it came from | Older file / reset reads |
 |---|---|---|---|
@@ -24,6 +26,17 @@ int16 wrote version 2, 728 bytes.
 | 812..855 | APRS beacon words (console `aprs set`): SSID 812, path 813, symbol 814, padding 815, comment 816..852, padding 853..855 | cloud/settings-digital2 (836..879 there) | 0: the frame as always sent (-7, WIDE1-1,WIDE2-1, `/[`, "ShackBox") |
 | 856..859 | NAVTEX tone centre 856, WL GATEWAYS BAND 858 and MODE 859 filters | cloud/settings-digital2 (880..883 there) | 0: 1000 Hz, all bands, all modes |
 | 860..863 | MENU > DIGITAL > WEATHER's units 860 (`SBX_WX_UNIT_*` bits, each set metric; docs/WEATHER.md), SET > Function > PSKReporter 861 (app/pskrep.h: 2 ON, anything else OFF; until 2026-12-22 it was 0 ON, 1 OFF), padding 862..863 | int17-pages (860) and pskreporter-send (which had PSKReporter at 860; int18 moved it to 861) | 0: F, mph, inHg, mi; PSKReporter OFF (Bruce's default since 2026-12-22: off until it is set up) |
+| 864..871 | left free on this branch (rx800-fix): sharc-rx took 864..869 (WFM de-emphasis, NB, NR, monitor), hs-transcode 864 (`hsx_xcode`), freedv-app 864 (`fdv_mode`); whichever merges first keeps them, the others move | (see the merge order note below) | 0 |
+| 872..875 | SET > Function > 800 MHz RX 872 (drivers/rx800.h: exactly 0x5A ON, anything else OFF; only read by an `RX800=1` build), padding 873..875 | cloud/rx800-build (864 there; moved 2026-12-22 by the review, rx800-fix) | 0: OFF |
+
+
+**Merge order for the bytes after 863 (2026-12-22):** rx800-fix keeps its
+byte at 872 with a distinctive ON value (0x5A), so it collides with none of
+the others and no other branch's byte can read as ON. sharc-rx (864..869),
+hs-transcode (864) and freedv-app (864) collide with each other: the first
+of them to merge keeps 864..; each later one moves to the next free bytes
+(after 875 if rx800-fix is in by then) with an old-file test like
+`test_rx800_byte`. If 872 ever has to move, keep 0x5A as RX800_ON.
 
 The cloud branches' named padding (their `pad400`, and
 cloud/settings-digital2's `pad728[72]` left for the voice pass) is not

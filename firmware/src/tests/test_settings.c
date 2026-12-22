@@ -475,8 +475,9 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, wx_units), 860);  /* MENU > DIGITAL > WEATHER */
     CHECK_EQ((int)offsetof(struct settings, pskrep), 861);    /* SET > Function > PSKReporter */
     CHECK_EQ((int)offsetof(struct settings, pad862), 862);
-    CHECK_EQ((int)offsetof(struct settings, rx800_on), 864);  /* SET > Function > 800 MHz RX (rx800.h) */
-    CHECK_EQ((int)sizeof(struct settings), 868);        /* 864 + rx800_on (864) + padding 865..867 */
+    CHECK_EQ((int)offsetof(struct settings, pad864), 864);    /* left for sharc-rx, hs-transcode, freedv-app */
+    CHECK_EQ((int)offsetof(struct settings, rx800_on), 872);  /* SET > Function > 800 MHz RX (rx800.h) */
+    CHECK_EQ((int)sizeof(struct settings), 876);        /* rx800_on 872 + padding 873..875 */
     CHECK_EQ((int)sizeof(struct settings) % 4, 0);
     CHECK(HEADER + sizeof(struct settings) <= sizeof buf);     /* a file still fits settings.c's buffer */
     {
@@ -1837,6 +1838,72 @@ static void test_pskrep_byte(void)
     CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
 }
 
+/* SET > Function > 800 MHz RX (byte 872, drivers/rx800.h): ON only as
+ * exactly RX800_ON (0x5A). Files from master (864 bytes), from
+ * hs-transcode and freedv-app (868, their own byte at 864) and from
+ * sharc-rx (872, bytes 864..869 its own) read it OFF; a full-size file of
+ * 0xFF keeps 0xFF, which is not ON; ON saved and read back; Transmit
+ * untouched. */
+static void test_rx800_byte(void)
+{
+    static uint8_t old[sizeof(struct settings)];
+    static const struct { int size, at, val; } other[] = {
+        { 864, -1, 0 },                 /* master today */
+        { 868, 864, 1 },                /* hs-transcode: hsx_xcode on */
+        { 868, 864, 2 },                /* freedv-app: fdv_mode */
+        { 872, 864, 0xFF },             /* sharc-rx: 864..869 its own */
+    };
+    struct settings s;
+
+    for (int i = 0; i < (int)(sizeof other / sizeof other[0]); i++) {
+        memset(old, 0, sizeof old);
+        if (other[i].at >= 0)
+            memset(old + other[i].at, other[i].val, (size_t)(other[i].size - other[i].at));
+        old[(int)offsetof(struct settings, wlgw_fam)] = 3;
+        put_version = 3;
+        put_file("SETTINGS.BIN", 2400 + i, old, other[i].size, 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        CHECK(from >= 0);
+        settings_get(&s);
+        CHECK_EQ(s.wlgw_fam, 3);        /* the file's own, read */
+        CHECK_EQ(s.rx800_on, 0);
+        CHECK(s.rx800_on != RX800_ON);
+        CHECK_EQ(s.tx_enable, 0);
+    }
+    /* a full-size file of 0xFF: its byte as it is, not ON */
+    memset(old, 0xFF, sizeof old);
+    old[344] = 0;
+    put_file("SETTINGS.BIN", 2410, old, (int)sizeof old, 1);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.rx800_on, 0xFF);
+    CHECK(s.rx800_on != RX800_ON);
+    CHECK_EQ(s.tx_enable, 0);
+    /* a reset: OFF; ON saved and read back, the bytes round it untouched */
+    put_version = 1;
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.rx800_on, 0);
+    s.rx800_on = RX800_ON;
+    s.pskrep = 2;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK(s.rx800_on == RX800_ON);
+    CHECK_EQ(s.rx800_on, 0x5A);
+    CHECK_EQ(s.pskrep, 2);
+    for (int i = 0; i < 8; i++)
+        CHECK_EQ(s.pad864[i], 0);
+    CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
+}
+
 /* the data pages' bytes 640..727 (600..687 on cloud/settings-digital,
  * app/dig_cfg.h): every older file, int16's layouts included, whatever it
  * holds, reads them 0, each page's default, and Transmit stays OFF; a full
@@ -2283,6 +2350,7 @@ int main(void)
     test_fd_last();
     make_card();
     test_pskrep_byte();
+    test_rx800_byte();
     make_card();
     test_comp_on();
     make_card();

@@ -520,13 +520,19 @@ struct settings {
      * without our call, a locator and the Wi-Fi, whatever it says */
     uint8_t pskrep;
     uint8_t pad862[2];                  /* 862..863: padding, saved as 0 */
-    /* 864 SET > Function > 800 MHz RX (drivers/rx800.h): RX800_ON (1) the
-     * extended 470..900 MHz receive-only range is on; 0 off, the default
-     * and every file from before it (864 bytes or shorter reads 0) and a
-     * reset. Receive only: it never turns transmit on, and the US cellular
-     * segments stay blocked whatever it says. */
+    /* 864..871: left free on this branch. Other branches took these bytes
+     * first (2026-12-22): sharc-rx 864..869 (WFM de-emphasis, NB, NR,
+     * monitor), hs-transcode 864 (hsx_xcode) and freedv-app 864
+     * (fdv_mode); whichever merges first keeps them, the others move
+     * (docs/SETTINGS_MAP.md). Saved as 0 here. */
+    uint8_t pad864[8];
+    /* 872 SET > Function > 800 MHz RX (drivers/rx800.h): exactly RX800_ON
+     * (0x5A) on; anything else OFF: the default, a reset, every shorter
+     * file, and any byte another branch wrote here. Receive only: it never
+     * turns transmit on, and the US cellular segments stay refused
+     * whatever it says. If it moves at a merge, keep 0x5A as ON. */
     uint8_t rx800_on;
-    uint8_t pad865[3];                  /* 865..867: padding, saved as 0 (struct a multiple of 4) */
+    uint8_t pad873[3];                  /* 873..875: padding, saved as 0 (struct a multiple of 4) */
 };
 
 
