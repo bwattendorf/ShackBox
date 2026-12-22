@@ -43,7 +43,7 @@ fn events<const B: usize, const W: usize>(d: &mut SizedDecoder<B, W>, x: &[i16])
     v
 }
 
-fn bit(m: Mode) -> u16 {
+fn bit(m: Mode) -> u32 {
     1 << (m.code() - 1)
 }
 
@@ -54,7 +54,22 @@ fn lines(e: &[(u8, u16, Vec<u8>)]) -> usize {
 #[test]
 fn the_full_decoder_fits_every_mode_and_the_small_one_the_shorter_320_wide_ones() {
     assert_eq!(Decoder::fitting(), ALL_MODES_MASK);
-    let small = [Mode::M1, Mode::M2, Mode::S1, Mode::S2, Mode::R36, Mode::R72];
+    // The 320-wide modes whose longest segment fits SMALL_BUF: Martin and
+    // Scottie (incl. the 128-line M3/M4/S3/S4), Robot 36/72 and PD50. Scottie
+    // DX, the wide PD modes (PD120/160/180/240) and Wraase SC2-180 do not.
+    let small = [
+        Mode::M1,
+        Mode::M2,
+        Mode::S1,
+        Mode::S2,
+        Mode::R36,
+        Mode::R72,
+        Mode::M3,
+        Mode::M4,
+        Mode::S3,
+        Mode::S4,
+        Mode::PD50,
+    ];
     assert_eq!(SmallDecoder::fitting(), small.iter().fold(0, |a, m| a | bit(*m)));
     for m in ALL_MODES {
         assert!(Decoder::fits(m), "{}", m.name());
@@ -63,12 +78,12 @@ fn the_full_decoder_fits_every_mode_and_the_small_one_the_shorter_320_wide_ones(
     // Every bit asked for: only those that fit are in force.
     let mut d = SmallDecoder::new();
     assert_eq!(d.modes(), SmallDecoder::fitting());
-    d.set_modes(0xffff);
+    d.set_modes(ALL_MODES_MASK);
     assert_eq!(d.modes(), SmallDecoder::fitting());
     d.set_modes(bit(Mode::M2) | bit(Mode::PD90));
     assert_eq!(d.modes(), bit(Mode::M2));
     let mut f = Decoder::new();
-    f.set_modes(0xffff);
+    f.set_modes(ALL_MODES_MASK);
     assert_eq!(f.modes(), ALL_MODES_MASK);
 }
 
@@ -106,10 +121,10 @@ fn a_mode_that_does_not_fit_starts_nothing() {
     for mode in ALL_MODES.into_iter().filter(|m| !SmallDecoder::fits(*m)) {
         let x = encode(mode);
         let mut full = Decoder::new();
-        full.set_modes(0xffff);
+        full.set_modes(ALL_MODES_MASK);
         assert_eq!(lines(&events(&mut full, &x)), mode.height(), "{}", mode.name());
         let mut small = SmallDecoder::new();
-        small.set_modes(0xffff);
+        small.set_modes(ALL_MODES_MASK);
         assert!(events(&mut small, &x).is_empty(), "{}", mode.name());
         // A Martin picture right after is still read.
         assert_eq!(lines(&events(&mut small, &encode(Mode::M1))), 256, "after {}", mode.name());

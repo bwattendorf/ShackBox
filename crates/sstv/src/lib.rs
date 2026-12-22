@@ -2,13 +2,17 @@
 //! time out. No allocation, and the decoder never holds the picture: each
 //! finished line is handed over and the caller paints it.
 //!
-//! Modes: Martin M1 and M2, Scottie S1, S2 and DX, Robot 36 and 72, PD90,
-//! PD120 and PD180. Timings and VIS codes are from J. L. Barber N7CXI's
-//! "Proposal for SSTV Mode Specifications" (the Dayton Paper, 2000), read
-//! 2026-12-17; the colour formulas are ITU-R BT.601's (the paper's Appendix B
-//! uses the same studio-range Y, R-Y, B-Y). See docs/PROVENANCE.md. **None of
-//! it has been checked against a real SSTV station, recording or program**:
-//! the encoder and decoder agree with each other and with these figures only.
+//! Modes: Martin M1, M2, M3 and M4, Scottie S1, S2, S3, S4 and DX, Robot 36
+//! and 72, Wraase SC2-180, and PD50, PD90, PD120, PD160, PD180 and PD240.
+//! Timings and VIS codes are from J. L. Barber N7CXI's "Proposal for SSTV
+//! Mode Specifications" (the Dayton Paper, 2000), read 2026-12-17 (M1/M2/S1/
+//! S2/DX/Robot/PD90/120/180) and 2026-12-22 (Wraase SC2-180 and PD50/160/240
+//! from the same paper; M3/M4/S3/S4 are the half-height, 128-line versions of
+//! M1/M2/S1/S2, their VIS codes and sizes from sstv.org.uk's spec sheet); the
+//! colour formulas are ITU-R BT.601's (the paper's Appendix B uses the same
+//! studio-range Y, R-Y, B-Y). See docs/PROVENANCE.md. **None of it has been
+//! checked against a real SSTV station, recording or program**: the encoder
+//! and decoder agree with each other and with these figures only.
 //!
 //! Every transmission: 1900 Hz leader (300 ms), 1200 Hz break (10 ms), 1900 Hz
 //! leader (300 ms), then the VIS code in bits of 30 ms (start 1200 Hz, seven
@@ -19,12 +23,15 @@
 //! Inside, a picture is a run of *segments*, each from the end of one sync
 //! pulse to the end of the next (the last has no sync after it):
 //! - Martin: porch 0.572 ms, G, B, R scans each followed by a 0.572 ms
-//!   separator, all at 1500 Hz; sync 4.862 ms. 320 x 256.
+//!   separator, all at 1500 Hz; sync 4.862 ms. Scans 146.432 (M1, M3),
+//!   73.216 ms (M2, M4). 320 x 256 (M1, M2), 320 x 128 (M3, M4).
 //! - Scottie: separator 1.5 ms, G scan, separator 1.5 ms, B scan, sync 9 ms,
 //!   porch 1.5 ms, R scan. The first line has a 9 ms starting sync before it,
 //!   so the red of line n comes after the sync that the green and blue of
-//!   line n came before. Scans 138.240 (S1), 88.064 (S2), 345.6 ms (DX).
-//!   320 x 256.
+//!   line n came before. Scans 138.240 (S1, S3), 88.064 (S2, S4),
+//!   345.6 ms (DX). 320 x 256 (S1, S2, DX), 320 x 128 (S3, S4).
+//! - Wraase SC2-180: porch 0.5 ms at 1500 Hz, then R, G, B scans of 235 ms
+//!   (no separators between them); sync 5.5225 ms. 320 x 256.
 //! - Robot 36: sync 9 ms, porch 3 ms at 1500 Hz, Y 88 ms, separator 4.5 ms
 //!   (1500 Hz on even lines, 2300 Hz on odd), porch 1.5 ms at 1900 Hz, then
 //!   R-Y (even lines) or B-Y (odd lines), 44 ms. 320 x 240; each colour
@@ -34,8 +41,9 @@
 //!   porch 1.5 ms (1500 Hz), B-Y 69 ms. 320 x 240.
 //! - PD: a pair of lines per sync: sync 20 ms, porch 2.08 ms (1500 Hz), Y of
 //!   the first line, R-Y and B-Y of the pair, Y of the second line, all scans
-//!   the same length: 170.240 (PD90, 320 x 256), 121.600 (PD120, 640 x 496)
-//!   and 183.040 ms (PD180, 640 x 496).
+//!   the same length: 91.520 (PD50, 320 x 256), 170.240 (PD90, 320 x 256),
+//!   121.600 (PD120, 640 x 496), 195.584 (PD160, 512 x 400), 183.040
+//!   (PD180, 640 x 496) and 244.480 ms (PD240, 640 x 496).
 //!
 //! Pictures cross this interface as R, G, B bytes, `Mode::width()` pixels a
 //! line (960 bytes for the 320-wide modes, 1920 for PD120 and PD180).
@@ -79,11 +87,37 @@ pub enum Mode {
     PD90,
     PD120,
     PD180,
+    M3,
+    M4,
+    S3,
+    S4,
+    SC2180,
+    PD50,
+    PD160,
+    PD240,
 }
 
-/// Every mode, in the order of their codes (1..=10).
-pub const ALL_MODES: [Mode; 10] =
-    [Mode::M1, Mode::M2, Mode::S1, Mode::S2, Mode::SDX, Mode::R36, Mode::R72, Mode::PD90, Mode::PD120, Mode::PD180];
+/// Every mode, in the order of their codes (1..=18).
+pub const ALL_MODES: [Mode; 18] = [
+    Mode::M1,
+    Mode::M2,
+    Mode::S1,
+    Mode::S2,
+    Mode::SDX,
+    Mode::R36,
+    Mode::R72,
+    Mode::PD90,
+    Mode::PD120,
+    Mode::PD180,
+    Mode::M3,
+    Mode::M4,
+    Mode::S3,
+    Mode::S4,
+    Mode::SC2180,
+    Mode::PD50,
+    Mode::PD160,
+    Mode::PD240,
+];
 
 /// How a mode lays out its colours.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -93,6 +127,7 @@ enum Family {
     Robot36,
     Robot72,
     Pd,
+    Wraase,
 }
 
 /// A colour component of a scan.
@@ -169,6 +204,14 @@ impl Mode {
             Mode::PD90 => 99,
             Mode::PD120 => 95,
             Mode::PD180 => 96,
+            Mode::M3 => 36,
+            Mode::M4 => 32,
+            Mode::S3 => 52,
+            Mode::S4 => 48,
+            Mode::SC2180 => 55,
+            Mode::PD50 => 93,
+            Mode::PD160 => 98,
+            Mode::PD240 => 97,
         }
     }
     pub fn from_vis(v: u8) -> Option<Mode> {
@@ -187,6 +230,14 @@ impl Mode {
             Mode::PD90 => 8,
             Mode::PD120 => 9,
             Mode::PD180 => 10,
+            Mode::M3 => 11,
+            Mode::M4 => 12,
+            Mode::S3 => 13,
+            Mode::S4 => 14,
+            Mode::SC2180 => 15,
+            Mode::PD50 => 16,
+            Mode::PD160 => 17,
+            Mode::PD240 => 18,
         }
     }
     pub fn from_code(c: u8) -> Option<Mode> {
@@ -204,28 +255,40 @@ impl Mode {
             Mode::PD90 => "PD90",
             Mode::PD120 => "PD120",
             Mode::PD180 => "PD180",
+            Mode::M3 => "Martin M3",
+            Mode::M4 => "Martin M4",
+            Mode::S3 => "Scottie S3",
+            Mode::S4 => "Scottie S4",
+            Mode::SC2180 => "Wraase SC2-180",
+            Mode::PD50 => "PD50",
+            Mode::PD160 => "PD160",
+            Mode::PD240 => "PD240",
         }
     }
     pub fn width(self) -> usize {
         match self {
-            Mode::PD120 | Mode::PD180 => 640,
+            Mode::PD120 | Mode::PD180 | Mode::PD240 => 640,
+            Mode::PD160 => 512,
             _ => 320,
         }
     }
     pub fn height(self) -> usize {
         match self {
             Mode::R36 | Mode::R72 => 240,
-            Mode::PD120 | Mode::PD180 => 496,
+            Mode::PD120 | Mode::PD180 | Mode::PD240 => 496,
+            Mode::PD160 => 400,
+            Mode::M3 | Mode::M4 | Mode::S3 | Mode::S4 => 128,
             _ => 256,
         }
     }
     fn family(self) -> Family {
         match self {
-            Mode::M1 | Mode::M2 => Family::Martin,
-            Mode::S1 | Mode::S2 | Mode::SDX => Family::Scottie,
+            Mode::M1 | Mode::M2 | Mode::M3 | Mode::M4 => Family::Martin,
+            Mode::S1 | Mode::S2 | Mode::SDX | Mode::S3 | Mode::S4 => Family::Scottie,
             Mode::R36 => Family::Robot36,
             Mode::R72 => Family::Robot72,
-            Mode::PD90 | Mode::PD120 | Mode::PD180 => Family::Pd,
+            Mode::PD90 | Mode::PD120 | Mode::PD180 | Mode::PD50 | Mode::PD160 | Mode::PD240 => Family::Pd,
+            Mode::SC2180 => Family::Wraase,
         }
     }
     /// Nanoseconds of the main scan (the colour scans, or Y in Robot).
@@ -241,6 +304,14 @@ impl Mode {
             Mode::PD90 => 170_240_000,
             Mode::PD120 => 121_600_000,
             Mode::PD180 => 183_040_000,
+            Mode::M3 => 146_432_000,
+            Mode::M4 => 73_216_000,
+            Mode::S3 => 138_240_000,
+            Mode::S4 => 88_064_000,
+            Mode::SC2180 => 235_000_000,
+            Mode::PD50 => 91_520_000,
+            Mode::PD160 => 195_584_000,
+            Mode::PD240 => 244_480_000,
         }
     }
     fn sync_ns(self) -> u64 {
@@ -248,12 +319,13 @@ impl Mode {
             Family::Martin => 4_862_000,
             Family::Scottie | Family::Robot36 | Family::Robot72 => 9_000_000,
             Family::Pd => 20_000_000,
+            Family::Wraase => 5_522_500,
         }
     }
     /// Segments in a picture.
     fn segments(self) -> usize {
         match self.family() {
-            Family::Martin | Family::Robot36 | Family::Robot72 => self.height(),
+            Family::Martin | Family::Robot36 | Family::Robot72 | Family::Wraase => self.height(),
             Family::Scottie => self.height() + 1,
             Family::Pd => self.height() / 2,
         }
@@ -324,6 +396,13 @@ impl Mode {
                 s.scan(Comp::Cr, y, true, 1, scan);
                 s.scan(Comp::Cb, y, true, 2, scan);
                 s.scan(Comp::Y, y + 1, false, 3, scan);
+            }
+            Family::Wraase => {
+                const PORCH: u64 = 500_000;
+                s.tone(1500, PORCH);
+                s.scan(Comp::R, k16, false, 0, scan);
+                s.scan(Comp::G, k16, false, 1, scan);
+                s.scan(Comp::B, k16, false, 2, scan);
             }
         }
         if !last {
@@ -721,7 +800,7 @@ struct Head {
     sync_run: u32,
     mode: Mode,
     /// Modes that may start a picture, one bit per code (bit 0 = code 1).
-    enabled: u16,
+    enabled: u32,
     /// The next line to hand over, and the segment being collected.
     y: u16,
     seg: u16,
@@ -749,12 +828,12 @@ fn fits_in(mode: Mode, buf: usize, w: usize) -> bool {
 }
 
 /// The modes that fit, one bit per code.
-fn fitting_in(buf: usize, w: usize) -> u16 {
+fn fitting_in(buf: usize, w: usize) -> u32 {
     ALL_MODES.iter().filter(|m| fits_in(**m, buf, w)).fold(0, |a, m| a | 1 << (m.code() - 1))
 }
 
 /// Every mode enabled.
-pub const ALL_MODES_MASK: u16 = (1 << ALL_MODES.len()) - 1;
+pub const ALL_MODES_MASK: u32 = (1 << ALL_MODES.len()) - 1;
 
 const FC: f32 = 1700.0;
 /// Taps of the Hilbert filter (odd), and the magnitudes of its odd taps,
@@ -847,11 +926,11 @@ impl<const BUF: usize, const W: usize> SizedDecoder<BUF, W> {
     /// Choose the modes that may start a picture: bit `code - 1` for each
     /// (see `Mode::code`). Others' VIS codes are ignored. All by default.
     /// Modes that do not fit this decoder (see `fits`) stay off.
-    pub fn set_modes(&mut self, mask: u16) {
+    pub fn set_modes(&mut self, mask: u32) {
         self.0.h.enabled = mask & Self::fitting();
     }
 
-    pub fn modes(&self) -> u16 {
+    pub fn modes(&self) -> u32 {
         self.dec().modes()
     }
 
@@ -863,7 +942,7 @@ impl<const BUF: usize, const W: usize> SizedDecoder<BUF, W> {
     }
 
     /// The modes that fit, one bit per code as in `set_modes`.
-    pub fn fitting() -> u16 {
+    pub fn fitting() -> u32 {
         fitting_in(BUF, W)
     }
 
@@ -907,7 +986,7 @@ impl<const BUF: usize, const W: usize> SizedDecoder<BUF, W> {
 }
 
 impl Dec<dyn Bufs> {
-    fn modes(&self) -> u16 {
+    fn modes(&self) -> u32 {
         self.h.enabled & fitting_in(self.store.buf().len(), self.store.width())
     }
 
@@ -1228,6 +1307,7 @@ impl Dec<dyn Bufs> {
                 self.emit(2 * k, [0, 1, 2], true, out);
                 self.emit(2 * k + 1, [3, 1, 2], true, out);
             }
+            Family::Wraase => self.emit(k, [0, 1, 2], false, out),
         }
         if usize::from(k) + 1 >= mode.segments() {
             self.reset();
