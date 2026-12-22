@@ -552,9 +552,10 @@ into a dummy load first.
 | WEATHER page | **COMING** | US only (National Weather Service). The page is in the firmware but nothing fetches the forecast yet. |
 | PSKReporter spotting | **COMING** | OFF by default. Sends your call and a 4-character grid to the public PSKReporter map. Receive only. In the firmware, not yet tried from a radio. |
 
-Merged on 2026-12-21 and 2026-12-22. **None of this has run on a radio
-yet**: it is built and tested on a PC (host tests, the screen simulator),
-so it is coming, not working.
+Merged on 2026-12-21 and 2026-12-22. Built and tested on a PC (host tests,
+the screen simulator), so it is coming, not working. On the radio
+(2026-12-22) only the POTA, MEMORY > CHIRP and DV GW pages themselves were
+checked (see their rows above); nothing else here has run on a radio yet.
 
 | What | Status | In short |
 |---|---|---|
@@ -570,7 +571,7 @@ so it is coming, not working.
 | Net finder | **COMING** (library only) | A net list with CSV import and export, what is on now and next, and reminders. No screen yet. |
 | SOTA spotting | **COMING** (library only, offline) | Summit references, spot requests and the spot list, a queue for when Wi-Fi is down. **Nothing connects to SOTA** until the SOTA team approves ShackBox. |
 | Porting layer | **COMING** (groundwork) | [docs/PORTING.md](docs/PORTING.md) lists the IC-705-specific places; the transmit band tables moved behind a per-radio file with no change in behaviour. |
-| FreeDV | **COMING** | VA3BPF's FreeDV (700D, 700E, 1600) from Open705 is being merged. It links codec2 under the LGPL-2.1. Its transmit stays bench-locked until checked into a dummy load. |
+| FreeDV | **COMING** (not in v0.6.0-beta.0) | Not in this release. VA3BPF's FreeDV (700D, 700E, 1600) from Open705 comes later as its own app (`APPS\FREEDV.BIN`), with its codec2 (LGPL-2.1) notice. Its transmit stays bench-locked until checked into a dummy load. |
 
 ## Roadmap
 
