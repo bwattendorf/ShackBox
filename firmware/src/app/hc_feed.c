@@ -34,18 +34,7 @@ static int no_room_said;                /* the GUI task's */
 
 uint32_t hc_unix(int y, int mo, int d, int hh, int mm, int ss)
 {
-    static const uint16_t before[12] = { 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334 };
-    int leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
-    int month_days = mo == 2 ? 28 + leap : (mo == 4 || mo == 6 || mo == 9 || mo == 11) ? 30 : 31;
-    uint32_t days;
-
-    if (y < 2000 || y > 2105 || mo < 1 || mo > 12 || d < 1 || d > month_days || hh < 0 || hh > 23 ||
-        mm < 0 || mm > 59 || ss < 0 || ss > 60)
-        return 0;
-    /* days from 1970 to the year's start: 365 each and a day each leap year before it */
-    days = (uint32_t)(y - 1970) * 365u + (uint32_t)((y - 1969) / 4 - (y - 1901) / 100 + (y - 1601) / 400);
-    days += before[mo - 1] + (mo > 2 && leap) + (uint32_t)(d - 1);
-    return days * 86400u + (uint32_t)(hh * 3600 + mm * 60 + ss);
+    return y < 2000 ? 0 : timeset_unix_of(y, mo, d, hh, mm, ss);   /* checked there up to 2105 */
 }
 
 const char *hc_mode_name(int mode)
