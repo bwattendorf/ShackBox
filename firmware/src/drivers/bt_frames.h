@@ -123,5 +123,16 @@ int bt_disconnect_data(uint8_t *out, int kind, const uint8_t addr[6]);
  * 60, 120 s, then every 5 min (it was every 6 s for ever). A link (07 00,
  * 16, 17, the headset's PTT) starts again from 0. */
 int bt_connect_gap_ms(int tries);
+/* Connects to the headset after the module's start, and again after a
+ * link was lost: this many, then none (VA3BPF, Open705 #68: paging an
+ * absent headset fills the 2.4 GHz band beside the Wi-Fi antenna; stock
+ * tries 3). The first connect after a lost link waits BT_LOST_WAIT_MS. */
+#define BT_CONNECT_TRIES 1
+#define BT_LOST_WAIT_MS  2000
+/* 1 if a connect to the paired headset, not connected, is due now: @tries
+ * connects sent since start-up or the last link, @lost the link was lost
+ * (not a start-up), @since_ms since the last connect's answer or the loss.
+ * Never once BT_CONNECT_TRIES were sent, however long since. */
+int bt_connect_due(int tries, int lost, uint32_t since_ms);
 
 #endif

@@ -257,8 +257,8 @@ static int next_frame(void)
  * to 26 ms [HW, VA3BPF, 2026-12-21]. No command he found shortens or
  * stops a page: 01 00 only hides its answer, 04, 08, 10, 11, 14, 27,
  * 28 00, 29, 83, 84 leave it running; 00 switches the module off. */
-#define CONNECT_TRIES   1                   /* 5.1 s */
-#define LOST_WAIT_MS    2000
+#define CONNECT_TRIES   BT_CONNECT_TRIES    /* 5.1 s (bt_frames.h) */
+#define LOST_WAIT_MS    BT_LOST_WAIT_MS
 #define CONNECT_ANSWER_MS 8000
 #define AUDIO_GAP_MS    5000                /* a 1A again after one failed (ours) */
 
@@ -1055,11 +1055,9 @@ static void idle(void)
 
         /* not connected: connect (the headset may also connect by itself
          * meanwhile: connect_headset()); how often and how many times:
-         * CONNECT_TRIES, bt_connect_gap_ms above */
-        uint32_t gap = conn_tries ? (uint32_t)bt_connect_gap_ms(conn_tries) : conn_lost ? LOST_WAIT_MS : 0;
-
-        if (bt.paired && !bt.connected && conn_tries < CONNECT_TRIES &&
-            ticks() - conn_t0 >= gap * TICKS_PER_MS) {
+         * CONNECT_TRIES, bt_connect_gap_ms above: bt_connect_due() */
+        if (bt.paired && !bt.connected &&
+            bt_connect_due(conn_tries, conn_lost, (ticks() - conn_t0) / TICKS_PER_MS)) {
             asked_to = 1;
             choose();                       /* bt_prefer may have come since (the card's settings) */
             if (connect_headset()) {

@@ -203,6 +203,13 @@ int bt_connect_gap_ms(int tries)
     return tries <= (int)(sizeof gap / sizeof gap[0]) ? gap[tries - 1] : 295000;
 }
 
+int bt_connect_due(int tries, int lost, uint32_t since_ms)
+{
+    uint32_t gap = tries ? (uint32_t)bt_connect_gap_ms(tries) : lost ? BT_LOST_WAIT_MS : 0;
+
+    return tries < BT_CONNECT_TRIES && since_ms >= gap;
+}
+
 /* lib.c's format() has no "-" flag: "%-8s" would print "-8s" and leave
  * the kind for the next "%s", each after it one late (the search's number
  * where the name goes). Its "%8s" pads on the right already. */
