@@ -151,17 +151,55 @@ installs with SET > SD Card > Firmware Update, as in install.md, section 5.
   cable is in, each start sleeps again within about 10 ms; a press that
   lands in that window is lost: press again.
 
+## Tested in the emulator (2026-12-21)
+
+ic-705-emu (github.com/va3bpf/ic-705-emu, commit `07a5c37`, QEMU v11.1.1
+built with its `build-qemu.sh`), in WSL, with `hook/705SDB40.dat` from
+this branch (md5 `00392628625e7102bdc507c237d8f545`, rebuilt from the branch: the same
+bytes) and a 64 MB card holding only `\IC-705\BOOT.BIN` (`make -C src
+boot`). Every case is a fresh emulator with a fresh EEPROM, the cable out
+at power-on (`RZA1H_USB_CABLE=0`) and a short POWER press first: the hook
+starts BOOT.BIN (PC `0x2070CEB8`, DSFR `0x0400`). The cable is the
+emulator's USB model, `qom-set /machine/usbf cable true`, which drives
+P3_9 low (PPR3 bit 9 read 0). Then `system_reset` (DSFR 0 after it):
+
+| Case | Result |
+|---|---|
+| cable in, `system_reset` | **pass**: at once and still 5 s later PC `0x180051D0` (the WFI in `hook_standby`, `0x180051CC`), STBCR1 `0xC0`, DSSSR `0x0400`, DSESR `0`, DSCTR `0`, DSFR `0` |
+| then POWER 0.05 s | **pass**: wake with DSFR bit 10, the hook (PC `0x18005xxx`), BOOT.BIN in about 2 s (PC `0x207xxxxx`; its screen: "IC-705 SD boot", USB port open, card SD FAT32) |
+| cable in, `system_reset`, POWER held 15 s | **pass**: the hook's WFI as above, then the stock firmware (PC `0x2001A354`, 60 s later `0x201255A4`), not BOOT.BIN. Its screen was dark: as the stock firmware with USB power |
+| cable out (and `3_9=1`), `system_reset` | **pass**: the stock firmware (PC `0x202D5BF0`), which then went to its own deep standby: PC `0x2007848C`, STBCR1 `0xC0`, DSSSR `0x2418` (the stock firmware's sources) |
+
+The stock 705E140 alone, in the same emulator, reaches its main screen.
+
+What the emulator does not show:
+
+- Why the radio restarts when the cable goes in. `system_reset` stands in
+  for that start; the emulator models neither the supply dip nor the reset
+  supervisor. Only the hook's answer to such a start is tested.
+- The VBUS pin is modelled as a level (usbf.c drives P3_9 with the cable).
+  The hook's five reads 1 ms apart see a clean level; a bouncing VBUS is
+  not modelled.
+- A VBUS deep-standby cancel in the emulator sets DSFR bit 10, the same as
+  POWER (`ic705_emu.py` sets `RZA1H_DSWAKE_BIT=10`). Not used here: the
+  cable went in while BOOT.BIN ran, and the hook arms only PWRK, so the
+  model would not wake on P3_9 anyway (it checks DSSSR).
+- The hold time. A 0.3 s QMP press is on the edge here: of three, one
+  started BOOT.BIN and two the stock firmware (DSFR bit 10 each time, so
+  most likely the hook's 0.5 s escape: in the emulator its cycle counter
+  runs at 1 GHz and emulated time runs slower while it polls). 0.05 s was
+  a short press every time. On the radio the threshold is 0.5 s.
+- APP.BIN: not on the card (not built for this run), so BOOT.BIN stops
+  at "no APP.BIN". The hook's part ends when BOOT.BIN runs.
+- Charging while off, DC, the 3 LED flashes of the diagnostic hook.
+
+An EEPROM left "on" by a run that ended in the stock firmware makes the
+next cold start switch the stock firmware on by itself (the launcher then
+skips its POWER press); delete the state directory's `eeprom.bin` between
+runs.
+
 ## Not tested yet
 
-- No emulator run: there is no IC-705 emulator checkout in WSL
-  (`tools/emu_test.py` needs `../ic-705-emu` or `$IC705_EMU` with its
-  patched QEMU). With one: start the emulator with the card, plug the
-  emulated cable (P3_9 low, probably `qom-set /machine/gpio pins "3_9=0"`
-as for POWER in BOARD.md),
-  `system_reset`, and check that the PC ends in the hook's WFI with
-  STBCR1 = 0xC0 and DSSSR = 0x0400; then a short POWER press must start
-  BOOT.BIN, a 15 s press the stock firmware, and the same reset with
-  `3_9=1` the stock firmware.
 - Not run on a radio. The bench procedure is in `hook/README.md` and
   below.
 
