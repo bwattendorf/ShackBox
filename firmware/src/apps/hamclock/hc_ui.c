@@ -2,6 +2,7 @@
 #include "hc_ui.h"
 #include <string.h>
 #include "gps.h"
+#include "hc_clock.h"
 #include "hc_stations.h"
 #include "input.h"
 #include "keys.h"
@@ -32,12 +33,15 @@ static lv_image_dsc_t band_dsc;
 static uint16_t pal[4][WMAP_COLOURS], pal_grid[4][WMAP_COLOURS];
 static struct wmap_shade shade;
 static struct wst_list stations;
+/* the clock: set by the app's start (hc_ui_set_start_utc), which may come
+ * before hc_ui_build, so it is kept out of u (which the build clears) */
+static struct hc_clock clock;
 
 enum { VIEW_MAP, VIEW_LOOKUP };
 
 static struct {
     lv_obj_t *root, *map, *note;
-    lv_obj_t *utc, *date, *grid_l, *sun_l, *moon_l, *count_l;
+    lv_obj_t *utc, *date, *grid_l, *sun_l, *moon_l, *count_l, *time_l;
     lv_obj_t *look_box, *look_title, *look_line[LOOKUP_LINES], *look_none;
     void (*exit)(void);
     int view;
@@ -47,6 +51,8 @@ static struct {
     struct moon_pos moon;
     int32_t me_lat, me_lon;
     int32_t minute;                     /* the shading's minute of the UTC day, -1 none */
+    int time_src;                       /* hc_clock.h HC_T_* */
+    uint32_t utc;                       /* Unix seconds now; 0 not known */
     const char *stations_csv;
     const uint8_t *look_file;
     uint32_t look_len;
@@ -212,15 +218,28 @@ static void on_map_draw(lv_event_t *e)
 
 static void texts(void)
 {
+    static const char *const from[] = {
+        "", "Time: ShackBox's at the start (about); GPS starting",
+        "Time: from the GPS", "Time: GPS lost, running on",
+    };
     char t[72], g[12];
     struct settings set;
     int count = 0;
 
     settings_get(&set);
-    timeset_utc(t, sizeof t, &gps, lv_tick_get());
-    lv_label_set_text(u.utc, t);
-    timeset_date(t, sizeof t, &gps, lv_tick_get());
-    lv_label_set_text(u.date, t);
+    if (u.utc) {
+        struct timeset_tm tm;
+
+        timeset_civil(u.utc, &tm);
+        lv_snprintf(t, sizeof t, "%02d:%02d:%02d", tm.hh, tm.mm, tm.ss);
+        lv_label_set_text(u.utc, t);
+        lv_snprintf(t, sizeof t, "%04d-%02d-%02d", tm.year, tm.month, tm.day);
+        lv_label_set_text(u.date, t);
+    } else {
+        lv_label_set_text(u.utc, "--");
+        lv_label_set_text(u.date, "--");
+    }
+    lv_label_set_text(u.time_l, from[u.time_src]);
 
     if (gps.on && gps.fix) {
         gps_grid(g);
@@ -372,6 +391,7 @@ void hc_ui_build(lv_obj_t *root, void (*exit)(void))
     u.sun_l = label(root, &lv_font_montserrat_14, 0xFFE040, PANEL_X, y + 66, -PANEL_W);
     u.moon_l = label(root, &lv_font_montserrat_14, 0xC8D0E0, PANEL_X, y + 86, -PANEL_W);
     u.count_l = label(root, &lv_font_montserrat_14, 0x40FF60, PANEL_X, y + 106, -PANEL_W);
+    u.time_l = label(root, &lv_font_montserrat_14, 0x8890A0, MAP_X + 6, WMAP_H + 22, WMAP_W - 12);
 
     button(root, "LOOKUP", PANEL_X, 182, PANEL_W, 1);
     button(root, "EXIT", PANEL_X, 182 + 40, PANEL_W, 0);
@@ -413,16 +433,20 @@ void hc_ui_tick(void)
     u.now_s = lv_tick_get() / 1000;
     hc_stations_load(&stations, u.stations_csv, u.now_s, 0);
 
-    /* the sun and moon from the GPS's UTC */
-    if (gps.on && gps.time_ok) {
-        minute = (gps.hh * 60 + gps.mm);
-        if (!sun_subsolar(gps.year, gps.month, gps.day, gps.hh * 3600 + gps.mm * 60 + gps.ss, &u.sun))
-            u.have_sun = 1, moon_sublunar(gps.year, gps.month, gps.day,
-                                          gps.hh * 3600 + gps.mm * 60 + gps.ss, &u.moon);
-        else
-            u.have_sun = 0;
-    } else {
-        u.have_sun = 0;
+    /* the sun and moon from the app's UTC (hc_clock.h: the hand-over's,
+       then the GPS's) */
+    u.time_src = hc_clock_now(&clock, &gps, lv_tick_get(), &u.utc);
+    u.have_sun = 0;
+    if (u.utc) {
+        struct timeset_tm tm;
+        int32_t sec;
+
+        timeset_civil(u.utc, &tm);
+        sec = tm.hh * 3600 + tm.mm * 60 + tm.ss;
+        minute = tm.hh * 60 + tm.mm;
+        if (!sun_subsolar(tm.year, tm.month, tm.day, sec, &u.sun) &&
+            !moon_sublunar(tm.year, tm.month, tm.day, sec, &u.moon))
+            u.have_sun = 1;
     }
     if (u.have_sun && minute != u.minute) {
         wmap_shade_init(&shade, &u.sun);
@@ -475,6 +499,11 @@ void hc_ui_closed(void)
     u.root = u.map = 0;
 }
 
+void hc_ui_set_start_utc(uint32_t utc, uint32_t at_ms)
+{
+    hc_clock_start(&clock, utc, at_ms);
+}
+
 void hc_ui_set_stations(const char *csv)
 {
     u.stations_csv = csv && csv[0] ? csv : 0;
@@ -500,4 +529,17 @@ void hc_ui_view(int lookup)
 {
     if (u.root)
         show_view(lookup ? VIEW_LOOKUP : VIEW_MAP);
+}
+
+void hc_ui_state(char *out, int size)
+{
+    static const char *const src[] = { "none", "shackbox", "gps", "held" };
+    int count = 0;
+
+    for (int i = 0; i < stations.n; i++)
+        if (wst_fade(&stations.s[i], u.now_s))
+            count++;
+    lv_snprintf(out, (uint32_t)size, "time=%s utc=%s sun=%d stations=%d view=%s",
+                src[u.time_src], u.root ? lv_label_get_text(u.utc) : "-", u.have_sun, count,
+                u.view == VIEW_LOOKUP ? "lookup" : "map");
 }

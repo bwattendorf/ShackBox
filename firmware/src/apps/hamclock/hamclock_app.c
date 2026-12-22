@@ -16,11 +16,14 @@
  * view shows the card's cached records and says the services are off. */
 #include "app_kit.h"
 #include "fat.h"
+#include "gps.h"
+#include "handover.h"
 #include "hc_ui.h"
 #include "lib.h"
 #include "lookup_view.h"
 #include "remote.h"
 #include "sd_paths.h"
+#include "settings.h"
 
 #define STATIONS_BUF 8192
 
@@ -32,6 +35,19 @@ static int read_done;
 static void on_exit(void)
 {
     app_kit_exit();
+}
+
+/* before the scheduler: the clock and the GPS. An app has no clock: it
+ * starts from ShackBox's UTC in the hand-over (left there for the way
+ * back), and its own GPS task (from the kit's FreeRTOS heap, as ShackBox's
+ * main.c starts it) takes over once the receiver has the time. */
+static void start(void)
+{
+    struct handover h;
+
+    if (handover_peek(HANDOVER, &h))
+        hc_ui_set_start_utc(h.utc, 0);  /* the GUI's ms clock starts at 0 here */
+    gps_init();
 }
 
 static void gui_build(lv_obj_t *scr)
@@ -72,8 +88,11 @@ static int read_config(int sdf, uint8_t *dest, uint32_t room, uint32_t *len)
 /* the remote task, the card's owner: read the two files once */
 static void card_ready(void)
 {
+    struct settings s;
     uint32_t len;
 
+    settings_get(&s);
+    gps_set_on(!s.gps_off);             /* on or off as ShackBox keeps it (SET > GPS) */
     if (!read_config(SDF_STATIONS, (uint8_t *)stations_buf, sizeof stations_buf - 1, &len)) {
         stations_buf[len] = 0;
         hc_ui_set_stations(stations_buf);
@@ -132,6 +151,7 @@ const struct app_def app_def = {
     .name = "HAMCLOCK",
     .commands = commands,
     .n_commands = (int)(sizeof commands / sizeof commands[0]),
+    .start = start,
     .gui_build = gui_build,
     .gui_tick = gui_tick,
     .input = on_input,

@@ -106,7 +106,9 @@
 #include "wl_run.h"
 #include "wlgw_run.h"
 #include "apps.h"
+#include "handover.h"
 #include "hc_ui.h"
+#include "timeset.h"
 #include "shackbox_lookup.h"
 #include "keys.h"
 #include "morse_card.h"
@@ -314,6 +316,7 @@ static void tenth(void)
     char t[64];
 
     if (sim_hc_active) {
+        sim_hw_poll();                  /* the app's own GPS (when the script switches it on) */
         hc_ui_tick();
         return;                         /* the app owns the screen now */
     }
@@ -484,6 +487,11 @@ static void sim_hc_exit(void)
         sim_hc_screen = 0;
     }
     sim_hc_active = 0;
+    {
+        struct handover back;
+
+        handover_take(HANDOVER, &back); /* ShackBox's way back takes it */
+    }
     printf("app EXIT: back to ShackBox\n");
 }
 
@@ -503,8 +511,17 @@ static uint8_t sim_hc_lookup[SBX_LOOKUP_CACHE_LEN];
 static void sim_hc_open(void)
 {
     struct sbx_lookup_rec r;
+    struct handover h;
     int len;
 
+    /* as APPS START (app/apps_ui.c, apps.c): the hand-over with
+       ShackBox's UTC; then, as the app's start (hamclock_app.c), a new
+       program whose own GPS has no time yet (the script's "gps on" is
+       that GPS getting it), the clock from the hand-over */
+    handover_put(HANDOVER, 14074000, 2, 69, "HAMCLOCK.BIN", timeset_unix(&gps, lv_tick_get()));
+    gps_set_on(0);
+    if (handover_peek(HANDOVER, &h))
+        hc_ui_set_start_utc(h.utc, lv_tick_get());
     sim_hc_prev = lv_screen_active();
     sim_hc_screen = lv_obj_create(NULL);
     lv_obj_set_style_bg_color(sim_hc_screen, lv_color_hex(0x0A0E16), 0);
@@ -732,6 +749,11 @@ int sim_command(char *line)
             hc_ui_view(0);
         } else if (same_text(w, "lookup")) {
             hc_ui_view(1);
+        } else if (same_text(w, "state")) {
+            char t[200];
+
+            hc_ui_state(t, sizeof t);
+            printf("hamclock: %s\n", t);
         } else if (same_text(w, "exit")) {
             struct input_event e = { .type = INPUT_KEY, .id = KEY_EXIT, .value = 1 };
 

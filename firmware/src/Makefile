@@ -167,7 +167,7 @@ XARA_SRC := apps/xara/xara.c apps/xara/xara_tx.c apps/xara/xara_q.c apps/xara/xa
 # follow-up (docs/cloud/hamclock-app.md).
 HAMCLOCK_SRC := apps/hamclock/hamclock_app.c apps/hamclock/hc_ui.c apps/hamclock/hc_stations.c \
             app/moon.c app/sun.c app/maiden.c app/world_map.c app/world_st.c \
-            app/lookup_view.c app/timeset.c app/hs_pos.c \
+            app/lookup_view.c app/timeset.c app/hs_pos.c apps/hamclock/hc_clock.c \
             $(KIT_SRC)
 APPS     := $(OUT)/apps/XARA.BIN $(OUT)/apps/HAMCLOCK.BIN
 apps: $(APPS)
@@ -373,6 +373,13 @@ LOOKUP_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES
 export TEST_SRC_lookup_view := $(if $(LOOKUP_HOST_LIB),$(LOOKUP_HOST_LIB) -lpthread -ldl,sim/fake_lookup.c -DLOOKUP_FAKE_LIB)
 # test_moon: the sublunar point (the HamClock app's moon)
 TESTS += moon
+# test_hc_clock: the HamClock app's UTC, from the hand-over then the GPS
+TESTS += hc_clock
+export TEST_SRC_hc_clock := app/timeset.c apps/hamclock/hc_clock.c
+# test_hc_app: the HamClock app's glue (apps/hamclock/hamclock_app.c) on
+# stand-ins for the kit, the card, the GPS and the screen
+TESTS += hc_app
+export TEST_SRC_hc_app := -DSIM -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iapps/kit lib/handover.c lib/app_image.c
 # test_hc_stations: STATIONS.CSV into the HamClock app's station list
 TESTS += hc_stations
 export TEST_SRC_hc_stations := app/maiden.c app/world_st.c app/hs_pos.c app/hs_core.c app/prefix.c app/prefix_tab.c apps/hamclock/hc_stations.c

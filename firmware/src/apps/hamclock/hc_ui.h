@@ -26,6 +26,11 @@ int hc_ui_input(const struct input_event *e);
 /* the page's @root being deleted: the map's memory given back */
 void hc_ui_closed(void);
 
+/* The app's start: ShackBox's UTC from the hand-over (Unix seconds, 0 not
+ * known) at @at_ms on the GUI's ms clock (lv_tick_get). Any time, before
+ * hc_ui_build too; the app's own GPS takes over once it has the time
+ * (hc_clock.h). */
+void hc_ui_set_start_utc(uint32_t utc, uint32_t at_ms);
 /* The stations to plot, as \SHACKBOX\CONFIG\STATIONS.CSV's text
  * (NUL-ended; "CALL,GRID" or "CALL,LAT,LON" lines, '#' a comment). The
  * app hands it the file it read from the card; the simulator a made-up
@@ -40,5 +45,8 @@ void hc_ui_lookup_call(const char *call);
 /* show the MAP (0) or the LOOKUP view (1); for the app's console and the
  * simulator (the on-screen LOOKUP/MAP keys do the same) */
 void hc_ui_view(int lookup);
+/* one line of what the screen shows, for the simulator's tests:
+ * "time=gps utc=12:34:56 sun=1 stations=7 view=map ..." */
+void hc_ui_state(char *out, int size);
 
 #endif
