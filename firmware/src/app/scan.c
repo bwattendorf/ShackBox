@@ -19,17 +19,15 @@ static int next_mem(const struct scan *s, int ch, struct mem_ch *c)
     return -1;
 }
 
-/* on to the next channel: SCAN_TUNING there */
-static void advance(struct scan *s, uint32_t now)
+/* one channel on: 0, or -1 if there is none */
+static int step(struct scan *s)
 {
     if (s->cfg.kind == SCAN_MEM) {
         struct mem_ch c;
         int n = next_mem(s, s->ch, &c);
 
-        if (n < 0) {                    /* emptied while scanning */
-            s->state = SCAN_OFF;
-            return;
-        }
+        if (n < 0)                      /* emptied while scanning */
+            return -1;
         s->ch = n;
         s->hz = c.hz;
         s->mode = c.mode;
@@ -37,6 +35,25 @@ static void advance(struct scan *s, uint32_t now)
         s->k = s->k >= s->k_hi ? s->k_lo : s->k + 1;
         s->hz = hz_of(s, s->k);
         s->mode = s->cfg.mode;
+    }
+    return 0;
+}
+
+/* on to the next channel the radio may tune (cfg.ok): SCAN_TUNING there;
+ * SCAN_OFF if a whole round finds none */
+static void advance(struct scan *s, uint32_t now)
+{
+    int64_t round = s->cfg.kind == SCAN_MEM ? MEM_N : s->k_hi - s->k_lo + 1;
+
+    for (int64_t i = 0;; i++) {
+        if (step(s) < 0 || i >= round) {
+            s->state = SCAN_OFF;
+            return;
+        }
+        if (!s->cfg.ok || s->cfg.ok(s->mode, s->hz))
+            break;
+        if (i >= SCAN_SKIP_MAX)         /* a long refused stretch: on next poll */
+            break;                      /* (asked; WAITING skips it) */
     }
     s->state = SCAN_TUNING;
     s->t = now;
@@ -99,7 +116,11 @@ int scan_poll(struct scan *s, uint32_t now, uint32_t hz_now, int open, uint32_t 
         case SCAN_WAITING:
             if (hz_now != s->hz && now - s->t < SCAN_TUNE_MS)
                 return 0;
-            s->state = SCAN_SETTLING;   /* there (or never said so): settle from now */
+            if (hz_now && hz_now != s->hz) {
+                advance(s, now);        /* still elsewhere: refused, skipped */
+                continue;
+            }
+            s->state = SCAN_SETTLING;   /* there (or not known): settle from now */
             s->t = now;
             continue;
         case SCAN_SETTLING:

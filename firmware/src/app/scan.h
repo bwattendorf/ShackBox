@@ -18,7 +18,8 @@
 
 #define SCAN_SETTLE_MS  100
 #define SCAN_DWELL_MS   150
-#define SCAN_TUNE_MS    1000            /* the radio not there by then: on anyway */
+#define SCAN_TUNE_MS    1000            /* the radio not there by then: skipped (refused) */
+#define SCAN_SKIP_MAX   20000           /* refused channels passed over in one step, at most */
 #define SCAN_RESUME_MS  2000
 
 enum scan_kind { SCAN_PROG, SCAN_MEM };
@@ -33,6 +34,9 @@ struct scan_cfg {
     int resume;                         /* 1: on again after a signal; 0: end there */
     /* SCAN_MEM: channel @ch, as memory_get() */
     int (*get)(int ch, struct mem_ch *out);
+    /* a channel the radio may tune in @mode (radio_mode_ok); refused ones
+     * are passed over, never asked for or held on. NULL: every one. */
+    int (*ok)(int mode, uint32_t hz);
 };
 
 struct scan {
@@ -50,7 +54,9 @@ struct scan {
 int scan_start(struct scan *s, const struct scan_cfg *cfg, uint32_t hz, uint32_t now_ms);
 void scan_stop(struct scan *s);
 /* Every few ms while it runs: the radio on @hz_now (0: not known), its
- * squelch @open. Returns 1 with *@hz and *@mode set when the radio is to
+ * squelch @open. A radio still elsewhere SCAN_TUNE_MS after it was asked
+ * refused the channel: it is skipped, never listened to or held (the
+ * squelch is the old frequency's). With @hz_now 0 it goes on anyway. Returns 1 with *@hz and *@mode set when the radio is to
  * be tuned there, else 0. */
 int scan_poll(struct scan *s, uint32_t now_ms, uint32_t hz_now, int open, uint32_t *hz, int *mode);
 int scan_running(const struct scan *s);
