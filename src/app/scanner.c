@@ -23,6 +23,7 @@ static int same_name(const char *a, const char *b)
 void scanner_list_clear(struct scanner_list *l)
 {
     memset(l, 0, sizeof *l);
+    scanner_cfg_default(&l->cfg);
 }
 
 int scanner_parse_mode(const char *s)
@@ -84,7 +85,7 @@ const char *scanner_why_name(int why)
 {
     static const char *const names[SCNR_W_N] = {
         "ok", "frequency", "range", "mode", "too many groups", "priority/lockout", "list full", "too long",
-        "cellular",
+        "cellular", "SET",
     };
 
     return why >= 0 && why < SCNR_W_N ? names[why] : "?";
@@ -93,6 +94,35 @@ const char *scanner_why_name(int why)
 int scanner_hz_blocked(uint32_t hz)
 {
     return (hz >= 824000000u && hz <= 849000000u) || (hz >= 869000000u && hz <= 894000000u);
+}
+
+/* @s as a number in @base (10 or 16, "0x" taken in 16) up to @max: 1 and
+ * *@v, or 0 */
+static int number(const char *s, int base, uint32_t max, uint32_t *v)
+{
+    uint32_t n = 0;
+    int digits = 0;
+
+    if (base == 16 && s[0] == '0' && upper(s[1]) == 'X')
+        s += 2;
+    for (; *s; s++) {
+        char c = upper(*s);
+        uint32_t d;
+
+        if (c >= '0' && c <= '9')
+            d = (uint32_t)(c - '0');
+        else if (base == 16 && c >= 'A' && c <= 'F')
+            d = (uint32_t)(c - 'A' + 10);
+        else
+            return 0;
+        n = n * (uint32_t)base + d;
+        if (n > max || ++digits > 8)
+            return 0;
+    }
+    if (!digits)
+        return 0;
+    *v = n;
+    return 1;
 }
 
 /* 1, 0, or -1 if not a flag */
@@ -223,6 +253,52 @@ static int row(struct scanner_rd *rd, char *s)
     return SCNR_W_OK;
 }
 
+/* a SET line (its first field SET, in any capitals): SCNR_W_OK, the time
+ * set in the list's cfg; else SCNR_W_SET */
+static int set_line(struct scanner_list *l, char *s)
+{
+    static const struct {
+        const char *name;
+        uint32_t lo, hi, unit;
+        uint8_t zero_ok;                /* 0 is taken too (below lo) */
+        uint8_t which;
+    } sets[] = {
+        { "DWELL_MS", 50, 5000, 1, 0, 0 },
+        { "RESUME_S", 0, 60, 1000, 0, 1 },
+        { "PRIORITY_S", 1, 60, 1000, 0, 2 },
+        { "BUSY_S", 10, 3600, 1000, 1, 3 },
+        { "SKIP_S", 5, 3600, 1000, 0, 4 },
+    };
+    char *f[4] = { "", "", "", "" };
+    int n = split(s, f, 4);
+    uint32_t v;
+
+    if (n != 3)
+        return SCNR_W_SET;
+    for (unsigned i = 0; i < sizeof sets / sizeof sets[0]; i++) {
+        if (!same_name(f[1], sets[i].name))
+            continue;
+        if (!number(f[2], 10, 3600000, &v) || ((v < sets[i].lo || v > sets[i].hi) && !(v == 0 && sets[i].zero_ok)))
+            return SCNR_W_SET;
+        v *= sets[i].unit;
+        switch (sets[i].which) {
+        case 0: l->cfg.dwell_ms = v; break;
+        case 1: l->cfg.resume_ms = v; break;
+        case 2: l->cfg.pri_ms = v; break;
+        case 3: l->cfg.busy_ms = v; break;
+        default: l->cfg.skip_ms = v; break;
+        }
+        return SCNR_W_OK;
+    }
+    return SCNR_W_SET;
+}
+
+/* @s starts with the word SET and a comma */
+static int is_set(const char *s)
+{
+    return upper(s[0]) == 'S' && upper(s[1]) == 'E' && upper(s[2]) == 'T' && (s[3] == ',' || s[3] == ' ');
+}
+
 static void line_end(struct scanner_rd *rd)
 {
     char *s = rd->buf;
@@ -240,6 +316,11 @@ static void line_end(struct scanner_rd *rd)
             i++;
         if (i == 9 && (s[9] == ',' || !s[9]))
             goto next;
+    }
+    if (!rd->over && is_set(s)) {
+        if ((why = set_line(rd->l, s)))
+            bad(rd->l, rd->line, why);
+        goto next;
     }
     rd->l->rows++;
     why = rd->over ? SCNR_W_LONG : row(rd, s);
@@ -441,6 +522,7 @@ void scanner_cfg_default(struct scanner_cfg *c)
     c->busy_ms = SCNR_BUSY_MS;
     c->skip_ms = SCNR_SKIP_MS;
     c->resume_ms = SCNR_RESUME_MS;
+    c->dwell_ms = SCNR_DWELL_MS;
 }
 
 static int after(uint32_t now, uint32_t t)
@@ -740,7 +822,7 @@ int scanner_poll(struct scanner *s, uint32_t now, uint32_t hz_now, int open, uin
                 s->ev |= SCNR_EV_HEARD;
                 goto out;
             }
-            if (now - s->t < SCNR_DWELL_MS)
+            if (now - s->t < s->cfg.dwell_ms)
                 goto out;
             if (s->pri_look) {
                 look_back(s, now);
@@ -762,7 +844,7 @@ int scanner_poll(struct scanner *s, uint32_t now, uint32_t hz_now, int open, uin
                 s->last_open = now;
             else
                 s->t = now;
-            if (open && !s->hold && now - s->t >= s->cfg.busy_ms) {
+            if (open && !s->hold && s->cfg.busy_ms && now - s->t >= s->cfg.busy_ms) {
                 finish(s);              /* a carrier that will not go: left a while */
                 add_skip(s, s->cur, now + s->cfg.skip_ms);
                 go_next(s, now);

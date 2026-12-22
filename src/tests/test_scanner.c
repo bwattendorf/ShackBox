@@ -961,6 +961,83 @@ static void test_cellular(void)
     CHECK(scanner_cur(&sc) == 0);
 }
 
+/* ------------------------------------------------------------ the times from the file */
+
+static void test_set_times(void)
+{
+    struct scanner_cfg def;
+    uint32_t t0;
+    int i;
+
+    scanner_cfg_default(&def);
+    CHECK_EQ(def.dwell_ms, SCNR_DWELL_MS);
+    load(five);                                                /* no SET: the defaults */
+    CHECK(!memcmp(&list.cfg, &def, sizeof def));
+    load("SET,DWELL_MS,400\n"
+         "set , resume_s , 5\n"
+         "SET,PRIORITY_S,7\n"
+         "SET,BUSY_S,0\n"
+         "SET,SKIP_S,120\n"
+         "155.10,FM,A,FIRE\n155.20,FM,B,FIRE\n");
+    CHECK_EQ(list.n, 2);
+    CHECK_EQ(list.bad, 0);
+    CHECK_EQ(list.rows, 2);                                    /* SET lines are not channels */
+    CHECK_EQ(list.cfg.dwell_ms, 400);
+    CHECK_EQ(list.cfg.resume_ms, 5000);
+    CHECK_EQ(list.cfg.pri_ms, 7000);
+    CHECK_EQ(list.cfg.busy_ms, 0);
+    CHECK_EQ(list.cfg.skip_ms, 120000);
+    /* bad ones: counted, the default kept */
+    load("SET,DWELL_MS,10\n"                                   /* below 50 */
+         "SET,RESUME_S,61\n"
+         "SET,PRIORITY_S,0\n"
+         "SET,BUSY_S,5\n"                                      /* 0 or 10.. */
+         "SET,SKIP_S,x\n"
+         "SET,COLOUR,3\n"
+         "SET,RESUME_S\n"
+         "SET,RESUME_S,3,4\n"
+         "155.10,FM,A,FIRE\n");
+    CHECK_EQ(list.n, 1);
+    CHECK_EQ(list.bad, 8);
+    CHECK_EQ(list.first[0].line, 1);
+    CHECK_EQ(list.first[0].why, SCNR_W_SET);
+    CHECK(!memcmp(&list.cfg, &def, sizeof def));
+    /* the memory list: the defaults */
+    memset(mems, 0, sizeof mems);
+    mems[0] = (struct mem_ch){ 146520000u, RADIO_FM, "Calling" };
+    scanner_list_from_mem(&list, get_mem, 10);
+    CHECK(!memcmp(&list.cfg, &def, sizeof def));
+
+    /* the scan keeps them: the dwell ... */
+    load("SET,DWELL_MS,600\nSET,RESUME_S,5\nSET,BUSY_S,0\n" "155.10,FM,A,FIRE\n155.20,FM,B,FIRE\n155.30,FM,C,FIRE\n");
+    scanner_init(&sc, &list, &list.cfg);
+    radio_reset();
+    scanner_start(&sc, r.now);
+    run(10000);
+    for (i = 1; i < r.n_visit; i++)
+        CHECK(r.visit_ms[i] - r.visit_ms[i - 1] >= 600 + SCNR_SETTLE_MS + LAG_MS);
+    CHECK(r.n_visit >= 10000 / (600 + SCNR_SETTLE_MS + LAG_MS + 3 * STEP_MS) - 1);
+    /* ... the resume delay ... */
+    set_open(155200000u, 0);
+    run(2000);
+    CHECK(scanner_cur(&sc)->hz == 155200000u);
+    set_open(0, 0);
+    t0 = r.now;
+    i = r.n_visit;
+    run(5000 - 50);
+    CHECK_EQ(r.n_visit, i);                                    /* the default 2 s would have gone */
+    run(100);
+    CHECK_EQ(r.n_visit, i + 1);
+    CHECK(r.visit_ms[i] - t0 >= 5000 - STEP_MS);
+    /* ... and a busy carrier never left (BUSY_S 0) */
+    set_open(155100000u, 0);
+    run(3000);
+    CHECK(scanner_cur(&sc)->hz == 155100000u);
+    run(SCNR_BUSY_MS + 10000);
+    CHECK(scanner_cur(&sc)->hz == 155100000u);
+    CHECK_EQ(r.ended, 1);
+}
+
 int main(void)
 {
     test_parse();
@@ -977,5 +1054,6 @@ int main(void)
     test_saved();
     test_saved_settings();
     test_cellular();
+    test_set_times();
     return check_done("test_scanner");
 }

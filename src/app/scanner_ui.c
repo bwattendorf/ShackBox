@@ -216,7 +216,6 @@ static void restore(struct scanner *sc)
 static void loaded(uint32_t now)
 {
     struct scanner_mem *m = s.m;
-    struct scanner_cfg cfg;
 
     if (m->result != SCNR_R_FILE)
         scanner_list_from_mem(&m->list, memory_get, MEM_N);
@@ -225,8 +224,7 @@ static void loaded(uint32_t now)
         scanner_ui_stop();
         return;
     }
-    scanner_cfg_default(&cfg);
-    scanner_init(&m->sc, &m->list, &cfg);
+    scanner_init(&m->sc, &m->list, &m->list.cfg);   /* the defaults, or the file's SET lines */
     restore(&m->sc);
     scanner_start(&m->sc, now);
     s.started = 1;

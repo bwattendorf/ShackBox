@@ -11,13 +11,18 @@
  *   FREQUENCY,MODE,NAME,GROUP,PRIORITY,LOCKOUT
  *   155.475000,FM,County Fire Disp,FIRE,1,0
  *
+ * or a time:
+ *
+ *   SET,RESUME_S,3
+ *
  * FREQUENCY in MHz (up to 6 decimals; in Hz without a '.'); MODE one of
  * FM AM P25 DMR NXDN NXDN-N DV (also D-STAR, DSTAR) YSF; NAME up to
  * SCNR_NAME characters (more are cut), in double quotes if it has a
  * comma; GROUP up to SCNR_GNAME characters, kept in capitals, empty is
  * OTHER, at most SCNR_GROUPS different; PRIORITY and LOCKOUT 1/Y/YES or
  * 0/N/NO or empty, may be left off. A bad line is skipped and counted
- * (the first SCNR_FIRST kept with their line and reason).
+ * (the first SCNR_FIRST kept with their line and reason). SET lines set
+ * the scan's times (scanner_cfg, the names below).
  *
  * The cellular bands (824-849 and 869-894 MHz) are never scanned:
  * scanner_hz_blocked() refuses them in the file, in the memory list, when
@@ -58,7 +63,7 @@
 #define SCNR_FIRST      3               /* bad lines' reasons kept */
 
 #define SCNR_SETTLE_MS  100
-#define SCNR_DWELL_MS   150
+#define SCNR_DWELL_MS   150             /* each channel listened to, the squelch shut */
 #define SCNR_TUNE_MS    1000
 #define SCNR_RESUME_MS  2000            /* the resume delay, after the squelch shuts */
 #define SCNR_PRI_MS     2000            /* the priority channel looked at this often */
@@ -80,14 +85,24 @@ struct scanner_ch {
 
 /* why a line was skipped */
 enum { SCNR_W_OK, SCNR_W_FREQ, SCNR_W_RANGE, SCNR_W_MODE, SCNR_W_GROUP, SCNR_W_FLAG, SCNR_W_FULL,
-       SCNR_W_LONG, SCNR_W_CELL, SCNR_W_N };
+       SCNR_W_LONG, SCNR_W_CELL, SCNR_W_SET, SCNR_W_N };
 
 struct scanner_bad {
     int line, why;
 };
 
+/* the scan's times (scanner_cfg_default; a list's SET lines change them) */
+struct scanner_cfg {
+    uint32_t pri_ms, busy_ms, skip_ms, resume_ms, dwell_ms;     /* busy_ms 0: never left */
+};
+
+/* a SET line's names, their units and ranges (docs/SCANNER.md):
+ * DWELL_MS 50..5000, RESUME_S 0..60, PRIORITY_S 1..60, BUSY_S 0 (never)
+ * or 10..3600, SKIP_S 5..3600 */
+
 struct scanner_list {
     struct scanner_ch ch[SCNR_MAX_CH];
+    struct scanner_cfg cfg;             /* the defaults and the file's SET lines */
     int n;
     char group[SCNR_GROUPS][SCNR_GNAME + 1];
     int n_groups;
@@ -107,6 +122,7 @@ struct scanner_rd {
     char buf[SCNR_LINE + 1];
 };
 
+/* @l emptied, its times the defaults */
 void scanner_list_clear(struct scanner_list *l);
 /* @l emptied, then ready for the file; @can_tune: 1 for a frequency the
  * receiver covers (radio_can_tune) */
@@ -135,10 +151,6 @@ enum scanner_state { SCNR_OFF, SCNR_EMPTY, SCNR_TUNING, SCNR_WAITING, SCNR_SETTL
 #define SCNR_EV_TUNE  1                 /* tune to *hz, *mode */
 #define SCNR_EV_HEARD 2                 /* a reception began on cur */
 #define SCNR_EV_ENDED 4                 /* one ended: on ended_ch, ended_ms long */
-
-struct scanner_cfg {
-    uint32_t pri_ms, busy_ms, skip_ms, resume_ms;
-};
 
 struct scanner {
     struct scanner_list *l;
