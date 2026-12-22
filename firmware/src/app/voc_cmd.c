@@ -108,6 +108,7 @@ static int bench_frames;
 static struct voc_bench_result bench;
 static int32_t test_sum[2];             /* "voc test": IMBE, Codec 2 */
 static int test_no_room;                /* "voc test": its decoders not taken */
+void (*volatile voc_tick_hook)(void);
 
 /* the frames received */
 static struct {
@@ -502,6 +503,8 @@ static void voc_task(void *arg)
         int got = xQueueReceive(voc_queue, &j, pdMS_TO_TICKS(5)) == pdTRUE;
 
         link_run();
+        if (voc_tick_hook)
+            voc_tick_hook();            /* the hotspot's transcoders (hs_xcode.h) */
         if (!got)
             continue;
         switch (j.what) {

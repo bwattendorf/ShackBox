@@ -41,6 +41,8 @@ const char *hs_air_why_text(int why)
         [HSA_SENT] = "sent",
         [HSA_CUT] = "cut by the transmit guard",
         [HSA_STOPPED] = "stopped",
+        [HSA_XC_MEM] = "no memory to transcode",
+        [HSA_XC_SLOW] = "transcoding too slow",
     };
 
     return why >= 0 && why < HSA_WHY_N ? t[why] : "?";
@@ -49,9 +51,13 @@ const char *hs_air_why_text(int why)
 void hs_air_init(struct hs_air *a)
 {
     int (*take)(int, uint8_t *) = a->feed.take;
+    hs_air_xc_fn xc = a->xc;
+    int (*xc_room)(int, int) = a->xc_room;
 
     memset(a, 0, sizeof *a);
-    a->feed.take = take;                /* the task's callback stays */
+    a->feed.take = take;                /* the task's callbacks stay */
+    a->xc = xc;
+    a->xc_room = xc_room;
 }
 
 int hs_air_busy(const struct hs_air *a)
@@ -105,6 +111,9 @@ int hs_air_begin(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air
         return refuse(a, HSA_TERMINAL);
     if (rd->other_tx)
         return refuse(a, HSA_BUSY);
+    if (r.how == HSR_TRANSCODE &&       /* the room asked before keying */
+        (!a->xc || !a->xc_room || !a->xc_room(hs_codec_of(hs_net_mode(cfg->net)), hs_codec_of(r.to_mode))))
+        return refuse(a, HSA_XC_MEM);
     if (!hs_floor_take(fl, HS_SIDE_NET, now))
         return refuse(a, HSA_FLOOR);
     /* the transmission's IDs (dv_feed.h) */
@@ -125,6 +134,12 @@ int hs_air_begin(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air
     a->feed.priv = c->priv == 1;
     a->feed.cc = me->cc <= 15 ? me->cc : 1;
     a->codec = (uint8_t)hs_codec_of(r.to_mode);
+    a->net_codec = (uint8_t)hs_codec_of(hs_net_mode(cfg->net));
+    a->xc_on = r.how == HSR_TRANSCODE;
+    a->xc_why = 0;
+    a->xc_done = 0;
+    if (a->xc_on)
+        a->xcoded++;
     a->mode = r.to_mode;
     a->wr = a->rd = 0;
     a->net_ended = 0;
@@ -157,10 +172,42 @@ void hs_air_end(struct hs_air *a)
     a->net_ended = 1;
 }
 
-int hs_air_take(struct hs_air *a, int codec, uint8_t f[9])
+/* a transcoded call's next frame (the voc task) */
+static int take_xc(struct hs_air *a, uint8_t *f)
+{
+    uint8_t in[9];
+    int r;
+
+    if (a->xc_why || !a->xc)
+        return 0;                       /* stopped: hs_air_poll lets go */
+    if (a->rd == a->wr) {
+        if (a->net_ended && !a->xc_done) {      /* the end: the encoder's look-ahead out */
+            r = a->xc(a, 0, f);
+            if (r > 0)
+                return 1;
+            a->xc_done = 1;
+            return 0;
+        }
+        a->underruns++;
+        return 0;
+    }
+    memcpy(in, a->ring[a->rd % HS_AIR_RING], 9);
+    __asm__ volatile("" ::: "memory");
+    a->rd++;
+    r = a->xc(a, in, f);
+    if (r < 0) {
+        a->xc_why = (uint8_t)(-r == HSA_XC_MEM ? HSA_XC_MEM : HSA_XC_SLOW);
+        return 0;
+    }
+    return r > 0;                       /* 0: the look-ahead (the mode sends its silence once) */
+}
+
+int hs_air_take(struct hs_air *a, int codec, uint8_t *f)
 {
     if (a->state == HSA_IDLE || codec != a->codec)
         return 0;
+    if (a->xc_on)
+        return take_xc(a, f);
     if (a->rd == a->wr) {
         a->underruns++;
         return 0;
@@ -205,7 +252,11 @@ void hs_air_poll(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air
             ops->ask(0, TXG_SRC_HOTSPOT);       /* radio.c ends it, the voc task its terminator */
             a->state = HSA_ENDING;
             a->why = HSA_STOPPED;
-        } else if (a->net_ended && a->rd == a->wr) {
+        } else if (a->xc_on && a->xc_why) {     /* the transcoder stopped (memory, the CPU guard) */
+            ops->ask(0, TXG_SRC_HOTSPOT);
+            a->state = HSA_ENDING;
+            a->why = a->xc_why;
+        } else if (a->net_ended && a->rd == a->wr && (!a->xc_on || a->xc_done)) {
             ops->ask(0, TXG_SRC_HOTSPOT);
             a->state = HSA_ENDING;
             a->why = HSA_SENT;

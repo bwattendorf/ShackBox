@@ -1,0 +1,200 @@
+/* The hotspot's transcoder (hs_xcode.c): a call's voice frames from one
+ * codec to another through 8 kHz audio, with the vocoders already in the
+ * firmware (src/vocoder, modes/c2enc.c). For the pairs the reframing of
+ * hs_core.h cannot cross (HSR_TRANSCODE): D-STAR's AMBE, P25's IMBE and
+ * M17's Codec 2 to and from each other and AMBE+2 (DMR, YSF V/D, NXDN).
+ * Same-codec pairs never come here: they are reframed, untouched.
+ * docs/HOTSPOT.md "Transcoding".
+ *
+ * Per 20 ms frame: codec A's frame decoded to 160 samples (A's own
+ * decoder), the samples into codec B's encoder. Every codec here has a
+ * 20 ms frame, so the frame count holds; the framing around the frames
+ * (D-STAR's slow data, DMR's 3-frame bursts, YSF's 5-frame V/D frames,
+ * P25's 9-frame LDUs, M17's 2-frame packets) is the network framer's
+ * (nt_tx.h) or the mode transmitter's (dv_feed.h), as for any frame.
+ * The AMBE and IMBE encoders lag one frame (their look-ahead): a call's
+ * first frame gives nothing, and its end flushes the last (hs_xc_flush).
+ *
+ * FLOATING POINT: the AMBE vocoder and the Codec 2 encoder use the VFP.
+ * Everything in hs_xcode.c runs in the voc task only (it has
+ * portTASK_USES_FLOATING_POINT and the encoder's stack); the hotspot task
+ * calls nothing of it (hs_xc_size below is an inline, sizes only). Pure:
+ * no OS; the memory and the clock come from the caller (struct hs_xc_env),
+ * so the host tests run it all (tests/test_hs_xcode.c).
+ *
+ * Memory: a transcoder's state (one decoder, one encoder: up to ~21 KB for
+ * an AMBE encoder) is lent from the heap only while a transcoded call runs
+ * (hs_xslot), asked with heap_room() on the radio so the 32 KB floor
+ * (HEAP_MARGIN) holds; refused (HSX_MEM) without the room.
+ *
+ * CPU guard: each frame's time (decode + encode) is measured; a frame
+ * longer than HS_XC_HARD_US, or HS_XC_AVG_N frames averaging over
+ * HS_XC_AVG_US, ends the transcoding of that call (HSX_SLOW), so a slow
+ * transcode never stalls the voc task's other work frame after frame. */
+#ifndef HS_XCODE_H
+#define HS_XCODE_H
+
+#include <stddef.h>
+#include <stdint.h>
+#include "ambe.h"
+#include "imbe.h"
+#include "c2dec.h"
+#include "c2enc.h"
+#include "hs_core.h"
+
+#define HS_XC_N       160               /* samples a frame, 20 ms at 8 kHz, every codec */
+#define HS_XC_MAX     18                /* bytes of the longest frame (IMBE's) */
+#define HS_XC_HARD_US 40000             /* one frame longer (two frames' time): stop */
+#define HS_XC_AVG_US  14000             /* the average of the last HS_XC_AVG_N above it: stop */
+#define HS_XC_AVG_N   8
+#define HS_XC_LOST_FADE 2               /* lost frames played again (each at half the level) before silence */
+
+enum hs_xc_err { HSX_OK, HSX_PAIR, HSX_MEM, HSX_SLOW, HSX_ERR_N };
+const char *hs_xc_err_text(int e);
+
+/* a codec's frame, bytes: AMBE+2 and D-STAR 9, IMBE 18, Codec 2 8; 0 none */
+static inline int hs_xc_bytes(int codec)
+{
+    return codec == HSC_AMBE2 || codec == HSC_DSTAR ? 9 : codec == HSC_IMBE ? 18 : codec == HSC_C2 ? 8 : 0;
+}
+
+/* a pair this transcoder does: two known codecs, not the same */
+static inline int hs_xc_pair_ok(int from, int to)
+{
+    return hs_xc_bytes(from) && hs_xc_bytes(to) && from != to;
+}
+
+/* the state's parts, each 8-aligned */
+#define HS_XC_AL(n) (((n) + 7u) & ~(size_t)7u)
+static inline size_t hs_xc_dec_size(int codec)
+{
+    return codec == HSC_IMBE ? HS_XC_AL(sizeof(imbe_decoder)) :
+           codec == HSC_C2 ? HS_XC_AL(sizeof(c2dec_t)) : HS_XC_AL(sizeof(ambe_decoder));
+}
+static inline size_t hs_xc_enc_size(int codec)
+{
+    return codec == HSC_IMBE ? HS_XC_AL(sizeof(imbe_encoder)) :
+           codec == HSC_C2 ? HS_XC_AL(sizeof(struct c2enc)) : HS_XC_AL(sizeof(ambe_encoder));
+}
+
+/* ------------------------------------------------------------ one transcoder */
+struct hs_xc {
+    uint8_t from, to;                   /* HSC_* */
+    uint8_t flushed;                    /* look-ahead frames pushed at the end */
+    uint8_t lost_run;                   /* frames lost in a row */
+    void *dec, *enc;                    /* into the memory after this struct */
+    int16_t last[HS_XC_N];              /* the last frame's sound (a lost frame plays it again, fading) */
+    uint32_t in, out, lost;             /* frames: in, out, lost (in) */
+    /* the CPU guard (hs_xc_time) */
+    uint32_t us_win[HS_XC_AVG_N];
+    uint32_t us_n, us_max, us_total;
+};
+
+/* bytes for a transcoder @from -> @to (struct and both states); 0 not a pair */
+static inline size_t hs_xc_size(int from, int to)
+{
+    if (!hs_xc_pair_ok(from, to))
+        return 0;
+    return HS_XC_AL(sizeof(struct hs_xc)) + hs_xc_dec_size(from) + hs_xc_enc_size(to);
+}
+
+/* @x has hs_xc_size(from, to) bytes, 8-aligned: HSX_OK, or HSX_PAIR */
+int hs_xc_init(struct hs_xc *x, int from, int to);
+/* a frame of @from (@n bytes; @in 0 or @n too short: a lost frame) -> a
+ * frame of @to in @out (HS_XC_MAX bytes): its length, or 0 (the encoder's
+ * look-ahead: nothing yet) */
+int hs_xc_frame(struct hs_xc *x, const uint8_t *in, int n, uint8_t *out);
+/* the call's end: the encoder's look-ahead, a frame a call: its length, 0
+ * when all are out */
+int hs_xc_flush(struct hs_xc *x, uint8_t *out);
+/* a frame's time, us, into the guard: HSX_OK or HSX_SLOW */
+int hs_xc_time(struct hs_xc *x, uint32_t us);
+
+/* ------------------------------------------------------------ the memory and the clock */
+struct hs_xc_env {
+    void *(*alloc)(size_t n);           /* heap_room + pvPortMalloc on the radio; 0: no room */
+    void (*release)(void *p);
+    uint32_t (*us)(void);               /* a free-running counter wrapping at 2^32; 0: no guard */
+    uint32_t per_us;                    /* its counts a microsecond (the radio's ticks: 6); 0 or 1: microseconds */
+};
+/* microseconds since @t0 (a count of env->us): the difference first, so a
+ * counter that wraps between the two reads gives the right time */
+static inline uint32_t hs_xc_us_since(const struct hs_xc_env *env, uint32_t t0)
+{
+    return (env->us() - t0) / (env->per_us > 1 ? env->per_us : 1);
+}
+
+/* A transcoder lent for one call: hs_xslot_start takes the memory (and
+ * gives back any it had), _stop gives it back. */
+struct hs_xslot {
+    struct hs_xc *x;                    /* 0: none lent */
+    uint32_t id;                        /* the call it is for (the caller's number) */
+    uint8_t why;                        /* HSX_* the last start or frame stopped on */
+    uint8_t ended;                      /* flushed to the end */
+    uint32_t last_ms;                   /* the caller's clock at its last frame */
+    size_t lent;                        /* bytes lent now */
+    uint32_t calls, refused, slow;
+};
+
+void hs_xslot_init(struct hs_xslot *s);
+/* lend a transcoder @from -> @to for call @id: HSX_OK, HSX_PAIR or HSX_MEM */
+int hs_xslot_start(struct hs_xslot *s, const struct hs_xc_env *env, int from, int to, uint32_t id);
+/* a frame through it, timed: its length, 0 none yet, -1 stopped (s->why;
+ * the memory given back) */
+int hs_xslot_frame(struct hs_xslot *s, const struct hs_xc_env *env, const uint8_t *in, int n, uint8_t *out);
+/* the end: a look-ahead frame (its length), 0 none left */
+int hs_xslot_flush(struct hs_xslot *s, const struct hs_xc_env *env, uint8_t *out);
+void hs_xslot_stop(struct hs_xslot *s, const struct hs_xc_env *env);
+
+/* ------------------------------------------------------------ RF -> network: the tap
+ * The voc task's copy of an RF call (dv_call.h DV_TAP_*, hs_relay.h
+ * HSE_*), its frames transcoded on the way into the relay's ring when the
+ * hotspot asks for it (@want: hs_xtap_want()). A call whose codec is the
+ * network's goes through untouched. When the transcoder can not be lent,
+ * or is too slow, an HSE_XFAIL event (a: hs_core.h HSW_XC_MEM or
+ * HSW_XC_SLOW) tells the relay, which refuses or ends the call. */
+typedef int (*hs_xtap_put_fn)(void *arg, int type, int a, uint32_t src, uint32_t dst, const uint8_t *d, int n);
+
+struct hs_xtap {
+    struct hs_xslot slot;
+    int8_t mode;                        /* HSM_* of the call now; -1 none */
+    uint8_t to;                         /* HSC_* it is transcoded to; 0 not */
+    uint8_t failed;                     /* HSE_XFAIL sent: the rest of the call dropped */
+    uint32_t ids;                       /* calls seen (the slot's id) */
+};
+
+/* what the hotspot task publishes for the tap: the network's codec when RF
+ * calls may be transcoded (hotspot on, RELAY on, XCODE on, linked), and the
+ * RF modes it answers; 0: none */
+static inline uint32_t hs_xtap_want(const struct hs_cfg *c, int linked)
+{
+    int net = hs_net_mode(c->net);
+
+    if (!c->on || c->relay != 1 || c->xcode != 1 || !linked || net < 0)
+        return 0;
+    return (uint32_t)hs_codec_of(net) | (uint32_t)c->rf_modes << 8;
+}
+
+void hs_xtap_init(struct hs_xtap *t);
+/* an event of the tap, at @now_ms, with @want (hs_xtap_want): what goes on
+ * to the ring through @put */
+void hs_xtap_event(struct hs_xtap *t, const struct hs_xc_env *env, uint32_t want, uint32_t now_ms, int type, int a,
+                   uint32_t src, uint32_t dst, const uint8_t *d, int n, hs_xtap_put_fn put, void *arg);
+/* every few ms (the voc task): a call with no event for HS_FLOOR_LOST_MS
+ * gives its transcoder back */
+void hs_xtap_tick(struct hs_xtap *t, const struct hs_xc_env *env, uint32_t now_ms);
+
+/* ------------------------------------------------------------ the bench ("voc xbench") */
+struct hs_xc_bench {
+    int frames;                         /* frames timed */
+    int out;                            /* frames out */
+    uint32_t total_us, max_us;          /* decode + encode */
+    uint8_t why;                        /* HSX_*: HSX_MEM without the room */
+};
+/* @frames frames of a made-up voice encoded in @from (not timed), then
+ * through a transcoder @from -> @to, each frame timed with env->us */
+void hs_xc_bench_pair(const struct hs_xc_env *env, int from, int to, int frames, struct hs_xc_bench *r);
+/* frame @k of the bench's made-up voice (8 kHz) */
+void hs_xc_voice(long k, int16_t pcm[HS_XC_N]);
+
+#endif

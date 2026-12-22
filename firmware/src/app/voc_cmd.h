@@ -17,4 +17,9 @@ struct dv_listen;
 void voc_link_listen(const struct dv_listen *l);
 const struct dv_listen *voc_link_listener(void);    /* the one set, 0 none (any task) */
 
+/* Called by this task every pass (at most 5 ms apart), with its VFP: the
+ * hotspot's transcoders give back their memory there (app/hs_xcode.h).
+ * Set once by the hotspot task; 0 none. */
+extern void (*volatile voc_tick_hook)(void);
+
 #endif

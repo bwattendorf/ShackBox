@@ -20,6 +20,10 @@
  *   HSA_TERMINAL   Network Terminal talking
  *   HSA_BUSY       another transmission on or asked for
  *   HSA_FLOOR      the RF side has the channel (its call or hang time)
+ *   HSA_XC_MEM     transcoded (XCODE on, another codec): no transcoder
+ *                  hook, or the heap has not the room for one (asked
+ *                  BEFORE keying; the voc task may still find less room at
+ *                  the first frame: then it lets go, as for HSA_XC_SLOW)
  * While asked or keyed it lets go (ask 0) at: the network call's end once
  * its frames are out, its frames stopping (HS_FLOOR_LOST_MS), Transmit OFF,
  * the lock shut, RF TX off or the hotspot off, the radio's mode or
@@ -29,7 +33,11 @@
  * HS_AIR_REFUSED_MS: refused (tx_guard's note says why).
  *
  * The frames: the network's, in a ring here (the hotspot task puts, the
- * voc task takes through modes/dv_feed.h); the IDs of the transmission in
+ * voc task takes through modes/dv_feed.h); a transcoded call's (hs_xcode.h)
+ * go through the hook xc on the way out, in the voc task, a frame of the
+ * network's codec in, one of the radio's out (the encoder's look-ahead
+ * frame flushed at the end before letting go); a transcode the CPU guard
+ * stops lets go (HSA_XC_SLOW). The IDs of the transmission in
  * the feed: D-STAR MY the caller, RPT1 / RPT2 our call B / G; DMR the
  * caller's ID and talk group, SETUP's colour code; YSF / M17 the caller. */
 #ifndef HS_AIR_H
@@ -53,6 +61,8 @@ enum hs_air_why {
     HSA_SENT,           /* the call on the air to its end */
     HSA_CUT,            /* radio.c ended it first (SWR, TOT, the limit, Transmit OFF) */
     HSA_STOPPED,        /* let go here: Transmit OFF, the lock, RF TX off, the radio moved, the network lost */
+    HSA_XC_MEM,         /* transcoding: no room for the transcoder */
+    HSA_XC_SLOW,        /* transcoding: too slow (hs_xcode.h's guard) */
     HSA_WHY_N
 };
 const char *hs_air_why_text(int why);
@@ -89,16 +99,33 @@ struct hs_air_me {
     int tot_s;                          /* SETUP TOT */
 };
 
+struct hs_air;
+/* the transcoding hook (the voc task): a frame of the network's codec @in
+ * (0: the call's end, flush) -> one of the radio's in @out (HS_AIR_FRAME
+ * bytes): its length, 0 none yet, or -HSA_XC_* stopped. A new call is a
+ * new a->calls. */
+typedef int (*hs_air_xc_fn)(struct hs_air *a, const uint8_t *in, uint8_t *out);
+
+#define HS_AIR_FRAME 18                 /* bytes of the longest frame taken (P25's IMBE) */
+
 struct hs_air {
     volatile uint8_t state;             /* HSA_* state */
     uint8_t why, route_why;             /* the last refusal or end; HSW_* for HSA_ROUTE */
-    uint8_t codec, mode;                /* the frames' codec; the mode on the air (HSM_*) */
+    uint8_t codec, mode;                /* the frames' codec on the air; the mode on the air (HSM_*) */
     uint8_t net_ended;
+    uint8_t net_codec;                  /* the network's frames' codec (the ring's) */
+    uint8_t xc_on;                      /* 1: transcoded (net_codec -> codec) */
+    volatile uint8_t xc_why;            /* the voc task: HSA_XC_* the transcoder stopped on; 0 running */
+    volatile uint8_t xc_done;           /* the voc task: the flush at the end is out */
+    hs_air_xc_fn xc;                    /* the task's hook (kept by hs_air_init); 0 none */
+    /* the task's (kept by hs_air_init): 1 if the heap has the room for a
+       transcoder @from -> @to (HSC_*); 0, or none: a transcoded call refused */
+    int (*xc_room)(int from, int to);
     struct dv_feed feed;
     uint8_t ring[HS_AIR_RING][9];
     volatile uint32_t wr, rd;
     uint32_t asked_ms, frame_ms;
-    uint32_t calls, keyed, refused, frames, dropped, underruns;
+    uint32_t calls, keyed, refused, frames, dropped, underruns, xcoded;
 };
 
 void hs_air_init(struct hs_air *a);
@@ -114,8 +141,9 @@ void hs_air_poll(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air
                  struct hs_floor *fl, const struct hs_air_ops *ops, uint32_t now);
 /* 1 while asked or on the air (the speaker then plays nothing of it) */
 int hs_air_busy(const struct hs_air *a);
-/* the voc task, through the feed: the next frame of @codec, 1; 0 none */
-int hs_air_take(struct hs_air *a, int codec, uint8_t f[9]);
+/* the voc task, through the feed: the next frame of @codec into @f
+ * (HS_AIR_FRAME bytes), 1; 0 none */
+int hs_air_take(struct hs_air *a, int codec, uint8_t *f);
 
 /* The bench lock (hotspot_tx.h): GEN_TX_BENCH_HOTSPOT, or the USB
  * console's "hotspot unlock" (never saved: shut at every start) */

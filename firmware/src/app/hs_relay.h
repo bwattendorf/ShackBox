@@ -24,6 +24,12 @@
  *       cross-mode (AMBE+2: DMR, YSF, NXDN, reframed): our DMR ID and
  *                         SETUP's TG to DMR, our call to YSF (a cross-mode
  *                         call carries the operator's own registered ID)
+ *       transcoded (XCODE on, another codec, hs_xcode.h; the tap gives the
+ *                         frames already in the network's codec): to DMR
+ *                         our DMR ID and SETUP's TG; to YSF our call; to
+ *                         DExtra and M17 the handheld's call when its mode
+ *                         sent one (D-STAR MY, YSF and M17 source), else
+ *                         ours (a DMR, NXDN or P25 handheld has only an ID)
  * Sending an RF call to the network is not a transmission on the air:
  * nothing here keys the radio. */
 #ifndef HS_RELAY_H
@@ -34,7 +40,9 @@
 #include "nt_tx.h"
 
 /* ------------------------------------------------------------ the tap's ring */
-enum hs_rf_ev_type { HSE_BEGIN = 1, HSE_IDS, HSE_TEXT, HSE_FRAME, HSE_END };
+/* HSE_XFAIL (hs_xcode.h's tap): the call's transcoding could not start or
+ * stopped; a: hs_core.h HSW_XC_MEM or HSW_XC_SLOW */
+enum hs_rf_ev_type { HSE_BEGIN = 1, HSE_IDS, HSE_TEXT, HSE_FRAME, HSE_END, HSE_XFAIL };
 
 #define HSE_DATA 12                     /* a frame (9; Codec 2 8), or a text field's first 12 */
 
@@ -78,7 +86,9 @@ struct hs_relay {
     uint8_t state;                      /* HSRL_* */
     uint8_t why;                        /* hs_core.h HSW_*: the last call's decision */
     uint8_t to_mode;                    /* HSM_* it went out in */
-    uint32_t calls, sent, refused, frames;
+    uint8_t codec;                      /* hs_core.h HSC_* of the frames it sends (the network's) */
+    uint8_t xcoded;                     /* 1: the call is transcoded (HSR_TRANSCODE) */
+    uint32_t calls, sent, refused, frames, xcoded_calls;
 };
 
 void hs_relay_init(struct hs_relay *r);
