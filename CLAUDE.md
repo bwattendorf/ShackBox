@@ -16,6 +16,15 @@ repo's CLAUDE.md must point here
 (https://github.com/bwattendorf/ShackBox/blob/master/CLAUDE.md) and do
 the same. Tell Bruce in one line when something new has appeared.
 
+**RELEASE v0.6.0-beta.0 APPROVED (Bruce, 2026-12-22):** Bruce OKs the
+release and accepts the open RELEASE_CHECKLIST items as they stand (the
+SHARC runtime licence question, VA3BPF's non-commercial clause, Japanese
+radios and Icom 1.41 untested). The release card is the master build that
+passes the full host tests and the full UI self-test on the radio; it pins
+VA3BPF's original FPGA (fixed2 waits for its sideband check); transmit
+starts OFF with the 1 % cap; FreeDV is not in it (FREEDV.BIN comes later).
+Release notes: docs/release/v0.6.0-beta.0.md. Bruce posts the launch posts.
+
 **NOW (Bruce, 2026-12-17 08:52): push what is done and test it.** Do not
 wait for the weekend listen test. (1) Push the firmware work that is
 finished and passing to GitHub now: the combined build beta2-next
