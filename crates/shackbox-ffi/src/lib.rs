@@ -45,6 +45,7 @@ pub mod xara_heap;
 pub mod xara_if;
 pub mod p25t_if;
 pub mod heard_if;
+pub mod prop_if;
 /// Tests that use the shared station table or the map window take this.
 #[cfg(test)]
 pub(crate) static SHARED: std::sync::Mutex<()> = std::sync::Mutex::new(());

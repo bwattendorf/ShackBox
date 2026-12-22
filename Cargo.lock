@@ -485,6 +485,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "propagation"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "psk"
 version = "0.1.0"
 dependencies = [
@@ -596,6 +603,7 @@ dependencies = [
  "pocsag",
  "pota",
  "presets",
+ "propagation",
  "psk",
  "pskreport",
  "repeaters",
