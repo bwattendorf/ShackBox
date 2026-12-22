@@ -161,6 +161,23 @@ def expected(n):
     return np.array(out)
 
 
+def model_lag(left, model):
+    """Line up left's last 1024 samples against model over a lag of 0..699
+    frames; return (largest absolute error, lag), the lowest-error lag.
+
+    None when left is shorter than the window the search needs (1024 for
+    the compared tail plus 699 for the widest lag): a channel that short
+    has already failed its word-count check, and without this guard the
+    slices go empty and np.max raises 'zero-size array to reduction
+    operation maximum', aborting the whole run on a traceback instead of
+    reporting the failure. For every length a real run reaches (well over
+    3000 samples) this returns exactly what the inline search did."""
+    if len(left) < 1024 + 699:
+        return None
+    return min((np.max(abs(left[-1024:] - model[len(left) - 1024 - L:len(left) - L])), L)
+               for L in range(0, 700))
+
+
 class FrameDma:
     """The SPORTs' chained DMA, a frame at a time (two words a channel every
     PERIOD steps; at 200 MHz a 48 kHz frame is about 4000 cycles), so the
@@ -329,8 +346,11 @@ def main():
         # the same filters in Python, on the same input; the output runs
         # a fixed number of frames behind (the half buffer, the start)
         model = expected(len(left) + 700) * g
-        err, lag = min((np.max(abs(left[-1024:] - model[len(left) - 1024 - L:len(left) - L])), L)
-                       for L in range(0, 700))
+        ml = model_lag(left, model)
+        if ml is None:
+            check(False, f'SPORT{x}{ch}: too few samples to compare ({len(left)})')
+            continue
+        err, lag = ml
         if g != 1.0:
             check(af_sent is not None and af_sent < len(out) - 2 * 1536,
                   f'SPORT{x}{ch}: the AF word came {af_sent} words in, before the part checked')
@@ -382,5 +402,34 @@ def main():
     sys.exit(0 if ok else 1)
 
 
+def selftest():
+    """model_lag's guard, without the simulator or a built DSPPROG: an
+    empty or too-short channel returns None (no 'zero-size array' crash),
+    and a full one is still lined up at the right lag. Fails (raises) if
+    the guard is removed."""
+    n = bad = 0
+
+    def want(cond, what):
+        nonlocal n, bad
+        n += 1
+        bad += not cond
+        print(('ok   ' if cond else 'FAIL ') + what)
+
+    want(model_lag(np.array([]), np.array([])) is None, 'empty channel: None, not a crash')
+    want(model_lag(np.ones(1722), np.ones(1722 + 700)) is None, 'one short of the window: None')
+    full = np.zeros(3072)
+    r = model_lag(full, np.zeros(3072 + 700))
+    want(r is not None and r[0] == 0.0 and r[1] == 0, 'identical full channel: error 0 at lag 0')
+    base = np.sin(np.arange(4000) * 0.013)
+    left = base[0:3000]
+    model = base[5:5 + 3700]                     # model 5 frames ahead of left
+    r = model_lag(left, model)
+    want(r is not None and r[1] == 5 and r[0] < 1e-9, 'a 5-frame lag is found exactly')
+    print(f'test_model_lag: {n} checks, {bad} failed')
+    sys.exit(1 if bad else 0)
+
+
 if __name__ == '__main__':
+    if '--selftest' in sys.argv:
+        selftest()
     main()

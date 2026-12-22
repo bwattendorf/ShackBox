@@ -30,7 +30,12 @@
 #include "host.h"
 
 #ifdef UPD_NO_LIB
-/* no PC build of shackbox-modes: stand-ins so this links; main says so */
+/* no PC build of shackbox-modes: stand-ins so this links; main says so.
+ * Include the real header first: the structs (sbx_upd_info, sbx_upd_action)
+ * are then file-scope, so the stand-ins below are definitions of the
+ * header's own prototypes and the compiler refuses to let them drift from
+ * it (a stub with a different signature no longer builds). */
+#include "shackbox_update.h"
 #define STUB(name, ...) int name(__VA_ARGS__) { return -10; }
 uint32_t sbx_upd_work_size(void) { return 64; }
 STUB(sbx_upd_work_init, void *m, uint32_t l)
