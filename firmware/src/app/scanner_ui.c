@@ -19,6 +19,7 @@
 #include "recfile.h"
 #include "scanner.h"
 #include "scanner_file.h"
+#include "scanner_found.h"
 #include "scanner_ui.h"
 #include "settings.h"
 #include "theme.h"
@@ -39,7 +40,7 @@ static struct {
     int chip_rx;                        /* what the chip shows: -1 nothing yet */
     const struct scanner_ch *chip_ch;
     int det_mode;                       /* AUTO: the radio's mode the count below is of; -1 none */
-    uint32_t det_sync0;                 /* ... its decoder's syncs when it came to it */
+    uint32_t det_found0;                /* ... its decoder's validated-decode count when it came to it */
 } s = { .chip_rx = -1, .det_mode = -1 };
 
 static struct {
@@ -184,17 +185,17 @@ static int detect(uint32_t now, uint32_t *hz, int *mode)
 {
     struct scanner_mem *m = s.m;
     const struct scanner_ch *c = scanner_cur(&m->sc);
-    uint32_t syncs, voice;
+    uint32_t found;
     int mode_now = radio.mode;
 
     if (!c || !(c->flags & SCNR_AUTO) || !s.in_rx)
         return 0;
-    counters(mode_now, &syncs, &voice);
+    found = scanner_found_count(mode_now);      /* validated decodes only, not raw sync */
     if (mode_now != s.det_mode) {       /* the radio came to a mode: its count from here */
         s.det_mode = mode_now;
-        s.det_sync0 = syncs;
+        s.det_found0 = found;
     }
-    if (!scanner_detect(&m->sc, now, mode_now, syncs != s.det_sync0, mode))
+    if (!scanner_detect(&m->sc, now, mode_now, found != s.det_found0, mode))
         return 0;
     *hz = c->hz;
     s.det_mode = -1;
