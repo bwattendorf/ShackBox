@@ -36,6 +36,7 @@
 #include "settings.h"
 #include "dv_area.h"
 #include "dv_tx.h"
+#include "dv_feed.h"
 
 #define RATE LINK_RATE
 #define CALL_TIMEOUT (360 * (RATE / 1000))     /* samples: 2 LDUs */
@@ -298,6 +299,12 @@ static void p25_tx_start(void)
     dv_tx_effective(DVTX_P25, &s, &t);
     tx_nac = t.p25_nac;
     tx_tgid = t.p25_tg;
+    if (dv_feed) {                      /* the hotspot (dv_feed.h): the network caller's ID and talk group */
+        if (dv_feed->src_id && dv_feed->src_id <= 0xFFFFFFu)
+            tx_src = dv_feed->src_id;   /* a 24-bit unit ID, as a DMR ID is */
+        if (dv_feed->dst_id && dv_feed->dst_id <= 0xFFFFu && dv_feed->priv != 1)
+            tx_tgid = (uint16_t)dv_feed->dst_id;        /* P25's talk group is 16 bits: else SET's */
+    }
     uint8_t u[88];
     int16_t zero[IMBE_N];
 
@@ -332,6 +339,15 @@ static void p25_tx_stop(void)
 /* a sample of the audio into the encoder; its frames into the queue */
 static void encode(int16_t mic)
 {
+    if (dv_feed) {                      /* the hotspot's frames, not the encoder's (dv_feed.h) */
+        uint8_t f[DV_FEED_MAX];
+
+        if (dv_feed_step(&nin, 3, f) && q_n < QN) {
+            memcpy(queue[(q_rd + q_n) % QN], f, 18);
+            q_n++;
+        }
+        return;
+    }
     pcm[nin++] = mic;
     if (nin == IMBE_N) {
         uint8_t u[88];

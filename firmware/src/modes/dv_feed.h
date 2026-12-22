@@ -1,6 +1,6 @@
 /* Voice frames for a DV transmitter in place of its encoder's (dv_feed.c):
  * the hotspot's network -> RF path (app/hs_air.h). A mode's transmitter
- * (dstar.c, dmr.c, ysf.c, nxdn.c, m17.c) keeps its own framing, modulator,
+ * (dstar.c, dmr.c, ysf.c, nxdn.c, m17.c, p25.c) keeps its own framing, modulator,
  * header and terminator; only the 20 ms voice frames come from the feed,
  * and the IDs in its header from the feed's fields.
  *
@@ -18,9 +18,11 @@
 #define DV_FEED_N 160                   /* transmit audio samples a frame: 20 ms at LINK_AUDIO_RATE */
 
 struct dv_feed {
-    /* the next frame of @codec (call_rx.h's: 1 AMBE+2, 2 D-STAR, 4 Codec 2:
-       8 bytes) into @f; 1 given, 0 none now (the mode sends its silence) */
-    int (*take)(int codec, uint8_t f[9]);
+    /* the next frame of @codec (call_rx.h's: 1 AMBE+2, 2 D-STAR, 9 bytes;
+       3 IMBE, 18 bytes (P25); 4 Codec 2, 8 bytes) into @f, which has room
+       for that codec's frame; 1 given, 0 none now (the mode sends its
+       silence) */
+    int (*take)(int codec, uint8_t *f);
     char my[12];                        /* D-STAR MY1, YSF / M17 source: the network's caller; "" ours */
     char my2[5];                        /* D-STAR MY2 */
     char rpt1[9], rpt2[9];              /* D-STAR: the hotspot's (our call B / G); "" DIRECT */
@@ -39,6 +41,7 @@ extern const struct dv_feed *volatile dv_feed_hotspot;
 /* a mode's encode step under the feed: @nin counts the transmit audio's
  * samples; every DV_FEED_N the feed's next frame into @f: 1 a frame, 0
  * none (not due yet, or the feed had none) */
-int dv_feed_step(int *nin, int codec, uint8_t f[9]);
+#define DV_FEED_MAX 18                  /* bytes of the longest frame (IMBE) */
+int dv_feed_step(int *nin, int codec, uint8_t *f);
 
 #endif
