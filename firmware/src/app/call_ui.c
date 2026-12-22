@@ -19,6 +19,7 @@
 #include "keys.h"
 #include "layout.h"
 #include "popup.h"
+#include "scope.h"
 #include "settings.h"
 #include "softkeys.h"
 #include "theme.h"
@@ -206,7 +207,8 @@ static void set(lv_obj_t *l, const char *text)
 
 static void set_colour(lv_obj_t *l, uint32_t rgb)
 {
-    lv_obj_set_style_text_color(l, ui_c(rgb), 0);
+    if (l)
+        lv_obj_set_style_text_color(l, ui_c(rgb), 0);
 }
 
 static void show(lv_obj_t *o, int on)
@@ -234,9 +236,45 @@ static void on_call_tap(lv_event_t *e)
 
 /* ------------------------------------------------------------ the line and the card */
 
-static struct {
-    lv_obj_t *box, *caller, *name, *dst, *time, *mode;
-} line;
+/* The line: two, one on show at a time, never over anything else.
+ *   SIDE  right of the S-meter (layout "call_side"), empty while
+ *         receiving; the TX figures are there while sending:
+ *           BD4ABC                  0:12
+ *           Wang Wei  TG 46001
+ *   HEAD  the scope's header, in place of its title, when the side is
+ *         not on screen (the scope enlarged):
+ *           PEAK  BD4ABC  Wang Wei  TG 46001  0:12   DMR  FIX  Grid
+ * Neither while sending. */
+enum { L_SIDE, L_HEAD, L_N };
+
+static struct line {
+    lv_obj_t *box, *caller, *name, *dst, *time, *mode;  /* SIDE: no mode */
+} lines[L_N];
+
+static lv_obj_t *line_side, *line_scope, *tx_row;
+
+/* which line shows a call now: L_*, or -1 (sending) */
+static int line_where(void)
+{
+    if (tx_row && !lv_obj_has_flag(tx_row, LV_OBJ_FLAG_HIDDEN))
+        return -1;
+    if (lines[L_SIDE].box && lv_obj_is_visible(line_side))
+        return L_SIDE;
+    return lines[L_HEAD].box ? L_HEAD : -1;
+}
+
+/* @on: the line where it goes (returned, -1 none), else neither; the
+ * scope's title unless the header has the line */
+static int show_line(int on)
+{
+    int w = on ? line_where() : -1;
+
+    for (int i = 0; i < L_N; i++)
+        show(lines[i].box, i == w);
+    if (line_scope)
+        ui_scope_show_title(line_scope, w != L_HEAD);
+    return w;
+}
 
 static struct {
     lv_obj_t *box, *caller, *sub, *name, *place, *dst, *time, *extra, *rx;
@@ -244,31 +282,51 @@ static struct {
 
 void call_ui_attach(lv_obj_t *screen)
 {
-    lv_obj_t *f = ui_layout_find("freq"), *sc = ui_layout_find("scope"), *row, *o;
+    lv_obj_t *sc = ui_layout_find("scope"), *row, *o;
+    struct line *l;
 
-    lv_memzero(&line, sizeof line);
+    lv_memzero(lines, sizeof lines);
     lv_memzero(&card, sizeof card);
-    if (f) {                            /* the chips' row, in the VFO panel */
-        lv_obj_t *panel = lv_obj_get_parent(f);
+    line_side = ui_layout_find("call_side");
+    line_scope = sc;
+    tx_row = ui_layout_find("tx_row");
+    if (line_side) {                    /* SIDE: two rows */
+        int w = lv_obj_get_width(line_side), h = lv_obj_get_height(line_side);
 
-        int w;
-
-        lv_obj_update_layout(panel);
-        w = lv_obj_get_width(panel) - 134 - 6;
-        o = line.box = ui_box(panel, 134, 52, w, 23);
-        ui_panel_style(o, 5, UI_PANEL, UI_PANEL_HI, 0x2E6E86);
+        l = &lines[L_SIDE];
+        o = l->box = ui_box(line_side, 0, 0, w, h);
         lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(o, on_call_tap, LV_EVENT_CLICKED, 0);
-        row = ui_box(o, 6, 0, w - 6 - 52, 23);     /* the mode at the right end */
+        l->caller = ui_text(o, &ui_font_bold_16, UI_FG, "");
+        one_line(l->caller, w - 44);
+        l->time = ui_text(o, &ui_font_semi_14, UI_GREEN, "");
+        lv_obj_align(l->time, LV_ALIGN_TOP_RIGHT, 0, 1);
+        row = ui_box(o, 0, 21, w, h - 21);  /* cut at the screen's edge */
         lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
         lv_obj_set_style_pad_column(row, 8, 0);
-        line.caller = ui_text(row, &ui_font_bold_16, UI_FG, "");
-        line.name = ui_text(row, &ui_font_semi_14, UI_FG, "");
-        line.dst = ui_text(row, &ui_font_semi_14, UI_CYAN, "");
-        line.time = ui_text(row, &ui_font_semi_14, UI_GREEN, "");
-        line.mode = ui_text(o, &ui_font_semi_12, UI_DIM, "");
-        lv_obj_align(line.mode, LV_ALIGN_RIGHT_MID, -6, 0);
+        l->name = ui_text(row, &ui_font_semi_14, UI_FG, "");
+        l->dst = ui_text(row, &ui_font_semi_14, UI_CYAN, "");
+        show(o, 0);
+    }
+    if (sc) {                           /* HEAD: one row, in the header's middle */
+        lv_obj_t *mid = ui_scope_middle(sc);
+        int w = lv_obj_get_width(mid);
+
+        l = &lines[L_HEAD];
+        o = l->box = ui_box(mid, 0, 0, w, UI_SCOPE_HEAD_H);
+        lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(o, on_call_tap, LV_EVENT_CLICKED, 0);
+        row = ui_box(o, 0, 0, w - 64, UI_SCOPE_HEAD_H);     /* the mode at the right end */
+        lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_column(row, 8, 0);
+        l->caller = ui_text(row, &ui_font_semi_12, UI_FG, "");
+        l->name = ui_text(row, &ui_font_semi_10, UI_FG, "");
+        l->dst = ui_text(row, &ui_font_semi_10, UI_CYAN, "");
+        l->time = ui_text(row, &ui_font_semi_10, UI_GREEN, "");
+        l->mode = ui_text(o, &ui_font_semi_10, UI_DIM, "");
+        lv_obj_align(l->mode, LV_ALIGN_RIGHT_MID, 0, 0);
         show(o, 0);
     }
     if (sc) {                           /* over the top of the scope */
@@ -301,14 +359,16 @@ void call_ui_attach(lv_obj_t *screen)
     }
 }
 
-static void update_line(const struct call_entry *e, const struct desc *d, const char *t)
+static void update_line(struct line *l, const struct call_entry *e, const struct desc *d, const char *t)
 {
-    set(line.caller, d->caller);
-    set(line.name, d->place_msg ? d->place : d->name);
-    set_colour(line.name, d->place_msg ? UI_AMBER : UI_FG);
-    set(line.dst, d->dst[0] ? d->dst : "");
-    set(line.time, t);
-    set(line.mode, mode_name(e->mode));
+    set(l->caller, d->caller);
+    set_colour(l->caller, UI_FG);
+    set(l->name, d->place_msg ? d->place : d->name);
+    set_colour(l->name, d->place_msg ? UI_AMBER : UI_FG);
+    set(l->dst, d->dst[0] ? d->dst : "");
+    set_colour(l->dst, UI_CYAN);
+    set(l->time, t);
+    set(l->mode, mode_name(e->mode));
 }
 
 static void update_card(const struct call_entry *e, const struct desc *d, const char *t, int active)
@@ -696,7 +756,7 @@ void call_ui_update(uint32_t hz, int dv, int sig_db)
     struct call_entry e;
     struct desc d;
     char t[16];
-    int on, mode = call_ui_show();
+    int on, w, mode = call_ui_show();
     uint32_t now = now_ms();
 
     call_rx_get(&c);                    /* 0: it was changing; the last copy stands */
@@ -722,12 +782,12 @@ void call_ui_update(uint32_t hz, int dv, int sig_db)
         call_log_make(&c, hz, peak, &e);
         describe(&e, &d);
         duration(t, sizeof t, ((c.active ? now : c.last_ms) - c.start_ms) / 1000);
-        if (mode == CALL_SHOW_LINE && line.box)
-            update_line(&e, &d, t);
         if (mode == CALL_SHOW_CARD && card.box)
             update_card(&e, &d, t, c.active);
     }
-    show(line.box, on && mode == CALL_SHOW_LINE);
+    w = show_line(on && mode == CALL_SHOW_LINE);
+    if (w >= 0)
+        update_line(&lines[w], &e, &d, t);
     show(card.box, on && mode == CALL_SHOW_CARD);
 
     if (pg.want != W_STAY) {            /* a page asked for by a touch or key */

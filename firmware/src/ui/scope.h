@@ -103,5 +103,10 @@ void ui_scope_push(lv_obj_t *scope, const uint8_t *levels, int n);
 /* Back to "no data": clears both pictures and the peak hold, shows @note
  * (0: "NO SCOPE DATA") */
 void ui_scope_clear(lv_obj_t *scope, const char *note);
+/* The header's middle, between the view chip and CENTER / FIX: an empty box (on
+ * top of the title) for another's text, such as a DV call; hide the title
+ * while it is used */
+lv_obj_t *ui_scope_middle(lv_obj_t *scope);
+void ui_scope_show_title(lv_obj_t *scope, bool on);
 
 #endif

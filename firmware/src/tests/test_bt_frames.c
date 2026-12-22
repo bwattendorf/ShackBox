@@ -119,6 +119,29 @@ static void log_text(void)
     CHECK_STR(t, "");
 }
 
+/* Open705 #68: an absent headset is paged BT_CONNECT_TRIES times after
+ * the start and after a lost link, then never again, however long it
+ * stays away (it was every 5 min for ever) */
+static void connect_due(void)
+{
+    int tries = 0;
+    uint32_t last = 0;                  /* the last connect's answer */
+
+    CHECK(bt_connect_due(0, 0, 0));                     /* start-up: at once */
+    CHECK(!bt_connect_due(0, 1, BT_LOST_WAIT_MS - 1));  /* lost: a wait first */
+    CHECK(bt_connect_due(0, 1, BT_LOST_WAIT_MS));
+    /* a day with no headset, a look every second: the start's tries only */
+    for (uint32_t ms = 0; ms < 24u * 3600 * 1000; ms += 1000)
+        if (bt_connect_due(tries, 0, ms - last)) {
+            tries++;
+            last = ms;
+        }
+    CHECK_EQ(tries, BT_CONNECT_TRIES);
+    CHECK(!bt_connect_due(BT_CONNECT_TRIES, 0, 0xFFFFFFFFu));
+    CHECK(!bt_connect_due(BT_CONNECT_TRIES, 1, 0xFFFFFFFFu));
+    CHECK(BT_CONNECT_TRIES >= 1 && BT_CONNECT_TRIES <= 3);   /* at least one, no more than stock */
+}
+
 /* A made-up module's answer to a search, as bytes on the wire: two
  * devices (a keyboard whose address has an FA byte, escaped, and a
  * headset), the keyboard again with its name, one with no name, the end */
@@ -380,6 +403,7 @@ int main(void)
     known();
     connecting();
     backoff();
+    connect_due();
     asking();
     return check_done("test_bt_frames");
 }

@@ -5,8 +5,10 @@
  * being received shows:
  *
  *   OFF   not at all (the default): the screen as it was
- *   LINE  a line over the chips under the frequency:
- *           [BD4ABC  Wang Wei  -> TG 46001  0:12                 DMR]
+ *   LINE  two lines right of the S-meter (or, the scope enlarged, one
+ *         in the scope's header in place of its title):
+ *           BD4ABC                  0:12
+ *           Wang Wei  TG 46001
  *   CARD  a card over the top of the scope: the callsign large, the
  *         name and place from the ID database (ids.c), where the call
  *         goes, how long it has lasted, the slot, colour code or NAC
@@ -23,8 +25,8 @@
 
 enum { CALL_SHOW_OFF, CALL_SHOW_LINE, CALL_SHOW_CARD, CALL_SHOW_N };
 
-/* after the layout built @screen: the line in the VFO panel (where "freq"
- * is), the card over "scope" */
+/* after the layout built @screen: the line in "call_side" and in the
+ * header of "scope", the card over its top */
 void call_ui_attach(lv_obj_t *screen);
 
 /* often (radio_ui_update): the radio on @hz, in a digital voice mode
