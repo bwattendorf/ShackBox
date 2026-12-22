@@ -628,6 +628,11 @@ def main():
         if not p.exists():
             continue
         s = strip_comments(p.read_text(errors="replace"))
+        # no transmit header either (the texts are cleared below, so the
+        # include names are looked at first): tx_guard.h, dv_tx.h, ptt.h ...
+        heads = re.findall(r'^\s*#\s*include\s*"([^"]+)"', s, flags=re.M)
+        bad_heads = [h for h in heads if re.search(r"tx|ptt|key(er|ing)", h, flags=re.I)]
+        ok(not bad_heads, "%s includes a transmit header: %s" % (name, ", ".join(bad_heads)))
         s = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s)        # not the texts it shows
         bad = sorted({n for n in re.findall(r"\b[A-Za-z_]\w*\b", s) if re.search(r"tx|ptt", n, flags=re.I)})
         ok(not bad, "%s (receive only) names transmit: %s" % (name, ", ".join(bad)))
@@ -667,6 +672,19 @@ def main():
         if p.exists() and name != "app/scanner.c":
             ok(not re.search(r"->\s*scan_\w+\s*=|\.\s*scan_\w+\s*=(?!=)", strip_comments(p.read_text())),
                "%s writes no scan_* setting (scanner_saved_store() does)" % name)
+    # the cellular bands are never scanned: scanner_hz_blocked() is
+    # 824-849 and 869-894 MHz, and refuses them in the file (row), the
+    # memory list, when a channel is chosen (usable) and in the tune
+    # itself (scanner_poll); the one tune of the page takes only what
+    # scanner_poll gave (checked above)
+    sc_s = strip_comments(sc_c.read_text()) if sc_c.exists() else ""
+    blocked = body(sc_s, "scanner_hz_blocked")
+    ok("824000000u" in blocked and "849000000u" in blocked and "869000000u" in blocked and "894000000u" in blocked,
+       "scanner.c scanner_hz_blocked(): 824-849 and 869-894 MHz")
+    for fn in ("row", "scanner_list_from_mem", "usable", "scanner_poll"):
+        ok("scanner_hz_blocked(" in body(sc_s, fn), "scanner.c %s(): the cellular block" % fn)
+    ok(re.search(r"case SCNR_TUNING:\s*if \(scanner_hz_blocked\(", body(sc_s, "scanner_poll")) is not None,
+       "scanner.c scanner_poll(): the cellular block before each tune")
 
     # -- MENU > DIGITAL > ACARS tunes the airband by radio_request() only
     # (receive tuning), never radio_set() or a raw write

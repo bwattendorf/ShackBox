@@ -40,7 +40,12 @@ MEMORY SCAN. It opens the scanner's page and starts the scan:
   signal on the priority channel), HOLD, ENCRYPTED: skipped, ALL GROUPS OFF.
   Under it the channel's name, frequency, mode and group (PRI on the
   priority channel), and for a digital call the IDs the decoder gives:
-  `TG 100 from 1234567`.
+  `TG 100 from 1234567`. On a P25, DMR or NXDN channel that line also
+  says the code heard (`NAC 293`, `CC 1 TS 2`, `RAN 5`) and what the
+  signal is: VOICE (a call), DATA (the mode's frames, no voice: a
+  control channel or data) or NO SYNC (a carrier open 1 s without the
+  mode's frames: analog, or another mode, on that frequency). A channel
+  with a CODE shows it after its group.
 - One key per group: touch it to turn the group off (grey) or on again.
 - The last three receptions, newest first, and where the list came from.
 - **STOP** / **START**, **HOLD** (stay on the channel now), **SKIP** (leave
@@ -63,13 +68,19 @@ first (as for SCAN).
 
 | | |
 |---|---|
-| each channel | tuned, 100 ms to settle, 150 ms listening |
+| each channel | tuned, 100 ms to settle, 150 ms listening (the dwell) |
 | a signal | received while the squelch is open; 2 s after it shuts, on (the resume delay) |
 | priority | the first channel flagged PRIORITY (in a group that is on, not locked out) is looked at every 2 s, also while another channel is being received or held; a signal there takes over |
 | hold | stays on the channel; the priority channel is still looked at |
 | busy carrier | a carrier open 60 s without a break (not held) is left and skipped for 60 s |
 | lockout | never stopped on |
-| encrypted | a digital call the decoder flags encrypted is never decoded: ENCRYPTED: skipped is shown, logged, and the channel is skipped for 60 s |
+| encrypted | a digital call the decoder flags encrypted is never decoded: ENCRYPTED: skipped is shown, logged, and the channel is skipped for 60 s (the skip time) |
+| another code | a channel with a CODE: a call (or P25 data) with another code is not stopped on: OTHER CODE: skipped, not logged, the channel left for 10 s (held: it stays, not logged) |
+| cellular | 824-849 and 869-894 MHz are never scanned (the file's line is skipped as `cellular`, a memory channel there is left out, and the scan never tunes one) |
+
+Five of these times can be changed with SET lines in SCANNER.CSV
+(next part): the dwell, the resume delay, the priority period, the busy
+carrier time and the skip time.
 
 Only P25's decoder flags encryption today; DMR, NXDN, D-STAR and YSF calls
 are not checked (nothing marks them).
@@ -92,22 +103,44 @@ spreadsheet (saved as CSV), at `\SHACKBOX\CONFIG\SCANNER.CSV`
     460.300000,DMR,Police Tac,POLICE,0,1
     162.550000,FM,Weather,WX
     151.100000,AM,"Ops, Yard",OTHER
+    460.500000,P25,Shared North,POLICE,0,0,293
+    460.600000,DMR,Shared Tac,POLICE,,,1/2
+    460.700000,AUTO,Mixed Digital,POLICE
+    SET,RESUME_S,4
 
 (the frequencies above are made up.)
 
 | column | |
 |---|---|
 | FREQUENCY | MHz, up to 6 decimals (`155.475`); or Hz without a point (`155475000`). Must be one the receiver covers |
-| MODE | `FM` (also `NFM`), `AM`, `P25`, `DMR`, `NXDN` (9600), `NXDN-N` (4800, also `NXDN48`), `DV` (also `D-STAR`, `DSTAR`), `YSF`; any capitals |
+| MODE | `FM` (also `NFM`), `AM`, `P25`, `DMR`, `NXDN` (9600), `NXDN-N` (4800, also `NXDN48`), `DV` (also `D-STAR`, `DSTAR`), `YSF`; or `AUTO` (also `DIGITAL`): the digital mode found on the air (below); any capitals |
 | NAME | up to 16 characters (more are cut); in double quotes if it has a comma, `""` for a quote |
 | GROUP | up to 10 characters, kept in capitals; empty is OTHER; at most 8 groups |
 | PRIORITY | `1`, `Y`, `YES`: the priority channel (the first such one is used); `0`, `N`, `NO` or empty: not |
 | LOCKOUT | `1`, `Y`, `YES`: locked out (not scanned until UNLOCK); `0`, `N`, `NO` or empty: not |
+| CODE | digital channels of one mode only (not AUTO), empty for any: P25 the NAC in hex `000`..`FFF` (`293`, `0x293`); DMR the colour code `0`..`15`, and a timeslot after a slash (`1/2`: CC 1, slot 2); NXDN the RAN `1`..`63`. A call with another code is not stopped on (above) |
 
-PRIORITY and LOCKOUT may be left off the line. The header line (it starts
+PRIORITY, LOCKOUT and CODE may be left off the line (empty columns
+between are fine: `460.6,DMR,Tac,PD,,,1`).
+
+**SET lines** change the scan's times for this list (anywhere in the
+file; each `SET,NAME,number`):
+
+| SET | | default | range |
+|---|---|---|---|
+| `DWELL_MS` | each channel listened to, ms | 150 | 50..5000 |
+| `RESUME_S` | the resume delay after the squelch shuts, s | 2 | 0..60 |
+| `PRIORITY_S` | the priority channel looked at every, s | 2 | 1..60 |
+| `BUSY_S` | a carrier open this long is left, s (0: never) | 60 | 0, 10..3600 |
+| `SKIP_S` | a busy carrier or an encrypted call skipped for, s | 60 | 5..3600 |
+
+A SET line with a name not listed or a number out of range is a bad line
+(the default stays). Firmware from before reads SET lines as bad lines
+too, and the CODE column not at all. The header line (it starts
 with FREQUENCY) is optional and skipped. At most 200 channels and 64 KB;
 a line longer than 160 characters is skipped. A line that is not right
-(a bad frequency, a mode not listed, a ninth group, a bad flag) is skipped
+(a bad frequency, a cellular one, a mode not listed, a ninth group, a bad
+flag, a bad code, a bad SET) is skipped
 and counted: the page says how many (`8 ch, 5 groups, 1 bad`), and the
 radio's log names the first ones.
 
@@ -148,6 +181,32 @@ channels. Settings files from before read these bytes as 0: nothing
 kept, the scanner as its file says. SET > SD Card's settings copy
 carries them too.
 
+### AUTO channels: the digital mode found on the air
+
+A channel whose MODE is `AUTO` (or `DIGITAL`) is for a frequency whose
+digital mode you do not know, or that carries more than one. When its
+squelch opens, the radio's own decoders are tried in turn, each for
+0.6 s from when the radio is in its mode: P25, DMR, NXDN (9600), NXDN-N
+(4800), YSF, D-STAR. The first whose frames it hears (P25 data units,
+DMR or NXDN frame syncs, YSF FICHs, D-STAR syncs) is kept for the rest of
+the reception, and from then on it is the call display's as on any
+channel of that mode: the unit and talkgroup IDs (P25, DMR, NXDN), the
+code heard, VOICE / DATA / NO SYNC, ENCRYPTED: skipped (P25). The page
+shows `AUTO DMR` (the mode found), and the log the mode found.
+
+None of them in about 4 s (six tries): FM for the rest of the
+reception (analog, or a mode the radio does not decode), shown and
+logged as NO SYNC. The mode found is the first one tried at the next
+reception, so a channel heard before is found at once; after FM the
+next reception starts from the digital mode again. The cost: up to
+about 4 s of a call before its audio, and an analog channel marked AUTO
+is muted that long every time: give analog channels FM.
+
+Receive only: the search changes only the mode the receiver listens in,
+through the same call as every tune. Decoded are only what the radio
+decodes already, in the clear; an encrypted call is never decoded.
+Trunked systems are still not followed.
+
 ## The heard log
 
 Each reception is a line in `\SHACKBOX\LOGS\SCANLOG.CSV` (an older card's
@@ -156,21 +215,60 @@ later. Past 64 KB the file becomes `SCANLOG1.CSV` (an older one deleted)
 and a new SCANLOG.CSV begins, so the log never takes more than about
 128 KB.
 
-    utc,uptime_s,frequency_mhz,mode,group,name,seconds,unit_id,to_id,to_group,encrypted
-    2026-12-16T14:47:04Z,129,460.100000,P25,POLICE,"Police North",1,1234567,100,1,0
+    utc,uptime_s,frequency_mhz,mode,group,name,seconds,unit_id,to_id,to_group,encrypted,code,kind
+    2026-12-16T14:47:04Z,129,460.100000,P25,POLICE,"Police North",1,1234567,100,1,0,NAC 293,voice
 
 `utc` is empty without the GPS's time; `uptime_s` is the radio's seconds
 since it started; `unit_id`, `to_id`, `to_group` (1: a talkgroup) are
 empty when the decoder gave none; `encrypted` is 1 for a call the decoder
-flagged encrypted (never decoded). The log may hold what you heard: treat
+flagged encrypted (never decoded); `code` the code heard (`NAC 293`,
+`CC 1 TS 2`, `RAN 5`) and `kind` `voice`, `data` or `nosync` on P25, DMR
+and NXDN channels (both empty otherwise). A log begun by firmware from
+before keeps its old header line: the new lines have the two columns
+more, at the end. The log may hold what you heard: treat
 it as private (release and setup tools never pack or overwrite
 SCANNER.CSV or the logs).
 
 ## Memory
 
-The scanner's list, its state and the log's buffer (about 7 KB) come from
-the heap while it runs and are given back when it stops; a few hundred
-bytes stay in RAM (the page's labels and the reception being logged).
+The scanner's list, its state and the log's buffer (about 7.7 KB, of it
+about 440 bytes for the codes, the times and the decoder counters) come
+from the heap while it runs and are given back when it stops; a few
+hundred bytes stay in RAM (the page's labels and the reception being
+logged). The 2026-12-21 additions are about 3.8 KB of code and no .bss
+(the codes, times and kind 2.9 KB, AUTO 0.9 KB; RAM free 26,664 ->
+22,856 bytes with shackbox-modes 7a19fa386; the 32,768 floor is already
+missed by that library on this firmware before them).
+
+## Groups finished, digital codes (2026-12-21)
+
+What phase 1 left, built in this order (host tests only, not yet on a
+radio), receive only throughout:
+
+1. **The cellular block.** 824-849 and 869-894 MHz are never scanned,
+   whatever the receiver could do: a line of SCANNER.CSV there is skipped
+   (reason `cellular`), a memory channel there is left out of the list,
+   and the scan itself never tunes one (`scanner_hz_blocked()`, checked
+   where a channel is chosen and again before each tune). The IC-705
+   stops at 470 MHz today; this keeps the scanner safe on a build that
+   reaches further.
+2. **Times from the file.** `SET` lines in SCANNER.CSV set the dwell,
+   resume delay, priority period, busy-carrier time and skip time (the
+   ideas list's "scanner resume/priority/busy-skip times"); a bad value is
+   a bad line, counted like any other.
+3. **A code per digital channel.** A seventh column, CODE: the P25 NAC,
+   the DMR colour code (and timeslot), the NXDN RAN. A call whose code is
+   not the channel's is not stopped on (not logged, the channel left for
+   10 s): two users of one frequency told apart, as a code squelch.
+4. **What is on the channel.** The page shows the code heard (NAC, CC and
+   TS, RAN) and whether the signal is VOICE (a call the decoder follows),
+   DATA (the mode's frame sync, no voice call: a control channel or data)
+   or NO SYNC (a carrier without the mode's sync: analog, or another
+   mode). The heard log gains `code` and `kind` columns at the end.
+
+Not in this round (needs the decoders, not the scanner): trunk tracking,
+P25 Phase 2, a CTCSS/DCS check on analog channels, decoding data content.
+No encrypted voice is ever decoded.
 
 ## The code
 
@@ -180,3 +278,4 @@ bytes stay in RAM (the page's labels and the reception being logged).
 | `src/app/scanner_log.c` | the log appended and turned over (tested on a FAT16 image) |
 | `src/app/scanner_file.c` | the remote task: SCANNER.CSV read, the log written, the heap block |
 | `src/app/scanner_ui.c` | the page, the chip, the scan driven from the GUI task |
+| `src/tests/test_scanner_rx.c` | every path of scanner.c with tx_guard linked in: never a transmit request, every tune a receive mode, never cellular |
