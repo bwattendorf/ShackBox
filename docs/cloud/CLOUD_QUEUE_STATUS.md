@@ -108,3 +108,21 @@ low-conflict (comments/docs). riscon-research, p25-phase2, tinysa-tool are libra
   DCS are greyed out "not supported yet" in the directory.
 - Shares the Wi-Fi HTTPS fetch path with weather/propagation/pskreporter/heard-fetch (on-radio
   refresh, OFF by default) — same thin-shared-layer caveat.
+
+## Update ~15:11 ET — 3 more (18 total today); dv-directory re-sent but already running
+
+- cloud/lib-ram-diet (URGENT, may block release): the ARM static lib (.bss+.data of
+  libshackbox_modes) grew ~23 KB on today's master and pushed firmware below the 32768-byte
+  free floor. This is the LIBRARY side; cloud/ram-find + cloud/ram-rec are the firmware side
+  (rec.c ~65 KB). All three must land to clear the floor. lib-ram-diet CHANGES CRATE C
+  SIGNATURES (adds *_in caller-lent forms) — its doc will list which firmware callers the
+  laptop must move. Merge lib-ram-diet and move those callers before trusting the RAM line.
+- cloud/scanner-fixes: (a) AUTO sticks on "AUTO DV" on analog FM (NOAA 162.550) because
+  dstar_stats.syncs counts on FM voice/noise — require a real D-STAR sync before "found",
+  check the same false-found risk on the other AUTO modes; (b) SCANNER page bottom-line overlap.
+- cloud/nightly-checks: firmware/tools/ui_checks_new.py — extra receive-only UI self-test
+  checks for pages added since 12-20 (MONITOR/TPF "not yet", SCANNER/AUTO, call-sign follow,
+  web-login notes, 800 MHz OFF row, hotspot SETUP). Test says a forbidden command (tx/go/md/
+  fpga/put/restart) in the file fails the build.
+- NOTE: cloud/dv-directory appeared again in this batch but was already fired at 14:55 and is
+  running — not re-fired.
