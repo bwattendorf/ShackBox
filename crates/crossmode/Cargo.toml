@@ -1,0 +1,9 @@
+[package]
+name = "crossmode"
+description = "no_std cross-mode reframing for the ShackBox built-in hotspot: moves voice frames between digital-voice modes that share a vocoder (DMR, YSF DN, NXDN, dPMR all AMBE+2 half-rate), without transcoding, and maps call/talkgroup/room metadata across. Refuses pairs whose vocoders differ."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]

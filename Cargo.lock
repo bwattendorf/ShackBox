@@ -113,6 +113,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "crossmode"
+version = "0.1.0"
+
+[[package]]
 name = "cw"
 version = "0.1.0"
 dependencies = [
@@ -517,6 +521,7 @@ dependencies = [
  "chirp",
  "civ",
  "contest",
+ "crossmode",
  "cw",
  "cwassist",
  "detect",

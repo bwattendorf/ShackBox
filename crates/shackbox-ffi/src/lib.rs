@@ -37,6 +37,7 @@ pub mod eq_if;
 pub mod track_if;
 pub mod civ_if;
 pub mod dpmr_if;
+pub mod crossmode_if;
 pub mod xara_heap;
 pub mod xara_if;
 pub mod p25t_if;
@@ -664,6 +665,7 @@ mod abi_guard {
             include_str!("track_if.rs"),
             include_str!("civ_if.rs"),
             include_str!("dpmr_if.rs"),
+            include_str!("crossmode_if.rs"),
             include_str!("winlink_if.rs"),
             include_str!("hamclock_if.rs"),
             include_str!("weather_if.rs"),

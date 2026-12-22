@@ -72,6 +72,7 @@ eq = { path = "../eq" }
 track = { path = "../track" }
 civ = { path = "../civ" }
 dpmr = { path = "../dpmr" }
+crossmode = { path = "../crossmode" }
 winlink = { path = "../winlink" }
 hamclock = { path = "../hamclock" }
 weather = { path = "../weather" }
