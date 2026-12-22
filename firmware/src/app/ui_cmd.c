@@ -56,6 +56,7 @@
 #include "wifi.h"
 #include "replay.h"
 #include "pskrep.h"
+#include "heard_run.h"
 #ifdef SBX_UPDATE
 #include "update_cmd.h"
 #endif
@@ -694,6 +695,15 @@ static int cmd_pskrep(int argc, char **argv)
     return CMD_OK;
 }
 
+/* "who heard my call" (heard_run.h): what it is doing */
+static int cmd_heard(int argc, char **argv)
+{
+    if (argc)
+        return CMD_USAGE;
+    heard_run_info();
+    return CMD_OK;
+}
+
 /* instant replay (replay.h): play, stop, save as the SPEECH key does; its state */
 static int cmd_replay(int argc, char **argv)
 {
@@ -842,6 +852,7 @@ const struct remote_command ui_commands[] = {
     { "dvtx", "[unlock|lock dmr|ysf|p25|nxdn|m17|mem|reply]", 0,
       "the DV modes' TX settings: what a PTT sends now (the fixed values while locked); unlock for the bench (USB only, not saved, NOT bench-tested) (dv_tx_cmd.c)", dv_tx_cmd },
     { "pskrep", "", 0, "PSKReporter (SET > Function): on or off, our call and 4-character grid, the socket, the next report, the spots (pskrep_run.c)", cmd_pskrep },
+    { "heard", "", 0, "who heard my call (SET > Function > Heard Map): on or off, ready, the stations on the map, the next query; the HTTPS fetch is not wired yet (heard_run.c)", cmd_heard },
     { "replay", "[play|stop|save]", 0, "instant replay (SET > Function, the SPEECH key): play, stop or save the last seconds heard; its state (replay.c)", cmd_replay },
     { "hotspot", "[unlock|lock]", 0, "the hotspot (MENU > DV GW): the link, the calls, RF -> net and net -> RF, its stack and the heap; unlock|lock its RF TX bench lock (USB console, never saved) (hotspot.c)", cmd_hotspot },
     { "netterm", "[on|off|unlock|lock]", 0,
