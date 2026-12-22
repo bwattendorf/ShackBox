@@ -173,6 +173,24 @@ pub extern "C" fn sbx_p25t_block_add(lo_hz: u32, hi_hz: u32) -> c_int {
     c_int::from(st().t.add_blocked(lo_hz, hi_hz))
 }
 
+/// Add one receive range (Hz, inclusive) the radio's tuner can reach.
+/// Until a range is set every unblocked frequency may be tuned; once any
+/// range is set only frequencies inside one are tuned, so the firmware
+/// installs the radio's real ranges (e.g. the IC-705's 0.03..200 MHz and
+/// 400..470 MHz, which keeps 700/800 MHz grants off a radio that cannot
+/// reach them). The cellular and other blocks still apply inside a range.
+/// 1 if added; 0 when full (6) or `hi` is below `lo`.
+#[no_mangle]
+pub extern "C" fn sbx_p25t_rx_range_add(lo_hz: u32, hi_hz: u32) -> c_int {
+    c_int::from(st().t.add_rx_range(lo_hz, hi_hz))
+}
+
+/// Remove all receive ranges (back to unrestricted; blocks still apply).
+#[no_mangle]
+pub extern "C" fn sbx_p25t_rx_range_clear() {
+    st().t.clear_rx_ranges();
+}
+
 /// Start hunting from the first control channel (the first poll asks to
 /// tune there).
 #[no_mangle]
@@ -260,6 +278,7 @@ pub const EV_CC_FOUND: u8 = 8;
 pub const EV_CC_LOST: u8 = 9;
 pub const EV_SITE: u8 = 10;
 pub const EV_UNKNOWN: u8 = 11;
+pub const EV_OUT_OF_RANGE: u8 = 12;
 
 /// Next event for the screen: 1 and `out` filled, or 0 when none.
 ///
@@ -318,6 +337,11 @@ pub unsafe extern "C" fn sbx_p25t_event(out: *mut SbxP25tEvent) -> c_int {
         }
         Event::Blocked { tg, freq_hz } => {
             v.kind = EV_BLOCKED;
+            v.tg = tg;
+            v.freq_hz = freq_hz;
+        }
+        Event::OutOfRange { tg, freq_hz } => {
+            v.kind = EV_OUT_OF_RANGE;
             v.tg = tg;
             v.freq_hz = freq_hz;
         }
