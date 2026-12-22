@@ -492,6 +492,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "rxgrp"
+version = "0.1.0"
+dependencies = [
+ "dstar-dr",
+]
+
+[[package]]
 name = "sat"
 version = "0.1.0"
 dependencies = [
@@ -553,6 +560,7 @@ dependencies = [
  "pskreport",
  "repeaters",
  "rtty",
+ "rxgrp",
  "sat",
  "sideband",
  "skimmer",
