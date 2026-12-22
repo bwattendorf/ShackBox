@@ -11,7 +11,6 @@
 #include "gps.h"
 #include "settings.h"
 #include "timeset.h"
-#include "hc_feed.h"
 #include "ft8_rx.h"
 #include "wspr_rx.h"
 #include "heap_room.h"
@@ -47,18 +46,7 @@ static void give_back(void *m)
 /* the GPS's UTC, Unix seconds; 0 not known */
 static uint32_t utc_now(uint32_t now_ms)
 {
-    uint32_t at, t;
-    int y, mo, d, hh, mm, ss;
-
-    if (!timeset_ok(&gps, now_ms))
-        return 0;
-    do {
-        at = gps.rmc_ms;
-        y = gps.year, mo = gps.month, d = gps.day;
-        hh = gps.hh, mm = gps.mm, ss = gps.ss;
-    } while (at != gps.rmc_ms);
-    t = hc_unix(y, mo, d, hh, mm, ss);
-    return t ? t + (now_ms - at) / 1000u : 0;
+    return timeset_unix(&gps, now_ms);
 }
 
 /* the decodes since the last look, into the library (pskrep_ft8 and

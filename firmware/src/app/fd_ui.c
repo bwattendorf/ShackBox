@@ -81,17 +81,7 @@ static uint32_t khz_now(void)
 /* the GPS's UTC, seconds since 1970; 0 if not known */
 static uint32_t utc_now(void)
 {
-    uint32_t at;
-    int y, mo, d, hh, mm, ss;
-
-    if (!timeset_ok(&gps, now_ms()))
-        return 0;
-    do {
-        at = gps.rmc_ms;
-        y = gps.year, mo = gps.month, d = gps.day;
-        hh = gps.hh, mm = gps.mm, ss = gps.ss;
-    } while (at != gps.rmc_ms);
-    return fd_net_unix(y, mo, d, hh, mm, ss);
+    return timeset_unix(&gps, now_ms());
 }
 
 static void say(const char *t)
