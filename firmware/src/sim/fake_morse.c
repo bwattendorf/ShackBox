@@ -317,6 +317,116 @@ int sbx_morse_record_scores(void)
     return 0;
 }
 
+/* ---- the audiobook: sentences end at ". ", "? ", "! " or a line end;
+ * a line starting "CHAPTER" counts a chapter. Upper case, other bytes
+ * kept if printable. A stand-in only (the library's rules are its own). */
+static char bk_cur[201];
+static int bk_n, bk_ready, bk_chapter, bk_heading, bk_line_start = 1, bk_punct;
+static uint64_t bk_pos, bk_start;
+
+void sbx_morse_book_start(uint64_t offset, int chapter)
+{
+    bk_pos = bk_start = offset;
+    bk_chapter = chapter;
+    bk_n = bk_ready = bk_heading = bk_punct = 0;
+    bk_line_start = 1;
+}
+
+static void bk_end(void)
+{
+    while (bk_n && bk_cur[bk_n - 1] == ' ')
+        bk_n--;
+    bk_cur[bk_n] = 0;
+    if (bk_n)
+        bk_ready = 1;
+}
+
+int sbx_morse_book_push(const uint8_t *data, int len)
+{
+    int used = 0;
+
+    if (!data || len < 0)
+        return -1;
+    while (used < len && !bk_ready) {
+        char c = (char)data[used++];
+        uint64_t at = bk_pos++;
+
+        if (c == '\r')
+            continue;
+        if (c == '\n') {
+            bk_line_start = 1;
+            if (bk_heading || bk_punct)
+                bk_end();
+            else if (bk_n && bk_cur[bk_n - 1] != ' ')
+                bk_cur[bk_n++] = ' ';
+            bk_punct = 0;
+            continue;
+        }
+        if (bk_line_start && c == 'C' && used + 6 <= len && !memcmp(data + used - 1, "CHAPTER", 7)) {
+            if (bk_n)
+                bk_end();
+            bk_chapter++;
+            bk_heading = 1;
+        } else if (bk_line_start) {
+            bk_heading = 0;
+        }
+        bk_line_start = 0;
+        if (c == ' ' && bk_punct) {
+            bk_end();
+            bk_punct = 0;
+            continue;
+        }
+        if (c < ' ' || c > '~' || (c == ' ' && !bk_n))
+            continue;
+        if (!bk_n)
+            bk_start = at;
+        if (c >= 'a' && c <= 'z')
+            c = (char)(c - 32);
+        bk_punct = c == '.' || c == '?' || c == '!';
+        if (bk_n < 200)
+            bk_cur[bk_n++] = c;
+        if (bk_n >= 200)
+            bk_end();
+    }
+    return used;
+}
+
+void sbx_morse_book_finish(void)
+{
+    bk_end();
+}
+
+int sbx_morse_book_sentence(char *out, int cap, uint64_t *start, int *chapter, int *heading)
+{
+    if (!out || cap <= 200)
+        return -1;
+    out[0] = 0;
+    if (!bk_ready)
+        return 0;
+    memcpy(out, bk_cur, (size_t)bk_n + 1);
+    if (start)
+        *start = bk_start;
+    if (chapter)
+        *chapter = bk_chapter;
+    if (heading)
+        *heading = bk_heading;
+    bk_ready = 0;
+    bk_n = 0;
+    return (int)strlen(out);
+}
+
+int sbx_morse_book_back(int n, uint64_t *start, int *chapter)
+{
+    (void)n, (void)start, (void)chapter;
+    return 0;
+}
+
+int sbx_morse_book_chapter(int chapter, uint64_t *start)
+{
+    (void)chapter, (void)start;
+    return 0;
+}
+
 /* ---- the side tone: busy 60 ms a character */
 static int tone_left;
 

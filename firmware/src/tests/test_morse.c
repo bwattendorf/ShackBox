@@ -17,6 +17,12 @@
  *   is closed and opened; a damaged file, defaults; SCORES.TXT bounded;
  * - training files: a good one lent, a too-big one refused before it is
  *   read, a bad byte and a too-long line refused with their line;
+ * - the audiobook (BOOK): a book bigger than a card read (several 512
+ *   byte pieces) played sentence by sentence in order, chapters counted;
+ *   PAUSE stops the sound at once and BOOK.MRK on the card says the
+ *   sentence's offset; PLAY goes on from that sentence; BACK plays the
+ *   one before; closed and opened, the book and its place are taken up
+ *   from BOOK.MRK; the end said, and PLAY then starts it again;
  * - NEVER TRANSMITS: this file stands in for no transmit entry point
  *   (radio_tx_ask, tx_guard_*, radio_want_tx), so the trainer links
  *   without any; the transmit state stays off and the library's own
@@ -704,6 +710,201 @@ static void test_files(void)
     CHECK(!tx_seen);
 }
 
+/* ------------------------------------------------------------ the book */
+
+/* the radio task's card turn every 10 ms too (the book's pieces) */
+static void run_card_ms(int ms)
+{
+    for (int i = 0; i < ms; i += 10) {
+        morse_card_poll();
+        run_ms(10);
+    }
+}
+
+#define BOOK_N 60                       /* sentences in BOOK.TXT, a chapter each 10 */
+static char book_txt[8192];
+static int book_len;
+static uint32_t book_off[BOOK_N + 1];   /* each sentence's (1..BOOK_N) offset */
+
+/* BOOK.TXT: original made-up text, "CHAPTER n" lines and numbered sentences */
+static void make_book(void)
+{
+    int n = 0;
+
+    for (int i = 1; i <= BOOK_N; i++) {
+        if (i % 10 == 1)
+            n += format(book_txt + n, (int)sizeof book_txt - n, "%sCHAPTER %d\r\n\r\n", i > 1 ? "\r\n" : "",
+                        i / 10 + 1);
+        book_off[i] = (uint32_t)n;
+        n += format(book_txt + n, (int)sizeof book_txt - n, "The van number %d rolled on, east. ", i);
+        if (i % 3 == 0)
+            n += format(book_txt + n, (int)sizeof book_txt - n, "\r\n");
+    }
+    book_len = n;
+    put_file("BOOK.TXT", (const uint8_t *)book_txt, (uint32_t)n);
+    put_file("SHORT.TXT", (const uint8_t *)"Only one. Then two.\r\n", 22);
+}
+
+/* the sentence starting at @off: the number in it, 0 if none of ours */
+static int book_sentence_at(uint32_t off)
+{
+    for (int i = 1; i <= BOOK_N; i++)
+        if (book_off[i] == off)
+            return i;
+    return 0;
+}
+
+/* BOOK picked again until @name is the book (the card's list order is its own) */
+static int pick_book(const char *name)
+{
+    for (int k = 0; k < 20; k++) {
+        if (!strcmp(M.b_name, name))
+            return 1;
+        morse_run_book_next();
+        card_turn();
+        card_turn();
+    }
+    return 0;
+}
+
+/* played until a new sentence is sounding: its number (-1 none in @ms) */
+static int next_sentence(int ms)
+{
+    uint32_t was = M.b_sounding ? M.b_start : 0xFFFFFFFFu;
+    int wait_quiet = M.b_sounding;
+
+    for (int t = 0; t < ms; t += 10) {
+        run_card_ms(10);
+        if (wait_quiet && !M.b_sounding)
+            wait_quiet = 0;
+        if (!wait_quiet && M.b_sounding && (M.b_start != was || !M.running))
+            return book_sentence_at(M.b_start) ? book_sentence_at(M.b_start) : (int)M.b_start + 1000;
+        if (!wait_quiet && M.b_sounding)
+            return book_sentence_at(M.b_start);
+    }
+    return -1;
+}
+
+static void test_book(void)
+{
+    static uint8_t b[512] __attribute__((aligned(4)));
+    char want[64], t[MORSE_MARK_MAX + 1];
+    uint32_t texts0, at;
+    int k, n, seen = 0, in_order = 1;
+
+    make_book();
+    CHECK(book_len > 3 * MORSE_CHUNK);  /* several pieces from the card */
+    morse_run_open(now);
+    card_turn();
+    CHECK_EQ(sbx_morse_set(SBX_MORSE_WPM, 60), 0);
+    CHECK_EQ(sbx_morse_set(SBX_MORSE_CHAR_WPM, 0), 0);
+    morse_run_tone(0);
+    morse_run_view(MR_BOOK);
+    morse_run_start(now);
+    CHECK(!M.running);                  /* no book picked yet: said so */
+    CHECK_EQ(M.note_id, STR_MORSE_BOOK_PICK);
+    CHECK(pick_book("BOOK"));
+    CHECK_EQ(M.b_start, 0u);
+    texts0 = morse_play_stats.texts;
+    morse_run_start(now);
+    CHECK(M.running);
+    /* the heading, then sentences 1, 2, 3 ... in order, past the first pieces */
+    for (k = 0; k < 12000 && seen < 30; k++) {
+        run_card_ms(50);
+        if (M.b_sounding && book_sentence_at(M.b_start) == seen + 1) {
+            format(want, sizeof want, "THE VAN NUMBER %d ROLLED ON, EAST.", seen + 1);
+            if (strcmp(M.b_text, want))
+                in_order = 0;
+            seen++;
+        } else if (M.b_sounding && book_sentence_at(M.b_start) > seen + 1) {
+            in_order = 0;
+        }
+    }
+    CHECK_EQ(seen, 30);
+    CHECK(in_order);
+    CHECK(book_off[30] > 2 * MORSE_CHUNK);
+    CHECK_EQ(M.b_chapter, 3);           /* CHAPTER 3 came before sentence 21 */
+    CHECK(morse_play_stats.texts >= texts0 + 30);
+    /* PAUSE: quiet at once; BOOK.MRK says where */
+    at = M.b_start;
+    morse_run_stop();
+    CHECK(!M.running);
+    CHECK_EQ(M.note_id, STR_MORSE_BOOK_PAUSED);
+    run_card_ms(100);
+    CHECK(!morse_play_busy());
+    CHECK((n = get_file(SDP_MORSE_MARK, b, sizeof b)) > 0);
+    format(t, sizeof t, "BOOK %u %d\r\n", (unsigned)at, M.b_chapter);
+    CHECK(n > 0 && !strcmp((char *)b, t));
+    /* PLAY: that sentence again */
+    morse_run_start(now);
+    CHECK_EQ(next_sentence(20000), book_sentence_at(at));
+    /* BACK while playing: the one before */
+    morse_run_book_back();
+    CHECK_EQ(next_sentence(20000), book_sentence_at(at) - 1);
+    /* BACK while paused, twice: two before */
+    morse_run_stop();
+    morse_run_book_back();
+    morse_run_book_back();
+    CHECK_EQ(M.b_start, book_off[book_sentence_at(at) - 3]);
+    morse_run_start(now);
+    CHECK_EQ(next_sentence(20000), book_sentence_at(at) - 3);
+    at = M.b_start;
+    morse_run_close(now);               /* where it is, saved with the rest */
+    card_turn();
+    CHECK(get_file(SDP_MORSE_MARK, b, sizeof b) > 0);
+    format(t, sizeof t, "BOOK %u %d\r\n", (unsigned)at, 3);
+    CHECK(!strcmp((char *)b, t));
+    CHECK_EQ(host_heap_blocks, 0);
+    /* opened again: the book and its place from BOOK.MRK */
+    morse_run_open(now);
+    card_turn();
+    CHECK(!strcmp(M.b_name, "BOOK"));
+    CHECK_EQ(M.b_start, at);
+    CHECK_EQ(M.b_chapter, 3);
+    morse_run_view(MR_BOOK);
+    morse_run_start(now);
+    CHECK_EQ(next_sentence(20000), book_sentence_at(at));
+    CHECK_EQ(M.b_chapter, 3);
+    /* a piece asked, then a jump before the card read it: that piece not
+     * taken (it belongs to the old place), the new place's read instead */
+    morse_run_stop();
+    M.b_start = book_off[40];
+    morse_run_start(now);
+    run_ms(10);                         /* the GUI's turns (BOOK.MRK first): a piece asked */
+    for (int i = 0; i < 5 && !M.b_wait; i++) {
+        morse_card_poll();
+        run_ms(10);
+    }
+    CHECK(M.b_wait);
+    CHECK_EQ(morse_card_state(), MORSE_C_BUSY);     /* ... not read yet */
+    CHECK_EQ(M.b_asked, book_off[40]);
+    morse_run_stop();
+    M.b_start = book_off[5];
+    M.b_chapter = 1;
+    morse_run_start(now);
+    CHECK_EQ(next_sentence(20000), 5);
+    CHECK(!strcmp(M.b_text, "THE VAN NUMBER 5 ROLLED ON, EAST."));
+    /* a short book to its end: said; PLAY then from its start */
+    CHECK(pick_book("SHORT"));
+    CHECK_EQ(M.b_start, 0u);            /* not the other book's place */
+    morse_run_start(now);
+    for (k = 0; k < 3000 && M.running; k++)
+        run_card_ms(10);
+    CHECK(!M.running);
+    CHECK(M.b_end);
+    CHECK_EQ(M.note_id, STR_MORSE_BOOK_END);
+    CHECK(!strcmp(M.b_text, "THEN TWO."));
+    morse_run_start(now);
+    CHECK(M.running);
+    CHECK_EQ(next_sentence(20000), 1000);       /* offset 0: "ONLY ONE." */
+    CHECK(!strcmp(M.b_text, "ONLY ONE."));
+    morse_run_stop();
+    morse_run_close(now);
+    card_turn();
+    CHECK_EQ(host_heap_blocks, 0);
+    CHECK(!tx_seen);
+}
+
 #endif
 
 int main(void)
@@ -717,6 +918,7 @@ int main(void)
     test_game();
     test_settings();
     test_files();
+    test_book();
     CHECK(!tx_seen);                    /* nothing of the transmitter's, ever */
 #else
     printf("test_morse: shackbox-modes' PC build with the Morse trainer not found: the paddle only\n");

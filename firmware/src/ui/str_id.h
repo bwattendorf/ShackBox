@@ -2473,6 +2473,16 @@ enum str_id {
     STR_LOOKUP_BAD_FILE,
     STR_LOOKUP_NO_MEM,
     STR_LOOKUP_NO_CALL,
+    STR_MORSE_TAB_BOOK,
+    STR_MORSE_PLAY,
+    STR_MORSE_PAUSE,
+    STR_MORSE_BACK,
+    STR_MORSE_BOOK,
+    STR_MORSE_INFO_BOOK,
+    STR_MORSE_BOOK_PICK,
+    STR_MORSE_BOOK_AT,
+    STR_MORSE_BOOK_END,
+    STR_MORSE_BOOK_PAUSED,
     STR_N
 };
 
@@ -4945,6 +4955,16 @@ enum str_id {
 #define STR_LOOKUP_BAD_FILE_EN "%s could not be read (too big, or no memory)"
 #define STR_LOOKUP_NO_MEM_EN "Not enough memory: close the page, try again"
 #define STR_LOOKUP_NO_CALL_EN "No call sign in that message"
+#define STR_MORSE_TAB_BOOK_EN "BOOK"
+#define STR_MORSE_PLAY_EN "PLAY"
+#define STR_MORSE_PAUSE_EN "PAUSE"
+#define STR_MORSE_BACK_EN "BACK"
+#define STR_MORSE_BOOK_EN "BOOK"
+#define STR_MORSE_INFO_BOOK_EN "%s  chapter %d  %d WPM"
+#define STR_MORSE_BOOK_PICK_EN "Pick a book: BOOK (a .TXT in SHACKBOX MORSE)"
+#define STR_MORSE_BOOK_AT_EN "%s: from chapter %d"
+#define STR_MORSE_BOOK_END_EN "The end of the book: PLAY starts it again"
+#define STR_MORSE_BOOK_PAUSED_EN "Paused: PLAY goes on from this sentence"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -7417,6 +7437,16 @@ static const char *const lang_key_names[STR_N] = {
     "LOOKUP_BAD_FILE",
     "LOOKUP_NO_MEM",
     "LOOKUP_NO_CALL",
+    "MORSE_TAB_BOOK",
+    "MORSE_PLAY",
+    "MORSE_PAUSE",
+    "MORSE_BACK",
+    "MORSE_BOOK",
+    "MORSE_INFO_BOOK",
+    "MORSE_BOOK_PICK",
+    "MORSE_BOOK_AT",
+    "MORSE_BOOK_END",
+    "MORSE_BOOK_PAUSED",
 };
 #endif
 

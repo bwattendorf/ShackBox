@@ -19,7 +19,7 @@
 _Static_assert(MORSE_FILE_MAX % 512 == 0, "fat_load reads whole sectors");
 _Static_assert(MORSE_BLOB_MAX % 512 == 0, "fat_load reads whole sectors");
 
-enum { JOB_NONE, JOB_LOAD, JOB_SAVE, JOB_LIST, JOB_READ };
+enum { JOB_NONE, JOB_LOAD, JOB_SAVE, JOB_LIST, JOB_READ, JOB_CHUNK, JOB_MARK };
 
 static volatile int state = MORSE_C_IDLE;
 static volatile int asked = JOB_NONE;
@@ -47,6 +47,16 @@ static int n_names;
 
 static uint8_t *file_b;                 /* JOB_READ: the heap's, until released */
 static int file_n;
+
+/* the book: a sector read (JOB_CHUNK), BOOK.MRK read at the load into it
+ * too (no book is playing then); the mark to write, the GUI's, copied
+ * for the job when it is asked */
+static uint8_t chunk_b[MORSE_CHUNK] __attribute__((aligned(4)));
+static uint32_t chunk_off;              /* asked */
+static int chunk_at, chunk_n, chunk_eof;    /* the bytes asked: chunk_b[chunk_at..] */
+static char mark_gui[MORSE_MARK_MAX + 1];   /* the GUI task's */
+static char mark_job[MORSE_MARK_MAX + 1];   /* the job's copy */
+static char mark_read[MORSE_MARK_MAX + 1];  /* JOB_LOAD's */
 
 /* ------------------------------------------------------------ the GUI task */
 
@@ -86,6 +96,7 @@ int morse_card_save(const uint8_t *set, int sn, const uint8_t *prog, int pn, con
     memcpy(prog_b, prog, (unsigned)pn);
     set_n = sn;
     prog_n = pn;
+    memcpy(mark_job, mark_gui, sizeof mark_job);
     ask(JOB_SAVE, 0);
     return 0;
 }
@@ -138,6 +149,48 @@ const uint8_t *morse_card_file(int *n)
 {
     *n = state != MORSE_C_BUSY && file_b ? file_n : 0;
     return file_b;
+}
+
+void morse_card_chunk(const char *name, uint32_t offset)
+{
+    if (state == MORSE_C_BUSY || !morse_name_ok(name))
+        return;
+    chunk_off = offset;
+    ask(JOB_CHUNK, name);
+}
+
+const uint8_t *morse_card_chunk_data(int *n, int *eof, uint32_t *offset)
+{
+    int ok = state == MORSE_C_CHUNK;
+
+    *n = ok ? chunk_n : 0;
+    *eof = ok ? chunk_eof : 0;
+    *offset = chunk_off;
+    return chunk_b + (ok ? chunk_at : 0);
+}
+
+int morse_card_mark_set(const char *text)
+{
+    if (state == MORSE_C_BUSY || (int)strlen(text) > MORSE_MARK_MAX)
+        return -1;
+    format(mark_gui, sizeof mark_gui, "%s", text);
+    return 0;
+}
+
+int morse_card_mark_save(void)
+{
+    if (state == MORSE_C_BUSY || !mark_gui[0])
+        return -1;
+    if (blobs)                          /* (a load the GUI never took) */
+        blobs_free();
+    memcpy(mark_job, mark_gui, sizeof mark_job);
+    ask(JOB_MARK, 0);
+    return 0;
+}
+
+const char *morse_card_mark(void)
+{
+    return state == MORSE_C_LOADED ? mark_read : "";
 }
 
 void morse_card_release(void)
@@ -256,6 +309,33 @@ static int blob(const char *name, uint8_t *b)
     return (int)size;
 }
 
+/* BOOK.MRK into mark_read: one line of printable text, "" if missing or not that */
+static void mark_load(void)
+{
+    uint32_t dir, cluster, size;
+    int r;
+
+    mark_read[0] = 0;
+    if (sdp_find(SDP_MORSE, SDP_MORSE_MARK, &dir, &cluster, &size) || !size || size > MORSE_MARK_MAX)
+        return;
+    if ((r = fat_load(cluster, size, chunk_b, sizeof chunk_b))) {
+        LOGW("%s: %s", SDP_MORSE_MARK, error_name(r));
+        return;
+    }
+    for (uint32_t i = 0; i < size; i++) {
+        char c = (char)chunk_b[i];
+
+        if (c == '\r' || c == '\n') {
+            size = i;
+            break;
+        }
+        if (c < ' ' || c > '~')
+            return;                     /* not a mark of ours */
+    }
+    memcpy(mark_read, chunk_b, size);
+    mark_read[size] = 0;
+}
+
 static int load(void)
 {
     set_n = prog_n = 0;
@@ -267,6 +347,7 @@ static int load(void)
         return blobs = 0, MORSE_C_NOMEM;
     set_n = blob(SDP_MORSE_SET, set_b);
     prog_n = blob(SDP_MORSE_PROG, prog_b);
+    mark_load();
     return MORSE_C_LOADED;
 }
 
@@ -287,6 +368,14 @@ static int put(uint32_t dir, const char *name, const uint8_t *data, int n)
     return r;
 }
 
+static int write_mark(uint32_t dir)
+{
+    char t[MORSE_MARK_MAX + 3];
+    int n = format(t, sizeof t, "%s\r\n", mark_job);
+
+    return put(dir, SDP_MORSE_MARK, (const uint8_t *)t, n);
+}
+
 static int write_files(void)
 {
     uint32_t dir;
@@ -299,7 +388,54 @@ static int write_files(void)
     if ((set_n && put(dir, SDP_MORSE_SET, set_b, set_n)) || (prog_n && put(dir, SDP_MORSE_PROG, prog_b, prog_n)) ||
         put(dir, SDP_MORSE_SCORE, (const uint8_t *)scores_text, scores_n))
         return MORSE_C_ERROR;
+    if (mark_job[0] && write_mark(dir))
+        return MORSE_C_ERROR;
     return MORSE_C_SAVED;
+}
+
+static int mark_only(void)
+{
+    uint32_t dir;
+    int r;
+
+    if (!card_ok())
+        return MORSE_C_NOCARD;
+    if ((r = sdp_write_dir(SDP_MORSE, DATE, 0, &dir)))
+        return r == E_NOCARD ? MORSE_C_NOCARD : MORSE_C_ERROR;
+    return write_mark(dir) ? MORSE_C_ERROR : MORSE_C_MARKED;
+}
+
+/* a book's piece: the sector holding chunk_off, from chunk_off to the
+ * sector's (or the file's) end */
+static int read_chunk(const char *name)
+{
+    char f[13];
+    struct fat_reader rd;
+    uint32_t dir, cluster, size, sector = chunk_off & ~511u, n;
+    int r;
+
+    chunk_n = chunk_at = chunk_eof = 0;
+    if (!card_ok())
+        return MORSE_C_NOCARD;
+    format(f, sizeof f, "%s.%s", name, SDP_MORSE_EXT);
+    if ((r = sdp_find(SDP_MORSE, f, &dir, &cluster, &size)))
+        return r == E_NOCARD ? MORSE_C_NOCARD : r == E_NOFILE ? MORSE_C_NOFILE : MORSE_C_ERROR;
+    if (!size)
+        return MORSE_C_EMPTY;
+    if (chunk_off >= size) {            /* (the end already: nothing more) */
+        chunk_eof = 1;
+        return MORSE_C_CHUNK;
+    }
+    n = size - sector < MORSE_CHUNK ? size - sector : MORSE_CHUNK;
+    fat_reader_open(&rd, cluster, size);
+    if ((r = fat_read_at(&rd, sector, chunk_b, n))) {
+        LOGW("%s: %s", f, error_name(r));
+        return MORSE_C_ERROR;
+    }
+    chunk_at = (int)(chunk_off - sector);
+    chunk_n = (int)n - chunk_at;
+    chunk_eof = sector + n >= size;
+    return MORSE_C_CHUNK;
 }
 
 static int read_file(const char *name)
@@ -346,6 +482,8 @@ void morse_card_poll(void)
         break;
     case JOB_LIST: s = list(); break;
     case JOB_READ: s = read_file(job_name); break;
+    case JOB_CHUNK: s = read_chunk(job_name); break;
+    case JOB_MARK: s = mark_only(); break;
     default: s = MORSE_C_IDLE; break;
     }
     asked = JOB_NONE;

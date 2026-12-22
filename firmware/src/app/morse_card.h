@@ -13,7 +13,12 @@
  *   NAME.TXT      your training files (words, calls, QSO texts), one item
  *                 a line, read only; at most MORSE_FILE_MAX bytes: a
  *                 bigger one is refused before it is read, a bad one by
- *                 the trainer with its line (sbx_morse_file_lend)
+ *                 the trainer with its line (sbx_morse_file_lend). The
+ *                 same files are the BOOK view's books: a book is read
+ *                 MORSE_CHUNK bytes at a time (any size), never whole
+ *   BOOK.MRK      where the book stopped: "NAME OFFSET CHAPTER", one
+ *                 line of text (at most MORSE_MARK_MAX bytes), written
+ *                 whole (MORSE.TMP, then renamed), read at the load
  *
  * As theme_card.h: the GUI task asks, the remote task (the card's owner)
  * does the job at its next turn, and the GUI task reads the outcome once
@@ -32,6 +37,8 @@
 #define MORSE_BLOB_MAX   1024           /* TRAINER.SET's or PROGRESS.BIN's most bytes */
 #define MORSE_NAMES      16             /* training files listed; more are not */
 #define MORSE_NAME_MAX   8              /* NAME of NAME.TXT */
+#define MORSE_CHUNK      512            /* a book's piece read at once (a sector) */
+#define MORSE_MARK_MAX   48             /* BOOK.MRK's most bytes */
 
 enum {
     MORSE_C_IDLE,                       /* nothing asked */
@@ -46,6 +53,8 @@ enum {
     MORSE_C_EMPTY,                      /* an empty file */
     MORSE_C_NOMEM,                      /* no heap for it */
     MORSE_C_ERROR,                      /* the card said no */
+    MORSE_C_CHUNK,                      /* a book's piece read: morse_card_chunk_data() */
+    MORSE_C_MARKED,                     /* BOOK.MRK written */
 };
 
 /* @name is a training file's NAME: 1 to 8 of A-Z 0-9 _ -, not SCORES.
@@ -86,6 +95,22 @@ const char *morse_card_name(int i);     /* ... the i-th, "" past them */
 const uint8_t *morse_card_file(int *n);
 void morse_card_release(void);          /* the file's heap given back */
 void morse_card_done(void);             /* an outcome taken: idle again */
+
+/* ---- the book (the BOOK view) */
+/* NAME.TXT's bytes from @offset (any; up to MORSE_CHUNK of them, never
+ * past a sector's end): MORSE_C_CHUNK, or why not */
+void morse_card_chunk(const char *name, uint32_t offset);
+/* MORSE_C_CHUNK: the bytes read (kept until the next chunk is asked),
+ * their count into @n, 1 into @eof when they reach the file's end, the
+ * offset asked into @offset */
+const uint8_t *morse_card_chunk_data(int *n, int *eof, uint32_t *offset);
+/* where the book stopped, kept here for the next save (morse_card_save
+ * writes it with the others) or morse_card_mark_save(): one line,
+ * "" for none. The GUI task's alone; refused (-1) while a job runs. */
+int morse_card_mark_set(const char *text);
+int morse_card_mark_save(void);         /* BOOK.MRK only: 0, or -1 busy */
+/* MORSE_C_LOADED: BOOK.MRK's text as read ("" missing) */
+const char *morse_card_mark(void);
 
 /* SCORES.TXT's text into @out (at most @cap - 1 bytes, whole lines): the
  * trainer's high scores, Koch level, minutes and per-character tries and

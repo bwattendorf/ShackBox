@@ -182,6 +182,7 @@
 #define SDP_D_LANG      "LANG"          /* \SHACKBOX\LANG: language packs an update may bring (docs/UPDATE_MANIFEST.md) */
 #define SDP_D_UPD_IN    "IN"            /* ... \SHACKBOX\UPDATE\IN: a release copied in, for the console's test */
 #define SDP_UPD_IN_MF   "MANIFEST.TXT"  /* ... its manifest; its files under their card paths */
+#define SDP_MORSE_MARK  "BOOK.MRK"      /* ... where the book (a NAME.TXT) stopped */
 #define SDP_MOVE_TMP    "MOVING.TMP"    /* sd_move.c: a file on its way into CONFIG */
 #define SDP_MOVED_EXT   "OLD"           /* sd_move.c: \IC-705\MEMORY.CSV, once copied, is MEMORY.OLD */
 #define SDP_PACK        "PACK.TXT"      /* a pack's manifest (pack.h) */

@@ -14,7 +14,7 @@
 #include "theme.h"
 
 #define LW      (DIG_UI_KEYS_X - 8)     /* the left part's width */
-#define TAB_W   76
+#define TAB_W   63                      /* six tabs in the left part */
 #define TAB_H   26
 #define ROW_H   22
 #define ROWS    5                       /* SET's rows seen at once */
@@ -32,7 +32,7 @@ static struct {
     void (*exit)(void);
     int game_w, game_h;
     int built, view_shown, sel, first, straight_shown, touch;
-    char last_info[96], last_text[MR_SHOWN + 1], last_keyed[MR_KEYED + 1], last_note[MR_NOTE];
+    char last_info[96], last_text[MR_BOOK_TEXT > MR_SHOWN ? MR_BOOK_TEXT : MR_SHOWN + 1], last_keyed[MR_KEYED + 1], last_note[MR_NOTE];
 } u;
 
 static uint32_t now_ms(void)
@@ -88,6 +88,14 @@ static void on_key(lv_event_t *e)
             M.running ? morse_run_stop() : morse_run_start(now_ms());
         else
             morse_run_koch(k == K_B ? 1 : -1);
+        break;
+    case MR_BOOK:
+        if (k == K_A)
+            M.running ? morse_run_stop() : morse_run_start(now_ms());
+        else if (k == K_B)
+            morse_run_book_back();
+        else
+            morse_run_book_next();
         break;
     default:
         if (k == K_A)
@@ -170,7 +178,8 @@ static lv_obj_t *touch_key(int x, int y, int w, int bit, const char *name)
 void morse_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
     static const uint16_t tabs[MR_VIEWS] = {
-        STR_MORSE_TAB_GEN, STR_MORSE_TAB_ECHO, STR_MORSE_TAB_KOCH, STR_MORSE_TAB_GAME, STR_MORSE_TAB_SET,
+        STR_MORSE_TAB_GEN, STR_MORSE_TAB_ECHO, STR_MORSE_TAB_KOCH, STR_MORSE_TAB_GAME, STR_MORSE_TAB_BOOK,
+        STR_MORSE_TAB_SET,
     };
     int h = (int)lv_obj_get_style_height(root, LV_PART_MAIN);     /* the page, below the status bar */
     int y0 = top + TAB_H + 6, ty = h - 6 - TOUCH_H;
@@ -184,7 +193,7 @@ void morse_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         u.tab[i] = button(2 + i * (TAB_W + 4), top + 2, TAB_W, TAB_H, on_tab, i, tr_id(tabs[i]));
     u.info = label(root, 6, y0, LW - 8, &ui_font_bold_16, UI_FG, 0);
     u.text = label(root, 6, y0 + 22, LW - 8, &ui_font_semi_14, UI_CYAN, 1);
-    lv_obj_set_height(u.text, 4 * 18);
+    lv_obj_set_height(u.text, 4 * 18);   /* (BOOK: taller, morse_ui_update) */
     u.keyed = label(root, 6, y0 + 22 + 4 * 18 + 2, LW - 8, &ui_font_semi_14, UI_AMBER, 0);
     u.note = label(root, 6, ty - 22, LW - 8, &ui_font_semi_12, UI_DIM, 0);
     /* GAME: the letters fall in this box, from its top to the ground */
@@ -262,6 +271,11 @@ static void draw_keys(void)
         key_text(K_A, start, 0);
         key_text(K_B, 0, 0);
         key_text(K_C, 0, 0);
+        break;
+    case MR_BOOK:
+        key_text(K_A, M.running ? tr(STR_MORSE_PAUSE) : tr(STR_MORSE_PLAY), 0);
+        key_text(K_B, tr(STR_MORSE_BACK), 0);
+        key_text(K_C, tr(STR_MORSE_BOOK), M.b_name[0] ? M.b_name : "-");
         break;
     default:
         key_text(K_A, start, 0);
@@ -341,6 +355,9 @@ static void draw_info(char *t, int size)
         lv_snprintf(t, size, tr(STR_MORSE_INFO_GAME), M.g_score, M.g_lives, M.g_level,
                     sbx_morse_best(SBX_MORSE_BEST_FALLING));
         break;
+    case MR_BOOK:
+        lv_snprintf(t, size, tr(STR_MORSE_INFO_BOOK), M.b_name[0] ? M.b_name : "-", M.b_chapter, wpm);
+        break;
     default:
         lv_snprintf(t, size, "%s", tr(STR_MORSE_SET_HINT));
         break;
@@ -363,7 +380,7 @@ static void koch_chars(char *t, int size)
 
 void morse_ui_update(void)
 {
-    char t[MR_SHOWN + 1];
+    char t[MR_BOOK_TEXT > MR_SHOWN ? MR_BOOK_TEXT : MR_SHOWN + 1];
     int v, straight;
 
     if (!u.built)
@@ -378,16 +395,17 @@ void morse_ui_update(void)
             shown(u.row[i], v == MR_SET);
         shown(u.game_area, v == MR_GAME);
         shown(u.text, v != MR_SET && v != MR_GAME);
-        shown(u.keyed, v != MR_SET);
+        shown(u.keyed, v != MR_SET && v != MR_BOOK);   /* (a book is listened to, not keyed) */
         shown(u.info, v != MR_SET);
+        lv_obj_set_height(u.text, (v == MR_BOOK ? 5 : 4) * 18);    /* a sentence up to 200 characters */
         u.straight_shown = -1;
     }
     straight = sbx_morse_get(SBX_MORSE_KEYER_MODE) == 4;
-    if (straight != u.straight_shown || v == MR_SET) {
-        u.straight_shown = v == MR_SET ? -1 : straight;
-        shown(u.dit, v != MR_SET && !straight);
-        shown(u.dah, v != MR_SET && !straight);
-        shown(u.straight, v != MR_SET && straight);
+    if (straight != u.straight_shown || v == MR_SET || v == MR_BOOK) {
+        u.straight_shown = v == MR_SET || v == MR_BOOK ? -1 : straight;
+        shown(u.dit, v != MR_SET && v != MR_BOOK && !straight);
+        shown(u.dah, v != MR_SET && v != MR_BOOK && !straight);
+        shown(u.straight, v != MR_SET && v != MR_BOOK && straight);
     }
     draw_keys();
     if (v == MR_SET) {
@@ -397,6 +415,8 @@ void morse_ui_update(void)
         set_text(u.info, u.last_info, sizeof u.last_info, t);
         if (v == MR_KOCH && !M.running)
             koch_chars(t, sizeof t);
+        else if (v == MR_BOOK)
+            lv_snprintf(t, sizeof t, "%s", M.b_name[0] ? M.b_text : tr(STR_MORSE_BOOK_PICK));
         else if (v == MR_ECHO)
             lv_snprintf(t, sizeof t, "%s", M.e_last == 1 ? tr(STR_MORSE_ECHO_RIGHT) :
                         M.e_last == 0 ? tr(STR_MORSE_ECHO_AGAIN) : M.e_last == 2 ? M.item : "");

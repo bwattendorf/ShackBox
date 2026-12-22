@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 2467 strings, 44513 bytes (the same text kept once) */
+/* 2477 strings, 44688 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -2067,7 +2067,13 @@ const char lang_en_pool[] =
     "%s: no lookup cached on the card" "\0"
     "No lookups on the card (%s)" "\0"
     "%s could not be read (too big, or no memory)" "\0"
-    "No call sign in that message" "\0";
+    "No call sign in that message" "\0"
+    "BOOK" "\0"
+    "%s  chapter %d  %d WPM" "\0"
+    "Pick a book: BOOK (a .TXT in SHACKBOX MORSE)" "\0"
+    "%s: from chapter %d" "\0"
+    "The end of the book: PLAY starts it again" "\0"
+    "Paused: PLAY goes on from this sentence" "\0";
 
 const uint16_t lang_en_at[STR_N] = {
     0, 1, 9, 14, 20, 24, 28, 32, 87, 157, 161, 165,
@@ -2275,7 +2281,8 @@ const uint16_t lang_en_at[STR_N] = {
     43701, 43713, 43721, 43736, 43750, 43759, 43779, 43799, 43808, 43822, 43835, 43856,
     43869, 43893, 43934, 43957, 43973, 43993, 44014, 44019, 44024, 44030, 44035, 44099,
     44106, 44123, 44147, 12415, 44163, 44173, 44185, 44215, 44260, 44279, 44303, 44321,
-    44331, 12415, 44378, 44411, 7985, 44439, 24763, 44484,
+    44331, 12415, 44378, 44411, 7985, 44439, 24763, 44484, 44513, 34299, 28107, 12501,
+    44513, 44518, 44541, 44586, 44606, 44648,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -2588,5 +2595,6 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0xc6c0b9e2, 0x4fe43539, 0xa136ef19, 0x5ea89066, 0xec6f91cf, 0x39cd8d0e, 0xba8aa23e, 0x38f23212,
     0x6e6846a0, 0xa02a0fb4, 0x2389d465, 0x9ebccb57, 0xebf1d6b3, 0x0bd8f589, 0x4c8c82c1, 0x2eb69d9b,
     0x648e515d, 0x40db20fd, 0x63c6647a, 0x4b5ce759, 0x4c279cd8, 0xd787c75e, 0x7cb537da, 0xe8739e22,
-    0x596867d6, 0x9d26d65d, 0x0ca0f66c,
+    0x596867d6, 0x9d26d65d, 0x0ca0f66c, 0x2a3bd9fb, 0xf0c0c3c0, 0x3e6a19a8, 0xa0c27e8d, 0x66523963,
+    0xf2b9405e, 0x4889162d, 0xdd6746e1, 0x60326529, 0x90530f2e,
 };
