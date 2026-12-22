@@ -762,6 +762,28 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
 
 ## Ideas list (after transmit is solid)
 
+- Fix (2026-12-21, int21 on the radio, fixed2 FPGA): the console's
+  `fpga stock` live switch fails: "RSPI transfer timed out" and receive
+  freezes; `--restart` recovered (back to fixed2). The SET > Function >
+  FPGA row plus a restart works (used for the 20 m FT8 comparison). Fix the
+  live switch or have the console refuse it and point to the menu.
+- Fixed (2026-12-21): a bare `tx` on the console crashed the radio (data
+  abort in same_text: argv past argc unset). int21 92f1604c/fdd65649,
+  test_console args 50 checks (19 failed before), test_tx_cmd 14 checks
+  (segfault before); radio retest: 5 bare `tx` + the PSK panel sequence,
+  no crash. Added once int21 is on master (it is: 1d9a74754).
+- Fix (found 2026-12-21 by the simulator's sanitizer build, cloud/
+  sim-all-pages): dig_half.c:29 shifts a negative value left (undefined in
+  C). Fix with a test under SAN=1. (The hotspot.c:412 / dxl_want 7-byte
+  over-read found the same way is fixed on hotspot-full 53c95c4dc.)
+- Fix (pre-existing, Linux and Windows): two Rust tests fail on master:
+  crates/ais tests/common/mod.rs:39 shift overflow in the test helper
+  (rx other_types_give_type_and_mmsi), and `update --test memory` stack
+  overflow. cloud/two-old-test-fails if started; never weaken either test.
+- Check (2026-12-21, int21, antenna): FT8 20 m gave only 1-3 decodes a
+  slot on fixed2 and 0-2 on the stock FPGA, so not the FPGA; band
+  conditions or decoder sensitivity. Part of the FT8 A-B test vs WSJT-X.
+
 - Hotspot full function (Bruce, 2026-12-21): build the hotspot and
   Terminal mode completely, radio side AND RF transmit (this replaces the
   earlier "RF relay stays receive-only"): handheld <-> 705 on RF, 705 <->
