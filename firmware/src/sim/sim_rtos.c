@@ -42,10 +42,11 @@ void *pvPortMalloc(size_t n)
 
 void vPortFree(void *p)
 {
-    struct block *b = (struct block *)p - 1;
+    struct block *b;
 
-    if (!p)
+    if (!p)                             /* (before the arithmetic: a null minus one is undefined) */
         return;
+    b = (struct block *)p - 1;
     heap_used -= b->n;
     free(b);
 }
