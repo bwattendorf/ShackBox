@@ -291,10 +291,11 @@ static void load_bytes(void)
     tx_enable_load(&s);
     CHECK_EQ(tx_guard_enabled(), 0);
     CHECK_EQ(tx_guard_max_power(), 1);
-    s.tx_enable = TXG_ENABLE_ON;
+    s.tx_enable = TXG_ENABLE_ON;                /* saved ON: still OFF at the start (Bruce, 2026-12-22) */
     s.tx_max_pct = 25;
+    tx_guard_set_enabled(1);                    /* ON before: a start puts it OFF */
     tx_enable_load(&s);
-    CHECK_EQ(tx_guard_enabled(), 1);
+    CHECK_EQ(tx_guard_enabled(), 0);
     CHECK_EQ(tx_guard_max_power(), 25);
     s.tx_enable = 0xFF;                         /* damaged: OFF */
     s.tx_max_pct = 0xFF;                        /* damaged: 1 % */

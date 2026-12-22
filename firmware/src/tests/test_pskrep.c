@@ -74,11 +74,14 @@ static void pure_parts(void)
 {
     char g[5];
 
-    /* the setting: 0 ON (the default), 1 OFF, anything else OFF */
-    CHECK_EQ(pskrep_on_of(0), 1);
-    for (int v = 1; v < 256; v++)
-        CHECK_EQ(pskrep_on_of(v), 0);
-    CHECK_EQ(PSKREP_SAVED_OFF, 1);
+    /* the setting: OFF by default (0, a reset, every older file, the old
+     * OFF 1, a damaged byte); ON only for PSKREP_SAVED_ON */
+    CHECK_EQ(pskrep_on_of(0), 0);
+    CHECK_EQ(pskrep_on_of(1), 0);
+    CHECK_EQ(pskrep_on_of(PSKREP_SAVED_ON), 1);
+    for (int v = 0; v < 256; v++)
+        CHECK_EQ(pskrep_on_of(v), v == PSKREP_SAVED_ON);
+    CHECK(PSKREP_SAVED_ON != 0);
     /* our locator: 4 characters, upper case, never more */
     CHECK_EQ(pskrep_grid4("FN42hn", g), 0);
     CHECK_STR(g, "FN42");

@@ -5,7 +5,8 @@
  *   go ADDR                     call code sent with "load" (include/bootapi.h)
  *
  * Nothing checks the address: a register that is not there can stop the bus
- * and with it this program. A write can key the transmitter (TRAS, the
+ * and with it this program, and RAM holds the Wi-Fi and console passwords,
+ * so "md" is taken only from the USB console (cloud/web-audit H1). A write can key the transmitter (TRAS, the
  * drive DAC), so "mw" is taken only from the USB console with SET >
  * Function > Transmit ON (tx_guard_raw_ok; BOOT.BIN has no menu, so
  * never there), and "go" only from USB. */
@@ -52,6 +53,10 @@ int cmd_md(int argc, char **argv)
 
     if (!ok1 || !ok2 || !w)
         return CMD_USAGE;
+    if (!remote_local()) {              /* any address: passwords in RAM, a missing register stops the bus */
+        say("md: refused; the USB console only\n");
+        return CMD_OK;
+    }
     a &= ~(uint32_t)(w / 8 - 1);
     for (uint32_t i = 0; i < count && i < MD_MAX; i++, a += w / 8) {
         if (i % (128 / w) == 0)         /* 16 bytes a line */

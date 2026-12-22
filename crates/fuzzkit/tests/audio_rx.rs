@@ -33,7 +33,7 @@ fn sstv_starts() -> Vec<Vec<i16>> {
 fn sstv_decoder() {
     fuzzkit::audio_from("sstv_rx", 1_000_000, sstv_starts(), 12_000 * 6, |x, rng| {
         let mut d = Box::new(sstv::Decoder::new());
-        d.set_modes(rng.u32() as u16);
+        d.set_modes(rng.u32());
         fuzzkit::feed(x, rng, |c| {
             d.push(c, |e| {
                 if let sstv::Event::Line { rgb, .. } = e {

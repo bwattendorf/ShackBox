@@ -1,0 +1,7 @@
+[package]
+name = "battery"
+description = "no_std integer estimator of the time left on the IC-705's BP-272 Li-ion pack, from a stream of voltage/current readings; a smoothed receive and transmit view so a key-up does not wreck the estimate, a generic Li-ion curve for state of charge, and a refuse-to-guess rule when the data is too sparse or contradictory"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true

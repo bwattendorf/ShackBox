@@ -514,10 +514,10 @@ struct settings {
      * PSKReporter (app/pskrep.h); int18 put the two branches' bytes (both
      * claimed 860) one after the other */
     uint8_t wx_units;                   /* 860 SBX_WX_UNIT_* bits, each set metric; 0 F, mph, inHg, mi */
-    /* 861 SET > Function > PSKReporter (app/pskrep.h): 0 ON, the default
-     * (Bruce, 2026-12-20) and every file from before it; PSKREP_SAVED_OFF
-     * (1) OFF; anything else OFF. Nothing is sent without our call, a
-     * locator and the Wi-Fi, whatever it says */
+    /* 861 SET > Function > PSKReporter (app/pskrep.h): PSKREP_SAVED_ON
+     * (2) ON; anything else OFF, 0 the default (Bruce, 2026-12-22: OFF
+     * until it is set up) and every file from before it. Nothing is sent
+     * without our call, a locator and the Wi-Fi, whatever it says */
     uint8_t pskrep;
     uint8_t pad862[2];                  /* 862..863: padding, saved as 0 */
     /* 864 SET > Function > 800 MHz RX (drivers/rx800.h): RX800_ON (1) the

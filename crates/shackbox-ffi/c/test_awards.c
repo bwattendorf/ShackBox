@@ -47,9 +47,9 @@ static void on_qsl(void *ctx, const sbx_lotw_qsl *q)
     qsls_seen++;
     if (strcmp(q->call, "VE3AB") == 0) {
         CHECK(q->dxcc == 1 && q->cqz == 4 && strcmp(q->state, "ON") == 0);
-        CHECK(sbx_logsync_lotw_match(q, "VE3AB", "20M", "FT4", 20261201, 104500) == 1);
-        CHECK(sbx_logsync_lotw_match(q, "VE3AB", "20M", "FT8", 20261201, 94900) == 0);
-        CHECK(sbx_logsync_lotw_match(q, "VE3AB", "40M", "FT8", 20261201, 102000) == 0);
+        CHECK(sbx_logsync_lotw_match(q, "VE3AB", "20M", "FT4", NULL, 20261201, 104500) == 1);
+        CHECK(sbx_logsync_lotw_match(q, "VE3AB", "20M", "FT8", NULL, 20261201, 94900) == 0);
+        CHECK(sbx_logsync_lotw_match(q, "VE3AB", "40M", "FT8", NULL, 20261201, 102000) == 0);
     }
 }
 
@@ -67,7 +67,7 @@ static void on_confirm(void *ctx, const sbx_lotw_qsl *q, uint32_t how)
     if (how & SBX_QSL_LOTW)
         confirm_lotw++;
     if (strcmp(q->call, "VE3AB") == 0)
-        CHECK(sbx_logsync_lotw_match(q, "VE3AB", "20M", "SSB", 20261201, 120500) == 1);
+        CHECK(sbx_logsync_lotw_match(q, "VE3AB", "20M", "SSB", NULL, 20261201, 120500) == 1);
 }
 
 int main(void)
@@ -188,6 +188,23 @@ int main(void)
     CHECK(sbx_logsync_lotw_read((const uint8_t *)"<html>", 6, on_qsl, &n, NULL, 0) == -1);
     CHECK(sbx_logsync_lotw_query("n0call", "pw&x", "", buf, sizeof buf) > 0
           && strstr(buf, "password=pw%26x") != NULL);
+
+    /* ---- satellite confirmations match only the same bird */
+    sbx_lotw_qsl sq;
+    memset(&sq, 0, sizeof sq);
+    strcpy(sq.call, "K7SAT");
+    strcpy(sq.band, "2M");
+    strcpy(sq.mode, "FM");
+    strcpy(sq.prop, "SAT");
+    strcpy(sq.sat, "SO-50");
+    sq.date = 20261202;
+    sq.time = 150000;
+    /* same satellite: a match */
+    CHECK(sbx_logsync_lotw_match(&sq, "K7SAT", "2M", "FM", "SO-50", 20261202, 150500) == 1);
+    /* a different satellite: no match */
+    CHECK(sbx_logsync_lotw_match(&sq, "K7SAT", "2M", "FM", "AO-91", 20261202, 150500) == 0);
+    /* a terrestrial contact never takes a satellite confirmation */
+    CHECK(sbx_logsync_lotw_match(&sq, "K7SAT", "2M", "FM", NULL, 20261202, 150500) == 0);
 
     /* ---- upload bodies; the redacted copy never holds the secret */
     const char *secret = "s3cret!";

@@ -109,6 +109,8 @@ pub extern "C" fn sbx_ax25_set_params(
         t1_ms: t1_ms.clamp(500, 60_000) as u32,
         t3_ms: t3_ms.clamp(5_000, 3_600_000) as u32,
         extended: st().cfg.extended,
+        xid: st().cfg.xid,
+        srej: st().cfg.srej,
     };
     let s = st();
     if s.link.set_config(cfg) {
@@ -138,6 +140,43 @@ pub extern "C" fn sbx_ax25_set_extended(on: c_int) -> c_int {
 #[no_mangle]
 pub extern "C" fn sbx_ax25_extended() -> c_int {
     st().link.is_extended() as c_int
+}
+
+/// XID parameter negotiation (AX.25 2.2): 1 sends an XID command once the
+/// link is up (and answers one) to agree the window, I-field length, T1, N2
+/// and whether SREJ is used; 0 (default) sends no XID and ignores one. Only
+/// while disconnected. 0 or -1.
+#[no_mangle]
+pub extern "C" fn sbx_ax25_set_xid(on: c_int) -> c_int {
+    let s = st();
+    let cfg = Config { xid: on != 0, ..s.cfg };
+    if s.link.set_config(cfg) {
+        s.cfg = cfg;
+        0
+    } else {
+        -1
+    }
+}
+
+/// Selective reject (AX.25 2.2): 1 is willing to use SREJ (needs XID on and
+/// a peer that also offers it); 0 (default) uses implicit reject only. Only
+/// while disconnected. 0 or -1.
+#[no_mangle]
+pub extern "C" fn sbx_ax25_set_srej(on: c_int) -> c_int {
+    let s = st();
+    let cfg = Config { srej: on != 0, ..s.cfg };
+    if s.link.set_config(cfg) {
+        s.cfg = cfg;
+        0
+    } else {
+        -1
+    }
+}
+
+/// 1 if XID has agreed that the current link uses selective reject.
+#[no_mangle]
+pub extern "C" fn sbx_ax25_uses_srej() -> c_int {
+    st().link.uses_srej() as c_int
 }
 
 /// Accept incoming connections (1) or not (0).

@@ -23,7 +23,7 @@
  * with IMD), no antenna text, no GPS position.
  *
  * Nothing is queued or sent unless SET > Function > PSKReporter is ON
- * (ON by default, Bruce), our call and a locator are set; nothing is sent
+ * (OFF by default, Bruce 2026-12-22: until it is set up), our call and a locator are set; nothing is sent
  * unless the Wi-Fi is joined. Nothing here transmits on the air: Wi-Fi
  * only, not through tx_guard.
  *
@@ -57,10 +57,11 @@
 #endif
 #define PSKREP_SOFTWARE "ShackBox " SHACKBOX_VERSION
 
-/* settings.pskrep (byte 861): 0 ON (the default, and every file from
- * before it), PSKREP_SAVED_OFF OFF; any other value OFF (a damaged byte
- * never turns sending on) */
-#define PSKREP_SAVED_OFF 1
+/* settings.pskrep (byte 861): PSKREP_SAVED_ON ON; anything else OFF: 0
+ * (the default, a reset, and every file from before it, including those
+ * that held 0 when 0 meant ON), 1 (the old OFF), a damaged byte. OFF by
+ * default (Bruce, 2026-12-22: off until it is set up) */
+#define PSKREP_SAVED_ON 2
 int pskrep_on_of(int saved);
 
 /* the locator sent for us: the first 4 characters of @grid (a 4- to

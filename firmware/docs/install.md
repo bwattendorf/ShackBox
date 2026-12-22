@@ -246,9 +246,8 @@ fully with or without cables, and the next short press starts it again.
 
 ### Transmit starts OFF
 
-ShackBox starts with transmit turned **OFF**, after a fresh install and
-again whenever its settings are reset (no `SETTINGS.BIN` on the card, or
-one saved by an older version). While it is OFF nothing keys the radio:
+ShackBox starts with transmit turned **OFF**, every time, whatever was
+saved. While it is OFF nothing keys the radio:
 not the microphone's or a Bluetooth headset's PTT, the console's
 `tx on`, FT8 or any other feature (WSPR, CW, RTTY, APRS, the BBS and the
 digipeater too, as they come). The screen says "transmit is off"
@@ -256,8 +255,8 @@ instead, and the console's raw register and DAC writes (`mw`, `dsp w`,
 `dsp dac`, `dsp f40`/`f24`, `tx sub`, `tx subcmd`) are refused.
 
 To transmit, turn it on at the radio: **SET > Function > Transmit**,
-touch the row so it reads ON. It is kept in the settings until you turn
-it OFF there again. The SWR trip, the heartbeat watchdog, the band plan,
+touch the row so it reads ON, each time: it is OFF again at the next
+start. Max TX Power is kept. The SWR trip, the heartbeat watchdog, the band plan,
 the time-out timer and the rest of docs/TX_WATCHDOG.md still hold.
 
 Next to it, **SET > Function > Max TX Power** is a ceiling on the output
@@ -271,8 +270,7 @@ power meter), so this build also holds every transmission to 10 %
 max)". Test into a dummy load first, and keep the SDR far enough away,
 or attenuated, that its front end is not overloaded.
 
-Through the beta (the first weeks after a release) Transmit stays OFF by
-default.
+Transmit is OFF at every start, whatever was saved (since 2026-12-22).
 
 ### Turning transmit on (at your own risk)
 
@@ -312,8 +310,8 @@ default.
    on stock's FPGA instead, choose SET > Function > FPGA: Stock and
    restart.
 
-Transmit goes back to OFF after a fresh install or a settings reset (no
-`SETTINGS.BIN` on the card, or one from an older version). Some transmit
+Transmit goes back to OFF at every start, whatever was saved. Max TX
+Power is kept. Some transmit
 features stay locked in this build whatever the switch says
 (`docs/TX_WATCHDOG.md` lists every path).
 
@@ -383,9 +381,13 @@ starts the new `APP.BIN` at once.
 python3 tools/ic705_update.py --host ic705.local src/build/app/APP.BIN --restart
 ```
 
-With `CONSOLE_PASSWORD` set in `WIFI.TXT`, add `--password`.
+Add `--password` with the `CONSOLE_PASSWORD` from `WIFI.TXT`. It is
+required: with none set, port 7050 sends the tool away and the web page
+below is closed, so that nobody else on the network can see or drive the
+radio.
 
-A browser opened at `http://ic705.local/` shows the radio's own page: its
+A browser opened at `http://ic705.local/` asks for the console password,
+then shows the radio's own page: its
 front panel laid out as the IC-705's: its screen as it changes, to be
 touched and dragged with the mouse (the wheel turns the main dial), its keys
 and knobs (drag or wheel to turn, click to push), the receive audio (AUDIO,

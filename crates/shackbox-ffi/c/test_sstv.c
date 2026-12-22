@@ -93,7 +93,7 @@ int main(void)
     int fail = 0;
     for (int m = 1; m <= 10; m++)
         if (sbx_sstv_seconds(m) < 30 || sbx_sstv_width(m) < 320 || sbx_sstv_height(m) < 240) fail++;
-    if (sbx_sstv_width(9) != 640 || sbx_sstv_height(9) != 496 || sbx_sstv_width(11) != 0) fail++;
+    if (sbx_sstv_width(9) != 640 || sbx_sstv_height(9) != 496 || sbx_sstv_width(19) != 0) fail++;
     sbx_sstv_rx_set(on_start, on_line, on_end);
     sbx_sstv_rx_reset();
     send(9);

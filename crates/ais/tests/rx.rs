@@ -83,6 +83,23 @@ fn clean_bursts_at_every_rate() {
 }
 
 #[test]
+fn bitwriter_handles_more_than_64_bits() {
+    // A type-21 message needs 130 spare bits after the MMSI; the maker
+    // builds them with W::u(0, 130). Emitting more than 64 bits must not
+    // shift a u64 by 64+ (which panics). Bits above bit 63 are zero.
+    let mut w = W::default();
+    w.u(0, 130);
+    assert_eq!(w.0.len(), 130);
+    assert!(w.0.iter().all(|&b| b == 0));
+    // High bits beyond a u64 are zero; the low bits still carry the value.
+    let mut w = W::default();
+    w.u(0b101, 65);
+    assert_eq!(w.0.len(), 65);
+    assert_eq!(w.0.first().copied(), Some(0)); // bit 64 (beyond the value) is zero
+    assert_eq!(w.0.get(62..65), Some(&[1u8, 0, 1][..])); // the low three bits: 101
+}
+
+#[test]
 fn other_types_give_type_and_mmsi() {
     let mut w = W::default();
     w.u(21, 6).u(0, 2).u(993_669_999, 30).u(0, 98 + 32);

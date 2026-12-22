@@ -1938,7 +1938,7 @@ static void func_open(int i)
             menu_ui_note(tr(STR_MENU_WEB_PTT_NOTE));
         break;
     case F_PSKREP:                      /* the value only: pskrep_poll reads it */
-        s.pskrep = pskrep_on_of(s.pskrep) ? PSKREP_SAVED_OFF : 0;
+        s.pskrep = pskrep_on_of(s.pskrep) ? 0 : PSKREP_SAVED_ON;
         settings_set(&s);
         LOGI("PSKReporter %s (SET > Function)", pskrep_on_of(s.pskrep) ? "ON" : "OFF");
         if (pskrep_on_of(s.pskrep))

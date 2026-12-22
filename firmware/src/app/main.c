@@ -804,7 +804,7 @@ static void card_ready(void)
     apo_load(s.apo_min);
     tx_guard_set_tot(s.tx_tot_min);     /* SET > Function > Time-Out Timer (tx_guard.h) */                /* SET > Function > Auto Power OFF (apo.h) */
     tx_guard_load_region(s.tx_region);  /* "tx region": the operator's band plan, if chosen (tx_guard.h) */
-    tx_enable_load(&s);                 /* SET > Function > Transmit, Max TX Power: OFF, 1 % unless saved */
+    tx_enable_load(&s);                 /* SET > Function > Transmit: OFF at every start; Max TX Power: 1 % unless saved */
 #ifdef SBX_RX800
     rx800_load(s.rx800_on);             /* SET > Function > 800 MHz RX: OFF unless saved (rx800.h) */
 #endif

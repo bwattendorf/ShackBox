@@ -46,7 +46,11 @@ static const int16_t HP[2][5] = {{13291, -26582, 13291, -26210, 10571}, {14833, 
 #error "IMBE_HP_HZ: 120, 150, 200, 250 or 300"
 #endif
 
-int32_t imbe_scratch[IMBE_SCRATCH_WORDS];
+/* in APP.BIN's .highram (rtos/app.ld HIGH: not cleared at start, nothing
+ * else there while the program runs), not the 6 MB's .bss: each use
+ * (synth_voiced, synth_noise) clears what it reads first. 4 KB of the
+ * RAM floor back for the DV call line (Open705 #72) */
+int32_t imbe_scratch[IMBE_SCRATCH_WORDS] __attribute__((section(".highram"), aligned(4)));
 
 static uint32_t rnd(imbe_decoder *d)
 {

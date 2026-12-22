@@ -25,7 +25,7 @@ void sbx_bbs_allow_clear(void);               /* nothing allowed until added */
 int  sbx_bbs_allow_add(uint32_t low_hz, uint32_t high_hz);   /* 0 or -1 */
 int  sbx_bbs_allow_hf_automatic(void);   /* add the HF segments 97.221(b) names (docs/PART97.md); off by default; 0 or -1 */
 int  sbx_bbs_busy(void);                      /* callers connected (0 or 1; up to 4 on the switch) */
-int  sbx_bbs_use_switch(int on);              /* serve callers on shackbox_axsw.h's four links, one session each; only while the BBS is off; 0 or -1 */
+int  sbx_bbs_use_switch(int on);              /* serve callers on shackbox_axsw.h's four links, one session each (lend the switch its work area first); only while the BBS is off; 0 or -1 */
 int  sbx_bbs_allowed(void);                   /* the frequency is allowed */
 void sbx_bbs_poll(int dt_ms);                 /* every 100 ms or so */
 

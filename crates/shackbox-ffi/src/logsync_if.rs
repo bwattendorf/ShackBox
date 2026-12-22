@@ -85,6 +85,10 @@ pub struct SbxLotwQsl {
     pub grid: [c_char; 9],
     pub iota: [c_char; 8],
     pub cont: [c_char; 3],
+    /// ADIF `PROP_MODE` ("SAT", "RPT", ...); empty if none.
+    pub prop: [c_char; 8],
+    /// ADIF `SAT_NAME` ("AO-91"); empty if not a satellite contact.
+    pub sat: [c_char; 16],
     pub date: u32,
     pub time: u32,
     pub dxcc: u16,
@@ -108,6 +112,8 @@ fn to_c(q: &AwardQso) -> SbxLotwQsl {
         grid: [0; 9],
         iota: [0; 8],
         cont: [0; 3],
+        prop: [0; 8],
+        sat: [0; 16],
         date: q.base.date,
         time: q.base.time,
         dxcc: q.dxcc,
@@ -121,6 +127,8 @@ fn to_c(q: &AwardQso) -> SbxLotwQsl {
     fill(&mut c.grid, q.base.grid.as_bytes());
     fill(&mut c.iota, q.iota.as_bytes());
     fill(&mut c.cont, q.cont.as_bytes());
+    fill(&mut c.prop, q.prop.as_bytes());
+    fill(&mut c.sat, q.sat.as_bytes());
     c
 }
 
@@ -136,6 +144,8 @@ fn from_c(c: &SbxLotwQsl) -> AwardQso {
     q.base.call.set_upper(c_bytes(&c.call));
     q.base.band.set_upper(c_bytes(&c.band));
     q.base.mode.set_upper(c_bytes(&c.mode));
+    q.prop.set_upper(c_bytes(&c.prop));
+    q.sat.set_upper(c_bytes(&c.sat));
     q.base.date = c.date;
     q.base.time = c.time;
     q
@@ -184,7 +194,10 @@ pub unsafe extern "C" fn sbx_logsync_lotw_read(
 }
 
 /// Is `qsl` the confirmation of this log contact (same call, band and kind
-/// of mode, within 30 minutes)? 1 or 0.
+/// of mode, within 30 minutes, and the same satellite for a satellite
+/// contact)? 1 or 0. `sat` is the log contact's `SAT_NAME` (null or empty
+/// for a terrestrial contact); the confirmation's satellite is in
+/// `qsl->sat` / `qsl->prop`.
 ///
 /// # Safety
 /// `qsl` null or valid; strings NUL-terminated or null.
@@ -194,6 +207,7 @@ pub unsafe extern "C" fn sbx_logsync_lotw_match(
     call: *const c_char,
     band: *const c_char,
     mode: *const c_char,
+    sat: *const c_char,
     date: u32,
     time: u32,
 ) -> c_int {
@@ -207,6 +221,7 @@ pub unsafe extern "C" fn sbx_logsync_lotw_match(
         l.base.call.set_upper(text(call));
         l.base.band.set_upper(text(band));
         l.base.mode.set_upper(text(mode));
+        l.sat.set_upper(text(sat));
     }
     l.base.date = date;
     l.base.time = time;

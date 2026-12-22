@@ -16,6 +16,30 @@ repo's CLAUDE.md must point here
 (https://github.com/bwattendorf/ShackBox/blob/master/CLAUDE.md) and do
 the same. Tell Bruce in one line when something new has appeared.
 
+**RELEASE v0.6.0-beta.0 APPROVED (Bruce, 2026-12-22):** Bruce OKs the
+release and accepts the open RELEASE_CHECKLIST items as they stand (the
+SHARC runtime licence question, VA3BPF's non-commercial clause, Japanese
+radios and Icom 1.41 untested). The release card is the master build that
+passes the full host tests and the full UI self-test on the radio; it pins
+VA3BPF's original FPGA (fixed2 waits for its sideband check); transmit
+starts OFF with the 1 % cap; FreeDV is not in it (FREEDV.BIN comes later).
+Release notes: docs/release/v0.6.0-beta.0.md. Bruce posts the launch posts.
+Timing (Bruce, 2026-12-22): publish as soon as the release card passes
+(full host tests and the full UI self-test on the radio, 0 failed); do
+not wait for Wednesday's tinySA bench.
+Region codes (Bruce, 2026-12-22): fine with his radio's region code being
+the known one in the code. Every other radio, US ones included, starts on
+the Narrowest plan and is widened with `tx region` over USB (Transmit
+OFF); the launch posts say so.
+Before the release (Bruce, 2026-12-22): Transmit is OFF at every power-on
+whatever was saved (992b454d5); the web page's data and port 7050 are
+closed until a CONSOLE_PASSWORD is set (3cb523c03, web audit H2); `md`
+is USB-only (6271ce21f, web audit H1).
+Then (Bruce, 2026-12-22): a non-beta release after the full tinySA bench
+test (attenuator loss, sideband and spurs, transmit on each band at 1 %
+into the dummy load) and the fixes it finds; each fix with its test and
+a radio retest before that release.
+
 **NOW (Bruce, 2026-12-17 08:52): push what is done and test it.** Do not
 wait for the weekend listen test. (1) Push the firmware work that is
 finished and passing to GitHub now: the combined build beta2-next
@@ -157,6 +181,17 @@ screenshots, firmware/ allowed for this task; tx_guard must see no request),
 cloud/porting-layer (docs/PORTING.md from the code, then ONE piece, band
 tables or screen size, behind a per-radio interface with no behaviour
 change; firmware/ allowed for this task).
+
+**CLOUD WORK STARTED 2026-12-22 (Bruce):** firmware/ allowed for these two
+tasks only: cloud/rx800-build (470-900 MHz receive option, OFF by default,
+824-849 and 869-894 MHz refused from every entry point, never transmits)
+and cloud/hamclock-app (HAMCLOCK.BIN through the app loader; QRZ/HamQTH/
+RadioID lookups OFF until the user's own credentials, masked, never logged,
+HTTPS only). Also offered the same day (library/tools/web only):
+cloud/nr-lab, cloud/rds, cloud/ft8-ab, cloud/aprs-pos, cloud/hs-dash. The
+laptop keeps the SHARC DSP work (NB/NR, WFM de-emphasis, monitor path,
+RTTY TPF) and hotspot transcoding (branch hs-transcode). Review rx800-build
+and hamclock-app at high effort before merging.
 
 **CLOUD DEADLINE (Bruce, 2026-12-20 21:29 ET): every cloud/* branch
 pushed, finished and tested by Tuesday 2026-12-22 18:00 ET (23:00 UTC).**
@@ -774,6 +809,27 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
 
 ## Ideas list (after transmit is solid)
 
+- Fix (found on the radio 2026-12-22, card-m1224, receive only; retested
+  once, same): a scanner AUTO channel on an ANALOG station sticks in
+  D-STAR. Repeat: SCANNER.CSV `162.550000,AUTO,WX AUTO TEST,WX` (NOAA
+  weather, plain FM), restart, SCAN > SCANNER: the page shows "AUTO DV"
+  within 3 s and stays there 30 s+, never the documented "none in ~4 s:
+  FM, NO SYNC". After STOP/START it is "AUTO DV" at once (DV, "found",
+  is tried first). Cause by reading (app/scanner.c scanner_detect, app/
+  scanner_ui.c detect/counters): P25..YSF time out, then D-STAR's
+  dstar_stats.syncs moves on analog FM audio or noise, so "synced" is
+  true and det = 2 keeps DV for the whole reception: the analog audio is
+  muted on that channel. Fix: a real D-STAR frame sync (or a header/
+  voice frame) before "found", with a test feeding FM voice and noise to
+  the D-STAR receiver (no found) and a real D-STAR stream (found).
+  Screens: C:\open705\nightly\runs\2026-12-22\*scanner_retest*.
+- Fix (cosmetic, same run): the SCANNER page's bottom line overlaps:
+  "Nothing heard (receive only)" runs into
+  "\SHACKBOX\CONFIG\SCANNER.CSV: 3 ch, 2 groups, 0 bad".
+- KEYER refusal reason: retested on the radio 2026-12-22 (card-m1224,
+  Transmit OFF): SEND shows "TX: Transmit OFF (SET > Function >
+  Transmit)"; nothing keyed. Fixed (3f3c17a82) and Added.
+
 - Fix (2026-12-21, int21 on the radio, fixed2 FPGA): the console's
   `fpga stock` live switch fails: "RSPI transfer timed out" and receive
   freezes; `--restart` recovered (back to fixed2). The SET > Function >
@@ -793,6 +849,8 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   sim-all-pages): dig_half.c:29 shifts a negative value left (undefined in
   C). Fix with a test under SAN=1. (The hotspot.c:412 / dxl_want 7-byte
   over-read found the same way is fixed on hotspot-full 53c95c4dc.)
+  Fixed on master 559bb5572 (a multiply, not a shift; test_dig_half under
+  UBSan stops with the old line); in card-m1224, self-test 257/0.
 - Fix (pre-existing, Linux and Windows): two Rust tests fail on master:
   crates/ais tests/common/mod.rs:39 shift overflow in the test helper
   (rx other_types_give_type_and_mmsi), and `update --test memory` stack
@@ -812,6 +870,30 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   TX off and bench-locked, RELAY off. Not checked on the radio: a real
   CHIRP.CSV import and write, POTA LOG/SPOT, scanner AUTO mode on signals,
   hotspot linking (no Wi-Fi set).
+  Later 2026-12-22 (card-m1224, VA3BPF test FPGA running, receive only):
+  `region` reads E, plan us (the code's: us): retest passed. POTA LOG of a
+  made-up K1ABC at US-1234 counted 1/10 and wrote \SHACKBOX\LOGS\POTA\
+  A261222A.ADI; the same call again: "Dupe, not counted". CHIRP: a made-up
+  4-row CHIRP.CSV sent with `put` lands in \IC-705 and the next start
+  moves it to \SHACKBOX\CONFIG (CHIRP.OLD kept); IMPORT previewed 4
+  channels into 97-100 (0 in use, line 5 receive-only), IMPORT again kept
+  MEMORY.OLD and wrote them. Still not on a radio: POTA SPOT, scanner AUTO,
+  hotspot linking (needs WIFI.TXT, which Bruce writes).
+
+- Where my signal went (Bruce, 2026-12-22): after sending WSPR (and FT8),
+  fetch the spots of OUR call ("who heard me") from the public spot sites
+  over Wi-Fi and plot them on the CLOCK/HamClock world map: a marker per
+  receiving station, a line from our position, its report (SNR, distance,
+  band, time), newest first, aged out. Sources, each within its published
+  terms and rate limits (check before any code): wspr.live (WSPR spots,
+  public query API), PSKReporter's retrieve interface (FT8 and others;
+  at most one query every 5 minutes). Only our own call is sent, User-Agent
+  "ShackBox", nothing personal; OFF until Bruce sets it up (like
+  PSKReporter); results cached on the card. Library first (query planner,
+  answer parsers on saved sample answers, map points), then the firmware
+  fetch (shares the HTTPS path WEATHER needs) and the CLOCK layer; the
+  /hamclock web page and HAMCLOCK.BIN (cloud/hamclock-app) show the same.
+  Receive and Wi-Fi only; nothing transmits for it.
 
 - Hotspot full function (Bruce, 2026-12-21): build the hotspot and
   Terminal mode completely, radio side AND RF transmit (this replaces the
@@ -871,6 +953,14 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   plan's edges +-1 Hz. Table: crates/civ/src/bandplan.rs; differences:
   docs/cloud/civ-safety.md and `cargo test -p civ --test bandplan --
   --nocapture`.
+  Status 2026-12-22: built in the firmware (int21, 1d9a74754): tx_guard's
+  US/JP/UK/EU/narrow tables, app/radio_region.c picks the plan from the
+  radio's code (radio_region_codes: only the development radio's, US);
+  an unknown code gets the narrowest plan; narrowing from anywhere,
+  widening only from USB with Transmit OFF (tests/test_radio_region.c).
+  cloud/region-plans (merged 2026-12-22) adds the library cross-check.
+  Left: the codes of real EU/UK radios (from owners' `region` output),
+  and a radio retest of `region` on the US radio before Added.
 
 - From the settings pass (cloud/settings-digital2, 2026-12-20; details in
   that branch's firmware/docs/SETTINGS_DIGITAL.md "Remaining for the
@@ -886,6 +976,14 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   ARDOP, Winlink, XARA, contest, hotspot, sweep ID and KEYER; my_call /
   dv_my (DV My Station, MENU > CS) by DV. One call for everything, or a
   copy-across prompt.
+  Decided (Bruce, 2026-12-22): ONE call for everything, DV included, and
+  DV may still be edited on its own if wanted. So: SET > My Station's
+  call is used by DV too while DV My Station's call is empty or was
+  never changed by hand (follows it); once the operator edits DV My
+  Station, that one is DV's own until cleared (then it follows again).
+  The DV page shows which ("from My Station" / "own"). Old settings
+  files: a DV call equal to My Station's counts as following. Tests:
+  follow, edit, clear, old file. After v0.6.0-beta.0.
 - Merge cloud/settings-digital2 (20 commits, 2,725,637 host checks, 0
   failed; simulator checked; NOT built for ARM, NOT on a radio): bytes
   800..883 (app/dig_cfg2) keep FT8 TX offset and mode, Olivia mode and
@@ -998,7 +1096,11 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
 - Fix: MULTI > MONITOR (`monitor`) is saved but nothing reads it (no
   monitor audio path in our SHARC program). Build the path, or take the
   item out of MULTI.
+  Fixed 2026-12-22 on branch smallfix 6cc2bab4a (with TPF below): MULTI
+  shows "not yet" and leaves it; app/multi_place.h + tools/
+  test_multi_live.py (4 of 4 fail before). Building the path stays an idea.
 - Fix: MULTI > TPF (`tpf`, RTTY) is saved but nothing reads it.
+  Fixed the same way (smallfix 6cc2bab4a). Radio check of both pending.
 - Merge cloud/settings-voice2 (5 commits, 2,436,418 host checks, 0 failed;
   simulator checked; NOT built for ARM, NOT on a radio): SET > Voice
   Modes keeps WFM STEREO/MONO (byte 728) and SSB TX bandwidth WIDE/MID/
@@ -1126,6 +1228,10 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   word, so after a forced off the FPGA and SHARC stay keyed until tx_off()
   runs; the FPGA's 1 ms watchdog cannot see a stopped SHARC. Needs a
   protocol decision (FPGA_REVIEW.md, 2026-12-20).
+  Update 2026-12-22 (bench-plan review): radio.c's cmd() now sends the
+  off word after a forced off (fpga_link_off_due / fpga_link_force_off),
+  so this looks fixed in code; not yet seen on a radio. Bench step 5a
+  (BENCH_TINYSA.md) measures it. The stopped-SHARC case stays open.
 - FPGA review 2026-12-20: FORL reads a few units lower on Open705's FPGA
   because the real drive is 2.6 dB lower (TX IF scaled to 0.742 of the DAC),
   not the meter; the FM S-meter's noise reading is ahead of the SHARC
@@ -1148,6 +1254,8 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   int16.3): a SEND from the laptop (`ui touch`) is refused by tx_guard with
   "no operator: touch a key" (log), but the page says "a message still
   going out, or KEY SPEED outside 5..40 WPM". Show tx_guard's reason.
+  Fixed on master (3f3c17a82: the TX line shows what came of the last
+  SEND, tx_guard's reason too; test_kmem). Radio retest pending.
 - Fix: SET > Function > FPGA "Open705 (test)" says "FPGATEST.BIN is not on
   the card" when the file was put over USB after start (2026-12-19, int16.3);
   after a restart it loads. The check uses a list read at start: look again

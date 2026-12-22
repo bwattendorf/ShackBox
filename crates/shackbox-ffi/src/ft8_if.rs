@@ -149,6 +149,16 @@ pub extern "C" fn sbx_ft8_finish_fast() -> c_int {
     finish_into(st(), rxmode_if::ft8(), 1)
 }
 
+/// An early look part way through the slot (feed about 11.8 s, then call
+/// this), so a reply can be readied before the slot ends. One round that
+/// never subtracts, so it leaves the stored audio untouched: keep feeding
+/// audio and call `sbx_ft8_finish` at the slot's end as usual, and the full
+/// decode is not weakened. The count, or -1 as `finish`.
+#[no_mangle]
+pub extern "C" fn sbx_ft8_finish_early() -> c_int {
+    finish_into(st(), rxmode_if::ft8(), 1)
+}
+
 /// Message `i` of the last `finish`. 0, or -1 if there is none.
 ///
 /// # Safety

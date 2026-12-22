@@ -64,6 +64,19 @@ int  sbx_tonesq_dcs_tx_init(int rate_hz, int code, int inverted, int amplitude);
 void sbx_tonesq_dcs_tx_fill(int16_t *out, int n);
 void sbx_tonesq_dcs_tx_turn_off(void);
 
+/* FM frequency path: the same generators as above, but the output of
+ * sbx_tonesq_ctcss_tx_fill / sbx_tonesq_dcs_tx_fill is Open705 frequency
+ * samples (24 kHz, Q15 of 4000 Hz, three per 8 kHz mic sample) at a
+ * sub-audible peak deviation dev_dhz (tenths of a hertz). On FM the tone
+ * or code is a small deviation under the voice. _fm_init replaces any
+ * encoder set by _tx_init; fill, reverse and turn_off are the same
+ * functions. Each init returns 0, or -1 if refused (nothing changed).
+ * Still only makes samples: nothing keys. */
+int  sbx_tonesq_fm_rate(void);             /* 24000 */
+int  sbx_tonesq_fm_default_dev_dhz(void);  /* 7500 = 750 Hz */
+int  sbx_tonesq_ctcss_fm_init(int dhz, int dev_dhz);
+int  sbx_tonesq_dcs_fm_init(int code, int inverted, int dev_dhz);
+
 #ifdef __cplusplus
 }
 #endif

@@ -1,6 +1,7 @@
-//! C interface for SSTV: Martin M1/M2, Scottie S1/S2/DX, Robot 36/72,
-//! PD90/120/180 (see `include/shackbox_sstv.h`). Receive starts with Martin
-//! only, as before; `sbx_sstv_rx_modes` lets the others in.
+//! C interface for SSTV: Martin M1/M2/M3/M4, Scottie S1/S2/S3/S4/DX,
+//! Robot 36/72, Wraase SC2-180, and PD50/90/120/160/180/240 (see
+//! `include/shackbox_sstv.h`). Receive starts with Martin only, as before;
+//! `sbx_sstv_rx_modes` lets the others in.
 //!
 //! Receive: 12 kHz audio in, callbacks out (start, line, end). Transmit:
 //! audio samples out, the picture asked for line by line through a callback.
@@ -83,7 +84,7 @@ fn tx() -> &'static mut Tx {
 
 /// Receive modes at start: Martin M1 and M2 (codes 1, 2), so a caller
 /// written for 320 x 256 pictures only ever sees those.
-const MARTIN_ONLY: u16 = 0b11;
+const MARTIN_ONLY: u32 = 0b11;
 
 fn mode_of(code: c_int) -> Option<Mode> {
     u8::try_from(code).ok().and_then(Mode::from_code)
@@ -91,13 +92,14 @@ fn mode_of(code: c_int) -> Option<Mode> {
 
 /// Choose which modes may start a received picture: bit `code - 1` for each
 /// (1 = M1, 2 = M2, 3 = S1, 4 = S2, 5 = SDX, 6 = Robot 36, 7 = Robot 72,
-/// 8 = PD90, 9 = PD120, 10 = PD180). At start only M1 and M2 are on.
-/// Returns the mask now in force (unknown bits dropped).
+/// 8 = PD90, 9 = PD120, 10 = PD180, 11 = M3, 12 = M4, 13 = S3, 14 = S4,
+/// 15 = Wraase SC2-180, 16 = PD50, 17 = PD160, 18 = PD240). At start only
+/// M1 and M2 are on. Returns the mask now in force (unknown bits dropped).
 #[no_mangle]
 pub extern "C" fn sbx_sstv_rx_modes(mask: u32) -> u32 {
     let s = rx();
-    s.dec.set_modes((mask & 0xffff) as u16);
-    u32::from(s.dec.modes())
+    s.dec.set_modes(mask);
+    s.dec.modes()
 }
 
 /// Pixels in a line of `mode` (0 for an unknown mode).
@@ -285,7 +287,7 @@ const TAG_FULL: u32 = 0x5353_5632; // "SSV2"
 
 /// True if the small receiver takes every mode of `modes`.
 fn small_takes(modes: u32) -> bool {
-    let want = (modes & u32::from(ALL_MODES_MASK)) as u16;
+    let want = modes & ALL_MODES_MASK;
     want & !SmallDecoder::fitting() == 0
 }
 
@@ -309,7 +311,7 @@ pub extern "C" fn sbx_sstv_rxw_size(modes: u32) -> u32 {
 /// `mem` is null or `len` writable bytes.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_sstv_rxw_init(mem: *mut c_void, len: u32, modes: u32) -> c_int {
-    let mask = (modes & 0xffff) as u16;
+    let mask = modes;
     // SAFETY: the caller's memory; each closure writes every field in place.
     unsafe {
         if small_takes(modes) {
@@ -325,7 +327,7 @@ pub unsafe extern "C" fn sbx_sstv_rxw_init(mem: *mut c_void, len: u32, modes: u3
 ///
 /// # Safety
 /// `p` points at memory for an `RxIn<B, W>`.
-unsafe fn init_in<const B: usize, const W: usize>(p: *mut RxIn<B, W>, mask: u16) {
+unsafe fn init_in<const B: usize, const W: usize>(p: *mut RxIn<B, W>, mask: u32) {
     // SAFETY: every field written through the caller's pointer.
     unsafe {
         let dec = &mut *core::ptr::addr_of_mut!((*p).dec).cast::<MaybeUninit<SizedDecoder<B, W>>>();
@@ -375,8 +377,8 @@ macro_rules! with_rxw {
 #[no_mangle]
 pub unsafe extern "C" fn sbx_sstv_rxw_modes(mem: *mut c_void, mask: u32) -> u32 {
     with_rxw!(mem, r => {
-        r.dec.set_modes((mask & 0xffff) as u16);
-        u32::from(r.dec.modes())
+        r.dec.set_modes(mask);
+        r.dec.modes()
     }, 0)
 }
 
@@ -487,7 +489,7 @@ mod tests {
 
     #[test]
     fn a_picture_goes_out_and_comes_back_through_the_c_interface() {
-        assert_eq!(sbx_sstv_tx_start(11, 12_000, Some(picture)), 0, "unknown mode");
+        assert_eq!(sbx_sstv_tx_start(19, 12_000, Some(picture)), 0, "unknown mode");
         assert_eq!(sbx_sstv_tx_start(0, 12_000, Some(picture)), 0, "unknown mode");
         assert_eq!(sbx_sstv_tx_start(2, 12_000, None), 0, "no picture callback");
         assert_eq!(sbx_sstv_seconds(2), Mode::M2.picture_seconds());
@@ -535,7 +537,7 @@ mod tests {
         };
         send(6);
         assert_eq!(STARTS.load(Relaxed), 1, "Robot 36 must not start while only Martin is on");
-        assert_eq!(sbx_sstv_rx_modes(0xffff_ffff), 0x3ff, "unknown bits dropped");
+        assert_eq!(sbx_sstv_rx_modes(0xffff_ffff), 0x3_ffff, "unknown bits dropped");
         sbx_sstv_rx_set(Some(r36_start), Some(r36_line), Some(r36_end));
         send(6);
         assert_eq!(R36.load(Relaxed), 1 + 240 * 2 + 4, "start, 240 good lines, end");
@@ -605,9 +607,18 @@ mod tests {
             assert!(matches!(sbx_sstv_width(code), 320 | 640));
             assert!((240..=496).contains(&sbx_sstv_height(code)));
         }
+        // The modes added 2026-12-22 (codes 11..=18).
+        for code in 11..=18 {
+            assert!(sbx_sstv_seconds(code) > 20, "code {code}");
+            assert!(matches!(sbx_sstv_width(code), 320 | 512 | 640), "code {code}");
+            assert!(matches!(sbx_sstv_height(code), 128 | 256 | 400 | 496), "code {code}");
+        }
         assert_eq!((sbx_sstv_width(9), sbx_sstv_height(9)), (640, 496));
         assert_eq!((sbx_sstv_width(6), sbx_sstv_height(6)), (320, 240));
-        assert_eq!((sbx_sstv_width(11), sbx_sstv_height(0), sbx_sstv_seconds(-1)), (0, 0, 0));
+        assert_eq!((sbx_sstv_width(11), sbx_sstv_height(11)), (320, 128), "M3");
+        assert_eq!((sbx_sstv_width(17), sbx_sstv_height(17)), (512, 400), "PD160");
+        assert_eq!((sbx_sstv_width(18), sbx_sstv_height(18)), (640, 496), "PD240");
+        assert_eq!((sbx_sstv_width(19), sbx_sstv_height(0), sbx_sstv_seconds(-1)), (0, 0, 0));
     }
 
     // ------------------------------------------- receive in caller memory
@@ -681,7 +692,7 @@ mod tests {
 
     #[test]
     fn a_receiver_in_caller_memory() {
-        let small = sbx_sstv_rxw_size(MARTIN_ONLY.into());
+        let small = sbx_sstv_rxw_size(MARTIN_ONLY);
         let full = sbx_sstv_rxw_size(0x3ff);
         assert!(small * 2 < full, "{small} against {full}");
         assert_eq!(sbx_sstv_rxw_size(1 << 5 | 1 << 2), small, "Robot 36 and Scottie S1 fit the small one");
@@ -726,7 +737,7 @@ mod tests {
             sbx_sstv_rxw_done(m);
             assert_eq!(sbx_sstv_rxw_modes(m, 3), 0, "done: refused");
             assert_eq!(sbx_sstv_rxw_init(m, full + 3, 1 << 7), 0);
-            assert_eq!(sbx_sstv_rxw_modes(m, 0xffff_ffff), 0x3ff);
+            assert_eq!(sbx_sstv_rxw_modes(m, 0xffff_ffff), 0x3_ffff);
             assert_eq!(sbx_sstv_rxw_modes(m, 1 << 7), 1 << 7);
             sbx_sstv_rxw_set(m, Some(w_start), Some(w_line), Some(w_end));
             zero();

@@ -70,6 +70,10 @@ static void test_secret(void)
     CHECK_EQ(web_guard_secret_eq("", "hunter22"), 0);
     CHECK_EQ(web_guard_secret_eq("x", ""), 0);
     CHECK_EQ(web_guard_secret_eq("", ""), 1);
+    /* no console password: the web page's data and port 7050 closed */
+    CHECK_EQ(web_guard_open(""), 0);
+    CHECK_EQ(web_guard_open(0), 0);
+    CHECK_EQ(web_guard_open("hunter22"), 1);
 }
 
 static void test_http_line(void)
