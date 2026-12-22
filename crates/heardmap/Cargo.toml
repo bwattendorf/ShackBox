@@ -1,0 +1,10 @@
+[package]
+name = "heardmap"
+description = "no_std query planner and answer parsers for \"who heard my call\" (wspr.live and PSKReporter), turning spots into map points; no network code"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+libm = "0.2"
