@@ -40,7 +40,7 @@ ran on a radio.
 | NB on/off | SSB, AM, CW | FUNCTION | OFF | `vs_funcs` (630) bit | voice_radio.c at start | - |
 | NB level / depth / width | as NB | SET > Voice Modes, the NB row (LVL, WID, DPT) | stock 50 % / 8 / 50 | `vs_nb_level`, `vs_nb_width`, `vs_nb_depth` (865..867) | voice_radio -> rx_dsp (stock's 24 word), dsp/nb.c | built on sharc-rx (docs/SHARC_RX.md); radio check pending |
 | NR on/off | SSB, AM, FM | FUNCTION | OFF | `vs_funcs` bit | voice_radio.c | - |
-| NR level | as NR | none | 4 (radio.c sends 46000004) | no | - | our SHARC program does not read the 46 word: **DSP work (laptop)** |
+| NR level | as NR | SET > Voice Modes, the NB row's NR LVL | 4 (46000004) | `vs_nr_level` (868) | voice_radio -> rx_dsp (stock's 46 word), dsp/nr.c | built on sharc-rx (docs/SHARC_RX.md); radio check pending |
 | Auto notch | SSB, AM | FUNCTION | OFF | `vs_funcs` bit | voice_radio.c | - |
 | Manual notch (position, width) | SSB, AM | none | - | no | - | not in our DSP: **laptop** |
 | NB/NR/notch at start | all | SET > Voice Modes | AS LEFT | `vs_funcs_start` (631) | voice_set.c | - |
@@ -185,8 +185,9 @@ no task stack use beyond a 96-byte line buffer in the gui task).
    side).
 6. **NB level/depth/width**: built on branch sharc-rx (docs/SHARC_RX.md;
    our SHARC program's own blanker, stock's 24 word); radio check pending.
-   **NR level, manual notch**: stock's words are known (docs/ic705/DSP.md),
-   but our SHARC program does not read them; DSP work first, then settings.
+   **NR level**: built on branch sharc-rx (our own small NR, stock's 46
+   word); radio check pending. **Manual notch**: stock's word is known
+   (docs/ic705/DSP.md), but our SHARC program does not read it.
 7. **WFM de-emphasis** (75/50 us): built on branch sharc-rx (docs/SHARC_RX.md);
    radio check pending.
 8. **P25 RX talk-group filter, NXDN RX group filter**: the receivers report

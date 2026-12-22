@@ -3,6 +3,7 @@
 
 volatile int rx_dsp_deemph50 = -1;
 volatile uint32_t rx_dsp_nb;
+volatile uint32_t rx_dsp_nr;
 
 uint32_t rx_dsp_deemph_word(int us50)
 {
@@ -26,6 +27,11 @@ uint32_t rx_dsp_nb_word(int level_pct, int width, int depth)
     return RX_DSP_NB_WORD << 24 | dd << 16 | ww << 8 | ll;
 }
 
+uint32_t rx_dsp_nr_word(int level)
+{
+    return RX_DSP_NR_WORD << 24 | clip(level, 0, 15);
+}
+
 int rx_dsp_words(const struct rx_dsp *want, struct rx_dsp *sent, int resend, uint32_t *out)
 {
     int n = 0;
@@ -37,6 +43,10 @@ int rx_dsp_words(const struct rx_dsp *want, struct rx_dsp *sent, int resend, uin
     if (want->nb && (resend || want->nb != sent->nb)) {
         out[n++] = want->nb;
         sent->nb = want->nb;
+    }
+    if (want->nr && (resend || want->nr != sent->nr)) {
+        out[n++] = want->nr;
+        sent->nr = want->nr;
     }
     return n;
 }

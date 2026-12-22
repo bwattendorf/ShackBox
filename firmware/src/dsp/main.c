@@ -42,6 +42,7 @@
                 audio (the 69 word)
        rxopt.c  ShackBox's receive options, the 5D word (rxopt.h)
        nb.c     ShackBox's noise blanker, on the IQ (nb.h)
+       nr.c     ShackBox's noise reduction, on the audio (nr.h)
 
    g21k's C: int and float are 32 bits, C89 (declarations first). */
 
@@ -63,6 +64,7 @@
 #include "cwkey.h"
 #include "rxopt.h"
 #include "nb.h"
+#include "nr.h"
 
 /* Read by tools/sharc/test_dsp_boot.py through the build's symbol dump:
    keep their names. */
@@ -354,8 +356,8 @@ static int probe_word(void)
 /* One command word from the ARM: its polls and version requests
    (status.c), the AF gain, the receiver's set-up and RF gain, the
    squelch, the scope's span, and our debugging words (7x, 6E); the NB's
-   24 word and the 00 word's NB bit (nb.h). The others (NR, notch, ...
-   in docs/ic705/DSP.md) are not used yet. */
+   24 word and the 00 word's NB bit (nb.h), NR's 46 word and NR bit (nr.h).
+   The others (notch, ... in docs/ic705/DSP.md) are not used yet. */
 static void command(int w)
 {
   int top = (w >> 24) & 0xFF;
@@ -436,10 +438,13 @@ static void command(int w)
     rxopt_word(w);              /* ShackBox: the receive options (rxopt.h) */
   else if (top == 0x24)
     nb_word(w);                 /* stock's NB depth, width, level; ShackBox's blanker (nb.h) */
+  else if (top == 0x46)
+    nr_word(w);                 /* stock's NR level; ShackBox's noise reduction (nr.h) */
   else if (top == 0x00) {
     transmitting = (w >> 23) & 1;
     rf_txrx(w);
     nb_funcs(w);                /* bit 14: NB on (nb.h); read only */
+    nr_funcs(w);                /* bit 13: NR on (nr.h); read only */
   }
   else
     receiver_word(w);
@@ -638,6 +643,9 @@ int main(void)
     if (nb_on && !transmitting && !loopback && setup.mode != RX_WFM && !RX_LINK(setup.mode))
       nb_frame(&g);
     a = transmitting && RX_LINK(setup.mode) ? 0.0f : clamp(rx->frame(&g));
+    /* the noise reduction (ShackBox, nr.h) on the audio, in the same modes */
+    if (nr_on && !transmitting && !loopback && setup.mode != RX_WFM && !RX_LINK(setup.mode))
+      a = clamp(nr_frame(a));
     d = setup.mode == RX_WFM && !transmitting ? wfm_side() : 0.0f;   /* stereo's L-R */
     l = a;
     a = play_out(a, setup.mode);

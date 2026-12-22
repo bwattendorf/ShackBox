@@ -657,6 +657,8 @@ enum str_id {
     STR_VOICE_NB_LEVEL,
     STR_VOICE_NB_WIDTH,
     STR_VOICE_NB_DEPTH,
+    STR_VOICE_NR,
+    STR_VOICE_NR_LEVEL,
     STR_VOICE_TBW,
     STR_VOICE_TBW_WIDE,
     STR_VOICE_TBW_MID,
@@ -3147,6 +3149,8 @@ enum str_id {
 #define STR_VOICE_NB_LEVEL_EN "LVL %d%%"
 #define STR_VOICE_NB_WIDTH_EN "WID %d"
 #define STR_VOICE_NB_DEPTH_EN "DPT %d"
+#define STR_VOICE_NR_EN "NR"
+#define STR_VOICE_NR_LEVEL_EN "LVL %d"
 #define STR_VOICE_TBW_EN "SSB TX bandwidth"
 #define STR_VOICE_TBW_WIDE_EN "WIDE"
 #define STR_VOICE_TBW_MID_EN "MID"
@@ -5637,6 +5641,8 @@ static const char *const lang_key_names[STR_N] = {
     "VOICE_NB_LEVEL",
     "VOICE_NB_WIDTH",
     "VOICE_NB_DEPTH",
+    "VOICE_NR",
+    "VOICE_NR_LEVEL",
     "VOICE_TBW",
     "VOICE_TBW_WIDE",
     "VOICE_TBW_MID",

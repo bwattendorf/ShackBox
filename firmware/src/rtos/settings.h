@@ -520,7 +520,7 @@ struct settings {
      * without our call, a locator and the Wi-Fi, whatever it says */
     uint8_t pskrep;
     uint8_t pad862[2];                  /* 862..863: padding, saved as 0 */
-    /* 864..867: SET > Voice Modes, the SHARC's receive options
+    /* 864..871: SET > Voice Modes, the SHARC's receive options
      * (app/voice_set.h, drivers/rx_dsp.h, docs/SHARC_RX.md; branch
      * sharc-rx). Every file before them is 864 bytes or shorter, so they
      * read 0, each option's default; so does a reset. Receive only: none
@@ -534,6 +534,10 @@ struct settings {
      * + 1), DEPTH 867 (0 the default 8, else 1..10); anything out of range
      * reads the default */
     uint8_t vs_nb_level, vs_nb_width, vs_nb_depth;
+    /* 868: the noise reduction's level (stock's 46 word): 0 the default 4,
+     * else the level + 1 (0..15); anything out of range reads 4 */
+    uint8_t vs_nr_level;
+    uint8_t pad869[3];                  /* 869..871: padding, saved as 0 */
 };
 
 

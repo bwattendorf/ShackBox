@@ -53,7 +53,8 @@ int voice_set_track(struct settings *s, const struct voice_now *n);
  * The page never writes these settings itself, so the radio task's
  * tracking cannot put an older value over a change. */
 enum { VOICE_REQ_AGC = 1, VOICE_REQ_FILTER, VOICE_REQ_START, VOICE_REQ_WFM_MONO, VOICE_REQ_TBW,
-       VOICE_REQ_DEEMPH, VOICE_REQ_NB_LEVEL, VOICE_REQ_NB_WIDTH, VOICE_REQ_NB_DEPTH };
+       VOICE_REQ_DEEMPH, VOICE_REQ_NB_LEVEL, VOICE_REQ_NB_WIDTH, VOICE_REQ_NB_DEPTH,
+       VOICE_REQ_NR_LEVEL };
 #define VOICE_REQ(kind, mode, value) ((kind) << 16 | ((mode) & 0xFF) << 8 | ((value) & 0xFF))
 extern volatile int voice_set_req;
 /* @req into @s; 1 if it was a request this file knows (then settings_set
@@ -106,6 +107,13 @@ int voice_set_nb_depth(const struct settings *s);
  * ten), DEPTH 1 up (10 -> 1) */
 int voice_set_next_nb_pct(int v);
 int voice_set_next_nb_depth(int d);
+
+/* The noise reduction's level as stock shows it (byte 868, its 46 word):
+ * 0..15, default 4; old files and bytes out of range read 4. NR on or
+ * off stays NB/NR/notch as left. The page's step: 1 up, 15 -> 0 */
+#define VOICE_NR_LEVEL_DEF 4
+int voice_set_nr_level(const struct settings *s);
+int voice_set_next_nr_level(int l);
 
 /* SET > DV Modes > dPMR (dpmr_ui.c): its channel kept, 1..VOICE_DPMR_CHANS
  * (dpmr_rx.h DPMR446_CHANS), 0 none; and the page's voice, polarity and

@@ -14,8 +14,9 @@ One ShackBox word carries every option (`src/dsp/rxopt.h`,
 |---|---|---|
 | `01` | WFM's de-emphasis | `0000` 75 us, `0001` 50 us |
 
-The noise blanker takes stock's own words instead (below): the 00 word's
-NB bit and `24 DD WW LL`, which the SHARC reads in `nb.c`.
+The noise blanker and the noise reduction take stock's own words instead
+(below): the 00 word's NB and NR bits, `24 DD WW LL` (read in `nb.c`) and
+`46 00 00 LL` (read in `nr.c`).
 
 `5D` is not one of the words the stock firmware sends at start
 (`drivers/dsp.c` startup_words) nor one upstream's SHARC program takes
@@ -27,11 +28,11 @@ with a newer DSP program, or a newer ARM with an older program (stock's
 included, which ignores `5D`), stays as it was.
 
 **The ARM's side** (`src/drivers/rx_dsp.c`, `rx_dsp.h`): the tasks set
-what they want (`rx_dsp_deemph50`, `rx_dsp_nb`, by `app/voice_radio.c` from the
+what they want (`rx_dsp_deemph50`, `rx_dsp_nb`, `rx_dsp_nr`, by `app/voice_radio.c` from the
 settings); the radio task sends a word when its option changes and all of
 them again after a mode change (`radio_key_poll`, beside the 66 word, and
 only to our own DSP program: `dsp_from_sd`, receiving, not held). Host
-test `tests/test_voice_set.c` (`test_deemph`, `test_nb`).
+test `tests/test_voice_set.c` (`test_deemph`, `test_nb`, `test_nr_level`).
 
 ## WFM de-emphasis (75 or 50 us)
 
@@ -144,3 +145,64 @@ before the receive machine's filters, where it is still short.
   clean strong SSB station badly (if it does, the LEVEL range needs
   moving); the console's word trace shows `24077F80` once after start,
   and the new word after each touch.
+
+## Noise reduction
+
+Small on purpose, and easy to replace: cloud/nr-lab designs a stronger NR
+on the PC (spectral methods, tried on recordings); when one is ready it
+takes the place of `nr.c`'s two functions, `nr_word()` and `nr_frame()`,
+and nothing else changes. This one is the textbook adaptive line
+enhancer (`src/dsp/nr.c`, our own code from the textbook method):
+
+- **Method**: at 12 kHz (the audio low-passed to 4.5 kHz and taken one in
+  four; back to 48 kHz through the same low-pass), a 64-tap normalised
+  LMS predictor guesses each sample from the ones 2 samples and more
+  before it. What can be guessed (a tone, the harmonics of a voiced
+  sound) is signal; what cannot (white noise) is not. The output is the
+  audio with the guess mixed in by the level: (LL + 1) / 16 of the
+  guess, the rest the audio itself, so level 15 is the guess alone and
+  level 0 nearly the plain audio. The weights leak slightly so they stay
+  bounded. One 12 kHz sample's work is spread over its four 48 kHz
+  frames (the guess, half the taps each, then the weights, half each).
+  About 0.7 ms of delay.
+- **Words** (stock's): the 00 word's bit 13 turns it on (the FUNCTION
+  screen's NR, as before; turned on, it starts afresh); `46 00 00 LL`
+  the level, 0..15 (above 15: 15). The SHARC's start and stock's
+  default: 4. The ARM sends the level when it changes and after each
+  mode change (`rx_dsp_words`), and, as stock does, when NR turns on
+  (`radio.c` radio_funcs, now the saved level instead of a fixed 4).
+- **Where it runs** (`main.c`): on the receive machine's audio, after its
+  AGC, before the speaker and the ARM's audio (so the digital-mode
+  decoders on the ARM hear it too: keep NR OFF for data modes, as with
+  stock), only while receiving, not in loopback, WFM or the digital voice
+  modes. The ARM sends the NR bit only where NR is offered (SSB, AM, FM:
+  `radio_func_ok`).
+- **Setting**: SET > Voice Modes, the NB row's NR LVL key (1 a touch, 15
+  then 0); byte 868 (the level + 1; 0 and anything out of range read 4).
+- **Test** (`tests/test_nr.c`, float32 as on the SHARC; made-up 48 kHz
+  audio as the AGC leaves it). A 700 Hz tone in noise low-passed to
+  3 kHz, 0 dB SNR in that band, measured after 1 s: SNR in -0.3 dB, out
+  +0.4 dB at level 0, +2.7 dB at level 4 (stock's default), +10.7 dB at
+  level 15 (the checks: never worse, more than 2 dB better at 4, more
+  than 6 dB at 15, 15 better than 4). A speech-like sound (20 harmonics
+  of a gliding 110..150 Hz pitch, formant-shaped, 4 syllables a second,
+  no noise) is not destroyed: level 4 follows the input with correlation
+  0.989 and -0.46 dB of power, level 15 0.882 and -1.30 dB (the checks:
+  above 0.95 within 1.5 dB at 4, above 0.8 within 4 dB at 15). The test
+  does not build without `nr.c`; `tools/test_dsp_words.py` fails on the
+  old `radio.c` (a fixed 46000004) and checks that the SHARC takes `46`
+  in `nr_word()` alone. Measured on made-up audio only: how it sounds on
+  a real SSB voice in band noise is the radio check's.
+- **Cost**: about 450 SHARC cycles in the busiest frame (counted from the
+  compiled assembly: 32 taps at 9 instructions in the guess's frames,
+  8 in the weights', plus the two low-pass filters; not measured on the
+  SHARC) of the 5120 a frame has, only while NR is on (not in WFM, whose
+  machine takes the most); 279 more instructions (10 952 of 21 376), 278
+  more data words (12 232 of 28 640). The ARM side: the 46 word, 4 bytes
+  of RAM, one settings byte.
+- **Radio check (not done)**: an SSB station in band noise, NR ON at 4 and
+  at 15 (the noise lower, the voice still clear; 15 sounds hollow, as
+  the textbook says); `dsp load` with NB and NR both ON in USB, AM and FM
+  (the most a frame must stay well under 5120); the console's word trace
+  shows `46000004` once after start and the new level after each touch;
+  FT8 decodes with NR OFF unchanged.

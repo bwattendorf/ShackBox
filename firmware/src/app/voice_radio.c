@@ -19,10 +19,10 @@ static int extras(const struct settings *s)
 }
 
 /* The SHARC's receive options (drivers/rx_dsp.h) as kept: the radio task
- * sends each when it changes: the NB's settings (stock's 24 word), and
- * WFM's de-emphasis, whose AUTO goes by the region (75 us for the US
- * plan, and while the region is not known yet, as the DSP program starts;
- * 50 us for every other plan). */
+ * sends each when it changes: the NB's settings (stock's 24 word), NR's
+ * level (stock's 46 word), and WFM's de-emphasis, whose AUTO goes by
+ * the region (75 us for the US plan, and while the region is not known
+ * yet, as the DSP program starts; 50 us for every other plan). */
 static void rx_dsp_options(const struct settings *s)
 {
     const struct radio_region *r = radio_region_get();
@@ -30,6 +30,7 @@ static void rx_dsp_options(const struct settings *s)
 
     rx_dsp_deemph50 = voice_set_deemph50(s, us);
     rx_dsp_nb = rx_dsp_nb_word(voice_set_nb_level(s), voice_set_nb_width(s), voice_set_nb_depth(s));
+    rx_dsp_nr = rx_dsp_nr_word(voice_set_nr_level(s));
 }
 
 void voice_radio_keep(const struct settings *s)

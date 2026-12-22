@@ -104,6 +104,11 @@ int voice_set_take(struct settings *s, int req, int *mode)
             return 0;
         s->vs_nb_depth = (uint8_t)v;
         return 1;
+    case VOICE_REQ_NR_LEVEL:
+        if (v > 15)
+            return 0;
+        s->vs_nr_level = (uint8_t)(v + 1);
+        return 1;
     default:
         return 0;
     }
@@ -199,6 +204,18 @@ int voice_set_next_nb_pct(int v)
 int voice_set_next_nb_depth(int d)
 {
     return d >= 10 || d < 1 ? 1 : d + 1;
+}
+
+int voice_set_nr_level(const struct settings *s)
+{
+    int l = s->vs_nr_level;
+
+    return l >= 1 && l <= 16 ? l - 1 : VOICE_NR_LEVEL_DEF;
+}
+
+int voice_set_next_nr_level(int l)
+{
+    return l >= 15 || l < 0 ? 0 : l + 1;
 }
 
 int voice_set_dpmr_chan(const struct settings *s)

@@ -3,9 +3,10 @@
 `\IC-705\SETTINGS.BIN` and `SETTINGS.BAK` (`src/rtos/settings.c`): a
 20-byte header (`"IC705SET"`, u16 version, u16 size, u32 count, u32
 CRC-32), then `struct settings` (`src/rtos/settings.h`). int17 writes
-**version 3**, 868 bytes of data (888 with the header; the file buffer is
-1024 bytes, checked at build time; 868 is a multiple of 4; 864 until
-the SHARC's receive options, sharc-rx, whose bytes such a file reads 0). int17 itself
+**version 3**, 872 bytes of data (892 with the header; the file buffer is
+1024 bytes, checked at build time; 872 is a multiple of 4; 864 until
+the SHARC's receive options, sharc-rx, whose bytes such a file reads 0;
+868 before NR's level, byte 868, which such a file reads 0, level 4). int17 itself
 wrote 860 (the same version 3, before WEATHER's byte 860 and PSKReporter's
 861 were appended: such a file reads both 0, US units and PSKReporter OFF; until 2026-12-22 a 0 here meant ON).
 int16 wrote version 2, 728 bytes.
@@ -26,6 +27,7 @@ int16 wrote version 2, 728 bytes.
 | 856..859 | NAVTEX tone centre 856, WL GATEWAYS BAND 858 and MODE 859 filters | cloud/settings-digital2 (880..883 there) | 0: 1000 Hz, all bands, all modes |
 | 860..863 | MENU > DIGITAL > WEATHER's units 860 (`SBX_WX_UNIT_*` bits, each set metric; docs/WEATHER.md), SET > Function > PSKReporter 861 (app/pskrep.h: 2 ON, anything else OFF; until 2026-12-22 it was 0 ON, 1 OFF), padding 862..863 | int17-pages (860) and pskreporter-send (which had PSKReporter at 860; int18 moved it to 861) | 0: F, mph, inHg, mi; PSKReporter OFF (Bruce's default since 2026-12-22: off until it is set up) |
 | 864..867 | SET > Voice Modes, the SHARC's receive options (docs/SHARC_RX.md): WFM de-emphasis 864 (1 75 us, 2 50 us, anything else AUTO: by the region), the noise blanker's LEVEL 865 and WIDTH 866 (the value + 1, 0..100) and DEPTH 867 (1..10) | sharc-rx | 0: AUTO (75 us on the US plan, 50 us elsewhere); NB LEVEL 50 %, WIDTH 50, DEPTH 8 (stock's 24077F80) |
+| 868..871 | SET > Voice Modes, NR's level 868 (the level + 1, 0..15; docs/SHARC_RX.md), padding 869..871 (0) | sharc-rx | 0: level 4, stock's default (46000004) |
 
 The cloud branches' named padding (their `pad400`, and
 cloud/settings-digital2's `pad728[72]` left for the voice pass) is not
@@ -67,7 +69,7 @@ plan whatever the byte says.
   its default; Transmit, Max TX Power and byte 313 as the file has them.
 - **Version 3**: int17's layout, read whole. A later, longer layout is
   read up to our own size.
-- **Builds before sharc-rx** read this 868-byte file as a later, longer
+- **Builds before sharc-rx** read this 872-byte file as a later, longer
   layout of version 3, up to their own 864 bytes: everything but the
   SHARC's receive options (864 on), which they do not have.
 - **Older builds and int17's file**: the size is 864 (int17 wrote 860;

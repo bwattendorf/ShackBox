@@ -41,6 +41,7 @@ SHARC_ONLY = {
     0x64: "cwkey_word",
     0x5D: "rxopt_word",         # the receive options (dsp/rxopt.h; sent by drivers/rx_dsp.c)
     0x24: "nb_word",            # stock's NB settings word, ShackBox's blanker (dsp/nb.h)
+    0x46: "nr_word",            # stock's NR level word, ShackBox's noise reduction (dsp/nr.h)
 }
 CWKEY_WORD = 0x64
 # ours: the SHARC's receive options, 5D kk vv vv (dsp/rxopt.h, drivers/rx_dsp.h)
@@ -130,6 +131,10 @@ def main():
         for m in re.finditer(r"\bcmd\(\s*0x([0-9A-Fa-f]{2})[0-9A-Fa-f]{6}", s):
             n = int(m.group(1), 16)
             ok(n != RXOPT_WORD, "%s sends the receive options' word itself (drivers/rx_dsp.c makes it)" % p.name)
+            # NB's and NR's settings (stock's 24 and 46 words) come from
+            # the user's settings through drivers/rx_dsp.c, never a fixed one
+            ok(n not in (0x24, 0x46), "%s sends a fixed %s word (drivers/rx_dsp.c makes it from the settings)"
+               % (p.name, m.group(0)[4:]))
             if n in senders:
                 senders[n].append(p.relative_to(ROOT).as_posix())
     for n in OWNERS:

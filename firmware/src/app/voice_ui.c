@@ -24,6 +24,10 @@
 #define ROWS    4
 /* the NB row: LEVEL, WIDTH and DEPTH keys after its label */
 static const int nb_x[3] = { 40, 108, 176 }, nb_w[3] = { 64, 64, 56 };
+/* then NR's label and its LEVEL key */
+#define NR_LBL_X 240
+#define NR_X     266
+#define NR_W     64
 
 static const int row_mode[ROWS] = { RADIO_LSB, RADIO_USB, RADIO_AM, RADIO_FM };
 static const char *const row_name[ROWS] = { "LSB", "USB", "AM", "FM" };
@@ -36,9 +40,9 @@ static const uint16_t not_yet[][2] = {
 
 static struct {
     lv_obj_t *root;
-    lv_obj_t *agc[ROWS], *fil[ROWS], *now[ROWS], *start, *wfm, *tbw, *deemph, *nb[3];
+    lv_obj_t *agc[ROWS], *fil[ROWS], *now[ROWS], *start, *wfm, *tbw, *deemph, *nb[3], *nr;
     void (*exit)(void);
-    int agc_shown[ROWS], fil_shown[ROWS], now_shown[ROWS], start_shown, wfm_shown, tbw_shown, deemph_shown, nb_shown[3];
+    int agc_shown[ROWS], fil_shown[ROWS], now_shown[ROWS], start_shown, wfm_shown, tbw_shown, deemph_shown, nb_shown[3], nr_shown;
 } v;
 
 static void on_return(lv_event_t *e)
@@ -128,6 +132,16 @@ static void on_nb(lv_event_t *e)
         voice_set_req = VOICE_REQ(VOICE_REQ_NB_DEPTH, 0, voice_set_next_nb_depth(voice_set_nb_depth(&s)));
 }
 
+/* NR's level, 1 up (15 then 0), as stock's 46 word. Receive only */
+static void on_nr(lv_event_t *e)
+{
+    struct settings s;
+
+    (void)e;
+    settings_get(&s);
+    voice_set_req = VOICE_REQ(VOICE_REQ_NR_LEVEL, 0, voice_set_next_nr_level(voice_set_nr_level(&s)));
+}
+
 /* SSB's TX bandwidth: WIDE -> MID -> NAR. Only the transmit audio's
  * passband: it keys nothing (voice_set.h) */
 static void on_tbw(lv_event_t *e)
@@ -207,6 +221,9 @@ void voice_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         v.nb_shown[k] = -1;
         key(nb_x[k], y, nb_w[k], KEY_H, on_nb, k, &v.nb[k]);
     }
+    text(NR_LBL_X, y + 3, tr(STR_VOICE_NR), UI_DIM);
+    v.nr_shown = -1;
+    key(NR_X, y, NR_W, KEY_H, on_nr, 0, &v.nr);
     y += ROW_H;
     for (unsigned i = 0; i < sizeof not_yet / sizeof not_yet[0]; i++, y += GREY_H) {
         small(LBL_X, y, tr_id(not_yet[i][0]), UI_FAINT);
@@ -290,6 +307,11 @@ void voice_ui_update(void)
                 format(t, sizeof t, tr_id(fmt[k]), nb[k]);
                 lv_label_set_text(v.nb[k], t);
             }
+        if (voice_set_nr_level(&s) != v.nr_shown) {
+            v.nr_shown = voice_set_nr_level(&s);
+            format(t, sizeof t, tr(STR_VOICE_NR_LEVEL), v.nr_shown);
+            lv_label_set_text(v.nr, t);
+        }
     }
 }
 

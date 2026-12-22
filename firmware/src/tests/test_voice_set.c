@@ -699,6 +699,64 @@ static void test_nb(void)
         CHECK(w[i] >> 24 == RX_DSP_WORD || w[i] >> 24 == RX_DSP_NB_WORD);
 }
 
+/* NR's level (byte 868): old files and bytes out of range read stock's
+ * 4; the word is stock's 46 00 00 LL; the page's step; requests kept and
+ * refused; the radio task's word follows and is sent beside the others */
+static void test_nr_level(void)
+{
+    struct settings s;
+    struct rx_dsp want = { -1, 0, 0 }, sent = { -1, 0, 0 };
+    uint32_t w[RX_DSP_MAX_WORDS];
+    int m;
+
+    memset(&s, 0, sizeof s);
+    CHECK_EQ(voice_set_nr_level(&s), 4);
+    CHECK_EQ(rx_dsp_nr_word(voice_set_nr_level(&s)), 0x46000004u);  /* stock's own */
+    for (int v = 0; v < 256; v++) {
+        s.vs_nr_level = (uint8_t)v;
+        CHECK_EQ(voice_set_nr_level(&s), v >= 1 && v <= 16 ? v - 1 : 4);
+    }
+    CHECK_EQ(rx_dsp_nr_word(0), 0x46000000u);
+    CHECK_EQ(rx_dsp_nr_word(15), 0x4600000Fu);
+    CHECK_EQ(rx_dsp_nr_word(16), 0x4600000Fu);  /* held to 0..15 */
+    CHECK_EQ(rx_dsp_nr_word(-1), 0x46000000u);
+    CHECK_EQ(voice_set_next_nr_level(4), 5);
+    CHECK_EQ(voice_set_next_nr_level(15), 0);
+    memset(&s, 0, sizeof s);
+    CHECK_EQ(voice_set_take(&s, VOICE_REQ(VOICE_REQ_NR_LEVEL, 0, 16), &m), 0);
+    CHECK_EQ(s.vs_nr_level, 0);
+    CHECK_EQ(voice_set_take(&s, VOICE_REQ(VOICE_REQ_NR_LEVEL, 0, 0), &m), 1);
+    CHECK_EQ(voice_set_nr_level(&s), 0);
+    CHECK_EQ(voice_set_take(&s, VOICE_REQ(VOICE_REQ_NR_LEVEL, 0, 15), &m), 1);
+    CHECK_EQ(voice_set_nr_level(&s), 15);
+
+    memset(&set, 0, sizeof set);
+    start(7074000, RADIO_LSB);
+    CHECK_EQ(rx_dsp_nr, 0x46000004u);
+    voice_set_req = VOICE_REQ(VOICE_REQ_NR_LEVEL, 0, 9);
+    voice_radio_poll();
+    voice_radio_poll();
+    CHECK_EQ(set.vs_nr_level, 10);
+    CHECK_EQ(rx_dsp_nr, 0x46000009u);
+    start(7074000, RADIO_LSB);          /* kept over a power cycle */
+    CHECK_EQ(rx_dsp_nr, 0x46000009u);
+    CHECK_EQ(radio.nr, 0);              /* NR on or off is not this byte's */
+    CHECK_EQ(set.tx_enable, 0);
+
+    want.deemph50 = 1;
+    want.nb = 0x24077F80u;
+    want.nr = 0x46000004u;
+    CHECK_EQ(rx_dsp_words(&want, &sent, 0, w), 3);
+    CHECK_EQ(w[2], 0x46000004u);
+    CHECK_EQ(rx_dsp_words(&want, &sent, 0, w), 0);
+    want.nr = 0x46000007u;
+    CHECK_EQ(rx_dsp_words(&want, &sent, 0, w), 1);
+    CHECK_EQ(w[0], 0x46000007u);
+    CHECK_EQ(rx_dsp_words(&want, &sent, 1, w), 3);
+    for (int i = 0; i < 3; i++)         /* only ever these three words */
+        CHECK(w[i] >> 24 == RX_DSP_WORD || w[i] >> 24 == RX_DSP_NB_WORD || w[i] >> 24 == RX_DSP_NR_WORD);
+}
+
 /* the voice bytes' layout as voice_set.c uses it */
 static void test_layout(void)
 {
@@ -727,6 +785,7 @@ int main(void)
     test_wfm_tbw();
     test_deemph();
     test_nb();
+    test_nr_level();
     test_nothing_else();
     return check_done("test_voice_set");
 }

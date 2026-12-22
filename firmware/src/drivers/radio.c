@@ -1325,8 +1325,9 @@ int radio_restart(uint32_t hz, int mode)
 
 /* NB, NR, auto notch: 0 off, 1 on, -1 as it is. They stay set across
  * modes; the 00 word carries them only in the modes that have them. NR
- * on also sends its level, 46 00 00 04, the stock default (DSP.md "NB and
- * NR levels") [VM]. */
+ * on also sends its level as stock does (DSP.md "NB and NR levels") [VM]:
+ * SET > Voice Modes' NR LVL (rx_dsp.h), stock's default 4, 46 00 00 04,
+ * until the settings are read. */
 void radio_funcs(int nb, int nr, int notch)
 {
     int nr_was = radio.nr;
@@ -1341,7 +1342,7 @@ void radio_funcs(int nb, int nr, int notch)
         return;
     cmd(func_word(radio.mode));
     if (radio.nr && !nr_was)
-        cmd(0x46000004);
+        cmd(rx_dsp_nr ? rx_dsp_nr : rx_dsp_nr_word(4));
 }
 
 /* AF gain 0..255: the low byte of 50 80 80 xx [VM] */
@@ -1979,13 +1980,13 @@ static void phones_word(void)
 /* The SHARC's receive options (rx_dsp.h): each when it changes, all again
  * after a mode change (key_resend, as the keyer's words); only to our own
  * DSP program (radio_key_poll's callers). Receive only: rx_dsp_words()
- * makes nothing but 5D and 24 words (the NB's settings; on or off stays
- * in the 00 word, func_word). */
-static struct rx_dsp rx_dsp_sent = { -1, 0 };
+ * makes nothing but 5D, 24 and 46 words (the NB's and NR's settings; on
+ * or off stays in the 00 word, func_word). */
+static struct rx_dsp rx_dsp_sent = { -1, 0, 0 };
 
 static void rx_dsp_send(void)
 {
-    struct rx_dsp want = { rx_dsp_deemph50, rx_dsp_nb };
+    struct rx_dsp want = { rx_dsp_deemph50, rx_dsp_nb, rx_dsp_nr };
     uint32_t w[RX_DSP_MAX_WORDS];
     int n = rx_dsp_words(&want, &rx_dsp_sent, key_resend, w);
 
