@@ -81,3 +81,4 @@ xara-phy = { path = "../xara-phy" }
 xara-arq = { path = "../xara-arq" }
 p25trunk = { path = "../p25trunk" }
 libm = "0.2"
+heardmap = { path = "../heardmap" }

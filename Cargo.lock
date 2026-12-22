@@ -282,6 +282,13 @@ name = "hamclock"
 version = "0.1.0"
 
 [[package]]
+name = "heardmap"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "hell"
 version = "0.1.0"
 dependencies = [
@@ -529,6 +536,7 @@ dependencies = [
  "fx25",
  "g3ruh",
  "hamclock",
+ "heardmap",
  "hell",
  "il2p",
  "jt65",
