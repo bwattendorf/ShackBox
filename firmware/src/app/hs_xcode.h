@@ -18,7 +18,9 @@
  * FLOATING POINT: the AMBE vocoder and the Codec 2 encoder use the VFP.
  * Everything in hs_xcode.c runs in the voc task only (it has
  * portTASK_USES_FLOATING_POINT and the encoder's stack); the hotspot task
- * calls nothing of it (hs_xc_size below is an inline, sizes only). Pure:
+ * calls nothing of it (hs_xc_size below is an inline, sizes only). By
+ * design and review: tools/test_task_fp.py checks only the Rust library's
+ * sbx_* calls, not these vocoders. Pure:
  * no OS; the memory and the clock come from the caller (struct hs_xc_env),
  * so the host tests run it all (tests/test_hs_xcode.c).
  *

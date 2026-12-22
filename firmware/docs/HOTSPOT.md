@@ -138,15 +138,36 @@ Per call, per direction:
   frame): the last frame's audio again at half level, at most twice, then
   silence; the count still holds.
 - Same codec: never transcoded (no memory lent, frames untouched).
+- XCODE turned OFF during a transcoded call stops that call at its next
+  frame (RF -> network: the relay ends what it sent, "other voice codec:
+  XCODE off"; network -> RF: the hotspot lets go, `HSA_STOPPED`).
+- Encrypted calls are not transcoded (their voice decodes to noise): a
+  call the receiver marks encrypted (P25's encryption sync; told with the
+  next IDs) is refused, or ended if it already began, "encrypted: not
+  transcoded" (`HSW_CRYPT`). A same-codec call passes as it is.
 
 Memory: the decoder and encoder states are lent from the heap only while
 a transcoded call runs (6.4 to 22.9 KB a call, by pair; D-STAR AMBE ->
 AMBE+2 the largest), and given back at the call's end, at a refusal, or
 after the floor's lost-call time with no frame. `heap_room` keeps the
 32 KB floor free as for every other lender: short of it, the call is
-refused, never squeezed. For network -> RF the room is checked before
-the hotspot asks tx_guard to key, so a call that cannot be transcoded
-never keys the radio.
+refused, never squeezed.
+
+- Network -> RF: the hotspot task takes the memory in `hs_air_begin`
+  BEFORE it asks tx_guard to key (`pvPortMalloc`, integer code); without
+  it the call is refused and the radio is never asked, so a call that
+  cannot be transcoded never keys the radio. The voc task sets the
+  transcoder up in that memory at the call's first frame (`hs_xc_air`).
+  The hotspot task gives it back once the call is over and the voc task
+  is not inside its take; a call right after another gets the last one's
+  block back first, so it is not refused for it.
+- RF -> network: the voc task's tap takes it at the call's start, but
+  not for a call the relay would refuse anyway: the hotspot's word to the
+  tap (`hs_relay_xc_want`) carries no codec while the network has the
+  floor (its call, the hotspot keying, its hang time) or there are no
+  call or IDs of ours to send with. A call the relay refuses after all
+  (it took the floor in between) has its transcoder stopped at the next
+  frame (`hs_relay_tap_stop`, the tap's `stop_id`).
 
 CPU guard: every frame is timed. One frame over 40 ms, or the last 8
 averaging over 14 ms (70 % of a frame), stops the transcoding: RF ->
@@ -155,9 +176,13 @@ too slow"); network -> RF the hotspot lets go of the key the same way as
 for a network loss (`HSA_XC_SLOW`). Never a stall. Short of memory:
 "no memory to transcode" (`HSW_XC_MEM`, `HSA_XC_MEM`).
 
-The voc task is the only task that runs vocoders (it declares
-`portTASK_USES_FLOATING_POINT`; tools/test_task_fp.py). The hotspot task
-calls nothing in hs_xcode.c, only two inline size checks in its header.
+The voc task is the only task that runs vocoders; it declares
+`portTASK_USES_FLOATING_POINT`. The hotspot task calls nothing in
+hs_xcode.c, only the inline size checks in its header (`hs_xc_size`) and
+integer code in hs_relay.c and hs_air.c. This is by design and review:
+tools/test_task_fp.py checks only the tasks' calls into the Rust library
+(`sbx_*`), not the C vocoders. tools/stack_depth.py shows the voc task's
+deepest path through the transcoder and its 32 KB stack.
 
 Quality and delay (host test `tests/test_hs_xcode.c`, our own made-up
 voice: a pulse train through three formant filters, a vowel each 400 ms
@@ -172,8 +197,11 @@ always sound worse than one: expect a duller, more "robotic" voice than
 a same-codec call. None of this was listened to; it is a measure on a
 synthetic voice, not on speech.
 
-Host time per frame (decode + encode, `voc xbench` on the radio measures
-the same thing on the ARM; NOT measured on the radio yet). Host PC,
+Host time per frame (decode + encode; `voc xbench` on the radio measures
+the same thing on the ARM, in firmware built with `make XBENCH=1` only;
+NOT measured on the radio yet). The radio refuses `voc xbench` and
+`voc bench` while it transmits or the hotspot has a call on the air, and
+the hotspot keys nothing while one runs. Host PC,
 x86-64, -O1, 250 frames, average (most):
 
 | From \ To | AMBE+2 | D-STAR | IMBE | Codec 2 |
