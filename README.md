@@ -372,7 +372,7 @@ bridge, which needs checking against a wattmeter.
 | SWR fold-back and latch | Over 3:1 the drive folds back to minimum for the rest of the transmission; over 5:1 the transmitter goes off and stays off until the PTT is released and the trip is cleared on the screen. |
 | Time-out timer | 3 minutes by default (1 to 30 at SET > Function). Console transmit stops after 30 s and FT8 after 14 s. |
 | Heartbeat | If the radio task stops while keyed, the watchdog interrupt turns the transmitter off within about 0.4 s and latches a fault. |
-| PTT Lock | SET > Function > PTT Lock: while ON, the microphone and Bluetooth PTT key nothing. Since the 2026-12-19 test builds it is **OFF at every start** (it was ON at every start before); Transmit OFF and Max TX Power still hold the microphone back. |
+| PTT Lock | SET > Function > PTT Lock: while ON, the microphone and Bluetooth PTT key nothing. It is not saved: **OFF at every start**. Transmit OFF and Max TX Power still hold the microphone back. |
 | Locked features | FT8 transmit, the SWR sweep, DTMF SEND, the BBS, the hotspot's transmit, SSTV and PICTURE send, VOICE MEM's SEND, AUTO TUNE, XFC and VOX are locked. FT8 can be unlocked only by a deliberate console command, for the bench. |
 | PA temperature | A hook for stock's two-step protection is in place, but the temperature reading has not been found yet, so it does not act. |
 
@@ -388,9 +388,8 @@ harmonics and spurs against stock's.
 1. Test first into a **dummy load** at 1 %, with an SDR or spectrum
    analyser (attenuated) watching. Never leave it transmitting unattended.
 2. MENU > SET > Function > **Transmit**: touch the row so it reads ON.
-3. SET > Function > **PTT Lock**: OFF at every start in the newer test
-   builds (ON at every start in older ones). If it reads ON, touch it to
-   OFF to use the microphone's PTT.
+3. SET > Function > **PTT Lock** is OFF at every start. If it reads ON,
+   touch it to OFF to use the microphone's PTT.
 4. SET > Function > **Max TX Power** starts at 1 % and steps 1, 2, 5, 10,
    25, 50, 100 %; the build holds every transmission to 10 % whatever it
    says. Transmit on stock's FPGA (SET > Function > FPGA: Stock). Open705's
