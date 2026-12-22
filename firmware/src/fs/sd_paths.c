@@ -62,6 +62,7 @@ static const struct {
     [SDF_WEATHER] = { WEATHER_FILE,  SDP_CONFIG, 0 },
     [SDF_LOOKUP]  = { LOOKUPS_FILE,  SDP_CONFIG, 0 },
     [SDF_MEMEXT]  = { MEMEXT_FILE,   SDP_CONFIG, 0 },
+    [SDF_HEARD]   = { HEARD_FILE,    SDP_CONFIG, 0 },
 };
 
 static uint32_t ready;                  /* bit k: kind k's new folder, after sdp_start */
