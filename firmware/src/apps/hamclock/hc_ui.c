@@ -55,6 +55,10 @@ static struct {
     lv_obj_t *root, *map, *note;
     lv_obj_t *utc, *date, *grid_l, *sun_l, *moon_l, *count_l, *time_l, *file_l;
     struct hc_load load;                /* what the last STATIONS.CSV load made of it */
+    uint32_t redraws, loads;            /* map redraws asked, STATIONS.CSV parses (hc_ui_state) */
+    uint32_t loaded_gen;                /* in.stations_gen of the last parse */
+    uint32_t last_s;                    /* the second the screen was last brought up to date */
+    int ticked;                         /* brought up to date once since the build */
     lv_obj_t *look_box, *look_title, *look_line[LOOKUP_LINES], *look_none;
     void (*exit)(void);
     int view;
@@ -468,14 +472,36 @@ void hc_ui_build(lv_obj_t *root, void (*exit)(void))
     hc_ui_tick();
 }
 
+/* the map drawn again at the next refresh (counted for hc_ui_state) */
+static void redraw_map(void)
+{
+    u.redraws++;
+    lv_obj_invalidate(u.map);
+}
+
 void hc_ui_tick(void)
 {
     int32_t minute = -1;
 
+    uint32_t gen = in.stations_gen;
+    int csv_new = 0;
+
     if (!u.root)
         return;
     u.now_s = lv_tick_get() / 1000;
-    hc_stations_load(&stations, in.stations_csv, u.now_s, &u.load);
+    /* STATIONS.CSV parsed only when a new one was handed over */
+    if (gen != u.loaded_gen) {
+        hc_stations_load(&stations, in.stations_csv, u.now_s, &u.load);
+        u.loaded_gen = gen;
+        u.loads++;
+        csv_new = 1;
+    }
+    /* the rest (time, sun and moon, fading stations, texts) once a second,
+       or at once for a new file; this runs every 100 ms */
+    if (u.ticked && u.now_s == u.last_s && !csv_new)
+        return;
+    u.ticked = 1;
+    u.last_s = u.now_s;
 
     /* the sun and moon from the app's UTC (hc_clock.h: the hand-over's,
        then the GPS's) */
@@ -495,7 +521,6 @@ void hc_ui_tick(void)
     if (u.have_sun && minute != u.minute) {
         wmap_shade_init(&shade, &u.sun);
         u.minute = minute;
-        lv_obj_invalidate(u.map);
     }
 
     /* our place: the GPS's fix, else SET > My Station's grid */
@@ -515,7 +540,7 @@ void hc_ui_tick(void)
     }
 
     lv_label_set_text(u.note, u.have_sun ? "" : "no time (set the clock / GPS)");
-    lv_obj_invalidate(u.map);
+    redraw_map();                       /* once a second: the stations fade */
     texts();
     if (u.view == VIEW_LOOKUP)
         lookup_fill();
@@ -591,9 +616,10 @@ void hc_ui_state(char *out, int size)
         if (wst_fade(&stations.s[i], u.now_s))
             count++;
     lv_snprintf(out, (uint32_t)size,
-                "time=%s utc=%s sun=%d stations=%d view=%s call=%s line0=\"%s\" line1=\"%s\" note=\"%s\" file=\"%s\"",
+                "time=%s utc=%s sun=%d stations=%d view=%s redraws=%lu loads=%lu call=%s line0=\"%s\" line1=\"%s\" note=\"%s\" file=\"%s\"",
                 src[u.time_src], u.root ? lv_label_get_text(u.utc) : "-", u.have_sun, count,
-                u.view == VIEW_LOOKUP ? "lookup" : "map", in.look_call[0] ? in.look_call : "-",
+                u.view == VIEW_LOOKUP ? "lookup" : "map", (unsigned long)u.redraws, (unsigned long)u.loads,
+                in.look_call[0] ? in.look_call : "-",
                 u.root ? lv_label_get_text(u.look_line[0]) : "", u.root ? lv_label_get_text(u.look_line[1]) : "",
                 u.root ? lv_label_get_text(u.look_none) : "", u.root ? lv_label_get_text(u.file_l) : "");
 }

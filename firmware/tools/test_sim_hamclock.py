@@ -40,9 +40,9 @@ def main():
     out = r.stdout + r.stderr
     states = [{k: (q if q else v) for k, v, q in re.findall(r'(\w+)=(?:"([^"]*)"|(\S+))', l)}
               for l in out.splitlines() if l.startswith("hamclock: ")]
-    check(len(states) == 5, f"{len(states)} state lines, not 5:\n{out[-2000:]}")
-    states += [{}] * (5 - len(states))
-    start, gps, nocall, look, big = states[:5]
+    check(len(states) == 7, f"{len(states)} state lines, not 7:\n{out[-2000:]}")
+    states += [{}] * (7 - len(states))
+    start, gps, nocall, look, big, idle0, idle1 = states[:7]
     # the start: ShackBox's time from the hand-over, the sun placed at once
     check(start.get("time") == "shackbox", f"start: time {start.get('time')}, not from the hand-over")
     check(start.get("utc", "").startswith("00:00:0"), f"start: utc {start.get('utc')}")
@@ -67,6 +67,19 @@ def main():
     check(big.get("stations") == "0", f"too big: stations {big.get('stations')}")
     check("9000 bytes, too big" in big.get("file", ""), f"too big: file note {big.get('file')!r}")
     check(start.get("file") == "", f"start: file note {start.get('file')!r} for a good file")
+    # nothing new for 3 s (30 of the app's 100 ms ticks): the map is asked
+    # to redraw about once a second, not every tick, and STATIONS.CSV is
+    # not parsed again
+    def num(st, k):
+        try:
+            return int(st.get(k, "-1"))
+        except ValueError:
+            return -1
+    redraws = num(idle1, "redraws") - num(idle0, "redraws")
+    loads = num(idle1, "loads") - num(idle0, "loads")
+    check(0 < redraws <= 4, f"idle 3 s: {redraws} map redraws (about 3 wanted, not every tick)")
+    check(loads == 0, f"idle 3 s: STATIONS.CSV parsed {loads} more times")
+    check(num(big, "loads") > num(look, "loads"), "a new STATIONS.CSV (too big: none) not taken")
     print(f"test_sim_hamclock {checks} checks, {failed} failed")
     return 1 if failed else 0
 
