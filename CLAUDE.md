@@ -217,6 +217,15 @@ cloud/p25-phase2 (library, receive only, no vocoder, no decryption),
 cloud/riscon-research (docs/RISCON.md, public sources). The laptop does
 the nightly self-test additions. Merge when they land.
 
+**CLOUD WORK STARTED 2026-12-22 ~14:45 ET (Bruce, one session, 6 tasks
+in order):** cloud/ram-rec (lend rec.c's ~65 KB staging buffers),
+cloud/tinysa-tool (tools/tinysa_log.py for BENCH_TINYSA.md),
+cloud/p25-trunk-follow (P25 Phase 1 trunk following in the scanner,
+receive only), cloud/small-fixes (KEY SPEED range, FPGATEST re-check,
+`tx on 31` answer, `bt found` name, KEYER double SEND note),
+cloud/heard-fetch (who-heard-me fetch and CLOCK layer, OFF by default),
+cloud/release-notes-refresh (docs/site text). Merge when they land.
+
 **CLOUD DEADLINE (Bruce, 2026-12-20 21:29 ET): every cloud/* branch
 pushed, finished and tested by Tuesday 2026-12-22 18:00 ET (23:00 UTC).**
 If something won't be finished, cut it back to what passes and list the
