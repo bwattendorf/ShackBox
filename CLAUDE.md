@@ -978,6 +978,9 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   hsx_hang_s (612). hs_core's hs_route_rf/hs_route_net have no caller in
   the firmware, so the hotspot's RF side is not wired. RF transmit work:
   bench-locked, through tx_guard; RF relay stays receive-only.
+  Not a bug any more (bug-fix agent, 2026-12-22, checked in the code):
+  all six are read on master (app/hs_set.c into hs_set_cfg, air_me.tot_s,
+  fl.hang_ms), wired 2026-12-21 (717e3f57c, 520eedd32, e05a9b690).
 - Fix (decision for Bruce): two "my call" fields that nothing keeps in
   step: ft8_call (SET > My Station) is used by FT8, WSPR, APRS, BBS,
   ARDOP, Winlink, XARA, contest, hotspot, sweep ID and KEYER; my_call /
