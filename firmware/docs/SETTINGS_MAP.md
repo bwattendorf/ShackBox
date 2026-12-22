@@ -4,7 +4,9 @@
 20-byte header (`"IC705SET"`, u16 version, u16 size, u32 count, u32
 CRC-32), then `struct settings` (`src/rtos/settings.h`). int17 writes
 **version 3**, 864 bytes of data (884 with the header; the file buffer is
-1024 bytes, checked at build time; 864 is a multiple of 4). int17 itself
+1024 bytes, checked at build time; 864 is a multiple of 4); with FreeDV
+(VA3BPF's #71, byte 864) 868 bytes, still version 3: an 864-byte file
+reads FreeDV's byte 0, 700D. int17 itself
 wrote 860 (the same version 3, before WEATHER's byte 860 and PSKReporter's
 861 were appended: such a file reads both 0, US units and PSKReporter ON).
 int16 wrote version 2, 728 bytes.
@@ -24,6 +26,7 @@ int16 wrote version 2, 728 bytes.
 | 812..855 | APRS beacon words (console `aprs set`): SSID 812, path 813, symbol 814, padding 815, comment 816..852, padding 853..855 | cloud/settings-digital2 (836..879 there) | 0: the frame as always sent (-7, WIDE1-1,WIDE2-1, `/[`, "ShackBox") |
 | 856..859 | NAVTEX tone centre 856, WL GATEWAYS BAND 858 and MODE 859 filters | cloud/settings-digital2 (880..883 there) | 0: 1000 Hz, all bands, all modes |
 | 860..863 | MENU > DIGITAL > WEATHER's units 860 (`SBX_WX_UNIT_*` bits, each set metric; docs/WEATHER.md), SET > Function > PSKReporter 861 (app/pskrep.h: 0 ON, 1 OFF, anything else OFF), padding 862..863 | int17-pages (860) and pskreporter-send (which had PSKReporter at 860; int18 moved it to 861) | 0: F, mph, inHg, mi; PSKReporter ON (Bruce's default; nothing is sent without our call, a locator and the Wi-Fi) |
+| 864..867 | FreeDV's sub-mode 864 (modes/fdv.h FDV_*: 0 700D, 1 700E, 2 1600; FIL in FreeDV, console `voc fdv`; radio_fdv_mode takes only 0..2, anything else 700D), padding 865..867. Only which modem: FreeDV transmit stays bench-locked in tx_guard whatever it is | VA3BPF's Open705 #71 (`fdv_mode` there), renumbered past ours | 0: 700D |
 
 The cloud branches' named padding (their `pad400`, and
 cloud/settings-digital2's `pad728[72]` left for the voice pass) is not

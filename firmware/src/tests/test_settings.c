@@ -475,6 +475,8 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, wx_units), 860);  /* MENU > DIGITAL > WEATHER */
     CHECK_EQ((int)offsetof(struct settings, pskrep), 861);    /* SET > Function > PSKReporter */
     CHECK_EQ((int)offsetof(struct settings, pad862), 862);
+    CHECK_EQ((int)offsetof(struct settings, fdv_mode), 864);  /* FreeDV's sub-mode (VA3BPF's #71) */
+    CHECK_EQ((int)offsetof(struct settings, pad865), 865);
     CHECK_EQ((int)sizeof(struct settings), 868);
     CHECK_EQ((int)sizeof(struct settings) % 4, 0);
     CHECK(HEADER + sizeof(struct settings) <= sizeof buf);     /* a file still fits settings.c's buffer */
@@ -2047,6 +2049,68 @@ static void test_wx_units_byte(void)
     CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
 }
 
+/* FreeDV's sub-mode (byte 864, VA3BPF's #71 fdv_mode renumbered past
+ * ours; FIL in FreeDV, `voc fdv`): every older file, the 864-byte layout
+ * just before it included, reads it 0, 700D, with Transmit as the file had
+ * it (OFF) and nothing round it moved; a full-size file's own byte is
+ * read as it is (radio_fdv_mode takes only 0..2, anything else 700D); a
+ * sub-mode saved is read back */
+static void test_fdv_mode_byte(void)
+{
+    static const struct { int v, size; } old_files[] = {
+        { 1, 344 }, { 1, 424 }, { 2, 728 }, { 2, 760 }, { 2, 884 }, { 3, 776 }, { 3, 856 }, { 3, 860 }, { 3, 864 },
+    };
+    static uint8_t old[1024];
+    struct settings s;
+
+    for (int i = 0; i < (int)(sizeof old_files / sizeof old_files[0]); i++) {
+        memset(old, 0xFF, sizeof old);
+        old[344] = 0;                   /* Transmit as an older file saved it: OFF */
+        put_version = old_files[i].v;
+        put_file("SETTINGS.BIN", 2500 + i, old, old_files[i].size, 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        CHECK(from >= 0);
+        settings_get(&s);
+        CHECK_EQ(s.fdv_mode, 0);
+        CHECK_EQ(s.pad865[0] | s.pad865[1] | s.pad865[2], 0);
+        CHECK_EQ(s.tx_enable, 0);
+        if (old_files[i].v == 3 && old_files[i].size == 864) {
+            CHECK_EQ(s.wx_units, 0xFF);     /* the file's own bytes before it, read */
+            CHECK_EQ(s.pskrep, 0xFF);
+        }
+    }
+    /* a full-size version 3 file full of 0xFF: its byte as it is */
+    memset(old, 0xFF, sizeof old);
+    old[344] = 0;
+    put_version = 3;
+    put_file("SETTINGS.BIN", 2520, old, (int)sizeof(struct settings), 1);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.fdv_mode, 0xFF);
+    CHECK_EQ(s.tx_enable, 0);
+    put_version = 1;
+    /* a reset: 0; 1600 saved and read back */
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.fdv_mode, 0);
+    s.fdv_mode = 2;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    CHECK(from >= 0);
+    settings_get(&s);
+    CHECK_EQ(s.fdv_mode, 2);
+    CHECK_EQ(s.pskrep, 0);              /* the bytes before it untouched */
+    CHECK_EQ(s.wx_units, 0);
+    CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
+}
+
 /* SET > Voice Modes (bytes 616..634; 450..468 on cloud/settings-voice,
  * app/voice_set.h): every older file, even one full of 0xFF, reads them 0,
  * each mode's default, and Transmit stays OFF; values saved are read back;
@@ -2282,6 +2346,7 @@ int main(void)
     test_fd_last();
     make_card();
     test_pskrep_byte();
+    test_fdv_mode_byte();
     make_card();
     test_comp_on();
     make_card();
