@@ -42,6 +42,7 @@ tonesq = { path = "../tonesq" }
 rxgrp = { path = "../rxgrp" }
 tz = { path = "../tz" }
 netfinder = { path = "../netfinder" }
+dxcluster = { path = "../dxcluster" }
 webptt = { path = "../webptt" }
 pskreport = { path = "../pskreport" }
 sotaspot = { path = "../sotaspot" }

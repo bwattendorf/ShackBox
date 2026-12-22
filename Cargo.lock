@@ -164,6 +164,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "dxcluster"
+version = "0.1.0"
+
+[[package]]
 name = "emergency"
 version = "0.1.0"
 dependencies = [
@@ -575,6 +579,7 @@ dependencies = [
  "detect",
  "dpmr",
  "dstar-dr",
+ "dxcluster",
  "emergency",
  "eq",
  "fdnet",
