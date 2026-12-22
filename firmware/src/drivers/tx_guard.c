@@ -473,18 +473,13 @@ int tx_guard_freq(uint32_t hz, int mode, int digital)
     /* the edges as unsigned Hz, without wrapping */
     if (hz < (uint32_t)-lo || hz > 0xFFFFFFFFu - (uint32_t)hi)
         return TXG_OUT_OF_BAND;
-#ifdef SBX_RX800
-    /* With the 800 MHz receive-only build option (RX800=1): the extended
-     * range (470..900 MHz) and the US cellular segments inside it are
-     * receive-only, never transmit there, whatever the band plan would say
-     * (drivers/rx800.h). No amateur plan here reaches above 450 MHz, so the
-     * band plan below already refuses the whole range in every build; this
-     * is belt-and-suspenders so the extended-RX build cannot key it. The
-     * whole emission is checked (both edges). */
-    if (rx800_extended(hz - (uint32_t)-lo) || rx800_extended(hz + (uint32_t)hi) ||
-        rx800_cellular(hz - (uint32_t)-lo) || rx800_cellular(hz + (uint32_t)hi))
+    /* Nothing transmits from 470 MHz up (the 800 MHz receive-only option)
+     * or in the US cellular segments, whatever a band plan says
+     * (rx800_tx_refused, tested in test_rx800). No plan here reaches above
+     * 450 MHz, so the plans below already refuse it; this keeps it so if
+     * one ever does. The whole emission, both edges. */
+    if (rx800_tx_refused(hz - (uint32_t)-lo, hz + (uint32_t)hi))
         return TXG_OUT_OF_BAND;
-#endif
     /* 4 m: the bench path (any plan but a J radio's), or the UK plan once
        bench-checked; the UK plan while locked says why */
     if (tx_guard_in_4m(hz - (uint32_t)-lo, hz + (uint32_t)hi)) {

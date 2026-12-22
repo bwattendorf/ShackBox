@@ -26,6 +26,7 @@
 #include "passband.h"
 #include "play_tx.h"
 #include "radio.h"
+#include "radio_band.h"
 #include "rx800.h"
 #include "fpga_link.h"
 #include "rf.h"
@@ -52,6 +53,7 @@ static uint32_t rx_func_byte(void);
 static volatile int link_busy;
 static int key_resend;                  /* below, with CW keying */
 static void scope_window(uint32_t hz);  /* below, with the scope */
+static int scope_fpga_max_khz(void);    /* below, with the scope */
 static void sub_lmx_init(void);         /* below, with the sub-CPU */
 
 static int scope_force;                 /* the next window goes out anyway */
@@ -346,20 +348,8 @@ void radio_init(void)
 
 /* ------------------------------------------------------------ the front end */
 
-/* The stock firmware's 29 band records (0x20307A9C, 24 bytes each; DSP.md
- * "Bands"), by their lower edge. The front end follows the record the
- * frequency falls in, so tuning past an edge switches filters on its own,
- * as the stock firmware does. What each record puts on port 6 and port 3
- * was read in the emulator with one frequency per record (DSP.md "Every
- * band record", 2026-12-10) [VM]. */
-static const uint32_t band_from[29] = {
-       30000,   1600000,   2000000,   3400000,   4700000,   6000000,   6900000,
-     7300001,   8000000,  11000000,  13900000,  14350001,  15000000,  20000000,
-    20900000,  21450001,  22000000,  25000000,  26000000,  30000000,  33000000,
-    40000000,  45000000,  50000000,  60000000,  74800000, 108000000, 137000000,
-   400000000,
-};
-#define BAND_TOP 470000000u              /* the last record ends here */
+/* The band records (band_from, radio_band_of) and radio_can_tune are in
+ * drivers/radio_band.c, where the host tests run them. */
 
 /* Records 0..24 (to 74.8 MHz) take the HF path: the HF band-pass and
  * low-pass filters, RXS alone; from 25 MHz (record 17) up a local
@@ -369,56 +359,12 @@ static const uint32_t band_from[29] = {
  * stock refused them (2026-12-15) [VM]. */
 #define HF_TOP_BAND 24
 
-/* The extended receive range (470..900 MHz, drivers/rx800.h) borrows the
- * UHF front end, band record 28 (400..470 MHz), the nearest the IC-705
- * has; its tracking filter cannot reach up there, so reception is weak. */
-#define RX800_FRONT_BAND 28
-
 /* HF band-pass filter: byte 1 of the 40-bit frame, record byte 17 [VM] */
 static const uint8_t hf_bpf[HF_TOP_BAND + 1] = {
     0x0E, 0x46, 0x2A, 0x62, 0x62, 0x62, 0x1C, 0x1C, 0x1C, 0x1C,
     0x54, 0x54, 0x54, 0x54, 0x38, 0x38, 0x38, 0x38, 0x38,
     0x38, 0x38, 0xF0, 0xF0, 0xF0, 0xF0,
 };
-
-static int band_of(uint32_t hz)
-{
-    int b = -1;
-
-    if (hz < band_from[0] || hz >= BAND_TOP)
-        return -1;
-    for (int i = 0; i < 29 && hz >= band_from[i]; i++)
-        b = i;
-    return b;
-}
-
-int radio_can_tune(uint32_t hz)
-{
-    int b = band_of(hz);
-
-    /* every band record, 19..24 (30 .. 74.8 MHz, 4 m's 70 MHz in record 24)
-     * included: the emulator's stock firmware refused those, so their
-     * front end is stock's tables, not checked on the bench (receiving 4 m:
-     * docs/TX_4M.md). 200 .. 400 MHz, which stock does
-     * not receive, is open: band record 27's front end (the 144 MHz path),
-     * to see what comes through.
-     *
-     * The gate is rx800_tune_ok (drivers/rx800.h): it blocks the US
-     * cellular segments (824-849, 869-894 MHz) always, whatever the build
-     * or setting (47 CFR 15.121), and opens the extended range
-     * (470..900 MHz, the harmonic method) only when SET > Function >
-     * 800 MHz RX is on. Every tuning entry point (the dial, a typed
-     * frequency, a memory channel, the scanner, the console, CI-V) reaches
-     * the hardware through radio_set, which calls this, so the cellular
-     * block holds at the one choke point. The extended range is a build
-     * option (RX800=1); without it the radio tunes only the normal bands,
-     * exactly as before. */
-#ifdef SBX_RX800
-    return rx800_tune_ok(hz, b >= 0);
-#else
-    return b >= 0;
-#endif
-}
 
 /* DAC 2 channel 2: the tuning voltage of a tracking band-pass filter in
  * front of the receiver, per radio. Wrong by a few tens of steps and the
@@ -485,7 +431,7 @@ static uint8_t cal_gain[4][2] = {       /* [no preamp, preamp] */
 static uint8_t cal_track[6][2];         /* ch2, ch3 at at[] in vuhf_tune_dacs */
 static int cal_track_ok;                /* cal_track read, no FF in it */
 
-/* the group of band record @band (band_from[] below): stock's by the
+/* the group of band record @band (band_from[], radio_band.c): stock's by the
  * frequency, 25 MHz up in group 1 [FW] */
 static int band_group(int band)
 {
@@ -1112,6 +1058,8 @@ static void mode_words(int mode, int band)
 }
 
 static volatile uint32_t sub_hz, sub_sent = 0xFFFFFFFF;
+static volatile uint32_t sub_sent_at;   /* ticks() when sub_sent went out */
+static volatile int lo_settled;         /* LO_LOCK_MS since then (ticks() wraps) */
 static volatile int sub_tx, sub_tx_sent;   /* transmit, to the sub-CPU: asked, done */
 
 /* The V/UHF LO (the sub-CPU's LMX2571, used from 25 MHz up) set up again
@@ -1125,6 +1073,27 @@ static volatile int sub_tx, sub_tx_sent;   /* transmit, to the sub-CPU: asked, d
 int radio_pll_unlk(void)
 {
     return PPR(0) >> 4 & 1;
+}
+
+/* How long the LO has after a new frequency before UNLK counts: the
+ * LMX2571 locks in well under a millisecond, the sub-CPU takes the
+ * frequency over its link first; a wide margin. */
+#define LO_LOCK_MS 200
+
+int radio_lo_bad(void)
+{
+    uint32_t hz = radio_rx_hz(radio.hz);
+
+    if (!radio.rx || hz < 25000000u)    /* the LO is off below 25 MHz */
+        return 0;
+    if (sub_hz != sub_sent)             /* not sent yet: its lock not known */
+        return 0;
+    if (!lo_settled) {
+        if (ticks() - sub_sent_at < LO_LOCK_MS * TICKS_PER_MS)
+            return 0;
+        lo_settled = 1;
+    }
+    return radio_pll_unlk();
 }
 
 /* The sub-CPU's resets (sublink_stats) when the LO's init was last asked;
@@ -1228,22 +1197,22 @@ uint32_t radio_rx_hz(uint32_t hz)
 int radio_set(uint32_t shown, int mode)
 {
     uint32_t hz = radio_rx_hz(shown);
-    int band = band_of(hz);
-    uint32_t sub = hz;
+    struct radio_route route;
+    int band;
 
-    if (!radio_mode_ok(mode, hz))
+    /* the band record and the sub-CPU's frequency (radio_band.c): with
+     * the 800 MHz option, above 470 MHz the UHF front end (record 28) and
+     * the harmonic sub-CPU frequency, so the LO's second harmonic mixes
+     * @hz down to the IF (drivers/rx800.h). The front end cannot track up
+     * there, so reception is weak and UNTESTED (docs/RX800.md). */
+    if (!radio_mode_ok(mode, hz) || radio_band_route(shown, hz, &route) < 0)
         return -1;
+    band = route.band;
 #ifdef SBX_RX800
-    /* the extended range (470..900 MHz, SET > Function > 800 MHz RX): the
-     * UHF front end (band 28) and the harmonic sub-CPU frequency, so the
-     * LO's second harmonic mixes @hz down to the IF (drivers/rx800.h). The
-     * front end cannot track up there, so reception is weak and UNTESTED
-     * (docs/RX800.md); the gate (radio_can_tune) has already blocked the
-     * cellular segments and checked the option is on. */
-    if (band < 0 && rx800_extended(hz)) {
-        band = RX800_FRONT_BAND;
-        sub = rx800_sub_hz(hz);
-    }
+    /* the scope's span first, before the receiver goes there: never wider
+     * than what keeps its window and products clear of cellular */
+    if (radio.scope_khz > rx800_scope_max_khz(hz, scope_fpga_max_khz()))
+        radio_scope_span(rx800_scope_max_khz(hz, scope_fpga_max_khz()));
 #endif
     front_end(band, hz);
     if (mode != radio.mode || band != radio.band || !radio.rx)
@@ -1259,7 +1228,8 @@ int radio_set(uint32_t shown, int mode)
     radio.squelch_open = 1;                     /* squelch() closes it again if it must */
     radio.rx = 1;
     radio.hz = shown;
-    sub_hz = sub;
+    sub_hz = route.sub_hz;
+    radio_band_tuned(shown, hz);
     if (radio.scope_khz > radio_scope_max_khz())     /* stock's FPGA: the scope */
         radio_scope_span(radio_scope_max_khz());     /* to what it has */
     return 0;
@@ -1641,6 +1611,13 @@ uint32_t radio_scope_centre(uint32_t hz)
 {
     uint32_t span = (uint32_t)radio.scope_khz * 1000, c = hz;
 
+#ifdef SBX_RX800
+    /* above 470 MHz (the 800 MHz option): always centred on the receiver,
+     * whose span radio_scope_max_khz keeps clear of cellular; FIX edges
+     * by hand never move it there */
+    if (rx800_above(hz))
+        return hz;
+#endif
     if (radio.scope_fix && radio.scope_hi > radio.scope_lo)
         c = radio.scope_lo + (radio.scope_hi - radio.scope_lo) / 2;  /* edges by hand */
     else if (radio.scope_fix && span)
@@ -1703,9 +1680,22 @@ void radio_scope_fix(int fix)
  * bits: a wider span spilt into the tag, and the SHARC's sweeps stopped
  * until it restarted, seen with 4096). Ours the whole 0 .. 32.256 MHz the
  * ADC sees (radio_scope_centre). */
-int radio_scope_max_khz(void)
+static int scope_fpga_max_khz(void)
 {
     return radio_fpga_ours ? fpga_link_scope_max_khz() : 1000;
+}
+
+int radio_scope_max_khz(void)
+{
+    int khz = scope_fpga_max_khz();
+
+#ifdef SBX_RX800
+    /* above 470 MHz (the 800 MHz option): no wider than keeps the window
+     * and its products clear of cellular (rx800.h) */
+    if (radio.rx)
+        khz = rx800_scope_max_khz(radio_rx_hz(radio.hz), khz);
+#endif
+    return khz;
 }
 
 void radio_scope_span(int khz)
@@ -1820,6 +1810,8 @@ void radio_sub_apply(void)
         v /= 100;
     }
     sublink_write(6, bcd, 5);
+    sub_sent_at = ticks();
+    lo_settled = 0;
     sub_sent = hz;
     if (!radio_start_times.freq_ms) {
         radio_start_times.freq_ms = start_ms();
@@ -2593,19 +2585,9 @@ volatile const char *radio_tx_refused;  /* the last thing missing */
 volatile unsigned radio_tx_refusals;    /* times a transmission was refused */
 volatile int radio_tx_refused_band;     /* 1: refused for the frequency, radio_tx_refused says why */
 
-/* 1 if this radio has a transmit path at @hz. From 200 to 400 MHz it has
- * none: the VHF transmit chain has a fixed 144..148 MHz band-pass before
- * the PA (service manual p76) and UHF's is 430..450 MHz, neither switched
- * by us. On 222 MHz (FM, 10 %, dummy load) the carrier came out about 38
- * dB under 145.5 MHz's with a spur 540 kHz off only 6 dB under it, and the
- * PA drew 0.28 A against 0.86 A: no drive reaches it [HW, 2026-12-15].
- * Receiving there is fine. */
+/* Where this radio has a transmit path: radio_tx_path_at (radio_band.c;
+ * none from 200 to 400 MHz, none from 470 MHz up). */
 #define TX_BATTERY_MIN_PCT 2            /* 3.4 V a cell: at it and under, no transmitting */
-
-static int tx_path_at(uint32_t hz)
-{
-    return hz < 200000000u || hz >= 400000000u;
-}
 
 static int battery_empty(void)
 {
@@ -2616,7 +2598,7 @@ static int battery_empty(void)
 
 int radio_tx_possible(void)
 {
-    return radio.rx && tx_path_at(radio.hz) && !battery_empty() &&
+    return radio.rx && radio_tx_path_at(radio.hz) && !battery_empty() &&
            !(radio_tx_check && radio_tx_check(radio.mode));
 }
 
@@ -2860,7 +2842,7 @@ static int tx_poll(void)
             radio_tx_refusals++;
             why = TXG_BATTERY;
             LOGW("TX refused: the battery at %d mV, no DC", charger.vbat_mv);
-        } else if (want > 0 && !radio_tx.on && !tx_path_at(radio.hz)) {
+        } else if (want > 0 && !radio_tx.on && !radio_tx_path_at(radio.hz)) {
             radio_tx_refused = "200-400 MHz: receive only";
             radio_tx_refused_band = 1;
             radio_tx_refusals++;
@@ -3113,6 +3095,32 @@ void radio_request(uint32_t hz, int mode)
     radio_want_seq++;
 }
 
+#ifdef SBX_RX800
+/* The 800 MHz option's watch, every poll: the receiver above 470 MHz where
+ * it may no longer be (the option turned OFF, the LO read unlocked after
+ * its lock time: an unlocked VCO can sit anywhere, cellular too) goes
+ * back to the last frequency below 470 MHz (radio_band_watch). */
+static void rx800_watch(void)
+{
+    uint32_t back;
+
+    if (!radio.rx)
+        return;
+    back = radio_band_watch(radio.hz, radio_rx_hz(radio.hz));
+    if (!back)
+        return;
+    LOGW("800 MHz RX: %lu Hz no longer allowed (%s): back to %lu Hz", (unsigned long)radio.hz,
+         rx800_enabled() ? "LO unlocked" : "option off", (unsigned long)back);
+    if (radio_set(back, radio.mode) < 0) {
+        radio.rit_on = 0;               /* RIT past the edge: the frequency itself */
+        if (radio_set(back, radio.mode) < 0 && radio_set(back, RADIO_FM) < 0)
+            radio_set(RADIO_BAND_FALLBACK_HZ, RADIO_FM);
+    }
+    radio_want_hz = radio.hz;           /* what was asked is not possible */
+    radio_want_mode = radio.mode;
+}
+#endif
+
 void radio_poll(void)
 {
     static unsigned done;
@@ -3139,6 +3147,9 @@ void radio_poll(void)
             radio_want_mode = radio.mode;
         }
     }
+#ifdef SBX_RX800
+    rx800_watch();
+#endif
     if (v >= 0 && v != radio.volume)
         radio_volume(v);
     if ((v = radio_want_bt_volume) >= 0 && v != radio.bt_volume)

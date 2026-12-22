@@ -127,11 +127,11 @@ static void modes(void)
     CHECK_EQ(tx_guard_freq(MHZ(29.697), RADIO_FM, 1), TXG_OUT_OF_BAND);
 }
 
-/* The extended receive-only range (470..900 MHz, SET > Function > 800 MHz
- * RX, drivers/rx800.h) and the US cellular segments inside it: nothing
- * transmits there, in any mode, in any region's plan (none reaches that
- * high anyway). radio.c's radio_can_tune keeps the receiver out of the
- * cellular segments; this is the transmit side of the same block. */
+/* From 470 MHz up (the 800 MHz receive-only option, drivers/rx800.h) and
+ * in the US cellular segments: nothing transmits, in any mode, in any
+ * region's plan. No plan reaches that high today, so this holds even
+ * without tx_guard_freq's rx800_tx_refused (tested in test_rx800): it
+ * guards against a plan ever reaching up there. */
 static void rx800_tx(void)
 {
     static const int regions[] = { TXG_REGION_US, TXG_REGION_JP, TXG_REGION_UK, TXG_REGION_EU, TXG_REGION_NARROW };

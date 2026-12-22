@@ -21,7 +21,6 @@
 #include "host.h"
 #include "../app/civ.c"
 #include "../app/civ_usb.c"
-#include "../drivers/rx800.c"           /* the real tune gate, so CI-V's cellular block is the live one */
 
 /* ------------------------------------------------- the radio, stood in for */
 
@@ -42,15 +41,20 @@ void radio_request(uint32_t hz, int mode)
     req_mode = radio_want_mode = mode;
 }
 
-/* as radio.c's radio_can_tune: the normal band table (30 kHz .. 470 MHz,
- * a hole modelled) handed to the real gate rx800_tune_ok, so CI-V refuses
- * the cellular segments through the same code the radio uses, and (with
- * SET > Function > 800 MHz RX on) could reach the extended range */
+/* a model of radio_band.c's radio_can_tune (tested there itself, in both
+ * builds): 30 kHz up to but not including 470 MHz, a hole modelled; with
+ * @model_800 one frequency above 470 MHz open, as the 800 MHz option opens
+ * some, and the cellular segments never. CI-V must refuse what this
+ * refuses, and ask nothing of the radio for it. */
+static int model_800;
+
 int radio_can_tune(uint32_t hz)
 {
-    int in_band = hz >= 30000 && hz <= 470000000 && !(hz > 200000000 && hz < 200000100);
-
-    return rx800_tune_ok(hz, in_band);
+    if ((hz >= 824000000u && hz <= 849000000u) || (hz >= 869000000u && hz <= 894000000u))
+        return 0;
+    if (model_800 && hz == 860000000u)
+        return 1;
+    return hz >= 30000 && hz < 470000000 && !(hz > 200000000 && hz < 200000100);
 }
 
 int radio_mode_ok(int mode, uint32_t hz)
@@ -476,9 +480,9 @@ static void test_set(void)
     /* the edges the radio covers, both ends */
     got_n = 0;
     FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x05, 0x00, 0x00, 0x03, 0x00, 0x00, 0xFD);    /* 30 kHz */
-    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x05, 0x00, 0x00, 0x00, 0x70, 0x04, 0xFD);    /* 470 MHz */
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x05, 0x99, 0x99, 0x99, 0x69, 0x04, 0xFD);    /* 469.999999 MHz */
     REPLIED(OK_FRAME, OK_FRAME);
-    CHECK_EQ(req_hz, 470000000);
+    CHECK_EQ(req_hz, 469999999);        /* the last Hz (radio_band.c: below 470 MHz) */
     /* 00 (transceive): the same, no reply */
     fresh();
     FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x00, 0x00, 0x00, 0x50, 0x45, 0x01, 0xFD);
@@ -902,15 +906,13 @@ static void test_cat_ptt(void)
     cat_calls = 0;
 }
 
-/* CI-V set-frequency: the US cellular segments are refused even with the
- * 800 MHz RX option on (so the extended range is otherwise reachable),
- * and nothing is asked of the radio for them. A non-cellular extended
- * frequency in the same range is accepted, so the refusal is the cellular
- * block, not merely "above 470 MHz". With the option off the whole
- * extended range is refused. */
+/* CI-V set-frequency above 470 MHz: what the radio refuses (the cellular
+ * segments always, the rest unless the 800 MHz option opens it) is NG with
+ * nothing asked of the radio; what it allows goes through. The radio's own
+ * gate is tested in test_radio_band and test_rx800. */
 static void test_rx800_cellular(void)
 {
-    rx800_set_enabled(1);
+    model_800 = 1;
     /* 835 MHz (cellular band 1): NG, nothing asked */
     fresh();
     FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x05, 0x00, 0x00, 0x00, 0x35, 0x08, 0xFD);
@@ -928,7 +930,7 @@ static void test_rx800_cellular(void)
     CHECK_EQ(requests, 1);
     CHECK_EQ(req_hz, 860000000);
     /* with the option off: the extended range is refused */
-    rx800_set_enabled(0);
+    model_800 = 0;
     fresh();
     FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x05, 0x00, 0x00, 0x00, 0x60, 0x08, 0xFD);
     REPLIED(NG_FRAME);
@@ -936,6 +938,11 @@ static void test_rx800_cellular(void)
     /* and the cellular block still holds with the option off */
     fresh();
     FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x05, 0x00, 0x00, 0x00, 0x35, 0x08, 0xFD);
+    REPLIED(NG_FRAME);
+    CHECK_EQ(requests, 0);
+    /* 470.000 MHz itself is above the band table (radio_band.c < 470 MHz) */
+    fresh();
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x05, 0x00, 0x00, 0x00, 0x70, 0x04, 0xFD);
     REPLIED(NG_FRAME);
     CHECK_EQ(requests, 0);
 }

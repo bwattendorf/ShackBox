@@ -618,7 +618,7 @@ static enum page menu_page(int m)
 enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_PTT_LOCK, F_TOT, F_TXPROT, F_REGION, F_RDS, F_FT8_BG, F_SCOPE_ID,
        F_SSB_SHAPE, F_CW_SHAPE, F_REPLAY, F_CIV_USB, F_CIV_ADDR, F_USB_AUDIO, F_WEB_PTT, F_PSKREP,
 #ifdef SBX_RX800
-       F_RX800,                         /* 470..900 MHz receive-only build option (RX800=1, rx800.h) */
+       F_RX800,                         /* 851..868 MHz receive-only build option (RX800=1, rx800.h) */
 #endif
        F_FPGA, F_FPGA_RUN, F_FPGA_TX, F_EMG_KEY,
        F_TRACK, F_TRACK_IV, F_TRACK_FMT, F_N };
@@ -1759,7 +1759,7 @@ static int func_row(int i, const char **name, char *t, int size)
         lv_snprintf(t, size, "%s", pskrep_on_of(s.pskrep) ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
         return 0;
 #ifdef SBX_RX800
-    case F_RX800:                       /* 470..900 MHz receive only, the harmonic method (rx800.h) */
+    case F_RX800:                       /* 851..868 MHz receive only, the harmonic method (rx800.h) */
         *name = "800 MHz RX";           /* a build option (RX800=1): English only, not in the lang files */
         lv_snprintf(t, size, "%s", rx800_on_of(s.rx800_on) ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
         return 0;
@@ -1948,10 +1948,12 @@ static void func_open(int i)
     case F_RX800:                       /* the value only: radio_can_tune (rx800.h) reads it */
         s.rx800_on = rx800_on_of(s.rx800_on) ? 0 : RX800_ON;
         settings_set(&s);
-        rx800_set_enabled(rx800_on_of(s.rx800_on));     /* take effect now, not only at the next start */
+        /* at once, not only at the next start; OFF while above 470 MHz:
+         * radio_poll's watch tunes back to the last frequency below */
+        rx800_set_enabled(rx800_on_of(s.rx800_on));
         LOGI("800 MHz RX %s (SET > Function)", rx800_on_of(s.rx800_on) ? "ON" : "OFF");
         if (rx800_on_of(s.rx800_on))
-            menu_ui_note("800 MHz RX: 470-900 MHz receive only; cellular blocked, no transmit here");
+            menu_ui_note("800 MHz RX: receive only, 851 MHz up to where an image would reach cellular");
         break;
 #endif
     case F_FPGA: {                      /* the setting only: used at the next start (main.c) */
