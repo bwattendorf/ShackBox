@@ -11,8 +11,25 @@
 //!   Day networked logging) folded in, put in time order, exact repeats
 //!   dropped, one dupe list for all. The network itself is not here.
 //! - [`fieldday`]: ARRL Field Day classes, power multiplier and bonus points.
+//! - [`wfd`]: Winter Field Day classes and the objective multiplier.
+//! - [`sweepstakes`]: ARRL November Sweepstakes (serial/precedence/call/
+//!   check/section, section multipliers).
+//! - [`cqww`]: CQ World Wide DX points by geography and zone/country
+//!   multipliers.
+//! - [`arrldx`]: ARRL International DX, both the W/VE and the DX side.
+//! - [`stateqso`]: the common state-QSO-party format (in-state vs
+//!   out-of-state exchange, county/state multipliers).
 //! - [`cabrillo`]: Cabrillo 3.0 text, header and QSO lines, into a caller's
 //!   buffer.
+//!
+//! The generic [`ContestLog`] scores a contact from fixed points by kind of
+//! mode and at most one multiplier field. Sweepstakes, Winter Field Day and
+//! the ARRL DX side a station works both fit that. CQ WW points depend on
+//! where each station is (its country and continent), and its multipliers
+//! and the W/VE side of ARRL DX need the worked station's DXCC entity, which
+//! a call sign alone does not give and ShackBox ships no table for: those
+//! modules give the scoring maths and multiplier counting for data the
+//! caller supplies, and are documented as such.
 //!
 //! Whole numbers only (dates YYYYMMDD, times HHMMSS, frequencies in Hz,
 //! power in milliwatts). `no_std`, no allocation.
@@ -21,8 +38,13 @@
 use core::mem::MaybeUninit;
 use core::ptr::addr_of_mut;
 
+pub mod arrldx;
 pub mod cabrillo;
+pub mod cqww;
 pub mod fieldday;
+pub mod stateqso;
+pub mod sweepstakes;
+pub mod wfd;
 
 pub use logbook::{mode_group, Field, ModeGroup};
 
@@ -48,6 +70,21 @@ pub enum Kind {
     Name,
     /// Power: digits, or letters such as KW.
     Power,
+    /// ARRL Sweepstakes precedence: one letter Q, A, B, U, M or S.
+    Precedence,
+    /// ARRL Sweepstakes check: exactly two digits (year first licensed).
+    Check,
+    /// A call sign (3 to 13 of letters, digits and `/`, with at least one
+    /// letter and one digit), as the logbook checks it.
+    Call,
+    /// Winter Field Day class: 1 to 99 transmitters and a letter H, I, O
+    /// or M.
+    WfdClass,
+    /// An ARRL International DX "state or province" the W/VE station sends:
+    /// one of the 48 contiguous US states, DC, or a Canadian province or
+    /// territory (see [`is_wve_loc`]). Alaska and Hawaii are DXCC entities
+    /// in ARRL DX, not state multipliers, so they are not accepted.
+    WveLoc,
     /// Anything not empty.
     Any,
 }
@@ -87,9 +124,72 @@ impl Kind {
             }
             Kind::Name => letters,
             Kind::Power => digits || letters,
+            Kind::Precedence => t.len() == 1 && b"QABUMS".contains(&t[0]),
+            Kind::Check => digits && t.len() == 2,
+            Kind::Call => {
+                (3..=13).contains(&t.len())
+                    && t.iter().all(|b| b.is_ascii_alphanumeric() || *b == b'/')
+                    && t.iter().any(u8::is_ascii_digit)
+                    && t.iter().any(u8::is_ascii_alphabetic)
+            }
+            Kind::WfdClass => match t.split_last() {
+                Some((l, n)) => {
+                    b"HIOM".contains(l)
+                        && (1..=2).contains(&n.len())
+                        && n.iter().all(u8::is_ascii_digit)
+                        && n[0] != b'0'
+                }
+                None => false,
+            },
+            Kind::WveLoc => is_wve_loc(t),
             Kind::Any => !t.is_empty(),
         }
     }
+}
+
+/// The ARRL International DX "state or province" abbreviations a W/VE
+/// station sends: the 48 contiguous US states, DC, and the Canadian
+/// provinces and territories. Alaska (KL7) and Hawaii (KH6) are separate
+/// DXCC entities in ARRL DX, not state multipliers, so they are left out.
+/// `tok` must be upper case.
+///
+/// The US set is the two-letter postal abbreviations (public facts). The
+/// Canadian set (AB BC MB NB NL NS NT NU ON PE QC SK YT) is a plain reading
+/// of the ARRL contest multipliers list; ARRL splits Newfoundland (VO1) and
+/// Labrador (VO2) by the worked call, which the sent abbreviation does not
+/// carry, so that split is not made here (see docs/cloud/contest-more.md).
+pub fn is_wve_loc(tok: &[u8]) -> bool {
+    const US48_DC: &[&[u8]] = &[
+        b"AL", b"AZ", b"AR", b"CA", b"CO", b"CT", b"DE", b"FL", b"GA", b"ID", b"IL", b"IN", b"IA", b"KS", b"KY", b"LA", b"ME",
+        b"MD", b"MA", b"MI", b"MN", b"MS", b"MO", b"MT", b"NE", b"NV", b"NH", b"NJ", b"NM", b"NY", b"NC", b"ND", b"OH", b"OK",
+        b"OR", b"PA", b"RI", b"SC", b"SD", b"TN", b"TX", b"UT", b"VT", b"VA", b"WA", b"WV", b"WI", b"WY", b"DC",
+    ];
+    const VE: &[&[u8]] = &[b"AB", b"BC", b"MB", b"NB", b"NL", b"NS", b"NT", b"NU", b"ON", b"PE", b"QC", b"SK", b"YT"];
+    US48_DC.contains(&tok) || VE.contains(&tok)
+}
+
+/// Count the distinct non-empty values in `keys` (a multiplier counted once
+/// over the whole contest). `O(n^2)`, no allocation.
+pub fn count_distinct(keys: &[&[u8]]) -> u32 {
+    let mut n = 0;
+    for (i, k) in keys.iter().enumerate() {
+        if !k.is_empty() && !keys[..i].contains(k) {
+            n += 1;
+        }
+    }
+    n
+}
+
+/// Count the distinct `(band, key)` pairs in `items` (a multiplier counted
+/// once per band), skipping any with an empty key. `O(n^2)`, no allocation.
+pub fn count_distinct_per_band(items: &[(&[u8], &[u8])]) -> u32 {
+    let mut n = 0;
+    for (i, &(band, key)) in items.iter().enumerate() {
+        if !key.is_empty() && !items[..i].contains(&(band, key)) {
+            n += 1;
+        }
+    }
+    n
 }
 
 /// How far apart two contacts with one station must be to both count.
@@ -150,6 +250,19 @@ impl Rules {
         let mut name = Field::new();
         name.set_upper(contest.as_bytes());
         Some(Rules { contest: name, exchange: ex, fields: exchange.len() as u8, dupe, points, mult })
+    }
+
+    /// Build rules from an exchange known at compile time to fit (at most
+    /// [`MAX_FIELDS`] fields). For the in-crate contest definitions, so they
+    /// need no panic path: a longer slice is clamped rather than refused
+    /// (it never is in practice). Prefer [`Rules::new`] for caller input.
+    pub(crate) fn fixed(contest: &str, exchange: &[Kind], dupe: Scope, points: Points, mult: Option<(u8, Scope)>) -> Rules {
+        let n = exchange.len().min(MAX_FIELDS);
+        let mut ex = [Kind::Any; MAX_FIELDS];
+        ex[..n].copy_from_slice(&exchange[..n]);
+        let mut name = Field::new();
+        name.set_upper(contest.as_bytes());
+        Rules { contest: name, exchange: ex, fields: n as u8, dupe, points, mult }
     }
 
     /// The fields of the exchange each station receives.
