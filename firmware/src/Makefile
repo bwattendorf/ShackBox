@@ -358,7 +358,8 @@ SBX_MODES_HOST_LIB ?= $(patsubst %/armv7a-none-eabihf/release/libshackbox_modes.
 # library's PC build (its reader), else the simulator's stand-in (nothing read)
 export TEST_SRC_wlgw_run := -Iwifi app/wl_cfg.c app/wl_http.c app/wl_cat.c $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,sim/fake_winlink.c -DWL_FAKE_LIB)
 export TEST_SRC_wl_run := -Iwifi app/wl_msg.c $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,sim/fake_winlink.c -DWL_FAKE_LIB)
-export TEST_SRC_dv_area := $(filter-out modes/rds.c,$(MODES)) app/dr.c tests/host/dstar_lib_host.c \
+# (not FreeDV's: it needs codec2, fetched for the ARM build only)
+export TEST_SRC_dv_area := $(filter-out modes/rds.c modes/fdv.c modes/fdv_port.c modes/fdv_neon.c,$(MODES)) app/dr.c tests/host/dstar_lib_host.c \
                            $(addprefix vocoder/,ambe_enc.c ambe_frame.c ambe_parms.c ambe_tables.c \
                                ambe_dstar_tables.c vmath.c imbe_ana.c imbe_ana_tables.c imbe_enc.c \
                                imbe_frame.c imbe_parms.c imbe_tables.c)
