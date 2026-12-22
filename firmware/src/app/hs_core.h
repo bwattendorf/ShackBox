@@ -16,8 +16,9 @@
  * codec (DMR, YSF V/D, NXDN: AMBE+2 frames, carried in each mode's 72-bit
  * form, call_rx.h's codec 1); only the framing around them changes
  * (HSR_REFRAME). Pairs with different codecs (D-STAR's AMBE, P25's IMBE,
- * M17's Codec 2) would need the frames decoded and encoded again on the
- * ARM (HSR_TRANSCODE): not done (HSW_CODEC), docs/HOTSPOT.md says why.
+ * M17's Codec 2) are decoded and encoded again on the ARM (HSR_TRANSCODE,
+ * hs_xcode.h) when the operator turned XCODE on (cfg xcode); with it off
+ * (the default) they are refused (HSW_CODEC). docs/HOTSPOT.md.
  *
  * Transmit: a network call goes on the air to the handheld only when the
  * operator asked for it (cfg rf_tx) AND the bench lock is open (cfg
@@ -57,6 +58,7 @@ struct hs_cfg {
     uint8_t rf_tx;                      /* 1: network calls asked to go on the air */
     uint8_t rf_tx_mode;                 /* HSM_*: the mode they go on the air in */
     uint8_t tx_unlocked;                /* 1: the bench lock is open (hotspot_tx.h) */
+    uint8_t xcode;                      /* 1: other-codec pairs transcoded (hs_xcode.h); else refused */
 };
 
 enum hs_how { HSR_NONE, HSR_SAME, HSR_REFRAME, HSR_TRANSCODE };
@@ -66,12 +68,14 @@ enum hs_why {
     HSW_MODE_OFF,       /* that RF mode is not one the hotspot answers */
     HSW_NO_NET,         /* no network chosen, or not linked */
     HSW_RELAY_OFF,      /* RELAY off: RF calls stay local */
-    HSW_CODEC,          /* different codecs: transcoding not done */
+    HSW_CODEC,          /* different codecs and XCODE off: not transcoded */
     HSW_RF_TX_OFF,      /* network calls to the air not asked for: heard only */
     HSW_TX_LOCKED,      /* asked for, but the bench lock is shut */
     HSW_BAD_MODE,
     HSW_NO_ID,          /* who speaks or where to not known (no call, no DMR ID or talk group) */
     HSW_FLOOR,          /* the other side has the channel (half duplex), or its hang time */
+    HSW_XC_MEM,         /* transcoding: no memory for the transcoder (the heap's floor holds) */
+    HSW_XC_SLOW,        /* transcoding: a frame took too long (hs_xcode.h's CPU guard) */
     HSW_N
 };
 const char *hs_why_text(int why);

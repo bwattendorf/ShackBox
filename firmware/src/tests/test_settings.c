@@ -475,7 +475,8 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, wx_units), 860);  /* MENU > DIGITAL > WEATHER */
     CHECK_EQ((int)offsetof(struct settings, pskrep), 861);    /* SET > Function > PSKReporter */
     CHECK_EQ((int)offsetof(struct settings, pad862), 862);
-    CHECK_EQ((int)sizeof(struct settings), 864);
+    CHECK_EQ((int)offsetof(struct settings, hsx_xcode), 864); /* DV GW RF > XCODE */
+    CHECK_EQ((int)sizeof(struct settings), 868);
     CHECK_EQ((int)sizeof(struct settings) % 4, 0);
     CHECK(HEADER + sizeof(struct settings) <= sizeof buf);     /* a file still fits settings.c's buffer */
     {
@@ -1757,6 +1758,24 @@ static void test_versions(void)
     CHECK_EQ(s.vs_wfm_mono, 1);
     CHECK_EQ(s.wlgw_fam, 2);
     CHECK_EQ(s.tx_enable, 0);
+
+    /* version 3 of 864 bytes (before XCODE), full of 0xFF: read whole,
+       XCODE (864) off as the default, Transmit as the file has it OFF */
+    {
+        static uint8_t v3[864];
+
+        memset(v3, 0xFF, sizeof v3);
+        v3[344] = 0;
+        v3[345] = 1;
+        put_file("SETTINGS.BIN", 2122, v3, (int)sizeof v3, 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.pskrep, 0xFF);       /* the old file's last field: read */
+        CHECK_EQ(s.hsx_xcode, 0);
+        CHECK_EQ(s.tx_enable, 0);
+    }
     put_version = 1;
 
     /* saved: version 3 */

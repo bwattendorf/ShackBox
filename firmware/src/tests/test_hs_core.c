@@ -80,6 +80,18 @@ static void rf_routes(void)
     c = cfg(HSN_DEXTRA, HSM_ALL);
     CHECK_EQ(hs_route_rf(&c, HSM_DSTAR, 1).how, HSR_SAME);
     CHECK_EQ(hs_route_rf(&c, HSM_YSF, 1).why, HSW_CODEC);
+    /* XCODE on: every other-codec pair transcoded, same-codec ones as before */
+    for (int n = HSN_DMR; n < HSN_N; n++) {
+        c = cfg(n, HSM_ALL);
+        c.xcode = 1;
+        for (int m = 0; m < HSM_N; m++) {
+            r = hs_route_rf(&c, m, 1);
+            CHECK_EQ(r.why, HSW_OK);
+            CHECK_EQ(r.how == HSR_TRANSCODE, hs_codec_of(m) != hs_codec_of(hs_net_mode(n)));
+        }
+        c.xcode = 2;                    /* only exactly 1 */
+        CHECK_EQ(hs_route_rf(&c, HSM_P25, 1).why, HSW_CODEC);
+    }
 
     /* what stops it, in order */
     c = cfg(HSN_DMR, HSM_BIT(HSM_DMR));
@@ -135,6 +147,15 @@ static void net_routes(void)
     CHECK_EQ(hs_route_net(&c).how, HSR_REFRAME);
     c.rf_tx_mode = HSM_DSTAR;
     CHECK_EQ(hs_route_net(&c).why, HSW_CODEC);
+    c.xcode = 1;                        /* XCODE on: transcoded, still behind the lock */
+    CHECK_EQ(hs_route_net(&c).how, HSR_TRANSCODE);
+    c.rf_tx_mode = HSM_P25;
+    CHECK_EQ(hs_route_net(&c).how, HSR_TRANSCODE);
+    c.tx_unlocked = 0;
+    CHECK_EQ(hs_route_net(&c).why, HSW_TX_LOCKED);
+    c.tx_unlocked = 1;
+    c.xcode = 0;
+    c.rf_tx_mode = HSM_DSTAR;
     c.rf_tx_mode = HSM_YSF;
     c.rf_modes = HSM_BIT(HSM_DMR);      /* the mode on the air must be on */
     CHECK_EQ(hs_route_net(&c).why, HSW_MODE_OFF);

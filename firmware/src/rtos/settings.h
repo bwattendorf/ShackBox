@@ -520,6 +520,12 @@ struct settings {
      * locator and the Wi-Fi, whatever it says */
     uint8_t pskrep;
     uint8_t pad862[2];                  /* 862..863: padding, saved as 0 */
+    /* 864 MENU > DV GW > SETUP RF: XCODE (app/hs_xcode.h), exactly 1 ON:
+     * network and RF calls of another voice codec transcoded (D-STAR,
+     * P25, M17 to and from AMBE+2 and each other); anything else OFF, the
+     * default and every file from before it (refused, as before) */
+    uint8_t hsx_xcode;
+    uint8_t pad865[3];                  /* 865..867: padding, saved as 0 */
 };
 
 
