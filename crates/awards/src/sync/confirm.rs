@@ -1,14 +1,20 @@
-//! Confirmations from any ADIF download: a Club Log or QRZ Logbook
+//! Confirmations from any ADIF download: a QRZ Logbook export, a Club Log
 //! export, another logger's file, or a LoTW report saved to the card.
 //!
 //! Each record's confirmation fields (`QSL_RCVD`, `LOTW_QSL_RCVD`,
 //! `EQSL_QSL_RCVD`: Y or V) say how it was confirmed; only the kinds the
-//! caller trusts from this source (`accept`) are taken. A record matches
-//! a contact of the log as [`super::lotw::matches`] says (call, band, kind
-//! of mode, within 30 minutes), the nearest one; the confirmation bits
-//! are added to it (never removed), and its empty DXCC, zones, state,
-//! IOTA, continent and grid are filled from the record. A file with or
-//! without a header reads the same. Nothing here touches the network.
+//! caller trusts from this source (`accept`) are taken. (In a QRZ Logbook
+//! export `QSL_RCVD` is a QRZ card confirmation and `LOTW_QSL_RCVD` a LoTW
+//! one, so a QRZ "confirmed" download is applied with
+//! `QSL_CARD | QSL_LOTW | QSL_EQSL`. A LoTW *report*, where `QSL_RCVD` Y
+//! means LoTW itself confirmed the contact, is instead read by
+//! [`super::lotw`], which marks it [`QSL_LOTW`].) A record matches a
+//! contact of the log as [`super::lotw::matches`] says (call, band, kind
+//! of mode, within the LoTW window, and the same satellite for a satellite
+//! contact), the nearest one; the confirmation bits are added to it (never
+//! removed), and its empty DXCC, zones, state, IOTA, continent and grid are
+//! filled from the record. A file with or without a header reads the same.
+//! Nothing here touches the network.
 
 use super::lotw::matches;
 use crate::adif::Reader;
@@ -38,6 +44,19 @@ fn apart(a: &AwardQso, b: &AwardQso) -> i64 {
 /// Apply the confirmations of `adif` to `log`, taking only the kinds in
 /// `accept` ([`QSL_CARD`], [`QSL_LOTW`], [`QSL_EQSL`]).
 pub fn apply(adif: &[u8], log: &mut [AwardQso], accept: u8) -> Imported {
+    apply_report(adif, log, accept, |_| {})
+}
+
+/// Like [`apply`], and `on_unmatched` is called with each confirmation
+/// (in a kind `accept` takes) that matched no contact of the log, so the
+/// caller can list what matched nothing. The confirmation is passed as
+/// read from the file; it is not kept.
+pub fn apply_report(
+    adif: &[u8],
+    log: &mut [AwardQso],
+    accept: u8,
+    mut on_unmatched: impl FnMut(&AwardQso),
+) -> Imported {
     let accept = accept & (QSL_CARD | QSL_LOTW | QSL_EQSL);
     let mut r = Imported::default();
     let mut rd = Reader::new(adif);
@@ -56,6 +75,7 @@ pub fn apply(adif: &[u8], log: &mut [AwardQso], accept: u8) -> Imported {
             .map(|(i, _)| i);
         let Some(l) = best.and_then(|i| log.get_mut(i)) else {
             r.unmatched = r.unmatched.saturating_add(1);
+            on_unmatched(&c);
             continue;
         };
         let new = bits & !l.qsl;
