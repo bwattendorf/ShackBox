@@ -999,7 +999,9 @@ static void test_transmit_off(void)
     tx_enable_load(&s);
     CHECK_EQ(tx_guard_enabled(), 0);
     CHECK_EQ(tx_guard_max_power(), 1);
-    /* ON and 25 % saved and read back; then a damaged byte: OFF, 1 % */
+    /* ON and 25 % saved and read back: the cap is kept, but Transmit
+     * starts OFF whatever was saved (Bruce, 2026-12-22; tx_enable_load);
+     * then a damaged byte: OFF, 1 % */
     s.tx_enable = TXG_ENABLE_ON;
     s.tx_max_pct = 25;
     settings_set(&s);
@@ -1007,8 +1009,10 @@ static void test_transmit_off(void)
     restart();
     settings_load();
     settings_get(&s);
+    CHECK_EQ(s.tx_enable, TXG_ENABLE_ON);
+    tx_guard_set_enabled(1);
     tx_enable_load(&s);
-    CHECK_EQ(tx_guard_enabled(), 1);
+    CHECK_EQ(tx_guard_enabled(), 0);
     CHECK_EQ(tx_guard_max_power(), 25);
     memset(old, 0, sizeof old);
     old[344] = 2;
