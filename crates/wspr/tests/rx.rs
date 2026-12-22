@@ -225,6 +225,64 @@ fn band_edges_and_the_extremes_of_the_time_window() {
     }
 }
 
+/// Add `sym` with a linear frequency drift of `drift_hz` over the whole
+/// transmission, centred so the mean frequency is `f0` (lowest tone). The
+/// instantaneous frequency of symbol `i` is `f0 + drift_hz * (i/161 - 0.5)`
+/// plus the tone offset.
+fn add_signal_drift(x: &mut [f64], sym: &[u8; 162], f0: f64, start: f64, snr_db: f64, drift_hz: f64) {
+    let sigma = 1000.0;
+    let amp = (2.0 * sigma * sigma * 2500.0 / 6000.0 * 10f64.powf(snr_db / 10.0)).sqrt();
+    let start = (start * FS) as usize;
+    let mut phase = 0.0f64;
+    for (i, &t) in sym.iter().enumerate() {
+        let base = f0 + drift_hz * (i as f64 / 161.0 - 0.5);
+        let f = base + t as f64 * TONE_STEP;
+        for n in 0..8192 {
+            let k = start + i * 8192 + n;
+            if k >= SLOT {
+                break;
+            }
+            x[k] += amp * phase.sin();
+            phase += 2.0 * std::f64::consts::PI * f / FS;
+        }
+    }
+}
+
+fn audio_drift(s: &Sig, drift_hz: f64, seed: u64) -> Vec<i16> {
+    let mut rng = Rng(seed);
+    let mut x: Vec<f64> = (0..SLOT).map(|_| 1000.0 * rng.gauss()).collect();
+    add_signal_drift(&mut x, &symbols(s.call, s.grid, s.dbm).unwrap(), s.f0, s.start, s.snr_db, drift_hz);
+    x.iter().map(|v| v.clamp(-32767.0, 32767.0) as i16).collect()
+}
+
+/// Decode rate against a linear frequency drift, at a workable SNR. WSPR
+/// signals on HF often drift a few Hz over the two minutes (a warming
+/// oscillator); the front end reads each tone at a fixed bin, so a signal
+/// that walks off that bin loses energy and the decode rate falls.
+/// `cargo test --release -p wspr --test rx -- --ignored --nocapture drift`
+#[test]
+#[ignore]
+fn drift() {
+    for drift_hz in [0.0, 1.0, 2.0, 3.0, 4.0, -2.0, -4.0] {
+        for snr in [-24.0, -26.0] {
+            let mut good = 0;
+            for seed in 0..10 {
+                let sig = Sig {
+                    call: "W1BAW",
+                    grid: "FN42",
+                    dbm: 37,
+                    f0: 1500.0 + seed as f64 * 3.7,
+                    start: 1.0 + seed as f64 * 0.31,
+                    snr_db: snr,
+                };
+                let spots = receive(audio_drift(&sig, drift_hz, 400 + seed));
+                good += find(&spots, "W1BAW").is_some() as u32;
+            }
+            println!("drift {drift_hz:+.0} Hz, {snr} dB: {good} of 10");
+        }
+    }
+}
+
 /// `cargo test --release -p wspr --test rx -- --ignored --nocapture sensitivity`
 #[test]
 #[ignore]

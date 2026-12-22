@@ -49,6 +49,17 @@ const MAX_CANDIDATES: usize = 24;
 pub const MAX_SPOTS: usize = 16;
 /// Search effort per decode attempt.
 const STEPS: u32 = 60_000;
+/// Linear-drift tracks tried per candidate, as the total frequency walk over
+/// the whole transmission in half-tone bins (0.732 Hz each). A warming HF
+/// oscillator can drift a few Hz over the two minutes; read at one fixed bin
+/// the signal would walk off it and the decode fail, so the tones are read
+/// along a drifting track and the best-matching track is decoded. +-6.5 bins
+/// is about +-4.8 Hz, in 0.5-bin (0.37 Hz) steps.
+const DRIFT_STEP: f32 = 0.5;
+const N_DRIFT: usize = 27;
+/// Drift tracks actually decoded, highest sync-match first (the rest only
+/// scored). Keeping this small bounds the decode work.
+const MAX_DRIFT_TRY: usize = 2;
 
 /// One decoded signal.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -325,12 +336,77 @@ impl Receiver {
         (v[v.len() / 2] / core::f32::consts::LN_2).max(1e-9)
     }
 
+    /// Bin offset of symbol `i` on a track whose total frequency walk over
+    /// the transmission is `shift` half-tone bins, centred so the mid symbol
+    /// sits on bin 0 (the frequency a fixed-bin reading peaks at).
+    fn drift_offset(shift: f32, i: usize) -> i32 {
+        let center = (SYMBOLS - 1) as f32 / 2.0;
+        libm::roundf(shift * (i as f32 - center) / (SYMBOLS - 1) as f32) as i32
+    }
+
+    /// How well a drift track at (`s`, `b`, `shift`) matches the sync vector:
+    /// the sync tones' energy less the other pair's, summed over the symbols.
+    /// `f32::NEG_INFINITY` if the track leaves the stored bins.
+    fn drift_sync_score(&self, s: usize, b: usize, shift: f32) -> f32 {
+        let mut m = 0.0;
+        for (i, &p) in SYNC.iter().enumerate() {
+            let off = Self::drift_offset(shift, i);
+            let bi = b as i32 + off;
+            if bi < 0 || bi as usize + 6 >= BINS {
+                return f32::NEG_INFINITY;
+            }
+            let bi = bi as usize;
+            let r = &self.spec[s + 4 * i];
+            let p = p as usize;
+            m += r[bi + 2 * p] + r[bi + 2 * (p + 2)] - r[bi + 2 * (1 - p)] - r[bi + 2 * (3 - p)];
+        }
+        m
+    }
+
     fn try_decode(&self, s: usize, b: usize, noise: f32, accept: &impl Fn(Packed) -> bool) -> Option<RawSpot> {
+        // Score every drift track; decode the best few. A non-drifting signal
+        // scores best at shift 0, so it is tried first and nothing is lost.
+        let mut scored = [(0usize, f32::NEG_INFINITY); N_DRIFT];
+        for (k, o) in scored.iter_mut().enumerate() {
+            let shift = (k as f32 - (N_DRIFT - 1) as f32 / 2.0) * DRIFT_STEP;
+            *o = (k, self.drift_sync_score(s, b, shift));
+        }
+        // Partial selection of the top MAX_DRIFT_TRY by score (small N).
+        for i in 0..MAX_DRIFT_TRY.min(N_DRIFT) {
+            let mut best = i;
+            for j in i + 1..N_DRIFT {
+                if scored[j].1 > scored[best].1 {
+                    best = j;
+                }
+            }
+            scored.swap(i, best);
+        }
+        for &(k, sc) in scored.iter().take(MAX_DRIFT_TRY) {
+            if sc == f32::NEG_INFINITY {
+                continue;
+            }
+            let shift = (k as f32 - (N_DRIFT - 1) as f32 / 2.0) * DRIFT_STEP;
+            if let Some(spot) = self.try_decode_track(s, b, shift, noise, accept) {
+                return Some(spot);
+            }
+        }
+        None
+    }
+
+    /// Read the four tone energies of each symbol along the drift track and
+    /// decode them.
+    fn try_decode_track(&self, s: usize, b: usize, shift: f32, noise: f32, accept: &impl Fn(Packed) -> bool) -> Option<RawSpot> {
         let mut e = [[0.0f32; 4]; SYMBOLS];
         for (i, row) in e.iter_mut().enumerate() {
+            let off = Self::drift_offset(shift, i);
+            let bi = b as i32 + off;
+            if bi < 0 || bi as usize + 6 >= BINS {
+                return None;
+            }
+            let bi = bi as usize;
             let r = &self.spec[s + 4 * i];
             for (k, v) in row.iter_mut().enumerate() {
-                *v = r[b + 2 * k];
+                *v = r[bi + 2 * k];
             }
         }
         let d = decode_raw(&soft_from_energies(&e), STEPS)?;

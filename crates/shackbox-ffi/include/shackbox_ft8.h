@@ -36,6 +36,9 @@ uint32_t sbx_ft8_ms(void);                              /* audio taken so far, r
 int      sbx_ft8_finish(void);                          /* number of messages, all rounds; -1 area not held */
 int      sbx_ft8_finish_fast(void);                     /* one round: a third of the work, about 70% of the decodes.
                                                             Call this or finish, once per slot, not both */
+int      sbx_ft8_finish_early(void);                    /* an early look part way through the slot (feed ~11.8 s first):
+                                                            one round, never subtracts, so keep feeding and call
+                                                            finish at the slot's end as usual */
 int      sbx_ft8_spot(int i, struct sbx_ft8_spot *out);   /* 0, or -1 */
 
 /* Message text to the 79 channel symbols (0..7). Tone = f0 + 6.25 Hz * symbol,
