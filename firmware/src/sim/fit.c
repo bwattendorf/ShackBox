@@ -1,6 +1,6 @@
-/* The script's "fit" (sim.h): what is on the screen now, checked for two
- * layout faults the eye catches on the radio, so a test can catch them on
- * the PC first:
+/* The script's "fit" (sim.h): what is on the screen now, checked for
+ * three layout faults the eye catches on the radio, so a test can catch
+ * them on the PC first:
  *
  *   off screen  a key (a clickable object) not wholly on the 480 x 272
  *               screen: part of it cut off (RPT DIR's return key, found
@@ -8,12 +8,18 @@
  *   covered     a text (a label) that a later box of the same parent, one
  *               with a background, drawn over it, overlaps by FIT_MIN
  *               pixels or more each way (Field Day's NODE popup title under
- *               the entry field, 2026-12-18).
+ *               the entry field, 2026-12-18);
+ *   over text   two texts of the same parent printed over each other:
+ *               FIT_MIN pixels or more side to side, and half the lower
+ *               one's height or more up and down (texts on lines next to
+ *               each other only touch: their boxes take in the line
+ *               spacing) (SCANNER's "Nothing heard" and its file's line,
+ *               2026-12-22).
  *
  * The page or panel opened last (the screen's last visible child: what
  * lies under it is not seen) and the top layer (the popups), visible
- * objects only. Each fault is a line "fit: off screen ..." or "fit:
- * covered ..."; then "fit: N faults". */
+ * objects only. Each fault is a line "fit: off screen ...", "fit:
+ * covered ..." or "fit: over text ..."; then "fit: N faults". */
 #include <stdio.h>
 #include "lvgl.h"
 #include "sim.h"
@@ -49,6 +55,21 @@ static int overlap(const lv_area_t *a, const lv_area_t *b)
     return w >= FIT_MIN && h >= FIT_MIN;
 }
 
+/* @a and @b, two texts, printed over each other (over text, above) */
+static int over_text(const lv_area_t *a, const lv_area_t *b)
+{
+    int ha = a->y2 - a->y1 + 1, hb = b->y2 - b->y1 + 1;
+    int h = (a->y2 < b->y2 ? a->y2 : b->y2) - (a->y1 > b->y1 ? a->y1 : b->y1) + 1;
+
+    return overlap(a, b) && 2 * h >= (ha < hb ? ha : hb);
+}
+
+/* a text with something in it */
+static int has_text(lv_obj_t *o)
+{
+    return lv_obj_check_type(o, &lv_label_class) && lv_label_get_text(o)[0];
+}
+
 static void walk(lv_obj_t *parent);
 
 /* @parent's child @i, and all under it */
@@ -66,17 +87,21 @@ static void check(lv_obj_t *parent, uint32_t i)
         say_area("off screen", c, &a);
         faults++;
     }
-    if (lv_obj_check_type(c, &lv_label_class) && lv_label_get_text(c)[0])
+    if (has_text(c))
         for (uint32_t j = i + 1; j < n; j++) {
             lv_obj_t *s = lv_obj_get_child(parent, (int32_t)j);
             lv_area_t b;
 
-            if (lv_obj_has_flag(s, LV_OBJ_FLAG_HIDDEN) || !hides(s))
+            if (lv_obj_has_flag(s, LV_OBJ_FLAG_HIDDEN))
                 continue;
             lv_obj_get_coords(s, &b);
-            if (overlap(&a, &b)) {
+            if (hides(s) && overlap(&a, &b)) {
                 say_area("covered", c, &a);
                 say_area("  by", s, &b);
+                faults++;
+            } else if (has_text(s) && over_text(&a, &b)) {
+                say_area("over text", c, &a);
+                say_area("  and", s, &b);
                 faults++;
             }
         }

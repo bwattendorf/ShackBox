@@ -1,4 +1,4 @@
-# SCAN > SCANNER (docs/SCANNER.md): sim/card/IC-705/SCANNER.CSV (made-up
+# SCAN > SCANNER (docs/SCANNER.md): sim/card/SHACKBOX/CONFIG/SCANNER.CSV (made-up
 # channels, one bad line) read and scanned; a signal held and logged; a
 # P25 call with its IDs; one the decoder flags encrypted, skipped; a group
 # turned off; a channel locked out; the chip on the main screen. The

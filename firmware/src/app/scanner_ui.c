@@ -449,8 +449,6 @@ void scanner_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     v.root = root;
     v.exit = exit;
     v.status = line(top + 2, &ui_font_bold_16, UI_AMBER);
-    v.source = ui_text(root, &ui_font_semi_12, UI_DIM, "");
-    lv_obj_align(v.source, LV_ALIGN_TOP_RIGHT, -10, top + 122);
     v.name = line(top + 18, &ui_font_bold_28, UI_FG);
     v.detail = line(top + 52, &ui_font_semi_14, UI_CYAN);
     v.ids = line(top + 70, &ui_font_semi_14, UI_FG);
@@ -460,9 +458,15 @@ void scanner_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         lv_obj_center(v.group_text[g]);
         lv_obj_add_flag(v.group[g], LV_OBJ_FLAG_HIDDEN);
     }
-    v.heard_head = line(top + 122, &ui_font_semi_12, UI_DIM);
+    /* the heard list, then the list's file on a line of its own above the
+     * keys (2026-12-22: at the right of the list's head it ran over
+     * "Nothing heard (receive only)" with the radio's longer path) */
+    v.heard_head = line(top + 120, &ui_font_semi_12, UI_DIM);
     for (int i = 0; i < SCNR_RECENT; i++)
-        v.heard[i] = line(top + 136 + i * 13, &ui_font_semi_12, UI_FG);
+        v.heard[i] = line(top + 133 + i * 13, &ui_font_semi_12, UI_FG);
+    v.source = line(top + 133 + SCNR_RECENT * 13, &ui_font_semi_12, UI_DIM);
+    lv_label_set_long_mode(v.source, LV_LABEL_LONG_DOT);
+    lv_obj_set_width(v.source, LV_HOR_RES - 20);
     v.run_text = key_text(key(8, top + 188, 64, 36, on_run, 0), "");
     v.hold_key = key(76, top + 188, 58, 36, on_hold, 0);
     key_text(v.hold_key, tr(STR_SCANNER_HOLD));
