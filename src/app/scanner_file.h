@@ -35,6 +35,7 @@ struct scanner_mem {
     struct scanner_rd rd;
     struct scanner_heard recent[SCNR_RECENT];  /* newest first */
     int n_recent;
+    uint32_t sync0, voice0;             /* the decoder's counters as the reception began (scanner_ui.c) */
     int result;                         /* SCNR_R_*, once loaded */
     uint32_t lost_ring;                 /* lines the ring had no room for (the GUI task's) */
     uint32_t lost_card;                 /* lines the card did not take (the remote task's) */

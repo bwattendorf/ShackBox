@@ -4,12 +4,15 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "call_rx.h"
+#include "dmr.h"
 #include "gps.h"
 #include "heap_room.h"
 #include "lang.h"
 #include "lib.h"
 #include "memory.h"
 #include "menu_ui.h"
+#include "nxdn.h"
+#include "p25.h"
 #include "popup.h"
 #include "radio.h"
 #include "recfile.h"
@@ -19,7 +22,8 @@
 #include "settings.h"
 #include "theme.h"
 
-#define CRYPT_SHOW_MS 3000              /* "ENCRYPTED" shown that long after a skip */
+#define NOTE_SHOW_MS 3000               /* "ENCRYPTED" or "OTHER CODE" shown that long after a skip */
+#define P25_UNITS_CODE 2                /* P25 data units in a reception before its NAC is taken as its own */
 
 static struct {
     struct scanner_mem *m;              /* the block: 0 none */
@@ -27,7 +31,8 @@ static struct {
     struct scanner_heard rx;            /* the reception now, for the log */
     int in_rx;                          /* rx is one */
     uint32_t rx_ms;                     /* when it began */
-    uint32_t crypt_until;
+    uint32_t note_until;                /* the status says note's skip until then */
+    uint8_t note;                       /* 0 encrypted, 1 another code */
     lv_obj_t *chip, *chip_text;
     int chip_rx;                        /* what the chip shows: -1 nothing yet */
     const struct scanner_ch *chip_ch;
@@ -51,6 +56,23 @@ static uint32_t now_ms(void)
 
 /* ------------------------------------------------------------ the log */
 
+/* @mode's decoder's counters: data units or frames synced, voice frames
+ * (P25: whole data units, each with its NAC, and LDUs) */
+static void counters(int mode, uint32_t *syncs, uint32_t *voice)
+{
+    *syncs = *voice = 0;
+    if (mode == RADIO_P25) {
+        *syncs = p25_stats.units;
+        *voice = p25_stats.ldus;
+    } else if (mode == RADIO_DMR) {
+        *syncs = dmr_stats.syncs;
+        *voice = dmr_stats.voice;
+    } else if (mode == RADIO_NXDN48 || mode == RADIO_NXDN96) {
+        *syncs = nxdn_stats.frames;
+        *voice = nxdn_stats.voice;
+    }
+}
+
 static void heard_begin(uint32_t now)
 {
     const struct scanner_ch *c = scanner_cur(&s.m->sc);
@@ -67,6 +89,7 @@ static void heard_begin(uint32_t now)
         s.rx.sod = (uint32_t)(gps.hh * 3600 + gps.mm * 60 + gps.ss);
     }
     s.rx.up_s = now / 1000;
+    counters(c->mode, &s.m->sync0, &s.m->voice0);
     s.in_rx = 1;
     s.rx_ms = now;
 }
@@ -87,25 +110,57 @@ static void heard_end(uint32_t len_ms)
         m->n_recent++;
 }
 
-/* a digital channel being received: the decoder's IDs, and encryption */
+static void note(uint32_t now, int which)
+{
+    s.note = (uint8_t)which;
+    s.note_until = now + NOTE_SHOW_MS;
+}
+
+/* a digital channel being received: what it is (voice, data, no sync),
+ * the code heard (a call's, or P25's NAC from its data units), the
+ * decoder's IDs, and encryption. A code not the channel's: not ours, not
+ * logged, and on (scanner_heard_code). */
 static void heard_call(uint32_t now)
 {
+    struct scanner_mem *m = s.m;
     struct call c;
+    uint32_t syncs, voice;
+    uint16_t code = 0;
+    int got;
 
-    if (!s.in_rx || !RADIO_MODE_DV(s.rx.mode) || s.m->sc.state != SCNR_RECEIVING)
+    if (!s.in_rx || !RADIO_MODE_DV(s.rx.mode) || m->sc.state != SCNR_RECEIVING)
         return;
-    if (!call_rx_get(&c) || !c.active || (int32_t)(c.last_ms - s.rx_ms) < 0)
-        return;                         /* changing, or not a call of this reception */
-    if (c.have_ids) {
-        s.rx.ids = 1;
-        s.rx.src = c.src;
-        s.rx.dst = c.dst;
-        s.rx.to_group = (c.flags & CALL_GROUP) != 0;
+    counters(s.rx.mode, &syncs, &voice);
+    syncs -= m->sync0;
+    voice -= m->voice0;
+    s.rx.kind = (uint8_t)scanner_kind(s.rx.mode, syncs, voice, now - s.rx_ms);
+    if (s.rx.mode == RADIO_P25 && syncs >= P25_UNITS_CODE)
+        code = (uint16_t)(SCNR_CODE_ON | (p25_stats.last_nac & 0xFFFu));
+    /* a call of this reception (not one changing, or from before) */
+    got = call_rx_get(&c) && c.active && (int32_t)(c.last_ms - s.rx_ms) >= 0;
+    if (got) {
+        s.rx.kind = SCNR_K_VOICE;
+        if (c.have_ids) {
+            s.rx.ids = 1;
+            s.rx.src = c.src;
+            s.rx.dst = c.dst;
+            s.rx.to_group = (c.flags & CALL_GROUP) != 0;
+            if (scanner_code_heard(s.rx.mode, c.x1, c.x2))
+                code = scanner_code_heard(s.rx.mode, c.x1, c.x2);
+        }
     }
-    if (c.flags & CALL_CRYPT) {         /* never decoded: said, and on */
+    if (code)
+        s.rx.code = code;
+    if (code && scanner_heard_code(&m->sc, now, code)) {
+        s.in_rx = 0;                    /* another user of the frequency: not logged */
+        if (!m->sc.hold)
+            note(now, 1);               /* and left (held: stays, quietly) */
+        return;
+    }
+    if (got && (c.flags & CALL_CRYPT)) {        /* never decoded: said, and on */
         s.rx.crypt = 1;
-        s.crypt_until = now + CRYPT_SHOW_MS;
-        scanner_skip(&s.m->sc, now, SCNR_SKIP_MS);
+        note(now, 0);
+        scanner_skip(&m->sc, now, m->sc.cfg.skip_ms);
     }
 }
 
@@ -428,8 +483,8 @@ static void update_status(uint32_t now, const struct scanner_ch *c)
         colour = v.no_channels ? UI_RED : UI_DIM;
     } else if (!s.started) {
         st = tr(STR_SCANNER_LOADING);
-    } else if ((int32_t)(s.crypt_until - now) > 0) {
-        st = tr(STR_SCANNER_ENCRYPTED);
+    } else if ((int32_t)(s.note_until - now) > 0) {
+        st = s.note ? tr(STR_SCANNER_OTHER_CODE) : tr(STR_SCANNER_ENCRYPTED);
         colour = UI_RED;
     } else if (m->sc.state == SCNR_EMPTY) {
         st = tr(STR_SCANNER_NOTHING_TO_SCAN);
@@ -459,22 +514,38 @@ static void update_status(uint32_t now, const struct scanner_ch *c)
     set_text(v.source, t);
 }
 
+static const char *kind_text(int kind)
+{
+    return kind == SCNR_K_VOICE ? tr(STR_SCANNER_VOICE) : kind == SCNR_K_DATA ? tr(STR_SCANNER_DATA)
+         : kind == SCNR_K_NOSYNC ? tr(STR_SCANNER_NO_SYNC) : "";
+}
+
 static void update_channel(const struct scanner_ch *c)
 {
     struct scanner_mem *m = s.m;
-    char t[80];
+    char t[80], code[SCNR_CODE_TEXT], ids[40] = "";
+    int i = c ? (int)(c - m->list.ch) : 0;
 
     set_text(v.name, c ? c->name : "");
-    if (c)
-        lv_snprintf(t, sizeof t, "%u.%06u MHz  %s  %s%s", (unsigned)(c->hz / 1000000), (unsigned)(c->hz % 1000000),
-                    memory_mode_name(c->mode), m->list.group[c->group], c->flags & SCNR_PRI ? "  PRI" : "");
-    else
+    if (c) {
+        scanner_code_text(code, c->mode, m->list.code[i]);      /* the channel's own, if it has one */
+        lv_snprintf(t, sizeof t, "%u.%06u MHz  %s  %s%s%s%s", (unsigned)(c->hz / 1000000), (unsigned)(c->hz % 1000000),
+                    memory_mode_name(c->mode), m->list.group[c->group], c->flags & SCNR_PRI ? "  PRI" : "",
+                    code[0] ? "  " : "", code);
+    } else {
         t[0] = 0;
+    }
     set_text(v.detail, t);
     t[0] = 0;
-    if (c && s.in_rx && s.rx.hz == c->hz && s.rx.ids)
-        lv_snprintf(t, sizeof t, s.rx.to_group ? tr(STR_SCANNER_TG_FROM) : tr(STR_SCANNER_TO_FROM),
-                    (unsigned)s.rx.dst, (unsigned)s.rx.src);
+    if (c && s.in_rx && s.rx.hz == c->hz) {
+        /* what is heard: the code, the kind, the IDs */
+        scanner_code_text(code, s.rx.mode, s.rx.code);
+        if (s.rx.ids)
+            lv_snprintf(ids, sizeof ids, s.rx.to_group ? tr(STR_SCANNER_TG_FROM) : tr(STR_SCANNER_TO_FROM),
+                        (unsigned)s.rx.dst, (unsigned)s.rx.src);
+        lv_snprintf(t, sizeof t, "%s%s%s%s%s", code, code[0] && s.rx.kind ? "  " : "", kind_text(s.rx.kind),
+                    (code[0] || s.rx.kind) && ids[0] ? "  " : "", ids);
+    }
     set_text(v.ids, t);
 }
 

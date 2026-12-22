@@ -559,14 +559,28 @@ static void test_log_line(void)
     h.dst = 100;
     h.to_group = 1;
     n = scanner_log_line(t, &h, "P25");
-    CHECK_STR(t, "2026-12-16T14:46:55Z,1234,460.100000,P25,POLICE,\"Say \"\"hi\"\", N\",12,1234567,100,1,0\r\n");
+    CHECK_STR(t, "2026-12-16T14:46:55Z,1234,460.100000,P25,POLICE,\"Say \"\"hi\"\", N\",12,1234567,100,1,0,,\r\n");
     CHECK_EQ(n, (int)strlen(t));
     memset(&h, 0, sizeof h);
     h.hz = 162550000u;
     h.crypt = 1;
     strcpy(h.group, "WX");
     n = scanner_log_line(t, &h, "FM");
-    CHECK_STR(t, ",0,162.550000,FM,WX,\"\",0,,,,1\r\n");
+    CHECK_STR(t, ",0,162.550000,FM,WX,\"\",0,,,,1,,\r\n");
+    /* the code heard and what the signal was, at the end */
+    memset(&h, 0, sizeof h);
+    h.hz = 460100000u;
+    h.mode = RADIO_P25;
+    h.code = (uint16_t)(SCNR_CODE_ON | 0x293);
+    h.kind = SCNR_K_VOICE;
+    strcpy(h.group, "PD");
+    scanner_log_line(t, &h, "P25");
+    CHECK_STR(t, ",0,460.100000,P25,PD,\"\",0,,,,0,NAC 293,voice\r\n");
+    h.mode = RADIO_DMR;
+    h.code = (uint16_t)(SCNR_CODE_ON | 2 << 4 | 7);
+    h.kind = SCNR_K_DATA;
+    scanner_log_line(t, &h, "DMR");
+    CHECK_STR(t, ",0,460.100000,DMR,PD,\"\",0,,,,0,CC 7 TS 2,data\r\n");
     /* the longest name of quotes fits */
     memset(&h, 0, sizeof h);
     memset(h.name, '"', SCNR_NAME);
@@ -576,6 +590,10 @@ static void test_log_line(void)
     h.src = h.dst = 0xFFFFFFFFu;
     h.up_s = h.len_s = 0xFFFFFFFFu;
     h.hz = 0xFFFFFFFFu;
+    h.mode = RADIO_DMR;
+    h.code = (uint16_t)(SCNR_CODE_ON | 2 << 4 | 15);
+    h.kind = SCNR_K_NOSYNC;
+    h.crypt = 1;
     n = scanner_log_line(t, &h, "NXDN-N");
     CHECK(n < SCNR_LOG_LINE);
     CHECK(n > 2 && t[n - 2] == '\r' && t[n - 1] == '\n');
@@ -1038,6 +1056,159 @@ static void test_set_times(void)
     CHECK_EQ(r.ended, 1);
 }
 
+/* ------------------------------------------------------------ the codes */
+
+static void test_codes(void)
+{
+    uint16_t c = 1;
+    char t[SCNR_CODE_TEXT];
+    uint16_t sig;
+
+    /* parsed by mode */
+    CHECK(scanner_parse_code(RADIO_P25, "", &c) && c == 0);
+    CHECK(scanner_parse_code(RADIO_P25, "293", &c) && c == (SCNR_CODE_ON | 0x293));
+    CHECK(scanner_parse_code(RADIO_P25, "0xf7e", &c) && c == (SCNR_CODE_ON | 0xF7E));
+    CHECK(scanner_parse_code(RADIO_P25, "000", &c) && c == SCNR_CODE_ON);
+    CHECK(!scanner_parse_code(RADIO_P25, "1000", &c));
+    CHECK(!scanner_parse_code(RADIO_P25, "29G", &c));
+    CHECK(!scanner_parse_code(RADIO_P25, "0x", &c));
+    CHECK(scanner_parse_code(RADIO_DMR, "1", &c) && c == (SCNR_CODE_ON | 1));
+    CHECK(scanner_parse_code(RADIO_DMR, "15/2", &c) && c == (SCNR_CODE_ON | 2 << 4 | 15));
+    CHECK(scanner_parse_code(RADIO_DMR, "0/1", &c) && c == (SCNR_CODE_ON | 1 << 4));
+    CHECK(!scanner_parse_code(RADIO_DMR, "16", &c));
+    CHECK(!scanner_parse_code(RADIO_DMR, "1/3", &c));
+    CHECK(!scanner_parse_code(RADIO_DMR, "1/0", &c));
+    CHECK(!scanner_parse_code(RADIO_DMR, "1/", &c));
+    CHECK(!scanner_parse_code(RADIO_DMR, "/1", &c));
+    CHECK(!scanner_parse_code(RADIO_DMR, "123456789", &c));
+    CHECK(scanner_parse_code(RADIO_NXDN96, "63", &c) && c == (SCNR_CODE_ON | 63));
+    CHECK(scanner_parse_code(RADIO_NXDN48, "1", &c) && c == (SCNR_CODE_ON | 1));
+    CHECK(!scanner_parse_code(RADIO_NXDN48, "0", &c));
+    CHECK(!scanner_parse_code(RADIO_NXDN96, "64", &c));
+    CHECK(!scanner_parse_code(RADIO_FM, "1", &c));             /* analog: none (no tone squelch here) */
+    CHECK(!scanner_parse_code(RADIO_AM, "1", &c));
+    CHECK(!scanner_parse_code(RADIO_YSF, "1", &c));
+    CHECK(scanner_parse_code(RADIO_FM, "", &c) && c == 0);
+
+    /* the seventh column */
+    load("460.10,P25,C,PD,0,0,293\n"
+         "460.20,DMR,D,PD,,,1/2\n"
+         "460.30,NXDN,N,PD,,,5\n"
+         "460.40,FM,F,PD,,,\n"
+         "460.50,FM,Bad,PD,,,1\n"                                 /* line 5: code */
+         "460.60,DMR,Bad2,PD,,,99\n");                            /* line 6 */
+    CHECK_EQ(list.n, 4);
+    CHECK_EQ(list.bad, 2);
+    CHECK_EQ(list.first[0].line, 5);
+    CHECK_EQ(list.first[0].why, SCNR_W_CODE);
+    CHECK_EQ(list.code[0], SCNR_CODE_ON | 0x293);
+    CHECK_EQ(list.code[1], SCNR_CODE_ON | 2 << 4 | 1);
+    CHECK_EQ(list.code[2], SCNR_CODE_ON | 5);
+    CHECK_EQ(list.code[3], 0);
+    CHECK_STR(scanner_why_name(SCNR_W_CODE), "code");
+
+    /* a list without codes keeps its signature (lockouts kept from
+     * before codes were read); a code changes it */
+    load(five);
+    sig = scanner_list_sig(&list);
+    load("155.10,FM,A,FIRE,,,\n155.20,FM,B,FIRE\n460.10,P25,C,POLICE,0,0,\n460.20,FM,D,POLICE,0,1\n"
+         "162.55,FM,W,WEATHER\n");
+    CHECK_EQ(scanner_list_sig(&list), sig);
+    load("155.10,FM,A,FIRE\n155.20,FM,B,FIRE\n460.10,P25,C,POLICE,0,0,293\n460.20,FM,D,POLICE,0,1\n"
+         "162.55,FM,W,WEATHER\n");
+    CHECK(scanner_list_sig(&list) != sig);
+
+    /* from a call (call_rx's x1, x2) */
+    CHECK_EQ(scanner_code_heard(RADIO_P25, 0x02, 0x93), SCNR_CODE_ON | 0x293);
+    CHECK_EQ(scanner_code_heard(RADIO_DMR, 2, 7), SCNR_CODE_ON | 2 << 4 | 7);
+    CHECK_EQ(scanner_code_heard(RADIO_DMR, 0, 7), 0);              /* no timeslot: not a call's */
+    CHECK_EQ(scanner_code_heard(RADIO_DMR, 1, 16), 0);
+    CHECK_EQ(scanner_code_heard(RADIO_NXDN48, 9, 0), SCNR_CODE_ON | 9);
+    CHECK_EQ(scanner_code_heard(RADIO_NXDN96, 0, 0), 0);           /* the decoder had none */
+    CHECK_EQ(scanner_code_heard(RADIO_FM, 1, 1), 0);
+    /* matched */
+    CHECK(scanner_code_match(RADIO_P25, 0, SCNR_CODE_ON | 0x293));
+    CHECK(scanner_code_match(RADIO_P25, SCNR_CODE_ON | 0x293, 0));
+    CHECK(scanner_code_match(RADIO_P25, SCNR_CODE_ON | 0x293, SCNR_CODE_ON | 0x293));
+    CHECK(!scanner_code_match(RADIO_P25, SCNR_CODE_ON | 0x293, SCNR_CODE_ON | 0x2A3));
+    CHECK(!scanner_code_match(RADIO_P25, SCNR_CODE_ON | 0x213, SCNR_CODE_ON | 0x223));
+    CHECK(scanner_code_match(RADIO_DMR, SCNR_CODE_ON | 1, SCNR_CODE_ON | 2 << 4 | 1));     /* either slot */
+    CHECK(scanner_code_match(RADIO_DMR, SCNR_CODE_ON | 1, SCNR_CODE_ON | 1 << 4 | 1));
+    CHECK(!scanner_code_match(RADIO_DMR, SCNR_CODE_ON | 1, SCNR_CODE_ON | 1 << 4 | 2));
+    CHECK(scanner_code_match(RADIO_DMR, SCNR_CODE_ON | 2 << 4 | 1, SCNR_CODE_ON | 2 << 4 | 1));
+    CHECK(!scanner_code_match(RADIO_DMR, SCNR_CODE_ON | 2 << 4 | 1, SCNR_CODE_ON | 1 << 4 | 1));
+    CHECK(!scanner_code_match(RADIO_NXDN96, SCNR_CODE_ON | 5, SCNR_CODE_ON | 6));
+    /* shown */
+    CHECK_EQ(scanner_code_text(t, RADIO_P25, SCNR_CODE_ON | 0x2A3), 7);
+    CHECK_STR(t, "NAC 2A3");
+    scanner_code_text(t, RADIO_DMR, SCNR_CODE_ON | 2 << 4 | 15);
+    CHECK_STR(t, "CC 15 TS 2");
+    scanner_code_text(t, RADIO_DMR, SCNR_CODE_ON | 3);
+    CHECK_STR(t, "CC 3");
+    scanner_code_text(t, RADIO_NXDN48, SCNR_CODE_ON | 63);
+    CHECK_STR(t, "RAN 63");
+    CHECK_EQ(scanner_code_text(t, RADIO_P25, 0), 0);
+    CHECK_STR(t, "");
+    CHECK_EQ(scanner_code_text(t, RADIO_FM, SCNR_CODE_ON | 1), 0);
+
+    /* the scan: a call with another code is left and skipped a while,
+     * one with the channel's code (or none heard) is received */
+    begin("460.10,P25,C,PD,0,0,293\n155.10,FM,A,FIRE\n");
+    set_open(460100000u, 0);
+    run(1000);
+    CHECK(scanner_cur(&sc)->hz == 460100000u);
+    CHECK_EQ(scanner_heard_code(&sc, r.now, 0), 0);                     /* none yet */
+    CHECK_EQ(scanner_heard_code(&sc, r.now, SCNR_CODE_ON | 0x293), 0);  /* its own */
+    run(1000);
+    CHECK(scanner_cur(&sc)->hz == 460100000u);
+    CHECK_EQ(scanner_heard_code(&sc, r.now, SCNR_CODE_ON | 0x294), 1);  /* another user's */
+    CHECK(scanner_cur(&sc)->hz != 460100000u);
+    CHECK_EQ(r.ended, 0);
+    run(10);
+    CHECK_EQ(r.ended, 1);
+    r.n_visit = 0;
+    run(SCNR_OTHER_MS - 500);
+    CHECK_EQ(visits(460100000u), 0);                                    /* skipped ... */
+    run(1500);
+    CHECK(visits(460100000u) >= 1);                                     /* ... SCNR_OTHER_MS */
+    /* not while held: stays, but says it is not the channel's */
+    begin("460.10,P25,C,PD,0,0,293\n155.10,FM,A,FIRE\n");
+    set_open(460100000u, 0);
+    run(1000);
+    scanner_hold(&sc, 1);
+    CHECK_EQ(scanner_heard_code(&sc, r.now, SCNR_CODE_ON | 0x294), 1);
+    run(1000);
+    CHECK(scanner_cur(&sc)->hz == 460100000u);
+    /* a channel with no code takes any */
+    begin("460.10,P25,C,PD\n155.10,FM,A,FIRE\n");
+    set_open(460100000u, 0);
+    run(1000);
+    CHECK_EQ(scanner_heard_code(&sc, r.now, SCNR_CODE_ON | 0x294), 0);
+    run(1000);
+    CHECK(scanner_cur(&sc)->hz == 460100000u);
+    /* not receiving: nothing to judge */
+    begin("460.10,P25,C,PD,0,0,293\n155.10,FM,A,FIRE\n");
+    run(50);
+    CHECK_EQ(scanner_heard_code(&sc, r.now, SCNR_CODE_ON | 0x294), 0);
+}
+
+/* ------------------------------------------------------------ the signal's kind */
+
+static void test_kind(void)
+{
+    CHECK_EQ(scanner_kind(RADIO_P25, 10, 3, 500), SCNR_K_VOICE);
+    CHECK_EQ(scanner_kind(RADIO_DMR, 10, 0, 500), SCNR_K_DATA);
+    CHECK_EQ(scanner_kind(RADIO_NXDN48, 0, 0, SCNR_NOSYNC_MS - 1), SCNR_K_NONE);    /* not yet known */
+    CHECK_EQ(scanner_kind(RADIO_NXDN96, 0, 0, SCNR_NOSYNC_MS), SCNR_K_NOSYNC);
+    CHECK_EQ(scanner_kind(RADIO_FM, 10, 10, 5000), SCNR_K_NONE);             /* analog: not told */
+    CHECK_EQ(scanner_kind(RADIO_DV, 10, 10, 5000), SCNR_K_NONE);
+    CHECK_STR(scanner_kind_name(SCNR_K_VOICE), "voice");
+    CHECK_STR(scanner_kind_name(SCNR_K_DATA), "data");
+    CHECK_STR(scanner_kind_name(SCNR_K_NOSYNC), "nosync");
+    CHECK_STR(scanner_kind_name(SCNR_K_NONE), "");
+    CHECK_STR(scanner_kind_name(99), "");
+}
+
 int main(void)
 {
     test_parse();
@@ -1055,5 +1226,7 @@ int main(void)
     test_saved_settings();
     test_cellular();
     test_set_times();
+    test_codes();
+    test_kind();
     return check_done("test_scanner");
 }

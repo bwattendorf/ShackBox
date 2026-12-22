@@ -20,9 +20,10 @@
  * SCNR_NAME characters (more are cut), in double quotes if it has a
  * comma; GROUP up to SCNR_GNAME characters, kept in capitals, empty is
  * OTHER, at most SCNR_GROUPS different; PRIORITY and LOCKOUT 1/Y/YES or
- * 0/N/NO or empty, may be left off. A bad line is skipped and counted
- * (the first SCNR_FIRST kept with their line and reason). SET lines set
- * the scan's times (scanner_cfg, the names below).
+ * 0/N/NO or empty, may be left off; CODE (a seventh column, may be left
+ * off) the digital channel's own code (scanner_parse_code). A bad line is
+ * skipped and counted (the first SCNR_FIRST kept with their line and
+ * reason). SET lines set the scan's times (scanner_cfg, the names below).
  *
  * The cellular bands (824-849 and 869-894 MHz) are never scanned:
  * scanner_hz_blocked() refuses them in the file, in the memory list, when
@@ -70,6 +71,7 @@
 #define SCNR_BUSY_MS    60000           /* a carrier open this long (not held): left */
 #define SCNR_SKIP_MS    60000           /* ... and skipped this long */
 #define SCNR_SKIPS      4               /* channels skipped at once; the oldest makes room */
+#define SCNR_OTHER_MS   10000           /* a call with another code: the channel left this long */
 
 /* a channel's flags */
 #define SCNR_PRI   1
@@ -85,7 +87,7 @@ struct scanner_ch {
 
 /* why a line was skipped */
 enum { SCNR_W_OK, SCNR_W_FREQ, SCNR_W_RANGE, SCNR_W_MODE, SCNR_W_GROUP, SCNR_W_FLAG, SCNR_W_FULL,
-       SCNR_W_LONG, SCNR_W_CELL, SCNR_W_SET, SCNR_W_N };
+       SCNR_W_LONG, SCNR_W_CELL, SCNR_W_SET, SCNR_W_CODE, SCNR_W_N };
 
 struct scanner_bad {
     int line, why;
@@ -100,8 +102,15 @@ struct scanner_cfg {
  * DWELL_MS 50..5000, RESUME_S 0..60, PRIORITY_S 1..60, BUSY_S 0 (never)
  * or 10..3600, SKIP_S 5..3600 */
 
+/* a digital channel's code (scanner_list.code[]): 0 any; else
+ * SCNR_CODE_ON with P25's NAC in bits 0..11, DMR's colour code in 0..3
+ * and its timeslot in 4..5 (0 either), NXDN's RAN in 0..5 */
+#define SCNR_CODE_ON 0x8000u
+#define SCNR_CODE_TEXT 16                /* scanner_code_text's room */
+
 struct scanner_list {
     struct scanner_ch ch[SCNR_MAX_CH];
+    uint16_t code[SCNR_MAX_CH];         /* each channel's code, 0 any */
     struct scanner_cfg cfg;             /* the defaults and the file's SET lines */
     int n;
     char group[SCNR_GROUPS][SCNR_GNAME + 1];
@@ -142,6 +151,33 @@ const char *scanner_why_name(int why);              /* "frequency", "mode" ... *
 /* 1 for a frequency in the cellular bands (824-849, 869-894 MHz): never
  * scanned */
 int scanner_hz_blocked(uint32_t hz);
+/* a CODE column for a channel in @mode into *@code: 1, or 0 if not one
+ * (empty: 0, any). P25: the NAC in hex, 000..FFF ("293", "0x293"); DMR:
+ * the colour code 0..15, and a timeslot after a slash ("1/2"); NXDN: the
+ * RAN 1..63 (0 is what the decoder says when it has none). Other modes
+ * take none. */
+int scanner_parse_code(int mode, const char *s, uint16_t *code);
+/* the code a call of @mode carries, from call_rx's x1 and x2 (DMR:
+ * timeslot, colour code; NXDN: RAN; P25: the NAC's two bytes): SCNR_CODE_ON
+ * and the code, or 0 if it says none */
+uint16_t scanner_code_heard(int mode, int x1, int x2);
+/* @heard (scanner_code_heard, 0 none) on a channel of @mode whose code is
+ * @want: 1 if it may be the channel's (no code set, none heard, the same;
+ * DMR: the colour code, and the timeslot if @want has one), 0 not */
+int scanner_code_match(int mode, uint16_t want, uint16_t heard);
+/* @code as the page and the log show it ("NAC 293", "CC 1 TS 2", "RAN 5";
+ * "" for none) into @out (SCNR_CODE_TEXT): its length */
+int scanner_code_text(char *out, int mode, uint16_t code);
+
+/* what a reception on a digital channel is, from the decoder's counters
+ * since it began */
+enum { SCNR_K_NONE, SCNR_K_VOICE, SCNR_K_DATA, SCNR_K_NOSYNC, SCNR_K_N };
+#define SCNR_NOSYNC_MS 1000             /* open this long without a sync: NO SYNC */
+/* @syncs frames synced and @voice voice frames since the reception began,
+ * @ms ago; @mode's decoder: SCNR_K_* (NONE: not a mode told apart, or not
+ * known yet) */
+int scanner_kind(int mode, uint32_t syncs, uint32_t voice, uint32_t ms);
+const char *scanner_kind_name(int kind);            /* "voice", "data", "nosync", "" */
 
 /* ---- the scan ---- */
 enum scanner_state { SCNR_OFF, SCNR_EMPTY, SCNR_TUNING, SCNR_WAITING, SCNR_SETTLING, SCNR_LISTENING,
@@ -196,6 +232,10 @@ void scanner_unlock_all(struct scanner *s);
 int scanner_locked(const struct scanner *s);        /* how many */
 /* leave the channel now; not stopped on again for @ms */
 void scanner_skip(struct scanner *s, uint32_t now, uint32_t ms);
+/* the code heard (scanner_code_heard) on the channel being received: 1 if
+ * it is not the channel's (it is left and skipped SCNR_OTHER_MS, but
+ * not while held), else 0 */
+int scanner_heard_code(struct scanner *s, uint32_t now, uint16_t heard);
 void scanner_group_set(struct scanner *s, int g, int on, uint32_t now);
 /* the priority channel: its index, or -1 */
 int scanner_pri(const struct scanner *s, uint32_t now);
@@ -241,6 +281,7 @@ void scanner_saved_store(struct settings *set, const struct scanner_saved *sv);
 /* ---- the heard log ---- */
 struct scanner_heard {
     uint16_t date;                      /* FAT date (UTC); 0 not known */
+    uint16_t code;                      /* the code heard (SCNR_CODE_ON ...), 0 none */
     uint32_t sod;                       /* UTC second of the day, with date */
     uint32_t up_s;                      /* the radio's uptime, s */
     uint32_t hz;
@@ -252,9 +293,10 @@ struct scanner_heard {
     uint32_t len_s;
     char name[SCNR_NAME + 1];
     char group[SCNR_GNAME + 1];
+    uint8_t kind;                       /* SCNR_K_* */
 };
 
-#define SCNR_LOG_HEAD "utc,uptime_s,frequency_mhz,mode,group,name,seconds,unit_id,to_id,to_group,encrypted\r\n"
+#define SCNR_LOG_HEAD "utc,uptime_s,frequency_mhz,mode,group,name,seconds,unit_id,to_id,to_group,encrypted,code,kind\r\n"
 #define SCNR_LOG_LINE 160               /* a line's room, CR LF and 0 */
 /* @h as a line (CR LF) into @out (SCNR_LOG_LINE); @mode_name the mode's
  * name: its length */
