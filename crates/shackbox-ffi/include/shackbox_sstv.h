@@ -34,7 +34,7 @@ void sbx_sstv_rx_reset(void);
 int  sbx_sstv_rx_busy(void);
 void sbx_sstv_rx_push(const int16_t *x, uint32_t n);
 /* Modes that may start a received picture: bit (code - 1) for each. At start
- * 0x3 (M1, M2). Returns the mask now in force; 0x3ff is every mode. */
+ * 0x3 (M1, M2). Returns the mask now in force; 0x3ffff is every mode. */
 uint32_t sbx_sstv_rx_modes(uint32_t mask);
 
 /* picture(y, rgb) must fill rgb[0 .. width x 3) with line y. Returns 1 if
