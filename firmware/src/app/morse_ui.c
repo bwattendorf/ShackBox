@@ -386,6 +386,24 @@ void morse_ui_update(void)
     if (!u.built)
         return;
     morse_run_poll(now_ms());
+    if (!morse_run_ready()) {           /* no memory for the trainer: only the note, why */
+        if (u.view_shown != -2) {
+            u.view_shown = -2;
+            for (int i = 0; i < ROWS; i++)
+                shown(u.row[i], 0);
+            shown(u.game_area, 0);
+            shown(u.text, 0);
+            shown(u.keyed, 0);
+            shown(u.info, 0);
+            shown(u.dit, 0);
+            shown(u.dah, 0);
+            shown(u.straight, 0);
+            for (int k = 0; k < K_N; k++)
+                key_text(k, 0, 0);
+        }
+        set_text(u.note, u.last_note, sizeof u.last_note, tr(STR_MORSE_NO_ROOM));
+        return;
+    }
     v = M.view;
     if (v != u.view_shown) {
         u.view_shown = v;

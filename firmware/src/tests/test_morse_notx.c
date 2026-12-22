@@ -116,6 +116,9 @@ static void run_view(int v, int kind, const char *what)
 {
     morse_run_open(now);
     card_turn();
+    /* fast, so each view plays plenty (the trainer's memory is the page's:
+     * set once it is open) */
+    CHECK_EQ(sbx_morse_set(SBX_MORSE_WPM, 40), 0);
     morse_run_view(v);
     CHECK_EQ(M.view, v);
     if (v == MR_GEN)
@@ -182,7 +185,6 @@ int main(void)
     make_card();
     put_file("CALLS.TXT", (const uint8_t *)calls, sizeof calls - 1);
     put_file("BOOK.TXT", (const uint8_t *)book, sizeof book - 1);
-    CHECK_EQ(sbx_morse_set(SBX_MORSE_WPM, 40), 0);
     /* transmit allowed: the worst case for this page */
     tx_guard_set_enabled(1);
     CHECK(tx_guard_enabled());
