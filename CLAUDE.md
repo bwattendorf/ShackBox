@@ -407,6 +407,18 @@ release notes.
   verbatim (rebuild tables from the rules the document describes); cite the
   document in docs/PROVENANCE.md as the source of the format. First use:
   MarsChat (m0nka/mcHF doc/MarsChat_Protocol_Specification_v1.md, GPLv3).
+- codec2 for FreeDV (Bruce, 2026-12-22: "I accept the license"): take
+  VA3BPF's Open705 #71 (FreeDV 700D/700E/1600 receive and transmit), which
+  fetches codec2 1.3.0 (LGPL-2.1) at build time into
+  firmware/src/third_party/codec2 and links it into APP.BIN. This is the
+  ONE exception to the no-LGPL rule: codec2 is built and linked as fetched,
+  never copied into our own files, never committed to the repo; its notice
+  goes in NOTICE.md and docs/PROVENANCE.md, and the release notes say
+  ShackBox links codec2 under the LGPL-2.1 (our full source is public, so
+  users can rebuild and relink with their own codec2). VA3BPF's own FreeDV
+  glue (fdv.c, fdv_port.c ...) is his MIT code. Everything else on the
+  off-limits list stays off-limits. FreeDV transmit goes through tx_guard
+  and stays bench-locked until Bruce's bench check (dummy load, 1 %).
 - Nothing goes on the air until it's been checked on the bench: low power,
   dummy load, deviation and spectrum.
 
