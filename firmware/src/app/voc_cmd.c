@@ -22,6 +22,12 @@
  * shares the CPU with the others of its priority (the dsp task's), so the
  * longest can include theirs.
  *
+ * "voc xbench [N]": the hotspot's transcoder (app/hs_xcode.h), each pair of
+ * codecs (AMBE+2, D-STAR, IMBE, Codec 2: twelve) in turn: N frames (50 by
+ * default) of a made-up voice encoded in the first codec (not timed), then
+ * each frame decoded and encoded in the second, timed: microseconds a
+ * frame, average and most. A transcoder's memory from the heap for its
+ * pair's time (refused, and said so, without the room).
  * "voc rx [clear]": the frames received: how many of each codec and kind,
  * the decoder's time, the CRC of all the sound since the last clear (the
  * decoder starts again there and when the codec changes).
@@ -85,13 +91,14 @@
 #include "nt.h"
 #include "dv_feed.h"
 #include "dv_call.h"
+#include "hs_xcode.h"
 
 #define VOC_STACK   8192                /* words: 32 KB */
 #define BENCH_MAX   3000                /* frames: 60 s of voice */
 #define QUEUE_LEN   32                  /* jobs waiting: 0.6 s of frames */
 #define RX_KEEP     1500                /* frames kept: 30 s */
 
-enum { JOB_FRAME, JOB_BENCH, JOB_CLEAR, JOB_TEST };
+enum { JOB_FRAME, JOB_BENCH, JOB_CLEAR, JOB_TEST, JOB_XBENCH };
 
 #define FRAME_MAX   18                  /* bytes: IMBE's */
 #define PCM_N       160                 /* samples a frame, every codec's */
@@ -108,6 +115,11 @@ static int bench_frames;
 static struct voc_bench_result bench;
 static int32_t test_sum[2];             /* "voc test": IMBE, Codec 2 */
 static int test_no_room;                /* "voc test": its decoders not taken */
+/* "voc xbench": the pairs' results */
+#define XB_PAIRS 12
+static int xbench_frames;
+static struct hs_xc_bench xbench[XB_PAIRS];
+static uint8_t xbench_pair[XB_PAIRS][2];
 void (*volatile voc_tick_hook)(void);
 
 /* the frames received */
@@ -492,6 +504,34 @@ static void voc_bench_run(void)
     vPortFree(w);
 }
 
+/* "voc xbench": the transcoder's memory from the heap, a pair at a time */
+static void *xb_alloc(size_t n)
+{
+    return heap_room(n) ? pvPortMalloc(n) : 0;
+}
+
+static uint32_t xb_us(void)
+{
+    return ticks();
+}
+
+static void voc_xbench_run(void)
+{
+    static const struct hs_xc_env env = { xb_alloc, vPortFree, xb_us, TICKS_PER_MS / 1000 };
+    int k = 0;
+
+    for (int from = HSC_AMBE2; from <= HSC_C2; from++)
+        for (int to = HSC_AMBE2; to <= HSC_C2; to++) {
+            if (from == to || k >= XB_PAIRS)
+                continue;
+            xbench_pair[k][0] = (uint8_t)from;
+            xbench_pair[k][1] = (uint8_t)to;
+            hs_xc_bench_pair(&env, from, to, xbench_frames, &xbench[k]);
+            watchdog_feed();
+            k++;
+        }
+}
+
 static void voc_task(void *arg)
 {
     struct job j;
@@ -521,6 +561,10 @@ static void voc_task(void *arg)
             break;
         case JOB_TEST:
             voc_test();
+            xTaskNotifyGive(voc_waiter);
+            break;
+        case JOB_XBENCH:
+            voc_xbench_run();
             xTaskNotifyGive(voc_waiter);
             break;
         }
@@ -762,6 +806,35 @@ static int cmd_test(void)
     return CMD_OK;
 }
 
+static int cmd_xbench(int argc, char **argv)
+{
+    static const char *const name[5] = { "?", "AMBE+2", "D-STAR", "IMBE", "Codec 2" };
+    int ok = 1, n = 50;
+
+    if (argc >= 2)
+        n = parse_number(argv[1], 10, &ok);
+    if (!ok || n < 1 || n > 500)
+        return CMD_USAGE;
+    xbench_frames = n;
+    if (!run_job(JOB_XBENCH))
+        return CMD_OK;
+    for (int k = 0; k < XB_PAIRS; k++) {
+        const struct hs_xc_bench *b = &xbench[k];
+        int f = xbench_pair[k][0], t = xbench_pair[k][1];
+
+        if (f > 4 || t > 4)
+            continue;
+        if (b->why || b->frames < 1)
+            say("%-7s -> %-7s: %s\n", name[f], name[t], b->why == HSX_MEM ? HEAP_NO_ROOM : "no frames");
+        else
+            say("%-7s -> %-7s: %lu us a frame (most %lu), %d frames in, %d out\n", name[f], name[t],
+                (unsigned long)(b->total_us / (uint32_t)b->frames), (unsigned long)b->max_us, b->frames, b->out);
+    }
+    say("a frame is 20000 us; the guard stops a call over %d us a frame (average of %d) or %d once\n",
+        HS_XC_AVG_US, HS_XC_AVG_N, HS_XC_HARD_US);
+    return CMD_OK;
+}
+
 int cmd_voc(int argc, char **argv)
 {
     if (!voc_handle) {
@@ -778,6 +851,8 @@ int cmd_voc(int argc, char **argv)
         return cmd_play(argc, argv);
     if (same_text(argv[0], "test"))
         return cmd_test();
+    if (same_text(argv[0], "xbench"))
+        return cmd_xbench(argc, argv);
     if (same_text(argv[0], "link"))
         return cmd_link(argc, argv);
     return CMD_USAGE;
