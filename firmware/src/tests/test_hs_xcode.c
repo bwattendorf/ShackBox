@@ -560,12 +560,18 @@ static void guard(void)
     /* a counter in ticks wrapping at 2^32 mid-frame: the frame's own time,
        not a wrap of 715 s taken as too slow */
     hs_xslot_start(&s, &env_ticks, HSC_AMBE2, HSC_DSTAR, 4);
-    fake_us = 0xFFFFFFFFu - 1000;
     fake_step = 6 * 5000;               /* 5 ms a frame */
-    for (k = 0; k < 40 && hs_xslot_frame(&s, &env_ticks, fa[k], 9, out) >= 0; k++)
+    fake_us = 0xFFFFFFFFu - 1000 - fake_step;   /* the clock's first read 1000 before the wrap, its second after */
+    CHECK(hs_xslot_frame(&s, &env_ticks, fa[0], 9, out) >= 0);
+    CHECK(fake_us < fake_step);         /* frame 0 did straddle the wrap */
+    CHECK(s.x != 0);                    /* not stopped as too slow */
+    CHECK_EQ(s.x ? (int)s.x->us_max : -1, 5000);
+    for (k = 1; k < 40 && hs_xslot_frame(&s, &env_ticks, fa[k], 9, out) >= 0; k++)
         ;
     CHECK_EQ(k, 40);
-    CHECK_EQ((int)s.x->us_max, 5000);
+    CHECK_EQ(s.x ? (int)s.x->us_max : -1, 5000);
+    if (!s.x)
+        hs_xslot_start(&s, &env_ticks, HSC_AMBE2, HSC_DSTAR, 5);
     fake_step = 6 * (HS_XC_HARD_US + 1);        /* and still stopped when it is slow */
     CHECK_EQ(hs_xslot_frame(&s, &env_ticks, fa[40], 9, out), -1);
     CHECK_EQ(s.why, HSX_SLOW);
