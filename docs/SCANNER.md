@@ -235,10 +235,10 @@ The scanner's list, its state and the log's buffer (about 7.7 KB, of it
 about 440 bytes for the codes, the times and the decoder counters) come
 from the heap while it runs and are given back when it stops; a few
 hundred bytes stay in RAM (the page's labels and the reception being
-logged). The 2026-12-21 additions are about 2.9 KB of code and no .bss
-(RAM free 26,664 -> 23,720 bytes with shackbox-modes 7a19fa386; the
-32,768 floor is already missed by that library on this firmware
-before them).
+logged). The 2026-12-21 additions are about 3.8 KB of code and no .bss
+(the codes, times and kind 2.9 KB, AUTO 0.9 KB; RAM free 26,664 ->
+22,856 bytes with shackbox-modes 7a19fa386; the 32,768 floor is already
+missed by that library on this firmware before them).
 
 ## Groups finished, digital codes (2026-12-21)
 
