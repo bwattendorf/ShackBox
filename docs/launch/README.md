@@ -33,8 +33,8 @@ scope picture if one is taken.
 
 ## Checks
 
-Links, tried 2026-12-18 with `curl -L` from the drafting session (through
-its proxy):
+Links, re-checked 2026-12-22 with `curl -L` from the drafting session
+(through its proxy):
 
 | Link | Result |
 |---|---|
@@ -42,8 +42,8 @@ its proxy):
 | https://github.com/bwattendorf/ShackBox | 200 |
 | https://github.com/bwattendorf/ShackBox/blob/master/docs/BACKUP.md | 200 |
 | https://github.com/bwattendorf/ShackBox/blob/master/docs/INSTALL.md | 200 (not in the posts; the site links it) |
-| https://github.com/bwattendorf/ShackBox/issues/new?template=beta-bug.yml | **UNCHECKED**: 302 to GitHub's sign-in page (normal for an issue form when not signed in), and the sign-in page then gave 403 to the session's proxy. The form file `.github/ISSUE_TEMPLATE/beta-bug.yml` exists on master. |
-| https://github.com/va3bpf/Open705 | **UNCHECKED**: 403 from the session's proxy (this session has no access to that repository), not from GitHub. |
+| https://github.com/bwattendorf/ShackBox/issues/new?template=beta-bug.yml | **UNCHECKED**: 403 from the session's proxy when not signed in (an issue form needs a GitHub sign-in; the redirect to the sign-in page is normal). The form file `.github/ISSUE_TEMPLATE/beta-bug.yml` is confirmed present on master (2026-12-22). |
+| https://github.com/va3bpf/Open705 | **UNCHECKED**: 403 from the session's proxy (this session has no access to that repository), not from GitHub. It is VA3BPF's well-known public upstream project. |
 
 **Bruce must open the two UNCHECKED links in a browser (signed in to
 GitHub for the bug form) before posting.** Also look at shackbox.app: it
