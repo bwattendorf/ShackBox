@@ -10,7 +10,16 @@
  * sbx_aprs_tx_pending(). Use the single link (shackbox_ax25.h) OR this, not
  * both: both would answer the same connect request. Not wired into the BBS
  * yet. Call from the task that runs the modes, never from an interrupt. No
- * float or double by value. */
+ * float or double by value.
+ *
+ * Memory the caller lends: the four links (about 26 KB) live in a work area
+ * the caller gives while the switch is in use (from its heap, say), not in
+ * a static. sbx_axsw_work_init(mem, sbx_axsw_work_size()) first (any
+ * alignment); sbx_axsw_work_done() before freeing it (links still up are
+ * dropped without a frame: disconnect them first). With no area lent every
+ * call below does nothing and gives its "none" value (-1 from the setters,
+ * connect and state; 0 from the rest; no output written), received frames
+ * are not looked at and nothing is sent; sbx_axsw_links works either way. */
 #ifndef SHACKBOX_AXSW_H
 #define SHACKBOX_AXSW_H
 
@@ -21,6 +30,12 @@ extern "C" {
 #endif
 
 int  sbx_axsw_links(void);                                    /* 4 */
+
+/* the work area: size in bytes; init 0, -1 mem NULL, -2 len too small, -3 one
+ * is lent already; done takes it back (nothing lent: nothing) */
+uint32_t sbx_axsw_work_size(void);
+int      sbx_axsw_work_init(void *mem, uint32_t len);
+void     sbx_axsw_work_done(void);
 
 /* setup for every link, while all are disconnected: 0 or -1 */
 int  sbx_axsw_set_call(const char *call);                     /* "W1BAW-1" */

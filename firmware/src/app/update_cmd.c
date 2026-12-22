@@ -132,7 +132,9 @@ static const struct upd_io card_io = {
 
 static uint8_t *work;
 
-/* the work memory (update.h) from the heap while an update is open */
+/* the work memory (update.h: the library's planner, then the manifests and
+ * buffer) from the heap while an update is open; refused, nothing is
+ * taken, made or read */
 static int open_work(void)
 {
     uint32_t n = 3 * UPD_MANIFEST_MAX + 64 * 1024u, need = upd_sweep_need();
@@ -148,12 +150,13 @@ static int open_work(void)
         n = need;
     if (n > 320 * 1024u)
         n = 320 * 1024u;                /* a card of very many clusters: no sweep, a disk check */
-    n = (n + 3) & ~3u;
+    n = ((n + 3) & ~3u) + upd_plan_size();
     if (!(work = page_mem_take(n, "update"))) {
         fail("no room in the heap for the update (%u bytes)\n", (unsigned)n);
         return -1;
     }
     if ((r = upd_init(&card_io, upd_keys, UPD_NKEYS, UPD_INSTALLED_SEQ, UPD_CHANNEL, work, n))) {
+        upd_end();
         vPortFree(work);
         work = 0;
         fail("update: %d\n", r);
@@ -167,6 +170,7 @@ static void close_work(void)
     int st = upd_state();
 
     if (work && st != 1 && st != 2) {   /* nothing on offer, nothing under way */
+        upd_end();                      /* the planner marked unused before its memory goes */
         vPortFree(work);
         work = 0;
     }

@@ -51,11 +51,13 @@ struct upd_io {
 };
 
 /* The work memory, lent for as long as the module is used (an update
- * session, or a recovery): three manifests (12 KB) and a buffer of at
- * least one cluster (the card's: up to 64 KB) for copying and streaming;
- * the lost-cluster sweep uses all of it for two bitmaps of the card's
- * clusters (2 bits each: 64 KB for 256K clusters, a 8 GB card of 32 KB
- * clusters). 4-byte aligned. */
+ * session, or a recovery): at its head the library's planner
+ * (upd_plan_size(): sbx_upd_work_size(), about 5.5 KB, made there by
+ * upd_init and marked unused by upd_end), then three manifests (12 KB)
+ * and a buffer of at least one cluster (the card's: up to 64 KB) for
+ * copying and streaming; the lost-cluster sweep uses all of it but the
+ * planner for two bitmaps of the card's clusters (2 bits each: 64 KB for
+ * 256K clusters, a 8 GB card of 32 KB clusters). 4-byte aligned. */
 #define UPD_MANIFEST_MAX 4096u
 #define UPD_WORK_MIN     (3u * UPD_MANIFEST_MAX + 512u)
 
@@ -75,9 +77,19 @@ enum {
 };
 
 /* @keys32: the trusted release public keys (1..4, 32 bytes each);
- * @installed_seq and @channel (0 release, 1 beta) the running release. */
+ * @installed_seq and @channel (0 release, 1 beta) the running release.
+ * @work: @work_size bytes, at least upd_plan_size() + UPD_WORK_MIN, the
+ * caller's until upd_end(). */
 int upd_init(const struct upd_io *io, const uint8_t *keys32, int nkeys, uint32_t installed_seq,
              int channel, uint8_t *work, uint32_t work_size);
+
+/* Bytes of the work memory the planner takes (a multiple of 4). */
+uint32_t upd_plan_size(void);
+
+/* The end of a session: the planner marked unused (sbx_upd_work_done) and
+ * the module not initialised, so the caller may free the work memory. Every
+ * call but upd_init then refuses (UPD_E_ARG). Not initialised: nothing. */
+void upd_end(void);
 
 /* At start, once the card is mounted, before anything else writes it:
  * 0 nothing to do; 1 a cut update, download or rollback was mended (the

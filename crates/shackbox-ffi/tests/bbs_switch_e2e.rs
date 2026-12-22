@@ -49,6 +49,9 @@ fn run(rs: &mut [Remote], n: usize) -> Vec<String> {
 #[test]
 fn two_callers_use_the_bbs_at_once_and_their_mail_stays_apart() {
     sbx_aprs_rx_start();
+    // The switch's links live in memory we lend it, kept to the end.
+    let mut area = vec![0u8; sbx_axsw_work_size() as usize];
+    assert_eq!(unsafe { sbx_axsw_work_init(area.as_mut_ptr().cast(), area.len() as u32) }, 0);
     assert_eq!(unsafe { sbx_axsw_set_call(c"W1BAW-1".as_ptr()) }, 0);
     assert_eq!(sbx_bbs_use_switch(1), 0);
     assert_eq!(unsafe { sbx_bbs_enable(c"W1BAW".as_ptr()) }, 0);
@@ -88,4 +91,6 @@ fn two_callers_use_the_bbs_at_once_and_their_mail_stays_apart() {
     // The helper that sends to one remote is still fine to use.
     step_with(&mut rs[1], || {});
     assert!(rs[1].ui_heard.iter().all(|(from, _)| from == "W1BAW-1"));
+    sbx_axsw_work_done();
+    drop(area);
 }
