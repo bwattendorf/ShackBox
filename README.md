@@ -372,7 +372,7 @@ bridge, which needs checking against a wattmeter.
 | SWR fold-back and latch | Over 3:1 the drive folds back to minimum for the rest of the transmission; over 5:1 the transmitter goes off and stays off until the PTT is released and the trip is cleared on the screen. |
 | Time-out timer | 3 minutes by default (1 to 30 at SET > Function). Console transmit stops after 30 s and FT8 after 14 s. |
 | Heartbeat | If the radio task stops while keyed, the watchdog interrupt turns the transmitter off within about 0.4 s and latches a fault. |
-| PTT Lock | SET > Function > PTT Lock: while ON, the microphone and Bluetooth PTT key nothing. It is not saved: **OFF at every start**. Transmit OFF and Max TX Power still hold the microphone back. |
+| PTT Lock | SET > Function > PTT Lock: while ON, the microphone, Bluetooth PTT and the key jack (BK-IN, the paddle) key nothing. It is not saved: **OFF at every start**. Transmit OFF and Max TX Power still hold the microphone back. |
 | Locked features | FT8 transmit, the SWR sweep, DTMF SEND, the BBS, the hotspot's transmit, SSTV and PICTURE send, VOICE MEM's SEND, AUTO TUNE, XFC and VOX are locked. FT8 can be unlocked only by a deliberate console command, for the bench. |
 | PA temperature | A hook for stock's two-step protection is in place, but the temperature reading has not been found yet, so it does not act. |
 

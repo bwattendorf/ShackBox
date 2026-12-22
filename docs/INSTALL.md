@@ -530,12 +530,12 @@ feature tables mark them **TX LOCKED**.
 **What still protects you while it is ON**
 
 - **Band plan:** keying is refused outside an amateur band the IC-705 can
-  use (SET > Function > TX Band Plan). Japanese radios get Japan's plan;
-  **every export radio gets the US plan for now, also in Europe and the
-  UK**, where it is wider than your licence in places. Keep to your own
-  licence. Plans by country (each radio kept to its own stock plan, the
-  narrowest for a radio whose plan cannot be read) and 4 m for UK-plan
-  radios are coming.
+  use (SET > Function > TX Band Plan). Japanese radios get Japan's plan.
+  **Every other radio starts on the Narrowest plan**, US radios included
+  (for example 80 m 3.500-3.540 MHz, 2 m 144-146 MHz). To widen it to
+  your own country's plan, use `tx region us|uk|eu|jp` over the USB
+  console with Transmit OFF; it is kept for the next start. Keep to your
+  own licence. 4 m (UK plan) stays locked until it is bench-checked.
 - **SWR trip:** over 3:1 the drive folds back to minimum for the rest of
   the transmission; over 5:1 the transmitter is cut and stays off until
   you let go of the PTT and clear it at SET > Function > TX Protection.
@@ -573,12 +573,14 @@ the **Beta bug report** form:
   up: switch off, unplug USB and DC, and tap POWER again
   ([Power down fully](#power-down-fully-then-power-up-into-shackbox)). A
   fix is being worked on.
-- **Europe and UK:** transmit is held to the US band plan on every export
-  radio for now. Keep to your own licence.
+- **Band plan:** every radio but a Japanese one starts on the Narrowest
+  plan; widen it with `tx region` over USB (see above). Not yet checked
+  on a radio.
 - **Transmit on Open705's FPGA** is refused for now. Use stock's FPGA
   (SET > Function > FPGA: Stock) to transmit.
-- **KEYER SEND** works up to 40 WPM only, although KEY SPEED goes to 48.
-- **Web PTT:** leave it OFF until the next build.
+- **KEYER SEND** 6 to 48 WPM: fixed, radio check pending.
+- **Web PTT:** locked for bench checks (its login is refused); leave it
+  OFF.
 
 The README has the full list:
 [Known issues](../README.md#known-issues).

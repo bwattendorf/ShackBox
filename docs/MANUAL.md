@@ -155,7 +155,8 @@ simulator). Transmit always starts **OFF**, with Max TX Power at **1 %**.
 
 ### PTT Lock: SET > Function > PTT Lock
 
-While PTT Lock is on, the microphone and Bluetooth PTT key nothing. It is
+While PTT Lock is on, the microphone, Bluetooth PTT and the key jack
+(BK-IN, the paddle) key nothing. It is
 never saved: it is **OFF at every start**, and Transmit OFF and Max TX
 Power still hold the microphone back. If it reads ON, turn it off at SET >
 Function > PTT Lock when you mean to transmit with the microphone.
@@ -758,7 +759,7 @@ The rows, top to bottom:
 | Beep Level, Screen Capture | Greyed: "not yet" | - |
 | **Transmit** | The master transmit switch, OFF by default ([Safety first](#2-safety-first)) | Transmit: bench only |
 | **Max TX Power** | The power ceiling: 1 % by default; steps 1, 2, 5, 10, 25, 50, 100 %; this release never goes above 10 % | Transmit: bench only |
-| PTT Lock | While ON, the mic and Bluetooth PTT key nothing. OFF at every start | Tested on the radio (earlier build) |
+| PTT Lock | While ON, the mic, Bluetooth PTT and the key jack key nothing. OFF at every start | Tested on the radio (earlier build) |
 | Time-Out Timer | 3 minutes by default, 1 to 30 | Tested on the radio (earlier build) |
 | TX Protection | Shows a latched SWR trip or fault, and clears it (let go of the PTT first) | Transmit: bench only |
 | TX Band Plan | The transmit band plan in force: US, Japan, UK, EU (CEPT) or Narrowest, from the radio's own code at start ([Band and legal notes](#band-and-legal-notes)). A touch moves to a narrower plan; a wider one only from the USB console with Transmit OFF (`tx region us`, `uk`, `eu`, `jp`). On a Japanese radio: "Japan (locked)" | Transmit: bench only |
