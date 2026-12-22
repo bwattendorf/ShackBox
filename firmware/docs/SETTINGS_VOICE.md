@@ -38,21 +38,21 @@ ran on a radio.
 | SSB RX HPF / LPF | LSB, USB | SET > Tone Control/TBW | OFF | `ssb_hpf`, `ssb_lpf` (161, 162) | main.c -> radio_ssb_hpf/lpf | AM/FM HPF/LPF: not in the DSP |
 | AGC | LSB..AM (FM/WFM fixed) | main screen, SET > Voice Modes | MID | `vs_agc[6]` (616..621) | voice_radio.c | AGC time constants: no DSP word known |
 | NB on/off | SSB, AM, CW | FUNCTION | OFF | `vs_funcs` (630) bit | voice_radio.c at start | - |
-| NB level / depth / width | as NB | none | stock 50 % / 8 / 50 | no | - | the stock 24 word is known (DSP.md), but our SHARC program does not read it: **needs DSP work (laptop)** |
+| NB level / depth / width | as NB | SET > Voice Modes, the NB row (LVL, WID, DPT) | stock 50 % / 8 / 50 | `vs_nb_level`, `vs_nb_width`, `vs_nb_depth` (865..867) | voice_radio -> rx_dsp (stock's 24 word), dsp/nb.c | built on sharc-rx (docs/SHARC_RX.md); radio check pending |
 | NR on/off | SSB, AM, FM | FUNCTION | OFF | `vs_funcs` bit | voice_radio.c | - |
-| NR level | as NR | none | 4 (radio.c sends 46000004) | no | - | our SHARC program does not read the 46 word: **DSP work (laptop)** |
+| NR level | as NR | SET > Voice Modes, the NB row's NR LVL | 4 (46000004) | `vs_nr_level` (868) | voice_radio -> rx_dsp (stock's 46 word), dsp/nr.c | built on sharc-rx (docs/SHARC_RX.md); radio check pending |
 | Auto notch | SSB, AM | FUNCTION | OFF | `vs_funcs` bit | voice_radio.c | - |
 | Manual notch (position, width) | SSB, AM | none | - | no | - | not in our DSP: **laptop** |
 | NB/NR/notch at start | all | SET > Voice Modes | AS LEFT | `vs_funcs_start` (631) | voice_set.c | - |
 | WFM stereo / mono | WFM | SET > Voice Modes (new) | stereo (on the phones) | `vs_wfm_mono` (760) | voice_radio.c -> radio_wfm_mono (66 word bit 1); before: nothing set it | **BUILT here** |
 | WFM RDS line | WFM | SET > Function | ON | `rds_off` (306) | yes | - |
-| WFM de-emphasis (75/50 us) | WFM | none | as our DSP | no | - | DSP work (laptop) |
+| WFM de-emphasis (75/50 us) | WFM | SET > Voice Modes (right of WFM on phones) | AUTO: 75 us on the US plan, 50 us elsewhere | `vs_wfm_deemph` (864) | voice_radio -> rx_dsp (5D 01 word), dsp/wfm.c | built on sharc-rx (docs/SHARC_RX.md); radio check pending |
 | Mic gain | SSB, AM, FM (TX) | MULTI | 50 % | `mic_gain` (multi) | main.c, radio_ui -> radio_mic_gain (DSP) | - |
 | Compressor on / level | SSB (TX) | FUNCTION COMP, MULTI | OFF / 5 | `comp_on` (408), `comp` | main.c -> radio_comp_* | upstream #47's, as merged |
 | ALC | SSB, AM (TX) | none (upstream #47's loop) | - | no | - | not a setting in stock either |
 | SSB TX bandwidth (TBW) WIDE/MID/NAR | LSB, USB (TX) | SET > Voice Modes (new) | MID | `vs_ssb_tbw` (761) | voice_radio.c -> radio_ssb_tbw (22 word); before: nothing set it | **BUILT here**; TX side, only inside the transmit path |
-| Monitor level | all (TX) | MULTI | 50 % | `monitor` (multi) | **nothing** | **BUG**: saved, read by no code (no monitor audio path in our DSP). Laptop: a DSP path, or drop it from MULTI |
-| RTTY TPF | RTTY (data, listed because it sits in MULTI) | MULTI | OFF | `tpf` | **nothing** | **BUG**: saved, read by none (for the data pass / laptop) |
+| Monitor level | all (TX) | MULTI | 50 % | `monitor` (multi) | voice_set -> rx_dsp (5D 03 word), dsp/mon.c | built on sharc-rx (docs/SHARC_RX.md): to the headphones only, on/off SET > Voice Modes MON (byte 869); radio check pending |
+| RTTY TPF | RTTY (data, listed because it sits in MULTI) | MULTI | OFF | `tpf` | voice_radio -> rx_dsp (5D 02 word, with the RTTY page's shift), dsp/tpf.c | built on sharc-rx (docs/SHARC_RX.md); radio check pending |
 | VOX (on, gain, anti-VOX, delay) | SSB, AM, FM (TX) | VOX key says "no transmit" | - | no | - | would key the radio: **not built in a cloud pass** (laptop, behind tx_guard, bench) |
 | CTCSS / DCS tone (encode) | FM (TX) | none | - | no | - | no tone path on transmit: laptop, bench |
 | Tone squelch (TSQL / DCS decode) | FM | none | - | no | - | needs a tone decoder on the receive audio: laptop (PC-testable decoder could be a library crate) |
@@ -92,9 +92,11 @@ ran on a radio.
 
 1. `monitor` (MULTI > MONITOR): saved, read by nothing. Left for the
    laptop (needs a monitor audio path in the SHARC program, or the item
-   removed from MULTI); not changed here.
+   removed from MULTI); not changed here. Built since on branch sharc-rx
+   (docs/SHARC_RX.md, the transmit monitor).
 2. `tpf` (MULTI > TPF, RTTY): saved, read by nothing. Data side; noted for
-   cloud/settings-digital2 and the laptop.
+   cloud/settings-digital2 and the laptop. Built since on branch sharc-rx
+   (the SHARC's twin peak filter, docs/SHARC_RX.md).
 3. `radio_wfm_mono`: the driver honours it, nothing sets it. Fixed here.
 4. `radio_ssb_tbw`: the driver honours it, nothing sets it. Fixed here
    (setting + start + page), default MID as always sent.
@@ -179,14 +181,18 @@ no task stack use beyond a 96-byte line buffer in the gui task).
 3. **Bench (Bruce, dummy load, 1 %, SDR)**: TBW's effect on the SSB
    transmit passband (WIDE 100..2900, MID 300..2700, NAR 500..2500 are the
    SHARC's inferred edges): check no splatter at WIDE.
-4. **Bug: `monitor`** (MULTI > MONITOR) is saved but read by nothing: a
-   monitor audio path in the SHARC program, or take it out of MULTI.
-5. **Bug: `tpf`** (MULTI > TPF) is saved but read by nothing (RTTY, data
-   side).
-6. **NB level/depth/width, NR level, manual notch**: stock's words are
-   known (docs/ic705/DSP.md), but our SHARC program does not read them;
-   DSP work first, then settings.
-7. **WFM de-emphasis** (75/50 us): DSP work.
+4. **`monitor`** (MULTI > MONITOR): built on branch sharc-rx, the
+   SHARC's transmit monitor to the headphones, receive side only
+   (docs/SHARC_RX.md); radio check pending.
+5. **`tpf`** (MULTI > TPF): built on branch sharc-rx, the SHARC's twin
+   peak filter in RTTY (docs/SHARC_RX.md); radio check pending.
+6. **NB level/depth/width**: built on branch sharc-rx (docs/SHARC_RX.md;
+   our SHARC program's own blanker, stock's 24 word); radio check pending.
+   **NR level**: built on branch sharc-rx (our own small NR, stock's 46
+   word); radio check pending. **Manual notch**: stock's word is known
+   (docs/ic705/DSP.md), but our SHARC program does not read it.
+7. **WFM de-emphasis** (75/50 us): built on branch sharc-rx (docs/SHARC_RX.md);
+   radio check pending.
 8. **P25 RX talk-group filter, NXDN RX group filter**: the receivers report
    the destination (dvf_heard_ids); a filter like DMR's talk group needs
    the receive-side gate in p25.c / nxdn.c and a row on their pages.

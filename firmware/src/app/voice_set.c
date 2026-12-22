@@ -85,6 +85,35 @@ int voice_set_take(struct settings *s, int req, int *mode)
             return 0;
         s->vs_ssb_tbw = (uint8_t)(v + 1);
         return 1;
+    case VOICE_REQ_DEEMPH:
+        if (v > VOICE_DEEMPH_50)
+            return 0;
+        s->vs_wfm_deemph = (uint8_t)v;
+        return 1;
+    case VOICE_REQ_NB_LEVEL:
+    case VOICE_REQ_NB_WIDTH:
+        if (v > 100)
+            return 0;
+        if (kind == VOICE_REQ_NB_LEVEL)
+            s->vs_nb_level = (uint8_t)(v + 1);
+        else
+            s->vs_nb_width = (uint8_t)(v + 1);
+        return 1;
+    case VOICE_REQ_NB_DEPTH:
+        if (v < 1 || v > 10)
+            return 0;
+        s->vs_nb_depth = (uint8_t)v;
+        return 1;
+    case VOICE_REQ_NR_LEVEL:
+        if (v > 15)
+            return 0;
+        s->vs_nr_level = (uint8_t)(v + 1);
+        return 1;
+    case VOICE_REQ_MONITOR:
+        if (v > 1)
+            return 0;
+        s->vs_monitor = (uint8_t)v;
+        return 1;
     default:
         return 0;
     }
@@ -127,6 +156,83 @@ int voice_set_next_tbw(int tbw)
     if (tbw < PASSBAND_TBW_WIDE || tbw > PASSBAND_TBW_NAR)
         tbw = PASSBAND_TBW_MID;
     return tbw == PASSBAND_TBW_NAR ? PASSBAND_TBW_WIDE : tbw + 1;
+}
+
+int voice_set_deemph(const struct settings *s)
+{
+    int v = s->vs_wfm_deemph;
+
+    return v == VOICE_DEEMPH_75 || v == VOICE_DEEMPH_50 ? v : VOICE_DEEMPH_AUTO;
+}
+
+int voice_set_deemph50(const struct settings *s, int region_us)
+{
+    int d = voice_set_deemph(s);
+
+    if (d == VOICE_DEEMPH_AUTO)
+        return !region_us;
+    return d == VOICE_DEEMPH_50;
+}
+
+int voice_set_next_deemph(int d)
+{
+    return d == VOICE_DEEMPH_AUTO ? VOICE_DEEMPH_75 : d == VOICE_DEEMPH_75 ? VOICE_DEEMPH_50 : VOICE_DEEMPH_AUTO;
+}
+
+static int pct_of(int b, int def)
+{
+    return b >= 1 && b <= 101 ? b - 1 : def;
+}
+
+int voice_set_nb_level(const struct settings *s)
+{
+    return pct_of(s->vs_nb_level, VOICE_NB_LEVEL_DEF);
+}
+
+int voice_set_nb_width(const struct settings *s)
+{
+    return pct_of(s->vs_nb_width, VOICE_NB_WIDTH_DEF);
+}
+
+int voice_set_nb_depth(const struct settings *s)
+{
+    int d = s->vs_nb_depth;
+
+    return d >= 1 && d <= 10 ? d : VOICE_NB_DEPTH_DEF;
+}
+
+int voice_set_next_nb_pct(int v)
+{
+    return v >= 100 ? 0 : v / 10 * 10 + 10;
+}
+
+int voice_set_next_nb_depth(int d)
+{
+    return d >= 10 || d < 1 ? 1 : d + 1;
+}
+
+int voice_set_nr_level(const struct settings *s)
+{
+    int l = s->vs_nr_level;
+
+    return l >= 1 && l <= 16 ? l - 1 : VOICE_NR_LEVEL_DEF;
+}
+
+int voice_set_next_nr_level(int l)
+{
+    return l >= 15 || l < 0 ? 0 : l + 1;
+}
+
+int voice_set_monitor(const struct settings *s)
+{
+    return s->vs_monitor == 1;
+}
+
+int voice_set_monitor_level(const struct settings *s)
+{
+    if (!s->multi_saved)
+        return 50;
+    return s->monitor > 100 ? 100 : s->monitor;
 }
 
 int voice_set_dpmr_chan(const struct settings *s)

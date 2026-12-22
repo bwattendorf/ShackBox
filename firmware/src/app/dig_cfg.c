@@ -75,6 +75,11 @@ static void ref_put(char *saved, const char *ref, int prog)
 
 #define HELL_TONE_TOP (HELL_TONE_MAX + HELL_FSK_SHIFT)   /* FSK-R's ink, a shift above */
 
+int dig_cfg_rtty_shift_hz(const struct settings *s)
+{
+    return dig_shift_hz[idx_get(s->rtty_shift, DIG_SHIFTS, 0)];
+}
+
 void dig_cfg_read(const struct settings *s, struct dig_cfg *c)
 {
     int set_pitch = s->cw_pitch >= DIG_CW_MIN && s->cw_pitch <= DIG_CW_MAX ? s->cw_pitch : DIG_CFG_CW_PITCH;

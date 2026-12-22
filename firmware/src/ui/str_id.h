@@ -649,13 +649,23 @@ enum str_id {
     STR_VOICE_WFM_AUDIO,
     STR_VOICE_STEREO,
     STR_VOICE_MONO,
+    STR_VOICE_DEEMPH_AUTO75,
+    STR_VOICE_DEEMPH_AUTO50,
+    STR_VOICE_DEEMPH_75,
+    STR_VOICE_DEEMPH_50,
+    STR_VOICE_NB,
+    STR_VOICE_NB_LEVEL,
+    STR_VOICE_NB_WIDTH,
+    STR_VOICE_NB_DEPTH,
+    STR_VOICE_NR,
+    STR_VOICE_NR_LEVEL,
     STR_VOICE_TBW,
     STR_VOICE_TBW_WIDE,
     STR_VOICE_TBW_MID,
     STR_VOICE_TBW_NAR,
     STR_VOICE_NO_FILTER,
-    STR_VOICE_MONITOR,
-    STR_VOICE_NOT_YET_MONITOR,
+    STR_VOICE_MON_OFF,
+    STR_VOICE_MON_ON,
     STR_VOICE_TONES,
     STR_VOICE_NOT_YET_TX,
     STR_VOICE_DV,
@@ -3134,13 +3144,23 @@ enum str_id {
 #define STR_VOICE_WFM_AUDIO_EN "WFM on phones"
 #define STR_VOICE_STEREO_EN "STEREO"
 #define STR_VOICE_MONO_EN "MONO"
+#define STR_VOICE_DEEMPH_AUTO75_EN "AUTO 75us"
+#define STR_VOICE_DEEMPH_AUTO50_EN "AUTO 50us"
+#define STR_VOICE_DEEMPH_75_EN "75 us"
+#define STR_VOICE_DEEMPH_50_EN "50 us"
+#define STR_VOICE_NB_EN "NB"
+#define STR_VOICE_NB_LEVEL_EN "LVL %d%%"
+#define STR_VOICE_NB_WIDTH_EN "WID %d"
+#define STR_VOICE_NB_DEPTH_EN "DPT %d"
+#define STR_VOICE_NR_EN "NR"
+#define STR_VOICE_NR_LEVEL_EN "LVL %d"
 #define STR_VOICE_TBW_EN "SSB TX bandwidth"
 #define STR_VOICE_TBW_WIDE_EN "WIDE"
 #define STR_VOICE_TBW_MID_EN "MID"
 #define STR_VOICE_TBW_NAR_EN "NAR"
 #define STR_VOICE_NO_FILTER_EN "no other filter to choose in this mode"
-#define STR_VOICE_MONITOR_EN "Monitor"
-#define STR_VOICE_NOT_YET_MONITOR_EN "not yet: kept, nothing reads it"
+#define STR_VOICE_MON_OFF_EN "MON OFF"
+#define STR_VOICE_MON_ON_EN "MON ON"
 #define STR_VOICE_TONES_EN "Tones, offset, VOX, EQ"
 #define STR_VOICE_NOT_YET_TX_EN "not yet: TX not bench-checked"
 #define STR_VOICE_DV_EN "Digital voice"
@@ -5619,13 +5639,23 @@ static const char *const lang_key_names[STR_N] = {
     "VOICE_WFM_AUDIO",
     "VOICE_STEREO",
     "VOICE_MONO",
+    "VOICE_DEEMPH_AUTO75",
+    "VOICE_DEEMPH_AUTO50",
+    "VOICE_DEEMPH_75",
+    "VOICE_DEEMPH_50",
+    "VOICE_NB",
+    "VOICE_NB_LEVEL",
+    "VOICE_NB_WIDTH",
+    "VOICE_NB_DEPTH",
+    "VOICE_NR",
+    "VOICE_NR_LEVEL",
     "VOICE_TBW",
     "VOICE_TBW_WIDE",
     "VOICE_TBW_MID",
     "VOICE_TBW_NAR",
     "VOICE_NO_FILTER",
-    "VOICE_MONITOR",
-    "VOICE_NOT_YET_MONITOR",
+    "VOICE_MON_OFF",
+    "VOICE_MON_ON",
     "VOICE_TONES",
     "VOICE_NOT_YET_TX",
     "VOICE_DV",

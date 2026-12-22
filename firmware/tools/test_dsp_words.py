@@ -39,8 +39,13 @@ OWNERS = {
 # is checked here: the keyer memories' runs (off 0x71, upstream's PBT word)
 SHARC_ONLY = {
     0x64: "cwkey_word",
+    0x5D: "rxopt_word",         # the receive options (dsp/rxopt.h; sent by drivers/rx_dsp.c)
+    0x24: "nb_word",            # stock's NB settings word, ShackBox's blanker (dsp/nb.h)
+    0x46: "nr_word",            # stock's NR level word, ShackBox's noise reduction (dsp/nr.h)
 }
 CWKEY_WORD = 0x64
+# ours: the SHARC's receive options, 5D kk vv vv (dsp/rxopt.h, drivers/rx_dsp.h)
+RXOPT_WORD = 0x5D
 # upstream's numbers (va3bpf/Open705): free here, or taken by its handler
 UPSTREAM = {}
 REPLAY_WORD = 0x65
@@ -105,6 +110,14 @@ def main():
     cwh = strip_comments((ROOT / "drivers/cw_key.h").read_text())
     for m in re.finditer(r"0x([0-9A-Fa-f]{2})[0-9A-Fa-f]{6}u", cwh):
         ok(int(m.group(1), 16) == CWKEY_WORD, "drivers/cw_key.h: a word %s, not %02X" % (m.group(0), CWKEY_WORD))
+    # the receive options: both sides name the same number, and only
+    # drivers/rx_dsp.c makes the word (no cmd(0x5D...) anywhere)
+    rxh = strip_comments((ROOT / "dsp/rxopt.h").read_text())
+    m = re.search(r"#define\s+RXOPT_WORD\s+0x([0-9A-Fa-f]{2})", rxh)
+    ok(m is not None and int(m.group(1), 16) == RXOPT_WORD, "dsp/rxopt.h: RXOPT_WORD is %02X" % RXOPT_WORD)
+    arm = strip_comments((ROOT / "drivers/rx_dsp.h").read_text())
+    m = re.search(r"#define\s+RX_DSP_WORD\s+0x([0-9A-Fa-f]{2})u", arm)
+    ok(m is not None and int(m.group(1), 16) == RXOPT_WORD, "drivers/rx_dsp.h: RX_DSP_WORD is %02X" % RXOPT_WORD)
     for n, call in seen.items():
         if call in OWNERS.values():
             ok(OWNERS.get(n) == call, "dsp/main.c: %s takes word %02X, not its own" % (call, n))
@@ -117,6 +130,11 @@ def main():
         s = strip_comments(p.read_text(errors="replace"))
         for m in re.finditer(r"\bcmd\(\s*0x([0-9A-Fa-f]{2})[0-9A-Fa-f]{6}", s):
             n = int(m.group(1), 16)
+            ok(n != RXOPT_WORD, "%s sends the receive options' word itself (drivers/rx_dsp.c makes it)" % p.name)
+            # NB's and NR's settings (stock's 24 and 46 words) come from
+            # the user's settings through drivers/rx_dsp.c, never a fixed one
+            ok(n not in (0x24, 0x46), "%s sends a fixed %s word (drivers/rx_dsp.c makes it from the settings)"
+               % (p.name, m.group(0)[4:]))
             if n in senders:
                 senders[n].append(p.relative_to(ROOT).as_posix())
     for n in OWNERS:
@@ -134,6 +152,22 @@ def main():
     stock = {int(w, 16) >> 24 for w in re.findall(r"0x([0-9A-Fa-f]{8})", start.group(1))} if start else set()
     ok(len(stock) > 20, "drivers/dsp.c: startup_words found")
     ok(REPLAY_WORD not in stock, "the replay word %02X is one stock sends at start" % REPLAY_WORD)
+    ok(RXOPT_WORD not in stock, "the receive options' word %02X is one stock sends at start" % RXOPT_WORD)
+
+    # the transmit monitor (5D 03, dsp/mon.h): its sample is made once and
+    # goes into the speaker codec's l and r alone; nothing the transmitter,
+    # the USB codec or the web page gets ever names it
+    code = re.sub(r"(?m)^\s*#[^\n]*", "", main_c)    # not the #include lines
+    stmts = [re.sub(r"\s+", " ", s).strip() for s in re.findall(r"[^;{}]*\bmon\b[^;{}]*;", code)]
+    allowed = [r"float a, side, d, l, r, mon;",
+               r"mon = mon_frame\(\(float\)src_word\(\) \* \(src_gain\(\) / 2147483648\.0f\), "
+               r"transmitting, phones, setup\.mode, loopback\);",
+               r"l \+= mon;", r"r \+= mon;"]
+    ok(len(stmts) == 4 and all(any(re.fullmatch(a, s) for a in allowed) for s in stmts),
+       "dsp/main.c: the monitor's sample only made and added to l and r (%s)" % stmts)
+    ok(main_c.count("mon_frame(") == 1, "dsp/main.c: mon_frame() called once")
+    for s in re.findall(r"[^;{}]*(?:tx_frame\(|buf_x\[|buf_o\[|link_audio\()[^;{}]*;", main_c):
+        ok(re.search(r"\bmon", s) is None, "dsp/main.c: the monitor reaches %s" % re.sub(r"\s+", " ", s).strip())
     up = None
     for ref in ("upclone/develop", "up/develop"):
         try:
@@ -147,6 +181,7 @@ def main():
         up_tops = {n for n, _ in tops(strip_comments(up))}
         ok(REPLAY_WORD not in up_tops, "the replay word %02X is taken by upstream's SHARC program" % REPLAY_WORD)
         ok(CWKEY_WORD not in up_tops, "the keyer memories' word %02X is taken by upstream's SHARC program" % CWKEY_WORD)
+        ok(RXOPT_WORD not in up_tops, "the receive options' word %02X is taken by upstream's SHARC program" % RXOPT_WORD)
 
     print("test_dsp_words: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0

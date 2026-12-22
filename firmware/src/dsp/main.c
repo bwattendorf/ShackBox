@@ -40,6 +40,11 @@
        rds.c    WFM's RDS subcarrier to baseband for the ARM (src/modes/rds.c)
        replay.c instant replay: the ARM's sound in place of the receive
                 audio (the 69 word)
+       rxopt.c  ShackBox's receive options, the 5D word (rxopt.h)
+       nb.c     ShackBox's noise blanker, on the IQ (nb.h)
+       nr.c     ShackBox's noise reduction, on the audio (nr.h)
+       tpf.c    ShackBox's RTTY twin peak filter (tpf.h)
+       mon.c    ShackBox's transmit monitor, to the headphones (mon.h)
 
    g21k's C: int and float are 32 bits, C89 (declarations first). */
 
@@ -59,6 +64,11 @@
 #include "filt.h"
 #include "replay.h"
 #include "cwkey.h"
+#include "rxopt.h"
+#include "nb.h"
+#include "nr.h"
+#include "tpf.h"
+#include "mon.h"
 
 /* Read by tools/sharc/test_dsp_boot.py through the build's symbol dump:
    keep their names. */
@@ -349,8 +359,9 @@ static int probe_word(void)
 
 /* One command word from the ARM: its polls and version requests
    (status.c), the AF gain, the receiver's set-up and RF gain, the
-   squelch, the scope's span, and our debugging words (7x, 6E). The
-   others (NB, NR, notch, ... in docs/ic705/DSP.md) are not used yet. */
+   squelch, the scope's span, and our debugging words (7x, 6E); the NB's
+   24 word and the 00 word's NB bit (nb.h), NR's 46 word and NR bit (nr.h).
+   The others (notch, ... in docs/ic705/DSP.md) are not used yet. */
 static void command(int w)
 {
   int top = (w >> 24) & 0xFF;
@@ -427,9 +438,17 @@ static void command(int w)
     replay_word(w);             /* ShackBox: instant replay (replay.h; 69 until upstream's keyer took it) */
   else if (top == 0x64)
     cwkey_word(w);              /* ShackBox: the keyer memories' runs, into keyer.c (cwkey.h; was 71) */
+  else if (top == 0x5D)
+    rxopt_word(w);              /* ShackBox: the receive options (rxopt.h) */
+  else if (top == 0x24)
+    nb_word(w);                 /* stock's NB depth, width, level; ShackBox's blanker (nb.h) */
+  else if (top == 0x46)
+    nr_word(w);                 /* stock's NR level; ShackBox's noise reduction (nr.h) */
   else if (top == 0x00) {
     transmitting = (w >> 23) & 1;
     rf_txrx(w);
+    nb_funcs(w);                /* bit 14: NB on (nb.h); read only */
+    nr_funcs(w);                /* bit 13: NR on (nr.h); read only */
   }
   else
     receiver_word(w);
@@ -563,8 +582,8 @@ int main(void)
   play_sync();
 
   for (;;) {
-    struct rx_frame f;
-    float a, side, d, l, r;
+    struct rx_frame f, g;
+    float a, side, d, l, r, mon;
     int t, t0, t1, t2, t3;
     int l0 = cycles(), lt, words = 0;   /* for load_avg, load_max (sharc-load) */
 
@@ -622,7 +641,18 @@ int main(void)
       f.i = to_word(clamp(li));
       f.q = to_word(clamp(lq));
     }
-    a = transmitting && RX_LINK(setup.mode) ? 0.0f : clamp(rx->frame(&f));
+    /* the noise blanker (ShackBox, nb.h) on a copy: fcal_frame keeps the
+       IQ as it came; only while receiving, in the IQ machines */
+    g = f;
+    if (nb_on && !transmitting && !loopback && setup.mode != RX_WFM && !RX_LINK(setup.mode))
+      nb_frame(&g);
+    a = transmitting && RX_LINK(setup.mode) ? 0.0f : clamp(rx->frame(&g));
+    /* RTTY's twin peak filter (ShackBox, tpf.h): RTTY and RTTY-R only */
+    if (tpf_on && !transmitting && !loopback)
+      a = clamp(tpf_frame(a, setup.mode, setup.bfo));
+    /* the noise reduction (ShackBox, nr.h) on the audio, in the same modes */
+    if (nr_on && !transmitting && !loopback && setup.mode != RX_WFM && !RX_LINK(setup.mode))
+      a = clamp(nr_frame(a));
     d = setup.mode == RX_WFM && !transmitting ? wfm_side() : 0.0f;   /* stereo's L-R */
     l = a;
     a = play_out(a, setup.mode);
@@ -664,6 +694,15 @@ int main(void)
     buf_o[wr] = to_word(audio_out & 2 ? clamp(a * (audio_out & 1 ? speaker_gain : bt_af_gain) + side)
                         : 0.0f);
     buf_o[wr + 1] = to_word(a);
+    /* the transmit monitor (ShackBox, mon.h): the transmit source as
+       tx_frame() below reads it (src_word() only reads), into the
+       headphones' two slots alone, while transmitting */
+    if (mon_on) {
+      mon = mon_frame((float)src_word() * (src_gain() / 2147483648.0f),
+                      transmitting, phones, setup.mode, loopback);
+      l += mon;
+      r += mon;
+    }
     /* the speaker codec: L and R with headphones; the sum on the left,
        the speaker's, without (the 66 word) */
     if (!phones)

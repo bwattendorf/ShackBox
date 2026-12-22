@@ -40,6 +40,7 @@
 #include "alc_peak.h"
 #include "cw_key.h"
 #include "ssb_rx.h"
+#include "rx_dsp.h"
 #include "../app/morse_play.h"
 #include "ptt_route.h"
 
@@ -1328,8 +1329,9 @@ int radio_restart(uint32_t hz, int mode)
 
 /* NB, NR, auto notch: 0 off, 1 on, -1 as it is. They stay set across
  * modes; the 00 word carries them only in the modes that have them. NR
- * on also sends its level, 46 00 00 04, the stock default (DSP.md "NB and
- * NR levels") [VM]. */
+ * on also sends its level as stock does (DSP.md "NB and NR levels") [VM]:
+ * SET > Voice Modes' NR LVL (rx_dsp.h), stock's default 4, 46 00 00 04,
+ * until the settings are read. */
 void radio_funcs(int nb, int nr, int notch)
 {
     int nr_was = radio.nr;
@@ -1344,7 +1346,7 @@ void radio_funcs(int nb, int nr, int notch)
         return;
     cmd(func_word(radio.mode));
     if (radio.nr && !nr_was)
-        cmd(0x46000004);
+        cmd(rx_dsp_nr ? rx_dsp_nr : rx_dsp_nr_word(4));
 }
 
 /* AF gain 0..255: the low byte of 50 80 80 xx [VM] */
@@ -2001,6 +2003,26 @@ static void phones_word(void)
     }
 }
 
+/* The SHARC's receive options (rx_dsp.h): each when it changes, all again
+ * after a mode change (key_resend, as the keyer's words); only to our own
+ * DSP program (radio_key_poll's callers). Receive only: rx_dsp_words()
+ * makes nothing but 5D, 24 and 46 words (the NB's and NR's settings, on
+ * or off staying in the 00 word, func_word; WFM's de-emphasis, RTTY's
+ * TPF and the transmit monitor). The monitor's word goes only while
+ * receiving, like the others: it sets the SHARC up for the next
+ * transmission and never keys anything. */
+static struct rx_dsp rx_dsp_sent = { -1, 0, 0, 0, 0 };
+
+static void rx_dsp_send(void)
+{
+    struct rx_dsp want = { rx_dsp_deemph50, rx_dsp_nb, rx_dsp_nr, rx_dsp_tpf, rx_dsp_mon };
+    uint32_t w[RX_DSP_MAX_WORDS];
+    int n = rx_dsp_words(&want, &rx_dsp_sent, key_resend, w);
+
+    for (int i = 0; i < n; i++)
+        cmd(w[i]);
+}
+
 void radio_key_poll(void)
 {
     int on = dsp_from_sd && radio.rx && is_cw(radio.mode) && !radio_hold, p = 0, raw = 0;
@@ -2010,6 +2032,7 @@ void radio_key_poll(void)
         return;                         /* no DSP of ours to tell */
     }
     phones_word();                      /* before key_words() clears key_resend */
+    rx_dsp_send();                      /* the same */
     key_words(on);
     if (on || morse_play_practice()) {
         int dot = adc_read(4) < KEY_PRESSED, dash = adc_read(5) < KEY_PRESSED;

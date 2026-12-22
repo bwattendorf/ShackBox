@@ -531,19 +531,27 @@ struct settings {
      * (settings_dv_call_migrate) so a DV call set before this is not lost. */
     uint8_t dv_call_own;
     uint8_t pad863;                     /* 863: padding, saved as 0 */
-    /* 864 and up: the agreed allocation and merge order is in
-     * docs/SETTINGS_MAP.md's "Forward plan" (sharc-rx 864..869,
-     * hs-transcode 870, freedv 871, rx800 872); a branch takes its byte
-     * from there, never a new byte below 864, so older and shorter files
-     * keep reading the new ones as 0. tools/test_settings_bytes.py fails
-     * if a field's documented byte is not where it lies or if this struct
-     * and the map disagree. */
-    /* 864..871: left free on this branch. Other branches took these bytes
-     * first (2026-12-22): sharc-rx 864..869 (WFM de-emphasis, NB, NR,
-     * monitor), hs-transcode 864 (hsx_xcode) and freedv-app 864
-     * (fdv_mode); whichever merges first keeps them, the others move
-     * (docs/SETTINGS_MAP.md). Saved as 0 here. */
-    uint8_t pad864[8];
+    /* 864..871: SET > Voice Modes, the SHARC's receive options
+     * (app/voice_set.h, drivers/rx_dsp.h, docs/SHARC_RX.md; branch
+     * sharc-rx). Every file before them is 864 bytes or shorter, so they
+     * read 0, each option's default; so does a reset. Receive only: none
+     * of them reaches the transmitter or the power. */
+    /* 864: WFM's de-emphasis: VOICE_DEEMPH_75 (1) 75 us, VOICE_DEEMPH_50
+     * (2) 50 us; 0 or anything else by the radio's region (US 75 us, every
+     * other plan 50 us) */
+    uint8_t vs_wfm_deemph;
+    /* 865..867: the noise blanker (stock's 24 word): LEVEL 865 (0 the default
+     * 50 %, else the % + 1), WIDTH 866 (0 the default 50, else the width
+     * + 1), DEPTH 867 (0 the default 8, else 1..10); anything out of range
+     * reads the default */
+    uint8_t vs_nb_level, vs_nb_width, vs_nb_depth;
+    /* 868: the noise reduction's level (stock's 46 word): 0 the default 4,
+     * else the level + 1 (0..15); anything out of range reads 4 */
+    uint8_t vs_nr_level;
+    /* 869: MULTI > MONITOR on (the transmit monitor, to the headphones):
+     * exactly 1 ON; 0 and anything else OFF. Its level is MULTI's monitor */
+    uint8_t vs_monitor;
+    uint8_t pad870[2];                  /* 870..871: padding, saved as 0 */
     /* 872 SET > Function > 800 MHz RX (drivers/rx800.h): exactly RX800_ON
      * (0x5A) on; anything else OFF: the default, a reset, every shorter
      * file, and any byte another branch wrote here. Receive only: it never

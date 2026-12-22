@@ -476,7 +476,14 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, pskrep), 861);    /* SET > Function > PSKReporter */
     CHECK_EQ((int)offsetof(struct settings, dv_call_own), 862);   /* cloud/my-call */
     CHECK_EQ((int)offsetof(struct settings, pad863), 863);
-    CHECK_EQ((int)offsetof(struct settings, pad864), 864);    /* left for sharc-rx, hs-transcode, freedv-app */
+    CHECK_EQ((int)offsetof(struct settings, vs_wfm_deemph), 864);    /* SET > Voice Modes: WFM de-emphasis */
+    CHECK_EQ((int)offsetof(struct settings, vs_nb_level), 865);      /* ... the NB's LEVEL, WIDTH, DEPTH */
+    CHECK_EQ((int)offsetof(struct settings, vs_nb_width), 866);
+    CHECK_EQ((int)offsetof(struct settings, vs_nb_depth), 867);
+    CHECK_EQ((int)offsetof(struct settings, vs_nr_level), 868);      /* ... NR's level */
+    CHECK_EQ((int)offsetof(struct settings, vs_monitor), 869);       /* ... MULTI > MONITOR on */
+    CHECK_EQ((int)offsetof(struct settings, pad870), 870);
+    CHECK_EQ((int)offsetof(struct settings, pad870), 870);       /* 870..871: hs-transcode 870, freedv 871 (forward plan) */
     CHECK_EQ((int)offsetof(struct settings, rx800_on), 872);  /* SET > Function > 800 MHz RX (rx800.h) */
     CHECK_EQ((int)sizeof(struct settings), 876);        /* rx800_on 872 + padding 873..875 */
     CHECK_EQ((int)sizeof(struct settings) % 4, 0);
@@ -2122,6 +2129,66 @@ static void test_wx_units_byte(void)
     CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
 }
 
+/* SET > Voice Modes, the SHARC's receive options (bytes 864..871, branch
+ * sharc-rx, app/voice_set.h): every older file, int18's own 864-byte
+ * version 3 file full of 0xFF included, reads them 0 (WFM de-emphasis by
+ * the region, the NB's and NR's defaults, the monitor OFF), with Transmit as the file had it (OFF); values saved are
+ * read back and the bytes before them stay as they were */
+static void test_sharc_rx_bytes(void)
+{
+    static const struct { int v, size; } old_files[] = {
+        { 1, 344 }, { 1, 424 }, { 2, 728 }, { 2, 760 }, { 2, 884 }, { 3, 776 }, { 3, 860 }, { 3, 864 }, { 3, 868 },
+    };
+    static uint8_t old[1024];
+    struct settings s;
+
+    for (int i = 0; i < (int)(sizeof old_files / sizeof old_files[0]); i++) {
+        memset(old, 0xFF, sizeof old);
+        old[344] = 0;                   /* Transmit as an older file saved it: OFF */
+        put_version = old_files[i].v;
+        put_file("SETTINGS.BIN", 2500 + i, old, old_files[i].size, 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        if (old_files[i].v < 3 || old_files[i].size <= 864) {
+            CHECK_EQ(s.vs_wfm_deemph, 0);
+            CHECK_EQ(s.vs_nb_level | s.vs_nb_width | s.vs_nb_depth, 0);
+        }
+        CHECK_EQ(s.vs_nr_level, 0);     /* the 868-byte files before it too */
+        CHECK_EQ(s.vs_monitor, 0);       /* OFF */
+        CHECK_EQ(s.pad870[0] | s.pad870[1], 0);
+        CHECK_EQ(s.tx_enable, 0);
+    }
+    put_version = 1;
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    s.vs_wfm_deemph = 2;                /* 50 us */
+    s.vs_nb_level = 61;                 /* NB LEVEL 60 %, WIDTH 10, DEPTH 3 */
+    s.vs_nb_width = 11;
+    s.vs_nb_depth = 3;
+    s.vs_nr_level = 9;                  /* NR level 8 */
+    s.vs_monitor = 1;                   /* the monitor ON */
+    s.pskrep = 2;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    CHECK(from >= 0);
+    settings_get(&s);
+    CHECK_EQ(s.vs_wfm_deemph, 2);
+    CHECK_EQ(s.vs_nb_level, 61);
+    CHECK_EQ(s.vs_nb_width, 11);
+    CHECK_EQ(s.vs_nb_depth, 3);
+    CHECK_EQ(s.vs_nr_level, 9);
+    CHECK_EQ(s.vs_monitor, 1);
+    CHECK_EQ(s.pskrep, 2);              /* the byte before them untouched */
+    CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
+}
+
 /* SET > Voice Modes (bytes 616..634; 450..468 on cloud/settings-voice,
  * app/voice_set.h): every older file, even one full of 0xFF, reads them 0,
  * each mode's default, and Transmit stays OFF; values saved are read back;
@@ -2537,6 +2604,8 @@ int main(void)
     make_card();
     test_dig2_bytes();
     test_wx_units_byte();
+    make_card();
+    test_sharc_rx_bytes();
     make_card();
     test_versions();
     make_card();

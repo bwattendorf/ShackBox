@@ -52,7 +52,9 @@ int voice_set_track(struct settings *s, const struct voice_now *n);
  * (voice_set_take: into the settings) and sets the radio to it. -1 none.
  * The page never writes these settings itself, so the radio task's
  * tracking cannot put an older value over a change. */
-enum { VOICE_REQ_AGC = 1, VOICE_REQ_FILTER, VOICE_REQ_START, VOICE_REQ_WFM_MONO, VOICE_REQ_TBW };
+enum { VOICE_REQ_AGC = 1, VOICE_REQ_FILTER, VOICE_REQ_START, VOICE_REQ_WFM_MONO, VOICE_REQ_TBW,
+       VOICE_REQ_DEEMPH, VOICE_REQ_NB_LEVEL, VOICE_REQ_NB_WIDTH, VOICE_REQ_NB_DEPTH,
+       VOICE_REQ_NR_LEVEL, VOICE_REQ_MONITOR };
 #define VOICE_REQ(kind, mode, value) ((kind) << 16 | ((mode) & 0xFF) << 8 | ((value) & 0xFF))
 extern volatile int voice_set_req;
 /* @req into @s; 1 if it was a request this file knows (then settings_set
@@ -78,6 +80,46 @@ int voice_set_wfm_mono(const struct settings *s);
 int voice_set_tbw(const struct settings *s);
 /* the page's step: WIDE -> MID -> NAR -> WIDE (another value: MID's next) */
 int voice_set_next_tbw(int tbw);
+
+/* The SHARC's receive options (rtos/settings.h bytes 864..867;
+ * docs/SHARC_RX.md). WFM's de-emphasis: AUTO (0, the default: by the
+ * radio's region), 75 us or 50 us. Receive only. */
+enum { VOICE_DEEMPH_AUTO, VOICE_DEEMPH_75, VOICE_DEEMPH_50 };
+/* the choice kept: VOICE_DEEMPH_*; AUTO for 0 and any byte out of range */
+int voice_set_deemph(const struct settings *s);
+/* 1: 50 us, 0: 75 us. AUTO: 75 us when @region_us (the transmit plan is
+ * the US one, the Americas' 75 us), 50 us for every other region */
+int voice_set_deemph50(const struct settings *s, int region_us);
+/* the page's step: AUTO -> 75 -> 50 -> AUTO */
+int voice_set_next_deemph(int d);
+
+/* The noise blanker's settings as stock shows them (bytes 865..867, its
+ * 24 word: drivers/rx_dsp.h): LEVEL 0..100 % (default 50), WIDTH 0..100
+ * (default 50), DEPTH 1..10 (default 8). Old files and bytes out of range
+ * read the defaults. NB on or off stays NB/NR/notch as left. */
+#define VOICE_NB_LEVEL_DEF 50
+#define VOICE_NB_WIDTH_DEF 50
+#define VOICE_NB_DEPTH_DEF 8
+int voice_set_nb_level(const struct settings *s);
+int voice_set_nb_width(const struct settings *s);
+int voice_set_nb_depth(const struct settings *s);
+/* the page's steps: LEVEL and WIDTH 10 up (100 -> 0; others to the next
+ * ten), DEPTH 1 up (10 -> 1) */
+int voice_set_next_nb_pct(int v);
+int voice_set_next_nb_depth(int d);
+
+/* The noise reduction's level as stock shows it (byte 868, its 46 word):
+ * 0..15, default 4; old files and bytes out of range read 4. NR on or
+ * off stays NB/NR/notch as left. The page's step: 1 up, 15 -> 0 */
+#define VOICE_NR_LEVEL_DEF 4
+int voice_set_nr_level(const struct settings *s);
+int voice_set_next_nr_level(int l);
+
+/* The transmit monitor (byte 869; MULTI > MONITOR its level): 1 ON, 0 OFF;
+ * only a byte of exactly 1 is ON (old files: OFF). Its level as MULTI
+ * shows it, 0..100 % (stock's 50 until MULTI's values are saved) */
+int voice_set_monitor(const struct settings *s);
+int voice_set_monitor_level(const struct settings *s);
 
 /* SET > DV Modes > dPMR (dpmr_ui.c): its channel kept, 1..VOICE_DPMR_CHANS
  * (dpmr_rx.h DPMR446_CHANS), 0 none; and the page's voice, polarity and

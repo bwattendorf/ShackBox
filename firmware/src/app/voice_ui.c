@@ -6,6 +6,7 @@
 #include "menu_ui.h"
 #include "popup.h"
 #include "radio.h"
+#include "rx_dsp.h"
 #include "settings.h"
 #include "theme.h"
 #include "voice_set.h"
@@ -21,22 +22,27 @@
 #define KEY_H   20
 #define GREY_H  14
 #define ROWS    4
+/* the NB row: LEVEL, WIDTH and DEPTH keys after its label */
+static const int nb_x[3] = { 40, 108, 176 }, nb_w[3] = { 64, 64, 56 };
+/* then NR's label and its LEVEL key */
+#define NR_LBL_X 240
+#define NR_X     266
+#define NR_W     64
 
 static const int row_mode[ROWS] = { RADIO_LSB, RADIO_USB, RADIO_AM, RADIO_FM };
 static const char *const row_name[ROWS] = { "LSB", "USB", "AM", "FM" };
 
 /* the receive-side settings that are not here yet, and why */
 static const uint16_t not_yet[][2] = {
-    { STR_VOICE_MONITOR, STR_VOICE_NOT_YET_MONITOR },
     { STR_VOICE_TONES, STR_VOICE_NOT_YET_TX },     /* CTCSS/DCS, offset, VOX, TX EQ */
     { STR_VOICE_DV, STR_VOICE_DV_WHERE },
 };
 
 static struct {
     lv_obj_t *root;
-    lv_obj_t *agc[ROWS], *fil[ROWS], *now[ROWS], *start, *wfm, *tbw;
+    lv_obj_t *agc[ROWS], *fil[ROWS], *now[ROWS], *start, *wfm, *tbw, *deemph, *nb[3], *nr, *mon;
     void (*exit)(void);
-    int agc_shown[ROWS], fil_shown[ROWS], now_shown[ROWS], start_shown, wfm_shown, tbw_shown;
+    int agc_shown[ROWS], fil_shown[ROWS], now_shown[ROWS], start_shown, wfm_shown, tbw_shown, deemph_shown, nb_shown[3], nr_shown, mon_shown;
 } v;
 
 static void on_return(lv_event_t *e)
@@ -99,8 +105,56 @@ static void on_wfm(lv_event_t *e)
     voice_set_req = VOICE_REQ(VOICE_REQ_WFM_MONO, 0, voice_set_wfm_mono(&s) ? 0 : VOICE_WFM_MONO);
 }
 
+/* WFM's de-emphasis: AUTO (by the region) -> 75 us -> 50 us. Receive
+ * only: the SHARC's WFM audio (drivers/rx_dsp.h) */
+static void on_deemph(lv_event_t *e)
+{
+    struct settings s;
+
+    (void)e;
+    settings_get(&s);
+    voice_set_req = VOICE_REQ(VOICE_REQ_DEEMPH, 0, voice_set_next_deemph(voice_set_deemph(&s)));
+}
+
+/* The NB's LEVEL, WIDTH (10 up) and DEPTH (1 up), as stock's 24 word.
+ * Receive only (drivers/rx_dsp.h) */
+static void on_nb(lv_event_t *e)
+{
+    int k = (int)(intptr_t)lv_event_get_user_data(e);
+    struct settings s;
+
+    settings_get(&s);
+    if (k == 0)
+        voice_set_req = VOICE_REQ(VOICE_REQ_NB_LEVEL, 0, voice_set_next_nb_pct(voice_set_nb_level(&s)));
+    else if (k == 1)
+        voice_set_req = VOICE_REQ(VOICE_REQ_NB_WIDTH, 0, voice_set_next_nb_pct(voice_set_nb_width(&s)));
+    else
+        voice_set_req = VOICE_REQ(VOICE_REQ_NB_DEPTH, 0, voice_set_next_nb_depth(voice_set_nb_depth(&s)));
+}
+
+/* NR's level, 1 up (15 then 0), as stock's 46 word. Receive only */
+static void on_nr(lv_event_t *e)
+{
+    struct settings s;
+
+    (void)e;
+    settings_get(&s);
+    voice_set_req = VOICE_REQ(VOICE_REQ_NR_LEVEL, 0, voice_set_next_nr_level(voice_set_nr_level(&s)));
+}
+
 /* SSB's TX bandwidth: WIDE -> MID -> NAR. Only the transmit audio's
  * passband: it keys nothing (voice_set.h) */
+/* the transmit monitor, OFF <-> ON (to the headphones only; its level
+ * MULTI > MONITOR). Receive side: the SHARC's headphones audio */
+static void on_mon(lv_event_t *e)
+{
+    struct settings s;
+
+    (void)e;
+    settings_get(&s);
+    voice_set_req = VOICE_REQ(VOICE_REQ_MONITOR, 0, !voice_set_monitor(&s));
+}
+
 static void on_tbw(lv_event_t *e)
 {
     struct settings s;
@@ -164,14 +218,24 @@ void voice_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     text(LBL_X, y + 3, tr(STR_VOICE_FUNCS_AT_START), UI_DIM);
     key(FIL_X, y, KEY_W, KEY_H, on_start, 0, &v.start);
     y += ROW_H;
-    v.wfm_shown = v.tbw_shown = -1;
+    v.wfm_shown = v.tbw_shown = v.deemph_shown = v.mon_shown = -1;
     text(LBL_X, y + 3, tr(STR_VOICE_WFM_AUDIO), UI_DIM);
     key(FIL_X, y, KEY_W, KEY_H, on_wfm, 0, &v.wfm);
+    key(NOW_X, y, KEY_W, KEY_H, on_deemph, 0, &v.deemph);     /* its de-emphasis */
     y += ROW_H;
     text(LBL_X, y + 3, tr(STR_VOICE_TBW), UI_DIM);
     key(FIL_X, y, KEY_W, KEY_H, on_tbw, 0, &v.tbw);
+    key(NOW_X, y, KEY_W, KEY_H, on_mon, 0, &v.mon);   /* the transmit monitor; its level MULTI's */
     y += ROW_H;
-    y += 2;
+    text(LBL_X, y + 3, tr(STR_VOICE_NB), UI_DIM);
+    for (int k = 0; k < 3; k++) {
+        v.nb_shown[k] = -1;
+        key(nb_x[k], y, nb_w[k], KEY_H, on_nb, k, &v.nb[k]);
+    }
+    text(NR_LBL_X, y + 3, tr(STR_VOICE_NR), UI_DIM);
+    v.nr_shown = -1;
+    key(NR_X, y, NR_W, KEY_H, on_nr, 0, &v.nr);
+    y += ROW_H;
     for (unsigned i = 0; i < sizeof not_yet / sizeof not_yet[0]; i++, y += GREY_H) {
         small(LBL_X, y, tr_id(not_yet[i][0]), UI_FAINT);
         small(GREY_X, y, tr_id(not_yet[i][1]), UI_FAINT);
@@ -224,15 +288,44 @@ void voice_ui_update(void)
     }
     {
         int mono = voice_set_wfm_mono(&s), tbw = voice_set_tbw(&s);
+        /* the de-emphasis: AUTO shows what the region made of it (the radio task's choice) */
+        int d = voice_set_deemph(&s), us50 = rx_dsp_deemph50 == 1;
+        int shown = d == VOICE_DEEMPH_AUTO ? 3 + us50 : d;
 
         if (mono != v.wfm_shown) {
             v.wfm_shown = mono;
             lv_label_set_text(v.wfm, mono ? tr(STR_VOICE_MONO) : tr(STR_VOICE_STEREO));
         }
+        if (shown != v.deemph_shown) {
+            v.deemph_shown = shown;
+            lv_label_set_text(v.deemph, d == VOICE_DEEMPH_75 ? tr(STR_VOICE_DEEMPH_75)
+                                        : d == VOICE_DEEMPH_50 ? tr(STR_VOICE_DEEMPH_50)
+                                        : us50 ? tr(STR_VOICE_DEEMPH_AUTO50) : tr(STR_VOICE_DEEMPH_AUTO75));
+        }
         if (tbw != v.tbw_shown) {
             v.tbw_shown = tbw;
             lv_label_set_text(v.tbw, tbw == PASSBAND_TBW_WIDE ? tr(STR_VOICE_TBW_WIDE)
                                      : tbw == PASSBAND_TBW_NAR ? tr(STR_VOICE_TBW_NAR) : tr(STR_VOICE_TBW_MID));
+        }
+        if (voice_set_monitor(&s) != v.mon_shown) {
+            v.mon_shown = voice_set_monitor(&s);
+            lv_label_set_text(v.mon, v.mon_shown ? tr(STR_VOICE_MON_ON) : tr(STR_VOICE_MON_OFF));
+        }
+    }
+    {
+        static const uint16_t fmt[3] = { STR_VOICE_NB_LEVEL, STR_VOICE_NB_WIDTH, STR_VOICE_NB_DEPTH };
+        int nb[3] = { voice_set_nb_level(&s), voice_set_nb_width(&s), voice_set_nb_depth(&s) };
+
+        for (int k = 0; k < 3; k++)
+            if (nb[k] != v.nb_shown[k]) {
+                v.nb_shown[k] = nb[k];
+                format(t, sizeof t, tr_id(fmt[k]), nb[k]);
+                lv_label_set_text(v.nb[k], t);
+            }
+        if (voice_set_nr_level(&s) != v.nr_shown) {
+            v.nr_shown = voice_set_nr_level(&s);
+            format(t, sizeof t, tr(STR_VOICE_NR_LEVEL), v.nr_shown);
+            lv_label_set_text(v.nr, t);
         }
     }
 }

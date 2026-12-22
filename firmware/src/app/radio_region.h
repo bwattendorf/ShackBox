@@ -109,6 +109,9 @@ const struct radio_region *radio_region_get(void);
  * only: for a page that marks channels against the bands (chirp_file.c)
  * without naming tx_guard */
 int radio_region_jp(void);
+/* 1 if it is the US one: for the receive side's regional defaults (WFM's
+ * de-emphasis, app/voice_radio.c), read only */
+int radio_region_us(void);
 
 /* the app at start, before any task can key: transmit held until known */
 void radio_region_begin(void);

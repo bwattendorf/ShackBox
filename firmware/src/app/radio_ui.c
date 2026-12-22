@@ -618,9 +618,10 @@ static void multi_values(void)
             format(it->value, sizeof it->value, "%d", s.comp);
             it->level = s.comp * 10;
             break;
-        case M_MONITOR:                 /* not live yet (multi_place.h) */
+        case M_MONITOR:                 /* the transmit monitor's level (dsp/mon.c); on: SET > Voice Modes */
             it->name = tr(STR_RADIO_MONITOR);
-            format(it->value, sizeof it->value, "%s", tr(STR_DISP_NOT_YET));
+            format(it->value, sizeof it->value, "%d%%", s.monitor);
+            it->level = s.monitor;
             break;
         case M_KEY_SPEED:
             it->name = tr(STR_RADIO_KEY_SPEED);
@@ -637,9 +638,9 @@ static void multi_values(void)
             format(it->value, sizeof it->value, "%d.%d", radio_key.delay10 / 10, radio_key.delay10 % 10);
             it->level = (radio_key.delay10 - 20) * 100 / (130 - 20);
             break;
-        case M_TPF:                     /* not live yet (multi_place.h) */
+        case M_TPF:                     /* RTTY's twin peak filter (dsp/tpf.c, voice_radio.c) */
             it->name = tr(STR_RADIO_TPF);
-            format(it->value, sizeof it->value, "%s", tr(STR_DISP_NOT_YET));
+            format(it->value, sizeof it->value, "%s", s.tpf == 1 ? tr(STR_RADIO_ON) : tr(STR_RADIO_OFF));
             break;
         }
     }
@@ -665,6 +666,8 @@ static void multi_adjust(int k, int steps)
     case M_COMP:      s.comp = clamp(s.comp + steps, 0, 10); break;
     case M_KEY_SPEED: s.key_wpm = cw_key_wpm_clamp(s.key_wpm + steps); break;    /* SEND's range (cw_key.h) */
     case M_CW_PITCH:  s.cw_pitch = clamp(s.cw_pitch + steps * 5, 300, 900); break;
+    case M_TPF:       s.tpf = steps > 0 ? 1 : 0; break;     /* ON to the right, OFF to the left */
+    case M_MONITOR:   s.monitor = clamp(s.monitor + steps, 0, 100); break;
     case M_BKIN_DELAY:
         radio_key.delay10 = clamp(radio_key.delay10 + steps, 20, 130);
         radio_ui_keyer_save();

@@ -91,6 +91,11 @@ int radio_region_jp(void)
     return tx_guard_region() == TXG_REGION_JP;
 }
 
+int radio_region_us(void)
+{
+    return tx_guard_region() == TXG_REGION_US;
+}
+
 void radio_region_begin(void)
 {
     tx_guard_hold(TXG_HOLD_WAIT);
