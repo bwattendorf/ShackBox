@@ -718,9 +718,9 @@ void call_ui_fdv(int on)
         sync_ms = now;
     else if (!sync_ms || now - sync_ms >= HOLD_MS)
         return;
-    lv_snprintf(mode, sizeof mode, "FreeDV %s", radio_fdv_name(radio_fdv_mode()));
-    lv_snprintf(snr, sizeof snr, "SNR %d dB", fdv_status.snr);
-    set(line.caller, "SYNC");
+    lv_snprintf(mode, sizeof mode, tr(STR_CALL_FDV_MODE), radio_fdv_name(radio_fdv_mode()));
+    lv_snprintf(snr, sizeof snr, tr(STR_CALL_FDV_SNR), fdv_status.snr);
+    set(line.caller, tr(STR_CALL_FDV_SYNC));
     set_colour(line.caller, sync ? UI_GREEN : UI_FAINT);
     set(line.name, sync ? snr : "");
     set_colour(line.name, UI_FG);

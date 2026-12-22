@@ -897,7 +897,7 @@ static void open_fdv_popup(void)
 
     for (int i = 0; i < RADIO_FDV_MODES; i++)
         names[i] = radio_fdv_name(i);
-    ui_ts_popup_open("FreeDV", names, RADIO_FDV_MODES, radio_fdv_mode(), where_text(), fdv_chosen);
+    ui_ts_popup_open(tr(STR_RADIO_FDV), names, RADIO_FDV_MODES, radio_fdv_mode(), where_text(), fdv_chosen);
 }
 
 /* the filters of the mode the radio is in: none while it is not receiving,
