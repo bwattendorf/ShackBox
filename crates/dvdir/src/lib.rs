@@ -467,6 +467,25 @@ impl<'a> Dir<'a> {
         Ok(Dir { data: bytes, count, built_unix })
     }
 
+    /// Reopen a buffer that [`Dir::open`] has already accepted, without
+    /// re-checking the CRC. Only for a caller that has validated the exact
+    /// same bytes with `open` and is holding on to them (the FFI does this
+    /// so a picker's many `get`s are not each O(n)); returns `None` if the
+    /// header no longer looks like a directory.
+    pub fn trusting(bytes: &'a [u8]) -> Option<Dir<'a>> {
+        let head = bytes.get(..HEADER_LEN)?;
+        if head.get(0..4) != Some(&MAGIC) || *head.get(4)? != VERSION {
+            return None;
+        }
+        let count = get_u32(head.get(12..16)?);
+        let built_unix = get_u32(head.get(8..12)?);
+        let body = (count as usize).checked_mul(REC_LEN)?;
+        if bytes.len() < HEADER_LEN + body + TRAILER_LEN {
+            return None;
+        }
+        Some(Dir { data: bytes, count, built_unix })
+    }
+
     /// Number of entries.
     pub fn len(&self) -> usize {
         self.count as usize
@@ -589,7 +608,7 @@ pub struct Nearest<const N: usize> {
 }
 
 impl<const N: usize> Nearest<N> {
-    pub fn new(lat_e7: i32, lon_e7: i32) -> Self {
+    pub const fn new(lat_e7: i32, lon_e7: i32) -> Self {
         Nearest { lat_e7, lon_e7, best: [None; N], matched: 0 }
     }
 
@@ -698,8 +717,8 @@ impl<const N: usize> Default for Favourites<N> {
 }
 
 impl<const N: usize> Favourites<N> {
-    pub fn new() -> Self {
-        Favourites::default()
+    pub const fn new() -> Self {
+        Favourites { keys: [None; N] }
     }
 
     pub fn len(&self) -> usize {

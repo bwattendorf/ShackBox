@@ -31,6 +31,7 @@ pub mod morse_if;
 pub mod aprsfreq_if;
 pub mod aprsmsg_if;
 pub mod rptdir_if;
+pub mod dvdir_if;
 pub mod preset_if;
 pub mod chirp_if;
 pub mod eq_if;
