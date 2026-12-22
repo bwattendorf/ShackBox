@@ -18,6 +18,8 @@
 #include "world_file.h"
 #include "world_map.h"
 #include "world_ui.h"
+#include "heard_run.h"                  /* who heard our own call (app/heard_run.h) */
+#include "heard.h"
 #include "lang.h"
 
 #define MAP_X   0
@@ -31,6 +33,7 @@
 /* the map's colours with no map file: the sea */
 static const uint8_t plain_sea[3] = { 16, 44, 84 };
 static const uint32_t src_colour[WST_SRC_N] = { 0x60DC8C, 0x40CEEC, 0xB48CFF, 0xFFB840, 0xFF5A6E };
+#define HEARD_LINE_COLOUR 0xFF6FB5      /* who heard us: a pink apart from the station palette */
 static const uint16_t src_name[WST_SRC_N] = { STR_WORLD_FT8, STR_WORLD_FT4, STR_WORLD_WSPR, STR_WORLD_APRS, STR_WORLD_DV };
 
 /* The map is drawn by its object's draw event, BAND_H rows at a time
@@ -180,6 +183,22 @@ static void cross(lv_layer_t *layer, int cx, int cy, int r, uint32_t colour)
     lv_draw_line(layer, &d);
 }
 
+/* a thin line (@colour, opacity @opa); LVGL clips it to the layer */
+static void seg(lv_layer_t *layer, int x0, int y0, int x1, int y1, uint32_t colour, int opa)
+{
+    lv_draw_line_dsc_t d;
+
+    lv_draw_line_dsc_init(&d);
+    d.color = ui_c(colour);
+    d.opa = (lv_opa_t)opa;
+    d.width = 1;
+    d.p1.x = x0;
+    d.p1.y = y0;
+    d.p2.x = x1;
+    d.p2.y = y1;
+    lv_draw_line(layer, &d);
+}
+
 static void on_map_draw(lv_event_t *e)
 {
     lv_layer_t *layer = lv_event_get_layer(e);
@@ -238,6 +257,24 @@ static void on_map_draw(lv_event_t *e)
             x += (p->band % 3 - 1) * 2;
             y += (p->band / 3 % 3 - 1) * 2;
             square(layer, &clip, a.x1 + x, a.y1 + y, 2, scout_ui_colour(p->band));
+        }
+    }
+    /* who heard our own call (heard_run.h): a line from us to each
+     * receiving station, then its marker, newest first and aged out. The
+     * fade is measured from when the spots were fetched (as_of_utc). */
+    {
+        static struct heard_map hm;                     /* 3 KB: not on the stack */
+        struct heard_mark mk[HEARD_MAX];
+        int hn, k;
+
+        heard_run_snapshot(&hm);
+        hn = heard_draw_prep(hm.s, hm.n, hm.have_own, hm.own_lat_e6, hm.own_lon_e6, 0, hm.as_of_utc, WMAP_W, WMAP_H,
+                             mk, HEARD_MAX);
+        for (k = 0; k < hn; k++) {
+            if (mk[k].has_line)
+                seg(layer, a.x1 + mk[k].ox, a.y1 + mk[k].oy, a.x1 + mk[k].mx, a.y1 + mk[k].my, HEARD_LINE_COLOUR,
+                    mk[k].opa);
+            dot(layer, &clip, a.x1 + mk[k].mx, a.y1 + mk[k].my, 3, HEARD_LINE_COLOUR, mk[k].opa, 0);
         }
     }
     /* the sun, and us */
