@@ -293,6 +293,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "hsnet"
+version = "0.1.0"
+
+[[package]]
 name = "il2p"
 version = "0.1.0"
 dependencies = [
