@@ -24,6 +24,9 @@ passes the full host tests and the full UI self-test on the radio; it pins
 VA3BPF's original FPGA (fixed2 waits for its sideband check); transmit
 starts OFF with the 1 % cap; FreeDV is not in it (FREEDV.BIN comes later).
 Release notes: docs/release/v0.6.0-beta.0.md. Bruce posts the launch posts.
+Timing (Bruce, 2026-12-22): publish as soon as the release card passes
+(full host tests and the full UI self-test on the radio, 0 failed); do
+not wait for Wednesday's tinySA bench.
 
 **NOW (Bruce, 2026-12-17 08:52): push what is done and test it.** Do not
 wait for the weekend listen test. (1) Push the firmware work that is
