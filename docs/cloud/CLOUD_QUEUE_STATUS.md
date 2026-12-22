@@ -76,3 +76,53 @@ low-conflict (comments/docs). riscon-research, p25-phase2, tinysa-tool are libra
   not duplicates. RISCON research should tell you which phase RI actually uses before leaning
   on either.
 - tinysa-tool has the tomorrow-evening deadline for the bench; it's the one to check first.
+
+## Update ~14:52 ET — one duplicate caught, one narrowed task fired
+
+- A "cloud/hs-networks-research" task (research + build hotspot network framing for
+  P25 / NXDN / YSF-FCS / D-STAR DPlus+DCS) was proposed but NOT fired: it duplicates
+  cloud/hotspot-nets, which already built crates/hsnet (commit 2026-12-22 12:15) with
+  exactly those formats + link state machine, 33 unit + 4 integration tests passing.
+  **crates/hsnet on branch cloud/hotspot-nets is the build of record for these networks.**
+- Instead fired cloud/hs-provenance (DOCS ONLY, run 14:52 ET): a provenance/licence
+  audit of the formats already in crates/hsnet — for each network, cite the public
+  non-GPL source (URL, date, licence) and confirm it could have been built without
+  reading GPL source (Pi-Star/WPSD/the Gateways/OpenSpot are off-limits); flag any
+  format that can't be backed by a clean public source for Bruce to review. Plus the
+  open question: does P25's standardized network side (TIA-102.BAHA ISSI/CSSI) have a
+  usable public description, or is the hobby P25-reflector UDP format the only one.
+  It does NOT touch crates/hsnet or any code — docs/HS_NETWORKS.md + PROVENANCE.md only.
+- Net: 14 cloud tasks fired today total. hs-provenance's output tells you whether to
+  trust crates/hsnet's formats as clean before merging cloud/hotspot-nets.
+
+## Update ~14:55 ET — cloud/dv-directory fired (15th task)
+
+- cloud/dv-directory: a browsable DV-network directory (DVDIR.BIN) + picker for MENU > DV GW
+  and DR mode LINK + PC tool tools/dvdir_fetch.py. Library + PC tool first; firmware picker/
+  pages/web only if time (told to stub, not push half-working firmware).
+- NOT a duplicate of cloud/ids-pick: ids-pick is the per-CONTACT picker over IDS.BIN (who you
+  talk to, DMR/P25 IDs <-> callsigns); dv-directory is the NETWORK/SERVER directory (which
+  master/reflector/module to link). Different card files. dv-directory was told NOT to build a
+  second talk-group picker over IDS.BIN — keep the TG-name UI in one place.
+- Consistency with cloud/hotspot-nets: firmware links DExtra only for D-STAR, so DPlus REF and
+  DCS are greyed out "not supported yet" in the directory.
+- Shares the Wi-Fi HTTPS fetch path with weather/propagation/pskreporter/heard-fetch (on-radio
+  refresh, OFF by default) — same thin-shared-layer caveat.
+
+## Update ~15:11 ET — 3 more (18 total today); dv-directory re-sent but already running
+
+- cloud/lib-ram-diet (URGENT, may block release): the ARM static lib (.bss+.data of
+  libshackbox_modes) grew ~23 KB on today's master and pushed firmware below the 32768-byte
+  free floor. This is the LIBRARY side; cloud/ram-find + cloud/ram-rec are the firmware side
+  (rec.c ~65 KB). All three must land to clear the floor. lib-ram-diet CHANGES CRATE C
+  SIGNATURES (adds *_in caller-lent forms) — its doc will list which firmware callers the
+  laptop must move. Merge lib-ram-diet and move those callers before trusting the RAM line.
+- cloud/scanner-fixes: (a) AUTO sticks on "AUTO DV" on analog FM (NOAA 162.550) because
+  dstar_stats.syncs counts on FM voice/noise — require a real D-STAR sync before "found",
+  check the same false-found risk on the other AUTO modes; (b) SCANNER page bottom-line overlap.
+- cloud/nightly-checks: firmware/tools/ui_checks_new.py — extra receive-only UI self-test
+  checks for pages added since 12-20 (MONITOR/TPF "not yet", SCANNER/AUTO, call-sign follow,
+  web-login notes, 800 MHz OFF row, hotspot SETUP). Test says a forbidden command (tx/go/md/
+  fpga/put/restart) in the file fails the build.
+- NOTE: cloud/dv-directory appeared again in this batch but was already fired at 14:55 and is
+  running — not re-fired.
