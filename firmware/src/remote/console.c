@@ -433,15 +433,19 @@ static void run_line(char *s)
 /* ---------------------------------------------------------- the port */
 
 /* log on: lines written since the last look, then the prompt and what was
- * being typed, again */
+ * being typed, again. Up to the log's end as it is now: lines written
+ * while these go out wait for the next look, as in "log". Else, on a link
+ * slower than the lines come, it never returns, and nothing typed on any
+ * link is read or answered. */
 static void follow_log(void)
 {
     char s[256];
     int any = 0;
+    uint32_t end = log_head();
 
     if (!cur->follow || !remote_open())
         return;
-    while (log_read_line(&cur->followed, s, sizeof s) > 0) {
+    while ((int32_t)(end - cur->followed) > 0 && log_read_line(&cur->followed, s, sizeof s) > 0) {
         if (log_line_level(s) > level)
             continue;
         if (!any)
