@@ -426,7 +426,7 @@ over-1 W test.
   and latches; FORL ≤ 20 never trips.
 - **Bench (safe high SWR):**
   - Drive at the MIN point (0.1 W or less), 144–148 MHz first.
-  - (a) Dummy load; (b) a 100 Ω load, or two 50 Ω loads in series via a T,
+  - (a) Dummy load; (b) a 100 Ω load, or two 50 Ω loads in parallel via a T (25 Ω, 2:1),
     for 2:1; (c) a short open stub, e.g. a 1 m open-ended coax, for an open
     at the port.
   - Keep each key-up 1–2 s; check the trip time in the log and that ID

@@ -1195,6 +1195,10 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   word, so after a forced off the FPGA and SHARC stay keyed until tx_off()
   runs; the FPGA's 1 ms watchdog cannot see a stopped SHARC. Needs a
   protocol decision (FPGA_REVIEW.md, 2026-12-20).
+  Update 2026-12-22 (bench-plan review): radio.c's cmd() now sends the
+  off word after a forced off (fpga_link_off_due / fpga_link_force_off),
+  so this looks fixed in code; not yet seen on a radio. Bench step 5a
+  (BENCH_TINYSA.md) measures it. The stopped-SHARC case stays open.
 - FPGA review 2026-12-20: FORL reads a few units lower on Open705's FPGA
   because the real drive is 2.6 dB lower (TX IF scaled to 0.742 of the DAC),
   not the meter; the FM S-meter's noise reading is ahead of the SHARC
