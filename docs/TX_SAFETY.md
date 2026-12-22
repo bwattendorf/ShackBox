@@ -11,8 +11,9 @@ power ceiling (sections 2 and 3, item 2). ShackBox has one now. In
 `drivers/tx_guard.c/.h`, host-tested, not yet checked on the bench with a
 power meter:
 
-- **Transmit switch.** SET > Function > Transmit is OFF after a fresh
-  install or a settings reset (settings byte 344, ON only for exactly 1).
+- **Transmit switch.** SET > Function > Transmit is OFF at every start,
+  whatever settings byte 344 says (`tx_enable_load`, 2026-12-22); the
+  operator turns it on, on the radio, each time. The byte is still saved.
   While it is OFF, `tx_guard_may_key` refuses every source first.
 - **Max TX Power**, SET > Function: the operator's ceiling, 1..100 % of
   RF POWER, stepped 1, 2, 5, 10, 25, 50, 100 % on the radio
@@ -286,7 +287,7 @@ partial, **A** absent.
 | **Time-out** | P | Mic/BT PTT: **180 s** (`PTT_MAX_S`) [radio.c:1856-1858, 1884-1886]. Console `tx on S`: at most 30 s [radio.c:1905-1906]. FT8: 14 s [app/ft8_tx.c:24, 274-276]. Digital tail ≤ 800 ms [radio.c:1682, 1945-1948]. Not configurable. |
 | PTT sources | risk | Mic PTT P5_5 **and a Bluetooth headset's PTT** [radio.c:1864; drivers/bt.c:766], live from boot. No PTT lock. |
 | **TX lock gates** | P (UI only) | AUTO TUNE, XFC and VOX keys call `no_transmit()` ("No transmit yet") [app/radio_ui.c:1463-1467, 1507-1509]. FT8 TX is locked at every start until console `ft8 unlock` (not saved) [app/ft8_tx.c:89-90, 365-369]. The BBS is compile-time locked (`BBS_TX_LOCKED`) [app/bbs.h:34; bbs.c:19-20]. **The mic PTT, the BT PTT and console `tx on` are not gated.** |
-| Console reach | risk | The `tx` command [remote/console.c:50] works over **USB, the network console and the web page** [app/main.c:501-503]. Password only if `CONSOLE_PASSWORD` is set in WIFI.TXT; empty means none [wifi/netcon.c:13-14; wifi/web.c:42]. `dsp w` raw words can also start the SHARC's full-scale IF test tone (7E 03) [dsp/tx.c:43-47]. |
+| Console reach | risk | The `tx` command [remote/console.c:50] works over **USB, the network console and the web page** [app/main.c:501-503]. Password only if `CONSOLE_PASSWORD` is set in WIFI.TXT; empty means none [wifi/netcon.c:13-14; wifi/web.c:42]. *ShackBox (2026-12-22): with no `CONSOLE_PASSWORD` the web page serves only a "closed" note, every data request is 403 and port 7050 sends the client away (`web_guard_open`), so the password is required; `tx on`, `go` and `md` are USB console only.* `dsp w` raw words can also start the SHARC's full-scale IF test tone (7E 03) [dsp/tx.c:43-47]. |
 | DV Repeater Monitor | risk | LISTEN INPUT tunes to the repeater **input**. The page says "Receive only: the shift is not used to transmit" [app/dv_rpt_ui.c:154], but a PTT then **transmits on the input frequency**, since TX = RX frequency. |
 | T/R sequence | P | Stock's order and timings are copied, bias last on, first off [radio.c:1714-1823]. HF relay set pulse 5 ms + command + 5 ms ≈ stock's 10 ms [radio.c:1765-1770]. Frequency changes wait while transmitting [radio.c:1976-1977]. |
 | AH-705 tuner | A | Not driven. AUTO TUNE gated. Behaviour with an AH-705 attached under Open705 is unknown. Keep it disconnected. |
@@ -307,8 +308,8 @@ The ranking weighs likelihood × harm (to the radio, the load or the rules).
 > **Status in ShackBox (2026-12-17, firmware/ beta2-next):** this list is
 > the audit of Open705 as it stood on 2026-12-15. Since then ShackBox has
 > added, host-tested only (not yet bench-tested with a power meter):
-> - **SET > Function > Transmit**, OFF by default and OFF again after a
->   fresh install or settings reset (`tx_enable_load`); `tx_guard_may_key`
+> - **SET > Function > Transmit**, OFF at every start whatever was saved
+>   (`tx_enable_load`, 2026-12-22); `tx_guard_may_key`
 >   refuses every source with "transmit is off" before any other check,
 >   and turning it OFF cuts a transmission (`tx_poll`).
 > - **SET > Function > Max TX Power**, default **1 %**
@@ -318,7 +319,9 @@ The ranking weighs likelihood × harm (to the radio, the load or the rules).
 >   clamps the drive DAC value to the ceiling's drive, also for a drive
 >   set by hand; the DAC is written only from these (or 0).
 > - The console's raw writes (`mw`, `dsp w/dac/...`, `tx ...`) ask
->   `tx_guard_raw_ok`; `go` and `tx on` are USB only.
+>   `tx_guard_raw_ok`; `go`, `md` and `tx on` are USB only.
+> - Wi-Fi (2026-12-22): with no `CONSOLE_PASSWORD`, the web page's data and
+>   port 7050 are closed (`web_guard_open`).
 > - Also: the band-plan hold, SWR fold-back and latch, the time-out timer,
 >   the PTT lock, the test-FPGA refusal.
 > The audit `firmware/tools/test_tx_paths.py` (3394 checks) checks that
@@ -513,7 +516,8 @@ over-1 W test.
 
 - **Logic:**
   - `tx on` refused over the network or web unless `CONSOLE_PASSWORD` is
-    set.
+    set. (ShackBox: `tx on` is USB only, and with no `CONSOLE_PASSWORD`
+    the network console and the web page's data are closed.)
   - `tx on`, `tx drive`, `tx bias` and `dsp w 7E...` also need
     `tx expert on`.
 - **Host test:** the permission table.

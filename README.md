@@ -23,8 +23,8 @@ level.
 > here only to say which radio this runs on. Use it at your own risk.
 
 **Transmit warning.** Transmit is **OFF by default**: SET > Function >
-Transmit is OFF after a fresh install and after a settings reset, and
-while it is OFF nothing keys the radio (the transmit code itself checks
+Transmit is OFF at every start, whatever was saved, and you turn it on,
+on the radio, each time. While it is OFF nothing keys the radio (the transmit code itself checks
 it, for every path). Next to it, **Max TX Power** is a ceiling no feature
 or knob goes above: **1 %** unless you raise it, and the build holds every
 transmission to 10 % whatever it says, until power control is checked
@@ -206,7 +206,7 @@ through automatically every night by the [nightly test](#tools-and-testing).
 | MENU > RECORD | **ON RADIO** | Records the receive audio to the card as WAV files. |
 | MENU > DTMF | **PC-TESTED** (in the firmware) | 16 DTMF memories of up to 24 digits in `DTMF.CSV`, with an on-screen keypad. SEND is **TX LOCKED**. |
 | SET > Function | **ON RADIO** | MAIN Dial Auto TS; Auto Power OFF (off, 30 to 120 min); PTT Lock; Time-Out Timer (1 to 30 min, default 3); TX Protection (shows a latched trip); RDS; FT8 in Background; REF Adjust (from Open705). |
-| SET > Function > Transmit, Max TX Power | **BETA** (checked on the bench, December 2026) | The master transmit switch, OFF by default and after a settings reset, and the power ceiling, 1 % by default (1, 2, 5, 10, 25, 50, 100 %). The rows only set the values; the transmit guard checks them before any keying. On the bench, into a dummy load: keying was refused while OFF, turning it OFF during a transmission ended it at once, and setting RF POWER to 50 % did not raise the output above the 1 % level. See [Transmit safety](#transmit-safety). |
+| SET > Function > Transmit, Max TX Power | **BETA** (checked on the bench, December 2026) | The master transmit switch, OFF at every start (whatever was saved; turn it on, on the radio, each time), and the power ceiling (kept), 1 % by default (1, 2, 5, 10, 25, 50, 100 %). The rows only set the values; the transmit guard checks them before any keying. On the bench, into a dummy load: keying was refused while OFF, turning it OFF during a transmission ended it at once, and setting RF POWER to 50 % did not raise the output above the 1 % level. See [Transmit safety](#transmit-safety). |
 | SET > Function > Instant Replay | **PC-TESTED** (in the test build, radio check pending), **RX ONLY** | Keeps the last 10, 20, 30 or 60 s of receive audio (off by default). The SPEECH key plays it again; held for 1 s, it saves it to the card as a recording. Not on transmit or in digital voice modes. How it sounds on a radio is not known yet. See [firmware/docs/REPLAY.md](firmware/docs/REPLAY.md). |
 | SET > Function > USB Audio | **PC-TESTED** (in the test build, radio check pending), **RX ONLY** | The radio's receive audio to the PC as a second USB sound card ("ShackBox RX audio"), for WSJT-X, fldigi or a recorder. OFF by default. Nothing goes from the PC to the transmitter: the USB function has no audio output to the radio. See [firmware/docs/USB_AUDIO.md](firmware/docs/USB_AUDIO.md). |
 | SET > Function > CI-V USB | **PC-TESTED** (in the test build, radio check pending), **RX ONLY** | A second serial port on the USB cable that speaks Icom's CI-V, so wfview, WSJT-X and fldigi (hamlib's IC-705) and logging programs can read and set the frequency, mode and filter and read the S-meter. OFF by default. PTT and every command that touches transmit are answered NG. See [firmware/docs/CIV.md](firmware/docs/CIV.md). |
@@ -364,7 +364,7 @@ bridge, which needs checking against a wattmeter.
 
 | Guard | What it does |
 |---|---|
-| Transmit switch (newer test build) | SET > Function > Transmit: OFF after a fresh install or a settings reset, and OFF until you turn it ON on the radio. While it is OFF the guard refuses every keying path and the screen says "transmit is off" instead of keying; a transmission in progress is cut when it goes OFF. Host-tested, including a check of every transmit path in the sources, and **checked on the radio** on the bench (December 2026): refused while OFF, and a key-up cut within a few milliseconds of turning it OFF. |
+| Transmit switch (newer test build) | SET > Function > Transmit: OFF at every start, whatever was saved, and OFF until you turn it ON on the radio. Max TX Power is kept. While it is OFF the guard refuses every keying path and the screen says "transmit is off" instead of keying; a transmission in progress is cut when it goes OFF. Host-tested, including a check of every transmit path in the sources, and **checked on the radio** on the bench (December 2026): refused while OFF, and a key-up cut within a few milliseconds of turning it OFF. |
 | Max TX Power (newer test build) | SET > Function > Max TX Power: a ceiling in percent of RF POWER that no feature or knob goes above, 1 % by default. The build's own 10 % limit (below) still applies; the row shows what is in force. Higher power is untested until power control is checked on the bench with a power meter. Host-tested and **checked on the radio** on the bench (December 2026): at 1 %, setting RF POWER to 50 % did not raise the output. |
 | Test FPGA (newer test build) | On Open705's test FPGA every keying is refused until you allow it at SET > Function > TX on Test FPGA, asked again at every start. Please do not allow it on the air: SSB and data transmit on that FPGA leave a weak copy on the other sideband (a fix is being made), and its harmonics and spurs are not checked yet. |
 | Band-plan allow-list | Transmit is refused unless the whole emission lies inside an allocation of the plan in force (SET > Function > TX Band Plan). The US plan is a programmer's reading of 47 CFR 97.301/97.303 (70 cm starts at 430 MHz unless you are known to be south of Line A); the Japan, UK, EU (CEPT) and Narrowest plans do the same with theirs, and each is also kept inside the stock IC-705's own plan for that region. On HF, SSB and digital emissions must fit on both sides of the carrier until the HF sideband has been checked. Only a radio whose destination code ShackBox knows gets the US plan (so far one US radio); **every other export radio gets the Narrowest plan** (for example 80 m is 3.500-3.540 MHz and 2 m is 144-146 MHz); Japanese radios keep Japan's. A wider plan only from the USB console with Transmit OFF (`tx region us`, `uk`, `eu` or `jp`). PC-tested, radio check pending. The plans do not know your licence class: keep to your own licence. 4 m (70 MHz) is in the UK plan only, locked until bench-checked. |
@@ -398,7 +398,8 @@ harmonics and spurs against stock's.
 5. To stop: Transmit back to OFF. Report anything odd with the
    [Beta bug report](https://github.com/bwattendorf/ShackBox/issues/new?template=beta-bug.yml) form.
 
-Transmit is OFF again after a fresh install or a settings reset. The full
+Transmit is OFF again at every start: turn it on, on the radio, each
+time. Max TX Power is kept. The full
 steps, and what still protects you while it is ON:
 [docs/INSTALL.md](docs/INSTALL.md#turning-transmit-on-at-your-own-risk).
 
@@ -730,8 +731,10 @@ using Open705's `tools/ic705_update.py` (needs `pyserial`):
   screenshots (`--shot`) and runs console commands (`--cmd`).
 - **Over Wi-Fi.** With the radio on your network, the same tool talks to the
   radio's command line on TCP port 7050:
-  `python3 tools/ic705_update.py --host <radio address> APP.BIN --restart`.
-  Set `CONSOLE_PASSWORD=` in `WIFI.TXT` if others share the network.
+  `python3 tools/ic705_update.py --host <radio address> APP.BIN --restart --password PW`
+  (PW: the `CONSOLE_PASSWORD=` in `WIFI.TXT`). It is required: with none set, port 7050 and
+  the radio's web page are closed, so that nobody else on the network can
+  see or drive the radio.
 - **With a card reader.** Copy the files to `\IC-705\`, put the card back,
   then power down fully (USB and DC unplugged) and tap POWER.
 

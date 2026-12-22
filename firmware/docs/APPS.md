@@ -150,7 +150,7 @@ from `app/hotspot.c` and `wifi/`, the DV modes, under the same rules.
 - **Transmit only through tx_guard and gen_tx.** An app keys the radio
   only by `gen_tx_start` (`app/gen_tx.h`) with a source of its own in
   `tx_guard` (`TXG_SRC_*`) and its rule there, so the Transmit switch
-  (OFF at power-on), Max TX Power (1 % unless saved), the band plan, the
+  (OFF at every start), Max TX Power (1 % unless saved), the band plan, the
   SWR trip, the time-out timer and the automatic-transmit watchdog hold
   as in ShackBox. No `radio_tx_ask`, no `radio_want_tx`, no CAT PTT of
   its own.

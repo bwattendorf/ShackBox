@@ -136,7 +136,7 @@ on a radio. A setting that is saved but read by nothing counts as a bug.
 | CI-V / USB audio | CI-V USB, address, USB Audio | SET > Function | OFF, A4, OFF | S 384..386 | civ_usb, usb_audio | transceive, audio level/rate: missing |
 | AUDIO page | span, ref, time, notch | keys | | RAM | audio_ui | not done |
 | Wi-Fi / web | WLAN, SSID, password | SET > WLAN Set | | card WIFI.TXT | wifi | |
-| | console on, console password, name, power save, TCI | WIFI.TXT only | ON, "", IC705, OFF | card | wifi, netcon | no on-radio editor; one network only |
+| | console on, console password, name, power save, TCI | WIFI.TXT only | ON, "", IC705, OFF | card | wifi, netcon | no on-radio editor; one network only; no console password: web page and port 7050 closed |
 | | Web PTT | SET > Function | OFF | S 399 | web_ptt | |
 | Themes / display | backlight, saver, start screen, theme, card theme, battery bars | SET > Display, Battery | AUTO, OFF, ON, Classic, -, % | S | display, status bar | Meter Peak Hold, Opening Message shown "not yet" |
 | SD / logs | save / load copy | SET > SD Card | | SETBAK.BIN | settings | log level / on-off: missing |
