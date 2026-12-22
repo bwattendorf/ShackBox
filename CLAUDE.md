@@ -199,6 +199,11 @@ harmonic receive also hears an image 78.7 MHz up (800.000 shown hears
 Bruce: "that should work, I want to hear RISCON" (RI's statewide
 public-safety 800 MHz system). Receive only, no decryption; heard or not
 depends on the bench-measured sensitivity, P25 phase and encryption.
+Range decision (Bruce, 2026-12-22, after rx800-fix): 851.000-861.494 MHz
+for now (the f - 39.35 MHz product, f - 2*IF out of the mixer, reaches
+the cellular guard above that); raise the top to ~867.1 MHz only if the
+bench shows no response at f - IF. RISCON's towers (FCC WQDV555,
+851-862 MHz) are inside.
 
 **CLOUD WORK STARTED 2026-12-22 afternoon (Bruce, 7 more):**
 cloud/ram-find (firmware/ allowed: free or lend >= 8 KB of static RAM;
