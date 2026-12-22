@@ -231,11 +231,21 @@ fn firmware_band_table_against_stock() {
 
 // -- destination code -> stock plan, and the effective (intersected) table.
 
-/// Read one firmware tx_guard table by its C symbol name.
+/// Read one firmware tx_guard table by its C symbol name: its entries are
+/// written in tx_guard.c's initializer, or that initializer is one
+/// `#include "board_tx_bands_*.h"` of the IC-705's board file.
 fn fw_named(symbol: &str, name: &'static str) -> FwTable {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../firmware/src/drivers/tx_guard.c");
-    let src = std::fs::read_to_string(path).expect("firmware/src/drivers/tx_guard.c");
-    parse_table(&src, symbol, name)
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../firmware/src");
+    let read = |rel: &str| std::fs::read_to_string(format!("{dir}/{rel}")).unwrap_or_else(|e| panic!("firmware/src/{rel}: {e}"));
+    let src = read("drivers/tx_guard.c");
+    let start = src.find(&format!("{symbol}[] = {{")).unwrap_or_else(|| panic!("{symbol} not found"));
+    let body = &src[start..];
+    let body = &body[..body.find("};").unwrap_or_else(|| panic!("{symbol}: no end"))];
+    let body = body.split_once('\n').map_or("", |(_, rest)| rest);
+    match body.trim().strip_prefix("#include \"").and_then(|r| r.strip_suffix('"')) {
+        Some(file) => parse_entries(&read(&format!("board/ic705/{file}")), name),
+        None => parse_entries(body, name),
+    }
 }
 
 #[test]
