@@ -16,6 +16,7 @@
 #include "task.h"
 #include "errors.h"
 #include "fat.h"
+#include "heap_room.h"
 #include "layout.h"
 #include "lib.h"
 #include "dsp.h"
@@ -60,14 +61,16 @@
 
 volatile int ui_request;
 volatile int ui_layout_state;
-char ui_layout_text[UI_LAYOUT_MAX_TEXT + 1];
+char *volatile ui_layout_text;          /* from the heap while WANTED (ui_cmd.h) */
 char ui_layout_result[96];
 
-/* \IC-705\@name into ui_layout_text, then asks the gui task for it;
- * 0 if asked, else an error code */
+/* \IC-705\@name into a block from the heap (ui_layout_text), then asks
+ * the gui task for it; 0 if asked, else an error code (E_BUSY: the last
+ * one not built yet; E_NOMEM: no room in the heap for it now) */
 static int ask_file(const char *name)
 {
-    uint32_t dir, cluster, size;
+    uint32_t dir, cluster, size, room;
+    char *t;
     int r;
 
     if (!ic705_dir && (r = card_open()))
@@ -80,9 +83,19 @@ static int ask_file(const char *name)
         return r;
     if (size > UI_LAYOUT_MAX_TEXT)
         return E_TOOBIG;
-    if ((r = fat_load(cluster, size, (uint8_t *)ui_layout_text, UI_LAYOUT_MAX_TEXT)))
+    if (!size)
+        return E_EMPTY;
+    if (ui_layout_state == UI_LAYOUT_WANTED)
+        return E_BUSY;                  /* the gui task has the last one */
+    room = (size + 511) / 512 * 512;    /* fat_load reads whole sectors */
+    if (!heap_room(room + 1) || !(t = pvPortMalloc(room + 1)))
+        return E_NOMEM;
+    if ((r = fat_load(cluster, size, (uint8_t *)t, room))) {
+        vPortFree(t);
         return r;
-    ui_layout_text[size] = 0;
+    }
+    t[size] = 0;
+    ui_layout_text = t;
     __asm__ volatile("" ::: "memory");  /* the text in place before the flag */
     ui_layout_state = UI_LAYOUT_WANTED;
     return 0;
@@ -287,7 +300,7 @@ static int cmd_ui(int argc, char **argv)
         return CMD_OK;
     }
     if (same_text(argv[0], "default")) {
-        ui_layout_text[0] = 0;
+        ui_layout_text = 0;
         __asm__ volatile("" ::: "memory");
         ui_layout_state = UI_LAYOUT_WANTED;
     } else if ((r = ask_file(argc > 1 ? argv[1] : LAYOUT_FILE))) {
@@ -840,8 +853,8 @@ void ui_cmd_started(int rebuild)
 
     if (r && r != E_NOFILE)
         LOGW("layout: %s: %s", LAYOUT_FILE, error_name(r));
-    if (r && rebuild) {                 /* the built-in layout, built again */
-        ui_layout_text[0] = 0;
+    if (r && rebuild && ui_layout_state != UI_LAYOUT_WANTED) {  /* the built-in layout, built again */
+        ui_layout_text = 0;
         __asm__ volatile("" ::: "memory");
         ui_layout_state = UI_LAYOUT_WANTED;
     }

@@ -318,9 +318,12 @@ static void tenth(void)
     }
     ui_request = UI_REQ_NONE;
     if (ui_layout_state == UI_LAYOUT_WANTED) {
+        char *text = ui_layout_text;    /* from the heap (ui_cmd.h); 0 the built-in one */
+
         theme_card_take();
-        radio_ui_layout(ui_layout_text[0] ? ui_layout_text : 0, ui_layout_result,
-                        sizeof ui_layout_result);
+        radio_ui_layout(text, ui_layout_result, sizeof ui_layout_result);
+        ui_layout_text = 0;
+        vPortFree(text);
         ui_layout_state = UI_LAYOUT_DONE;
     }
     if (radio_ui_shown())

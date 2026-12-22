@@ -405,9 +405,12 @@ static void gui_task(void *arg)
             }
             ui_request = UI_REQ_NONE;
             if (ui_layout_state == UI_LAYOUT_WANTED) {         /* "ui reload", start-up */
+                char *text = ui_layout_text;    /* the file's, from the heap; 0 the built-in one */
+
                 theme_card_take();      /* the theme the settings name, read at start (theme_card.h) */
-                radio_ui_layout(ui_layout_text[0] ? ui_layout_text : 0, ui_layout_result,
-                                sizeof ui_layout_result);
+                radio_ui_layout(text, ui_layout_result, sizeof ui_layout_result);
+                ui_layout_text = 0;
+                vPortFree(text);        /* the layout built has its own copy (layout.c) */
                 __asm__ volatile("" ::: "memory");
                 ui_layout_state = UI_LAYOUT_DONE;
             }

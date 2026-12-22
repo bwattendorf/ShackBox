@@ -19,12 +19,15 @@ int ui_remote_input(char *line);
 enum { UI_REQ_NONE, UI_REQ_MAIN, UI_REQ_DEBUG, UI_REQ_DEMO, UI_REQ_NODEMO, UI_REQ_HISTORY };
 extern volatile int ui_request;
 
-/* A new layout: the remote task fills ui_layout_text (an empty string: the
- * built-in one) and sets WANTED; the gui task builds it, writes what came
- * of it in ui_layout_result and sets DONE. */
+/* A new layout: the remote task points ui_layout_text at the file's text,
+ * in a block from the heap (0: the built-in one) and sets WANTED; the gui
+ * task builds it, gives the block back (vPortFree), sets ui_layout_text
+ * to 0, writes what came of it in ui_layout_result and sets DONE. The
+ * text (up to UI_LAYOUT_MAX_TEXT, 32 KB) is in the heap only while it
+ * waits to be built, not in .bss all the time. */
 enum { UI_LAYOUT_IDLE, UI_LAYOUT_WANTED, UI_LAYOUT_DONE };
 extern volatile int ui_layout_state;
-extern char ui_layout_text[];
+extern char *volatile ui_layout_text;
 extern char ui_layout_result[96];
 
 extern const struct remote_command ui_commands[];
