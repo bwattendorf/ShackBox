@@ -170,6 +170,18 @@
 #define SDP_MORSE_SCORE "SCORES.TXT"    /* ... the same as text, written whole */
 #define SDP_MORSE_TMP   "MORSE.TMP"     /* ... a file being written, renamed once whole */
 #define SDP_MORSE_EXT   "TXT"           /* ... training files, NAME.TXT, read only */
+/* the online update (app/update.c, docs/UPDATE_MANIFEST.md); the
+ * manifests' own names (SHACKBOX/UPDATE/PENDING.TXT ...) and the files it
+ * installs come from shackbox-modes' planner */
+#define SDP_UPD_BUSY    "UPDBUSY.TXT"   /* in \SHACKBOX, empty: an update is changing the card */
+#define SDP_D_UPDATE    "UPDATE"        /* \SHACKBOX\UPDATE: the planner's manifests, and: */
+#define SDP_UPD_DL      "DOWNLOAD.TXT"  /* ... the signed manifest of a download in progress */
+#define SDP_UPD_PENDING "PENDING.TXT"   /* ... the planner's: a swap in progress (tests/test_update.c checks */
+#define SDP_UPD_INSTALL "INSTALLD.TXT"  /* ... the installed release      these three against its actions) */
+#define SDP_UPD_PREV    "PREVIOUS.TXT"  /* ... the release kept to go back to */
+#define SDP_D_LANG      "LANG"          /* \SHACKBOX\LANG: language packs an update may bring (docs/UPDATE_MANIFEST.md) */
+#define SDP_D_UPD_IN    "IN"            /* ... \SHACKBOX\UPDATE\IN: a release copied in, for the console's test */
+#define SDP_UPD_IN_MF   "MANIFEST.TXT"  /* ... its manifest; its files under their card paths */
 #define SDP_MOVE_TMP    "MOVING.TMP"    /* sd_move.c: a file on its way into CONFIG */
 #define SDP_MOVED_EXT   "OLD"           /* sd_move.c: \IC-705\MEMORY.CSV, once copied, is MEMORY.OLD */
 #define SDP_PACK        "PACK.TXT"      /* a pack's manifest (pack.h) */

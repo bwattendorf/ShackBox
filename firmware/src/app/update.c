@@ -1,0 +1,882 @@
+/* The online update on the radio's side: shackbox-modes' planner (sbx_upd_*)
+ * driven against the card through fs/fat.c. See update.h for what it keeps
+ * true at every card write, docs/cloud/update-radio.md for the tests. */
+#include "update.h"
+#include "errors.h"
+#include "fat.h"
+#include "lib.h"
+#include "log.h"
+#include "sd_paths.h"
+#include "shackbox_update.h"
+
+#define TAG "update"
+
+static struct {
+    const struct upd_io *io;
+    uint8_t *mf, *inst, *prev;  /* the offered manifest; INSTALLD.TXT, PREVIOUS.TXT read */
+    uint32_t mf_len;
+    uint8_t *buf;               /* copying, streaming */
+    uint32_t buf_room;
+    uint8_t *work;
+    uint32_t work_size;
+    uint8_t keys[4 * 32];
+    int nkeys, channel, ready;
+    uint32_t seq;
+    int offered;                /* mf holds the release on offer */
+    int got;                    /* all downloaded and checked, the swap not begun */
+    int card_err;               /* the last card action's E_ code */
+    int restart_asked;
+    int leaky;                  /* a card error this session: lost clusters possible */
+    uint32_t freed, mirrored;
+} u;
+
+/* ------------------------------------------------------------ the radio */
+
+static int battery_ok(void)
+{
+    return u.io && u.io->battery_ok ? u.io->battery_ok(u.io->ctx) != 0 : 1;
+}
+
+static int transmitting(void)
+{
+    return u.io && u.io->transmitting ? u.io->transmitting(u.io->ctx) != 0 : 0;
+}
+
+static void stamp(uint16_t *date, uint16_t *time)
+{
+    *date = 0x5B87;             /* 2025-12-07: any valid date */
+    *time = 0;
+    if (u.io && u.io->stamp)
+        u.io->stamp(u.io->ctx, date, time);
+}
+
+/* ------------------------------------------------------------- the card */
+
+static int note(int r)
+{
+    if (r) {
+        u.card_err = r;
+        /* a write that failed may have left a chain no entry points at;
+         * the logical refusals (full, no such file ...) leave none */
+        if (r != E_FULL && r != E_DIRFULL && r != E_NOFILE && r != E_UNUSABLE && r != E_TOOBIG &&
+            r != E_NOMEM && r != E_EMPTY)
+            u.leaky = 1;
+    }
+    return r;
+}
+
+/* fat_done(@r), noting a chain not given back (E_NOTFREED: done, but
+ * lost clusters left for the next start's sweep) */
+static int done_(int r)
+{
+    if (r == E_NOTFREED)
+        u.leaky = 1;
+    return fat_done(r);
+}
+
+/* "IC-705/APPS/XARA.BIN": the folders (5 at most) walked from the root (made if @make),
+ * the folder's first cluster into *@dir, the name into @name (13 bytes) */
+static int resolve(const char *path, int make, uint32_t *dir, char *name)
+{
+    char part[13];
+    uint32_t d = 0, size;
+    int n = 0, parts = 0;
+
+    for (const char *p = path;; p++) {
+        if (*p == '/' || !*p) {
+            if (!n || n > 12)
+                return E_NOFILE;
+            part[n] = 0;
+            if (!*p)
+                break;
+            if (++parts > 5)
+                return E_NOFILE;
+            {
+                uint32_t c;
+                int r = fat_find_in(d, part, 1, &c, &size);
+
+                if (r == E_NOFILE && make) {
+                    uint16_t date, time;
+
+                    stamp(&date, &time);
+                    r = fat_mkdir(d, part, date, time, &c);
+                }
+                if (r)
+                    return r;
+                d = c;
+            }
+            n = 0;
+            continue;
+        }
+        if (n >= 12)
+            return E_NOFILE;
+        part[n++] = *p;
+    }
+    memcpy(name, part, (unsigned)n + 1);
+    *dir = d;
+    return 0;
+}
+
+static int find(const char *path, uint32_t *cluster, uint32_t *size)
+{
+    char name[13];
+    uint32_t dir;
+    int r = resolve(path, 0, &dir, name);
+
+    return r ? r : fat_find_in(dir, name, 0, cluster, size);
+}
+
+static int exists(const char *path)
+{
+    uint32_t c, s;
+
+    return find(path, &c, &s) == 0;
+}
+
+/* a small file (a manifest) into @dest: its length, or < 0 */
+static int read_small(const char *path, uint8_t *dest, uint32_t room)
+{
+    uint32_t c, size;
+    int r = find(path, &c, &size);
+
+    if (r)
+        return r;
+    if (!size || size > room || size > UPD_MANIFEST_MAX)
+        return E_TOOBIG;
+    if ((r = fat_load(c, size, dest, room)))
+        return r;
+    return (int)size;
+}
+
+/* the chunk streamed at a time: whole clusters of the buffer */
+static uint32_t chunk_size(void)
+{
+    uint32_t clusters, cb;
+
+    fat_size(&clusters, &cb);
+    if (!cb)
+        return 0;
+    return u.buf_room / cb * cb;
+}
+
+/* @src copied to @dst, which it replaces in one directory sector if it is
+ * there (fat_stream_end); @src stays */
+static int copy_file(const char *src, const char *dst)
+{
+    struct fat_stream s = { 0, 0, 0 };
+    struct fat_reader rd;
+    uint32_t c, size, dir, chunk = chunk_size();
+    char name[13];
+    uint16_t date, time;
+    int r;
+
+    if (!chunk)
+        return E_NOMEM;
+    if ((r = find(src, &c, &size)) || (r = resolve(dst, 1, &dir, name)))
+        return r;
+    fat_reader_open(&rd, c, size);
+    for (uint32_t off = 0; off < size; off += chunk) {
+        uint32_t n = size - off < chunk ? size - off : chunk;
+
+        if ((r = fat_read_at(&rd, off, u.buf, n))) {
+            fat_stream_cancel(&s);
+            return note(r);
+        }
+        if ((r = fat_stream_add(&s, u.buf, n)))
+            return note(r);             /* cancelled already */
+    }
+    stamp(&date, &time);
+    return done_(fat_stream_end(&s, dir, name, date, time));
+}
+
+static int delete_path(const char *path)
+{
+    char name[13];
+    uint32_t dir;
+    int r = resolve(path, 0, &dir, name);
+
+    if (r == E_NOFILE)
+        return 0;                       /* no such folder: no such file */
+    if (r)
+        return r;
+    r = done_(fat_delete(dir, name));
+    return r == E_NOFILE ? 0 : r;
+}
+
+/* An installed file (not a temporary .N??, not a kept .P??, not the
+ * update's own manifests): one that must never be missing. */
+static int installed_file(const char *path)
+{
+    const char *dot = 0;
+
+    for (const char *p = path; *p; p++)
+        if (*p == '.')
+            dot = p;
+    {
+        char upd[40];
+
+        format(upd, sizeof upd, "%s/%s/", SDP_NEW_HOME, SDP_D_UPDATE);
+        if (!strncmp(path, upd, strlen(upd)))
+            return 0;
+    }
+    return !(dot && (dot[1] == 'N' || dot[1] == 'P'));
+}
+
+/* @src to @dst (replacing it): renamed (one directory sector) when @dst
+ * is not there and @src may go; else copied over @dst, then @src deleted
+ * unless it is an installed file. 0, E_NOFILE (no @src), or an error. */
+static int move(const char *src, const char *dst)
+{
+    char sn[13], dn[13];
+    uint32_t sd, dd, c, s;
+    int keep = installed_file(src), r;
+
+    if ((r = resolve(src, 0, &sd, sn)))
+        return r;
+    if ((r = fat_find_in(sd, sn, 0, &c, &s)))
+        return r;
+    if ((r = resolve(dst, 1, &dd, dn)))
+        return r;
+    if (!keep && dd == sd && fat_find_in(dd, dn, 0, &c, &s) == E_NOFILE)
+        return fat_rename(sd, sn, dn);
+    if ((r = copy_file(src, dst)))
+        return r;
+    return keep ? 0 : delete_path(src);
+}
+
+/* ------------------------------------------------------ the allow-list */
+
+static int ends(const char *s, const char *tail)
+{
+    unsigned a = strlen(s), b = strlen(tail);
+
+    return a >= b && !strcmp(s + a - b, tail);
+}
+
+/* the 3-letter extension of a name, the temporary or kept form turned back
+ * ("NBI" -> 'B','I' with @base_ext "BIN"): 1 if @name's extension is @ext
+ * or its N/P form */
+static int ext_is(const char *name, const char *ext)
+{
+    const char *dot = 0;
+
+    for (const char *p = name; *p; p++)
+        if (*p == '.')
+            dot = p;
+    if (!dot || strlen(dot + 1) != 3)
+        return 0;
+    if (!strcmp(dot + 1, ext))
+        return 1;
+    return (dot[1] == 'N' || dot[1] == 'P') && dot[2] == ext[0] && dot[3] == ext[1];
+}
+
+static int no_dots_but_one(const char *name)
+{
+    int dots = 0;
+
+    for (const char *p = name; *p; p++) {
+        if (*p == '.')
+            dots++;
+        else if (!((*p >= 'A' && *p <= 'Z') || (*p >= '0' && *p <= '9') || *p == '_' || *p == '-'))
+            return 0;
+    }
+    return dots == 1;
+}
+
+int upd_path_allowed(const char *path)
+{
+    char a[UPD_PATH], *parts[4];
+    int n = 0;
+
+    if (!path || strlen(path) >= sizeof a)
+        return 0;
+    memcpy(a, path, strlen(path) + 1);
+    parts[n++] = a;
+    for (char *p = a; *p; p++)
+        if (*p == '/') {
+            if (n == 4)
+                return 0;
+            *p = 0;
+            parts[n++] = p + 1;
+        }
+    {
+        const char *f = parts[n - 1];
+
+        if (!no_dots_but_one(f) || ext_is(f, "DAT"))
+            return 0;
+        if (n == 2 && !strcmp(parts[0], SDP_OLD_HOME)) {
+            /* the program files of \IC-705, by name (never SETTINGS.BIN,
+             * the EEPROM backups, WIFI.TXT, LOG.TXT, IDS.BIN, FPGA.BIN ...) */
+            static const char *const ok[] = { SDP_APP, SDP_BOOT, SDP_DSPPROG, SDP_FPGATEST, WMAP_FILE };
+            const char *dot = f;
+
+            while (*dot && *dot != '.')
+                dot++;
+            for (unsigned i = 0; i < sizeof ok / sizeof ok[0]; i++) {
+                const char *o = ok[i], *od = o;
+
+                while (*od && *od != '.')
+                    od++;
+                if ((unsigned)(dot - f) == (unsigned)(od - o) && !strncmp(f, o, (unsigned)(dot - f)) &&
+                    ext_is(f, od + 1))
+                    return 1;
+            }
+            return 0;
+        }
+        if (n == 3 && !strcmp(parts[0], SDP_OLD_HOME) && !strcmp(parts[1], SDP_APPS_DIR))
+            return ext_is(f, "BIN");
+        if (n == 3 && !strcmp(parts[0], SDP_NEW_HOME) && !strcmp(parts[1], SDP_D_MAPS))
+            return ext_is(f, "MAP");
+        if (n == 3 && !strcmp(parts[0], SDP_NEW_HOME) && !strcmp(parts[1], SDP_D_LANG))
+            return ext_is(f, "TXT") || ext_is(f, "FNT");
+        if (n == 3 && !strcmp(parts[0], SDP_NEW_HOME) && !strcmp(parts[1], SDP_D_UPDATE))
+            return ends(f, ".TXT");
+        if (n == 2 && !strcmp(parts[0], SDP_NEW_HOME))
+            return !strcmp(f, SDP_UPD_BUSY);
+    }
+    return 0;
+}
+
+int upd_temp_path(const char *path, char *out)
+{
+    unsigned n = strlen(path);
+    const char *dot = 0;
+
+    for (const char *p = path; *p; p++)
+        if (*p == '.')
+            dot = p;
+        else if (*p == '/')
+            dot = 0;
+    if (!dot || n >= UPD_PATH || strlen(dot + 1) != 3)
+        return -1;
+    memcpy(out, path, n + 1);
+    out[dot - path + 1] = 'N';
+    out[dot - path + 2] = dot[1];
+    out[dot - path + 3] = dot[2];
+    return 0;
+}
+
+/* --------------------------------------------- the planner's card actions */
+
+static void bookkeeping_path(char *out, int room, const char *name)
+{
+    format(out, room, "%s/%s/%s", SDP_NEW_HOME, SDP_D_UPDATE, name);
+}
+
+static void busy_path(char *out, int room)
+{
+    format(out, room, "%s/%s", SDP_NEW_HOME, SDP_UPD_BUSY);
+}
+
+/* \SHACKBOX\UPDBUSY.TXT made, empty: one directory sector, no cluster
+ * (fat_append of nothing), so no power cut while making it loses one */
+static int mark_busy(void)
+{
+    char p[UPD_PATH], name[13];
+    uint32_t dir;
+    uint16_t date, time;
+    int r;
+
+    busy_path(p, sizeof p);
+    if ((r = resolve(p, 0, &dir, name)))
+        return r == E_NOFILE ? UPD_E_NOTREADY : r;
+    stamp(&date, &time);
+    return note(fat_append(dir, name, u.buf, 0, date, time));
+}
+
+static int unmark_busy(void)
+{
+    char p[UPD_PATH];
+
+    if (u.leaky) {                      /* kept: the next start gives lost clusters back */
+        log_write(LOG_WARN, TAG, "a card error during the update: the card is mended at the next start");
+        return 0;
+    }
+    busy_path(p, sizeof p);
+    return note(delete_path(p));
+}
+
+static int download(const struct sbx_upd_action *a)
+{
+    struct fat_stream s = { 0, 0, 0 };
+    uint32_t chunk = chunk_size(), fill = 0, dir, size;
+    char name[13], mpath[SBX_UPD_PATH];
+    uint16_t date, time;
+    int r;
+
+    if (!chunk) {
+        note(E_NOMEM);
+        return sbx_upd_download_failed();
+    }
+    if (!upd_path_allowed(a->path) || sbx_upd_file_info(a->index, mpath, &size) ||
+        (r = note(resolve(a->path, 1, &dir, name))) ||
+        u.io->file_open(u.io->ctx, a->index, mpath, a->size))
+        return sbx_upd_download_failed();
+    for (;;) {
+        int n = u.io->file_read(u.io->ctx, u.buf + fill, chunk - fill);
+
+        if (n < 0) {                    /* the connection failed */
+            fat_stream_cancel(&s);
+            if (u.io->file_close)
+                u.io->file_close(u.io->ctx);
+            return sbx_upd_download_failed();
+        }
+        if (n == 0)
+            break;
+        if ((uint32_t)n > chunk - fill)
+            n = (int)(chunk - fill);
+        sbx_upd_data(u.buf + fill, (uint32_t)n, battery_ok(), transmitting());
+        if (!sbx_upd_is_downloading()) {    /* too long, low battery, transmitting */
+            fat_stream_cancel(&s);
+            if (u.io->file_close)
+                u.io->file_close(u.io->ctx);
+            return 0;
+        }
+        fill += (uint32_t)n;
+        if (fill == chunk) {
+            if (note(fat_stream_add(&s, u.buf, chunk))) {
+                if (u.io->file_close)
+                    u.io->file_close(u.io->ctx);
+                return sbx_upd_download_failed();
+            }
+            fill = 0;
+        }
+    }
+    if (u.io->file_close)
+        u.io->file_close(u.io->ctx);
+    if (fill && note(fat_stream_add(&s, u.buf, fill)))
+        return sbx_upd_download_failed();
+    /* named only now, in one directory sector (the planner checks the size
+     * and SHA-256 next: a bad one is deleted with the rest) */
+    stamp(&date, &time);
+    if (note(done_(fat_stream_end(&s, dir, name, date, time))))
+        return sbx_upd_download_failed();
+    return sbx_upd_file_end();
+}
+
+static int act(const struct sbx_upd_action *a)
+{
+    int r;
+
+    if (a->kind == SBX_UPD_RESTART) {
+        u.restart_asked = 1;
+        return 1;
+    }
+    if (!upd_path_allowed(a->path) || ((a->kind == SBX_UPD_RENAME || a->kind == SBX_UPD_MOVE_IF) &&
+                                       !upd_path_allowed(a->path2))) {
+        log_write(LOG_ERROR, TAG, "refused a card action outside the update's files: %s", a->path);
+        return 0;
+    }
+    switch (a->kind) {
+    case SBX_UPD_DELETE:
+        return note(delete_path(a->path)) == 0;
+    case SBX_UPD_EXISTS:
+        return exists(a->path);
+    case SBX_UPD_RENAME:
+    case SBX_UPD_MOVE_IF:
+        r = move(a->path, a->path2);
+        if (r == E_NOFILE && !exists(a->path))
+            return a->kind == SBX_UPD_MOVE_IF;
+        return note(r) == 0;
+    case SBX_UPD_SAVE_PENDING: {
+        char name[13];
+        uint32_t dir;
+        uint16_t date, time;
+
+        stamp(&date, &time);
+        if (note(resolve(a->path, 1, &dir, name)))
+            return 0;
+        return note(done_(fat_write(dir, name, u.mf, u.mf_len, date, time))) == 0;
+    }
+    default:
+        return 0;
+    }
+}
+
+/* The planner's actions until it has none (or, @before_swap, until its
+ * next is not a download): 0, or UPD_E_ARG */
+static int run(int before_swap)
+{
+    for (int guard = 0; guard < 10000; guard++) {
+        struct sbx_upd_action a;
+        int k = sbx_upd_next(battery_ok(), transmitting(), &a);
+
+        if (k < 0)
+            return UPD_E_ARG;
+        if (k == SBX_UPD_NONE)
+            return 0;
+        if (k == SBX_UPD_DOWNLOAD) {
+            download(&a);
+            continue;
+        }
+        if (before_swap && k == SBX_UPD_DELETE) {
+            char prev[UPD_PATH];
+
+            /* the swap's first action (PREVIOUS.TXT deleted, before any
+             * installed file is touched): held for upd_install */
+            bookkeeping_path(prev, sizeof prev, SDP_UPD_PREV);
+            if (!strcmp(a.path, prev))
+                return 0;
+        }
+        sbx_upd_done(act(&a));
+    }
+    return UPD_E_ARG;
+}
+
+/* ------------------------------------------------------------------ API */
+
+int upd_init(const struct upd_io *io, const uint8_t *keys32, int nkeys, uint32_t installed_seq,
+             int channel, uint8_t *work, uint32_t work_size)
+{
+    int r;
+
+    u.ready = 0;
+    if (!io || !io->fetch_manifest || !io->file_open || !io->file_read || !keys32 || nkeys < 1 ||
+        nkeys > 4 || !work || ((uintptr_t)work & 3) || work_size < UPD_WORK_MIN)
+        return UPD_E_ARG;
+    if ((r = sbx_upd_init(keys32, nkeys, installed_seq, channel, 0)))
+        return r;
+    memset(&u, 0, sizeof u);
+    u.io = io;
+    memcpy(u.keys, keys32, (unsigned)nkeys * 32);
+    u.nkeys = nkeys;
+    u.seq = installed_seq;
+    u.channel = channel;
+    u.work = work;
+    u.work_size = work_size;
+    u.mf = work;
+    u.inst = work + UPD_MANIFEST_MAX;
+    u.prev = work + 2 * UPD_MANIFEST_MAX;
+    u.buf = work + 3 * UPD_MANIFEST_MAX;
+    u.buf_room = work_size - 3 * UPD_MANIFEST_MAX;
+    u.ready = 1;
+    return 0;
+}
+
+static int need_recovery(void)
+{
+    char p[UPD_PATH];
+
+    busy_path(p, sizeof p);
+    if (exists(p))
+        return 1;
+    bookkeeping_path(p, sizeof p, SDP_UPD_DL);
+    if (exists(p))
+        return 1;
+    bookkeeping_path(p, sizeof p, SDP_UPD_PENDING);
+    return exists(p);
+}
+
+int upd_check(uint32_t now_s)
+{
+    char p[UPD_PATH];
+    uint32_t len = 0;
+    int il, v;
+
+    if (!u.ready)
+        return UPD_E_ARG;
+    if (sbx_upd_state() == 2)
+        return -1;                      /* busy */
+    if (need_recovery())
+        return UPD_E_RECOVER;
+    u.offered = u.got = 0;
+    if (u.io->fetch_manifest(u.io->ctx, u.mf, UPD_MANIFEST_MAX, &len) || !len || len > UPD_MANIFEST_MAX)
+        return UPD_E_FETCH;
+    u.mf_len = len;
+    bookkeeping_path(p, sizeof p, SDP_UPD_INSTALL);
+    il = read_small(p, u.inst, UPD_MANIFEST_MAX);
+    v = sbx_upd_offer(u.mf, len, il > 0 ? u.inst : 0, il > 0 ? (uint32_t)il : 0, now_s);
+    if (v >= 0)
+        u.offered = 1;
+    return v;
+}
+
+/* Is there room on the card: every new file twice (downloaded, then
+ * copied over the installed one), every installed one it replaces once
+ * (its kept copy), and a margin? */
+static int room_enough(void)
+{
+    struct sbx_upd_info info;
+    uint32_t clusters, cb, need = 16, at = 2, free = 0;
+
+    fat_size(&clusters, &cb);
+    if (!cb || sbx_upd_offer_info(&info))
+        return 0;
+    for (uint32_t i = 0; i < info.nfiles; i++) {
+        char path[SBX_UPD_PATH];
+        uint32_t size, c, old;
+
+        if (sbx_upd_file_info(i, path, &size))
+            return 0;
+        need += 2 * ((size + cb - 1) / cb);
+        if (!find(path, &c, &old))
+            need += (old + cb - 1) / cb;
+    }
+    while (at < clusters + 2 && free < need)
+        if (fat_count_free(&at, 4096, &free))
+            return 0;
+    return free >= need;
+}
+
+int upd_get(int consent)
+{
+    char p[UPD_PATH];
+    int r, st;
+
+    if (!u.ready)
+        return UPD_E_ARG;
+    if (u.got)
+        return 0;
+    if (!u.offered)
+        return UPD_E_STATE;
+    st = sbx_upd_state();
+    if (st != 1 && st != 3)
+        return UPD_E_STATE;
+    if (!battery_ok())
+        return -6;
+    if (transmitting())
+        return -7;
+    {   /* the planner's own refusals, before anything is written */
+        struct sbx_upd_info info;
+
+        if (sbx_upd_offer_info(&info))
+            return UPD_E_STATE;
+        if (info.verdict == 4)
+            return -3;
+        if (info.verdict == 3 && !(consent & 2))
+            return -5;
+        if (info.seq <= u.seq && !(consent & 1))
+            return -4;
+    }
+    u.card_err = 0;
+    u.leaky = 0;
+    if (!room_enough()) {
+        u.card_err = E_FULL;
+        return UPD_E_FULL;
+    }
+    /* the marker first (no cluster), then what may leave lost clusters */
+    if ((r = mark_busy()))
+        return r == UPD_E_NOTREADY ? r : UPD_E_CARD;
+    bookkeeping_path(p, sizeof p, SDP_UPD_DL);
+    {
+        char name[13];
+        uint32_t dir;
+        uint16_t date, time;
+
+        stamp(&date, &time);
+        if (note(resolve(p, 1, &dir, name)) || note(done_(fat_write(dir, name, u.mf, u.mf_len, date, time)))) {
+            unmark_busy();
+            return UPD_E_CARD;
+        }
+    }
+    if ((r = sbx_upd_start(battery_ok(), transmitting(), consent))) {
+        delete_path(p);
+        unmark_busy();
+        return r;
+    }
+    run(1);
+    if (sbx_upd_state() == 2) {         /* every file in, the swap next */
+        u.got = 1;
+        return 0;
+    }
+    /* stopped: the planner deleted the temporary files */
+    delete_path(p);
+    unmark_busy();
+    return UPD_E_FAILED;
+}
+
+int upd_install(int consent)
+{
+    char p[UPD_PATH];
+    int r, st;
+
+    if (!u.ready)
+        return UPD_E_ARG;
+    if (!u.got && (r = upd_get(consent)))
+        return r;
+    /* downloaded earlier (upd_get): the radio may have changed since */
+    if (transmitting())
+        return -7;
+    if (!battery_ok())
+        return -6;
+    u.got = 0;
+    u.restart_asked = 0;
+    run(0);
+    st = sbx_upd_state();
+    if (st == 6) {
+        log_write(LOG_ERROR, TAG, "the card may hold a mix of releases: copy it with a card reader");
+        return UPD_E_BROKEN;            /* the marker kept: the next start tries again */
+    }
+    bookkeeping_path(p, sizeof p, SDP_UPD_DL);
+    delete_path(p);
+    unmark_busy();
+    u.offered = 0;
+    if (st == 4) {
+        log_write(LOG_INFO, TAG, "installed; restarting");
+        if (u.restart_asked && u.io->restart)
+            u.io->restart(u.io->ctx);
+        return 0;
+    }
+    return UPD_E_FAILED;
+}
+
+int upd_rollback(void)
+{
+    char ip[UPD_PATH], pp[UPD_PATH];
+    int il, pl, r, st;
+
+    if (!u.ready)
+        return UPD_E_ARG;
+    if (need_recovery())
+        return UPD_E_RECOVER;
+    bookkeeping_path(ip, sizeof ip, SDP_UPD_INSTALL);
+    bookkeeping_path(pp, sizeof pp, SDP_UPD_PREV);
+    il = read_small(ip, u.inst, UPD_MANIFEST_MAX);
+    pl = read_small(pp, u.prev, UPD_MANIFEST_MAX);
+    if (il <= 0 || pl <= 0)
+        return -8;
+    u.leaky = 0;
+    if ((r = mark_busy()))
+        return r == UPD_E_NOTREADY ? r : UPD_E_CARD;
+    r = sbx_upd_rollback(u.inst, (uint32_t)il, u.prev, (uint32_t)pl, battery_ok(), transmitting());
+    if (r) {
+        unmark_busy();
+        return r;
+    }
+    u.offered = u.got = 0;
+    u.restart_asked = 0;
+    run(0);
+    st = sbx_upd_state();
+    if (st == 6)
+        return UPD_E_BROKEN;
+    unmark_busy();
+    if (st == 4) {
+        if (u.restart_asked && u.io->restart)
+            u.io->restart(u.io->ctx);
+        return 0;
+    }
+    return sbx_upd_reason() == 8 ? -30 : UPD_E_FAILED;   /* -30: a kept file missing */
+}
+
+int upd_recover(void)
+{
+    char p[UPD_PATH], ip[UPD_PATH], vp[UPD_PATH], dp[UPD_PATH];
+    int r, pl, il, vl, mended = 0;
+
+    if (!u.ready)
+        return UPD_E_ARG;
+    if (!need_recovery())
+        return 0;
+    log_write(LOG_WARN, TAG, "an update was cut off: mending the card");
+    u.card_err = 0;
+    u.leaky = 0;
+    /* the marker stays until the end: a cut here is mended next time */
+    if ((r = mark_busy()) && r != UPD_E_NOTREADY)
+        return UPD_E_CARD;
+    if ((r = upd_sweep(u.work, u.work_size, &u.freed, &u.mirrored)))
+        log_write(LOG_WARN, TAG, "lost clusters not given back (%d): run a disk check "
+                  "(chkdsk /f, fsck.fat -a)", r);
+    else if (u.freed || u.mirrored)
+        log_write(LOG_WARN, TAG, "%u lost clusters given back, %u FAT sectors mended",
+                  (unsigned)u.freed, (unsigned)u.mirrored);
+    if (r == E_CARD || r == E_TIMEOUT || r == E_NOCARD)
+        return UPD_E_CARD;
+    /* a cut swap or rollback: the planner puts the old files back */
+    bookkeeping_path(p, sizeof p, SDP_UPD_PENDING);
+    bookkeeping_path(ip, sizeof ip, SDP_UPD_INSTALL);
+    bookkeeping_path(vp, sizeof vp, SDP_UPD_PREV);
+    if (exists(p)) {
+        int st;
+
+        pl = read_small(p, u.mf, UPD_MANIFEST_MAX);
+        il = read_small(ip, u.inst, UPD_MANIFEST_MAX);
+        vl = read_small(vp, u.prev, UPD_MANIFEST_MAX);
+        if (pl <= 0) {
+            /* unreadable or cut while saved: nothing was swapped */
+            if (note(delete_path(p)))
+                return UPD_E_CARD;
+        } else {
+            u.restart_asked = 0;
+            if ((r = sbx_upd_recover(u.mf, (uint32_t)pl, il > 0 ? u.inst : 0, il > 0 ? (uint32_t)il : 0,
+                                     vl > 0 ? u.prev : 0, vl > 0 ? (uint32_t)vl : 0)))
+                return r;
+            run(0);
+            st = sbx_upd_state();
+            if (st == 6 || exists(p))
+                return UPD_E_BROKEN;    /* the marker kept: tried again next start */
+            mended = u.restart_asked;
+        }
+    }
+    /* a cut download: its temporary files deleted */
+    bookkeeping_path(dp, sizeof dp, SDP_UPD_DL);
+    if (exists(dp)) {
+        int dl = read_small(dp, u.mf, UPD_MANIFEST_MAX);
+        struct sbx_upd_info info;
+
+        if (dl > 0 && sbx_upd_offer(u.mf, (uint32_t)dl, 0, 0, 0) >= 0 && !sbx_upd_offer_info(&info)) {
+            for (uint32_t i = 0; i < info.nfiles; i++) {
+                char path[SBX_UPD_PATH], tmp[UPD_PATH];
+                uint32_t size;
+
+                if (sbx_upd_file_info(i, path, &size) || upd_temp_path(path, tmp))
+                    continue;
+                if (upd_path_allowed(tmp) && note(delete_path(tmp)))
+                    return UPD_E_CARD;
+            }
+        }
+        if (note(delete_path(dp)))
+            return UPD_E_CARD;
+        u.offered = 0;
+    }
+    if (unmark_busy())
+        return UPD_E_CARD;
+    log_write(LOG_INFO, TAG, "the card is mended%s", mended ? "; restarting" : "");
+    if (mended && u.io->restart)
+        u.io->restart(u.io->ctx);
+    return 1;
+}
+
+int upd_state(void)
+{
+    return sbx_upd_state();
+}
+
+int upd_reason(void)
+{
+    return sbx_upd_reason();
+}
+
+int upd_card_error(void)
+{
+    return u.card_err;
+}
+
+void upd_sweep_counts(uint32_t *freed, uint32_t *mirrored)
+{
+    *freed = u.freed;
+    *mirrored = u.mirrored;
+}
+
+int upd_status(char *buf, int room)
+{
+    static const char *const states[] = { "idle", "offer", "busy", "failed", "done", "rolled back", "BROKEN" };
+    static const char *const reasons[] = { "", "bad hash", "too long", "cut", "low battery",
+                                           "transmitting", "card error", "aborted", "not restorable" };
+    struct sbx_upd_info info;
+    uint32_t done = 0, total = 0;
+    int st = sbx_upd_state(), re = sbx_upd_reason();
+
+    if (!u.ready)
+        return format(buf, room, "update: not set up");
+    sbx_upd_progress(&done, &total);
+    if (u.offered && !sbx_upd_offer_info(&info))
+        return format(buf, room, "update: %s%s%s; offered %s (seq %u, %u files, %u bytes)%s; %u/%u bytes; card error %d",
+                      st >= 0 && st <= 6 ? states[st] : "?", re > 0 && re <= 8 ? ", " : "",
+                      re > 0 && re <= 8 ? reasons[re] : "", info.label, (unsigned)info.seq,
+                      (unsigned)info.nfiles, (unsigned)info.total, u.got ? ", downloaded" : "",
+                      (unsigned)done, (unsigned)total, u.card_err);
+    return format(buf, room, "update: %s%s%s; installed seq %u; card error %d; swept %u lost clusters, %u FAT sectors",
+                  st >= 0 && st <= 6 ? states[st] : "?", re > 0 && re <= 8 ? ", " : "",
+                  re > 0 && re <= 8 ? reasons[re] : "", (unsigned)u.seq, u.card_err,
+                  (unsigned)u.freed, (unsigned)u.mirrored);
+}

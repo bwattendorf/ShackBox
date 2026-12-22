@@ -56,6 +56,9 @@
 #include "wifi.h"
 #include "replay.h"
 #include "pskrep.h"
+#ifdef SBX_UPDATE
+#include "update_cmd.h"
+#endif
 #include "../modes/rds.h"     /* (no -Imodes here: not the VFP's) */
 #include "sd_paths.h"
 
@@ -843,6 +846,10 @@ const struct remote_command ui_commands[] = {
     { "hotspot", "[unlock|lock]", 0, "the hotspot (MENU > DV GW): the link, the calls, RF -> net and net -> RF, its stack and the heap; unlock|lock its RF TX bench lock (USB console, never saved) (hotspot.c)", cmd_hotspot },
     { "netterm", "[on|off|unlock|lock]", 0,
       "Network Terminal (MENU > DV GW > TERM): the mic to the network over Wi-Fi, never on the air; unlock its TX (USB only, not saved, NOT tried on a radio) (nt.c)", cmd_netterm },
+#ifdef SBX_UPDATE                       /* make UPDATE=1 (src/Makefile) */
+    { "update", "[status|check|get|install|rollback|recover] [older] [channel]", 0,
+      "the online update, from a release copied to the card's update folder IN (no Wi-Fi yet): check, download and check, install, go back, mend a cut one (update_cmd.c; PC-tested only)", cmd_update },
+#endif
     { "voc", "bench [N]|rx [clear]|frames [FIRST [N]]|play on|off|test|link [clear]", 1, "the vocoders on the ARM (all of them): bench, the frames received, the sound to the DSP, self-tests; the modes on the ARM (link) (voc_cmd.c)", cmd_voc },
 };
 const int ui_n_commands = sizeof ui_commands / sizeof ui_commands[0];

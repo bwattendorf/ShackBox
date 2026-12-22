@@ -1,0 +1,142 @@
+/* update.c: the online update on the radio's side (docs/UPDATE_MANIFEST.md,
+ * docs/cloud/update-radio.md). shackbox-modes' planner (shackbox_update.h,
+ * sbx_upd_*) decides and checks every byte; this module does its card
+ * actions through the FAT code (fs/fat.c) and feeds it what the firmware's
+ * transport fetches. Card files only: never the radio's flash or EEPROM,
+ * never Icom's files, settings, EEPROM backups, WIFI.TXT or logs (the
+ * manifest's allow-list, and upd_path_allowed() here again).
+ *
+ * Every step leaves a card that the next start mends (upd_recover):
+ *  - \SHACKBOX\UPDBUSY.TXT, empty (one directory sector, no cluster), is
+ *    made before an update, rollback or recovery changes anything and
+ *    deleted when it ends: while it is there a power cut may have left
+ *    lost clusters, and upd_recover gives them back (upd_sweep.c);
+ *  - \SHACKBOX\UPDATE\DOWNLOAD.TXT, the signed manifest of a download in
+ *    progress: its temporary files are deleted at the next start;
+ *  - PENDING.TXT (the planner's): the swap was cut, the old files go back.
+ * APP.BIN, BOOT.BIN and DSPPROG.BIN are never missing on the card, at any
+ * card write: a file is replaced by one directory sector (fat_stream_end)
+ * and an installed file is copied, not renamed, to its kept name. During
+ * the swap the card may hold old and new files together until the next
+ * start's upd_recover puts the old set back (the swap's last write makes
+ * the new set the installed one).
+ *
+ * One task (the one that owns the card), nothing at interrupt time. Tested
+ * on the PC only (tests/test_update.c); not wired into start-up, menus or
+ * the Wi-Fi task. */
+#ifndef UPDATE_H
+#define UPDATE_H
+
+#include <stdint.h>
+
+/* What the firmware supplies. The transport fetches; it never writes the
+ * card. All but fetch_manifest, file_open, file_read may be 0. */
+struct upd_io {
+    void *ctx;
+    /* the manifest (at most 4096 bytes) into @buf; 0, or < 0 failed */
+    int (*fetch_manifest)(void *ctx, uint8_t *buf, uint32_t room, uint32_t *len);
+    /* file @index of the manifest, @card_path ("IC-705/APP.BIN") @size
+     * bytes: 0 opened, < 0 failed */
+    int (*file_open)(void *ctx, uint32_t index, const char *card_path, uint32_t size);
+    /* > 0 bytes read into @buf, 0 the end, < 0 the connection failed */
+    int (*file_read)(void *ctx, uint8_t *buf, uint32_t room);
+    void (*file_close)(void *ctx);
+    /* the radio: 0 means battery_ok 1, transmitting 0 */
+    int (*battery_ok)(void *ctx);
+    int (*transmitting)(void *ctx);
+    /* asked once an install, rollback or recovery has ended on the card */
+    void (*restart)(void *ctx);
+    /* FAT date and time for new files; 0: date 0x5B87, time 0 */
+    void (*stamp)(void *ctx, uint16_t *date, uint16_t *time);
+};
+
+/* The work memory, lent for as long as the module is used (an update
+ * session, or a recovery): three manifests (12 KB) and a buffer of at
+ * least one cluster (the card's: up to 64 KB) for copying and streaming;
+ * the lost-cluster sweep uses all of it for two bitmaps of the card's
+ * clusters (2 bits each: 64 KB for 256K clusters, a 8 GB card of 32 KB
+ * clusters). 4-byte aligned. */
+#define UPD_MANIFEST_MAX 4096u
+#define UPD_WORK_MIN     (3u * UPD_MANIFEST_MAX + 512u)
+
+/* Results: >= 0 as said; < 0 one of these, or the planner's (-1..-29,
+ * shackbox_update.h) */
+enum {
+    UPD_E_ARG = -40,            /* not initialised, or a bad argument */
+    UPD_E_NOMEM = -41,          /* the work memory is too small for the card's clusters */
+    UPD_E_CARD = -42,           /* a card action failed (upd_card_error() says which) */
+    UPD_E_FETCH = -43,          /* the transport failed */
+    UPD_E_FULL = -44,           /* not room enough on the card for this update */
+    UPD_E_RECOVER = -45,        /* a cut update is on the card: upd_recover() first */
+    UPD_E_NOTREADY = -46,       /* no \SHACKBOX folder (made at start) */
+    UPD_E_STATE = -47,          /* not now (nothing offered, nothing downloaded ...) */
+    UPD_E_FAILED = -48,         /* the update stopped, nothing installed: upd_reason() */
+    UPD_E_BROKEN = -49,         /* the card may hold a mix: copy it with a card reader */
+};
+
+/* @keys32: the trusted release public keys (1..4, 32 bytes each);
+ * @installed_seq and @channel (0 release, 1 beta) the running release. */
+int upd_init(const struct upd_io *io, const uint8_t *keys32, int nkeys, uint32_t installed_seq,
+             int channel, uint8_t *work, uint32_t work_size);
+
+/* At start, once the card is mounted, before anything else writes it:
+ * 0 nothing to do; 1 a cut update, download or rollback was mended (the
+ * restart already asked for when the files changed); < 0 an error (the
+ * card left for the next start to try again). Runs whatever the battery. */
+int upd_recover(void);
+
+/* Fetch the manifest and offer it: the planner's verdict (0 newer, 1 same,
+ * 2 older, 3 other channel, 4 too old) or < 0. Nothing on the card
+ * changes. */
+int upd_check(uint32_t now_s);
+
+/* The operator's touch: download every file to its temporary name and
+ * check it, then stop before anything installed is touched. @consent as
+ * sbx_upd_start's. 0 all downloaded and checked; < 0 refused or failed
+ * (every temporary file deleted). */
+int upd_get(int consent);
+
+/* upd_get if not done, then the swap and the restart. 0 installed (the
+ * restart asked for); < 0 as upd_get, or UPD_E_FAILED when the old version
+ * was put back after a card error, UPD_E_BROKEN. */
+int upd_install(int consent);
+
+/* Back to the previous release kept on the card (the restart asked for):
+ * 0, or < 0 (-8 nothing to roll back; NOT_RESTORABLE: a kept file missing,
+ * nothing changed). */
+int upd_rollback(void);
+
+/* the planner's state and reason (sbx_upd_state, sbx_upd_reason), and the
+ * last card action's FAT error (0 none, E_FULL ...) */
+int upd_state(void);
+int upd_reason(void);
+int upd_card_error(void);
+/* Lost clusters given back by the last sweep, FAT sectors made equal again */
+void upd_sweep_counts(uint32_t *freed, uint32_t *mirrored);
+/* one line for the console */
+int upd_status(char *buf, int room);
+
+/* 1 if @path (a card path, '/' between folders) is one the update may
+ * write or delete at all: program files in \IC-705 (not Icom's, not
+ * settings, EEPROM backups, WIFI.TXT, logs ...), maps and language packs
+ * in \SHACKBOX, and \SHACKBOX\UPDATE's own files. */
+int upd_path_allowed(const char *path);
+/* the temporary name of manifest path @path ("IC-705/APP.BIN" ->
+ * "IC-705/APP.NBI") into @out (UPD_PATH bytes) */
+#define UPD_PATH 48
+int upd_temp_path(const char *path, char *out);
+
+/* The lost-cluster sweep (upd_sweep.c): FAT copies made equal to the
+ * first (the one fs/fat.c reads and writes first), then every chain no
+ * directory entry reaches, and no other chain runs into, given back
+ * through fat_stream_cancel(). Read-only to the directories. A card it
+ * cannot read whole and sure (a loop, a cluster number out of range, a
+ * directory too deep) is left as it is: < 0. @mem: two bitmaps of the
+ * card's clusters and 1 KB. 0 or an E_ code; counts into the two. Only
+ * with fs/fat.c holding no changed sector (it has none after any of its
+ * calls returned). */
+int upd_sweep(uint8_t *mem, uint32_t room, uint32_t *freed, uint32_t *mirrored);
+/* the memory upd_sweep needs for this card (mounted) */
+uint32_t upd_sweep_need(void);
+
+#endif
