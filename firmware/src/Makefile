@@ -525,6 +525,8 @@ export TEST_SRC_ssb_tx := dsp/keyer.c
 export TEST_SRC_ssb_comp := dsp/keyer.c
 # test_gen_tx: the shared transmit path with tx_guard's own decisions
 export TEST_SRC_gen_tx := drivers/tx_guard.c
+# test_fdv_tx: FreeDV's transmit bench lock in tx_guard (#includes tx_guard.c)
+TESTS += fdv_tx
 # test_tx_cmd: the console's "tx" (remote/dsp_cmd.c, #included) with no
 # words reads no argv; the rest it links, stand-ins in the test
 TESTS += tx_cmd

@@ -38,6 +38,7 @@ static const uint8_t bench[GEN_TX_KINDS] = {
     [GEN_TX_USBAUDIO] = GEN_TX_BENCH_USBAUDIO,
     [GEN_TX_XARA] = GEN_TX_BENCH_XARA,
     [GEN_TX_WEBPTT] = GEN_TX_BENCH_WEBPTT,
+    [GEN_TX_FDV] = GEN_TX_BENCH_FDV,
 };
 static const char *const names[GEN_TX_KINDS] = {
     [GEN_TX_FT8] = "ft8",
@@ -60,6 +61,7 @@ static const char *const names[GEN_TX_KINDS] = {
     [GEN_TX_USBAUDIO] = "usbaudio",
     [GEN_TX_XARA] = "xara",
     [GEN_TX_WEBPTT] = "webptt",
+    [GEN_TX_FDV] = "freedv",
 };
 
 static volatile uint8_t unlocked[GEN_TX_KINDS];  /* the console's, for the bench; not saved */
@@ -112,11 +114,15 @@ int gen_tx_unlock(int kind, int on, int local)
         return -1;
     if (!on) {                          /* locking: from anywhere, at once */
         unlocked[kind] = 0;
+        if (kind == GEN_TX_FDV)
+            tx_guard_set_fdv_open(0);   /* FreeDV: tx_guard refuses (and radio.c cuts) from now */
         gen_tx_disarm(kind);
         return 0;
     }
     if (!tx_guard_console_ok("unlock", local))
         return -1;
+    if (kind == GEN_TX_FDV)
+        tx_guard_set_fdv_open(1);
     unlocked[kind] = 1;
     LOGW("%s TX unlocked from the console (NOT bench-checked)", names[kind]);
     return 0;

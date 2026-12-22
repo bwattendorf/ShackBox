@@ -71,6 +71,9 @@ enum gen_tx_kind {
     GEN_TX_XARA,                        /* XARA.BIN's frames (apps/xara/xara_tx.c) */
     GEN_TX_WEBPTT,                      /* the web page's PTT (app/web_ptt.c): its bench lock only; it
                                            keys by radio_tx_ask(.., TXG_SRC_WEB), not through gen_tx */
+    GEN_TX_FDV,                         /* FreeDV (modes/fdv.c, VA3BPF's #71): its bench lock only; the
+                                           operator's PTT keys it in FreeDV, tx_guard refuses while locked
+                                           (tx_guard_fdv_locked) */
     GEN_TX_KINDS
 };
 
@@ -149,6 +152,16 @@ enum gen_tx_kind {
  * (dummy load, 1 %, deviation and spectrum) */
 #ifndef GEN_TX_BENCH_WEBPTT
 #define GEN_TX_BENCH_WEBPTT 0
+#endif
+/* FreeDV transmit (RADIO_FDV, modes/fdv.c; codec2's modem audio through
+ * the SHARC's USB modulator): locked, tx_guard_may_key refuses every
+ * keying in FreeDV (TXG_LOCKED), the PTTs and the console's "tx on"
+ * alike, after Transmit OFF; the console's "gen_tx unlock freedv" (USB
+ * only, not saved) for Bruce's bench check (dummy load, 1 %, the SDR: a
+ * second FreeDV decoder, spectrum). Transmit OFF and Max TX Power still
+ * hold when it is 1 */
+#ifndef GEN_TX_BENCH_FDV
+#define GEN_TX_BENCH_FDV 0
 #endif
 
 enum gen_tx_carrier { GEN_TX_FREQ, GEN_TX_AUDIO, GEN_TX_PC };

@@ -837,7 +837,7 @@ const struct remote_command ui_commands[] = {
     { "bbs", "[set conns|conn|idle|keyed|rest|frame|window VALUE]", 0,
       "the packet BBS's AUTO limits, each with its range; set one (USB only; kept on the card, BBS\\BBS.CFG) (pkt_link.c, pkt_cfg.h)", pkt_link_cmd },
     { "ardop", "", 0, "ARDOP (MENU > DIGITAL > ARDOP): the session, the frames, the ID, the 240-an-hour limit, the stack (ardop.c)", ardop_cmd },
-    { "gen_tx", "[unlock|lock ft8|wspr|psk]", 0,
+    { "gen_tx", "[unlock|lock ft8|wspr|psk|freedv|...]", 0,
       "the shared transmit path: each mode locked, armed, transmitting; unlock for the bench (USB only, not saved, NOT bench-tested) (gen_tx.c)", gen_tx_cmd },
     { "dvtx", "[unlock|lock dmr|ysf|p25|nxdn|m17|mem|reply]", 0,
       "the DV modes' TX settings: what a PTT sends now (the fixed values while locked); unlock for the bench (USB only, not saved, NOT bench-tested) (dv_tx_cmd.c)", dv_tx_cmd },

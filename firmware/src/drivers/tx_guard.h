@@ -581,6 +581,21 @@ int tx_guard_rx_only_mode(int mode);
 void tx_guard_set_rx_page(int on);
 int tx_guard_rx_page(void);
 
+/* FreeDV transmit (RADIO_FDV), bench-locked: while locked every keying in
+ * FreeDV is refused, TXG_LOCKED, whoever keys (the PTTs, the console,
+ * every automatic source), after Transmit OFF, the region hold, the test
+ * FPGA and the receive-only refusals; the other modes as before. The
+ * radio task cuts a transmission in FreeDV once it is locked (radio.c
+ * tx_poll). Locked while app/gen_tx.h GEN_TX_BENCH_FDV is 0 and the
+ * console has not unlocked it:
+ *   tx_guard_set_fdv_open  app/gen_tx.c gen_tx_unlock(GEN_TX_FDV) only
+ *                          (USB console to open, anywhere to close). 0
+ *                          at power-on and tx_guard_init (not saved)
+ *   tx_guard_fdv_locked    it is locked
+ * Any task (a byte). */
+void tx_guard_set_fdv_open(int on);
+int tx_guard_fdv_locked(void);
+
 /* The transmit owner's heartbeat. The radio task beats at every poll
  * (radio.c tx_poll, about every 10 ms, and inside tx_on); the watchdog's
  * interrupt (rtos/watchdog.c, every 0.1 s, never masked) calls

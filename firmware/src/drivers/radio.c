@@ -2983,6 +2983,10 @@ static int tx_poll(void)
         LOGW("TX cut: %s", tx_guard_why_text(TXG_RX_PAGE));
         tx_cut = 1;
     }
+    if (RADIO_MODE_FDV(radio.mode) && tx_guard_fdv_locked() && !tx_cut) {  /* FreeDV locked meanwhile */
+        LOGW("TX cut: FreeDV %s", tx_guard_why_text(TXG_LOCKED));
+        tx_cut = 1;
+    }
     if (tx_guard_latched() == TXG_FAULT && !tx_cut) {
         LOGW("TX cut: forced off by the watchdog (no radio task heartbeat); latched: \"tx clear\"");
         tx_cut = 1;

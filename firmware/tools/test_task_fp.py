@@ -79,7 +79,8 @@ def strip(src):
 FUNC = re.compile(r"^[A-Za-z_][\w \t\*]*?\b([A-Za-z_]\w*)\s*\(([^;{}()]*)\)\s*\{", re.M)
 KEYWORDS = {"if", "for", "while", "switch", "return", "sizeof", "do", "else"}
 IDENT = re.compile(r"\b([A-Za-z_]\w*)\b(\s*\()?")
-LIB_CALL = re.compile(r"\bsbx_\w+\s*\(")
+LIB_CALL = re.compile(r"\b(?:sbx_|freedv_|codec2_)\w+\s*\(")
+LIB_PREFIX = ("sbx_", "freedv_", "codec2_")
 GUI_CALLBACKS = re.compile(r"\b(?:lv_obj_add_event_cb\s*\([^,]*,|lv_timer_create\s*\(|lv_async_call\s*\()"
                            r"\s*([A-Za-z_]\w*)")
 

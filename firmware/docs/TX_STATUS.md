@@ -167,6 +167,16 @@ page or network, the radio's own PTT and keys cancelling it, the 30 s
 limit, the WEB PTT bubble, power at 1 %, and deviation and spectrum
 against the radio's own PTT.
 
+FreeDV transmit (VA3BPF's #71, `GEN_TX_BENCH_FDV`, `gen_tx unlock
+freedv`, USB console only, not saved): while locked tx_guard refuses
+every keying in FreeDV (TXG_LOCKED), the PTTs included, and radio.c cuts
+a transmission in FreeDV once it is locked again. Bench check before it
+goes to 1: refused while locked and while Transmit is OFF; then 700D,
+700E and 1600 each at 1 % into the dummy load, a second FreeDV decoder
+(the SDR through the attenuator, or a PC running FreeDV) decoding the
+call and speech, the spectrum no wider than USB's 3 kHz, the 1 % cap
+held; release PTT ends it within a frame.
+
 All with Bruce at the radio: 50-ohm dummy load rated for full power, an
 inline wattmeter, an SDR on a sampler through about 50 dB of attenuation,
 the USB console open (`log`), SET > Function > Transmit ON, **Max TX Power
