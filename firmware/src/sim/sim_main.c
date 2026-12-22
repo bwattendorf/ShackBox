@@ -520,15 +520,16 @@ static void sim_hc_open(void)
        that GPS getting it), the clock from the hand-over */
     handover_put(HANDOVER, 14074000, 2, 69, "HAMCLOCK.BIN", timeset_unix(&gps, lv_tick_get()));
     gps_set_on(0);
-    if (handover_peek(HANDOVER, &h))
-        hc_ui_set_start_utc(h.utc, lv_tick_get());
+    if (!handover_peek(HANDOVER, &h))
+        h.utc = 0;
+    hc_ui_set_start_utc(h.utc, lv_tick_get());
     /* the card's files: on the radio the remote task's card_ready may hand
        them over before the GUI task builds the screen, so here before */
     hc_ui_set_stations(sim_hc_stations);
 
     memset(&r, 0, sizeof r);
     r.source = SBX_LOOKUP_QRZ;
-    r.fetched = (uint32_t)sim_ms / 1000;
+    r.fetched = h.utc ? h.utc - 2 * 3600 : 0;     /* UTC (Unix seconds), as the cache keeps it: 2 h ago */
     strcpy(r.call, "K1ABC");
     strcpy(r.name, "Example Ham");
     strcpy(r.qth, "Anytown");

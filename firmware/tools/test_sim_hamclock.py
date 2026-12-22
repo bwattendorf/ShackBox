@@ -61,6 +61,8 @@ def main():
     check(look.get("view") == "lookup", f"tap: view {look.get('view')}")
     check(look.get("call") == "K1ABC", f"tap: call {look.get('call')}")
     check("Example Ham" in look.get("line0", ""), f"tap: line0 {look.get('line0')!r}")
+    # the record's age from the UTC clock (it was fetched 2 h before the start)
+    check("2 h" in look.get("line1", ""), f"tap: line1 {look.get('line1')!r} gives no 2 h age")
     print(f"test_sim_hamclock {checks} checks, {failed} failed")
     return 1 if failed else 0
 

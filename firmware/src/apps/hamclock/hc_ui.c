@@ -294,7 +294,7 @@ static void lookup_fill(void)
     lv_snprintf(title, sizeof title, "LOOKUP  %s", in.look_call[0] ? in.look_call : "(no call)");
     lv_label_set_text(u.look_title, title);
     if (in.look_call[0])
-        found = lookup_view_lines(in.look_file, in.look_len, in.look_call, u.now_s, lines, &aprsfi);
+        found = lookup_view_lines(in.look_file, in.look_len, in.look_call, u.utc, lines, &aprsfi);
     for (int i = 0; i < LOOKUP_LINES; i++)
         lv_label_set_text(u.look_line[i], lines[i]);
     /* Online lookups fetch nothing on this radio: every service (QRZ,
