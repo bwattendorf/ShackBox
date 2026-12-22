@@ -171,3 +171,96 @@ pub unsafe extern "C" fn sbx_g3ruh_status(out: *mut SbxG3ruhStatus) {
     });
     unsafe { *out = v };
 }
+
+// -- Transmit: library only. These make frequency samples; nothing keys a
+// radio. A firmware hook must ask through tx_guard (Transmit OFF by
+// default, the power cap, the SWR trip, the watchdog) and stays locked
+// until Bruce's bench check. Memory is the caller's (`crate::lent`).
+
+const G3RUH_TX_TAG: u32 = 0x3952_5458; // "9RTX"
+
+/// Bytes `sbx_g3ruh_tx_init` needs (8-byte aligned).
+#[no_mangle]
+pub extern "C" fn sbx_g3ruh_tx_bytes() -> u32 {
+    crate::lent::bytes::<g3ruh::tx::Modulator>()
+}
+
+/// Build a modulator in `mem` (`bytes` long) for frequency samples at
+/// `rate_hz` (24000..96000), `dev_hz` deviation of a steady level
+/// (1000..3500), `pre`/`post` flags around each frame (1..400). 1 done,
+/// 0 refused (then `mem` is not a handle).
+///
+/// # Safety
+/// `mem` must be null or point to `bytes` writable bytes kept for the
+/// handle's use.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_g3ruh_tx_init(
+    mem: *mut core::ffi::c_void,
+    bytes: u32,
+    rate_hz: c_int,
+    dev_hz: c_int,
+    pre: c_int,
+    post: c_int,
+) -> c_int {
+    let make = || {
+        let mut m = g3ruh::tx::Modulator::new(u32::try_from(rate_hz).ok()?)?;
+        m.configure(u16::try_from(pre).ok()?, u16::try_from(post).ok()?, u16::try_from(dev_hz).ok()?)
+            .ok()?;
+        Some(m)
+    };
+    // SAFETY: the caller's buffer, per the header.
+    c_int::from(unsafe { crate::lent::place(mem, bytes, G3RUH_TX_TAG, make) }.is_some())
+}
+
+fn g3ruh_tx<'a>(h: *mut core::ffi::c_void) -> Option<&'a mut g3ruh::tx::Modulator> {
+    // SAFETY: a handle from sbx_g3ruh_tx_init, checked by its tag.
+    unsafe { crate::lent::get(h, G3RUH_TX_TAG) }
+}
+
+/// Queue an AX.25 frame (`len` bytes, no FCS; 1..330). 1 queued, 0
+/// refused (busy, length, bad handle).
+///
+/// # Safety
+/// `frame` points to `len` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_g3ruh_tx_send(h: *mut core::ffi::c_void, frame: *const u8, len: c_int) -> c_int {
+    let Some(m) = g3ruh_tx(h) else { return 0 };
+    let Ok(n) = usize::try_from(len) else { return 0 };
+    if frame.is_null() || n == 0 {
+        return 0;
+    }
+    // SAFETY: the caller's frame, `len` bytes.
+    let f = unsafe { core::slice::from_raw_parts(frame, n) };
+    c_int::from(m.send(f).is_ok())
+}
+
+/// Up to `n` frequency samples (Q15 of 4000 Hz) into `out`; the count
+/// written, fewer than `n` only at the frame's end (0 when idle).
+///
+/// # Safety
+/// `out` has room for `n` samples.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_g3ruh_tx_read(h: *mut core::ffi::c_void, out: *mut i16, n: c_int) -> c_int {
+    let Some(m) = g3ruh_tx(h) else { return 0 };
+    let Ok(n) = usize::try_from(n) else { return 0 };
+    if out.is_null() || n == 0 {
+        return 0;
+    }
+    // SAFETY: the caller's buffer, `n` samples.
+    let o = unsafe { core::slice::from_raw_parts_mut(out, n) };
+    c_int::try_from(m.fill(o)).unwrap_or(0)
+}
+
+/// 1 while a frame is queued or going out.
+#[no_mangle]
+pub extern "C" fn sbx_g3ruh_tx_busy(h: *mut core::ffi::c_void) -> c_int {
+    g3ruh_tx(h).map_or(0, |m| c_int::from(m.busy()))
+}
+
+/// Drop what is left of the frame.
+#[no_mangle]
+pub extern "C" fn sbx_g3ruh_tx_abort(h: *mut core::ffi::c_void) {
+    if let Some(m) = g3ruh_tx(h) {
+        m.abort();
+    }
+}

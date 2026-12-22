@@ -106,6 +106,8 @@ pub mod weather_if;
 pub mod wlgw_if;
 pub mod update_if;
 pub mod lookup_if;
+mod lent;
+mod line_tx;
 
 use aprs::ax25::{self, Addr, SliceWriter};
 use aprs::Aprs;
@@ -626,6 +628,8 @@ mod abi_guard {
             include_str!("acars_if.rs"),
             include_str!("fx25_if.rs"),
             include_str!("il2p_if.rs"),
+            include_str!("line_tx.rs"),
+            include_str!("lent.rs"),
             include_str!("jt65_if.rs"),
             include_str!("jt9_if.rs"),
             include_str!("hell_if.rs"),

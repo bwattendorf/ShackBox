@@ -178,6 +178,103 @@ pub unsafe extern "C" fn sbx_fx25_counts(c: *mut SbxFx25Counts) {
     };
 }
 
+// -- Transmit: library only. FX.25 bytes through Bell 202 AFSK (LSB
+// first, NRZI, flags around, no stuffing) as frequency samples at 24 kHz,
+// Q15 of 4000 Hz. Nothing keys a radio; a firmware hook must ask through
+// tx_guard and stays locked until Bruce's bench check.
+
+/// Bytes `sbx_fx25_tx_init` needs (8-byte aligned).
+#[no_mangle]
+pub extern "C" fn sbx_fx25_tx_bytes() -> u32 {
+    crate::line_tx::bytes()
+}
+
+/// Build a modulator in `mem`: `dev_hz` peak deviation (500..3500),
+/// `pre` and `post` flags (1..240). 1 done, 0 refused.
+///
+/// # Safety
+/// `mem` must be null or point to `bytes` writable bytes kept for the
+/// handle's use.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_fx25_tx_init(
+    mem: *mut core::ffi::c_void,
+    bytes: u32,
+    dev_hz: c_int,
+    pre: c_int,
+    post: c_int,
+) -> c_int {
+    // SAFETY: per the header.
+    unsafe { crate::line_tx::init(aprs::afsk_line::Framing::Fx25, mem, bytes, dev_hz, pre, post) }
+}
+
+/// Encode `frame` (`len` bytes, no FCS) with `check` check bytes straight
+/// into the modulator and queue it. The packet's bytes (tag and
+/// codeblock), or as sbx_fx25_encode's errors, or -5 busy / bad handle.
+///
+/// # Safety
+/// `frame` points to `len` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_fx25_tx_send(
+    h: *mut core::ffi::c_void,
+    frame: *const u8,
+    len: c_int,
+    check: c_int,
+) -> c_int {
+    let Some(m) = crate::line_tx::get(aprs::afsk_line::Framing::Fx25, h) else { return -5 };
+    if m.busy() {
+        return -5;
+    }
+    if frame.is_null() || len <= 0 || check <= 0 {
+        return -1;
+    }
+    // SAFETY: the caller's frame, `len` bytes.
+    let f = unsafe { core::slice::from_raw_parts(frame, len as usize) };
+    let mut res = -1;
+    let _ = m.load_with(|buf| match encode(f, check as usize, buf) {
+        Ok(e) => {
+            res = c_int::try_from(e.len).unwrap_or(-2);
+            Some(e.len)
+        }
+        Err(TxError::BadCheck) => None,
+        Err(TxError::TooLong) => {
+            res = -2;
+            None
+        }
+        Err(TxError::TooShort) => {
+            res = -3;
+            None
+        }
+        Err(TxError::OutTooSmall) => {
+            res = -4;
+            None
+        }
+    });
+    res
+}
+
+/// Up to `n` frequency samples into `out`; the count, fewer only at the
+/// end (0 idle or bad handle).
+///
+/// # Safety
+/// `out` has room for `n` samples.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_fx25_tx_read(h: *mut core::ffi::c_void, out: *mut i16, n: c_int) -> c_int {
+    // SAFETY: per the header.
+    unsafe { crate::line_tx::read(aprs::afsk_line::Framing::Fx25, h, out, n) }
+}
+
+/// 1 while a packet is queued or going out.
+#[no_mangle]
+pub extern "C" fn sbx_fx25_tx_busy(h: *mut core::ffi::c_void) -> c_int {
+    crate::line_tx::busy(aprs::afsk_line::Framing::Fx25, h)
+}
+
+/// Drop what is left.
+#[no_mangle]
+pub extern "C" fn sbx_fx25_tx_abort(h: *mut core::ffi::c_void) {
+    crate::line_tx::abort(aprs::afsk_line::Framing::Fx25, h);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
