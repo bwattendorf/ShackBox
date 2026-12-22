@@ -110,7 +110,7 @@ simulator). Transmit always starts **OFF**, with Max TX Power at **1 %**.
 | Morse trainer (DIGITAL > MORSE) | Coming | Generator, echo trainer, Koch lessons, a game and a BOOK view. Speaker only, never keys ([MORSE](#morse)) |
 | PRESETS page | Coming | One touch sets frequency, mode and filter and opens that page; it never touches transmit or power ([PRESETS](#presets)) |
 | WEATHER page | Coming | The page is there, but this release fetches nothing yet ([WEATHER](#weather)) |
-| PSKReporter spotting | Coming | Reports what your decoders hear to the public PSKReporter map, over Wi-Fi ([PSKReporter](#pskreporter)) |
+| PSKReporter spotting | Coming | OFF by default. Reports what your decoders hear to the public PSKReporter map, over Wi-Fi ([PSKReporter](#pskreporter)) |
 | Holiday Morse greeting | Coming | On 24 and 25 December (local date), "HAPPY HOLIDAYS DE" and your call in Morse at switch-on, through the speaker only. It never keys the radio |
 | Transmit band plans by country | Coming | US, Japan, UK, EU and a narrowest plan, picked from the radio's own code ([Band and legal notes](#band-and-legal-notes)) |
 | MULTI: MONITOR and TPF | Coming | Shown as "not yet": there is no audio path for them yet |
@@ -771,7 +771,7 @@ The rows, top to bottom:
 | **CI-V Address** | A4h (the IC-705's, the default), or 94h, A2h, 98h, 88h, 70h | PC-tested, radio check pending |
 | **USB Audio** | The receive audio to the PC, OFF by default ([USB audio](#usb-audio)) | PC-tested, radio check pending |
 | **Web PTT** | A PTT key on the web page, OFF by default; leave it OFF ([Web PTT](#web-ptt)) | Transmit: bench only |
-| **PSKReporter** | Reports the stations your decoders hear to the PSKReporter map over Wi-Fi ([PSKReporter](#pskreporter)) | PC-tested, radio check pending |
+| **PSKReporter** | Reports the stations your decoders hear to the PSKReporter map over Wi-Fi, OFF by default ([PSKReporter](#pskreporter)) | PC-tested, radio check pending |
 | **FPGA** | Stock or Open705 (test), used at the next start; it offers a restart. Open705's is the default when `FPGATEST.BIN` is on the card (a saved Stock stays Stock). Transmit on Open705's is refused. The USB console's `fpga stock` does not switch a running radio: it answers with a pointer to this row and a restart | Tested on the radio (receive, December 2026 builds) |
 | **FPGA Running** | Which FPGA runs now; a touch offers the restart | Tested on the radio (December 2026 builds) |
 | **TX on Test FPGA** | Allows transmit on Open705's FPGA until the next start (asks you to confirm). For a dummy-load test only: never on the air in this release | Transmit: bench only |
