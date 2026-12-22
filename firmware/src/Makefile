@@ -576,6 +576,8 @@ test:
 	[ $$s -le 1 ] || echo "test_audio_mono: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_sd_paths.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_sd_paths: stopped (status $$s), 1 checks, 1 failed"; \
+	python3 ../tools/test_settings_bytes.py; s=$$?; \
+	[ $$s -le 1 ] || echo "test_settings_bytes: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_log_secrets.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_log_secrets: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_device_ids.py; s=$$?; \
