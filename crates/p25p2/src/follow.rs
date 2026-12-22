@@ -155,8 +155,8 @@ impl Follow {
     /// burst 0 first. Voice frames go to `sink`.
     pub fn on_superframe<S: VoiceSink>(&mut self, bursts: &[[u8; DIBITS]; BURSTS], sink: &mut S) {
         self.scr.restart();
-        for index in 0..BURSTS {
-            self.on_burst_internal(&bursts[index], index, sink);
+        for (index, b) in bursts.iter().enumerate() {
+            self.on_burst_internal(b, index, sink);
         }
     }
 

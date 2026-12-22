@@ -21,17 +21,16 @@ pub const N: usize = 63;
 fn generator() -> [u8; NROOTS + 1] {
     let mut g = [0u8; NROOTS + 1];
     g[0] = 1;
-    let mut deg = 0usize;
     for i in 1..=NROOTS {
         let root = gf64::exp(i);
-        // Multiply g by (x + root), high coefficient down.
-        let mut j = deg + 1;
+        // Multiply g by (x + root), high coefficient down; before this
+        // iteration the degree is i-1, so the top coefficient is at index i.
+        let mut j = i;
         while j >= 1 {
             g[j] = gf64::add(g[j - 1], gf64::mul(root, g[j]));
             j -= 1;
         }
         g[0] = gf64::mul(root, g[0]);
-        deg += 1;
     }
     g
 }
@@ -248,9 +247,9 @@ pub fn decode(c: &mut [u8; N], erasures: &[usize]) -> Option<usize> {
     // Syndromes S_i = c(alpha^i), i = 1..=NROOTS.
     let mut synd = [0u8; NROOTS + 1];
     let mut all_zero = true;
-    for i in 1..=NROOTS {
-        let s = gf64::poly_eval(&c[..], gf64::exp(i));
-        synd[i] = s;
+    for (k, sv) in synd[1..=NROOTS].iter_mut().enumerate() {
+        let s = gf64::poly_eval(&c[..], gf64::exp(k + 1));
+        *sv = s;
         if s != 0 {
             all_zero = false;
         }
@@ -261,9 +260,7 @@ pub fn decode(c: &mut [u8; N], erasures: &[usize]) -> Option<usize> {
 
     // Syndrome polynomial S(x) = sum_{i=1}^{NROOTS} S_i x^{i-1}.
     let mut sx = Poly::zero();
-    for i in 1..=NROOTS {
-        sx.c[i - 1] = synd[i];
-    }
+    sx.c[..NROOTS].copy_from_slice(&synd[1..=NROOTS]);
     sx.len = NROOTS;
     sx.trim();
 
@@ -341,7 +338,7 @@ pub fn decode(c: &mut [u8; N], erasures: &[usize]) -> Option<usize> {
     let mut corrected = 0usize;
     let mut found = 0usize;
     let errata_count = sigma.deg().max(0) as usize;
-    for p in 0..N {
+    for (p, cp) in c.iter_mut().enumerate() {
         let xinv = gf64::exp((N - (p % N)) % N); // alpha^{-p}
         if sigma.eval(xinv) == 0 {
             found += 1;
@@ -351,8 +348,7 @@ pub fn decode(c: &mut [u8; N], erasures: &[usize]) -> Option<usize> {
             if den == 0 {
                 return None;
             }
-            let val = gf64::div(num, den);
-            c[p] = gf64::add(c[p], val);
+            *cp = gf64::add(*cp, gf64::div(num, den));
             corrected += 1;
         }
     }

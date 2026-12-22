@@ -98,14 +98,14 @@ pub fn duid(dibits: &[u8; DIBITS]) -> Option<u8> {
 pub fn isch_field(prev_tail: &[u8; DIBITS], this: &[u8; DIBITS]) -> u64 {
     let mut bits = [0u8; fec::ISCH_BITS];
     let mut i = 0;
-    for s in *ISCH1_NEXT_SYMS.start()..=*ISCH1_NEXT_SYMS.end() {
-        bits[i] = (prev_tail[s] >> 1) & 1;
-        bits[i + 1] = prev_tail[s] & 1;
+    for &d in &prev_tail[*ISCH1_NEXT_SYMS.start()..=*ISCH1_NEXT_SYMS.end()] {
+        bits[i] = (d >> 1) & 1;
+        bits[i + 1] = d & 1;
         i += 2;
     }
-    for s in *ISCH2_SYMS.start()..=*ISCH2_SYMS.end() {
-        bits[i] = (this[s] >> 1) & 1;
-        bits[i + 1] = this[s] & 1;
+    for &d in &this[*ISCH2_SYMS.start()..=*ISCH2_SYMS.end()] {
+        bits[i] = (d >> 1) & 1;
+        bits[i + 1] = d & 1;
         i += 2;
     }
     fec::isch_pack(&bits)
@@ -118,14 +118,15 @@ pub fn signalling_hexbits(dibits: &[u8; DIBITS], is_facch: bool, out: &mut [u8; 
     let mut acc = 0u16;
     let mut nbits = 0u32;
     let mut n = 0usize;
-    for s in PAYLOAD_FIRST..=PAYLOAD_LAST {
+    for (off, &d) in dibits[PAYLOAD_FIRST..=PAYLOAD_LAST].iter().enumerate() {
+        let s = PAYLOAD_FIRST + off;
         if DUID_SYMS.contains(&s) {
             continue;
         }
         if is_facch && (*FACCH_SYNC_SYMS.start()..=*FACCH_SYNC_SYMS.end()).contains(&s) {
             continue;
         }
-        acc = (acc << 2) | u16::from(dibits[s] & 3);
+        acc = (acc << 2) | u16::from(d & 3);
         nbits += 2;
         if nbits == 6 {
             if n < out.len() {

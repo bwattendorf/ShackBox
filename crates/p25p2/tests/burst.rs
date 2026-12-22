@@ -155,7 +155,7 @@ fn facch_pdu_roundtrip() {
 
 #[test]
 fn scramble_is_reversible_and_leaves_fields() {
-    let mut rng = Rng(0x9e_3779_b9);
+    let mut rng = Rng(0x9e37_79b9);
     let payload = [1u8; 168];
     let mut b = common::signalling_burst(fec::duid::SACCH, &payload, false);
     let before = b;

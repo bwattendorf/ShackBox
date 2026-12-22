@@ -15,7 +15,7 @@ fn ptt_clear_and_encrypted() {
     push(&mut b, u32::from(mac::op::PTT), 8);
     push(&mut b, u32::from(mac::ALGID_CLEAR), 8);
     push(&mut b, 0, 16);
-    push(&mut b, 0x00AB_CD, 24);
+    push(&mut b, 0x0000_ABCD, 24);
     push(&mut b, 0x1234, 16);
     let mut out = [Mac::Other { opcode: 0 }; 4];
     let n = mac::parse(&b, &mut out);
@@ -25,7 +25,7 @@ fn ptt_clear_and_encrypted() {
         Mac::Ptt {
             algid: mac::ALGID_CLEAR,
             kid: 0,
-            source: 0x00AB_CD,
+            source: 0x0000_ABCD,
             group: 0x1234
         }
     );
@@ -35,7 +35,7 @@ fn ptt_clear_and_encrypted() {
     push(&mut b, u32::from(mac::op::PTT), 8);
     push(&mut b, 0xAA, 8);
     push(&mut b, 0xBEEF, 16);
-    push(&mut b, 0x0102_03, 24);
+    push(&mut b, 0x0001_0203, 24);
     push(&mut b, 0x5678, 16);
     let n = mac::parse(&b, &mut out);
     assert_eq!(n, 1);
@@ -56,7 +56,7 @@ fn active_embeds_group_and_network() {
     push(&mut b, u32::from(mac::msg::GROUP_VOICE), 8);
     push(&mut b, 0xC0, 8); // svc: emergency + protected
     push(&mut b, 0x2222, 16);
-    push(&mut b, 0x00_3333, 24);
+    push(&mut b, 0x0000_3333, 24);
     push(&mut b, u32::from(mac::msg::NET_STATUS), 8);
     push(&mut b, 0xABCDE, 20);
     push(&mut b, 0x111, 12);
@@ -67,7 +67,7 @@ fn active_embeds_group_and_network() {
     match out[0] {
         Mac::GroupVoice { svc, group, source } => {
             assert_eq!(group, 0x2222);
-            assert_eq!(source, 0x00_3333);
+            assert_eq!(source, 0x0000_3333);
             assert!(Mac::emergency(svc) && Mac::protected(svc));
         }
         _ => panic!("expected GroupVoice"),

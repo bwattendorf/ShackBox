@@ -145,6 +145,60 @@ pub fn scramble_for(
     burst::scramble(buf, &mut scr, is_facch);
 }
 
+/// Modulate a dibit stream to a discriminator waveform (24 kHz, 5 units a
+/// Hz), 4 samples per symbol: each symbol holds its H-DQPSK frequency level
+/// (+/-750 or +/-2250 Hz). `noise` adds uniform noise of that amplitude (in
+/// units). Normal polarity. Test-only (nothing transmits).
+pub fn modulate(dibits: &[u8], noise: f32, rng: &mut Rng) -> Vec<i16> {
+    use p25p2::demod::{dibit_to_level, INNER_UNITS, OUTER_UNITS};
+    let target = |d: u8| -> f32 {
+        match dibit_to_level(d) {
+            1 => INNER_UNITS,
+            3 => OUTER_UNITS,
+            -1 => -INNER_UNITS,
+            _ => -OUTER_UNITS,
+        }
+    };
+    let n = dibits.len();
+    let mut out = Vec::with_capacity(n * 4);
+    // Symbol centres sit at sample 4s+2; between centres the frequency
+    // follows a raised cosine (the H-DQPSK shaping), so the centre sample is
+    // the exact target with no inter-symbol interference.
+    for i in 0..(n * 4) {
+        let pos = i as f32 - 2.0; // 0 at the first centre
+        let sp = (pos / 4.0).floor();
+        let frac = (pos - sp * 4.0) / 4.0;
+        let s0 = sp as isize;
+        let g = |k: isize| -> f32 {
+            let k = k.clamp(0, n as isize - 1) as usize;
+            target(dibits[k])
+        };
+        let a = g(s0);
+        let b = g(s0 + 1);
+        let w = (1.0 - libm::cosf(core::f32::consts::PI * frac)) / 2.0;
+        let mut v = a * (1.0 - w) + b * w;
+        if noise > 0.0 {
+            let r = ((rng.next() % 2001) as f32 / 1000.0) - 1.0;
+            v += r * noise;
+        }
+        out.push(v.clamp(-32767.0, 32767.0) as i16);
+    }
+    out
+}
+
+/// Run a dibit stream through modulate + demod and return the recovered
+/// dibits (after a ramp-in preamble that the caller prepended).
+pub fn demodulate(samples: &[i16], polarity: p25p2::demod::Polarity) -> Vec<u8> {
+    let mut d = p25p2::demod::Demod::new(polarity);
+    let mut out = Vec::new();
+    for &s in samples {
+        if let Some(bit) = d.push(s) {
+            out.push(bit);
+        }
+    }
+    out
+}
+
 /// A tiny deterministic PRNG for repeatable tests.
 pub struct Rng(pub u64);
 impl Rng {

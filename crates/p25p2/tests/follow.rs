@@ -88,9 +88,9 @@ fn voice(index: usize, tag: u8) -> [u8; DIBITS] {
 fn superframe_two_slots_mac_and_voice() {
     // slot0: clear call G0/S0; slot1: encrypted call G1/S1.
     let g0 = 0x1234u16;
-    let s0 = 0x00AB_CDu32;
+    let s0 = 0x0000_ABCDu32;
     let g1 = 0x4321u16;
-    let s1 = 0x00DE_F0u32;
+    let s1 = 0x0000_DEF0u32;
 
     let facch_len = 144;
     let sacch_len = 168;
@@ -164,7 +164,7 @@ fn superframe_two_slots_mac_and_voice() {
 
 #[test]
 fn noise_produces_no_call_events() {
-    let mut rng = Rng(0xC0FFEE_1234_5678);
+    let mut rng = Rng(0x00C0_FFEE_1234_5678);
     for _ in 0..40 {
         let mut bursts = [[0u8; DIBITS]; 12];
         for b in bursts.iter_mut() {
@@ -176,9 +176,8 @@ fn noise_produces_no_call_events() {
         f.set_system(WACN, SYSID, COLOR);
         let mut sink = CountSink::default();
         f.on_superframe(&bursts, &mut sink);
-        while let Some(e) = f.next_event() {
-            panic!("noise produced an event: {e:?}");
-        }
+        let ev = f.next_event();
+        assert!(ev.is_none(), "noise produced an event: {ev:?}");
         // With no established call, no voice frames are forwarded either.
         assert_eq!(sink.count, [0, 0], "noise forwarded voice frames");
     }
@@ -189,8 +188,8 @@ fn noise_produces_no_call_events() {
 /// voice.
 fn idle(index: usize) -> [u8; DIBITS] {
     let mut payload = vec![0u8; 168];
-    for i in 0..8 {
-        payload[i] = ((mac::op::IDLE >> (7 - i)) & 1) as u8;
+    for (i, p) in payload.iter_mut().take(8).enumerate() {
+        *p = (mac::op::IDLE >> (7 - i)) & 1;
     }
     sig(index, fec::duid::SACCH, &payload, false)
 }
@@ -198,7 +197,7 @@ fn idle(index: usize) -> [u8; DIBITS] {
 #[test]
 fn call_end_stops_voice_in_the_next_superframe() {
     let g0 = 0x0555u16;
-    let s0 = 0x00_1122u32;
+    let s0 = 0x0000_1122u32;
 
     // Superframe A: start the call on slot0, carry one slot0 voice burst,
     // then end the call on burst 11 (slot0). Fill the rest with idle.
