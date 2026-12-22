@@ -275,6 +275,10 @@ void hs_xtap_event(struct hs_xtap *t, const struct hs_xc_env *env, uint32_t want
             return;
         }
         t->slot.last_ms = now_ms;
+        if (!(want & HS_XTAP_ON)) {     /* XCODE (or RELAY, the hotspot) turned off during it */
+            tap_fail(t, env, HSW_CODEC, put, arg);
+            return;
+        }
         if (a != hs_codec_of(t->mode))
             return;                     /* not this call's codec */
         if (a == HSC_C2 && n >= 9 && d && !d[8])

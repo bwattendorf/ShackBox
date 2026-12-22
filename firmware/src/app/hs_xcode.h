@@ -169,14 +169,20 @@ struct hs_xtap {
 
 /* what the hotspot task publishes for the tap: the network's codec when RF
  * calls may be transcoded (hotspot on, RELAY on, XCODE on, linked), and the
- * RF modes it answers; 0: none */
+ * RF modes it answers; 0: none. HS_XTAP_ON: hotspot, RELAY and XCODE on,
+ * whatever the link: without it a call being transcoded stops at its next
+ * frame (XCODE turned off during it); a codec of 0 alone (the link or the
+ * network busy for a moment) only keeps a NEW call from being transcoded. */
+#define HS_XTAP_ON (1u << 16)
 static inline uint32_t hs_xtap_want(const struct hs_cfg *c, int linked)
 {
     int net = hs_net_mode(c->net);
 
-    if (!c->on || c->relay != 1 || c->xcode != 1 || !linked || net < 0)
+    if (!c->on || c->relay != 1 || c->xcode != 1)
         return 0;
-    return (uint32_t)hs_codec_of(net) | (uint32_t)c->rf_modes << 8;
+    if (!linked || net < 0)
+        return HS_XTAP_ON;
+    return HS_XTAP_ON | (uint32_t)hs_codec_of(net) | (uint32_t)c->rf_modes << 8;
 }
 
 void hs_xtap_init(struct hs_xtap *t);

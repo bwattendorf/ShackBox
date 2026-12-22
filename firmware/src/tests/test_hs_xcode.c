@@ -859,8 +859,9 @@ static void rf_to_net(void)
     }
     /* XCODE needs everything else the tap's word says: off, RELAY, link */
     c = cfg_rf(HSN_DMR, HSM_P25, 1);
-    CHECK(hs_xtap_want(&c, 1) == (HSC_AMBE2 | (uint32_t)HSM_BIT(HSM_P25) << 8));
-    CHECK_EQ((int)hs_xtap_want(&c, 0), 0);
+    CHECK(hs_xtap_want(&c, 1) == (HS_XTAP_ON | HSC_AMBE2 | (uint32_t)HSM_BIT(HSM_P25) << 8));
+    CHECK(hs_xtap_want(&c, 0) == HS_XTAP_ON);   /* not linked: no new call transcoded, one on goes on */
+    CHECK_EQ((int)(hs_xtap_want(&c, 0) & 0xFFFF), 0);
     c.relay = 0;
     CHECK_EQ((int)hs_xtap_want(&c, 1), 0);
     c.relay = 1;
@@ -1146,6 +1147,87 @@ static void net_to_rf(void)
         CHECK(!memcmp(fb[k], fa[k], 9));
 }
 
+
+/* ------------------------------------------------------------ XCODE turned off during a call */
+static void xcode_off_midcall(void)
+{
+    /* network -> RF: let go at the next poll, as for RF TX off */
+    {
+        struct hs_cfg c;
+        struct hs_air_radio rd;
+        struct hs_air_me me = { "W1BAW", 1, 438500000u, 120 };
+        struct hs_air_call k = { "N0CALL", "", 3100001, 3100, 0 };
+        uint8_t o[HS_AIR_FRAME];
+
+        encode_all(HSC_AMBE2, voice, NS, fa);
+        air_setup(&c, &rd, HSN_DMR, HSM_DSTAR, 1);
+        hs_floor_init(&fl, 3000);
+        air_open();
+        lent_now = 0;
+        CHECK_EQ(hs_air_begin(&air, &c, &rd, &me, &fl, &k, &ops, t_now += 10000), HSA_OK);
+        keyed = TXG_SRC_HOTSPOT;
+        hs_air_poll(&air, &c, &rd, &me, &fl, &ops, t_now);
+        for (int i = 0; i < 5; i++) {
+            hs_air_frame(&air, fa[i], &fl, t_now += 20);
+            hs_air_take(&air, HSC_DSTAR, o);
+            hs_air_poll(&air, &c, &rd, &me, &fl, &ops, t_now);
+        }
+        CHECK_EQ(air.state, HSA_ON);
+        c.xcode = 0;
+        hs_air_poll(&air, &c, &rd, &me, &fl, &ops, t_now += 20);
+        CHECK_EQ(air.state, HSA_ENDING);
+        CHECK_EQ(air.why, HSA_STOPPED);
+        CHECK_EQ(ask_s, 0);
+        keyed = -1;
+        hs_air_poll(&air, &c, &rd, &me, &fl, &ops, t_now += 20);
+        hs_air_poll(&air, &c, &rd, &me, &fl, &ops, t_now += 5);
+        CHECK_EQ(air.state, HSA_IDLE);
+        CHECK_EQ((int)lent_now, 0);
+        /* a same-codec call goes on whatever XCODE says */
+        air_setup(&c, &rd, HSN_DMR, HSM_YSF, 1);
+        CHECK_EQ(hs_air_begin(&air, &c, &rd, &me, &fl, &k, &ops, t_now += 10000), HSA_OK);
+        keyed = TXG_SRC_HOTSPOT;
+        hs_air_poll(&air, &c, &rd, &me, &fl, &ops, t_now);
+        hs_air_frame(&air, fa[0], &fl, t_now += 20);
+        c.xcode = 0;
+        hs_air_poll(&air, &c, &rd, &me, &fl, &ops, t_now);
+        CHECK_EQ(air.state, HSA_ON);
+        keyed = -1;
+        hs_air_poll(&air, &c, &rd, &me, &fl, &ops, t_now += 20);
+    }
+    /* RF -> network: the tap stops at the next frame, its memory back; the
+       relay ends what it sent and says why */
+    {
+        struct hs_cfg c = cfg_rf(HSN_DMR, HSM_P25, 1);
+        uint32_t want = hs_xtap_want(&c, 1);
+        int n = encode_all(HSC_IMBE, voice, NS, fa), pk;
+
+        hs_rf_ring_init(&ring);
+        hs_xtap_init(&tap);
+        hs_floor_init(&fl, 3000);
+        hs_relay_init(&rl);
+        net_kind = HSN_DMR;
+        net_n = net_pk = 0;
+        lent_now = 0;
+        hs_xtap_event(&tap, &env, want, t_now += 10000, HSE_BEGIN, CALL_P25, 0, 0, 0, 0, tap_put, &c);
+        for (int k = 0; k < 20 && k < n; k++)
+            hs_xtap_event(&tap, &env, want, t_now += 20, HSE_FRAME, HSC_IMBE, 0, 0, fa[k], 18, tap_put, &c);
+        CHECK_EQ(rl.state, HSRL_SENDING);
+        CHECK((int)lent_now > 0);
+        c.xcode = 0;                    /* turned off: the hotspot task's next word */
+        want = hs_xtap_want(&c, 1);
+        hs_xtap_event(&tap, &env, want, t_now += 20, HSE_FRAME, HSC_IMBE, 0, 0, fa[20], 18, tap_put, &c);
+        CHECK_EQ((int)lent_now, 0);
+        CHECK_EQ(rl.state, HSRL_REFUSED);
+        CHECK_EQ(rl.why, HSW_CODEC);
+        pk = net_pk;
+        for (int k = 21; k < 30; k++)
+            hs_xtap_event(&tap, &env, want, t_now += 20, HSE_FRAME, HSC_IMBE, 0, 0, fa[k], 18, tap_put, &c);
+        CHECK_EQ(net_pk, pk);
+        hs_xtap_event(&tap, &env, want, t_now, HSE_END, 0, 0, 0, 0, 0, tap_put, &c);
+    }
+}
+
 /* ------------------------------------------------------------ the host's time per pair */
 static void host_cpu(void)
 {
@@ -1185,6 +1267,7 @@ int main(void)
     guard();
     rf_to_net();
     net_to_rf();
+    xcode_off_midcall();
     host_cpu();
     return check_done("test_hs_xcode");
 }

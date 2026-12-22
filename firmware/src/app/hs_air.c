@@ -267,7 +267,8 @@ void hs_air_poll(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air
 {
     int mine = ops->keyed_src() == TXG_SRC_HOTSPOT;
     int stop = !ops->tx_enabled() || cfg->tx_unlocked != 1 || cfg->rf_tx != 1 || !cfg->on ||
-               rd->mode != a->mode || rd->hz != me->rx_hz || now - a->frame_ms >= HS_FLOOR_LOST_MS;
+               rd->mode != a->mode || rd->hz != me->rx_hz || now - a->frame_ms >= HS_FLOOR_LOST_MS ||
+               (a->xc_on && cfg->xcode != 1);   /* XCODE turned off during a transcoded call */
 
     xc_give_back(a);                    /* a call over (an earlier poll): its transcoder's memory back */
 

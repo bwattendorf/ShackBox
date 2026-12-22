@@ -1312,7 +1312,8 @@ def main():
     ok(m is not None and int(m.group(1)) < 120, "hs_air.h: HS_AIR_ASK_MAX_S under TXG_SRC_HOTSPOT's 120 s")
     pollb = body(air, "hs_air_poll")
     ok(all(w in pollb for w in ("!ops->tx_enabled()", "cfg->tx_unlocked != 1", "cfg->rf_tx != 1", "!cfg->on",
-                                "rd->mode != a->mode", "rd->hz != me->rx_hz", "HS_FLOOR_LOST_MS")),
+                                "rd->mode != a->mode", "rd->hz != me->rx_hz", "HS_FLOOR_LOST_MS",
+                                "a->xc_on && cfg->xcode != 1")),
        "hs_air_poll(): lets go at Transmit OFF, the lock, RF TX off, off, moved, lost")
     core = strip_comments((root / "app/hs_core.c").read_text())
     rn = body(core, "hs_route_net")

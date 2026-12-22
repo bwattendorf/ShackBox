@@ -67,7 +67,7 @@ enum hs_air_why {
     HSA_REFUSED,        /* asked; tx_guard (radio.c) did not key */
     HSA_SENT,           /* the call on the air to its end */
     HSA_CUT,            /* radio.c ended it first (SWR, TOT, the limit, Transmit OFF) */
-    HSA_STOPPED,        /* let go here: Transmit OFF, the lock, RF TX off, the radio moved, the network lost */
+    HSA_STOPPED,        /* let go here: Transmit OFF, the lock, RF TX off, XCODE off (a transcoded call), the radio moved, the network lost */
     HSA_XC_MEM,         /* transcoding: no room for the transcoder */
     HSA_XC_SLOW,        /* transcoding: too slow (hs_xcode.h's guard) */
     HSA_WHY_N
