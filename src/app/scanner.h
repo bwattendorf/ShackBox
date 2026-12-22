@@ -19,6 +19,10 @@
  * 0/N/NO or empty, may be left off. A bad line is skipped and counted
  * (the first SCNR_FIRST kept with their line and reason).
  *
+ * The cellular bands (824-849 and 869-894 MHz) are never scanned:
+ * scanner_hz_blocked() refuses them in the file, in the memory list, when
+ * a channel is chosen and again before each tune.
+ *
  * The scan: like scan.c, a state machine driven by scanner_poll() with
  * the time and the squelch, the same on the radio and in the tests
  * (tests/test_scanner.c). Each channel: tuned, settled, listened to for
@@ -76,7 +80,7 @@ struct scanner_ch {
 
 /* why a line was skipped */
 enum { SCNR_W_OK, SCNR_W_FREQ, SCNR_W_RANGE, SCNR_W_MODE, SCNR_W_GROUP, SCNR_W_FLAG, SCNR_W_FULL,
-       SCNR_W_LONG, SCNR_W_N };
+       SCNR_W_LONG, SCNR_W_CELL, SCNR_W_N };
 
 struct scanner_bad {
     int line, why;
@@ -119,6 +123,9 @@ int scanner_mode_ok(int mode);          /* RADIO_* is one a scanner takes */
 /* MHz ("155.475") or Hz ("155475000") into *@hz: 1, or 0 */
 int scanner_parse_hz(const char *s, uint32_t *hz);
 const char *scanner_why_name(int why);              /* "frequency", "mode" ... */
+/* 1 for a frequency in the cellular bands (824-849, 869-894 MHz): never
+ * scanned */
+int scanner_hz_blocked(uint32_t hz);
 
 /* ---- the scan ---- */
 enum scanner_state { SCNR_OFF, SCNR_EMPTY, SCNR_TUNING, SCNR_WAITING, SCNR_SETTLING, SCNR_LISTENING,

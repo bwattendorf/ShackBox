@@ -84,9 +84,15 @@ const char *scanner_why_name(int why)
 {
     static const char *const names[SCNR_W_N] = {
         "ok", "frequency", "range", "mode", "too many groups", "priority/lockout", "list full", "too long",
+        "cellular",
     };
 
     return why >= 0 && why < SCNR_W_N ? names[why] : "?";
+}
+
+int scanner_hz_blocked(uint32_t hz)
+{
+    return (hz >= 824000000u && hz <= 849000000u) || (hz >= 869000000u && hz <= 894000000u);
 }
 
 /* 1, 0, or -1 if not a flag */
@@ -194,6 +200,8 @@ static int row(struct scanner_rd *rd, char *s)
     memset(&c, 0, sizeof c);
     if (!scanner_parse_hz(f[0], &c.hz))
         return SCNR_W_FREQ;
+    if (scanner_hz_blocked(c.hz))
+        return SCNR_W_CELL;
     if (rd->can_tune && !rd->can_tune(c.hz))
         return SCNR_W_RANGE;
     if ((mode = scanner_parse_mode(f[1])) < 0)
@@ -292,7 +300,7 @@ int scanner_list_from_mem(struct scanner_list *l, int (*get)(int ch, struct mem_
         struct mem_ch m;
         struct scanner_ch *c;
 
-        if (!get(i, &m) || !scanner_mode_ok(m.mode))
+        if (!get(i, &m) || !scanner_mode_ok(m.mode) || scanner_hz_blocked(m.hz))
             continue;
         if (!l->n_groups)
             group_of(l, "MEMORY");
@@ -455,7 +463,7 @@ static int usable(const struct scanner *s, int i, uint32_t now)
     if (i < 0 || i >= s->l->n)
         return 0;
     c = &s->l->ch[i];
-    return s->on[c->group] && !(c->flags & SCNR_LOCK) && !skipped(s, i, now);
+    return s->on[c->group] && !(c->flags & SCNR_LOCK) && !skipped(s, i, now) && !scanner_hz_blocked(c->hz);
 }
 
 int scanner_pri(const struct scanner *s, uint32_t now)
@@ -682,6 +690,15 @@ int scanner_poll(struct scanner *s, uint32_t now, uint32_t hz_now, int open, uin
                 goto out;
             continue;
         case SCNR_TUNING:
+            if (scanner_hz_blocked(s->l->ch[s->cur].hz)) {
+                /* never tuned (usable() refuses it already: this is the
+                 * last word). Waits as with nothing to scan: the next
+                 * poll goes on from here (never a loop in this one) */
+                s->pri_look = s->ret_rx = 0;
+                s->state = SCNR_EMPTY;
+                s->t = now;
+                goto out;
+            }
             *hz = s->l->ch[s->cur].hz;
             *mode = s->l->ch[s->cur].mode;
             s->ev |= SCNR_EV_TUNE;

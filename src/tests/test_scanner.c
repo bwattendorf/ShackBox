@@ -861,6 +861,106 @@ static void test_saved_settings(void)
     CHECK_EQ(scanner_locked(&sc), 1);
 }
 
+/* ------------------------------------------------------------ the cellular block */
+
+/* 824-849 and 869-894 MHz: never in a list, never tuned, whatever the
+ * receiver covers (no can_tune here: a receiver that tunes anything) */
+static void test_cellular(void)
+{
+    struct scanner_rd rd;
+    const char *text =
+        "823.9875,FM,Below,G\n"                                        /* not cellular */
+        "824.0,FM,Edge,G\n"                                            /* line 2 */
+        "836.5,FM,Mid,G\n"                                             /* line 3 */
+        "849.0,FM,Top,G\n"                                             /* line 4 */
+        "851.0125,P25,Gap,G\n"                                         /* between: not cellular */
+        "869000000,FM,Hz,G\n"                                          /* line 6 */
+        "894.0,DMR,Top2,G,1\n"                                         /* line 7, a priority */
+        "894.0125,FM,Above,G\n";
+    /* each edge of the two blocks, and 1 Hz either side of it: inside
+     * (the edge itself is in the block) or out */
+    static const struct { uint32_t hz; int in; } edges[] = {
+        { 824000000u - 1, 0 }, { 824000000u, 1 }, { 824000000u + 1, 1 },
+        { 849000000u - 1, 1 }, { 849000000u, 1 }, { 849000000u + 1, 0 },
+        { 869000000u - 1, 0 }, { 869000000u, 1 }, { 869000000u + 1, 1 },
+        { 894000000u - 1, 1 }, { 894000000u, 1 }, { 894000000u + 1, 0 },
+    };
+    uint32_t cell = 0;
+    char line[48];
+
+    CHECK(!scanner_hz_blocked(0));
+    CHECK(!scanner_hz_blocked(0xFFFFFFFFu));
+    CHECK(!scanner_hz_blocked(859000000u));                            /* between the two */
+    for (unsigned e = 0; e < sizeof edges / sizeof edges[0]; e++) {
+        CHECK_EQ(scanner_hz_blocked(edges[e].hz), edges[e].in);
+        /* the file (in Hz, and in MHz with 6 decimals) */
+        snprintf(line, sizeof line, "%u,FM,E,G\n%u.%06u,FM,F,G\n", (unsigned)edges[e].hz,
+                 (unsigned)(edges[e].hz / 1000000u), (unsigned)(edges[e].hz % 1000000u));
+        scanner_rd_init(&rd, &list, 0);
+        scanner_rd_feed(&rd, line, (int)strlen(line));
+        scanner_rd_end(&rd);
+        CHECK_EQ(list.n, edges[e].in ? 0 : 2);
+        CHECK_EQ(list.bad, edges[e].in ? 2 : 0);
+        CHECK_EQ(list.first[0].why, edges[e].in ? SCNR_W_CELL : 0);
+        /* the memory channels */
+        memset(mems, 0, sizeof mems);
+        mems[0] = (struct mem_ch){ edges[e].hz, RADIO_FM, "Edge" };
+        CHECK_EQ(scanner_list_from_mem(&list, get_mem, 10), edges[e].in ? 0 : 1);
+    }
+    scanner_rd_init(&rd, &list, 0);
+    scanner_rd_feed(&rd, text, (int)strlen(text));
+    scanner_rd_end(&rd);
+    CHECK_EQ(list.n, 3);
+    CHECK_EQ(list.bad, 5);
+    CHECK_EQ(list.first[0].line, 2);
+    CHECK_EQ(list.first[0].why, SCNR_W_CELL);
+    CHECK_EQ(list.first[1].why, SCNR_W_CELL);
+    CHECK_STR(scanner_why_name(SCNR_W_CELL), "cellular");
+    for (int i = 0; i < list.n; i++)
+        cell += scanner_hz_blocked(list.ch[i].hz);
+    CHECK_EQ(cell, 0);
+    /* with the receiver's own check too: cellular, not "range" */
+    load("880.0,FM,X,G\n");
+    CHECK_EQ(list.first[0].why, SCNR_W_CELL);
+
+    /* the memory channels: one there is left out */
+    memset(mems, 0, sizeof mems);
+    mems[0] = (struct mem_ch){ 146520000u, RADIO_FM, "Calling" };
+    mems[1] = (struct mem_ch){ 880000000u, RADIO_FM, "Cell" };
+    mems[2] = (struct mem_ch){ 846000000u, RADIO_DMR, "Cell2" };
+    CHECK_EQ(scanner_list_from_mem(&list, get_mem, 10), 1);
+    CHECK_EQ(list.ch[0].hz, 146520000u);
+
+    /* a list that has one anyway (put there behind the reader's back, as
+     * a build that reached it might): never tuned, as a channel or as
+     * the priority */
+    begin(five);
+    list.ch[1].hz = 880000000u;
+    list.ch[1].flags = SCNR_PRI;
+    set_open(880000000u, 0);
+    CHECK_EQ(scanner_pri(&sc, r.now), -1);
+    run(10000);
+    CHECK_EQ(visits(880000000u), 0);
+    CHECK(visits(155100000u) >= 5);
+    CHECK_EQ(r.heard, 0);
+    /* ... nor when the scan is already about to tune it (the last check) */
+    sc.cur = 1;
+    sc.state = SCNR_TUNING;
+    r.n_visit = 0;
+    run(3000);
+    CHECK_EQ(visits(880000000u), 0);
+    CHECK(r.n_visit > 0);
+    CHECK(scanner_cur(&sc) && !scanner_hz_blocked(scanner_cur(&sc)->hz));
+    /* every channel cellular: nothing tuned at all */
+    begin(five);
+    for (int i = 0; i < list.n; i++)
+        list.ch[i].hz = 870000000u + (uint32_t)i * 25000u;
+    r.n_visit = 0;
+    run(5000);
+    CHECK_EQ(r.n_visit, 0);
+    CHECK(scanner_cur(&sc) == 0);
+}
+
 int main(void)
 {
     test_parse();
@@ -876,5 +976,6 @@ int main(void)
     test_log_card();
     test_saved();
     test_saved_settings();
+    test_cellular();
     return check_done("test_scanner");
 }
