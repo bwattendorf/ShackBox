@@ -254,7 +254,7 @@ hook (step 8) blinks why it did not start the card.
    Optional second copy over USB, with ShackBox running and the USB cable
    in: `python3 tools/eeprom_backup.py --serial COM5` (Windows; your COM
    port) or `--serial /dev/ttyACM0` (Linux), or over Wi-Fi once set up,
-   `python3 tools/eeprom_backup.py --tcp ic705.local`. It needs pyserial
+   `python3 tools/eeprom_backup.py --tcp ic705.local --password PW` (PW: your `CONSOLE_PASSWORD`). It needs pyserial
    for USB (`pip install pyserial`).
 
 ![SET, on page 2 of the ShackBox MENU](images/menu-page2.png)
@@ -284,11 +284,18 @@ All on the radio: MENU, then SET (page 2 of the MENU).
   CONSOLE_PASSWORD=pick-one
   ```
 
+  **`CONSOLE_PASSWORD` is required.** Without it the radio's web page
+  only says it is closed, and the network console (port 7050) and the
+  update tool over Wi-Fi are refused. Why: anyone on the same network (an
+  RV park's or a hotel's Wi-Fi, say) could otherwise see the radio's
+  screen, hear its audio and drive it. Pick a password of your own, not
+  the Wi-Fi one.
+
   The radio is then found as `ic705.local`, and a browser at
-  `http://ic705.local/` shows its front panel, screen, receive audio and
-  console. The password is stored in plain text on the card: never share
-  `WIFI.TXT` or paste it into a bug report. Set `CONSOLE_PASSWORD` if
-  others share the network.
+  `http://ic705.local/` asks for the console password, then shows the
+  radio's front panel, screen, receive audio and console. The passwords
+  are stored in plain text on the card: never share `WIFI.TXT` or paste
+  it into a bug report.
 
 ## 6. Updating later
 
@@ -308,7 +315,7 @@ your computer first.
   The tool sends the files, then restarts ShackBox with them.
 - **Over Wi-Fi:**
   `python3 tools/ic705_update.py --host ic705.local IC-705/BOOT.BIN IC-705/APP.BIN IC-705/DSPPROG.BIN --restart`
-  (add `--password` if you set `CONSOLE_PASSWORD`).
+  (add `--password` followed by your `CONSOLE_PASSWORD`).
 
 After a USB or Wi-Fi update the radio restarts by itself. If it then
 shows Icom's firmware, or nothing,

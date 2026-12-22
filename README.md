@@ -731,8 +731,10 @@ using Open705's `tools/ic705_update.py` (needs `pyserial`):
   screenshots (`--shot`) and runs console commands (`--cmd`).
 - **Over Wi-Fi.** With the radio on your network, the same tool talks to the
   radio's command line on TCP port 7050:
-  `python3 tools/ic705_update.py --host <radio address> APP.BIN --restart`.
-  Set `CONSOLE_PASSWORD=` in `WIFI.TXT` if others share the network.
+  `python3 tools/ic705_update.py --host <radio address> APP.BIN --restart --password PW`
+  (PW: the `CONSOLE_PASSWORD=` in `WIFI.TXT`). It is required: with none set, port 7050 and
+  the radio's web page are closed, so that nobody else on the network can
+  see or drive the radio.
 - **With a card reader.** Copy the files to `\IC-705\`, put the card back,
   then power down fully (USB and DC unplugged) and tap POWER.
 

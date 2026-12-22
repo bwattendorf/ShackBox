@@ -381,9 +381,13 @@ starts the new `APP.BIN` at once.
 python3 tools/ic705_update.py --host ic705.local src/build/app/APP.BIN --restart
 ```
 
-With `CONSOLE_PASSWORD` set in `WIFI.TXT`, add `--password`.
+Add `--password` with the `CONSOLE_PASSWORD` from `WIFI.TXT`. It is
+required: with none set, port 7050 sends the tool away and the web page
+below is closed, so that nobody else on the network can see or drive the
+radio.
 
-A browser opened at `http://ic705.local/` shows the radio's own page: its
+A browser opened at `http://ic705.local/` asks for the console password,
+then shows the radio's own page: its
 front panel laid out as the IC-705's: its screen as it changes, to be
 touched and dragged with the mouse (the wheel turns the main dial), its keys
 and knobs (drag or wheel to turn, click to push), the receive audio (AUDIO,

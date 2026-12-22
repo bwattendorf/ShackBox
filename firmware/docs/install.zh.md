@@ -324,7 +324,7 @@ SSID 密码`），也可以不接线，通过网络更新：`--host` 填电台�
 python3 tools/ic705_update.py --host ic705.local src/build/app/APP.BIN --restart
 ```
 
-如果 `WIFI.TXT` 里设了 `CONSOLE_PASSWORD`，再加上 `--password`。
+加上 `--password` 和 `WIFI.TXT` 里的 `CONSOLE_PASSWORD`。这是必需的：没有设置时，7050 端口会拒绝连接，网页也会关闭，以免同一网络上的其他人看到或操作电台。
 
 用浏览器打开 `http://ic705.local/`，就是电台自己的网页：按 IC-705 前面板排布，
 有实时更新的屏幕（用鼠标点击、拖动即触摸，滚轮转主旋钮）、按键和旋钮（拖动或

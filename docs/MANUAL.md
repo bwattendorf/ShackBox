@@ -465,11 +465,19 @@ NAME=IC705
 CONSOLE_PASSWORD=pick-one
 ```
 
+**`CONSOLE_PASSWORD` is required.** Without it the web page only says it
+is closed, every request for its data is refused, and the network console
+(port 7050) and the update tool over Wi-Fi turn you away. Why: anyone on
+the same network (an RV park's or a hotel's Wi-Fi, say) could otherwise
+see the radio's screen, hear its audio and drive it. Pick a password of
+your own, not the Wi-Fi one. It is set in `WIFI.TXT` only: SET > WLAN
+Set has no row for it.
+
 The radio is then found as `ic705.local` (the `NAME` plus `.local`), and a
-browser at `http://ic705.local/` shows its web page. **Set
-`CONSOLE_PASSWORD`** if anyone else shares the network. The password is
-stored in plain text on the card: **never share `WIFI.TXT`**, and never
-paste it into a bug report. Joining Wi-Fi is **Tested on the radio**.
+browser at `http://ic705.local/` asks for the console password, then shows
+its web page. The passwords are stored in plain text on the card:
+**never share `WIFI.TXT`**, and never paste it into a bug report. Joining
+Wi-Fi is **Tested on the radio**.
 
 ### Updating
 
@@ -502,7 +510,7 @@ Copy the card's `\IC-705` and `\SHACKBOX` folders to your computer first.
   radio**.
 - **Over Wi-Fi:** `python3 tools/ic705_update.py --host ic705.local
   IC-705/BOOT.BIN IC-705/APP.BIN IC-705/DSPPROG.BIN --restart` (add
-  `--password` if you set `CONSOLE_PASSWORD`).
+  `--password` followed by your `CONSOLE_PASSWORD`).
 
 After a USB or Wi-Fi update the radio restarts by itself. If it then shows
 Icom's firmware, or nothing,
@@ -706,8 +714,11 @@ With Wi-Fi joined, a browser at `http://ic705.local/` (your `NAME` from
 changes (touch and drag with the mouse; the wheel turns the main dial), its
 keys and knobs, the receive audio (AUDIO, in the speaker grille) and, below,
 the console. The BBS mail is shown read-only at `/bbs` and the hotspot's
-dashboard at `/hotspot`. The page is plain HTTP on your own network: set
-`CONSOLE_PASSWORD` in `WIFI.TXT`. A PTT key can be added (see
+dashboard at `/hotspot`. The page is plain HTTP on your own network, so
+it needs `CONSOLE_PASSWORD` in `WIFI.TXT` (see [Wi-Fi](#wi-fi)). Without
+one, every page (the front panel, the keyboard `/kbd`, HamClock, the BBS
+and the hotspot) says only "No console password is set, so this page is
+closed", and none of their data is sent. A PTT key can be added (see
 [Web PTT](#web-ptt)).
 
 ---
@@ -1093,7 +1104,8 @@ duplex: one call at a time.
 
 - **LINK** links to the network chosen in SETUP; HEARD and RECENT show who
   was heard; network calls play through the radio's own receive path. A
-  dashboard is at `/hotspot` on the web page. It needs Wi-Fi and SET > My
+  dashboard is at `/hotspot` on the web page (it needs `CONSOLE_PASSWORD`,
+  see [Wi-Fi](#wi-fi)). The hotspot needs Wi-Fi and SET > My
   Station's call (and DMR ID for DMR). LINK is refused while SCOUT runs
   (one receiver).
 - **SETUP**, network page: NET (DExtra for D-STAR, DMR, YSF or M17),
@@ -1908,8 +1920,10 @@ PSKReporter from a radio yet.
 
 See [Wi-Fi](#wi-fi) in chapter 3, and [SET > WLAN Set](#set--wlan-set).
 Wi-Fi carries the web page, the console and updates over the network, the
-hotspot (DV GW), HOME and DMM. **Never share `WIFI.TXT`**: it holds your
-network's password in plain text.
+hotspot (DV GW), HOME and DMM. The web page and the console over the
+network need `CONSOLE_PASSWORD` in `WIFI.TXT`: without it they are
+closed. **Never share `WIFI.TXT`**: it holds your network's password and
+the console password in plain text.
 
 ### USB audio
 

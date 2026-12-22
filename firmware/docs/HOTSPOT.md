@@ -24,7 +24,9 @@ simulated servers; nothing has linked to a real network from ShackBox.
 - `app/hotspot_ui.c`: LINK, the reflector (XRF and three digits), its
   module, an optional host; the call now and the last three.
   `app/hotspot_json.c` and `wifi/hotspot_page.html`: the same on the web
-  page `/hotspot`. The CLOCK page's panel shows the link and the last call.
+  page `/hotspot` (behind the console password; with no `CONSOLE_PASSWORD`
+  the page is closed and `/hotspot.json` is `403`). The CLOCK page's panel
+  shows the link and the last call.
 - Settings: `hs_ref`, `hs_mod`, `hs_host` (bytes 220..267); the call sign
   is SET > My Station's.
 - One receiver: LINK is refused while Scout runs, and Scout does not start
