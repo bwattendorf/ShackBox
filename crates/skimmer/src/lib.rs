@@ -30,6 +30,7 @@
 //! `no_std`, no allocation, fixed sizes; receive only.
 #![cfg_attr(not(test), no_std)]
 
+pub mod alert;
 pub mod call;
 mod fft;
 

@@ -595,6 +595,7 @@ dependencies = [
 name = "skimmer"
 version = "0.1.0"
 dependencies = [
+ "awards",
  "cw",
  "libm",
 ]
