@@ -179,7 +179,11 @@ $(OUT)/apps/XARA.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS
 $(eval $(call image,apps/XARA.BIN,$(call objs,$(XARA_SRC)),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/XARA.elf,\
     --app XARA --app-version 0.1 --app-tx))
-# HAMCLOCK.BIN: receive and display only, so no --app-tx (it cannot key)
+# HAMCLOCK.BIN: receive and display only, so no --app-tx. That flag is only
+# a label in the app's header (APP_F_TX, lib/app_image.h), not a lock: what
+# holds the transmitter in an app is the kit's path, the same as ShackBox's,
+# tx_guard (radio_tx_ask) and Transmit OFF at every start (tx_enable_load).
+# HamClock's own code asks for no transmit at all.
 $(OUT)/apps/HAMCLOCK.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
 $(eval $(call image,apps/HAMCLOCK.BIN,$(call objs,$(HAMCLOCK_SRC)),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/HAMCLOCK.elf,\
