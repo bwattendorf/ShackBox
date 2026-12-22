@@ -70,6 +70,7 @@ crates/shackbox-ffi/c/test_p25t
 crates/shackbox-ffi/c/test_lookup
 crates/shackbox-ffi/c/test_fdfeed
 crates/shackbox-ffi/c/test_tonesq
+crates/shackbox-ffi/c/test_rxgrp
 crates/shackbox-ffi/c/test_satup
 # shackbox-sign key files: never commit a key (docs/RELEASE_KEY.md)
 *.secret
