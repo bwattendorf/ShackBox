@@ -156,6 +156,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "dvdir"
+version = "0.1.0"
+dependencies = [
+ "aprs",
+ "libm",
+]
+
+[[package]]
 name = "emergency"
 version = "0.1.0"
 dependencies = [
@@ -522,6 +530,7 @@ dependencies = [
  "detect",
  "dpmr",
  "dstar-dr",
+ "dvdir",
  "emergency",
  "eq",
  "fdnet",
