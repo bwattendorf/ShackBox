@@ -479,6 +479,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "p25p2"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "p25trunk"
 version = "0.1.0"
 dependencies = [
@@ -622,6 +629,7 @@ dependencies = [
  "netfinder",
  "nmea",
  "olivia",
+ "p25p2",
  "p25trunk",
  "pocsag",
  "pota",

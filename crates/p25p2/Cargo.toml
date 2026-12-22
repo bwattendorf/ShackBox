@@ -1,0 +1,10 @@
+[package]
+name = "p25p2"
+description = "P25 Phase 2 (TDMA) receive-only framing: H-DQPSK demod, superframe/ISCH/DUID, RS and CRC FEC, MAC PDUs, voice frame hand-off. No vocoder, no decryption."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+libm = "0.2"
