@@ -31,6 +31,15 @@
 extern "C" {
 #endif
 
+/* The WEFAX state (about 62 kB: the decoder and encoder) lives in memory
+ * the caller lends, not a static: sbx_wefax_work_init(mem,
+ * sbx_wefax_work_size()) before using the calls below, sbx_wefax_work_done()
+ * before freeing it. With no area lent every call does nothing (returns 0 or
+ * nothing); the pure sbx_wefax_width/sbx_wefax_tx_seconds work either way. */
+uint32_t sbx_wefax_work_size(void);             /* bytes; any alignment */
+int  sbx_wefax_work_init(void *mem, uint32_t len); /* 0; -1 NULL, -2 small, -3 already lent */
+void sbx_wefax_work_done(void);                 /* every call does nothing until the next init */
+
 /* start(ioc): a start tone, a chart begins (ioc 576 or 288).
  * line(y, grey, width): line y (from 0) is in, width bytes, valid during
  * the call only; lines come in order. end(lost): 0 = stop tone, 1 = the
