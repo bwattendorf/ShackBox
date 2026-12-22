@@ -8,7 +8,12 @@
  *                             Accept-Encoding does not take gzip (every
  *                             browser's does; curl or wget without options
  *                             send none) gets 406 and a line saying so
- *   GET  /stream?p=PW         the console's output as server-sent events;
+ *   POST /login               the console password in the body; a match
+ *                             sets the sbxauth session cookie (204), a
+ *                             wrong one is 403. Open: 204 (nothing to log
+ *                             in to). The pages then rely on the cookie
+ *                             and send no p= (web-audit M1, docs/WEB_LOGIN.md)
+ *   GET  /stream              the console's output as server-sent events;
  *                             the first, "hello", says "BROWSER TOKEN"
  *   GET  /screen?s=B&t=T&p=PW the tiles drawn since this browser's last
  *                             look (gui/tiles.h): for each, its column
@@ -81,9 +86,16 @@
  * with every other request; a stale one is answered 409 and the page
  * starts again.
  *
- * With CONSOLE_PASSWORD set, every request but the page's own carries it
- * (p=); a wrong one is answered 403 and the page asks for it. It goes as
- * plain text, as on port 7050.
+ * With CONSOLE_PASSWORD set, a browser logs in once: POST /login with the
+ * password as the request body (never in a URL). A match sets a session
+ * cookie (sbxauth: HttpOnly, random, SameSite=Strict, Max-Age 8 h) that
+ * authorises its later requests; the server keeps the sessions
+ * (web_sess.h) and enforces the lifetime. A wrong one is answered 403 and
+ * slows the next guess (PASS_PAUSE_MS); no password, no cookie and no
+ * session is ever written to the log. A request may instead carry the
+ * password as p= in its query (a command-line tool's way; the pages never
+ * do this), which still works and is checked the same way. The password
+ * goes as plain text, as on port 7050.
  *
  * The NWP's own web server (TI's, port 80 too) is stopped for the
  * module's session: nothing here is persistent. */
@@ -102,6 +114,7 @@
 #include "web_server.h"
 #include "web_enc.h"
 #include "web_guard.h"
+#include "web_sess.h"
 #include "tci_server.h"
 #include "radio.h"
 #include "bt.h"
@@ -734,6 +747,8 @@ static int hex_digit(char c)
            : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
 }
 
+static const char *header(const char *h, const char *name);     /* defined below */
+
 /* the query's @name, URL-decoded into @v; 0 if it is not there */
 static int param(const char *q, const char *name, char *v, int size)
 {
@@ -765,23 +780,71 @@ static int param(const char *q, const char *name, char *v, int size)
     return 0;
 }
 
-/* the request's p= is the console password (or none is set). A wrong
- * one: none taken for PASS_PAUSE_MS, so that guesses come slowly. */
-static int authorised(const char *q)
+/* the request carries a live login cookie (POST /login made it: the usual
+ * way, the password never in a URL), or its p= is the console password (a
+ * command-line tool's way: the pages never send it). None set: open. A
+ * wrong p=: none taken for PASS_PAUSE_MS, so that guesses come slowly. A
+ * request simply without the cookie (a probe, a login about to come) is
+ * not a wrong guess and does not slow the next one. */
+static int authorised(const char *q, const char *cookie)
 {
     char pass[WIFI_PASS_MAX + 1];
     uint32_t now = now_ms();
 
     if (!password[0])
         return 1;
+    if (web_sess_ok(cookie, now))
+        return 1;
     if (pass_failed_at && now - pass_failed_at < PASS_PAUSE_MS)
         return 0;
     pass_failed_at = 0;
-    if (param(q, "p", pass, sizeof pass) && web_guard_secret_eq(pass, password))
-        return 1;
-    pass_failed_at = now | 1;
-    LOGW("a wrong web password");
+    if (param(q, "p", pass, sizeof pass)) {
+        if (web_guard_secret_eq(pass, password))
+            return 1;
+        pass_failed_at = now | 1;
+        LOGW("a wrong web password");
+    }
     return 0;
+}
+
+/* POST /login: the body is the console password (trailing CR/LF ignored).
+ * On a match a session cookie (sbxauth) is set and the browser authorises
+ * its later requests by it, so the password never travels in a URL, the
+ * log or the page source. Wrong: 403 and the slow-down; open: nothing to
+ * log in to. The password is never logged. */
+static void serve_login(struct conn *c, char *body, int body_len)
+{
+    char tok[WEB_SESS_TOK_HEX + 1], more[128];
+    uint32_t now = now_ms();
+    uint8_t rnd[16];
+    int n = body_len;
+
+    if (!password[0]) {                 /* open: no login needed */
+        reply_short(c, "204 No Content");
+        return;
+    }
+    if (pass_failed_at && now - pass_failed_at < PASS_PAUSE_MS) {
+        reply_short(c, "429 Too Many Requests");
+        return;
+    }
+    pass_failed_at = 0;
+    while (n > 0 && (body[n - 1] == '\r' || body[n - 1] == '\n'))
+        n--;
+    body[n] = 0;
+    if (!web_guard_secret_eq(body, password)) {
+        pass_failed_at = now | 1;
+        LOGW("a wrong web password");   /* never the password itself */
+        reply_short(c, "403 Forbidden");
+        return;
+    }
+    if (nwp_random(rnd, sizeof rnd) || !web_sess_new(rnd, now, tok, sizeof tok)) {
+        reply_short(c, "500 Internal Server Error");
+        return;
+    }
+    format(more, sizeof more,
+           "Set-Cookie: " WEB_SESS_COOKIE "=%s; Max-Age=28800; Path=/; HttpOnly; SameSite=Strict\r\n",
+           tok);
+    reply_head(c, "204 No Content", 0, 0, more);
 }
 
 /* the BBS's pages; 0 if @path is not one. Read only. */
@@ -960,6 +1023,7 @@ static void hc_upload_done(struct conn *c)
 static void hc_upload_begin(struct conn *c, const char *body, long have, long body_len)
 {
     char *path = c->req + 5, *e, *q, v[12];
+    const char *cookie = header(c->req, "Cookie");      /* before the line is cut */
     int kind;
 
     c->browser = -1;
@@ -971,7 +1035,7 @@ static void hc_upload_begin(struct conn *c, const char *body, long have, long bo
         reply_short(c, "404 Not Found");
         return;
     }
-    if (!authorised(q)) {
+    if (!authorised(q, cookie)) {
         reply_short(c, "403 Forbidden");
         return;
     }
@@ -1126,7 +1190,7 @@ static void serve(struct conn *c, char *body, int body_len)
 {
     /* the headers first: header() reads from the request line's end */
     const char *host = header(c->req, "Host"), *origin = header(c->req, "Origin"),
-               *site = header(c->req, "Sec-Fetch-Site");
+               *site = header(c->req, "Sec-Fetch-Site"), *cookie = header(c->req, "Cookie");
     char *path = strchr(c->req, ' '), *q, *e;
     int post = !strncmp(c->req, "POST ", 5), b;
 
@@ -1156,11 +1220,15 @@ static void serve(struct conn *c, char *body, int body_len)
             reply_page(c, hotspot_none, sizeof hotspot_none - 1);
         return;
     }
-    if (serve_hamclock(c, path, a_page(path) || authorised(q), post))
+    if (post && !strcmp(path, "/login")) {
+        serve_login(c, body, body_len);
         return;
-    if (serve_bbs(c, path, q, a_page(path) || authorised(q)))
+    }
+    if (serve_hamclock(c, path, a_page(path) || authorised(q, cookie), post))
         return;
-    if (!authorised(q)) {
+    if (serve_bbs(c, path, q, a_page(path) || authorised(q, cookie)))
+        return;
+    if (!authorised(q, cookie)) {
         reply_short(c, "403 Forbidden");
         return;
     }
@@ -1330,7 +1398,12 @@ int web_listening(void)
  * only; the web PTT takes it in web_send(), where SimpleLink may be called */
 void web_config(const char *pass)
 {
+    char was[WIFI_PASS_MAX + 1];
+
+    format(was, sizeof was, "%s", password);
     format(password, sizeof password, "%s", pass ? pass : "");
+    if (!web_guard_secret_eq(was, password))
+        web_sess_reset();               /* no login outlives the password it was made under */
 }
 
 void web_open(void)
