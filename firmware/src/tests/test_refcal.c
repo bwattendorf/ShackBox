@@ -1,5 +1,6 @@
-/* refcal.c's IQ ring (the reference's calibration): 64 KB from the heap
- * only while a run or a measurement is under way, not in .bss. No ring
+/* refcal.c's IQ ring and coarse()'s FFT scratch (the reference's
+ * calibration): 76 KB from the heap only while a run or a measurement is
+ * under way, not in .bss. No ring
  * before a run: the DSP's samples are dropped, nothing written; taken:
  * the samples kept in order; given back: the heap as it was and the
  * samples dropped again; no room in the heap: refused without the
@@ -42,6 +43,8 @@ int main(void)
     CHECK(rings != 0);
     CHECK_EQ(host_heap_used - used0, sizeof(struct rings));
     CHECK(sizeof(struct rings) >= 2 * RING * sizeof(int16_t));
+    /* coarse()'s FFT scratch rides in the same lent block, not in .bss */
+    CHECK(sizeof(struct rings) >= 2 * RING * sizeof(int16_t) + 3 * NFFT * sizeof(float));
     for (int k = 0; k < RING + 5; k++)
         pair((int16_t)k, (int16_t)-k);
     CHECK_EQ(n_in, RING + 5);
@@ -76,6 +79,30 @@ int main(void)
 
     /* room again */
     CHECK_EQ(rings_take(), 0);
+    rings_give();
+    CHECK_EQ(host_heap_used, used0);
+
+    /* the FFT scratch (fre/fim/power) is reachable through the lent block
+     * and coarse()'s maths work on it: a complex sinusoid at bin B lands
+     * its power at bin B after the fft, and the heap is as it was after */
+    CHECK_EQ(rings_take(), 0);
+    {
+        const int B = 100;
+        float step = 2.0f * PI * (float)B / (float)NFFT, ph = 0.0f;
+        for (int i = 0; i < NFFT; i++) {
+            fre[i] = cos_(ph);          /* e^{+j ph}: a forward DFT peaks at B */
+            fim[i] = sin_(ph);
+            ph = wrap(ph + step);       /* small args: cos_/sin_ are good there */
+        }
+        fft(fre, fim, NFFT);
+        for (int i = 0; i < NFFT; i++)
+            power[i] = fre[i] * fre[i] + fim[i] * fim[i];
+        int peak = 0;
+        for (int i = 1; i < NFFT; i++)
+            if (power[i] > power[peak])
+                peak = i;
+        CHECK_EQ(peak, B);
+    }
     rings_give();
     CHECK_EQ(host_heap_used, used0);
 
