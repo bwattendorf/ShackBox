@@ -100,6 +100,7 @@ pub mod jt65_if;
 pub mod jt9_if;
 pub mod sb_if;
 pub mod skim_if;
+pub mod skimalert_if;
 pub mod wspr_if;
 pub mod winlink_if;
 pub mod hamclock_if;
@@ -589,6 +590,7 @@ mod abi_guard {
             include_str!("cw_sidetone_if.rs"),
             include_str!("morse_if.rs"),
             include_str!("skim_if.rs"),
+            include_str!("skimalert_if.rs"),
             include_str!("ax25_if.rs"),
             include_str!("axsw_if.rs"),
             include_str!("ant_if.rs"),
