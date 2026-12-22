@@ -78,3 +78,4 @@ crates/shackbox-ffi/c/test_satup
 crates/shackbox-ffi/c/test_mapfile
 crates/shackbox-ffi/c/test_netfinder
 crates/shackbox-ffi/c/test_dxc
+crates/shackbox-ffi/c/test_aprsmsg
