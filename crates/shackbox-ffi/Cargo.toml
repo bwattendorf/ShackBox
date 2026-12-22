@@ -67,6 +67,7 @@ repeaters = { path = "../repeaters" }
 presets = { path = "../presets" }
 chirp = { path = "../chirp" }
 eq = { path = "../eq" }
+battery = { path = "../battery" }
 track = { path = "../track" }
 civ = { path = "../civ" }
 dpmr = { path = "../dpmr" }
