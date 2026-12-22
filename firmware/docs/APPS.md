@@ -11,6 +11,8 @@ The first app is **XARA.BIN** (docs/XARA_APP.md): the XARA ARQ modem of
 shackbox-modes, which needs about 6 MB of heap, more than ShackBox can
 spare beside everything else it runs. The next one planned is a
 full-screen HamClock (HAMCLOCK.BIN) that also runs the hotspot.
+**FREEDV.BIN** (docs/FREEDV.md) is FreeDV 700D/700E/1600 with codec2,
+too big for APP.BIN's RAM.
 
 ## On the card
 
@@ -56,7 +58,9 @@ memory is the staging area). `build.py` puts each app it builds in
 
 Settings are ShackBox's: an app reads them (`settings_get`: our call,
 the Transmit switch, Max TX Power, the time-out timer, the region) and
-does not change them.
+does not change them. One exception: FREEDV.BIN saves FreeDV's sub-mode
+(700D/700E/1600, byte 864), which ShackBox itself kept there when FreeDV
+was in APP.BIN (docs/FREEDV.md).
 
 ## The image
 
@@ -153,7 +157,10 @@ from `app/hotspot.c` and `wifi/`, the DV modes, under the same rules.
   (OFF at every start), Max TX Power (1 % unless saved), the band plan, the
   SWR trip, the time-out timer and the automatic-transmit watchdog hold
   as in ShackBox. No `radio_tx_ask`, no `radio_want_tx`, no CAT PTT of
-  its own.
+  its own. A voice app (FREEDV.BIN) keys nothing itself either: there the
+  operator's PTT, which `radio.c` asks `tx_guard` for, is the
+  transmission, and the app only gives the SHARC the modem audio while
+  it lasts (tools/test_tx_paths.py, tests/test_fdv_app.c).
 - **Locked until bench-checked.** Each app's transmit kind has its
   bench switch in `gen_tx.h` (`GEN_TX_BENCH_XARA 0`), and AUDIO needs
   `TX_AUDIO_ARM_ENABLED` 1 (`radio.h`, 0): until both are set after the
