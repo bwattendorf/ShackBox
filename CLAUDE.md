@@ -793,6 +793,8 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   sim-all-pages): dig_half.c:29 shifts a negative value left (undefined in
   C). Fix with a test under SAN=1. (The hotspot.c:412 / dxl_want 7-byte
   over-read found the same way is fixed on hotspot-full 53c95c4dc.)
+  Fixed on master 559bb5572 (a multiply, not a shift; test_dig_half under
+  UBSan stops with the old line); in card-m1224, self-test 257/0.
 - Fix (pre-existing, Linux and Windows): two Rust tests fail on master:
   crates/ais tests/common/mod.rs:39 shift overflow in the test helper
   (rx other_types_give_type_and_mmsi), and `update --test memory` stack
@@ -1006,7 +1008,11 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
 - Fix: MULTI > MONITOR (`monitor`) is saved but nothing reads it (no
   monitor audio path in our SHARC program). Build the path, or take the
   item out of MULTI.
+  Fixed 2026-12-22 on branch smallfix 6cc2bab4a (with TPF below): MULTI
+  shows "not yet" and leaves it; app/multi_place.h + tools/
+  test_multi_live.py (4 of 4 fail before). Building the path stays an idea.
 - Fix: MULTI > TPF (`tpf`, RTTY) is saved but nothing reads it.
+  Fixed the same way (smallfix 6cc2bab4a). Radio check of both pending.
 - Merge cloud/settings-voice2 (5 commits, 2,436,418 host checks, 0 failed;
   simulator checked; NOT built for ARM, NOT on a radio): SET > Voice
   Modes keeps WFM STEREO/MONO (byte 728) and SSB TX bandwidth WIDE/MID/
@@ -1156,6 +1162,8 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   int16.3): a SEND from the laptop (`ui touch`) is refused by tx_guard with
   "no operator: touch a key" (log), but the page says "a message still
   going out, or KEY SPEED outside 5..40 WPM". Show tx_guard's reason.
+  Fixed on master (3f3c17a82: the TX line shows what came of the last
+  SEND, tx_guard's reason too; test_kmem). Radio retest pending.
 - Fix: SET > Function > FPGA "Open705 (test)" says "FPGATEST.BIN is not on
   the card" when the file was put over USB after start (2026-12-19, int16.3);
   after a restart it loads. The check uses a list read at start: look again
