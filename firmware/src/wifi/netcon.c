@@ -16,6 +16,7 @@
  * the connection. It goes as plain text: it keeps out a neighbour on the
  * network, not someone listening to it. */
 #define LOG_TAG "netcon"
+#include "sd_paths.h"
 #include "FreeRTOS.h"
 #include "task.h"
 #include "lib.h"
@@ -196,7 +197,7 @@ static void accept_client(void)
     LOGI("client %lu.%lu.%lu.%lu", client_ip >> 24 & 255, client_ip >> 16 & 255,
          client_ip >> 8 & 255, client_ip & 255);
     if (!web_guard_open(password)) {    /* no console password: closed (web_guard.h) */
-        say_raw("no console password: put CONSOLE_PASSWORD=... in \\IC-705\\WIFI.TXT and restart\r\n");
+        say_raw("no console password: put CONSOLE_PASSWORD=... in " SDP_IN_OLD(WIFI_FILE) " and restart\r\n");
         client_close(1);
         return;
     }
