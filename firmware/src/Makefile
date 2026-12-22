@@ -159,9 +159,18 @@ KIT_SRC  := apps/kit/app_kit.c app/gen_tx.c app/dsp_files.c app/fpga_choice.c ap
 # app's free RAM (about 7 MB)
 XARA_SRC := apps/xara/xara.c apps/xara/xara_tx.c apps/xara/xara_q.c apps/xara/xara_app.c app/sstv_pic.c \
             $(KIT_SRC)
-APPS     := $(OUT)/apps/XARA.BIN
+# HAMCLOCK (apps/hamclock/hc_ui.h): the full-size world map (gray line, sun,
+# moon, our place, the card's stations) and the LOOKUP view of the card's
+# cached call records. Receive and display only; no heap (static buffers,
+# fat_load), so no world_file/cfg_file. The land outline (WORLD.MAP) is a
+# follow-up (docs/cloud/hamclock-app.md).
+HAMCLOCK_SRC := apps/hamclock/hamclock_app.c apps/hamclock/hc_ui.c apps/hamclock/hc_stations.c \
+            app/moon.c app/sun.c app/maiden.c app/world_map.c app/world_st.c \
+            app/lookup_view.c app/timeset.c \
+            $(KIT_SRC)
+APPS     := $(OUT)/apps/XARA.BIN $(OUT)/apps/HAMCLOCK.BIN
 apps: $(APPS)
-$(OUT)/obj/apps/%.o: CFLAGS += -Iapps/kit -Iapps/xara -Iapp
+$(OUT)/obj/apps/%.o: CFLAGS += -Iapps/kit -Iapps/xara -Iapps/hamclock -Iapp
 # shackbox-modes' library (below): its default set here, before the first
 # := line that reads it (tools/test_relink.py)
 SBX_MODES_LIB ?= $(HOME)/shackbox-modes/target/armv7a-none-eabihf/release/libshackbox_modes.a
@@ -169,6 +178,11 @@ $(OUT)/apps/XARA.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS
 $(eval $(call image,apps/XARA.BIN,$(call objs,$(XARA_SRC)),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/XARA.elf,\
     --app XARA --app-version 0.1 --app-tx))
+# HAMCLOCK.BIN: receive and display only, so no --app-tx (it cannot key)
+$(OUT)/apps/HAMCLOCK.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
+$(eval $(call image,apps/HAMCLOCK.BIN,$(call objs,$(HAMCLOCK_SRC)),apps/kit/app.ld,0x20010400,\
+    @python3 ../tools/app_room.py $(NM) $(OUT)/apps/HAMCLOCK.elf,\
+    --app HAMCLOCK --app-version 0.1))
 # XARA.BIN's "xara bench" on the PC, for comparison (docs/XARA_APP.md): the
 # host library (SBX_MODES_HOST_LIB, below), the same noise
 xara-bench-pc: $(OUT)/test/xara_bench_pc
@@ -351,6 +365,11 @@ export TEST_SRC_nt_net := -ffp-contract=off app/ysfnet.c modes/dmr_l2.c modes/m1
 TESTS += lookup_view
 LOOKUP_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_lookup_cache_find' && echo $(SBX_MODES_HOST_LIB)))
 export TEST_SRC_lookup_view := $(if $(LOOKUP_HOST_LIB),$(LOOKUP_HOST_LIB) -lpthread -ldl,sim/fake_lookup.c -DLOOKUP_FAKE_LIB)
+# test_moon: the sublunar point (the HamClock app's moon)
+TESTS += moon
+# test_hc_stations: STATIONS.CSV into the HamClock app's station list
+TESTS += hc_stations
+export TEST_SRC_hc_stations := app/maiden.c app/world_st.c apps/hamclock/hc_stations.c
 # test_call_log: the RX HISTORY's file on a card image
 TESTS += call_log
 export TEST_SRC_call_log := fs/fat.c fs/sd_paths.c
@@ -406,7 +425,7 @@ export TEST_SRC_chirp_file := $(LANG_SRC) $(if $(CHIRP_HOST_LIB),$(CHIRP_HOST_LI
 # to the ARM library by default; without it that part of the test says so
 # a new library links again what links it (tools/test_relink.py): here,
 # where both are set; none when it is not there (the link says so)
-$(OUT)/app/APP.BIN $(OUT)/apps/XARA.BIN: $(wildcard $(SBX_MODES_LIB))
+$(OUT)/app/APP.BIN $(OUT)/apps/XARA.BIN $(OUT)/apps/HAMCLOCK.BIN: $(wildcard $(SBX_MODES_LIB))
 $(OUT)/test/xara_bench_pc: $(wildcard $(SBX_MODES_HOST_LIB))
 export TEST_SRC_acars_rx := app/sstv_pic.c $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DACARS_NO_LIB)
 # test_update: the online update's radio side (app/update.c, app/upd_sweep.c,
@@ -529,7 +548,7 @@ TEST_CFLAGS := -O1 -g -Wall -Wextra -Wno-unused-parameter -Wno-format -fno-built
                -fno-tree-loop-distribute-patterns \
                -Dmemset=lib_memset -Dmemcpy=lib_memcpy -Dmemmove=lib_memmove \
                -Dmemcmp=lib_memcmp -Dstrlen=lib_strlen \
-               -Itests/host -Iinclude -Ilib -Idrivers -Ifs -Iremote -Irtos -Imodes -Ivocoder -Iapp
+               -Itests/host -Iinclude -Ilib -Idrivers -Ifs -Iremote -Irtos -Imodes -Ivocoder -Iapp -Iapps/hamclock
 
 test:
 	@mkdir -p $(OUT)/test

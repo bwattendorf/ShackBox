@@ -1,0 +1,44 @@
+/* The HamClock app's screen (hc_ui.c): a full-size world map with the
+ * gray line, the sun and the moon, the operator's own place, and the
+ * stations the operator's \SHACKBOX\CONFIG\STATIONS.CSV places (the
+ * hotspot's and decoders' own saved positions, hs_pos.h); and a LOOKUP
+ * view of the cached call records on the card (lookup_view.h). Receive
+ * and display only: it fetches nothing, keys nothing, writes nothing.
+ *
+ * Pure LVGL on the pure helpers (world_map.h, sun.h, moon.h, world_file.h,
+ * world_st.h) and the card readers; no ShackBox pages, so it links into a
+ * standalone app (apps/kit, docs/APPS.md) and the screen simulator alike.
+ * The app's app_def (hamclock_app.c) drives it; the simulator renders it
+ * with made-up data (sim/sim_main.c). */
+#ifndef HC_UI_H
+#define HC_UI_H
+
+#include "lvgl.h"
+
+/* the GUI task: build the screen on @root, @exit called for EXIT/return */
+void hc_ui_build(lv_obj_t *root, void (*exit)(void));
+/* the GUI task, about once a second while open: the map's shading, the
+ * sun and moon, the stations and the texts */
+void hc_ui_tick(void);
+/* the GUI task: a key or dial the LVGL widgets did not take; 1 if used */
+struct input_event;
+int hc_ui_input(const struct input_event *e);
+/* the page's @root being deleted: the map's memory given back */
+void hc_ui_closed(void);
+
+/* The stations to plot, as \SHACKBOX\CONFIG\STATIONS.CSV's text
+ * (NUL-ended; "CALL,GRID" or "CALL,LAT,LON" lines, '#' a comment). The
+ * app hands it hs_card_stations(); the simulator a made-up string. NULL
+ * or "" clears the map. Parsed at the next tick. */
+void hc_ui_set_stations(const char *csv);
+/* The cached call records to show in the LOOKUP view, as
+ * \SHACKBOX\CONFIG\LOOKUP.BIN's bytes (sbx_lookup_cache_* slots); NULL/0
+ * none. The app hands it the file it read; the simulator a made-up one. */
+void hc_ui_set_lookup(const uint8_t *file, uint32_t len);
+/* the call the LOOKUP view shows (a station tapped, or a made-up one) */
+void hc_ui_lookup_call(const char *call);
+/* show the MAP (0) or the LOOKUP view (1); for the app's console and the
+ * simulator (the on-screen LOOKUP/MAP keys do the same) */
+void hc_ui_view(int lookup);
+
+#endif

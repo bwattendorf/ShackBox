@@ -1,0 +1,142 @@
+/* HAMCLOCK.BIN: the app (apps/kit/app_kit.h) around the HamClock screen
+ * (hc_ui.h): the full-size world map with the gray line, the sun and the
+ * moon, the operator's own place and the stations the card places, and a
+ * LOOKUP view of the cached call records. Receive and display only: it
+ * keys nothing (no gen_tx, no app_tx), fetches nothing and writes nothing.
+ *
+ * The card's part, read once at start into the app's own static buffers
+ * (no heap: an app has none of ShackBox's FreeRTOS heap, docs/APPS.md):
+ * \SHACKBOX\CONFIG\STATIONS.CSV (the hotspot's and decoders' own saved
+ * positions, hs_pos.h's format) and \SHACKBOX\CONFIG\LOOKUP.BIN (the
+ * cache of online call lookups, lookup_view.h). The base map outline
+ * (\IC-705\WORLD.MAP) is not loaded here yet, so the map is the grid, the
+ * gray line and the markers; the land outline is a follow-up
+ * (docs/cloud/hamclock-app.md). Online lookups themselves need HTTPS,
+ * which this radio does not have yet, so nothing is fetched: the LOOKUP
+ * view shows the card's cached records and says the services are off. */
+#include "app_kit.h"
+#include "fat.h"
+#include "hc_ui.h"
+#include "lib.h"
+#include "lookup_view.h"
+#include "remote.h"
+#include "sd_paths.h"
+
+#define STATIONS_BUF 8192
+
+static char stations_buf[STATIONS_BUF];         /* STATIONS.CSV, NUL-ended */
+static uint8_t look_buf[LOOKUP_FILE_MAX + 1];   /* LOOKUP.BIN */
+static int read_done;
+
+/* EXIT / the return key: back to ShackBox (app_kit_exit, docs/APPS.md) */
+static void on_exit(void)
+{
+    app_kit_exit();
+}
+
+static void gui_build(lv_obj_t *scr)
+{
+    hc_ui_build(scr, on_exit);
+}
+
+static void gui_tick(void)
+{
+    hc_ui_tick();
+}
+
+static int on_input(const struct input_event *e)
+{
+    return hc_ui_input(e);
+}
+
+/* a \SHACKBOX\CONFIG file (SDF_*) into @dest (@room bytes): the bytes read
+ * (*@len), or -1 for no card, no file or a file too big. Heap-free: the
+ * remote task (the card's owner) reads it straight into the app's buffer. */
+static int read_config(int sdf, uint8_t *dest, uint32_t room, uint32_t *len)
+{
+    uint32_t dir, cluster, size;
+
+    *len = 0;
+    if (sdp_file_dir(sdf, &dir))
+        return -1;
+    if (fat_find_in(dir, sdp_file_name(sdf), 0, &cluster, &size))
+        return -1;
+    if (size > room)
+        return -1;
+    if (fat_load(cluster, size, dest, room))
+        return -1;
+    *len = size;
+    return 0;
+}
+
+/* the remote task, the card's owner: read the two files once */
+static void card_ready(void)
+{
+    uint32_t len;
+
+    if (!read_config(SDF_STATIONS, (uint8_t *)stations_buf, sizeof stations_buf - 1, &len)) {
+        stations_buf[len] = 0;
+        hc_ui_set_stations(stations_buf);
+    } else {
+        hc_ui_set_stations(0);
+    }
+    if (!read_config(SDF_LOOKUP, look_buf, LOOKUP_FILE_MAX, &len))
+        hc_ui_set_lookup(look_buf, len);
+    else
+        hc_ui_set_lookup(0, 0);
+    read_done = 1;
+}
+
+static void card_poll(void)
+{
+    (void)read_done;                    /* one-shot read in card_ready */
+}
+
+static void leaving(void)
+{
+    hc_ui_closed();
+}
+
+static int cmd_hc(int argc, char **argv)
+{
+    if (argc >= 1 && same_text(argv[0], "lookup")) {
+        if (argc >= 2)
+            hc_ui_lookup_call(argv[1]);
+        hc_ui_view(1);
+        say("HamClock: LOOKUP (card's cached records only; online lookups off, need HTTPS)\n");
+        return CMD_OK;
+    }
+    if (argc >= 1 && same_text(argv[0], "map")) {
+        hc_ui_view(0);
+        say("HamClock: map\n");
+        return CMD_OK;
+    }
+    if (argc >= 1)
+        return CMD_USAGE;
+    say("HamClock: the world map, the gray line, the sun and the moon, our place and the\n");
+    say("  card's stations; LOOKUP shows the card's cached call records. Nothing is sent.\n");
+    return CMD_OK;
+}
+
+static const struct remote_command commands[] = {
+    { "hc", "[lookup [CALL] | map]", 0,
+      "HamClock: the map, or the LOOKUP view of the card's cached call records", cmd_hc },
+};
+
+static void info(void)
+{
+    say("HamClock: world map, gray line, sun, moon; LOOKUP from the card (no network)\n");
+}
+
+const struct app_def app_def = {
+    .name = "HAMCLOCK",
+    .commands = commands,
+    .n_commands = (int)(sizeof commands / sizeof commands[0]),
+    .gui_build = gui_build,
+    .gui_tick = gui_tick,
+    .input = on_input,
+    .card_ready = card_ready,
+    .card_poll = card_poll,
+    .leaving = leaving,
+    .info = info,
+};

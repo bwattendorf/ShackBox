@@ -106,6 +106,9 @@
 #include "wl_run.h"
 #include "wlgw_run.h"
 #include "apps.h"
+#include "hc_ui.h"
+#include "shackbox_lookup.h"
+#include "keys.h"
 #include "morse_card.h"
 #include "morse_play.h"
 
@@ -296,12 +299,24 @@ static void inputs(void)
     web_kbd_lv_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);   /* as the gui task's loop */
 }
 
+/* the HamClock app (apps/hamclock/hc_ui.h), shown by the "hamclock" script
+ * command. The simulator does not run the real BOOT.BIN -> app path (that
+ * is the radio's, docs/APPS.md); it mounts the app's screen on a fresh
+ * LVGL screen with made-up data, so its map and LOOKUP view can be
+ * screenshotted and EXIT shown to return to ShackBox. */
+static int sim_hc_active;
+static lv_obj_t *sim_hc_screen, *sim_hc_prev;
+
 /* every 100 ms, as the gui task's */
 static void tenth(void)
 {
     struct settings set;
     char t[64];
 
+    if (sim_hc_active) {
+        hc_ui_tick();
+        return;                         /* the app owns the screen now */
+    }
     sim_hw_poll();
     display_ui_tick();
     scout_run_poll();
@@ -456,6 +471,65 @@ static int touch_held(char **argv)
     snprintf(line, sizeof line, "touch up %s %s", argv[1], argv[2]);
     ui_remote_input(line);
     return 0;
+}
+
+/* EXIT from the HamClock app: back to ShackBox's screen */
+static void sim_hc_exit(void)
+{
+    if (sim_hc_prev)
+        lv_screen_load(sim_hc_prev);
+    if (sim_hc_screen) {
+        hc_ui_closed();
+        lv_obj_delete(sim_hc_screen);
+        sim_hc_screen = 0;
+    }
+    sim_hc_active = 0;
+    printf("app EXIT: back to ShackBox\n");
+}
+
+/* made-up stations and a made-up cached lookup record, so the map and the
+ * LOOKUP view show something without a card (fictional calls and places,
+ * repo convention) */
+static const char sim_hc_stations[] =
+    "K1ABC,FN42\n"
+    "W1AW,FN31pr\n"
+    "VK3ABC,QF22\n"
+    "JA1ABC,PM95\n"
+    "G0ABC,IO91\n"
+    "ZL1ABC,RF73\n"
+    "LU1ABC,GF05\n";
+static uint8_t sim_hc_lookup[SBX_LOOKUP_CACHE_LEN];
+
+static void sim_hc_open(void)
+{
+    struct sbx_lookup_rec r;
+    int len;
+
+    sim_hc_prev = lv_screen_active();
+    sim_hc_screen = lv_obj_create(NULL);
+    lv_obj_set_style_bg_color(sim_hc_screen, lv_color_hex(0x0A0E16), 0);
+    hc_ui_build(sim_hc_screen, sim_hc_exit);
+    hc_ui_set_stations(sim_hc_stations);
+
+    memset(&r, 0, sizeof r);
+    r.source = SBX_LOOKUP_QRZ;
+    r.fetched = (uint32_t)sim_ms / 1000;
+    strcpy(r.call, "K1ABC");
+    strcpy(r.name, "Example Ham");
+    strcpy(r.qth, "Anytown");
+    strcpy(r.state, "RI");
+    strcpy(r.country, "United States");
+    strcpy(r.grid, "FN42");
+    r.dxcc = 291;
+    r.cq = 5;
+    r.itu = 8;
+    len = sbx_lookup_cache_pack(&r, sim_hc_lookup, sizeof sim_hc_lookup);
+    hc_ui_set_lookup(sim_hc_lookup, len > 0 ? (uint32_t)len : 0);
+    hc_ui_lookup_call("K1ABC");
+
+    lv_screen_load(sim_hc_screen);
+    sim_hc_active = 1;
+    hc_ui_tick();
 }
 
 int sim_command(char *line)
@@ -643,6 +717,31 @@ int sim_command(char *line)
      * BACK" line for each name `ui open` takes (PAGE: the page it opens,
      * BACK: where EXIT goes from it), then a "nav page PAGE" line for each
      * page there is, so a page without a name to open it by shows */
+    /* "hamclock [open|map|lookup|exit]": the HamClock app's screen, with
+     * made-up data (no BOOT.BIN here; docs/cloud/hamclock-app.md) */
+    if (same_text(argv[0], "hamclock")) {
+        const char *w = argc >= 2 ? argv[1] : "open";
+
+        if (same_text(w, "open")) {
+            if (!sim_hc_active)
+                sim_hc_open();
+        } else if (!sim_hc_active) {
+            fprintf(stderr, "sim: hamclock: open it first\n");
+            return -1;
+        } else if (same_text(w, "map")) {
+            hc_ui_view(0);
+        } else if (same_text(w, "lookup")) {
+            hc_ui_view(1);
+        } else if (same_text(w, "exit")) {
+            struct input_event e = { .type = INPUT_KEY, .id = KEY_EXIT, .value = 1 };
+
+            if (!hc_ui_input(&e))
+                sim_hc_exit();
+        } else {
+            goto usage;
+        }
+        return 0;
+    }
     if (same_text(argv[0], "nav") && argc == 1) {
         for (int i = 0; menu_nav_open_name(i); i++) {
             int digi;
