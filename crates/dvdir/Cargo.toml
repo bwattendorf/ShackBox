@@ -1,0 +1,11 @@
+[package]
+name = "dvdir"
+description = "no_std browsable directory of digital-voice networks for ShackBox: parsers for the published reflector and master host-file formats (DMR, YSF, M17, P25, NXDN, D-STAR XRF/REF/DCS, XLX) plus user CSV for D-STAR repeaters and talk-group names, a compact card file (DVDIR.BIN) with search by name/number/country, nearest-first by GPS for repeaters, and favourites. Lists only; nothing transmits and there is no network code"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+aprs = { path = "../aprs" }
+libm = "0.2"
