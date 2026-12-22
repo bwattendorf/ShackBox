@@ -10,11 +10,12 @@
 
 use core::ffi::{c_char, c_int, c_void};
 
+use awards::adif::Reader;
 use awards::sync::export::{self, ExportError};
 use awards::sync::lotw;
 use awards::sync::proto::{self, FrameError, Kind};
 use awards::sync::upload::{self, ClubLogReply, QrzReply};
-use awards::AwardQso;
+use awards::{AwardQso, QSL_CARD, QSL_EQSL, QSL_LOTW};
 
 use crate::awards_if::{bytes, out_buf, put_text, text, to_qso, SbxAwardQso};
 
@@ -675,4 +676,107 @@ pub unsafe extern "C" fn sbx_logsync_same16(a: *const u8, b: *const u8) -> c_int
 #[no_mangle]
 pub unsafe extern "C" fn sbx_logsync_fingerprint(key: *const u8) -> u32 {
     arr!(key, 32).map_or(0, proto::fingerprint)
+}
+
+/// Called with each confirmation of an ADIF download and how it was
+/// confirmed (SBX_QSL_* bits, already limited to `accept`).
+pub type SbxConfirmCallback =
+    Option<unsafe extern "C" fn(ctx: *mut c_void, qsl: *const SbxLotwQsl, how: u32)>;
+
+/// Read any ADIF download (Club Log or QRZ export, another logger's file,
+/// with or without a header) and call `cb` with each record confirmed in
+/// a kind `accept` takes (SBX_QSL_CARD, SBX_QSL_LOTW, SBX_QSL_EQSL; Y or V
+/// in QSL_RCVD, LOTW_QSL_RCVD, EQSL_QSL_RCVD). Match each to the log with
+/// `sbx_logsync_lotw_match` and add the bits (never remove). The number
+/// of such records.
+///
+/// # Safety
+/// `text` is `len` readable bytes; `cb` safe to call with `ctx`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_logsync_confirm_read(
+    text: *const u8,
+    len: u32,
+    accept: u32,
+    cb: SbxConfirmCallback,
+    ctx: *mut c_void,
+) -> c_int {
+    let accept = (accept as u8) & (QSL_CARD | QSL_LOTW | QSL_EQSL);
+    // SAFETY: as the caller promises.
+    let mut rd = Reader::new(unsafe { bytes(text, len) });
+    let mut n: c_int = 0;
+    while let Some(q) = rd.next_record() {
+        let how = q.qsl & accept;
+        if how == 0 {
+            continue;
+        }
+        n = n.saturating_add(1);
+        if let Some(f) = cb {
+            let c = to_c(&q);
+            // SAFETY: as the caller promises.
+            unsafe { f(ctx, &c, u32::from(how)) };
+        }
+    }
+    n
+}
+
+/// What a TQSL export wrote.
+#[repr(C)]
+pub struct SbxLogsyncTqsl {
+    pub bytes: u32,
+    pub records: u32,
+    /// The marker to keep once the file is safely with TQSL.
+    pub through: u32,
+    pub remaining: u32,
+    pub unnumbered: u32,
+    /// Left out because TQSL could not sign them (no valid call, date,
+    /// time, band or mode, or a satellite contact with no SAT_NAME); the
+    /// lowest such number in `first_skipped`.
+    pub skipped: u32,
+    pub first_skipped: u32,
+}
+
+/// From the log file's ADIF text (`log`, `len` bytes), write the records
+/// numbered above `since` for ARRL's TQSL to sign (only the fields LoTW uses;
+/// STATION_CALLSIGN = `my_call`, may be null; an ADIF header first when
+/// `header` is non-zero). ShackBox never signs: the operator's own TQSL
+/// on the PC does. Returns as `sbx_logsync_export_adif`.
+///
+/// # Safety
+/// `log` is `len` readable bytes, `my_call` NUL-terminated or null, `out`
+/// `cap` writable bytes, `res` null or writable.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_logsync_export_tqsl(
+    log: *const u8,
+    len: u32,
+    since: u32,
+    my_call: *const c_char,
+    header: c_int,
+    out: *mut u8,
+    cap: u32,
+    res: *mut SbxLogsyncTqsl,
+) -> c_int {
+    // SAFETY: as the caller promises.
+    let (t, call, o) = unsafe { (bytes(log, len), text(my_call), out_buf(out, cap)) };
+    match export::export_tqsl_adif(t, since, call, header != 0, o) {
+        Ok(e) => {
+            if !res.is_null() {
+                // SAFETY: as promised.
+                unsafe {
+                    res.write(SbxLogsyncTqsl {
+                        bytes: e.bytes as u32,
+                        records: e.records,
+                        through: e.through,
+                        remaining: e.remaining,
+                        unnumbered: e.unnumbered,
+                        skipped: e.skipped,
+                        first_skipped: e.first_skipped,
+                    })
+                };
+            }
+            0
+        }
+        Err(ExportError::DuplicateId(_)) => -1,
+        Err(ExportError::BufferTooSmall) => -2,
+        Err(ExportError::OutOfOrder(_)) => -3,
+    }
 }

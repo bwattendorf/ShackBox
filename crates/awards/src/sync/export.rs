@@ -27,6 +27,11 @@ pub struct Exported {
     pub remaining: u32,
     /// Contacts skipped because they have no number.
     pub unnumbered: u32,
+    /// TQSL export only: contacts above the marker left out because TQSL
+    /// could not sign them ([`adif::tqsl_ready`]); `first_skipped` is the
+    /// lowest such number (fix it and export again from below it).
+    pub skipped: u32,
+    pub first_skipped: u32,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -48,6 +53,32 @@ pub fn export(
     my_call: &[u8],
     header: bool,
     out: &mut [u8],
+) -> Result<Exported, ExportError> {
+    export_with(log, since, my_call, header, out, false)
+}
+
+/// The same for ARRL's TQSL: only the fields LoTW uses
+/// ([`adif::write_tqsl_record`]), and contacts TQSL could not sign are
+/// left out and counted (`skipped`). The file goes to the operator's own
+/// TQSL on the PC, which signs it with the operator's certificate and
+/// uploads it; ShackBox never signs.
+pub fn export_tqsl(
+    log: &[AwardQso],
+    since: u32,
+    my_call: &[u8],
+    header: bool,
+    out: &mut [u8],
+) -> Result<Exported, ExportError> {
+    export_with(log, since, my_call, header, out, true)
+}
+
+fn export_with(
+    log: &[AwardQso],
+    since: u32,
+    my_call: &[u8],
+    header: bool,
+    out: &mut [u8],
+    tqsl: bool,
 ) -> Result<Exported, ExportError> {
     // Duplicate numbers above the marker would make "each once" ambiguous.
     for (i, a) in log.iter().enumerate() {
@@ -74,9 +105,23 @@ pub fn export(
     let mut cursor = since;
     // The next contact by number above the cursor, each time.
     while let Some(next) = log.iter().filter(|q| q.id > cursor).min_by_key(|q| q.id) {
+        if tqsl && adif::tqsl_ready(next).is_err() {
+            if r.skipped == 0 {
+                r.first_skipped = next.id;
+            }
+            r.skipped += 1;
+            r.through = next.id;
+            cursor = next.id;
+            continue;
+        }
         let before = o.len();
         let mut tmp = [0u8; 1024];
-        let n = adif::write_record(next, my_call, &mut tmp).ok_or(ExportError::BufferTooSmall)?;
+        let n = if tqsl {
+            adif::write_tqsl_record(next, my_call, &mut tmp)
+        } else {
+            adif::write_record(next, my_call, &mut tmp)
+        }
+        .ok_or(ExportError::BufferTooSmall)?;
         o.bytes(tmp.get(..n).unwrap_or(&[]));
         if o.is_full() {
             if r.records == 0 {
@@ -165,5 +210,81 @@ pub fn export_adif(text: &[u8], since: u32, out: &mut [u8]) -> Result<Exported, 
         }
     }
     r.bytes = len;
+    Ok(r)
+}
+
+/// [`export_tqsl`] from the log file's ADIF text (in logging order): the
+/// records numbered above `since`, rewritten with only the fields LoTW
+/// uses, whole records, as many as fit; records TQSL could not sign are
+/// left out and counted.
+pub fn export_tqsl_adif(
+    text: &[u8],
+    since: u32,
+    my_call: &[u8],
+    header: bool,
+    out: &mut [u8],
+) -> Result<Exported, ExportError> {
+    let mut rd = Reader::new(text);
+    let mut o = Out::new(out);
+    if header {
+        write_header(&mut o);
+        if o.is_full() {
+            return Err(ExportError::BufferTooSmall);
+        }
+    }
+    let mut r = Exported {
+        through: since,
+        ..Exported::default()
+    };
+    let mut prev = 0u32;
+    let mut full = false;
+    while let Some(q) = rd.next_record() {
+        if q.id == 0 {
+            r.unnumbered += 1;
+            continue;
+        }
+        if q.id <= prev {
+            return Err(if q.id == prev {
+                ExportError::DuplicateId(q.id)
+            } else {
+                ExportError::OutOfOrder(q.id)
+            });
+        }
+        prev = q.id;
+        if q.id <= since {
+            continue;
+        }
+        if full {
+            r.remaining += 1;
+            continue;
+        }
+        if adif::tqsl_ready(&q).is_err() {
+            if r.skipped == 0 {
+                r.first_skipped = q.id;
+            }
+            r.skipped += 1;
+            r.through = q.id;
+            continue;
+        }
+        let before = o.len();
+        let mut tmp = [0u8; 512];
+        let n =
+            adif::write_tqsl_record(&q, my_call, &mut tmp).ok_or(ExportError::BufferTooSmall)?;
+        o.bytes(tmp.get(..n).unwrap_or(&[]));
+        if o.is_full() {
+            if r.records == 0 {
+                return Err(ExportError::BufferTooSmall);
+            }
+            r.bytes = before;
+            full = true;
+            r.remaining += 1;
+            continue;
+        }
+        r.records += 1;
+        r.through = q.id;
+        r.bytes = o.len();
+    }
+    // As `export`: with no record written, nothing (not even a header)
+    // is counted as written.
     Ok(r)
 }

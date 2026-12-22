@@ -58,6 +58,29 @@ int sbx_logsync_lotw_match(const sbx_lotw_qsl *qsl, const char *call, const char
 int sbx_logsync_lotw_query(const char *login, const char *password, const char *since,
                            char *out, uint32_t cap);
 
+/* Any ADIF download (Club Log, QRZ, another logger; header optional):
+ * cb gets each record confirmed in a kind `accept` takes (SBX_QSL_* bits)
+ * and how (`how`). Match with sbx_logsync_lotw_match; add bits, never
+ * remove. Returns the number of such records. */
+typedef void (*sbx_confirm_cb)(void *ctx, const sbx_lotw_qsl *qsl, uint32_t how);
+int sbx_logsync_confirm_read(const uint8_t *text, uint32_t len, uint32_t accept,
+                             sbx_confirm_cb cb, void *ctx);
+
+/* ADIF for ARRL's TQSL to sign (on the PC, with the operator's own
+ * certificate; ShackBox never signs): records of the log file above
+ * `since`, only the fields LoTW uses. Returns as sbx_logsync_export_adif. */
+typedef struct {
+    uint32_t bytes;
+    uint32_t records;
+    uint32_t through;       /* the marker once TQSL has the file */
+    uint32_t remaining;
+    uint32_t unnumbered;
+    uint32_t skipped;       /* TQSL could not sign: bad call/date/time/band/mode, SAT without SAT_NAME */
+    uint32_t first_skipped;
+} sbx_logsync_tqsl;
+int sbx_logsync_export_tqsl(const uint8_t *log, uint32_t len, uint32_t since, const char *my_call,
+                            int header, uint8_t *out, uint32_t cap, sbx_logsync_tqsl *res);
+
 int sbx_logsync_clublog(const char *email, const char *app_password, const char *callsign,
                         const char *api_key, const sbx_award_qso *q, char *out, uint32_t cap);
 /* 0 ok, 1 duplicate, 2 modified, 3 rejected, 4 forbidden (stop), 5 retry, 6 unknown. */

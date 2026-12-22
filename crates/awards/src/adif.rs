@@ -162,6 +162,8 @@ pub fn apply(q: &mut AwardQso, name: &[u8], v: &[u8], st: &mut ReadState) -> boo
         q.vucc.set_upper(v);
     } else if is("PROP_MODE") {
         q.prop.set_upper(v);
+    } else if is("SAT_NAME") {
+        q.sat.set_upper(v);
     } else if is("QSL_RCVD") {
         set_flag(&mut q.qsl, QSL_CARD, yes(v));
     } else if is("LOTW_QSL_RCVD") {
@@ -364,19 +366,7 @@ pub(crate) fn write_into(o: &mut Out<'_>, q: &AwardQso, my_call: &[u8]) {
     o.num_field(b"QSO_DATE", b.date as u64, 8);
     o.num_field(b"TIME_ON", b.time as u64, 6);
     o.field(b"BAND", b.band.as_bytes());
-    if b.freq_hz != 0 {
-        let mut f = [0u8; 20];
-        let mut t = Out::new(&mut f);
-        t.number((b.freq_hz / 1_000_000) as u64, 1);
-        t.byte(b'.');
-        t.number((b.freq_hz % 1_000_000) as u64, 6);
-        let l = t.len;
-        o.field(b"FREQ", f.get(..l).unwrap_or(&[]));
-    }
-    // ADIF 3.1.8 MODE and SUBMODE for the log's mode name.
-    let (mode, submode) = logbook::mode::to_adif(b.mode.as_bytes());
-    o.field(b"MODE", mode);
-    o.field(b"SUBMODE", submode);
+    freq_mode(o, b);
     o.field(b"RST_SENT", b.rst_sent.as_bytes());
     o.field(b"RST_RCVD", b.rst_rcvd.as_bytes());
     o.field(b"NAME", b.name.as_bytes());
@@ -400,6 +390,7 @@ pub(crate) fn write_into(o: &mut Out<'_>, q: &AwardQso, my_call: &[u8]) {
     o.field(b"MY_SOTA_REF", q.my_sota.as_bytes());
     o.field(b"VUCC_GRIDS", q.vucc.as_bytes());
     o.field(b"PROP_MODE", q.prop.as_bytes());
+    o.field(b"SAT_NAME", q.sat.as_bytes());
     if q.qsl & QSL_CARD != 0 {
         o.field(b"QSL_RCVD", b"Y");
     }
@@ -413,4 +404,90 @@ pub(crate) fn write_into(o: &mut Out<'_>, q: &AwardQso, my_call: &[u8]) {
         o.num_field(b"APP_SHACKBOX_ID", q.id as u64, 1);
     }
     o.bytes(b"<EOR>\n");
+}
+
+/// FREQ (MHz, six decimals) when known, and the ADIF 3.1.8 MODE and
+/// SUBMODE for the log's mode name.
+fn freq_mode(o: &mut Out<'_>, b: &crate::Qso) {
+    if b.freq_hz != 0 {
+        let mut f = [0u8; 20];
+        let mut t = Out::new(&mut f);
+        t.number((b.freq_hz / 1_000_000) as u64, 1);
+        t.byte(b'.');
+        t.number((b.freq_hz % 1_000_000) as u64, 6);
+        let l = t.len;
+        o.field(b"FREQ", f.get(..l).unwrap_or(&[]));
+    }
+    let (mode, submode) = logbook::mode::to_adif(b.mode.as_bytes());
+    o.field(b"MODE", mode);
+    o.field(b"SUBMODE", submode);
+}
+
+/// Why TQSL could not sign a contact as it stands.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum TqslProblem {
+    /// Not a call ([`crate::call::Call::parse`] refuses it).
+    Call,
+    /// No date, a date before LoTW's first (1945-11-01), or no valid time.
+    DateTime,
+    /// Neither a known band nor a frequency.
+    Band,
+    /// No mode.
+    Mode,
+    /// A satellite contact (`PROP_MODE` SAT) with no `SAT_NAME`.
+    SatName,
+}
+
+/// Can TQSL sign this contact? Checks the fields LoTW needs (call, UTC
+/// date and time, band, mode, and the satellite name for a satellite
+/// contact); the operator's own details (call sign certificate, grid,
+/// zones) come from TQSL's station location, not from the file.
+pub fn tqsl_ready(q: &AwardQso) -> Result<(), TqslProblem> {
+    let b = &q.base;
+    if crate::call::Call::parse(b.call.as_bytes()).is_err() {
+        return Err(TqslProblem::Call);
+    }
+    let (y, m, d) = (b.date / 10000, b.date / 100 % 100, b.date % 100);
+    let (hh, mm, ss) = (b.time / 10000, b.time / 100 % 100, b.time % 100);
+    if b.date < 19451101
+        || y > 9999
+        || !(1..=12).contains(&m)
+        || !(1..=31).contains(&d)
+        || hh > 23
+        || mm > 59
+        || ss > 59
+    {
+        return Err(TqslProblem::DateTime);
+    }
+    if b.band.is_empty() && b.freq_hz == 0 {
+        return Err(TqslProblem::Band);
+    }
+    if b.mode.is_empty() {
+        return Err(TqslProblem::Mode);
+    }
+    if q.satellite() && q.sat.is_empty() {
+        return Err(TqslProblem::SatName);
+    }
+    Ok(())
+}
+
+/// One record for TQSL (ARRL's signing program) ending in a newline:
+/// only the fields LoTW uses (CALL, QSO_DATE, TIME_ON, BAND, FREQ, MODE,
+/// SUBMODE, PROP_MODE, SAT_NAME, and STATION_CALLSIGN when `my_call` is
+/// given, which TQSL checks against the certificate). Nothing is signed
+/// here: TQSL signs the file with the operator's own certificate on the
+/// PC. `None` if `out` is too small.
+pub fn write_tqsl_record(q: &AwardQso, my_call: &[u8], out: &mut [u8]) -> Option<usize> {
+    let mut o = Out::new(out);
+    let b = &q.base;
+    o.field(b"CALL", b.call.as_bytes());
+    o.num_field(b"QSO_DATE", b.date as u64, 8);
+    o.num_field(b"TIME_ON", b.time as u64, 6);
+    o.field(b"BAND", b.band.as_bytes());
+    freq_mode(&mut o, b);
+    o.field(b"PROP_MODE", q.prop.as_bytes());
+    o.field(b"SAT_NAME", q.sat.as_bytes());
+    o.field(b"STATION_CALLSIGN", my_call);
+    o.bytes(b"<EOR>\n");
+    o.done()
 }

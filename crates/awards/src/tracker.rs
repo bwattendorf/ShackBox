@@ -31,7 +31,9 @@
 
 use crate::bits::Bits;
 use crate::table::{LookupError, PrefixTable};
-use crate::{band, call::Call, mode_group, states, AwardQso, ModeGroup, QSL_CARD, QSL_LOTW};
+use crate::{
+    band, call::Call, entities, mode_group, states, AwardQso, ModeGroup, QSL_CARD, QSL_LOTW,
+};
 
 /// The awards tracked.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -441,6 +443,10 @@ pub type RadioAwards = Awards<1024, 512, 256, 64>;
 #[derive(Clone, Copy, Default)]
 pub struct Candidate<'a> {
     pub call: &'a [u8],
+    /// ADIF DXCC code when the caller already knows it (a spot or the
+    /// decoder's own lookup); it wins over the table's answer for `call`.
+    /// 0 = look `call` up.
+    pub dxcc: u16,
     /// Band slot ([`band::index`]); `None` skips the band checks.
     pub band: Option<usize>,
     pub mode: Option<ModeGroup>,
@@ -743,6 +749,51 @@ impl<const VUCC: usize, const PARKS: usize, const SUMMITS: usize, const ACTS: us
             .nth(n)
     }
 
+    /// DXCC entities in `slot` counted the way the DXCC award does: only
+    /// current entities of the ADIF enumeration ([`crate::entities`]).
+    /// A code not in the enumeration (a user table's own) is in neither
+    /// this nor [`Awards::dxcc_deleted`], only in [`Awards::count`].
+    pub fn dxcc_current(&self, slot: Slot, confirmed: bool) -> u32 {
+        self.dxcc_where(slot, confirmed, false)
+    }
+
+    /// Deleted DXCC entities in `slot` (the ARRL lists these apart from
+    /// the current total).
+    pub fn dxcc_deleted(&self, slot: Slot, confirmed: bool) -> u32 {
+        self.dxcc_where(slot, confirmed, true)
+    }
+
+    fn dxcc_where(&self, slot: Slot, confirmed: bool, deleted: bool) -> u32 {
+        let Some(set) = slot.index().and_then(|s| self.dxcc.set(s, confirmed)) else {
+            return 0;
+        };
+        entities::ENTITIES
+            .iter()
+            .filter(|e| e.deleted == deleted && set.contains(e.code as usize))
+            .count() as u32
+    }
+
+    /// Current DXCC entities still needed in `slot` (not worked, or not
+    /// confirmed), in code order, from the shipped enumeration: needs no
+    /// prefix table.
+    pub fn dxcc_needed_current(
+        &self,
+        slot: Slot,
+        confirmed: bool,
+    ) -> impl Iterator<Item = &'static entities::DxccEntity> + '_ {
+        let set = slot.index().and_then(|s| self.dxcc.set(s, confirmed));
+        entities::current().filter(move |e| set.is_some_and(|s| !s.contains(e.code as usize)))
+    }
+
+    /// Has entity `code` been worked (or confirmed) in `slot`?
+    pub fn dxcc_has(&self, code: u16, slot: Slot, confirmed: bool) -> bool {
+        code != 0
+            && slot
+                .index()
+                .and_then(|s| self.dxcc.set(s, confirmed))
+                .is_some_and(|s| s.contains(code as usize))
+    }
+
     /// States still needed for WAS in `slot`.
     pub fn was_needed(
         &self,
@@ -782,31 +833,39 @@ impl<const VUCC: usize, const PARKS: usize, const SUMMITS: usize, const ACTS: us
     pub fn new_one(&self, c: &Candidate<'_>, table: Option<&PrefixTable<'_>>) -> u32 {
         let mut out = 0;
         let bs = c.band;
-        if !c.call.is_empty() {
-            if let Some(Ok(r)) = table.map(|t| t.lookup(c.call)) {
-                if r.dxcc != 0 {
-                    let d = r.dxcc as usize;
-                    out |= bit(!self.dxcc.worked[0].contains(d), NEW_DXCC);
-                    if let Some(b) = bs.filter(|b| *b < band::COUNT) {
-                        out |= bit(
-                            !self.dxcc.worked.get(4 + b).is_some_and(|s| s.contains(d)),
-                            NEW_DXCC_BAND,
-                        );
-                    }
-                    if let Some(m) = c.mode {
-                        out |= bit(
-                            !self
-                                .dxcc
-                                .worked
-                                .get(mode_slot(m))
-                                .is_some_and(|s| s.contains(d)),
-                            NEW_DXCC_MODE,
-                        );
-                    }
-                }
-                if (1..=40).contains(&r.cq) {
-                    out |= bit(!self.waz.worked[0].contains(r.cq as usize), NEW_ZONE);
-                }
+        let looked = if c.call.is_empty() {
+            None
+        } else {
+            table.and_then(|t| t.lookup(c.call).ok())
+        };
+        let dxcc = if c.dxcc != 0 {
+            c.dxcc
+        } else {
+            looked.map_or(0, |r| r.dxcc)
+        };
+        if dxcc != 0 {
+            let d = dxcc as usize;
+            out |= bit(!self.dxcc.worked[0].contains(d), NEW_DXCC);
+            if let Some(b) = bs.filter(|b| *b < band::COUNT) {
+                out |= bit(
+                    !self.dxcc.worked.get(4 + b).is_some_and(|s| s.contains(d)),
+                    NEW_DXCC_BAND,
+                );
+            }
+            if let Some(m) = c.mode {
+                out |= bit(
+                    !self
+                        .dxcc
+                        .worked
+                        .get(mode_slot(m))
+                        .is_some_and(|s| s.contains(d)),
+                    NEW_DXCC_MODE,
+                );
+            }
+        }
+        if let Some(r) = looked {
+            if (1..=40).contains(&r.cq) {
+                out |= bit(!self.waz.worked[0].contains(r.cq as usize), NEW_ZONE);
             }
         }
         if let Some(s) = states::index(c.state) {

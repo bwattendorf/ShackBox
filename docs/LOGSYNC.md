@@ -9,11 +9,29 @@ on a radio.
 ## 1. The prefix table (user-supplied)
 
 Callsign to DXCC entity, zones and continent needs a table of prefixes.
-**ShackBox ships none.** The common community files could not be cleared
-for redistribution in this session (no licence statement was found for
-them), and the ARRL's entity list is not published as a data file under a
-licence that allows shipping. So the operator supplies the table as a text
-file on the card, in this format (one item per line, UTF-8 or ASCII):
+Two things ship, one is the operator's card file:
+
+- **Shipped:** the DXCC entity list itself (`crates/awards/src/entities.rs`):
+  every ADIF DXCC code with its name and whether it is deleted, from the
+  ADIF 3.1.8 enumeration (340 current, 62 deleted). Counts, the "still
+  needed" list and entity names work without any file.
+- **Card file, either format:** the prefixes. (a) AD1C's Country Files
+  `cty.csv` (country-files.com), read as it is by `load_cty_csv`
+  (`sbx_awards_cty_load`). Its licence is **MIT** (the site's Copyright
+  page and the zip's `copyright.txt`, checked 2026-12-21), so it may also
+  ship on the card as long as `copyright.txt` goes with it: Bruce decides.
+  Loading it without the whole-call (`=CALL`) entries halves the index
+  (CTY-3639: 346 lines, 8920 keys with whole calls, 4819 without; 12 bytes
+  a key and 16 an entity on the ARM, about 112 kB or 63 kB, plus the
+  108 kB text). (b) Our own text format below, for a hand-made table.
+
+`cty.csv` lines: primary prefix (a leading `*` marks a WAE-only entry,
+which carries its DXCC parent's code, e.g. African Italy under Italy),
+name, ADIF code, continent, CQ, ITU, latitude, longitude, time offset, then
+the prefixes and calls separated by spaces and ended by `;`. `=CALL` is a
+whole call, `(n)` a CQ zone, `[n]` an ITU zone; `<lat/lon>`, `{cont}` and
+`~offset~` are read past (a continent change on one prefix is not kept).
+Our own format, one item per line (UTF-8 or ASCII):
 
 ```
 # comment
@@ -38,8 +56,7 @@ C <call>[@cq[,itu]] ...
 
 The firmware sizes the index with `sbx_awards_table_size` (16 bytes per
 entity and 12 per prefix or call on the ARM; the text stays in its own
-buffer). A converter from other formats would be a PC tool and is not
-written.
+buffer).
 
 How a call is read (`crates/awards/src/call.rs`):
 
@@ -63,7 +80,7 @@ progress. Check each award's current rules before an application.
 
 | Award | Counts | Confirmed (default) | Goal | Source |
 |---|---|---|---|---|
-| DXCC | ADIF `DXCC`, else the table; entity 0 never counts. Mixed, CW, phone, data and each band | card or LoTW | 100 | ARRL DXCC rules (card and LoTW are the ARRL's two confirmation routes) |
+| DXCC | ADIF `DXCC`, else the table; entity 0 never counts. Mixed, CW, phone, data and each band. `dxcc_current` counts only current entities of the shipped ADIF list (the award's total); `dxcc_deleted` the deleted ones apart; a code the list lacks counts only in the raw `count`. A deleted entity's contact is credited as logged: ADIF carries no deletion date, so whether it was made before the deletion is not checked | card or LoTW | 100 current | ARRL DXCC rules (card and LoTW are the ARRL's two confirmation routes) |
 | WAS | `STATE` on contacts with entities 291 (USA), 6 (Alaska), 110 (Hawaii); the 50 state codes | card or LoTW | 50 | ARRL WAS rules (Nov 2022): cards or LoTW, no repeaters or relays |
 | WAZ | `CQZ`, else the table | card or LoTW (settable) | 40 | CQ WAZ; which confirmations CQ accepts was not checked: set it |
 | VUCC | 4-character grid of `GRIDSQUARE`, or every grid of `VUCC_GRIDS`, on 6 m and up; satellite its own slot | card or LoTW | 100 on 6 m, 2 m, satellite; 50 on 1.25 m and 70 cm; 25 on 33 and 23 cm; 10 on 13 cm; 5 above | ARRL VUCC rules (March 2023) |
@@ -88,11 +105,22 @@ shown or logged. Uploads must never run unless the operator turned sync on.
 
 | Service | What the library builds | Facts used (source) | Not done |
 |---|---|---|---|
-| ARRL LoTW | the report query string; reading the report; matching (call, band, kind of mode, 30 minutes) and marking contacts confirmed, filling empty DXCC/zones/state/IOTA/grid | `lotwreport.adi` parameters and report fields, "Developer Information: Querying LoTW" (lotw.arrl.org) | **uploads**: LoTW takes only files signed by TQSL with the operator's certificate. The plan is that the PC companion hands the ADIF to the operator's own TQSL; signing on the radio is not attempted |
+| ARRL LoTW | ADIF for TQSL (`export_tqsl`, `sbx_logsync_export_tqsl`: CALL, QSO_DATE, TIME_ON, BAND, FREQ, MODE/SUBMODE per ADIF 3.1.8, PROP_MODE, SAT_NAME, STATION_CALLSIGN; contacts TQSL could not sign are left out and counted); the report query string; reading the report; matching (call, band, kind of mode, 30 minutes) and marking contacts confirmed, filling empty DXCC/zones/state/IOTA/grid | `lotwreport.adi` parameters and report fields, "Developer Information: Querying LoTW" (lotw.arrl.org) | **signing and upload**: LoTW takes only `.tq8` files that TQSL signs with the operator's certificate. The radio (or the PC companion) hands the ADIF above to the operator's own TQSL on the PC; nothing here signs or pretends to |
 | Club Log | real-time upload body (`email`, application `password`, `callsign`, one-record `adif`, `api`); reply meaning (200 ok/duplicate/modified, 400 rejected, 403 stop, 500 retry) | Club Log help desk "How To Upload QSOs In Real-Time" and "API Keys" | the API key: Club Log issues one per program on request and asks that it never be published (so it cannot live in this public repo); bulk upload (`putlogs.php`) |
 | QRZ Logbook | `KEY`, `ACTION=INSERT`, `ADIF`, optional `OPTION=REPLACE`; reply parsing (`RESULT`, `LOGID`/`LOGIDS`, `REASON`); the User-Agent `ShackBox/<version>` | QRZ Logbook API page (logbook.qrz.com/api): insert needs a subscription; an identifying User-Agent is required | fetch/status actions |
 | eQSL | `ADIFData` with `EQSL_USER`/`EQSL_PSWD` in an ADIF header then the record | **unverified**: no eQSL developer documentation was found; this is how logging programs are commonly described as uploading | check against eQSL before use; reply parsing |
 | HRDLog, HamQTH, POTA, SOTA | nothing | POTA publishes no API terms; SOTA requires prior approval for AI-written software (see the POTA/SOTA item in CLAUDE.md) | all |
+
+Confirmations from any ADIF download (a Club Log or QRZ Logbook export,
+another logger's file, a saved LoTW report): `sync::confirm::apply` /
+`sbx_logsync_confirm_read`. Each record's `QSL_RCVD`, `LOTW_QSL_RCVD`
+and `EQSL_QSL_RCVD` (Y or V) say how it was confirmed; the caller says
+which kinds it trusts from that source; a record matches the nearest log
+contact with the same call, band and kind of mode within 30 minutes; bits
+are only ever added. Club Log's and QRZ's exports carry whatever
+confirmation fields the operator's own log gave them, so trust LoTW bits
+from them only if that is what the operator wants (the default on the
+radio should be: LoTW bits from a LoTW report only, card bits from any).
 
 Each service's terms must be read again before any automated access.
 

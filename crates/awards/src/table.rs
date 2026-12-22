@@ -143,6 +143,96 @@ fn key_token(w: &[u8]) -> Option<(&[u8], u8, u8)> {
     Some((k, cq, itu))
 }
 
+/// The fields of one `cty.csv` line.
+struct CtyFields<'t> {
+    name: &'t [u8],
+    dxcc: &'t [u8],
+    cont: &'t [u8],
+    cq: &'t [u8],
+    itu: &'t [u8],
+    /// The prefix list, `;` removed.
+    aliases: &'t [u8],
+}
+
+/// Split a `cty.csv` line: nine comma fields, then the prefix list ended
+/// by `;`.
+fn cty_fields(l: &[u8]) -> Option<CtyFields<'_>> {
+    let l = l.strip_suffix(b";").or_else(|| {
+        let end = l.iter().rposition(|b| !b.is_ascii_whitespace())?;
+        l.get(..end).filter(|_| l.get(end) == Some(&b';'))
+    })?;
+    let mut it = l.splitn(10, |&b| b == b',');
+    let _primary = it.next()?;
+    let name = it.next()?;
+    let dxcc = it.next()?;
+    let cont = it.next()?;
+    let cq = it.next()?;
+    let itu = it.next()?;
+    let (_lat, _lon, _tz) = (it.next()?, it.next()?, it.next()?);
+    let aliases = it.next()?;
+    Some(CtyFields {
+        name: trim_ws(name),
+        dxcc: trim_ws(dxcc),
+        cont: trim_ws(cont),
+        cq: trim_ws(cq),
+        itu: trim_ws(itu),
+        aliases,
+    })
+}
+
+fn trim_ws(s: &[u8]) -> &[u8] {
+    let start = s
+        .iter()
+        .position(|b| !b.is_ascii_whitespace())
+        .unwrap_or(s.len());
+    let end = s
+        .iter()
+        .rposition(|b| !b.is_ascii_whitespace())
+        .map_or(start, |i| i + 1);
+    s.get(start..end.max(start)).unwrap_or(&[])
+}
+
+/// One `cty.csv` prefix: the text, whole call?, CQ and ITU overrides.
+fn cty_token(w: &[u8]) -> Option<(&[u8], bool, u8, u8)> {
+    let (exact, w) = match w.strip_prefix(b"=") {
+        Some(r) => (true, r),
+        None => (false, w),
+    };
+    let end = w
+        .iter()
+        .position(|b| matches!(b, b'(' | b'[' | b'<' | b'{' | b'~'))
+        .unwrap_or(w.len());
+    let k = w.get(..end)?;
+    if k.is_empty()
+        || k.len() > crate::call::MAX
+        || !k.iter().all(|b| b.is_ascii_alphanumeric() || *b == b'/')
+    {
+        return None;
+    }
+    let (mut cq, mut itu) = (0u8, 0u8);
+    let mut rest = w.get(end..)?;
+    while let Some(&open) = rest.first() {
+        let close = match open {
+            b'(' => b')',
+            b'[' => b']',
+            b'<' => b'>',
+            b'{' => b'}',
+            b'~' => b'~',
+            _ => return None,
+        };
+        let body = rest.get(1..)?;
+        let n = body.iter().position(|&b| b == close)?;
+        let inner = body.get(..n)?;
+        match open {
+            b'(' => cq = num(inner, 40).filter(|n| *n > 0)? as u8,
+            b'[' => itu = num(inner, 90).filter(|n| *n > 0)? as u8,
+            _ => {}
+        }
+        rest = body.get(n + 1..)?;
+    }
+    Some((k, exact, cq, itu))
+}
+
 fn cmp_key<'t>(text: &'t [u8], k: &Key) -> &'t [u8] {
     text.get(k.off as usize..k.off as usize + k.len as usize)
         .unwrap_or(&[])
@@ -268,6 +358,17 @@ impl<'a> PrefixTable<'a> {
                 _ => return Err(err(ln, TableErrorKind::UnknownLine)),
             }
         }
+        Ok(Self::finish(text, entities, ne, keys, nk, longest))
+    }
+
+    fn finish(
+        text: &'a [u8],
+        entities: &'a mut [Entity],
+        ne: usize,
+        keys: &'a mut [Key],
+        nk: usize,
+        longest: usize,
+    ) -> PrefixTable<'a> {
         let keys = keys.get_mut(..nk).unwrap_or(&mut []);
         // Sorted by (text, kind, place in the file): the first of equal
         // keys is the one earliest in the file.
@@ -276,12 +377,113 @@ impl<'a> PrefixTable<'a> {
                 .then(a.exact.cmp(&b.exact))
                 .then(a.off.cmp(&b.off))
         });
-        Ok(PrefixTable {
+        PrefixTable {
             text,
             entities: entities.get(..ne).unwrap_or(&[]),
             keys,
             longest,
-        })
+        }
+    }
+
+    /// How many entities and keys a Country Files `cty.csv` text holds
+    /// (see [`PrefixTable::load_cty_csv`]); `exact_calls` false leaves
+    /// out the whole-call (`=`) entries.
+    pub fn count_cty_csv(text: &[u8], exact_calls: bool) -> (usize, usize) {
+        let mut e = 0;
+        let mut k = 0;
+        for l in lines(text) {
+            let Some(aliases) = cty_fields(l).map(|f| f.aliases) else {
+                continue;
+            };
+            e += 1;
+            k += words(aliases)
+                .filter(|w| exact_calls || w.first() != Some(&b'='))
+                .count();
+        }
+        (e, k)
+    }
+
+    /// Read a `cty.csv` from AD1C's Country Files (MIT licence; see
+    /// `docs/LOGSYNC.md`) into the lent arrays, as the operator's own
+    /// card file. One entity a line: primary prefix (a leading `*` marks a
+    /// WAE-only entry, which carries its DXCC parent's code), name, ADIF
+    /// DXCC code, continent, CQ zone, ITU zone, latitude, longitude, time
+    /// offset, then the prefixes and calls separated by spaces and ended
+    /// by `;`. `=CALL` is a whole call; `(n)` and `[n]` change the CQ and
+    /// ITU zone; `<lat/lon>`, `{cont}` and `~offset~` are read past (a
+    /// continent change on one prefix is not kept). Blank lines are
+    /// skipped; anything else is an error with its line number.
+    pub fn load_cty_csv(
+        text: &'a [u8],
+        entities: &'a mut [Entity],
+        keys: &'a mut [Key],
+        exact_calls: bool,
+    ) -> Result<PrefixTable<'a>, TableError> {
+        let err = |line: usize, kind| TableError {
+            line: u32::try_from(line + 1).unwrap_or(u32::MAX),
+            kind,
+        };
+        if u32::try_from(text.len()).is_err() {
+            return Err(err(0, TableErrorKind::TooBig));
+        }
+        let base = text.as_ptr() as usize;
+        let mut ne = 0usize;
+        let mut nk = 0usize;
+        let mut longest = 0usize;
+        for (ln, l) in lines(text).enumerate() {
+            if l.iter().all(u8::is_ascii_whitespace) {
+                continue;
+            }
+            let f = cty_fields(l).ok_or(err(ln, TableErrorKind::UnknownLine))?;
+            let dxcc = num(f.dxcc, 9999);
+            let cq = num(f.cq, 40).filter(|n| *n > 0);
+            let itu = num(f.itu, 90).filter(|n| *n > 0);
+            let (Some(dxcc), Some(cq), Some(itu)) = (dxcc, cq, itu) else {
+                return Err(err(ln, TableErrorKind::BadEntity));
+            };
+            let mut c = [0u8; 2];
+            if f.cont.len() != 2 {
+                return Err(err(ln, TableErrorKind::BadEntity));
+            }
+            c.copy_from_slice(f.cont);
+            c.make_ascii_uppercase();
+            if !CONTINENTS.contains(&&c) {
+                return Err(err(ln, TableErrorKind::BadEntity));
+            }
+            let name = f.name.get(..f.name.len().min(255)).unwrap_or(&[]);
+            let slot = entities
+                .get_mut(ne)
+                .ok_or(err(ln, TableErrorKind::TooMany))?;
+            *slot = Entity {
+                dxcc: dxcc as u16,
+                cq: cq as u8,
+                itu: itu as u8,
+                cont: c,
+                name_off: (name.as_ptr() as usize).wrapping_sub(base) as u32,
+                name_len: name.len() as u8,
+            };
+            let ent = u16::try_from(ne).map_err(|_| err(ln, TableErrorKind::TooMany))?;
+            ne += 1;
+            for tok in words(f.aliases) {
+                let (k, exact, kcq, kitu) =
+                    cty_token(tok).ok_or(err(ln, TableErrorKind::BadKey))?;
+                if exact && !exact_calls {
+                    continue;
+                }
+                let slot = keys.get_mut(nk).ok_or(err(ln, TableErrorKind::TooMany))?;
+                *slot = Key {
+                    off: (k.as_ptr() as usize - base) as u32,
+                    len: k.len() as u8,
+                    exact,
+                    cq: kcq,
+                    itu: kitu,
+                    ent,
+                };
+                longest = longest.max(k.len());
+                nk += 1;
+            }
+        }
+        Ok(Self::finish(text, entities, ne, keys, nk, longest))
     }
 
     /// Number of entities.

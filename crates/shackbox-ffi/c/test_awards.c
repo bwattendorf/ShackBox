@@ -53,6 +53,23 @@ static void on_qsl(void *ctx, const sbx_lotw_qsl *q)
     }
 }
 
+/* cty.csv layout, made-up content (not copied from the real file). */
+static const char CTY[] =
+    "K,United States,291,NA,5,8,37.5,91.7,5.0,K W N W6(3)[6] =N0CALL(4);\n"
+    "VE,Canada,1,NA,5,9,44.4,78.8,5.0,VE VA =VE3XYZ<45/75>;\n"
+    "*IG9,African Italy,248,AF,33,37,35.7,-12.7,-1.0,IG9;\n";
+
+static int confirms, confirm_lotw;
+static void on_confirm(void *ctx, const sbx_lotw_qsl *q, uint32_t how)
+{
+    (void)ctx;
+    confirms++;
+    if (how & SBX_QSL_LOTW)
+        confirm_lotw++;
+    if (strcmp(q->call, "VE3AB") == 0)
+        CHECK(sbx_logsync_lotw_match(q, "VE3AB", "20M", "SSB", 20261201, 120500) == 1);
+}
+
 int main(void)
 {
     /* ---- tracker and table in lent memory */
@@ -230,6 +247,82 @@ int main(void)
     CHECK(sbx_logsync_rx_take(&pc_rx, frame, (uint32_t)fl, &k, &s, &off, &pl) == -1);
     CHECK(sbx_logsync_frame_encode(99, 1, NULL, 0, sr, frame, sizeof frame) == -1);
     CHECK(sbx_logsync_frame_encode(11, 1, NULL, 0, sr, frame, 10) == -5);
+
+    /* ---- shipped DXCC list, cty.csv table, confirmations, TQSL export */
+    {
+        unsigned char *w2m = malloc(ws + 3);
+        void *w2 = w2m + 1;
+        CHECK(sbx_awards_work_init(w2, ws) == 0);
+        CHECK(sbx_awards_dxcc_status(291) == 1 && sbx_awards_dxcc_status(2) == 2);
+        CHECK(sbx_awards_dxcc_status(0) == 0 && sbx_awards_dxcc_status(900) == 0 && sbx_awards_dxcc_status(70000) == 0);
+        char nm[40];
+        CHECK(sbx_awards_dxcc_name(1, nm, sizeof nm) == 6 && strcmp(nm, "CANADA") == 0);
+        CHECK(sbx_awards_dxcc_name(1, nm, 6) == -1 && sbx_awards_dxcc_name(900, nm, sizeof nm) == -1);
+
+        uint32_t c1 = sbx_awards_cty_size((const uint8_t *)CTY, sizeof CTY - 1, 1);
+        uint32_t c0 = sbx_awards_cty_size((const uint8_t *)CTY, sizeof CTY - 1, 0);
+        CHECK(c1 > c0 && c0 > 0);
+        unsigned char *cm = malloc(c1 + 3);
+        CHECK(sbx_awards_cty_load(w2, (const uint8_t *)CTY, sizeof CTY - 1, 1, cm + 1, c1 - 1, NULL, NULL) == -2);
+        CHECK(sbx_awards_cty_load(w2, (const uint8_t *)CTY, sizeof CTY - 1, 1, cm + 1, c1, NULL, NULL) == 3);
+        CHECK(sbx_awards_lookup(w2, "N0CALL", &e) == 0 && e.dxcc == 291 && e.cq == 4);
+        CHECK(sbx_awards_lookup(w2, "W6ABC", &e) == 0 && e.cq == 3 && e.itu == 6);
+        CHECK(sbx_awards_lookup(w2, "IG9ABC", &e) == 0 && e.dxcc == 248 && strcmp(e.cont, "AF") == 0);
+        static const char BADCTY[] = "K,USA,291,NA,5,8,0,0,0,K;\nVE,Canada,1,XX,5,9,0,0,0,VE;\n";
+        CHECK(sbx_awards_cty_load(w2, (const uint8_t *)BADCTY, sizeof BADCTY - 1, 1, cm + 1, c1, &line, &kind) == -3);
+        CHECK(line == 2 && kind == 2);
+        CHECK(sbx_awards_cty_load(w2, (const uint8_t *)CTY, sizeof CTY - 1, 0, cm + 1, c0, NULL, NULL) == 3);
+        CHECK(sbx_awards_lookup(w2, "N0CALL", &e) == 0 && e.cq == 5); /* whole calls left out */
+
+        sbx_award_qso a = q0("W1BAW", 20261201, 120000, "20M", "CW");
+        a.qsl = SBX_QSL_LOTW;
+        sbx_awards_add(w2, &a);
+        a = q0("VE3AB", 20261201, 120500, "20M", "SSB");
+        sbx_awards_add(w2, &a);
+        a = q0("VQ9AB", 19900101, 120000, "20M", "CW");
+        a.dxcc = 8; /* deleted (Aldabra) */
+        sbx_awards_add(w2, &a);
+        CHECK(sbx_awards_count(w2, SBX_AWARD_DXCC, SBX_SLOT_MIXED, 0) == 3);
+        CHECK(sbx_awards_dxcc_count(w2, SBX_SLOT_MIXED, 0, 0) == 2);
+        CHECK(sbx_awards_dxcc_count(w2, SBX_SLOT_MIXED, 0, 1) == 1);
+        CHECK(sbx_awards_dxcc_count(w2, SBX_SLOT_MIXED, 1, 0) == 1);
+        CHECK(sbx_awards_dxcc_count(w2, 999, 0, 0) == 0);
+        CHECK(sbx_awards_dxcc_needed(w2, SBX_SLOT_MIXED, 0, 0) == 3);   /* Afghanistan, first current code */
+        CHECK(sbx_awards_dxcc_needed(w2, SBX_SLOT_MIXED, 0, 337) != 0);
+        CHECK(sbx_awards_dxcc_needed(w2, SBX_SLOT_MIXED, 0, 338) == 0); /* 340 - 2 worked */
+        CHECK(sbx_awards_dxcc_needed(w2, SBX_SLOT_MIXED, 1, 338) != 0); /* 340 - 1 confirmed */
+        CHECK(sbx_awards_dxcc_needed(w2, SBX_SLOT_MIXED, 1, 339) == 0);
+        int s20 = sbx_awards_band_slot("20M");
+        CHECK((sbx_awards_new_dxcc(w2, 1, s20, 2) & (SBX_NEW_DXCC | SBX_NEW_DXCC_BAND | SBX_NEW_DXCC_MODE)) == 0);
+        CHECK((sbx_awards_new_dxcc(w2, 1, sbx_awards_band_slot("40M"), 1)) == (SBX_NEW_DXCC_BAND | SBX_NEW_DXCC_MODE));
+        CHECK(sbx_awards_new_dxcc(w2, 223, -1, 0) == SBX_NEW_DXCC);
+
+        static const char DL[] =
+            "<ADIF_VER:5>3.1.4<EOH>\n"
+            "<CALL:5>VE3AB<QSO_DATE:8>20261201<TIME_ON:4>1210<BAND:3>20M<MODE:3>SSB<LOTW_QSL_RCVD:1>Y<EOR>\n"
+            "<CALL:5>W1BAW<QSO_DATE:8>20261201<TIME_ON:4>1200<BAND:3>20M<MODE:2>CW<QSL_RCVD:1>V<EOR>\n"
+            "<CALL:5>ZS1AB<QSO_DATE:8>20261201<TIME_ON:4>1200<BAND:3>20M<MODE:2>CW<EQSL_QSL_RCVD:1>Y<EOR>\n";
+        CHECK(sbx_logsync_confirm_read((const uint8_t *)DL, sizeof DL - 1, SBX_QSL_CARD | SBX_QSL_LOTW, on_confirm, NULL) == 2);
+        CHECK(confirms == 2 && confirm_lotw == 1);
+        CHECK(sbx_logsync_confirm_read((const uint8_t *)DL, sizeof DL - 1, 0, on_confirm, NULL) == 0);
+
+        static const char LOGF[] =
+            "<CALL:5>W2ABC<QSO_DATE:8>20261202<TIME_ON:4>0900<BAND:3>40M<MODE:2>CW<RST_SENT:3>599<APP_SHACKBOX_ID:1>1<EOR>\n"
+            "<CALL:5>K2DEF<QSO_DATE:8>20261202<TIME_ON:4>1500<BAND:2>2M<MODE:2>FM<PROP_MODE:3>SAT<APP_SHACKBOX_ID:1>2<EOR>\n"
+            "<CALL:5>G4ABC<QSO_DATE:8>20261202<TIME_ON:4>1100<BAND:3>20M<MODE:3>FT4<APP_SHACKBOX_ID:1>3<EOR>\n";
+        char tq[600];
+        sbx_logsync_tqsl r;
+        CHECK(sbx_logsync_export_tqsl((const uint8_t *)LOGF, sizeof LOGF - 1, 0, "W1BAW", 1, (uint8_t *)tq, sizeof tq - 1, &r) == 0);
+        tq[r.bytes] = 0;
+        CHECK(r.records == 2 && r.skipped == 1 && r.first_skipped == 2 && r.through == 3 && r.remaining == 0);
+        CHECK(strstr(tq, "<EOH>") && strstr(tq, "<MODE:4>MFSK") && strstr(tq, "<SUBMODE:3>FT4"));
+        CHECK(strstr(tq, "<STATION_CALLSIGN:5>W1BAW") && !strstr(tq, "RST_SENT") && !strstr(tq, "K2DEF"));
+        CHECK(sbx_logsync_export_tqsl((const uint8_t *)LOGF, sizeof LOGF - 1, 1, NULL, 0, (uint8_t *)tq, 30, &r) == -2);
+
+        sbx_awards_work_done(w2);
+        free(cm);
+        free(w2m);
+    }
 
     sbx_awards_work_done(w);
     CHECK(sbx_awards_count(w, SBX_AWARD_DXCC, SBX_SLOT_MIXED, 0) == 0);

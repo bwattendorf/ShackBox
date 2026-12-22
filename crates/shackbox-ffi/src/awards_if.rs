@@ -11,7 +11,7 @@ use core::mem::{align_of, size_of};
 
 use awards::table::{Entity, Key, LookupError, PrefixTable, TableErrorKind};
 use awards::tracker::{Award, Candidate, RadioAwards, Slot, SLOTS};
-use awards::{adif, band, AwardQso, ModeGroup, Qso};
+use awards::{adif, band, entities, AwardQso, ModeGroup, Qso};
 
 use crate::work;
 
@@ -206,8 +206,10 @@ pub unsafe extern "C" fn sbx_awards_work_done(work: *mut c_void) {
 #[no_mangle]
 pub unsafe extern "C" fn sbx_awards_table_size(text: *const u8, len: u32) -> u32 {
     // SAFETY: as promised.
-    let t = unsafe { bytes(text, len) };
-    let (e, k) = PrefixTable::count(t);
+    index_size(PrefixTable::count(unsafe { bytes(text, len) }))
+}
+
+fn index_size((e, k): (usize, usize)) -> u32 {
     let need =
         e * size_of::<Entity>() + align_of::<Key>() + k * size_of::<Key>() + align_of::<Entity>();
     if e == 0 && k == 0 {
@@ -239,6 +241,24 @@ pub unsafe extern "C" fn sbx_awards_table_load(
     err_kind: *mut c_int,
 ) -> c_int {
     // SAFETY: as the caller promises.
+    unsafe { load_table(work, text, len, mem, mem_len, (err_line, err_kind), None) }
+}
+
+/// Which loader: our own format (`None`) or `cty.csv` with or without its
+/// whole-call entries.
+///
+/// # Safety
+/// As for `sbx_awards_table_load`.
+unsafe fn load_table(
+    work: *mut c_void,
+    text: *const u8,
+    len: u32,
+    mem: *mut c_void,
+    mem_len: u32,
+    (err_line, err_kind): (*mut u32, *mut c_int),
+    cty: Option<bool>,
+) -> c_int {
+    // SAFETY: as the caller promises.
     unsafe {
         on(work, SBX_AWARDS_BAD_WORK, |s| {
             s.table = None;
@@ -246,10 +266,13 @@ pub unsafe extern "C" fn sbx_awards_table_load(
                 return -1;
             }
             let t: &'static [u8] = core::slice::from_raw_parts(text, len as usize);
-            if sbx_awards_table_size(text, len) > mem_len {
+            let (e, k) = match cty {
+                None => PrefixTable::count(t),
+                Some(x) => PrefixTable::count_cty_csv(t, x),
+            };
+            if index_size((e, k)) > mem_len {
                 return -2;
             }
-            let (e, k) = PrefixTable::count(t);
             let base = mem.cast::<u8>();
             let pad_e = (base as usize).wrapping_neg() & (align_of::<Entity>() - 1);
             let ep = base.add(pad_e).cast::<Entity>();
@@ -264,7 +287,11 @@ pub unsafe extern "C" fn sbx_awards_table_load(
             }
             let ents: &'static mut [Entity] = core::slice::from_raw_parts_mut(ep, e);
             let keys: &'static mut [Key] = core::slice::from_raw_parts_mut(kp, k);
-            match PrefixTable::load(t, ents, keys) {
+            let loaded = match cty {
+                None => PrefixTable::load(t, ents, keys),
+                Some(x) => PrefixTable::load_cty_csv(t, ents, keys, x),
+            };
+            match loaded {
                 Ok(tb) => {
                     let n = tb.entities();
                     s.table = Some(tb);
@@ -288,6 +315,53 @@ pub unsafe extern "C" fn sbx_awards_table_load(
                 }
             }
         })
+    }
+}
+
+/// Bytes of memory the index of a Country Files `cty.csv` needs (with its
+/// whole-call entries when `exact_calls` is non-zero); 0 if empty or too
+/// big.
+///
+/// # Safety
+/// `text` is null or `len` readable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_awards_cty_size(text: *const u8, len: u32, exact_calls: c_int) -> u32 {
+    // SAFETY: as promised.
+    index_size(PrefixTable::count_cty_csv(
+        unsafe { bytes(text, len) },
+        exact_calls != 0,
+    ))
+}
+
+/// Load a Country Files `cty.csv` (AD1C, MIT licence; the operator's card
+/// file) as the prefix table. Returns and errors as
+/// `sbx_awards_table_load` (kinds: 1 a line that is not an entity line, 2
+/// bad code, continent or zone, 4 bad prefix, 5 too many, 6 too big).
+///
+/// # Safety
+/// As for `sbx_awards_table_load`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_awards_cty_load(
+    work: *mut c_void,
+    text: *const u8,
+    len: u32,
+    exact_calls: c_int,
+    mem: *mut c_void,
+    mem_len: u32,
+    err_line: *mut u32,
+    err_kind: *mut c_int,
+) -> c_int {
+    // SAFETY: as the caller promises.
+    unsafe {
+        load_table(
+            work,
+            text,
+            len,
+            mem,
+            mem_len,
+            (err_line, err_kind),
+            Some(exact_calls != 0),
+        )
     }
 }
 
@@ -568,6 +642,7 @@ pub unsafe extern "C" fn sbx_awards_new_one(work: *mut c_void, c: *const SbxAwar
             let Some(c) = c.as_ref() else { return 0 };
             let cand = Candidate {
                 call: text(c.call),
+                dxcc: 0,
                 band: usize::try_from(c.band_slot)
                     .ok()
                     .and_then(|b| b.checked_sub(4)),
@@ -632,6 +707,111 @@ pub unsafe extern "C" fn sbx_awards_totals(
             s.aw.overflow()
         })
     }
+}
+
+/// 1 a current DXCC entity, 2 a deleted one, 0 not in the ADIF list.
+#[no_mangle]
+pub extern "C" fn sbx_awards_dxcc_status(code: u32) -> c_int {
+    let Ok(c) = u16::try_from(code) else { return 0 };
+    if entities::is_current(c) {
+        1
+    } else if entities::is_deleted(c) {
+        2
+    } else {
+        0
+    }
+}
+
+/// The ADIF name of DXCC entity `code` (shipped list, no table needed).
+/// Its length, or -1 (unknown code, or `out` too small).
+///
+/// # Safety
+/// `out` is null or `cap` writable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_awards_dxcc_name(code: u32, out: *mut c_char, cap: u32) -> c_int {
+    let name = u16::try_from(code).map_or(&[][..], entities::name);
+    if name.is_empty() {
+        return -1;
+    }
+    // SAFETY: as the caller promises.
+    unsafe { put_text(name, out, cap) }
+}
+
+/// DXCC entities in a slot as the award counts them: current entities
+/// (`deleted` 0) or deleted ones (`deleted` non-zero), worked or confirmed.
+///
+/// # Safety
+/// As for `sbx_awards_work_done`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_awards_dxcc_count(
+    work: *mut c_void,
+    slot_n: u32,
+    confirmed: c_int,
+    deleted: c_int,
+) -> u32 {
+    // SAFETY: as the caller promises.
+    unsafe {
+        on(work, 0, |s| match slot(slot_n) {
+            Some(sl) if deleted != 0 => s.aw.dxcc_deleted(sl, confirmed != 0),
+            Some(sl) => s.aw.dxcc_current(sl, confirmed != 0),
+            None => 0,
+        })
+    }
+}
+
+/// The code of the `n`th current DXCC entity still needed in a slot (not
+/// worked, or not confirmed), from the shipped list; 0 past the end.
+///
+/// # Safety
+/// As for `sbx_awards_work_done`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_awards_dxcc_needed(
+    work: *mut c_void,
+    slot_n: u32,
+    confirmed: c_int,
+    n: u32,
+) -> u32 {
+    // SAFETY: as the caller promises.
+    unsafe {
+        on(work, 0, |s| {
+            slot(slot_n)
+                .and_then(|sl| s.aw.dxcc_needed_current(sl, confirmed != 0).nth(n as usize))
+                .map_or(0, |e| u32::from(e.code))
+        })
+    }
+}
+
+/// The SBX_NEW_DXCC* bits for an entity the caller already knows (a spot
+/// that names it): `band_slot` 4 + band or -1, `mode_group` 1 CW, 2 phone,
+/// 3 data or 0.
+///
+/// # Safety
+/// As for `sbx_awards_work_done`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_awards_new_dxcc(
+    work: *mut c_void,
+    code: u32,
+    band_slot: c_int,
+    mode_group: c_int,
+) -> u32 {
+    let Ok(dxcc) = u16::try_from(code) else {
+        return 0;
+    };
+    let cand = Candidate {
+        dxcc,
+        band: usize::try_from(band_slot)
+            .ok()
+            .and_then(|b| b.checked_sub(4)),
+        mode: match mode_group {
+            1 => Some(ModeGroup::Cw),
+            2 => Some(ModeGroup::Phone),
+            3 => Some(ModeGroup::Data),
+            _ => None,
+        },
+        ..Candidate::default()
+    };
+    // SAFETY: as the caller promises.
+    unsafe { on(work, 0, |s| s.aw.new_one(&cand, None)) }
 }
 
 #[cfg(test)]
