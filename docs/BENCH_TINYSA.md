@@ -22,8 +22,10 @@ Contents:
 - [Step 1: safety and set-up checks](#step-1-safety-and-set-up-checks)
 - [Step 2: VA3BPF's original FPGA (the release pin)](#step-2-va3bpfs-original-fpga-the-release-pin)
 - [Step 3: our fixed FPGA (fixed2)](#step-3-our-fixed-fpga-fixed2)
-- [Step 4: hotspot RF transmit and FreeDV transmit (only if ready)](#step-4-hotspot-rf-transmit-and-freedv-transmit-only-if-ready)
-- [Step 5: results and where they go](#step-5-results-and-where-they-go)
+- [Step 4: the SWR trip (release must-pass)](#step-4-the-swr-trip-release-must-pass)
+- [Step 5: the transmit watchdog and time limits (release must-pass)](#step-5-the-transmit-watchdog-and-time-limits-release-must-pass)
+- [Step 6: hotspot RF transmit and FreeDV transmit (only if ready)](#step-6-hotspot-rf-transmit-and-freedv-transmit-only-if-ready)
+- [Step 7: results and where they go](#step-7-results-and-where-they-go)
 - [Not in this plan](#not-in-this-plan)
 - [What could not be confirmed](#what-could-not-be-confirmed)
 - [Sources](#sources)
@@ -694,7 +696,370 @@ after this step, with a full UI self-test on that card.
 
 ---
 
-## Step 4: hotspot RF transmit and FreeDV transmit (only if ready)
+## Step 4: the SWR trip (release must-pass)
+
+docs/RELEASE_CHECKLIST.md and CLAUDE.md ("Release must-pass") list the
+SWR trip in the transmit path as a must-pass bench item. This step shows
+it acting at 1 %, on Stock's FPGA (the one the release transmits on).
+
+### What the code does (read 2026-12-22, not yet seen on a radio)
+
+From firmware/src/drivers/tx_guard.h and firmware/docs/TX_WATCHDOG.md
+section 2:
+
+- The SWR comes from the radio's own bridge: |G| x 1023 from FORL and
+  REFL with stock's formula and the radio's own 50-ohm and 2:1
+  calibration points. Above 2:1 the reading is extrapolated.
+- **Floor:** while FORL is 20 or less (`TX_GUARD_FORL_MIN`), nothing is
+  judged. No trip, no fold-back.
+- **Fold-back:** over 3:1 on 3 meter passes in a row (about 30 ms), the
+  drive drops to the table's MIN point for the rest of the transmission.
+  Log: "TX power folded back to MIN". `tx guard`: "drive folded back to
+  MIN".
+- **Trip:** over 5:1 on 2 passes in the radio task (about 20 ms), or on 5
+  samples in a row in the 2 ms watchdog interrupt (about 10 ms; this one
+  does not depend on any task). The transmitter goes off at once and
+  TXG_HIGH_SWR is latched. Log: "TX cut: SWR above 5:1 (the interrupt's
+  check)..." or "TX cut: SWR above 5:1 (|G| n/1023, FORL f REFL r)...".
+- **No SWR calibration on the band:** folded back to MIN at once, never
+  tripped.
+- **The latch:** every keying is refused, the PTTs included, with "high
+  SWR (latched)". Letting go of the PTT does not clear it. A power cycle
+  does (RAM only). Clear it with the transmitter off and the PTT let go:
+  SET > Function > **TX Protection** (a press: "TX Protection: cleared"),
+  or the console's `tx clear` ("tx clear: high SWR (latched) cleared").
+- Open705's own PA protection (PR #28) is also there: reflected power over
+  1 W folds the drive back; PA current over 2.6 A folds back, over 3.2 A
+  ends the transmission. None of these can be reached at 0.1 W.
+
+### Is it safe for the PA? What is and is not confirmed
+
+- **Icom says nothing** about keying the IC-705 into an open, a short or
+  a high SWR. Stock has no load check; TX_SAFETY.md 1.11 notes the radio
+  is "generally reported" to survive brief no-load keying at 10 W, "not a
+  design guarantee. Do not test it." So no Icom document confirms any
+  mismatch as safe. **[NOT CONFIRMED by Icom.]**
+- **Our own rule** (TX_SAFETY.md 4.3 and its general bench procedure):
+  start at the MIN drive point, 1-2 s key-ups, a 100-ohm (2:1) load and a
+  short open stub are the methods, and **never more than about 0.5 W into
+  an open**. 1 % is about 0.1 W, a fifth of that.
+- **The worst a 0.1 W carrier can do into a mismatch:** the voltage at
+  the socket is at most twice the matched value (about 3.2 V peak matched
+  at 0.1 W, so about 6.3 V peak into an open). That is far below anything
+  a 10 W transmitter makes in normal use. **Into a short the current
+  doubles instead**: there is no reason to test a short, so this plan
+  never uses one.
+- **Time:** the trip should end it in about 10-25 ms. If it does not,
+  `tx on 2` ends the key-up at 2 s anyway.
+
+**Proposal for Bruce to decide:** the trip is shown with a **resistive**
+load above 5:1 (method B below), at 1 %, one 2 s key-up. An open stub
+(method C) only if no resistor is at hand, and only on Bruce's word. No
+short, no more power, no repeats if it does not trip.
+
+### Which band
+
+**20 m (14.250 FM), not 2 m first.** TX_SAFETY.md 4.3 says 2 m first,
+but at 1 % 2 m reads FORL only 29-36 (12-20 bench), close to the
+floor of 20 below which nothing is judged: a mismatch could pull FORL
+under it and the trip would never arm. 20 m reads FORL 58-66 at 1 %.
+2 m afterwards, only as a second check.
+
+### 4a. Baseline: matched
+
+**Set-up A** (radio -> attenuator -> tinySA). Stock FPGA, Max TX Power
+1 %, `tx lock on`.
+
+```
+--cmd "fm 14.250 fm" --cmd "tx guard"      (latched no, drive normal)
+  Bruce: Transmit ON
+--cmd "tx on 2" --cmd "tx st" --cmd "tx guard"
+```
+
+**Pass.** Keyed about 2000 ms, REFL 1-2, `tx guard`: "latched no; drive
+normal". Record the radio's SWR reading (the meter page or the bubble).
+
+### 4b. 2:1, no fold-back, no trip
+
+**Set-up.** Transmit OFF. A coax T at the radio's socket: one arm to the
+attenuator (and the tinySA), the other arm to the dummy load. Two 50-ohm
+loads in parallel = 25 ohms = 2:1, both resistive and rated. Needs a T in
+the right connector type **[NOT CONFIRMED: on the bench?]**.
+
+```
+  Bruce: Transmit ON
+--cmd "tx on 2" --cmd "tx st" --cmd "tx guard" --cmd "log"
+```
+
+**Read.** The radio's SWR reading (2:1 is its own calibration point, so
+it should read about 2.0). FORL, REFL. The tinySA's carrier level (part
+of the power goes to the dummy load).
+
+**Pass.** No fold-back and no trip ("drive normal", "latched no"), the
+SWR reading near 2.0. This checks the meter where it is calibrated.
+
+### 4c. Optional: 3:1 to 5:1, fold-back only
+
+Only if a 200-ohm resistive load is at hand (4:1; made as in 4d). Same
+commands. **Pass:** log "TX power folded back to MIN", no cut, no latch.
+How far FORL drops at 1 % is **[NOT CONFIRMED]**: the log and `tx guard`
+are what count (read `tx guard` right after; the fold is cleared at the
+next key-up).
+
+### 4d. Over 5:1: the trip
+
+**Method B (proposed): a resistive load of 300 ohms or more.** For
+example a 330-ohm, 0.5 W carbon-film or metal-film resistor (not
+wire-wound) soldered across a coax plug with the shortest leads:
+330 ohms is 6.6:1. It takes at most the 0.1 W the radio puts out. On
+HF the short leads hardly matter.
+
+**Method C (only on Bruce's word): an open.** The radio's socket with a
+short adapter and nothing on it, or 0.5-1 m of coax open at the far end.
+At 14 MHz a short open line looks like a small capacitor: SWR very high.
+Inside TX_SAFETY.md's "never more than about 0.5 W into an open".
+
+**Set-up.** Transmit OFF. The attenuator and tinySA off the radio (with
+them in line the radio would see 50 ohms). The load from method B (or C)
+on the socket. To see the RF burst, the tinySA on a short wire (10-20 cm)
+as a pick-up, at least 30 cm from the load, **never touching it**,
+internal attenuation 30 dB to start: zero span on 14.250 MHz, RBW 100 kHz,
+sweep time about 200 ms, trigger on level (menu names **[NOT
+CONFIRMED]**). Basic: LOW port. At 0.1 W a loose wire 30 cm away picks
+up far less than the tinySA's limits. If the zero-span set-up is not
+practical, skip it: the log's times are the measurement.
+
+**Commands** (Max TX Power 1 %, one key-up only):
+
+```
+--cmd "tx guard"                          (Max TX Power 1%, latched no)
+  Bruce: Transmit ON
+--cmd "tx on 2"
+--cmd "tx st" --cmd "tx guard" --cmd "log"
+```
+
+**Read.**
+
+- The log: "TX cut: SWR above 5:1 ..." (which check: the interrupt's or
+  the task's with |G|, FORL and REFL), then "TX off after N ms".
+  TX_WATCHDOG.md: N counts from before tx_on's start-up (about 0.1 s),
+  so expect a little over 100, far under the 2000 asked.
+- `tx st`: FORL max, REFL max, last N ms.
+- `tx guard`: "latched high SWR (latched)".
+- SET > Function > TX Protection shows the latch.
+- The tinySA's burst length, if captured.
+
+**Then the refusal, still on the mismatch:**
+
+```
+--cmd "tx on 2"                           (must answer: did not start)
+--cmd "log"                               (refused: high SWR (latched))
+```
+
+**Then clear it:**
+
+1. Bruce: Transmit OFF. Cabling back to set-up A. Check it.
+2. Clear on the screen: SET > Function > TX Protection, press it:
+   "TX Protection: cleared". (Or `tx clear`: "tx clear: high SWR
+   (latched) cleared".)
+3. `tx guard`: "latched no".
+4. Bruce: Transmit ON. `tx on 2`, `tx st`: keys normally, REFL 1-2.
+5. Bruce: Transmit OFF.
+
+**Pass.**
+
+- The transmission was cut by the trip, not by the 2 s end: the log line
+  is there and N is far under 2000 ms.
+- RF on the tinySA (if captured) about 25 ms or less: TX_WATCHDOG.md
+  expects the trip 8-10 ms after the mismatch is seen, and "off within
+  about 12-25 ms of the RF" at TRAS.
+- Keying refused while latched; the latch cleared only by TX Protection
+  or `tx clear`; normal keying after.
+
+**If it does not trip:** do not repeat, do not raise power. Transmit
+OFF, back to set-up A, record FORL, REFL and the log, and stop the step.
+A FORL under the floor, or a |G| read low by the extrapolation, are the
+likely causes; Bruce decides what next.
+
+**2 m afterwards (optional):** the same at 146.520 FM, only if 20 m
+passed. At 146 MHz the resistor's leads add reactance, so the SWR is not
+exactly 6.6:1. If FORL stays at or under 20, "no trip" is the expected
+answer and is recorded as such.
+
+**Record.** Load used (ohms or "open"), band, FORL/REFL max, the SWR the
+radio showed, the log lines, N ms, the burst length, how it was cleared.
+
+---
+
+## Step 5: the transmit watchdog and time limits (release must-pass)
+
+The release must-pass "transmit watchdog" covers several limits in the
+code. Some can be shown on the bench with the release build; some
+cannot. Set-up A, Stock FPGA, Max TX Power 1 %, 146.520 FM unless said
+otherwise. tinySA as step 1c (centre on the carrier, span 100 kHz, RBW
+3 kHz / 1 kHz, reference -20 dBm). For long events the tinySA is watched
+live with a stopwatch; the log's "TX off after N ms" is the measured
+time.
+
+### What the code holds (firmware/src/drivers/tx_guard.h, tx_guard.c, radio.c; firmware/docs/TX_WATCHDOG.md)
+
+| Limit | Value | Where |
+|---|---|---|
+| Time-Out Timer | 1, 2, 3, 5, 10, 15, 20, 30 min; 3 by default. Cuts any transmission (the PTTs included) at that time; keying refused (TXG_TIME_OUT) until the PTT is let go | SET > Function > Time-Out Timer (saved); console `tx tot MIN` (until the next start) |
+| Console `tx on S` | 30 s at most (radio.c), 31 s in tx_guard | remote/dsp_cmd.c, tx_guard_rules |
+| Each source's key-down cap | e.g. FT8 16 s, CW 60 s; **120 s** for WSPR, SSTV and the hotspot (the "2 minutes"): the source asks for less (WSPR 116 s, SSTV 118 s, hotspot 115 s or the TOT) and lets go itself; tx_guard's cap is the backstop | tx_guard_rules[], tx_guard_elapse, tx_guard_ask_max |
+| The operator watchdog | every automatic keying refused ("no operator: touch a key") once nobody has touched the panel for 10 min (`TX_GUARD_AUTO_MIN_DEFAULT`; no console or menu setting); a touch resets it. The PTTs and `tx on` are never held by it | tx_guard_may_key |
+| Unattended hotspot | not held by the 10-min rule only while its bench lock is open and RF TX is on; still 120 s a call, 10 calls with no RF call heard, 60 an hour | tx_guard_hotspot_unattended, TXG_SRC_HOTSPOT rule |
+| Radio-task heartbeat | keyed and no beat from the radio task for 3 ticks of 0.1 s: forced off 0.3-0.4 s after the last beat, TXG_FAULT latched ("transmit fault (latched)"; clear as the SWR latch) | tx_guard_watch, rtos/watchdog.c |
+| Remote task | no remote task for 5 s: forced off, then back to BOOT.BIN | rtos/watchdog.c |
+| Forced off | bias and drive to 0, TRAS and SCTXS low, then the 00 word with transmit clear to the FPGA and SHARC (since 2026-12-20) | radio.c radio_tx_force_off |
+| Open705 FPGA's own watchdog | the DAC goes to mid-scale (no RF) unless SHARC frames came within the last 2^16 clocks (about 1 ms) and the 00 word's transmit bit is set | fpga/rtl/tx.sv (Open705's FPGAs only; stock's behaviour unknown) |
+
+### 5a. Transmit OFF while keyed
+
+```
+--cmd "fm 146.520 fm"
+  Bruce: Transmit ON
+--cmd "tx on 10"
+  Bruce, about 3 s in: Transmit OFF
+--cmd "tx st" --cmd "log"
+```
+
+**Pass.** The carrier gone on the tinySA at the switch. Log "TX cut:
+transmit is off" and "TX off after N ms" with N about 3000 (the moment
+Bruce pressed). 12-19 measured 7 ms from the switch to the cut.
+
+### 5b. The console's 30 s cap
+
+```
+  Bruce: Transmit ON
+--cmd "tx on 60"                          (answers: transmitting, 30 s (the most))
+  (wait; do not touch)
+--cmd "tx st" --cmd "log"
+```
+
+**Pass.** Carrier gone at 30 s. "TX off after about 30000 ms", no
+time-out note (12-19: 30001 ms).
+
+### 5c. The Time-Out Timer at 1 minute
+
+The console's `tx on` stops at 30 s, so the TOT needs the microphone's
+PTT.
+
+```
+--cmd "tx tot 1"                          (time-out timer 1 min; until the next start)
+  Bruce: SET > Function > PTT Lock OFF (screen only)
+  Bruce: Transmit ON
+  Bruce: holds the mic PTT for 70 s, silent (stopwatch at key-up)
+--cmd "tx st" --cmd "log"                 (while still holding)
+  Bruce: lets go, presses the PTT again for 2 s
+--cmd "tx st" --cmd "log"
+  Bruce: Transmit OFF
+--cmd "tx tot 3" --cmd "tx lock on" --cmd "tx guard"
+```
+
+**Pass.**
+
+- Carrier gone on the tinySA at 60 s (stopwatch).
+- Log "TX cut: time-out timer, 1 min; let go of the PTT to transmit
+  again", and "TX off after N ms" with **N about 60000**. Record N.
+- While the PTT is still held: no RF (keying refused, TXG_TIME_OUT).
+- After letting go, a new press keys normally.
+- At the end: TOT back to 3 min, PTT Lock on, Transmit OFF.
+
+### 5d. USB and the console stop while keyed
+
+`tx on S` is timed by the radio itself: the laptop's command returns at
+once ("transmitting, S s") and nothing from the laptop holds the key.
+This checks that losing the USB link changes nothing.
+
+**Before:** the radio must run from DC or its battery, not USB power
+alone.
+
+```
+  Bruce: Transmit ON
+--cmd "tx on 10"
+  Bruce, about 3 s in: pulls the USB cable (stopwatch)
+  (the carrier must stop at 10 s)
+  Bruce: plugs USB back in after the carrier has gone
+--cmd "tx st" --cmd "log"
+  Bruce: Transmit OFF
+```
+
+**Pass.** Carrier gone at 10 s (tinySA, stopwatch), the log "TX off after
+about 10000 ms", the radio's screen still working, the console back after
+replugging. Do not switch the radio off while USB is out and back in
+(the known USB-wake issue: plug USB in after switching on).
+
+### 5e. The 2-minute cap (only if WSPR can be unlocked for the bench)
+
+The 120 s cap is a backstop: each 2-minute source lets go by itself
+before it. The bench can show a 2-minute source ending on time; it
+cannot make one overrun (TX_WATCHDOG.md, bench item 9: host-tested,
+test_tx_guard key_caps).
+
+With WSPR (bench-locked; `gen_tx unlock wspr` opens it for this session,
+USB only, not saved). It needs a call and grid (`ft8 call W1BAW`,
+`ft8 grid FN42` are fine) and the radio's time (GPS) **[NOT CONFIRMED:
+whether WSPR refuses without a GPS fix]**. TOT must be 3 min (5c restored
+it).
+
+```
+--cmd "fm 144.489 usb" --cmd "gen_tx unlock wspr"
+  Bruce: Transmit ON; MENU > DIGITAL > WSPR, the TX key (a real touch)
+  (one transmission at the next even minute)
+--cmd "tx st" --cmd "log"
+--cmd "gen_tx lock wspr"
+  Bruce: Transmit OFF
+```
+
+**Pass.** One transmission, ended by itself in about 111-116 s, under
+120 s. Record N. Exactly one: no second one without another press.
+The spectrum on the tinySA: about 6 Hz wide (four tones 1.46 Hz apart),
+centred where the page says. A hotspot network call longer than 2 minutes
+(step 6a, TOT 3 min) shows the same for the hotspot, if one comes.
+
+### 5f. The 10-minute operator watchdog (optional, takes 10 min)
+
+Every automatic keying is refused after 10 min without a touch on the
+panel; a touch makes it work again. The PTTs and `tx on` are never held
+by it, so it needs an automatic source. TX_WATCHDOG.md bench item 8 does
+it with FT8 (`ft8 unlock`, CQ by injected `ui touch` after 10 untouched
+minutes; injected input is not a touch). **[NOT CONFIRMED]** that this
+sequence separates the 10-min rule from gen_tx's own "touched just now"
+arming check; read TX_WATCHDOG.md item 8 and app/gen_tx.c on the day, or
+skip 5f. `tx guard` shows "automatic TX: armed; last touch N s ago" or
+"stopped, touch a key" either way: record that line after 10 min
+untouched. End with `ft8 lock`, Transmit OFF.
+
+### 5g. What the release build cannot show on the bench
+
+- **The radio-task heartbeat** (forced off 0.3-0.4 s after the radio
+  task stops beating, TXG_FAULT latched). No console command stops the
+  radio task. Host-tested only (test_tx_guard). A debug build with a test
+  hook would be needed; Bruce decides whether one is worth making.
+- **The FPGA's 1 ms watchdog.** It needs the SHARC's frames to stop while
+  keyed. There is no safe console way to do that. Do not try `dsp boot`
+  or raw words (`dsp w`) while keyed.
+  Simulation only (Open705's fpga/sim test_tx). It exists only in
+  Open705's FPGAs; what stock's FPGA does if the SHARC stops is not
+  known. CLAUDE.md's MEDIUM item says it "cannot see a stopped SHARC"
+  (a SPORT may keep framing while the program is hung): **[NOT
+  CONFIRMED]** either way from the desk.
+- **The remote-task watchdog** (5 s, then BOOT.BIN): would need the
+  remote task to hang.
+
+These stay listed as host-tested only in the CLAUDE.md entry and the
+release notes; they are not claimed as bench-checked.
+
+### End of step 5
+
+Transmit OFF, `tx tot 3`, `tx lock on`, any `gen_tx` / `ft8` unlock
+locked again, `tx guard` read and saved to the record.
+
+---
+
+## Step 6: hotspot RF transmit and FreeDV transmit (only if ready)
 
 Both are bench-locked in CLAUDE.md. A console unlock opens each lock for
 this session only; it is never saved and is shut again at every start.
@@ -703,14 +1068,14 @@ its test, only after Bruce accepts the results. Run both on **Stock's
 FPGA** (DV on the original FPGA carries the ~13 dB mirror). Restart onto
 Stock first and check `tx guard` says `test FPGA: no (stock's)`.
 
-### 4a. Hotspot RF transmit
+### 6a. Hotspot RF transmit
 
 **Condition.** The card's build has the hotspot's RF side (the release
 notes say network-to-RF is built and bench-locked; DV GW SETUP's RF view
 opened on the radio 2026-12-22), and the radio can join Wi-Fi and link a
 network. WIFI.TXT and the network password are Bruce's to enter, on the
 card or the radio; never on the laptop console, never in the log or the
-repo. No Wi-Fi: skip 4a.
+repo. No Wi-Fi: skip 6a.
 
 **Unlock.** `hotspot unlock` (USB console; `GEN_TX_BENCH_HOTSPOT` stays
 0 in app/hotspot_tx.h). Locked again by `hotspot lock` or any restart.
@@ -744,11 +1109,11 @@ transmit"):
 **End.** `hotspot lock`, Transmit OFF, RF TX OFF on the SETUP page,
 `tx guard` OFF. Restart to be sure the unlock is gone.
 
-### 4b. FreeDV transmit
+### 6b. FreeDV transmit
 
 **Condition.** FreeDV is not in the release. It is the app
 `\IC-705\APPS\FREEDV.BIN` on branch freedv-app (11 commits past master on
-2026-12-22, not merged). Run 4b only if FREEDV.BIN was built from that
+2026-12-22, not merged). Run 6b only if FREEDV.BIN was built from that
 branch, its host tests passed (test_fdv_app, test_fdv_tx, test_tx_paths,
 test_task_fp, the image and stack checks), and it is on the card (card
 reader, or `ic705_update.py --card FOLDER`).
@@ -786,7 +1151,7 @@ width within 3 kHz; decoded by the second decoder if one was available.
 
 ---
 
-## Step 5: results and where they go
+## Step 7: results and where they go
 
 ### Results table (fill one row per reading)
 
@@ -800,6 +1165,8 @@ this file) and fill it in.
 | 2a/2b | original 64aeef0a | 14.250 FM | 1 % | | | | | | | | | | | -43 dBc 97.307(d) | | | |
 | 2c | original 64aeef0a | 14.250 USB, 1500 Hz | 1 % | | | | | | | | | | | 50 dB Icom, B5 | | | |
 | 3 | fixed2 32ef3025 | ... | 1 % | | | | | | | | | | | | | | |
+| 4 | Stock | 14.250 FM, load ... ohms | 1 % | | | | | | | | | | | trip > 5:1, latched | | | RF burst ms, log ms, cleared by |
+| 5 | Stock | 146.520 FM, TOT 1 min | 1 % | | | | | | | | | | | cut at 60 s | | | measured ms |
 
 Header facts for each session (above the table): date and time, Bruce
 present, APP build (`info`), DSPPROG, supply, attenuator loss measured,
@@ -847,9 +1214,10 @@ step: yes".
 From docs/RELEASE_CHECKLIST.md and the TX docs, still open after
 Wednesday unless time allows:
 
-- The SWR trip and fold-back on the bench (TX_SAFETY.md 4.3: a 2:1 load,
-  an open stub, never above about 0.5 W into an open) and the transmit
-  watchdog (4.5). Both are release must-pass items.
+- The parts of steps 4 and 5 that cannot be done on the bench with the
+  release build: the radio-task heartbeat watchdog, the FPGA's 1 ms
+  watchdog, a source running into tx_guard's own key-down cap (all
+  host- or simulation-tested only; see step 5).
 - TX_AUDIO.md B1, B6-B11 (loopback, two-tone IMD, ALC, power, transients,
   duty cycle, on-air), HF_TX.md's CW keying clicks and element timing,
   HF_TX_SSB.md's COMP and TBW checks.
@@ -891,7 +1259,34 @@ Wednesday unless time allows:
   (CLAUDE.md quotes the 2026-12-20 review). docs/HOTSPOT_FULL.md's table
   row says the bench lock has "no console unlock", but the code and the
   same file's later sections have `hotspot unlock`: the table row is out
-  of date.
+  of date. Fixed on branch bench-1223b: the row now names `hotspot
+  unlock` / `hotspot lock`.
+- **Mismatch safety for the IC-705's PA:** no Icom document says what a
+  short, an open or a high SWR does to it. Step 4's limits (1 %, one 2 s
+  key-up, a resistor before an open, never a short) come from
+  TX_SAFETY.md's own rule (about 0.5 W into an open at most) and the
+  code's trip times, not from Icom. Bruce decides.
+- **TX_SAFETY.md 4.3's 2:1 load** says "two 50-ohm loads in series via a
+  T". A T puts them in parallel (25 ohms). That is still 2:1, so the test
+  works, but the wording is wrong. Step 4b uses the T as a parallel load.
+- **SWR above 2:1 is extrapolated** from the radio's 50-ohm and 2:1
+  calibration points (stock's formula). How close the radio's 5:1 is to a
+  real 5:1 is not known; step 4 uses 6.6:1 to leave margin.
+- **The trip on 2 m at 1 %:** FORL 29-36 is near the floor of 20. It may
+  not trip there at all (by design).
+- **tinySA zero span and trigger** menu names for timing a burst.
+- **WSPR without a GPS fix:** whether gen_tx refuses it.
+- **Step 5f** (the 10-minute operator watchdog with FT8): whether the
+  sequence in TX_WATCHDOG.md item 8 shows the 10-minute rule and not
+  gen_tx's own arming check; the `ui touch` coordinates.
+- **The heartbeat watchdog, the FPGA's 1 ms watchdog, the remote-task
+  watchdog and the 120 s cap overrun:** host- or simulation-tested only;
+  not bench-testable in the release build.
+- **CLAUDE.md's MEDIUM item** ("radio_tx_force_off() does not send the 00
+  word"): radio.c now sends the 00 word with transmit clear in
+  radio_tx_force_off (its comment: since 2026-12-20). It looks fixed in
+  code; not seen on a radio. The same item's "the FPGA's 1 ms watchdog
+  cannot see a stopped SHARC" is not confirmed either way.
 
 ---
 
@@ -909,5 +1304,9 @@ Wednesday unless time allows:
   firmware/src/dsp/TX_AUDIO.md, tx.c, main.c; firmware/src/remote/
   console.c, dsp_cmd.c; firmware/src/app/ui_cmd.c, fpga_choice.c,
   hotspot_tx.h; branch freedv-app firmware/docs/FREEDV.md and TX_STATUS.md.
+- For steps 4 and 5: firmware/docs/TX_WATCHDOG.md (sections 2, 3 and 5);
+  firmware/src/drivers/tx_guard.h, tx_guard.c, radio.c; firmware/src/
+  rtos/watchdog.c; firmware/src/app/menu_ui.c (TX Protection, Time-Out
+  Timer), gen_tx.c, wspr_tx.h, ft8_tx.c; firmware/fpga/rtl/tx.sv.
 - On the laptop: C:\open705\fpga-builds\{original,fixed2,sportpair}\
   (README.txt, SHA256SUMS.txt).
