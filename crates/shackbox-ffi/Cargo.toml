@@ -43,6 +43,7 @@ tz = { path = "../tz" }
 netfinder = { path = "../netfinder" }
 webptt = { path = "../webptt" }
 pskreport = { path = "../pskreport" }
+sotaspot = { path = "../sotaspot" }
 update = { path = "../update" }
 webmic = { path = "../webmic" }
 olivia = { path = "../olivia" }

@@ -1,0 +1,8 @@
+[
+  {"id": 900001, "userID": 1, "timeStamp": "2026-12-21T15:04:05", "comments": "QRV, made-up test spot", "callsign": "W1BAW", "associationCode": "W1", "summitCode": "ZZ-001", "activatorCallsign": "W1BAW/P", "activatorName": "Test Op", "frequency": "14.062", "mode": "CW", "summitDetails": "Made-up Hill, 1000m, 4 pts", "highlightColor": "red"},
+  {"id": 900002, "userID": 2, "timeStamp": "2026-12-21T15:10:00.123Z", "comments": null, "callsign": "N0CALL", "associationCode": "w2", "summitCode": "zz-042", "activatorCallsign": "N0CALL", "activatorName": "J\u00f6rg \ud83d\ude00", "frequency": 145.5, "mode": "FM", "summitDetails": "Nowhere Peak", "highlightColor": null, "newField": {"nested": [1, 2, {"x": "y"}]}},
+  {"id": "900003", "timeStamp": "not a time", "callsign": "N0CALL", "associationCode": "W1", "summitCode": "bad", "activatorCallsign": "W1BAW", "frequency": "abc", "mode": "SSB"},
+  {"id": 900004, "activatorCallsign": ""},
+  42,
+  {}
+]

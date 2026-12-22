@@ -1,0 +1,9 @@
+[package]
+name = "sotaspot"
+description = "no_std SOTA spotting library for ShackBox: summit references, the spot request body, the spot list reader and an offline queue; no network code"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
