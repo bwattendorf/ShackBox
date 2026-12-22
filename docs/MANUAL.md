@@ -99,7 +99,7 @@ simulator). Transmit always starts **OFF**, with Max TX Power at **1 %**.
 |---|---|---|
 | Transmit switch and 1 % cap | Works (bench) | Checked into a dummy load: keying refused while OFF, OFF ends a transmission within a few milliseconds, RF POWER 50 % stayed at the 1 % level ([Safety first](#2-safety-first)) |
 | FPGA choice (SET > Function > FPGA) | Works (receive) | Stock or Open705's FPGA for the next start. The release pins VA3BPF's original Open705 FPGA (`FPGATEST.BIN` from Open705 v0.3.0); it is the default when the file is on the card. Transmit on it is refused: use Stock to transmit |
-| KEYER | Beta | SEND has keyed CW into a dummy load on the radio ([KEYER](#keyer)) |
+| KEYER | Beta | SEND has keyed CW into a dummy load on the radio. SEND at 6 to 48 WPM and the refusal reason on the page: fixed, radio check pending ([KEYER](#keyer)) |
 | PTT Lock | Beta | OFF at every start now. Transmit OFF and the 1 % cap still hold the microphone back |
 | Start-up and page fixes | Works | The DSP and 2 m / 70 cm receive start after a full power-off; AIS and NAVTEX no longer restart the radio's software; APRS's return key goes back to DIGITAL; the AF knob works on the MENU and SET pages; big program files stream to the card over USB; a bare `tx` on the USB console no longer restarts the radio's software |
 | USB console `fpga stock` | Works | Refused at once, with a pointer to SET > Function > FPGA and a restart (it used to freeze the receiver). Checked on the radio 2026-12-22 |
@@ -1579,12 +1579,12 @@ run, with fields filled in from the contact.
 - **CALL** (their call) and **NR** (the serial number) are typed; **RST**
   steps 599, 579, 559, 339; **CUT** steps off, `0=T 9=N`, all.
 - **SEND** sends the picked memory as CW at KEY SPEED, in CW or CW-R
-  only. KEY SPEED (MULTI knob) goes from 6 to 48 WPM. Earlier builds
-  refused SEND above 40 WPM and could show the wrong reason for a
-  refusal; this release has fixes for both (SEND 6 to 48 WPM, the transmit
-  guard's own reason on the page), but they have not yet been checked on
-  a radio (see [Known issues](#known-issues)). The log (`LOG.TXT`) always
-  has the real reason. SEND goes through the transmit guard: Transmit OFF
+  only. KEY SPEED (MULTI knob) goes from 6 to 48 WPM, and SEND works at
+  all of them. The line under the keys says what came of the last SEND:
+  "sending at N WPM", or why it was refused (Transmit OFF first, then the
+  transmit guard's own reason). Earlier builds refused SEND above 40 WPM
+  and could show the wrong reason: fixed, radio check pending. The log
+  (`LOG.TXT`) also has the reason. SEND goes through the transmit guard: Transmit OFF
   refuses first, and the power cap, band plan, SWR trip, time-out timer
   and watchdogs all apply.
 - **LOAD** reads `\SHACKBOX\CONFIG\KEYER.TXT` again; **SAVE** writes all
@@ -2092,10 +2092,6 @@ These are the release notes' known issues for v0.6.0-beta.0.
   (see [Band and legal notes](#band-and-legal-notes)).
 - **Open705's FPGA:** transmit is refused on it (it leaves a weak copy on
   the other sideband). Use Stock to transmit.
-- **KEYER:** SEND above 40 WPM has been refused although KEY SPEED goes to
-  48, and the page could show the wrong reason for a refusal (the log has
-  the real one). This release carries fixes for both, not yet checked on
-  a radio.
 - **Web PTT:** leave it OFF.
 - **S-meter in FM on 2 m and 70 cm** can read S9 or more on an empty
   channel. Use it to compare, not as a signal level.
