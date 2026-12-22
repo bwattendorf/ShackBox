@@ -49,6 +49,9 @@ fn read_all(i: c_int) -> Vec<u8> {
 #[test]
 fn two_callers_and_one_call_out_at_once_each_with_its_own_data() {
     sbx_aprs_rx_start();
+    // The switch's links live in memory we lend it, kept to the end.
+    let mut area = vec![0u8; sbx_axsw_work_size() as usize];
+    assert_eq!(unsafe { sbx_axsw_work_init(area.as_mut_ptr().cast(), area.len() as u32) }, 0);
     assert_eq!(unsafe { sbx_axsw_set_call(c"W1BAW-1".as_ptr()) }, 0);
     assert_eq!(unsafe { sbx_axsw_set_call(c"not a call".as_ptr()) }, -1);
     assert_eq!(sbx_axsw_links(), 4);
@@ -153,4 +156,6 @@ fn two_callers_and_one_call_out_at_once_each_with_its_own_data() {
     step_with(&mut rs[0], || {});
     assert_eq!(sbx_axsw_has_tx(), 0);
     assert!(rs.iter().all(|r| r.ui_heard.is_empty()));
+    sbx_axsw_work_done();
+    drop(area);
 }
