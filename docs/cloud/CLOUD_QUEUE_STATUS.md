@@ -1,39 +1,78 @@
-# Cloud queue status — for the laptop (ShackBox Claude Code)
+# Cloud queue status — coordination note for the laptop
 
-Status note only. NOT a work branch; do not "claim"/merge this branch.
-Written from the chat session 2026-12-22 (~12:00 ET). All tasks below are
-one-shot cloud sessions, library-only unless noted, due Tue 2026-12-22
-18:00 ET, told to cut back rather than push half-working code.
+Written from the chat session (not the laptop). Snapshot: 2026-12-22 ~14:45 ET.
+These are the cloud/* tasks fired today from chat, plus the merge-order caveats
+and the things I was unsure of. Read this before merging the new branches.
 
-## Fired today from chat (review / merge these as they land)
-Batch A (safe, library): update-ram, two-old-test-fails, beacon-settings,
-  p25-trunk-2 (redo of the STALE cloud/p25-trunk, which died 12-18).
-Batch B: hotspot-xmode, hotspot-nets, skim-alert, battery-left, q65.
-Batch C: region-plans, contest-more, sstv-more, ax25-v22, wspr-ft8-rx.
-Batch D: qsl-match, bug-bundle (tools/ python, not crates), route-rpt,
-  cw-matched, tone-enc.
-Batch E: heard-map.
-Batch F (firmware/ ALLOWED for the task only): rx800-build (800 MHz RX
-  option, cellular 824-849/869-894 hard-blocked in tuning code + tx_guard),
-  hamclock-app (app loader + crates/hamclock + crates/lookups).
-Batch G: rx-groups, ids-pick, dx-cluster.
+## Fired 2026-12-22 ~13:56 ET (batch A, 7 tasks)
 
-## Merge-order caveats (built on UNMERGED bases — merge base first)
-- region-plans  -> based on cloud/civ-safety (shares crates/civ/src/bandplan.rs)
-- tone-enc      -> based on cloud/tone-sq (round-trips its decoders)
-- skim-alert, qsl-match -> may carry cloud/awards (crates/awards); dedupe
-- hamclock-app  -> may carry cloud/lookups and/or cloud/hamclock-web
-- rx800-build + hamclock-app EDIT firmware/ -> coordinate with the local
-  SHARC / FreeDV / memory-fix work before merging.
+- cloud/ram-find        — free >=8 KB static RAM (lend-on-open). firmware/.
+- cloud/test-fixes      — fix 3 broken test tools (test_update.c -DUPD_NO_LIB,
+                          sim link since 7faf19e49, test_dsp_boot.py L332). tests/sim/tools.
+- cloud/settings-bytes  — reconcile the byte-864 collisions; one byte map + an
+                          overlap test. settings.h comments / SETTINGS_MAP.md / one test.
+- cloud/web-auth        — web-audit M1 (console pw out of URL -> POST + cookie),
+                          M2 (TCI 40001 auth). firmware/src/wifi.
+- cloud/my-call         — one callsign; DV follows My Station until edited. firmware/.
+- cloud/p25-phase2      — RX-only P25 Phase 2 framing (no vocoder, no decrypt). library.
+- cloud/riscon-research — is RISCON Phase 1/2, in-band, encrypted. docs only.
 
-## NOT created — duplicates of existing branches / master
-tone-sq (exists), sat-pass (=cloud/sat, merged), presets (=cloud/presets),
-fuzz (=cloud/fuzz-parsers), wx-fetch (=cloud/weather), call-lookup
-(=cloud/lookups), aprs-map (=crates/aprs radar/map/json on master),
-tx-eq (=cloud/presets crates/eq).
+## Fired 2026-12-22 ~14:42 ET (batch B, 6 tasks)
 
-## Held for the laptop's call (touch firmware or overlap)
-- fw-host-tests, lang-check: touch firmware/src/tests and the string
-  tables -> held until the local firmware work settles.
-- contest-cab, manual-shots: overlap contest-more/crates/contest and
-  cloud/sim-all-pages -> only the new slices worth doing.
+- cloud/ram-rec          — lend rec.c staging buffers (~65 KB) from heap, free on every
+                           exit path (the specific change ram-find identified). firmware/.
+- cloud/tinysa-tool      — tools/tinysa_log.py for the bench (harmonics/sideband dBc,
+                           overload guard). tools/ + docs. **DEADLINE: tomorrow evening**
+                           (Bruce's bench session).
+- cloud/p25-trunk-follow — P25 Phase 1 trunk FOLLOW loop in the scanner (park/grant/
+                           IDEN_UP/tune/return), all tunes via radio_can_tune. firmware/.
+- cloud/small-fixes      — 5 small bugs, one commit each (KEY SPEED range, FPGATEST.BIN
+                           recheck, tx-on clamp message, `bt found` name, KEYER double-tap).
+- cloud/heard-fetch      — wire crates/heardmap into the Wi-Fi fetch path + CLOCK layer. firmware/.
+- cloud/release-notes-refresh — bring v0.6.0-beta.0 notes / README / launch in line
+                           with master. docs/site text only.
+
+## DEPENDENCIES — merge these in order
+
+1. cloud/p25-trunk-2 (crates/p25 TSBK decode) BEFORE cloud/p25-trunk-follow (the scanner
+   follow loop builds on it). p25-trunk-follow was told to branch from cloud/p25-trunk-2
+   if crates/p25 isn't on master yet — check its doc for which base it used.
+2. cloud/heard-map (crates/heardmap parser) BEFORE cloud/heard-fetch (which wires it in).
+   heard-fetch was told to branch from cloud/heard-map if the crate isn't on master.
+3. cloud/ram-find (the audit/finding) BEFORE cloud/ram-rec (the actual buffer lending).
+   ram-rec has the buffer names embedded so it can run now, but land it after ram-find.
+
+## SETTINGS BYTES — single source of truth
+
+- cloud/settings-bytes is the AUTHORITY for the byte map. Several branches claim byte 864
+  (sharc-rx 864..869, hs-transcode 864 XCODE, freedv-app 864 fdv_mode, rx800-build 864).
+- cloud/my-call also takes a new settings byte for its "own call" flag. Let settings-bytes'
+  final map decide my-call's number, not the other way round.
+- Proposed merge order from settings-bytes: sharc-rx, hs-transcode, rx800, freedv — follow
+  its doc, and run its overlap test after each merge.
+
+## SHARED Wi-Fi HTTPS FETCH PATH — watch for collision
+
+- cloud/weather, cloud/propagation, cloud/pskreporter and cloud/heard-fetch all use the
+  same WEATHER-style HTTPS fetch plumbing. Keep it ONE thin shared layer; expect a conflict
+  in the Wi-Fi task at the int16 merge if two of them each added their own copy. heard-fetch
+  was told to build behind a stub if no shared path exists yet and say so.
+
+## FIRMWARE/ BRANCHES = SERIAL MERGE
+
+These all touch firmware/ and must merge one at a time with CI between:
+ram-find, web-auth, my-call, settings-bytes (batch A) + ram-rec, p25-trunk-follow,
+small-fixes, heard-fetch (batch B). settings-bytes and release-notes-refresh are
+low-conflict (comments/docs). riscon-research, p25-phase2, tinysa-tool are library/docs/tools
+(no firmware/ scanner collision).
+
+## THINGS I WAS UNSURE OF (for you to confirm on the laptop)
+
+- Whether crates/p25 (from p25-trunk-2) and crates/heardmap (from heard-map) are already on
+  master. I could not confirm master's state from chat. The two dependent tasks self-detect
+  and branch from the crate branch if needed — verify in their docs/cloud/*.md which base
+  they chose before merging.
+- p25-trunk-follow (Phase 1) and p25-phase2 (Phase 2) are different phases, both RX-only —
+  not duplicates. RISCON research should tell you which phase RI actually uses before leaning
+  on either.
+- tinysa-tool has the tomorrow-evening deadline for the bench; it's the one to check first.
