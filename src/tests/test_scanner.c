@@ -1209,6 +1209,247 @@ static void test_kind(void)
     CHECK_STR(scanner_kind_name(99), "");
 }
 
+/* ------------------------------------------------------------ AUTO channels */
+
+/* the made-up radio's mode too: it gets to a mode LAG_MS after it is
+ * asked (by a tune or by scanner_detect), and a decoder syncs DEC_MS
+ * after the radio is in the mode that is on the air there */
+#define DEC_MS 200
+
+static struct {
+    int mode, want;                     /* the radio's mode; one asked for (-1 none) */
+    uint32_t asked, since;
+    uint32_t air_hz;                    /* what is on the air there: air_mode */
+    int air_mode;
+    int det[32], n_det;                 /* modes scanner_detect asked for */
+    int tuned_mode[4000];               /* each visit's mode */
+    int bad_mode;                       /* a mode asked for that is not a receive mode */
+    uint32_t lag;                       /* the radio's time to change mode, 0: LAG_MS */
+} am;
+
+static void auto_reset(uint32_t air_hz, int air_mode)
+{
+    memset(&am, 0, sizeof am);
+    am.mode = RADIO_FM;
+    am.want = -1;
+    am.air_hz = air_hz;
+    am.air_mode = air_mode;
+}
+
+static void ask_mode(int mode)
+{
+    am.want = mode;
+    am.asked = r.now;
+    am.bad_mode |= !scanner_mode_ok(mode);
+}
+
+static void run_auto(uint32_t ms)
+{
+    for (uint32_t end = r.now + ms; r.now < end; r.now += STEP_MS) {
+        uint32_t hz = 0;
+        int mode = -1, ev, synced;
+
+        if (r.want && r.now - r.asked_at >= LAG_MS) {
+            r.hz = r.want;
+            r.want = 0;
+        }
+        if (am.want >= 0 && r.now - am.asked >= (am.lag ? am.lag : LAG_MS)) {
+            if (am.want != am.mode)
+                am.since = r.now;
+            am.mode = am.want;
+            am.want = -1;
+        }
+        ev = scanner_poll(&sc, r.now, r.hz, r.hz && !r.want && is_open(r.hz), &hz, &mode);
+        if (ev & SCNR_EV_TUNE) {
+            r.want = hz;
+            r.asked_at = r.now;
+            ask_mode(mode);
+            if (r.n_visit < 4000) {
+                am.tuned_mode[r.n_visit] = mode;
+                r.visit_hz[r.n_visit] = hz;
+                r.visit_ms[r.n_visit++] = r.now;
+            }
+        }
+        if (ev & SCNR_EV_HEARD)
+            r.heard++;
+        if (ev & SCNR_EV_ENDED)
+            r.ended++;
+        synced = r.hz == am.air_hz && am.want < 0 && am.mode == am.air_mode && r.now - am.since >= DEC_MS;
+        if (scanner_detect(&sc, r.now, am.mode, synced, &mode)) {
+            if (am.n_det < 32)
+                am.det[am.n_det++] = mode;
+            ask_mode(mode);
+        }
+    }
+}
+
+/* the last visit's mode to @hz, -1 none */
+static int last_tuned(uint32_t hz)
+{
+    for (int i = r.n_visit - 1; i >= 0; i--)
+        if (r.visit_hz[i] == hz)
+            return am.tuned_mode[i];
+    return -1;
+}
+
+/* until the AUTO channel's search is over (or @max ms): how long it took */
+static uint32_t until_found(uint32_t max)
+{
+    uint32_t t0 = r.now;
+
+    while (sc.det != 2 && r.now - t0 < max)
+        run_auto(STEP_MS);
+    return r.now - t0;
+}
+
+static void test_auto(void)
+{
+    static const int order[] = { RADIO_P25, RADIO_DMR, RADIO_NXDN96, RADIO_NXDN48, RADIO_YSF, RADIO_DV };
+    const char *two = "460.30,AUTO,A,PD\n155.10,FM,B,FIRE\n";
+    uint32_t took, sig;
+    int n;
+
+    /* the file: AUTO (or DIGITAL) is P25 first, flagged; no code with it */
+    load("460.30,AUTO,A,PD\n460.40,digital,B,PD\n460.50,Auto,C,PD,,,1\n460.60,AUTOMATIC,D,PD\n");
+    CHECK_EQ(list.n, 2);
+    CHECK_EQ(list.bad, 2);
+    CHECK_EQ(list.first[0].why, SCNR_W_CODE);
+    CHECK_EQ(list.first[1].why, SCNR_W_MODE);
+    CHECK_EQ(list.ch[0].mode, RADIO_P25);
+    CHECK(list.ch[0].flags & SCNR_AUTO);
+    CHECK(list.ch[1].flags & SCNR_AUTO);
+    CHECK_EQ(scanner_ch_mode(&list.ch[0]), RADIO_P25);
+    /* its signature: not a P25 channel's, and the same whatever is found */
+    sig = scanner_list_sig(&list);
+    list.ch[0].mode = RADIO_DMR;
+    list.ch[0].flags |= SCNR_ANALOG;
+    CHECK_EQ(scanner_list_sig(&list), sig);
+    load("460.30,P25,A,PD\n460.40,P25,B,PD\n");
+    CHECK(scanner_list_sig(&list) != sig);
+    CHECK_EQ(scanner_ch_mode(&list.ch[0]), RADIO_P25);
+    list.ch[0].flags |= SCNR_ANALOG;                            /* only an AUTO channel's */
+    CHECK_EQ(scanner_ch_mode(&list.ch[0]), RADIO_P25);
+
+    /* each mode on the air is found, in the order tried, one try each
+     * before it */
+    for (int k = 0; k < 6; k++) {
+        begin(two);
+        auto_reset(460300000u, order[k]);
+        set_open(460300000u, 0);
+        run_auto(200);
+        CHECK_EQ(r.heard, 1);
+        CHECK_EQ(am.tuned_mode[0], RADIO_P25);
+        took = until_found(20000);
+        CHECK_EQ(sc.det, 2);
+        CHECK_EQ(list.ch[0].mode, order[k]);
+        CHECK_EQ(am.mode, order[k]);
+        CHECK_EQ(scanner_ch_mode(&list.ch[0]), order[k]);
+        CHECK(!(list.ch[0].flags & SCNR_ANALOG));
+        CHECK_EQ(am.n_det, k);
+        for (int i = 0; i < am.n_det; i++)
+            CHECK_EQ(am.det[i], order[i + 1]);
+        CHECK(took <= (uint32_t)k * (SCNR_TRY_MS + LAG_MS + 2 * STEP_MS) + DEC_MS + LAG_MS + 4 * STEP_MS);
+        CHECK(scanner_cur(&sc)->hz == 460300000u);
+        CHECK_EQ(am.bad_mode, 0);
+    }
+
+    /* found: kept for the reception, and the channel's first try next time */
+    begin(two);
+    auto_reset(460300000u, RADIO_NXDN48);
+    set_open(460300000u, 0);
+    run_auto(200);
+    until_found(20000);
+    n = am.n_det;
+    run_auto(5000);
+    CHECK_EQ(am.n_det, n);
+    set_open(0, 0);
+    run_auto(SCNR_RESUME_MS + 2000);
+    CHECK_EQ(r.ended, 1);
+    CHECK(visits(460300000u) >= 2);
+    CHECK_EQ(last_tuned(460300000u), RADIO_NXDN48);
+    set_open(460300000u, 0);
+    run_auto(1500);
+    CHECK_EQ(r.heard, 2);
+    CHECK_EQ(sc.det, 2);
+    CHECK_EQ(am.n_det, n);                                      /* nothing more tried */
+
+    /* none syncs (analog): every decoder once, then FM for the rest of it */
+    begin(two);
+    auto_reset(460300000u, RADIO_FM);
+    set_open(460300000u, 0);
+    run_auto(200);
+    took = until_found(20000);
+    CHECK_EQ(sc.det, 2);
+    CHECK_EQ(am.n_det, 6);
+    for (int i = 0; i < 5; i++)
+        CHECK_EQ(am.det[i], order[i + 1]);
+    CHECK_EQ(am.det[5], RADIO_FM);
+    CHECK(took + 200 >= 6 * SCNR_TRY_MS);
+    CHECK(took <= 6 * (SCNR_TRY_MS + LAG_MS + 2 * STEP_MS) + 4 * STEP_MS);
+    CHECK(list.ch[0].flags & SCNR_ANALOG);
+    CHECK_EQ(list.ch[0].mode, RADIO_P25);                       /* the digital mode to begin from next */
+    CHECK_EQ(scanner_ch_mode(&list.ch[0]), RADIO_FM);
+    run_auto(10000);
+    CHECK_EQ(am.n_det, 6);
+    CHECK_EQ(am.mode, RADIO_FM);
+    CHECK(scanner_cur(&sc)->hz == 460300000u);
+    /* ... tuned in FM after; a new reception goes digital again at once */
+    set_open(0, 0);
+    run_auto(SCNR_RESUME_MS + 2000);
+    CHECK_EQ(last_tuned(460300000u), RADIO_FM);
+    am.air_mode = RADIO_YSF;
+    set_open(460300000u, 0);
+    run_auto(800);
+    CHECK(am.n_det >= 7);
+    CHECK_EQ(am.det[6], RADIO_P25);
+    until_found(20000);
+    CHECK_EQ(list.ch[0].mode, RADIO_YSF);
+    CHECK(!(list.ch[0].flags & SCNR_ANALOG));
+    CHECK_EQ(am.bad_mode, 0);
+
+    /* the priority channel looked at through the search: each look comes
+     * back to the mode being tried, and the search goes on to the end */
+    begin("460.30,AUTO,A,PD\n155.10,FM,P,FIRE,1\n");
+    auto_reset(460300000u, RADIO_DV);
+    set_open(460300000u, 0);
+    run_auto(200);
+    took = until_found(30000);
+    CHECK_EQ(sc.det, 2);
+    CHECK_EQ(list.ch[0].mode, RADIO_DV);
+    CHECK(visits(155100000u) >= 1);                             /* looked at meanwhile */
+    for (int i = 1; i < r.n_visit; i++)
+        if (r.visit_hz[i] == 460300000u)
+            CHECK(am.tuned_mode[i] != RADIO_FM);                /* back in a digital try */
+    CHECK_EQ(am.n_det, 5);
+    CHECK(scanner_cur(&sc)->hz == 460300000u);
+
+    /* a radio slower to change mode than a try: each try's time runs from
+     * when the radio is in its mode, so the mode on the air is still found */
+    begin(two);
+    auto_reset(460300000u, RADIO_NXDN96);
+    am.lag = SCNR_TRY_MS + 200;
+    set_open(460300000u, 0);
+    run_auto(200);
+    until_found(20000);
+    CHECK_EQ(list.ch[0].mode, RADIO_NXDN96);
+    CHECK(!(list.ch[0].flags & SCNR_ANALOG));
+    CHECK_EQ(am.n_det, 2);
+
+    /* a channel of one mode: never searched */
+    begin(five);
+    auto_reset(460100000u, RADIO_DMR);
+    set_open(460100000u, 0);
+    run_auto(5000);
+    CHECK_EQ(r.heard, 1);
+    CHECK_EQ(am.n_det, 0);
+    CHECK_EQ(list.ch[2].mode, RADIO_P25);
+    /* nor anything while not receiving */
+    begin(two);
+    auto_reset(460300000u, RADIO_DMR);
+    run_auto(3000);
+    CHECK_EQ(am.n_det, 0);
+}
+
 int main(void)
 {
     test_parse();
@@ -1228,5 +1469,6 @@ int main(void)
     test_set_times();
     test_codes();
     test_kind();
+    test_auto();
     return check_done("test_scanner");
 }

@@ -5,6 +5,7 @@
 #include "task.h"
 #include "call_rx.h"
 #include "dmr.h"
+#include "dstar.h"
 #include "gps.h"
 #include "heap_room.h"
 #include "lang.h"
@@ -21,6 +22,7 @@
 #include "scanner_ui.h"
 #include "settings.h"
 #include "theme.h"
+#include "ysf.h"
 
 #define NOTE_SHOW_MS 3000               /* "ENCRYPTED" or "OTHER CODE" shown that long after a skip */
 #define P25_UNITS_CODE 2                /* P25 data units in a reception before its NAC is taken as its own */
@@ -36,7 +38,9 @@ static struct {
     lv_obj_t *chip, *chip_text;
     int chip_rx;                        /* what the chip shows: -1 nothing yet */
     const struct scanner_ch *chip_ch;
-} s = { .chip_rx = -1 };
+    int det_mode;                       /* AUTO: the radio's mode the count below is of; -1 none */
+    uint32_t det_sync0;                 /* ... its decoder's syncs when it came to it */
+} s = { .chip_rx = -1, .det_mode = -1 };
 
 static struct {
     lv_obj_t *root, *status, *source, *name, *detail, *ids, *heard_head;
@@ -57,7 +61,8 @@ static uint32_t now_ms(void)
 /* ------------------------------------------------------------ the log */
 
 /* @mode's decoder's counters: data units or frames synced, voice frames
- * (P25: whole data units, each with its NAC, and LDUs) */
+ * (P25: whole data units, each with its NAC, and LDUs; YSF: FICHs
+ * decoded) */
 static void counters(int mode, uint32_t *syncs, uint32_t *voice)
 {
     *syncs = *voice = 0;
@@ -70,6 +75,12 @@ static void counters(int mode, uint32_t *syncs, uint32_t *voice)
     } else if (mode == RADIO_NXDN48 || mode == RADIO_NXDN96) {
         *syncs = nxdn_stats.frames;
         *voice = nxdn_stats.voice;
+    } else if (mode == RADIO_YSF) {
+        *syncs = ysf_stats.fichs;
+        *voice = ysf_stats.voice;
+    } else if (mode == RADIO_DV) {
+        *syncs = dstar_stats.syncs;
+        *voice = dstar_stats.voice;
     }
 }
 
@@ -81,7 +92,7 @@ static void heard_begin(uint32_t now)
         return;
     memset(&s.rx, 0, sizeof s.rx);
     s.rx.hz = c->hz;
-    s.rx.mode = c->mode;
+    s.rx.mode = (int8_t)scanner_ch_mode(c);
     memcpy(s.rx.name, c->name, sizeof s.rx.name);
     memcpy(s.rx.group, s.m->list.group[c->group], sizeof s.rx.group);
     if (gps.time_ok && gps.year >= 2020 && gps.year < 2100) {
@@ -89,7 +100,8 @@ static void heard_begin(uint32_t now)
         s.rx.sod = (uint32_t)(gps.hh * 3600 + gps.mm * 60 + gps.ss);
     }
     s.rx.up_s = now / 1000;
-    counters(c->mode, &s.m->sync0, &s.m->voice0);
+    counters(s.rx.mode, &s.m->sync0, &s.m->voice0);
+    s.det_mode = -1;                    /* an AUTO channel's count begins anew */
     s.in_rx = 1;
     s.rx_ms = now;
 }
@@ -162,6 +174,35 @@ static void heard_call(uint32_t now)
         note(now, 0);
         scanner_skip(&m->sc, now, m->sc.cfg.skip_ms);
     }
+}
+
+/* an AUTO channel being received: the decoders tried in turn until one
+ * syncs, then its IDs as any (scanner_detect); none: FM. 1 and *@hz,
+ * *@mode: the mode to listen in now, tuned as the scan's own tunes are
+ * (receive only); else 0. */
+static int detect(uint32_t now, uint32_t *hz, int *mode)
+{
+    struct scanner_mem *m = s.m;
+    const struct scanner_ch *c = scanner_cur(&m->sc);
+    uint32_t syncs, voice;
+    int mode_now = radio.mode;
+
+    if (!c || !(c->flags & SCNR_AUTO) || !s.in_rx)
+        return 0;
+    counters(mode_now, &syncs, &voice);
+    if (mode_now != s.det_mode) {       /* the radio came to a mode: its count from here */
+        s.det_mode = mode_now;
+        s.det_sync0 = syncs;
+    }
+    if (!scanner_detect(&m->sc, now, mode_now, syncs != s.det_sync0, mode))
+        return 0;
+    *hz = c->hz;
+    s.det_mode = -1;
+    s.rx.mode = (int8_t)*mode;          /* the reception's (and the log's) mode now */
+    s.rx.kind = *mode == RADIO_FM ? SCNR_K_NOSYNC : SCNR_K_NONE;
+    counters(*mode, &m->sync0, &m->voice0);
+    s.rx_ms = now;                      /* its kind and calls from here */
+    return 1;
 }
 
 /* ------------------------------------------------------------ the chip */
@@ -304,6 +345,8 @@ void scanner_ui_poll(void)
         heard_end(s.m->sc.ended_ms);
     if (ev & SCNR_EV_HEARD)
         heard_begin(now);
+    if (!(ev & SCNR_EV_TUNE) && detect(now, &hz, &mode))
+        ev |= SCNR_EV_TUNE;             /* an AUTO channel's next mode, the same way */
     if (ev & SCNR_EV_TUNE)
         radio_request(hz, mode);
     heard_call(now);
@@ -529,8 +572,8 @@ static void update_channel(const struct scanner_ch *c)
     set_text(v.name, c ? c->name : "");
     if (c) {
         scanner_code_text(code, c->mode, m->list.code[i]);      /* the channel's own, if it has one */
-        lv_snprintf(t, sizeof t, "%u.%06u MHz  %s  %s%s%s%s", (unsigned)(c->hz / 1000000), (unsigned)(c->hz % 1000000),
-                    memory_mode_name(c->mode), m->list.group[c->group], c->flags & SCNR_PRI ? "  PRI" : "",
+        lv_snprintf(t, sizeof t, "%u.%06u MHz  %s%s  %s%s%s%s", (unsigned)(c->hz / 1000000), (unsigned)(c->hz % 1000000),
+                    c->flags & SCNR_AUTO ? "AUTO " : "", memory_mode_name(scanner_ch_mode(c)), m->list.group[c->group], c->flags & SCNR_PRI ? "  PRI" : "",
                     code[0] ? "  " : "", code);
     } else {
         t[0] = 0;

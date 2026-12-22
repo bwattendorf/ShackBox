@@ -16,7 +16,8 @@
  *   SET,RESUME_S,3
  *
  * FREQUENCY in MHz (up to 6 decimals; in Hz without a '.'); MODE one of
- * FM AM P25 DMR NXDN NXDN-N DV (also D-STAR, DSTAR) YSF; NAME up to
+ * FM AM P25 DMR NXDN NXDN-N DV (also D-STAR, DSTAR) YSF, or AUTO (also
+ * DIGITAL: the mode found on the air, scanner_detect); NAME up to
  * SCNR_NAME characters (more are cut), in double quotes if it has a
  * comma; GROUP up to SCNR_GNAME characters, kept in capitals, empty is
  * OTHER, at most SCNR_GROUPS different; PRIORITY and LOCKOUT 1/Y/YES or
@@ -76,6 +77,14 @@
 /* a channel's flags */
 #define SCNR_PRI   1
 #define SCNR_LOCK  2
+#define SCNR_AUTO  4                    /* MODE AUTO: mode is the digital one found (or tried) last */
+#define SCNR_ANALOG 8                   /* ... none synced last time: tuned in FM (scanner_ch_mode) */
+
+/* AUTO channels: while the squelch is open the decoders are tried in
+ * turn (scanner_detect), each SCNR_TRY_MS from when the radio is in its
+ * mode, until one has synced; none of them: FM (analog, or a mode not
+ * known) for the rest of the reception */
+#define SCNR_TRY_MS 600
 
 struct scanner_ch {
     uint32_t hz;
@@ -209,6 +218,12 @@ struct scanner {
     int ev;                             /* events waiting for scanner_poll */
     int ended_ch;
     uint32_t ended_ms;
+    /* an AUTO channel's reception: scanner_detect */
+    uint8_t det;                        /* 0 not begun, 1 trying, 2 found (or FM) */
+    uint8_t det_n;                      /* modes tried after the first */
+    int8_t det_first;                   /* the mode tried first */
+    uint32_t det_t;                     /* the mode now tried: since */
+    uint32_t det_ask;                   /* the radio last asked to tune */
 };
 
 /* the defaults above */
@@ -237,6 +252,17 @@ void scanner_skip(struct scanner *s, uint32_t now, uint32_t ms);
  * not while held), else 0 */
 int scanner_heard_code(struct scanner *s, uint32_t now, uint16_t heard);
 void scanner_group_set(struct scanner *s, int g, int on, uint32_t now);
+/* the mode @c is tuned in: its own; an AUTO channel's the one found or
+ * tried now, FM when none synced (SCNR_ANALOG). Always a receive mode. */
+int scanner_ch_mode(const struct scanner_ch *c);
+/* An AUTO channel being received, every poll: the radio in @mode_now,
+ * @synced 1 once that mode's decoder has synced (frames, data units)
+ * since the radio came to it. 1 and *@mode: tune that mode now, the next
+ * try (or FM, none found; or the digital mode again at a new reception
+ * after FM); else 0 (not AUTO, not receiving, found, still trying). The
+ * mode found stays the channel's first try next time. Receive only: it
+ * only names a mode to listen in. */
+int scanner_detect(struct scanner *s, uint32_t now, int mode_now, int synced, int *mode);
 /* the priority channel: its index, or -1 */
 int scanner_pri(const struct scanner *s, uint32_t now);
 

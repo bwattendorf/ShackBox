@@ -105,6 +105,7 @@ spreadsheet (saved as CSV), at `\SHACKBOX\CONFIG\SCANNER.CSV`
     151.100000,AM,"Ops, Yard",OTHER
     460.500000,P25,Shared North,POLICE,0,0,293
     460.600000,DMR,Shared Tac,POLICE,,,1/2
+    460.700000,AUTO,Mixed Digital,POLICE
     SET,RESUME_S,4
 
 (the frequencies above are made up.)
@@ -112,12 +113,12 @@ spreadsheet (saved as CSV), at `\SHACKBOX\CONFIG\SCANNER.CSV`
 | column | |
 |---|---|
 | FREQUENCY | MHz, up to 6 decimals (`155.475`); or Hz without a point (`155475000`). Must be one the receiver covers |
-| MODE | `FM` (also `NFM`), `AM`, `P25`, `DMR`, `NXDN` (9600), `NXDN-N` (4800, also `NXDN48`), `DV` (also `D-STAR`, `DSTAR`), `YSF`; any capitals |
+| MODE | `FM` (also `NFM`), `AM`, `P25`, `DMR`, `NXDN` (9600), `NXDN-N` (4800, also `NXDN48`), `DV` (also `D-STAR`, `DSTAR`), `YSF`; or `AUTO` (also `DIGITAL`): the digital mode found on the air (below); any capitals |
 | NAME | up to 16 characters (more are cut); in double quotes if it has a comma, `""` for a quote |
 | GROUP | up to 10 characters, kept in capitals; empty is OTHER; at most 8 groups |
 | PRIORITY | `1`, `Y`, `YES`: the priority channel (the first such one is used); `0`, `N`, `NO` or empty: not |
 | LOCKOUT | `1`, `Y`, `YES`: locked out (not scanned until UNLOCK); `0`, `N`, `NO` or empty: not |
-| CODE | digital channels only, empty for any: P25 the NAC in hex `000`..`FFF` (`293`, `0x293`); DMR the colour code `0`..`15`, and a timeslot after a slash (`1/2`: CC 1, slot 2); NXDN the RAN `1`..`63`. A call with another code is not stopped on (above) |
+| CODE | digital channels of one mode only (not AUTO), empty for any: P25 the NAC in hex `000`..`FFF` (`293`, `0x293`); DMR the colour code `0`..`15`, and a timeslot after a slash (`1/2`: CC 1, slot 2); NXDN the RAN `1`..`63`. A call with another code is not stopped on (above) |
 
 PRIORITY, LOCKOUT and CODE may be left off the line (empty columns
 between are fine: `460.6,DMR,Tac,PD,,,1`).
@@ -179,6 +180,32 @@ edit is taken as a new list, never as the old lockouts on the wrong
 channels. Settings files from before read these bytes as 0: nothing
 kept, the scanner as its file says. SET > SD Card's settings copy
 carries them too.
+
+### AUTO channels: the digital mode found on the air
+
+A channel whose MODE is `AUTO` (or `DIGITAL`) is for a frequency whose
+digital mode you do not know, or that carries more than one. When its
+squelch opens, the radio's own decoders are tried in turn, each for
+0.6 s from when the radio is in its mode: P25, DMR, NXDN (9600), NXDN-N
+(4800), YSF, D-STAR. The first whose frames it hears (P25 data units,
+DMR or NXDN frame syncs, YSF FICHs, D-STAR syncs) is kept for the rest of
+the reception, and from then on it is the call display's as on any
+channel of that mode: the unit and talkgroup IDs (P25, DMR, NXDN), the
+code heard, VOICE / DATA / NO SYNC, ENCRYPTED: skipped (P25). The page
+shows `AUTO DMR` (the mode found), and the log the mode found.
+
+None of them in about 4 s (six tries): FM for the rest of the
+reception (analog, or a mode the radio does not decode), shown and
+logged as NO SYNC. The mode found is the first one tried at the next
+reception, so a channel heard before is found at once; after FM the
+next reception starts from the digital mode again. The cost: up to
+about 4 s of a call before its audio, and an analog channel marked AUTO
+is muted that long every time: give analog channels FM.
+
+Receive only: the search changes only the mode the receiver listens in,
+through the same call as every tune. Decoded are only what the radio
+decodes already, in the clear; an encrypted call is never decoded.
+Trunked systems are still not followed.
 
 ## The heard log
 

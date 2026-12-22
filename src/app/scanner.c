@@ -308,7 +308,7 @@ static int row(struct scanner_rd *rd, char *s)
     struct scanner_list *l = rd->l;
     struct scanner_ch c;
     char *f[7] = { "", "", "", "", "", "", "" };
-    int n, mode, pri, lock, g, k = 0;
+    int n, mode, pri, lock, g, k = 0, auto_ = 0;
     uint16_t code;
 
     if (l->n >= SCNR_MAX_CH)
@@ -323,8 +323,14 @@ static int row(struct scanner_rd *rd, char *s)
         return SCNR_W_CELL;
     if (rd->can_tune && !rd->can_tune(c.hz))
         return SCNR_W_RANGE;
-    if ((mode = scanner_parse_mode(f[1])) < 0)
+    if (same_name(f[1], "AUTO") || same_name(f[1], "DIGITAL")) {
+        auto_ = 1;                      /* the decoders tried in turn, P25 first */
+        mode = RADIO_P25;
+        if (*f[6])
+            return SCNR_W_CODE;         /* a code is for one mode */
+    } else if ((mode = scanner_parse_mode(f[1])) < 0) {
         return SCNR_W_MODE;
+    }
     if (!scanner_parse_code(mode, f[6], &code))
         return SCNR_W_CODE;
     pri = flag(f[4]);
@@ -335,7 +341,7 @@ static int row(struct scanner_rd *rd, char *s)
         return SCNR_W_GROUP;
     c.mode = (int8_t)mode;
     c.group = (uint8_t)g;
-    c.flags = (uint8_t)((pri ? SCNR_PRI : 0) | (lock ? SCNR_LOCK : 0));
+    c.flags = (uint8_t)((pri ? SCNR_PRI : 0) | (lock ? SCNR_LOCK : 0) | (auto_ ? SCNR_AUTO : 0));
     for (const char *p = f[2]; *p && k < SCNR_NAME; p++)
         if (*p >= ' ' && *p <= '~')
             c.name[k++] = *p;
@@ -520,9 +526,10 @@ uint16_t scanner_list_sig(const struct scanner_list *l)
 
         for (int k = 0; k < 4; k++)
             b[k] = (uint8_t)(c->hz >> 8 * k);
-        b[4] = (uint8_t)c->mode;
+        /* an AUTO channel's mode changes as it is found: AUTO counts */
+        b[4] = c->flags & SCNR_AUTO ? 0xA5 : (uint8_t)c->mode;
         b[5] = c->group;
-        b[6] = c->flags & (SCNR_PRI | SCNR_LOCK);
+        b[6] = c->flags & (SCNR_PRI | SCNR_LOCK | SCNR_AUTO);
         h = fnv(h, b, 7);
         if (l->code[i]) {               /* none: the same as before codes were read */
             b[0] = (uint8_t)l->code[i];
@@ -867,6 +874,61 @@ int scanner_heard_code(struct scanner *s, uint32_t now, uint16_t heard)
     return 1;
 }
 
+int scanner_ch_mode(const struct scanner_ch *c)
+{
+    return (c->flags & (SCNR_AUTO | SCNR_ANALOG)) == (SCNR_AUTO | SCNR_ANALOG) ? RADIO_FM : c->mode;
+}
+
+/* an AUTO channel's decoders, in the order tried (from the one found last) */
+static const int8_t det_order[] = { RADIO_P25, RADIO_DMR, RADIO_NXDN96, RADIO_NXDN48, RADIO_YSF, RADIO_DV };
+#define DET_N ((int)(sizeof det_order / sizeof det_order[0]))
+
+int scanner_detect(struct scanner *s, uint32_t now, int mode_now, int synced, int *mode)
+{
+    struct scanner_ch *c;
+    int k;
+
+    if (s->state != SCNR_RECEIVING || s->cur < 0 || s->cur >= s->l->n)
+        return 0;
+    c = &s->l->ch[s->cur];
+    if (!(c->flags & SCNR_AUTO) || s->det == 2)
+        return 0;
+    if (!s->det) {                      /* a reception begins: from the mode found last */
+        s->det = 1;
+        s->det_n = 0;
+        s->det_first = c->mode;
+        s->det_t = now;
+        if (c->flags & SCNR_ANALOG) {   /* tuned in FM (none synced last time): digital again */
+            c->flags &= (uint8_t)~SCNR_ANALOG;
+            s->det_ask = now;
+            *mode = c->mode;
+            return 1;
+        }
+    }
+    if (mode_now != c->mode && now - s->det_ask < SCNR_TUNE_MS) {
+        s->det_t = now;                 /* the try's time runs from when the radio is in it */
+        return 0;
+    }
+    if (synced) {                       /* found: kept, and tried first next time */
+        s->det = 2;
+        return 0;
+    }
+    if (now - s->det_t < SCNR_TRY_MS)
+        return 0;
+    if (++s->det_n >= DET_N) {          /* none: FM for the rest of the reception */
+        c->mode = s->det_first;
+        c->flags |= SCNR_ANALOG;
+        s->det = 2;
+    } else {
+        for (k = 0; k < DET_N && det_order[k] != c->mode; k++)
+            ;
+        c->mode = det_order[(k + 1) % DET_N];
+    }
+    s->det_t = s->det_ask = now;
+    *mode = scanner_ch_mode(c);
+    return 1;
+}
+
 int scanner_poll(struct scanner *s, uint32_t now, uint32_t hz_now, int open, uint32_t *hz, int *mode)
 {
     int r, pri;
@@ -891,8 +953,9 @@ int scanner_poll(struct scanner *s, uint32_t now, uint32_t hz_now, int open, uin
                 goto out;
             }
             *hz = s->l->ch[s->cur].hz;
-            *mode = s->l->ch[s->cur].mode;
+            *mode = scanner_ch_mode(&s->l->ch[s->cur]);
             s->ev |= SCNR_EV_TUNE;
+            s->det_ask = now;
             s->state = SCNR_WAITING;
             s->t = now;
             goto out;
@@ -929,6 +992,7 @@ int scanner_poll(struct scanner *s, uint32_t now, uint32_t hz_now, int open, uin
                 s->state = SCNR_RECEIVING;
                 s->rx_start = s->last_open = s->t = now;
                 s->ev |= SCNR_EV_HEARD;
+                s->det = 0;             /* a new reception: an AUTO channel's search anew */
                 goto out;
             }
             if (now - s->t < s->cfg.dwell_ms)
