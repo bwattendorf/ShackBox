@@ -485,6 +485,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "rotator"
+version = "0.1.0"
+
+[[package]]
 name = "rtty"
 version = "0.1.0"
 dependencies = [
@@ -552,6 +556,7 @@ dependencies = [
  "psk",
  "pskreport",
  "repeaters",
+ "rotator",
  "rtty",
  "sat",
  "sideband",
