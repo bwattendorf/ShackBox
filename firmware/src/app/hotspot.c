@@ -213,7 +213,8 @@ static void radio_now(struct hs_air_radio *r)
     r->hz = radio.hz;
     r->rf_busy = dv_call_active() || (lent && lent->relay.state != HSRL_IDLE);  /* M17 has its own */
     r->nt_talking = nt_talking();
-    r->other_tx = (radio_tx.on && tx_guard_keyed_src() != TXG_SRC_HOTSPOT) || radio_want_tx > 0;
+    r->other_tx = (radio_tx.on && tx_guard_keyed_src() != TXG_SRC_HOTSPOT) || radio_want_tx > 0 ||
+                  voc_bench_on;         /* the voc task benched: it would feed nothing (voc_cmd.h) */
 }
 
 /* a network call (DExtra's stream or hs_net's): to the air too, if it may */
@@ -851,6 +852,11 @@ void hotspot_link(int on)
     }
     link_on = !!on;
     LOGI("LINK %s", on ? "on" : "off");
+}
+
+int hotspot_air_busy(void)
+{
+    return lent && lent->air.state != HSA_IDLE;
 }
 
 void hotspot_status(struct hs_status *s)

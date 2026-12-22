@@ -1326,6 +1326,24 @@ def main():
        is not None and re.search(r"static volatile int console_unlocked\s*;", air) is not None,
        "hotspot_tx_unlocked(): the build's lock or the console's (0 at start, never saved)")
     hsc = strip_comments((root / "app/hotspot.c").read_text())
+    # the voc task's console benches hold it for seconds, feeding no
+    # transmitter: refused while anything transmits, and the hotspot asks
+    # for none while one runs
+    vocs = strip_comments((root / "app/voc_cmd.c").read_text())
+    vb = body(vocs, "voc_tx_busy")
+    ok(all(w in vb for w in ("radio_tx.on", "radio_want_tx > 0", "transmitting", "hotspot_air_busy()")),
+       "voc_cmd.c voc_tx_busy(): the radio transmitting or asked to, a mode transmitting, the hotspot's call")
+    for cmd in ("cmd_bench", "cmd_xbench"):
+        cb = body(vocs, cmd)
+        i, k = cb.find("voc_tx_busy()"), cb.find("run_job(")
+        ok(i >= 0 and k > i, "voc_cmd.c %s(): refused while transmitting, before its job" % cmd)
+    ok("voc_bench_on" in body(hsc, "radio_now").split("r->other_tx")[-1],
+       "hotspot.c radio_now(): other_tx while the voc task runs a bench")
+    rj = body(vocs, "run_job")
+    ok(all(w in rj for w in ("voc_wait_begin(", "voc_wait_got(", "voc_wait_give_up(", "ulTaskNotifyTake(pdTRUE, 0)")),
+       "voc_cmd.c run_job(): numbered jobs, a late end answers no later command")
+    ok(len(re.findall(r"\bxTaskNotifyGive\(", vocs)) == 1 and "voc_wait_done(" in body(vocs, "job_done"),
+       "voc_cmd.c: the waiter told only through job_done() (voc_wait_done)")
     ok(re.findall(r"\bradio_tx_ask\(([^;]*)\)\s*;", hsc) == ["seconds, src"] and "radio_tx_ask(seconds, src)" in body(hsc, "ask"),
        "hotspot.c: radio_tx_ask only in ask(), for hs_air.c")
     ok(re.search(r"air_ops\s*=\s*\{\s*ask,\s*tx_guard_keyed_src,\s*tx_guard_enabled\s*\}", hsc) is not None,
