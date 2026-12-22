@@ -221,3 +221,39 @@ fn settings_refused_while_busy_change_nothing_on_the_idle_links() {
         assert_eq!(sw.link(i).unwrap().local().call_str(), "K1ABC");
     }
 }
+
+#[test]
+fn a_switch_made_in_place_over_junk_works_as_a_new_one() {
+    // The memory holds junk first, as a lent work area may.
+    let mut mem: Box<core::mem::MaybeUninit<Switch<3>>> = Box::new(core::mem::MaybeUninit::uninit());
+    unsafe { core::ptr::write_bytes(mem.as_mut_ptr().cast::<u8>(), 0xA5, core::mem::size_of::<Switch<3>>()) };
+    unsafe { Switch::init_at(mem.as_mut_ptr()) };
+    let made = unsafe { mem.assume_init_mut() };
+    let mut new = Switch::<3>::new();
+    for sw in [&mut *made, &mut new] {
+        assert_eq!(sw.links(), 3);
+        assert_eq!(sw.in_use(), 0);
+        assert!((0..3).all(|i| sw.link(i).is_some_and(|l| l.state() == State::Disconnected)));
+        assert!(!sw.has_tx());
+        assert!(sw.poll_event().is_none());
+    }
+    // Both serve two callers alike, frame for frame.
+    let mut out = Vec::new();
+    for sw in [made, &mut new] {
+        assert!(sw.set_call(call("W1BAW-1")));
+        sw.listen(true);
+        let mut callers = [caller("N0CALL"), caller("K1ABC-2")];
+        for c in callers.iter_mut() {
+            assert!(c.connect(call("W1BAW-1"), &[]));
+        }
+        run(sw, &mut callers, 2000);
+        assert_eq!(sw.in_use(), 2);
+        assert!(callers.iter().all(|c| c.state() == State::Connected));
+        let mut ev = Vec::new();
+        while let Some(e) = sw.poll_event() {
+            ev.push(e);
+        }
+        out.push(ev);
+    }
+    assert_eq!(out[0], out[1]);
+}

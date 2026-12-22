@@ -69,6 +69,32 @@ int main(void)
     sbx_tonesq_dcs_push(buf, 16 * SBX_TONESQ_TURN_OFF_MS);
     if (sbx_tonesq_dcs_detected(0) != -1) FAIL(23);
 
-    printf("test_tonesq: ok (CTCSS 100.0 Hz found in %d ms)\n", found_ms);
+    /* FM frequency path: 24 kHz Q15-of-4000-Hz samples at a sub-audible
+     * deviation, fed straight back to the detectors. */
+    if (sbx_tonesq_fm_rate() != 24000 || sbx_tonesq_fm_default_dev_dhz() != 7500) FAIL(24);
+    if (sbx_tonesq_ctcss_fm_init(1000, 0) != -1) FAIL(25);        /* no deviation */
+    if (sbx_tonesq_ctcss_fm_init(1500, 7500) != -1) FAIL(26);     /* not a tone */
+    if (sbx_tonesq_ctcss_fm_init(1000, 7500) != 0) FAIL(27);      /* 100.0 Hz, 750 Hz dev */
+    sbx_tonesq_ctcss_tx_fill(buf, 24000);
+    /* 750 Hz deviation = 750 * 32768/4000 = 6144 peak. */
+    int peak = 0;
+    for (int i = 0; i < 24000; i++) {
+        int v = buf[i] < 0 ? -buf[i] : buf[i];
+        if (v > peak) peak = v;
+    }
+    if (peak < 6100 || peak > 6200) FAIL(28);
+    if (sbx_tonesq_ctcss_init(24000) != 0) FAIL(29);
+    sbx_tonesq_ctcss_push(buf, 24000);
+    t = sbx_tonesq_ctcss_tone();
+    if (t < 0 || sbx_tonesq_ctcss_dhz(t) != 1000) FAIL(30);
+
+    if (sbx_tonesq_dcs_fm_init(01000, 0, 7500) != -1) FAIL(31);   /* code out of range */
+    if (sbx_tonesq_dcs_fm_init(023, 0, 7500) != 0) FAIL(32);
+    if (sbx_tonesq_dcs_init(24000) != 0) FAIL(33);
+    sbx_tonesq_dcs_tx_fill(buf, 24000);
+    sbx_tonesq_dcs_push(buf, 24000);
+    if (sbx_tonesq_dcs_detected(0) != 023) FAIL(34);
+
+    printf("test_tonesq: ok (CTCSS 100.0 Hz found in %d ms; FM peak %d)\n", found_ms, peak);
     return 0;
 }

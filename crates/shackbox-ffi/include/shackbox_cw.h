@@ -19,6 +19,8 @@ int  sbx_cw_ptt(void);                 /* 1 = hold transmit (key down, text goin
 
 /* ---- decoder ---- */
 typedef void (*sbx_cw_text_cb)(const char *text);
+void sbx_cw_rx_use_matched(int on);   /* 0 default (Goertzel), !=0 matched filter;
+                                         takes effect at the next rx_start */
 void sbx_cw_rx_start(int sample_rate, int pitch_hz);   /* e.g. 8000, 700 */
 void sbx_cw_rx_samples(const short *x, int n);
 void sbx_cw_on_text(sbx_cw_text_cb cb);   /* '*' unknown pattern, ' ' word gap */

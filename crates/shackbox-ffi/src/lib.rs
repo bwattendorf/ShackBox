@@ -30,13 +30,17 @@ pub mod cw_sidetone_if;
 pub mod morse_if;
 pub mod aprsfreq_if;
 pub mod aprsmsg_if;
+pub mod beacon_if;
 pub mod rptdir_if;
 pub mod preset_if;
+pub mod route_if;
 pub mod chirp_if;
 pub mod eq_if;
+pub mod battery_if;
 pub mod track_if;
 pub mod civ_if;
 pub mod dpmr_if;
+pub mod crossmode_if;
 pub mod xara_heap;
 pub mod xara_if;
 pub mod p25t_if;
@@ -99,6 +103,7 @@ pub mod jt65_if;
 pub mod jt9_if;
 pub mod sb_if;
 pub mod skim_if;
+pub mod skimalert_if;
 pub mod wspr_if;
 pub mod winlink_if;
 pub mod hamclock_if;
@@ -588,6 +593,7 @@ mod abi_guard {
             include_str!("cw_sidetone_if.rs"),
             include_str!("morse_if.rs"),
             include_str!("skim_if.rs"),
+            include_str!("skimalert_if.rs"),
             include_str!("ax25_if.rs"),
             include_str!("axsw_if.rs"),
             include_str!("ant_if.rs"),
@@ -655,15 +661,19 @@ mod abi_guard {
             include_str!("wspr_if.rs"),
             include_str!("ardop_if.rs"),
             include_str!("aprsfreq_if.rs"),
+            include_str!("beacon_if.rs"),
             include_str!("aprsmsg_if.rs"),
             include_str!("ft8pick_if.rs"),
             include_str!("rptdir_if.rs"),
             include_str!("preset_if.rs"),
+            include_str!("route_if.rs"),
             include_str!("chirp_if.rs"),
             include_str!("eq_if.rs"),
+            include_str!("battery_if.rs"),
             include_str!("track_if.rs"),
             include_str!("civ_if.rs"),
             include_str!("dpmr_if.rs"),
+            include_str!("crossmode_if.rs"),
             include_str!("winlink_if.rs"),
             include_str!("hamclock_if.rs"),
             include_str!("weather_if.rs"),
@@ -755,11 +765,14 @@ mod abi_guard {
             include_str!("../include/shackbox_wspr.h"),
             include_str!("../include/shackbox_ardop.h"),
             include_str!("../include/shackbox_aprsfreq.h"),
+            include_str!("../include/shackbox_beacon.h"),
             include_str!("../include/shackbox_ft8pick.h"),
             include_str!("../include/shackbox_rptdir.h"),
             include_str!("../include/shackbox_presets.h"),
+            include_str!("../include/shackbox_route.h"),
             include_str!("../include/shackbox_chirp.h"),
             include_str!("../include/shackbox_eq.h"),
+            include_str!("../include/shackbox_battery.h"),
             include_str!("../include/shackbox_track.h"),
             include_str!("../include/shackbox_civ.h"),
             include_str!("../include/shackbox_dpmr.h"),

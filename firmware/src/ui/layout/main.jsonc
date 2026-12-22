@@ -81,7 +81,10 @@
             // the figures right-aligned in two columns (their units in line,
             // "100%" inside the screen), in the meter's size
             // (each column as wide as its widest: "Po" 6 px "0.20 W", "ALC" 6 px "100%")
-            { "type": "panel", "x": 342, "y": 66, "w": 132, "h": 37, "bg": "none", "bind": "tx_row",
+            // while receiving, the same place and more (from the meter's
+            // end): who is calling, in a digital voice mode (call_ui.c)
+            { "type": "panel", "id": "call_side", "x": 296, "y": 64, "w": 178, "h": 40, "bg": "none" },
+            { "type": "panel", "id": "tx_row", "x": 342, "y": 66, "w": 132, "h": 37, "bg": "none", "bind": "tx_row",
               "children": [
                 { "type": "label", "style": "mkey",  "x": 0,   "y": 1,  "text": "Po" },
                 { "type": "label", "style": "mvalue", "align": "top_right", "x": -74, "y": 0,  "bind": "m_po" },

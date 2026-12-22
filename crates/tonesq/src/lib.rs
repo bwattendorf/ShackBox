@@ -10,6 +10,8 @@
 //!   target), up to three wrong bits a word put right, turn-off code.
 //! - [`encode`]: tone and code sample generators for a later transmit
 //!   path. Nothing here keys a radio.
+//! - [`freq`]: the same generators in Open705's FM frequency-path form
+//!   (24 kHz, Q15 of 4000 Hz, a sub-audible deviation).
 //! - [`golay`], [`tables`], [`filter`]: the parts.
 //!
 //! Input is signed 16-bit audio or FM discriminator samples at any rate
@@ -25,6 +27,7 @@ pub mod ctcss;
 pub mod dcs;
 pub mod encode;
 pub mod filter;
+pub mod freq;
 pub mod golay;
 pub mod tables;
 

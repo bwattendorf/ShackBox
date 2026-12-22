@@ -31,6 +31,12 @@ int web_guard_host_ok(const char *host);
  * from a tool that is no browser */
 int web_guard_same_origin(const char *host, const char *origin, const char *fetch_site);
 
+/* 1 if the web page's data and the network console may be used at all:
+ * only once a console password (@secret, CONSOLE_PASSWORD in WIFI.TXT)
+ * is set (Bruce, 2026-12-22; cloud/web-audit H2). Without one, nobody on
+ * the network reads the screen or audio, or drives the radio. */
+int web_guard_open(const char *secret);
+
 /* 1 if @typed is @secret (both NUL-ended), in a time that depends only on
  * their lengths */
 int web_guard_secret_eq(const char *typed, const char *secret);

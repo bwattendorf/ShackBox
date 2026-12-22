@@ -67,11 +67,14 @@ jt9 = { path = "../jt9" }
 sideband = { path = "../sideband" }
 repeaters = { path = "../repeaters" }
 presets = { path = "../presets" }
+route = { path = "../route" }
 chirp = { path = "../chirp" }
 eq = { path = "../eq" }
+battery = { path = "../battery" }
 track = { path = "../track" }
 civ = { path = "../civ" }
 dpmr = { path = "../dpmr" }
+crossmode = { path = "../crossmode" }
 winlink = { path = "../winlink" }
 hamclock = { path = "../hamclock" }
 weather = { path = "../weather" }

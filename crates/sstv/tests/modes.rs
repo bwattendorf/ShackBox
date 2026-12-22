@@ -110,7 +110,7 @@ struct Got {
     lost: bool,
 }
 
-fn decode_with(audio: &[i16], mask: u16) -> Got {
+fn decode_with(audio: &[i16], mask: u32) -> Got {
     let mut g = Got { mode: None, lines: vec![None; 496], order_ok: true, ended: false, lost: false };
     let mut d = Decoder::new();
     d.set_modes(mask);
@@ -219,7 +219,7 @@ fn every_vis_code_and_mode_number_is_distinct() {
         }
     }
     assert_eq!(Mode::from_code(0), None);
-    assert_eq!(Mode::from_code(11), None);
+    assert_eq!(Mode::from_code(19), None);
 }
 
 #[test]
@@ -371,7 +371,7 @@ fn a_mode_left_out_of_the_mask_starts_nothing() {
     for m in ALL_MODES {
         let a = encode(m, 12_000);
         let head = &a[..12_000 * 3];
-        let bit = 1u16 << (m.code() - 1);
+        let bit = 1u32 << (m.code() - 1);
         assert!(decode_with(head, ALL_MODES_MASK & !bit).mode.is_none(), "{}", m.name());
         assert_eq!(decode_with(head, bit).mode, Some(m), "{}", m.name());
     }

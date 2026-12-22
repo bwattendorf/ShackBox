@@ -42,8 +42,13 @@ pub struct Applied {
     pub last_qsl: Field<19>,
 }
 
-/// Do `qsl` and `log` describe the same contact for LoTW: call, band,
-/// kind of mode, and times within 30 minutes?
+/// How far apart two contacts may be and still be the same one: LoTW's
+/// own matching window.
+pub const WINDOW_MINUTES: i64 = 30;
+
+/// Do `qsl` and `log` describe the same contact: same call, band, kind of
+/// mode, within [`WINDOW_MINUTES`], and, for a satellite contact, the same
+/// named satellite ([`sat_ok`]).
 pub fn matches(qsl: &AwardQso, log: &AwardQso) -> bool {
     qsl.base.call == log.base.call
         && qsl
@@ -52,7 +57,30 @@ pub fn matches(qsl: &AwardQso, log: &AwardQso) -> bool {
             .as_bytes()
             .eq_ignore_ascii_case(log.base.band.as_bytes())
         && mode_group(qsl.base.mode.as_bytes()) == mode_group(log.base.mode.as_bytes())
-        && minutes_apart(qsl, log) <= 30
+        && sat_ok(qsl, log)
+        && minutes_apart(qsl, log) <= WINDOW_MINUTES
+}
+
+/// Is a contact a satellite contact? `PROP_MODE` SAT, or a `SAT_NAME`.
+fn is_satellite(q: &AwardQso) -> bool {
+    q.satellite() || !q.sat.is_empty()
+}
+
+/// The satellite rule. A satellite contact matches only a contact through
+/// the same named satellite (`SAT_NAME`, case insensitive); a satellite
+/// confirmation never confirms a terrestrial contact, nor the other way
+/// round, and one satellite is never taken for another. A satellite
+/// contact with no `SAT_NAME` on both sides is not matched (which bird is
+/// unknown, so a wrong one is not confirmed). Terrestrial contacts (neither
+/// side a satellite) always pass.
+pub fn sat_ok(qsl: &AwardQso, log: &AwardQso) -> bool {
+    match (is_satellite(qsl), is_satellite(log)) {
+        (false, false) => true,
+        (true, true) => {
+            !qsl.sat.is_empty() && qsl.sat.as_bytes().eq_ignore_ascii_case(log.sat.as_bytes())
+        }
+        _ => false,
+    }
 }
 
 fn minutes_apart(a: &AwardQso, b: &AwardQso) -> i64 {
@@ -107,6 +135,18 @@ pub fn read(report: &[u8], mut f: impl FnMut(&AwardQso)) -> Result<Field<19>, Lo
 
 /// Apply a report to the log.
 pub fn apply(report: &[u8], log: &mut [AwardQso]) -> Result<Applied, LotwError> {
+    apply_report(report, log, |_| {})
+}
+
+/// Like [`apply`], and `on_unmatched` is called with each confirmation
+/// that matched no contact of the log, so the caller can list them (for
+/// example "3 confirmations matched nothing"). The confirmation is passed
+/// as read from the report; it is not kept.
+pub fn apply_report(
+    report: &[u8],
+    log: &mut [AwardQso],
+    mut on_unmatched: impl FnMut(&AwardQso),
+) -> Result<Applied, LotwError> {
     let mut a = Applied::default();
     let last = read(report, |qsl| {
         a.qsls += 1;
@@ -118,6 +158,7 @@ pub fn apply(report: &[u8], log: &mut [AwardQso]) -> Result<Applied, LotwError> 
             .map(|(i, _)| i);
         let Some(l) = best.and_then(|i| log.get_mut(i)) else {
             a.unmatched += 1;
+            on_unmatched(qsl);
             return;
         };
         if l.qsl & QSL_LOTW != 0 {

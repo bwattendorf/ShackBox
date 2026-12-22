@@ -57,8 +57,14 @@ Content checks done by reading CLAUDE.md and the README:
   (same results). POTA, FOX and ACARS only "open with live data, early
   days", because the radio results say they "open with sensible data",
   not more.
-- Transmit: called "coming" / "bench tests underway". CLAUDE.md records no
-  passed dummy-load test and no OK from Bruce.
+- Transmit: still called "coming". Updated 2026-12-22: CLAUDE.md now
+  records passed dummy-load checks at 1 % (refused while OFF, cut when
+  turned OFF, the 1 % cap held against RF POWER 50 %, time-outs on time,
+  KEYER SEND keyed CW), but the signal (spectrum, deviation, spurs) is not
+  measured and Bruce has not said transmit is in the release, so the
+  posts say only that the first checks passed.
+- Release notes draft for the planned v0.6.0-beta.0:
+  [../release/v0.6.0-beta.0.md](../release/v0.6.0-beta.0.md).
 - Transmit OFF by default and the 1 % cap: named with the menu items as the
   README spells them (SET > Function > Transmit, Max TX Power).
 - VA3BPF credited by name in every post. No competitor names, no "clone".

@@ -389,11 +389,34 @@ impl<const S: usize, const F: usize, const B: usize, const FN: usize> Rx<S, F, B
         self.finish_passes(out, PASSES)
     }
 
+    /// An early look part way through the slot, before the transmission has
+    /// finished arriving, so a reply can be prepared sooner. Call it when
+    /// some seconds of audio are in (about 11.8 s works: a signal that
+    /// started on time has sent most of its symbols by then and the stronger
+    /// ones decode with the few missing symbols treated as erasures), then
+    /// keep feeding audio and call [`finish`](Self::finish) at the slot's end
+    /// as usual.
+    ///
+    /// It is a single search pass and, unlike [`finish`](Self::finish), never
+    /// subtracts a decoded signal or rebuilds the spectrogram, so it leaves
+    /// the stored audio and spectrogram untouched: the later full decode sees
+    /// exactly what it would have without this call and is not weakened. Only
+    /// `out` is written. Returns the count (fewer than the full decode: it
+    /// has less of each signal and does not dig out the signals a strong
+    /// neighbour masks).
+    pub fn finish_early(&mut self, out: &mut [Option<Spot>; MAX_SPOTS]) -> usize {
+        // One pass returns before the subtract/rebuild step (see
+        // `finish_passes`), so this does not mutate the audio or spectrogram.
+        self.finish_passes(out, 1)
+    }
+
     /// Like [`finish`](Self::finish) with the number of search-and-subtract
     /// rounds chosen: 1 is the quick look (about a third of the work, and
     /// about 70% of the decodes on real FT8 recordings); 2 gets nearly all
     /// of what 3 does. Call one of the two, once per slot: decoding takes
-    /// the signals it finds out of the stored audio.
+    /// the signals it finds out of the stored audio. One pass (used by
+    /// [`finish_early`](Self::finish_early)) returns before any subtraction,
+    /// so it does not mutate the stored audio or spectrogram.
     pub fn finish_passes(&mut self, out: &mut [Option<Spot>; MAX_SPOTS], passes: usize) -> usize {
         *out = [None; MAX_SPOTS];
         let Some(p) = self.proto else {

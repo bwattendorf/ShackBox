@@ -27,8 +27,8 @@ says why, and nothing is linked.
   name `ShackBox` and the version, and for each station: its call, its
   4-character locator when its message had one, the frequency, the mode
   and the slot's start time. No SNR, no antenna text, no position.
-- **When:** only with SET > Function > PSKReporter ON (ON by default;
-  settings byte 861), a call and a locator set, the GPS time known and
+- **When:** only with SET > Function > PSKReporter ON (OFF by default,
+  Bruce 2026-12-22; settings byte 861: 2 ON, anything else OFF), a call and a locator set, the GPS time known and
   the Wi-Fi joined. The first report goes 1 to 5 minutes after it is
   turned on, then at most one every 5 minutes (PSKReporter's rules,
   kept by the library), a station at most once in 5 minutes and once an

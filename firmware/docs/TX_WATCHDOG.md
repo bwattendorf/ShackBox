@@ -77,9 +77,10 @@ TXG_SRC_x)`. A caller that writes `radio_want_tx` directly, without
 ### Transmit OFF by default, and Max TX Power (branch `tx-enable`)
 
 Bruce, 2026-12-16: ShackBox ships with transmit OFF. **SET > Function >
-Transmit** (settings byte 344; ON only for exactly 1, so every older
-file and a reset read OFF) is checked in the transmit code, not the
-menu:
+Transmit** (settings byte 344, still saved) is OFF at every start
+whatever the byte says (`tx_enable_load`, Bruce 2026-12-22: the operator
+turns it on, on the radio, each time). It is checked in the transmit
+code, not the menu:
 
 - `tx_guard_may_key()` answers TXG_TX_OFF ("transmit is off (SET >
   Function)", the screen's note) for every source, the unknown ones too,

@@ -8,4 +8,5 @@ authors.workspace = true
 
 [dependencies]
 cw = { path = "../cw" }
+awards = { path = "../awards" }
 libm = "0.2"

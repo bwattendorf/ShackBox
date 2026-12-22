@@ -76,6 +76,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "battery"
+version = "0.1.0"
+
+[[package]]
 name = "bbs"
 version = "0.1.0"
 
@@ -111,6 +115,10 @@ version = "0.1.0"
 dependencies = [
  "logbook",
 ]
+
+[[package]]
+name = "crossmode"
+version = "0.1.0"
 
 [[package]]
 name = "cw"
@@ -287,6 +295,10 @@ version = "0.1.0"
 dependencies = [
  "libm",
 ]
+
+[[package]]
+name = "hsnet"
+version = "0.1.0"
 
 [[package]]
 name = "il2p"
@@ -477,11 +489,29 @@ name = "pskreport"
 version = "0.1.0"
 
 [[package]]
+name = "q65"
+version = "0.1.0"
+dependencies = [
+ "ft8",
+ "libm",
+]
+
+[[package]]
 name = "repeaters"
 version = "0.1.0"
 dependencies = [
  "aprs",
  "libm",
+]
+
+[[package]]
+name = "route"
+version = "0.1.0"
+dependencies = [
+ "aprs",
+ "libm",
+ "presets",
+ "repeaters",
 ]
 
 [[package]]
@@ -512,11 +542,13 @@ dependencies = [
  "audio",
  "awards",
  "ax25link",
+ "battery",
  "bbs",
  "bpsk1200",
  "chirp",
  "civ",
  "contest",
+ "crossmode",
  "cw",
  "cwassist",
  "detect",
@@ -552,6 +584,7 @@ dependencies = [
  "psk",
  "pskreport",
  "repeaters",
+ "route",
  "rtty",
  "sat",
  "sideband",
@@ -604,6 +637,7 @@ dependencies = [
 name = "skimmer"
 version = "0.1.0"
 dependencies = [
+ "awards",
  "cw",
  "libm",
 ]

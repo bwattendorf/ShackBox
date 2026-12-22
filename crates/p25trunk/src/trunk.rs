@@ -23,6 +23,8 @@ pub const MAX_TG: usize = 64;
 pub const MAX_EVENTS: usize = 16;
 /// Blocked frequency ranges kept.
 pub const MAX_BLOCK: usize = 4;
+/// Receive ranges kept (the radio's tuner limits).
+pub const MAX_RX: usize = 6;
 
 /// An undecoded TSBK of the same manufacturer and opcode is reported
 /// again only after this long.
@@ -92,6 +94,13 @@ pub enum Event {
     },
     /// A wanted call is on a blocked frequency.
     Blocked {
+        /// Talkgroup.
+        tg: u16,
+        /// Frequency.
+        freq_hz: u32,
+    },
+    /// A wanted call is outside the radio's receive ranges.
+    OutOfRange {
         /// Talkgroup.
         tg: u16,
         /// Frequency.
@@ -244,6 +253,8 @@ pub struct Trunk {
     times: Times,
     blocked: [(u32, u32); MAX_BLOCK],
     n_blocked: usize,
+    rx_range: [(u32, u32); MAX_RX],
+    n_rx: usize,
     idens: [Option<Iden>; 16],
     mode: Mode,
     pending: Option<Tune>,
@@ -296,6 +307,8 @@ impl Trunk {
                 (0, 0),
             ],
             n_blocked: 2,
+            rx_range: [(0, 0); MAX_RX],
+            n_rx: 0,
             idens: [None; 16],
             mode: Mode::Idle,
             pending: None,
@@ -333,9 +346,10 @@ impl Trunk {
     }
 
     /// Add a control channel frequency. False if the list is full, the
-    /// frequency is 0 or it is blocked.
+    /// frequency is 0, it is blocked, or it is outside the radio's
+    /// receive ranges (when any have been set).
     pub fn add_control(&mut self, freq_hz: u32) -> bool {
-        if freq_hz == 0 || self.is_blocked(freq_hz) {
+        if freq_hz == 0 || !self.is_tunable(freq_hz) {
             return false;
         }
         match self.cc.get_mut(self.n_cc) {
@@ -411,6 +425,51 @@ impl Trunk {
             .iter()
             .take(self.n_blocked)
             .any(|&(a, b)| f >= a && f <= b)
+    }
+
+    /// Remove all receive ranges (back to unrestricted: every frequency
+    /// that is not blocked may be tuned). The blocked ranges are untouched.
+    pub fn clear_rx_ranges(&mut self) {
+        self.n_rx = 0;
+    }
+
+    /// Add one receive range (Hz, inclusive) the radio's tuner can reach.
+    /// While the list is empty every frequency is in range; once a range
+    /// is added only frequencies inside one of the ranges are tuned, so
+    /// the firmware installs the radio's real ranges (e.g. the IC-705's
+    /// 0.03..200 MHz and 400..470 MHz, which keeps 700/800 MHz grants off
+    /// a radio that cannot reach them). This only narrows what is tuned:
+    /// the blocked ranges are refused regardless. False when the list is
+    /// full or the range is empty (`hi` below `lo`).
+    pub fn add_rx_range(&mut self, lo: u32, hi: u32) -> bool {
+        if hi < lo {
+            return false;
+        }
+        match self.rx_range.get_mut(self.n_rx) {
+            Some(s) => {
+                *s = (lo, hi);
+                self.n_rx += 1;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// True when `f` is within the radio's receive ranges (always true
+    /// while no range has been set).
+    pub fn in_rx_range(&self, f: u32) -> bool {
+        self.n_rx == 0
+            || self
+                .rx_range
+                .iter()
+                .take(self.n_rx)
+                .any(|&(a, b)| f >= a && f <= b)
+    }
+
+    /// True when `f` may be tuned: not blocked and within the receive
+    /// ranges.
+    pub fn is_tunable(&self, f: u32) -> bool {
+        !self.is_blocked(f) && self.in_rx_range(f)
     }
 
     // ---- running ----
@@ -800,6 +859,12 @@ impl Trunk {
             if self.is_blocked(f) {
                 if new {
                     self.event(Event::Blocked { tg, freq_hz: f });
+                }
+                continue;
+            }
+            if !self.in_rx_range(f) {
+                if new {
+                    self.event(Event::OutOfRange { tg, freq_hz: f });
                 }
                 continue;
             }

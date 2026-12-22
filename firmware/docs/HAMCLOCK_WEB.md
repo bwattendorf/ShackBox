@@ -18,9 +18,11 @@ nothing from the internet.
 
 Open the radio's web page (its address on your network, port 80) and
 click **HamClock** in the top bar, or go straight to
-`http://<radio>/hamclock`. With a console password set, the page asks for
-it once (as the BBS and hotspot pages do) and keeps it for the browser
-session.
+`http://<radio>/hamclock`. The page asks for the console password once
+(as the BBS and hotspot pages do) and keeps it for the browser session.
+With no `CONSOLE_PASSWORD` in `WIFI.TXT` the page says only "No console
+password is set, so this page is closed..." and every request below is
+`403`.
 
 Stations appear while their decoders run: FT8/FT4 (the FT8 page, or FT8
 in the background), WSPR (its page), APRS (its page or the BBS), D-STAR
@@ -72,7 +74,7 @@ Values over two days old are marked "old" on the page.
 | `POST /hamclock/solar?k=KIND&p=PW` | an SWPC file (`KIND` `kp`, `f107`, `xray`, `dsolar`, `dgeomag`), at most 16384 bytes, the body taken into the heap as it comes: `204`, `400` if it does not read, `413` if longer, `503` when the heap had no room for the stations |
 | `POST /hamclock/reload?p=PW` | the card's SWPC files read again at the remote task's next turn: `204` |
 
-`p=` is the console password, needed only when one is set; a wrong one
+`p=` is the console password; a wrong one, or none set in `WIFI.TXT`,
 gets `403`, as `/bbs.json` and `/hotspot.json`. From a PC, e.g.:
 
 ```
@@ -158,8 +160,9 @@ Receive only; nothing here keys the radio.
 
 1. Load the card, join the radio to Wi-Fi, open the web page: the top bar
    has **HamClock**; it opens the page in a new tab.
-2. With a console password set: the HamClock page asks for it once;
-   a wrong one asks again; the right one shows data.
+2. The HamClock page asks for the console password once; a wrong one
+   asks again; the right one shows data. With no `CONSOLE_PASSWORD` in
+   `WIFI.TXT` the page says it is closed and shows no data.
 3. The map: with `WORLD.MAP` on the card the land shows within a few
    seconds; rename it away and reload: a plain blue sea, no error.
 4. GPS on with a fix: Grid shows your 6-character square, UTC matches the
