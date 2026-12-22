@@ -5,6 +5,12 @@ into a proper receive-only **build option** (`RX800=1`) with a runtime
 `SET > Function > 800 MHz RX` item (OFF by default). Full design:
 `docs/RX800.md`. Nothing was tested on a radio — that is for the laptop.
 
+
+> **Superseded in part by the review fixes (branch rx800-fix,
+> 2026-12-22): see "Review fixes" at the end.** The option is now
+> 851.000-861.494 MHz only (not 470-900), the settings byte is 872 with
+> ON = 0x5A (not 864 / 1), and `rx800.c` is linked in every build. The
+> sections below describe the first version as it was built.
 ## What was built
 
 - `drivers/rx800.h` / `drivers/rx800.c`: the option's logic (no hardware).
@@ -83,3 +89,49 @@ CI-V host test. The block refuses 824–849 and 869–894 MHz, each edge
 - No language translation for the SET row (English-only, as a build
   option); not added to the lang files, so master's string pool and the
   RAM floor are unchanged.
+
+## Review fixes (branch rx800-fix, 2026-12-22)
+
+The high-effort review found 9 problems; all fixed, each with a test that
+fails without its fix (docs/RX800.md has the design):
+
+1. HIGH, the image: 2*LO = f + IF also hears f + 78.7 MHz (800.000 heard
+   878.7, cellular) and the LO harmonics' products. The option is
+   851.0-868.0 MHz only and every frequency where any n*RF = m*LO + k*IF
+   product (m 1..3, n 1..2, k +-1 +-2) could reach 823-850 / 868-895 MHz is
+   refused, checked every 1 kHz: open 851.000-861.494 MHz.
+2. The gate checks the passband (150 kHz half), a 700 kHz tuning error
+   (TODO bench) and the scope (span at most 2 MHz and clear, centred).
+3. The settings byte moved from 864 (sharc-rx, hs-transcode, freedv-app)
+   to 872, ON only as 0x5A.
+4. Tests that could not fail were rewritten: test_civ's stub no longer
+   calls the gate; test_radio_band runs radio_can_tune, the route, RIT and
+   the watch in both builds; test_rx800 checks against an independent sum.
+5. Nothing above 470 MHz while the LMX2571 reads unlocked
+   (radio_lo_bad, after 200 ms).
+6. `RX800=1 make apps` links (rx800.c is in DRIVERS).
+7. `tx sub` refuses registers 3..10.
+8. radio_tx_path_at is false from 470 MHz up.
+9. SCAN skips refused channels instead of holding; OFF above 470 MHz
+   tunes back; test_civ's edge matches radio.c (< 470 MHz).
+
+Checks that ran (WSL, 2026-12-22, SBX_MODES_LIB libshackbox_modes-arm-m1225):
+
+- Host tests: test_rx800 4737 checks, test_radio_band 31,
+  test_radio_band800 49, test_scan 59, test_tx_cmd 95, test_civ 2061,
+  test_settings 8514 (1 failed, line 1011, the same check fails on master
+  03da1d502: master's Transmit-OFF-at-every-start against an older test),
+  test_fpga_choice 372, test_tx_guard 86105. Full `make test`: 278
+  results, 5480677 checks; the failures are that test_settings check,
+  32 library-linked tests that cannot link the ARM library on the host in
+  this setup (each also fails to build on master), and test_sd_paths (2
+  failed, in wifi/netcon.c and wifi/web.c, which this branch does not
+  change). The master run for comparison was cut short (its worktree
+  was removed mid-run), so it is not a full side-by-side.
+- ARM (pinned gcc 9-2020-q2, no warnings), RAM free below the MMU table:
+  master 11848 bytes; this branch RX800=0 11384 (464 more used);
+  RX800=1 9080 (2304 more). All three fail the 32768 ram_margin gate:
+  master already does, so RAM room is needed at the integration merge
+  whatever this branch does. `RX800=1 make apps` links (XARA.BIN).
+
+Not done: nothing on a radio. The bench list is in docs/RX800.md.
