@@ -63,7 +63,7 @@ static struct {
     int32_t me_lat, me_lon;
     int32_t minute;                     /* the shading's minute of the UTC day, -1 none */
     int time_src;                       /* hc_clock.h HC_T_* */
-    uint32_t utc;                       /* Unix seconds now; 0 not known */
+    uint32_t utc_s;                     /* Unix seconds now; 0 not known */
     uint32_t now_s;                     /* a seconds clock for the station fade */
 } u;
 
@@ -234,10 +234,10 @@ static void texts(void)
     int count = 0;
 
     settings_get(&set);
-    if (u.utc) {
+    if (u.utc_s) {
         struct timeset_tm tm;
 
-        timeset_civil(u.utc, &tm);
+        timeset_civil(u.utc_s, &tm);
         lv_snprintf(t, sizeof t, "%02d:%02d:%02d", tm.hh, tm.mm, tm.ss);
         lv_label_set_text(u.utc, t);
         lv_snprintf(t, sizeof t, "%04d-%02d-%02d", tm.year, tm.month, tm.day);
@@ -294,7 +294,7 @@ static void lookup_fill(void)
     lv_snprintf(title, sizeof title, "LOOKUP  %s", in.look_call[0] ? in.look_call : "(no call)");
     lv_label_set_text(u.look_title, title);
     if (in.look_call[0])
-        found = lookup_view_lines(in.look_file, in.look_len, in.look_call, u.utc, lines, &aprsfi);
+        found = lookup_view_lines(in.look_file, in.look_len, in.look_call, u.utc_s, lines, &aprsfi);
     for (int i = 0; i < LOOKUP_LINES; i++)
         lv_label_set_text(u.look_line[i], lines[i]);
     /* Online lookups fetch nothing on this radio: every service (QRZ,
@@ -467,13 +467,13 @@ void hc_ui_tick(void)
 
     /* the sun and moon from the app's UTC (hc_clock.h: the hand-over's,
        then the GPS's) */
-    u.time_src = hc_clock_now(&clock, &gps, lv_tick_get(), &u.utc);
+    u.time_src = hc_clock_now(&clock, &gps, lv_tick_get(), &u.utc_s);
     u.have_sun = 0;
-    if (u.utc) {
+    if (u.utc_s) {
         struct timeset_tm tm;
         int32_t sec;
 
-        timeset_civil(u.utc, &tm);
+        timeset_civil(u.utc_s, &tm);
         sec = tm.hh * 3600 + tm.mm * 60 + tm.ss;
         minute = tm.hh * 60 + tm.mm;
         if (!sun_subsolar(tm.year, tm.month, tm.day, sec, &u.sun) &&
