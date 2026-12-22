@@ -606,6 +606,11 @@ def main():
         if not p.exists():
             continue
         s = strip_comments(p.read_text(errors="replace"))
+        # no transmit header either (the texts are cleared below, so the
+        # include names are looked at first): tx_guard.h, dv_tx.h, ptt.h ...
+        heads = re.findall(r'^\s*#\s*include\s*"([^"]+)"', s, flags=re.M)
+        bad_heads = [h for h in heads if re.search(r"tx|ptt|key(er|ing)", h, flags=re.I)]
+        ok(not bad_heads, "%s includes a transmit header: %s" % (name, ", ".join(bad_heads)))
         s = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s)        # not the texts it shows
         bad = sorted({n for n in re.findall(r"\b[A-Za-z_]\w*\b", s) if re.search(r"tx|ptt", n, flags=re.I)})
         ok(not bad, "%s (receive only) names transmit: %s" % (name, ", ".join(bad)))
