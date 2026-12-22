@@ -520,6 +520,15 @@ struct settings {
      * locator and the Wi-Fi, whatever it says */
     uint8_t pskrep;
     uint8_t pad862[2];                  /* 862..863: padding, saved as 0 */
+    /* 864 SET > Function > Heard Map (app/heard.h): exactly HEARD_SAVED_ON
+     * (1) ON, the receiving stations that reported our own call, fetched
+     * over Wi-Fi from wspr.live and PSKReporter and drawn on the CLOCK
+     * map; anything else OFF, the default (a new card, a reset, and every
+     * older file, which is 864 bytes or shorter and does not have the
+     * byte). Nothing is fetched without our call, a locator, the Wi-Fi and
+     * the time, whatever it says; nothing transmits. */
+    uint8_t heard;
+    uint8_t pad865[3];                  /* 865..867: padding, saved as 0 */
 };
 
 
