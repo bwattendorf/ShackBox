@@ -66,8 +66,10 @@ void hc_ui_closed(void) {}
 void hc_ui_set_start_utc(uint32_t utc, uint32_t at_ms) { start_utc = utc; start_ms = at_ms; }
 void hc_ui_set_stations(const char *csv) { csv_set = csv; csv_calls++; }
 void hc_ui_set_lookup(const uint8_t *file, uint32_t len) {}
-void hc_ui_lookup_call(const char *call) {}
-void hc_ui_view(int lookup) {}
+static char call_set[16];
+static int view_set = -1, gui_calls;
+void hc_ui_lookup_call(const char *call) { gui_calls++; snprintf(call_set, sizeof call_set, "%s", call); }
+void hc_ui_view(int lookup) { gui_calls++; view_set = lookup; }
 void hc_ui_state(char *out, int size) {}
 
 
@@ -95,8 +97,33 @@ static void test_start(void)
     CHECK_EQ(gps_on_asked, 0);
 }
 
+/* the console's "hc" runs in the remote task: it only asks; the GUI task
+   (gui_tick) does it, LVGL being the GUI task's alone */
+static void test_console(void)
+{
+    char a0[] = "lookup", a1[] = "k1abc", m0[] = "map", bad[] = "x";
+    char *lookup[] = { a0, a1 }, *map[] = { m0 }, *other[] = { bad };
+
+    gui_calls = 0;
+    CHECK_EQ(cmd_hc(2, lookup), CMD_OK);
+    CHECK_EQ(gui_calls, 0);             /* nothing of the screen touched from here */
+    app_def.gui_tick();
+    CHECK_STR(call_set, "k1abc");
+    CHECK_EQ(view_set, 1);
+    gui_calls = 0;
+    app_def.gui_tick();                 /* asked once, done once */
+    CHECK_EQ(gui_calls, 0);
+    CHECK_EQ(cmd_hc(1, map), CMD_OK);
+    CHECK_EQ(gui_calls, 0);
+    app_def.gui_tick();
+    CHECK_EQ(view_set, 0);
+    CHECK_EQ(gui_calls, 1);             /* no call with "map" */
+    CHECK_EQ(cmd_hc(1, other), CMD_USAGE);
+}
+
 int main(void)
 {
     test_start();
+    test_console();
     return check_done("test_hc_app");
 }

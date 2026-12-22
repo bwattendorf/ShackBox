@@ -14,6 +14,8 @@
  * (docs/cloud/hamclock-app.md). Online lookups themselves need HTTPS,
  * which this radio does not have yet, so nothing is fetched: the LOOKUP
  * view shows the card's cached records and says the services are off. */
+#include "FreeRTOS.h"
+#include "task.h"
 #include "app_kit.h"
 #include "fat.h"
 #include "gps.h"
@@ -55,9 +57,47 @@ static void gui_build(lv_obj_t *scr)
     hc_ui_build(scr, on_exit);
 }
 
+/* the console's "hc" (the remote task) asks; the GUI task does it (LVGL
+ * is the GUI task's alone), as app/ui_cmd.c's ui_request */
+static struct {
+    int view;                           /* -1 nothing asked, 0 the map, 1 LOOKUP */
+    int has_call;
+    char call[LOOKUP_CALL_MAX + 1];
+} req = { -1, 0, "" };
+
 static void gui_tick(void)
 {
+    char call[LOOKUP_CALL_MAX + 1];
+    int view, has_call;
+
+    taskENTER_CRITICAL();
+    view = req.view;
+    has_call = req.has_call;
+    memcpy(call, req.call, sizeof call);
+    req.view = -1;
+    req.has_call = 0;
+    taskEXIT_CRITICAL();
+    if (has_call)
+        hc_ui_lookup_call(call);
+    if (view >= 0)
+        hc_ui_view(view);
     hc_ui_tick();
+}
+
+/* any task: ask the GUI task for @view (0 map, 1 LOOKUP), with @call (or 0) */
+static void ask(int view, const char *call)
+{
+    taskENTER_CRITICAL();
+    if (call) {
+        int i = 0;
+
+        for (; call[i] && i < LOOKUP_CALL_MAX; i++)
+            req.call[i] = call[i];
+        req.call[i] = 0;
+        req.has_call = 1;
+    }
+    req.view = view;
+    taskEXIT_CRITICAL();
 }
 
 static int on_input(const struct input_event *e)
@@ -119,14 +159,12 @@ static void leaving(void)
 static int cmd_hc(int argc, char **argv)
 {
     if (argc >= 1 && same_text(argv[0], "lookup")) {
-        if (argc >= 2)
-            hc_ui_lookup_call(argv[1]);
-        hc_ui_view(1);
+        ask(1, argc >= 2 ? argv[1] : 0);
         say("HamClock: LOOKUP (card's cached records only; online lookups off, need HTTPS)\n");
         return CMD_OK;
     }
     if (argc >= 1 && same_text(argv[0], "map")) {
-        hc_ui_view(0);
+        ask(0, 0);
         say("HamClock: map\n");
         return CMD_OK;
     }
