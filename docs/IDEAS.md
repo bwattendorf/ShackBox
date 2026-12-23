@@ -34,6 +34,18 @@ in CLAUDE.md as well, word for word.
 
 ## Safety & fixes
 
+### Fix: WEATHER page fetches nothing
+
+Status: Fixing (issue #103). Found on the radio 2026-12-23 (beta.1, Wi-Fi
+joined, GPS time known): MENU > DIGITAL > WEATHER only said what it "would
+fetch" and never fetched anything, so no forecast ever showed. Fixed on
+master 9afc50b1d: app/wx_fetch.c drives the weather library's fetch over
+the Wi-Fi module's TLS connection, only while the page is open, Wi-Fi is
+joined and the GPS time is known. Sources: the NWS (US only) and NOAA
+SWPC, User-Agent "ShackBox" only (tests/test_wx_fetch.c). Radio retest on
+the 12:00 build: the first time the module's TLS is used on a radio.
+Outside the US there is no forecast source yet (see the weather item).
+
 ### Fix: FT8 on a busy band
 
 Status: Fixing (issue #100). Found on the radio 2026-12-23 (beta.1, 20 m,
