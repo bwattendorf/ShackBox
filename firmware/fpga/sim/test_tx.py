@@ -4,8 +4,12 @@
 - z = e^(+j 2 pi 3 kHz t), sent as the SHARC sends it (slot 1 = -Im z):
   out at f + 3 kHz, the other side far down;
 - mid-scale while the transmit bit is off, when the frames stop (the
-  watchdog), and from 25 MHz up."""
+  watchdog), and from 25 MHz up;
+- the frames' toggle taken a clock early or late (trx.sdc leaves the MCLK
+  to X_T9 crossing untimed) or at uneven gaps while not transmitting (the
+  MCLK PLL locking): the output as clean as without."""
 import math
+import random
 
 import cocotb
 import numpy as np
@@ -28,25 +32,31 @@ def word(v):
     return int(round(max(-1.0, min(1.0 - 2**-31, v)) * 2**31)) & 0xFFFFFFFF
 
 
-async def run(dut, z, n, inc, on=1, frames=True, skip=12 * R):
-    """z(k): the k-th frame's complex sample; n codes after skip clocks"""
+async def run(dut, z, n, inc, on=1, frames=True, skip=12 * R, late=lambda k: 0, on_at=None):
+    """z(k): the k-th frame's complex sample; n codes after skip clocks;
+    late(k): clocks the k-th frame's toggle comes after k R (late(0) >= 0);
+    on_at: the transmit bit off until that clock, then on"""
     cocotb.start_soon(Clock(dut.clk, 15.5, unit="ns").start())
     dut.inc.value = inc
-    dut.on.value = on
+    dut.on.value = on if on_at is None else 0
     dut.vu_ok.value = 0
     dut.fix_step.value = 0
     dut.fix_iq.value = 0
     dut.tog.value = 0
     out = []
     tog = 0
+    k = 0
     for c in range(skip + n):
         await FallingEdge(dut.clk)
-        if c % R == 0 and (frames or c < skip // 2):
-            v = z(c // R)
+        if c == on_at:
+            dut.on.value = 1
+        if c == k * R + late(k) and (frames or c < skip // 2):
+            v = z(k)
             dut.slot0.value = word(v.real)
             dut.slot1.value = word(-v.imag)
             tog ^= 1
             dut.tog.value = tog
+            k += 1
         await ReadOnly()
         if c >= skip:
             out.append(int(dut.code.value))
@@ -61,6 +71,21 @@ def level(x, hz):
     """the amplitude of the tone at hz in x"""
     t = np.arange(len(x)) / FS
     return 2 * abs(np.sum(x * np.exp(-2j * math.pi * hz * t))) / len(x)
+
+
+def rest_db(x, hz):
+    """everything but the tone at hz (a whole number of cycles in x) and
+    DC, in dB against the tone"""
+    w = np.exp(2j * math.pi * hz * np.arange(len(x)) / FS)
+    y = x - x.mean()
+    tone = 2 * np.real(np.sum(y * np.conj(w)) / len(y) * w)
+    return 10 * math.log10(np.mean((y - tone) ** 2) / np.mean(tone ** 2))
+
+
+def tone3k(k):
+    """z = 0.5 e^(+j 2 pi 3 kHz t)"""
+    return 0.5 * complex(math.cos(2 * math.pi * 3000 * k / 48000),
+                         math.sin(2 * math.pi * 3000 * k / 48000))
 
 
 @cocotb.test()
@@ -107,3 +132,39 @@ async def watchdog(dut):
     # frames stop half-way through skip; 2^16 clocks later the DAC is quiet
     x = await run(dut, lambda k: 0.5 + 0j, 2000, inc_of(7.2e6), frames=False, skip=2**17 + 2 * R)
     assert not x.any()
+
+
+@cocotb.test()
+async def toggle_a_clock_early_or_late(dut):
+    # trx.sv's toggle crosses from MCLK to X_T9 untimed (trx.sdc puts the
+    # two in different asynchronous groups): where it lands is the
+    # placement's, and if it lands on X_T9's edge the two flip-flops take
+    # it a clock early or late, frame by frame. A CIC interpolator fed
+    # ticks that are not exactly R apart does not forget it: the error
+    # grows as t^3 in its integrators, and the DAC gets noise.
+    rnd = random.Random(705)
+    jit = [0] + [rnd.choice((-1, 0, 1)) for _ in range(100)]
+    f, fa = 7.2e6, 3000.0
+    x = await run(dut, tone3k, 4 * 21504, inc_of(f), late=lambda k: jit[k])
+    up, down, rest = level(x, f + fa), level(x, f - fa), rest_db(x, f + fa)
+    dut._log.info("jittered toggle: wanted %.1f LSB, other side %.2f LSB, the rest %.1f dB",
+                  up, down, rest)
+    assert abs(up - 0.5 * GAIN * droop(fa) * 2048) < 3, up
+    assert 20 * math.log10(max(down, 1e-9) / up) < -50, (up, down)
+    assert rest < -50, rest
+
+
+@cocotb.test()
+async def clean_after_uneven_frames_while_off(dut):
+    # Not transmitting, just after configuration: the MCLK PLL still
+    # locking (frames at uneven gaps), the SHARC held in reset with its
+    # line high (all ones: -1 LSB); then the SHARC's zeros. The next
+    # transmission must not carry the interpolator's leftovers.
+    rnd = random.Random(1)
+    gaps = [0] + [rnd.randint(-40, 40) for _ in range(24)]
+    x = await run(dut, lambda k: complex(-2**-31, 2**-31) if k < 30 else 0j, 20 * R,
+                  inc_of(7.2e6), skip=60 * R, late=lambda k: gaps[k] if k < len(gaps) else 0,
+                  on_at=60 * R)
+    dut._log.info("keyed after uneven frames while off: codes %d .. %d from mid-scale",
+                  x.min(), x.max())
+    assert not x.any(), (x.min(), x.max())
