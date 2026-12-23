@@ -755,6 +755,8 @@ test:
 	[ $$s -le 1 ] || echo "test_eeprom_backup: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_ic705_update.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_ic705_update: stopped (status $$s), 1 checks, 1 failed"; \
+	python3 ../tools/test_region_code_line.py; s=$$?; \
+	[ $$s -le 1 ] || echo "test_region_code_line: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/mktz.py --check; s=$$?; \
 	[ $$s -le 1 ] || echo "mktz: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_tx_paths.py; s=$$?; \

@@ -298,6 +298,12 @@ the **Beta bug report** form:
   plan, **keep to your own licence**: the plans do not know your licence
   class. The plan you choose is kept for the next start. Status:
   PC-tested, radio check pending.
+  **Own a European, UK or other non-US IC-705?** Help it get its own plan:
+  run `python ic705_update.py --cmd region` (firmware/tools) with the
+  radio on USB (it only reads) and send the "sub-CPU" and "EEPROM code"
+  lines with GitHub's "Region code" issue form. Do not send the "EEPROM
+  tag" line or your serial number. Maintainers turn the two lines into a
+  table entry with `tools/region_code_line.py`.
 - **4 m (70 MHz).** In the UK plan only, and locked until it has been
   checked on the bench ("4 m: not bench-checked yet").
 - **Online services send data about you.** PSKReporter spotting sends

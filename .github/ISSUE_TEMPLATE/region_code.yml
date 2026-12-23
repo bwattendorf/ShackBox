@@ -1,0 +1,57 @@
+name: Region code (European, UK or other non-US IC-705)
+description: Send your radio's region code so ShackBox can give it the right transmit band plan
+title: "[region code] "
+labels: ["finding", "area: safety"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ShackBox gives a radio the transmit band plan of its own region only when
+        it knows the radio's region code. Until then every radio except the
+        development radio starts on the narrowest plan (issue #102).
+
+        To read the code: connect the radio to a computer by USB with ShackBox
+        running, then run `python ic705_update.py --cmd region` (firmware/tools).
+        This only reads; nothing is written to the radio.
+
+        **Paste only the two lines asked for below.** Do not paste the
+        "EEPROM tag" line, your serial number, or anything from a backup file.
+  - type: input
+    id: country
+    attributes:
+      label: Country the radio was sold in
+      description: e.g. Germany, United Kingdom, Canada
+    validations:
+      required: true
+  - type: dropdown
+    id: stock_plan
+    attributes:
+      label: The band plan the stock Icom firmware uses on this radio
+      description: The region its stock firmware transmits in
+      options:
+        - "Europe (CEPT)"
+        - "United Kingdom"
+        - "United States / Canada"
+        - "Other (say which in the notes)"
+        - "Not sure"
+    validations:
+      required: true
+  - type: input
+    id: sub_line
+    attributes:
+      label: The "sub-CPU" line
+      description: 'e.g.  sub-CPU: E, version "E", code 12 34 56'
+    validations:
+      required: true
+  - type: input
+    id: ee_line
+    attributes:
+      label: The "EEPROM code" line
+      description: "e.g.  EEPROM code: 12 34 56 00"
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Anything else (e.g. the radio was bought used from another country)
