@@ -34,6 +34,17 @@ in CLAUDE.md as well, word for word.
 
 ## Safety & fixes
 
+
+### Fix: hotspot REFL key on YSF
+
+Found on the radio 2026-12-23 (noon build, network only, RF transmit
+locked; issue #105). With SETUP > NET on YSF and linked, the main page's
+second key shows the YSF room's name, but tapping it opens the DExtra
+editor ("Reflector: XRF and three digits") with the saved XRF reflector;
+MOD and HOST are DExtra's too. The page's status (struct hs_status) has no
+network field, so it cannot tell. Wanted: the three keys act only for
+DExtra (hidden, or pointing to SETUP, on the other networks), with a test
+that fails first. Not in today's build.
 ### Fix: WEATHER page fetches nothing
 
 Status: Fixing (issue #103). Found on the radio 2026-12-23 (beta.1, Wi-Fi
