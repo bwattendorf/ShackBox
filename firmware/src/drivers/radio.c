@@ -1104,7 +1104,7 @@ static void mode_words(int mode, int band)
 
 static volatile uint32_t sub_hz, sub_sent = 0xFFFFFFFF;
 static volatile uint32_t sub_sent_at;   /* ticks() when sub_sent went out */
-static volatile int lo_settled;         /* LO_LOCK_MS since then (ticks() wraps) */
+static volatile int lo_settled;         /* LO_LOCK_MS since then (ticks() wraps); radio_sub_apply's only */
 static volatile int sub_tx, sub_tx_sent;   /* transmit, to the sub-CPU: asked, done */
 
 /* The V/UHF LO (the sub-CPU's LMX2571, used from 25 MHz up) set up again
@@ -1133,11 +1133,11 @@ int radio_lo_bad(void)
         return 0;
     if (sub_hz != sub_sent)             /* not sent yet: its lock not known */
         return 0;
-    if (!lo_settled) {
-        if (ticks() - sub_sent_at < LO_LOCK_MS * TICKS_PER_MS)
-            return 0;
-        lo_settled = 1;
-    }
+    /* settled: radio_sub_apply's to say (one writer, #107: written here
+       from any task it raced a new frequency's lo_settled = 0, and UNLK
+       of a LO still locking read as bad: a needless drop below 470 MHz) */
+    if (!lo_settled)
+        return 0;
     return radio_pll_unlk();
 }
 
@@ -1849,15 +1849,18 @@ void radio_sub_apply(void)
         sub_resend = 0;
         v = ++hz;
     }
-    if (hz == sub_sent)
+    if (hz == sub_sent) {
+        if (!lo_settled && ticks() - sub_sent_at >= LO_LOCK_MS * TICKS_PER_MS)
+            lo_settled = 1;             /* radio_lo_bad() may read UNLK from now */
         return;
+    }
     for (int i = 4; i >= 0; i--) {
         bcd[i] = (uint8_t)(v % 10 | (v / 10 % 10) << 4);
         v /= 100;
     }
+    lo_settled = 0;                     /* before the sub-CPU retunes */
     sublink_write(6, bcd, 5);
     sub_sent_at = ticks();
-    lo_settled = 0;
     sub_sent = hz;
     if (!radio_start_times.freq_ms) {
         radio_start_times.freq_ms = start_ms();
