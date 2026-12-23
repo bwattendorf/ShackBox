@@ -126,3 +126,19 @@ low-conflict (comments/docs). riscon-research, p25-phase2, tinysa-tool are libra
   fpga/put/restart) in the file fails the build.
 - NOTE: cloud/dv-directory appeared again in this batch but was already fired at 14:55 and is
   running — not re-fired.
+
+## Update ~18:14 ET — merged the safe docs/tools to master (from chat)
+
+- MERGED TO MASTER (a33d9c39), build-safe, no firmware code touched:
+  - cloud/riscon-research  -> docs/RISCON.md
+  - cloud/nightly-checks   -> firmware/tools/ui_checks_new.py (+test), firmware/docs/NIGHTLY.md
+  Don't re-merge these two.
+- NOT merged — each conflicts ONLY on a shared docs file the laptop also edited for v0.6.0-beta.0
+  (trivial union-resolve on the laptop; the code/tool files themselves are clean):
+  - cloud/hs-provenance        conflict: docs/PROVENANCE.md
+  - cloud/release-notes-refresh conflict: README.md
+  - cloud/tinysa-tool           conflict: docs/PROVENANCE.md, docs/BENCH_TINYSA.md
+    (tools/tinysa_log.py + test are new/clean; needed for tomorrow's bench)
+- ALL firmware branches still for the laptop, in dependency order (RAM trio together:
+  lib-ram-diet moves crate C signatures -> move the firmware callers; settings-bytes owns
+  the 864+ numbering before my-call/others), with the ARM build + host tests after each.
