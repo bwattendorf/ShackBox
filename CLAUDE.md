@@ -975,7 +975,8 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   over-read found the same way is fixed on hotspot-full 53c95c4dc.)
   Fixed on master 559bb5572 (a multiply, not a shift; test_dig_half under
   UBSan stops with the old line); in card-m1224, self-test 257/0.
-- Fix (pre-existing, Linux and Windows): two Rust tests fail on master:
+- Fixed (2026-12-23 checked, issue #6 closed: 5614823ed and 9de6d0798;
+  both pass in debug and release): two Rust tests failed on master:
   crates/ais tests/common/mod.rs:39 shift overflow in the test helper
   (rx other_types_give_type_and_mmsi), and `update --test memory` stack
   overflow. cloud/two-old-test-fails if started; never weaken either test.
@@ -1147,6 +1148,9 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   cloud/region-plans (merged 2026-12-22) adds the library cross-check.
   Left: the codes of real EU/UK radios (from owners' `region` output),
   and a radio retest of `region` on the US radio before Added.
+  Added 2026-12-23: retested 12-22 (card-m1224) and 12-23 (beta.1 start
+  log: the us plan); issue #7 closed. The EU/UK codes are their own item,
+  #102 ([details](docs/IDEAS.md#region-codes-of-eu-and-uk-radios)).
 
 - From the settings pass (cloud/settings-digital2, 2026-12-20; details in
   that branch's firmware/docs/SETTINGS_DIGITAL.md "Remaining for the

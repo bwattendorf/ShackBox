@@ -472,6 +472,14 @@ audio codec written from the ETSI specification; DV to EchoLink passes
 through two lossy codecs, so it sounds rougher. Only if the research says
 EchoLink allows it.
 
+### Region codes of EU and UK radios
+
+Status: Planned (2026-12-23, issue #102; follow-up of #7, closed). The
+per-region transmit plans are built and retested on the US radio, but only
+the development radio's region code is known. Codes of real European and UK
+IC-705s, from their owners' `region` output, let those radios use their own
+plan instead of the narrowest. Data from owners only; no Icom files.
+
 ### HamClock app land outline
 
 Status: Planned (noticed by Bruce 2026-12-23 on beta.1; issue #101).
