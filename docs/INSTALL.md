@@ -126,13 +126,25 @@ hold your radio's calibration and network settings.
 
 ## 1. Download and unzip
 
-1. Download `ShackBox-<version>.zip` from the ShackBox releases page.
-2. Unzip it into a folder of its own (for example `Downloads\ShackBox`).
-   Inside you find `shackbox-setup.py`, `shackbox-setup.bat`, `INSTALL.md`
+1. Download `ShackBox-<version>.zip` from the ShackBox releases page,
+   <https://github.com/bwattendorf/ShackBox/releases> (the Downloads
+   section of <https://shackbox.app/#get> links it).
+2. Check the download: the Downloads section gives its SHA-256. On
+   Windows, `certutil -hashfile ShackBox-<version>.zip SHA256` in a command
+   prompt, or `Get-FileHash ShackBox-<version>.zip -Algorithm SHA256` in
+   PowerShell; on macOS `shasum -a 256 ShackBox-<version>.zip`; on Linux
+   `sha256sum ShackBox-<version>.zip`. If it differs, download it again.
+3. Unzip it into a folder of its own (for example `Downloads\ShackBox`).
+   Inside you find `shackbox-setup.py`, the Windows launchers
+   `ShackBox-Setup.bat`, `ShackBox-Update.bat` and
+   `ShackBox-EEPROM-Backup.bat` with `README-WINDOWS.txt`, `INSTALL.md`
    (this guide), an `IC-705` folder and a `tools` folder.
-3. Optional: `SHA256SUMS.txt` lists a checksum for every file; the setup
-   tool checks the card files against it for you.
-4. Put Icom's `705E141.dat` or `705E140.dat` somewhere you can find it
+   `SHA256SUMS.txt` lists a checksum for every file; the setup tool checks
+   the card files against it for you.
+4. You need **Python 3.8 or newer**: on Windows from
+   <https://www.python.org/downloads/> (tick "Add python.exe to PATH" in its
+   installer); macOS and Linux usually have `python3`.
+5. Put Icom's `705E141.dat` or `705E140.dat` somewhere you can find it
    (the same folder is fine). The examples below say `705E140.dat`: use
    your file's name.
 
@@ -140,10 +152,14 @@ hold your radio's calibration and network settings.
 
 Put the microSD card in your computer's card reader. Then:
 
-- **Windows:** double-click `shackbox-setup.bat`. A window opens and asks
-  for the package and the card. Or, in a command prompt in that folder:
-  `py -3 shackbox-setup.py --package 705E140.dat --card E:\`
-  (use your card's drive letter).
+- **Windows:** double-click `ShackBox-Setup.bat`. A window opens and asks
+  for the package and the card; it stays open at the end so you can read
+  what happened. If Python is missing, it says where to get it and stops.
+  It needs no admin rights, downloads nothing and starts nothing but the
+  setup tool. Or, in a command prompt in that folder:
+  `ShackBox-Setup.bat --package 705E140.dat --card E:\` (the same as
+  `py -3 shackbox-setup.py --package 705E140.dat --card E:\`; use your
+  card's drive letter).
 - **macOS:** in Terminal, in that folder:
   `python3 shackbox-setup.py --package 705E140.dat --card "/Volumes/NO NAME"`
 - **Linux:**
@@ -168,15 +184,13 @@ What it does (it prints each step):
    `705J140.dat` only with `--untested`). Any other version is refused
    with a message, because a hook made for the wrong version could stop
    the radio from starting.
-2. **Makes `FPGA.BIN`** (the FPGA's configuration, Icom's) from your
-   package, and checks it against the known checksum.
-3. **Makes the hook package `705SDB40.dat`** from your package with
+2. **Makes the hook package `705SDB40.dat`** from your package with
    Open705's tool, then checks it again on its own: it must differ from
    your package only in the four places the hook changes. This takes a
-   minute or two.
-4. **Checks the card**: FAT32, not bigger than 32 GB (a warning), and not
+   minute or two. (It no longer makes `FPGA.BIN`: see below.)
+3. **Checks the card**: FAT32, not bigger than 32 GB (a warning), and not
    your computer's own disk.
-5. **Writes the card**, asking first if it would replace a different file
+4. **Writes the card**, asking first if it would replace a different file
    already there. It never touches other files on the card, and never
    writes, replaces or deletes your own ones (EEPROM backups, settings,
    `WIFI.TXT`, logs, recordings). It reads every file back to check it.
@@ -188,14 +202,30 @@ The card then holds:
 \IC-705\APP.BIN                     ShackBox                     (from the release)
 \IC-705\DSPPROG.BIN                 ShackBox's DSP program       (from the release)
 \IC-705\WORLD.MAP                   the world map                (from the release)
-\IC-705\FPGA.BIN                    made from your package       (Icom's; do not share)
+\IC-705\FPGATEST.BIN                Open705's FPGA               (from the release; VA3BPF, MIT)
 \IC-705\SHA256SUMS.txt              checksums of the files above
 \IC-705\Firmware\705SDB40.dat       the hook package             (Icom's + our hook; do not share)
 \IC-705\Firmware\705E140.dat        your own package, to go back to stock
 ```
 
-`FPGA.BIN` and `705SDB40.dat` contain Icom's code: they are for your radio
-only. Do not pass them on, and do not use files someone else made.
+`705SDB40.dat` contains Icom's code: it is for your radio only. Do not
+pass it on, and do not use one someone else made.
+
+**The FPGA.** No `FPGA.BIN` is made any more: stock's FPGA is in the
+radio's own flash, and the radio loads it from there when it needs it. The
+card gets `\IC-705\FPGATEST.BIN` instead: Open705's FPGA by VA3BPF (MIT;
+Open705 v0.3.0, SHA-256
+`64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65`, which
+the setup tool checks), and ShackBox starts on it by default. Stock's FPGA
+is one touch away at SET > Function > FPGA: Stock, and runs by itself,
+with a note on screen and in the log, if `FPGATEST.BIN` is missing or does
+not start. A Stock choice already saved in your settings stays Stock, and
+a `FPGA.BIN` an older release made stays on the card untouched (it is
+Icom's: do not pass it on). **Transmit on Open705's FPGA is refused**
+unless you allow it (step 9): it has a known fault that leaves the
+opposite sideband only 14 to 34 dB down on SSB and the data modes. To
+transmit, choose FPGA: Stock. The web installer on shackbox.app lays out
+the same files from the same package.
 
 Optional: `--splash MYPIC.BMP` puts your own 480 x 272 BMP on the card as
 the start screen picture.
@@ -252,8 +282,8 @@ hook (step 8) blinks why it did not start the card.
 4. **Copy your EEPROM backup off the card** (step 0, point 3):
    `\IC-705\EEPR705.BIN` and `EEPR706.BIN`, made at this first start.
    Optional second copy over USB, with ShackBox running and the USB cable
-   in: `python3 tools/eeprom_backup.py --serial COM5` (Windows; your COM
-   port) or `--serial /dev/ttyACM0` (Linux), or over Wi-Fi once set up,
+   in: `python3 tools/eeprom_backup.py --serial COM5` (Windows, or
+   `ShackBox-EEPROM-Backup.bat --serial COM5`; your COM port) or `--serial /dev/ttyACM0` (Linux), or over Wi-Fi once set up,
    `python3 tools/eeprom_backup.py --tcp ic705.local --password PW` (PW: your `CONSOLE_PASSWORD`). It needs pyserial
    for USB (`pip install pyserial`).
 
@@ -299,23 +329,28 @@ All on the radio: MENU, then SET (page 2 of the MENU).
 
 ## 6. Updating later
 
-New ShackBox versions only change files on the card; the hook and
-`FPGA.BIN` stay. Copy the card's `\IC-705` and `\SHACKBOX` folders to
+New ShackBox versions only change files on the card; the hook stays.
+Copy the card's `\IC-705` and `\SHACKBOX` folders to
 your computer first.
 
 - **With a card reader:** switch the radio off and take the card out. Run
   the new release's `shackbox-setup` again with the same package and card
   (it replaces the changed files, asking first, and leaves the rest), or
-  copy `BOOT.BIN`, `APP.BIN`, `DSPPROG.BIN` and `WORLD.MAP` from the new
-  release's `IC-705` folder to `\IC-705\` on the card. Put the card back,
+  copy `BOOT.BIN`, `APP.BIN`, `DSPPROG.BIN`, `WORLD.MAP` and
+  `FPGATEST.BIN` from the new release's `IC-705` folder to `\IC-705\` on
+  the card. Put the card back,
   then [power down fully and tap POWER](#power-down-fully-then-power-up-into-shackbox).
-- **Over USB, card in the radio** (needs `pip install pyserial`), with
-  ShackBox running and the USB cable in:
+- **Over USB, card in the radio** (needs pyserial: `pip install pyserial`,
+  on Windows `py -3 -m pip install --user pyserial`), with ShackBox running
+  and the USB cable in (on Windows, `ShackBox-Update.bat` takes the same
+  options as `python3 tools/ic705_update.py`):
   `python3 tools/ic705_update.py IC-705/BOOT.BIN IC-705/APP.BIN IC-705/DSPPROG.BIN --restart`
   The tool sends the files, then restarts ShackBox with them.
 - **Over Wi-Fi:**
   `python3 tools/ic705_update.py --host ic705.local IC-705/BOOT.BIN IC-705/APP.BIN IC-705/DSPPROG.BIN --restart`
-  (add `--password` followed by your `CONSOLE_PASSWORD`).
+  (add `--password` followed by your `CONSOLE_PASSWORD`, or set the
+  `IC705_CONSOLE_PASSWORD` environment variable). Over USB no password is
+  needed.
 
 After a USB or Wi-Fi update the radio restarts by itself. If it then
 shows Icom's firmware, or nothing,
@@ -498,8 +533,10 @@ numbers, EEPROM files) and never paste WIFI.TXT or a password.
 > and power limits. You are the control operator and responsible for your
 > signal. Power control above RF POWER 10 % has not been verified
 > (Open705's own note), so this build holds every transmission to 10 %
-> whatever the settings say. On Open705's test FPGA, harmonics and spurs
-> have not yet been checked against stock's.
+> whatever the settings say. On Open705's FPGA, harmonics and spurs
+> have not yet been checked against stock's, and it has a known sideband
+> fault (the opposite sideband only 14 to 34 dB down on SSB and data):
+> transmit on stock's FPGA.
 
 **Before you go on the air**
 
@@ -597,12 +634,14 @@ The README has the full list:
 | Step | Status |
 |---|---|
 | Hook install through MENU > SET > SD Card > Firmware Update, `705E140.dat` | Done on real radios by Open705 (and its diagnostic hook `705SDB4D.dat`). |
-| `shackbox-setup`'s `FPGA.BIN` and `705SDB40.dat` | Byte-identical to the files Open705's build makes from the same `705E140.dat` (checked on a computer). |
+| `shackbox-setup`'s `705SDB40.dat` | Byte-identical to the file Open705's build makes from the same `705E140.dat` (checked on a computer). |
+| `FPGATEST.BIN` (Open705's FPGA) | Receive checked on a radio on both FPGAs (2026-12-19). Transmit refused by default: known sideband fault. |
+| The Windows launchers (`.bat`) | Run by hand on Windows: Python found, missing Python and missing pyserial reported, usage shown; their content checked by the release tests. |
 | A card made by `shackbox-setup`, on a radio | **Not tried yet.** |
 | `shackbox-setup` on Windows, macOS, Linux | Unit tests on Windows and Linux with made-up files; one real run on Linux into a folder. Not run against a real SD card or on macOS yet. |
 | `705E141.dat` 1.41 (export radios) | **Untested: checked on a computer, not yet installed on a radio with ShackBox.** Refused unless you add `--untested`. Known by SHA-256 (`707d4010...74c6`); its bootstrap is the stock one and its `FPGA.BIN`, aux, DSP and WLAN parts are byte-identical to 1.40's, only Icom's main program differs; its `705SDB40.dat` passes the hook package check, and the web installer's files are byte-identical to `shackbox-setup`'s. Other 1.41 files are refused. |
 | `705J140.dat` 1.40 (Japanese radios) | **Never tried on a radio.** Refused unless you add `--untested` (or its old name `--japanese-untested`). With it, `shackbox-setup` builds the card on a computer (known by SHA-256; its `705SDB40.dat` differs from `705J140.dat` only at the hook's places, checked; its `FPGA.BIN` is the same as from `705E140.dat`). Other Japanese versions are refused. |
-| EEPROM backup tool | Tested against a simulated radio only. |
+| EEPROM backup tool | Run on a real radio over USB (2026-12-16): both chips read, the same bytes as ShackBox's own backup on the card. |
 | Transmit on ShackBox builds | **Partly checked on the bench** (December 2026, into a dummy load at 1 %): the switch, the 1 % cap and the time-out timer held. Spectrum, deviation and spurs **not measured yet**. OFF by default, Max TX Power 1 %, held to 10 % by the build. |
 
 ## Release blockers
@@ -621,15 +660,17 @@ solved.
    `705J140.dat` 1.40 (with `--untested`), but it has never been
    installed on a radio: the hook, FPGA, band limits and menus need a
    Japanese beta tester with a backup.
-4. **The EEPROM backup must pass on a real radio** before release: the
-   backup tool (and the planned automatic backup at start) checked against
-   a real radio's chips.
-5. **Bench transmit tests:** dummy-load transmit tests, the SWR trip and
+4. **Bench transmit tests:** dummy-load transmit tests, the SWR trip and
    the transmit watchdog checked on the bench.
-6. **`FPGA.BIN` is made by the user.** Until ShackBox's own FPGA design
-   replaces it, every user needs Python and Icom's package to make it; it
-   can never be shipped.
-7. **A card made by `shackbox-setup` has not been tried on a radio yet.**
+5. **Open705's FPGA has a transmit sideband fault.** It ships as the
+   default FPGA with transmit on it refused; the fix ("fixed2") is built
+   and waits for its other-sideband bench check.
+6. **A card made by `shackbox-setup` has not been tried on a radio yet.**
+
+(Settled since earlier releases: the EEPROM backup passed on a real radio
+on 2026-12-16; `FPGA.BIN` no longer has to be made, since Open705's FPGA
+ships and stock's loads from the radio. The hook package is still made by
+the user from Icom's package, with Python or the web installer.)
 
 ## Doing it by hand
 
@@ -642,9 +683,11 @@ python3 tools/dsp_split.py dec/dsp.image.bin split
 python3 tools/hook/make_dat.py 705E140.dat tools/hook/hook.bin 705SDB40.dat
 ```
 
-Copy only `split/FPGA.BIN` to `\IC-705\` (the `DSPPROG.BIN` next to it is
-Icom's own; use ShackBox's from the `IC-705` folder), `705SDB40.dat` to
-`\IC-705\Firmware\`, and the four files from `IC-705` to `\IC-705\`.
+Copy `705SDB40.dat` to `\IC-705\Firmware\` and the files from `IC-705`
+(including `FPGATEST.BIN`) to `\IC-705\`. The first two commands are only
+needed if you want stock's `FPGA.BIN` on the card as well (you do not: the
+radio loads stock's from its own flash); if you run them, copy only
+`split/FPGA.BIN` (the `DSPPROG.BIN` next to it is Icom's own).
 Delete `dec` and `split` afterwards. `make_dat.py` refuses anything but the
 stock 1.40/1.41 bootstrap; if it stops with an error, nothing was written:
 install nothing.

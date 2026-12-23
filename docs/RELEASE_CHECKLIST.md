@@ -22,16 +22,33 @@ section lists the same items.
       `--untested` (checked on a computer). Install its `705SDB40.dat` on a
       radio, start ShackBox, check stock fallback; then move it to the
       tested list (shackbox_setup.py KNOWN_PACKAGES, site/install/js/ic705.js).
-- [ ] **EEPROM backup must pass** on a real radio (tools/eeprom_backup,
-      and the automatic backup at start once wired in).
 - [ ] **Bench transmit tests:** dummy-load transmit, the SWR trip and the
       transmit watchdog checked on the bench.
-- [ ] **FPGA.BIN is user-made.** Every user must make it from their own
-      Icom package with `shackbox-setup` until our own FPGA design replaces
-      it; it can never be shipped.
+- [ ] **Open705's FPGA transmit fault.** `FPGATEST.BIN` (the default
+      FPGA) pairs each transmit I sample with the previous Q: on SSB and
+      data the opposite sideband is only 14-34 dB down. Transmit on it
+      stays refused (TX on Test FPGA); the release notes must say so and
+      tell testers to transmit on FPGA: Stock. Settled when a fixed build
+      is bench-checked and pinned in its place.
+- [ ] **FPGATEST.BIN redistribution.** A Quartus-made bitstream of an MIT
+      design (only the `altpll` primitive from the vendor): generally
+      distributable for Intel/Altera parts; Bruce confirms before the
+      release (docs/PROVENANCE.md).
 - [ ] **A card made by `shackbox-setup` tried on a real radio**: hook
       install, short press to ShackBox, hold POWER to stock, going back to
       stock with `705E140.dat`.
+
+Settled: the EEPROM backup passed on a real radio (2026-12-16);
+`FPGA.BIN` no longer has to be made by the user (Open705's FPGA ships as
+`FPGATEST.BIN`, stock's loads from the radio's own flash).
+
+## Version
+
+Pick the version before making anything: the release's tag is
+`v<version>` (for example `v0.5.0-beta.2`, the next pre-release after
+`v0.5.0-beta.1`), the zip is `ShackBox-<version>.zip`, and the site shows
+`<version>` (`site/card/VERSION.txt` and `RELEASE.json`, both written by
+`tools/site_card.py`).
 
 ## Making the archive
 
@@ -39,10 +56,43 @@ section lists the same items.
 2. `sh hook/build.sh` and `DIAG=1 sh hook/build.sh` (`hook.bin`,
    `hook_diag.bin`; needs the pinned arm-none-eabi-gcc on the PATH).
 3. `python3 tools/make_release.py --version X.Y.Z` writes
-   `dist/ShackBox-X.Y.Z.zip`. It refuses, and writes nothing, if any file
-   is Icom's or one of a user's private card files.
+   `dist/ShackBox-X.Y.Z.zip`: the card files, `IC-705/FPGATEST.BIN`
+   (from `card/`, or `--fpgatest FILE`; refused unless it has the pinned
+   SHA-256 `64aeef0a...5f65`), `shackbox-setup.py`, the tools, the
+   Windows launchers (`ShackBox-Setup.bat`, `ShackBox-Update.bat`,
+   `ShackBox-EEPROM-Backup.bat`, CRLF) and `README-WINDOWS.txt` (version
+   filled in), the guide, the notices and `SHA256SUMS.txt`. It refuses,
+   and writes nothing, if any file is Icom's or one of a user's private
+   card files, or if FPGATEST.BIN or a Windows file is missing.
 4. Unzip it into an empty folder and run
    `python3 shackbox-setup.py --package 705E140.dat --card <folder> --any-folder --dry-run`
-   from there.
-5. Never put `dist/` in git; never attach FPGA.BIN, a `.dat`, or anything
-   from a user's card to a release.
+   from there. On Windows, also double-click `ShackBox-Setup.bat` once
+   (with `--dry-run` from a command prompt).
+5. Never put `dist/` in git; never attach a `FPGA.BIN`, a `.dat`, or
+   anything from a user's card to a release.
+
+## Publishing (with Bruce's OK), site and release together
+
+1. Upload the zip to a new GitHub release (pre-release) with the tag
+   `vX.Y.Z...`, under its own name `ShackBox-X.Y.Z.zip`. The release notes
+   say: Transmit starts OFF, Max TX Power 1 %, the bench rule (dummy load,
+   1 %), Open705's FPGA sideband fault (transmit on Stock), the console
+   password for Wi-Fi updates, credit to Open705/VA3BPF, and the SHA-256
+   of the zip.
+2. Fill the site from that very file, from the repository's top level:
+   `python3 tools/site_card.py firmware/dist/ShackBox-X.Y.Z.zip --tag vX.Y.Z...`.
+   It copies the card files to `site/card/`, writes `SHA256SUMS.txt`,
+   `VERSION.txt` and `RELEASE.json` (the Downloads section's version, zip
+   size, SHA-256 and links, and each Windows tool's SHA-256). Check
+   `RELEASE.json`'s `zip.sha256` against the uploaded file
+   (`sha256sum`, `certutil -hashfile ... SHA256`).
+3. Run the site's tests: `node tools/site_test/test_site.mjs`,
+   `node tools/site_test/test_ideas.mjs`,
+   `node tools/site_test/test_release_json.mjs` (it checks that the page
+   takes the new `RELEASE.json`), `python3 tools/test_site_card.py`, and
+   with real Icom packages on hand
+   `node tools/site_test/test_site_real.mjs --zip ShackBox-X.Y.Z.zip 705E140.dat`
+   (the web installer's card equals `shackbox-setup`'s).
+4. Commit `site/card/` and merge, so the site deploys with the release.
+   Open https://shackbox.app/#get and check the version, the SHA-256 lines
+   and the zip link.

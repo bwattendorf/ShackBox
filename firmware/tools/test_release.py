@@ -286,6 +286,29 @@ def main():
         ok(status == 0 and (out2 / "ShackBox-0.5.0-beta2.int16-appsput-sdcard.zip").is_file(),
            "--version 0.5.0-beta2.int16-appsput: archive written (%s %s)" % (status, err))
 
+        # FPGATEST.BIN, Open705's FPGA: a card file only as the pinned bitstream
+        ft = write(root / "ft/FPGATEST.BIN", b"made-up Open705 bitstream " + bytes(300))
+        ok(release.card_reasons("FPGATEST.BIN", ft, ft.read_bytes()) != [],
+           "FPGATEST.BIN that is not the pinned one: refused by the card checks")
+        refused(good + [("FPGATEST.BIN", ft, True)], "FPGATEST.BIN not pinned", "not the Open705 FPGA")
+        saved_pin = release.FPGATEST_SHA256
+        release.FPGATEST_SHA256 = hashlib.sha256(ft.read_bytes()).hexdigest()
+        try:
+            ok(release.check(good + [("FPGATEST.BIN", ft, True)]) == [], "the pinned FPGATEST.BIN: taken")
+            with using(card, tools, docs, readme):
+                status, err = run(["--version", "0.5.0", "--fpgatest", str(ft), "--out", str(root / "dist-ft")])
+            zft = root / "dist-ft/ShackBox-0.5.0-sdcard.zip"
+            ok(status == 0 and zipfile.ZipFile(zft).read("ShackBox-0.5.0/IC-705/FPGATEST.BIN") == ft.read_bytes(),
+               "--fpgatest: IC-705/FPGATEST.BIN in the archive (%s %s)" % (status, err))
+            # Icom's own FPGA.BIN under the new name is still Icom's (its name pinned, its bytes not)
+            icomft = write(root / "ft2/FPGA.BIN", b"\xff" * 64)
+            refused(good + [("FPGATEST.BIN", icomft, True)], "a different bitstream as FPGATEST.BIN",
+                    "not the Open705 FPGA")
+        finally:
+            release.FPGATEST_SHA256 = saved_pin
+        ok(release.FPGATEST_SHA256 == "64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65",
+           "the pin is VA3BPF's Open705 v0.3.0 FPGATEST.BIN (docs/PROVENANCE.md)")
+
     print("test_release: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0
 

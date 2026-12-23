@@ -11,7 +11,7 @@ const state = { release: null, name: null, data: null, result: null };
 const WHAT = {
   'BOOT.BIN': "ShackBox's boot stage", 'APP.BIN': 'ShackBox', 'DSPPROG.BIN': "ShackBox's DSP program",
   'WORLD.MAP': 'the world map', 'SPLASH.BMP': 'the start screen picture',
-  'FPGA.BIN': "made from your package (Icom's; do not share)",
+  'FPGATEST.BIN': "Open705's FPGA by VA3BPF (MIT), the default; transmit on it refused until bench-checked",
   'SHA256SUMS.txt': 'checksums of the files above',
   '705SDB40.dat': "the hook package (Icom's + our hook; do not share)",
 };

@@ -37,17 +37,24 @@
 <section aria-labelledby="private-h">
   <h2 id="private-h">Your Icom file never leaves your computer</h2>
   <p>Everything happens inside this browser tab. Your Icom package (<code>705E141.dat</code> or <code>705E140.dat</code>) is read from your disk
-  by the page's own code, and the two files made from it, <code>FPGA.BIN</code> and
-  <code>705SDB40.dat</code>, are made right here. Nothing is uploaded: this site has no server
+  by the page's own code, and the one file made from it, the hook package
+  <code>705SDB40.dat</code>, is made right here. Nothing is uploaded: this site has no server
   program, no tracking and no analytics, and the page is not allowed to send anything anywhere
   (its security policy lets it fetch only its own files).</p>
   <p><strong>How to check:</strong> once this page has loaded and shows
   "ShackBox release files: loaded and checked" below, switch off Wi-Fi or unplug the network
   cable. Everything after that still works offline. You can also open your browser's developer
   tools (F12), Network tab: after the page's own files, nothing is sent.</p>
-  <p>Icom's terms allow its firmware for your own radio only. <code>FPGA.BIN</code> and
-  <code>705SDB40.dat</code> contain Icom's code: they are for your radio only. Do not pass them on,
-  and do not use files someone else made.</p>
+  <p>Icom's terms allow its firmware for your own radio only. <code>705SDB40.dat</code> contains
+  Icom's code: it is for your radio only. Do not pass it on, and do not use one someone else made.</p>
+  <p>No <code>FPGA.BIN</code> is made any more. The card gets <code>FPGATEST.BIN</code>, Open705's own
+  FPGA design by VA3BPF (MIT licence; Open705 v0.3.0), which ShackBox starts on by default; the page
+  checks it against its pinned SHA-256. Stock's FPGA stays in your radio's flash: choose SET &gt;
+  Function &gt; FPGA: Stock to use it, and the radio falls back to it by itself, and says so, if
+  <code>FPGATEST.BIN</code> is missing or does not start. Transmit on Open705's FPGA is refused until
+  you allow it at SET &gt; Function &gt; TX on Test FPGA (at every start): it has a known transmit fault
+  (on SSB and data the opposite sideband is only 14&ndash;34&nbsp;dB down) that is being fixed, so transmit
+  on stock's FPGA (SET &gt; Function &gt; FPGA: Stock) until then.</p>
   <p id="release-status" class="status" role="status" aria-live="polite">Loading the ShackBox release files...</p>
 </section>
 
@@ -106,8 +113,8 @@
     <input type="file" id="splash-file" accept=".bmp" aria-label="Your own start screen picture (BMP)"></p>
   </fieldset>
   <p><button type="button" id="make" disabled>Make the files</button></p>
-  <p>This checks your file, makes <code>FPGA.BIN</code> and the hook package <code>705SDB40.dat</code>,
-  checks them again on their own, and lists every file for the card. It takes a few seconds.</p>
+  <p>This checks your file, makes the hook package <code>705SDB40.dat</code>, checks it and every
+  card file (<code>FPGATEST.BIN</code> included) again on their own, and lists every file for the card. It takes a few seconds.</p>
   <ol id="log" class="log" aria-live="polite"></ol>
   <div id="error" class="error" role="alert" hidden></div>
 </section>
@@ -187,9 +194,13 @@
 <section aria-labelledby="tested-h">
   <h2 id="tested-h">What is tested and what is not</h2>
   <ul>
-    <li>Tested on a computer: with Icom's <code>705E140.dat</code>, this page's <code>FPGA.BIN</code>,
-      <code>705SDB40.dat</code>, <code>SHA256SUMS.txt</code> and the whole <code>\IC-705\</code> folder
-      are byte-identical to <code>shackbox-setup</code>'s.</li>
+    <li>Tested on a computer: with Icom's <code>705E140.dat</code>, this page's <code>705SDB40.dat</code>
+      is byte-identical to <code>shackbox-setup</code>'s. Both now lay out the same files in the same
+      order (<code>FPGATEST.BIN</code>, no <code>FPGA.BIN</code>), checked by the site's tests on made-up
+      files; the byte-for-byte run of the whole folder with Icom's real package is due again for this
+      release.</li>
+    <li>When the card is written straight to a folder, every file is read back and checked against
+      the card's <code>SHA256SUMS.txt</code>; a file that does not match is deleted and the page says so.</li>
     <li>Not tried on a radio: a card made by this page.</li>
     <li>Version 1.41 (<code>705E141.dat</code>): untested, never installed on a radio with ShackBox. With
       the box ticked, this page's files are byte-identical to <code>shackbox-setup --untested</code>'s

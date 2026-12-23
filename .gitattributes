@@ -25,3 +25,6 @@ web/test/morsebook_sample.txt text eol=lf
 web/test/fixtures/** -text
 web/test/theme_golden.txt text eol=lf
 web/test/ref/*.sh text eol=lf
+# Windows launchers in the release zip: CRLF on every checkout (cmd.exe reads them)
+tools/windows/*.bat text eol=crlf
+tools/windows/*.txt text eol=crlf

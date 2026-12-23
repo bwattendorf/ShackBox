@@ -116,6 +116,10 @@ simulator). Transmit always starts **OFF**, with Max TX Power at **1 %**.
 | MULTI: MONITOR and TPF | Coming | Shown as "not yet": there is no audio path for them yet |
 | Web PTT | Coming | Not yet tried on a radio; leave it OFF ([Web PTT](#web-ptt)) |
 | 4 m (70 MHz) | Coming | UK plan only, locked until bench-checked |
+| Network Terminal mode (DV GW > TERM) | Coming | Talk to a linked D-STAR, DMR, YSF or M17 network on the radio's own microphone; the radio never keys on the air. Its own USB-console switch, Transmit ON, a 3-minute talk limit ([Network Terminal mode](#network-terminal-mode)) |
+| Phone keyboard (`/kbd`) | Coming | Type into the field open on the radio from a phone or computer on the same Wi-Fi. Not yet tried from a phone ([Phone keyboard](#phone-keyboard)) |
+| Bluetooth SEARCH and PAIR | Beta | Find and pair a new device from ShackBox. On a radio a keyboard was found and paired (the module cannot connect to it: use the phone keyboard); a new headset not yet tried ([SET > Bluetooth Set](#set--bluetooth-set)) |
+| Wi-Fi console password | Coming | The web pages and the network console (port 7050) stay closed until `CONSOLE_PASSWORD` is set; `md` works over USB only ([Console password](#console-password)) |
 | FreeDV | Not in this release | It comes later as its own app (`APPS\FREEDV.BIN`) |
 
 ---
@@ -340,13 +344,25 @@ ShackBox repository. Read that guide once before you start.
   usually come as exFAT, which the radio cannot boot from. The simplest way
   is to format the card in the radio under Icom's firmware: MENU > SET >
   SD Card > Format (this erases the card).
-- A computer with **Python 3.8 or newer** (for `shackbox-setup` and the
-  update tool), or Chrome or Edge for the web installer.
+- A computer with **Python 3.8 or newer** from
+  <https://www.python.org/downloads/> (for `shackbox-setup` and the update
+  tool; on Windows tick "Add python.exe to PATH"), or Chrome or Edge for
+  the web installer.
 - **Icom's official firmware package** for your radio, downloaded from
   Icom: `705E140.dat` (1.40). Check your radio's version under Icom's
   firmware: MENU > SET > Others > Information > Version.
 - The ShackBox card files: the v0.6.0-beta.0 release zip (or the web
   installer, below).
+
+**Check what you downloaded.** The Downloads section of
+<https://shackbox.app/#get> gives the SHA-256 of the zip and of each
+Windows tool, and `SHA256SUMS.txt` in the zip lists every file. Compare:
+
+- Windows, Command Prompt: `certutil -hashfile ShackBox-VERSION.zip SHA256`
+- Windows, PowerShell: `Get-FileHash ShackBox-VERSION.zip -Algorithm SHA256`
+- macOS: `shasum -a 256 ShackBox-VERSION.zip`; Linux: `sha256sum ShackBox-VERSION.zip`
+
+If they differ, download it again.
 
 ### Back up first
 
@@ -360,8 +376,10 @@ Do this before anything else (`docs/BACKUP.md` has the details):
 3. **Your EEPROMs (calibration).** ShackBox copies both EEPROMs to the card
    by itself at its first start (`EEPR705.BIN`, `EEPR706.BIN`), and adds a
    dated copy when a chip changes (at most once a week). After the first
-   start you can also read them over USB with `tools/eeprom_backup.py`.
-   Both were checked on a real radio (2026-12-16) and gave the same bytes.
+   start you can also read them over USB with `tools/eeprom_backup.py`
+   (on Windows, `ShackBox-EEPROM-Backup.bat` in the release zip). Both
+   were checked on a real radio (2026-12-16) and gave the same bytes. The
+   backup is private to your radio: never share it.
 4. **ShackBox's own files:** copy the card's `\IC-705` and `\SHACKBOX`
    folders to your computer before every update.
 
@@ -370,27 +388,33 @@ they hold your radio's own calibration.
 
 ### Making the card
 
-There are two ways. Both build the two files that come from Icom's package
-(`FPGA.BIN` and the hook package `705SDB40.dat`) on your own computer, from
-your own copy. ShackBox never ships an Icom file.
+There are two ways. Both build the one file that comes from Icom's
+package, the hook package `705SDB40.dat`, on your own computer, from your
+own copy. ShackBox never ships an Icom file. `FPGA.BIN` is no longer made
+or needed: the card carries Open705's FPGA (`FPGATEST.BIN`, by VA3BPF, MIT
+licence), and stock's FPGA is loaded from the radio's own memory when you
+choose it (see [Choosing the FPGA](#choosing-the-fpga)).
 
 - **shackbox-setup** (in the release zip). On Windows, double-click
-  `shackbox-setup.bat`, or run
+  `ShackBox-Setup.bat` (it finds Python, runs the tool and keeps the
+  window open; no admin rights, nothing downloaded), or run
+  `ShackBox-Setup.bat --package 705E140.dat --card E:\` or
   `py -3 shackbox-setup.py --package 705E140.dat --card E:\` (your card's
-  drive). On macOS or Linux, `python3 shackbox-setup.py --package
+  drive). `README-WINDOWS.txt` in the zip explains the three launchers. On macOS or Linux, `python3 shackbox-setup.py --package
   705E140.dat --card /path/to/card`. `--gui` gives file pickers,
-  `--dry-run` shows what it would do. It checks your package, makes the two
-  files, checks them again, checks the card (FAT32, size) and writes the
-  card, asking before it replaces anything. It never touches your own
+  `--dry-run` shows what it would do. It checks your package, makes the
+  hook package, checks it again, checks the card (FAT32, size) and writes
+  the card, asking before it replaces anything. It never touches your own
   files on the card (EEPROM backups, settings, `WIFI.TXT`, logs,
   recordings).
 - **The web installer** (`https://shackbox.app/install/`). You pick your
   own `705E140.dat`; the page does everything inside your browser (nothing
   is uploaded) and gives you a zip, or writes the files straight to the card
-  in Chrome or Edge. It makes byte-identical files to `shackbox-setup`.
+  in Chrome or Edge. It lays out the same files as `shackbox-setup`.
 
-`FPGA.BIN` and `705SDB40.dat` contain Icom's code: they are for your radio
-only. Do not pass them on.
+`705SDB40.dat` contains Icom's code: it is for your radio only. Do not pass
+it on. A `FPGA.BIN` you made with an older release can stay on the card
+(it is used when you choose Stock); never pass it on either.
 
 **The FPGA in this release.** The release pins **VA3BPF's original
 Open705 FPGA**: `FPGATEST.BIN` from Open705 v0.3.0 (unchanged in 0.4.0 to
@@ -399,8 +423,8 @@ Open705 FPGA**: `FPGATEST.BIN` from Open705 v0.3.0 (unchanged in 0.4.0 to
 that file on the card it is the default; SET > Function > FPGA picks Stock
 or Open705 for the next start. Receive works on both (checked on the
 radio). **To transmit, use Stock** (see [Safety first](#2-safety-first)).
-Stock's `FPGA.BIN` is never shipped: `shackbox-setup` or the web installer
-makes it from your own copy of Icom's package.
+Stock's `FPGA.BIN` is never shipped, and is not needed: stock's FPGA loads
+from the radio's own memory.
 
 ### The hook (once)
 
@@ -479,10 +503,24 @@ its web page. The passwords are stored in plain text on the card:
 **never share `WIFI.TXT`**, and never paste it into a bug report. Joining
 Wi-Fi is **Tested on the radio**.
 
+### Console password
+
+`CONSOLE_PASSWORD=` in `WIFI.TXT` protects the radio's network console
+(TCP port 7050) and its web pages. **Set it before you use the radio over
+Wi-Fi: without it the web pages are closed** (they say only "No console
+password is set, so this page is closed"), every request for their data is
+refused, and the network console and the update tool over Wi-Fi are turned
+away. With it, the update tool over Wi-Fi needs `--password` (or the
+`IC705_CONSOLE_PASSWORD` environment variable). Over the USB cable no
+password is needed, and the console's `md` (memory read) works only there.
+The web page asks for the password once; after a wrong one it takes none
+for a second. It is stored in plain text in `WIFI.TXT`, never logged, and
+`WIFI.TXT` itself is never sent off the radio by `get`.
+
 ### Updating
 
-New ShackBox versions only change files on the card; the hook and
-`FPGA.BIN` stay.
+New ShackBox versions only change files on the card; the hook stays. A
+release also brings `FPGATEST.BIN` (Open705's FPGA): copy it too.
 
 Copy the card's `\IC-705` and `\SHACKBOX` folders to your computer first.
 
@@ -491,8 +529,10 @@ Copy the card's `\IC-705` and `\SHACKBOX` folders to your computer first.
   `\IC-705\`, or run the new release's `shackbox-setup` again with the
   same package and card. Put the card back, then
   [power down fully and tap POWER](#power-down-fully-then-power-up-into-shackbox).
-- **Over USB, card in the radio** (`pip install pyserial` once), with
-  ShackBox running and the USB cable in:
+- **Over USB, card in the radio** (`pip install pyserial` once; on
+  Windows `py -3 -m pip install --user pyserial`, then
+  `ShackBox-Update.bat` takes the same options as below), with ShackBox
+  running and the USB cable in:
 
   ```
   python3 tools/ic705_update.py IC-705/BOOT.BIN IC-705/APP.BIN IC-705/DSPPROG.BIN --restart
@@ -714,12 +754,15 @@ With Wi-Fi joined, a browser at `http://ic705.local/` (your `NAME` from
 changes (touch and drag with the mouse; the wheel turns the main dial), its
 keys and knobs, the receive audio (AUDIO, in the speaker grille) and, below,
 the console. The BBS mail is shown read-only at `/bbs` and the hotspot's
-dashboard at `/hotspot`. The page is plain HTTP on your own network, so
-it needs `CONSOLE_PASSWORD` in `WIFI.TXT` (see [Wi-Fi](#wi-fi)). Without
-one, every page (the front panel, the keyboard `/kbd`, HamClock, the BBS
-and the hotspot) says only "No console password is set, so this page is
-closed", and none of their data is sent. A PTT key can be added (see
-[Web PTT](#web-ptt)).
+dashboard at `/hotspot`; the top bar links them, and **Keyboard** opens
+the [phone keyboard](#phone-keyboard) at `/kbd`. The page is plain HTTP on
+your own network, so it needs `CONSOLE_PASSWORD` in `WIFI.TXT` (see
+[Console password](#console-password)). Without one, every page (the front
+panel, the keyboard `/kbd`, HamClock, the BBS and the hotspot) says only
+"No console password is set, so this page is closed", and none of their
+data is sent. It refuses requests made by other web sites (a page you
+visit cannot drive the radio) and gives each open page its own random
+token. A PTT key can be added (see [Web PTT](#web-ptt)).
 
 ---
 
@@ -871,8 +914,19 @@ PC-tested, radio check pending.
 
 Bluetooth ON/OFF, its status, AF Output (AUTO, SPK, HEADSET, BOTH), and the
 paired devices (touch a headset to use it; the MAIN dial scrolls the list).
-**Pairing new devices is "not yet": pair them in Icom's firmware first.**
 Status: **Tested on the radio** (earlier build).
+
+**SEARCH and PAIR** (new in this release) find and pair a new device from
+ShackBox itself, with the frames the stock firmware uses: SEARCH lists what
+it hears (FOUND), PAIR pairs the one you pick, and YES / NO answer the
+module when it asks to confirm a PIN or passkey; PAIRED shows the list.
+The console's `bt scan`, `bt found` and `bt pair` do the same. On a radio
+a search found a Bluetooth keyboard and paired it, but this module will
+not connect to a keyboard (it has no keyboard profile): use the
+[phone keyboard](#phone-keyboard) instead. Pairing a new headset this way
+has not been tried yet: if it fails, pair it in Icom's firmware as
+before. Status: search and pairing **Tested on the radio** with a
+keyboard; pairing a new headset not yet tried.
 
 #### SET > WLAN Set
 
@@ -1915,6 +1969,93 @@ over Wi-Fi, as a receiving station. Nothing goes on the air.
 
 Status: **PC-tested, radio check pending**: nothing has been sent to
 PSKReporter from a radio yet.
+
+### Network Terminal mode
+
+Like Icom's D-STAR Terminal Mode, for every network ShackBox links to:
+the IC-705 joins a reflector or talk group over its own Wi-Fi, you talk
+on the radio's own microphone with its PTT, and you hear the network on
+its speaker. **Nothing is transmitted on the air: the radio is never keyed
+in Terminal mode.** But what you say does go out on a real network, so it
+has its own locks:
+
+- MENU > DV GW, link as usual, then **TERM** on.
+- Terminal's own switch: `netterm unlock` on the **USB** console (not
+  Wi-Fi). It is locked at every start and never saved; while it is locked
+  a PTT only shows "Terminal TX locked". `netterm` shows the state and the
+  counters; `netterm lock` locks it again.
+- SET > Function > **Transmit** must be ON: Transmit OFF refuses the PTT
+  and ends a talk in progress (it is your "nothing goes out" switch).
+- A talk ends after **3 minutes**, like a time-out timer.
+- Refused, with the reason on the page: no link, no call sign, DMR
+  without a DMR ID or a talk group.
+- Your call and IDs come from SET > My Station and SET > DV My Station;
+  the DMR talk group from DV GW's SETUP.
+- **The DMR network password** (BrandMeister's hotspot password) goes in
+  `\SHACKBOX\CONFIG\HOTSPOT.TXT` as a line `DMR_PASSWORD=...`, or in DV
+  GW's SETUP. It is shown as stars, never logged and never sent in the
+  clear (the network asks for a SHA-256 answer). Keep `HOTSPOT.TXT`
+  private, like `WIFI.TXT`.
+
+Codecs: D-STAR AMBE for DExtra, AMBE+2 for DMR and YSF, Codec 2 3200 for
+M17. Status: **PC-tested, radio check pending**: tested on a
+computer against made-up servers only; nothing has yet been sent to a real
+reflector or network.
+
+### Phone keyboard
+
+The IC-705's Bluetooth module cannot connect to a keyboard. Instead, type
+from a phone, tablet or computer on the same Wi-Fi (with its own keyboard,
+or a Bluetooth keyboard paired to it):
+
+1. Open a text field on the radio first (an on-screen keyboard, a call
+   sign or a number popup).
+2. On the phone, open `http://<radio>/kbd` (for example
+   `http://ic705.local/kbd`, or the address shown on SET > WLAN Set), or
+   **Keyboard** in the radio's web page's top bar. It asks for the
+   [console password](#console-password); with none set in `WIFI.TXT`
+   the page is closed.
+3. Type. Letters, digits, punctuation, Backspace, Delete, the arrow keys,
+   Home, End and Esc work; "A line at a time" sends a whole line on
+   Enter, for a slow link. The radio shows **WEB KBD** while a page is
+   connected.
+
+- **Enter** is the field's OK only where OK sends nothing on the air (a
+  setting, a call sign, a log entry, a password). Where OK would transmit
+  (PSK, RTTY, Olivia and Hell lines, the BBS's send, the APRS beacon),
+  the text is typed but Enter is held back: press OK on the radio.
+- A password field's text shows as stars on the page; nothing typed is
+  logged. Keys typed while no field is open are dropped.
+
+Status: **PC-tested, radio check pending** (not yet tried from a
+phone).
+
+### Choosing the FPGA
+
+The FPGA is the chip that turns the radio's signals into numbers and back.
+Two designs can run it:
+
+- **Open705's** (`\IC-705\FPGATEST.BIN`, by VA3BPF, MIT licence; it comes
+  with the release): the default whenever the file is on the card. With it:
+  the wide band scope (0 to 32 MHz) and WFM RDS. The status bar
+  says "TEST FPGA".
+- **Stock** (Icom's): loaded from the radio's own memory, so it needs no
+  file. It runs when you choose it, and by itself when `FPGATEST.BIN` is
+  missing or does not start (the screen says so).
+
+Choose at SET > Function > **FPGA**; it takes effect at the next start (the
+row offers a restart). **FPGA Running** shows which one runs now. If you
+chose Stock in an earlier build, that choice is kept.
+
+**Transmit on Open705's FPGA is refused** until you allow it at SET >
+Function > TX on Test FPGA, again at every start. It has a known fault:
+each transmit I sample is paired with the previous Q sample, so on SSB and
+the data modes the opposite sideband is only 14 to 34 dB down (FM and
+digital voice carry a mirror about 13 dB down). ShackBox's fixed build
+("fixed2") matched the original's transmit level on every band on the
+bench, but it waits for the other-sideband check before it ships. Until
+then, **transmit on Stock**.
+Receive on both was checked on the radio (2026-12-19).
 
 ### Wi-Fi on the radio
 

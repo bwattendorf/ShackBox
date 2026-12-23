@@ -8,11 +8,17 @@ Builds nothing: run `python3 build.py --test` first, and build the hooks
 user unzips and runs shackbox-setup from (docs/INSTALL.md):
 
     IC-705/BOOT.BIN, APP.BIN, DSPPROG.BIN, WORLD.MAP   ShackBox's card files (tools/release.py's checks)
+    IC-705/FPGATEST.BIN                                Open705's FPGA (VA3BPF, MIT), the radio's default:
+                                                       --fpgatest FILE, FPGATEST.BIN in --card, else
+                                                       card/FPGATEST.BIN; required, and only the pinned
+                                                       one (release.FPGATEST_SHA256)
     IC-705/SPLASH.BMP                                  only with --splash (your own picture)
     IC-705/APPS/NAME.BIN                               the apps: --app FILE, or APPS/ in --card
-    shackbox-setup.py, shackbox-setup.bat              makes FPGA.BIN and 705SDB40.dat from the
-                                                       user's own Icom package and lays out the card
-    tools/dsp_split.py, tools/decoder/ (with LICENSE)  what shackbox-setup uses, and the manual way
+    shackbox-setup.py                                  makes 705SDB40.dat from the user's own Icom
+                                                       package and lays out the card (no FPGA.BIN)
+    ShackBox-Setup.bat, ShackBox-Update.bat,           Windows launchers (../tools/windows/): find
+    ShackBox-EEPROM-Backup.bat, README-WINDOWS.txt     Python 3, run the tool, pause; CRLF
+    tools/dsp_split.py, tools/decoder/ (with LICENSE)  the manual way, and FPGA.BIN for whoever wants it
     tools/hook/make_dat.py, hook.bin, hook_diag.bin    the hook package tool and our hooks
     tools/ic705_update.py, tools/eeprom_backup.py      updating over USB/Wi-Fi, the EEPROM backup
     INSTALL.md, INSTALL.txt, images/                   the guide (docs/INSTALL.md of the repository)
@@ -24,6 +30,8 @@ SHA-256 of Icom's FPGA.BIN and DSPPROG.BIN), and the card files through its
 card checks. Any refusal: no archive is written.
 
     --card DIR, --add FILE, --app FILE, --splash BMP   as tools/release.py
+    --fpgatest FILE                        Open705's FPGATEST.BIN (default card/FPGATEST.BIN, not in git:
+                                           the FPGATEST.BIN asset of VA3BPF's Open705 v0.3.0 release)
     --self-check                           run tools/test_make_release.py
 
 Exit status: 0 written, 1 usage, 2 refused.
@@ -51,12 +59,13 @@ EXTRA_TOOLS = {
 }
 INSTALL_MD = TOP / "docs" / "INSTALL.md"
 DOCS_DIR = TOP / "docs"
-
-BAT = ("@echo off\r\n"
-       "rem ShackBox setup for Windows: double-click, or run from a command prompt.\r\n"
-       "rem Needs Python 3 from python.org (tick \"Add python.exe to PATH\").\r\n"
-       "py -3 \"%~dp0shackbox-setup.py\" %* 2>nul || python \"%~dp0shackbox-setup.py\" %*\r\n"
-       "pause\r\n")
+# Open705's FPGA: the radio's default, a required card file of every release (only the
+# pinned one, release.FPGATEST_SHA256). Not in git (*.BIN): put VA3BPF's file here.
+FPGATEST_DEFAULT = REPO / "card" / release.FPGATEST
+# the Windows launchers and their note, at the archive's top (CRLF, {version} filled in)
+WINDOWS_DIR = TOP / "tools" / "windows"
+WINDOWS = {n: WINDOWS_DIR / n for n in ("ShackBox-Setup.bat", "ShackBox-Update.bat",
+                                        "ShackBox-EEPROM-Backup.bat", "README-WINDOWS.txt")}
 IMAGE = re.compile(r"\]\((images/[A-Za-z0-9_.\-/]+\.(?:png|jpg))\)")
 
 
@@ -83,8 +92,11 @@ def to_text(md):
 def collect(a):
     """[(name in the archive, source path, is a card file)] of everything but the made texts."""
     items = release.collect(a)                     # card files, release.TOOLS, release.DOCS
+    if not any(is_card and n == release.FPGATEST for n, _, is_card in items):
+        items.append((release.FPGATEST, FPGATEST_DEFAULT, True))
     items.append(("shackbox-setup.py", SETUP, False))
     items += [(n, p, False) for n, p in EXTRA_TOOLS.items()]
+    items += [(n, p, False) for n, p in WINDOWS.items()]
     items.append(("INSTALL.md", INSTALL_MD, False))
     if INSTALL_MD.is_file():
         for img in images_of(INSTALL_MD.read_text(encoding="utf-8")):
@@ -101,6 +113,17 @@ def check(items):
                                                                               release.HOOK_MAX))
     if not any(n == "INSTALL.md" for n, _, _ in items):
         problems.append("INSTALL.md: missing")
+    fpga = [p for n, p, is_card in items if is_card and n == release.FPGATEST]
+    if not fpga:
+        problems.append("%s: not among the card files (--fpgatest FILE: VA3BPF's Open705 v0.3.0 "
+                        "FPGATEST.BIN, SHA-256 %s)" % (release.FPGATEST, release.FPGATEST_SHA256))
+    elif not fpga[0].is_file():
+        problems.append("(%s is the radio's default FPGA: the FPGATEST.BIN asset of VA3BPF's Open705 "
+                        "v0.3.0 release, SHA-256 %s; --fpgatest FILE, or put it at %s)"
+                        % (release.FPGATEST, release.FPGATEST_SHA256, FPGATEST_DEFAULT))
+    for n in WINDOWS:
+        if not any(m == n for m, _, _ in items):
+            problems.append("%s: missing" % n)
     return problems
 
 
@@ -112,14 +135,17 @@ def write_zip(out, version, items):
             md = data.decode("utf-8").replace("{version}", version)
             data = md.encode("utf-8")
             files.append(("INSTALL.txt", to_text(md).encode("utf-8")))
+        if n in WINDOWS:                       # cmd.exe and Notepad: CRLF; the version filled in
+            text = data.decode("utf-8").replace("\r\n", "\n").replace("{version}", version)
+            data = text.replace("\n", "\r\n").encode("utf-8")
         files.append(("IC-705/" + n if is_card else n, data))
-    files.append(("shackbox-setup.bat", BAT.encode()))
     # the made files go through the same refusals as the copied ones
     for n, d in files:
         why = release.icom_reasons(n, d)
         if why:
             raise SystemExit("make_release: %s: %s" % (n, "; ".join(why)))
-    files.sort(key=lambda f: (not f[0].startswith(("INSTALL", "shackbox-setup")), f[0]))
+    files.sort(key=lambda f: (not f[0].startswith(("INSTALL", "README-WINDOWS", "ShackBox-", "shackbox-setup")),
+                              f[0]))
     sums = "".join("%s  %s\n" % (hashlib.sha256(d).hexdigest(), n) for n, d in files)
     files.append(("SHA256SUMS.txt", sums.encode()))
     buf = io.BytesIO()
@@ -143,6 +169,7 @@ def main(argv=None):
     ap.add_argument("--add", action="append", help="one more card file")
     ap.add_argument("--app", action="append", help="an app, to IC-705/APPS/ (src/build/apps/XARA.BIN)")
     ap.add_argument("--splash", help="SPLASH.BMP to include (your own picture)")
+    ap.add_argument("--fpgatest", help="Open705's FPGATEST.BIN (default: card/FPGATEST.BIN)")
     ap.add_argument("--out", default=str(REPO / "dist"), help="where the archive goes (dist/)")
     ap.add_argument("--self-check", action="store_true", help="run tools/test_make_release.py")
     a = ap.parse_args(argv)
