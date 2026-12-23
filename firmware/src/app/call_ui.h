@@ -37,6 +37,14 @@ int call_ui_show(void);                 /* CALL_SHOW_* */
 void call_ui_set_show(int show);
 const char *call_ui_show_name(int show);        /* "OFF", "LINE", "CARD" */
 
+/* after call_ui_update(): in FreeDV (@on) the line shows the modem's
+ * state whatever CALL says (but a card on show), in place of the caller:
+ *   VA3BPF                       (the call sign its text channel brought)
+ *   SYNC  SNR 6 dB
+ * while in sync and a few seconds after; SYNC green in sync, dim after;
+ * the call sign: the last, for a minute */
+void call_ui_fdv(int on);
+
 void call_ui_history_open(void);
 /* the keys and dials while a history page is open: 1 if taken */
 int call_ui_input(const struct input_event *e);

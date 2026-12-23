@@ -483,7 +483,7 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, vs_nr_level), 868);      /* ... NR's level */
     CHECK_EQ((int)offsetof(struct settings, vs_monitor), 869);       /* ... MULTI > MONITOR on */
     CHECK_EQ((int)offsetof(struct settings, hsx_xcode), 870); /* DV GW RF > XCODE (hs-transcode, 864 on its branch) */
-    CHECK_EQ((int)offsetof(struct settings, pad871), 871);
+    CHECK_EQ((int)offsetof(struct settings, fdv_mode), 871);  /* FreeDV's sub-mode (VA3BPF's #71; 864 on upstream-1222) */
     CHECK_EQ((int)offsetof(struct settings, rx800_on), 872);  /* SET > Function > 800 MHz RX (rx800.h) */
     CHECK_EQ((int)offsetof(struct settings, heard), 873);     /* SET > Function > Heard Map (heard.h, 864 on its branch) */
     CHECK_EQ((int)sizeof(struct settings), 876);        /* rx800_on 872, heard 873 + padding 874..875 */
@@ -1933,7 +1933,7 @@ static void test_rx800_byte(void)
     CHECK_EQ(s.pskrep, 2);
     CHECK_EQ(s.vs_wfm_deemph | s.vs_nb_level | s.vs_nb_width | s.vs_nb_depth, 0);   /* sharc-rx 864..869 untouched */
     CHECK_EQ(s.vs_nr_level | s.vs_monitor, 0);
-    CHECK_EQ(s.hsx_xcode | s.pad871, 0);
+    CHECK_EQ(s.hsx_xcode | s.fdv_mode, 0);
     CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
 }
 
@@ -2023,7 +2023,72 @@ static void test_xcode_byte(void)
     CHECK_EQ(s.hsx_xcode, 0x5A);
     CHECK_EQ(s.vs_wfm_deemph | s.vs_nb_level | s.vs_nb_width | s.vs_nb_depth, 0);   /* sharc-rx 864..869 untouched */
     CHECK_EQ(s.vs_nr_level | s.vs_monitor, 0);
-    CHECK_EQ(s.pad871 | s.rx800_on, 0);
+    CHECK_EQ(s.fdv_mode | s.rx800_on, 0);
+    CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
+}
+
+/* FreeDV's sub-mode (byte 871, VA3BPF's #71 fdv_mode renumbered past
+ * ours; 864 on the upstream-1222 branch; FIL in FreeDV, `voc fdv`): every
+ * older file reads it 0, 700D, with Transmit as the file had it (OFF):
+ * master's 864-byte layout, the 868- and 872-byte files of the branches
+ * before it, and upstream-1222's own (868 bytes, its sub-mode at 864,
+ * which lands on sharc-rx's WFM de-emphasis, receive only); a full-size
+ * file's own byte is read as it is (radio_fdv_mode takes only 0..2,
+ * anything else 700D); a sub-mode saved is read back with 870 and 872
+ * untouched */
+static void test_fdv_mode_byte(void)
+{
+    static const struct { int v, size, at864; } old_files[] = {
+        { 1, 344, 0xFF }, { 2, 760, 0xFF }, { 3, 864, 0xFF }, { 3, 868, 0xFF },
+        { 3, 872, 0 }, { 3, 868, 2 },   /* the last: upstream-1222's own, 1600 at 864 */
+    };
+    static uint8_t old[1024];
+    struct settings s;
+
+    for (int i = 0; i < (int)(sizeof old_files / sizeof old_files[0]); i++) {
+        memset(old, 0xFF, sizeof old);
+        old[344] = 0;                   /* Transmit as an older file saved it: OFF */
+        if (old_files[i].size > 864)
+            memset(old + 864, 0, (size_t)(old_files[i].size - 864));
+        old[864] = (uint8_t)old_files[i].at864;
+        put_version = old_files[i].v;
+        put_file("SETTINGS.BIN", 2600 + i, old, old_files[i].size, 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        CHECK(from >= 0);
+        settings_get(&s);
+        CHECK_EQ(s.fdv_mode, 0);        /* 700D */
+        CHECK_EQ(s.tx_enable, 0);
+        CHECK_EQ(s.hsx_xcode | s.rx800_on | s.heard, 0);
+    }
+    /* a full-size version 3 file full of 0xFF: its byte as it is */
+    memset(old, 0xFF, sizeof old);
+    old[344] = 0;
+    put_version = 3;
+    put_file("SETTINGS.BIN", 2620, old, (int)sizeof(struct settings), 1);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.fdv_mode, 0xFF);
+    CHECK_EQ(s.tx_enable, 0);
+    put_version = 1;
+    /* a reset: 0; 1600 saved and read back */
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.fdv_mode, 0);
+    s.fdv_mode = 2;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    CHECK(from >= 0);
+    settings_get(&s);
+    CHECK_EQ(s.fdv_mode, 2);
+    CHECK_EQ(s.hsx_xcode | s.rx800_on | s.heard, 0);   /* its neighbours untouched */
+    CHECK_EQ(s.vs_monitor, 0);
     CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
 }
 
@@ -2078,7 +2143,7 @@ static void test_heard_byte(void)
     settings_get(&s);
     CHECK_EQ(s.heard, 0x5A);
     CHECK_EQ(s.rx800_on | s.pad874[0] | s.pad874[1], 0);
-    CHECK_EQ(s.hsx_xcode | s.pad871, 0);
+    CHECK_EQ(s.hsx_xcode | s.fdv_mode, 0);
     CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
 }
 
@@ -2322,7 +2387,7 @@ static void test_sharc_rx_bytes(void)
         }
         CHECK_EQ(s.vs_nr_level, 0);     /* the 868-byte files before it too */
         CHECK_EQ(s.vs_monitor, 0);       /* OFF */
-        CHECK_EQ(s.hsx_xcode | s.pad871, 0);   /* XCODE OFF, 871 padding */
+        CHECK_EQ(s.hsx_xcode | s.fdv_mode, 0);   /* XCODE OFF, FreeDV 700D */
         CHECK_EQ(s.tx_enable, 0);
     }
     put_version = 1;
@@ -2752,6 +2817,7 @@ int main(void)
     test_pskrep_byte();
     test_rx800_byte();
     test_heard_byte();
+    test_fdv_mode_byte();
     make_card();
     test_xcode_byte();
     make_card();

@@ -24,6 +24,8 @@
 #include "softkeys.h"
 #include "theme.h"
 #include "lang.h"
+#include "radio.h"
+#include "../modes/fdv.h"
 
 #define HOLD_MS 5000                    /* a call stays on show this long after it ends */
 #define ROWS    7                       /* the history list's rows on a page */
@@ -54,6 +56,7 @@ static const char *mode_name(int mode)
     case CALL_M17:    return "M17";
     case CALL_NXDN48: return "NXDN-N";
     case CALL_NXDN96: return "NXDN";
+    case CALL_FDV:    return "FreeDV";
     default:          return "?";
     }
 }
@@ -133,7 +136,7 @@ static void describe(const struct call_entry *e, struct desc *d)
             d->place_msg = 1;
         }
         break;
-    default: {                          /* YSF, M17: the callsigns */
+    default: {                          /* YSF, M17: the callsigns; FreeDV's text */
         const char *s = t[CALL_T_DST];
 
         while (*s == '*')
@@ -746,6 +749,56 @@ int call_ui_input(const struct input_event *e)
 }
 
 /* ------------------------------------------------------------ the update */
+
+/* FreeDV's text: shown this long after it came */
+#define FDV_TEXT_MS 60000
+
+void call_ui_fdv(int on)
+{
+    static char snr[16], mode[16];
+    static uint32_t sync_ms;            /* when it was last in sync */
+    int sync = fdv_status.sync;
+    uint32_t now = now_ms();
+
+    const char *text;
+    struct line *l;
+    int w;
+
+    if (!on)
+        return;
+    if (card.box && !lv_obj_has_flag(card.box, LV_OBJ_FLAG_HIDDEN))
+        return;                         /* CARD: a call with the text on show */
+    /* shown, as a DV call's, only while in sync and HOLD_MS after; else
+     * call_ui_update() hid it and the scope's title is back */
+    if (sync)
+        sync_ms = now;
+    else if (!sync_ms || now - sync_ms >= HOLD_MS)
+        return;
+    if ((w = show_line(1)) < 0)
+        return;
+    l = &lines[w];
+    text = fdv_status.text[0] && now - fdv_status.text_ms < FDV_TEXT_MS
+           ? (const char *)fdv_status.text : "";
+    lv_snprintf(snr, sizeof snr, tr(STR_CALL_FDV_SNR), fdv_status.snr);
+    if (w == L_SIDE) {                  /* VA3BPF / SYNC  SNR 6 dB */
+        set(l->caller, text);
+        set_colour(l->caller, UI_FG);
+        set(l->name, tr(STR_CALL_FDV_SYNC));
+        set_colour(l->name, sync ? UI_GREEN : UI_FAINT);
+        set(l->dst, sync ? snr : "");
+        set_colour(l->dst, UI_FG);
+    } else {                            /* SYNC  SNR 6 dB  VA3BPF   FreeDV 700D */
+        lv_snprintf(mode, sizeof mode, tr(STR_CALL_FDV_MODE), radio_fdv_name(radio_fdv_mode()));
+        set(l->caller, tr(STR_CALL_FDV_SYNC));
+        set_colour(l->caller, sync ? UI_GREEN : UI_FAINT);
+        set(l->name, sync ? snr : "");
+        set_colour(l->name, UI_FG);
+        set(l->dst, text);
+        set_colour(l->dst, UI_CYAN);
+        set(l->mode, mode);
+    }
+    set(l->time, "");
+}
 
 void call_ui_update(uint32_t hz, int dv, int sig_db)
 {

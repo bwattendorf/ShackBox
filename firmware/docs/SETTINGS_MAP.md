@@ -30,7 +30,7 @@ version 3: files of 864 or more read whole up to their own size, the rest 0.
 | 860..863 | MENU > DIGITAL > WEATHER's units 860 (`SBX_WX_UNIT_*` bits, each set metric; docs/WEATHER.md), SET > Function > PSKReporter 861 (app/pskrep.h: 2 ON, anything else OFF; until 2026-12-22 it was 0 ON, 1 OFF), DV call follows My Station 862 (`dv_call_own`: 0 following, non-zero the operator's own DV call; see below), padding 863 | int17-pages (860) and pskreporter-send (which had PSKReporter at 860; int18 moved it to 861); cloud/my-call (862, was the first padding byte) | 0: F, mph, inHg, mi; PSKReporter OFF (Bruce's default since 2026-12-22: off until it is set up); the DV call follows My Station |
 | 864..867 | SET > Voice Modes, the SHARC's receive options (docs/SHARC_RX.md): WFM de-emphasis 864 (1 75 us, 2 50 us, anything else AUTO: by the region), the noise blanker's LEVEL 865 and WIDTH 866 (the value + 1, 0..100) and DEPTH 867 (1..10) | sharc-rx | 0: AUTO (75 us on the US plan, 50 us elsewhere); NB LEVEL 50 %, WIDTH 50, DEPTH 8 (stock's 24077F80) |
 | 868..869 | SET > Voice Modes, NR's level 868 (the level + 1, 0..15; docs/SHARC_RX.md), the transmit monitor 869 (exactly 1 ON; its level MULTI's `monitor`) | sharc-rx | 0: level 4, stock's default (46000004); monitor OFF |
-| 870..871 | DV GW > SETUP > RF > XCODE 870 (`hsx_xcode`: exactly `HSX_XCODE_ON` 0x5A ON, anything else OFF; other-codec hotspot calls transcoded and so put on the air through tx_guard, docs/HOTSPOT.md "Transcoding"), padding 871 (freedv's `fdv_mode` in the plan) | hs-transcode (864 there, ON as 1; moved 2026-12-22 at its merge with libs-1222) | 0: OFF (nothing transcoded, other-codec calls refused as before; P25 not a TX MODE). The hs-transcode branch's own files (868 bytes, 1 at 864) read OFF too |
+| 870..871 | DV GW > SETUP > RF > XCODE 870 (`hsx_xcode`: exactly `HSX_XCODE_ON` 0x5A ON, anything else OFF; other-codec hotspot calls transcoded and so put on the air through tx_guard, docs/HOTSPOT.md "Transcoding"), FreeDV's sub-mode 871 (`fdv_mode`, modes/fdv.h FDV_*: 0 700D, 1 700E, 2 1600; FIL in FreeDV, console `voc fdv`; radio_fdv_mode takes only 0..2, anything else 700D; only which modem: FreeDV transmit stays bench-locked in tx_guard; upstream-1222 had it at 864, moved 2026-12-22 at its merge, `test_settings` `test_fdv_mode_byte`) | hs-transcode (864 there, ON as 1; moved 2026-12-22 at its merge with libs-1222) | 0: OFF (nothing transcoded, other-codec calls refused as before; P25 not a TX MODE). The hs-transcode branch's own files (868 bytes, 1 at 864) read OFF too |
 | 872..875 | SET > Function > 800 MHz RX 872 (drivers/rx800.h: exactly 0x5A ON, anything else OFF; only read by an `RX800=1` build), SET > Function > Heard Map 873 (`heard`, app/heard.h: exactly `HEARD_SAVED_ON` 0x5A ON, anything else OFF; who heard our call, fetched over Wi-Fi, receive only), padding 874..875 | cloud/rx800-build (864 there; moved 2026-12-22 by the review, rx800-fix); Heard Map: cloud/heard-fetch (864 there, ON as 1; moved 2026-12-22 at its merge with libs-1222) | 0: OFF. The heard-fetch branch's own files (868 bytes, 1 at 864) read Heard Map OFF (`test_settings` `test_heard_byte`) |
 
 
@@ -40,9 +40,10 @@ the others and no other branch's byte can read as ON. hs-transcode merged
 second, at 870 (the Forward plan's byte), also with 0x5A as its only ON
 value (XCODE puts transcoded calls on the air), so its own branch's files
 (XCODE 1 at 864) and every other branch's read it OFF (`test_settings`
-`test_xcode_byte`, `test_hs_set`). sharc-rx (864..869) and freedv-app
-(864 on its branch, 871 in the plan) move to their Forward plan bytes when
-they merge, each with an old-file test like `test_rx800_byte`. If 870 or
+`test_xcode_byte`, `test_hs_set`). sharc-rx (864..869) and FreeDV (864 on upstream-1222, now 871)
+moved to their Forward plan bytes when they merged, each with an old-file
+test like `test_rx800_byte`; Heard Map (864 on heard-fetch) went to 873
+with 0x5A as ON. If 870 or
 872 ever has to move, keep 0x5A as the ON value.
 
 The cloud branches' named padding (their `pad400`, and

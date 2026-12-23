@@ -365,6 +365,7 @@ enum str_id {
     STR_RADIO_MID,
     STR_RADIO_SLOW,
     STR_RADIO_TS,
+    STR_RADIO_FDV,
     STR_RADIO_RF_GAIN,
     STR_RADIO_SQL,
     STR_RADIO_AF_GAIN,
@@ -1198,6 +1199,9 @@ enum str_id {
     STR_CALL_CLEAR_2,
     STR_CALL_RX_HISTORY_2,
     STR_CALL_MODE_2,
+    STR_CALL_FDV_SYNC,
+    STR_CALL_FDV_SNR,
+    STR_CALL_FDV_MODE,
     STR_CALL_ID_2,
     STR_CALL_TO_2,
     STR_CALL_VIA,
@@ -2862,6 +2866,7 @@ enum str_id {
 #define STR_RADIO_MID_EN "MID"
 #define STR_RADIO_SLOW_EN "SLOW"
 #define STR_RADIO_TS_EN "TS (%s)"
+#define STR_RADIO_FDV_EN "FreeDV"
 #define STR_RADIO_RF_GAIN_EN "RF GAIN"
 #define STR_RADIO_SQL_EN "SQL"
 #define STR_RADIO_AF_GAIN_EN "AF GAIN"
@@ -3695,6 +3700,9 @@ enum str_id {
 #define STR_CALL_CLEAR_2_EN "CLEAR?"
 #define STR_CALL_RX_HISTORY_2_EN "RX HISTORY  %d / %d"
 #define STR_CALL_MODE_2_EN "Mode"
+#define STR_CALL_FDV_SYNC_EN "SYNC"
+#define STR_CALL_FDV_SNR_EN "SNR %d dB"
+#define STR_CALL_FDV_MODE_EN "FreeDV %s"
 #define STR_CALL_ID_2_EN "ID"
 #define STR_CALL_TO_2_EN "To"
 #define STR_CALL_VIA_EN "Via"
@@ -5359,6 +5367,7 @@ static const char *const lang_key_names[STR_N] = {
     "RADIO_MID",
     "RADIO_SLOW",
     "RADIO_TS",
+    "RADIO_FDV",
     "RADIO_RF_GAIN",
     "RADIO_SQL",
     "RADIO_AF_GAIN",
@@ -6192,6 +6201,9 @@ static const char *const lang_key_names[STR_N] = {
     "CALL_CLEAR_2",
     "CALL_RX_HISTORY_2",
     "CALL_MODE_2",
+    "CALL_FDV_SYNC",
+    "CALL_FDV_SNR",
+    "CALL_FDV_MODE",
     "CALL_ID_2",
     "CALL_TO_2",
     "CALL_VIA",

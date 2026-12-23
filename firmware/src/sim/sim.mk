@@ -27,10 +27,13 @@ SIM_NOT += app/ardop_mem.c
 # links them only with UPDATE=1 (src/Makefile), and nothing stands in for
 # their library (sbx_upd_*), so leave them out here as the ARM build does
 SIM_NOT += app/update.c app/upd_sweep.c app/update_cmd.c
+# FreeDV (VA3BPF's, on codec2 fetched into third_party/codec2 and built for
+# the radio only): sim/fake_fdv.c stands in
+SIM_NOT += modes/fdv.c modes/fdv_port.c modes/fdv_neon.c
 SIM_SRC := $(filter-out $(SIM_NOT),$(wildcard app/*.c)) \
            $(wildcard ui/*.c ui/fonts/*.c) gui/lv_port.c gui/tiles.c \
            lib/lib.c lib/json.c lib/app_image.c lib/handover.c fs/fat.c fs/sd_paths.c tests/host/host.c tests/host/psk_gen.c \
-           $(wildcard modes/*.c vocoder/*.c) rtos/settings.c remote/card.c \
+           $(filter-out $(SIM_NOT),$(wildcard modes/*.c vocoder/*.c)) rtos/settings.c remote/card.c \
            drivers/keys.c drivers/dials.c drivers/bt_frames.c drivers/passband.c drivers/filpreset.c drivers/tx_guard.c drivers/ssb_rx.c drivers/rx_dsp.c drivers/cw_key.c drivers/flash_wait.c \
            apps/hamclock/hc_ui.c apps/hamclock/hc_stations.c apps/hamclock/hc_clock.c \
            $(wildcard sim/*.c)

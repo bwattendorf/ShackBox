@@ -1093,6 +1093,26 @@ def main():
     ok(re.search(r"if\s*\(\s*tx_guard_rx_only_mode\(radio\.mode\)\s*&&\s*!tx_cut\s*\)\s*\{[^}]*tx_cut\s*=\s*1",
                  tx_poll) is not None,
        "tx_poll(): DSB/ISB chosen during a transmission in LSB/USB cuts it")
+    # -- FreeDV transmit (VA3BPF's #71): bench-locked in tx_guard
+    ok(re.search(r":\s*mode\s*==\s*RADIO_FDV\s*&&\s*tx_guard_fdv_locked\(\)\s*\?\s*TXG_LOCKED\b", chain) is not None,
+       "tx_guard_may_key(): FreeDV refused while locked (TXG_LOCKED), for every source")
+    ok(0 <= chain.find("TXG_RX_PAGE") < chain.find("RADIO_FDV") < chain.find("tx_guard_latched()"),
+       "tx_guard_may_key(): FreeDV's lock after Transmit OFF and the receive-only refusals")
+    ok(re.search(r"return\s*!GEN_TX_BENCH_FDV\s*&&\s*!fdv_open\s*;", body(guard, "tx_guard_fdv_locked")) is not None,
+       "tx_guard_fdv_locked(): locked unless the bench switch or the console opened it")
+    ok(re.search(r"static volatile uint8_t fdv_open\s*;", guard) is not None
+       and re.search(r"fdv_open\s*=\s*0\s*;", body(guard, "tx_guard_init")) is not None,
+       "tx_guard.c: FreeDV locked at power-on (0) and tx_guard_init")
+    for p, s in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/gen_tx.c", "drivers/tx_guard.c"):
+            ok(not re.search(r"\btx_guard_set_fdv_open\(", s), "%s unlocks FreeDV (gen_tx.c only)" % rel)
+    gu = body(strip_comments((root / "app/gen_tx.c").read_text()), "gen_tx_unlock")
+    ok(0 <= gu.find("tx_guard_console_ok") < gu.find("tx_guard_set_fdv_open(1)"),
+       "gen_tx_unlock(): FreeDV opened only after the USB-console check")
+    ok(re.search(r"if\s*\(\s*RADIO_MODE_FDV\(radio\.mode\)\s*&&\s*tx_guard_fdv_locked\(\)\s*&&\s*!tx_cut\s*\)\s*\{[^}]*tx_cut\s*=\s*1",
+                 tx_poll) is not None,
+       "tx_poll(): FreeDV locked during a transmission in FreeDV cuts it")
     fw = body(radio, "filter_words")
     ok("ssb_rx_code_word(" in fw and "ssb_rx_passband_word(" in fw, "filter_words(): DSB/ISB words through ssb_rx.c")
     for p, s in files.items():
@@ -1830,9 +1850,15 @@ def main():
     ok(re.findall(r"\bradio_tx_ask\(([^;]*)\)\s*;", gt) == ["m->ask_s, m->src"],
        "gen_tx.c asks only radio_tx_ask(m->ask_s, m->src)")
     ok(set(re.findall(r"\bradio_want_tx\s*=\s*([^;]*);", gt)) == {"0"}, "gen_tx.c: radio_want_tx only stopped")
+    # one exception: FreeDV's bench lock lives in tx_guard (it refuses the
+    # PTTs too, which never pass through gen_tx), so gen_tx_unlock opens
+    # and closes it there, and nothing else in gen_tx.c does
     ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on|cmd|dsp_word|tx_guard_may_key|tx_guard_keyed|"
-                     r"tx_guard_set_\w+|tx_guard_clear|play_audio_put|play_tx_put)\s*\(", gt),
+                     r"tx_guard_set_(?!fdv_open\b)\w+|tx_guard_clear|play_audio_put|play_tx_put)\s*\(", gt),
        "gen_tx.c touches no hardware and no keying of its own")
+    ok(len(re.findall(r"\btx_guard_set_fdv_open\(", gt)) == 2
+       and len(re.findall(r"\btx_guard_set_fdv_open\(", body(gt, "gen_tx_unlock"))) == 2,
+       "gen_tx.c: tx_guard_set_fdv_open only in gen_tx_unlock (FreeDV's lock)")
     rd = body(gt, "ready")
     ok(all(x in rd for x in ("radio.rx", "dsp_from_sd", "!radio_hold", "!radio_held", "!radio_want_dsp_flash")),
        "gen_tx.c ready(): the radio up, our DSP program, nothing loading or held")

@@ -378,5 +378,5 @@ static int p25_tx_sample(int16_t mic, int16_t out[LINK_TX_PER])
 }
 
 const struct dv_mode dv_p25 = {
-    "P25", p25_rx_start, p25_rx_samples, p25_tx_start, p25_tx_sample, p25_tx_stop
+    "P25", p25_rx_start, p25_rx_samples, p25_tx_start, p25_tx_sample, p25_tx_stop, 0, 0     /* tx_per, tx_step: LINK_TX_PER, LINK_STEP */
 };

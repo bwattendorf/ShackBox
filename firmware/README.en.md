@@ -27,6 +27,7 @@ switch-on, the radio starts the stock firmware as usual.
 | 0–32 MHz band scope | All of HF on one screen, any width; stock's widest is ±500 kHz ¹ |
 | 200–400 MHz receive | A range stock does not open; receive only |
 | More digital voice | DMR, YSF, P25, NXDN (4800/9600) and M17, receive and transmit; stock has D-STAR only |
+| FreeDV | HF digital voice 700D, 700E and 1600 (VA3BPF's, with codec2), with sync, SNR and the other station's call; transmit locked until its bench check |
 | Built-in web page | The screen, receive audio, touch, keys and dials in a browser; nothing to install |
 | Power | The status bar shows the battery's charge (a percentage or bars, as chosen), charging, and DC or USB power; SET > Battery the voltages, currents and the USB port's kind; a note when the battery runs low, and no transmitting on an empty battery without DC |
 | Automatic reference calibration | The reference oscillator calibrated against WWV or CHU |
@@ -48,6 +49,7 @@ switch-on, the radio starts the stock firmware as usual.
 
 **Digital voice**
 - D-STAR, DMR, YSF, P25, NXDN and M17, with the vocoders running on the ARM
+- FreeDV 700D, 700E and 1600 (codec2, LGPL-2.1, linked as fetched; FIL picks the sub-mode); transmit locked until its bench check
 - Call sign and per-mode IDs at SET > My Station
 
 **Display and controls**

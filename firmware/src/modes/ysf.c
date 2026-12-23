@@ -399,5 +399,5 @@ static int ysf_tx_sample(int16_t mic, int16_t out[LINK_TX_PER])
 }
 
 const struct dv_mode dv_ysf = {
-    "YSF", ysf_rx_start, ysf_rx_samples, ysf_tx_start, ysf_tx_sample, ysf_tx_stop
+    "YSF", ysf_rx_start, ysf_rx_samples, ysf_tx_start, ysf_tx_sample, ysf_tx_stop, 0, 0     /* tx_per, tx_step: LINK_TX_PER, LINK_STEP */
 };

@@ -9,7 +9,7 @@
 # loads BOOT.BIN); after that tools/ic705_update.py sends them over USB.
 # FreeRTOS and LVGL are fetched into third_party/ at fixed tags, TI's
 # SimpleLink Wi-Fi host driver (BSD-3) from Zephyr's hal_ti at a fixed
-# commit.
+# commit, codec2 (LGPL-2.1, FreeDV's modems and vocoders) at a fixed tag.
 #
 #   make BOARD=NAME         for another radio: board/NAME/build.mk (the
 #                           default, ic705, is the only one here so far)
@@ -50,6 +50,13 @@ fetch_sl = rm -rf $(SIMPLELINK) $(SIMPLELINK).tmp && \
     rm -rf $(SIMPLELINK)/ti/drivers/net/wifi/porting $(SIMPLELINK).tmp
 $(if $(wildcard $(SL_SRC)/driver.c),,$(shell $(fetch_sl) >&2))
 
+# codec2 1.3.0, its last release with the voice modes (later ones have the
+# data modes only)
+CODEC2_TAG := 1.3.0
+CODEC2     := third_party/codec2
+C2         := $(CODEC2)/src
+$(if $(wildcard $(C2)/freedv_api.c),,$(shell $(call fetch,$(CODEC2_TAG),https://github.com/drowe67/codec2.git,$(CODEC2)) >&2))
+
 # -mno-unaligned-access: with the MMU off every access is strongly ordered
 # and an unaligned one faults, so GCC must not merge byte loads
 CFLAGS := -mcpu=cortex-a9 -marm -O2 -ffreestanding -nostdlib \
@@ -59,7 +66,9 @@ CFLAGS := -mcpu=cortex-a9 -marm -O2 -ffreestanding -nostdlib \
           -Iinclude -Ilib -Idrivers -Ifs -Iremote \
           -Irtos -I$(FREERTOS)/include -I$(PORT) \
           -Igui -Iui -I$(LVGL) -DLV_CONF_INCLUDE_SIMPLE -Iwifi
-LDLIBS := -Wl,--gc-sections -lgcc
+# newlib's libm, its build for the VFP (codec2's maths, modes/fdv_port.c)
+LIBM   := $(shell $(CC) -mcpu=cortex-a9 -marm -mfloat-abi=softfp -mfpu=neon -print-file-name=libm.a)
+LDLIBS := -Wl,--gc-sections $(LIBM) -lgcc
 
 LIB     := lib/lib.c lib/draw.c lib/log.c lib/log_card.c lib/mmu.c lib/json.c lib/mmu_off.S \
            lib/app_image.c lib/handover.c app/sha256.c
@@ -93,12 +102,27 @@ MODES      := modes/m17.c modes/m17_core.c modes/m17_demod.c modes/fsk4.c modes/
               modes/p25.c modes/p25_demod.c modes/p25_frame.c modes/p25_fec.c modes/p25_tsbk.c \
               modes/ysf.c modes/ysf_core.c modes/nxdn.c modes/nxdn_core.c \
               modes/dstar.c modes/dstar_core.c modes/dstar_demod.c modes/dv_filter.c modes/rds.c \
-              modes/dv_area.c modes/dprs.c modes/dv_tx.c
+              modes/dv_area.c modes/dprs.c modes/dv_tx.c \
+              modes/fdv.c modes/fdv_port.c modes/fdv_neon.c
+# FreeDV 700D, 700E and 1600 from codec2 (modes/fdv.c): the library's files
+# those modes use, and its codebooks, made from its tables by its own
+# generate_codebook, built for the PC
+C2_SRC     := $(addprefix $(C2)/,lpc.c nlp.c postfilter.c sine.c codec2.c codec2_fft.c cohpsk.c \
+                 codec2_fifo.c fdmdv.c kiss_fft.c kiss_fftr.c interp.c lsp.c mbest.c newamp1.c \
+                 ofdm.c ofdm_mode.c phase.c quantise.c pack.c golay23.c freedv_api.c freedv_1600.c \
+                 freedv_700.c freedv_2020.c freedv_fsk.c freedv_vhf_framing.c freedv_data_channel.c \
+                 fsk.c fmfsk.c varicode.c modem_stats.c mpdecode_core.c phi0.c gp_interleaver.c \
+                 interldpc.c filter.c HRA_112_112.c HRA_56_56.c ldpc_codes.c reliable_text.c \
+                 lpcnet_freq.c linreg.c)
+C2_GEN     := $(OUT)/gen
+C2_BOOKS   := codebook codebookd codebookjmv codebookge codebooknewamp1 codebooknewamp1_energy
+C2_BOOK_C  := $(patsubst %,$(C2_GEN)/%.c,$(C2_BOOKS))
+CODEC2_SRC := $(C2_SRC) $(C2_BOOK_C)
 # Wi-Fi: the module's port and task, and TI's host driver
 WIFI       := wifi/nwp.c wifi/wifi.c wifi/netcon.c wifi/web.c wifi/web_enc.c wifi/web_guard.c wifi/web_sess.c wifi/web_page.S wifi/hamclock_page.S wifi/udp_peer.c wifi/udp_bcast.c wifi/udp_psk.c wifi/tcp_client.c wifi/tcp_stream.c wifi/tci.c wifi/tci_server.c \
               $(addprefix $(SL_SRC)/,device.c driver.c flowcont.c fs.c netapp.c netcfg.c netutil.c nonos.c \
                                      sl_socket.c wlan.c)
-APP_SRC := app/main.c fs/sd_move.c app/eebackup.c app/radio_region.c app/tx_enable.c app/radio_ui.c app/ui_cmd.c app/dsp_files.c app/fpga_choice.c app/ids.c app/call_log.c app/call_ui.c app/menu_ui.c app/menu_nav.c app/gps_ui.c app/track_log.c app/track_card.c app/refcal.c app/refcal_ui.c app/wifi_ui.c app/battery_ui.c app/memory.c app/memory_ui.c app/chirp_csv.c app/chirp_file.c app/scan.c app/scanner.c app/scanner_found.c app/scanner_log.c app/scanner_file.c app/scanner_ui.c app/scan_ui.c app/ft8_slot.c app/ft8_rx.c app/ft8_ui.c app/audio_spec.c app/ft8_tx.c app/dig_text.c app/dig_half.c app/dig_tune.c app/dig_rx.c app/psk_dec.c app/psk_tx.c app/dig_ui.c app/cw_ui.c app/rtty_ui.c app/rtty_tx.c app/hell_tx.c app/gen_tx.c app/dv_tx_cmd.c app/dv_send.c app/dv_send_ui.c app/sweep_tx.c app/navtex_msg.c app/navtex_rx.c app/navtex_ui.c app/psk_ui.c app/bt_ui.c app/bt_cmd.c app/others.c app/others_ui.c app/display.c app/display_ui.c app/meters.c app/meter_ui.c app/swr_ui.c app/sd_text.c app/sdcard.c app/sdcard_ui.c app/aprs_view.c app/aprs_note.c app/aprs_rx.c app/aprs_tx.c app/aprs_timer.c app/aprs_ui.c app/log_ui.c app/mpad.c app/mpad_ui.c app/station.c app/station_ui.c app/tone_ui.c app/conn.c app/conn_ui.c app/apo.c app/timeset.c app/tz.c app/tz_tab.c app/tz_clock.c app/dv_cs.c app/rpt.c app/kmem.c app/kmem_file.c app/kmem_ui.c app/dr.c app/dr_ui.c app/cs_ui.c app/rpt_file.c app/dvmem_ui.c app/dv_set.c app/dv_set_ui.c app/dv_rpt_ui.c app/dv_reply_ui.c app/dtmf.c app/dtmf_ui.c app/picfile.c app/pic.c app/pic_ui.c app/dextra.c app/dvstream.c app/hotspot.c app/hotspot_json.c app/hotspot_ui.c app/hs_core.c app/hbp.c app/m17net.c app/ysfnet.c app/hs_frame.c app/hs_pos.c app/hs_lookup.c app/hs_net.c app/hs_card.c app/hs_set.c app/hs_relay.c app/hs_air.c app/hs_xcode.c app/nt_core.c app/nt_tx.c app/nt_mic.c app/nt_enc.c app/nt.c wifi/bbs_page.S app/bbs_msg.c app/bbs_card.c app/bbs_mon.c app/bbs.c app/bbs_ui.c app/bbs_json.c app/bbs_cmd.c app/pkt_csma.c app/pkt_auto.c app/pkt_cfg.c app/pkt_link.c app/voc_wait.c app/voc_cmd.c $(WIFI) $(VOCODER) $(MODES) $(GUI) $(RTOS) $(COMMON) app/af_scope.c app/audio_ui.c app/recfile.c app/rec.c app/rec_ui.c app/dvmode_ui.c app/hell_strip.c app/hell_rx.c app/hell_ui.c app/sstv_pic.c app/sstv_pd.c app/sstv_rx.c app/sstv_tx.c app/sstv_ui.c app/ft8_view.c app/ft8_bg.c app/maiden.c app/dtmf_det.c app/home_cfg.c app/home_seq.c app/http_req.c app/mqtt_pkt.c app/home.c app/home_ui.c app/wspr_slot.c app/wspr_rx.c app/wspr_tx.c app/wspr_ui.c app/splash.c app/start_why.c app/batt_low.c app/lang_card.c app/sun.c app/world_map.c app/prefix.c app/prefix_tab.c app/world_st.c app/world_feed.c app/world_file.c app/world_ui.c app/dmm_line.c app/dmm_stat.c app/dmm.c app/dmm_ui.c app/sat_math.c app/sat_sgp4.c app/sat_look.c app/sat_list.c app/sat_tune.c app/sat_sky.c app/sat_trk.c app/sat_ui.c app/pota.c app/pota_spot.c app/pota_tune.c app/pota_card.c app/pota_ui.c app/scout.c app/scout_run.c app/scout_ui.c app/fox_log.c app/fox_card.c app/fox_ui.c app/rptdir.c app/rptdir_file.c app/rptdir_ui.c app/acars_msg.c app/acars_rx.c app/acars_ui.c app/fd_net.c app/fd_ui.c app/dpmr_rx.c app/dpmr_ui.c app/ais_msg.c app/ais_rx.c app/ais_ui.c app/pocsag_msg.c app/pocsag_rx.c app/pocsag_ui.c app/autoid.c app/autoid_rx.c app/page_mem.c app/replay_buf.c app/replay.c app/vmem.c app/vmem_card.c app/vmem_ui.c app/civ.c app/civ_usb.c app/uac_rate.c app/usb_audio.c app/web_ptt.c app/theme_card.c app/contest.c app/contest_lib.c app/contest_card.c app/contest_ui.c app/emg.c app/emg_card.c app/emg_ui.c app/olivia_rx.c app/olivia_tx.c app/olivia_ui.c app/voice_set.c app/voice_radio.c app/voice_ui.c app/dig_cfg.c app/dig_cfg2.c app/morse_play.c app/startup_cw.c app/morse_card.c app/morse_run.c app/morse_ui.c app/web_kbd.c app/web_kbd_lv.c app/cfg_file.c app/preset.c app/preset_ui.c app/wx.c app/wx_ui.c app/pskrep.c app/pskrep_run.c app/macro_set.c app/macro_ui.c app/lookup_view.c app/lookup_ui.c app/https_get.c app/heard.c app/heard_run.c
+APP_SRC := app/main.c fs/sd_move.c app/eebackup.c app/radio_region.c app/tx_enable.c app/radio_ui.c app/ui_cmd.c app/dsp_files.c app/fpga_choice.c app/ids.c app/call_log.c app/call_ui.c app/menu_ui.c app/menu_nav.c app/gps_ui.c app/track_log.c app/track_card.c app/refcal.c app/refcal_ui.c app/wifi_ui.c app/battery_ui.c app/memory.c app/memory_ui.c app/chirp_csv.c app/chirp_file.c app/scan.c app/scanner.c app/scanner_found.c app/scanner_log.c app/scanner_file.c app/scanner_ui.c app/scan_ui.c app/ft8_slot.c app/ft8_rx.c app/ft8_ui.c app/audio_spec.c app/ft8_tx.c app/dig_text.c app/dig_half.c app/dig_tune.c app/dig_rx.c app/psk_dec.c app/psk_tx.c app/dig_ui.c app/cw_ui.c app/rtty_ui.c app/rtty_tx.c app/hell_tx.c app/gen_tx.c app/dv_tx_cmd.c app/dv_send.c app/dv_send_ui.c app/sweep_tx.c app/navtex_msg.c app/navtex_rx.c app/navtex_ui.c app/psk_ui.c app/bt_ui.c app/bt_cmd.c app/others.c app/others_ui.c app/display.c app/display_ui.c app/meters.c app/meter_ui.c app/swr_ui.c app/sd_text.c app/sdcard.c app/sdcard_ui.c app/aprs_view.c app/aprs_note.c app/aprs_rx.c app/aprs_tx.c app/aprs_timer.c app/aprs_ui.c app/log_ui.c app/mpad.c app/mpad_ui.c app/station.c app/station_ui.c app/tone_ui.c app/conn.c app/conn_ui.c app/apo.c app/timeset.c app/tz.c app/tz_tab.c app/tz_clock.c app/dv_cs.c app/rpt.c app/kmem.c app/kmem_file.c app/kmem_ui.c app/dr.c app/dr_ui.c app/cs_ui.c app/rpt_file.c app/dvmem_ui.c app/dv_set.c app/dv_set_ui.c app/dv_rpt_ui.c app/dv_reply_ui.c app/dtmf.c app/dtmf_ui.c app/picfile.c app/pic.c app/pic_ui.c app/dextra.c app/dvstream.c app/hotspot.c app/hotspot_json.c app/hotspot_ui.c app/hs_core.c app/hbp.c app/m17net.c app/ysfnet.c app/hs_frame.c app/hs_pos.c app/hs_lookup.c app/hs_net.c app/hs_card.c app/hs_set.c app/hs_relay.c app/hs_air.c app/hs_xcode.c app/nt_core.c app/nt_tx.c app/nt_mic.c app/nt_enc.c app/nt.c wifi/bbs_page.S app/bbs_msg.c app/bbs_card.c app/bbs_mon.c app/bbs.c app/bbs_ui.c app/bbs_json.c app/bbs_cmd.c app/pkt_csma.c app/pkt_auto.c app/pkt_cfg.c app/pkt_link.c app/voc_wait.c app/voc_cmd.c $(WIFI) $(VOCODER) $(MODES) $(GUI) $(RTOS) $(COMMON) app/af_scope.c app/audio_ui.c app/recfile.c app/rec.c app/rec_ui.c app/dvmode_ui.c app/hell_strip.c app/hell_rx.c app/hell_ui.c app/sstv_pic.c app/sstv_pd.c app/sstv_rx.c app/sstv_tx.c app/sstv_ui.c app/ft8_view.c app/ft8_bg.c app/maiden.c app/dtmf_det.c app/home_cfg.c app/home_seq.c app/http_req.c app/mqtt_pkt.c app/home.c app/home_ui.c app/wspr_slot.c app/wspr_rx.c app/wspr_tx.c app/wspr_ui.c app/splash.c app/start_why.c app/batt_low.c app/lang_card.c app/sun.c app/world_map.c app/prefix.c app/prefix_tab.c app/world_st.c app/world_feed.c app/world_file.c app/world_ui.c app/dmm_line.c app/dmm_stat.c app/dmm.c app/dmm_ui.c app/sat_math.c app/sat_sgp4.c app/sat_look.c app/sat_list.c app/sat_tune.c app/sat_sky.c app/sat_trk.c app/sat_ui.c app/pota.c app/pota_spot.c app/pota_tune.c app/pota_card.c app/pota_ui.c app/scout.c app/scout_run.c app/scout_ui.c app/fox_log.c app/fox_card.c app/fox_ui.c app/rptdir.c app/rptdir_file.c app/rptdir_ui.c app/acars_msg.c app/acars_rx.c app/acars_ui.c app/fd_net.c app/fd_ui.c app/dpmr_rx.c app/dpmr_ui.c app/ais_msg.c app/ais_rx.c app/ais_ui.c app/pocsag_msg.c app/pocsag_rx.c app/pocsag_ui.c app/autoid.c app/autoid_rx.c app/page_mem.c app/replay_buf.c app/replay.c app/vmem.c app/vmem_card.c app/vmem_ui.c app/civ.c app/civ_usb.c app/uac_rate.c app/usb_audio.c app/web_ptt.c app/theme_card.c app/contest.c app/contest_lib.c app/contest_card.c app/contest_ui.c app/emg.c app/emg_card.c app/emg_ui.c app/olivia_rx.c app/olivia_tx.c app/olivia_ui.c app/voice_set.c app/voice_radio.c app/voice_ui.c app/dig_cfg.c app/dig_cfg2.c app/morse_play.c app/startup_cw.c app/morse_card.c app/morse_run.c app/morse_ui.c app/web_kbd.c app/web_kbd_lv.c app/cfg_file.c app/preset.c app/preset_ui.c app/wx.c app/wx_ui.c app/pskrep.c app/pskrep_run.c app/macro_set.c app/macro_ui.c app/lookup_view.c app/lookup_ui.c app/https_get.c app/heard.c app/heard_run.c $(CODEC2_SRC)
 # The online update's radio side (app/update.c, docs/cloud/update-radio.md):
 # built only with UPDATE=1 (make clean first: ui_cmd.c's console entry
 # depends on it). It costs about 35 KB of the program's RAM (the library's
@@ -297,6 +321,36 @@ $(OUT)/obj/app/hotspot.o: CFLAGS += -Ivocoder
 # vocoders' flags; the rest (the radio task's filter among them) without
 $(OUT)/obj/app/nt_enc.o: CFLAGS += $(FPU_CFLAGS) -Imodes
 $(OUT)/obj/app/nt_tx.o $(OUT)/obj/app/nt.o: CFLAGS += -Imodes -Ivocoder
+# codec2 in float on the VFP too; with only 700D, 700E and 1600 (and what
+# they share) built in. -ffast-math: without it every complex product is
+# a call to __mulsc3 (700D out of sync took 156 ms a 160 ms block).
+# __EMBEDDED__ everywhere, as the SM1000 builds it (codec2's structures
+# must agree): only 700D's and 700E's LDPC tables, the codebooks const, no
+# scatter or eye data in the modem's statistics, LDPC 10 iterations at
+# most, and its dot products ours (modes/fdv_neon.c, for CMSIS-DSP's).
+C2_CFLAGS := -O3 -ffast-math -mfloat-abi=softfp -mfpu=neon -w -I$(C2) -I$(C2_GEN) \
+             -DFREEDV_MODE_EN_DEFAULT=0 -DFREEDV_MODE_700D_EN=1 -DFREEDV_MODE_700E_EN=1 \
+             -DFREEDV_MODE_1600_EN=1 -DGIT_HASH='"$(CODEC2_TAG)"' -D__EMBEDDED__
+$(call objs,$(CODEC2_SRC)): CFLAGS += $(C2_CFLAGS)
+$(call objs,$(CODEC2_SRC)): $(C2_GEN)/codec2/version.h
+$(OUT)/obj/modes/fdv.o $(OUT)/obj/modes/fdv_neon.o: CFLAGS += -I$(C2) -I$(C2_GEN) -D__EMBEDDED__
+$(OUT)/obj/modes/fdv.o: $(C2_GEN)/codec2/version.h
+
+$(C2_GEN)/codec2/version.h:
+	@mkdir -p $(dir $@)
+	printf '#define CODEC2_VERSION_MAJOR 1\n#define CODEC2_VERSION_MINOR 3\n#define CODEC2_VERSION "$(CODEC2_TAG)"\n' > $@
+$(C2_GEN)/generate_codebook: $(C2)/generate_codebook.c
+	@mkdir -p $(dir $@)
+	cc -O1 -w $< -lm -o $@
+C2_BOOK_codebook               := lsp_cb $(patsubst %,lsp%.txt,1 2 3 4 5 6 7 8 9 10)
+C2_BOOK_codebookd              := lsp_cbd $(patsubst %,dlsp%.txt,1 2 3 4 5 6 7 8 9 10)
+C2_BOOK_codebookjmv            := lsp_cbjmv lspjmv1.txt lspjmv2.txt lspjmv3.txt
+C2_BOOK_codebookge             := ge_cb gecb.txt
+C2_BOOK_codebooknewamp1        := newamp1vq_cb train_120_1.txt train_120_2.txt
+C2_BOOK_codebooknewamp1_energy := newamp1_energy_cb newamp1_energy_q.txt
+.SECONDARY: $(C2_BOOK_C)                # made once, kept
+$(C2_GEN)/%.c: $(C2_GEN)/generate_codebook
+	cd $(C2)/codebook && $(abspath $<) $(C2_BOOK_$*) > $(abspath $@)
 
 $(OUT)/obj/rtos/start.o: CFLAGS += -mfloat-abi=softfp -mfpu=neon
 $(OUT)/obj/$(PORT)/portASM.o: CFLAGS += -mfloat-abi=softfp -mfpu=neon
@@ -359,7 +413,8 @@ SBX_MODES_HOST_LIB ?= $(patsubst %/armv7a-none-eabihf/release/libshackbox_modes.
 # library's PC build (its reader), else the simulator's stand-in (nothing read)
 export TEST_SRC_wlgw_run := -Iwifi app/wl_cfg.c app/wl_http.c app/wl_cat.c $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,sim/fake_winlink.c -DWL_FAKE_LIB)
 export TEST_SRC_wl_run := -Iwifi app/wl_msg.c $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,sim/fake_winlink.c -DWL_FAKE_LIB)
-export TEST_SRC_dv_area := $(filter-out modes/rds.c,$(MODES)) app/dr.c tests/host/dstar_lib_host.c \
+# (not FreeDV's: it needs codec2, fetched for the ARM build only)
+export TEST_SRC_dv_area := $(filter-out modes/rds.c modes/fdv.c modes/fdv_port.c modes/fdv_neon.c,$(MODES)) app/dr.c tests/host/dstar_lib_host.c \
                            $(addprefix vocoder/,ambe_enc.c ambe_frame.c ambe_parms.c ambe_tables.c \
                                ambe_dstar_tables.c vmath.c imbe_ana.c imbe_ana_tables.c imbe_enc.c \
                                imbe_frame.c imbe_parms.c imbe_tables.c)
@@ -564,6 +619,8 @@ export TEST_SRC_ssb_tx := dsp/keyer.c
 export TEST_SRC_ssb_comp := dsp/keyer.c
 # test_gen_tx: the shared transmit path with tx_guard's own decisions
 export TEST_SRC_gen_tx := drivers/tx_guard.c
+# test_fdv_tx: FreeDV's transmit bench lock in tx_guard (#includes tx_guard.c)
+TESTS += fdv_tx
 # test_tx_cmd: the console's "tx" (remote/dsp_cmd.c, #included) with no
 # words reads no argv; the rest it links, stand-ins in the test
 TESTS += tx_cmd

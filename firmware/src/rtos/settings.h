@@ -559,7 +559,15 @@ struct settings {
      * branch's own files (its XCODE was 1 at byte 864) and any byte another
      * branch wrote here. If it moves at a merge, keep 0x5A as ON. */
     uint8_t hsx_xcode;
-    uint8_t pad871;                     /* 871: padding (freedv's fdv_mode in the plan), saved as 0 */
+    /* 871 FreeDV's mode (modes/fdv.h FDV_*: 0 700D, 1 700E, 2 1600), as
+     * FIL left it (upstream's va3bpf/Open705 #71 fdv_mode, which upstream
+     * appends right after its batt_bars where ShackBox has other fields:
+     * renumbered past ours; 864 on the upstream-1222 branch, moved to its
+     * planned byte 871 at the merge with libs-1222). Every shorter file
+     * reads 0: 700D; so does a reset. radio.c takes only FDV_* values,
+     * anything else 700D. Only the receive/transmit sub-mode: FreeDV
+     * transmit stays bench-locked (tx_guard) whatever it is */
+    uint8_t fdv_mode;
     /* 872 SET > Function > 800 MHz RX (drivers/rx800.h): exactly RX800_ON
      * (0x5A) on; anything else OFF: the default, a reset, every shorter
      * file, and any byte another branch wrote here. Receive only: it never

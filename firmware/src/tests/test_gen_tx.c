@@ -214,6 +214,30 @@ static void locks(void)
     CHECK_EQ(gen_tx_unlock(GEN_TX_SWEEP, 0, 0), 0);     /* locked again: disarmed */
     CHECK_EQ(gen_tx_armed(GEN_TX_SWEEP), 0);
     CHECK_EQ(gen_tx_locked(GEN_TX_SWEEP), 1);
+    /* FreeDV: its lock is tx_guard's refusal in FreeDV, opened only from
+     * the USB console, closed from anywhere (test_fdv_tx: what it refuses) */
+    reset();
+    CHECK_EQ(GEN_TX_BENCH_FDV, 0);
+    CHECK_EQ(gen_tx_kind_of("freedv"), GEN_TX_FDV);
+    CHECK(host_same(gen_tx_kind_name(GEN_TX_FDV), "freedv"));
+    CHECK_EQ(gen_tx_locked(GEN_TX_FDV), 1);
+    CHECK_EQ(tx_guard_fdv_locked(), 1);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, HZ_14, RADIO_FDV, 0), TXG_LOCKED);
+    CHECK_EQ(gen_tx_unlock(GEN_TX_FDV, 1, 0), -1);      /* not from Wi-Fi or Bluetooth */
+    CHECK_EQ(gen_tx_locked(GEN_TX_FDV), 1);
+    CHECK_EQ(tx_guard_fdv_locked(), 1);
+    CHECK_EQ(gen_tx_unlock(GEN_TX_FDV, 1, 1), 0);
+    CHECK_EQ(gen_tx_locked(GEN_TX_FDV), 0);
+    CHECK_EQ(tx_guard_fdv_locked(), 0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, HZ_14, RADIO_FDV, 0), TXG_OK);
+    CHECK_EQ(gen_tx_locked(GEN_TX_WSPR), 1);            /* one mode at a time */
+    CHECK_EQ(gen_tx_unlock(GEN_TX_FDV, 0, 0), 0);
+    CHECK_EQ(gen_tx_locked(GEN_TX_FDV), 1);
+    CHECK_EQ(tx_guard_fdv_locked(), 1);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, HZ_14, RADIO_FDV, 0), TXG_LOCKED);
+    CHECK_EQ(gen_tx_unlock(GEN_TX_FDV, 1, 1), 0);
+    tx_guard_set_enabled(0);                            /* Transmit OFF still first */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, HZ_14, RADIO_FDV, 0), TXG_TX_OFF);
 }
 
 /* Arming: Transmit OFF first, then the lock, then a touch on the panel

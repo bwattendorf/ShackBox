@@ -425,5 +425,5 @@ static int m17_tx_sample(int16_t mic, int16_t out[LINK_TX_PER])
 }
 
 const struct dv_mode dv_m17 = {
-    "M17", m17_rx_start, m17_rx_samples, m17_tx_start, m17_tx_sample, m17_tx_stop
+    "M17", m17_rx_start, m17_rx_samples, m17_tx_start, m17_tx_sample, m17_tx_stop, 0, 0     /* tx_per, tx_step: LINK_TX_PER, LINK_STEP */
 };

@@ -472,5 +472,5 @@ static int dmr_tx_sample(int16_t mic, int16_t out[LINK_TX_PER])
 }
 
 const struct dv_mode dv_dmr = {
-    "DMR", dmr_rx_start, dmr_rx_samples, dmr_tx_start, dmr_tx_sample, dmr_tx_stop
+    "DMR", dmr_rx_start, dmr_rx_samples, dmr_tx_start, dmr_tx_sample, dmr_tx_stop, 0, 0     /* tx_per, tx_step: LINK_TX_PER, LINK_STEP */
 };
