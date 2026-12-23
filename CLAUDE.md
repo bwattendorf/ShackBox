@@ -39,6 +39,18 @@ Timeline (Bruce, 2026-12-23 ~06:40, exact):
   (Bruce at the bench for every key-up; effort high for that work).
 - tomorrow morning: the final release (still needs Bruce's OK then).
 
+**TONIGHT TO 10:00 TOMORROW (Bruce, 2026-12-23 ~14:30, replaces "no
+builds after 15:00"):** "lets load the 4th" (the 4th build of the day,
+master 17521d905, onto the site's SD builder once its UI self-test passes
+0 failed, fixed2 default + VA3BPF.BIN spare). "tonight when we are running
+the tinySA tests I do not want to do a final merge until tomorrow morning
+at 10:00 so what ever bugs and tweak's we do I want to build and test on
+my radio until 10:00 AM". So: tonight's bench fixes and FPGA/SHARC tweaks
+go on branch bench-1223 (each with its tests), are built and loaded on
+Bruce's radio as often as needed until 10:00 on 2026-12-24; the final
+merge to master is at 10:00, then the release with Bruce's OK. Bruce at
+the bench for every key-up.
+
 **SITE CARD FPGA (Bruce, 2026-12-23 ~13:10):** put today's second build
 (master 8e8af6174) on shackbox.app's SD builder once its UI self-test
 passes, with OUR fixed2 FPGA (sha256 32ef3025..., sportpair + txcic +
