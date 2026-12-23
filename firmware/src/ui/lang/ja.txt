@@ -2637,7 +2637,8 @@ WX_TEMP=気温
 WX_WIND=風速
 WX_PRESS=気圧
 WX_DIST=距離
-WX_CREDIT=NWS (米国) と NOAA SWPC のカード上のデータ。ここでは取得しません
+# 2026-12-23: the page now fetches; English shown until translated again
+WX_CREDIT=
 WX_PLACE=%s, %s
 WX_PLACE_AGE=%s, %s  (%s 前)
 WX_NO_PLACE=カードに予報なし
@@ -2647,8 +2648,10 @@ WX_NO_FILE=%s なし。%s
 WX_NO_CARD=カードなし。%s
 WX_BAD_FILE=%s を読めません (拒否)。%s
 WX_NO_CLOCK=GPS 時刻なし: 経過時間と警報は待機
-WX_WOULD_FETCH=取得予定 %s: %s
-WX_NOTHING_DUE=今は取得予定なし
+# 2026-12-23: the page now fetches; English shown until translated again
+WX_WOULD_FETCH=
+# 2026-12-23: the page now fetches; English shown until translated again
+WX_NOTHING_DUE=
 WX_ALERT_MORE=%s (ほか %d 件): %s
 
 # the LOOKUP popup (app/lookup_ui.c, docs/LOOKUPS.md)

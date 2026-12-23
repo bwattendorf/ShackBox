@@ -140,6 +140,38 @@ int sbx_wx_done_in(void *work, int res, uint32_t now, int status, const uint8_t 
     return SBX_WX_DONE_NO_ANSWER;
 }
 
+/* the piece-by-piece fetch (app/wx_fetch.c): the simulator has no network
+   (fake_hw.c's tcp_stream never opens), so each ends as no connection */
+int sbx_wx_request_in(void *work, char *host, uint32_t host_len, uint8_t *req, uint32_t req_len)
+{
+    static const char r[] = "GET / HTTP/1.1\r\nHost: api.weather.gov\r\nUser-Agent: ShackBox\r\n\r\n";
+
+    if (!made(work))
+        return SBX_WX_BAD_WORK;
+    if (host_len < 16 || req_len < sizeof r)
+        return -1;
+    strcpy(host, "api.weather.gov");
+    memcpy(req, r, sizeof r - 1);
+    return (int)sizeof r - 1;
+}
+
+uint32_t sbx_wx_fetch_buf_size(void)
+{
+    return 16384;
+}
+
+int sbx_wx_feed_in(void *work, const uint8_t *data, uint32_t len, uint8_t *buf, uint32_t buf_len)
+{
+    (void)data, (void)len, (void)buf, (void)buf_len;
+    return made(work) ? SBX_WX_FEED_MORE : SBX_WX_BAD_WORK;
+}
+
+int sbx_wx_finish_in(void *work, uint32_t now, int how, uint8_t *buf, uint32_t buf_len)
+{
+    (void)now, (void)how, (void)buf, (void)buf_len;
+    return made(work) ? SBX_WX_DONE_NO_ANSWER : SBX_WX_BAD_WORK;
+}
+
 /* tenths of C into the chosen unit's tenths */
 static int32_t temp(int32_t c10)
 {

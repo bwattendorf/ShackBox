@@ -1,0 +1,66 @@
+/* The WEATHER page's fetch (wx_fetch.c): shackbox-modes' weather planner
+ * (shackbox_weather.h) driven over the Wi-Fi module's TLS connection
+ * (wifi/tcp_stream.h). The library builds each request, reads the answer
+ * in pieces, follows redirects and paces the fetches; this file only moves
+ * the bytes: the planner asked once a step while allowed (the page open,
+ * Wi-Fi joined, the GPS's time known), TLS to the library's host on 443
+ * (the module checks the server's certificate and name: a connection it
+ * could not check is closed before a byte goes, TCPS_NOT_VERIFIED), the
+ * request written, the answer fed until the library has it all, the end
+ * told to the library. One request at a time; nothing logged of the bytes.
+ * The answer buffer (sbx_wx_fetch_buf_size, 16 kB) is taken from the heap
+ * for one request and given back after it.
+ *
+ * The library's only sources are the NWS (api.weather.gov) and NOAA SWPC;
+ * its request carries the User-Agent "ShackBox" and nothing personal; the
+ * radio's position goes to the NWS in the URL (4 decimals), as the WEATHER
+ * page shows. Receive and Wi-Fi only: nothing here can key the radio.
+ *
+ * Before 2026-12-23 the page only showed what it "would fetch" (nothing
+ * fetched), noticed by Bruce on the radio. NOT YET TRIED ON A RADIO when
+ * written: the module's TLS had never been used. */
+#ifndef WX_FETCH_H
+#define WX_FETCH_H
+
+#include <stdint.h>
+
+#define WX_FETCH_OPEN_MS  35000         /* the name, the connection and TLS, at most */
+#define WX_FETCH_QUIET_MS 20000         /* no byte that long while open: a time-out */
+#define WX_FETCH_PIECE    512
+#define WX_FETCH_REDIRECTS 3
+#define WX_FETCH_ASK_MS   1000         /* the planner asked at most this often (its own pacing decides) */
+
+enum wx_fetch_step { WXF_IDLE, WXF_START, WXF_OPENING, WXF_SEND, WXF_RECV };
+
+struct wx_fetch {
+    int st;                             /* enum wx_fetch_step */
+    int res;                            /* SBX_WX_RES_* being fetched; 0 none */
+    int redirects;
+    char host[40];
+    uint8_t req[400];
+    int req_n, sent;
+    uint8_t *ans;                       /* the answer buffer while a request runs; 0 none */
+    uint32_t ans_len;
+    uint32_t t0;                        /* ms: the opening or the last byte */
+    uint32_t utc;                       /* Unix seconds of this step */
+    uint32_t asked_ms;                  /* ms: the planner last asked; asked 0: never */
+    int asked;
+    uint8_t piece[WX_FETCH_PIECE];
+    int last_res, last_done, last_net;  /* the last finished: its result, SBX_WX_DONE_*, tcp_stream state */
+    uint32_t fetched;                   /* answers the library took (SBX_WX_DONE_OK) */
+};
+
+void wx_fetch_init(struct wx_fetch *f);
+/* One step, from the page's update (any rate). @w the library's work,
+ * @utc Unix seconds (0 unknown), @ms the task's ms, @may: the planner may
+ * start a fetch (page open, Wi-Fi joined, time known). A fetch running
+ * goes on to its end either way. Returns 1 when a request finished (the
+ * page redraws), else 0. */
+int wx_fetch_step(struct wx_fetch *f, void *w, uint32_t utc, uint32_t ms, int may);
+/* the page closing: the connection closed, the buffer back; the library
+ * told the request ended (before its work is given back) */
+void wx_fetch_stop(struct wx_fetch *f, void *w);
+/* 1 while a request runs */
+int wx_fetch_busy(const struct wx_fetch *f);
+
+#endif

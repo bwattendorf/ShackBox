@@ -16,7 +16,9 @@
 #include "timeset.h"
 #include "track_log.h"
 #include "wifi.h"
+#include "tcp_stream.h"
 #include "wx.h"
+#include "wx_fetch.h"
 #include "wx_ui.h"
 
 #define LIST_X   2
@@ -34,7 +36,8 @@ static struct {
     void (*exit)(void);
     uint8_t *buf;                       /* WEATHER.BIN's: the page's memory while it is read; 0 none */
     void *w;                            /* the library's weather state: lent while the page is open; 0 none */
-    int built, src, why_file, dirty, planned, joined;
+    int built, src, why_file, dirty, joined;
+    struct wx_fetch f;                  /* the fetch over Wi-Fi (wx_fetch.h) */
     char plan_text[200];
     uint32_t looked;
 } u;
@@ -186,6 +189,7 @@ void wx_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     for (int q = 0; q < WX_QUANTITIES; q++)
         key(top + 4 + q * 38, 36, on_unit, tr_id(names[q]), q);
     ui_return_icon(key(UI_PAGE_RETURN_Y, UI_POPUP_RETURN_H, on_return, 0, 0));
+    wx_fetch_init(&u.f);
     u.built = 1;
     u.src = SRC_READING;
     if (u.w && (u.buf = page_mem_take(sbx_wx_cache_size() + 1, "weather cache")))
@@ -197,24 +201,28 @@ void wx_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     wx_ui_update();
 }
 
-/* what the library's planner would fetch now (nothing is fetched here):
- * asked only with Wi-Fi joined and the time known, as a fetcher would */
+/* the fetch's line: what runs, or how the last one ended */
 static void plan(uint32_t now)
 {
-    char url[160];
-    int res;
+    const struct wx_fetch *f = &u.f;
+    int d = f->last_done;
 
-    if (u.planned || u.src == SRC_READING || !u.joined || !now) {
-        if (!u.planned)
-            lv_snprintf(u.plan_text, sizeof u.plan_text, "%s", tr(STR_WX_NOTHING_DUE));
-        return;
-    }
-    u.planned = 1;                      /* asked once a visit: the planner counts what it hands out */
-    res = sbx_wx_next_in(u.w, now, 1, url, sizeof url);
-    if (res)
-        lv_snprintf(u.plan_text, sizeof u.plan_text, tr(STR_WX_WOULD_FETCH), wx_res_name(res), url);
-    else
+    if (wx_fetch_busy(f))
+        lv_snprintf(u.plan_text, sizeof u.plan_text, tr(STR_WX_WOULD_FETCH), wx_res_name(f->res), f->host);
+    else if (!u.joined || !now)
+        lv_snprintf(u.plan_text, sizeof u.plan_text, "%s", tr(STR_WX_NEED_WIFI));
+    else if (d == SBX_WX_DONE_BAD_RES || !f->last_res)
         lv_snprintf(u.plan_text, sizeof u.plan_text, "%s", tr(STR_WX_NOTHING_DUE));
+    else if (d == SBX_WX_DONE_OK)
+        lv_snprintf(u.plan_text, sizeof u.plan_text, tr(STR_WX_FETCHED), wx_res_name(f->last_res));
+    else if (f->last_net != TCPS_IDLE && f->last_net != TCPS_OPEN && f->last_net != TCPS_CLOSED)
+        lv_snprintf(u.plan_text, sizeof u.plan_text, tr(STR_WX_FETCH_NET), wx_res_name(f->last_res),
+                    tcp_stream_name((enum tcp_stream_state)f->last_net));
+    else
+        lv_snprintf(u.plan_text, sizeof u.plan_text, tr(STR_WX_FETCH_FAILED), wx_res_name(f->last_res),
+                    tr(d == SBX_WX_DONE_PARSE ? STR_WX_DONE_PARSE : d == SBX_WX_DONE_RATE_LIMITED ? STR_WX_DONE_RATE
+                       : d == SBX_WX_DONE_OUTSIDE ? STR_WX_DONE_OUTSIDE : d == SBX_WX_DONE_NO_ANSWER
+                       ? STR_WX_DONE_NO_ANSWER : STR_WX_DONE_REFUSED));
 }
 
 static void draw(uint32_t now)
@@ -305,6 +313,16 @@ void wx_ui_update(void)
         tell();
         u.dirty = 1;
     }
+    /* the fetch: started only after the card's cache is in, with Wi-Fi
+       joined and the time known; one running goes on to its end */
+    {
+        uint32_t t = utc_now();
+        int busy = wx_fetch_busy(&u.f);
+
+        if (wx_fetch_step(&u.f, u.w, t, now_ms(), u.src != SRC_READING && u.joined && t) ||
+            busy != wx_fetch_busy(&u.f))
+            u.dirty = 1;
+    }
     if (u.dirty) {
         u.dirty = 0;
         now = utc_now();
@@ -320,5 +338,6 @@ void wx_ui_closed(void)
     u.built = 0;
     u.root = 0;
     give_back();                        /* a read under way let go, its buffer back */
+    wx_fetch_stop(&u.f, u.w);           /* a fetch under way closed, before the library's state goes */
     return_state();                     /* and the library's state: the page's memory only */
 }

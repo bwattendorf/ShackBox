@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 2496 strings, 44994 bytes (the same text kept once) */
+/* 2505 strings, 45156 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -2062,7 +2062,7 @@ const char lang_en_pool[] =
     "WIND" "\0"
     "PRESS" "\0"
     "DIST" "\0"
-    "NWS (US) and NOAA SWPC data from the card; nothing fetched here" "\0"
+    "Weather: NWS (US). Space weather: NOAA SWPC. Over Wi-Fi" "\0"
     "%s, %s" "\0"
     "%s, %s  (%s old)" "\0"
     "No forecast on the card" "\0"
@@ -2071,8 +2071,16 @@ const char lang_en_pool[] =
     "No card. %s" "\0"
     "%s not readable (refused). %s" "\0"
     "No GPS time yet: ages and alerts wait for it" "\0"
-    "Would fetch %s: %s" "\0"
-    "Would fetch nothing now" "\0"
+    "Fetching %s from %s ..." "\0"
+    "Nothing to fetch now" "\0"
+    "Fetched %s" "\0"
+    "%s: Wi-Fi: %s" "\0"
+    "the answer was not readable" "\0"
+    "refused" "\0"
+    "too many asks: later" "\0"
+    "not an NWS place (US only)" "\0"
+    "no answer" "\0"
+    "Fetching waits for Wi-Fi joined and the GPS time" "\0"
     "%s (+%d more): %s" "\0"
     "LOOKUP %s" "\0"
     "From the card's cache only: nothing is fetched" "\0"
@@ -2295,10 +2303,10 @@ const uint16_t lang_en_at[STR_N] = {
     43561, 18305, 21600, 43659, 12624, 43679, 43698, 43728, 43763, 43795, 43815, 43852,
     43862, 43884, 43928, 43963, 43980, 43987, 43999, 44007, 44022, 44036, 44045, 44065,
     44085, 44094, 44108, 44121, 44142, 44155, 44179, 44220, 44243, 44259, 44279, 44300,
-    44305, 44310, 44316, 44321, 44385, 44392, 44409, 44433, 12624, 44449, 44459, 44471,
-    44501, 44546, 44565, 44589, 44607, 44617, 12624, 44664, 44697, 8157, 44725, 24988,
-    44770, 44799, 34524, 28332, 12710, 44799, 44804, 44827, 44872, 44892, 44934, 44974,
-    44990,
+    44305, 44310, 44316, 44321, 44377, 44384, 44401, 44425, 12624, 44441, 44451, 44463,
+    44493, 44538, 44562, 44583, 44594, 31359, 44608, 44636, 44644, 44665, 44692, 44702,
+    44751, 44769, 44779, 12624, 44826, 44859, 8157, 44887, 24988, 44932, 44961, 34524,
+    28332, 12710, 44961, 44966, 44989, 45034, 45054, 45096, 45136, 45152,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -2612,7 +2620,9 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0xcc6577c9, 0x68785120, 0xad548421, 0xb63e608c, 0xff8d602d, 0x238f610f, 0x17b13b3c, 0xb45498e1,
     0xd869d538, 0xc6c0b9e2, 0x4fe43539, 0xa136ef19, 0x5ea89066, 0xec6f91cf, 0x39cd8d0e, 0xba8aa23e,
     0x38f23212, 0x6e6846a0, 0xa02a0fb4, 0x2389d465, 0x9ebccb57, 0xebf1d6b3, 0x0bd8f589, 0x4c8c82c1,
-    0x2eb69d9b, 0x648e515d, 0x40db20fd, 0x63c6647a, 0x4b5ce759, 0x4c279cd8, 0xd787c75e, 0x7cb537da,
-    0xe8739e22, 0x596867d6, 0x9d26d65d, 0x0ca0f66c, 0x2a3bd9fb, 0xf0c0c3c0, 0x3e6a19a8, 0xa0c27e8d,
-    0x66523963, 0xf2b9405e, 0x4889162d, 0xdd6746e1, 0x60326529, 0x90530f2e, 0xd75902d8, 0xfc357ca1,
+    0x2eb69d9b, 0x648e515d, 0x27a74880, 0xd57323a5, 0xf77f9ab3, 0x8a186fdb, 0xd69ba5f4, 0x0c1ff19e,
+    0xaeeffa9b, 0xe3a630de, 0x4cdb8681, 0x40db20fd, 0x63c6647a, 0x4b5ce759, 0x4c279cd8, 0xd787c75e,
+    0x7cb537da, 0xe8739e22, 0x596867d6, 0x9d26d65d, 0x0ca0f66c, 0x2a3bd9fb, 0xf0c0c3c0, 0x3e6a19a8,
+    0xa0c27e8d, 0x66523963, 0xf2b9405e, 0x4889162d, 0xdd6746e1, 0x60326529, 0x90530f2e, 0xd75902d8,
+    0xfc357ca1,
 };

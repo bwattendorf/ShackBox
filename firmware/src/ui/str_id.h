@@ -2480,6 +2480,15 @@ enum str_id {
     STR_WX_NO_CLOCK,
     STR_WX_WOULD_FETCH,
     STR_WX_NOTHING_DUE,
+    STR_WX_FETCHED,
+    STR_WX_FETCH_NET,
+    STR_WX_FETCH_FAILED,
+    STR_WX_DONE_PARSE,
+    STR_WX_DONE_REFUSED,
+    STR_WX_DONE_RATE,
+    STR_WX_DONE_OUTSIDE,
+    STR_WX_DONE_NO_ANSWER,
+    STR_WX_NEED_WIFI,
     STR_WX_ALERT_MORE,
     STR_LOOKUP_TITLE,
     STR_LOOKUP_CARD_ONLY,
@@ -4969,7 +4978,7 @@ enum str_id {
 #define STR_WX_WIND_EN "WIND"
 #define STR_WX_PRESS_EN "PRESS"
 #define STR_WX_DIST_EN "DIST"
-#define STR_WX_CREDIT_EN "NWS (US) and NOAA SWPC data from the card; nothing fetched here"
+#define STR_WX_CREDIT_EN "Weather: NWS (US). Space weather: NOAA SWPC. Over Wi-Fi"
 #define STR_WX_PLACE_EN "%s, %s"
 #define STR_WX_PLACE_AGE_EN "%s, %s  (%s old)"
 #define STR_WX_NO_PLACE_EN "No forecast on the card"
@@ -4979,8 +4988,17 @@ enum str_id {
 #define STR_WX_NO_CARD_EN "No card. %s"
 #define STR_WX_BAD_FILE_EN "%s not readable (refused). %s"
 #define STR_WX_NO_CLOCK_EN "No GPS time yet: ages and alerts wait for it"
-#define STR_WX_WOULD_FETCH_EN "Would fetch %s: %s"
-#define STR_WX_NOTHING_DUE_EN "Would fetch nothing now"
+#define STR_WX_WOULD_FETCH_EN "Fetching %s from %s ..."
+#define STR_WX_NOTHING_DUE_EN "Nothing to fetch now"
+#define STR_WX_FETCHED_EN "Fetched %s"
+#define STR_WX_FETCH_NET_EN "%s: Wi-Fi: %s"
+#define STR_WX_FETCH_FAILED_EN "%s: %s"
+#define STR_WX_DONE_PARSE_EN "the answer was not readable"
+#define STR_WX_DONE_REFUSED_EN "refused"
+#define STR_WX_DONE_RATE_EN "too many asks: later"
+#define STR_WX_DONE_OUTSIDE_EN "not an NWS place (US only)"
+#define STR_WX_DONE_NO_ANSWER_EN "no answer"
+#define STR_WX_NEED_WIFI_EN "Fetching waits for Wi-Fi joined and the GPS time"
 #define STR_WX_ALERT_MORE_EN "%s (+%d more): %s"
 #define STR_LOOKUP_TITLE_EN "LOOKUP %s"
 #define STR_LOOKUP_CARD_ONLY_EN "From the card's cache only: nothing is fetched"
@@ -7482,6 +7500,15 @@ static const char *const lang_key_names[STR_N] = {
     "WX_NO_CLOCK",
     "WX_WOULD_FETCH",
     "WX_NOTHING_DUE",
+    "WX_FETCHED",
+    "WX_FETCH_NET",
+    "WX_FETCH_FAILED",
+    "WX_DONE_PARSE",
+    "WX_DONE_REFUSED",
+    "WX_DONE_RATE",
+    "WX_DONE_OUTSIDE",
+    "WX_DONE_NO_ANSWER",
+    "WX_NEED_WIFI",
     "WX_ALERT_MORE",
     "LOOKUP_TITLE",
     "LOOKUP_CARD_ONLY",

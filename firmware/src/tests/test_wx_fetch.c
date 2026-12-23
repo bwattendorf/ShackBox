@@ -1,0 +1,352 @@
+/* app/wx_fetch.c, the WEATHER page's fetch, against a fake Wi-Fi stream
+ * (tcp_stream.h) and a fake weather library (shackbox_weather.h's fetch
+ * calls): nothing starts unless allowed; the library's request goes out
+ * whole on a TLS connection to its host on 443; every byte of the answer
+ * reaches the library and the end is told; a connection the module could
+ * not verify sends nothing; redirects follow (3 at most); time-outs while
+ * opening and while quiet; the page closing mid-answer; the one connection
+ * busy; the answer buffer always back on the heap. Added 2026-12-23: the
+ * page only said what it "would fetch". */
+#include <stdio.h>
+#include <stdlib.h>
+#include "rtos.h"
+#include "host.h"
+#include "../app/wx_fetch.c"
+
+/* ------------------------------------------------------------ the fake stream */
+static struct {
+    int open_ok, opens, closes, secure;
+    uint16_t port;
+    char host[64];
+    enum tcp_stream_state state;
+    uint8_t sent[1024];
+    int sent_n, write_room;
+    const uint8_t *answer;
+    int answer_n, answer_at, piece;
+} net;
+
+int tcp_stream_open(const char *h, uint16_t p, int sec, uint32_t utc)
+{
+    (void)utc;
+    net.opens++;
+    if (!net.open_ok)
+        return -1;
+    snprintf(net.host, sizeof net.host, "%s", h);
+    net.port = p;
+    net.secure = sec;
+    net.state = TCPS_OPENING;
+    net.answer_at = 0;
+    return 0;
+}
+
+enum tcp_stream_state tcp_stream_state(int *err)
+{
+    if (err)
+        *err = 0;
+    return net.state;
+}
+
+int tcp_stream_write(const uint8_t *d, int n)
+{
+    if (net.state != TCPS_OPEN)
+        return 0;
+    if (n > net.write_room)
+        n = net.write_room;
+    if (net.sent_n + n > (int)sizeof net.sent)
+        n = (int)sizeof net.sent - net.sent_n;
+    memcpy(net.sent + net.sent_n, d, (size_t)n);
+    net.sent_n += n;
+    return n;
+}
+
+int tcp_stream_read(uint8_t *out, int cap)
+{
+    int n = net.answer_n - net.answer_at;
+
+    if (n > net.piece)
+        n = net.piece;
+    if (n > cap)
+        n = cap;
+    if (n <= 0)
+        return 0;
+    memcpy(out, net.answer + net.answer_at, (size_t)n);
+    net.answer_at += n;
+    return n;
+}
+
+void tcp_stream_close(void)
+{
+    net.closes++;
+    net.state = TCPS_IDLE;
+}
+
+/* ------------------------------------------------------------ the fake library */
+#define REQ "GET /points/41.0,-71.0 HTTP/1.1\r\nHost: api.weather.gov\r\nUser-Agent: ShackBox\r\n\r\n"
+static struct {
+    int next_res, nexts, requests, feeds, finishes, last_how, redirects_left, feed_done_at;
+    uint32_t fed;
+    int finish_result;
+} lib;
+
+int sbx_wx_next_in(void *w, uint32_t now, int page_open, char *url, uint32_t len)
+{
+    (void)w, (void)now, (void)page_open;
+    lib.nexts++;
+    snprintf(url, len, "https://api.weather.gov/points/41.0,-71.0");
+    return lib.next_res;
+}
+
+int sbx_wx_request_in(void *w, char *host, uint32_t host_len, uint8_t *req, uint32_t req_len)
+{
+    (void)w;
+    lib.requests++;
+    snprintf(host, host_len, "api.weather.gov");
+    if (req_len < sizeof REQ)
+        return -1;
+    memcpy(req, REQ, sizeof REQ - 1);
+    return (int)sizeof REQ - 1;
+}
+
+uint32_t sbx_wx_fetch_buf_size(void)
+{
+    return 16384;
+}
+
+int sbx_wx_feed_in(void *w, const uint8_t *d, uint32_t len, uint8_t *buf, uint32_t buf_len)
+{
+    (void)w, (void)d;
+    CHECK(buf != 0 && buf_len == 16384);
+    lib.feeds++;
+    lib.fed += len;
+    return lib.feed_done_at && lib.fed >= (uint32_t)lib.feed_done_at ? SBX_WX_FEED_DONE : SBX_WX_FEED_MORE;
+}
+
+int sbx_wx_finish_in(void *w, uint32_t now, int how, uint8_t *buf, uint32_t buf_len)
+{
+    (void)w, (void)now, (void)buf, (void)buf_len;
+    lib.finishes++;
+    lib.last_how = how;
+    if (lib.redirects_left > 0) {
+        lib.redirects_left--;
+        return SBX_WX_DONE_REDIRECT;
+    }
+    return lib.finish_result;
+}
+
+/* ------------------------------------------------------------ the checks */
+static int W;                           /* the library's work: any non-null pointer */
+static struct wx_fetch f;
+static uint32_t ms;
+static uint8_t answer[3000];
+
+static void fresh(void)
+{
+    memset(&net, 0, sizeof net);
+    memset(&lib, 0, sizeof lib);
+    net.open_ok = 1;
+    net.write_room = 1000;
+    net.piece = 700;
+    net.answer = answer;
+    net.answer_n = (int)sizeof answer;
+    lib.next_res = SBX_WX_RES_POINTS;
+    lib.finish_result = SBX_WX_DONE_OK;
+    for (unsigned i = 0; i < sizeof answer; i++)
+        answer[i] = (uint8_t)('a' + i % 26);
+    wx_fetch_init(&f);
+    ms = 1000;
+}
+
+/* steps every 50 ms until the fetch is idle (or @limit steps); the number
+ * of steps that said "finished" */
+static int run(int limit, int may)
+{
+    int done = 0;
+
+    for (int i = 0; i < limit; i++, ms += 50) {
+        done += wx_fetch_step(&f, &W, 1766500000u, ms, may);
+        if (net.state == TCPS_OPENING)
+            net.state = TCPS_OPEN;      /* the module connects at once */
+        if (net.state == TCPS_OPEN && net.answer_at >= net.answer_n && net.sent_n)
+            net.state = TCPS_CLOSED;    /* the server sent all and closed */
+        if (!wx_fetch_busy(&f) && i > 0)
+            break;
+    }
+    return done;
+}
+
+static void test_not_allowed(void)
+{
+    fresh();
+    for (int i = 0; i < 20; i++, ms += 50)
+        CHECK_EQ(wx_fetch_step(&f, &W, 1766500000u, ms, 0), 0);
+    CHECK_EQ(lib.nexts, 0);
+    CHECK_EQ(net.opens, 0);
+    CHECK_EQ(wx_fetch_step(&f, &W, 0, ms, 1), 0);       /* no time: nothing */
+    CHECK_EQ(lib.nexts, 0);
+    CHECK_EQ(wx_fetch_step(&f, 0, 1766500000u, ms, 1), 0);   /* no work */
+    lib.next_res = 0;                   /* allowed, nothing due */
+    CHECK_EQ(wx_fetch_step(&f, &W, 1766500000u, ms, 1), 0);
+    CHECK_EQ(lib.nexts, 1);
+    CHECK_EQ(net.opens, 0);
+    CHECK(!wx_fetch_busy(&f));
+    /* stepped often (the page's rate): the planner asked about once a second */
+    for (int i = 0; i < 100; i++, ms += 20)
+        wx_fetch_step(&f, &W, 1766500000u, ms, 1);
+    CHECK(lib.nexts >= 2 && lib.nexts <= 3);
+    /* every try failing at once (no network): new connections no faster */
+    fresh();
+    net.open_ok = 0;
+    for (int i = 0; i < 250; i++, ms += 20)
+        wx_fetch_step(&f, &W, 1766500000u, ms, 1);
+    CHECK(net.opens >= 4 && net.opens <= 6);
+}
+
+static void test_whole_answer(void)
+{
+    size_t heap0 = host_heap_used;
+
+    fresh();
+    CHECK_EQ(run(200, 1), 1);
+    CHECK_EQ(net.opens, 1);
+    CHECK_STR(net.host, "api.weather.gov");
+    CHECK_EQ(net.port, 443);
+    CHECK_EQ(net.secure, 1);
+    CHECK_EQ(net.sent_n, (int)sizeof REQ - 1);          /* the request whole, once */
+    CHECK(!memcmp(net.sent, REQ, sizeof REQ - 1));
+    CHECK_EQ(lib.fed, sizeof answer);                    /* every byte to the library */
+    CHECK_EQ(lib.finishes, 1);
+    CHECK_EQ(lib.last_how, SBX_WX_END_CLOSED);
+    CHECK_EQ(f.last_done, SBX_WX_DONE_OK);
+    CHECK_EQ(f.last_res, SBX_WX_RES_POINTS);
+    CHECK_EQ(f.fetched, 1);
+    CHECK(net.closes >= 1);
+    CHECK(!wx_fetch_busy(&f));
+    CHECK(f.ans == 0);
+    CHECK_EQ(host_heap_used, heap0);                   /* the 16 kB back */
+    /* a slow send ring: the request goes out over several steps */
+    fresh();
+    net.write_room = 7;
+    CHECK_EQ(run(400, 1), 1);
+    CHECK_EQ(net.sent_n, (int)sizeof REQ - 1);
+    CHECK(!memcmp(net.sent, REQ, sizeof REQ - 1));
+    /* the library has all before the server closes: closed by us */
+    fresh();
+    lib.feed_done_at = 1000;
+    CHECK_EQ(run(200, 1), 1);
+    CHECK_EQ(lib.last_how, SBX_WX_END_CLOSED);
+    CHECK(lib.fed < sizeof answer);
+    CHECK(net.closes >= 1);
+}
+
+static void test_not_verified(void)
+{
+    fresh();
+    CHECK_EQ(wx_fetch_step(&f, &W, 1766500000u, ms, 1), 0);
+    CHECK_EQ(net.opens, 1);
+    net.state = TCPS_NOT_VERIFIED;      /* the module could not check the server */
+    ms += 50;
+    CHECK_EQ(wx_fetch_step(&f, &W, 1766500000u, ms, 1), 1);
+    CHECK_EQ(net.sent_n, 0);            /* nothing went out */
+    CHECK_EQ(lib.last_how, SBX_WX_END_NO_CONNECTION);
+    CHECK_EQ(f.last_net, TCPS_NOT_VERIFIED);
+    CHECK(!wx_fetch_busy(&f));
+    CHECK(f.ans == 0);
+    /* no name found */
+    fresh();
+    wx_fetch_step(&f, &W, 1766500000u, ms, 1);
+    net.state = TCPS_NO_HOST;
+    CHECK_EQ(wx_fetch_step(&f, &W, 1766500000u, ms + 50, 1), 1);
+    CHECK_EQ(f.last_net, TCPS_NO_HOST);
+}
+
+static void test_redirects(void)
+{
+    fresh();
+    lib.redirects_left = 2;
+    CHECK_EQ(run(400, 1), 1);
+    CHECK_EQ(net.opens, 3);             /* each on a new connection */
+    CHECK_EQ(lib.requests, 3);
+    CHECK_EQ(f.last_done, SBX_WX_DONE_OK);
+    /* never-ending redirects: 3 followed, then refused */
+    fresh();
+    lib.redirects_left = 100;
+    CHECK_EQ(run(800, 1), 1);
+    CHECK_EQ(net.opens, 1 + WX_FETCH_REDIRECTS);
+    CHECK_EQ(f.last_done, SBX_WX_DONE_REFUSED);
+    CHECK(f.ans == 0);
+}
+
+static void test_timeouts(void)
+{
+    fresh();
+    wx_fetch_step(&f, &W, 1766500000u, ms, 1);   /* opening, and it stays so */
+    for (int i = 0; i * 50 <= WX_FETCH_OPEN_MS + 100 && wx_fetch_busy(&f); i++, ms += 50)
+        wx_fetch_step(&f, &W, 1766500000u, ms, 1);
+    CHECK(!wx_fetch_busy(&f));
+    CHECK_EQ(lib.last_how, SBX_WX_END_TIMEOUT);
+    CHECK_EQ(f.last_net, TCPS_TIMEOUT);
+    CHECK(net.closes >= 1);
+    /* open, the request sent, then nothing comes */
+    fresh();
+    net.answer_n = 0;
+    wx_fetch_step(&f, &W, 1766500000u, ms, 1);
+    net.state = TCPS_OPEN;
+    for (int i = 0; i * 50 <= WX_FETCH_QUIET_MS + 200 && wx_fetch_busy(&f); i++, ms += 50)
+        wx_fetch_step(&f, &W, 1766500000u, ms, 1);
+    CHECK(!wx_fetch_busy(&f));
+    CHECK_EQ(lib.last_how, SBX_WX_END_TIMEOUT);
+    /* the connection breaks mid-answer */
+    fresh();
+    net.piece = 100;
+    wx_fetch_step(&f, &W, 1766500000u, ms, 1);
+    net.state = TCPS_OPEN;
+    for (int i = 0; i < 4; i++, ms += 50)
+        wx_fetch_step(&f, &W, 1766500000u, ms, 1);
+    net.state = TCPS_BROKEN;
+    net.answer_n = net.answer_at;       /* no more bytes */
+    CHECK_EQ(wx_fetch_step(&f, &W, 1766500000u, ms, 1), 1);
+    CHECK_EQ(lib.last_how, SBX_WX_END_RESET);
+    CHECK_EQ(f.last_net, TCPS_BROKEN);
+}
+
+static void test_page_closes(void)
+{
+    size_t heap0 = host_heap_used;
+
+    fresh();
+    net.piece = 100;
+    wx_fetch_step(&f, &W, 1766500000u, ms, 1);
+    net.state = TCPS_OPEN;
+    for (int i = 0; i < 4; i++, ms += 50)
+        wx_fetch_step(&f, &W, 1766500000u, ms, 1);
+    CHECK(wx_fetch_busy(&f));
+    lib.redirects_left = 5;             /* even a library that asks again: not now */
+    wx_fetch_stop(&f, &W);
+    CHECK(!wx_fetch_busy(&f));
+    CHECK_EQ(lib.last_how, SBX_WX_END_RESET);
+    CHECK_EQ(net.state, TCPS_IDLE);     /* closed */
+    CHECK_EQ(net.opens, 1);
+    CHECK(f.ans == 0);
+    CHECK_EQ(host_heap_used, heap0);
+    wx_fetch_stop(&f, &W);              /* again: nothing */
+    /* the one connection held by another page's work (Winlink's list) */
+    fresh();
+    net.open_ok = 0;
+    net.state = TCPS_OPEN;
+    CHECK_EQ(wx_fetch_step(&f, &W, 1766500000u, ms, 1), 1);
+    CHECK_EQ(lib.last_how, SBX_WX_END_NO_CONNECTION);
+    CHECK_EQ(f.last_net, TCPS_NO_SOCKET);
+    CHECK_EQ(net.closes, 0);            /* the other user's connection left alone */
+    CHECK(f.ans == 0);
+}
+
+int main(void)
+{
+    test_not_allowed();
+    test_whole_answer();
+    test_not_verified();
+    test_redirects();
+    test_timeouts();
+    test_page_closes();
+    return check_done("test_wx_fetch");
+}
