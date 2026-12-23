@@ -93,12 +93,15 @@ fn url_of(r: Res) -> &'static [u8] {
     }
 }
 
-const FILES: [(&str, Res); 11] = [
+const FILES: [(&str, Res); 12] = [
     ("points.http", Res::Points),
     ("forecast.http", Res::Forecast),
     ("alerts.http", Res::Alerts),
     ("alerts_many.http", Res::Alerts),
     ("stations.http", Res::Stations),
+    // The same answer framed as api.weather.gov frames it (seen on every
+    // live station list 2026-12-23): chunk sizes as 8 zero-padded digits.
+    ("stations_padded.http", Res::Stations),
     ("obs.http", Res::Obs),
     ("scales.http", Res::Scales),
     ("kp.http", Res::Kp),
@@ -621,5 +624,38 @@ fn damaged_answers_never_panic() {
                 }
             }
         }
+    }
+}
+
+/// The radio on 2026-12-23: "the station list: the answer was not
+/// readable". api.weather.gov sends its chunk sizes as 8 zero-padded hex
+/// digits (`0000C000`); the parser refused more than 7 digits, leading
+/// zeros counted, so every live station list (tens of kB, chunked) was
+/// refused as `BadChunk` while the hand re-chunked fixture read fine.
+#[test]
+fn a_station_list_chunked_as_the_nws_sends_it_is_read() {
+    let a = data("stations_padded.http");
+    assert!(a.windows(12).any(|w| w == b"\r\n00002000\r\n"));
+    for step in [1usize, 7, 512, 1460, 4096, a.len()] {
+        let mut work = vec![0u8; fetch::WORK_SIZE];
+        let (reply, _) = run(
+            Res::Stations,
+            url_of(Res::Stations),
+            &a,
+            step,
+            End::Closed,
+            &mut work,
+        );
+        let Reply::Answer {
+            status: 200, body, ..
+        } = reply
+        else {
+            panic!("step {step}: {reply:?}");
+        };
+        assert_eq!(
+            nws::parse_stations(&work[..body]).map(|t| t.as_bytes().to_vec()),
+            Ok(b"KUKT".to_vec()),
+            "step {step}"
+        );
     }
 }

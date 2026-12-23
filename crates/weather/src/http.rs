@@ -21,6 +21,8 @@ pub const MAX_HEAD: u32 = 16 * 1024;
 pub const MAX_BODY: u32 = 1024 * 1024;
 /// A chunk's extensions and a trailer line together may not be longer.
 pub const MAX_CHUNK_LINE: u32 = 1024;
+/// Hex digits in one chunk size, leading zeros included.
+pub const MAX_CHUNK_DIGITS: u8 = 16;
 /// Interim (1xx) answers before the real one.
 pub const MAX_INTERIM: u8 = 4;
 
@@ -459,9 +461,11 @@ impl Response {
             },
             St::ChunkSize => match c {
                 b'0'..=b'9' | b'a'..=b'f' | b'A'..=b'F' => {
-                    // At most 7 hex digits (leading zeros counted): more
-                    // than MAX_BODY anyway.
-                    if self.chunk_digits >= 7 {
+                    // At most 7 significant hex digits (more is past
+                    // MAX_BODY anyway). Leading zeros are not counted:
+                    // api.weather.gov sends `0000C000`. The whole size is
+                    // still bounded (MAX_CHUNK_DIGITS).
+                    if self.chunk_digits >= MAX_CHUNK_DIGITS || self.chunk_left >= 0x0100_0000 {
                         return Err(Error::BadChunk);
                     }
                     let d = (c as char).to_digit(16).unwrap_or(0);
@@ -746,6 +750,21 @@ mod tests {
         }
     }
 
+    /// api.weather.gov frames its chunked answers with 8 zero-padded hex
+    /// digits (`0000C000`, seen 2026-12-23 on every station list): the
+    /// radio's "the answer was not readable".
+    #[test]
+    fn zero_padded_chunk_sizes() {
+        let a = b"HTTP/1.1 200 OK\r\nTransfer-Encoding:  chunked\r\n\r\n00000005\r\nhello\r\n0000000000000006\r\n world\r\n00000000\r\n\r\n";
+        for step in 1..=a.len() {
+            let mut r = Response::new();
+            let (res, body) = read_all(&mut r, a, step);
+            assert_eq!(res, Ok(a.len()), "step {step}");
+            assert_eq!(body, b"hello world");
+            assert!(r.complete());
+        }
+    }
+
     #[test]
     fn bare_lf_is_accepted_lone_cr_is_not() {
         let (r, _, body) = one(b"HTTP/1.1 200 OK\nContent-Length: 2\n\nok");
@@ -834,6 +853,10 @@ mod tests {
         assert_eq!(bad(b"-1\r\n"), Some(Error::BadChunk));
         assert_eq!(bad(b"ffffffff\r\n"), Some(Error::BadChunk));
         assert_eq!(bad(b"fffffff\r\n"), Some(Error::TooBig));
+        // Zero padding does not make a size bigger, nor hide one that is.
+        assert_eq!(bad(b"0ffffffff\r\n"), Some(Error::BadChunk));
+        assert_eq!(bad(b"000000000fffffff\r\n"), Some(Error::TooBig));
+        assert_eq!(bad(b"00000000000000001\r\n"), Some(Error::BadChunk));
         assert_eq!(bad(b"2\r\nokX\r\n"), Some(Error::BadChunk));
         assert_eq!(bad(b"0\r\n folded: x\r\n\r\n"), Some(Error::Folded));
         let long_ext = [b"2;".as_slice(), &[b'a'; 2000], b"\r\n"].concat();
