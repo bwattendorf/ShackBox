@@ -4615,7 +4615,7 @@ enum str_id {
 #define STR_DR_TYPE_CALL_EN "CALL SIGN (TO)"
 #define STR_DR_TYPE_REFLECTOR_EN "REFLECTOR + MODULE (REF001C)"
 #define STR_DR_NOT_A_REFLECTOR_EN "Not a reflector: 3-6 letters/digits, then the module"
-#define STR_DR_TX_NOT_CHOSEN_EN "TX: repeater route not chosen on DR (offset unknown)"
+#define STR_DR_TX_NOT_CHOSEN_EN "TX: R1 not picked on DR: pick it in DR's list (USE), or DIRECT"
 #define STR_DR_TX_DUPLEX_EN "TX: repeater input offset: duplex transmit not built yet"
 #define STR_DR_TX_OFF_FREQ_EN "TX: not on the chosen repeater's frequency"
 #define STR_DR_TX_NO_HEADER_EN "TX: no D-STAR header for this route (check MY call, R1, UR)"

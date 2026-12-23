@@ -50,7 +50,10 @@ What changed:
   receives), so a call through a repeater is refused before keying
   (`menu_ui_tx_missing` -> `dr_tx_block`) unless the DR page chose that
   repeater, RPT.CSV gives it no offset (a simplex hotspot), and the
-  radio is on its frequency. A repeater with an input offset is refused
+  radio is on its frequency. A repeater not picked (or typed on MENU >
+  CS and not in RPT.CSV) is refused with the fix: "TX: R1 not picked on
+  DR: pick it in DR's list (USE), or DIRECT" (#109 A7). A repeater with
+  an input offset is refused
   ("duplex transmit not built yet"), as is one set on MENU > CS by hand
   (its offset unknown) and a route the library will not make a header
   of. Simplex calls go as before. The check is for the source that

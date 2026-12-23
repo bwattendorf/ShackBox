@@ -1,5 +1,6 @@
 /* lang.c: the string table, its lookup and English fallback, the
  * translation file's reader against good, bad and random files */
+#include <stdio.h>
 #include <stdlib.h>
 #include "host.h"
 #include "lib.h"
@@ -443,6 +444,44 @@ static void builtin(void)
     lang_forget();
 }
 
+/* #109 A7: the D-STAR route refusals (dr_ui_tx_text, shown by radio_ui.c
+ * in a 96-byte line) whole in English and in the Japanese file, and the
+ * "not chosen" one (a typed R1 not in the list, or not picked) names the
+ * fix: the DR page's list and USE, or DIRECT */
+static void dr_texts(void)
+{
+    static const uint16_t ids[] = { STR_DR_TX_NOT_CHOSEN, STR_DR_TX_DUPLEX, STR_DR_TX_OFF_FREQ,
+                                    STR_DR_TX_NO_HEADER };
+    static char text[512 * 1024];
+    static uint16_t jmem[LANG_MEM(LANG_ARENA) / 2];
+    struct lang_load jl;
+    FILE *f = fopen("../../ui/lang/ja.txt", "rb");
+    size_t n = f ? fread(text, 1, sizeof text, f) : 0;
+
+    if (f)
+        fclose(f);
+    for (int pass = 0; pass < 2; pass++) {
+        for (unsigned i = 0; i < sizeof ids / sizeof ids[0]; i++)
+            CHECK(strlen(tr_id(ids[i])) < 96);
+        CHECK(has(tr(STR_DR_TX_NOT_CHOSEN), "DIRECT"));
+        CHECK(has(tr(STR_DR_TX_NOT_CHOSEN), "USE"));
+        CHECK(has(tr(STR_DR_TX_NOT_CHOSEN), "DR"));
+        CHECK(has(tr(STR_DR_TX_NOT_CHOSEN), "R1"));
+        if (pass == 0) {                /* then the same in Japanese */
+            CHECK(n > 1000 && n < sizeof text);
+            if (n < 1000)
+                break;
+            CHECK_EQ(lang_begin(&jl, jmem, sizeof jmem), 0);
+            lang_feed(&jl, (const uint8_t *)text, (uint32_t)n);
+            CHECK(lang_end(&jl) > 0);
+            CHECK_EQ(jl.bad, 0);
+            CHECK(lang_active());
+            CHECK(!has(tr(STR_DR_TX_NOT_CHOSEN), "pick it"));   /* the Japanese, not the English */
+        }
+    }
+    lang_forget();
+}
+
 int main(void)
 {
     table();
@@ -452,5 +491,6 @@ int main(void)
     arena_full();
     fuzz();
     builtin();
+    dr_texts();
     return check_done("test_lang");
 }
