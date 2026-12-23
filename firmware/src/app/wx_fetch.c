@@ -18,6 +18,18 @@ int wx_fetch_busy(const struct wx_fetch *f)
     return f->st != WXF_IDLE;
 }
 
+int wx_fetch_save_due(const struct wx_fetch *f, uint32_t ms)
+{
+    return f->unsaved && (!f->saved_any || ms - f->saved_ms >= WX_FETCH_SAVE_MS);
+}
+
+void wx_fetch_saved(struct wx_fetch *f, uint32_t ms)
+{
+    f->unsaved = 0;
+    f->saved_any = 1;
+    f->saved_ms = ms;
+}
+
 static void let_go(struct wx_fetch *f)
 {
     if (f->ans)
@@ -46,6 +58,7 @@ static int end(struct wx_fetch *f, void *w, int how)
     f->last_done = d == SBX_WX_DONE_REDIRECT ? SBX_WX_DONE_REFUSED : d;
     if (f->last_done == SBX_WX_DONE_OK) {
         f->fetched++;
+        f->unsaved = 1;                 /* WEATHER.BIN due (wx_fetch_save_due) */
         f->wait_ms = 0;
     } else {                            /* failed: the next request waits, longer each time */
         f->wait_ms = !f->wait_ms ? WX_FETCH_RETRY_MS

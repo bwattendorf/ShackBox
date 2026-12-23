@@ -28,13 +28,14 @@
 #define ALERTS   1                      /* the worst; "(+2 more)" after it */
 #define LOOK_MS  1000
 
-enum { SRC_READING, SRC_CARD, SRC_NONE };
+enum { SRC_READING, SRC_CARD, SRC_NONE, SRC_LIVE };    /* LIVE: none on the card, but an answer since */
 
 static struct {
     lv_obj_t *root, *place, *alert[ALERTS], *now, *day[DAYS], *space, *why, *plan, *credit;
     lv_obj_t *unit_val[WX_QUANTITIES];
     void (*exit)(void);
     uint8_t *buf;                       /* WEATHER.BIN's: the page's memory while it is read; 0 none */
+    uint8_t *rec;                       /* the cache record being written to WEATHER.BIN; 0 none */
     void *w;                            /* the library's weather state: lent while the page is open; 0 none */
     int built, src, why_file, dirty, joined;
     struct wx_fetch f;                  /* the fetch over Wi-Fi (wx_fetch.h) */
@@ -69,6 +70,24 @@ static void give_back(void)
     if (u.buf)
         vPortFree(u.buf);
     u.buf = 0;
+}
+
+/* the library's cache record to \SHACKBOX\CONFIG\WEATHER.BIN (#103,
+ * 2026-12-23: it was only ever read): after a good answer, at most once a
+ * minute (wx_fetch_save_due), by the remote task (cfg_file_write) from
+ * u.rec, which is not touched again until that write is over */
+static void save(void)
+{
+    uint32_t n = sbx_wx_cache_size();
+    int k;
+
+    if (!u.w || u.src == SRC_READING || cfg_file_state() == CFG_F_BUSY || !wx_fetch_save_due(&u.f, now_ms()))
+        return;
+    wx_fetch_saved(&u.f, now_ms());     /* tried: the next only after the next minute's answer */
+    if (!u.rec && !(u.rec = page_mem_take(n, "weather cache")))
+        return;
+    if ((k = sbx_wx_cache_save_in(u.w, u.rec, n)) > 0)
+        cfg_file_write(SDF_WEATHER, (const char *)u.rec, k);
 }
 
 /* the library's state, from the heap while the page is open: 0, or -1 no room */
@@ -323,6 +342,9 @@ void wx_ui_update(void)
         if (wx_fetch_step(&u.f, u.w, t, now_ms(), u.src != SRC_READING && u.joined && t) ||
             busy != wx_fetch_busy(&u.f))
             u.dirty = 1;
+        if (u.src == SRC_NONE && u.f.fetched)
+            u.src = SRC_LIVE;           /* live data: the card's "No WEATHER.BIN" no longer said */
+        save();
     }
     if (u.dirty) {
         u.dirty = 0;
@@ -338,7 +360,10 @@ void wx_ui_closed(void)
         return;
     u.built = 0;
     u.root = 0;
-    give_back();                        /* a read under way let go, its buffer back */
+    give_back();                        /* a read or write under way let go, its buffer back */
+    if (u.rec)
+        vPortFree(u.rec);
+    u.rec = 0;
     wx_fetch_stop(&u.f, u.w);           /* a fetch under way closed, before the library's state goes */
     return_state();                     /* and the library's state: the page's memory only */
 }

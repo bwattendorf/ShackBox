@@ -33,6 +33,7 @@
 #define WX_FETCH_ASK_MS   1000         /* the planner asked at most this often (its own pacing decides) */
 #define WX_FETCH_RETRY_MS     30000     /* after a failed request: the first wait before the next */
 #define WX_FETCH_RETRY_MAX_MS 900000    /* doubled each failure up to this (15 min) */
+#define WX_FETCH_SAVE_MS      60000     /* WEATHER.BIN written at most this often */
 
 enum wx_fetch_step { WXF_IDLE, WXF_START, WXF_OPENING, WXF_SEND, WXF_RECV };
 
@@ -56,6 +57,9 @@ struct wx_fetch {
     int last_res, last_done, last_net;  /* the last finished: its result, SBX_WX_DONE_*, tcp_stream state */
     int unchecked;                      /* the last link's server NOT checked (no root certificate yet) */
     uint32_t fetched;                   /* answers the library took (SBX_WX_DONE_OK) */
+    int unsaved;                        /* an answer taken since the cache was last saved */
+    int saved_any;
+    uint32_t saved_ms;                  /* ms: the cache last saved */
 };
 
 void wx_fetch_init(struct wx_fetch *f);
@@ -70,5 +74,12 @@ int wx_fetch_step(struct wx_fetch *f, void *w, uint32_t utc, uint32_t ms, int ma
 void wx_fetch_stop(struct wx_fetch *f, void *w);
 /* 1 while a request runs */
 int wx_fetch_busy(const struct wx_fetch *f);
+/* 1 when the library's cache record should go to the card now
+ * (\SHACKBOX\CONFIG\WEATHER.BIN, #103 2026-12-23): an answer was taken
+ * since the last save, and the last save is WX_FETCH_SAVE_MS old (or
+ * none). Never after failures alone. */
+int wx_fetch_save_due(const struct wx_fetch *f, uint32_t ms);
+/* the record was handed to the card at @ms */
+void wx_fetch_saved(struct wx_fetch *f, uint32_t ms);
 
 #endif

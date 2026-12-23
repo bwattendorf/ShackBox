@@ -399,8 +399,39 @@ static void test_page_closes(void)
     CHECK(f.ans == 0);
 }
 
+/* #103 (2026-12-23): WEATHER.BIN was never written. A good answer makes
+ * the cache record due; a failure does not; at most once a minute, the
+ * answers in between kept for the next save */
+static void test_save_due(void)
+{
+    fresh();
+    CHECK(!wx_fetch_save_due(&f, ms));
+    lib.finish_result = SBX_WX_DONE_PARSE;      /* a failure: nothing to save */
+    CHECK_EQ(run(400, 1), 1);
+    CHECK(!wx_fetch_save_due(&f, ms));
+    fresh();
+    CHECK_EQ(run(400, 1), 1);                   /* a good answer: due at once */
+    CHECK(wx_fetch_save_due(&f, ms));
+    wx_fetch_saved(&f, ms);
+    CHECK(!wx_fetch_save_due(&f, ms));
+    {
+        uint32_t t0 = ms;
+
+        ms += 2000;                             /* another, within the minute: */
+        f.asked = 0;
+        CHECK_EQ(run(400, 1), 1);
+        CHECK_EQ(f.last_done, SBX_WX_DONE_OK);
+        CHECK(!wx_fetch_save_due(&f, ms));      /* not yet */
+        CHECK(!wx_fetch_save_due(&f, t0 + WX_FETCH_SAVE_MS - 1));
+        CHECK(wx_fetch_save_due(&f, t0 + WX_FETCH_SAVE_MS));    /* then, once */
+        wx_fetch_saved(&f, t0 + WX_FETCH_SAVE_MS);
+        CHECK(!wx_fetch_save_due(&f, t0 + 10 * WX_FETCH_SAVE_MS));  /* nothing new: never */
+    }
+}
+
 int main(void)
 {
+    test_save_due();
     test_not_allowed();
     test_whole_answer();
     test_not_verified();
