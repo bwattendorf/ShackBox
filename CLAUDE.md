@@ -28,6 +28,16 @@ regression, Wi-Fi/network: web page, console, update over Wi-Fi, web
 keyboard, hotspot linking receive-only), then fix, then the 15:00 build.
 Missing features found: add them to the Ideas list, the site and an issue,
 but do NOT build them today.
+Timeline (Bruce, 2026-12-23 ~06:40, exact):
+- until 12:00: test beta.1 (the card from the running build, loaded over
+  USB); fix the bugs found (commits with failing-first tests) but make NO
+  new build before 12:00; keep testing until 12:00.
+- 12:00: one build from master with the fixes, loaded over USB, then the
+  tests again on it. Plan to be done by 15:00.
+- after 15:00: testing only, NO new builds.
+- tonight/overnight: Bruce's tinySA RF test with FPGA and SHARC tweaks
+  (Bruce at the bench for every key-up; effort high for that work).
+- tomorrow morning: the final release (still needs Bruce's OK then).
 
 **RELEASE v0.6.0-beta.0 APPROVED (Bruce, 2026-12-22):** Bruce OKs the
 release and accepts the open RELEASE_CHECKLIST items as they stand (the
