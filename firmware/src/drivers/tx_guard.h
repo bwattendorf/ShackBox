@@ -689,6 +689,10 @@ int tx_guard_touched_within(uint32_t ms);
 #ifndef TX_GUARD_POWER_MAX_PCT
 #define TX_GUARD_POWER_MAX_PCT 10
 #endif
+#if TX_GUARD_POWER_MAX_PCT != 10 && TX_GUARD_POWER_MAX_PCT != 25 && \
+    TX_GUARD_POWER_MAX_PCT != 50 && TX_GUARD_POWER_MAX_PCT != 100
+#error "TX_GUARD_POWER_MAX_PCT: a drive-table point (10, 25, 50 or 100) only"
+#endif
 /* The operator's own ceiling, SET > Function > Max TX Power (Bruce,
  * 2026-12-16): percent of RF POWER, 1..100, TX_GUARD_MAX_POWER_DEFAULT
  * (1 %) at power-on and for a saved byte of 0 (a file from before it, a
