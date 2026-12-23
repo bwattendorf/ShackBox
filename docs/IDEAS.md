@@ -472,6 +472,16 @@ audio codec written from the ETSI specification; DV to EchoLink passes
 through two lossy codecs, so it sounds rougher. Only if the research says
 EchoLink allows it.
 
+### HamClock app land outline
+
+Status: Planned (noticed by Bruce 2026-12-23 on beta.1; issue #101).
+
+HAMCLOCK.BIN's map shows the grid, the day/night line, sun, moon and
+markers but no land; ShackBox's own CLOCK page draws WORLD.MAP's land on the
+same card. A known follow-up (docs/cloud/hamclock-app.md): the app has no
+heap and world_file.c allocates, so it needs a static-buffer loader for the
+5,620-byte WORLD.MAP. Not built today (bug fixes only).
+
 ### Reflector host list
 
 Status: Planned (found 2026-12-23 testing the hotspot on the radio; issue #93).

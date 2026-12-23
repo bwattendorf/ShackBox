@@ -1045,6 +1045,10 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   network's terms on bridges and loops are checked and Bruce decides; the
   hotspot's BrandMeister rule (a registered DMR ID as source) still applies.
   Order: AllStar node, FM handheld <-> AllStar, DV handheld <-> AllStar.
+- HamClock app land outline (Bruce noticed 2026-12-23, issue #101;
+  [details](docs/IDEAS.md#hamclock-app-land-outline)): HAMCLOCK.BIN draws
+  no land; the CLOCK page does. Static-buffer WORLD.MAP loader. Not built
+  today (bug fixes only).
 - Reflector host list (found 2026-12-23 on the radio, issue #93;
   [details](docs/IDEAS.md#reflector-host-list)): XRFnnn.xreflector.net
   names are gone, so the hotspot links only with a typed HOST; a host list
