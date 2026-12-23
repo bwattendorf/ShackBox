@@ -1,0 +1,7 @@
+{"status": "success", "generated_at": "2026-01-01T00:00:00Z", "_dvref_metadata": {"license": {"name": "Creative Commons Attribution 4.0 International", "spdx_id": "CC-BY-4.0", "url": "https://creativecommons.org/licenses/by/4.0/"}, "attribution": "Reflector data provided by DVRef - https://dvref.com/", "aup_url": "https://dvref.com/aup/"},
+ "data": {"networks": [
+  {"network": "Example Net", "url": "https://example.net/", "servers": [
+    {"server": "Example Net East", "slug": "en-east", "dns": "east.example.net", "port": 62031, "country": "US"},
+    {"server": "Example Net West", "slug": "en-west", "dns": null, "ipv4": "192.0.2.20", "port": null, "country": "US"}
+  ], "talkgroups": [{"talkgroup": 91, "name": "World"}]}
+ ]}}

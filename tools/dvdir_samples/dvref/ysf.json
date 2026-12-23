@@ -1,0 +1,6 @@
+{"status": "success", "generated_at": "2026-01-01T00:00:00Z", "_dvref_metadata": {"license": {"name": "Creative Commons Attribution 4.0 International", "spdx_id": "CC-BY-4.0", "url": "https://creativecommons.org/licenses/by/4.0/"}, "attribution": "Reflector data provided by DVRef - https://dvref.com/", "aup_url": "https://dvref.com/aup/"},
+ "data": {"reflectors": [
+  {"designator": "12345", "name": "TEST ROOM", "description": "Testland", "dns": "ysf1.example.org", "port": 42000, "country": "US"},
+  {"designator": "23456", "name": "RV NET", "description": "Roadside", "dns": null, "ipv4": "192.0.2.10", "port": 42001, "country": "CA"},
+  {"designator": "34567", "name": "NO HOST", "description": "Nowhere", "dns": null, "port": 42000}
+ ]}}

@@ -42,7 +42,7 @@ degrees; `0x80000000` (i32::MIN) means "no position". A frequency is kHz.
 |---|---|---|
 | 0 | 4 | magic `"SBDV"` |
 | 4 | 1 | version (1) |
-| 5 | 1 | flags (0) |
+| 5 | 1 | flags: bit 0 = built from DVRef data (show "Directory data: DVRef (CC BY 4.0)"); other bits 0. Readers ignore unknown bits. |
 | 6 | 2 | reserved (0) |
 | 8 | 4 | build time, seconds since the Unix epoch (0 = unknown) — the file's age |
 | 12 | 4 | entry count |
@@ -87,6 +87,15 @@ directory rebuild and a change of the name's case.
 | 6 | 2 | key count |
 | 8 | n×12 | keys: kind (1) + reserved (3) + number (4) + name_hash (4) |
 | end | 4 | CRC-32 over everything before it |
+
+## Credit for DVRef data
+
+DVRef (https://dvref.com/) publishes its reflector data under CC BY 4.0
+(https://dvref.com/aup/). The format has no room for text, so a file built
+from DVRef lists sets header flags bit 0 and the reader shows the credit
+"Directory data: DVRef (CC BY 4.0)"; `dvdir_fetch.py` prints DVRef's
+attribution line when it writes such a file. The records are reshaped into
+this format (that is the "changes were made" the licence asks to state).
 
 ## Source list formats the builder reads
 

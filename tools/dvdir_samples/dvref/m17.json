@@ -1,0 +1,5 @@
+{"status": "success", "generated_at": "2026-01-01T00:00:00Z", "_dvref_metadata": {"license": {"name": "Creative Commons Attribution 4.0 International", "spdx_id": "CC-BY-4.0", "url": "https://creativecommons.org/licenses/by/4.0/"}, "attribution": "Reflector data provided by DVRef - https://dvref.com/", "aup_url": "https://dvref.com/aup/"},
+ "data": {"reflectors": [
+  {"designator": "XYZ", "name": "Made-up Reflector", "slug": "m17-xyz", "dns": "m17xyz.example.org", "modules": ["A", "B"], "port": 17000, "country": "US"},
+  {"designator": "M17-RV", "name": "RV Reflector", "dns": "m17rv.example.org", "port": null, "country": "US"}
+ ]}}
