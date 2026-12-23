@@ -57,8 +57,17 @@ memory is the staging area). `build.py` puts each app it builds in
    frequency and mode go back to the radio, and the page opens again.
 
 Settings are ShackBox's: an app reads them (`settings_get`: our call,
-the Transmit switch, Max TX Power, the time-out timer, the region) and
-does not change them. One exception: FREEDV.BIN saves FreeDV's sub-mode
+Max TX Power, the time-out timer, the region) and
+does not change them. Transmit and TX on Test FPGA are not read from the
+file (they are OFF and refused at every start): they come with the
+hand-over, as the operator left them in ShackBox (byte `tx`,
+`handover_set_tx` / `handover_tx_take`, app/tx_enable.h `TX_CARRY_*`;
+Bruce, 2026-12-23, #109). That is RAM only and for that one start of the
+app: a power-on, a second start on the same hand-over, or a hand-over
+without them starts with Transmit OFF and the test FPGA refused, as
+ShackBox does. The bench locks are not carried: unlock them on the app's
+own USB console (`gen_tx unlock xara`, `gen_tx unlock freedv`) as in
+APP.BIN. One exception: FREEDV.BIN saves FreeDV's sub-mode
 (700D/700E/1600, byte 864), which ShackBox itself kept there when FreeDV
 was in APP.BIN (docs/FREEDV.md).
 
@@ -154,7 +163,8 @@ from `app/hotspot.c` and `wifi/`, the DV modes, under the same rules.
 - **Transmit only through tx_guard and gen_tx.** An app keys the radio
   only by `gen_tx_start` (`app/gen_tx.h`) with a source of its own in
   `tx_guard` (`TXG_SRC_*`) and its rule there, so the Transmit switch
-  (OFF at every start), Max TX Power (1 % unless saved), the band plan, the
+  (OFF at every power-on; ON in the app only if ShackBox handed over with
+  it ON), Max TX Power (1 % unless saved), the band plan, the
   SWR trip, the time-out timer and the automatic-transmit watchdog hold
   as in ShackBox. No `radio_tx_ask`, no `radio_want_tx`, no CAT PTT of
   its own. A voice app (FREEDV.BIN) keys nothing itself either: there the

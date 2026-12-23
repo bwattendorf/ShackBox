@@ -17,9 +17,13 @@
  *                         receive audio), the shared transmit path
  *                         (gen_tx_poll) and the app's own poll
  *
- * The settings are read from the card as ShackBox left them (Transmit,
- * Max TX Power, the time-out timer, the band plan's region, the FPGA's
- * choice) and never written: an app changes nothing ShackBox keeps.
+ * The settings are read from the card as ShackBox left them (Max TX
+ * Power, the time-out timer, the band plan's region, the FPGA's choice)
+ * and never written: an app changes nothing ShackBox keeps. Transmit and
+ * TX on Test FPGA are not taken from the file (OFF and refused at every
+ * start): they come with the hand-over (lib/handover.h, tx_enable.h), as
+ * the operator left them in ShackBox, in RAM only and for that one start;
+ * a power-on, or a hand-over without them, starts OFF and refused.
  *
  * Transmit only through gen_tx (gen_tx.h) and so radio_tx_ask and
  * tx_guard: the Transmit switch, the power cap, the band plan, the SWR

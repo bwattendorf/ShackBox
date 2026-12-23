@@ -180,6 +180,21 @@ static void test_handover(void)
         ((uint8_t *)&h)[i] ^= 0x10;
         CHECK_EQ(handover_take(&h, &got), 0);
     }
+    /* ShackBox's transmit state (#109 A1): written into a whole hand-over
+       only, taken once by the app, the rest left for the way back */
+    memset(&h, 0x5A, sizeof h);
+    CHECK_EQ(handover_set_tx(&h, HANDOVER_TX_ON), -1);
+    CHECK_EQ(handover_tx_take(&h), 0);
+    CHECK_EQ(handover_put(&h, 14105000, 2, 63, "XARA.BIN", 1797897600u), 0);
+    CHECK_EQ(h.tx, 0);                          /* none unless set */
+    CHECK_EQ(handover_set_tx(&h, HANDOVER_TX_ON | HANDOVER_TX_FPGA | 0xF0), 0);
+    CHECK_EQ(h.tx, HANDOVER_TX_ON | HANDOVER_TX_FPGA);  /* nothing else kept */
+    CHECK_EQ(handover_peek(&h, &got), 1);       /* sealed again */
+    CHECK_EQ(handover_tx_take(&h), HANDOVER_TX_ON | HANDOVER_TX_FPGA);
+    CHECK_EQ(handover_tx_take(&h), 0);          /* once */
+    CHECK_EQ(handover_take(&h, &got), 1);       /* ShackBox's way back still there */
+    CHECK_EQ(got.utc, 1797897600u);
+    CHECK_EQ(got.tx, 0);
     /* nothing written for a name BOOT.BIN would not take, or a bad page */
     memset(&h, 0, sizeof h);
     CHECK_EQ(handover_put(&h, 1, 1, 1, "APP.BIN", 0), -1);

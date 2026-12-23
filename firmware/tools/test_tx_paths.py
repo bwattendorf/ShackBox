@@ -1012,9 +1012,49 @@ def main():
         rel = p.relative_to(root).as_posix()
         if rel != "drivers/tx_guard.c":
             ok(not re.search(r"\btest_fpga_ok\b", s), "%s touches test_fpga_ok" % rel)
-        if rel not in ("app/menu_ui.c", "drivers/tx_guard.c"):
+        if rel not in ("app/menu_ui.c", "drivers/tx_guard.c", "app/tx_enable.c"):
             ok(not re.search(r"tx_guard_test_fpga_allow\(\s*[^0)\s]", s),
                "%s allows transmit on the test FPGA (the screen's menu only)" % rel)
+    # ... and, in an app, the operator's answer in ShackBox carried by the
+    # hand-over (#109 A1, Bruce 2026-12-23): tx_enable.c allows it only in
+    # tx_enable_fpga_carried, only with TX_CARRY_FPGA and the test FPGA
+    # refused; Transmit ON only in tx_enable_load_carried, after
+    # tx_enable_load's OFF, only with TX_CARRY_ON; both called only by the
+    # app kit, with what handover_tx_take found (which wipes it: once);
+    # ShackBox writes it only at START (apps.c), from tx_enable_carry
+    te = files.get(root / "app/tx_enable.c", "")
+    fc = body(te, "tx_enable_fpga_carried")
+    ok(len(re.findall(r"tx_guard_test_fpga_allow\(", te)) == 1 and "tx_guard_test_fpga_allow(1)" in fc
+       and re.search(r"\(carried & TX_CARRY_FPGA\)\s*&&\s*tx_guard_test_fpga_state\(\)\s*==\s*TXG_FPGA_REFUSED\s*&&"
+                     r"\s*tx_guard_test_fpga_allow\(1\)", fc) is not None,
+       "tx_enable.c: the test FPGA allowed only in tx_enable_fpga_carried, only with TX_CARRY_FPGA")
+    lc = body(te, "tx_enable_load_carried")
+    ok(re.search(r"tx_enable_load\(s\);\s*if\s*\(carried & TX_CARRY_ON\)\s*tx_guard_set_enabled\(1\);\s*\}$", lc)
+       is not None and len(re.findall(r"tx_guard_set_enabled\(1\)", te)) == 1,
+       "tx_enable.c: Transmit ON at a start only in tx_enable_load_carried, after OFF, only with TX_CARRY_ON")
+    for p, s in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("apps/kit/app_kit.c", "app/tx_enable.c", "app/tx_enable.h"):
+            ok(not re.search(r"\btx_enable_(load|fpga)_carried\b", s),
+               "%s takes a carried Transmit or TX on Test FPGA (the app kit only)" % rel)
+        if rel not in ("app/apps.c", "lib/handover.c", "lib/handover.h"):
+            ok(not re.search(r"\bhandover_set_tx\b", s), "%s writes the hand-over's transmit state (START only)" % rel)
+        if rel not in ("apps/kit/app_kit.c", "lib/handover.c", "lib/handover.h"):
+            ok(not re.search(r"\bhandover_tx_take\b", s), "%s takes the hand-over's transmit state (the app kit only)" % rel)
+    kit = files.get(root / "apps/kit/app_kit.c", "")
+    ok(re.findall(r"\btx_carried\s*=[^=][^;]*;", kit) == ["tx_carried = handover_tx_take(HANDOVER);"]
+       and "tx_enable_load_carried(&s, tx_carried)" in body(kit, "card_ready")
+       and "tx_enable_load(" not in kit,
+       "app_kit.c: Transmit from the hand-over once, as tx_enable_load_carried (OFF otherwise)")
+    dk = body(kit, "dsp_task")
+    ok(0 <= dk.find("tx_guard_test_fpga(1)") < dk.find("dsp_start(ours") < dk.find("tx_enable_fpga_carried(tx_carried)"),
+       "app_kit.c: the carried allowance only after the test FPGA is refused and started")
+    ok(re.findall(r"\bhandover_set_tx\([^;]*;", files.get(root / "app/apps.c", ""))
+       == ["handover_set_tx(HANDOVER, tx_enable_carry());"],
+       "apps.c: the hand-over's transmit state is ShackBox's own (tx_enable_carry) at START")
+    tk = body(files.get(root / "lib/handover.c", ""), "handover_tx_take")
+    ok(0 <= tk.find("t.tx = 0;") < tk.find("reseal(&t);") < tk.find("memcpy(h, &t"),
+       "handover_tx_take(): the transmit state wiped from the block: taken once")
     m = re.search(r"case F_FPGA_TX:(.*?)\n\s*break;\n\s*default:", fo, flags=re.S)
     ok(m is not None and not re.search(r"radio_tx_ask|radio_want_tx|tx_guard_may_key|rf_dac|tx_on", m.group(1)),
        "menu: F_FPGA_TX only sets the allowance")

@@ -46,3 +46,35 @@ int handover_take(struct handover *h, struct handover *out)
     memset(h, 0, sizeof *h);
     return ok;
 }
+
+/* the CRC of @t made again over everything before it */
+static void reseal(struct handover *t)
+{
+    t->crc = crc32(t, (uint32_t)((const uint8_t *)&t->crc - (const uint8_t *)t));
+}
+
+int handover_set_tx(struct handover *h, int tx)
+{
+    struct handover t;
+
+    if (!handover_peek(h, &t))
+        return -1;
+    t.tx = (uint8_t)(tx & (HANDOVER_TX_ON | HANDOVER_TX_FPGA));
+    reseal(&t);
+    memcpy(h, &t, sizeof t);
+    return 0;
+}
+
+int handover_tx_take(struct handover *h)
+{
+    struct handover t;
+    int tx;
+
+    if (!handover_peek(h, &t))
+        return 0;
+    tx = t.tx & (HANDOVER_TX_ON | HANDOVER_TX_FPGA);
+    t.tx = 0;
+    reseal(&t);
+    memcpy(h, &t, sizeof t);
+    return tx;
+}

@@ -42,3 +42,22 @@ void tx_enable_max_text(char *t, int size)
     else
         format(t, size, "%d%%", tx_guard_max_power());
 }
+
+int tx_enable_carry(void)
+{
+    return (tx_guard_enabled() ? TX_CARRY_ON : 0) |
+           (tx_guard_test_fpga_state() == TXG_FPGA_ALLOWED ? TX_CARRY_FPGA : 0);
+}
+
+void tx_enable_load_carried(const struct settings *s, int carried)
+{
+    tx_enable_load(s);                  /* OFF, as at every start */
+    if (carried & TX_CARRY_ON)
+        tx_guard_set_enabled(1);        /* the operator's ON in ShackBox, this hand-over only */
+}
+
+int tx_enable_fpga_carried(int carried)
+{
+    return (carried & TX_CARRY_FPGA) && tx_guard_test_fpga_state() == TXG_FPGA_REFUSED &&
+           tx_guard_test_fpga_allow(1) == 0;
+}

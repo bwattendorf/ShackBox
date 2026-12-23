@@ -12,6 +12,11 @@
 #include "../drivers/tx_guard.c"
 #include "../app/tx_enable.c"
 #include "../drivers/alc_peak.c"
+/* the hand-over's own code (lib/handover.c) and its file-name check
+ * (lib/app_image.c); no image is checked here */
+const char *check_head(const uint8_t *file, uint32_t size, uint32_t limit) { return "not here"; }
+#include "../lib/app_image.c"
+#include "../lib/handover.c"
 
 #define MHZ(x) ((uint32_t)((x) * 1000000.0 + 0.5))
 
@@ -424,6 +429,111 @@ static void bkin_key_guarded(void)
     CHECK_EQ(tx_guard_may_key(TXG_SRC_KEY, MHZ(7.03), RADIO_CW, 0), TXG_TX_OFF);
 }
 
+/* the hand-over to an app (#109 A1, Bruce 2026-12-23): Transmit ON and
+ * TX on Test FPGA as ShackBox had them go with it, in RAM only, for that
+ * one start; the app's kit start (apps/kit/app_kit.c card_ready, then its
+ * test FPGA started: tx_guard_test_fpga(1)) played here. A power-on and a
+ * hand-over without them: OFF and refused. */
+static int app_start(struct handover *h, const struct settings *s)
+{
+    int carried;
+
+    tx_guard_init();                    /* a new program: tx_guard's statics as at power-on */
+    tx_guard_set_ptt_lock(0);
+    carried = handover_tx_take(h);      /* card_ready's tx_carried */
+    tx_enable_load_carried(s, carried);
+    return carried;
+}
+
+static void app_fpga(int carried)
+{
+    tx_guard_test_fpga(1);              /* dsp_task: on our FPGA, refused again */
+    tx_enable_fpga_carried(carried);
+}
+
+static void handover_carry(void)
+{
+    struct handover h, got;
+    struct settings s;
+    int carried;
+
+    memset(&s, 0, sizeof s);
+    s.tx_max_pct = 10;
+    /* ShackBox: Transmit ON, on the test FPGA, allowed by the operator */
+    fresh(1);
+    tx_guard_test_fpga(1);
+    CHECK_EQ(tx_guard_test_fpga_allow(1), 0);
+    CHECK_EQ(tx_enable_carry(), TX_CARRY_ON | TX_CARRY_FPGA);
+    CHECK_EQ(handover_put(&h, MHZ(14.074), RADIO_USB + 1, 0, "XARA.BIN", 0), 0);
+    CHECK_EQ(handover_set_tx(&h, tx_enable_carry()), 0);
+    /* the app: both, and transmit asked for keys as in ShackBox */
+    carried = app_start(&h, &s);
+    CHECK_EQ(tx_guard_enabled(), 1);
+    CHECK_EQ(tx_guard_max_power(), 10);         /* the file's, as always */
+    app_fpga(carried);
+    CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_ALLOWED);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    /* taken once: the same block at a second start of the app: OFF, refused */
+    CHECK_EQ(handover_peek(&h, &got), 1);       /* the rest kept for ShackBox's way back */
+    CHECK_EQ(got.tx, 0);
+    carried = app_start(&h, &s);
+    CHECK_EQ(carried, 0);
+    CHECK_EQ(tx_guard_enabled(), 0);
+    app_fpga(carried);
+    CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_REFUSED);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_TX_OFF);
+
+    /* ShackBox with Transmit ON on stock's FPGA: ON only; the app's test
+       FPGA (another choice) is refused */
+    fresh(1);
+    CHECK_EQ(tx_enable_carry(), TX_CARRY_ON);
+    CHECK_EQ(handover_put(&h, MHZ(14.074), RADIO_USB + 1, 0, "XARA.BIN", 0), 0);
+    CHECK_EQ(handover_set_tx(&h, tx_enable_carry()), 0);
+    carried = app_start(&h, &s);
+    CHECK_EQ(tx_guard_enabled(), 1);
+    app_fpga(carried);
+    CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_REFUSED);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_TEST_FPGA);
+
+    /* ShackBox with Transmit OFF and the test FPGA refused: nothing carried */
+    fresh(0);
+    tx_guard_test_fpga(1);
+    CHECK_EQ(tx_enable_carry(), 0);
+    CHECK_EQ(handover_put(&h, MHZ(14.074), RADIO_USB + 1, 0, "XARA.BIN", 0), 0);
+    CHECK_EQ(handover_set_tx(&h, tx_enable_carry()), 0);
+    carried = app_start(&h, &s);
+    CHECK_EQ(carried, 0);
+    CHECK_EQ(tx_guard_enabled(), 0);
+    app_fpga(carried);
+    CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_REFUSED);
+
+    /* a hand-over without the values (an older ShackBox: the byte 0) */
+    fresh(1);
+    CHECK_EQ(handover_put(&h, MHZ(14.074), RADIO_USB + 1, 0, "XARA.BIN", 0), 0);
+    app_start(&h, &s);
+    CHECK_EQ(tx_guard_enabled(), 0);
+
+    /* a power-on: whatever RAM holds is no hand-over: OFF, refused */
+    memset(&h, 0xFF, sizeof h);
+    carried = app_start(&h, &s);
+    CHECK_EQ(carried, 0);
+    CHECK_EQ(tx_guard_enabled(), 0);
+    app_fpga(carried);
+    CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_REFUSED);
+    /* ... nor one with a valid look but a damaged CRC */
+    fresh(1);
+    CHECK_EQ(handover_put(&h, MHZ(14.074), RADIO_USB + 1, 0, "XARA.BIN", 0), 0);
+    h.tx = TX_CARRY_ON | TX_CARRY_FPGA;         /* written round handover_set_tx: the CRC is the old one */
+    app_start(&h, &s);
+    CHECK_EQ(tx_guard_enabled(), 0);
+    /* the carried allowance needs the test FPGA running in the app */
+    fresh(1);
+    CHECK_EQ(tx_enable_fpga_carried(TX_CARRY_FPGA), 0);
+    CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_STOCK);
+    CHECK_EQ(TX_CARRY_ON, HANDOVER_TX_ON);
+    CHECK_EQ(TX_CARRY_FPGA, HANDOVER_TX_FPGA);
+}
+
 int main(void)
 {
     power_on();
@@ -437,5 +547,6 @@ int main(void)
     load_bytes();
     menu_rows();
     bkin_key_guarded();
+    handover_carry();
     return check_done("test_tx_enable");
 }

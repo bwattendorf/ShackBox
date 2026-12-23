@@ -21,4 +21,23 @@ void tx_enable_next_max(struct settings *s);
 void tx_enable_text(char *t, int size);
 void tx_enable_max_text(char *t, int size);
 
+/* -- the hand-over to an app (lib/handover.h; Bruce, 2026-12-23, #109):
+ * SET > Function > Transmit and TX on Test FPGA as the operator left them
+ * in ShackBox go with the app (XARA.BIN, FREEDV.BIN), in RAM only, so a
+ * power-on still starts OFF and refused, and only for that one start of
+ * the app. Every other check still holds in the app (tx_guard, the bench
+ * locks, unlocked again on the app's own USB console). */
+#define TX_CARRY_ON   1                 /* = HANDOVER_TX_ON */
+#define TX_CARRY_FPGA 2                 /* = HANDOVER_TX_FPGA */
+/* ShackBox, at the hand-over: TX_CARRY_ON if Transmit is ON, TX_CARRY_FPGA
+ * if transmit on the test FPGA is allowed now; 0 neither */
+int tx_enable_carry(void);
+/* the app, once the card is read: as tx_enable_load (Transmit OFF, Max TX
+ * Power saved), then Transmit ON only if @carried has TX_CARRY_ON */
+void tx_enable_load_carried(const struct settings *s, int carried);
+/* the app, once its test FPGA is running (tx_guard_test_fpga(1), which
+ * refuses it again): allowed only if @carried has TX_CARRY_FPGA. 1 if
+ * allowed by it */
+int tx_enable_fpga_carried(int carried);
+
 #endif

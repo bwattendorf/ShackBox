@@ -30,7 +30,17 @@ struct handover {
     uint32_t hz;                        /* the frequency ShackBox was on */
     uint8_t mode;                       /* radio.h RADIO_* + 1; 0 none */
     uint8_t page;                       /* menu_nav.h enum page to open again; 0 none */
-    uint8_t pad[2];
+    /* ShackBox's transmit state at the hand-over, for the app (RAM only):
+     * HANDOVER_TX_ON SET > Function > Transmit was ON, HANDOVER_TX_FPGA
+     * transmit on the test FPGA was allowed (SET > Function > TX on Test
+     * FPGA); 0 neither. This byte was padding before, written 0 by every
+     * hand-over (handover_put clears the block): an older ShackBox's reads
+     * 0, so its app starts with Transmit OFF and the test FPGA refused.
+     * The app takes it once (handover_tx_take), so a second start of it
+     * on the same block does not find it again (bench decision, Bruce
+     * 2026-12-23, #109) */
+    uint8_t tx;
+    uint8_t pad;
     char app[HANDOVER_APP_MAX + 1];     /* the app's file name, in \IC-705\APPS */
     uint8_t pad2[3];
     uint32_t utc;                       /* Unix seconds at the hand-over; 0 not known */
@@ -55,5 +65,17 @@ int handover_take(struct handover *h, struct handover *out);
 /* as handover_take, but @h is left as it is: for the app, which reads the
  * hand-over (its UTC) and leaves it for ShackBox's way back */
 int handover_peek(const struct handover *h, struct handover *out);
+
+#define HANDOVER_TX_ON   1              /* Transmit was ON */
+#define HANDOVER_TX_FPGA 2              /* TX on Test FPGA was allowed */
+/* ShackBox, after handover_put: its transmit state @tx (HANDOVER_TX_*)
+ * into a whole hand-over @h (the CRC made again). 0, or -1 (nothing
+ * written) if @h holds none */
+int handover_set_tx(struct handover *h, int tx);
+/* the app, once at its start: the transmit state in @h (HANDOVER_TX_*),
+ * 0 if @h holds no whole hand-over (a power-on: OFF and refused); the
+ * state is wiped from @h (the CRC made again) and the rest left for
+ * ShackBox's way back, so it is found only once */
+int handover_tx_take(struct handover *h);
 
 #endif

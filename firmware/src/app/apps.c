@@ -9,6 +9,7 @@
 #include "remote.h"
 #include "remote_task.h"
 #include "sd_paths.h"
+#include "tx_enable.h"
 
 #undef LOG_TAG
 #define LOG_TAG "apps"
@@ -222,6 +223,8 @@ static void go(void)
                              s.utc ? s.utc + ((uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS) - s.utc_ms) / 1000
                                    : 0))
         why = "not an app's file name";
+    if (!why)
+        handover_set_tx(HANDOVER, tx_enable_carry());  /* Transmit and TX on Test FPGA, RAM only (tx_enable.h) */
     if (!why) {
         LOGI("starting %s (%s %s)", file, e.name, e.version);
         remote_task_run_app(file);      /* gone, unless BOOT.BIN cannot be loaded */

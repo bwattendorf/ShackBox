@@ -11,6 +11,7 @@
 #include "dsp_files.h"
 #include "fpga_choice.h"
 #include "gen_tx.h"
+#include "handover.h"
 #include "heap.h"
 #include "irq.h"
 #include "lcd.h"
@@ -208,6 +209,9 @@ static void power_task(void *arg)
 /* ------------------------------------------------------------------ dsp */
 
 static volatile int fpga_choice_now;
+/* ShackBox's Transmit and TX on Test FPGA at the hand-over (tx_enable.h
+ * TX_CARRY_*), taken once by card_ready; 0 after a power-on */
+static volatile int tx_carried;
 
 /* the FPGA and the DSP as ShackBox starts them (app/main.c dsp_task), then
  * the radio where ShackBox left it */
@@ -237,6 +241,8 @@ static void dsp_task(void *arg)
             if (!ok) {
                 radio_fpga_ours = 0;
                 tx_guard_test_fpga(0);
+            } else if (tx_enable_fpga_carried(tx_carried)) {
+                LOGW("transmit on Open705's test FPGA allowed, as the operator allowed it in ShackBox");
             }
         }
         if (fpga_choice_start(choice, file, ok, &note) == FPGA_STOCK && e != DSP_OK)
@@ -287,7 +293,12 @@ static void card_ready(void)
     settings_get(&s);
     tx_guard_set_tot(s.tx_tot_min);     /* SET > Function > Time-Out Timer */
     tx_guard_load_region(s.tx_region);  /* the operator's band plan, if chosen */
-    tx_enable_load(&s);                 /* Transmit: OFF at every start; Max TX Power: 1 % unless saved */
+    /* Transmit: OFF at every start, unless ShackBox handed over with it
+       ON (RAM only, this start only); Max TX Power: 1 % unless saved */
+    tx_carried = handover_tx_take(HANDOVER);
+    tx_enable_load_carried(&s, tx_carried);
+    if (tx_carried & TX_CARRY_ON)
+        LOGW("Transmit ON, as the operator left it in ShackBox");
     fpga_choice_now = fpga_choice_decode(s.fpga_choice);
     dsp_files_load(fpga_choice_try(fpga_choice_now, 1));
     if (app_def.card_ready)
