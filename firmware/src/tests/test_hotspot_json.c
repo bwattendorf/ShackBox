@@ -246,9 +246,26 @@ static void too_small(void)
     CHECK_EQ(hs_json(out, -5, &s), -1);
 }
 
+/* Fix 2026-12-23: a YSF room's name (up to 10 letters, ysfnet.h) reaches
+ * the screen and the web page whole: the status kept only 6 ("REFLEC"). */
+static void room_name(void)
+{
+    struct hs_status s;
+    char out[1024];
+    const struct json *j;
+
+    status(&s);
+    format(s.ref, sizeof s.ref, "%s", "AMERICALNK");
+    CHECK(hs_json(out, sizeof out, &s) > 0);
+    j = parse(out);
+    CHECK(j != 0);
+    CHECK_STR(json_str(json_get(j, "ref"), "?"), "AMERICALNK");
+}
+
 int main(void)
 {
     fields();
+    room_name();
     escaping();
     too_small();
     return check_done("test_hotspot_json");

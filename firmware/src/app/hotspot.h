@@ -52,7 +52,10 @@ struct hs_status {
     int started;                        /* the task runs (the page was opened) */
     int link_on;                        /* LINK pressed */
     enum hs_link link;
-    char ref[7], mod;                   /* as saved */
+    char ref[12], mod;                  /* DExtra: as saved ("XRF012"); YSF: the room's
+                                           own name (10, ysfnet.h); M17 "M17 A"; DMR "TS2".
+                                           Was 7: a YSF room showed cut ("REFLEC", seen on
+                                           the radio 2026-12-23) */
     char host[40];                      /* the host asked for ("" none) */
     uint32_t ip;                        /* its address, host order; 0 not known */
     const char *why;                    /* the last failure; "" none */

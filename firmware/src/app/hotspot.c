@@ -625,7 +625,7 @@ static void configure(uint32_t now)
     }
     want = link_on && ok_call && ok_ref && !off_asked;
     hs_net_configure(HSN_DEXTRA, &s, "", 0, &net_why);     /* the others let go */
-    memcpy(lent->work.ref, s.hs_ref, sizeof lent->work.ref);
+    format(lent->work.ref, sizeof lent->work.ref, "%s", s.hs_ref);
     lent->work.mod = mod;
     format(lent->work.host, sizeof lent->work.host, "%s", host);
     lent->work.link_on = link_on;
@@ -876,7 +876,8 @@ void hotspot_status(struct hs_status *s)
     }
     memset(s, 0, sizeof *s);            /* not started: the settings only */
     settings_get(&st);
-    memcpy(s->ref, st.hs_ref, sizeof s->ref - 1);
+    st.hs_ref[sizeof st.hs_ref - 1] = 0;
+    format(s->ref, sizeof s->ref, "%s", st.hs_ref);
     s->mod = st.hs_mod >= 'A' && st.hs_mod <= 'Z' ? (char)st.hs_mod : 'A';
     memcpy(s->host, st.hs_host, sizeof s->host - 1);
     s->why = "";
