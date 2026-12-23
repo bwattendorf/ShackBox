@@ -38,6 +38,7 @@
 #include "lib.h"
 #include "log.h"
 #include "pins.h"
+#include "spin_wait.h"
 #include "sublink.h"
 
 #define STBCR4      REG8(0xFCFE0424)        /* bit 4: SCIF3 */
@@ -110,10 +111,7 @@ __attribute__((weak)) void sublink_unlock(void) {}
 
 static int wait_scack(int level)
 {
-    for (uint32_t t0 = ticks(); !!(PPR(7) & SCACK) != level;)
-        if (ticks() - t0 > 50 * TICKS_PER_MS)
-            return 0;
-    return 1;
+    return SPIN_UNTIL(!!(PPR(7) & SCACK) == level, 50 * TICKS_PER_MS, ticks());
 }
 
 /* One frame to it, as the stock firmware sends one: request, wait for the

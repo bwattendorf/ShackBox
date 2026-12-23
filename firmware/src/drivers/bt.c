@@ -55,6 +55,7 @@
 #include "lib.h"
 #include "log.h"
 #include "pins.h"
+#include "spin_wait.h"
 #include "radio.h"
 #include "sublink.h"
 
@@ -146,11 +147,10 @@ static void uart_off(void)
 
 static void put_byte(uint8_t c)
 {
-    uint32_t t0 = ticks();
-
-    while ((SCFDR >> 8 & 0x1F) >= 16)
-        if (ticks() - t0 > 10 * TICKS_PER_MS)
-            return;
+    /* room in the FIFO, at most 10 ms (spin_wait.h: a task switch in the
+     * middle does not drop the byte) */
+    if (!SPIN_UNTIL((SCFDR >> 8 & 0x1F) < 16, 10 * TICKS_PER_MS, ticks()))
+        return;
     SCFTDR = c;
 }
 

@@ -20,6 +20,7 @@
 #include "board.h"
 #include "lib.h"
 #include "pins.h"
+#include "spin_wait.h"
 #include "regs.h"
 #include "scope_rx.h"
 #include "fpga_link.h"
@@ -98,12 +99,7 @@ static void invalidate(const uint32_t *p, int n)
 /* wait for @level on the frame clock P2_9, at most @us */
 static int wait_frm(int level, uint32_t us)
 {
-    uint32_t t0 = ticks();
-
-    while (!!(PPR(2) & (1u << 9)) != level)
-        if (ticks() - t0 > us * (TICKS_PER_MS / 1000))
-            return 0;
-    return 1;
+    return SPIN_UNTIL(!!(PPR(2) & (1u << 9)) == level, us * (TICKS_PER_MS / 1000), ticks());
 }
 
 static void stream_start(void);

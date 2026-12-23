@@ -4,7 +4,8 @@
  * "RSPI transfer timed out" on 2 of 7 starts, each time as the gui task's
  * lcd_on() (a 50 ms busy wait, the sub-CPU's reset) ran over the dsp
  * task's wait for a byte that had long arrived. And drivers/dsp.c keeps
- * none of the old waits (clock looked at last, "return 0"). */
+ * none of the old waits (clock looked at last, then give up), nor do
+ * the sub-CPU link, the scope and the BT and GPS UARTs. */
 #include "host.h"
 #include "../drivers/spin_wait.h"
 
@@ -102,10 +103,12 @@ static void clock_wraps(void)
     CHECK_EQ(SPIN_UNTIL(cond(), 100u, clk()), 1);
 }
 
-/* drivers/dsp.c: no wait that reads the clock last and gives up on it */
-static void dsp_c_waits(void)
+/* the drivers: no wait that reads the clock last and gives up on it
+ * (dsp.c's FPGA and SHARC loads, the sub-CPU link, the scope's frame
+ * clock, the BT and GPS UARTs); @min_spin waits use SPIN_UNTIL */
+static void file_waits(const char *path, int min_spin)
 {
-    FILE *f = fopen("../../drivers/dsp.c", "rb");
+    FILE *f = fopen(path, "rb");
     char line[512], prev[512] = "";
     int n = 0, old = 0, spin = 0;
 
@@ -116,16 +119,16 @@ static void dsp_c_waits(void)
         n++;
         if (strstr(line, "SPIN_UNTIL("))
             spin++;
-        if (strstr(prev, "if (ticks() - t0 >") && strstr(line, "return 0;")) {
+        if (strstr(prev, "if (ticks() - t0 >") && strstr(line, "return")) {
             old++;
-            printf("drivers/dsp.c:%d: the old wait (clock last, return 0)\n", n - 1);
+            printf("%s:%d: the old wait (clock last, then give up)\n", path + 6, n - 1);
         }
         strcpy(prev, line);
     }
     fclose(f);
-    CHECK(n > 500);
+    CHECK(n > 50);
     CHECK_EQ(old, 0);
-    CHECK(spin >= 7);
+    CHECK(spin >= min_spin);
 }
 
 int main(void)
@@ -134,6 +137,10 @@ int main(void)
     real_timeout();
     at_once_and_late();
     clock_wraps();
-    dsp_c_waits();
+    file_waits("../../drivers/dsp.c", 7);
+    file_waits("../../drivers/sublink.c", 1);
+    file_waits("../../drivers/scope_rx.c", 1);
+    file_waits("../../drivers/bt.c", 1);
+    file_waits("../../drivers/gps.c", 1);
     return check_done("test_spin_wait");
 }
