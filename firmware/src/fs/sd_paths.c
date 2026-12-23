@@ -64,6 +64,7 @@ static const struct {
     [SDF_MEMEXT]  = { MEMEXT_FILE,   SDP_CONFIG, 0 },
     [SDF_STATIONS] = { STATIONS_FILE, SDP_CONFIG, 0 },
     [SDF_HEARD]   = { HEARD_FILE,    SDP_CONFIG, 0 },
+    [SDF_REFL]    = { REFL_FILE,     SDP_CONFIG, 1 },
 };
 
 static uint32_t ready;                  /* bit k: kind k's new folder, after sdp_start */

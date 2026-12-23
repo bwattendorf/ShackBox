@@ -1,5 +1,6 @@
 /* The hotspot map's card files (hs_card.c), \SHACKBOX\CONFIG:
- * STATIONS.CSV, the operator's own list of where stations are, and
+ * STATIONS.CSV, the operator's own list of where stations are,
+ * REFLECT.CSV, the hotspot's reflector host list (refl_list.h), and
  * LOOKUP.CSV, the cache of online lookups (hs_pos.h). Read once when
  * asked (hs_card_request, any task) by the remote task, the card's owner
  * (hs_card_poll, main.c card_poll), into the heap; kept. Read only: this
@@ -22,5 +23,13 @@ const struct hs_cache *hs_card_cache(void);
  * with log_secret when it takes it. Read with the map's files
  * (hs_card_request). */
 const char *hs_card_dmr_pass(void);
+/* REFLECT.CSV (sd_paths.h REFL_FILE, refl_list.h), read with the map's
+ * files (at most REFL_LIST_MAX bytes, into the heap, kept): its text,
+ * NUL-ended, or 0 (not read yet, none, too big, or no heap room); its
+ * entries and bad lines into *@entries, *@bad (either may be 0). Read
+ * once a run: a list changed on the card is taken at the next start. */
+const char *hs_card_refl(int *entries, int *bad);
+/* 1 once the files are read (or found missing) */
+int hs_card_done(void);
 
 #endif

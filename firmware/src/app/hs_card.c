@@ -10,13 +10,16 @@
 #include "sd_paths.h"
 #include "hs_card.h"
 #include "nt_core.h"
+#include "refl_list.h"
 
 enum { HCF_NONE, HCF_READING, HCF_DONE };
 
 static volatile int state = HCF_NONE;
 static char *stations;                  /* heap; 0 none */
 static struct hs_cache *cache;          /* heap; 0 none */
-static char dmr_pass[24];               /* HOTSPOT.TXT's DMR_PASSWORD; "" none (settings hsx_pass's size) */
+static char *refl;                      /* REFLECT.CSV's text, heap; 0 none */
+static int refl_n, refl_bad;            /* its entries and bad lines */
+static char dmr_pass[24];              /* HOTSPOT.TXT's DMR_PASSWORD; "" none (settings hsx_pass's size) */
 
 #define BARRIER() __asm__ volatile("" ::: "memory")
 
@@ -36,6 +39,22 @@ const char *hs_card_stations(void)
 const struct hs_cache *hs_card_cache(void)
 {
     return state == HCF_DONE ? cache : 0;
+}
+
+int hs_card_done(void)
+{
+    return state == HCF_DONE;
+}
+
+const char *hs_card_refl(int *entries, int *bad)
+{
+    int done = state == HCF_DONE;
+
+    if (entries)
+        *entries = done ? refl_n : 0;
+    if (bad)
+        *bad = done ? refl_bad : 0;
+    return done ? refl : 0;
 }
 
 const char *hs_card_dmr_pass(void)
@@ -69,7 +88,7 @@ static char *load(uint32_t dir, const char *name, uint32_t max)
 
 void hs_card_poll(void)
 {
-    uint32_t dir;
+    uint32_t dir, rdir;
     char *text;
 
     if (state != HCF_READING)
@@ -83,6 +102,11 @@ void hs_card_poll(void)
         }
         LOGI("map: %s %s, %s %d calls", STATIONS_FILE, stations ? "read" : "none", LOOKUP_FILE,
              cache ? cache->n : 0);
+        /* the reflector host list (refl_list.h): where sdp_move left it */
+        if (!sdp_file_dir(SDF_REFL, &rdir) && (refl = load(rdir, REFL_FILE, REFL_LIST_MAX)) != 0)
+            refl_count(refl, &refl_n, &refl_bad);
+        LOGI("%s: %s, %d reflectors, %d bad lines skipped", REFL_FILE, refl ? "read" : "none", refl_n,
+             refl_bad);
         if ((text = load(dir, HOTSPOT_FILE, 1024)) != 0) {
             /* never logged; hs_net_configure registers the password it
                logs in with (this one or SETUP's) with log_secret within
