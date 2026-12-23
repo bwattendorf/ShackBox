@@ -1,9 +1,12 @@
 /* The WEATHER page's fetch: see wx_fetch.h */
+#define LOG_TAG "wx"
 #include <string.h>
 #include "FreeRTOS.h"
 #include "heap_room.h"
+#include "log.h"
 #include "shackbox_weather.h"
 #include "tcp_stream.h"
+#include "wx.h"
 #include "wx_fetch.h"
 
 void wx_fetch_init(struct wx_fetch *f)
@@ -40,6 +43,21 @@ static void let_go(struct wx_fetch *f)
     f->res = 0;
 }
 
+/* a request that got an answer but not one the library took, in the log
+ * (#103 2026-12-23, "the station list: the answer was not readable"): its
+ * HTTP status, the bytes that came, the bytes the library kept and its
+ * reason. No URL, so no position. */
+static void say_why(const struct wx_fetch *f, void *w)
+{
+    struct sbx_wx_reply r;
+
+    if (sbx_wx_last_reply_in(w, &r) || !r.res)
+        return;
+    r.why[sizeof r.why - 1] = 0;
+    LOGW("%s not taken: HTTP %d, %lu bytes in, %lu kept, %s", wx_res_name(r.res), (int)r.status,
+         (unsigned long)f->got, (unsigned long)r.kept, r.why);
+}
+
 /* the connection over (SBX_WX_END_*): the library told; 1 when the request
  * is finished, 0 when a redirect starts it again */
 static int end(struct wx_fetch *f, void *w, int how)
@@ -56,6 +74,8 @@ static int end(struct wx_fetch *f, void *w, int how)
     }
     f->last_res = f->res;
     f->last_done = d == SBX_WX_DONE_REDIRECT ? SBX_WX_DONE_REFUSED : d;
+    if (f->last_done != SBX_WX_DONE_OK && how != SBX_WX_END_NO_CONNECTION)
+        say_why(f, w);
     if (f->last_done == SBX_WX_DONE_OK) {
         f->fetched++;
         f->unsaved = 1;                 /* WEATHER.BIN due (wx_fetch_save_due) */
@@ -76,6 +96,7 @@ static int start(struct wx_fetch *f, void *w, uint32_t ms)
 
     f->req_n = sbx_wx_request_in(w, f->host, sizeof f->host, f->req, sizeof f->req);
     f->sent = 0;
+    f->got = 0;
     if (f->req_n <= 0) {                /* none in progress after all */
         f->last_res = f->res;
         f->last_done = SBX_WX_DONE_BAD_RES;
@@ -163,6 +184,7 @@ int wx_fetch_step(struct wx_fetch *f, void *w, uint32_t utc, uint32_t ms, int ma
     case WXF_RECV:
         while ((k = tcp_stream_read(f->piece, sizeof f->piece)) > 0) {
             f->t0 = ms;
+            f->got += (uint32_t)k;
             if (sbx_wx_feed_in(w, f->piece, (uint32_t)k, f->ans, f->ans_len) != SBX_WX_FEED_MORE)
                 return end(f, w, SBX_WX_END_CLOSED);    /* all of it (or refused): closed by us */
         }

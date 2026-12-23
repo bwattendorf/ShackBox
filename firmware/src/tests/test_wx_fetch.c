@@ -127,6 +127,21 @@ int sbx_wx_feed_in(void *w, const uint8_t *d, uint32_t len, uint8_t *buf, uint32
     return lib.feed_done_at && lib.fed >= (uint32_t)lib.feed_done_at ? SBX_WX_FEED_DONE : SBX_WX_FEED_MORE;
 }
 
+static struct sbx_wx_reply reply;     /* what sbx_wx_last_reply_in tells */
+
+int sbx_wx_last_reply_in(void *w, struct sbx_wx_reply *out)
+{
+    (void)w;
+    *out = reply;
+    return 0;
+}
+
+const char *sbx_wx_unit_label_in(void *w, int q)
+{
+    (void)w, (void)q;
+    return "";
+}
+
 int sbx_wx_finish_in(void *w, uint32_t now, int how, uint8_t *buf, uint32_t buf_len)
 {
     (void)w, (void)now, (void)buf, (void)buf_len;
@@ -429,9 +444,43 @@ static void test_save_due(void)
     }
 }
 
+/* #103 (2026-12-23): the radio showed only "the station list: the answer
+ * was not readable". A refused answer is logged with its status, the
+ * bytes that came, the bytes kept and the library's reason; never the
+ * URL (the position); nothing for a good answer */
+static void test_log_why(void)
+{
+    fresh();
+    lib.next_res = SBX_WX_RES_STATIONS;
+    lib.finish_result = SBX_WX_DONE_PARSE;
+    memset(&reply, 0, sizeof reply);
+    reply.res = SBX_WX_RES_STATIONS;
+    reply.status = 200;
+    reply.kept = 0;
+    reply.done = SBX_WX_DONE_PARSE;
+    snprintf(reply.why, sizeof reply.why, "Http(BadChunk)");
+    host_text_clear();
+    CHECK_EQ(run(400, 1), 1);
+    CHECK(host_text_has("the station list not taken: HTTP 200, 3000 bytes in, 0 kept, Http(BadChunk)"));
+    CHECK(!host_text_has("41.0"));      /* the URL's position: never */
+    CHECK(!host_text_has("/points"));
+    /* a good answer: nothing logged */
+    fresh();
+    host_text_clear();
+    CHECK_EQ(run(400, 1), 1);
+    CHECK(!host_text_has("not taken"));
+    /* no connection at all: the network's own line, not this */
+    fresh();
+    net.open_ok = 0;
+    host_text_clear();
+    run(400, 1);
+    CHECK(!host_text_has("not taken"));
+}
+
 int main(void)
 {
     test_save_due();
+    test_log_why();
     test_not_allowed();
     test_whole_answer();
     test_not_verified();

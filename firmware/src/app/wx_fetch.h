@@ -44,6 +44,7 @@ struct wx_fetch {
     char host[40];
     uint8_t req[400];
     int req_n, sent;
+    uint32_t got;                       /* answer bytes from this connection (for the log) */
     uint8_t *ans;                       /* the answer buffer while a request runs; 0 none */
     uint32_t ans_len;
     uint32_t t0;                        /* ms: the opening or the last byte */

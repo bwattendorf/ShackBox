@@ -172,6 +172,18 @@ int sbx_wx_finish_in(void *work, uint32_t now, int how, uint8_t *buf, uint32_t b
     return made(work) ? SBX_WX_DONE_NO_ANSWER : SBX_WX_BAD_WORK;
 }
 
+int sbx_wx_last_reply_in(void *work, struct sbx_wx_reply *out)
+{
+    if (!made(work))
+        return SBX_WX_BAD_WORK;
+    if (!out)
+        return -1;
+    memset(out, 0, sizeof *out);
+    out->done = SBX_WX_DONE_NO_ANSWER;
+    memcpy(out->why, "no answer", sizeof "no answer");
+    return 0;
+}
+
 /* tenths of C into the chosen unit's tenths */
 static int32_t temp(int32_t c10)
 {

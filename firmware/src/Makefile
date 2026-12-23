@@ -443,7 +443,7 @@ export TEST_SRC_dig_rx := app/psk_dec.c vocoder/vmath.c
 export TEST_SRC_nwp := -Iwifi -Iwifi/port -I$(SIMPLELINK)
 # test_tcp_stream: the same headers, the module stood in for by the test
 export TEST_SRC_tcp_stream := -Iwifi -Iwifi/port -I$(SIMPLELINK)
-export TEST_SRC_wx_fetch := -Iwifi
+export TEST_SRC_wx_fetch := -Iwifi app/wx.c
 export TEST_SRC_tci_server := -Iwifi -Iwifi/port -I$(SIMPLELINK) wifi/tci.c
 # shackbox-modes' PC build, next to the ARM library (SBX_MODES_LIB) by
 # default: set before the first test that reads it (the := lines below
