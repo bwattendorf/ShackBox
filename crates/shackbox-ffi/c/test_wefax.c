@@ -43,6 +43,14 @@ int main(void)
     int fail = 0;
     if (sbx_wefax_width(576) != 1810 || sbx_wefax_width(288) != 905 || sbx_wefax_width(0) != 0) fail++;
     if (sbx_wefax_tx_seconds(576, 120, H) != 5 + 30 + 60 + 5 + 10 || sbx_wefax_tx_seconds(300, 120, H)) fail++;
+    /* the state is memory the caller lends (wefax_if): with none lent the
+     * calls do nothing, then an area is lent for the rest of the test */
+    if (sbx_wefax_tx_start(576, 120, H, 12006, picture) != 0) fail++;
+    if (sbx_wefax_work_init(0, sbx_wefax_work_size()) != -1) fail++;
+    static unsigned char *work;
+    work = malloc(sbx_wefax_work_size());
+    if (!work || sbx_wefax_work_init(work, sbx_wefax_work_size()) != 0) fail++;
+    if (sbx_wefax_work_init(work, sbx_wefax_work_size()) != -3) fail++;
     if (sbx_wefax_rx_set_lpm(500) || !sbx_wefax_rx_set_lpm(120)) fail++;
     if (sbx_wefax_tx_start(576, 120, H, 12006, picture) != 1) fail++; /* 12 kHz + 500 ppm */
     sbx_wefax_rx_set(on_start, on_line, on_end);
@@ -91,5 +99,7 @@ int main(void)
     if (lo * 4000.0 / 32768.0 < 1499.9 || hi * 4000.0 / 32768.0 > 2300.1) fail++;
     if (starts != 1 || start_ioc != 576 || lines != H || bad || ends != 1 || lost) fail++;
     printf("%s\n", fail ? "FAIL" : "ok");
+    sbx_wefax_work_done();
+    free(work);
     return fail ? 1 : 0;
 }
