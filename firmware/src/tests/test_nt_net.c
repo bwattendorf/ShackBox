@@ -636,6 +636,31 @@ static void keepalives(int net, const char *name)
     CHECK(hs_net_polls() >= p0 + 3);
 }
 
+/* Fix 2026-12-23: a NET change unlinks the old network first. Linked on
+ * @net, switching to another network gives that network's unlink (the
+ * fake reflector sees it); the same network gives nothing and keeps the
+ * link. Then the new network links. */
+static void switching(int net, const char *name)
+{
+    uint8_t out[512];
+    int n, to = net == HSN_M17 ? HSN_YSF : HSN_M17;
+
+    CHECK(linked());
+    CHECK_EQ(hs_net_switch(net, out), 0);
+    CHECK(linked());
+    n = hs_net_switch(to, out);
+    printf("%s: switching away gives %d bytes\n", name, n);
+    CHECK(n > 0);
+    if (net == HSN_YSF)
+        CHECK(n >= 4 && !memcmp(out, "YSFU", 4));
+    else if (net == HSN_M17)
+        CHECK(n >= 4 && !memcmp(out, "DISC", 4));
+    else if (net == HSN_DMR)
+        CHECK(n >= 5 && !memcmp(out, "RPTCL", 5));
+    CHECK(!linked());
+    CHECK(link_up(to));
+}
+
 int main(void)
 {
     static const struct { int net; const char *name; } nets[] = {
@@ -652,8 +677,10 @@ int main(void)
         talk_up(nets[i].net, nets[i].name);
         talk_down(nets[i].net, nets[i].name, 0);
         talk_down(nets[i].net, nets[i].name, 1);
-        if (nets[i].net != HSN_DEXTRA)
+        if (nets[i].net != HSN_DEXTRA) {
             keepalives(nets[i].net, nets[i].name);
+            switching(nets[i].net, nets[i].name);
+        }
     }
     close(ss);
     close(cs);

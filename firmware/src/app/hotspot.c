@@ -548,6 +548,8 @@ static void nt_send(void *arg, const uint8_t *p, int n)
 }
 
 /* the settings and LINK into the link and the socket */
+static void leave_net(int to, uint32_t now);
+
 static void configure(uint32_t now)
 {
     struct settings s;
@@ -572,6 +574,8 @@ static void configure(uint32_t now)
         host[0] = 0;
     if (!dextra_ipv4(host, &ip))
         ip = 0;
+    if (hs_net_of(&s) != cur_net && sock_open)
+        leave_net(hs_net_of(&s), now);
     cur_net = hs_net_of(&s);
     nt_settings(&s, ok_call ? call : "");
     /* the RF side's settings (hs_set.h: the SETUP page's RF bytes) */
@@ -651,6 +655,39 @@ static void configure(uint32_t now)
         lent->work.link = HS_NO_CALL;
     else if (!ok_ref)
         lent->work.link = HS_NO_REF;
+}
+
+/* SETUP's NET changes while the socket is open: the old network's unlink
+ * (twice: UDP may lose one) out to the old reflector, then the socket closed;
+ * configure() opens it again for the new network. It used to close (or move
+ * to the new host) first: "a packet not queued", the old reflector kept the
+ * link until its own time-out (seen on the radio 2026-12-23). */
+static void leave_net(int to, uint32_t now)
+{
+    uint8_t out[DEXTRA_LINK_LEN];
+    const uint8_t *p = out;
+    int n;
+
+    if (cur_net == HSN_DEXTRA) {
+        n = dxl_unlink_now(&lk, out);
+    } else {
+        n = hs_net_switch(to, lent->out_pkt);
+        p = lent->out_pkt;
+    }
+    if (n > 0) {
+        udp_peer_send(p, n);
+        udp_peer_send(p, n);
+        for (uint32_t t0 = now_ms(); !udp_peer_idle() && now_ms() - t0 < UNLINK_MS;)
+            vTaskDelay(pdMS_TO_TICKS(10));
+        LOGI("unlinked from the old network (NET changed)");
+    }
+    udp_peer_close();
+    sock_open = 0;
+    unlink_at = 0;
+    if (lent->ds.active) {
+        finish(now, "cut off (NET changed)");
+        dvs_drop(&lent->ds, now);
+    }
 }
 
 /* switching off or restarting: the unlink, twice (UDP may lose one), out,
