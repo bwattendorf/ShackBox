@@ -481,13 +481,21 @@ def main():
         ok(not re.search(r"\bsettings_(put|store|set|save)\w*\s*\(|\b\w*(power|transmit)\w*\s*=", s2, flags=re.I),
            "%s writes a setting, the power or the transmit switch" % name)
 
-    # -- MENU > DIGITAL > WEATHER (app/wx*): the card's cache only; no
-    # network call, no answer fed to the library, nothing written to the card
+    # -- MENU > DIGITAL > WEATHER (app/wx*): no network call of its own (the
+    # fetch is app/wx_fetch.c, over tcp_stream), no answer fed to the
+    # library here, and no card write but its own cache record: since #103
+    # (2026-12-23) wx_ui.c hands WEATHER.BIN to cfg_file_write, that file
+    # only; wx.c writes nothing
     for name in ("app/wx.c", "app/wx_ui.c"):
         s2 = strip_comments((root / name).read_text(errors="replace"))
         ok(not re.search(r"\b(http_\w+|netcon_\w+|sl_\w+|socket|connect|web_\w+|wifi_(send|connect|join)\w*"
-                         r"|sbx_wx_done|sbx_wx_cache_save|fat_write\w*|cfg_file_write\w*)\s*\(", s2),
-           "%s fetches or writes nothing" % name)
+                         r"|sbx_wx_done|fat_write\w*)\s*\(", s2),
+           "%s fetches nothing and writes no card file directly" % name)
+    s2 = strip_comments((root / "app/wx.c").read_text(errors="replace"))
+    ok(not re.search(r"\b(sbx_wx_cache_save|cfg_file_write)\w*\s*\(", s2), "app/wx.c writes nothing")
+    s2 = strip_comments((root / "app/wx_ui.c").read_text(errors="replace"))
+    writes = re.findall(r"\bcfg_file_write\s*\(\s*(\w+)", s2)
+    ok(writes == ["SDF_WEATHER"], "app/wx_ui.c writes WEATHER.BIN only (%s)" % writes)
     # -- the LOOKUP popup (app/lookup_*, docs/LOOKUPS.md): the card's cached
     # lookups only. No network call, no login or lookup request built, no
     # credential, nothing written to the card, no setting, never tunes (and
