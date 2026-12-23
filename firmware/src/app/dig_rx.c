@@ -100,6 +100,41 @@ static int psk_apply(int fresh, const struct dig_psk_cfg *pc)
     return 0;
 }
 
+/* NAVTEX's library state (about 12 kB, navtex_if) is memory this task
+ * lends while NAVTEX runs, from the heap, given back when another mode or
+ * OFF comes: with none lent the library refuses NAVTEX (rx_init -1) */
+static void *navtex_mem;
+
+static int navtex_lend(void)
+{
+    uint32_t n = sbx_navtex_work_size();
+    void *m;
+
+    if (navtex_mem)
+        return 0;
+    m = heap_room(n) ? pvPortMalloc(n) : 0;
+    if (!m) {
+        LOGE("no room for NAVTEX's decoder (%lu bytes, %u free)", (unsigned long)n,
+             (unsigned)xPortGetFreeHeapSize());
+        return -1;
+    }
+    if (sbx_navtex_work_init(m, n)) {
+        vPortFree(m);
+        return -1;
+    }
+    navtex_mem = m;
+    return 0;
+}
+
+static void navtex_give(void)
+{
+    if (!navtex_mem)
+        return;
+    sbx_navtex_work_done();             /* the library lets go first */
+    vPortFree(navtex_mem);
+    navtex_mem = 0;
+}
+
 /* the decoder (re)started as asked; @fresh: it was another before (NAVTEX's
  * made afresh then, retuned after, keeping its repeats) */
 static void apply(int mode, int fresh, int pitch, const struct dig_rtty_cfg *rc,
@@ -123,7 +158,8 @@ static void apply(int mode, int fresh, int pitch, const struct dig_rtty_cfg *rc,
     if (mode == DIG_PSK)
         bad = psk_apply(fresh, pc);
     if (mode == DIG_NAVTEX) {
-        bad = (fresh ? sbx_navtex_rx_init(DIG_RATE, center) : sbx_navtex_rx_retune(center)) != 0;
+        bad = navtex_lend() != 0 ||
+              (fresh ? sbx_navtex_rx_init(DIG_RATE, center) : sbx_navtex_rx_retune(center)) != 0;
         if (bad)
             LOGW("NAVTEX refused: centre %d Hz", center);
     }
@@ -203,6 +239,8 @@ static void dig_task(void *arg)
             taskEXIT_CRITICAL();
             fresh = m != mode;
             if (m != mode) {
+                if (mode == DIG_NAVTEX)
+                    navtex_give();
                 radio_audio_use(audio_bit(mode), 0);
                 if (m != DIG_OFF)
                     radio_audio_use(audio_bit(m), 1);

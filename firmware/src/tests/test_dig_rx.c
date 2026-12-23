@@ -28,8 +28,26 @@ void sbx_rtty_rx_set_usos(int on) {}
 void sbx_rtty_rx_push(const int16_t *x, int n) {}
 int sbx_rtty_rx_read(char *out, int cap) { return 0; }
 int sbx_rtty_rx_signal(void) { return 0; }
-int sbx_navtex_rx_init(int rate_hz, int center_hz) { return 0; }
-int sbx_navtex_rx_retune(int center_hz) { return 0; }
+/* NAVTEX's library state lives in memory the caller lends (lib-ram-diet,
+ * navtex_if): with none lent every call does nothing and rx_init/retune
+ * answer -1, as the library does */
+#define NAV_WORK 4096u
+static void *nav_lent;
+uint32_t sbx_navtex_work_size(void) { return NAV_WORK; }
+int sbx_navtex_work_init(void *mem, uint32_t len)
+{
+    if (!mem)
+        return -1;
+    if (len < NAV_WORK)
+        return -2;
+    if (nav_lent)
+        return -3;
+    nav_lent = mem;
+    return 0;
+}
+void sbx_navtex_work_done(void) { nav_lent = 0; }
+int sbx_navtex_rx_init(int rate_hz, int center_hz) { return nav_lent ? 0 : -1; }
+int sbx_navtex_rx_retune(int center_hz) { return nav_lent ? 0 : -1; }
 void sbx_navtex_rx_push(const int16_t *x, int n) {}
 int sbx_navtex_rx_read(char *out, int cap) { return 0; }
 int sbx_navtex_rx_state(void) { return 0; }
@@ -174,9 +192,58 @@ static void test_psk(void)
     CHECK_EQ(host_heap_used, used);
 }
 
+/* NAVTEX: the decoder's state lent from the heap while NAVTEX runs
+ * (accepted, not "refused"), retuned on the same area, given back when
+ * another mode or OFF comes, the heap as it was; with no room for it,
+ * refused and nothing taken */
+static void test_navtex_work(void)
+{
+    struct dig_rx_status s;
+    size_t used = host_heap_used;
+    int blocks = host_heap_blocks;
+    void *first, *f;
+
+    dig_rx_navtex(1000);
+    CHECK_EQ(host_tasks_run(2), 1);
+    dig_rx_status(&s);
+    CHECK_EQ(s.mode, DIG_NAVTEX);
+    CHECK_EQ(s.bad, 0);                 /* fails with no area lent: rx_init -1 */
+    CHECK(nav_lent != 0);
+    first = nav_lent;
+    dig_rx_navtex(1200);                /* retuned: the same area */
+    host_tasks_run(2);
+    dig_rx_status(&s);
+    CHECK_EQ(s.bad, 0);
+    CHECK(nav_lent == first);
+    dig_rx_cw(700);                     /* another mode: given back */
+    host_tasks_run(2);
+    CHECK(nav_lent == 0);
+    dig_rx_navtex(1000);
+    host_tasks_run(2);
+    CHECK(nav_lent != 0);
+    dig_rx_off();
+    CHECK_EQ(host_tasks_run(3), 0);
+    CHECK(nav_lent == 0);
+    CHECK_EQ(host_heap_used, used);
+    CHECK_EQ(host_heap_blocks, blocks);
+    /* the task fits, its state does not: refused, nothing taken */
+    f = fill_to(HEAP_TASK(STACK) + HEAP_MARGIN + NAV_WORK / 2);
+    dig_rx_navtex(1000);
+    CHECK_EQ(host_tasks_run(2), 1);
+    dig_rx_status(&s);
+    CHECK_EQ(s.bad, 1);
+    CHECK(nav_lent == 0);
+    dig_rx_off();
+    CHECK_EQ(host_tasks_run(3), 0);
+    vPortFree(f);
+    CHECK_EQ(host_heap_used, used);
+    CHECK_EQ(host_heap_full, 0);
+}
+
 int main(void)
 {
     test_cycles();
+    test_navtex_work();
     test_psk();
     test_quick();
     test_no_room();

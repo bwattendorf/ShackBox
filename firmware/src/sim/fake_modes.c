@@ -927,6 +927,23 @@ static const char *const NAVTEX_HEARD[] = {
 static uint32_t nx_next, nx_seq;
 static int nx_msg, nx_at, nx_ready, nx_on;
 
+/* the library's lent state (navtex_if): the sim keeps none, it only takes
+ * the area as the library would */
+static void *nx_lent;
+uint32_t sbx_navtex_work_size(void) { return 64; }
+int sbx_navtex_work_init(void *mem, uint32_t len)
+{
+    if (!mem)
+        return -1;
+    if (len < 64)
+        return -2;
+    if (nx_lent)
+        return -3;
+    nx_lent = mem;
+    return 0;
+}
+void sbx_navtex_work_done(void) { nx_lent = 0; }
+
 int sbx_navtex_rx_init(int rate_hz, int center_hz)
 {
     nx_msg = nx_at = nx_ready = 0;
