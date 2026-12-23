@@ -59,6 +59,11 @@ the page); the root certificates on the module come very soon (#108,
 [details](docs/IDEAS.md#root-certificates-on-the-wi-fi-chip)), and the
 write to the module's flash still needs Bruce's OK then. Anything that
 sends a secret (the Winlink API key, lookup passwords) stays strict.
+Winlink (Bruce, 2026-12-23 ~14:10): "winlink we will be having the ham
+login with their account". Each ham's own Winlink account: the mail login
+over CMS telnet answers the ;PQ challenge (crates/winlink secure.rs), so
+the password never travels; the HTTPS gateway list carries the account's
+key and stays verified (TCP_STREAM_TLS) until #108.
 
 **RELEASE v0.6.0-beta.0 APPROVED (Bruce, 2026-12-22):** Bruce OKs the
 release and accepts the open RELEASE_CHECKLIST items as they stand (the
