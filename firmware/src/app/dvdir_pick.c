@@ -173,6 +173,21 @@ int dvdir_pick_is_number(const char *q)
     return n >= 1 && n <= 10;
 }
 
+void dvdir_pick_query(char *out, int cap, const char *q)
+{
+    int n = 0;
+
+    if (!out || cap <= 0)
+        return;
+    while (q && q[n] && n < cap - 1)
+        n++;
+    if (q && q[n])                      /* cut: not inside a character */
+        while (n > 0 && ((uint8_t)q[n] & 0xC0) == 0x80)
+            n--;
+    for (int i = 0; i < cap; i++)
+        out[i] = i < n ? q[i] : 0;
+}
+
 int dvdir_pick_number_hit(uint32_t number, const char *q)
 {
     char d[12];

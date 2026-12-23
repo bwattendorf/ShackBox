@@ -230,8 +230,49 @@ static void ages(void)
     CHECK_STR(t, "?");
 }
 
+/* #107: the LIST's search was cut at 24 bytes, so a kana search ended in
+ * half a character (no hit ever). Cut at a whole UTF-8 character */
+static void query(void)
+{
+    char q[25];
+    /* 9 kana (3 bytes each, 27 bytes): 8 fit in 24 bytes */
+    const char *kana = "\xe3\x81\x82\xe3\x81\x84\xe3\x81\x86\xe3\x81\x88\xe3\x81\x8a"
+                       "\xe3\x81\x8b\xe3\x81\x8d\xe3\x81\x8f\xe3\x81\x91";
+
+    dvdir_pick_query(q, sizeof q, "XRF757");
+    CHECK_STR(q, "XRF757");
+    dvdir_pick_query(q, sizeof q, kana);
+    CHECK_EQ(strlen(q), 24);
+    CHECK(!memcmp(q, kana, 24));
+    /* one ASCII letter first: 8 kana would need 25 bytes; 7 kana kept (22) */
+    {
+        char a[40] = "A";
+
+        memcpy(a + strlen(a), kana, strlen(kana) + 1);
+        dvdir_pick_query(q, sizeof q, a);
+        CHECK_EQ(strlen(q), 22);
+        CHECK(!memcmp(q, a, 22));
+        for (unsigned i = 0; i < strlen(q); i++)          /* no lead byte left alone at the end */
+            if (((uint8_t)q[i] & 0xE0) == 0xE0)
+                CHECK(i + 2 < strlen(q));
+    }
+    /* two ASCII: 24 bytes = "AB" + 7 kana + ... the 8th's 1st byte would be at 23: cut to 23 */
+    {
+        char a[40] = "AB";
+
+        memcpy(a + strlen(a), kana, strlen(kana) + 1);
+        dvdir_pick_query(q, sizeof q, a);
+        CHECK_EQ(strlen(q), 23);
+    }
+    dvdir_pick_query(q, sizeof q, "");
+    CHECK_STR(q, "");
+    dvdir_pick_query(q, 1, "abc");
+    CHECK_STR(q, "");
+}
+
 int main(void)
 {
+    query();
     masks();
     nets();
     fills();

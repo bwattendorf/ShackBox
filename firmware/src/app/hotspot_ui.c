@@ -467,12 +467,7 @@ static void list_tick(void)
 
 static void list_search(const char *q)
 {
-    int n = (int)strlen(q);
-
-    if (n >= (int)sizeof p.l_q)
-        n = (int)sizeof p.l_q - 1;
-    memset(p.l_q, 0, sizeof p.l_q);
-    memcpy(p.l_q, q, (unsigned)n);
+    dvdir_pick_query(p.l_q, (int)sizeof p.l_q, q);  /* cut at a whole character */
     list_filter();
     list_draw();
 }

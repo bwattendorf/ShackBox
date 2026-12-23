@@ -57,6 +57,10 @@ int dvdir_pick_dvref(const uint8_t *data, uint32_t n);
 int dvdir_pick_is_number(const char *q);
 /* 1 if @number's decimal digits contain @q ("234" in 12345) */
 int dvdir_pick_number_hit(uint32_t number, const char *q);
+/* the typed search @q into @out (@cap bytes with its NUL), cut at a whole
+ * UTF-8 character: a kana search longer than the room is never left with
+ * half a character (#107) */
+void dvdir_pick_query(char *out, int cap, const char *q);
 
 /* the file's age for the footer: "3 h", "2 d", "40 min"; "?" when either
  * time is 0 (not known) or it is from the future */
