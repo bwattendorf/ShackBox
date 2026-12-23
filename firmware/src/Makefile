@@ -687,6 +687,8 @@ TESTS += fdv_app
 export TEST_SRC_fdv_app := drivers/tx_guard.c
 # test_fdv_text: FreeDV's call text copied whole by the readers (fdv.h fdv_text_copy, #107)
 TESTS += fdv_text
+# test_fdv_gate: FreeDV's modem open: room first, a back-off after a failure (fdv_gate.h, #107)
+TESTS += fdv_gate
 # test_tx_cmd: the console's "tx" (remote/dsp_cmd.c, #included) with no
 # words reads no argv; the rest it links, stand-ins in the test
 TESTS += tx_cmd
@@ -779,6 +781,8 @@ test:
 	[ $$s -le 1 ] || echo "test_tx_paths: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_web_names.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_web_names: stopped (status $$s), 1 checks, 1 failed"; \
+	python3 ../tools/test_fdv_heap.py; s=$$?; \
+	[ $$s -le 1 ] || echo "test_fdv_heap: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_fdv_text_readers.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_fdv_text_readers: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_wifi_settings_wipe.py; s=$$?; \

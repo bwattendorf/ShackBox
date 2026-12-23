@@ -32,6 +32,8 @@
 #include "board.h"
 #include "FreeRTOS.h"
 #include "task.h"
+#include "heap_room.h"
+#include "fdv_gate.h"
 
 #define RATE        8000
 #define IN_MAX      1400                /* a block in: freedv_get_n_max_modem_samples(), 1320 for 700D */
@@ -47,6 +49,7 @@ struct fdv_stats fdv_stats;
 
 static struct freedv *fdv;
 static int open_mode = -1;
+static struct fdv_gate gate;            /* the open's room and back-off (fdv_gate.h) */
 static reliable_text_t rt;
 static int n_speech;                    /* speech samples a frame (= modem samples) */
 
@@ -120,17 +123,28 @@ static int modem(void)
 {
     int m = radio_fdv_mode();
 
+    uint32_t ms = xTaskGetTickCount() * portTICK_PERIOD_MS;
+
     if (fdv && m == open_mode)
         return 1;
     close_modem();
     dv_call_end();
+    if (!fdv_gate_due(&gate, ms))
+        return 0;                       /* failed lately: not every batch (#107) */
+    if (!heap_room(FDV_OPEN_ROOM)) {    /* not begun without the room: no codec2 assert halfway */
+        fdv_stats.open_fail++;
+        fdv_gate_failed(&gate, ms);
+        return 0;
+    }
     fdv = freedv_open(codes[m]);
     if (!fdv || freedv_get_n_max_modem_samples(fdv) > IN_MAX ||
         freedv_get_n_max_speech_samples(fdv) > SPEECH_MAX) {
         fdv_stats.open_fail++;
+        fdv_gate_failed(&gate, ms);
         close_modem();
         return 0;
     }
+    fdv_gate_ok(&gate);
     n_speech = freedv_get_n_speech_samples(fdv);
     freedv_set_squelch_en(fdv, 1);
     if (m != FDV_1600) {

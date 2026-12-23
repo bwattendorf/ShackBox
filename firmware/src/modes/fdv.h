@@ -73,6 +73,7 @@ struct fdv_stats {
     uint32_t tx_frames;
     int tx_peak;                        /* the modem's output peak (Q15) */
     int open_fail;
+    uint32_t alloc_refused;             /* codec2's blocks refused: no heap room (fdv_port.c) */
     char tx_text[10];                   /* what the text channel sends; "" nothing */
 };
 extern struct fdv_stats fdv_stats;

@@ -849,9 +849,9 @@ static int cmd_link(int argc, char **argv)
         heard, (unsigned long)fdv_stats.rx_samples, (unsigned long)fdv_stats.rx_frames,
         (unsigned long)fdv_stats.rx_max_us, (unsigned long)fdv_stats.speech, (unsigned long)fdv_stats.syncs,
         (unsigned long)fdv_stats.texts, (unsigned long)fdv_stats.play_under);
-    say("  tx %lu frames (most %lu us), peak %d, text \"%s\"; %d open failures\n",
+    say("  tx %lu frames (most %lu us), peak %d, text \"%s\"; %d open failures, %lu blocks refused (no heap room)\n",
         (unsigned long)fdv_stats.tx_frames, (unsigned long)fdv_stats.tx_max_us, fdv_stats.tx_peak,
-        fdv_stats.tx_text, fdv_stats.open_fail);
+        fdv_stats.tx_text, fdv_stats.open_fail, (unsigned long)fdv_stats.alloc_refused);
     }
     fdv_stats.tx_peak = 0;
 #else

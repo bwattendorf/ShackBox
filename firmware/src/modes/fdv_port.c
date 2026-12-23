@@ -22,11 +22,20 @@
 #include <reent.h>
 #include "FreeRTOS.h"
 #include "task.h"
+#include "heap_room.h"
 #include "log.h"
 #include "lib.h"
+#include "fdv.h"
 
+/* a block only with heap_room's margin left after it (#107): a failed
+ * pvPortMalloc would stop the whole program (the malloc-failed hook), and
+ * the margin is the rest of the program's (fdv_gate.h) */
 void *malloc(size_t n)
 {
+    if (!heap_room(n)) {
+        fdv_stats.alloc_refused++;
+        return 0;
+    }
     return pvPortMalloc(n);
 }
 
@@ -37,7 +46,7 @@ void *calloc(size_t n, size_t size)
 
     if (size && total / size != n)
         return 0;
-    p = pvPortMalloc(total);
+    p = malloc(total);                  /* the same floor */
     if (p)
         memset(p, 0, total);
     return p;
