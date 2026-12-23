@@ -6,10 +6,12 @@
 //! Receive only: nothing here transmits. Integers and pointers only; one
 //! task.
 
-use core::cell::UnsafeCell;
-use core::ffi::{c_char, c_int};
+use core::ffi::{c_char, c_int, c_void};
+use core::sync::atomic::{AtomicPtr, Ordering};
 use navtex::message::{mandatory, subject_name, Filter, Header};
 use navtex::rx::{Receiver, Rx, TEXT_MAX};
+
+use crate::work;
 
 const RING: usize = 512;
 
@@ -112,13 +114,19 @@ struct State {
     out: Sink,
 }
 
-struct Global(UnsafeCell<State>);
-// One task only.
-unsafe impl Sync for Global {}
+// The state (about 12 kB, mostly the receiver) lives in memory the caller
+// lends (`work`), not a static held whether the NAVTEX page is open or not:
+// `sbx_navtex_work_init` makes it while the page is open, `sbx_navtex_work_done`
+// takes it back. With no area lent every call does nothing (0, or nothing).
+const TAG: u32 = 0x4e56_5458; // "NVTX"
 
-static ST: Global = Global(UnsafeCell::new(State {
-    rx: None,
-    out: Sink {
+/// The lent work area holding the state (`sbx_navtex_work_init`), or null.
+static WORK: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
+
+/// An empty sink (no characters, no message waiting), as the static once
+/// started.
+const fn empty_sink() -> Sink {
+    Sink {
         ring: [0; RING],
         head: 0,
         len: 0,
@@ -139,12 +147,67 @@ static ST: Global = Global(UnsafeCell::new(State {
         waiting: false,
         seq: 0,
         msgs_lost: 0,
-    },
-}));
+    }
+}
 
-fn st() -> &'static mut State {
-    // SAFETY: single task, no re-entry.
-    unsafe { &mut *ST.0.get() }
+/// Bytes of RAM the state takes: the work area's size (lent while in use,
+/// not static).
+pub const RAM_BYTES: usize = work::size::<State>() as usize;
+
+/// The state, if a work area is lent. Not inlined: the many callers each
+/// asking for it inline would cost code on the ARM.
+#[inline(never)]
+fn st() -> Option<&'static mut State> {
+    // SAFETY: WORK is null or the area given to sbx_navtex_work_init, the
+    // caller's until sbx_navtex_work_done (which clears WORK first); one
+    // task, no re-entry, and no call keeps the reference past its return.
+    unsafe { work::get::<State>(WORK.load(Ordering::Acquire), TAG) }
+}
+
+/// Bytes `sbx_navtex_work_init` needs for the state (any alignment).
+#[no_mangle]
+pub extern "C" fn sbx_navtex_work_size() -> u32 {
+    work::size::<State>()
+}
+
+/// Lend `mem` (`len` bytes, the caller's until `sbx_navtex_work_done`) for
+/// the NAVTEX state: no receiver (call `sbx_navtex_rx_init` to start one),
+/// an empty sink. Returns 0; -1 `mem` NULL, -2 `len` under
+/// `sbx_navtex_work_size()`, -3 an area is lent already (done it first);
+/// on refusal nothing is written and nothing changes.
+///
+/// # Safety
+/// `mem` is NULL or `len` writable bytes nothing else uses until
+/// `sbx_navtex_work_done`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_navtex_work_init(mem: *mut c_void, len: u32) -> c_int {
+    if st().is_some() {
+        return -3;
+    }
+    // SAFETY: the caller's memory, as promised. `rx` is None (no receiver
+    // built on the stack); the sink is small.
+    let r = unsafe {
+        work::place::<State>(mem, len, TAG, |p| {
+            use core::ptr::addr_of_mut;
+            addr_of_mut!((*p).rx).write(None);
+            addr_of_mut!((*p).out).write(empty_sink());
+        })
+    };
+    if r == 0 {
+        WORK.store(mem, Ordering::Release);
+    }
+    r
+}
+
+/// Take the NAVTEX work area back: every call after this does nothing (as
+/// with none lent) until the next `sbx_navtex_work_init`; the caller may then
+/// free it. Nothing lent: nothing.
+#[no_mangle]
+pub extern "C" fn sbx_navtex_work_done() {
+    let mem = WORK.swap(core::ptr::null_mut(), Ordering::AcqRel);
+    // SAFETY: mem is null or the area given to sbx_navtex_work_init, still
+    // the caller's (they free it only after this call).
+    unsafe { work::done::<State>(mem, TAG) };
 }
 
 /// Start (or restart) the receiver: `rate_hz` 8000, 12000 or 16000,
@@ -158,7 +221,7 @@ pub extern "C" fn sbx_navtex_rx_init(rate_hz: c_int, center_hz: c_int) -> c_int 
         return -1;
     }
     let Some(r) = Receiver::new(rate_hz as u32, center_hz as u32) else { return -1 };
-    let s = st();
+    let Some(s) = st() else { return -1 };
     s.rx = Some(r);
     let o = &mut s.out;
     o.head = 0;
@@ -174,7 +237,7 @@ pub extern "C" fn sbx_navtex_rx_init(rate_hz: c_int, center_hz: c_int) -> c_int 
 /// and waits to be taken). 0, or -1 (nothing changed).
 #[no_mangle]
 pub extern "C" fn sbx_navtex_rx_retune(center_hz: c_int) -> c_int {
-    let State { rx, out } = st();
+    let Some(State { rx, out }) = st() else { return -1 };
     let Some(r) = rx.as_mut() else { return -1 };
     if center_hz <= 0 {
         return -1;
@@ -196,7 +259,7 @@ pub unsafe extern "C" fn sbx_navtex_rx_push(x: *const i16, n: c_int) {
     if x.is_null() || n <= 0 {
         return;
     }
-    let State { rx, out } = st();
+    let Some(State { rx, out }) = st() else { return };
     let Some(r) = rx.as_mut() else { return };
     let x = unsafe { core::slice::from_raw_parts(x, n as usize) };
     r.push(x, &mut |e| out.take(e));
@@ -212,7 +275,8 @@ pub unsafe extern "C" fn sbx_navtex_rx_read(out: *mut c_char, cap: c_int) -> c_i
     if out.is_null() || cap <= 0 {
         return 0;
     }
-    let s = &mut st().out;
+    let Some(st) = st() else { return 0 };
+    let s = &mut st.out;
     let n = s.len.min(cap as usize);
     let o = unsafe { core::slice::from_raw_parts_mut(out as *mut u8, n) };
     for v in o.iter_mut() {
@@ -227,14 +291,14 @@ pub unsafe extern "C" fn sbx_navtex_rx_read(out: *mut c_char, cap: c_int) -> c_i
 /// bit 2: the tones were found the wrong way round. 0 before `rx_init`.
 #[no_mangle]
 pub extern "C" fn sbx_navtex_rx_state() -> c_int {
-    st().rx.as_ref().map_or(0, |r| r.phased() as c_int | (r.in_message() as c_int) << 1 | (r.reversed() as c_int) << 2)
+    st().and_then(|s| s.rx.as_ref()).map_or(0, |r| r.phased() as c_int | (r.in_message() as c_int) << 1 | (r.reversed() as c_int) << 2)
 }
 
 /// The AFC's correction, Hz (positive: the signal is higher than the
 /// centre).
 #[no_mangle]
 pub extern "C" fn sbx_navtex_rx_afc() -> c_int {
-    st().rx.as_ref().map_or(0, |r| {
+    st().and_then(|s| s.rx.as_ref()).map_or(0, |r| {
         let v = r.afc_hz();
         (if v < 0.0 { v - 0.5 } else { v + 0.5 }) as c_int
     })
@@ -249,7 +313,7 @@ pub unsafe extern "C" fn sbx_navtex_rx_counts(out: *mut SbxNavtexCounts) {
     if out.is_null() {
         return;
     }
-    let s = st();
+    let Some(s) = st() else { return };
     let mut c = SbxNavtexCounts { msgs_lost: s.out.msgs_lost, chars_lost: s.out.chars_lost, ..Default::default() };
     if let Some(r) = s.rx.as_ref() {
         let f = r.stats();
@@ -273,7 +337,8 @@ pub unsafe extern "C" fn sbx_navtex_msg_take(m: *mut SbxNavtexMsg, text: *mut c_
     if m.is_null() || text.is_null() || cap <= 0 {
         return 0;
     }
-    let s = &mut st().out;
+    let Some(st) = st() else { return 0 };
+    let s = &mut st.out;
     if !s.waiting {
         return 0;
     }
@@ -325,6 +390,50 @@ mod tests {
     use std::f64::consts::PI;
     use std::sync::Mutex;
     static LOCK: Mutex<()> = Mutex::new(());
+
+    /// A work area big enough for the state, lent for the test (the `Vec`
+    /// must outlive every call, so the caller keeps it).
+    fn lend() -> Vec<u8> {
+        let mut mem = vec![0u8; sbx_navtex_work_size() as usize];
+        assert_eq!(unsafe { sbx_navtex_work_init(mem.as_mut_ptr().cast(), mem.len() as u32) }, 0);
+        mem
+    }
+
+    #[test]
+    fn with_no_work_area_every_call_does_nothing() {
+        let _g = LOCK.lock().unwrap();
+        sbx_navtex_work_done(); // clear any area a previous test left
+        assert_eq!(sbx_navtex_rx_init(8000, 1000), -1);
+        assert_eq!(sbx_navtex_rx_retune(1500), -1);
+        assert_eq!(sbx_navtex_rx_state(), 0);
+        assert_eq!(sbx_navtex_rx_afc(), 0);
+        let mut b = [0 as c_char; 8];
+        assert_eq!(unsafe { sbx_navtex_rx_read(b.as_mut_ptr(), 8) }, 0);
+        let mut m = SbxNavtexMsg::default();
+        assert_eq!(unsafe { sbx_navtex_msg_take(&mut m, b.as_mut_ptr(), 8) }, 0);
+        let buf = [0i16; 8];
+        unsafe { sbx_navtex_rx_push(buf.as_ptr(), 8) };
+        let mut c = SbxNavtexCounts::default();
+        unsafe { sbx_navtex_rx_counts(&mut c) };
+        assert_eq!((c.both, c.syncs, c.msgs_lost), (0, 0, 0));
+        // A pure function still works with no area.
+        assert_eq!(sbx_navtex_mandatory(b'D' as c_int), 1);
+    }
+
+    #[test]
+    fn work_init_refuses_a_second_area_and_small_or_null_memory() {
+        let _g = LOCK.lock().unwrap();
+        sbx_navtex_work_done();
+        assert_eq!(unsafe { sbx_navtex_work_init(core::ptr::null_mut(), 1 << 20) }, -1);
+        let need = sbx_navtex_work_size();
+        let mut small = vec![0u8; (need - 1) as usize];
+        assert_eq!(unsafe { sbx_navtex_work_init(small.as_mut_ptr().cast(), small.len() as u32) }, -2);
+        let mut mem = vec![0u8; need as usize];
+        assert_eq!(unsafe { sbx_navtex_work_init(mem.as_mut_ptr().cast(), mem.len() as u32) }, 0);
+        let mut mem2 = vec![0u8; need as usize];
+        assert_eq!(unsafe { sbx_navtex_work_init(mem2.as_mut_ptr().cast(), mem2.len() as u32) }, -3);
+        sbx_navtex_work_done();
+    }
 
     /// A whole NAVTEX emission as audio, from the M.476-5 / M.540-2 rules
     /// (the crate's own test encoder lives in its tests; this is a small
@@ -385,6 +494,8 @@ mod tests {
     #[test]
     fn a_message_through_the_c_interface() {
         let _g = LOCK.lock().unwrap();
+        sbx_navtex_work_done();
+        let mut _mem = lend();
         assert_eq!(sbx_navtex_rx_init(11_025, 1000), -1);
         assert_eq!(sbx_navtex_rx_init(8000, 100), -1);
         assert_eq!(sbx_navtex_rx_init(8000, 1000), 0);
@@ -419,11 +530,14 @@ mod tests {
         assert_eq!((c.none, c.syncs, c.msgs_lost), (0, 2, 0));
         assert!(c.both > 40);
         assert_eq!(sbx_navtex_rx_afc(), 0);
+        sbx_navtex_work_done(); // release before `_mem` drops
     }
 
     #[test]
     fn a_long_text_is_cut_to_the_callers_buffer_and_null_is_safe() {
         let _g = LOCK.lock().unwrap();
+        sbx_navtex_work_done();
+        let mut _mem = lend();
         assert_eq!(sbx_navtex_rx_init(12_000, 1700), 0);
         let a = emission("SA00", "0123456789 0123456789", 1700.0, 12_000);
         unsafe { sbx_navtex_rx_push(a.as_ptr(), a.len() as c_int) };
@@ -439,6 +553,7 @@ mod tests {
             sbx_navtex_rx_counts(core::ptr::null_mut());
             assert_eq!(sbx_navtex_subject_name(b'A' as c_int, core::ptr::null_mut(), 8), 0);
         }
+        sbx_navtex_work_done(); // release before `_mem` drops
     }
 
     #[test]
