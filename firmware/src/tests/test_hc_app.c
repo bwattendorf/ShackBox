@@ -66,18 +66,17 @@ int sdp_find(int k, const char *name, uint32_t *dir, uint32_t *cluster, uint32_t
 }
 int fat_load(uint32_t cluster, uint32_t size, uint8_t *dest, uint32_t room)
 {
+    /* whole sectors are read, as fat.c's: refused when they do not fit */
+    if ((size + 511) / 512 * 512 > room)
+        return E_TOOBIG;
     if (cluster == MAP_CLUSTER) {
-        if ((size + 511) / 512 * 512 > room)    /* whole sectors, as fat.c */
-            return -1;
         map_reads++;
         if (map_fail)
             return E_CARD;
         memcpy(dest, map, size);
         return 0;
     }
-    if (size > room)
-        return -1;
-    memset(dest, 'x', size);
+    memset(dest, 'x', (size + 511) / 512 * 512);
     return 0;
 }
 
@@ -191,6 +190,10 @@ static void test_too_big(void)
     CHECK(csv_set == 0);
     CHECK_EQ(too_big_size, 9000u);
     CHECK_EQ(too_big_max, 8191u);
+    stations_size = 7681;               /* past the last whole sector below the buffer's end */
+    app_def.card_ready();
+    CHECK(csv_set != 0);
+    CHECK_EQ(too_big_size, 0u);
     stations_size = 8191;               /* the most it takes */
     app_def.card_ready();
     CHECK(csv_set != 0);
