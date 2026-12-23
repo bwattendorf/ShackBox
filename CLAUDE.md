@@ -913,7 +913,7 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
 - Fixes found 2026-12-23 testing beta.1 on the radio (receive only), on
   master, radio retest on the 12:00 build pending: start log after a
   restart (b49084e5f, #94, [details](docs/IDEAS.md#fix-start-log-after-a-restart)); BBS page name (ad050008c, #95, [details](docs/IDEAS.md#fix-bbs-web-page-name)); hotspot
-  "not found: type its host (HOST)" (d7ce799e1, #96, [details](docs/IDEAS.md#fix-hotspot-reflector-not-found)); hotspot keep-alive count (9aee6dc1d, #97, [details](docs/IDEAS.md#fix-hotspot-keep-alive-count)); YSF room name (bce1defea, #98, [details](docs/IDEAS.md#fix-hotspot-ysf-room-name)); plus the #91 waits
+  "not found: type its host (HOST)" (d7ce799e1, #96, [details](docs/IDEAS.md#fix-hotspot-reflector-not-found)); hotspot keep-alive count (9aee6dc1d, #97, [details](docs/IDEAS.md#fix-hotspot-keep-alive-count)); YSF room name (bce1defea, #98, [details](docs/IDEAS.md#fix-hotspot-ysf-room-name)); NET change unlinks first (9c2260a7d, #99, [details](docs/IDEAS.md#fix-hotspot-network-change)); plus the #91 waits
   (0b1476cf6, 5bd5c6f2e). Details in docs/IDEAS.md.
 
 - Fix (found on the radio 2026-12-23, card int16.3 from the SD maker, no
