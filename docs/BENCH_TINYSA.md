@@ -40,6 +40,15 @@ could not be checked from the desk.
   (firmware/docs/fpga/FIXED2_VS_ORIGINAL.md), so a reading that does not
   match the source is caught on the spot.
 - **New step 8:** DV codec quality with Bruce's AMBE USB chip (no RF).
+- **More from Bruce (~17:45):** the tinySA's firmware upgrade and its
+  level calibration come first (step 0, item 4); a run of **full-power
+  tests** with bench builds (new step 9, after step 5); and **step 8
+  (ThumbDV) moves to tomorrow morning**, before the 10:00 merge: two USB
+  ports, the radio and the tinySA tonight. Order tonight: 0, 1, 2R, 2,
+  3, 4, 5, 9 (6 only if ready).
+- **The 5th build is on the radio** (bench-1223 5453b9762: #109, #103,
+  #107; host tests 3,128,743 checks, 0 failed). Its card is
+  `C:\open705\card-rc5`; load it again to end any bench-build step.
 - **Builds until 10:00 tomorrow:** fixes and tweaks found tonight go on
   branch bench-1223, are built and loaded on the radio as often as needed
   until 10:00 on 2026-12-24; the final merge to master is at 10:00.
@@ -60,6 +69,7 @@ Contents:
 - [Step 6: hotspot RF transmit and FreeDV transmit (only if ready)](#step-6-hotspot-rf-transmit-and-freedv-transmit-only-if-ready)
 - [Step 7: results and where they go](#step-7-results-and-where-they-go)
 - [Step 8: DV codec quality with the AMBE USB chip (no RF)](#step-8-dv-codec-quality-with-the-ambe-usb-chip-no-rf)
+- [Step 9: full power, one drive-table point at a time](#step-9-full-power-one-drive-table-point-at-a-time)
 - [Not in this plan](#not-in-this-plan)
 - [What could not be confirmed](#what-could-not-be-confirmed)
 - [Sources](#sources)
@@ -372,8 +382,22 @@ program is reloaded at start, so probably not).
    the radio is up. Note the supply (13.8 V DC or the battery).
 3. Read the labels: the attenuator (rating, frequency range, IN side,
    connectors), the dummy load (rating, frequency range), the tinySA model.
-4. tinySA on its own: switch on, run its self test and level calibration
-   as its wiki describes (menu names **[NOT CONFIRMED]**). Ultra: LNA OFF.
+4. tinySA on its own: **firmware upgrade first** (Bruce, 2026-12-23),
+   then its self test and level calibration as its wiki describes (menu
+   names **[NOT CONFIRMED]**). Ultra: LNA OFF.
+   - **Genuine or clone first.** The bundle is an Amazon "Upgraded"
+     tinySA; tinysa.org warns that clones exist and the official
+     firmware is for the genuine hardware. Check the model and the
+     version screen (CONFIG > VERSION) and the label before flashing.
+   - **The download** is the official file for that model from
+     tinysa.org only (Bruce's OK first: file name, source and size are
+     told to him before it is fetched). Flash by its wiki's DFU steps;
+     the radio stays off USB while the tinySA is in DFU mode.
+   - **After the upgrade:** self test with the CAL output cabled to the
+     RF input (its own short cable), then the level calibration, and save
+     it. Note the firmware version and the calibration date in step 7.
+   - The attenuator's loss (1a) is measured after the calibration, never
+     before: a level read on an uncalibrated tinySA is not used.
 5. Radio on, **then** USB in (reminder 11). `tx guard`: Transmit OFF,
    Max TX Power 1 %. `tx lock on`.
 
@@ -1397,6 +1421,68 @@ corrections):
 | OSR_us_000_0010 dstar | 47.0 | +2.18 | 0.10 | 11.92 |
 | OSR_us_000_0030 dmr | 42.9 | +1.80 | 0.00 | 9.29 |
 | OSR_us_000_0030 dstar | 46.6 | +1.63 | -0.01 | 9.21 |
+
+## Step 9: full power, one drive-table point at a time
+
+Bruce asked for it (2026-12-23 ~17:45). Bruce at the bench for every
+key-up; dummy load and the 50 dB attenuator; nothing on an antenna.
+
+**Why bench builds:** the normal build holds every drive at or under the
+10 % point of the radio's own drive table (about 1 W;
+`TX_GUARD_POWER_MAX_PCT`, drivers/tx_guard.h), whatever Max TX Power
+says. tx_guard.h says to raise it one table point at a time, recompiling,
+as the bench passes. So there are three bench cards from bench-1223
+37ed5bcf (`src/Makefile TXCAP=`, refused at any other value by
+tools/test_txcap.py), never for a release:
+
+| Card | Build cap | Table point (factory set) | At the radio | At the tinySA (50 dB) |
+|---|---|---|---|---|
+| `C:\open705\card-txcap25` | 25 % | 2.5 W | +34 dBm | -16 dBm |
+| `C:\open705\card-txcap50` | 50 % | 5 W | +37 dBm | -13 dBm |
+| `C:\open705\card-txcap100` | 100 % | 10 W | +40 dBm | -10 dBm |
+
+Load one with
+`python C:\open705\shackbox-master\firmware\tools\ic705_update.py --card C:\open705\card-txcapNN --restart`;
+`tx guard` then shows the build's cap. Max TX Power still starts at 1 %
+after the restart: raise it on the radio (SET > Function > Max TX Power)
+to the step's value, and set it back to 1 % before the next card.
+
+**Before the first step above 10 %:**
+
+1. **1a is done** and the attenuator's loss is the measured figure (if it
+   is only ~30 dB, 10 W would put +10 dBm into the tinySA: stop).
+2. **DC supply, 13.8 V.** On its battery the IC-705 gives about 5 W at
+   most (Icom's specification), so the 100 % point needs external DC.
+   Note the supply voltage at each key-up (it sags at 10 W, ~3 A).
+3. **Ratings:** the dummy load and the attenuator are rated for 10 W
+   continuous (read the labels again: step 0 item 3). Feel them between
+   key-ups; stop if either is hot to the touch.
+4. **Open705's own note:** output above 10 % has not been checked to
+   follow RF POWER. So each step checks that it does: Po at the tinySA
+   against the table point, not only the radio's meter.
+5. **PA protection stays on:** VA3BPF's fold-back (reflected over 1 W,
+   PA current over 2.6 A; off at 3.2 A) and ShackBox's SWR trip. A
+   fold-back during a step is a finding, not something to work round.
+
+**Each step (25, then 50, then 100), Stock FPGA first, then fixed2:**
+
+- Short key-ups only: a 3 s carrier (FM, or CW key down), then at least
+  30 s off. The longest key-up at 100 % is 10 s (2b's harmonics sweep).
+- Bands, in order: 2 m (146.52), 70 cm (446.0), 10 m (29.6), 20 m CW
+  (14.050 key down), then the others in 2a's order if all is well.
+- At each: the tinySA's carrier level (dBm, plus the loss = output),
+  FORL/REFL/SWR and the supply volts from `tx`, the radio's Po, and the
+  harmonics, against 2b's limits (the pass figures from 97.307 above).
+- SSB at 100 %: one 1500 Hz tone key-up per band from 2c, to see the
+  opposite sideband and the ALC at full drive.
+- **Stop at once** on: a level above the table point, a fold-back, SWR
+  over 1.5, a harmonic over its limit, a hot load or attenuator, the
+  radio's supply alarm. Transmit OFF, note it, go back to the rc5 card.
+
+**At the end:** Max TX Power back to 1 %, Transmit OFF, and the normal
+card again: `... ic705_update.py --card C:\open705\card-rc5 --restart`
+(`tx guard` shows the 10 % build cap). The bench cards stay on the
+laptop only; the results go in step 7's table with the cap named.
 
 ## Not in this plan
 
