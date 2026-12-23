@@ -532,6 +532,20 @@ hotspot: a room picker and connect/disconnect on the radio for those. GPL
 gateways (YSFGateway, MMDVMHost, Pi-Star, WPSD) are never read. No Yaesu
 names, artwork or icons in the UI. Not built today (bug fixes only).
 
+Research (2026-12-23, public pages only, no code read; details on #92):
+Yaesu publishes no WIRES-X network protocol; the HRI-200 manual gives only
+its ports, an end-user licence for the purchaser, and a node registered by
+the HRI-200's serial (a portable node by the radio's ID); the over-the-air
+commands Yaesu documents are analog DTMF only (#nnnnn connect, #99999 or *
+disconnect, #66666 status). So: no WIRES-X node or client, and no copy of
+the undocumented in-frame commands. Open path: a YSF room picker on the
+radio fed by DVRef's list (it took over the YSF registry in 2025; its data
+is said to be CC BY 4.0 with a fetch limit in its AUP: Bruce reads
+dvref.com/aup/ before any code fetches it), cached on the card, credited.
+FCS rooms: the list is public, but no protocol document outside GPL
+programs was found, so FCS linking waits. Later maybe: accept the analog
+"#nnnnn" form as a shortcut to pick a YSF room.
+
 ## Receive-only decoders
 
 ### Scanner mode for public safety listening
