@@ -9,7 +9,8 @@ Copies from a zip made by firmware/tools/make_release.py, after checking each
 file against the zip's own SHA256SUMS.txt:
 
     IC-705/BOOT.BIN, APP.BIN, DSPPROG.BIN, WORLD.MAP   ShackBox's card files
-    IC-705/SPLASH.BMP                                  only if the release has one
+    IC-705/SPLASH.BMP                                  the release's, else card/extras/SPLASH.BMP (the
+                                                       site's start picture), unless --no-splash
     IC-705/APPS/NAME.BIN                               every app in the release (its SHA256SUMS.txt lists it)
     tools/hook/hook.bin                                our boot hook (site/install/js makes 705SDB40.dat with it)
     IC-705/FPGATEST.BIN                                the FPGA the radio loads: ShackBox's fixed2 build of
@@ -70,7 +71,13 @@ def use_firmware(fw):
     release = r
 
 CARD = ("IC-705/BOOT.BIN", "IC-705/APP.BIN", "IC-705/DSPPROG.BIN", "IC-705/WORLD.MAP")
-OPTIONAL = ("IC-705/SPLASH.BMP",)
+SPLASH = "IC-705/SPLASH.BMP"
+OPTIONAL = (SPLASH,)
+# The site's start picture (Bruce, 2026-12-23: it had stopped showing):
+# release zips seldom carry one (make_release --splash), and from 12-19
+# the site's cards had none, so every card from the SD maker started
+# without a picture and said nothing. It is now taken from here.
+EXTRA_SPLASH = "extras/SPLASH.BMP"
 HOOK = "tools/hook/hook.bin"
 APPS = "IC-705/APPS/"
 # the Windows tools the Downloads section lists, with their SHA-256 (in the zip, not copied here)
@@ -115,6 +122,15 @@ def va3bpf(zip_files, given, out):
     """FPGA/VA3BPF.BIN's bytes (VA3BPF's original, VA3BPF_SHA256): see pinned()."""
     return pinned(VA3BPF, VA3BPF_SHA256, "VA3BPF's original Open705 v0.3.0 FPGATEST.BIN", "--va3bpf",
                   zip_files, given, out)
+
+
+def splash(path):
+    """@path's bytes, a BMP the radio can show; raises ValueError if not."""
+    data = Path(path).read_bytes()
+    why = release.card_reasons("SPLASH.BMP", Path(path), data)
+    if why:
+        raise ValueError("%s: %s" % (path, "; ".join(why)))
+    return data
 
 
 def names_in(top, names):
@@ -198,6 +214,8 @@ def main(argv=None):
     ap.add_argument("--firmware", default=str(TOP / "firmware"), help="the firmware tree whose tools/release.py checks")
     ap.add_argument("--fpgatest", help="FPGATEST.BIN, ShackBox's fixed2 FPGA (the pinned one), over the zip's")
     ap.add_argument("--va3bpf", help="VA3BPF's original FPGA (the pinned one), as IC-705/FPGA/VA3BPF.BIN, over the zip's")
+    ap.add_argument("--no-splash", action="store_true",
+                    help="no IC-705/SPLASH.BMP, not even card/extras/SPLASH.BMP")
     ap.add_argument("--tag", help="the release's git tag on GitHub (default: v<version>)")
     a = ap.parse_args(argv)
     use_firmware(a.firmware)
@@ -206,6 +224,10 @@ def main(argv=None):
         version, files, tools = read_release(a.zip)
         files[FPGATEST] = fpgatest(files, a.fpgatest, out)
         files[VA3BPF] = va3bpf(files, a.va3bpf, out)
+        if a.no_splash:
+            files.pop(SPLASH, None)
+        elif SPLASH not in files and (out / EXTRA_SPLASH).is_file():
+            files[SPLASH] = splash(out / EXTRA_SPLASH)
         tag = a.tag or "v" + version
         if not TAG.fullmatch(tag):
             raise ValueError("--tag %r: not a release tag (v0.5.0, v0.5.0-beta.2)" % tag)

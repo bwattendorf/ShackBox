@@ -7,6 +7,7 @@ Prints "test_site_card: N checks, M failed".
 """
 import contextlib
 import hashlib
+import struct
 import io
 import json
 import sys
@@ -16,6 +17,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import site_card  # noqa: E402
+
+TOP = Path(__file__).resolve().parents[1]
 
 checks = failed = 0
 
@@ -73,6 +76,11 @@ def run(*argv):
 
 
 def main():
+    real = TOP / "site/card/extras/SPLASH.BMP"
+    data = real.read_bytes() if real.is_file() else b""
+    ok(data[:2] == b"BM" and struct.unpack("<i", data[18:22])[0] == 480
+       and abs(struct.unpack("<i", data[22:26])[0]) == 272 and struct.unpack("<H", data[28:30])[0] == 16,
+       "site/card/extras/SPLASH.BMP: the site's start picture, a 480 x 272 16-bit BMP")
     ok(REAL_PINS == ("32ef302512a9a48f152bff6956151a8b2de36223ab05cf54f911d240a879a13a",
                      "64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65"),
        "the pins: FPGATEST.BIN is ShackBox's fixed2, FPGA/VA3BPF.BIN is VA3BPF's v0.3.0 original: %s" % (REAL_PINS,))
@@ -138,6 +146,26 @@ def main():
         ok(status == 0 and (out / "IC-705/SPLASH.BMP").is_file(), "a release with SPLASH.BMP: copied")
         status, _ = run(make_zip(d / "n.zip", FILES), "--out", out)
         ok(status == 0 and not (out / "IC-705/SPLASH.BMP").exists(), "the next release without one: the old one removed")
+
+        # the site's own start picture, card/extras/SPLASH.BMP (it had stopped
+        # reaching the cards: none in the zips, so none on any card)
+        pic = b"BM" + bytes(60)
+        (out / "extras").mkdir(exist_ok=True)
+        (out / "extras/SPLASH.BMP").write_bytes(pic)
+        status, err = run(make_zip(d / "e.zip", FILES), "--out", out)
+        ok(status == 0 and (out / "IC-705/SPLASH.BMP").read_bytes() == pic
+           and "IC-705/SPLASH.BMP" in (out / "SHA256SUMS.txt").read_text(),
+           "no splash in the zip: card/extras/SPLASH.BMP goes on the card and in SHA256SUMS (%s)" % err)
+        status, _ = run(make_zip(d / "z.zip", bmp), "--out", out)
+        ok(status == 0 and (out / "IC-705/SPLASH.BMP").read_bytes() == bmp["IC-705/SPLASH.BMP"],
+           "the zip's own splash wins over card/extras/")
+        status, _ = run(make_zip(d / "x.zip", FILES), "--out", out, "--no-splash")
+        ok(status == 0 and not (out / "IC-705/SPLASH.BMP").exists()
+           and "SPLASH" not in (out / "SHA256SUMS.txt").read_text(), "--no-splash: none on the card")
+        (out / "extras/SPLASH.BMP").write_bytes(b"PNG not a bmp")
+        status, _ = run(make_zip(d / "b.zip", FILES), "--out", out)
+        ok(status == 2, "card/extras/SPLASH.BMP that is not a BMP: refused")
+        (out / "extras/SPLASH.BMP").unlink()
         ok((out / "IC-705/FPGATEST.BIN").read_bytes() == FPGATEST
            and ("%s  IC-705/FPGATEST.BIN" % site_card.FPGATEST_SHA256) in (out / "SHA256SUMS.txt").read_text(),
            "a release without --fpgatest: card/'s FPGATEST.BIN kept and listed again")
