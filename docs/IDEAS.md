@@ -36,6 +36,21 @@ in CLAUDE.md as well, word for word.
 
 
 
+
+### Fix: code review findings
+
+Two read-only reviews of the firmware changes since v0.6.0-beta.0, on
+2026-12-23 (issue #107, with the full checklist). No path keys the
+transmitter or gets around tx_guard, and no crash in the card-file
+readers. Fixed the same day: DVDIR.BIN and STATIONS.CSV put over USB or
+Wi-Fi now reach CONFIG (999abc72b), and the REFLECT.CSV line is no longer
+cut (d2b6ad1f5). Left, each with a failing-first test: web PTT with a
+cookie login (a second tab), FreeDV in the replay and voice memory
+refusals, codec2's heap floor, the FreeDV call text copy, the hotspot
+reflector name without a NUL, the weather redirect socket, the LIST
+reopen race, the 800 MHz settle race, the transcoder memory hand-over,
+the hotspot reopen, the LIST search cut by bytes, a too-big REFLECT.CSV
+message, and the Wi-Fi task stack.
 ### FT8 decode pacing limit
 
 Seen on the radio 2026-12-23 (noon build, 40 m, receive only; issue #106).
