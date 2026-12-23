@@ -77,7 +77,9 @@ enum ysfl_state { YSFL_OFF, YSFL_NO_NET, YSFL_LINKING, YSFL_LINKED, YSFL_WAITING
 struct ysfl {
     enum ysfl_state state;
     char call10[YSFN_CALL + 1];
-    char room[YSFN_CALL + 1];           /* as the reflector named itself */
+    char room[YSFN_CALL + 1];           /* as the reflector named itself; "" once it is
+                                           not linked (a dropped link, no network, another
+                                           host: the old name stayed, seen 2026-12-23) */
     int want, relink;
     char want_call[YSFN_CALL + 1];
     uint32_t sent_at, heard_at, retry_at, backoff;

@@ -153,6 +153,7 @@ static void fail(struct ysfl *l, uint32_t now, const char *why)
         wait = YSFL_BACKOFF_MAX;
     l->backoff = wait;
     l->state = YSFL_WAITING;
+    l->room[0] = 0;
     l->why = why;
     l->retry_at = now + wait;
     l->tries = 0;
@@ -177,6 +178,7 @@ int ysfl_step(struct ysfl *l, uint32_t now, int net, uint8_t *out)
 
     if (!l->want || l->relink) {
         l->relink = 0;
+        l->room[0] = 0;
         if (!up) {
             if (!l->want)
                 l->state = YSFL_OFF;
@@ -188,6 +190,7 @@ int ysfl_step(struct ysfl *l, uint32_t now, int net, uint8_t *out)
     if (!net) {
         if (l->state != YSFL_WAITING)
             l->state = YSFL_NO_NET;
+        l->room[0] = 0;
         return 0;
     }
     switch (l->state) {
@@ -247,5 +250,6 @@ int ysfl_unlink_now(struct ysfl *l, uint8_t out[YSFN_POLL_LEN])
     l->state = YSFL_OFF;
     l->want = 0;
     l->relink = 0;
+    l->room[0] = 0;
     return up ? ysfn_unlink(out, l->call10) : 0;
 }

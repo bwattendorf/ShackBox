@@ -169,9 +169,17 @@ static void link_sm(void)
     run(YSFL_SILENT_MS + 500, 1);
     CHECK_EQ(l.state, YSFL_WAITING);
     CHECK_EQ(l.losses, 1);
+    CHECK_STR(l.room, "");              /* the lost room's name is not shown */
     up = 1;
     run(YSFL_BACKOFF_MS + 500, 1);
     CHECK_EQ(l.state, YSFL_LINKED);
+    CHECK_STR(l.room, "AMERICA");
+    /* no network (the host changed and is not found): no old name */
+    run(100, 0);
+    CHECK_EQ(l.state, YSFL_NO_NET);
+    CHECK_STR(l.room, "");
+    run(200, 1);
+    CHECK_STR(l.room, "AMERICA");
     /* another call: unlink, poll again */
     unlinks = polls = 0;
     ysfl_want(&l, 1, "K1ABC");
@@ -186,6 +194,7 @@ static void link_sm(void)
     run(100, 1);
     CHECK_EQ(unlinks, 1);
     CHECK_EQ(l.state, YSFL_OFF);
+    CHECK_STR(l.room, "");
     ysfl_want(&l, 1, "K1ABC");
     run(200, 1);
     CHECK_EQ(ysfl_unlink_now(&l, out), 14);
