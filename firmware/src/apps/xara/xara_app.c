@@ -234,6 +234,9 @@ static int cmd_xara(int argc, char **argv)
 static const struct remote_command commands[] = {
     { "xara", "[mode HZ | bench [HZ [S]] | send TEXT | read | stop]", 0,
       "XARA: the session; HF 500/2300/2750; the receive-only timing; bytes", cmd_xara },
+    { "gen_tx", "[unlock|lock xara]", 0,
+      "the transmit locks; unlock xara for the bench (USB only, not saved, NOT bench-tested) (gen_tx.c)",
+      gen_tx_cmd },
 };
 
 /* --------------------------------------------------------------- the app */

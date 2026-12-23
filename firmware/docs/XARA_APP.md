@@ -10,7 +10,11 @@ APPS**; **EXIT** brings ShackBox back where you left it.
 set after their bench checks (docs/TX_STATUS.md): `TX_AUDIO_ARM_ENABLED`
 (`src/drivers/radio.h`, 0) and `GEN_TX_BENCH_XARA` (`src/app/gen_tx.h`, 0).
 Until then CONNECT says "TX locked (bench check first)". Receiving needs
-neither.
+neither. For the bench, XARA.BIN's own USB console has `gen_tx` as
+APP.BIN's: `gen_tx unlock xara` (USB only, not saved, gone at the next
+start), `gen_tx lock xara`, `gen_tx` alone for the list. SET > Function >
+Transmit and TX on Test FPGA come from ShackBox with the hand-over
+(docs/APPS.md); a power-on starts XARA.BIN with Transmit OFF.
 
 ## The screen
 

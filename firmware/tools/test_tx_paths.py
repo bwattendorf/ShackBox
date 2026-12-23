@@ -2452,6 +2452,9 @@ def main():
        "fdv_app.c: FreeDV made choosable only at the app's start")
     ok(re.search(r'\{\s*"gen_tx",[^}]*\bgen_tx_cmd\s*\}', fa) is not None,
        "fdv_app.c: the bench unlock is gen_tx.c's own console command (USB only, not saved)")
+    xa = files.get(root / "apps/xara/xara_app.c", "")
+    ok(re.search(r'\{\s*"gen_tx",[^}]*\bgen_tx_cmd\s*\}', xa) is not None,
+       "xara_app.c: the bench unlock is gen_tx.c's own console command (USB only, not saved; #109 A1)")
     mk = (root / "Makefile").read_text()
     fsrc = re.search(r"^FREEDV_SRC\s*:=((?:.*\\\n)*.*)$", mk, flags=re.M)
     ok(fsrc is not None and "$(KIT_SRC)" in fsrc.group(1)
