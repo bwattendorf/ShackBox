@@ -3,7 +3,7 @@
 and checks the "hamclock state" lines it prints (hc_ui_state): the clock
 from ShackBox's hand-over at the start (the app's own GPS has no time yet),
 then the GPS's; the sun and moon placed; the stations on the map; the
-views.
+views; the land from the card's WORLD.MAP drawn, and without it a note.
 
 Needs the simulator built first (python3 build.py --sim, or make -C src
 sim). Usage: python3 tools/test_sim_hamclock.py; prints
@@ -40,9 +40,9 @@ def main():
     out = r.stdout + r.stderr
     states = [{k: (q if q else v) for k, v, q in re.findall(r'(\w+)=(?:"([^"]*)"|(\S+))', l)}
               for l in out.splitlines() if l.startswith("hamclock: ")]
-    check(len(states) == 7, f"{len(states)} state lines, not 7:\n{out[-2000:]}")
-    states += [{}] * (7 - len(states))
-    start, gps, nocall, look, big, idle0, idle1 = states[:7]
+    check(len(states) == 8, f"{len(states)} state lines, not 8:\n{out[-2000:]}")
+    states += [{}] * (8 - len(states))
+    start, gps, nocall, look, big, idle0, idle1, nomap = states[:8]
     # the start: ShackBox's time from the hand-over, the sun placed at once
     check(start.get("time") == "handover", f"start: time {start.get('time')}, not from the hand-over")
     check(start.get("utc", "").startswith("00:00:0"), f"start: utc {start.get('utc')}")
@@ -80,6 +80,17 @@ def main():
     check(0 < redraws <= 4, f"idle 3 s: {redraws} map redraws (about 3 wanted, not every tick)")
     check(loads == 0, f"idle 3 s: STATIONS.CSV parsed {loads} more times")
     check(num(big, "loads") > num(look, "loads"), "a new STATIONS.CSV (too big: none) not taken")
+    # the land outline: the card's WORLD.MAP drawn (pixels that differ
+    # from the sea as drawn), no note over the map; the world's land is
+    # about a third of an equirectangular map, so far more than a sliver
+    # and far less than all of it
+    land = num(start, "land")
+    check(0.15 * 360 * 180 < land < 0.6 * 360 * 180, f"start: {land} land pixels drawn")
+    check(start.get("map_note") == "", f"start: note over the map {start.get('map_note')!r}")
+    # no WORLD.MAP: no land, the map still drawn, and why
+    check(num(nomap, "land") == 0, f"no map: {nomap.get('land')} land pixels")
+    check(nomap.get("map_note") == "WORLD map file missing", f"no map: note {nomap.get('map_note')!r}")
+    check(num(nomap, "redraws") > num(idle1, "redraws"), "no map: the map not drawn again")
     print(f"test_sim_hamclock {checks} checks, {failed} failed")
     return 1 if failed else 0
 

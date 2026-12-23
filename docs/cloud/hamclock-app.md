@@ -76,9 +76,17 @@ plots:
   operator's and the hotspot's own saved positions, `hs_pos.h`'s format),
   fading with age.
 
-The land outline (`\IC-705\WORLD.MAP`) is **not** drawn yet: it needs a
-heap-free static-buffer loader (world_file.c allocates). The map is the
-grid, the gray line and the markers until then — a follow-up.
+The land outline (`WORLD.MAP`, `\SHACKBOX\MAPS` else `\IC-705`, as the
+CLOCK page finds it) is read once at the app's card start into the app's
+own static buffers (`app/world_card.c`: the 16 KB file buffer and the
+32,400-byte pixel map; no heap, world_file.c is not used) with the same
+checks as ShackBox's reader (`wmap_parse`: size, header, palette, runs,
+CRC-32; a file longer than the buffer or WMAP_MAX refused unread), and
+drawn with the CLOCK page's projection and colours (`world_map.h`, a
+degree a pixel, the file's palette shaded by the sun). A missing, bad or
+unreadable map leaves the grid, the gray line and the markers, with a
+short note over the map ("WORLD map file missing", "WORLD.MAP: bad CRC",
+...).
 
 ### (3) Online call lookups (QRZ, HamQTH, RadioID)
 
@@ -180,8 +188,11 @@ tests.
   or a card reader), open MENU > DIGITAL > APPS > HAMCLOCK, check the map
   (gray line, sun, moon, our place, stations from a STATIONS.CSV),
   LOOKUP with a real LOOKUP.BIN, and EXIT returning to ShackBox.
-- The **WORLD.MAP land outline** is not drawn (grid-only map); it needs a
-  heap-free static-buffer map loader.
+- The **WORLD.MAP land outline** (issue #101) is drawn on the PC only:
+  test_world_card (the loader on a card image), test_hc_app (the app's
+  card read handing the land or the note to the screen) and
+  test_sim_hamclock (the simulator drawing the repository's WORLD.MAP and
+  the note without it). Not yet seen on a radio.
 - **No live online lookup** (no TLS on the radio): the view is cached-only.
   Turning any service on waits for a firmware TLS client and for the
   unverified terms (QRZ current spec, RadioID) to be checked.

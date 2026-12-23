@@ -2,8 +2,10 @@
 # with the gray line, the sun and the moon, our place and the card's
 # stations, then the LOOKUP view, then EXIT back to ShackBox. The
 # simulator shows the app's screen with made-up data (it does not run the
-# real BOOT.BIN -> app path; that is the radio's). No WORLD.MAP here (no
-# card in the build), so the map is the grid and the gray line.
+# real BOOT.BIN -> app path; that is the radio's). The land is the
+# simulator card's WORLD.MAP (the repository's card/WORLD.MAP), read into
+# buffers of its own as the app reads it (world_card.h); "hamclock nomap"
+# is the app finding none: the grid, the gray line and a note.
 # tools/test_sim_hamclock.py checks the "hamclock state" lines.
 #
 # ShackBox's GPS has the time when APPS START is pressed; the app is a new
@@ -46,6 +48,11 @@ wait 1000
 hamclock state
 wait 3000
 hamclock state
+# no WORLD.MAP: no land, the note over the map
+hamclock nomap
+wait 1100
+hamclock state
+shot hamclock_nomap.png
 hamclock exit
 wait 150
 shot hamclock_after_exit.png

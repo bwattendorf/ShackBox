@@ -47,6 +47,11 @@ static struct {
     const uint8_t *volatile look_file;
     volatile uint32_t look_len;
     char look_call[LOOKUP_CALL_MAX + 1];
+    /* the land outline (WORLD.MAP, hc_ui_set_land): its pixels (0 none)
+       and colours, or why not */
+    const uint8_t *volatile land_px;
+    struct wmap_info land_info;
+    const char *volatile land_note;
 } in;
 
 enum { VIEW_MAP, VIEW_LOOKUP };
@@ -92,24 +97,28 @@ static void make_colour(int i, const uint8_t rgb[3])
     }
 }
 
-/* Grid-only map (no WORLD.MAP base layer in this app yet): one sea colour
- * for every pixel, shaded by the sun. The land outline from \IC-705\
- * WORLD.MAP is a follow-up (it needs a heap-free static-buffer loader;
- * docs/cloud/hamclock-app.md). */
+/* The palette from WORLD.MAP's colours once the app has handed the land
+ * over (hc_ui_set_land), as the CLOCK page makes it (app/world_ui.c);
+ * without it one sea colour for every pixel (a grid-only map). */
 static void make_palette(void)
 {
-    if (u.pal_from == 1)
+    const uint8_t *px = in.land_px;
+    int from = px ? 2 : 1;
+
+    if (u.pal_from == from)
         return;
-    u.pal_from = 1;
+    u.pal_from = from;
     for (int i = 0; i < WMAP_COLOURS; i++)
-        make_colour(i, plain_sea);
+        make_colour(i, px && i < in.land_info.colours ? in.land_info.rgb[i] : plain_sea);
 }
 
-static void fill_band(const uint8_t *px, int y0, int n)
+/* the map's rows @y0 .. @y0 + @n - 1 into @out (WMAP_W a row), shaded by
+ * the sun: @px's land (0: none, all sea) in its colours, the grid lighter */
+static void fill_band(uint16_t *out, const uint8_t *px, int y0, int n)
 {
     for (int r = 0; r < n; r++) {
         int y = y0 + r, grid_row = y % GRID == 0;
-        uint16_t *o = &band[r * WMAP_W];
+        uint16_t *o = &out[r * WMAP_W];
 
         for (int x = 0; x < WMAP_W; x++) {
             int c = px ? wmap_px(px, x, y) : 0, l = u.have_sun ? wmap_shade_at(&shade, x, y) : SUN_DAY;
@@ -176,7 +185,7 @@ static void on_map_draw(lv_event_t *e)
 {
     lv_layer_t *layer = lv_event_get_layer(e);
     lv_obj_t *o = lv_event_get_target(e);
-    const uint8_t *px = 0;              /* grid-only (no base map; see make_palette) */
+    const uint8_t *px = in.land_px;     /* 0: grid-only (no WORLD.MAP) */
     lv_area_t a, clip;
     int y0, y1, x, y;
 
@@ -191,7 +200,7 @@ static void on_map_draw(lv_event_t *e)
         lv_draw_image_dsc_t d;
         lv_area_t ba = { a.x1, a.y1 + row, a.x1 + WMAP_W - 1, a.y1 + row + n - 1 };
 
-        fill_band(px, row, n);
+        fill_band(band, px, row, n);
         band_dsc.header.magic = LV_IMAGE_HEADER_MAGIC;
         band_dsc.header.cf = LV_COLOR_FORMAT_RGB565;
         band_dsc.header.w = WMAP_W;
@@ -539,7 +548,13 @@ void hc_ui_tick(void)
         }
     }
 
-    lv_label_set_text(u.note, u.have_sun ? "" : "no time (set the clock / GPS)");
+    {   /* over the map: why it is not all there (as the CLOCK page) */
+        const char *note = in.land_note;
+
+        if (!note || !note[0])
+            note = u.have_sun ? "" : "no time (set the clock / GPS)";
+        lv_label_set_text(u.note, note);
+    }
     redraw_map();                       /* once a second: the stations fade */
     texts();
     if (u.view == VIEW_LOOKUP)
@@ -585,6 +600,35 @@ void hc_ui_stations_too_big(uint32_t size, uint32_t max)
     in.too_big = size;
 }
 
+void hc_ui_set_land(const uint8_t *px, const struct wmap_info *info, const char *note)
+{
+    in.land_px = 0;                     /* not drawn while its colours change */
+    if (px && info)
+        in.land_info = *info;
+    in.land_note = note;
+    in.land_px = px && info ? px : 0;
+}
+
+/* the map's pixels the land changes as drawn (fill_band with the land
+ * against without it), for hc_ui_state */
+static int land_drawn(void)
+{
+    static uint16_t with[WMAP_W], without[WMAP_W];
+    const uint8_t *px = in.land_px;
+    int n = 0;
+
+    if (!px)
+        return 0;
+    make_palette();
+    for (int y = 0; y < WMAP_H; y++) {
+        fill_band(with, px, y, 1);
+        fill_band(without, 0, y, 1);
+        for (int x = 0; x < WMAP_W; x++)
+            n += with[x] != without[x];
+    }
+    return n;
+}
+
 void hc_ui_set_lookup(const uint8_t *file, uint32_t len)
 {
     in.look_file = file;
@@ -616,10 +660,11 @@ void hc_ui_state(char *out, int size)
         if (wst_fade(&stations.s[i], u.now_s))
             count++;
     lv_snprintf(out, (uint32_t)size,
-                "time=%s utc=%s sun=%d stations=%d view=%s redraws=%lu loads=%lu call=%s line0=\"%s\" line1=\"%s\" note=\"%s\" file=\"%s\"",
+                "time=%s utc=%s sun=%d stations=%d view=%s redraws=%lu loads=%lu call=%s line0=\"%s\" line1=\"%s\" note=\"%s\" file=\"%s\" land=%d map_note=\"%s\"",
                 src[u.time_src], u.root ? lv_label_get_text(u.utc) : "-", u.have_sun, count,
                 u.view == VIEW_LOOKUP ? "lookup" : "map", (unsigned long)u.redraws, (unsigned long)u.loads,
                 in.look_call[0] ? in.look_call : "-",
                 u.root ? lv_label_get_text(u.look_line[0]) : "", u.root ? lv_label_get_text(u.look_line[1]) : "",
-                u.root ? lv_label_get_text(u.look_none) : "", u.root ? lv_label_get_text(u.file_l) : "");
+                u.root ? lv_label_get_text(u.look_none) : "", u.root ? lv_label_get_text(u.file_l) : "",
+                u.root ? land_drawn() : 0, u.root ? lv_label_get_text(u.note) : "");
 }

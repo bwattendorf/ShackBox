@@ -112,6 +112,7 @@
 #include "apps.h"
 #include "handover.h"
 #include "hc_ui.h"
+#include "world_card.h"
 #include "timeset.h"
 #include "shackbox_lookup.h"
 #include "keys.h"
@@ -511,12 +512,18 @@ static const char sim_hc_stations[] =
     "ZL1ABC,RF73\n"
     "LU1ABC,GF05\n";
 static uint8_t sim_hc_lookup[SBX_LOOKUP_CACHE_LEN];
+/* WORLD.MAP from the simulator's card, into buffers of its own as the
+   app's (hamclock_app.c read_map) */
+static uint8_t sim_hc_map_file[WCARD_ROOM] __attribute__((aligned(4)));
+static uint8_t sim_hc_map_px[WMAP_BYTES];
+static struct wmap_info sim_hc_map_info;
 
 static void sim_hc_open(void)
 {
     struct sbx_lookup_rec r;
     struct handover h;
-    int len;
+    uint32_t map_size;
+    int len, m;
 
     /* as APPS START (app/apps_ui.c, apps.c): the hand-over with
        ShackBox's UTC; then, as the app's start (hamclock_app.c), a new
@@ -530,6 +537,8 @@ static void sim_hc_open(void)
     /* the card's files: on the radio the remote task's card_ready may hand
        them over before the GUI task builds the screen, so here before */
     hc_ui_set_stations(sim_hc_stations);
+    m = wcard_load(sim_hc_map_file, sizeof sim_hc_map_file, sim_hc_map_px, &sim_hc_map_info, &map_size);
+    hc_ui_set_land(m == WCARD_OK ? sim_hc_map_px : 0, &sim_hc_map_info, wcard_note(m));
 
     memset(&r, 0, sizeof r);
     r.source = SBX_LOOKUP_QRZ;
@@ -795,6 +804,9 @@ int sim_command(char *line)
             /* as the app's card_ready finding a STATIONS.CSV too big */
             hc_ui_set_stations(0);
             hc_ui_stations_too_big((uint32_t)atol(argv[2]), 8191);
+        } else if (same_text(w, "nomap")) {
+            /* as the app's card_ready finding no WORLD.MAP */
+            hc_ui_set_land(0, 0, wcard_note(WCARD_NOFILE));
         } else if (same_text(w, "state")) {
             char t[600];
 

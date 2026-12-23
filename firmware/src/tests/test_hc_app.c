@@ -7,6 +7,9 @@
 #include "lib.h"
 #include "handover.h"
 #include "settings.h"
+#include "errors.h"
+#include "sd_paths.h"
+#include "world_map.h"
 
 struct handover sim_handover;           /* handover.h's HANDOVER here (SIM) */
 
@@ -45,12 +48,76 @@ int fat_find_in(uint32_t dir, const char *name, int want_dir, uint32_t *cluster,
     *size = stations_size;
     return 0;
 }
+/* ... and WORLD.MAP (cluster MAP_CLUSTER) of @map_len bytes from @map, or
+   none (@map_there 0); @map_fail: the card fails reading it */
+#define MAP_CLUSTER 30
+uint32_t ic705_dir = 2;
+static uint8_t map[8192];
+static uint32_t map_len;
+static int map_there, map_fail, map_reads;
+int sdp_find(int k, const char *name, uint32_t *dir, uint32_t *cluster, uint32_t *size)
+{
+    if (k != SDP_MAPS || strcmp(name, "WORLD.MAP") || !map_there)
+        return E_NOFILE;
+    *dir = 7;
+    *cluster = MAP_CLUSTER;
+    *size = map_len;
+    return 0;
+}
 int fat_load(uint32_t cluster, uint32_t size, uint8_t *dest, uint32_t room)
 {
+    if (cluster == MAP_CLUSTER) {
+        if ((size + 511) / 512 * 512 > room)    /* whole sectors, as fat.c */
+            return -1;
+        map_reads++;
+        if (map_fail)
+            return E_CARD;
+        memcpy(dest, map, size);
+        return 0;
+    }
     if (size > room)
         return -1;
     memset(dest, 'x', size);
     return 0;
+}
+
+/* a made-up map: sea (0), land (1) at x 100..199 on rows 40..139 */
+static void make_map(void)
+{
+    uint32_t c;
+
+    memset(map, 0, sizeof map);
+    memcpy(map, "SBWMAP1\n", 8);
+    map[8] = 360 & 255; map[9] = 360 >> 8; map[10] = 180;
+    map[12] = 2;
+    map_len = 16;
+    map[map_len++] = 10; map[map_len++] = 30; map[map_len++] = 70;
+    map[map_len++] = 60; map[map_len++] = 120; map[map_len++] = 40;
+    for (int y = 0; y < 180; y++) {
+        int runs[3][2] = { { 0, 360 } }, n = 1;
+
+        if (y >= 40 && y < 140) {
+            runs[0][1] = 100;
+            runs[1][0] = 1; runs[1][1] = 100;
+            runs[2][0] = 0; runs[2][1] = 160;
+            n = 3;
+        }
+        for (int r = 0; r < n; r++)
+            for (int left = runs[r][1]; left > 0;) {
+                int k = left > 271 ? 271 : left;
+
+                if (k < 16) {
+                    map[map_len++] = (uint8_t)(runs[r][0] << 4 | (k - 1));
+                } else {
+                    map[map_len++] = (uint8_t)(runs[r][0] << 4 | 15);
+                    map[map_len++] = (uint8_t)(k - 16);
+                }
+                left -= k;
+            }
+    }
+    c = crc32(map, map_len);
+    for (int i = 0; i < 4; i++)
+        map[map_len++] = (uint8_t)(c >> 8 * i);
 }
 
 #include "../apps/hamclock/hamclock_app.c"
@@ -68,6 +135,18 @@ void hc_ui_set_stations(const char *csv) { csv_set = csv; csv_calls++; }
 static uint32_t too_big_size = 0xFFFFFFFFu, too_big_max;
 void hc_ui_stations_too_big(uint32_t size, uint32_t max) { too_big_size = size; too_big_max = max; }
 void hc_ui_set_lookup(const uint8_t *file, uint32_t len) {}
+static const uint8_t *land_px;
+static struct wmap_info land_info;
+static const char *land_note;
+static int land_calls;
+void hc_ui_set_land(const uint8_t *px, const struct wmap_info *info, const char *note)
+{
+    land_calls++;
+    land_px = px;
+    if (px)
+        land_info = *info;
+    land_note = note;
+}
 static char call_set[16];
 static int view_set = -1, gui_calls;
 void hc_ui_lookup_call(const char *call) { gui_calls++; snprintf(call_set, sizeof call_set, "%s", call); }
@@ -142,10 +221,96 @@ static void test_console(void)
     CHECK_EQ(cmd_hc(1, other), CMD_USAGE);
 }
 
+static int land_count(const uint8_t *px)
+{
+    int n = 0;
+
+    for (int y = 0; y < WMAP_H; y++)
+        for (int x = 0; x < WMAP_W; x++)
+            n += wmap_px(px, x, y) != 0;
+    return n;
+}
+
+/* the card's read: WORLD.MAP into the app's own buffers (no heap) and
+   its land handed to the screen; a missing or bad file: no land and a
+   short note for the map, the rest of the card read as before */
+static void test_land(void)
+{
+    /* a good map: its land and colours, no note */
+    make_map();
+    map_there = 1;
+    map_fail = 0;
+    map_read = 0;                       /* the earlier tests read it (none there) */
+    land_calls = map_reads = 0;
+    land_px = 0;
+    land_note = "unset";
+    app_def.card_ready();
+    CHECK_EQ(land_calls, 1);
+    CHECK(land_px != 0);
+    if (land_px) {
+        CHECK_EQ(land_count(land_px), 100 * 100);
+        CHECK_EQ(wmap_px(land_px, 150, 90), 1);
+        CHECK_EQ(wmap_px(land_px, 50, 90), 0);
+    }
+    CHECK_EQ(land_info.colours, 2);
+    CHECK_EQ(land_info.rgb[1][1], 120);
+    CHECK(land_note != 0 && !land_note[0]);
+    CHECK(csv_set != 0);                /* STATIONS.CSV read as before */
+    /* read once: a later card_ready (the app's own restart of the card)
+       does not parse into the buffer the screen is drawing from */
+    app_def.card_ready();
+    CHECK_EQ(map_reads, 1);
+
+    /* missing */
+    map_read = 0;
+    map_there = 0;
+    app_def.card_ready();
+    CHECK(land_px == 0);
+    CHECK(land_note != 0);
+    if (land_note)
+        CHECK_STR(land_note, "WORLD map file missing");
+    CHECK(csv_set != 0);
+
+    /* a flipped byte: refused, no land drawn, the reason given */
+    map_read = 0;
+    make_map();
+    map[40] ^= 0x10;
+    map_there = 1;
+    app_def.card_ready();
+    CHECK(land_px == 0);
+    if (land_note)
+        CHECK_STR(land_note, wmap_error(WMAP_E_CRC));
+
+    /* cut short */
+    map_read = 0;
+    make_map();
+    map_len -= 5;
+    app_def.card_ready();
+    CHECK(land_px == 0);
+    CHECK(land_note != 0 && land_note[0]);
+
+    /* a card error while reading it */
+    map_read = 0;
+    make_map();
+    map_fail = 1;
+    app_def.card_ready();
+    CHECK(land_px == 0);
+    CHECK(land_note != 0 && land_note[0]);
+    map_fail = 0;
+
+    /* and a good one again after all that */
+    map_read = 0;
+    app_def.card_ready();
+    CHECK(land_px != 0);
+    if (land_px)
+        CHECK_EQ(land_count(land_px), 100 * 100);
+}
+
 int main(void)
 {
     test_start();
     test_console();
     test_too_big();
+    test_land();
     return check_done("test_hc_app");
 }

@@ -233,10 +233,10 @@ FREEDV_SRC := apps/freedv/fdv_app.c apps/freedv/fdv_run.c apps/freedv/fdv_kit.c 
 # HAMCLOCK (apps/hamclock/hc_ui.h): the full-size world map (gray line, sun,
 # moon, our place, the card's stations) and the LOOKUP view of the card's
 # cached call records. Receive and display only; no heap (static buffers,
-# fat_load), so no world_file/cfg_file. The land outline (WORLD.MAP) is a
-# follow-up (docs/cloud/hamclock-app.md).
+# fat_load), so no world_file/cfg_file: the land outline (WORLD.MAP) comes
+# through world_card.c into the app's own buffers.
 HAMCLOCK_SRC := apps/hamclock/hamclock_app.c apps/hamclock/hc_ui.c apps/hamclock/hc_stations.c \
-            app/moon.c app/sun.c app/maiden.c app/world_map.c app/world_st.c \
+            app/moon.c app/sun.c app/maiden.c app/world_map.c app/world_card.c app/world_st.c \
             app/lookup_view.c app/timeset.c app/hs_pos.c apps/hamclock/hc_clock.c \
             $(KIT_SRC)
 APPS     := $(OUT)/apps/XARA.BIN $(OUT)/apps/HAMCLOCK.BIN $(OUT)/apps/FREEDV.BIN
@@ -538,7 +538,8 @@ export TEST_SRC_hc_clock := app/timeset.c apps/hamclock/hc_clock.c
 # test_hc_app: the HamClock app's glue (apps/hamclock/hamclock_app.c) on
 # stand-ins for the kit, the card, the GPS and the screen
 TESTS += hc_app
-export TEST_SRC_hc_app := -DSIM -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iapps/kit lib/handover.c lib/app_image.c
+export TEST_SRC_hc_app := -DSIM -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iapps/kit lib/handover.c lib/app_image.c \
+    app/world_card.c app/world_map.c app/sun.c app/maiden.c
 # test_hc_stations: STATIONS.CSV into the HamClock app's station list
 TESTS += hc_stations
 export TEST_SRC_hc_stations := app/maiden.c app/world_st.c app/world_map.c app/sun.c app/hs_pos.c app/hs_core.c app/prefix.c app/prefix_tab.c apps/hamclock/hc_stations.c

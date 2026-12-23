@@ -8,10 +8,10 @@
  * (no heap: an app has none of ShackBox's FreeRTOS heap, docs/APPS.md):
  * \SHACKBOX\CONFIG\STATIONS.CSV (the hotspot's and decoders' own saved
  * positions, hs_pos.h's format) and \SHACKBOX\CONFIG\LOOKUP.BIN (the
- * cache of online call lookups, lookup_view.h). The base map outline
- * (\IC-705\WORLD.MAP) is not loaded here yet, so the map is the grid, the
- * gray line and the markers; the land outline is a follow-up
- * (docs/cloud/hamclock-app.md). Online lookups themselves need HTTPS,
+ * cache of online call lookups, lookup_view.h), and the land outline,
+ * WORLD.MAP (\SHACKBOX\MAPS, else \IC-705; world_card.h), drawn as the
+ * CLOCK page draws it; a missing or bad map leaves the grid, the gray
+ * line and the markers, with a short note. Online lookups themselves need HTTPS,
  * which this radio does not have yet, so nothing is fetched: the LOOKUP
  * view shows the card's cached records and says the services are off. */
 #include "FreeRTOS.h"
@@ -26,12 +26,16 @@
 #include "remote.h"
 #include "sd_paths.h"
 #include "settings.h"
+#include "world_card.h"
 
 #define STATIONS_BUF 8192
 
 static char stations_buf[STATIONS_BUF];         /* STATIONS.CSV, NUL-ended */
 static uint8_t look_buf[LOOKUP_FILE_MAX + 1];   /* LOOKUP.BIN */
-static int read_done;
+static uint8_t map_file[WCARD_ROOM] __attribute__((aligned(4)));   /* WORLD.MAP as read */
+static uint8_t map_px[WMAP_BYTES];              /* its pixels, the screen's to draw */
+static struct wmap_info map_info;
+static int read_done, map_read;
 
 /* EXIT / the return key: back to ShackBox (app_kit_exit, docs/APPS.md) */
 static void on_exit(void)
@@ -128,7 +132,22 @@ static int read_config(int sdf, uint8_t *dest, uint32_t room, uint32_t *len)
     return 0;
 }
 
-/* the remote task, the card's owner: read the two files once */
+/* WORLD.MAP once (the remote task): its land to the screen, or none and
+ * why. Once only: the screen draws from map_px from then on, so it is
+ * never parsed into again. */
+static void read_map(void)
+{
+    uint32_t size;
+    int r;
+
+    if (map_read)
+        return;
+    map_read = 1;
+    r = wcard_load(map_file, sizeof map_file, map_px, &map_info, &size);
+    hc_ui_set_land(r == WCARD_OK ? map_px : 0, &map_info, wcard_note(r));
+}
+
+/* the remote task, the card's owner: read the card's files once */
 static void card_ready(void)
 {
     struct settings s;
@@ -149,6 +168,7 @@ static void card_ready(void)
         hc_ui_set_lookup(look_buf, len);
     else
         hc_ui_set_lookup(0, 0);
+    read_map();
     read_done = 1;
 }
 

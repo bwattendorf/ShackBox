@@ -39,6 +39,14 @@ void hc_ui_set_stations(const char *csv);
 /* STATIONS.CSV was @size bytes, more than the app reads (@max): said on
  * the screen in place of the stations; @size 0 clears it */
 void hc_ui_stations_too_big(uint32_t size, uint32_t max);
+/* The land outline: WORLD.MAP's pixels (world_map.h's layout, WMAP_BYTES)
+ * and colours as the app read them into its own buffers (world_card.h),
+ * kept by the caller for as long as the screen lives; @px NULL draws the
+ * grid-only map. @note (a string that lives on, "" none) is shown over
+ * the map, as the CLOCK page shows why its map is not all there ("WORLD
+ * map file missing", ...). Any time, before hc_ui_build too. */
+struct wmap_info;
+void hc_ui_set_land(const uint8_t *px, const struct wmap_info *info, const char *note);
 /* The cached call records to show in the LOOKUP view, as
  * \SHACKBOX\CONFIG\LOOKUP.BIN's bytes (sbx_lookup_cache_* slots); NULL/0
  * none. The app hands it the file it read; the simulator a made-up one. */
