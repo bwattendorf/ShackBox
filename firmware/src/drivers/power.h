@@ -21,6 +21,8 @@ uint16_t power_wake_sources(void);
  * warm start: BOOT.BIN or the run before left them on). Fix 2026-12-19:
  * only lcd_on() raised them, after the DSP's start had read the flash. */
 int power_rails_on(void);
+/* 1 if the rails are on already (driven high), read only: a restart since the switch-on */
+int power_rails_are_on(void);
 /* how long ago this program switched them on, in ms; POWER_RAILS_LONG if
  * they were found on or have been on long enough not to count (no wrap) */
 #define POWER_RAILS_LONG 0xFFFFFFFFu

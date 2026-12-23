@@ -115,9 +115,40 @@ static void all_bits(void)
     CHECK(!has(t, "bit 10"));                  /* POWER by name, not by number */
 }
 
+/* Fix 2026-12-23: a start with the rails already on (a USB restart on
+ * the radio) said "switched on with POWER": DSFR keeps the power-on's
+ * wake until the next switch-off. Now the line says the rails were on,
+ * names that wake, and still fits main.c's buffer at its longest. */
+static void restart(void)
+{
+    char t[256];
+    int n = start_why_text_at(t, sizeof t, 0x0400, 0, 0, 1);
+
+    printf("%d: %s\n", n, t);
+    CHECK(!has(t, "switched on with POWER"));
+    CHECK(has(t, "rails already on"));
+    CHECK(has(t, "wake: POWER;"));
+    CHECK(has(t, "DSFR 0400 DSSSR 0000 WRCSR 00"));
+    n = start_why_text_at(t, sizeof t, 0x0400, 0x0400, 0x80, 1);       /* the longest usual */
+    printf("%d: %s\n", n, t);
+    CHECK(n < (int)sizeof t - 1);
+    CHECK(has(t, "WRCSR 80"));
+    /* no wake recorded: the restart flag changes nothing (no wake to misname) */
+    char u[256];
+    start_why_text_at(t, sizeof t, 0, 0, 0, 1);
+    start_why_text(u, sizeof u, 0, 0, 0);
+    CHECK(host_same(t, u));
+    /* rails off: the old line, word for word */
+    start_why_text_at(t, sizeof t, 0x0400, 0x0400, 0, 0);
+    start_why_text(u, sizeof u, 0x0400, 0x0400, 0);
+    CHECK(host_same(t, u));
+    CHECK(has(t, "switched on with POWER"));
+}
+
 int main(void)
 {
     power_on();
+    restart();
     other_sources();
     no_wake();
     watchdog();

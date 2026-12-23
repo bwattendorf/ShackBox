@@ -32,6 +32,11 @@
 static uint32_t rails_at;
 static int rails_counting, rails_raised;
 
+int power_rails_are_on(void)
+{
+    return (P7 & PWRS) && !(PM7 & PWRS);
+}
+
 int power_rails_on(void)
 {
     /* on: an output (PM 0) driven high (the latch) */

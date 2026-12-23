@@ -32,5 +32,13 @@
 /* the line for the log into @out (@size bytes, always ended), from the
  * registers as read; its length */
 int start_why_text(char *out, int size, uint16_t dsfr, uint16_t dsssr, uint8_t wrcsr);
+/* the same, @restart 1 when the radio's rails were already on at the
+ * start: a restart since the switch-on (the console's, a crash's), back
+ * from an app, or BOOT.BIN's own screen came first (it lights the LCD,
+ * which raises the rails: its USB status screen, a failed start). DSFR
+ * still holds this power-on's wake then, as nothing clears it before the
+ * next switch-off, so the line does not say "switched on with POWER" for
+ * this start (seen on the radio 2026-12-23 after a USB restart) */
+int start_why_text_at(char *out, int size, uint16_t dsfr, uint16_t dsssr, uint8_t wrcsr, int restart);
 
 #endif

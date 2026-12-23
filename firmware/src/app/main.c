@@ -890,7 +890,8 @@ int main(void)
     {   /* why it started, in words (start_why.h): read only, nothing cleared */
         char why[256];
 
-        start_why_text(why, sizeof why, power_wake_factor(), power_wake_sources(), wdt_flags());
+        start_why_text_at(why, sizeof why, power_wake_factor(), power_wake_sources(), wdt_flags(),
+                          power_rails_are_on());
         LOGI("%s", why);
     }
     apps_back_take();                   /* back from an app (apps.h): where we were, taken once */

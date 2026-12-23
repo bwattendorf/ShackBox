@@ -33,12 +33,20 @@ static int sources(char *out, int size, int n, uint16_t v)
 
 int start_why_text(char *out, int size, uint16_t dsfr, uint16_t dsssr, uint8_t wrcsr)
 {
+    return start_why_text_at(out, size, dsfr, dsssr, wrcsr, 0);
+}
+
+int start_why_text_at(char *out, int size, uint16_t dsfr, uint16_t dsssr, uint8_t wrcsr, int restart)
+{
     int n;
 
     if (!out || size <= 0)
         return 0;
     out[0] = 0;
-    if (dsfr & START_DSFR_PWRK)
+    if (restart && dsfr)                /* DSFR is kept until the next switch-off */
+        n = format(out, size, "start: rails already on (a restart, an app's return or BOOT.BIN's screen "
+                   "first); this power-on's wake: ");
+    else if (dsfr & START_DSFR_PWRK)
         n = format(out, size, "start: switched on with POWER (a wake from deep standby");
     else if (dsfr)
         n = format(out, size, "start: woken from deep standby, not by POWER (by ");
@@ -47,7 +55,9 @@ int start_why_text(char *out, int size, uint16_t dsfr, uint16_t dsssr, uint8_t w
                    "the hook (a loader's or a test's start");
     if (n >= size)
         return size - 1;
-    if (dsfr && !(dsfr & START_DSFR_PWRK)) {
+    if (restart && dsfr) {
+        n = sources(out, size, n, dsfr);
+    } else if (dsfr && !(dsfr & START_DSFR_PWRK)) {
         n = bits(out, size, n, dsfr);
         n += format(out + n, size - n, ")");
     } else if (dsfr & (uint16_t)~START_DSFR_PWRK) {
