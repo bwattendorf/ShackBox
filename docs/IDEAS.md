@@ -420,6 +420,19 @@ audio codec written from the ETSI specification; DV to EchoLink passes
 through two lossy codecs, so it sounds rougher. Only if the research says
 EchoLink allows it.
 
+### Reflector host list
+
+Status: Planned (found 2026-12-23 testing the hotspot on the radio; issue #93).
+
+The hotspot turns XRFnnn into xrfnnn.xreflector.net, but those names no
+longer resolve, and no single domain covers the XRF reflectors now (757 under
+openquad.net, 310 under xrefl.net). Today the user types each host under
+HOST, and the page says so (d7ce799e1). Wanted: a host list on the card,
+reflector name to host and port for DExtra and the other networks, picked by
+name, updated over Wi-Fi from a public list whose terms allow it or edited
+by hand; a typed HOST still wins. Host lists from GPL projects are not copied
+without checking their licence. Not built today (bug fixes only).
+
 ### WIRES-X rooms and nodes
 
 Status: Planned, research first (Bruce, 2026-12-23; issue #92).

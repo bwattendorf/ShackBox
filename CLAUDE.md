@@ -1039,6 +1039,10 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   network's terms on bridges and loops are checked and Bruce decides; the
   hotspot's BrandMeister rule (a registered DMR ID as source) still applies.
   Order: AllStar node, FM handheld <-> AllStar, DV handheld <-> AllStar.
+- Reflector host list (found 2026-12-23 on the radio, issue #93;
+  [details](docs/IDEAS.md#reflector-host-list)): XRFnnn.xreflector.net
+  names are gone, so the hotspot links only with a typed HOST; a host list
+  on the card. Not built today (bug fixes only).
 - WIRES-X rooms and nodes (Bruce asked 2026-12-23, issue #92;
   [details](docs/IDEAS.md#wires-x-rooms-and-nodes)): C4FM works on RF and
   the hotspot links to YSF reflectors, but WIRES-X itself (rooms, nodes,
