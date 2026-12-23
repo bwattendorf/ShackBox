@@ -47,6 +47,15 @@ the card tested on the radio: screen self-test 253 passed, 0 failed, 2
 skipped; Rust 2,771/0, firmware 2,983,730/0; RAM 122,488 B free.
 Next: the non-beta after the tinySA bench.
 
+**No FPGA.BIN on the card (checked on the radio 2026-12-22, receive only):**
+with FPGA.BIN taken off the card and SET > Function > FPGA on Stock, the
+firmware loaded Icom's FPGA from the radio's own flash ("FPGA ok, flash,
+348928 bytes, 913 ms"); S-meter right on 145.32 FM and 14.074 USB, the scope
+swept every 38 ms with none dropped. So the setup tool, site and release put
+only VA3BPF's pinned FPGATEST.BIN on the card and make no FPGA.BIN
+(docs-merge, in next 41b1b4b2d). Bruce's card has no FPGA.BIN now; the backup
+is kept off the repo (Icom's file: never committed or hosted).
+
 **NOW (Bruce, 2026-12-17 08:52): push what is done and test it.** Do not
 wait for the weekend listen test. (1) Push the firmware work that is
 finished and passing to GitHub now: the combined build beta2-next
