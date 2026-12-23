@@ -57,7 +57,7 @@ memory is the staging area). `build.py` puts each app it builds in
    frequency and mode go back to the radio, and the page opens again.
 
 Settings are ShackBox's: an app reads them (`settings_get`: our call,
-Max TX Power, the time-out timer, the region) and
+Max TX Power, the time-out timer, the Auto TX minutes, the region) and
 does not change them. Transmit and TX on Test FPGA are not read from the
 file (they are OFF and refused at every start): they come with the
 hand-over, as the operator left them in ShackBox (byte `tx`,

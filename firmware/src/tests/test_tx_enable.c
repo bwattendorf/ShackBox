@@ -429,6 +429,65 @@ static void bkin_key_guarded(void)
     CHECK_EQ(tx_guard_may_key(TXG_SRC_KEY, MHZ(7.03), RADIO_CW, 0), TXG_TX_OFF);
 }
 
+/* SET > Function > Auto TX minutes (#109 A2, Bruce 2026-12-23): a touch
+ * steps 1 2 3 5 10 15 20 30 45 60, round; the value is tx_guard's at once
+ * and the byte saved; at the next start the byte is put back; files
+ * without it (0) and bytes out of range start at the default, 10 */
+static void auto_tx_minutes(void)
+{
+    static const int steps[] = { 15, 20, 30, 45, 60, 1, 2, 3, 5, 10, 15 };
+    struct settings s, saved;
+    char t[32];
+
+    memset(&s, 0, sizeof s);                    /* a new card / an older file: the byte reads 0 */
+    fresh(1);
+    tx_guard_set_auto_min(33);                  /* whatever was set before the start */
+    tx_enable_load(&s);
+    CHECK_EQ(tx_guard_auto_min(), TX_GUARD_AUTO_MIN_DEFAULT);
+    CHECK_EQ(TX_GUARD_AUTO_MIN_DEFAULT, 10);
+    tx_enable_auto_text(t, sizeof t);
+    CHECK_STR(t, "10 min");
+    tx_guard_set_enabled(1);
+    for (int i = 0; i < (int)(sizeof steps / sizeof steps[0]); i++) {
+        tx_enable_next_auto(&s);
+        CHECK_EQ(tx_guard_auto_min(), steps[i]);
+        CHECK_EQ(s.tx_auto_min, steps[i]);
+    }
+    CHECK_EQ(tx_guard_keyed_now(), 0);          /* a value only: nothing keyed */
+    CHECK_EQ(tx_guard_enabled(), 1);            /* nor Transmit changed */
+    /* stepped to 60, saved; the next start reads 60 back (and Transmit OFF) */
+    for (int i = 0; i < 20 && tx_guard_auto_min() != 60; i++)
+        tx_enable_next_auto(&s);
+    CHECK_EQ(s.tx_auto_min, 60);
+    saved = s;
+    fresh(1);
+    CHECK_EQ(tx_guard_auto_min(), TX_GUARD_AUTO_MIN_DEFAULT);
+    tx_enable_load(&saved);
+    CHECK_EQ(tx_guard_auto_min(), 60);
+    CHECK_EQ(tx_guard_enabled(), 0);
+    tx_enable_auto_text(t, sizeof t);
+    CHECK_STR(t, "60 min");
+    /* the watchdog itself follows it: 59 min with no touch still keys an
+       automatic source, 60 does not */
+    fresh(1);
+    tx_enable_load(&saved);
+    tx_guard_set_enabled(1);
+    tx_guard_operator();
+    tx_guard_clock(0);
+    tx_guard_clock(59 * 60000u);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_BEACON, MHZ(144.39), RADIO_FM, 0), TXG_OK);
+    tx_guard_clock(60 * 60000u);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_BEACON, MHZ(144.39), RADIO_FM, 0), TXG_NO_OPERATOR);
+    /* damaged or out-of-range bytes: the default, never more than 60 */
+    for (int b = 0; b < 256; b++) {
+        s.tx_auto_min = (uint8_t)b;
+        tx_enable_load(&s);
+        CHECK_EQ(tx_guard_auto_min(), b >= 1 && b <= 60 ? b : 10);
+        CHECK_EQ(tx_enable_auto_of(b), b >= 1 && b <= 60 ? b : 10);
+    }
+    CHECK_EQ((int)offsetof(struct settings, tx_auto_min), 346);
+}
+
 /* the hand-over to an app (#109 A1, Bruce 2026-12-23): Transmit ON and
  * TX on Test FPGA as ShackBox had them go with it, in RAM only, for that
  * one start; the app's kit start (apps/kit/app_kit.c card_ready, then its
@@ -548,5 +607,6 @@ int main(void)
     menu_rows();
     bkin_key_guarded();
     handover_carry();
+    auto_tx_minutes();
     return check_done("test_tx_enable");
 }

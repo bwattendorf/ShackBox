@@ -150,6 +150,7 @@ enum str_id {
     STR_MENU_MAX_TX_POWER,
     STR_MENU_PTT_LOCK,
     STR_MENU_TIME_OUT_TIMER,
+    STR_MENU_AUTO_TX_MINUTES,
     STR_MENU_TX_PROTECTION,
     STR_MENU_TX_BAND_PLAN,
     STR_MENU_RDS,
@@ -2682,6 +2683,7 @@ enum str_id {
 #define STR_MENU_MAX_TX_POWER_EN "Max TX Power"
 #define STR_MENU_PTT_LOCK_EN "PTT Lock"
 #define STR_MENU_TIME_OUT_TIMER_EN "Time-Out Timer"
+#define STR_MENU_AUTO_TX_MINUTES_EN "Auto TX minutes"
 #define STR_MENU_TX_PROTECTION_EN "TX Protection"
 #define STR_MENU_TX_BAND_PLAN_EN "TX Band Plan"
 #define STR_MENU_RDS_EN "RDS"
@@ -5214,6 +5216,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_MAX_TX_POWER",
     "MENU_PTT_LOCK",
     "MENU_TIME_OUT_TIMER",
+    "MENU_AUTO_TX_MINUTES",
     "MENU_TX_PROTECTION",
     "MENU_TX_BAND_PLAN",
     "MENU_RDS",

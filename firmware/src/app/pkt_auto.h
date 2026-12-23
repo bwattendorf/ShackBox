@@ -12,7 +12,8 @@
  *   - its own limits, below; and the transmitter's: tx_guard's TXG_SRC_BBS
  *     rule (a key-down of PKT ask seconds, tries without a reply, key-ups an
  *     hour, the gap) and the automatic-transmit watchdog (no touch on the
- *     panel for SET > Function > Auto TX minutes: refused until one).
+ *     panel for SET > Function > Auto TX minutes, 1..60, 10 by default,
+ *     saved: refused until one).
  * Its own limits: PKT_AUTO_PER_HOUR connections answered in an hour (from
  * the first), PKT_AUTO_REST_S between the end of one and the next,
  * PKT_AUTO_CONN_S for one connection, PKT_AUTO_IDLE_S without a frame

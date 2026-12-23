@@ -428,8 +428,12 @@ one-press beacon's check:
 
 - [ ] Still locked: TIMER, minutes, ENT: "APRS TX: timer locked (bench
       check first)"; nothing keys. `gen_tx unlock tbeacon`.
-- [ ] SET > Function > Auto TX 60 (the watchdog's longest; the default 10
-      stops the timer after about 10 minutes without a touch, by design).
+- [ ] SET > Function > Auto TX minutes 60 (the watchdog's longest; saved,
+      so it is still 60 after a restart; the default 10 stops the timer
+      after about 10 minutes without a touch, by design). With 60 and no
+      touch a 5-minute timer gives 10 beacons (45 minutes): then its own
+      "10 without a touch" stops it; a touch in between lets it reach its
+      12 an hour (test_aprs_tx timed_guard).
 - [ ] TIMER, 5, ENT: a beacon at once; the key shows STOP (amber); the
       status line "APRS timer: every 5 min, next 4:5x, 1 sent". The next
       beacons 5 minutes apart (watch 3), each decoded, deviation 2.5-3.5

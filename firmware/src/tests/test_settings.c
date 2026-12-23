@@ -375,7 +375,8 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, pbt), 338);
     CHECK_EQ((int)offsetof(struct settings, tx_enable), 344);
     CHECK_EQ((int)offsetof(struct settings, tx_max_pct), 345);
-    CHECK_EQ((int)offsetof(struct settings, pad346), 346);
+    CHECK_EQ((int)offsetof(struct settings, tx_auto_min), 346);
+    CHECK_EQ((int)offsetof(struct settings, pad347), 347);
     CHECK_EQ((int)offsetof(struct settings, fpga_choice), 348);
     CHECK_EQ((int)offsetof(struct settings, hw_wdt), 349);
     CHECK_EQ((int)offsetof(struct settings, replay_len), 350);
@@ -728,7 +729,7 @@ static void test_layouts(void)
                 CHECK_EQ(s.tx_enable, 1);      /* kept, not ours to change */
                 CHECK_EQ(s.tx_max_pct, 25);
             } else {
-                CHECK_EQ(s.tx_enable | s.tx_max_pct | s.pad346[0] | s.pad346[1], 0);
+                CHECK_EQ(s.tx_enable | s.tx_max_pct | s.tx_auto_min | s.pad347, 0);
             }
         }
     }

@@ -201,8 +201,15 @@ struct settings {
     /* SET > Function > Max TX Power, percent 1..100; 0 (files before it,
      * a reset) or out of range: 1 %, TX_GUARD_MAX_POWER_DEFAULT */
     uint8_t tx_max_pct;
-    /* bytes 346..347: padding, named so files saved from now hold 0 there */
-    uint8_t pad346[2];
+    /* SET > Function > Auto TX minutes (app/tx_enable.h; Bruce,
+     * 2026-12-23, #109): the automatic-transmit watchdog's minutes with no
+     * touch on the panel, 1..60 (tx_guard_set_auto_min); 0 or anything
+     * else the default, 10 (TX_GUARD_AUTO_MIN_DEFAULT). Byte 346 was named
+     * padding, saved as 0; files before it (346 bytes or shorter) do not
+     * have it: 10 */
+    uint8_t tx_auto_min;
+    /* byte 347: padding, named so files saved from now hold 0 there */
+    uint8_t pad347;
     /* SET > Function > FPGA, used at the next start (app/fpga_choice.h):
      * FPGA_CHOICE_OURS (1) Open705's design, FPGATEST.BIN; anything else
      * Stock. The default, FPGA_CHOICE_DEFAULT, is Open705's: a new card

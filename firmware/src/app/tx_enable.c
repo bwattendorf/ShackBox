@@ -10,7 +10,29 @@
 void tx_enable_load(const struct settings *s)
 {
     tx_guard_set_max_power(tx_guard_max_power_of(s->tx_max_pct));
+    tx_guard_set_auto_min(tx_enable_auto_of(s->tx_auto_min));
     tx_guard_set_enabled(0);
+}
+
+int tx_enable_auto_of(int saved)
+{
+    return saved >= 1 && saved <= TX_GUARD_AUTO_MIN_MAX ? saved : TX_GUARD_AUTO_MIN_DEFAULT;
+}
+
+void tx_enable_next_auto(struct settings *s)
+{
+    static const uint8_t steps[] = { 1, 2, 3, 5, 10, 15, 20, 30, 45, TX_GUARD_AUTO_MIN_MAX };
+    int k = 0;
+
+    while (k < (int)sizeof steps && steps[k] <= tx_guard_auto_min())
+        k++;
+    tx_guard_set_auto_min(k < (int)sizeof steps ? steps[k] : steps[0]);
+    s->tx_auto_min = (uint8_t)tx_guard_auto_min();
+}
+
+void tx_enable_auto_text(char *t, int size)
+{
+    format(t, size, "%d min", tx_guard_auto_min());
 }
 
 void tx_enable_toggle(struct settings *s)

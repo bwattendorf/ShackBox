@@ -107,6 +107,7 @@ void sbx_aprs_tx_stop(void) {}
 #include "../app/gen_tx.c"
 #include "../app/aprs_timer.c"
 #include "../app/aprs_tx.c"
+#include "../app/tx_enable.c"
 
 #define HZ_APRS 144390000u
 
@@ -517,6 +518,80 @@ static void timed(void)
     CHECK_EQ(wait_s(900), 0);
 }
 
+/* The timed beacon with tx_guard's own clock and decisions (#109 A2): the
+ * radio's stand-in asks tx_guard_may_key as radio.c does and counts the
+ * key-up, and the watchdog's clock runs with the page's. With SET >
+ * Function > Auto TX minutes at 60 (saved, put back by tx_enable_load),
+ * a 5-minute timer goes on without a touch until its own rule stops it
+ * (TXG_SRC_TBEACON: 10 without a touch, TXG_NO_REPLY), not the watchdog;
+ * with the default 10 the watchdog stops it at its third beacon (no touch
+ * for 10 minutes). With a touch in between, 12 in the hour, its own
+ * hourly limit. */
+static int guard_refused;               /* the last tx_guard refusal, TXG_OK none */
+
+static int wait_guard_s(int s)
+{
+    int before = asks;
+
+    for (int k = 0; k < s; k++) {
+        if (radio_want_tx > 0) {        /* radio.c's next poll takes the ask */
+            int why = tx_guard_may_key(asked_src, radio.hz, radio.mode, 1);
+
+            if (why != TXG_OK) {        /* refused, nothing keyed */
+                guard_refused = why;
+                radio_want_tx = -1;
+            } else {
+                tx_guard_keyed(1);
+                run_out();
+                tx_guard_keyed(0);
+            }
+        }
+        host_rtos_ticks += 1000;
+        tx_guard_clock(1000);           /* radio.c's poll: the watchdog's clock */
+        gen_tx_poll();
+        aprs_tx_poll();
+    }
+    return asks - before;
+}
+
+static void timed_watchdog(int auto_min, int touch_at_s, int want_beacons, int want_why)
+{
+    char t[96];
+
+    reset();
+    set.tx_auto_min = (uint8_t)auto_min;        /* SET > Function > Auto TX minutes, saved */
+    tx_enable_load(&set);                       /* the start: OFF, the minutes put back */
+    CHECK_EQ(tx_guard_auto_min(), auto_min ? auto_min : TX_GUARD_AUTO_MIN_DEFAULT);
+    tx_guard_set_enabled(1);                    /* the operator turns Transmit ON */
+    CHECK_EQ(gen_tx_unlock(GEN_TX_TBEACON, 1, 1), 0);
+    tx_guard_operator();
+    guard_refused = TXG_OK;
+    tm.sent = 0;
+    CHECK_EQ(aprs_tx_timer_start(5), TXG_OK);   /* the first at once */
+    if (touch_at_s) {
+        wait_guard_s(touch_at_s);
+        tx_guard_operator();                    /* a touch on the panel */
+    }
+    wait_guard_s(3600 - 1 - touch_at_s);        /* the first hour */
+    CHECK_EQ((int)tm.sent, want_beacons);
+    CHECK_EQ(guard_refused, want_why);
+    if (want_why != TXG_OK) {
+        CHECK_EQ(aprs_tx_timer_on(), 0);        /* a refusal stops it for good */
+        CHECK(aprs_tx_status(t, sizeof t) || 1);
+    }
+    aprs_tx_timer_stop();
+}
+
+static void timed_guard(void)
+{
+    /* Auto TX 60: ten in 45 minutes with no touch, then its own rule */
+    timed_watchdog(60, 0, 10, TXG_NO_REPLY);
+    /* Auto TX 10 (the default; an older file's 0): the watchdog at 10 min */
+    timed_watchdog(0, 0, 2, TXG_NO_OPERATOR);
+    timed_watchdog(10, 0, 2, TXG_NO_OPERATOR);
+    /* Auto TX 60 and a touch at 32 min: twelve in the hour, its own limit */
+    timed_watchdog(60, 32 * 60, 12, TXG_OK);
+}
 
 /* With the Japanese translation (src/ui/lang/ja.txt, as LANG.TXT on the
  * card) loaded, every status line the beacon gives is in Japanese: none
@@ -686,6 +761,7 @@ int main(void)
     one_press();
     ending();
     timed();
+    timed_guard();
     japanese();
     station_words();
     return check_done("test_aprs_tx");

@@ -616,7 +616,7 @@ static enum page menu_page(int m)
 }
 
 /* FUNCTION's rows */
-enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_PTT_LOCK, F_TOT, F_TXPROT, F_REGION, F_RDS, F_FT8_BG, F_SCOPE_ID,
+enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_PTT_LOCK, F_TOT, F_TX_AUTO, F_TXPROT, F_REGION, F_RDS, F_FT8_BG, F_SCOPE_ID,
        F_SSB_SHAPE, F_CW_SHAPE, F_REPLAY, F_CIV_USB, F_CIV_ADDR, F_USB_AUDIO, F_WEB_PTT, F_PSKREP, F_HEARD,
 #ifdef SBX_RX800
        F_RX800,                         /* 851..868 MHz receive-only build option (RX800=1, rx800.h) */
@@ -1697,6 +1697,10 @@ static int func_row(int i, const char **name, char *t, int size)
         *name = tr(STR_MENU_TIME_OUT_TIMER);
         lv_snprintf(t, size, "%d min", tx_guard_tot_min());
         return 0;
+    case F_TX_AUTO:                     /* the automatic-transmit watchdog's minutes with no touch (tx_enable.h) */
+        *name = tr(STR_MENU_AUTO_TX_MINUTES);
+        tx_enable_auto_text(t, size);
+        return 0;
     case F_TXPROT:                      /* a safeguard's latch (tx_guard.h): a touch clears it */
         *name = tr(STR_MENU_TX_PROTECTION);
         lv_snprintf(t, size, "%s", tx_guard_latched() == TXG_OK ? tr(STR_MENU_OK) : tx_guard_why_text(tx_guard_latched()));
@@ -1851,6 +1855,11 @@ static void func_open(int i)
         settings_set(&s);
         break;
     }
+    case F_TX_AUTO:                     /* the next of 1 2 3 5 10 15 20 30 45 60 min, round (tx_enable.h) */
+        tx_enable_next_auto(&s);
+        settings_set(&s);
+        LOGW("Auto TX minutes %d (SET > Function)", tx_guard_auto_min());
+        break;
     case F_TXPROT: {
         int was = tx_guard_latched();
 

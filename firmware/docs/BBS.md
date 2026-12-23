@@ -204,11 +204,12 @@ On the bench, never on an antenna:
 10. The log (`log get`, tag `pkt`) shows AUTO ON/OFF, each connection
     and its end, and any transmission tx_guard refused ("not sent: ...").
 
-11. **No touch needed under AUTO**: SET > Function > Auto TX 1; AUTO ON
+11. **No touch needed under AUTO**: SET > Function > Auto TX minutes 1; AUTO ON
     at 145.010; leave the panel alone 2 minutes; a connect from the
     second TNC is answered. The same at 144.390 (outside the segments):
     nothing. The timed APRS beacon (if unlocked) still stops after the
-    minute. Auto TX back to 10.
+    minute. Auto TX minutes back to 10 (it is saved: it stays at 1 over
+    a restart otherwise).
 12. **The limits**: `bbs set conns 1` on the USB console; the second
     connect within the hour gets nothing; the page's AUTO LIMITS shows 1
     (amber). `bbs set conns 11`: refused, still 1. Power off and on: still

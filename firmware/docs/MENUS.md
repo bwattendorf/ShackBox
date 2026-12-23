@@ -59,11 +59,18 @@ Keys marked "not yet" or "locked" give a short note when touched. As of
 
 FUNCTION's rows, top to bottom: REF Adjust, MAIN Dial Auto TS, Auto Power
 OFF, Beep Level, Screen Capture, **Transmit**, **Max TX Power**, PTT Lock,
-Time-Out Timer, TX Protection, TX Band Plan, RDS, FT8 in Background, Mode
+Time-Out Timer, **Auto TX minutes**, TX Protection, TX Band Plan, RDS, FT8 in Background, Mode
 Labels on Scope, SSB Filter Shape, CW Filter Shape, **Instant Replay**,
 **CI-V USB**, **CI-V Address**, **USB Audio**, **Web PTT**, **FPGA**,
 **FPGA Running**, **TX on Test FPGA**, **Emergency Key**, **GPS Logger**,
 **GPS Log Interval**, **GPS Log Format**.
+
+FUNCTION's **Auto TX minutes** row is the automatic-transmit watchdog's
+time (docs/TX_WATCHDOG.md): every automatic keying (FT8, WSPR, the
+beacons, web PTT, ...) is refused once nobody has touched the panel for
+that long. A touch steps 1, 2, 3, 5, 10, 15, 20, 30, 45, 60 minutes,
+round; 10 is the default and what every older settings file reads; saved
+in the settings (byte 346) and in force at once.
 
 FUNCTION's **GPS Logger** row keeps the radio's GPS track on the card
 (docs/TRACK.md): a touch steps OFF (the default, and what every older

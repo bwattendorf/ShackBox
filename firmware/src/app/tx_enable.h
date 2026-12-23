@@ -16,6 +16,17 @@ void tx_enable_toggle(struct settings *s);
 /* the menu row Max TX Power chosen: the next of 1 2 5 10 25 50 100 %,
  * round, into tx_guard and @s */
 void tx_enable_next_max(struct settings *s);
+/* SET > Function > Auto TX minutes (Bruce, 2026-12-23, #109): the
+ * automatic-transmit watchdog's minutes (tx_guard_auto_min). The saved
+ * byte as minutes: 1..60 as it is, anything else (0: files before it, a
+ * reset) the default, TX_GUARD_AUTO_MIN_DEFAULT (10). tx_enable_load puts
+ * it into tx_guard at every start. */
+int tx_enable_auto_of(int saved);
+/* the menu row Auto TX minutes chosen: the next of 1 2 3 5 10 15 20 30 45
+ * 60, round, into tx_guard and @s (the caller saves @s) */
+void tx_enable_next_auto(struct settings *s);
+/* the row's value: "10 min" */
+void tx_enable_auto_text(char *t, int size);
 /* the rows' values: "OFF" / "ON"; "1%", or "50% (10% max)" when the
  * build's ceiling is lower */
 void tx_enable_text(char *t, int size);

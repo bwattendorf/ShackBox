@@ -280,8 +280,11 @@ more).
 ### (c) The operator
 
 Every automatic keying is refused (TXG_NO_OPERATOR) once nobody has
-touched the radio for **10 minutes** (`TX_GUARD_AUTO_MIN_DEFAULT`, 1-60 by
-`tx_guard_set_auto_min`, no menu yet), until somebody does. A touch: a key,
+touched the radio for **Auto TX minutes** (SET > Function > Auto TX
+minutes: 1 2 3 5 10 15 20 30 45 60, a touch steps it; saved in the
+settings, byte 346; 10 by default, `TX_GUARD_AUTO_MIN_DEFAULT`, and for
+every file saved before the row; put into `tx_guard_set_auto_min` at
+start and on every change, app/tx_enable.c), until somebody does. A touch: a key,
 the screen, a dial (main.c `show_input`, the panel's own input only, not
 input injected from the console), or a press of the PTT (holding it down
 is not a new touch). Power-on counts as one. A touch also sets every
