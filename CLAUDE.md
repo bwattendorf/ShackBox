@@ -16,6 +16,14 @@ repo's CLAUDE.md must point here
 (https://github.com/bwattendorf/ShackBox/blob/master/CLAUDE.md) and do
 the same. Tell Bruce in one line when something new has appeared.
 
+**TODAY (Bruce, 2026-12-23 ~06:00, before work):** while Bruce is at work,
+run very extensive regression and UI tests (receive only, radio on DC +
+USB + antenna, nothing keys), fix the bugs and unfinished things found
+(each with a failing-first test, a radio retest, Ideas/site/issue), and
+make a build before 15:00 for tonight's tinySA bench test
+(docs BENCH_TINYSA.md). beta.1 build first; the web SD maker test with
+the beta.1 card when Bruce is back if not done before he leaves.
+
 **RELEASE v0.6.0-beta.0 APPROVED (Bruce, 2026-12-22):** Bruce OKs the
 release and accepts the open RELEASE_CHECKLIST items as they stand (the
 SHARC runtime licence question, VA3BPF's non-commercial clause, Japanese
