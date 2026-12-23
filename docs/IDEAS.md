@@ -34,6 +34,23 @@ in CLAUDE.md as well, word for word.
 
 ## Safety & fixes
 
+### Fix: the DSP sometimes does not start (FPGA from flash)
+
+Status: Fixing.
+
+- Found on the radio 2026-12-23 (card int16.3 from the site's SD maker,
+  no FPGA.BIN, SET > Function > FPGA: Stock; seen twice in 7 starts):
+  "FPGA RSPI transfer timed out, flash, 68468 bytes" (and 57861 bytes),
+  then "the DSP did not start" and the debugging screen. Each time the
+  sub-CPU's start (lcd_on, its reset) came about 430 ms into loading
+  stock's FPGA from the radio's flash, and the load stopped 12-25 ms
+  later. The good starts had the same overlap and finished (about 900
+  ms), so it is a race, not a bad flash. Not the hook: it had already
+  handed over to BOOT.BIN. Next: check whether master/beta.1 still
+  overlaps the FPGA load with the sub-CPU start; keep them apart (or
+  retry the load) with a test that fails with them together; then a
+  run of cold starts on the radio.
+
 ### Finish the transmit hooks
 
 Status: Planned.

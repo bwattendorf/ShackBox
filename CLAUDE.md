@@ -887,6 +887,14 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
 
 ## Ideas list (after transmit is solid)
 
+- Fix (found on the radio 2026-12-23, card int16.3 from the SD maker, no
+  FPGA.BIN; 2 of 7 starts; [details](docs/IDEAS.md#fix-the-dsp-sometimes-does-not-start-fpga-from-flash)):
+  loading stock's FPGA from the radio's flash timed out ("RSPI transfer
+  timed out") when the sub-CPU's start came ~430 ms into the load: the
+  DSP did not start, debugging screen. A race in our start-up, not the
+  hook. Check beta.1, then fix with a failing-first test. Matters for
+  everyone: the live SD maker gives this card.
+
 - Fix (found on the radio 2026-12-23, a beta tester's report, then Bruce's card
   from the site's SD maker; retested once; [details](docs/IDEAS.md#fixed-firmware-update-shows-no-file)):
   stock's SET > SD Card > Firmware Update lists no file, because every
