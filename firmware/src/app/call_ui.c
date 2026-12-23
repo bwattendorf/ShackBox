@@ -758,7 +758,8 @@ int call_ui_input(const struct input_event *e)
 
 void call_ui_fdv(int on)
 {
-    static char snr[16], mode[16];
+    static char snr[16], mode[16], heard[FDV_TEXT_LEN];
+    uint32_t heard_ms;
     static uint32_t sync_ms;            /* when it was last in sync */
     int sync = fdv_status.sync;
     uint32_t now = now_ms();
@@ -780,8 +781,8 @@ void call_ui_fdv(int on)
     if ((w = show_line(1)) < 0)
         return;
     l = &lines[w];
-    text = fdv_status.text[0] && now - fdv_status.text_ms < FDV_TEXT_MS
-           ? (const char *)fdv_status.text : "";
+    fdv_text_copy(&fdv_status, heard, &heard_ms);  /* whole, never torn by the voc task (#107) */
+    text = heard[0] && now - heard_ms < FDV_TEXT_MS ? heard : "";
     lv_snprintf(snr, sizeof snr, tr(STR_CALL_FDV_SNR), fdv_status.snr);
     if (w == L_SIDE) {                  /* VA3BPF / SYNC  SNR 6 dB */
         set(l->caller, text);

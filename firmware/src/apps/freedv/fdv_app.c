@@ -137,8 +137,13 @@ static void gui_tick(void)
         t[0] = 0;
     lv_label_set_text(u.snr, t);
     /* the call sign its text channel brought, for a minute */
-    lv_label_set_text(u.heard, fdv_status.text[0] && now - fdv_status.text_ms < 60000
-                      ? (const char *)fdv_status.text : "");
+    {
+        char heard[FDV_TEXT_LEN];
+        uint32_t heard_ms;
+
+        fdv_text_copy(&fdv_status, heard, &heard_ms);  /* whole (#107) */
+        lv_label_set_text(u.heard, heard[0] && now - heard_ms < 60000 ? heard : "");
+    }
     settings_get(&s);
     s.my_call[sizeof s.my_call - 1] = 0;
     lv_snprintf(t, sizeof t, "Us %s (sent in the text channel)", s.my_call[0] ? s.my_call : "- (SET > My Station)");
@@ -202,6 +207,7 @@ static void on_radio_poll(void)
 static int cmd_fdv(int argc, char **argv)
 {
     struct fdv_run_stats r;
+    char heard[FDV_TEXT_LEN];
 
     if (argc >= 1) {
         int m;
@@ -214,8 +220,9 @@ static int cmd_fdv(int argc, char **argv)
         radio_set_fdv_mode(m);
     }
     fdv_run_get(&r);
+    fdv_text_copy(&fdv_status, heard, 0);
     say("FreeDV %s: %s, SNR %d dB, text \"%s\"; radio %s, %lu Hz\n", radio_fdv_name(radio_fdv_mode()),
-        fdv_status.sync ? "sync" : "no sync", fdv_status.snr, (const char *)fdv_status.text,
+        fdv_status.sync ? "sync" : "no sync", fdv_status.snr, heard,
         radio.mode == RADIO_FDV ? "in FreeDV" : "NOT in FreeDV", (unsigned long)radio.hz);
     say("  samples %lu received, %lu microphone, %lu lost; %lu sent%s\n", (unsigned long)r.rx,
         (unsigned long)r.mic, (unsigned long)r.lost, (unsigned long)r.tx_out, r.transmitting ? ", transmitting" : "");

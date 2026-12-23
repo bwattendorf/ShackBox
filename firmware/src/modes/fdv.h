@@ -27,8 +27,44 @@ struct fdv_status {
     int snr;                            /* dB, the modem's estimate (in sync) */
     char text[16];                      /* the last call sign received; "" none */
     uint32_t text_ms;                   /* when, ms (FreeRTOS's ticks) */
+    uint32_t text_seq;                  /* odd while the voc task writes text (fdv_text_copy) */
 };
 extern volatile struct fdv_status fdv_status;
+
+#define FDV_TEXT_LEN 16                 /* fdv_status.text's room, its NUL in it */
+
+/* fdv_status.text read by another task (#107: the screen read it while the
+ * voc task wrote it): copied whole into @out (FDV_TEXT_LEN bytes), NUL-
+ * ended, its time into *@ms (may be 0); the copy's length. A copy torn by
+ * a write (text_seq odd, or changed under it) is tried again, then given
+ * as "" (the next refresh shows it): never half of two call signs. */
+static inline int fdv_text_copy(const volatile struct fdv_status *s, char *out, uint32_t *ms)
+{
+    for (int tries = 0; tries < 3; tries++) {
+        uint32_t seq = s->text_seq, t;
+        int n = 0;
+
+        __asm__ volatile("" ::: "memory");
+        if (seq & 1)
+            continue;
+        while (n < FDV_TEXT_LEN - 1 && s->text[n]) {
+            out[n] = s->text[n];
+            n++;
+        }
+        out[n] = 0;
+        t = s->text_ms;
+        __asm__ volatile("" ::: "memory");
+        if (s->text_seq == seq) {
+            if (ms)
+                *ms = t;
+            return n;
+        }
+    }
+    out[0] = 0;
+    if (ms)
+        *ms = 0;
+    return 0;
+}
 
 struct fdv_stats {
     uint32_t rx_samples, rx_frames, speech, syncs, texts;

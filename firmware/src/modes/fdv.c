@@ -42,7 +42,7 @@
 
 static const int codes[FDV_MODES] = { FREEDV_MODE_700D, FREEDV_MODE_700E, FREEDV_MODE_1600 };
 
-volatile struct fdv_status fdv_status = { -1, 0, 0, "", 0 };
+volatile struct fdv_status fdv_status = { -1, 0, 0, "", 0, 0 };
 struct fdv_stats fdv_stats;
 
 static struct freedv *fdv;
@@ -77,10 +77,14 @@ static void on_text(reliable_text_t r, const char *txt, int len, void *state)
 {
     int n = len < (int)sizeof fdv_status.text - 1 ? len : (int)sizeof fdv_status.text - 1;
 
+    fdv_status.text_seq++;              /* odd: being written (fdv.h fdv_text_copy) */
+    __asm__ volatile("" ::: "memory");
     for (int i = 0; i < n; i++)
         fdv_status.text[i] = txt[i];
     fdv_status.text[n] = 0;
     fdv_status.text_ms = xTaskGetTickCount() * portTICK_PERIOD_MS;
+    __asm__ volatile("" ::: "memory");
+    fdv_status.text_seq++;              /* even: whole */
     fdv_stats.texts++;
     dv_call_text(DV_T_SRC, txt, n);
     reliable_text_reset(r);             /* for the next time it comes round */

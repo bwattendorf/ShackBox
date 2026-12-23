@@ -9,7 +9,7 @@
 #include "radio.h"
 #include "settings.h"
 
-volatile struct fdv_status fdv_status = { -1, 0, 0, "", 0 };
+volatile struct fdv_status fdv_status = { -1, 0, 0, "", 0, 0 };
 struct fdv_stats fdv_stats;
 void (*dv_pcm)(const int16_t *pcm, int n);
 
