@@ -903,24 +903,31 @@ void hotspot_open(void)
         LOGW("no room for the hotspot");
         return;
     }
-    memset(lent, 0, sizeof *lent);
     dxl_init(&lk);
-    dvs_init(&lent->ds);
     hs_floor_init(&fl, 3000);
-    hs_rf_ring_init(&lent->ring);
-    hs_relay_init(&lent->relay);
-    lent->air.feed.take = feed_take;
-    lent->air.xc = air_xc;
-    lent->air.xc_take = xc_take;
-    lent->air.xc_give = vPortFree;
-    hs_air_init(&lent->air);
-    hs_xtap_init(&lent->xtap);
-    hs_xair_init(&lent->air_xl);
-    voc_tick_hook = xc_tick;
-    dv_feed_hotspot = &lent->air.feed;
-    hs_net_hooks = &net_hooks;
-    dv_call_tap = rf_tap;
-    LOGI("%u bytes lent", (unsigned)sizeof *lent);
+    /* lent made, then the hooks into it set: once. After a task start
+       that failed (below) the hooks stay set (the voc task reads each
+       hook twice, check then call, so one is never taken back) and the
+       voc task may be in rf_tap or the feed now: lent is not zeroed under
+       it again (#107), only the task's start tried again */
+    if (dv_call_tap != rf_tap) {
+        memset(lent, 0, sizeof *lent);
+        dvs_init(&lent->ds);
+        hs_rf_ring_init(&lent->ring);
+        hs_relay_init(&lent->relay);
+        lent->air.feed.take = feed_take;
+        lent->air.xc = air_xc;
+        lent->air.xc_take = xc_take;
+        lent->air.xc_give = vPortFree;
+        hs_air_init(&lent->air);
+        hs_xtap_init(&lent->xtap);
+        hs_xair_init(&lent->air_xl);
+        voc_tick_hook = xc_tick;
+        dv_feed_hotspot = &lent->air.feed;
+        hs_net_hooks = &net_hooks;
+        dv_call_tap = rf_tap;
+        LOGI("%u bytes lent", (unsigned)sizeof *lent);
+    }
     hs_card_request();                  /* the card's HOTSPOT.TXT (the DMR password) with the map's files */
     if (!heap_room(HEAP_TASK(HS_STACK)) ||
         xTaskCreate(hotspot_task, "hotspot", HS_STACK, 0, tskIDLE_PRIORITY + 1, &task) != pdPASS) {
