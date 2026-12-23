@@ -34,6 +34,20 @@ in CLAUDE.md as well, word for word.
 
 ## Safety & fixes
 
+### Fix: hotspot keep-alive count
+
+Status: Fixing (issue #97). Found on the radio 2026-12-23 (beta.1, receive
+only): after moving the link from XRF757 to M17-M17 the status kept
+"keep-alives sent 58" while UDP sent climbed: it was always DExtra's count.
+Fixed on master 9aee6dc1d (hs_net_polls; test_nt_net).
+
+### Fix: hotspot YSF room name
+
+Status: Fixing (issue #98). Found on the radio 2026-12-23 (beta.1, receive
+only): linked to ysf.openquad.net the page showed "REFLEC". The status kept
+7 bytes; a YSF room names itself in up to 10. Fixed on master bce1defea
+(test_hotspot_json room_name).
+
 ### Fix: start log after a restart
 
 Status: Fixing (issue #94). Found on the radio 2026-12-23 (beta.1): after a
