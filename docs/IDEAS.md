@@ -35,6 +35,17 @@ in CLAUDE.md as well, word for word.
 ## Safety & fixes
 
 
+
+### FT8 decode pacing limit
+
+Seen on the radio 2026-12-23 (noon build, 40 m, receive only; issue #106).
+#100's fix chooses one round when the expected all-rounds time is over two
+thirds of the slot (10 s). A first all-rounds decode of 10.6 s kept every
+later slot at one round (~1.9 s), as the estimate stays ~10.6 s on a steady
+band; 30 m took 10.5-11.1 s on 12-19. One round decodes ~69 % against ~85 %
+for all rounds on the reference recordings. A decode only has to end
+before the next slot's audio runs out (~16 s). Options: a 4/5 limit, or an
+occasional all-rounds retry. Bruce decides (test_ft8_slot pins 2/3).
 ### Fix: hotspot REFL key on YSF
 
 Found on the radio 2026-12-23 (noon build, network only, RF transmit
