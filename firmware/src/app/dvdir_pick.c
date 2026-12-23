@@ -59,7 +59,7 @@ const char *dvdir_pick_fill(int net, const struct sbx_dv_entry *e, struct dvdir_
 
     memset(f, 0, sizeof *f);
     if (!dvdir_pick_ok(net, e->kind, e->supported))
-        return e->kind == SBX_DV_XLX ? "XLX: the DMR link logs in to a DMR master only"
+        return e->kind == SBX_DV_XLX ? "XLX: not on the DMR link yet"
                                      : "ShackBox cannot link this one yet";
     memcpy(host, e->host, sizeof host);
     host[sizeof host - 1] = 0;
@@ -92,21 +92,32 @@ const char *dvdir_pick_fill(int net, const struct sbx_dv_entry *e, struct dvdir_
     return 0;
 }
 
+/* digits only, 0..65535; "" is the protocol's own (hs_set.c's PORT rule) */
+static int port_ok(const char *t)
+{
+    uint32_t v = 0;
+
+    for (; *t; t++)
+        if (*t < '0' || *t > '9' || (v = v * 10 + (uint32_t)(*t - '0')) > 65535)
+            return 0;
+    return 1;
+}
+
 const char *dvdir_pick_apply(struct settings *s, const struct dvdir_fill *f)
 {
-    static struct settings t;           /* not on the stack: the struct is big */
     const char *why;
 
     if (f->dextra)
         return "DExtra: REFL and HOST";
-    memcpy(&t, s, sizeof t);
-    if ((why = hs_set_field(&t, HSF_SERVER, f->host)) != 0 || (why = hs_set_field(&t, HSF_PORT, f->port)) != 0) {
-        memset(&t, 0, sizeof t);
+    /* both checked first, so a refusal leaves @s as it was (no copy of
+       the settings, with the password, is made) */
+    if (!server_ok(f->host))
+        return "host: letters, digits, '.', '-'";
+    if (!port_ok(f->port))
+        return "a port: 1 to 65535, or empty";
+    if ((why = hs_set_field(s, HSF_SERVER, f->host)) != 0)
         return why;
-    }
-    memcpy(s, &t, sizeof t);
-    memset(&t, 0, sizeof t);            /* no copy of the password left */
-    return 0;
+    return hs_set_field(s, HSF_PORT, f->port);
 }
 
 static uint32_t get32(const uint8_t *b)
@@ -150,4 +161,28 @@ void dvdir_pick_age(uint32_t built_unix, uint32_t now_unix, char *out, int size)
         format(out, size, "%lu h", (unsigned long)(a / 3600));
     else
         format(out, size, "%lu d", (unsigned long)(a / 86400));
+}
+
+int dvdir_pick_is_number(const char *q)
+{
+    int n = 0;
+
+    for (; q[n]; n++)
+        if (q[n] < '0' || q[n] > '9')
+            return 0;
+    return n >= 1 && n <= 10;
+}
+
+int dvdir_pick_number_hit(uint32_t number, const char *q)
+{
+    char d[12];
+    int n, m = (int)strlen(q);
+
+    if (!number || !m)
+        return 0;
+    n = format(d, sizeof d, "%lu", (unsigned long)number);
+    for (int i = 0; i + m <= n; i++)
+        if (!memcmp(d + i, q, (unsigned)m))
+            return 1;
+    return 0;
 }

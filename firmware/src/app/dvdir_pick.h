@@ -52,6 +52,12 @@ const char *dvdir_pick_check(const uint8_t *data, uint32_t n);
 /* 1 if the header says DVRef's data (show the credit) */
 int dvdir_pick_dvref(const uint8_t *data, uint32_t n);
 
+/* the LIST's search: 1 if @q is all digits (1..10 of them): a number
+ * search (dvdir_pick_number_hit), else a name search (sbx_dvdir_filter) */
+int dvdir_pick_is_number(const char *q);
+/* 1 if @number's decimal digits contain @q ("234" in 12345) */
+int dvdir_pick_number_hit(uint32_t number, const char *q);
+
 /* the file's age for the footer: "3 h", "2 d", "40 min"; "?" when either
  * time is 0 (not known) or it is from the future */
 void dvdir_pick_age(uint32_t built_unix, uint32_t now_unix, char *out, int size);

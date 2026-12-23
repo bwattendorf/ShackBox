@@ -194,6 +194,24 @@ static void header(void)
     CHECK_EQ(dvdir_pick_dvref(b, sizeof b), 0);                  /* not a DVDIR.BIN */
 }
 
+static void numbers(void)
+{
+    CHECK_EQ(dvdir_pick_is_number("12345"), 1);
+    CHECK_EQ(dvdir_pick_is_number("7"), 1);
+    CHECK_EQ(dvdir_pick_is_number(""), 0);
+    CHECK_EQ(dvdir_pick_is_number("XRF757"), 0);
+    CHECK_EQ(dvdir_pick_is_number("12 3"), 0);
+    CHECK_EQ(dvdir_pick_is_number("1234567890"), 1);
+    CHECK_EQ(dvdir_pick_is_number("12345678901"), 0);        /* past any 32-bit number's digits */
+    CHECK_EQ(dvdir_pick_number_hit(12345, "234"), 1);
+    CHECK_EQ(dvdir_pick_number_hit(12345, "12345"), 1);
+    CHECK_EQ(dvdir_pick_number_hit(12345, "5"), 1);
+    CHECK_EQ(dvdir_pick_number_hit(12345, "54"), 0);
+    CHECK_EQ(dvdir_pick_number_hit(12345, "123456"), 0);
+    CHECK_EQ(dvdir_pick_number_hit(0, "0"), 0);              /* 0: no number */
+    CHECK_EQ(dvdir_pick_number_hit(4000000000u, "4000000000"), 1);
+}
+
 static void ages(void)
 {
     char t[16];
@@ -219,5 +237,6 @@ int main(void)
     fills();
     header();
     ages();
+    numbers();
     return check_done("test_dvdir_pick");
 }
