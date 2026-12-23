@@ -114,6 +114,8 @@ int kmem_send(int i, const struct sbx_kmem_ctx *c, int cut, int wpm, int mode, c
 
     if (n < 0 || n >= cap)
         return remember(n < 0 ? n : -5, before);    /* never half a message */
+    if (n > KMEM_SEND_MAX)
+        return remember(KMEM_TOO_LONG, before);     /* more than cw_key takes: said so, nothing asked */
     if (!tx_guard_enabled()) {
         remember(TXG_TX_OFF, before);
         return TXG_TX_OFF;              /* the master switch first */
@@ -121,6 +123,11 @@ int kmem_send(int i, const struct sbx_kmem_ctx *c, int cut, int wpm, int mode, c
     /* CW's one way out (drivers/cw_key.h): Transmit OFF refused there
        too, then radio_tx_ask(CW_KEY_ASK_S, TXG_SRC_CW) only */
     return remember(cw_key_send(out, wpm, mode), before);
+}
+
+int kmem_locked_why(int wpm)
+{
+    return wpm < CW_KEY_WPM_MIN || wpm > CW_KEY_WPM_MAX ? KMEM_LOCKED_SPEED : KMEM_LOCKED_BUSY;
 }
 
 int kmem_tx_why(void)

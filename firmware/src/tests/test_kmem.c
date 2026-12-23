@@ -253,6 +253,50 @@ static void test_send_text(void)
     CHECK_EQ(asks, 1);
 }
 
+/* #109 A3: a CW text macro of SBX_MACRO_TEXT_MAX (160) characters, and
+ * anything up to what the library's keyer queues (KMEM_SEND_MAX, 255),
+ * goes out whole (it was refused over 95 as TXG_LOCKED, which the screen
+ * blamed on KEY SPEED); longer is refused as too long (KMEM_TOO_LONG),
+ * nothing queued or asked; TXG_LOCKED's reason is the real one */
+static void test_send_long(void)
+{
+    static char out[KMEM_SEND_MAX + 40];
+
+    tx_guard_init();
+    cw_key_stop();
+    asks = cw_sends = 0;
+    tx_guard_set_enabled(TXG_ENABLE_ON);
+    CHECK(SBX_MACRO_TEXT_MAX <= KMEM_SEND_MAX);
+    CHECK(KMEM_LEN * 2 - 1 <= KMEM_SEND_MAX);   /* a memory filled in, at most */
+    for (int len = 96; len <= KMEM_SEND_MAX + 1; len++) {
+        int want = len <= KMEM_SEND_MAX ? TXG_OK : KMEM_TOO_LONG, r;
+
+        if (len != 96 && len != SBX_MACRO_TEXT_MAX && len != KMEM_SEND_MAX && len != KMEM_SEND_MAX + 1)
+            continue;
+        memset(out, 0, sizeof out);
+        for (int i = 0; i < len; i++)
+            out[i] = "CQ TEST "[i % 8];
+        r = kmem_send(KMEM_SEND_TEXT, 0, 0, 20, RADIO_CW, out, sizeof out);
+        CHECK_EQ(r, want);
+        if (want == TXG_OK) {
+            CHECK_EQ((int)strlen(cw_text), len);    /* the whole of it to the keyer */
+            CHECK_EQ(asked_src, TXG_SRC_CW);
+            cw_key_stop();
+        } else {
+            CHECK_EQ(kmem_tx_why(), KMEM_TOO_LONG);
+        }
+    }
+    CHECK_EQ(asks, 3);
+    CHECK_EQ(cw_sends, 3);
+    /* the screen's reason for TXG_LOCKED */
+    CHECK_EQ(kmem_locked_why(20), KMEM_LOCKED_BUSY);
+    CHECK_EQ(kmem_locked_why(CW_KEY_WPM_MIN), KMEM_LOCKED_BUSY);
+    CHECK_EQ(kmem_locked_why(CW_KEY_WPM_MAX), KMEM_LOCKED_BUSY);
+    CHECK_EQ(kmem_locked_why(CW_KEY_WPM_MIN - 1), KMEM_LOCKED_SPEED);
+    CHECK_EQ(kmem_locked_why(CW_KEY_WPM_MAX + 1), KMEM_LOCKED_SPEED);
+    tx_guard_set_enabled(0);
+}
+
 /* KEYER SEND's speed (kmem_wpm, as kmem_ui.c on_send asks it): the
  * keyer's own, radio_key.wpm, never the settings' key_wpm. Found on the
  * radio 2026-12-19: the first SEND after start on a card with no KEY
@@ -414,6 +458,7 @@ int main(void)
     test_format();
     test_send();
     test_send_text();
+    test_send_long();
     test_send_speed();
     test_tx_line();
     test_layout();

@@ -2107,6 +2107,8 @@ enum str_id {
     STR_KMEM_TYPE_NR,
     STR_KMEM_TX_OFF,
     STR_KMEM_LOCKED,
+    STR_KMEM_LOCKED_SPEED,
+    STR_KMEM_TOO_LONG,
     STR_KMEM_SENDING,
     STR_KMEM_SEND,
     STR_KMEM_REFUSED,
@@ -4639,7 +4641,9 @@ enum str_id {
 #define STR_KMEM_TYPE_CALL_EN "THEIR CALL"
 #define STR_KMEM_TYPE_NR_EN "SERIAL NUMBER"
 #define STR_KMEM_TX_OFF_EN "TX: Transmit OFF (SET > Function > Transmit)"
-#define STR_KMEM_LOCKED_EN "TX refused: a message still going out, or KEY SPEED outside 6..48 WPM"
+#define STR_KMEM_LOCKED_EN "TX refused: a message is still going out"
+#define STR_KMEM_LOCKED_SPEED_EN "TX refused: KEY SPEED outside 6..48 WPM"
+#define STR_KMEM_TOO_LONG_EN "too long: %d characters at most"
 #define STR_KMEM_SENDING_EN "M%d: sending at %d WPM"
 #define STR_KMEM_SEND_EN "SEND"
 #define STR_KMEM_REFUSED_EN "TX refused: %s"
@@ -7173,6 +7177,8 @@ static const char *const lang_key_names[STR_N] = {
     "KMEM_TYPE_NR",
     "KMEM_TX_OFF",
     "KMEM_LOCKED",
+    "KMEM_LOCKED_SPEED",
+    "KMEM_TOO_LONG",
     "KMEM_SENDING",
     "KMEM_SEND",
     "KMEM_REFUSED",

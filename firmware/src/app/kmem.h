@@ -19,7 +19,12 @@
 #ifndef KMEM_H
 #define KMEM_H
 
+#include "cw_key.h"
 #include "shackbox_kmem.h"
+#include "shackbox_macro.h"
+
+/* every CW text macro and every memory filled in fits CW's one way out */
+_Static_assert(SBX_MACRO_TEXT_MAX < CW_KEY_TEXT, "a CW macro must fit cw_key's text");
 
 #define KMEM_N    8                     /* M1..M8 */
 #define KMEM_LEN  64                    /* a template's bytes, its NUL counted */
@@ -48,6 +53,15 @@ int kmem_send(int i, const struct sbx_kmem_ctx *c, int cut, int wpm, int mode, c
  * macro, macro_set.h), sent as it is the same way with the same answers;
  * -3 for an empty one, -5 for one not ended within @cap (nothing asked) */
 #define KMEM_SEND_TEXT 0x4B54
+/* kmem_send's answer for a message longer than CW's one way out takes
+ * (cw_key.h CW_KEY_TEXT - 1 characters, KMEM_SEND_MAX): nothing asked */
+#define KMEM_TOO_LONG  (-6)
+#define KMEM_SEND_MAX  (CW_KEY_TEXT - 1)
+/* why kmem_send said TXG_LOCKED, for the screen (#109 A3): KMEM_LOCKED_SPEED
+ * when @wpm is outside cw_key's 6..48 WPM, else KMEM_LOCKED_BUSY (a
+ * message still waiting or going out) */
+enum { KMEM_LOCKED_BUSY, KMEM_LOCKED_SPEED };
+int kmem_locked_why(int wpm);
 /* the speed SEND keys at: the keyer's own, radio_key.wpm (drivers/radio.h),
  * what the paddle keys at and the console's "keyer" shows: set at start
  * from SETTINGS.BIN's KEY SPEED, 20 when none is saved (main.c), then by

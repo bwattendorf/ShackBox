@@ -37,7 +37,12 @@
 
 #include <stdint.h>
 
-#define CW_KEY_TEXT        96           /* a message's bytes, its NUL counted (the library queues it) */
+/* a message's bytes, its NUL counted: the library's keyer queue (crates/cw
+ * keyer.rs QUEUE, 256 bytes in a ring: 255 a message, emptied by
+ * sbx_cw_abort before each). So a CW text macro (SBX_MACRO_TEXT_MAX, 160)
+ * and a KEYER memory filled in (KMEM_LEN * 2) fit whole (#109 A3; it was
+ * 96, and longer messages were refused as if KEY SPEED were wrong) */
+#define CW_KEY_TEXT        256
 #define CW_KEY_WPM_MIN     6            /* KEY SPEED's range, stock's 6..48 WPM (the library keys 5..60) */
 #define CW_KEY_WPM_MAX     48
 #define CW_KEY_WPM_DEF     20           /* the keyer's speed when none is saved (main.c) */

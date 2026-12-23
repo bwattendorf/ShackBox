@@ -501,6 +501,8 @@ static void refusals(void)
         t[CW_KEY_TEXT] = 0;
         CHECK_EQ(cw_key_send(t, 20, RADIO_CW), TXG_LOCKED);
     }
+    CHECK(CW_KEY_TEXT >= 161);          /* #109 A3: a 160-character CW macro fits */
+    CHECK_EQ(asks, 0);
     CHECK_EQ(asks, 0);
     CHECK_EQ(cw_key_send("CQ", 20, RADIO_CWR), TXG_OK);
     CHECK_EQ(asks, 1);
@@ -521,6 +523,27 @@ static void refusals(void)
     CHECK_EQ(cw_key_send("CQ", 20, RADIO_CW), TXG_TX_OFF);
     CHECK_EQ(cw_key_take(TXG_SRC_CW), 0);
     tx_guard_set_enabled(1);
+}
+
+/* #109 A3: the longest message the library's keyer queues (CW_KEY_TEXT -
+ * 1, 255 bytes) goes in whole and is asked for once; the queue's answer
+ * is checked, never half a message */
+static void long_text(void)
+{
+    static char t[CW_KEY_TEXT];
+
+    tx_guard_init();
+    tx_guard_set_enabled(1);
+    asks = 0;
+    memset(t, 'E', sizeof t - 1);
+    t[sizeof t - 1] = 0;
+    CHECK_EQ(cw_key_send(t, 20, RADIO_CW), TXG_OK);
+    CHECK_EQ(asks, 1);
+    CHECK_EQ(asked_src, TXG_SRC_CW);
+    CHECK_EQ(cw_key_take(TXG_SRC_CW), 1);
+    CHECK(sbx_cw_busy());
+    cw_key_stop();
+    tx_guard_set_enabled(0);
 }
 
 /* The antenna sweep's CW ID (cw_key_send_id, app/sweep_tx.c): the same
@@ -602,6 +625,7 @@ int main(void)
     ramp_shape();
     sharc_guards();
     refusals();
+    long_text();
     every_key_speed();
     start_speed();
     sweep_id();

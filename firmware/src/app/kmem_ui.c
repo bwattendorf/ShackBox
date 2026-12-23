@@ -86,7 +86,19 @@ static void ctx(struct sbx_kmem_ctx *c, struct settings *s)
 /* a kmem_text/kmem_send error as words */
 static const char *why_text(int r)
 {
+    static char t[64];
+
+    if (r == KMEM_TOO_LONG) {
+        format(t, sizeof t, tr(STR_KMEM_TOO_LONG), KMEM_SEND_MAX);
+        return t;
+    }
     return tr_id(r == -3 ? STR_KMEM_EMPTY_FIELD : r == -4 ? STR_KMEM_NOT_SENDABLE : STR_KMEM_BAD_MEMORY);
+}
+
+/* TXG_LOCKED's real reason at @wpm (kmem_locked_why) */
+static const char *locked_text(int wpm)
+{
+    return tr_id(kmem_locked_why(wpm) == KMEM_LOCKED_SPEED ? STR_KMEM_LOCKED_SPEED : STR_KMEM_LOCKED);
 }
 
 /* the rows as the CW text macros (macro_set.h): label and text, or why
@@ -276,7 +288,7 @@ static void on_send(lv_event_t *e)
     else if (r == TXG_TX_OFF)
         format(line, sizeof line, "%s", tr(STR_KMEM_TX_OFF));
     else if (r == TXG_LOCKED)
-        format(line, sizeof line, "%s", tr(STR_KMEM_LOCKED));
+        format(line, sizeof line, "%s", locked_text(wpm));
     else
         format(line, sizeof line, "%s", tx_guard_why_text(r));
     menu_ui_note(line);
@@ -426,7 +438,7 @@ void kmem_ui_update(void)
             else if (why == TXG_TX_OFF)
                 format(t, sizeof t, "%s", tr(STR_KMEM_TX_OFF));
             else if (why == TXG_LOCKED)
-                format(t, sizeof t, "%s", tr(STR_KMEM_LOCKED));
+                format(t, sizeof t, "%s", locked_text(d.sent_wpm));
             else if (why < 0)
                 format(t, sizeof t, "%c%d: %s", d.sent_macro ? 'F' : 'M', d.sent_mem + 1, why_text(why));
             else

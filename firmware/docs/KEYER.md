@@ -61,8 +61,15 @@ SEND makes the message and hands it to CW's one way out,
 element through the SHARC), at SET's KEY SPEED in the radio's mode.
 Transmit OFF refuses first (in `kmem_send()`, and again in
 `cw_key_send()`); outside CW and CW-R it is "no transmit in this mode";
-a KEY SPEED outside 6..48 WPM, or a message still going out, is refused
-("TX refused"). Otherwise the transmission is asked for by
+a KEY SPEED outside 6..48 WPM ("TX refused: KEY SPEED outside 6..48
+WPM") or a message still going out ("TX refused: a message is still
+going out") is refused, each with its own reason. A message (a memory
+filled in, or a CW text macro of up to 160 characters) may be up to 255
+characters, what the library's keyer queues (`CW_KEY_TEXT`); longer is
+refused as "too long: 255 characters at most" (#109 A3; it was 95, and
+longer ones were refused as if KEY SPEED were wrong). CW's key-down
+limit (TXG_SRC_CW, 60 s: about 120 characters at 20 WPM) still ends a
+longer message on the air. Otherwise the transmission is asked for by
 `radio_tx_ask(CW_KEY_ASK_S, TXG_SRC_CW)` and nothing else, so the
 Transmit switch, the band plan, the Max TX Power ceiling, the SWR trip,
 the time-out timer, CW's key-down limit and the automatic-transmit

@@ -38,7 +38,10 @@ int cw_key_send(const char *t, int wpm, int mode)
         return TXG_LOCKED;
     sbx_cw_abort();                     /* the keyer is idle: ours to load */
     sbx_cw_set_speed(wpm, wpm, 50);    /* the hang time the library's, CW_KEY_HANG_MS */
-    sbx_cw_send(t);
+    if (sbx_cw_send(t) != n) {          /* never half a message: the queue took it all, or nothing goes */
+        sbx_cw_abort();
+        return TXG_LOCKED;
+    }
     ready_src = TXG_SRC_CW;
     __asm__ volatile("" ::: "memory"); /* the keyer loaded before the flag */
     ready = 1;
@@ -59,7 +62,10 @@ int cw_key_send_id(const char *t, int wpm, int mode)
         return TXG_LOCKED;
     sbx_cw_abort();                     /* the keyer is idle: ours to load */
     sbx_cw_set_speed(wpm, wpm, 50);
-    sbx_cw_send(t);
+    if (sbx_cw_send(t) != n) {          /* never half a message */
+        sbx_cw_abort();
+        return TXG_LOCKED;
+    }
     ready_src = TXG_SRC_SWEEP_ID;
     __asm__ volatile("" ::: "memory"); /* the keyer loaded before the flag */
     ready = 1;
