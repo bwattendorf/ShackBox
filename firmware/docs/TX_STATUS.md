@@ -109,7 +109,14 @@ One way for any program-made signal to reach the transmitter:
    `GEN_TX_PRESS_MS` (tx_guard's operator clock; console-injected input
    is not a touch). Arming is per mode and ends with the mode's session:
    one press = one WSPR transmission, or one FT8 contact (whose further
-   slots tx_guard's FT8 watchdog holds).
+   slots tx_guard's FT8 watchdog holds). Arming one mode disarms every
+   other (the BBS's AUTO, the timed APRS beacon), so a page first asks
+   `gen_tx_check(m, hz, mode)` (#109 A4): the same refusals as arming
+   and the start below, in their order, with nothing armed, disarmed or
+   asked; only if it says OK does the page arm. So a PSK line refused for
+   the sound compiled off, a WSPR press with no call or no GPS time, or
+   an FT8 CQ in LSB leaves the BBS or the beacon armed. (PSK, WSPR and
+   FT8/FT4/JT65 do this; the other pages check busy before arming.)
 2. **The start** (`gen_tx_start(m, hz, mode)`): refused, nothing asked,
    in this order, each with its own reason (gen_tx.h; the pages' words
    in app/gen_tx_text.h, English and Japanese): Transmit OFF

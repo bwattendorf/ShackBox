@@ -202,6 +202,43 @@ static void finish(int result)
                                 result == GEN_TX_CUT ? "cut" : "stopped");
 }
 
+int gen_tx_check(const struct gen_tx_mode *m, uint32_t hz, int mode)
+{
+    int why, mute;
+
+    /* gen_tx_arm's checks, in its order */
+    if (!tx_guard_enabled())
+        return TXG_TX_OFF;              /* the master switch first */
+    if (!m || gen_tx_locked(m->kind))
+        return TXG_LOCKED;
+    if (!tx_guard_touched_within(GEN_TX_PRESS_MS))
+        return TXG_NO_OPERATOR;
+    /* then gen_tx_start's after the arming, in its order (busy: a
+       transmission of @m's own kind counts as none) */
+    if (!ready())
+        return GEN_TX_NOT_READY;
+    if (busy() && !(g.m && g.m->kind == m->kind))
+        return GEN_TX_BUSY;
+    if (mode < 0 || mode > 15 || !(m->modes & (1u << mode)))
+        return TXG_NO_MODE;
+    why = tx_guard_freq(hz, mode, m->carrier == GEN_TX_FREQ);
+    if (why != TXG_OK)
+        return why;
+    if (m->carrier == GEN_TX_FREQ ? !m->freq : m->carrier == GEN_TX_PC ? !m->live : !m->audio)
+        return TXG_LOCKED;
+    if (m->carrier != GEN_TX_AUDIO && m->carrier != GEN_TX_PC)
+        return TXG_OK;
+    /* the sound: radio_tx_audio_source refuses every source while it is
+       compiled off (TX_AUDIO_ARM_ENABLED 0). Asked for RADIO_TX_AUDIO_AUTO
+       only while nothing of ours transmits (busy() 0), in a critical
+       section: then AUTO is what finish() left, so asking changes nothing.
+       While one is on (its own kind, above) its source already passed */
+    taskENTER_CRITICAL();
+    mute = !busy() && radio_tx_audio_source(RADIO_TX_AUDIO_AUTO);
+    taskEXIT_CRITICAL();
+    return mute ? GEN_TX_NO_SOUND : TXG_OK;
+}
+
 int gen_tx_start(const struct gen_tx_mode *m, uint32_t hz, int mode)
 {
     int why;

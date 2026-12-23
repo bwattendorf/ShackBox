@@ -219,6 +219,40 @@ static void refusals(void)
     CHECK_EQ(audio_src, RADIO_TX_AUDIO_AUTO);
 }
 
+/* #109 A4: a line that cannot be sent leaves another mode armed: the
+ * BBS's AUTO and the timed APRS beacon stay armed when PSK is refused
+ * for the sound compiled off (TX_AUDIO_ARM_ENABLED 0), the radio's mode
+ * or no touch */
+static void others_kept(void)
+{
+    static const int kinds[] = { GEN_TX_BBS, GEN_TX_TBEACON };
+
+    for (unsigned i = 0; i < sizeof kinds / sizeof kinds[0]; i++) {
+        reset();
+        unlock_psk();
+        CHECK_EQ(gen_tx_unlock(kinds[i], 1, 1), 0);
+        tx_guard_operator();
+        CHECK_EQ(gen_tx_arm(kinds[i]), TXG_OK);
+        CHECK_EQ(psk_tx_send("CQ CQ", SBX_PSK31, 1000, HZ_20, RADIO_USB), GEN_TX_NO_SOUND);
+        CHECK_EQ(gen_tx_armed(kinds[i]), 1);
+        nothing_left();
+        audio_enabled = 1;
+        CHECK_EQ(psk_tx_send("CQ", SBX_PSK31, 1000, 145500000u, RADIO_FM), TXG_NO_MODE);
+        CHECK_EQ(gen_tx_armed(kinds[i]), 1);
+        tx_guard_clock(GEN_TX_PRESS_MS + 1000);
+        CHECK_EQ(psk_tx_send("CQ", SBX_PSK31, 1000, HZ_20, RADIO_USB), TXG_NO_OPERATOR);
+        CHECK_EQ(gen_tx_armed(kinds[i]), 1);
+        nothing_left();
+        /* one that can go: PSK armed, the other disarmed, as before */
+        tx_guard_operator();
+        CHECK_EQ(psk_tx_send("CQ", SBX_PSK31, 1000, HZ_20, RADIO_USB), TXG_OK);
+        CHECK_EQ(gen_tx_armed(kinds[i]), 0);
+        CHECK_EQ(asks, 1);
+        psk_tx_stop();
+        gen_tx_poll();
+    }
+}
+
 /* one OK, one line: to its end with radio.c played by the test */
 static long run_line(const char *text, int m, int hz, int radio_mode, long *on_ms)
 {
@@ -409,6 +443,7 @@ static void page_closed(void)
 int main(void)
 {
     refusals();
+    others_kept();
     one_line();
 #ifndef PSK_FAKE_LIB
     longest_line();

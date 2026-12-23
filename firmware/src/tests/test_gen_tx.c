@@ -334,6 +334,67 @@ static void refusals(void)
     CHECK_EQ(gen_tx_state(), GEN_TX_IDLE);
 }
 
+/* #109 A4: gen_tx_check says what arming and starting would refuse,
+ * in their order, without arming, disarming or asking anything: so a
+ * mode's press that cannot send leaves another mode armed (the BBS's
+ * AUTO, the timed beacon) */
+static void prechecks(void)
+{
+    reset();
+    CHECK_EQ(gen_tx_unlock(GEN_TX_BBS, 1, 1), 0);
+    tx_guard_operator();
+    CHECK_EQ(gen_tx_arm(GEN_TX_BBS), TXG_OK);
+    /* the arming's: OFF first, the lock, a touch just now */
+    tx_guard_set_enabled(0);
+    CHECK_EQ(gen_tx_check(&am, 14070000u, RADIO_USB), TXG_TX_OFF);
+    tx_guard_set_enabled(1);
+    CHECK_EQ(gen_tx_check(&am, 14070000u, RADIO_USB), TXG_LOCKED);
+    CHECK_EQ(gen_tx_check(0, 14070000u, RADIO_USB), TXG_LOCKED);
+    CHECK_EQ(gen_tx_unlock(GEN_TX_PSK, 1, 1), 0);
+    CHECK_EQ(gen_tx_unlock(GEN_TX_WSPR, 1, 1), 0);
+    tx_guard_clock(GEN_TX_PRESS_MS + 1000);
+    CHECK_EQ(gen_tx_check(&am, 14070000u, RADIO_USB), TXG_NO_OPERATOR);
+    tx_guard_operator();
+    /* then the start's: ready, busy, mode, band plan, the sound */
+    radio.rx = 0;
+    CHECK_EQ(gen_tx_check(&am, 14070000u, RADIO_USB), GEN_TX_NOT_READY);
+    radio.rx = 1;
+    radio_tx.on = 1;
+    CHECK_EQ(gen_tx_check(&am, 14070000u, RADIO_USB), GEN_TX_BUSY);
+    radio_tx.on = 0;
+    CHECK_EQ(gen_tx_check(&am, 14070000u, RADIO_FM), TXG_NO_MODE);
+    CHECK_EQ(gen_tx_check(&am, 14400000u, RADIO_USB), TXG_OUT_OF_BAND);
+    src_calls = 0;
+    CHECK_EQ(gen_tx_check(&am, 14070000u, RADIO_USB), GEN_TX_NO_SOUND);    /* compiled off */
+    CHECK_EQ(src_calls, 1);
+    CHECK_EQ(audio_src, RADIO_TX_AUDIO_AUTO);   /* asked for nothing but AUTO */
+    CHECK_EQ(gen_tx_check(&fm, HZ_14, RADIO_USB), TXG_OK);     /* FREQ: no sound needed */
+    CHECK_EQ(src_calls, 1);
+    audio_enabled = 1;
+    CHECK_EQ(gen_tx_check(&am, 14070000u, RADIO_USB), TXG_OK);
+    CHECK_EQ(audio_src, RADIO_TX_AUDIO_AUTO);
+    /* nothing of that armed, disarmed or asked */
+    CHECK_EQ(gen_tx_armed(GEN_TX_BBS), 1);
+    CHECK_EQ(gen_tx_armed(GEN_TX_PSK), 0);
+    CHECK_EQ(gen_tx_armed(GEN_TX_WSPR), 0);
+    CHECK_EQ(asks, 0);
+    CHECK_EQ(gen_tx_state(), GEN_TX_IDLE);
+    /* while a mode's own transmission is on, its own press is not "busy"
+       (and the sound is not asked again); another mode's is */
+    tx_guard_operator();
+    CHECK_EQ(gen_tx_arm(GEN_TX_PSK), TXG_OK);
+    CHECK_EQ(gen_tx_armed(GEN_TX_BBS), 0);      /* arming does disarm the others */
+    CHECK_EQ(gen_tx_start(&am, 14070000u, RADIO_USB), TXG_OK);
+    CHECK_EQ(audio_src, RADIO_TX_AUDIO_ARM);
+    src_calls = 0;
+    CHECK_EQ(gen_tx_check(&am, 14070000u, RADIO_USB), TXG_OK);
+    CHECK_EQ(src_calls, 0);
+    CHECK_EQ(audio_src, RADIO_TX_AUDIO_ARM);    /* the one on keeps its sound */
+    CHECK_EQ(gen_tx_check(&fm, HZ_14, RADIO_USB), GEN_TX_BUSY);
+    gen_tx_stop();
+    gen_tx_poll();
+}
+
 /* FREQ, to its end: asked once with the mode's seconds and source; the
  * voc task runs the mode; let go once the voc task has sent it all */
 static void freq_run(void)
@@ -634,6 +695,7 @@ int main(void)
     locks();
     arming();
     refusals();
+    prechecks();
     freq_run();
     freq_ends();
     audio_run();

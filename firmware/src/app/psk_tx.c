@@ -66,6 +66,9 @@ int psk_tx_send(const char *text, int mode, int audio_hz, uint32_t hz, int radio
         return TXG_LOCKED;
     if (sending)
         return GEN_TX_BUSY;
+    why = gen_tx_check(&psk_mode, hz, radio_mode);  /* before arming: a press that cannot send */
+    if (why != TXG_OK)                              /* leaves another mode armed (#109 A4) */
+        return why;
     why = gen_tx_arm(GEN_TX_PSK);
     if (why != TXG_OK)
         return why;

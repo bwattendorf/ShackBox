@@ -301,13 +301,19 @@ static int can_ask(int mode)
         menu_ui_note(n);
         return -1;
     }
-    why = gen_tx_arm(kind_of(mode));
+    /* what would refuse it, before arming: arming disarms every other
+       mode (the BBS's AUTO, the APRS timer; #109 A4) */
+    why = gen_tx_check(mode_of(mode), radio.hz, radio.mode);
+    if (why == TXG_OK)
+        why = gen_tx_arm(kind_of(mode));
     if (why != TXG_OK) {
         if (why == TXG_LOCKED)
             format(n, sizeof n, "%s TX locked: bench check first", name_of(mode));
-        else
+        else if (why == TXG_NO_OPERATOR || why == TXG_TX_OFF)
             format(n, sizeof n, "%s", why == TXG_NO_OPERATOR ? "FT8: touch the screen to transmit"
                                       : "FT8: transmit is off (SET > Function)");
+        else
+            format(n, sizeof n, "%s: %s", name_of(mode), why == TXG_NO_MODE ? "USB only" : gen_tx_why_text(why));
         menu_ui_note(n);
         return -1;
     }

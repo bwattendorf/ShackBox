@@ -247,6 +247,17 @@ const char *gen_tx_why_text(int why);
  *   TXG_LOCKED       the mode has no signal for its carrier
  *   GEN_TX_NO_SOUND  AUDIO with the ARM's sound compiled off */
 int gen_tx_start(const struct gen_tx_mode *m, uint32_t hz, int mode);
+/* -- before arming (#109 A4): what gen_tx_arm and then gen_tx_start would
+ * refuse @m at @hz in @mode, without arming anything (gen_tx_arm disarms
+ * every other mode: the BBS's AUTO, the APRS timer), so a press that
+ * cannot send leaves them as they were. TXG_OK, or the first of
+ * gen_tx_arm's answers (TXG_TX_OFF, TXG_LOCKED, TXG_NO_OPERATOR), then
+ * gen_tx_start's (GEN_TX_NOT_READY, GEN_TX_BUSY, TXG_NO_MODE,
+ * TXG_OUT_OF_BAND and the other tx_guard_freq answers, TXG_LOCKED,
+ * GEN_TX_NO_SOUND), in their order. Busy counts @m's own kind's
+ * transmission as none (a press during its own contact). Only reads:
+ * the arming and the start check again. Any task. */
+int gen_tx_check(const struct gen_tx_mode *m, uint32_t hz, int mode);
 /* main.c's radio loop, every 10 ms (AUDIO needs one at least every 20 ms) */
 void gen_tx_poll(void);
 /* any task: end it at the next poll (the operator's stop, the page closing) */

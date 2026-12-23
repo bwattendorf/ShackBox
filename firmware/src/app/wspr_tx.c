@@ -157,27 +157,31 @@ int wspr_tx_request(void)
         wspr_tx_cancel();
         return TXG_OK;
     }
+    /* everything that would make the press fail, before arming: arming
+       disarms every other mode (the BBS's AUTO, the APRS timer; #109 A4) */
+    why = gen_tx_check(&wspr_mode, radio.hz, radio.mode);
+    if (why != TXG_OK) {
+        note(why == TXG_LOCKED ? "locked (bench check first)" : gen_tx_why_text(why));
+        return why;
+    }
+    if (me(w.call, w.grid)) {
+        note("no call or grid (console: ft8 call, ft8 grid)");
+        return TXG_LOCKED;
+    }
+    if (!wspr_tx_message_ok(w.call, w.grid)) {
+        note("WSPR takes a plain call (no /) and a 4-character grid");
+        return TXG_LOCKED;
+    }
+    if (ft8_rx_utc_ms() < 0) {
+        note("no UTC time: the GPS on");
+        return TXG_LOCKED;
+    }
     why = gen_tx_arm(GEN_TX_WSPR);
     if (why != TXG_OK) {
         note(why == TXG_LOCKED ? "locked (bench check first)" : tx_guard_why_text(why));
         return why;
     }
     w.dbm = wspr_tx_dbm_of(tx_guard_ceiling());
-    if (me(w.call, w.grid)) {
-        gen_tx_disarm(GEN_TX_WSPR);
-        note("no call or grid (console: ft8 call, ft8 grid)");
-        return TXG_LOCKED;
-    }
-    if (!wspr_tx_message_ok(w.call, w.grid)) {
-        gen_tx_disarm(GEN_TX_WSPR);
-        note("WSPR takes a plain call (no /) and a 4-character grid");
-        return TXG_LOCKED;
-    }
-    if (ft8_rx_utc_ms() < 0) {
-        gen_tx_disarm(GEN_TX_WSPR);
-        note("no UTC time: the GPS on");
-        return TXG_LOCKED;
-    }
     w.bad = 0;
     w.waiting = 1;
     w.note[0] = 0;

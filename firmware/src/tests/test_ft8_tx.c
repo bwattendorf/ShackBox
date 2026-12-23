@@ -240,6 +240,48 @@ static void locks(void)
     CHECK_EQ(asks, 0);
 }
 
+/* #109 A4: a press that cannot send (the wrong radio mode, another
+ * transmission on) is refused before arming and leaves the BBS's AUTO
+ * armed, in FT8, FT4 and JT65 */
+static void others_kept(void)
+{
+    static const int kinds[] = { GEN_TX_FT8, GEN_TX_FT4, GEN_TX_JT65 };
+
+    for (int k = 0; k < 3; k++) {
+        reset();
+        page_ft4 = k == 1;
+        page_jt65 = k == 2;
+        CHECK_EQ(gen_tx_unlock(kinds[k], 1, 1), 0);
+        CHECK_EQ(gen_tx_unlock(GEN_TX_BBS, 1, 1), 0);
+        tx_guard_operator();
+        CHECK_EQ(gen_tx_arm(GEN_TX_BBS), TXG_OK);
+        radio.mode = RADIO_LSB;
+        CHECK_EQ(ft8_tx_cq(), -1);
+        CHECK(has(last_note, "USB only"));
+        CHECK_EQ(gen_tx_armed(kinds[k]), 0);
+        CHECK_EQ(gen_tx_armed(GEN_TX_BBS), 1);
+        radio.mode = RADIO_USB;
+        radio_tx.on = 1;                /* another transmission on */
+        CHECK_EQ(ft8_tx_cq(), -1);
+        CHECK(has(last_note, "another transmission"));
+        CHECK_EQ(gen_tx_armed(GEN_TX_BBS), 1);
+        radio_tx.on = 0;
+        /* Transmit OFF is still said first */
+        tx_guard_set_enabled(0);
+        CHECK_EQ(ft8_tx_cq(), -1);
+        CHECK(has(last_note, "transmit is off"));
+        tx_guard_set_enabled(1);
+        tx_guard_operator();
+        /* one that can: armed, the BBS disarmed by it, as before */
+        CHECK_EQ(ft8_tx_cq(), 0);
+        CHECK_EQ(gen_tx_armed(kinds[k]), 1);
+        CHECK_EQ(gen_tx_armed(GEN_TX_BBS), 0);
+        ft8_tx_stop();
+        CHECK_EQ(asks, 0);
+    }
+    page_ft4 = page_jt65 = 0;
+}
+
 /* run the voc task's side of the transmission now on: samples and the
    tones' spread, milli-Hz */
 static long voc_run(long *lo, long *hi)
@@ -614,6 +656,7 @@ int main(void)
 #endif
     cycles();
     locks();
+    others_kept();
     cq_ft4();
     cq_ft8();
     answer();

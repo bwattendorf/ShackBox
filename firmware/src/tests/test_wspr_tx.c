@@ -205,6 +205,48 @@ static void refusals(void)
     CHECK_EQ(asks, 0);
 }
 
+/* #109 A4: a press that cannot send (no call, no UTC, a call WSPR
+ * cannot carry, LSB, the radio busy) arms nothing and leaves the BBS's
+ * AUTO and the timed beacon armed */
+static void others_kept(void)
+{
+    static const int kinds[] = { GEN_TX_BBS, GEN_TX_TBEACON };
+
+    for (unsigned i = 0; i < 2; i++) {
+        reset();
+        CHECK_EQ(gen_tx_unlock(GEN_TX_WSPR, 1, 1), 0);
+        CHECK_EQ(gen_tx_unlock(kinds[i], 1, 1), 0);
+        tx_guard_operator();
+        CHECK_EQ(gen_tx_arm(kinds[i]), TXG_OK);
+        set.ft8_call[0] = 0;
+        CHECK_EQ(wspr_tx_request(), TXG_LOCKED);            /* no call */
+        CHECK_EQ(gen_tx_armed(kinds[i]), 1);
+        memcpy(set.ft8_call, "K1ABC/P", 8);
+        CHECK_EQ(wspr_tx_request(), TXG_LOCKED);            /* not a plain call */
+        CHECK_EQ(gen_tx_armed(kinds[i]), 1);
+        memcpy(set.ft8_call, "K1ABC", 6);
+        utc = -1;
+        CHECK_EQ(wspr_tx_request(), TXG_LOCKED);            /* no time */
+        CHECK_EQ(gen_tx_armed(kinds[i]), 1);
+        utc = 10000;
+        radio.mode = RADIO_LSB;
+        CHECK_EQ(wspr_tx_request(), TXG_NO_MODE);
+        CHECK_EQ(gen_tx_armed(kinds[i]), 1);
+        radio.mode = RADIO_USB;
+        radio_tx.on = 1;
+        CHECK_EQ(wspr_tx_request(), GEN_TX_BUSY);
+        CHECK_EQ(gen_tx_armed(kinds[i]), 1);
+        radio_tx.on = 0;
+        CHECK_EQ(gen_tx_armed(GEN_TX_WSPR), 0);
+        CHECK_EQ(wspr_tx_busy(), 0);
+        CHECK_EQ(wspr_tx_request(), TXG_OK);                /* one that can: as before */
+        CHECK_EQ(gen_tx_armed(GEN_TX_WSPR), 1);
+        CHECK_EQ(gen_tx_armed(kinds[i]), 0);
+        wspr_tx_cancel();
+        CHECK_EQ(asks, 0);
+    }
+}
+
 /* one press, one transmission: asked once at the even minute; the tones */
 static void one_press(void)
 {
@@ -348,6 +390,7 @@ int main(void)
     power_and_time();
     message_check();
     refusals();
+    others_kept();
     one_press();
     return check_done("test_wspr_tx");
 }
