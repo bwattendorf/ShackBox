@@ -21,11 +21,11 @@ radio as it is:
 
 ShackBox never writes the radio's flash or EEPROMs.
 
-This archive holds no Icom code. Two files on the card come from Icom's
-official update package, and you make them yourself, on your own
-computer, from your own copy of it: FPGA.BIN and the hook package
-705SDB40.dat. Do not pass them on, and do not use files someone else
-made.
+This archive holds no Icom code. One file on the card comes from Icom's
+official update package, and you make it yourself, on your own computer,
+from your own copy of it: the hook package 705SDB40.dat. Do not pass it
+on, and do not use one someone else made. FPGA.BIN is no longer needed
+(step 1).
 
 You need
 --------
@@ -41,11 +41,18 @@ You need
 - A FAT32 SD card.
 - A backup of the radio first (docs/install.md, "1. Back up the radio").
 
-1. Make FPGA.BIN
-----------------
+1. FPGA.BIN: no longer needed
+-----------------------------
 
-The FPGA's bitstream is Icom's; ShackBox uses it as it is, from your own
-package. In the folder of this archive:
+ShackBox starts on Open705's own FPGA design, IC-705/FPGATEST.BIN in this
+archive (VA3BPF, MIT licence), when the archive has it. Transmit on it is
+refused until you allow it at SET > Function > TX on Test FPGA, at every
+start: on SSB and data it puts out the opposite sideband only 14 to 34 dB
+down, a fault being fixed. Stock's FPGA is in the radio's own flash: choose
+SET > Function > FPGA: Stock (and restart) to use it, and the radio falls
+back to it by itself, and says so, if FPGATEST.BIN is missing or does not
+start. Only if you want stock's FPGA.BIN on the card anyway, make it from
+your own package, in the folder of this archive:
 
     python3 tools/decoder/ic705_decode.py 705E140.dat dec
     python3 tools/dsp_split.py dec/dsp.image.bin split
@@ -75,7 +82,8 @@ do not install anything.
     \IC-705\APP.BIN                   from IC-705/ in this archive
     \IC-705\DSPPROG.BIN               from IC-705/ in this archive
     \IC-705\WORLD.MAP                 from IC-705/ in this archive
-    \IC-705\FPGA.BIN                  the one you made in step 1
+    \IC-705\FPGATEST.BIN              from IC-705/ in this archive (Open705's FPGA)
+    \IC-705\FPGA.BIN                  optional: only if you made it in step 1
     \IC-705\Firmware\705SDB40.dat     the one you made in step 2
     \IC-705\Firmware\705E140.dat      Icom's official package, to go back
 

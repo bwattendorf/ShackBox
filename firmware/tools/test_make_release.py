@@ -47,15 +47,47 @@ def using(root):
     guide = write(root / "docs/INSTALL.md", GUIDE)
     for img in ("start-screen.png", "time-set.png"):
         write(root / "docs/images" / img, b"\x89PNG fake " + img.encode())
-    saved_r = release.CARD_DEFAULT, release.TOOLS, release.DOCS, release.README
-    saved_m = M.SETUP, M.EXTRA_TOOLS, M.INSTALL_MD, M.DOCS_DIR
+    # a made-up FPGATEST.BIN, pinned for the test as release.FPGATEST_SHA256 pins VA3BPF's
+    fpga = write(root / "fw/card/FPGATEST.BIN", b"made-up Open705 bitstream " + bytes(300))
+    saved_r = release.CARD_DEFAULT, release.TOOLS, release.DOCS, release.README, release.FPGATEST_SHA256
+    saved_m = M.SETUP, M.EXTRA_TOOLS, M.INSTALL_MD, M.DOCS_DIR, M.FPGATEST_DEFAULT
     release.CARD_DEFAULT, release.TOOLS, release.DOCS, release.README = card, tools, docs, readme
+    release.FPGATEST_SHA256 = hashlib.sha256(fpga.read_bytes()).hexdigest()
     M.SETUP, M.EXTRA_TOOLS, M.INSTALL_MD, M.DOCS_DIR = setup, extra, guide, root / "docs"
+    M.FPGATEST_DEFAULT = fpga
     try:
         yield card, tools, docs, extra, setup, guide
     finally:
-        release.CARD_DEFAULT, release.TOOLS, release.DOCS, release.README = saved_r
-        M.SETUP, M.EXTRA_TOOLS, M.INSTALL_MD, M.DOCS_DIR = saved_m
+        release.CARD_DEFAULT, release.TOOLS, release.DOCS, release.README, release.FPGATEST_SHA256 = saved_r
+        M.SETUP, M.EXTRA_TOOLS, M.INSTALL_MD, M.DOCS_DIR, M.FPGATEST_DEFAULT = saved_m
+
+
+# commands a launcher must never run: downloads, other programs, admin rights
+FORBIDDEN = ("powershell", "curl", "wget", "bitsadmin", "invoke-webrequest", "certutil -urlcache", "runas",
+             "start ", "msiexec", "reg ", "schtasks", "del ", "rmdir", "format ")
+
+
+def launcher_checks(name, text, tool, names, p):
+    """The Windows launcher @name (its archive text): CRLF, finds Python 3 (py -3, then python),
+    names python.org, runs @tool next to it with the user's arguments, pauses, nothing else."""
+    lines = text.split("\r\n")
+    ok("\r\n" in text and "\n" not in text.replace("\r\n", ""), "%s: CRLF line ends only" % name)
+    ok(lines[0].lower() == "@echo off", "%s: @echo off first" % name)
+    code = [ln.strip() for ln in lines if ln.strip() and not ln.strip().lower().startswith(("rem", "echo", "::"))]
+    ok('set "TOOL=%s"' % tool in code and any(ln.endswith('"%TOOL%" %*') for ln in code),
+       "%s: runs %s with the user's arguments (%%*)" % (name, tool))
+    first_py = next((i for i, ln in enumerate(code) if ln.startswith("py -3")), None)
+    first_python = next((i for i, ln in enumerate(code) if "python -c" in ln), None)
+    ok(first_py is not None and first_python is not None and first_py < first_python,
+       "%s: tries the py launcher, then python" % name)
+    ok("sys.version_info >= (3, 8)" in text, "%s: asks for Python 3.8 or newer" % name)
+    ok("https://www.python.org/downloads/" in text, "%s: says where to get Python" % name)
+    ok(any(ln.lower() == "pause" for ln in code), "%s: pauses at the end" % name)
+    ok(not any(f in ln.lower() for ln in code for f in FORBIDDEN),
+       "%s: runs nothing but Python and the tool (no download, no admin)" % name)
+    ok(all(ln.lower().startswith("echo") or "pip" not in ln.lower() for ln in code + [""]),
+       "%s: pip only named, never run" % name)
+    ok(p + tool.replace("%HERE%", "").replace("\\", "/") in names, "%s: its tool is in the archive" % name)
 
 
 def run(argv):
@@ -81,10 +113,19 @@ def main():
             p = "ShackBox-0.5.0/"
             want = {p + "IC-705/" + n for n in card} | {p + n for n in tools} | {p + n for n in docs}
             want |= {p + n for n in extra}
-            want |= {p + n for n in ("shackbox-setup.py", "shackbox-setup.bat", "INSTALL.md", "INSTALL.txt",
-                                     "images/start-screen.png", "images/time-set.png", "SHA256SUMS.txt")}
+            want |= {p + n for n in ("shackbox-setup.py", "INSTALL.md", "INSTALL.txt", "README-WINDOWS.txt",
+                                     "ShackBox-Setup.bat", "ShackBox-Update.bat", "ShackBox-EEPROM-Backup.bat",
+                                     "IC-705/FPGATEST.BIN", "images/start-screen.png", "images/time-set.png",
+                                     "SHA256SUMS.txt")}
             ok(names == want, "archive's files: %s" % sorted(names ^ want))
-            ok(not any("FPGA" in n.upper() or n.upper().endswith(".DAT") for n in names), "no FPGA.BIN, no .dat")
+            ok(not any(Path(n).name.upper() == "FPGA.BIN" or n.upper().endswith(".DAT") for n in names),
+               "no FPGA.BIN, no .dat")
+            ok([n for n in names if "FPGA" in n.upper()] == [p + "IC-705/FPGATEST.BIN"],
+               "the only FPGA file is IC-705/FPGATEST.BIN")
+            ok(hashlib.sha256(zf.read(p + "IC-705/FPGATEST.BIN")).hexdigest() == release.FPGATEST_SHA256,
+               "FPGATEST.BIN: the pinned one")
+            ok(not [n for n in names if release.icom_reasons(n, zf.read(n))],
+               "no file in the archive looks like Icom's")
             ok(p + "README-INSTALL.txt" not in names, "the guide is INSTALL.md/.txt, not the old README-INSTALL")
             for n in ("tools/decoder/LICENSE", "tools/hook/make_dat.py", "tools/hook/hook.bin",
                       "tools/hook/hook_diag.bin", "tools/dsp_split.py", "THIRD_PARTY_NOTICES.txt", "LICENSE.txt"):
@@ -97,8 +138,19 @@ def main():
             ok("Icom (https://www.icomjapan.com/)" in txt and "step 3" in txt and "](#" not in txt,
                "INSTALL.txt: links written out")
             ok("\r\n" in txt, "INSTALL.txt: Windows line ends, for Notepad")
-            bat = zf.read(p + "shackbox-setup.bat").decode()
-            ok("shackbox-setup.py" in bat and "\r\n" in bat, "shackbox-setup.bat starts the setup")
+            for bat, tool in (("ShackBox-Setup.bat", "%HERE%shackbox-setup.py"),
+                              ("ShackBox-Update.bat", "%HERE%tools\\ic705_update.py"),
+                              ("ShackBox-EEPROM-Backup.bat", "%HERE%tools\\eeprom_backup.py")):
+                text = zf.read(p + bat).decode()
+                ok(text.replace("\r\n", "\n") == M.WINDOWS[bat].read_bytes().decode().replace("\r\n", "\n"),
+                   "%s is tools/windows/%s" % (bat, bat))
+                launcher_checks(bat, text, tool, names, p)
+            rw = zf.read(p + "README-WINDOWS.txt").decode()
+            ok("ShackBox 0.5.0 on Windows" in rw and "{version}" not in rw, "README-WINDOWS.txt: version filled in")
+            ok("\r\n" in rw and "\n" not in rw.replace("\r\n", ""), "README-WINDOWS.txt: CRLF, for Notepad")
+            ok("certutil -hashfile" in rw and "Get-FileHash" in rw, "README-WINDOWS.txt: how to check a SHA-256")
+            for bat in ("ShackBox-Setup.bat", "ShackBox-Update.bat", "ShackBox-EEPROM-Backup.bat"):
+                ok(bat in rw, "README-WINDOWS.txt names %s" % bat)
             lines = zf.read(p + "SHA256SUMS.txt").decode().splitlines()
             listed = {ln.split("  ", 1)[1]: ln.split("  ", 1)[0] for ln in lines}
             ok(set(listed) == {n[len(p):] for n in names} - {"SHA256SUMS.txt"}, "SHA256SUMS.txt lists every file")
@@ -138,6 +190,21 @@ def main():
             ok(status == 2 and "image CRC is wrong" in err and not (root / "dist-bad").exists(),
                "--app with a damaged app: refused, nothing written (%s)" % err)
 
+            # FPGATEST.BIN: required, and only the pinned one
+            fp = M.FPGATEST_DEFAULT
+            fp.rename(fp.with_name("away.bin"))
+            status, err = run(["--version", "0.5.0", "--out", str(root / "dist-nofpga")])
+            ok(status == 2 and "FPGATEST.BIN: missing" in err and "Open705 v0.3.0" in err
+               and not (root / "dist-nofpga").exists(), "no FPGATEST.BIN: refused, says where it comes from")
+            fp.with_name("away.bin").rename(fp)
+            other = write(root / "other/FPGATEST.BIN", b"another bitstream " + bytes(300))
+            status, err = run(["--version", "0.5.0", "--fpgatest", str(other), "--out", str(root / "dist-other")])
+            ok(status == 2 and "not the Open705 FPGA" in err and not (root / "dist-other").exists(),
+               "an FPGATEST.BIN that is not the pinned one: refused (%s)" % err.strip()[:200])
+            status, err = run(["--version", "0.5.0", "--fpgatest", str(fp), "--out", str(root / "dist-given")])
+            ok(status == 0 and zipfile.ZipFile(root / "dist-given/ShackBox-0.5.0.zip").read(
+                "ShackBox-0.5.0/IC-705/FPGATEST.BIN") == fp.read_bytes(), "--fpgatest FILE: taken")
+
             # the Icom refusals still apply, to every kind of file in it
             out2 = root / "dist2"
             fpga = write(root / "x/FPGA.BIN", b"\xff" * 64)
@@ -152,7 +219,8 @@ def main():
             ok(status == 2 and "FPGA.BIN" in err and "705SDB40.dat" in err and not out2.exists(),
                "--card build/card/IC-705 with FPGA.BIN and the hook package: refused")
             # Icom's package passed off as one of the new pieces
-            for key, holder in (("tools/eeprom_backup.py", M.EXTRA_TOOLS), ("tools/hook/hook_diag.bin", M.EXTRA_TOOLS)):
+            for key, holder in (("tools/eeprom_backup.py", M.EXTRA_TOOLS), ("tools/hook/hook_diag.bin", M.EXTRA_TOOLS),
+                                ("ShackBox-Update.bat", M.WINDOWS), ("README-WINDOWS.txt", M.WINDOWS)):
                 good = holder[key]
                 holder[key] = write(root / "y" / Path(key).name, release.ICOM_PACKAGE_MAGIC + bytes(80))
                 status, err = run(["--version", "0.5.0", "--out", str(out2)])
@@ -193,6 +261,10 @@ def main():
 
         ok(M.images_of("![a](images/x.png) ![b](images/x.png) ![c](images/y.jpg)") == ["images/x.png", "images/y.jpg"],
            "images_of: each picture once")
+    # the real notices name the FPGA the release ships, with its licence and pin
+    notices = release.DOCS["THIRD_PARTY_NOTICES.txt"].read_text(encoding="utf-8")
+    ok("FPGATEST.BIN" in notices and release.FPGATEST_SHA256 in notices and "The Open705 authors" in notices,
+       "THIRD_PARTY_NOTICES.txt: FPGATEST.BIN, its SHA-256 and Open705's MIT notice")
 
     print("test_make_release: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0

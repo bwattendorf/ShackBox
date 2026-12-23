@@ -52,7 +52,9 @@
   checks it against its pinned SHA-256. Stock's FPGA stays in your radio's flash: choose SET &gt;
   Function &gt; FPGA: Stock to use it, and the radio falls back to it by itself, and says so, if
   <code>FPGATEST.BIN</code> is missing or does not start. Transmit on Open705's FPGA is refused until
-  you allow it at SET &gt; Function &gt; TX on Test FPGA (at every start): it is not bench-checked yet.</p>
+  you allow it at SET &gt; Function &gt; TX on Test FPGA (at every start): it has a known transmit fault
+  (on SSB and data the opposite sideband is only 14&ndash;34&nbsp;dB down) that is being fixed, so transmit
+  on stock's FPGA (SET &gt; Function &gt; FPGA: Stock) until then.</p>
   <p id="release-status" class="status" role="status" aria-live="polite">Loading the ShackBox release files...</p>
 </section>
 
@@ -193,9 +195,10 @@
   <h2 id="tested-h">What is tested and what is not</h2>
   <ul>
     <li>Tested on a computer: with Icom's <code>705E140.dat</code>, this page's <code>705SDB40.dat</code>
-      is byte-identical to <code>shackbox-setup</code>'s. This page no longer makes <code>FPGA.BIN</code>
-      and adds <code>FPGATEST.BIN</code>; <code>shackbox-setup</code> still makes <code>FPGA.BIN</code>,
-      so the two cards differ in those files.</li>
+      is byte-identical to <code>shackbox-setup</code>'s. Both now lay out the same files in the same
+      order (<code>FPGATEST.BIN</code>, no <code>FPGA.BIN</code>), checked by the site's tests on made-up
+      files; the byte-for-byte run of the whole folder with Icom's real package is due again for this
+      release.</li>
     <li>When the card is written straight to a folder, every file is read back and checked against
       the card's <code>SHA256SUMS.txt</code>; a file that does not match is deleted and the page says so.</li>
     <li>Not tried on a radio: a card made by this page.</li>

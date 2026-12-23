@@ -139,6 +139,10 @@ def apply_hook(fake, hook, stray=None, body_change=None, header_change=False):
 
 # ------------------------------------------------------------------ the run, with made-up parts
 
+# a made-up Open705 bitstream, pinned for the tests as S.FPGATEST_SHA256 pins VA3BPF's
+FAKE_FPGATEST = b"made-up Open705 bitstream " + bytes(200)
+
+
 def layout(root, hook=b"\xe1\xa0\x00\x00" * 40):
     """A release folder: made-up card files, SHA256SUMS.txt, the real decoder, a made-up hook.bin."""
     files = {
@@ -146,6 +150,7 @@ def layout(root, hook=b"\xe1\xa0\x00\x00" * 40):
         "APP.BIN": b"IC705SDB" + b"app" * 200,
         "DSPPROG.BIN": b"\xa5" + bytes(200),
         "WORLD.MAP": b"SBWMAP1\n" + bytes(64),
+        "FPGATEST.BIN": FAKE_FPGATEST,
     }
     rel = root / "release"
     for n, d in files.items():
@@ -202,6 +207,10 @@ def main():
         fpga = b"\x5a\x3c" * 900
         fake = fake_package(fpga=fpga)
         pkg = write(root / "pkgs/705E140.dat", fake.data)
+        saved_pin = S.FPGATEST_SHA256
+        ok(saved_pin == "64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65",
+           "the pin is VA3BPF's Open705 v0.3.0 FPGATEST.BIN")
+        S.FPGATEST_SHA256 = hashlib.sha256(FAKE_FPGATEST).hexdigest()
         tools, files = layout(root)
         hook = (tools["hook_dir"] / "hook.bin").read_bytes()
         known = {hashlib.sha256(fake.data).hexdigest(): dict(
@@ -337,11 +346,11 @@ def main():
         status, out, _ = go(args(package=str(jpkg), card=str(jcard), japanese_untested=True), runner_=jrunner)
         jic = jcard / "IC-705"
         ok(status == 0 and (jic / "Firmware/705J140.dat").read_bytes() == jfake.data
-           and (jic / "FPGA.BIN").read_bytes() == fpga
+           and not (jic / "FPGA.BIN").exists() and (jic / "FPGATEST.BIN").read_bytes() == FAKE_FPGATEST
            and S.check_hook_package(jfake.data, (jic / "Firmware/705SDB40.dat").read_bytes(), hook, tools) == [],
            "a J run with the flag: done, 705J140.dat and 705SDB40.dat on the card (%s) %s" % (status, out[-300:]))
-        ok("NOT TESTED" in out and "never been tried" in out and "SHA-256 as expected" in out,
-           "a J run: said to be untested, FPGA.BIN hash checked")
+        ok("NOT TESTED" in out and "never been tried" in out and "SHA-256 as pinned" in out,
+           "a J run: said to be untested, FPGATEST.BIN hash checked")
         S.AUX_OMITTED_PACKAGES = set()
         jcard2 = root / "jcard2"
         jcard2.mkdir()
@@ -426,13 +435,13 @@ def main():
         status, out, _ = go(args(package=str(epkg), card=str(ecard), untested=True), runner_=erunner)
         eic = ecard / "IC-705"
         ok(status == 0 and (eic / "Firmware/705E141.dat").read_bytes() == efake.data
-           and (eic / "FPGA.BIN").read_bytes() == fpga
+           and not (eic / "FPGA.BIN").exists() and (eic / "FPGATEST.BIN").read_bytes() == FAKE_FPGATEST
            and S.check_hook_package(efake.data, (eic / "Firmware/705SDB40.dat").read_bytes(), hook, tools) == [],
            "an E 1.41 run with the flag: done, 705E141.dat and 705SDB40.dat on the card (%s) %s" % (status, out[-300:]))
         ok("705E141.dat, version 1.41 (E): NOT TESTED" in out
            and "checked on a computer, not yet installed on a radio with ShackBox" in out
-           and "SHA-256 as expected" in out and "REMEMBER: 705E141.dat" in out,
-           "an E 1.41 run: said to be untested, FPGA.BIN hash checked: %s" % out)
+           and "SHA-256 as pinned" in out and "REMEMBER: 705E141.dat" in out,
+           "an E 1.41 run: said to be untested, FPGATEST.BIN hash checked: %s" % out)
         S.UNTESTED_PACKAGES, S.AUX_OMITTED_PACKAGES = saved_lists
         S.MAIN_SIZE = saved_main
         S.STOCK_BOOTSTRAP_MD5 = stock
@@ -522,7 +531,7 @@ def main():
         ok(status == 0, "a run: done (%s): %s" % (status, out[-500:]))
         ok(sorted(os.listdir(root)) == siblings, "a run: nothing written next to the card folder")
         ic = card / "IC-705"
-        want = {"BOOT.BIN", "APP.BIN", "DSPPROG.BIN", "WORLD.MAP", "FPGA.BIN", "SHA256SUMS.txt",
+        want = {"BOOT.BIN", "APP.BIN", "DSPPROG.BIN", "WORLD.MAP", "FPGATEST.BIN", "SHA256SUMS.txt",
                 "Firmware", "Firmware/705SDB40.dat", "Firmware/705E140.dat", "APPS", "SAT"}
         got = {p.relative_to(ic).as_posix() for p in ic.rglob("*")}
         ok(got == want, "the card's files: %s" % sorted(got ^ want))
@@ -538,7 +547,11 @@ def main():
         ok(list(S.CARD_FOLDERS) == listed,
            "CARD_FOLDERS is tools/card_folders.txt's list (the radio's: test_sd_layout.c): %s"
            % sorted(set(S.CARD_FOLDERS) ^ set(listed)))
-        ok((ic / "FPGA.BIN").read_bytes() == fpga, "FPGA.BIN on the card")
+        ok(not (ic / "FPGA.BIN").exists() and "Making FPGA.BIN" not in out,
+           "no FPGA.BIN made or written (stock's FPGA is in the radio's flash)")
+        ok((ic / "FPGATEST.BIN").read_bytes() == FAKE_FPGATEST, "FPGATEST.BIN, the release's, on the card")
+        ok("SET > Function > FPGA: Stock" in out and "TX on Test FPGA" in out,
+           "next steps: transmit on Open705's FPGA refused, Stock one choice away")
         ok((ic / "Firmware/705E140.dat").read_bytes() == fake.data, "the stock package on the card, to go back")
         ok(S.check_hook_package(fake.data, (ic / "Firmware/705SDB40.dat").read_bytes(), hook, tools) == [],
            "705SDB40.dat on the card passes the check")
@@ -658,8 +671,8 @@ def main():
         ok(status == 0 and all((card4 / "IC-705/APPS" / n).is_file() and (card4 / "IC-705/APPS" / n).read_bytes() == d for n, d in good_apps.items()),
            "the release's apps: on the card in IC-705/APPS (%s %s)" % (status, out[-300:]))
         sums4 = (card4 / "IC-705/SHA256SUMS.txt").read_text() if status == 0 else ""
-        ok([ln.split("  ", 1)[1] for ln in sums4.splitlines()][:6] ==
-           ["BOOT.BIN", "APP.BIN", "DSPPROG.BIN", "WORLD.MAP", "APPS/HAMCLOCK.BIN", "APPS/XARA.BIN"],
+        ok([ln.split("  ", 1)[1] for ln in sums4.splitlines()][:7] ==
+           ["BOOT.BIN", "APP.BIN", "DSPPROG.BIN", "WORLD.MAP", "FPGATEST.BIN", "APPS/HAMCLOCK.BIN", "APPS/XARA.BIN"],
            "the apps after the release's files, sorted, in the card's SHA256SUMS.txt: %r" % sums4[:400])
         ok("%s  APPS/XARA.BIN\n" % hashlib.sha256(good_apps["XARA.BIN"]).hexdigest() in sums4,
            "APPS/XARA.BIN's line in the card's SHA256SUMS.txt")
@@ -699,6 +712,24 @@ def main():
         ok(status == 2 and "SHA256SUMS" in out and not any(card3.iterdir()),
            "a damaged release file: refused, nothing written")
         write(tools["card"] / "APP.BIN", good_app)
+        # FPGATEST.BIN: required, and only the pinned one (even with a matching SHA256SUMS.txt)
+        (tools["card"] / "FPGATEST.BIN").rename(tools["card"] / "FPGATEST.away")
+        status, out, _ = go(args(package=str(pkg), card=str(card3)))
+        ok(status == 2 and "FPGATEST.BIN is missing" in out and not any(card3.iterdir()),
+           "a release without FPGATEST.BIN: refused, nothing written")
+        (tools["card"] / "FPGATEST.away").rename(tools["card"] / "FPGATEST.BIN")
+        S.FPGATEST_SHA256 = "0" * 64
+        status, out, _ = go(args(package=str(pkg), card=str(card3)))
+        ok(status == 2 and "not the Open705 FPGA" in out and not any(card3.iterdir()),
+           "an FPGATEST.BIN that is not the pinned one: refused, nothing written")
+        S.FPGATEST_SHA256 = hashlib.sha256(FAKE_FPGATEST).hexdigest()
+        # an FPGA.BIN the user already has on the card: left as it is, never deleted
+        card8 = root / "card8"
+        write(card8 / "IC-705/FPGA.BIN", b"the user's own stock FPGA.BIN")
+        status, out, _ = go(args(package=str(pkg), card=str(card8)))
+        ok(status == 0 and (card8 / "IC-705/FPGA.BIN").read_bytes() == b"the user's own stock FPGA.BIN"
+           and "FPGA.BIN" not in S.read_sums(card8 / "IC-705/SHA256SUMS.txt"),
+           "an FPGA.BIN already on the card: kept as it is, not in SHA256SUMS.txt (%s)" % out[-200:])
         (tools["hook_dir"] / "hook.bin").rename(tools["hook_dir"] / "hook.away")
         status, out, _ = go(args(package=str(pkg), card=str(card3)))
         ok(status == 2 and "hook.bin is missing" in out, "no hook.bin: refused")
@@ -732,6 +763,7 @@ def main():
         t = S.find_tools()
         ok((t["decoder"] / "ic705_decode.py").is_file() and t["make_dat"].is_file(), "find_tools: the repository")
         S.STOCK_BOOTSTRAP_MD5 = saved_md5
+        S.FPGATEST_SHA256 = saved_pin
 
     print("test_shackbox_setup: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0

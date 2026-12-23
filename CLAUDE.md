@@ -356,6 +356,19 @@ it to In progress when work starts, and when it is done (built and tested
 on the radio) change it to Added (crossed off, add the version) and add it
 to the README's feature tables. Never mark anything Added that has not run
 on a radio; never remove a finished item.
+Adding an item to the site (2026-12-20): one line right after
+`<ul class="ideas reveal" id="idea-list">`, in the form
+`<li class="idea S" data-status="S" data-group="G"><span class="tag">T</span>
+<span class="idea-t">Name</span> <span class="idea-d">One plain
+sentence.</span></li>`, with S = fix (tag Fixing), wip (In progress), plan
+(Planned) or done (Added), and G = the item's area: safety, basics,
+digital, dv, rxonly, operating, maps, apps, network, pc or hardware (the
+same areas as the Ideas list below; home.js IDEA_GROUPS names them). The
+page shows the items under one heading per area with a status filter, and
+every done item in a Done group that starts collapsed; an item with no or
+an unknown data-group shows under "New", and tools/site_test/test_ideas.mjs
+fails until it has a valid one. The same rule is in a comment above the
+list in site/index.html.
 
 **Transmit off by default (Bruce, 2026-12-16):** keep building every
 transmit feature, but ShackBox ships with transmit disabled: one master
@@ -2465,6 +2478,411 @@ shackbox.app: certificate approved 10:12, HTTPS enforced.
   calendar/pop-up part of the net-finder idea above (crates/netfinder does
   the schedule/next-occurrence with DST and the reminder planner); keep them
   one feature. Receive/tune only. Not built.
+
+Index (added 2026-12-22 at the docs-release merge): one line per idea
+with a link to its details in docs/IDEAS.md (written 2026-12-20), grouped
+by the same areas as the site's workbench list. The full entries above
+stay; where an entry above and docs/IDEAS.md differ, the entry above is
+newer. tools/site_test/test_ideas.mjs checks that every link here names
+a heading in docs/IDEAS.md and that every idea there has its line here.
+
+### Ideas by area (details in docs/IDEAS.md)
+
+#### Safety & fixes
+
+- Planned: [Finish the transmit hooks](docs/IDEAS.md#finish-the-transmit-hooks)
+  - Never: airband (ACARS), scanner, NAVTEX, AIS, POCSAG receive, 800 MHz,
+    encrypted anything.
+  - Every hook goes through the one transmit check (Transmit switch OFF by
+    default, Max power cap 1%, SWR trip, watchdog) with a test that it is
+    blocked while OFF and clamped by the cap. Build and test them on the PC;
+    each one is keyed for the first time only with Bruce at the bench, dummy
+    load, SDR watching.
+
+#### Radio basics
+
+- In progress: [Transmit audio EQ presets (K9EID)](docs/IDEAS.md#transmit-audio-eq-presets-k9eid)
+  - Bruce (2026-12-18): the punchy preset is named "K9EID" after Bob Heil's
+    call sign (not "Heil", the company trademark). Bob Heil became a Silent
+    Key on 2024-02-28, so it is a memorial: the site and docs say "In memory
+    of Bob Heil, K9EID", and the button stays "K9EID" (not his full name,
+    which is also the company's name). Before release Bruce sends a courtesy
+    note to Heil Sound; if they object, rename it "Presence".
+  - Curves are our own, not copied from any product. Transmit audio only
+    takes effect inside the existing transmit path (switch, 1% cap, SWR
+    trip, watchdog); check on the bench with the SDR that the EQ does not
+    widen the signal or splatter.
+- In progress: [DSB and ISB](docs/IDEAS.md#dsb-and-isb)
+  - Only after SSB transmit, power control and the SWR cutoff are
+    bench-tested.
+- In progress: [Automatic UTC offset](docs/IDEAS.md#automatic-utc-offset)
+  - Needs a small zone-boundary table (public domain or MIT data, listed in
+    docs/PROVENANCE.md).
+- In progress: [Stock parity and older items](docs/IDEAS.md#stock-parity-and-older-items)
+- In progress: [Instant replay](docs/IDEAS.md#instant-replay)
+  - Playback via a new SHARC word (0x6F, DSPPROG.BIN changed): refused and
+    ended on transmit and in DV modes.
+- In progress: [FPGA choice in the menu](docs/IDEAS.md#fpga-choice-in-the-menu)
+  - While running on the Open705 FPGA, keep transmit off unless the operator
+    confirms, until VA3BPF's harmonics and spurs checks are done; the
+    transmit switch and power cap still apply.
+  - tx_guard refuses with "test FPGA, not allowed yet" until SET > Function
+    > TX on Test FPGA is confirmed on the radio, reset at every start.
+
+#### Digital modes
+
+- In progress: [Winlink in the firmware](docs/IDEAS.md#winlink-in-the-firmware)
+  - The Winlink password is entered on the radio, never on the card or in
+    the log.
+  - Gateway list: GET it and STORE it on the card (Bruce): through Winlink's
+    documented routes only (its API within its published terms, or the
+    catalog request message over the air), cached in \SHACKBOX\CONFIG for
+    offline use with its age shown;
+- In progress: [More modes, in the roadmap order](docs/IDEAS.md#more-modes-in-the-roadmap-order)
+  - all PLANNED, MIT-compatible specifications only
+
+#### Digital voice & networks
+
+- In progress: [Built-in hotspot (MMDVM replacement) with cross-mode](docs/IDEAS.md#built-in-hotspot-mmdvm-replacement-with-cross-mode)
+  - Protocols from published documents only
+    (MMDVMHost/DMRGateway/YSFGateway/DMR2YSF/ Pi-Star/WPSD are GPL: never
+    read).
+  - RF transmit to the handheld via tx_guard (TXG_SRC_HOTSPOT),
+    bench-locked; the unattended-hotspot automatic-control question is
+    Bruce's to decide.
+  - Half duplex: no duplex (two-slot DMR) hotspot and no simultaneous
+    cross-band repeat.
+  - Hotspot answers (Bruce, 2026-12-18 late): the DMR network password is
+    stored on the card like WIFI.TXT (masked on screen, never logged); the
+    DMR network gets the radio's GPS position (Bruce's own choice at run
+    time: the setting defaults to none for every other user, and no repo
+    file holds his real position or grid); after the bench check the hotspot
+    may key UNATTENDED with limits (2 min a call, 60 an hour, Transmit OFF
+    stops it, tx_guard as always).
+  - then fill the gaps (protocols from published docs only, no GPL code),
+    transmit behind the switch, cap and watchdog.
+- Planned: [Hotspot on HamClock, HamClock as an app, online lookups](docs/IDEAS.md#hotspot-on-hamclock-hamclock-as-an-app-online-lookups)
+  - no account-based online lookups without Bruce.
+  - Online lookups (Bruce, 2026-12-18: "good for qrz and also other options
+    along with WiFi and stored data"): QRZ XML with the user's own login,
+    HamQTH, RadioID.net, aprs.fi (own key), each within its terms, OFF until
+    credentials are entered (masked, never logged, HTTPS only for secrets),
+    only for stations heard, results cached on the card for offline use.
+- In progress (built, on master; not yet tried against a real network): [Network Terminal mode for every DV mode](docs/IDEAS.md#network-terminal-mode-for-every-dv-mode)
+  - Protocols from published documents only (no MMDVM/DMRGateway/YSFGateway/
+    ircDDBGateway/Pi-Star code).
+  - A network PTT is not RF, but it still goes out on real reflectors and
+    talk groups: behind its own switch, the operator's call/IDs from DV My
+    Station, the DMR network password on the card (masked, never logged), a
+    talk timeout.
+- In progress: [More digital voice modes](docs/IDEAS.md#more-digital-voice-modes)
+  - Licence check first: the codec2/FreeDV library is LGPL, so it cannot be
+    read or copied; build from published specifications only (the Codec2 and
+    FreeDV mode documents, if their licence allows reading) and check where
+    Open705's c2enc.c came from before reusing it (answered 2026-12-20,
+    Bruce: the M17 code and c2enc.c are ShackBox's own, cleared for use).
+  - ACELP voice per EN 300 395, whose ETSI reference code has its own
+    licence: check before use).
+  - Unencrypted traffic only; never attempt to decode encrypted calls.
+  - Also needed: mapping calls and IDs (DMR ID <-> callsign, from IDS.BIN),
+    talk group or room choice, and each network's cross-mode rules (some
+    forbid or restrict it).
+  - The MMDVM cross-mode tools (DMR2YSF and the like) are GPL: ideas and
+    protocol documents only, never their code.
+  - Transmit to the network side is behind the same switch, cap and
+    watchdog.
+  - Everything that keys goes through the transmit switch, power cap and
+    watchdog.
+
+- In progress: [Talk DV from the web page's microphone](docs/IDEAS.md#talk-dv-from-the-web-pages-microphone)
+  - M17 is cleared (Bruce, 2026-12-20: the M17 code and firmware c2enc.c are
+    ShackBox's own; the LGPL codec2 library stays unread).
+  - Path A keyed only by radio_tx_ask(TXG_SRC_WEB) through tx_guard, radio
+    mic muted; bench (Bruce, dummy load, 1 %, SDR not cabled) first.
+
+#### Receive-only decoders
+
+- In progress: [Scanner mode for public safety listening](docs/IDEAS.md#scanner-mode-for-public-safety-listening)
+  - Encrypted traffic is never decoded: show "encrypted" and move on.
+  - no frequency database is shipped (RadioReference's data may not be
+    redistributed: check its terms before any import tool).
+  - Laws: listening is legal in most of the US, but some states restrict
+    scanners in vehicles (often with an amateur licence exemption) and some
+    countries forbid it: the docs must say so plainly.
+  - The trunking and decoder projects (OP25, DSD, SDRTrunk, trunk-recorder)
+    are GPL: ideas and the published TIA-102 descriptions only, never code.
+- In progress: [800 MHz receive test build and P25 trunk tracking](docs/IDEAS.md#800-mhz-receive-test-build-and-p25-trunk-tracking)
+  - Build it as a SEPARATE receive-only test build (its own branch and card,
+    never in a release build until proven): transmit hard-disabled in that
+    build whatever the setting says, and every change to the PLL table
+    checks the lock flag.
+  - Steps: (1) the bench sweep: the HackRF on receive only as the sweep
+    source into the 705 through an attenuator (HackRF transmit only into the
+    cable, low level, never an antenna)
+  - (2) if a strong local tower is heard, the control channel decode (P25
+    Phase 1 TSBK, from the published TIA-102 description, never
+    OP25/SDRTrunk/DSD code);
+  - encrypted calls show "encrypted" and are skipped.
+  - Laws: say plainly in the docs that listening rules (mobile scanner laws)
+    vary by state.
+  - Add to shackbox.app as Planned now; Added only after it hears a real
+    tower on the radio.
+- In progress: [ACARS receive](docs/IDEAS.md#acars-receive)
+  - Receive only, never transmits (airband transmit is not allowed for
+    amateurs).
+  - The decoders acarsdec and similar are GPL: never read their code; build
+    from public descriptions of the format (ARINC 618 itself is paywalled),
+    cite sources in docs/PROVENANCE.md, and find a real recording to test
+    against. Note for users: in some countries listening to or keeping
+    airband data is restricted; say so in the docs.
+  - Listening: allowed in the US; an offence in the UK (WTA s.48) and
+    Germany; Japan forbids divulging or using it. Docs must say so.
+
+#### Operating (POTA/SOTA, contest, Field Day, fox, emergency)
+
+- In progress: [One-tap activity presets](docs/IDEAS.md#one-tap-activity-presets)
+  - A preset only tunes and opens a page: it never turns transmit on and
+    never keys up.
+- In progress: [POTA/SOTA mode](docs/IDEAS.md#potasota-mode)
+  - To check: whether an APRS spotting gateway exists for POTA/SOTA
+    (spotting over the air; that transmits, so it goes through the transmit
+    switch, power cap and watchdog)
+  - Check each site's terms for automated spot reads and posts first.
+  - POTA's spot API has no published terms or docs: ask POTA before phase 2.
+  - no SOTA network code until the SOTA team approves (Bruce to ask).
+- In progress: [Scout mode](docs/IDEAS.md#scout-mode)
+  - Never transmits.
+- In progress: [Satellite mode](docs/IDEAS.md#satellite-mode)
+  - (3) transmit only after the bench check: FM uplinks with split, tone and
+    Doppler, then linear transponders, all behind the transmit switch, power
+    cap and watchdog.
+- In progress: [Awards and log sync](docs/IDEAS.md#awards-and-log-sync)
+  - Each service's terms checked before any automated access; publish only
+    what the operator chose.
+  - Secrets: API keys, passwords and the LoTW certificate/key live only on
+    the operator's card or radio settings, never in the repo, logs or tests,
+    masked like the Wi-Fi password; uploads never run unattended without the
+    operator turning sync on.
+  - Data: DXCC entity and prefix tables need a source whose licence allows
+    shipping (check cty.dat and ARRL's list; otherwise a user-supplied
+    file); list it in docs/PROVENANCE.md.
+  - The radio only offers its log to a PC it has been paired with (a
+    one-time code shown on the radio), never to any machine on the network;
+    sync on/off is a radio setting, OFF by default.
+- In progress: [Emergency mode](docs/IDEAS.md#emergency-mode)
+  - Check first whether POWER presses reach ShackBox while it runs (the
+    sub-CPU handles keys and power) and that it can't clash with power-off
+    or hold-POWER-for-stock; if not, use another key.
+  - Show a short "Emergency mode" screen with a cancel before anything
+    changes, so a pocket press is harmless.
+  - Loads the operator's net frequencies (a list on the card the operator
+    writes, nothing preset)
+  - Anything that keys up still goes through the transmit switch, power cap
+    and watchdog; the mode never turns transmit on by itself.
+- In progress: [Fox hunting and direction finding](docs/IDEAS.md#fox-hunting-and-direction-finding)
+  - The hound side never transmits.
+  - The fox side (Bruce agreed): the 705 as the hidden transmitter, a timed
+    beacon with the call in CW, behind the transmit switch, power cap and
+    watchdog.
+- In progress: [Contest mode](docs/IDEAS.md#contest-mode)
+  - Any keying goes through the transmit switch, cap and watchdog.
+- In progress: [Field Day](docs/IDEAS.md#field-day)
+
+#### Maps, weather and APRS
+
+- Planned: [Full-screen APRS map, weather and propagation pages](docs/IDEAS.md#full-screen-aprs-map-weather-and-propagation-pages)
+  - BI1BIF's firmware has no open licence: feature ideas from its public
+    announcements only, never its code, files or screenshots copied.
+  - Receive and Wi-Fi only; nothing transmits.
+  - Weather display, more (Bruce, 2026-12-20, "check BI1BIF's weather
+    display"; from BI1BIF's public README and issues only, nothing of theirs
+    read or copied)
+  - (d) never a bare "no data": say why (Wi-Fi off, not joined, no internet,
+    source refused, no position) and show the last good forecast with its
+    age;
+  - (f) it fetches only when the page is open or once an hour in the
+    background (set OFF by default), with the source's rate limits and a
+    User-Agent of ShackBox only (no call sign or e-mail sent);
+- Planned: [HamClock web page](docs/IDEAS.md#hamclock-web-page)
+- In progress: [APRS offline street map](docs/IDEAS.md#aprs-offline-street-map)
+  - Roads, towns, coastline from OpenStreetMap (ODbL: credit "(c)
+    OpenStreetMap contributors" on the map)
+  - Our own compact vector tile format and drawer (no GPL code; BI1BIF's
+    compared only from public pages and a review: they do offline vector
+    maps from OSM PBF, v1.10.0).
+  - 1) pick your state/region and download its OpenStreetMap extract
+    (.osm.pbf, e.g. from Geofabrik: link only, the user downloads it);
+  - 2) drop it on the page, which converts it in the browser (nothing
+    uploaded)
+
+#### Apps & UI
+
+- In progress: [Settings pass for every mode](docs/IDEAS.md#settings-pass-for-every-mode)
+  - Winlink call/grid/gateway (password masked, never logged)
+  - Old settings files must still load (new bytes default safely; transmit
+    stays OFF).
+- In progress: [Morse trainer and games](docs/IDEAS.md#morse-trainer-and-games)
+  - Build from its PUBLIC user manual and feature list only: never read or
+    copy its firmware source (treat it as GPL whatever its licence says),
+    never use its name, logo or wording in the UI, site or posts, never call
+    ours a clone.
+  - Training files (Bruce): the user's own text files (words, callsigns, QSO
+    texts, lesson lists) in \SHACKBOX\MORSE on the card, uploaded over USB
+    `put` or the Wi-Fi page as well as by card reader, picked from a list on
+    the radio; bad or huge files are refused with a message, never a crash.
+  - Users bring their own books; ship only public-domain samples (e.g.
+    Project Gutenberg texts with its notice removed as its licence allows),
+    never copyrighted books.
+  - Sound is speaker sidetone only (crates/cw sidetone); practice NEVER keys
+    the radio (test that tx_guard sees no request).
+- In progress: [Christmas start-up](docs/IDEAS.md#christmas-start-up)
+  - Receive-side audio only: it must never key the radio or go near the
+    transmit path (test that tx_guard sees no request).
+- Planned: [Card folders made at every start](docs/IDEAS.md#card-folders-made-at-every-start)
+  - One table of folders (sd_paths) used by the start code, the SD maker,
+    shackbox-setup and ic705_update --card; never touches or renames
+    existing files; a card that is full, missing or write-protected is
+    logged, not fatal;
+- In progress: [Modular SD card layout](docs/IDEAS.md#modular-sd-card-layout)
+  - (default pack plus user packs, picked in a setting; a Wires-X-like look
+    is fine but draw our own icons, never Yaesu's or Icom's)
+  - a bad or missing pack falls back to the built-in default without
+    crashing.
+- In progress: [Japanese menus](docs/IDEAS.md#japanese-menus)
+- In progress: [Themes: Wires-X-style look and theme editor](docs/IDEAS.md#themes-wires-x-style-look-and-theme-editor)
+  - Our own drawings only: no Yaesu artwork, icons, names or logos.
+  - The firmware validates a theme on load (sizes on screen, required
+    controls present, such as a way back to the main screen) and falls back
+    to the default if it is bad.
+
+#### Network, Wi-Fi and update
+
+- In progress: [Web page audio and PTT](docs/IDEAS.md#web-page-audio-and-ptt)
+  - a transmit/PTT button on the page later must sit behind a password, drop
+    transmit when the connection or heartbeat is lost, and go through the
+    same SWR trip and transmit watchdog as everything else.
+- In progress: [Online update over Wi-Fi](docs/IDEAS.md#online-update-over-wi-fi)
+  - Never Icom's files, never the radio's flash/EEPROM.
+  - Must have: HTTPS (the Wi-Fi chip's TLS or our own client, as
+    Winlink/POTA/HamClock also need), a signed manifest (release key
+    offline, public key in the firmware) so a fake server or DNS cannot push
+    code, every file checked before it replaces the old one, the previous
+    version kept on the card to go back to, (Bruce, 2026-12-19) every update
+    package carries a SHA-256 checksum for each file in its signed manifest;
+    each download goes to a temporary file and is checked against it, and a
+    file that fails (bad checksum, wrong size, cut off) is DELETED at once
+    and nothing is installed (the old version keeps running; offer a retry),
+    refused on low battery or while transmitting, and a check only when
+    asked or once a day (no background traffic otherwise; SET switch).
+
+- In progress: [PSKReporter spotting](docs/IDEAS.md#pskreporter-spotting)
+  - OFF by default; own call, typed 4/6 grid, antenna text, "ShackBox
+    <version>" only. Bruce decides whether to send at all; Bruce asks
+    Philip Gladstone before snr_template is turned on (no made-up IMD).
+  - Never from instant replay, voice memories or other recorded audio,
+    not while transmitting. Receive and Wi-Fi only, nothing transmits.
+
+#### PC tools & site
+
+- Planned: [Beta release posts](docs/IDEAS.md#beta-release-posts)
+  - Say plainly: free open beta, based on VA3BPF's Open705 (credit him),
+    transmit starts OFF with a 1% power cap, back up first (EEPROM guide),
+    hold POWER for stock, link shackbox.app and the beta bug report form.
+    Only features that ran on a radio are named as working; the rest as
+    "coming".
+  - Never post: Bruce posts.
+  - Only claim transmit is in the release if the bench tests (dummy load,
+    1%) passed and Bruce says so; otherwise "transmit coming".
+- In progress: [Screen simulator on the PC](docs/IDEAS.md#screen-simulator-on-the-pc)
+- Planned: [README](docs/IDEAS.md#readme)
+- In progress (v0.6.0-beta.0 published 2026-12-22; the non-beta waits for the tinySA bench): [Release prep](docs/IDEAS.md#release-prep)
+  - one ready-made card image (no Icom code, stock firmware stays on the
+    radio).
+- In progress: [Programming software: CHIRP, RT Systems, CS-705](docs/IDEAS.md#programming-software-chirp-rt-systems-cs-705)
+  - Formats from their public descriptions and from files the user makes,
+    never from GPL code (CHIRP is GPL: never read its source; its CSV
+    columns are documented and visible in any exported file).
+  - (2) Live over USB, later: a CI-V serial port next to the console (Icom's
+    published CI-V command reference: protocol facts only)
+  - Test against CHIRP and wfview as programs (black box), never their code.
+  - Writes from the PC never change the transmit switch, power cap or band
+    limits.
+- In progress: [Web installer on GitHub Pages](docs/IDEAS.md#web-installer-on-github-pages)
+  - Must give byte-identical output to shackbox-setup. No Icom file is ever
+    hosted or sent anywhere. Switching Pages on is a public step: Bruce's OK
+    first.
+
+#### Hardware add-ons and other radios
+
+- In progress (the phone/web keyboard /kbd, on master; not yet tried from a phone): [Bluetooth keyboard](docs/IDEAS.md#bluetooth-keyboard)
+  - Receive side only; typing never keys the radio by itself (sending still
+    goes through the transmit switch, cap and watchdog).
+  - Verdict: this module will not connect to a Bluetooth keyboard (no HID
+    host).
+- In progress: [Bluetooth multimeter](docs/IDEAS.md#bluetooth-multimeter)
+- In progress: [Portability to other radios](docs/IDEAS.md#portability-to-other-radios)
+  - New code should go through that layer rather than call Open705 or IC-705
+    specifics directly, so a new radio needs new drivers and a screen
+    layout, not a rewrite.
+  - Themes must allow other screen sizes.
+
+### Radio and bench test log (details in docs/IDEAS.md)
+
+- Test: [int16.2 full UI test on the radio (2026-12-19)](docs/IDEAS.md#int162-full-ui-test-on-the-radio-2026-12-19)
+- Test: [FT8 30 m, stock and VA3BPF FPGA (2026-12-19)](docs/IDEAS.md#ft8-30-m-stock-and-va3bpf-fpga-2026-12-19)
+- Test: [NOAA 162.550 FM audio, both FPGAs (2026-12-19)](docs/IDEAS.md#noaa-162550-fm-audio-both-fpgas-2026-12-19)
+- Test: [DV transmit on the air at 1 % (2026-12-19)](docs/IDEAS.md#dv-transmit-on-the-air-at-1--2026-12-19)
+  - Decoding and spurs NOT checked: the HackRF (60 ft away on its own
+    antenna, USB cable near the 705) stops streaming the instant the 705
+    keys, at any gain, until a usbipd detach/attach;
+- Test: [S-meter readings, both FPGAs (2026-12-19)](docs/IDEAS.md#s-meter-readings-both-fpgas-2026-12-19)
+- Test: [VA3BPF FPGA transmit, bench test 1 (2026-12-20)](docs/IDEAS.md#va3bpf-fpga-transmit-bench-test-1-2026-12-20)
+  - Still to do for "allowed by default": test 2 (3 cold starts + 20
+    key-ups, no RF unkeyed, TOT), frequency, spectrum (HackRF without its
+    USB drop-out), modulation/deviation and DV decoding.
+- Test: [UI self-test 2026-12-20](docs/IDEAS.md#ui-self-test-2026-12-20)
+- Test: [FPGA review 2026-12-20: FORL and the FM S-meter](docs/IDEAS.md#fpga-review-2026-12-20-forl-and-the-fm-s-meter)
+- Test: [HackRF APRS cross-check (2026-12-19)](docs/IDEAS.md#hackrf-aprs-cross-check-2026-12-19)
+- Test: [APRS listen (2026-12-19)](docs/IDEAS.md#aprs-listen-2026-12-19)
+- Test: [Fresh SD card test (2026-12-19)](docs/IDEAS.md#fresh-sd-card-test-2026-12-19)
+- Test: [int16.3 on the radio (2026-12-19)](docs/IDEAS.md#int163-on-the-radio-2026-12-19)
+- Test: [800 MHz result (2026-12-19)](docs/IDEAS.md#800-mhz-result-2026-12-19)
+- Test: [Build history: beta.2 int6 to int14 (2026-12-17 and 18)](docs/IDEAS.md#build-history-beta2-int6-to-int14-2026-12-17-and-18)
+  - Everything that keys is for the bench with Bruce only (dummy load, 1%);
+    see HF_TX*.md.
+  - Bruce (2026-12-17 ~17:00 ET): no freeze after all: keep building through
+    the WHOLE list until it is all done;
+  - To do: the skimmer's speed fix (3cfdd7db) has no test that fails without
+    it.
+
+### Done (details in docs/IDEAS.md)
+
+- Done: [Fixed: console commands past the 24th answered unknown command](docs/IDEAS.md#fixed-console-commands-past-the-24th-answered-unknown-command)
+- Done: [Fixed: a console answer of 64, 128, 192 bytes hung](docs/IDEAS.md#fixed-a-console-answer-of-64-128-192-bytes-hung)
+- Done: [Fixed: NAVTEX crashes the radio](docs/IDEAS.md#fixed-navtex-crashes-the-radio)
+- Done: [Fixed: AIS crashes the radio](docs/IDEAS.md#fixed-ais-crashes-the-radio)
+- Done: [Fixed: APRS page return goes back to DIGITAL](docs/IDEAS.md#fixed-aprs-page-return-goes-back-to-digital)
+- Done: [Fixed: KEYER SEND refused on int16.2 (KEY SPEED value)](docs/IDEAS.md#fixed-keyer-send-refused-on-int162-key-speed-value)
+- Done: [Fixed: KEYER memories SEND never keys and then blocks](docs/IDEAS.md#fixed-keyer-memories-send-never-keys-and-then-blocks)
+- Done: [Fixed: every key-up cut after 0 ms by the time-out timer](docs/IDEAS.md#fixed-every-key-up-cut-after-0-ms-by-the-time-out-timer)
+  - Bruce's automated bench tests (2026-12-19, Bruce present, dummy load, 1
+    %): the laptop may drive the radio's own screen to set the mode and turn
+    Transmit ON for the test, key with console `tx on S`, and must turn
+    Transmit OFF at the end.
+  - HackRF tools installed in WSL (apt hackrf 2026.01.3) for an off-air
+    sniff test (HackRF on its own antenna about 1 m away, NEVER cabled until
+    the 50 dB attenuator exists).
+  - injected `ui touch` does not count as an operator touch for the
+    automatic TX watchdog (good).
+- Done: [Fixed: the DSP never starts after a cold start](docs/IDEAS.md#fixed-the-dsp-never-starts-after-a-cold-start)
+- Done: [Fixed: V/UHF receive dead after a cold start](docs/IDEAS.md#fixed-vuhf-receive-dead-after-a-cold-start)
+- Done: [Fixed: V/UHF receive dead with int14 DSP program](docs/IDEAS.md#fixed-vuhf-receive-dead-with-int14-dsp-program)
+- Done: [Fixed: the site deploy fails](docs/IDEAS.md#fixed-the-site-deploy-fails)
+- Done: [Fixed: the AF knob on MENU, SET and QUICK pages](docs/IDEAS.md#fixed-the-af-knob-on-menu-set-and-quick-pages)
+- Done: [HamClock-style home screen (CLOCK page)](docs/IDEAS.md#hamclock-style-home-screen-clock-page)
+  - Draw or source the base map under an MIT-compatible or public-domain
+    licence and list it in docs/PROVENANCE.md.
+- Done: [Splash screen](docs/IDEAS.md#splash-screen)
 
 ## From Bruce's email "ShackBox: ideas and to-dos" (2026-12-16)
 
