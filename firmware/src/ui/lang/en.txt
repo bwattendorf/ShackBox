@@ -1222,7 +1222,7 @@ DTMF_TX_STOP=STOP
 
 # src/app/hotspot_ui.c
 HOTSPOT_REFLECTOR_XRF_AND_THREE=Reflector: XRF and three digits (XRF012)
-HOTSPOT_HOST_A_NAME_OR=Host: a name or IPv4; empty: XRFnnn.xreflector.net
+HOTSPOT_HOST_A_NAME_OR=Host: a name or IPv4 (XRFnnn.xreflector.net names are gone)
 HOTSPOT_LINK=LINK
 HOTSPOT_HEARD=HEARD
 HOTSPOT_RECENT=RECENT
@@ -1237,7 +1237,7 @@ HOTSPOT_CHOOSE_A_REFLECTOR=choose a reflector
 HOTSPOT_WI_FI_NOT_CONNECTED=Wi-Fi not connected
 HOTSPOT_WI_FI_IS_OFF=Wi-Fi is off
 HOTSPOT_FINDING_THE_REFLECTOR=finding the reflector...
-HOTSPOT_REFLECTOR_NAME_NOT_FOUND=reflector name not found
+HOTSPOT_REFLECTOR_NAME_NOT_FOUND=not found: type its host (HOST)
 HOTSPOT_LINKING=linking...
 HOTSPOT_LINKED=LINKED
 HOTSPOT_NO_HEADER_YET=(no header yet)

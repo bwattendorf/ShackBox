@@ -1232,7 +1232,8 @@ DTMF_TX_STOP=停止
 
 # src/app/hotspot_ui.c
 HOTSPOT_REFLECTOR_XRF_AND_THREE=リフレクター: XRFと3桁 (XRF012)
-HOTSPOT_HOST_A_NAME_OR=ホスト: 名前かIPv4; 空欄: XRFnnn.xreflector.net
+# the English until translated again (2026-12-23: xreflector.net names are gone)
+HOTSPOT_HOST_A_NAME_OR=
 HOTSPOT_LINK=リンク
 HOTSPOT_HEARD=受信
 HOTSPOT_RECENT=最近

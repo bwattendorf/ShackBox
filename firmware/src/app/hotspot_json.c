@@ -83,7 +83,7 @@ const char *hs_link_name(enum hs_link l)
 {
     static const char *const names[] = {
         "off", "no My Call", "no reflector", "no Wi-Fi", "finding the reflector",
-        "reflector name not found", "linking", "linked", "waiting to try again",
+        "reflector name not found: type its host (HOST)", "linking", "linked", "waiting to try again",
     };
 
     return (unsigned)l < sizeof names / sizeof names[0] ? names[l] : "?";
