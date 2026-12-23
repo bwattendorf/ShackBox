@@ -687,9 +687,8 @@ its SHA-256 matches. Today (2026-12-22) it is:
 `32ef302512a9a48f...a13a`, Quartus Prime Lite 25.1 build, 45/45
 simulation tests, timing met. fixed2 already contains the sportpair fix
 (branch fpga-fix-sportpair) plus the txcic fix and the TX dropout fix
-(branch fpga-fixed2 10c452a). Those branches live only in WSL (not
-pushed); that does not stop the bench, but push them before any release
-uses the build. Already measured on 2026-12-20 (dummy load, 1 %): FORL
+(branch fpga-fixed2, pushed as b25c55f8e; every RTL difference and what
+the tinySA should show for it: firmware/docs/fpga/FIXED2_VS_ORIGINAL.md). Already measured on 2026-12-20 (dummy load, 1 %): FORL
 matches the original on every band, 3 cold starts clean. Not yet
 measured: the sideband, spurs, deviation.
 
@@ -724,10 +723,10 @@ settings, same commands. Fill the fixed2 column of the results table.
 
 ### End of step 3
 
-`dsp w 7E000000`, Transmit OFF. **Put the original FPGATEST.BIN back**
-(the release pin) unless Bruce decides otherwise, restart, check its
-SHA-256 (`64aeef0a...`). Pinning fixed2 in a release is Bruce's decision
-after this step, with a full UI self-test on that card.
+`dsp w 7E000000`, Transmit OFF. **End the night on fixed2** (the card's
+default FPGATEST.BIN since 2026-12-23, Bruce): put it back if the
+original was last, restart, check its SHA-256 (`32ef3025...`). If step 3
+fails, Bruce decides whether the release card goes back to the original.
 
 ---
 

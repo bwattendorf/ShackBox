@@ -1141,11 +1141,12 @@ The FPGA the radio loads, by default (SET > Function > FPGA;
 
 - **Source:** VA3BPF's Open705 FPGA design (`fpga/rtl/*.sv`), with
   ShackBox's changes, on branch `fpga-fixed2` of the ShackBox repository.
-  ShackBox changed two files. `rtl/sport_in.sv` pairs each transmit I
+  ShackBox changed three files. `rtl/sport_in.sv` pairs each transmit I
   sample with the same frame's Q (VA3BPF's design paired it with the
   previous Q, which left the opposite sideband only 14 to 34 dB down).
-  `rtl/tx.sv` re-phases and clears its CIC interpolators only while
-  unkeyed.
+  `rtl/tx.sv` ticks its CIC interpolators from its own frame counter and
+  re-phases and clears them only while unkeyed; `rtl/cic_interp.sv`
+  gained the clear input for that (firmware/docs/fpga/FIXED2_VS_ORIGINAL.md).
 - **Checked:** in simulation (Verilator and cocotb), the opposite sideband
   of a 3 kHz USB tone is -110.1 dB (-14.0 dB before the change). This was
   checked in simulation; the bench measurement is pending. On the radio

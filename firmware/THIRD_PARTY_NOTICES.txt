@@ -45,10 +45,11 @@ own, "Copyright (c) 2026 ShackBox contributors", under this licence.
 
 FPGATEST.BIN is Open705's FPGA design by VA3BPF, with ShackBox's changes
 ("fixed2"; SHA-256 32ef302512a9a48f152bff6956151a8b2de36223ab05cf54f911d240a879a13a,
-built with Quartus Prime Lite 25.1std.0). ShackBox changed two files:
+built with Quartus Prime Lite 25.1std.0). ShackBox changed three files:
 rtl/sport_in.sv pairs each transmit I sample with the same frame's Q (the
-opposite sideband was only 14-34 dB down), and rtl/tx.sv re-phases and
-clears its CIC filters only while unkeyed. Its source is on branch
+opposite sideband was only 14-34 dB down), rtl/tx.sv ticks its CIC
+filters from its own frame counter and re-phases and clears them only
+while unkeyed, and rtl/cic_interp.sv gained the clear input for that. Its source is on branch
 fpga-fixed2 of the ShackBox repository. It is shipped under the licence
 below ("The Open705 authors", "The ShackBox authors").
 
