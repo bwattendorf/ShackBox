@@ -87,6 +87,9 @@ static int posting;                     /* our call is on the call display */
 static uint32_t alive_at, ended_at, unlink_at;
 static uint8_t pending;                 /* call fields still to post (bits CALL_T_*) */
 static int sock_open;
+/* the host and port the socket was opened for (a change: leave_net first) */
+static char open_host[DEXTRA_HOST_MAX + 1];
+static uint16_t open_port;
 static uint32_t linked_at, published_at;
 static int cur_net = HSN_DEXTRA;        /* hs_net.h: the network the settings ask for */
 static const char *net_why = "";        /* hs_net_configure's: why LINK cannot go */
@@ -597,6 +600,8 @@ static void configure(uint32_t now)
             ip = 0;
         port = s.hsx_port ? s.hsx_port : hs_net_port(cur_net);
         want = link_on && ok_call && host[0] && !off_asked;
+        if (sock_open && (strcmp(host, open_host) || port != open_port))
+            leave_net(cur_net, now);
         dxl_want(&lk, 0, "", mod);
         hs_net_configure(cur_net, &s, ok_call ? call : "", want, &net_why);
         want = want && !net_why[0];
@@ -607,6 +612,8 @@ static void configure(uint32_t now)
         lent->work.link_on = link_on;
         if (want) {
             udp_peer_open(ip ? "" : host, ip, port, port, rx_in);
+            format(open_host, sizeof open_host, "%s", host);
+            open_port = port;
             sock_open = 1;
             unlink_at = 0;
         } else if (sock_open && !hs_net_link(&why, &at)) {
@@ -633,9 +640,13 @@ static void configure(uint32_t now)
     lent->work.mod = mod;
     format(lent->work.host, sizeof lent->work.host, "%s", host);
     lent->work.link_on = link_on;
+    if (sock_open && (strcmp(host, open_host) || open_port != DEXTRA_PORT))
+        leave_net(HSN_DEXTRA, now);
     dxl_want(&lk, want, ok_call ? call8 : "", mod);
     if (want) {
         udp_peer_open(ip ? "" : host, ip, DEXTRA_PORT, DEXTRA_PORT, rx_in);
+        format(open_host, sizeof open_host, "%s", host);
+        open_port = DEXTRA_PORT;
         sock_open = 1;
         unlink_at = 0;
     } else if (sock_open && lk.state == DXL_OFF) {
@@ -657,7 +668,8 @@ static void configure(uint32_t now)
         lent->work.link = HS_NO_REF;
 }
 
-/* SETUP's NET changes while the socket is open: the old network's unlink
+/* SETUP's NET, or the reflector's host or port, changes while the socket is
+ * open (to == cur_net: the same network, another reflector): the old unlink
  * (twice: UDP may lose one) out to the old reflector, then the socket closed;
  * configure() opens it again for the new network. It used to close (or move
  * to the new host) first: "a packet not queued", the old reflector kept the
@@ -671,7 +683,7 @@ static void leave_net(int to, uint32_t now)
     if (cur_net == HSN_DEXTRA) {
         n = dxl_unlink_now(&lk, out);
     } else {
-        n = hs_net_switch(to, lent->out_pkt);
+        n = hs_net_leave(to, 1, lent->out_pkt);
         p = lent->out_pkt;
     }
     if (n > 0) {
@@ -679,13 +691,13 @@ static void leave_net(int to, uint32_t now)
         udp_peer_send(p, n);
         for (uint32_t t0 = now_ms(); !udp_peer_idle() && now_ms() - t0 < UNLINK_MS;)
             vTaskDelay(pdMS_TO_TICKS(10));
-        LOGI("unlinked from the old network (NET changed)");
+        LOGI("unlinked from the old reflector (NET or host changed)");
     }
     udp_peer_close();
     sock_open = 0;
     unlink_at = 0;
     if (lent->ds.active) {
-        finish(now, "cut off (NET changed)");
+        finish(now, "cut off (NET or host changed)");
         dvs_drop(&lent->ds, now);
     }
 }

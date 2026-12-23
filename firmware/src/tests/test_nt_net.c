@@ -636,19 +636,23 @@ static void keepalives(int net, const char *name)
     CHECK(hs_net_polls() >= p0 + 3);
 }
 
-/* Fix 2026-12-23: a NET change unlinks the old network first. Linked on
- * @net, switching to another network gives that network's unlink (the
- * fake reflector sees it); the same network gives nothing and keeps the
- * link. Then the new network links. */
+/* Fix 2026-12-23: a NET or host change unlinks the old reflector first.
+ * Linked on @net: the same network and reflector gives nothing and keeps
+ * the link; the same network on a moved host gives its unlink and links
+ * again when wanted; another network gives the unlink, then it links. */
 static void switching(int net, const char *name)
 {
     uint8_t out[512];
     int n, to = net == HSN_M17 ? HSN_YSF : HSN_M17;
 
     CHECK(linked());
-    CHECK_EQ(hs_net_switch(net, out), 0);
+    CHECK_EQ(hs_net_leave(net, 0, out), 0);
     CHECK(linked());
-    n = hs_net_switch(to, out);
+    n = hs_net_leave(net, 1, out);      /* another host, the same network */
+    CHECK(n > 0);
+    CHECK(!linked());
+    CHECK(link_up(net));
+    n = hs_net_leave(to, 0, out);
     printf("%s: switching away gives %d bytes\n", name, n);
     CHECK(n > 0);
     if (net == HSN_YSF)

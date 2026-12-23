@@ -43,12 +43,15 @@ void hs_net_play(uint32_t now);
 /* switching off: the goodbye packet into @out, its length (0 none) */
 int hs_net_close_now(uint8_t *out);
 /* the link's state, for the page: 0 off, 1 linking, 2 linked, 3 waiting */
-/* SETUP's NET is about to become @to: the running network's unlink in @out
- * (bytes, 0 none or the same network), and it is let go; the caller sends it
- * to the old reflector BEFORE the socket closes or moves to the new host
- * (seen on the radio 2026-12-23: the socket went first, "a packet not
- * queued", and the old reflector kept the link until its time-out) */
-int hs_net_switch(int to, uint8_t *out);
+/* SETUP's NET is about to become @to, or (@moved) the reflector's host or
+ * port changes on the same network: the running network's unlink in @out
+ * (bytes; 0 none, or the same network and the same reflector), and it is
+ * let go (the next hs_net_configure with want links again). The caller
+ * sends it to the old reflector BEFORE the socket closes or moves to the
+ * new host (seen on the radio 2026-12-23: the socket went first, "a packet
+ * not queued", and the old reflector kept the link until its time-out; on
+ * a new host the link stayed "linked" until 30 s of silence) */
+int hs_net_leave(int to, int moved, uint8_t *out);
 int hs_net_link(const char **why, uint32_t *retry_at);
 /* the running network's keep-alives sent: DMR's pings, YSF's polls, M17's
  * pongs (it answers the reflector's PING); 0 for DExtra (dextra.c counts

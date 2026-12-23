@@ -440,9 +440,9 @@ int hs_net_close_now(uint8_t *out)
     return n;
 }
 
-int hs_net_switch(int to, uint8_t *out)
+int hs_net_leave(int to, int moved, uint8_t *out)
 {
-    if (to == net || net == HSN_OFF)
+    if (net == HSN_OFF || (to == net && !moved))
         return 0;
     return hs_net_close_now(out);
 }
