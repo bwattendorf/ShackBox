@@ -39,6 +39,18 @@ Timeline (Bruce, 2026-12-23 ~06:40, exact):
   (Bruce at the bench for every key-up; effort high for that work).
 - tomorrow morning: the final release (still needs Bruce's OK then).
 
+**SITE CARD FPGA (Bruce, 2026-12-23 ~13:10):** put today's second build
+(master 8e8af6174) on shackbox.app's SD builder once its UI self-test
+passes, with OUR fixed2 FPGA (sha256 32ef3025..., sportpair + txcic +
+dropout fix) as the default \IC-705\FPGATEST.BIN, "but also have
+VA3BPF's to test with as well": VA3BPF's original (64aeef0a...) goes on
+the same card as the spare \IC-705\FPGA\VA3BPF.BIN (put it as
+FPGATEST.BIN and restart to compare). Bruce chose this knowing fixed2's
+opposite-sideband check is simulation only until tonight's tinySA step 3;
+this replaces "the release pins VA3BPF's original" below. fixed2's source
+is published on branch fpga-fixed2. Transmit on the test FPGA stays
+refused until allowed in SET, as before.
+
 **RELEASE v0.6.0-beta.0 APPROVED (Bruce, 2026-12-22):** Bruce OKs the
 release and accepts the open RELEASE_CHECKLIST items as they stand (the
 SHARC runtime licence question, VA3BPF's non-commercial clause, Japanese
