@@ -367,6 +367,11 @@ export TEST_SRC_dprs := modes/dprs.c modes/crc.c
 # test_scanner_found: SCAN's AUTO "found" (app/scanner_found.c) against the decoders as linked for test_dv_area
 TESTS += scanner_found
 export TEST_SRC_scanner_found := $(TEST_SRC_dv_area) app/scanner_found.c
+# test_scanner_auto: SCAN's AUTO "found" counter (app/scanner_found.c) fed
+# FM voice and noise (never found) and a real D-STAR / DMR / YSF stream from
+# each mode's own encoder (found), the modes linked as in test_dv_area
+TESTS += scanner_auto
+export TEST_SRC_scanner_auto := $(TEST_SRC_dv_area) app/scanner_found.c
 # test_dv_tx_air: each DV mode sends its TX settings, heard back by its own receiver
 export TEST_SRC_dv_tx_air := $(TEST_SRC_dv_area)
 TESTS += dv_feed_air
