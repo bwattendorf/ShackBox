@@ -409,6 +409,11 @@ static void test_vmem(void)
     vmem_ask(VMW_PLAY, 2);
     polls(2);
     CHECK(has(st().note, "DV"));
+    radio.mode = RADIO_FDV;             /* #107: FreeDV shares the play ring */
+    vmem_ask(VMW_PLAY, 2);
+    polls(2);
+    CHECK_EQ(st().state, VM_IDLE);
+    CHECK(has(st().note, "DV"));
     radio.mode = RADIO_FM;
     instant_replay = 1;
     vmem_ask(VMW_PLAY, 2);
@@ -624,6 +629,12 @@ static void test_mic(void)
     polls(2);
     CHECK_EQ(st().state, VM_IDLE);
     CHECK(has(st().note, "DV"));
+    radio.mode = RADIO_FDV;             /* #107: FreeDV's microphone too */
+    vmem_ask(VMW_REC_MIC, 5);
+    polls(2);
+    CHECK_EQ(st().state, VM_IDLE);
+    CHECK(has(st().note, "DV"));
+    CHECK_EQ(mic_streams, 0);
     radio.mode = RADIO_FM;
     radio_tx.on = 1;
     vmem_ask(VMW_REC_MIC, 5);
@@ -747,6 +758,11 @@ static void test_send(void)
     radio.mode = RADIO_DV;
     vmem_ask(VMW_SEND, 6);
     polls(2);
+    CHECK(has(st().note, "DV"));
+    radio.mode = RADIO_FDV;             /* #107 */
+    vmem_ask(VMW_SEND, 6);
+    polls(2);
+    CHECK_EQ(st().state, VM_IDLE);
     CHECK(has(st().note, "DV"));
     radio.mode = RADIO_FM;
     vmem_ask(VMW_SEND, 3);

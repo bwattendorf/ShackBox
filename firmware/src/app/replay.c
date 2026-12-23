@@ -193,7 +193,8 @@ static const char *refusal(void)
         return "OFF: SET > Function";
     if (radio_tx.on)
         return "not while transmitting";
-    if (RADIO_MODE_DV(radio.mode))
+    /* FreeDV too (#107): its speech uses the same SHARC play ring */
+    if (RADIO_MODE_DV(radio.mode) || RADIO_MODE_FDV(radio.mode))
         return "not in a DV mode";
     return 0;
 }

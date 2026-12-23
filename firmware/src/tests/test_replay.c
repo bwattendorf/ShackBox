@@ -742,6 +742,18 @@ static void test_play(void)
     polls(1, 10);
     CHECK_EQ(dsp_replay, 0);
     radio.mode = RADIO_USB;
+    /* #107: FreeDV's speech shares the SHARC play ring: refused, and a
+       replay playing ends when FreeDV is chosen */
+    radio.mode = RADIO_FDV;
+    CHECK_EQ(replay_play(), -1);
+    radio.mode = RADIO_USB;
+    replay_play();
+    polls(5, 10);
+    CHECK_EQ(dsp_replay, 1);
+    radio.mode = RADIO_FDV;
+    polls(1, 10);
+    CHECK_EQ(dsp_replay, 0);
+    radio.mode = RADIO_USB;
 
     /* no sound line to the DSP: ended, said so */
     line_ok = 0;

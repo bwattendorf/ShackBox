@@ -175,7 +175,7 @@ static void rec_begin(struct vmem_mem *m, int mic)
         note("Not while transmitting");
         return;
     }
-    if (mic && RADIO_MODE_DV(radio.mode)) {
+    if (mic && (RADIO_MODE_DV(radio.mode) || RADIO_MODE_FDV(radio.mode))) {     /* FreeDV's too (#107) */
         note("Not in a DV mode (the microphone is DV's)");
         return;
     }
@@ -258,7 +258,7 @@ static const char *refusal(void)
 {
     if (radio_tx.on)
         return "Not while transmitting";
-    if (RADIO_MODE_DV(radio.mode))
+    if (RADIO_MODE_DV(radio.mode) || RADIO_MODE_FDV(radio.mode))   /* FreeDV shares the play ring (#107) */
         return "Not in a DV mode";
     if (replay_playing())
         return "Not while instant replay plays";
@@ -338,7 +338,7 @@ static const char *send_refusal(void)
 {
     if (radio_tx.on)
         return "Not while transmitting";
-    if (RADIO_MODE_DV(radio.mode))
+    if (RADIO_MODE_DV(radio.mode) || RADIO_MODE_FDV(radio.mode))   /* FreeDV shares the play ring (#107) */
         return "Not in a DV mode";
     if (replay_playing())
         return "Not while instant replay plays";
