@@ -51,6 +51,15 @@ Bruce's radio as often as needed until 10:00 on 2026-12-24; the final
 merge to master is at 10:00, then the release with Bruce's OK. Bruce at
 the bench for every key-up.
 
+**TONIGHT'S FIXES (Bruce, 2026-12-23 ~16:00, "work on these so we can
+test"):** on bench-1223: #109 (transmit paths blocked by accident; Bruce
+OKs carrying Transmit ON and the TX-on-Test-FPGA allowance through the
+app handover, RAM only so power-on still starts OFF, gen_tx in XARA's
+console, and a SET > Function > Auto TX minutes row 1..60, default 10,
+saved), #103 (weather station list, WEATHER.BIN saved), #107 (review
+findings). Each with a failing-first test; loaded on the radio for the
+bench; merged to master at 10:00 tomorrow.
+
 **SITE CARD FPGA (Bruce, 2026-12-23 ~13:10):** put today's second build
 (master 8e8af6174) on shackbox.app's SD builder once its UI self-test
 passes, with OUR fixed2 FPGA (sha256 32ef3025..., sportpair + txcic +
