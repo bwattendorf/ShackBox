@@ -494,7 +494,13 @@ plan instead of the narrowest. Data from owners only; no Icom files.
 
 ### HamClock app land outline
 
-Status: Planned (noticed by Bruce 2026-12-23 on beta.1; issue #101).
+Status: In progress (noticed by Bruce 2026-12-23 on beta.1; issue #101).
+Built on master 2026-12-23 (ffeac6a8b..3436e5445): app/world_card.c reads
+WORLD.MAP into the app's own buffers with the CLOCK page's checks, and the
+app draws the land as the CLOCK page does; a missing or bad map shows a
+short note (test_world_card 56, test_hc_app 49, test_sim_hamclock 27, all
+0 failed; HAMCLOCK.BIN +1,736 bytes). Also fixed on the way: a STATIONS.CSV
+of 7,681..8,191 bytes was dropped without a word. Radio test pending.
 
 HAMCLOCK.BIN's map shows the grid, the day/night line, sun, moon and
 markers but no land; ShackBox's own CLOCK page draws WORLD.MAP's land on the
