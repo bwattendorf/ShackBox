@@ -132,8 +132,9 @@ import test_site_card as T, site_card
 d = Path(sys.argv[2])
 z = T.make_zip(d / "r.zip", T.FILES, version="0.5.0-beta.2")
 fp = d / "FPGATEST.BIN"; fp.write_bytes(T.FPGATEST)
+sp = d / "VA3BPF.BIN"; sp.write_bytes(T.VA3BPF)
 with contextlib.redirect_stdout(io.StringIO()):
-    st = site_card.main([str(z), "--out", str(d / "card"), "--fpgatest", str(fp)])
+    st = site_card.main([str(z), "--out", str(d / "card"), "--fpgatest", str(fp), "--va3bpf", str(sp)])
 print(st)
 print((d / "card" / "RELEASE.json").read_text())`;
   let r = null;

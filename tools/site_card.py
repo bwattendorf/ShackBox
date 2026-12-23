@@ -12,10 +12,15 @@ file against the zip's own SHA256SUMS.txt:
     IC-705/SPLASH.BMP                                  only if the release has one
     IC-705/APPS/NAME.BIN                               every app in the release (its SHA256SUMS.txt lists it)
     tools/hook/hook.bin                                our boot hook (site/install/js makes 705SDB40.dat with it)
-    IC-705/FPGATEST.BIN                                Open705's FPGA (VA3BPF, MIT), the radio's default: from
-                                                       --fpgatest FILE, else the zip, else the one already in
-                                                       card/; it must be the pinned one (FPGATEST_SHA256, as
+    IC-705/FPGATEST.BIN                                the FPGA the radio loads: ShackBox's fixed2 build of
+                                                       VA3BPF's Open705 design (MIT): from --fpgatest FILE,
+                                                       else the zip, else the one already in card/; it must
+                                                       be the pinned one (FPGATEST_SHA256, as
                                                        site/install/js/card.js), or nothing is written
+    IC-705/FPGA/VA3BPF.BIN                             a spare for comparison testing: VA3BPF's original
+                                                       Open705 FPGA: from --va3bpf FILE, else the zip, else
+                                                       the one already in card/; required, and it must be
+                                                       its pinned one (VA3BPF_SHA256), or nothing is written
 
 and writes card/SHA256SUMS.txt (those files, the names as in the zip) and
 card/VERSION.txt, which the page checks everything against, and
@@ -74,25 +79,42 @@ DOWNLOADS = ("ShackBox-Setup.bat", "shackbox-setup.py", "ShackBox-Update.bat", "
 RELEASES = "https://github.com/bwattendorf/ShackBox/releases"
 TAG = re.compile(r"v\d+\.\d+\.\d+([-+.][0-9A-Za-z][0-9A-Za-z.-]*)?")
 FPGATEST = "IC-705/FPGATEST.BIN"
-# Open705 v0.3.0's FPGATEST.BIN (commit 5c13e93; the same in 0.4.0 to 0.6.0): the only one
-# the site ships until another is checked on a radio and pinned here and in card.js
-FPGATEST_SHA256 = "64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65"
+# The FPGA the radio loads: ShackBox's "fixed2" build of VA3BPF's Open705 FPGA design (MIT;
+# branch fpga-fixed2): sport_in.sv pairs each transmit I with its own frame's Q, tx.sv
+# re-phases its CIC only while unkeyed. Pinned here and in card.js, release.py, shackbox_setup.py.
+FPGATEST_SHA256 = "32ef302512a9a48f152bff6956151a8b2de36223ab05cf54f911d240a879a13a"
+# The spare, for comparison testing: VA3BPF's original, Open705 v0.3.0's FPGATEST.BIN (commit
+# 5c13e93; the same in 0.4.0 to 0.6.0). The radio never loads it from IC-705/FPGA/.
+VA3BPF = "IC-705/FPGA/VA3BPF.BIN"
+VA3BPF_SHA256 = "64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65"
+
+
+def pinned(name, pin, what, option, zip_files, given, out):
+    """@name's bytes: from @given (a path or None), else @zip_files, else card/ (@out);
+    raises ValueError if none, or if it is not the one pinned as @pin."""
+    if given is not None:
+        data, where = Path(given).read_bytes(), str(given)
+    elif name in zip_files:
+        data, where = zip_files[name], "the zip's"
+    elif (out / name).is_file():
+        data, where = (out / name).read_bytes(), "card/'s"
+    else:
+        raise ValueError("%s: none (give %s FILE: %s, SHA-256 %s)" % (name, option, what, pin))
+    if hashlib.sha256(data).hexdigest() != pin:
+        raise ValueError("%s: %s is not the pinned Open705 FPGA for it (%s, SHA-256 %s)" % (name, where, what, pin))
+    return data
 
 
 def fpgatest(zip_files, given, out):
-    """FPGATEST.BIN's bytes: from @given (a path or None), else @zip_files, else card/ (@out);
-    raises ValueError if none, or if it is not the pinned one."""
-    if given is not None:
-        data, where = Path(given).read_bytes(), str(given)
-    elif FPGATEST in zip_files:
-        data, where = zip_files[FPGATEST], "the zip's"
-    elif (out / FPGATEST).is_file():
-        data, where = (out / FPGATEST).read_bytes(), "card/'s"
-    else:
-        raise ValueError("%s: none (give --fpgatest FILE: Open705's FPGATEST.BIN, SHA-256 %s)" % (FPGATEST, FPGATEST_SHA256))
-    if hashlib.sha256(data).hexdigest() != FPGATEST_SHA256:
-        raise ValueError("%s: %s is not the pinned Open705 FPGA (SHA-256 %s)" % (FPGATEST, where, FPGATEST_SHA256))
-    return data
+    """FPGATEST.BIN's bytes (fixed2's, FPGATEST_SHA256): see pinned()."""
+    return pinned(FPGATEST, FPGATEST_SHA256, "ShackBox's fixed2 build of VA3BPF's Open705 FPGA", "--fpgatest",
+                  zip_files, given, out)
+
+
+def va3bpf(zip_files, given, out):
+    """FPGA/VA3BPF.BIN's bytes (VA3BPF's original, VA3BPF_SHA256): see pinned()."""
+    return pinned(VA3BPF, VA3BPF_SHA256, "VA3BPF's original Open705 v0.3.0 FPGATEST.BIN", "--va3bpf",
+                  zip_files, given, out)
 
 
 def names_in(top, names):
@@ -123,7 +145,8 @@ def read_release(zip_path):
         files, why = {}, []
         apps = sorted(set(k for k in sums if k.startswith(APPS))
                       | set(k[len(top) + 1:] for k in names if k.startswith(top + "/" + APPS) and not k.endswith("/")))
-        for n in CARD + (HOOK,) + OPTIONAL + tuple(apps) + ((FPGATEST,) if FPGATEST in names_in(top, names) else ()):
+        fpgas = tuple(n for n in (FPGATEST, VA3BPF) if n in names_in(top, names))
+        for n in CARD + (HOOK,) + OPTIONAL + tuple(apps) + fpgas:
             data = get(n)
             if data is None:
                 if n not in OPTIONAL:
@@ -135,7 +158,7 @@ def read_release(zip_path):
             # the card checks; DSPPROG.BIN's (a dsp.dump next to it) was made by make_release
             # when it built the zip, and Icom's own DSPPROG.BIN is refused by its SHA-256 above
             if n.startswith("IC-705/"):
-                if n not in ("IC-705/DSPPROG.BIN", FPGATEST):   # FPGATEST.BIN: by its pin (fpgatest())
+                if n not in ("IC-705/DSPPROG.BIN", FPGATEST, VA3BPF):   # the FPGAs: by their pins (pinned())
                     why += ["%s: %s" % (n, w) for w in release.card_reasons(n[len("IC-705/"):], Path(n), data)]
             elif len(data) > release.HOOK_MAX:
                 why.append("%s: %d bytes, more than the hook's room (%d)" % (n, len(data), release.HOOK_MAX))
@@ -173,7 +196,8 @@ def main(argv=None):
     ap.add_argument("zip", help="a release zip from firmware/tools/make_release.py")
     ap.add_argument("--out", default=str(TOP / "site" / "card"), help="the site's card folder (site/card/)")
     ap.add_argument("--firmware", default=str(TOP / "firmware"), help="the firmware tree whose tools/release.py checks")
-    ap.add_argument("--fpgatest", help="Open705's FPGATEST.BIN (the pinned one) when the zip has none")
+    ap.add_argument("--fpgatest", help="FPGATEST.BIN, ShackBox's fixed2 FPGA (the pinned one), over the zip's")
+    ap.add_argument("--va3bpf", help="VA3BPF's original FPGA (the pinned one), as IC-705/FPGA/VA3BPF.BIN, over the zip's")
     ap.add_argument("--tag", help="the release's git tag on GitHub (default: v<version>)")
     a = ap.parse_args(argv)
     use_firmware(a.firmware)
@@ -181,6 +205,7 @@ def main(argv=None):
     try:
         version, files, tools = read_release(a.zip)
         files[FPGATEST] = fpgatest(files, a.fpgatest, out)
+        files[VA3BPF] = va3bpf(files, a.va3bpf, out)
         tag = a.tag or "v" + version
         if not TAG.fullmatch(tag):
             raise ValueError("--tag %r: not a release tag (v0.5.0, v0.5.0-beta.2)" % tag)

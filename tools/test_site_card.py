@@ -44,8 +44,13 @@ FILES = {
     "README-WINDOWS.txt": b"ShackBox on Windows\r\n",
 }
 NOT_COPIED = {"INSTALL.md"} | set(site_card.DOWNLOADS)
-# Open705's FPGA as the site ships it (the pinned file in site/card/)
-FPGATEST = (Path(__file__).resolve().parents[1] / "site" / "card" / "IC-705" / "FPGATEST.BIN").read_bytes()
+# made-up FPGAs, pinned for the tests as site_card.py pins fixed2's (FPGATEST.BIN) and
+# VA3BPF's original (the spare FPGA/VA3BPF.BIN); the real pins are checked in main()
+REAL_PINS = site_card.FPGATEST_SHA256, getattr(site_card, "VA3BPF_SHA256", None)
+FPGATEST = b"made-up fixed2 bitstream " + bytes(300)
+VA3BPF = b"made-up VA3BPF bitstream " + bytes(300)
+site_card.FPGATEST_SHA256 = hashlib.sha256(FPGATEST).hexdigest()
+site_card.VA3BPF_SHA256 = hashlib.sha256(VA3BPF).hexdigest()
 
 
 def make_zip(path, files, version="9.9.9", sums_of=None, top=None):
@@ -68,26 +73,45 @@ def run(*argv):
 
 
 def main():
+    ok(REAL_PINS == ("32ef302512a9a48f152bff6956151a8b2de36223ab05cf54f911d240a879a13a",
+                     "64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65"),
+       "the pins: FPGATEST.BIN is ShackBox's fixed2, FPGA/VA3BPF.BIN is VA3BPF's v0.3.0 original: %s" % (REAL_PINS,))
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
         out = d / "card"
         out.mkdir()
         (out / "README.md").write_text("keep me")
         # no FPGATEST.BIN anywhere (not in the zip, not given, none in card/): refused
-        status, err = run(make_zip(d / "a.zip", FILES), "--out", out)
+        sp = d / "VA3BPF.BIN"
+        sp.write_bytes(VA3BPF)
+        status, err = run(make_zip(d / "a.zip", FILES), "--out", out, "--va3bpf", sp)
         ok(status == 2 and "FPGATEST.BIN" in err and not (out / "SHA256SUMS.txt").exists(),
            "no FPGATEST.BIN anywhere: refused, nothing written: %s" % err.strip())
         fp = d / "FPGATEST.BIN"
         fp.write_bytes(FPGATEST)
+        # no spare anywhere: refused too (the site's card always carries VA3BPF's original)
         status, err = run(make_zip(d / "a.zip", FILES), "--out", out, "--fpgatest", fp)
+        ok(status == 2 and "FPGA/VA3BPF.BIN: none" in err and "--va3bpf" in err
+           and not (out / "SHA256SUMS.txt").exists(), "no FPGA/VA3BPF.BIN anywhere: refused, nothing written: %s"
+           % err.strip())
+        # VA3BPF's original as FPGATEST.BIN, fixed2 as the spare: refused, nothing written
+        status, err = run(make_zip(d / "a.zip", FILES), "--out", out, "--fpgatest", sp, "--va3bpf", sp)
+        ok(status == 2 and "FPGATEST.BIN" in err and "not the pinned" in err and not (out / "SHA256SUMS.txt").exists(),
+           "VA3BPF's original as FPGATEST.BIN: refused: %s" % err.strip())
+        status, err = run(make_zip(d / "a.zip", FILES), "--out", out, "--fpgatest", fp, "--va3bpf", fp)
+        ok(status == 2 and "FPGA/VA3BPF.BIN" in err and "not the pinned" in err
+           and not (out / "SHA256SUMS.txt").exists(), "fixed2 as the spare: refused: %s" % err.strip())
+        status, err = run(make_zip(d / "a.zip", FILES), "--out", out, "--fpgatest", fp, "--va3bpf", sp)
         ok(status == 0, "a good release: copied (%s) %s" % (status, err))
         ok((out / "IC-705/FPGATEST.BIN").read_bytes() == FPGATEST, "FPGATEST.BIN copied from --fpgatest")
+        ok((out / "IC-705/FPGA/VA3BPF.BIN").read_bytes() == VA3BPF, "FPGA/VA3BPF.BIN copied from --va3bpf")
         for n, data in FILES.items():
             if n not in NOT_COPIED:
                 ok((out / n).read_bytes() == data, "%s copied" % n)
         ok(not any((out / n).exists() for n in NOT_COPIED), "only the card files and the hook")
         sums = (out / "SHA256SUMS.txt").read_text()
-        ok(sums.count("\n") == 6 and ("%s  IC-705/FPGATEST.BIN" % site_card.FPGATEST_SHA256) in sums and all(("%s  %s" % (hashlib.sha256(FILES[n]).hexdigest(), n)) in sums
+        ok(sums.count("\n") == 7 and ("%s  IC-705/FPGATEST.BIN" % site_card.FPGATEST_SHA256) in sums
+           and ("%s  IC-705/FPGA/VA3BPF.BIN" % site_card.VA3BPF_SHA256) in sums and all(("%s  %s" % (hashlib.sha256(FILES[n]).hexdigest(), n)) in sums
                                          for n in FILES if n not in NOT_COPIED), "SHA256SUMS.txt lists them")
         # RELEASE.json: the Downloads section's version, zip and tools, with their SHA-256
         za = d / "a" / "ShackBox-9.9.9.zip"
@@ -117,9 +141,13 @@ def main():
         ok((out / "IC-705/FPGATEST.BIN").read_bytes() == FPGATEST
            and ("%s  IC-705/FPGATEST.BIN" % site_card.FPGATEST_SHA256) in (out / "SHA256SUMS.txt").read_text(),
            "a release without --fpgatest: card/'s FPGATEST.BIN kept and listed again")
-        # the pinned one in the release zip itself: taken
-        status, err = run(make_zip(d / "f.zip", dict(FILES, **{"IC-705/FPGATEST.BIN": FPGATEST})), "--out", out)
-        ok(status == 0, "the pinned FPGATEST.BIN in the zip: taken (%s) %s" % (status, err))
+        ok((out / "IC-705/FPGA/VA3BPF.BIN").read_bytes() == VA3BPF
+           and ("%s  IC-705/FPGA/VA3BPF.BIN" % site_card.VA3BPF_SHA256) in (out / "SHA256SUMS.txt").read_text(),
+           "a release without --va3bpf: card/'s FPGA/VA3BPF.BIN kept and listed again")
+        # the pinned ones in the release zip itself: taken
+        status, err = run(make_zip(d / "f.zip", dict(FILES, **{"IC-705/FPGATEST.BIN": FPGATEST,
+                                                               "IC-705/FPGA/VA3BPF.BIN": VA3BPF})), "--out", out)
+        ok(status == 0, "the pinned FPGATEST.BIN and FPGA/VA3BPF.BIN in the zip: taken (%s) %s" % (status, err))
 
         before = {p: p.read_bytes() for p in out.rglob("*") if p.is_file()}
         for what, z, expect in [
@@ -136,6 +164,11 @@ def main():
                 ("another FPGATEST.BIN in the zip", make_zip(d / "b7.zip", dict(FILES, **{"IC-705/FPGATEST.BIN": FPGATEST + b"\0"})),
                  "not the pinned"),
                 ("another FPGATEST.BIN given", (make_zip(d / "b8.zip", FILES), "--fpgatest", d / "other.bin"), "not the pinned"),
+                ("VA3BPF's original as FPGATEST.BIN in the zip",
+                 make_zip(d / "b13.zip", dict(FILES, **{"IC-705/FPGATEST.BIN": VA3BPF})), "not the pinned"),
+                ("fixed2 as the spare in the zip",
+                 make_zip(d / "b14.zip", dict(FILES, **{"IC-705/FPGA/VA3BPF.BIN": FPGATEST})), "not the pinned"),
+                ("another spare given", (make_zip(d / "b15.zip", FILES), "--va3bpf", d / "other.bin"), "not the pinned"),
                 ("no Windows launcher", make_zip(d / "b9.zip", {k: v for k, v in FILES.items() if k != "ShackBox-Update.bat"}),
                  "ShackBox-Update.bat: missing"),
                 ("a damaged Windows tool", make_zip(d / "b10.zip", dict(FILES, **{"tools/ic705_update.py": b"x"}), sums_of=FILES),
