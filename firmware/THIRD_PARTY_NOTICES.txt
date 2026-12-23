@@ -43,12 +43,23 @@ work unless a section below says otherwise. DSPPROG.BIN's C runtime
 (its start-up code, exit and integer division, src/dsp/rt) is ShackBox's
 own, "Copyright (c) 2026 ShackBox contributors", under this licence.
 
-FPGATEST.BIN is Open705's FPGA design by VA3BPF, the FPGATEST.BIN of
-Open705 v0.3.0 (built by its author from commit 5c13e93 with Quartus Prime
-Lite; SHA-256 64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65),
-shipped unchanged under the licence below ("The Open705 authors"). Its
-only vendor block is Quartus's altpll primitive for the FPGA's hard PLL;
-no vendor source or licensed IP core is in it.
+FPGATEST.BIN is Open705's FPGA design by VA3BPF, with ShackBox's changes
+("fixed2"; SHA-256 32ef302512a9a48f152bff6956151a8b2de36223ab05cf54f911d240a879a13a,
+built with Quartus Prime Lite 25.1std.0). ShackBox changed two files:
+rtl/sport_in.sv pairs each transmit I sample with the same frame's Q (the
+opposite sideband was only 14-34 dB down), and rtl/tx.sv re-phases and
+clears its CIC filters only while unkeyed. Its source is on branch
+fpga-fixed2 of the ShackBox repository. It is shipped under the licence
+below ("The Open705 authors", "The ShackBox authors").
+
+FPGA/VA3BPF.BIN, a spare for comparison testing, is VA3BPF's original:
+the FPGATEST.BIN of Open705 v0.3.0 (built by its author from commit
+5c13e93 with Quartus Prime Lite; SHA-256
+64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65),
+shipped unchanged under the licence below ("The Open705 authors").
+
+In both, the only vendor block is Quartus's altpll primitive for the
+FPGA's hard PLL; no vendor source or licensed IP core is in them.
 
 MIT License
 

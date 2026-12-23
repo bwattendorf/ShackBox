@@ -8,8 +8,12 @@ outputs and puts in the archive only what ShackBox may pass on
 (docs/LICENSES.md):
 
     IC-705/BOOT.BIN, APP.BIN, DSPPROG.BIN, WORLD.MAP   copy to \IC-705\ on the card
-    IC-705/FPGATEST.BIN                                Open705's FPGA (VA3BPF, MIT), only with --fpgatest
+    IC-705/FPGATEST.BIN                                the FPGA the radio loads: ShackBox's fixed2 build of
+                                                       VA3BPF's Open705 design (MIT), only with --fpgatest
                                                        (make_release.py needs it), and only the pinned one
+    IC-705/FPGA/VA3BPF.BIN                             a spare: VA3BPF's original Open705 FPGA, for
+                                                       comparison testing; only with --va3bpf, and only
+                                                       its pinned one
     IC-705/SPLASH.BMP                                  only with --splash (your own picture)
     IC-705/APPS/NAME.BIN                               ShackBox's apps (docs/APPS.md): --app, or APPS/ in --card
     tools/dsp_split.py, tools/decoder/                 to make FPGA.BIN from your own package
@@ -26,13 +30,16 @@ same way. It also refuses card files it does not know, and card files
 that are not what our build makes (BOOT.BIN and APP.BIN with mkboot's header, DSPPROG.BIN with the build's dsp.dump next
 to it or the same bytes as the build's DSPPROG.BIN that has one, WORLD.MAP with its header, SPLASH.BMP a BMP,
 an app in APPS/ with an app's name and its header, app block and image CRC right, as the radio checks them,
-FPGATEST.BIN the pinned Open705 bitstream, FPGATEST_SHA256).
+FPGATEST.BIN the pinned fixed2 bitstream, FPGATEST_SHA256; FPGA/VA3BPF.BIN
+VA3BPF's original, VA3BPF_SHA256).
 
     --card DIR      take every file in DIR as the card's (e.g. build/card/IC-705);
                     refused if DIR holds FPGA.BIN or a .dat, as build.py's has
     --add FILE      one more card file (checked the same way)
     --app FILE      an app (e.g. src/build/apps/XARA.BIN), to IC-705/APPS/ (checked the same way)
-    --fpgatest FILE Open705's FPGATEST.BIN, to IC-705/ (refused unless it is the pinned one)
+    --fpgatest FILE ShackBox's fixed2 FPGATEST.BIN, to IC-705/ (refused unless it is the pinned one)
+    --va3bpf FILE   VA3BPF's original FPGATEST.BIN, to IC-705/FPGA/VA3BPF.BIN (refused unless it is
+                    the pinned one)
     --self-check    check the refusals on made-up files (tools/test_release.py)
 
 Exit status: 0 written, 1 usage, 2 refused.
@@ -56,13 +63,22 @@ CARD_DEFAULT = {
     "DSPPROG.BIN": REPO / "src" / "build" / "dsp" / "DSPPROG.BIN",
     "WORLD.MAP": REPO / "card" / "WORLD.MAP",
 }
-CARD_ALLOWED = set(CARD_DEFAULT) | {"SPLASH.BMP", "FPGATEST.BIN"}
-# Open705's FPGA, the radio's default (SET > Function > FPGA; VA3BPF, MIT): the
-# FPGATEST.BIN of Open705 v0.3.0 (commit 5c13e93; the same file in 0.4.0 to 0.6.0),
-# 332,684 bytes. The only FPGA bitstream a release may carry; the same pin as
-# tools/site_card.py and site/install/js/card.js (docs/PROVENANCE.md).
+# The FPGA the radio loads, its default (SET > Function > FPGA): ShackBox's "fixed2"
+# build of VA3BPF's Open705 FPGA design (MIT), 333,579 bytes. ShackBox's changes:
+# rtl/sport_in.sv pairs each transmit I sample with the same frame's Q (the opposite
+# sideband: -14.0 dB before, -110.1 dB after, in simulation; bench measurement
+# pending), and rtl/tx.sv re-phases and clears its CIC only while unkeyed. Source:
+# branch fpga-fixed2. The only bitstream a release may carry as FPGATEST.BIN; the
+# same pin as tools/site_card.py and site/install/js/card.js (docs/PROVENANCE.md).
 FPGATEST = "FPGATEST.BIN"
-FPGATEST_SHA256 = "64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65"
+FPGATEST_SHA256 = "32ef302512a9a48f152bff6956151a8b2de36223ab05cf54f911d240a879a13a"
+# A spare on the card, for comparison testing: VA3BPF's original Open705 FPGA, the
+# FPGATEST.BIN of Open705 v0.3.0 (commit 5c13e93; the same file in 0.4.0 to 0.6.0),
+# 332,684 bytes (its opposite sideband only 14-34 dB down). The firmware never
+# loads it from here: to test it, copy it over FPGATEST.BIN. Only this file.
+VA3BPF_SPARE = "FPGA/VA3BPF.BIN"
+VA3BPF_SHA256 = "64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65"
+CARD_ALLOWED = set(CARD_DEFAULT) | {"SPLASH.BMP", FPGATEST, VA3BPF_SPARE}
 APPS_DIR = "APPS"                       # IC-705/APPS/NAME.BIN: the apps (src/lib/app_image.h, docs/APPS.md)
 APP_NAME = re.compile(r"[A-Z0-9_-]{1,8}\.BIN")
 APP_MIN, APP_MAX = 0x20010200, 0x20700000   # src/board/ic705/board.h: where an app may load
@@ -199,9 +215,16 @@ def card_reasons(name, path, data):
         return ["no world map header (SBWMAP1)"]
     if name == "SPLASH.BMP" and data[:2] != b"BM":
         return ["not a BMP"]
-    if name == FPGATEST and hashlib.sha256(data).hexdigest() != FPGATEST_SHA256:
-        return ["not the Open705 FPGA a release ships (VA3BPF's v0.3.0 FPGATEST.BIN, SHA-256 %s)"
-                % FPGATEST_SHA256]
+    digest = hashlib.sha256(data).hexdigest()
+    if name == FPGATEST and digest != FPGATEST_SHA256:
+        why = ("not the Open705 FPGA a release ships as FPGATEST.BIN (ShackBox's fixed2 build of VA3BPF's "
+               "design, SHA-256 %s)" % FPGATEST_SHA256)
+        if digest == VA3BPF_SHA256:
+            why += "; it is VA3BPF's original: that goes on the card only as the spare %s" % VA3BPF_SPARE
+        return [why]
+    if name == VA3BPF_SPARE and digest != VA3BPF_SHA256:
+        return ["not VA3BPF's original Open705 FPGA (the v0.3.0 FPGATEST.BIN, SHA-256 %s): the only file "
+                "a release carries as %s" % (VA3BPF_SHA256, VA3BPF_SPARE)]
     if name == "DSPPROG.BIN":
         dump = path.parent / "dsp.dump"
         built = CARD_DEFAULT["DSPPROG.BIN"]     # a card folder's copy of the build's own (build/card)
@@ -232,6 +255,8 @@ def collect(args):
         items.append((APPS_DIR + "/" + Path(a).name, Path(a), True))
     if getattr(args, "fpgatest", None):
         items.append((FPGATEST, Path(args.fpgatest), True))
+    if getattr(args, "va3bpf", None):
+        items.append((VA3BPF_SPARE, Path(args.va3bpf), True))
     items += [(n, p, False) for n, p in TOOLS.items()]
     items += [(n, p, False) for n, p in DOCS.items()]
     return items
@@ -289,7 +314,9 @@ def main(argv=None):
     ap.add_argument("--add", action="append", help="one more card file")
     ap.add_argument("--app", action="append", help="an app, to IC-705/APPS/ (src/build/apps/XARA.BIN)")
     ap.add_argument("--splash", help="SPLASH.BMP to include (your own picture)")
-    ap.add_argument("--fpgatest", help="Open705's FPGATEST.BIN (VA3BPF v0.3.0, the pinned SHA-256)")
+    ap.add_argument("--fpgatest", help="FPGATEST.BIN: ShackBox's fixed2 FPGA (the pinned SHA-256)")
+    ap.add_argument("--va3bpf", help="VA3BPF's original FPGATEST.BIN, the spare IC-705/FPGA/VA3BPF.BIN "
+                                     "(the pinned SHA-256)")
     ap.add_argument("--out", default=str(REPO / "dist"), help="where the archive goes (dist/)")
     ap.add_argument("--self-check", action="store_true", help="run tools/test_release.py")
     a = ap.parse_args(argv)

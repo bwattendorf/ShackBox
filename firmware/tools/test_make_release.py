@@ -47,19 +47,25 @@ def using(root):
     guide = write(root / "docs/INSTALL.md", GUIDE)
     for img in ("start-screen.png", "time-set.png"):
         write(root / "docs/images" / img, b"\x89PNG fake " + img.encode())
-    # a made-up FPGATEST.BIN, pinned for the test as release.FPGATEST_SHA256 pins VA3BPF's
+    # a made-up FPGATEST.BIN, pinned for the test as release.FPGATEST_SHA256 pins fixed2's;
+    # a made-up spare, pinned as release.VA3BPF_SHA256 pins VA3BPF's (not at its default place)
     fpga = write(root / "fw/card/FPGATEST.BIN", b"made-up Open705 bitstream " + bytes(300))
-    saved_r = release.CARD_DEFAULT, release.TOOLS, release.DOCS, release.README, release.FPGATEST_SHA256
-    saved_m = M.SETUP, M.EXTRA_TOOLS, M.INSTALL_MD, M.DOCS_DIR, M.FPGATEST_DEFAULT
+    spare = write(root / "orig/VA3BPF.BIN", b"made-up VA3BPF bitstream " + bytes(300))
+    saved_r = (release.CARD_DEFAULT, release.TOOLS, release.DOCS, release.README, release.FPGATEST_SHA256,
+               getattr(release, "VA3BPF_SHA256", None))
+    saved_m = M.SETUP, M.EXTRA_TOOLS, M.INSTALL_MD, M.DOCS_DIR, M.FPGATEST_DEFAULT, getattr(M, "VA3BPF_DEFAULT", None)
     release.CARD_DEFAULT, release.TOOLS, release.DOCS, release.README = card, tools, docs, readme
     release.FPGATEST_SHA256 = hashlib.sha256(fpga.read_bytes()).hexdigest()
+    release.VA3BPF_SHA256 = hashlib.sha256(spare.read_bytes()).hexdigest()
     M.SETUP, M.EXTRA_TOOLS, M.INSTALL_MD, M.DOCS_DIR = setup, extra, guide, root / "docs"
     M.FPGATEST_DEFAULT = fpga
+    M.VA3BPF_DEFAULT = root / "fw/card/FPGA/VA3BPF.BIN"
     try:
         yield card, tools, docs, extra, setup, guide
     finally:
-        release.CARD_DEFAULT, release.TOOLS, release.DOCS, release.README, release.FPGATEST_SHA256 = saved_r
-        M.SETUP, M.EXTRA_TOOLS, M.INSTALL_MD, M.DOCS_DIR, M.FPGATEST_DEFAULT = saved_m
+        (release.CARD_DEFAULT, release.TOOLS, release.DOCS, release.README, release.FPGATEST_SHA256,
+         release.VA3BPF_SHA256) = saved_r
+        M.SETUP, M.EXTRA_TOOLS, M.INSTALL_MD, M.DOCS_DIR, M.FPGATEST_DEFAULT, M.VA3BPF_DEFAULT = saved_m
 
 
 # commands a launcher must never run: downloads, other programs, admin rights
@@ -194,7 +200,7 @@ def main():
             fp = M.FPGATEST_DEFAULT
             fp.rename(fp.with_name("away.bin"))
             status, err = run(["--version", "0.5.0", "--out", str(root / "dist-nofpga")])
-            ok(status == 2 and "FPGATEST.BIN: missing" in err and "Open705 v0.3.0" in err
+            ok(status == 2 and "FPGATEST.BIN: missing" in err and "fixed2" in err and "fpga-fixed2" in err
                and not (root / "dist-nofpga").exists(), "no FPGATEST.BIN: refused, says where it comes from")
             fp.with_name("away.bin").rename(fp)
             other = write(root / "other/FPGATEST.BIN", b"another bitstream " + bytes(300))
@@ -204,6 +210,39 @@ def main():
             status, err = run(["--version", "0.5.0", "--fpgatest", str(fp), "--out", str(root / "dist-given")])
             ok(status == 0 and zipfile.ZipFile(root / "dist-given/ShackBox-0.5.0.zip").read(
                 "ShackBox-0.5.0/IC-705/FPGATEST.BIN") == fp.read_bytes(), "--fpgatest FILE: taken")
+
+            # the spare FPGA/VA3BPF.BIN, VA3BPF's original: optional, only its own pinned file
+            orig = root / "orig/VA3BPF.BIN"
+            status, err = run(["--version", "0.5.0", "--va3bpf", str(orig), "--out", str(root / "dist-sp")])
+            zsp = root / "dist-sp/ShackBox-0.5.0.zip"
+            ok(status == 0 and zsp.is_file(), "--va3bpf FILE: archive written (%s %s)" % (status, err))
+            if zsp.is_file():
+                zs = zipfile.ZipFile(zsp)
+                ok(zs.read("ShackBox-0.5.0/IC-705/FPGA/VA3BPF.BIN") == orig.read_bytes()
+                   and zs.read("ShackBox-0.5.0/IC-705/FPGATEST.BIN") == fp.read_bytes(),
+                   "--va3bpf: the spare as IC-705/FPGA/VA3BPF.BIN, FPGATEST.BIN still fixed2's")
+                ok(sorted(n for n in zs.namelist() if "FPGA" in n.upper())
+                   == ["ShackBox-0.5.0/IC-705/FPGA/VA3BPF.BIN", "ShackBox-0.5.0/IC-705/FPGATEST.BIN"],
+                   "with the spare: the FPGA files are FPGATEST.BIN and FPGA/VA3BPF.BIN only")
+            status, err = run(["--version", "0.5.0", "--fpgatest", str(orig), "--out", str(root / "dist-swap")])
+            ok(status == 2 and "not the Open705 FPGA" in err and "spare FPGA/VA3BPF.BIN" in err
+               and not (root / "dist-swap").exists(), "VA3BPF's original as FPGATEST.BIN: refused (%s)" % err[:200])
+            status, err = run(["--version", "0.5.0", "--va3bpf", str(fp), "--out", str(root / "dist-swap2")])
+            ok(status == 2 and "not VA3BPF's original" in err and not (root / "dist-swap2").exists(),
+               "fixed2 as the spare: refused (%s)" % err[:200])
+            status, err = run(["--version", "0.5.0", "--va3bpf", str(other), "--out", str(root / "dist-swap3")])
+            ok(status == 2 and "not VA3BPF's original" in err and not (root / "dist-swap3").exists(),
+               "another bitstream as the spare: refused")
+            # at its default place it is taken without --va3bpf; a wrong one there is refused
+            write(M.VA3BPF_DEFAULT, orig.read_bytes())
+            status, err = run(["--version", "0.5.0", "--out", str(root / "dist-spd")])
+            ok(status == 0 and zipfile.ZipFile(root / "dist-spd/ShackBox-0.5.0.zip").read(
+                "ShackBox-0.5.0/IC-705/FPGA/VA3BPF.BIN") == orig.read_bytes(), "card/FPGA/VA3BPF.BIN: taken")
+            write(M.VA3BPF_DEFAULT, b"not it " + bytes(300))
+            status, err = run(["--version", "0.5.0", "--out", str(root / "dist-spd2")])
+            ok(status == 2 and "not VA3BPF's original" in err and not (root / "dist-spd2").exists(),
+               "a wrong card/FPGA/VA3BPF.BIN: refused")
+            M.VA3BPF_DEFAULT.unlink()
 
             # the Icom refusals still apply, to every kind of file in it
             out2 = root / "dist2"
@@ -265,6 +304,8 @@ def main():
     notices = release.DOCS["THIRD_PARTY_NOTICES.txt"].read_text(encoding="utf-8")
     ok("FPGATEST.BIN" in notices and release.FPGATEST_SHA256 in notices and "The Open705 authors" in notices,
        "THIRD_PARTY_NOTICES.txt: FPGATEST.BIN, its SHA-256 and Open705's MIT notice")
+    ok("VA3BPF.BIN" in notices and getattr(release, "VA3BPF_SHA256", "-") in notices,
+       "THIRD_PARTY_NOTICES.txt: the spare FPGA/VA3BPF.BIN and its SHA-256")
 
     print("test_make_release: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0

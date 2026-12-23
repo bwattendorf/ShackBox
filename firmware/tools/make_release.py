@@ -8,10 +8,16 @@ Builds nothing: run `python3 build.py --test` first, and build the hooks
 user unzips and runs shackbox-setup from (docs/INSTALL.md):
 
     IC-705/BOOT.BIN, APP.BIN, DSPPROG.BIN, WORLD.MAP   ShackBox's card files (tools/release.py's checks)
-    IC-705/FPGATEST.BIN                                Open705's FPGA (VA3BPF, MIT), the radio's default:
-                                                       --fpgatest FILE, FPGATEST.BIN in --card, else
-                                                       card/FPGATEST.BIN; required, and only the pinned
-                                                       one (release.FPGATEST_SHA256)
+    IC-705/FPGATEST.BIN                                the FPGA the radio loads: ShackBox's fixed2 build
+                                                       of VA3BPF's Open705 design (MIT): --fpgatest FILE,
+                                                       FPGATEST.BIN in --card, else card/FPGATEST.BIN;
+                                                       required, and only the pinned one
+                                                       (release.FPGATEST_SHA256)
+    IC-705/FPGA/VA3BPF.BIN                             a spare for comparison testing: VA3BPF's original
+                                                       Open705 FPGA: --va3bpf FILE, FPGA/VA3BPF.BIN in
+                                                       --card, else card/FPGA/VA3BPF.BIN if it is there;
+                                                       optional, and only its pinned one
+                                                       (release.VA3BPF_SHA256)
     IC-705/SPLASH.BMP                                  only with --splash (your own picture)
     IC-705/APPS/NAME.BIN                               the apps: --app FILE, or APPS/ in --card
     shackbox-setup.py                                  makes 705SDB40.dat from the user's own Icom
@@ -30,8 +36,12 @@ SHA-256 of Icom's FPGA.BIN and DSPPROG.BIN), and the card files through its
 card checks. Any refusal: no archive is written.
 
     --card DIR, --add FILE, --app FILE, --splash BMP   as tools/release.py
-    --fpgatest FILE                        Open705's FPGATEST.BIN (default card/FPGATEST.BIN, not in git:
-                                           the FPGATEST.BIN asset of VA3BPF's Open705 v0.3.0 release)
+    --fpgatest FILE                        FPGATEST.BIN, ShackBox's fixed2 FPGA (default card/FPGATEST.BIN,
+                                           not in git: fpga-builds/fixed2/FPGATEST.BIN, made from branch
+                                           fpga-fixed2)
+    --va3bpf FILE                          the spare FPGA/VA3BPF.BIN (default card/FPGA/VA3BPF.BIN if there,
+                                           not in git: the FPGATEST.BIN asset of VA3BPF's Open705 v0.3.0
+                                           release)
     --self-check                           run tools/test_make_release.py
 
 Exit status: 0 written, 1 usage, 2 refused.
@@ -59,9 +69,11 @@ EXTRA_TOOLS = {
 }
 INSTALL_MD = TOP / "docs" / "INSTALL.md"
 DOCS_DIR = TOP / "docs"
-# Open705's FPGA: the radio's default, a required card file of every release (only the
-# pinned one, release.FPGATEST_SHA256). Not in git (*.BIN): put VA3BPF's file here.
+# The FPGA the radio loads, a required card file of every release (only the pinned one,
+# release.FPGATEST_SHA256: ShackBox's fixed2 build). Not in git (*.BIN): put fixed2's file here.
 FPGATEST_DEFAULT = REPO / "card" / release.FPGATEST
+# The spare, VA3BPF's original (only release.VA3BPF_SHA256): taken if it is here. Not in git.
+VA3BPF_DEFAULT = REPO / "card" / release.VA3BPF_SPARE
 # the Windows launchers and their note, at the archive's top (CRLF, {version} filled in)
 WINDOWS_DIR = TOP / "tools" / "windows"
 WINDOWS = {n: WINDOWS_DIR / n for n in ("ShackBox-Setup.bat", "ShackBox-Update.bat",
@@ -94,6 +106,8 @@ def collect(a):
     items = release.collect(a)                     # card files, release.TOOLS, release.DOCS
     if not any(is_card and n == release.FPGATEST for n, _, is_card in items):
         items.append((release.FPGATEST, FPGATEST_DEFAULT, True))
+    if not any(is_card and n == release.VA3BPF_SPARE for n, _, is_card in items) and VA3BPF_DEFAULT.is_file():
+        items.append((release.VA3BPF_SPARE, VA3BPF_DEFAULT, True))
     items.append(("shackbox-setup.py", SETUP, False))
     items += [(n, p, False) for n, p in EXTRA_TOOLS.items()]
     items += [(n, p, False) for n, p in WINDOWS.items()]
@@ -115,11 +129,11 @@ def check(items):
         problems.append("INSTALL.md: missing")
     fpga = [p for n, p, is_card in items if is_card and n == release.FPGATEST]
     if not fpga:
-        problems.append("%s: not among the card files (--fpgatest FILE: VA3BPF's Open705 v0.3.0 "
-                        "FPGATEST.BIN, SHA-256 %s)" % (release.FPGATEST, release.FPGATEST_SHA256))
+        problems.append("%s: not among the card files (--fpgatest FILE: ShackBox's fixed2 build of "
+                        "VA3BPF's Open705 FPGA, SHA-256 %s)" % (release.FPGATEST, release.FPGATEST_SHA256))
     elif not fpga[0].is_file():
-        problems.append("(%s is the radio's default FPGA: the FPGATEST.BIN asset of VA3BPF's Open705 "
-                        "v0.3.0 release, SHA-256 %s; --fpgatest FILE, or put it at %s)"
+        problems.append("(%s is the FPGA the radio loads: ShackBox's fixed2 build of VA3BPF's Open705 "
+                        "design, made from branch fpga-fixed2, SHA-256 %s; --fpgatest FILE, or put it at %s)"
                         % (release.FPGATEST, release.FPGATEST_SHA256, FPGATEST_DEFAULT))
     for n in WINDOWS:
         if not any(m == n for m, _, _ in items):
@@ -169,7 +183,9 @@ def main(argv=None):
     ap.add_argument("--add", action="append", help="one more card file")
     ap.add_argument("--app", action="append", help="an app, to IC-705/APPS/ (src/build/apps/XARA.BIN)")
     ap.add_argument("--splash", help="SPLASH.BMP to include (your own picture)")
-    ap.add_argument("--fpgatest", help="Open705's FPGATEST.BIN (default: card/FPGATEST.BIN)")
+    ap.add_argument("--fpgatest", help="FPGATEST.BIN, ShackBox's fixed2 FPGA (default: card/FPGATEST.BIN)")
+    ap.add_argument("--va3bpf", help="VA3BPF's original FPGA, the spare FPGA/VA3BPF.BIN "
+                                     "(default: card/FPGA/VA3BPF.BIN if there)")
     ap.add_argument("--out", default=str(REPO / "dist"), help="where the archive goes (dist/)")
     ap.add_argument("--self-check", action="store_true", help="run tools/test_make_release.py")
     a = ap.parse_args(argv)
