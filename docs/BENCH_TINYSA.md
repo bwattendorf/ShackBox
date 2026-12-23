@@ -11,6 +11,39 @@ Written 2026-12-22 from the repo (master 9a8b04359) and the makers'
 published pages. Nothing here was run. Items marked **[NOT CONFIRMED]**
 could not be checked from the desk.
 
+**Tonight's changes (Bruce, 2026-12-23 afternoon):**
+
+- **The card has both Open705 FPGAs.** The 4th build of the day (master
+  17521d905, also on the site's SD builder) has OUR fixed2 as the default
+  `\IC-705\FPGATEST.BIN` (32ef3025...) and VA3BPF's original as the spare
+  `\IC-705\FPGA\VA3BPF.BIN` (64aeef0a...). fixed2 is now the card's
+  default, so "the release pin" below means the FPGA a card starts with;
+  VA3BPF's original is the reference for comparison.
+- **First thing at the radio:** it is on SET > Function > FPGA: **Stock**
+  now. Do step 2R on Stock first, then set **SET > Function > FPGA: Open705
+  (test)** and restart so an Open705 FPGA runs for steps 2 and 3. Check
+  with `tx guard` (test FPGA: running) and the TEST FPGA mark on the bar.
+- **Every reading on all three FPGAs, for reference:** Stock (the
+  reference), VA3BPF's original, fixed2, at the same frequency, mode and
+  1 %, one row each in the step 7 table. Swap the Open705 one with a put
+  and a restart (only at start is FPGATEST.BIN read):
+  - VA3BPF's original:
+    `python C:\open705\shackbox-master\firmware\tools\ic705_update.py C:\open705\fpga-va3bpf-0.5.0\FPGATEST.BIN=FPGATEST.BIN`
+    then `--restart`.
+  - fixed2 back: `... ic705_update.py C:\open705\fpga-builds\fixed2\FPGATEST.BIN=FPGATEST.BIN`
+    then `--restart`.
+  Check the size and SHA-256 after each (How to tell which FPGA is
+  running). End the night on fixed2 (the card's default).
+- **The FPGA source as the reference too:** a read-only review lists
+  every difference between fixed2 and VA3BPF's original in the RTL and
+  what each should change on the tinySA
+  (firmware/docs/fpga/FIXED2_VS_ORIGINAL.md), so a reading that does not
+  match the source is caught on the spot.
+- **New step 8:** DV codec quality with Bruce's AMBE USB chip (no RF).
+- **Builds until 10:00 tomorrow:** fixes and tweaks found tonight go on
+  branch bench-1223, are built and loaded on the radio as often as needed
+  until 10:00 on 2026-12-24; the final merge to master is at 10:00.
+
 Contents:
 
 - [RF safety reminders (read before every step)](#rf-safety-reminders-read-before-every-step)
@@ -26,6 +59,7 @@ Contents:
 - [Step 5: the transmit watchdog and time limits (release must-pass)](#step-5-the-transmit-watchdog-and-time-limits-release-must-pass)
 - [Step 6: hotspot RF transmit and FreeDV transmit (only if ready)](#step-6-hotspot-rf-transmit-and-freedv-transmit-only-if-ready)
 - [Step 7: results and where they go](#step-7-results-and-where-they-go)
+- [Step 8: DV codec quality with the AMBE USB chip (no RF)](#step-8-dv-codec-quality-with-the-ambe-usb-chip-no-rf)
 - [Not in this plan](#not-in-this-plan)
 - [What could not be confirmed](#what-could-not-be-confirmed)
 - [Sources](#sources)
@@ -1209,6 +1243,41 @@ step: yes".
    password, EEPROM files. W1BAW is fine.
 
 ---
+
+## Step 8: DV codec quality with the AMBE USB chip (no RF)
+
+**Purpose.** Bruce has a hardware AMBE vocoder on USB (Bruce, 2026-12-23;
+model to note in the header facts: e.g. an AMBE-3000 stick or an
+AMBE-2000 dongle, its firmware version and serial speed). It is DVSI's
+own codec, so it is the reference for the quality of ShackBox's DV
+voice: the DV modes' vocoders and the hotspot's transcoder (XCODE). This
+step uses the chip only as a black box on the laptop: no RF, nothing
+keys, its firmware is never read or changed.
+
+**What to compare** (the same speech, a few short clean recordings, no
+music or copyrighted audio; Bruce's own voice is fine):
+
+1. **Decode, same frames.** Frames ShackBox produced (a D-STAR, DMR/YSF
+   and P25 over captured from the hotspot's net side, or the host
+   vocoder tests' frames) decoded by the chip and by ShackBox's decoder.
+   Compare the two audio files: level, spectrum (300-3400 Hz), and by
+   ear. A big gap points at our decoder.
+2. **Encode, same speech.** The same recording encoded by the chip and
+   by ShackBox, each decoded by the chip. The difference is our encoder.
+3. **Interworking.** Chip-encoded frames decoded by ShackBox, and
+   ShackBox frames by the chip: both must sound right (a mismatch shows
+   as robotic or garbled speech).
+4. **Rates.** Each one the chip supports: D-STAR AMBE (2400/3600 with
+   FEC), AMBE+2 (DMR, YSF DN, NXDN, dPMR: 2450/3600), and IMBE (P25)
+   only if the chip does it (AMBE-3000 does not do IMBE; then P25 is not
+   compared).
+
+**Results:** a row per mode and direction in the step 7 table (FPGA
+column "n/a"), with the files kept in `C:\open705\bench\2026-12-23\ambe\`
+(not in the repo). A gap found becomes a Fix item with a test.
+
+**Not done here:** anything on the air; anything from DVSI's software or
+documents beyond the chip's published packet interface; any GPL DV code.
 
 ## Not in this plan
 
