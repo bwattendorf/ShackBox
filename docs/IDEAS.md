@@ -68,6 +68,7 @@ line now says the rails were already on. Radio retest on the 12:00 build.
 
 Status: Fixing (issue #95). Found in the network test 2026-12-23 (beta.1):
 /bbs said "Open705 BBS". Fixed on master ad050008c (test_web_names).
+Also c24696340: its "not started" page in web.c.
 
 ### Fix: hotspot reflector not found
 
