@@ -86,6 +86,11 @@ int hs_air_busy(const struct hs_air *a)
     return a->state != HSA_IDLE;
 }
 
+int hs_air_own_header(int src)
+{
+    return src == TXG_SRC_HOTSPOT;
+}
+
 /* @call as 8 characters and module @m ("W1BAW  B") */
 static void rpt(char out[9], const char *call, char m)
 {

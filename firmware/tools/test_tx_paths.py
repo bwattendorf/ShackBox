@@ -1297,10 +1297,30 @@ def main():
     menu = strip_comments((root / "app/menu_ui.c").read_text())
     miss = body(menu, "menu_ui_tx_missing")
     case = re.search(r"case RADIO_DV:\s*(?:/\*.*?\*/\s*)?return([^;]*);", miss, flags=re.S)
-    ok(case is not None and "dr_ui_tx_missing(radio.hz)" in case.group(1),
-       "menu_ui_tx_missing(): D-STAR refuses a repeater route not chosen on DR (dr_ui_tx_missing)")
+    ok(case is not None and re.fullmatch(r"\s*s\.my_call\[0\]\s*\?\s*dr_ui_tx_missing\(radio\.hz,\s*src\)\s*:\s*"
+                                         r"tr\(STR_MENU_MY_CALL\)\s*", case.group(1)) is not None,
+       "menu_ui_tx_missing(): D-STAR needs MY CALL, then refuses a repeater route not chosen on DR "
+       "(dr_ui_tx_missing, for the source that keys)")
     ui = strip_comments((root / "app/dr_ui.c").read_text())
     ok("dr_tx_block(" in body(ui, "dr_ui_tx_missing"), "dr_ui_tx_missing() asks dr_tx_block()")
+    # #109 A6: the route is skipped only for the hotspot (its own RPT1/RPT2),
+    # first thing, and radio.c asks for the source that would key
+    dmiss = body(ui, "dr_ui_tx_missing")
+    ok(re.match(r"\{\s*(?:(?:struct settings s|char [^;]*|uint8_t [^;]*|int why);\s*)*"
+                r"if\s*\(hs_air_own_header\(src\)\)\s*return 0;", dmiss) is not None
+       and len(re.findall(r"\bhs_air_own_header\(", ui)) == 1,
+       "dr_ui_tx_missing(): skips the route only by hs_air_own_header(src), first")
+    hsa = strip_comments((root / "app/hs_air.c").read_text())
+    ok(re.fullmatch(r"\{\s*return src == TXG_SRC_HOTSPOT;\s*\}", body(hsa, "hs_air_own_header")) is not None,
+       "hs_air_own_header(): the hotspot's source only")
+    ok(not any(re.search(r"\bhs_air_own_header\(", s) for p, s in files.items()
+               if p.relative_to(root).as_posix() not in ("app/hs_air.c", "app/hs_air.h", "app/dr_ui.c")
+               and "tests" not in p.parts),
+       "hs_air_own_header asked only by dr_ui_tx_missing")
+    rc0 = strip_comments((root / "drivers/radio.c").read_text())
+    ok(re.findall(r"\bradio_tx_check\(([^;]*?)\)\s*(?:\)|:)", rc0) ==
+       ["radio.mode, TXG_SRC_MIC", "radio.mode, by_key ? TXG_SRC_KEY : !by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC"],
+       "radio.c: radio_tx_check for the source that keys (as tx_guard_may_key's), the PTT's for radio_tx_possible")
     drc = strip_comments((root / "app/dr.c").read_text())
     blk = body(drc, "dr_tx_block")
     ok(re.search(r"if\s*\(acc\.offset_hz\)\s*return DR_TX_DUPLEX", blk) is not None,

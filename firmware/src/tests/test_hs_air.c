@@ -380,5 +380,11 @@ int main(void)
     CHECK_EQ(a.state, HSA_IDLE);
     hs_air_init(&a);
     CHECK_EQ(a.feed.take, (void *)0);
+    /* #109 A6: its D-STAR header is its own (RPT1/RPT2 above), so the
+       operator's DR route is not asked of it, and only of it */
+    for (int src = 0; src < TXG_SRC_N; src++)
+        CHECK_EQ(hs_air_own_header(src), src == TXG_SRC_HOTSPOT);
+    CHECK_EQ(hs_air_own_header(-1), 0);
+    CHECK_EQ(hs_air_own_header(TXG_SRC_N), 0);
     return check_done("test_hs_air");
 }

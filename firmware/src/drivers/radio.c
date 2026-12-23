@@ -2648,7 +2648,7 @@ static int ptt_poll(uint32_t now)
 /* What the mode would send that is not set (app/menu_ui.c, SET > My
  * Station: "MY CALL", "DMR ID" ...), 0 if nothing; 0 as a pointer: no
  * check (BOOT.BIN). A transmission asked for then is not started. */
-const char *(*radio_tx_check)(int mode);
+const char *(*radio_tx_check)(int mode, int src);
 void (*volatile radio_net_ptt)(int edge);
 void (*volatile radio_net_poll)(void);
 volatile const char *radio_tx_refused;  /* the last thing missing */
@@ -2669,7 +2669,7 @@ static int battery_empty(void)
 int radio_tx_possible(void)
 {
     return radio.rx && radio_tx_path_at(radio.hz) && !battery_empty() &&
-           !(radio_tx_check && radio_tx_check(radio.mode));
+           !(radio_tx_check && radio_tx_check(radio.mode, TXG_SRC_MIC));    /* the operator's PTT */
 }
 
 /* The PA's protection, ours (stock's ARM does its own; we found no
@@ -2889,7 +2889,10 @@ static int tx_poll(void)
     }
     if (want >= 0) {
         int why = TXG_OK;
-        const char *missing = want > 0 && radio_tx_check ? radio_tx_check(radio.mode) : 0;
+        /* for the source that would key (tx_guard_may_key's below): D-STAR's
+           route is the operator's, not the hotspot's (hs_air.h hs_air_own_header) */
+        const char *missing = want > 0 && radio_tx_check ?
+            radio_tx_check(radio.mode, by_key ? TXG_SRC_KEY : !by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC) : 0;
 
         /* every keying path comes here. Both sets of checks hold, each
            can only refuse: the transmit path and SET > DV My Station

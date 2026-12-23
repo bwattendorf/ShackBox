@@ -10,6 +10,7 @@
 #include "dr_ui.h"
 #include "entry.h"
 #include "gps.h"
+#include "hs_air.h"
 #include "lib.h"
 #include "menu_ui.h"
 #include "page_mem.h"
@@ -326,13 +327,15 @@ int dr_ui_is_tx_text(const char *s)
     return 0;
 }
 
-const char *dr_ui_tx_missing(uint32_t hz)
+const char *dr_ui_tx_missing(uint32_t hz, int src)
 {
     struct settings s;
     char ur[9], r1[9], r2[9];
     uint8_t h[41];
     int why;
 
+    if (hs_air_own_header(src))
+        return 0;                       /* the hotspot: its own RPT1/RPT2, not this route (hs_air.h) */
     settings_get(&s);
     dr_fields(s.dv_ur, s.dv_r1, s.dv_r2, ur, r1, r2);
     why = dr_tx_block(r1, hz);

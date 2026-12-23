@@ -46,7 +46,9 @@ void menu_ui_note(const char *text);
 /* the same with its frame in @colour (UI_AMBER, UI_RED: a warning) */
 void menu_ui_note_in(const char *text, uint32_t colour);
 /* SET > DV My Station: what @mode would send that is not set ("MY CALL",
- * "DMR ID" ...), 0 if nothing (drivers/radio.c radio_tx_check) */
-const char *menu_ui_tx_missing(int mode);
+ * "DMR ID" ...), 0 if nothing (drivers/radio.c radio_tx_check); in D-STAR
+ * also the DR route, unless tx_guard source @src sends its own header
+ * (hs_air.h hs_air_own_header: the hotspot) */
+const char *menu_ui_tx_missing(int mode, int src);
 
 #endif

@@ -34,6 +34,6 @@ const char *dr_ui_tx_text(int why);
 int dr_ui_is_tx_text(const char *s);
 /* radio_tx_check's part for D-STAR (menu_ui_tx_missing): why a call
  * with the saved route may not go at @hz, 0 if it may */
-const char *dr_ui_tx_missing(uint32_t hz);
+const char *dr_ui_tx_missing(uint32_t hz, int src);
 
 #endif

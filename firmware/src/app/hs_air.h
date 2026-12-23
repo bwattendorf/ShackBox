@@ -156,6 +156,12 @@ void hs_air_poll(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air
                  struct hs_floor *fl, const struct hs_air_ops *ops, uint32_t now);
 /* 1 while asked or on the air (the speaker then plays nothing of it) */
 int hs_air_busy(const struct hs_air *a);
+/* 1 if a D-STAR transmission by tx_guard source @src carries the
+ * hotspot's own header (RPT1/RPT2 its call, modules B and G, set in
+ * hs_air_begin), not the operator's DR route: only TXG_SRC_HOTSPOT. So
+ * D-STAR's DR route check (app/dr_ui.c dr_ui_tx_missing, radio.c's
+ * radio_tx_check) is not asked of it; every other check holds (#109 A6) */
+int hs_air_own_header(int src);
 /* the voc task, through the feed: the next frame of @codec into @f
  * (HS_AIR_FRAME bytes), 1; 0 none */
 int hs_air_take(struct hs_air *a, int codec, uint8_t *f);

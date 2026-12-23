@@ -2142,14 +2142,14 @@ static void my_open(int i)
     }
 }
 
-const char *menu_ui_tx_missing(int mode)
+const char *menu_ui_tx_missing(int mode, int src)
 {
     struct settings s;
 
     settings_get(&s);
     switch (mode) {
     case RADIO_DV:                      /* and a repeater route only as DR chose it (dr.h) */
-        return s.my_call[0] ? dr_ui_tx_missing(radio.hz) : tr(STR_MENU_MY_CALL);
+        return s.my_call[0] ? dr_ui_tx_missing(radio.hz, src) : tr(STR_MENU_MY_CALL);
     case RADIO_M17: case RADIO_YSF:
         return s.my_call[0] ? 0 : tr(STR_MENU_MY_CALL);
     case RADIO_DMR:

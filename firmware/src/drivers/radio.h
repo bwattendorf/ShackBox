@@ -357,9 +357,10 @@ void radio_scope_fix(int fix);          /* CENTER (0) or FIX (1); the RSPI3 task
 uint32_t radio_scope_centre(uint32_t hz);
 #include "fpga_link.h"                  /* radio_fpga_ours: Open705's FPGA runs */
 int radio_scope_max_khz(void);           /* the widest span now */
-/* the app: what @mode would send that is not set ("MY CALL"), 0 nothing;
- * a transmission is refused then, and counted for the screen's note */
-extern const char *(*radio_tx_check)(int mode);
+/* the app: what @mode would send that is not set ("MY CALL"), 0 nothing,
+ * for tx_guard source @src (the one that would key); a transmission is
+ * refused then, and counted for the screen's note */
+extern const char *(*radio_tx_check)(int mode, int src);
 /* Network Terminal mode (app/nt.h, docs/NET_TERMINAL.md), the radio task:
  * while radio_net_ptt is set, each PTT edge (1 pressed, 0 let go; the
  * microphone's or a Bluetooth headset's) goes to it and NOT to the

@@ -53,7 +53,12 @@ What changed:
   radio is on its frequency. A repeater with an input offset is refused
   ("duplex transmit not built yet"), as is one set on MENU > CS by hand
   (its offset unknown) and a route the library will not make a header
-  of. Simplex calls go as before.
+  of. Simplex calls go as before. The check is for the source that
+  keys (radio.c passes it to `radio_tx_check`): the built-in hotspot's
+  D-STAR calls to the handheld carry the hotspot's own header (RPT1/RPT2
+  its call, B and G: `app/hs_air.c`), never this route, so the route is
+  not asked of `TXG_SRC_HOTSPOT` (`hs_air_own_header`, #109 A6); MY CALL,
+  Transmit, the bench lock and all of tx_guard still apply to it.
 
 Tests: `tests/test_dr.c` (the fields, the refusal) and `tools/test_tx_paths.py` (the DR files name no transmit
 entry point; the header and the refusal are wired; Transmit OFF comes

@@ -86,7 +86,7 @@ int radio_tx_possible(void)             /* the simulator never transmits: the TX
 {
     return 0;
 }
-const char *(*radio_tx_check)(int mode);
+const char *(*radio_tx_check)(int mode, int src);
 int dsp_from_sd = 1;                    /* our DSP program from the card: the digital voice modes */
 struct dsp_status dsp_status;
 
