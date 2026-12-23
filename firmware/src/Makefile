@@ -775,6 +775,8 @@ test:
 	[ $$s -le 1 ] || echo "test_tx_paths: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_web_names.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_web_names: stopped (status $$s), 1 checks, 1 failed"; \
+	node ../tools/test_web_ptt_login.js; s=$$?; \
+	[ $$s -le 1 ] || echo "test_web_ptt_login: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_hotspot_text.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_hotspot_text: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/fdv_absent.py --self-test; s=$$?; \

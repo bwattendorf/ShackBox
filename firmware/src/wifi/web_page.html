@@ -299,19 +299,30 @@ async function pttPost(what,args){
   const r=await fetch('/ptt/'+what+(args?'?'+args:''),{method:'POST'});
   return r.status===200?r.json():{ok:0,on:0};
 }
-async function pttHello(){
-  const h=await pttPost('hello','');
-  pttKey.style.display=(h.on||h.lk)?'':'none';
-  pttKey.textContent=h.lk?'PTT locked':'PTT';   // the bench lock: gen_tx unlock webptt (USB console)
-  if(!h.on){ptt.key=null;return false;}
-  ptt.key=W.key(W.unhex(h.salt),pw); ptt.ch=W.unhex(h.ch); ptt.n=0;
-  const l=await pttPost('login','r='+W.hex(W.login(ptt.key,ptt.ch)));
-  if(!l.ok) ptt.key=null;
-  return !!l.ok;
+// ask: a press of the key. The PTT key is made from the password, which a
+// tab logged in by the 8-hour cookie (a new tab, a reopened browser) does
+// not have (#107): a refused login then asks for it once and tries again;
+// 'asked' when it did (that press does not key: the operator presses again).
+async function pttHello(ask){
+  for(let asked=false;;){
+    const h=await pttPost('hello','');
+    pttKey.style.display=(h.on||h.lk)?'':'none';
+    pttKey.textContent=h.lk?'PTT locked':'PTT';   // the bench lock: gen_tx unlock webptt (USB console)
+    if(!h.on){ptt.key=null;return false;}
+    ptt.key=W.key(W.unhex(h.salt),pw); ptt.ch=W.unhex(h.ch); ptt.n=0;
+    const l=await pttPost('login','r='+W.hex(W.login(ptt.key,ptt.ch)));
+    if(l.ok) return asked?'asked':true;
+    ptt.key=null;
+    if(!ask||asked) return false;
+    const p=prompt('IC-705 console password (for PTT):');
+    if(p===null||p==='') return false;
+    pw=p; sessionStorage.setItem('pw',pw); asked=true;
+  }
 }
 function pttCmd(op){                       // in order, one at a time: the counter must rise
   ptt.chain=ptt.chain.then(async()=>{
     if(!ptt.key) return;
+    if(op!==2&&!ptt.held) return;          // let go meanwhile (or while asked): never keyed
     const n=++ptt.n,a=await pttPost('cmd','c='+n+'&o='+op+'&m='+W.hex(W.mac(ptt.key,ptt.ch,n,op)));
     if(!a.ok&&op===1) ptt.key=null;        // refused: log in again at the next press
   }).catch(()=>{});
@@ -319,7 +330,7 @@ function pttCmd(op){                       // in order, one at a time: the count
 function pttDown(e){
   if(e) e.preventDefault();
   if(ptt.held) return; ptt.held=true; pttKey.classList.add('on');
-  ptt.chain=ptt.chain.then(async()=>{if(!ptt.key) await pttHello();}).catch(()=>{});
+  ptt.chain=ptt.chain.then(async()=>{if(!ptt.key&&await pttHello(true)==='asked') pttUp();}).catch(()=>{});
   pttCmd(1);
   ptt.timer=setInterval(()=>pttCmd(0),250);
 }
