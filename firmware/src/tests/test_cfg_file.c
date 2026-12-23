@@ -122,9 +122,58 @@ static void test_cancel(void)
     CHECK_EQ(cfg_file_state(), CFG_F_BIG);
 }
 
+/* #103 (2026-12-23): WEATHER.BIN was only read, never written. Written
+ * whole, then read back as the page does when it opens again; a page
+ * closed before the remote task's turn writes nothing; no card: failed */
+static void test_write(void)
+{
+    static char rec[3164], back[3165];
+    size_t used = host_heap_used;
+    uint32_t dir, cluster, size;
+
+    for (unsigned i = 0; i < sizeof rec; i++)
+        rec[i] = (char)(i * 7 + 1);
+    cfg_file_write(SDF_WEATHER, rec, (int)sizeof rec);
+    CHECK_EQ(cfg_file_state(), CFG_F_BUSY);
+    for (int i = 0; i < 10 && cfg_file_state() == CFG_F_BUSY; i++)
+        cfg_file_poll();
+    CHECK_EQ(cfg_file_state(), CFG_F_SAVED);
+    CHECK_EQ(host_heap_used, used);
+    cfg_file_read(SDF_WEATHER, back, sizeof back);
+    for (int i = 0; i < 10 && cfg_file_state() == CFG_F_BUSY; i++)
+        cfg_file_poll();
+    CHECK_EQ(cfg_file_state(), CFG_F_READ);
+    CHECK_EQ(cfg_file_len(), (int)sizeof rec);
+    CHECK(!memcmp(back, rec, sizeof rec));
+    /* written again (a later answer): replaced, not added to */
+    rec[0] = 'Z';
+    cfg_file_write(SDF_WEATHER, rec, 100);
+    cfg_file_poll();
+    CHECK_EQ(cfg_file_state(), CFG_F_SAVED);
+    CHECK_EQ(sdp_file_dir(SDF_WEATHER, &dir), 0);
+    CHECK_EQ(fat_find_in(dir, sdp_file_name(SDF_WEATHER), 0, &cluster, &size), 0);
+    CHECK_EQ(size, 100);
+    /* the page closed first: nothing written */
+    cfg_file_write(SDF_WEATHER, rec, (int)sizeof rec);
+    cfg_file_cancel();
+    cfg_file_poll();
+    CHECK_EQ(fat_find_in(dir, sdp_file_name(SDF_WEATHER), 0, &cluster, &size), 0);
+    CHECK_EQ(size, 100);
+    CHECK_EQ(host_heap_used, used);
+    /* no buffer: refused at once */
+    cfg_file_write(SDF_WEATHER, 0, 10);
+    CHECK_EQ(cfg_file_state(), CFG_F_FAILED);
+    /* no card */
+    ic705_dir = 0;
+    cfg_file_write(SDF_WEATHER, rec, 10);
+    cfg_file_poll();
+    CHECK_EQ(cfg_file_state(), CFG_F_NOCARD);
+}
+
 int main(void)
 {
     test_card();
     test_cancel();
+    test_write();
     return check_done("cfg_file");
 }
