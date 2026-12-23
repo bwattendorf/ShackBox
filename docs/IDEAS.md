@@ -34,6 +34,14 @@ in CLAUDE.md as well, word for word.
 
 ## Safety & fixes
 
+### Fix: FT8 on a busy band
+
+Status: Fixing (issue #100). Found on the radio 2026-12-23 (beta.1, 20 m,
+the soak): an all-rounds decode took ~21.5 s (more than the 16 s of audio
+kept), so the next slot was lost and the one after started late; the
+choice flipped every slot, two of four decoded. Fixed on master cb307bf3f
+(ft8_pace in ft8_slot.c; test_ft8_slot pace).
+
 ### Fix: hotspot network change
 
 Status: Fixing (issue #99). Found on the radio 2026-12-23 (beta.1, receive
