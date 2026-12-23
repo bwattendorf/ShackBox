@@ -262,7 +262,7 @@ const char *refl_net_word(int net)
 void refl_from_text(int from, int list, int entries, int bad, char *out, int size)
 {
     static const char *const word[] = { "no host", "typed", "from the list", "the old xreflector.net name" };
-    char l[48];
+    char l[96];                         /* "REFLECT.CSV " + two 10-digit counts + words: 79 */
 
     if (!list)
         format(l, sizeof l, "no " REFL_FILE);

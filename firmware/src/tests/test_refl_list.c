@@ -186,6 +186,14 @@ static void texts(void)
     CHECK_STR(t, "no host (no REFLECT.CSV)");
     refl_from_text(77, 0, 0, 0, t, sizeof t);
     CHECK_STR(t, "? (no REFLECT.CSV)");
+    /* Fix 2026-12-23 (review): big counts were cut ("...skippe") by a
+     * 48-byte line inside, whatever the caller's room */
+    refl_from_text(REFL_LIST, 1, 150, 10, t, sizeof t);
+    CHECK_STR(t, "from the list (REFLECT.CSV 150 reflectors, 10 bad lines skipped)");
+    refl_from_text(REFL_LIST, 1, 2147483647, 2147483647, t, sizeof t);
+    CHECK_STR(t, "from the list (REFLECT.CSV 2147483647 reflectors, 2147483647 bad lines skipped)");
+    refl_from_text(77, 0, 0, 0, t, sizeof t);
+    CHECK_STR(t, "? (no REFLECT.CSV)");
     refl_from_text(REFL_LIST, 1, 3, 1, t, 10);       /* cut, NUL-ended */
     CHECK_EQ((int)strlen(t), 9);
 }
