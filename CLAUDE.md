@@ -910,6 +910,12 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
 
 ## Ideas list (after transmit is solid)
 
+- Fixes found 2026-12-23 testing beta.1 on the radio (receive only), on
+  master, radio retest on the 12:00 build pending: start log after a
+  restart (b49084e5f, #94, [details](docs/IDEAS.md#fix-start-log-after-a-restart)); BBS page name (ad050008c, #95, [details](docs/IDEAS.md#fix-bbs-web-page-name)); hotspot
+  "not found: type its host (HOST)" (d7ce799e1, #96, [details](docs/IDEAS.md#fix-hotspot-reflector-not-found)); plus the #91 waits
+  (0b1476cf6, 5bd5c6f2e). Details in docs/IDEAS.md.
+
 - Fix (found on the radio 2026-12-23, card int16.3 from the SD maker, no
   FPGA.BIN; 2 of 7 starts; [details](docs/IDEAS.md#fix-the-dsp-sometimes-does-not-start-fpga-from-flash)):
   loading stock's FPGA from the radio's flash timed out ("RSPI transfer

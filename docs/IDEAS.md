@@ -34,6 +34,25 @@ in CLAUDE.md as well, word for word.
 
 ## Safety & fixes
 
+### Fix: start log after a restart
+
+Status: Fixing (issue #94). Found on the radio 2026-12-23 (beta.1): after a
+USB restart the start log said "switched on with POWER" (DSFR keeps the
+power-on's wake until the next switch-off). Fixed on master b49084e5f; the
+line now says the rails were already on. Radio retest on the 12:00 build.
+
+### Fix: BBS web page name
+
+Status: Fixing (issue #95). Found in the network test 2026-12-23 (beta.1):
+/bbs said "Open705 BBS". Fixed on master ad050008c (test_web_names).
+
+### Fix: hotspot reflector not found
+
+Status: Fixing (issue #96). Found on the radio 2026-12-23 (beta.1): an
+empty HOST tries XRFnnn.xreflector.net, which no longer resolves; the page
+said only "reflector name not found". Fixed (words) on master d7ce799e1:
+"not found: type its host (HOST)". The host list is #93.
+
 ### Fix: the DSP sometimes does not start (FPGA from flash)
 
 Status: Fixing.
