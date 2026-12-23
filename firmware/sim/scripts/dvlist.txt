@@ -1,0 +1,57 @@
+# MENU > DV GW > SETUP > LIST (docs/HOTSPOT.md): the network directory
+# from the simulator's card (sim/card/SHACKBOX/CONFIG/DVDIR.BIN, built by
+# tools/dvdir_fetch.py from the made-up samples in tools/dvdir_samples,
+# DVRef's credit flag set) through the stand-in reader src/sim/fake_dvdir.c.
+# A pick fills SETUP as typing would; nothing links or keys.
+#   src/build/sim/shackbox-sim -o OUT sim/scripts/dvlist.txt
+ui open HOTSPOT
+wait 300
+# SETUP (NET DExtra on a fresh card), then LIST: XRF reflectors
+ui touch 426 224
+wait 300
+shot dvlist_0_setup.png
+ui touch 234 246
+wait 600
+shot dvlist_1_xrf.png
+# the MAIN dial moves the pick; PICK fills REFL and HOST, back to SETUP
+ui dial MAIN 4
+wait 200
+shot dvlist_2_moved.png
+ui touch 332 247
+wait 300
+shot dvlist_3_picked.png
+# EXIT to the page: the REFL key shows the reflector picked
+ui key EXIT
+wait 300
+shot dvlist_4_refl.png
+# SETUP, NET to DMR, LIST: DMR masters, XLX greyed
+ui touch 426 224
+wait 200
+ui touch 120 80
+wait 200
+ui touch 234 246
+wait 600
+shot dvlist_5_dmr.png
+# a greyed XLX row: refused, with why
+ui touch 200 128
+wait 300
+shot dvlist_6_grey.png
+# the first row: SERVER and PORT filled (the password untouched)
+ui touch 200 79
+wait 300
+shot dvlist_7_dmr_picked.png
+# NET to YSF, LIST: YSF rooms with their numbers; SEARCH's keyboard
+ui touch 120 80
+wait 200
+ui touch 234 246
+wait 600
+shot dvlist_8_ysf.png
+ui touch 240 247
+wait 300
+shot dvlist_9_search.png
+ui key EXIT
+wait 200
+# EXIT again: back to SETUP (the directory's memory given back)
+ui key EXIT
+wait 300
+shot dvlist_10_back.png

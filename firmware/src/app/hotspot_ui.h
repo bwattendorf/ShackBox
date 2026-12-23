@@ -26,6 +26,8 @@
 void hotspot_ui_build(lv_obj_t *root, int top, void (*exit)(void));
 void hotspot_ui_update(void);
 void hotspot_ui_closed(void);
+/* the MAIN dial, @steps detents: SETUP's LIST moves (else nothing) */
+void hotspot_ui_dial(int steps);
 /* EXIT: the keyboard closed, 1; 0 if none was open */
 int hotspot_ui_back(void);
 

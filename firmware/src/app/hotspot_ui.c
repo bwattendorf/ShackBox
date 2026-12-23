@@ -18,6 +18,12 @@
 #include "theme.h"
 #include "lang.h"
 #include "web_kbd_lv.h"
+#include "heap_room.h"
+#include "dvdir_card.h"
+#include "dvdir_pick.h"
+#include "shackbox_dvdir.h"
+#include "gps.h"
+#include "timeset.h"
 
 #define LBL_X   10
 #define VAL_X   66
@@ -27,7 +33,9 @@
 #define KEY_Y0  26                      /* LINK; then REFL, MOD, HOST KEY_STEP apart */
 #define KEY_STEP 38
 
-enum kbd_for { KBD_NONE, KBD_REF, KBD_HOST, KBD_FIELD };
+enum kbd_for { KBD_NONE, KBD_REF, KBD_HOST, KBD_FIELD, KBD_SEARCH };
+
+#define LIST_ROWS 6                     /* the LIST page's rows */
 
 static struct {
     lv_obj_t *root;
@@ -40,6 +48,13 @@ static struct {
     int field;                          /* KBD_FIELD: hs_set.h HSF_* */
     lv_obj_t *set_panel, *set_val[HSF_N];
     int set_page;                       /* SETUP's page: 0 NET (HSF_NET..), 1 RF (HSF_RF_FIRST..) */
+    /* SETUP's LIST (dvdir_card.h, dvdir_pick.h): DVDIR.BIN, the heap only while open */
+    lv_obj_t *l_panel, *l_title, *l_foot, *l_row[LIST_ROWS], *l_txt[LIST_ROWS];
+    int l_open;                         /* the library has the file (sbx_dvdir_open) */
+    int l_state;                        /* dvdir_card's, as drawn */
+    uint16_t *l_hit;                    /* heap: the entries shown, SBX_DVDIR_MAX_MATCH at most */
+    int l_n, l_top, l_sel, l_count;
+    char l_q[25];                       /* the search; "" all */
     void (*exit)(void);
     uint32_t shown;                     /* status.changes drawn; 0 none */
     uint32_t shown_s;                   /* the second drawn (durations) */
@@ -65,6 +80,7 @@ static const lv_buttonmatrix_ctrl_t kb_ctrl[] = {
 
 static void close_keyboard(void);
 static void setup_values(void);
+static void list_search(const char *q);
 
 static uint32_t now_ms(void)
 {
@@ -117,6 +133,11 @@ static void on_kbd(lv_event_t *e)
     }
     if (c != LV_EVENT_READY || !p.kbd_ta)
         return;
+    if (p.kbd_for == KBD_SEARCH) {      /* the LIST's search: never saved */
+        list_search(lv_textarea_get_text(p.kbd_ta));
+        close_keyboard();
+        return;
+    }
     if (p.kbd_for == KBD_FIELD) {       /* SETUP's typed fields (hs_set.h) */
         struct settings s;
 
@@ -147,7 +168,8 @@ static void open_keyboard(enum kbd_for what)
     char v[72];                         /* the longest field: OPTIONS, 63 */
     int ph = p.h - p.top - 4;
 
-    int free_text = what == KBD_FIELD && (p.field == HSF_PASS || p.field == HSF_OPTS || p.field == HSF_SERVER);
+    int free_text = what == KBD_SEARCH ||
+                    (what == KBD_FIELD && (p.field == HSF_PASS || p.field == HSF_OPTS || p.field == HSF_SERVER));
     char prompt[64];
 
     close_keyboard();
@@ -157,6 +179,8 @@ static void open_keyboard(enum kbd_for what)
         memcpy(v, s.hs_ref, sizeof s.hs_ref - 1);
     else if (what == KBD_HOST)
         memcpy(v, s.hs_host, sizeof s.hs_host - 1);
+    else if (what == KBD_SEARCH)
+        memcpy(v, p.l_q, sizeof p.l_q);
     else if (p.field != HSF_PASS) {     /* the password is never put back on the screen */
         hs_set_text(&s, p.field, v, sizeof v);
         if (v[0] == '(')                /* "(none)", "(its own)": empty */
@@ -171,6 +195,7 @@ static void open_keyboard(enum kbd_for what)
         lv_snprintf(prompt, sizeof prompt, tr(STR_HOTSPOT_SETUP_TYPE), hs_set_name(p.field));
     t = ui_text(p.kbd_panel, &ui_font_semi_14, UI_DIM,
                 what == KBD_FIELD ? prompt
+                : what == KBD_SEARCH ? tr(STR_HOTSPOT_LIST_SEARCH_PROMPT)
                 : what == KBD_REF ? tr(STR_HOTSPOT_REFLECTOR_XRF_AND_THREE)
                                   : tr(STR_HOTSPOT_HOST_A_NAME_OR));
     lv_obj_set_pos(t, 10, 4);
@@ -179,7 +204,7 @@ static void open_keyboard(enum kbd_for what)
     if (!free_text)
         lv_textarea_set_accepted_chars(p.kbd_ta, what == KBD_FIELD ? "0123456789." :
                                        "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-");
-    lv_textarea_set_max_length(p.kbd_ta, what == KBD_REF ? 6 : what == KBD_FIELD && p.field == HSF_PASS ? 23 :
+    lv_textarea_set_max_length(p.kbd_ta, what == KBD_REF ? 6 : what == KBD_SEARCH ? (int)sizeof p.l_q - 1 : what == KBD_FIELD && p.field == HSF_PASS ? 23 :
                                          what == KBD_FIELD && p.field == HSF_OPTS ? 63 : 39);
     if (what == KBD_FIELD && p.field == HSF_PASS)
         lv_textarea_set_password_mode(p.kbd_ta, true);          /* stars as it is typed */
@@ -270,6 +295,322 @@ static void on_setup_close(lv_event_t *e)
     p.shown = 0;
 }
 
+/* ----------------------------------------------------------------- LIST
+ * SETUP's directory (dvdir_card.h, dvdir_pick.h): DVDIR.BIN's entries for
+ * the NET SETUP shows, greyed where they cannot be picked; a search by
+ * name or number (the keyboard); the MAIN dial or a touch moves; a pick
+ * fills SERVER and PORT (DMR, YSF, M17) or REFL and HOST (DExtra) as
+ * typing them does, then back to SETUP. Never a password. The file is in
+ * the heap only while the page is open. */
+static int list_net(void)
+{
+    struct settings s;
+    int n;
+
+    settings_get(&s);
+    n = dvdir_pick_net(&s);
+    memset(&s, 0, sizeof s);
+    return n;
+}
+
+/* the library's hold and the heap given back (the page's objects stay) */
+static void list_free(void)
+{
+    if (p.l_open)
+        sbx_dvdir_close();              /* before the buffer goes back */
+    p.l_open = 0;
+    dvdir_card_want(0);
+    if (p.l_hit)
+        vPortFree(p.l_hit);
+    p.l_hit = 0;
+}
+
+static void list_close(void)
+{
+    list_free();
+    if (p.l_panel)
+        lv_obj_delete_async(p.l_panel);
+    p.l_panel = p.l_title = p.l_foot = 0;
+    memset(p.l_row, 0, sizeof p.l_row);
+    memset(p.l_txt, 0, sizeof p.l_txt);
+    p.l_n = p.l_top = p.l_sel = p.l_count = 0;
+}
+
+/* the entries for the NET and the search into l_hit */
+static void list_filter(void)
+{
+    uint32_t mask = dvdir_pick_mask(list_net());
+    struct sbx_dv_entry e;
+
+    p.l_n = p.l_top = p.l_sel = 0;
+    if (!p.l_open || !p.l_hit)
+        return;
+    if (dvdir_pick_is_number(p.l_q)) {  /* a number: the library's search is by name */
+        for (int i = 0; i < p.l_count && p.l_n < SBX_DVDIR_MAX_MATCH; i++)
+            if (!sbx_dvdir_get(i, &e) && (mask & SBX_DV_BIT(e.kind)) && dvdir_pick_number_hit(e.number, p.l_q))
+                p.l_hit[p.l_n++] = (uint16_t)i;
+        return;
+    }
+    int m = sbx_dvdir_filter(mask, p.l_q, (int)strlen(p.l_q), 0, 0, 0);
+
+    for (int j = 0; j < m && p.l_n < SBX_DVDIR_MAX_MATCH; j++) {
+        int i = sbx_dvdir_filtered_index(j);
+
+        if (i >= 0 && i < 65536)
+            p.l_hit[p.l_n++] = (uint16_t)i;
+    }
+}
+
+static void list_draw(void)
+{
+    struct sbx_dv_entry e;
+    char t[112], age[16];
+    const uint8_t *data;
+    uint32_t n;
+    int net = list_net(), why;
+
+    if (!p.l_panel)
+        return;
+    p.l_state = dvdir_card_state(&data, &n, &why);
+    if (!p.l_open) {
+        const char *w = 0;
+
+        if (p.l_state == DVC_LOADING || p.l_state == DVC_IDLE)
+            w = tr(STR_HOTSPOT_LIST_LOADING);
+        else if (p.l_state == DVC_FAILED)
+            w = why == DVW_BIG ? tr(STR_HOTSPOT_LIST_TOO_BIG) : why == DVW_HEAP ? tr(STR_HOTSPOT_LIST_NO_ROOM) :
+                why == DVW_NOFILE ? tr(STR_HOTSPOT_LIST_NO_FILE) : tr(STR_HOTSPOT_LIST_CARD);
+        lv_label_set_text(p.l_foot, w ? w : "");
+        lv_label_set_text(p.l_title, "");
+        for (int r = 0; r < LIST_ROWS; r++)
+            lv_obj_add_flag(p.l_row[r], LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+    dvdir_pick_age(sbx_dvdir_built_unix(), timeset_unix(&gps, now_ms()), age, sizeof age);
+    if (age[0] != '?') {
+        char a[16];
+
+        lv_snprintf(a, sizeof a, tr(STR_HOTSPOT_LIST_AGO), age);
+        memcpy(age, a, sizeof age);
+    } else if (sbx_dvdir_built_unix()) {        /* no GPS time: the date it was built */
+        struct timeset_tm tm;
+
+        timeset_civil(sbx_dvdir_built_unix(), &tm);
+        lv_snprintf(age, sizeof age, "%04d-%02d-%02d UTC", tm.year, tm.month, tm.day);
+    }
+    lv_snprintf(t, sizeof t, dvdir_pick_dvref(data, n) ? tr(STR_HOTSPOT_LIST_FOOT_DVREF) : tr(STR_HOTSPOT_LIST_FOOT),
+                p.l_count, age);
+    lv_label_set_text(p.l_foot, t);
+    if (!p.l_n)
+        lv_snprintf(t, sizeof t, tr(STR_HOTSPOT_LIST_EMPTY), hs_set_net_name(net));
+    else if (p.l_q[0])
+        lv_snprintf(t, sizeof t, tr(STR_HOTSPOT_LIST_TITLE_FOR), hs_set_net_name(net), p.l_q, p.l_n);
+    else
+        lv_snprintf(t, sizeof t, p.l_n >= SBX_DVDIR_MAX_MATCH ? tr(STR_HOTSPOT_LIST_TITLE_MANY) :
+                    tr(STR_HOTSPOT_LIST_TITLE), hs_set_net_name(net), p.l_n);
+    lv_label_set_text(p.l_title, t);
+    for (int r = 0; r < LIST_ROWS; r++) {
+        int j = p.l_top + r, ok;
+
+        if (j >= p.l_n || sbx_dvdir_get(p.l_hit[j], &e)) {
+            lv_obj_add_flag(p.l_row[r], LV_OBJ_FLAG_HIDDEN);
+            continue;
+        }
+        lv_obj_remove_flag(p.l_row[r], LV_OBJ_FLAG_HIDDEN);
+        ok = dvdir_pick_ok(net, e.kind, e.supported);
+        if (e.number && (e.kind == SBX_DV_YSF || e.kind == SBX_DV_P25 || e.kind == SBX_DV_NXDN))
+            lv_snprintf(t, sizeof t, "%lu %s  %s  %s", (unsigned long)e.number, e.name, e.host, e.loc);
+        else
+            lv_snprintf(t, sizeof t, "%s  %s  %s", e.name, e.host, e.loc);
+        lv_label_set_text(p.l_txt[r], t);
+        lv_obj_set_style_text_color(p.l_txt[r], ui_c(ok ? UI_FG : UI_DIM), 0);
+        ui_tile_style(p.l_row[r], !ok ? UI_TILE_OFF : j == p.l_sel ? UI_TILE_CYAN : UI_TILE_NORMAL);
+    }
+}
+
+/* the library opens the bytes once dvdir_card has them */
+static void list_tick(void)
+{
+    const uint8_t *data;
+    uint32_t n;
+    int why;
+
+    if (!p.l_panel || p.l_open)
+        return;
+    if (dvdir_card_state(&data, &n, &why) == DVC_READY) {
+        const char *bad = dvdir_pick_check(data, n);
+        char t[96];
+
+        if (!bad && sbx_dvdir_open((const char *)data, (int)n) < 0)
+            bad = tr(STR_HOTSPOT_LIST_DAMAGED);
+        if (bad) {
+            sbx_dvdir_close();
+            lv_snprintf(t, sizeof t, tr(STR_HOTSPOT_LIST_REFUSED), bad);
+            lv_label_set_text(p.l_foot, t);
+            lv_label_set_text(p.l_title, "");
+            dvdir_card_want(0);         /* the memory back now */
+            p.l_state = DVC_FAILED;
+            return;
+        }
+        p.l_open = 1;
+        p.l_count = sbx_dvdir_count();
+        list_filter();
+        list_draw();
+    } else if (dvdir_card_state(0, 0, 0) != p.l_state) {
+        list_draw();
+    }
+}
+
+static void list_search(const char *q)
+{
+    int n = (int)strlen(q);
+
+    if (n >= (int)sizeof p.l_q)
+        n = (int)sizeof p.l_q - 1;
+    memset(p.l_q, 0, sizeof p.l_q);
+    memcpy(p.l_q, q, (unsigned)n);
+    list_filter();
+    list_draw();
+}
+
+/* the MAIN dial, ▲ ▼: the one picked, the rows following it */
+static void list_move(int d)
+{
+    if (!p.l_n)
+        return;
+    p.l_sel += d;
+    if (p.l_sel < 0)
+        p.l_sel = 0;
+    if (p.l_sel >= p.l_n)
+        p.l_sel = p.l_n - 1;
+    if (p.l_sel < p.l_top)
+        p.l_top = p.l_sel;
+    if (p.l_sel >= p.l_top + LIST_ROWS)
+        p.l_top = p.l_sel - LIST_ROWS + 1;
+    list_draw();
+}
+
+static void list_pick(int j)
+{
+    struct sbx_dv_entry e;
+    struct dvdir_fill f;
+    struct settings s;
+    const char *why;
+    char t[64];
+    int net = list_net();
+
+    if (j < 0 || j >= p.l_n || sbx_dvdir_get(p.l_hit[j], &e))
+        return;
+    if ((why = dvdir_pick_fill(net, &e, &f)) == 0) {
+        if (f.dextra) {                 /* as REFL then HOST typed */
+            why = hotspot_set_ref(f.refl);
+            if (!why)
+                why = hotspot_set_host(f.host);
+        } else {                        /* as SERVER then PORT typed */
+            settings_get(&s);
+            why = dvdir_pick_apply(&s, &f);
+            if (!why)
+                settings_set(&s);
+            memset(&s, 0, sizeof s);    /* no copy of the password left on the stack */
+        }
+    }
+    if (why) {
+        menu_ui_note(why);
+        return;
+    }
+    lv_snprintf(t, sizeof t, tr(STR_HOTSPOT_LIST_PICKED), e.name);
+    menu_ui_note(t);
+    list_close();
+    setup_values();
+    p.shown = 0;
+}
+
+static void on_list_row(lv_event_t *e)
+{
+    int j = p.l_top + (int)(intptr_t)lv_event_get_user_data(e);
+
+    p.l_sel = j;
+    list_pick(j);
+}
+
+static void on_list_key(lv_event_t *e)
+{
+    switch ((int)(intptr_t)lv_event_get_user_data(e)) {
+    case 0: list_close(); break;                        /* back to SETUP */
+    case 1: list_move(-LIST_ROWS); break;
+    case 2: list_move(LIST_ROWS); break;
+    case 3: open_keyboard(KBD_SEARCH); break;
+    case 4: list_pick(p.l_sel); break;
+    }
+}
+
+static lv_obj_t *list_key(int slot, int id, const char *label)
+{
+    int ph = p.h - p.top - 4;
+    /* RETURN as every page's; four narrower keys to its left fit the width */
+    lv_obj_t *b = ui_box(p.l_panel, slot ? KEY_X - slot * 92 : KEY_X, ph - UI_POPUP_RETURN_H - 4,
+                         slot ? 84 : UI_POPUP_RETURN_W, UI_POPUP_RETURN_H), *t;
+
+    ui_tile_style(b, UI_TILE_NORMAL);
+    lv_obj_set_style_bg_color(b, ui_c(UI_PRESSED), LV_STATE_PRESSED);
+    lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(b, on_list_key, LV_EVENT_CLICKED, (void *)(intptr_t)id);
+    if (label) {
+        t = ui_text(b, &ui_font_semi_14, UI_FG, label);
+        lv_obj_center(t);
+    }
+    return b;
+}
+
+static void on_list(lv_event_t *e)
+{
+    int ph = p.h - p.top - 4, row_h = 22;
+
+    (void)e;
+    list_close();
+    if (!heap_room(SBX_DVDIR_MAX_MATCH * sizeof *p.l_hit) ||
+        !(p.l_hit = pvPortMalloc(SBX_DVDIR_MAX_MATCH * sizeof *p.l_hit))) {
+        menu_ui_note(HEAP_NO_ROOM);
+        return;
+    }
+    memset(p.l_q, 0, sizeof p.l_q);
+    p.l_panel = ui_box(p.root, 0, p.top, LV_HOR_RES, ph);
+    ui_panel_style(p.l_panel, 0, UI_PANEL, UI_PANEL_HI, UI_EDGE);
+    lv_obj_add_flag(p.l_panel, LV_OBJ_FLAG_CLICKABLE);         /* touches stop here */
+    p.l_title = ui_text(p.l_panel, &ui_font_semi_12, UI_DIM, "");
+    lv_obj_set_pos(p.l_title, 10, 4);
+    for (int r = 0; r < LIST_ROWS; r++) {
+        lv_obj_t *b = ui_box(p.l_panel, 10, 22 + r * (row_h + 3), LV_HOR_RES - 20, row_h);
+
+        ui_tile_style(b, UI_TILE_NORMAL);
+        lv_obj_set_style_bg_color(b, ui_c(UI_PRESSED), LV_STATE_PRESSED);
+        lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(b, on_list_row, LV_EVENT_CLICKED, (void *)(intptr_t)r);
+        p.l_txt[r] = ui_text(b, &ui_font_semi_12, UI_FG, "");
+        lv_label_set_long_mode(p.l_txt[r], LV_LABEL_LONG_CLIP);
+        lv_obj_set_width(p.l_txt[r], LV_HOR_RES - 30);
+        lv_obj_align(p.l_txt[r], LV_ALIGN_LEFT_MID, 4, 0);
+        lv_obj_add_flag(p.l_txt[r], LV_OBJ_FLAG_EVENT_BUBBLE);
+        p.l_row[r] = b;
+    }
+    p.l_foot = ui_text(p.l_panel, &ui_font_semi_12, UI_DIM, "");
+    lv_obj_set_pos(p.l_foot, 10, ph - UI_POPUP_RETURN_H - 4 - 18);
+    ui_return_icon(list_key(0, 0, 0));
+    list_key(1, 4, tr(STR_HOTSPOT_LIST_PICK));
+    list_key(2, 3, tr(STR_HOTSPOT_LIST_SEARCH));
+    list_key(3, 2, tr(STR_HOTSPOT_LIST_DOWN));
+    list_key(4, 1, tr(STR_HOTSPOT_LIST_UP));
+    p.l_state = -1;
+    dvdir_card_want(1);                 /* the remote task reads it (dvdir_card.h) */
+    list_draw();
+}
+
+void hotspot_ui_dial(int steps)
+{
+    if (p.l_panel && !p.kbd_panel)
+        list_move(steps);
+}
+
 static void build_setup(void);
 
 static void on_setup(lv_event_t *e)
@@ -327,6 +668,16 @@ static void build_setup(void)
     lv_obj_add_event_cb(b, on_setup_page, LV_EVENT_CLICKED, 0);
     t = ui_text(b, &ui_font_semi_14, UI_FG, p.set_page ? "NET" : "RF");
     lv_obj_center(t);
+    if (!p.set_page) {                  /* the directory (DVDIR.BIN) */
+        b = ui_box(p.set_panel, KEY_X - 2 * (UI_POPUP_RETURN_W + 8), ph - UI_POPUP_RETURN_H - 4,
+                   UI_POPUP_RETURN_W, UI_POPUP_RETURN_H);
+        ui_tile_style(b, UI_TILE_NORMAL);
+        lv_obj_set_style_bg_color(b, ui_c(UI_PRESSED), LV_STATE_PRESSED);
+        lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(b, on_list, LV_EVENT_CLICKED, 0);
+        t = ui_text(b, &ui_font_semi_14, UI_FG, tr(STR_HOTSPOT_LIST));
+        lv_obj_center(t);
+    }
     setup_values();
 }
 
@@ -434,6 +785,7 @@ void hotspot_ui_update(void)
 
     if (!p.root)
         return;
+    list_tick();                        /* SETUP's LIST: DVDIR.BIN in, when read */
     hotspot_status(&s);
     if (s.changes == p.shown && sec == p.shown_s)
         return;
@@ -580,11 +932,16 @@ void hotspot_ui_update(void)
 
 void hotspot_ui_closed(void)
 {
+    list_free();                        /* the directory's memory back (the page's objects go with it) */
     memset(&p, 0, sizeof p);
 }
 
 int hotspot_ui_back(void)
 {
+    if (!p.kbd_panel && p.l_panel) {    /* LIST open: back to SETUP */
+        list_close();
+        return 1;
+    }
     if (!p.kbd_panel && p.set_panel) {  /* SETUP open: back to the page */
         close_setup();
         p.shown = 0;

@@ -94,6 +94,7 @@
 #define PRESETS_FILE    "PRESETS.TXT"   /* preset_ui.c (cfg_file.c): MENU > DIGITAL > PRESETS' one-tap presets, yours, read only */
 #define HOTSPOT_FILE    "HOTSPOT.TXT"   /* hs_card.c: DMR_PASSWORD=, the DMR network's password, private, never logged */
 #define REFL_FILE       "REFLECT.CSV"   /* hs_card.c (app/refl_list.h): the hotspot's reflector host list, yours, read only */
+#define DVDIR_FILE      "DVDIR.BIN"     /* dvdir_card.c: DV GW SETUP's LIST, the network directory (docs/DVDIR_FORMAT.md, tools/dvdir_fetch.py), read only */
 
 /* ---- what is seen, swapped or kept: \IC-705 has them on an older card;
  * the logs' folders (DMM, POTA, FOX, TRACK) are in \SHACKBOX\LOGS */
@@ -242,6 +243,7 @@ enum sdp_file {
     SDF_STATIONS,                       /* STATIONS.CSV, CONFIG (the HamClock app reads it; hs_pos.c too) */
     SDF_HEARD,                          /* HEARD.BIN, CONFIG, new (SET > Function > Heard Map's cached spots) */
     SDF_REFL,                           /* REFLECT.CSV, CONFIG, moved (the hotspot's reflector host list) */
+    SDF_DVDIR,                          /* DVDIR.BIN, CONFIG, new (DV GW SETUP's LIST: the network directory) */
     SDF_FILES
 };
 

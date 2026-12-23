@@ -2545,6 +2545,8 @@ int menu_ui_input(const struct input_event *e)
                 fox_ui_dial(counts / 4);        /* the bearing to mark */
             else if (pg.at == P_DISP)
                 display_ui_dial(counts / 4);    /* the theme editor: a colour */
+            else if (pg.at == P_HOTSPOT)
+                hotspot_ui_dial(counts / 4);    /* SETUP's LIST: the entry picked */
             else if (IS_LIST(pg.at))
                 list_move(counts / 4);
         }

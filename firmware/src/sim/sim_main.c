@@ -56,6 +56,7 @@
 #include "hell_rx.h"
 #include "home.h"
 #include "ids.h"
+#include "dvdir_card.h"
 #include "hs_card.h"
 #include "chirp_file.h"
 #include "scanner_file.h"
@@ -238,6 +239,7 @@ static void card_poll(void)
     settings_poll();
     ids_poll();
     hs_card_poll();                     /* the hotspot map's STATIONS.CSV and LOOKUP.CSV, when asked (hs_card.h) */
+    dvdir_card_poll();                  /* DV GW SETUP's LIST: DVDIR.BIN while the page is open (dvdir_card.h) */
     call_log_poll();
     memory_poll();
     chirp_file_poll();
