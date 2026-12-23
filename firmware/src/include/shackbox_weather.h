@@ -216,6 +216,19 @@ int sbx_wx_feed_in(void *work, const uint8_t *data, uint32_t len, uint8_t *buf, 
  * SBX_WX_DONE_NO_ANSWER; a redirect not followed is SBX_WX_DONE_REFUSED. */
 int sbx_wx_finish_in(void *work, uint32_t now, int how, uint8_t *buf, uint32_t buf_len);
 
+/* How the last request (sbx_wx_finish_in) ended, for the firmware's log:
+ * no URL, no position, no body. */
+struct sbx_wx_reply {
+    int32_t res;        /* SBX_WX_RES_*; 0 none yet */
+    int32_t status;     /* HTTP status read; 0 no status line */
+    uint32_t kept;      /* bytes of the reduced body kept (2xx only) */
+    int32_t done;       /* SBX_WX_DONE_* */
+    char why[24];       /* the library's reason ("Http(BadChunk)", "read NotJson",
+                           "no answer", "status", "bad redirect"); "" taken */
+};
+/* 0, -1 out NULL, or SBX_WX_BAD_WORK. */
+int sbx_wx_last_reply_in(void *work, struct sbx_wx_reply *out);
+
 /* A whole decoded answer from the firmware's own HTTP client (instead of
  * sbx_wx_request_in/feed_in/finish_in). max_age from Cache-Control and
  * retry_after in seconds, -1 if none. */

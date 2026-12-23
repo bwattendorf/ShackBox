@@ -340,6 +340,12 @@ impl Fetch {
         self.res().map(|_| self.host.name())
     }
 
+    /// The HTTP status of the answer read last (0: no status line read);
+    /// still there after [`Fetch::finish`], for the firmware's log.
+    pub fn status(&self) -> u16 {
+        self.resp.status
+    }
+
     /// The path (and query) being asked for.
     pub fn path(&self) -> &[u8] {
         self.path.get(..usize::from(self.path_len)).unwrap_or(&[])

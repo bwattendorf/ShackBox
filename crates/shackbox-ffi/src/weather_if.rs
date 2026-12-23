@@ -38,6 +38,59 @@ struct State {
     grid: Text<8>,
     /// The request in progress (`sbx_wx_request_in`/`_feed_in`/`_finish_in`).
     fetch: Fetch,
+    /// How the last request ended, for the firmware's log
+    /// (`sbx_wx_last_reply_in`).
+    last: Last,
+}
+
+/// How the last request ended: no URL, no position, no body.
+#[derive(Clone, Copy)]
+struct Last {
+    res: c_int,
+    status: u16,
+    kept: u32,
+    done: c_int,
+    why: [u8; WHY_LEN],
+}
+
+const WHY_LEN: usize = 24;
+
+impl Last {
+    const NONE: Last = Last {
+        res: 0,
+        status: 0,
+        kept: 0,
+        done: DONE_BAD_RES,
+        why: [0; WHY_LEN],
+    };
+}
+
+/// `why` as text, cut to fit (one byte kept for the NUL).
+fn why_text(args: core::fmt::Arguments) -> [u8; WHY_LEN] {
+    struct W {
+        b: [u8; WHY_LEN],
+        n: usize,
+    }
+    impl core::fmt::Write for W {
+        fn write_str(&mut self, s: &str) -> core::fmt::Result {
+            for &c in s.as_bytes() {
+                if self.n + 1 >= WHY_LEN {
+                    break;
+                }
+                if let Some(d) = self.b.get_mut(self.n) {
+                    *d = c;
+                }
+                self.n += 1;
+            }
+            Ok(())
+        }
+    }
+    let mut w = W {
+        b: [0; WHY_LEN],
+        n: 0,
+    };
+    let _ = core::fmt::write(&mut w, args);
+    w.b
 }
 
 const TAG: u32 = 0x5758_5331; // "WXS1"
@@ -84,6 +137,7 @@ pub unsafe extern "C" fn sbx_wx_work_init(mem: *mut c_void, len: u32) -> c_int {
             core::ptr::addr_of_mut!((*p).fix).write(None);
             core::ptr::addr_of_mut!((*p).grid).write(Text::new());
             core::ptr::addr_of_mut!((*p).fetch).write(Fetch::new());
+            core::ptr::addr_of_mut!((*p).last).write(Last::NONE);
         })
     }
 }
@@ -416,9 +470,14 @@ fn answer(
         // A bad answer leaves the last good data as it was.
         200 => match read(&mut s.wx, r, now, body) {
             Ok(()) => (Outcome::Ok { max_age }, DONE_OK),
-            Err(Error::Problem(404)) if r == Res::Points => (Outcome::Outside, DONE_OUTSIDE),
-            Err(Error::Problem(_)) => (Outcome::Refused, DONE_REFUSED),
-            Err(_) => (Outcome::Parse, DONE_PARSE),
+            Err(e) => {
+                s.last.why = why_text(format_args!("read {e:?}"));
+                match e {
+                    Error::Problem(404) if r == Res::Points => (Outcome::Outside, DONE_OUTSIDE),
+                    Error::Problem(_) => (Outcome::Refused, DONE_REFUSED),
+                    _ => (Outcome::Parse, DONE_PARSE),
+                }
+            }
         },
         404 if r == Res::Points => (Outcome::Outside, DONE_OUTSIDE),
         429 => (Outcome::RateLimited { retry_after: ra }, DONE_RATE_LIMITED),
@@ -583,27 +642,107 @@ pub unsafe extern "C" fn sbx_wx_finish_in(
         END_RESET => End::Reset,
         _ => End::Closed,
     };
-    match s.fetch.finish(end, now, w) {
-        Reply::Redirect => DONE_REDIRECT,
-        Reply::Idle => DONE_BAD_RES,
+    let reply = s.fetch.finish(end, now, w);
+    if matches!(reply, Reply::Redirect | Reply::Idle) {
+        return if reply == Reply::Redirect {
+            DONE_REDIRECT
+        } else {
+            DONE_BAD_RES
+        };
+    }
+    s.last = Last {
+        res: r as c_int,
+        status: s.fetch.status(),
+        kept: 0,
+        done: DONE_BAD_RES,
+        why: [0; WHY_LEN],
+    };
+    let done = match reply {
+        Reply::Redirect | Reply::Idle => DONE_BAD_RES,
         Reply::Answer {
             status,
             body,
             max_age,
             retry_after,
-        } => answer(
-            s,
-            r,
-            now,
-            c_int::from(status),
-            w.get(..body).unwrap_or(&[]),
-            max_age,
-            retry_after,
-        ),
-        Reply::NoAnswer => settle(s, r, now, Outcome::NoAnswer, DONE_NO_ANSWER),
-        Reply::Unreadable(_) => settle(s, r, now, Outcome::Parse, DONE_PARSE),
-        Reply::BadRedirect => settle(s, r, now, Outcome::Refused, DONE_REFUSED),
+        } => {
+            s.last.kept = u32::try_from(body).unwrap_or(u32::MAX);
+            if !(200..=299).contains(&status) {
+                s.last.why = why_text(format_args!("status"));
+            }
+            answer(
+                s,
+                r,
+                now,
+                c_int::from(status),
+                w.get(..body).unwrap_or(&[]),
+                max_age,
+                retry_after,
+            )
+        }
+        Reply::NoAnswer => {
+            s.last.why = why_text(format_args!("no answer"));
+            settle(s, r, now, Outcome::NoAnswer, DONE_NO_ANSWER)
+        }
+        Reply::Unreadable(e) => {
+            s.last.why = why_text(format_args!("{e:?}"));
+            settle(s, r, now, Outcome::Parse, DONE_PARSE)
+        }
+        Reply::BadRedirect => {
+            s.last.why = why_text(format_args!("bad redirect"));
+            settle(s, r, now, Outcome::Refused, DONE_REFUSED)
+        }
+    };
+    s.last.done = done;
+    done
+}
+
+/// How the last request (`sbx_wx_finish_in`) ended, for the firmware's log.
+#[repr(C)]
+pub struct SbxWxReply {
+    /// `SBX_WX_RES_*`; 0: none yet.
+    pub res: i32,
+    /// The HTTP status read; 0: no status line.
+    pub status: i32,
+    /// Bytes of the reduced body kept in the answer buffer (2xx only).
+    pub kept: u32,
+    /// `SBX_WX_DONE_*`.
+    pub done: i32,
+    /// The library's reason, e.g. `Http(BadChunk)`, `read NotJson`,
+    /// `no answer`; "" when the answer was taken. No URL or position.
+    pub why: [c_char; WHY_LEN],
+}
+
+/// The last finished request's end. Returns 0, -1 for NULL `out`,
+/// `SBX_WX_BAD_WORK`.
+///
+/// # Safety
+/// `work` as for `sbx_wx_work_done`; `out` is NULL or points to a `struct
+/// sbx_wx_reply`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_wx_last_reply_in(work: *mut c_void, out: *mut SbxWxReply) -> c_int {
+    // SAFETY: as documented.
+    let Some(s) = (unsafe { g(work) }) else {
+        return SBX_WX_BAD_WORK;
+    };
+    if out.is_null() {
+        return -1;
     }
+    let l = s.last;
+    let mut why = [0 as c_char; WHY_LEN];
+    for (d, &c) in why.iter_mut().zip(l.why.iter()) {
+        *d = c as c_char;
+    }
+    // SAFETY: the caller's struct.
+    unsafe {
+        out.write(SbxWxReply {
+            res: l.res,
+            status: i32::from(l.status),
+            kept: l.kept,
+            done: l.done,
+            why,
+        });
+    }
+    0
 }
 
 #[repr(C)]
@@ -1121,6 +1260,87 @@ mod tests {
             assert_eq!(sbx_wx_cache_load_in(p, rec.as_ptr(), rec.len() as u32), 0);
             sbx_wx_work_done(p);
             assert_eq!(sbx_wx_units_in(p), 0);
+        }
+    }
+
+    /// The radio's log line for a failed request (#103, 2026-12-23): the
+    /// status, the bytes kept and the library's reason, nothing else.
+    #[test]
+    fn the_last_reply_says_why() {
+        let need = sbx_wx_work_size() as usize;
+        let mut m = vec![0u8; need];
+        let p = m.as_mut_ptr().cast::<c_void>();
+        let now = 1_800_000_000;
+        let mut url = [0u8; 256];
+        let mut buf = vec![0u8; sbx_wx_fetch_buf_size() as usize];
+        let mut out = unsafe { core::mem::zeroed::<SbxWxReply>() };
+        let why = |o: &SbxWxReply| {
+            o.why
+                .iter()
+                .take_while(|&&c| c != 0)
+                .map(|&c| c as u8 as char)
+                .collect::<String>()
+        };
+        unsafe {
+            assert_eq!(sbx_wx_work_init(p, need as u32), 0);
+            assert_eq!(sbx_wx_last_reply_in(p, &mut out), 0);
+            assert_eq!((out.res, out.status, out.kept), (0, 0, 0));
+            assert_eq!(sbx_wx_last_reply_in(p, core::ptr::null_mut()), -1);
+            sbx_wx_set_net_in(p, 1, 1);
+            sbx_wx_set_position_in(p, 1, 40_500_000, -75_500_000, core::ptr::null());
+            let feed = |a: &[u8], buf: &mut [u8]| {
+                sbx_wx_feed_in(
+                    p,
+                    a.as_ptr(),
+                    a.len() as u32,
+                    buf.as_mut_ptr(),
+                    buf.len() as u32,
+                )
+            };
+            // A cut chunk size: unreadable, said so.
+            let r = sbx_wx_next_in(p, now, 1, url.as_mut_ptr().cast(), 256);
+            assert!(r > 0);
+            feed(
+                b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nzz\r\n",
+                &mut buf,
+            );
+            let d = sbx_wx_finish_in(p, now, END_CLOSED, buf.as_mut_ptr(), buf.len() as u32);
+            assert_eq!(d, DONE_PARSE);
+            assert_eq!(sbx_wx_last_reply_in(p, &mut out), 0);
+            assert_eq!(
+                (out.res, out.status, out.kept, out.done),
+                (r, 200, 0, DONE_PARSE)
+            );
+            assert_eq!(why(&out), "Http(BadChunk)");
+            // A whole answer the reader cannot use: the bytes kept and the
+            // reader's reason.
+            sbx_wx_reset_in(p);
+            sbx_wx_set_net_in(p, 1, 1);
+            sbx_wx_set_position_in(p, 1, 40_500_000, -75_500_000, core::ptr::null());
+            let r = sbx_wx_next_in(p, now + 1, 1, url.as_mut_ptr().cast(), 256);
+            assert!(r > 0);
+            feed(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}", &mut buf);
+            let d = sbx_wx_finish_in(p, now + 1, END_CLOSED, buf.as_mut_ptr(), buf.len() as u32);
+            assert_eq!(sbx_wx_last_reply_in(p, &mut out), 0);
+            assert_eq!((out.status, out.done), (200, d));
+            assert_ne!(d, DONE_OK);
+            assert!(out.kept > 0);
+            assert!(why(&out).starts_with("read "), "{}", why(&out));
+            // A refusal: its status.
+            let r = sbx_wx_next_in(p, now + 3600, 1, url.as_mut_ptr().cast(), 256);
+            assert!(r > 0);
+            feed(b"HTTP/1.1 500 Oops\r\nContent-Length: 0\r\n\r\n", &mut buf);
+            sbx_wx_finish_in(
+                p,
+                now + 3600,
+                END_CLOSED,
+                buf.as_mut_ptr(),
+                buf.len() as u32,
+            );
+            assert_eq!(sbx_wx_last_reply_in(p, &mut out), 0);
+            assert_eq!((out.status, out.kept), (500, 0));
+            assert_eq!(why(&out), "status");
+            sbx_wx_work_done(p);
         }
     }
 
