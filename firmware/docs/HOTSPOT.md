@@ -333,7 +333,9 @@ python3 tools/dvdir_fetch.py --fetch --enable dvref-ysf --enable dvref-dmr \
 python3 tools/dvdir_fetch.py --from dvref-ysf=ysf.json --from xrf=DExtra_Hosts.txt -o DVDIR.BIN
 ```
 
-Copy DVDIR.BIN to the card's `\SHACKBOX\CONFIG`. Your callsign and
+Copy DVDIR.BIN to the card's `\SHACKBOX\CONFIG`, or put it over USB
+(`python3 tools/ic705_update.py DVDIR.BIN`): it lands in `\IC-705` and
+the next start moves it to `CONFIG`. Your callsign and
 contact go only to DVRef in the request headers; they are not stored.
 
 - What is shown: DMR: DMR masters, and XLX greyed (the DMR link logs in to

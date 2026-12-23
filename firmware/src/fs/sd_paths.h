@@ -240,10 +240,10 @@ enum sdp_file {
     SDF_WEATHER,                        /* WEATHER.BIN, CONFIG, new */
     SDF_LOOKUP,                         /* LOOKUP.BIN, CONFIG, new */
     SDF_MEMEXT,                         /* MEMEXT.CSV, CONFIG, new (beside MEMORY.CSV) */
-    SDF_STATIONS,                       /* STATIONS.CSV, CONFIG (the HamClock app reads it; hs_pos.c too) */
+    SDF_STATIONS,                       /* STATIONS.CSV, CONFIG, moved (the HamClock app reads it; hs_pos.c too) */
     SDF_HEARD,                          /* HEARD.BIN, CONFIG, new (SET > Function > Heard Map's cached spots) */
     SDF_REFL,                           /* REFLECT.CSV, CONFIG, moved (the hotspot's reflector host list) */
-    SDF_DVDIR,                          /* DVDIR.BIN, CONFIG, new (DV GW SETUP's LIST: the network directory) */
+    SDF_DVDIR,                          /* DVDIR.BIN, CONFIG, moved (DV GW SETUP's LIST: the network directory) */
     SDF_FILES
 };
 

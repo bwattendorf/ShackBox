@@ -194,6 +194,8 @@ radio never writes one while you edit the other:
 | `\IC-705\LAYOUT.JSN` | `\SHACKBOX\CONFIG\LAYOUT.JSN` | no |
 | `\IC-705\REPEATER.CSV` | `\SHACKBOX\CONFIG\REPEATER.CSV` | no (the repeater directory's list: docs/RPTDIR.md) |
 | `\IC-705\REFLECT.CSV` | `\SHACKBOX\CONFIG\REFLECT.CSV` | no (the hotspot's reflector host list: docs/HOTSPOT.md) |
+| `\IC-705\STATIONS.CSV` | `\SHACKBOX\CONFIG\STATIONS.CSV` | no (where stations are: the hotspot map, HAMCLOCK.BIN) |
+| `\IC-705\DVDIR.BIN` | `\SHACKBOX\CONFIG\DVDIR.BIN` | no (DV GW SETUP > LIST, the network directory: docs/HOTSPOT.md) |
 
 At every start, right after the folders are made (`main.c` `card_ready`:
 `sdp_start`, then `sdp_move`, `src/fs/sd_move.c`), each of these found in

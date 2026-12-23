@@ -511,6 +511,20 @@ static void moves(int fat32)
     CHECK_EQ(host_heap_blocks, 0);
     CHECK(fsck());
 
+    /* Fix 2026-12-23: DVDIR.BIN (DV GW SETUP's LIST) put over USB or
+     * Wi-Fi lands in \IC-705 and must reach CONFIG like REFLECT.CSV, or
+     * the LIST page never sees it without a card reader */
+    CHECK_EQ(sdp_file_moved(SDF_DVDIR), 1);
+    CHECK_EQ(sdp_file_moved(SDF_STATIONS), 1);  /* the same: your own list, read only */
+    put(ic705_dir, DVDIR_FILE, 3000, 31);
+    restart();
+    CHECK_EQ(sdp_start(), 0);
+    CHECK_EQ(sdp_move(), 0);
+    CHECK(same(cfg, DVDIR_FILE, 3000, 31));
+    CHECK_EQ(get(ic705_dir, DVDIR_FILE), -1);
+    CHECK_EQ(host_heap_blocks, 0);
+    CHECK(fsck());
+
     /* no such file, no card */
     CHECK_STR(sdp_file_name(-1), "?");
     CHECK_STR(sdp_file_name(SDF_FILES), "?");
