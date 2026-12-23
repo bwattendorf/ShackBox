@@ -989,6 +989,16 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   software and tell Bruce. Library first (IAX2 frames and call states,
   mu-law, jitter buffer; PC tests), then way 1 on the radio once Wi-Fi is
   set, way 2 later.
+  Cross-mode (Bruce, 2026-12-23): AllStar is one more endpoint of the
+  hotspot's XCODE (app/hs_xcode.c: AMBE+2, D-STAR AMBE and IMBE decoded to
+  8 kHz audio and encoded again): a DMR/YSF/NXDN/D-STAR/P25 handheld through
+  the 705 to AllStar and back (audio <-> mu-law). One call at a time, half
+  duplex; measure the voc task's load on the radio. M17 only if the codec2
+  LGPL exception covers it (check first). Network-to-network bridges (e.g. a
+  DMR talk group or EchoLink tied to an AllStar hub, no RF) only after each
+  network's terms on bridges and loops are checked and Bruce decides; the
+  hotspot's BrandMeister rule (a registered DMR ID as source) still applies.
+  Order: AllStar node, FM handheld <-> AllStar, DV handheld <-> AllStar.
 - EchoLink (Bruce, 2026-12-23; [details](docs/IDEAS.md#echolink)): talk on
   EchoLink from the radio over Wi-Fi, the same two ways as AllStar (radio
   mic/speaker first, a handheld link node later, bench-locked). RESEARCH
@@ -998,6 +1008,10 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   what its terms say about third-party clients, and how it checks the
   user's licence (the user's own EchoLink account and password, masked,
   never logged). Report to Bruce before building.
+  Cross-mode (Bruce, 2026-12-23): the same as AllStar through XCODE, plus a
+  GSM 06.10 codec (EchoLink's audio) written from the ETSI specification;
+  DV -> EchoLink is two lossy codecs in a row (rougher audio). Only after
+  the research says EchoLink allows it; bridges as for AllStar.
 
 - Hotspot full function (Bruce, 2026-12-21): build the hotspot and
   Terminal mode completely, radio side AND RF transmit (this replaces the

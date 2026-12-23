@@ -380,6 +380,14 @@ logged; AllStarLink's terms for third-party node software are checked
 before anything connects. Library first (IAX2 frames and call states,
 mu-law, jitter buffer), then the radio. The rules are in CLAUDE.md.
 
+Cross-mode (Bruce, 2026-12-23): AllStar becomes one more endpoint of the
+hotspot's transcoding (XCODE, docs/HOTSPOT.md), so a DMR, YSF, NXDN, D-STAR
+or P25 handheld can talk on AllStar through the 705: each voice frame is
+decoded to 8 kHz audio and sent as mu-law, and back. One call at a time.
+M17 only if the codec2 exception covers it. Network-to-network bridges
+(a talk group or EchoLink tied to an AllStar hub) wait until each
+network's rules on bridges are checked and Bruce decides.
+
 ### EchoLink
 
 Status: Planned, research first (Bruce, 2026-12-23).
@@ -389,6 +397,11 @@ code: is EchoLink's protocol published anywhere other than GPL programs
 (never read), what do Synergenics' terms say about third-party clients, and
 how does it check the user's licence (the user's own account, masked, never
 logged). The report goes to Bruce first. The rules are in CLAUDE.md.
+
+Cross-mode (Bruce, 2026-12-23): as for AllStar, plus EchoLink's GSM 06.10
+audio codec written from the ETSI specification; DV to EchoLink passes
+through two lossy codecs, so it sounds rougher. Only if the research says
+EchoLink allows it.
 
 ## Receive-only decoders
 
