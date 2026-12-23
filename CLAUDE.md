@@ -947,9 +947,15 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   voice frame) before "found", with a test feeding FM voice and noise to
   the D-STAR receiver (no found) and a real D-STAR stream (found).
   Screens: C:\open705\nightly\runs\2026-12-22\*scanner_retest*.
+  Retested on the radio 2026-12-23 (beta.1 = master 0d7426bb1, fix
+  88fa7675a, the same 3-line list): NOAA 162.55 AUTO shows "AUTO FM, NO
+  SYNC" within 6 s and stays 30 s+; after STOP/START "AUTO DV" ~1 s (DV
+  tried first), then FM. Added; issue #3 closed.
 - Fix (cosmetic, same run): the SCANNER page's bottom line overlaps:
   "Nothing heard (receive only)" runs into
   "\SHACKBOX\CONFIG\SCANNER.CSV: 3 ch, 2 groups, 0 bad".
+  Retested 2026-12-23 (beta.1, 61c3e20e0): the two lines apart. Added;
+  issue #4 closed.
 - KEYER refusal reason: retested on the radio 2026-12-22 (card-m1224,
   Transmit OFF): SEND shows "TX: Transmit OFF (SET > Function >
   Transmit)"; nothing keyed. Fixed (3f3c17a82) and Added.
@@ -1294,6 +1300,11 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   test_multi_live.py (4 of 4 fail before). Building the path stays an idea.
 - Fix: MULTI > TPF (`tpf`, RTTY) is saved but nothing reads it.
   Fixed the same way (smallfix 6cc2bab4a). Radio check of both pending.
+  Then made live (0ee7ea5ad TPF, b0b33c274 MONITOR: dsp/tpf.c, dsp/mon.c).
+  Radio 2026-12-23 (beta.1, RTTY 14.0835): MULTI shows TPF, OFF -> ON ->
+  OFF, receive and S-meter carry on, SHARC 48 % load; the filter's effect
+  not heard (no RTTY on the band). TPF Added, issue #10 closed. MONITOR
+  works only while transmitting: tonight's bench (#9 open).
 - Merge cloud/settings-voice2 (5 commits, 2,436,418 host checks, 0 failed;
   simulator checked; NOT built for ARM, NOT on a radio): SET > Voice
   Modes keeps WFM STEREO/MONO (byte 728) and SSB TX bandwidth WIDE/MID/
