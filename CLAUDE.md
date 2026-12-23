@@ -379,6 +379,15 @@ an unknown data-group shows under "New", and tools/site_test/test_ideas.mjs
 fails until it has a valid one. The same rule is in a comment above the
 list in site/index.html.
 
+**Ideas are GitHub issues too (Bruce, 2026-12-23):** every open item of the
+site's workbench list is an issue on bwattendorf/ShackBox (#1-#89, label
+`idea`, plus `planned` / `in progress` and an `area: ...` label; Fixing
+items also carry `finding` and `bug`). A new idea gets its issue in the same
+change that adds it to the site and this file. Close an issue only when its
+site item becomes Added (a fix: after the radio retest, once on master),
+with a comment naming the commit and the test. The rules and decisions stay
+here word for word; an issue's text never overrides this file.
+
 **Transmit off by default (Bruce, 2026-12-16):** keep building every
 transmit feature, but ShackBox ships with transmit disabled: one master
 "Transmit enable" setting, OFF by default and OFF again after a fresh
