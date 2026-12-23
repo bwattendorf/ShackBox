@@ -1233,7 +1233,7 @@ DTMF_TX_STOP=停止
 # src/app/hotspot_ui.c
 HOTSPOT_REFLECTOR_XRF_AND_THREE=リフレクター: XRFと3桁 (XRF012)
 # the English until translated again (2026-12-23: xreflector.net names are gone)
-HOTSPOT_HOST_A_NAME_OR=
+HOTSPOT_HOST_A_NAME_OR=ホスト: 名前か IPv4 (XRFnnn.xreflector.net の名前は廃止)
 HOTSPOT_LINK=リンク
 HOTSPOT_HEARD=受信
 HOTSPOT_RECENT=最近
@@ -2637,8 +2637,7 @@ WX_TEMP=気温
 WX_WIND=風速
 WX_PRESS=気圧
 WX_DIST=距離
-# 2026-12-23: the page now fetches; English shown until translated again
-WX_CREDIT=
+WX_CREDIT=天気: NWS (米国)。宇宙天気: NOAA SWPC。Wi-Fi 経由
 WX_PLACE=%s, %s
 WX_PLACE_AGE=%s, %s  (%s 前)
 WX_NO_PLACE=カードに予報なし
@@ -2648,10 +2647,17 @@ WX_NO_FILE=%s なし。%s
 WX_NO_CARD=カードなし。%s
 WX_BAD_FILE=%s を読めません (拒否)。%s
 WX_NO_CLOCK=GPS 時刻なし: 経過時間と警報は待機
-# 2026-12-23: the page now fetches; English shown until translated again
-WX_WOULD_FETCH=
-# 2026-12-23: the page now fetches; English shown until translated again
-WX_NOTHING_DUE=
+WX_WOULD_FETCH=%s を %s から取得中 ...
+WX_NOTHING_DUE=今は取得するものなし
+WX_FETCHED=%s を取得しました
+WX_FETCH_NET=%s: Wi-Fi: %s
+WX_FETCH_FAILED=%s: %s
+WX_DONE_PARSE=応答を読めません
+WX_DONE_REFUSED=拒否されました
+WX_DONE_RATE=要求が多すぎます: 後で
+WX_DONE_OUTSIDE=NWS の地域外 (米国のみ)
+WX_DONE_NO_ANSWER=応答なし
+WX_NEED_WIFI=取得は Wi-Fi 接続と GPS 時刻を待っています
 WX_ALERT_MORE=%s (ほか %d 件): %s
 
 # the LOOKUP popup (app/lookup_ui.c, docs/LOOKUPS.md)
