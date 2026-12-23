@@ -33,7 +33,7 @@
 #include "nwp.h"
 #include "wifi.h"
 #include "settings.h"
-#include "heard_run.h"                  /* "who heard my call": the planner and the map (app/heard_run.h) */
+#include "../app/heard_run.h"          /* "who heard my call": the planner and the map (app/heard_run.h) */
 #include <ti/drivers/net/wifi/simplelink.h>
 
 #define RETRY_MS        10000           /* joining again after a loss or a failure */
