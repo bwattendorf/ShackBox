@@ -777,6 +777,8 @@ test:
 	[ $$s -le 1 ] || echo "test_tx_paths: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_web_names.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_web_names: stopped (status $$s), 1 checks, 1 failed"; \
+	python3 ../tools/test_wifi_settings_wipe.py; s=$$?; \
+	[ $$s -le 1 ] || echo "test_wifi_settings_wipe: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_hotspot_open.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_hotspot_open: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_lo_settled.py; s=$$?; \
