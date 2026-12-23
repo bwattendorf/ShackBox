@@ -28,12 +28,27 @@ SHA-256 on the page is that file's. Until `RELEASE.json` is here the page
 shows "filled in at release" in place of the version and checksums, and the
 zip button points to the Releases page.
 
-`IC-705/FPGATEST.BIN` is Open705's FPGA (VA3BPF, MIT; Open705 v0.3.0, commit
-`5c13e93`), the radio's default FPGA. It is pinned by SHA-256
-(`64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65`) in
+`IC-705/FPGATEST.BIN` is the FPGA the radio loads: ShackBox's "fixed2"
+build of VA3BPF's Open705 FPGA design (MIT). ShackBox changed
+`rtl/sport_in.sv` (each transmit I paired with the same frame's Q) and
+`rtl/tx.sv` (its CIC re-phased and cleared only while unkeyed); the source
+is on branch `fpga-fixed2`. The opposite-sideband fix was checked in
+simulation; the bench measurement is pending. It is pinned by SHA-256
+(`32ef302512a9a48f152bff6956151a8b2de36223ab05cf54f911d240a879a13a`) in
 `site_card.py` and `site/install/js/card.js`: `site_card.py` takes it from
 `--fpgatest FILE`, else the zip, else keeps the one already here, and refuses
 any other. The page refuses a release whose FPGATEST.BIN is not the pinned one.
+
+`IC-705/FPGA/VA3BPF.BIN` is a spare for comparison testing: VA3BPF's
+original Open705 FPGA, unchanged (MIT; the `FPGATEST.BIN` of Open705
+v0.3.0, commit `5c13e93`). The radio never loads it from there; to test it,
+the user puts it in as `\IC-705\FPGATEST.BIN` and restarts (docs/INSTALL.md).
+It is pinned by its own SHA-256
+(`64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65`) in the
+same two files. `site_card.py` takes it from `--va3bpf FILE`, else the zip,
+else keeps the one already here; it is required, and any other is refused.
+The page puts it on every card and refuses a site without it. Both files
+are listed in `SHA256SUMS.txt`.
 
 **Never put an Icom file here** (`705E140.dat`, Icom's `FPGA.BIN`, `705SDB40.dat`,
 anything made from Icom's firmware): users make those from their own copy, in

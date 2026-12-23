@@ -107,8 +107,11 @@ Among what is new:
   PIN/passkey YES/NO): new devices no longer need the stock firmware to
   pair. On the radio a keyboard was found and paired; a new headset has not
   been tried yet.
-- **Open705's FPGA by default** when `FPGATEST.BIN` is on the card (VA3BPF's
-  original, Open705 v0.3.0, pinned by SHA-256); a saved Stock choice is
+- **Open705's FPGA by default** when `FPGATEST.BIN` is on the card
+  (ShackBox's "fixed2" build of VA3BPF's design, pinned by SHA-256; its
+  sideband fix is checked in simulation, bench measurement pending).
+  VA3BPF's original rides along as `FPGA\VA3BPF.BIN` for comparison
+  testing (docs/INSTALL.md says how to switch); a saved Stock choice is
   kept, and Stock loads from the radio's own memory, so `FPGA.BIN` is no
   longer needed. Transmit on Open705's FPGA stays refused (see above).
 - **Security:** over Wi-Fi, the radio's web pages and the network console

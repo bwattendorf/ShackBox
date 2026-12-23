@@ -119,7 +119,8 @@ FPGA、DSP 和 WLAN 部分与 1.40 相同（只有 Icom 的主程序不同），
 | `BOOT.BIN` | `src/build/BOOT.BIN` |
 | `APP.BIN` | `src/build/app/APP.BIN` |
 | `DSPPROG.BIN` | `src/build/dsp/DSPPROG.BIN` |
-| `FPGATEST.BIN` | Open705 的 FPGA（VA3BPF，MIT），默认使用：[Open705 v0.3.0](https://github.com/va3bpf/Open705/releases/tag/v0.3.0) 的 `FPGATEST.BIN`（0.4.0 到 0.6.0 相同），SHA-256 `64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65` |
+| `FPGATEST.BIN` | 电台加载的 FPGA，默认使用：ShackBox 的 “fixed2”，即 VA3BPF 的 Open705 FPGA 设计（MIT）加上 ShackBox 的修改，SHA-256 `32ef302512a9a48f152bff6956151a8b2de36223ab05cf54f911d240a879a13a`；源码在 `fpga-fixed2` 分支。ShackBox 改了 `rtl/sport_in.sv`（每个发射 I 样本与同一帧的 Q 配对）和 `rtl/tx.sv`（CIC 只在未发射时重新对齐和清零）。反向边带的修正已在仿真中检查，台架测量待做 |
+| `FPGA/VA3BPF.BIN` | 可选的备用文件，用于对比测试：VA3BPF 的原版，[Open705 v0.3.0](https://github.com/va3bpf/Open705/releases/tag/v0.3.0) 的 `FPGATEST.BIN`（0.4.0 到 0.6.0 相同），SHA-256 `64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65`。电台不会从 `FPGA\` 加载它：要测试它，把它复制为 `\IC-705\FPGATEST.BIN` 并重启（或 `python3 tools/ic705_update.py IC-705/FPGA/VA3BPF.BIN=FPGATEST.BIN --restart`）；用同样的方法把 fixed2 复制回去 |
 | `FPGA.BIN` | 可选：原厂 FPGA，从你的官方固件包取出，见下文 |
 
 ### FPGA.BIN（可选）

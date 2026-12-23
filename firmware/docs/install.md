@@ -136,7 +136,8 @@ See "Building" in the `README.en.md`. You end up with:
 | `BOOT.BIN` | `src/build/BOOT.BIN` |
 | `APP.BIN` | `src/build/app/APP.BIN` |
 | `DSPPROG.BIN` | `src/build/dsp/DSPPROG.BIN` |
-| `FPGATEST.BIN` | Open705's FPGA (VA3BPF, MIT): the default; the `FPGATEST.BIN` of [Open705 v0.3.0](https://github.com/va3bpf/Open705/releases/tag/v0.3.0) (also in 0.4.0 to 0.6.0), SHA-256 `64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65`, or `fpga/build/trx/FPGA.BIN` built yourself |
+| `FPGATEST.BIN` | the FPGA the radio loads, the default: ShackBox's "fixed2" build of VA3BPF's Open705 FPGA design (MIT), SHA-256 `32ef302512a9a48f152bff6956151a8b2de36223ab05cf54f911d240a879a13a`; source on branch `fpga-fixed2` (ShackBox changed `rtl/sport_in.sv`, each transmit I paired with the same frame's Q, and `rtl/tx.sv`, its CIC re-phased only while unkeyed; the sideband fix is checked in simulation, bench measurement pending), or `fpga/build/trx/FPGA.BIN` built yourself |
+| `FPGA/VA3BPF.BIN` | optional spare for comparison testing: VA3BPF's original, the `FPGATEST.BIN` of [Open705 v0.3.0](https://github.com/va3bpf/Open705/releases/tag/v0.3.0) (also in 0.4.0 to 0.6.0), SHA-256 `64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65`. The radio never loads it from `FPGA\`: to test it, copy it over `\IC-705\FPGATEST.BIN` and restart (or `python3 tools/ic705_update.py IC-705/FPGA/VA3BPF.BIN=FPGATEST.BIN --restart`); copy fixed2 back the same way |
 | `FPGA.BIN` | optional: stock's FPGA, from your official package, below |
 
 ### FPGA.BIN (optional)

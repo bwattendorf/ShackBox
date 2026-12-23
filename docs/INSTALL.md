@@ -202,7 +202,8 @@ The card then holds:
 \IC-705\APP.BIN                     ShackBox                     (from the release)
 \IC-705\DSPPROG.BIN                 ShackBox's DSP program       (from the release)
 \IC-705\WORLD.MAP                   the world map                (from the release)
-\IC-705\FPGATEST.BIN                Open705's FPGA               (from the release; VA3BPF, MIT)
+\IC-705\FPGATEST.BIN                the FPGA the radio loads     (from the release; fixed2, MIT)
+\IC-705\FPGA\VA3BPF.BIN             VA3BPF's original FPGA       (from the release; a spare for tests)
 \IC-705\SHA256SUMS.txt              checksums of the files above
 \IC-705\705SDB40.dat                the hook package             (Icom's + our hook; do not share)
 \IC-705\705E140.dat                 your own package, to go back to stock
@@ -213,19 +214,46 @@ pass it on, and do not use one someone else made.
 
 **The FPGA.** No `FPGA.BIN` is made any more: stock's FPGA is in the
 radio's own flash, and the radio loads it from there when it needs it. The
-card gets `\IC-705\FPGATEST.BIN` instead: Open705's FPGA by VA3BPF (MIT;
-Open705 v0.3.0, SHA-256
+card gets `\IC-705\FPGATEST.BIN` instead, and ShackBox starts on it by
+default. It is ShackBox's "fixed2" build of VA3BPF's Open705 FPGA design
+(MIT), 333,579 bytes, SHA-256
+`32ef302512a9a48f152bff6956151a8b2de36223ab05cf54f911d240a879a13a`, which
+the setup tool checks. VA3BPF wrote the design. ShackBox changed two files:
+`rtl/sport_in.sv` now pairs each transmit I sample with the same frame's
+Q, and `rtl/tx.sv` re-phases and clears its CIC filters only while
+unkeyed. VA3BPF's original leaves the opposite sideband only 14 to 34 dB
+down on SSB and the data modes. With the fix it is -110.1 dB in
+simulation (-14.0 dB before). This was checked in simulation; the bench
+measurement is pending. Its source is on branch `fpga-fixed2` of the
+ShackBox repository.
+
+Stock's FPGA is one touch away at SET > Function > FPGA: Stock, and runs
+by itself, with a note on screen and in the log, if `FPGATEST.BIN` is
+missing or does not start. A Stock choice already saved in your settings
+stays Stock, and a `FPGA.BIN` an older release made stays on the card
+untouched (it is Icom's: do not pass it on). **Transmit on Open705's FPGA
+is refused** unless you allow it (step 9). Until the bench measurement is
+done, transmit on Stock (FPGA: Stock). The web installer on shackbox.app
+lays out the same files from the same package.
+
+**VA3BPF's original, for comparison.** The card also gets
+`\IC-705\FPGA\VA3BPF.BIN`: VA3BPF's original Open705 FPGA, unchanged (MIT;
+the `FPGATEST.BIN` of Open705 v0.3.0, 332,684 bytes, SHA-256
 `64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65`, which
-the setup tool checks), and ShackBox starts on it by default. Stock's FPGA
-is one touch away at SET > Function > FPGA: Stock, and runs by itself,
-with a note on screen and in the log, if `FPGATEST.BIN` is missing or does
-not start. A Stock choice already saved in your settings stays Stock, and
-a `FPGA.BIN` an older release made stays on the card untouched (it is
-Icom's: do not pass it on). **Transmit on Open705's FPGA is refused**
-unless you allow it (step 9): it has a known fault that leaves the
-opposite sideband only 14 to 34 dB down on SSB and the data modes. To
-transmit, choose FPGA: Stock. The web installer on shackbox.app lays out
-the same files from the same package.
+the setup tool checks). The radio never loads it from there: it only ever
+loads `\IC-705\FPGATEST.BIN`. To test VA3BPF's, put it in as
+`FPGATEST.BIN` and restart:
+
+- over USB, from the release folder:
+  `python3 tools/ic705_update.py IC-705/FPGA/VA3BPF.BIN=FPGATEST.BIN --restart`
+- or with a card reader: copy `\IC-705\FPGA\VA3BPF.BIN` to
+  `\IC-705\FPGATEST.BIN` (replace it), then put the card back.
+
+To go back to fixed2, do the same with the release's own
+`IC-705/FPGATEST.BIN`
+(`python3 tools/ic705_update.py IC-705/FPGATEST.BIN --restart`, or copy it
+back with the card reader). Running the setup tool again also puts fixed2
+back (it asks before it replaces a file).
 
 Optional: `--splash MYPIC.BMP` puts your own 480 x 272 BMP on the card as
 the start screen picture.
@@ -535,9 +563,10 @@ numbers, EEPROM files) and never paste WIFI.TXT or a password.
 > signal. Power control above RF POWER 10 % has not been verified
 > (Open705's own note), so this build holds every transmission to 10 %
 > whatever the settings say. On Open705's FPGA, harmonics and spurs
-> have not yet been checked against stock's, and it has a known sideband
-> fault (the opposite sideband only 14 to 34 dB down on SSB and data):
-> transmit on stock's FPGA.
+> have not yet been checked against stock's. VA3BPF's original has a known
+> sideband fault (the opposite sideband only 14 to 34 dB down on SSB and
+> data). The card's default, fixed2, fixes it in simulation; its bench
+> measurement is pending. Until then, transmit on stock's FPGA.
 
 **Before you go on the air**
 

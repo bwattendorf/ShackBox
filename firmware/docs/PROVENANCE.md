@@ -1132,11 +1132,41 @@ transmit path through tx_guard are ours.
   (ITU-R M.1677-1).
 - **Licence:** MIT, as ShackBox.
 
-## Open705's FPGA bitstream (`\IC-705\FPGATEST.BIN`)
+## Open705's FPGA bitstreams (`\IC-705\FPGATEST.BIN`, `\IC-705\FPGA\VA3BPF.BIN`)
 
-The FPGA design ShackBox starts on by default (SET > Function > FPGA;
-`src/app/fpga_choice.h`). ShackBox does not build it: it ships VA3BPF's
-released file unchanged.
+### `\IC-705\FPGATEST.BIN`: ShackBox's "fixed2" build
+
+The FPGA the radio loads, by default (SET > Function > FPGA;
+`src/app/fpga_choice.h`). The firmware only ever loads this file.
+
+- **Source:** VA3BPF's Open705 FPGA design (`fpga/rtl/*.sv`), with
+  ShackBox's changes, on branch `fpga-fixed2` of the ShackBox repository.
+  ShackBox changed two files. `rtl/sport_in.sv` pairs each transmit I
+  sample with the same frame's Q (VA3BPF's design paired it with the
+  previous Q, which left the opposite sideband only 14 to 34 dB down).
+  `rtl/tx.sv` re-phases and clears its CIC interpolators only while
+  unkeyed.
+- **Checked:** in simulation (Verilator and cocotb), the opposite sideband
+  of a 3 kHz USB tone is -110.1 dB (-14.0 dB before the change). This was
+  checked in simulation; the bench measurement is pending. On the radio
+  (2026-12-20, dummy load, 1 %) its transmit level matched VA3BPF's on
+  every band.
+- **Built** with Quartus Prime Lite 25.1std.0 (Build 1129), Open705's
+  `build.py` settings; 333,579 bytes, SHA-256
+  `32ef302512a9a48f152bff6956151a8b2de36223ab05cf54f911d240a879a13a`.
+- **Licence:** MIT, "Copyright (c) 2026 The Open705 authors" (the design)
+  and "The ShackBox authors" (the changes). Its only vendor block is
+  Quartus's `altpll` primitive for the hard PLL (see docs/LICENSES.md,
+  "Open questions" 7).
+- **Transmit:** refused on it until allowed on the radio at every start
+  (SET > Function > TX on Test FPGA).
+
+### `\IC-705\FPGA\VA3BPF.BIN`: VA3BPF's original, a spare
+
+A spare on the card for comparison testing. The firmware never loads it
+from `FPGA\`: to test it, the user copies it over `FPGATEST.BIN` and
+restarts. ShackBox does not build it: it ships VA3BPF's released file
+unchanged.
 
 - **Source:** va3bpf's [Open705](https://github.com/va3bpf/Open705), the
   `FPGATEST.BIN` asset of release

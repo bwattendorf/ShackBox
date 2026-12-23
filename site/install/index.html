@@ -47,14 +47,18 @@
   tools (F12), Network tab: after the page's own files, nothing is sent.</p>
   <p>Icom's terms allow its firmware for your own radio only. <code>705SDB40.dat</code> contains
   Icom's code: it is for your radio only. Do not pass it on, and do not use one someone else made.</p>
-  <p>No <code>FPGA.BIN</code> is made any more. The card gets <code>FPGATEST.BIN</code>, Open705's own
-  FPGA design by VA3BPF (MIT licence; Open705 v0.3.0), which ShackBox starts on by default; the page
-  checks it against its pinned SHA-256. Stock's FPGA stays in your radio's flash: choose SET &gt;
+  <p>No <code>FPGA.BIN</code> is made any more. The card gets <code>FPGATEST.BIN</code>, which ShackBox
+  starts on by default: ShackBox's "fixed2" build of VA3BPF's Open705 FPGA design (MIT licence). VA3BPF
+  wrote the design; ShackBox changed how transmit pairs each I sample with its Q (the opposite-sideband
+  fix: checked in simulation; bench measurement pending). The card also gets
+  <code>FPGA\VA3BPF.BIN</code>, VA3BPF's original, unchanged, as a spare for comparison: to test it,
+  copy it over <code>FPGATEST.BIN</code> and restart (the manual says how). The page checks both against
+  their pinned SHA-256. Stock's FPGA stays in your radio's flash: choose SET &gt;
   Function &gt; FPGA: Stock to use it, and the radio falls back to it by itself, and says so, if
   <code>FPGATEST.BIN</code> is missing or does not start. Transmit on Open705's FPGA is refused until
-  you allow it at SET &gt; Function &gt; TX on Test FPGA (at every start): it has a known transmit fault
-  (on SSB and data the opposite sideband is only 14&ndash;34&nbsp;dB down) that is being fixed, so transmit
-  on stock's FPGA (SET &gt; Function &gt; FPGA: Stock) until then.</p>
+  you allow it at SET &gt; Function &gt; TX on Test FPGA (at every start). VA3BPF's original has a known
+  transmit fault (on SSB and data the opposite sideband is only 14&ndash;34&nbsp;dB down). Until fixed2's
+  bench measurement is done, transmit on stock's FPGA (SET &gt; Function &gt; FPGA: Stock).</p>
   <p id="release-status" class="status" role="status" aria-live="polite">Loading the ShackBox release files...</p>
 </section>
 

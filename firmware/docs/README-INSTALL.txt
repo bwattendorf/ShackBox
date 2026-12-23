@@ -44,11 +44,15 @@ You need
 1. FPGA.BIN: no longer needed
 -----------------------------
 
-ShackBox starts on Open705's own FPGA design, IC-705/FPGATEST.BIN in this
-archive (VA3BPF, MIT licence), when the archive has it. Transmit on it is
-refused until you allow it at SET > Function > TX on Test FPGA, at every
-start: on SSB and data it puts out the opposite sideband only 14 to 34 dB
-down, a fault being fixed. Stock's FPGA is in the radio's own flash: choose
+ShackBox starts on IC-705/FPGATEST.BIN in this archive, when the archive
+has it: ShackBox's "fixed2" build of VA3BPF's Open705 FPGA design (MIT
+licence). VA3BPF's original puts out the opposite sideband only 14 to 34 dB
+down on SSB and data; fixed2 fixes that in simulation, and its bench
+measurement is pending. Transmit on it is refused until you allow it at
+SET > Function > TX on Test FPGA, at every start. VA3BPF's original is in
+the archive too, as IC-705/FPGA/VA3BPF.BIN, for comparison: the radio
+only loads FPGATEST.BIN, so to test it copy it over \IC-705\FPGATEST.BIN
+and restart (INSTALL.md says how, and how to go back). Stock's FPGA is in the radio's own flash: choose
 SET > Function > FPGA: Stock (and restart) to use it, and the radio falls
 back to it by itself, and says so, if FPGATEST.BIN is missing or does not
 start. Only if you want stock's FPGA.BIN on the card anyway, make it from
@@ -82,7 +86,8 @@ do not install anything.
     \IC-705\APP.BIN                   from IC-705/ in this archive
     \IC-705\DSPPROG.BIN               from IC-705/ in this archive
     \IC-705\WORLD.MAP                 from IC-705/ in this archive
-    \IC-705\FPGATEST.BIN              from IC-705/ in this archive (Open705's FPGA)
+    \IC-705\FPGATEST.BIN              from IC-705/ in this archive (fixed2, the FPGA it loads)
+    \IC-705\FPGA\VA3BPF.BIN           from IC-705/FPGA/ in this archive (VA3BPF's original, a spare)
     \IC-705\FPGA.BIN                  optional: only if you made it in step 1
     \IC-705\705SDB40.dat              the one you made in step 2
     \IC-705\705E140.dat               Icom's official package, to go back

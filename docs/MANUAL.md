@@ -98,7 +98,7 @@ simulator). Transmit always starts **OFF**, with Max TX Power at **1 %**.
 | What | State | In short |
 |---|---|---|
 | Transmit switch and 1 % cap | Works (bench) | Checked into a dummy load: keying refused while OFF, OFF ends a transmission within a few milliseconds, RF POWER 50 % stayed at the 1 % level ([Safety first](#2-safety-first)) |
-| FPGA choice (SET > Function > FPGA) | Works (receive) | Stock or Open705's FPGA for the next start. The release pins VA3BPF's original Open705 FPGA (`FPGATEST.BIN` from Open705 v0.3.0); it is the default when the file is on the card. Transmit on it is refused: use Stock to transmit |
+| FPGA choice (SET > Function > FPGA) | Works (receive) | Stock or Open705's FPGA for the next start. The release pins ShackBox's fixed2 build of VA3BPF's Open705 FPGA as `FPGATEST.BIN`; it is the default when the file is on the card. VA3BPF's original is on the card as a spare, `FPGA\VA3BPF.BIN`, for comparison. Transmit on Open705's FPGA is refused unless allowed: use Stock to transmit |
 | KEYER | Beta | SEND has keyed CW into a dummy load on the radio. SEND at 6 to 48 WPM and the refusal reason on the page: fixed, radio check pending ([KEYER](#keyer)) |
 | PTT Lock | Beta | OFF at every start now. Transmit OFF and the 1 % cap still hold the microphone back |
 | Start-up and page fixes | Works | The DSP and 2 m / 70 cm receive start after a full power-off; AIS and NAVTEX no longer restart the radio's software; APRS's return key goes back to DIGITAL; the AF knob works on the MENU and SET pages; big program files stream to the card over USB; a bare `tx` on the USB console no longer restarts the radio's software |
@@ -422,13 +422,30 @@ choose it (see [Choosing the FPGA](#choosing-the-fpga)).
 it on. A `FPGA.BIN` you made with an older release can stay on the card
 (it is used when you choose Stock); never pass it on either.
 
-**The FPGA in this release.** The release pins **VA3BPF's original
-Open705 FPGA**: `FPGATEST.BIN` from Open705 v0.3.0 (unchanged in 0.4.0 to
-0.6.0), 332,684 bytes, SHA-256
-`64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65`. With
-that file on the card it is the default; SET > Function > FPGA picks Stock
-or Open705 for the next start. Receive works on both (checked on the
-radio). **To transmit, use Stock** (see [Safety first](#2-safety-first)).
+**The FPGA in this release.** `\IC-705\FPGATEST.BIN` is ShackBox's
+**"fixed2"** build of VA3BPF's Open705 FPGA design (MIT), 333,579 bytes,
+SHA-256 `32ef302512a9a48f152bff6956151a8b2de36223ab05cf54f911d240a879a13a`.
+VA3BPF wrote the design. ShackBox changed two files: `rtl/sport_in.sv`
+pairs each transmit I sample with the same frame's Q, and `rtl/tx.sv`
+re-phases and clears its CIC filters only while unkeyed. VA3BPF's original
+puts the opposite sideband only 14 to 34 dB down; fixed2 puts it -110.1 dB
+down in simulation (-14.0 dB before). This was checked in simulation; the
+bench measurement is pending. On the radio (dummy load, 1 %) its transmit
+level matched VA3BPF's on every band. The source is on branch
+`fpga-fixed2` of the ShackBox repository. With that file on the card it is
+the default; SET > Function > FPGA picks Stock or Open705 for the next
+start. **To transmit, use Stock** until the bench measurement is done (see
+[Safety first](#2-safety-first)).
+
+The card also carries **VA3BPF's original** as a spare,
+`\IC-705\FPGA\VA3BPF.BIN` (unchanged: the `FPGATEST.BIN` of Open705 v0.3.0,
+the same in 0.4.0 to 0.6.0, 332,684 bytes, SHA-256
+`64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65`). The
+radio only ever loads `\IC-705\FPGATEST.BIN`. To compare, put the spare in
+as `FPGATEST.BIN` and restart: over USB
+`python3 tools/ic705_update.py IC-705/FPGA/VA3BPF.BIN=FPGATEST.BIN --restart`,
+or copy it over `\IC-705\FPGATEST.BIN` with a card reader. To go back, do
+the same with the release's `IC-705/FPGATEST.BIN` (fixed2).
 Stock's `FPGA.BIN` is never shipped, and is not needed: stock's FPGA loads
 from the radio's own memory.
 
@@ -2054,14 +2071,18 @@ row offers a restart). **FPGA Running** shows which one runs now. If you
 chose Stock in an earlier build, that choice is kept.
 
 **Transmit on Open705's FPGA is refused** until you allow it at SET >
-Function > TX on Test FPGA, again at every start. It has a known fault:
-each transmit I sample is paired with the previous Q sample, so on SSB and
-the data modes the opposite sideband is only 14 to 34 dB down (FM and
-digital voice carry a mirror about 13 dB down). ShackBox's fixed build
-("fixed2") matched the original's transmit level on every band on the
-bench, but it waits for the other-sideband check before it ships. Until
-then, **transmit on Stock**.
-Receive on both was checked on the radio (2026-12-19).
+Function > TX on Test FPGA, again at every start. VA3BPF's original has a
+known fault: each transmit I sample is paired with the previous Q sample,
+so on SSB and the data modes the opposite sideband is only 14 to 34 dB
+down (FM and digital voice carry a mirror about 13 dB down). The card's
+default is ShackBox's fixed build ("fixed2"). It pairs each I with the
+same frame's Q: checked in simulation; bench measurement pending. On the
+bench (dummy load, 1 %) it matched the original's transmit level on every
+band. Until the other-sideband measurement is done, **transmit on Stock**.
+The original stays on the card as `\IC-705\FPGA\VA3BPF.BIN` for
+comparison ("The FPGA in this release" in
+[Installing and updating](#3-installing-and-updating) says how to switch). Receive on Stock and on VA3BPF's original was checked on the
+radio (2026-12-19).
 
 ### Wi-Fi on the radio
 
