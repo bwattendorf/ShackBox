@@ -126,6 +126,8 @@ int sbx_wx_finish_in(void *w, uint32_t now, int how, uint8_t *buf, uint32_t buf_
     (void)w, (void)now, (void)buf, (void)buf_len;
     lib.finishes++;
     lib.last_how = how;
+    if (how == SBX_WX_END_NO_CONNECTION)
+        return SBX_WX_DONE_NO_ANSWER;   /* as the library: nothing came, so no answer */
     if (lib.redirects_left > 0) {
         lib.redirects_left--;
         return SBX_WX_DONE_REDIRECT;
@@ -193,12 +195,39 @@ static void test_not_allowed(void)
     for (int i = 0; i < 100; i++, ms += 20)
         wx_fetch_step(&f, &W, 1766500000u, ms, 1);
     CHECK(lib.nexts >= 2 && lib.nexts <= 3);
-    /* every try failing at once (no network): new connections no faster */
+    /* every try failing at once (no network, or a server the module
+       could not verify, seen on the radio 2026-12-23 every ~2 s): after a
+       failure the next try waits, longer each time, up to a cap */
     fresh();
     net.open_ok = 0;
-    for (int i = 0; i < 250; i++, ms += 20)
+    {
+        int opens[4] = { 0 };
+        uint32_t t0 = ms;                       /* the first try is at once */
+
+        for (int i = 0; i < 250; i++, ms += 20)     /* 5 s */
+            wx_fetch_step(&f, &W, 1766500000u, ms, 1);
+        CHECK_EQ(net.opens, 1);
+
+        for (; ms - t0 < 10u * 60 * 1000; ms += 100) {      /* 10 min */
+            int before = net.opens;
+
+            wx_fetch_step(&f, &W, 1766500000u, ms, 1);
+            if (net.opens != before && net.opens - 1 < 4)
+                opens[net.opens - 1] = (int)(ms - t0);
+        }
+        CHECK(opens[1] >= WX_FETCH_RETRY_MS - 1000);          /* the 2nd try: after the first wait */
+        CHECK(opens[2] - opens[1] >= 2 * WX_FETCH_RETRY_MS - 1000);    /* then twice as long */
+        CHECK(net.opens <= 6);                                /* 10 minutes: a handful, not hundreds */
+    }
+    for (uint32_t t0 = ms; ms - t0 < 3u * 3600 * 1000; ms += 1000)  /* hours on: never past the cap */
         wx_fetch_step(&f, &W, 1766500000u, ms, 1);
-    CHECK(net.opens >= 4 && net.opens <= 6);
+    CHECK(f.wait_ms <= WX_FETCH_RETRY_MAX_MS);
+    /* one good answer: the wait is gone */
+    net.open_ok = 1;
+    ms += WX_FETCH_RETRY_MAX_MS + 1000;
+    CHECK_EQ(run(400, 1), 1);
+    CHECK_EQ(f.last_done, SBX_WX_DONE_OK);
+    CHECK_EQ(f.wait_ms, 0);
 }
 
 static void test_whole_answer(void)

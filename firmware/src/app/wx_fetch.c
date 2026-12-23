@@ -44,8 +44,14 @@ static int end(struct wx_fetch *f, void *w, int how)
     }
     f->last_res = f->res;
     f->last_done = d == SBX_WX_DONE_REDIRECT ? SBX_WX_DONE_REFUSED : d;
-    if (f->last_done == SBX_WX_DONE_OK)
+    if (f->last_done == SBX_WX_DONE_OK) {
         f->fetched++;
+        f->wait_ms = 0;
+    } else {                            /* failed: the next request waits, longer each time */
+        f->wait_ms = !f->wait_ms ? WX_FETCH_RETRY_MS
+                   : f->wait_ms >= WX_FETCH_RETRY_MAX_MS / 2 ? WX_FETCH_RETRY_MAX_MS : f->wait_ms * 2;
+    }
+    f->ended_ms = f->now_ms;
     let_go(f);
     return 1;
 }
@@ -91,10 +97,13 @@ int wx_fetch_step(struct wx_fetch *f, void *w, uint32_t utc, uint32_t ms, int ma
     if (!w)
         return 0;
     f->utc = utc;
+    f->now_ms = ms;
     switch (f->st) {
     case WXF_IDLE:
         if (!may || !utc || (f->asked && ms - f->asked_ms < WX_FETCH_ASK_MS))
             return 0;
+        if (f->wait_ms && ms - f->ended_ms < f->wait_ms)
+            return 0;                   /* after a failure: not yet */
         f->asked = 1;
         f->asked_ms = ms;
         if (!(f->res = sbx_wx_next_in(w, utc, 1, url, sizeof url)))

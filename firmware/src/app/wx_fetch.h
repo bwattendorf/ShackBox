@@ -29,6 +29,8 @@
 #define WX_FETCH_PIECE    512
 #define WX_FETCH_REDIRECTS 3
 #define WX_FETCH_ASK_MS   1000         /* the planner asked at most this often (its own pacing decides) */
+#define WX_FETCH_RETRY_MS     30000     /* after a failed request: the first wait before the next */
+#define WX_FETCH_RETRY_MAX_MS 900000    /* doubled each failure up to this (15 min) */
 
 enum wx_fetch_step { WXF_IDLE, WXF_START, WXF_OPENING, WXF_SEND, WXF_RECV };
 
@@ -45,6 +47,9 @@ struct wx_fetch {
     uint32_t utc;                       /* Unix seconds of this step */
     uint32_t asked_ms;                  /* ms: the planner last asked; asked 0: never */
     int asked;
+    uint32_t wait_ms;                   /* after failures: the wait before the next request; 0 none */
+    uint32_t ended_ms;                  /* ms: the last request ended */
+    uint32_t now_ms;                    /* ms of this step */
     uint8_t piece[WX_FETCH_PIECE];
     int last_res, last_done, last_net;  /* the last finished: its result, SBX_WX_DONE_*, tcp_stream state */
     uint32_t fetched;                   /* answers the library took (SBX_WX_DONE_OK) */
