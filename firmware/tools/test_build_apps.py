@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """build.py's apps (docs/APPS.md): every app in src/Makefile's APPS list is
-one build.py knows and puts on the card (XARA.BIN and HAMCLOCK.BIN), each
-picked by the call its library needs; each is built on its own make, so
+one build.py knows and puts on the card (XARA.BIN and HAMCLOCK.BIN, each
+picked by the call its library needs; FREEDV.BIN always, docs/FREEDV.md); each is built on its own make, so
 that a link failure of one is named and fails the build (the others are
 still tried). subprocess is stood in for: nothing is compiled.
 
@@ -48,7 +48,7 @@ def main():
     mk = (REPO / "src" / "Makefile").read_text()
     m = re.search(r"^APPS\s*:=\s*(.*)$", mk, re.M)
     in_make = re.findall(r"apps/(\w+\.BIN)", m.group(1)) if m else []
-    check(set(in_make) == {"XARA.BIN", "HAMCLOCK.BIN"}, f"src/Makefile APPS: {in_make}")
+    check(set(in_make) == {"XARA.BIN", "HAMCLOCK.BIN", "FREEDV.BIN"}, f"src/Makefile APPS: {in_make}")
     known = [a[0] for a in getattr(build, "APPS", ())]
     for name in in_make:
         check(name in known, f"{name} is in src/Makefile's APPS but build.py does not build it")
@@ -72,14 +72,23 @@ def main():
             fail_app = "-"
             with redirect_stdout(io.StringIO()):
                 apps = build.app_images(env)
-            check(sorted(apps) == ["HAMCLOCK.BIN", "XARA.BIN"], f"both calls: {apps}")
+            check(sorted(apps) == ["FREEDV.BIN", "HAMCLOCK.BIN", "XARA.BIN"], f"both calls: {apps}")
             # one without XARA's heap: HAMCLOCK.BIN still, XARA.BIN named
             nm_out = "00000000 T sbx_lookup_cache_find\n"
             out = io.StringIO()
             with redirect_stdout(out):
                 apps = build.app_images(env)
-            check(apps == ["HAMCLOCK.BIN"], f"no XARA heap: {apps}")
+            check(apps == ["HAMCLOCK.BIN", "FREEDV.BIN"], f"no XARA heap: {apps}")
             check("XARA.BIN not built" in out.getvalue(), "XARA.BIN left out without saying so")
+            # neither call: FREEDV.BIN still (it needs no library call), the
+            # other two named
+            nm_out = ""
+            out = io.StringIO()
+            with redirect_stdout(out):
+                apps = build.app_images(env)
+            check(apps == ["FREEDV.BIN"], f"neither call: {apps}")
+            check("XARA.BIN not built" in out.getvalue() and "HAMCLOCK.BIN not built" in out.getvalue(),
+                  "XARA.BIN or HAMCLOCK.BIN left out without saying so")
             # each app on its own make; all built: the list back
             if hasattr(build, "build_apps"):
                 made.clear()

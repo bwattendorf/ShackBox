@@ -159,7 +159,6 @@ def app_images(env):
     if not Path(lib).exists():
         print(f"build: no shackbox-modes library at {lib}: no apps built")
         return []
-    apps = ["FREEDV.BIN"]
     nm = subprocess.run(["arm-none-eabi-nm", "--defined-only", lib], env=env, capture_output=True, text=True)
     apps = []
     for name, symbol, what in APPS:
