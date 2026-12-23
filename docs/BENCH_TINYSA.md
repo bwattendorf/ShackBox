@@ -1275,7 +1275,7 @@ music or copyrighted audio; Bruce's own voice is fine):
    not compared).
 
 **Laptop side.** The ThumbDV plugs into the laptop, not the radio; a
-small PC tool (tools/ambe_ref.py, to write before the bench, from DVSI's
+small PC tool (firmware/tools/ambe_ref.py, written 2026-12-23 from DVSI's
 published AMBE-3000R packet format only: start byte, length, type,
 fields) sends speech or frames and saves the answers as WAV/frame files.
 Its rate words come from DVSI's published rate table. No GPL DV code
@@ -1287,6 +1287,116 @@ column "n/a"), with the files kept in `C:\open705\bench\2026-12-23\ambe\`
 
 **Not done here:** anything on the air; anything from DVSI's software or
 documents beyond the chip's published packet interface; any GPL DV code.
+
+### Commands for tonight
+
+The tools (in the repo, laptop only, nothing keys):
+`firmware/tools/voc_wav/` (ShackBox's own vocoders on the PC, built with
+gcc in WSL), `firmware/tools/ambe_ref.py` (the ThumbDV over its USB
+serial port, written from DVSI's AMBE-3000R Users Manual v1.4 only; needs
+pyserial, installed on the laptop's Windows Python 3.12) and
+`firmware/tools/voc_compare.py` (lag, level, segmental SNR, log-spectral
+distance in 300-3400 Hz). Frames files are raw 9-byte frames in
+ShackBox's bit order (voc_wav.c's header says which).
+
+Speech: two Open Speech Repository recordings (Harvard sentences,
+credit: Open Speech Repository, www.voiptroubleshooter.com/open_speech),
+`OSR_us_000_0010_8k.wav` (female, 33.6 s) and `OSR_us_000_0030_8k.wav`
+(male, 46.9 s), 8 kHz 16-bit mono, in `C:\open705\bench\2026-12-23\ambe\`.
+Not in the repo. Every output goes to `...\ambe\out\`.
+
+In PowerShell, from the repo (`C:\open705\open705-modes`); replace COM5
+with the ThumbDV's port (Device Manager, Ports):
+
+```powershell
+$B = 'C:\open705\bench\2026-12-23\ambe'; $W = '/mnt/c/open705/bench/2026-12-23/ambe'
+$V = '/mnt/c/open705/open705-modes/firmware/tools/voc_wav/voc_wav'
+$P = 'COM5'
+wsl -d Ubuntu -u root -- sh /mnt/c/open705/open705-modes/firmware/tools/voc_wav/build.sh
+python firmware\tools\ambe_ref.py --port $P info
+```
+
+`info` prints the product ID, the version string and the baud rate that
+answered (460800, else 230400): write them in the header facts.
+
+**A. ShackBox alone** (already run on 2026-12-23, the baseline below):
+
+```powershell
+foreach ($f in 'OSR_us_000_0010_8k','OSR_us_000_0030_8k') { foreach ($m in 'dmr','dstar') {
+  wsl -d Ubuntu -u root -- $V both $m "$W/$f.wav" "$W/out/${f}_sbx_$m.wav" "$W/out/${f}_sbx_$m.frames" } }
+```
+
+**B. The chip's bit order** (once per mode, first file only). The chip's
+own bytes, then each candidate order converted to ours and checked by our
+FEC decoder: the right one shows 0 (or nearly 0) corrections.
+
+```powershell
+foreach ($m in 'dmr','dstar') {
+  python firmware\tools\ambe_ref.py --port $P --bitorder air enc $m "$B\OSR_us_000_0010_8k.wav" "$B\out\OSR_us_000_0010_8k_chip_$m.chip"
+  foreach ($o in 'cw','air','airrev') {
+    python firmware\tools\ambe_ref.py --bitorder $o tosbx $m "$B\out\OSR_us_000_0010_8k_chip_$m.chip" "$B\out\order_${m}_$o.frames"
+    wsl -d Ubuntu -u root -- $V check $m "$W/out/order_${m}_$o.frames" } }
+```
+
+Note the order that says "looks like ShackBox's bit order" for each mode
+and set it (cw is what DVSI's document suggests; NOT CONFIRMED):
+
+```powershell
+$O = @{ dmr = 'cw'; dstar = 'cw' }   # change to what B showed
+```
+
+If no order gives near 0, stop: the frames do not match (wrong rate, or a
+bit order not in the list); C-E would compare nothing useful.
+
+**C-E. The chip's runs, for both files and both modes:**
+
+```powershell
+foreach ($f in 'OSR_us_000_0010_8k','OSR_us_000_0030_8k') { foreach ($m in 'dmr','dstar') {
+  $o = $O[$m]
+  # C. decode, same frames: ShackBox's frames through the chip's decoder
+  python firmware\tools\ambe_ref.py --port $P --bitorder $o dec $m "$B\out\${f}_sbx_$m.frames" "$B\out\${f}_sbxenc_chipdec_$m.wav"
+  # D. encode, same speech: the chip encodes (and decodes) the same recording
+  python firmware\tools\ambe_ref.py --port $P --bitorder $o both $m "$B\$f.wav" "$B\out\${f}_chip_$m.wav" "$B\out\${f}_chip_$m.frames"
+  # E. interworking: the chip's frames through ShackBox's decoder (ShackBox -> chip is C)
+  wsl -d Ubuntu -u root -- $V check $m "$W/out/${f}_chip_$m.frames"
+  wsl -d Ubuntu -u root -- $V dec $m "$W/out/${f}_chip_$m.frames" "$W/out/${f}_chipenc_sbxdec_$m.wav" } }
+```
+
+**The comparisons** (each prints one row; copy them into the step 7
+table, FPGA column "n/a"):
+
+```powershell
+foreach ($f in 'OSR_us_000_0010_8k','OSR_us_000_0030_8k') { foreach ($m in 'dmr','dstar') {
+  # against the original speech: enc+dec by ShackBox, by the chip, and the two mixed pairs
+  python firmware\tools\voc_compare.py "$B\$f.wav" "$B\out\${f}_sbx_$m.wav"            --label "$f $m sbx/sbx"
+  python firmware\tools\voc_compare.py "$B\$f.wav" "$B\out\${f}_chip_$m.wav"           --label "$f $m chip/chip"
+  python firmware\tools\voc_compare.py "$B\$f.wav" "$B\out\${f}_sbxenc_chipdec_$m.wav" --label "$f $m sbx/chip"
+  python firmware\tools\voc_compare.py "$B\$f.wav" "$B\out\${f}_chipenc_sbxdec_$m.wav" --label "$f $m chip/sbx"
+  # 1. decode, same frames: the two decoders on ShackBox's frames, then on the chip's frames
+  python firmware\tools\voc_compare.py "$B\out\${f}_sbxenc_chipdec_$m.wav" "$B\out\${f}_sbx_$m.wav"            --label "$f $m dec sbx frames"
+  python firmware\tools\voc_compare.py "$B\out\${f}_chip_$m.wav"           "$B\out\${f}_chipenc_sbxdec_$m.wav" --label "$f $m dec chip frames"
+  # 2. encode, same speech: both decoded by the chip; "sbx/chip" against "chip/chip" above is our encoder
+  python firmware\tools\voc_compare.py "$B\out\${f}_chip_$m.wav" "$B\out\${f}_sbxenc_chipdec_$m.wav" --label "$f $m enc via chip" } }
+```
+
+Then listen (by ear, the same files): `..._sbx_`, `..._chip_`,
+`..._sbxenc_chipdec_` and `..._chipenc_sbxdec_` for each mode; robotic or
+garbled speech in either mixed pair is an interworking fault (3.). Reading
+the numbers: lag is the codec delay (tens of ms is normal); a vocoder
+keeps the spectrum, not the waveform, so segSNR against the original sits
+near 0 dB and LSD around 10 dB (bin by bin); the two decoders on the same
+frames should be much closer to each other than either is to the original.
+
+**ShackBox-side baseline** (2026-12-23, voc_wav `both` against the
+original, this branch's vocoder sources; all frames needed 0 FEC
+corrections):
+
+| file, mode | lag ms | level dB | segSNR dB | LSD dB |
+|---|---|---|---|---|
+| OSR_us_000_0010 dmr | 45.8 | +2.23 | 0.03 | 11.82 |
+| OSR_us_000_0010 dstar | 47.0 | +2.18 | 0.10 | 11.92 |
+| OSR_us_000_0030 dmr | 42.9 | +1.80 | 0.00 | 9.29 |
+| OSR_us_000_0030 dstar | 46.6 | +1.63 | -0.01 | 9.21 |
 
 ## Not in this plan
 
@@ -1366,6 +1476,16 @@ Wednesday unless time allows:
   radio_tx_force_off (its comment: since 2026-12-20). It looks fixed in
   code; not seen on a radio. The same item's "the FPGA's 1 ms watchdog
   cannot see a stopped SHARC" is not confirmed either way.
+- **Step 8, the ThumbDV** (from DVSI's AMBE-3000R Users Manual v1.4
+  only; the ThumbDV board's own documents were not read): its baud rate
+  (the chip's is set by pins the board ties: 460800 tried first, then
+  230400); whether it needs RTS/CTS (`--rtscts`, off by default); its
+  exact product ID string (the manual's example is "AMBE3000"; anything
+  not starting so is refused unless `--any-chip`); **the bit order of the
+  chip's 72 channel bits** against ShackBox's frames (the manual says only
+  "most sensitive first, MS bit first", which points at `cw`; step 8 B
+  decides it); whether answers carry PKT_CHANNEL0 with or without a data
+  byte (the manual says both; parsed either way).
 
 ---
 
@@ -1387,6 +1507,11 @@ Wednesday unless time allows:
   firmware/src/drivers/tx_guard.h, tx_guard.c, radio.c; firmware/src/
   rtos/watchdog.c; firmware/src/app/menu_ui.c (TX Protection, Time-Out
   Timer), gen_tx.c, wspr_tx.h, ft8_tx.c; firmware/fpga/rtl/tx.sv.
+- Step 8: Digital Voice Systems, Inc., "AMBE-3000R Vocoder Chip Users
+  Manual", Version 1.4, March 2013 (sections 5.3, 6.1-6.11, 7.2-7.3; a copy
+  at <https://www.qsl.net/kb9mwr/projects/dv/codec/AMBE-3000R_manual.pdf>,
+  dvsinc.com did not answer on 2026-12-23). Speech: Open Speech
+  Repository, <https://www.voiptroubleshooter.com/open_speech/>.
 - On the laptop: C:\open705\fpga-builds\{original,fixed2,sportpair}\
   (README.txt, SHA256SUMS.txt).
 
