@@ -261,6 +261,61 @@ check still to do.
 Byte clash to settle at merge: branch tx-dv uses 412..451, the cloud
 settings-voice pass 450..599, settings-digital 600 on.
 
+## Reflector host list (REFLECT.CSV, `app/refl_list.c`)
+
+The old `XRFnnn.xreflector.net` names no longer resolve (checked
+2026-12-23), and no single domain covers the reflectors now, so the
+hotspot can take each reflector's host from your own list on the card:
+`\SHACKBOX\CONFIG\REFLECT.CSV` (8.3: the card code has no long names, so
+a file saved as `REFLECTORS.CSV` is not found). One put in `\IC-705` is
+moved to `CONFIG` at start, as SCANNER.CSV is. It is read once, the first
+time MENU > DV GW opens (at most 8 KB, into the heap); a changed list is
+taken at the next start.
+
+One reflector a line, `NAME,HOST[,PORT][,NETWORK]`:
+
+- NAME: up to 16 letters, digits, `-` or `_`; matched in any case.
+- HOST: a host name or IPv4 address (letters, digits, `.`, `-`; up to 39).
+- PORT: 1..65535, or empty for the network's own (DExtra 30001, YSF
+  42000, M17 17000, DMR 62031).
+- NETWORK: `DEXTRA`, `DMR`, `YSF` or `M17` (any case), or empty for any.
+  `NAME,HOST,NETWORK` (a network's word in the third place) works too.
+- Lines starting with `#`, empty lines and a `NAME,...` header row are
+  skipped. Any other line that does not read is skipped and counted. The
+  first line that fits wins.
+
+Example, the three entries linked on a radio on 2026-12-23:
+
+```
+# NAME,HOST,PORT,NETWORK
+XRF757,xrf757.openquad.net,,DEXTRA
+M17-M17,m17.openquad.net,17000,M17
+REFLECTOR,ysf.openquad.net,,YSF
+```
+
+Which host is used:
+
+- DExtra: HOST as typed always wins. With HOST empty, REFL (`XRF757`) is
+  looked up in the list; not there, the old `xrf757.xreflector.net` is
+  tried as before (it will not be found).
+- DMR, YSF, M17 have no reflector-name field: type the reflector's name as
+  SERVER (`M17-M17`, `REFLECTOR`). A SERVER with no `.` is looked up in the
+  list for that network; one with a `.` (a host) or an IPv4 address is used
+  as typed. PORT, if set in SETUP, wins over the list's.
+- No link is tried to a list name before the list has been read.
+
+The log says where the host came from when the link opens (`host
+xrf757.openquad.net port 30001: from the list (REFLECT.CSV 3 reflectors,
+0 bad lines skipped)`); the console's `hotspot` has the same in its
+`host:` line, and the list's read is logged once (`REFLECT.CSV: read, 3
+reflectors, 0 bad lines skipped`).
+
+Not done: fetching or updating the list over Wi-Fi (the library's
+`crates/dvdir` reads the published host-file formats but is not in the
+firmware); a list edited on the radio; showing the source on the screen
+or the web page (console and log only). No host list from any other
+project is shipped: the list is yours.
+
 ## Network Terminal (TERM)
 
 MENU > DV GW > TERM: talk to the linked network on the radio's own

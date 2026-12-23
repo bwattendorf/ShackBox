@@ -50,6 +50,8 @@ is decided in `src/fs/sd_paths.c`. No other source spells a card name
                             docs/HAMCLOCK_WEB.md)
                             HOTSPOT.TXT (DMR_PASSWORD=, the DMR network's password, private,
                             read only, never logged: docs/NET_TERMINAL.md)
+                            REFLECT.CSV (the hotspot's reflector host list, yours, read only:
+                            docs/HOTSPOT.md; moved from \IC-705 once)
     LOGS\                   SCANLOG.CSV, SCANLOG1.CSV the older part (the scanner's heard log);
                             the contest log CONTEST.TXT, older ones CONT0001.TXT ..,
                             its exports FD260627.LOG (Cabrillo) and FD260627.ADI (ADIF)
@@ -191,6 +193,7 @@ radio never writes one while you edit the other:
 | `\IC-705\SCANNER.CSV` | `\SHACKBOX\CONFIG\SCANNER.CSV` | no |
 | `\IC-705\LAYOUT.JSN` | `\SHACKBOX\CONFIG\LAYOUT.JSN` | no |
 | `\IC-705\REPEATER.CSV` | `\SHACKBOX\CONFIG\REPEATER.CSV` | no (the repeater directory's list: docs/RPTDIR.md) |
+| `\IC-705\REFLECT.CSV` | `\SHACKBOX\CONFIG\REFLECT.CSV` | no (the hotspot's reflector host list: docs/HOTSPOT.md) |
 
 At every start, right after the folders are made (`main.c` `card_ready`:
 `sdp_start`, then `sdp_move`, `src/fs/sd_move.c`), each of these found in

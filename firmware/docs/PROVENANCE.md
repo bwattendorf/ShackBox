@@ -1058,6 +1058,15 @@ and cites the document letter.
   out here. The fake servers in `tests/test_nt_net.c` are written from
   the same documents. No GPL source (MMDVMHost, DMRGateway, YSFGateway,
   ircDDBGateway, Pi-Star, WPSD and the like) was read.
+- **Reflector host list** (`src/app/refl_list.c`, REFLECT.CSV;
+  docs/HOTSPOT.md, 2026-12-23): our own format and code. No host list or
+  host file of any project was read or copied (Pi-Star, WPSD, MMDVMHost,
+  DMRGateway, YSFGateway, ircDDBGateway: neither their source nor their
+  host files). The three example lines in docs/HOTSPOT.md (XRF757,
+  M17-M17, REFLECTOR on openquad.net) are reflectors linked to on
+  the radio on 2026-12-23; nothing else is shipped. The test's names and
+  hosts are made up (`example.net`, the 192.0.2.0/24 documentation
+  addresses).
 
 ## The hotspot's map places and online lookups (`src/app/hs_pos.c`, `hs_lookup.c`, `hs_card.c`, `hs_set.c`; docs/HOTSPOT.md)
 
