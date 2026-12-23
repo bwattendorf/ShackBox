@@ -310,11 +310,69 @@ xrf757.openquad.net port 30001: from the list (REFLECT.CSV 3 reflectors,
 `host:` line, and the list's read is logged once (`REFLECT.CSV: read, 3
 reflectors, 0 bad lines skipped`).
 
-Not done: fetching or updating the list over Wi-Fi (the library's
-`crates/dvdir` reads the published host-file formats but is not in the
-firmware); a list edited on the radio; showing the source on the screen
+Not done: fetching or updating the list over Wi-Fi (the directory,
+SETUP > LIST below, is the browsable list made on a PC); a list edited on
+the radio; showing the source on the screen
 or the web page (console and log only). No host list from any other
 project is shipped: the list is yours.
+
+## The directory: SETUP > LIST (DVDIR.BIN, `app/dvdir_pick.c`, `app/dvdir_card.c`)
+
+MENU > DV GW > SETUP has a LIST key (on the NET page). It opens a list of
+reflectors and masters for the NET SETUP shows, from the directory file
+`\SHACKBOX\CONFIG\DVDIR.BIN` (8.3; format: docs/DVDIR_FORMAT.md in the
+repository root), made on a PC:
+
+```
+# DVRef's lists (needs your callsign and a contact for DVRef's anonymous API;
+# each list once every 6 hours, cached in ~/.shackbox/dvdir_cache)
+python3 tools/dvdir_fetch.py --fetch --enable dvref-ysf --enable dvref-dmr \
+    --enable dvref-m17 --callsign <YOUR CALL> --contact <email or https URL> \
+    -o DVDIR.BIN
+# or offline, from lists you saved (DVRef JSON, or host files)
+python3 tools/dvdir_fetch.py --from dvref-ysf=ysf.json --from xrf=DExtra_Hosts.txt -o DVDIR.BIN
+```
+
+Copy DVDIR.BIN to the card's `\SHACKBOX\CONFIG`. Your callsign and
+contact go only to DVRef in the request headers; they are not stored.
+
+- What is shown: DMR: DMR masters, and XLX greyed (the DMR link logs in to
+  a Homebrew master only); YSF: YSF rooms (with their numbers); M17: M17
+  reflectors; DExtra: XRF reflectors. An entry ShackBox cannot link
+  (supported 0, e.g. D-STAR REF/DCS) is greyed and not picked.
+- Moving: the MAIN dial moves the highlighted entry; PG UP / PG DN by six;
+  a touch on a row picks it; PICK picks the highlighted one.
+- SEARCH opens the keyboard: part of a name (any case), or digits for part
+  of a number (a YSF room's 5 digits). The library's filter keeps the
+  first 256 matches; the title says when the list is cut there.
+- A pick fills the settings exactly as typing them would: DMR, YSF, M17:
+  SERVER (the host) and PORT (empty: the protocol's own); DExtra: REFL and
+  HOST. Then the page goes back to SETUP. A host longer than SETUP's 39
+  characters, or with other characters, is refused with the reason. Never
+  a password: the directory has none, and the DMR password stays typed
+  (SETUP's PASSWORD or HOTSPOT.TXT). M17's MODULE is not changed.
+- The footer: "Directory: DVRef (CC BY 4.0), N entries, built 3 h ago"
+  (the credit when the file's header says DVRef's data; "built <date>
+  UTC" without GPS time), or why there is none: "no DVDIR.BIN: build it
+  with tools/dvdir_fetch.py", too big, not enough memory, a card error,
+  or "DVDIR.BIN refused: <why>" (not a DVDIR.BIN, a newer format, cut
+  short, damaged: the CRC and each entry are checked by the library).
+- Memory: the file is read by the remote task (the card's owner) into the
+  heap when LIST opens and given back when it closes (at most 512 KB,
+  about 3,900 entries; DVRef's five lists together were about 3,300
+  entries, ~430 KB, on 2026-12-23: enable only the networks you use). The
+  page itself holds 512 bytes of heap (the 256 matches) while open.
+- Credit: DVRef's data is CC BY 4.0 (https://dvref.com/aup/); the credit
+  is the footer line above, and docs/PROVENANCE.md.
+
+Simulator: `sim/scripts/dvlist.txt` (a made-up DVDIR.BIN in
+`sim/card/SHACKBOX/CONFIG`, read by the stand-in `src/sim/fake_dvdir.c`).
+Not on a radio yet.
+
+Next (not built): the radio fetching DVRef's lists itself over Wi-Fi
+(needs the radio's TLS, being tried; then the same 6-hour cache rule on
+the card, the callsign from SET > My Station and a contact setting), and
+LIST for P25/NXDN once those networks are on the hotspot.
 
 ## Network Terminal (TERM)
 
