@@ -44,6 +44,11 @@ void hs_net_play(uint32_t now);
 int hs_net_close_now(uint8_t *out);
 /* the link's state, for the page: 0 off, 1 linking, 2 linked, 3 waiting */
 int hs_net_link(const char **why, uint32_t *retry_at);
+/* the running network's keep-alives sent: DMR's pings, YSF's polls, M17's
+ * pongs (it answers the reflector's PING); 0 for DExtra (dextra.c counts
+ * its own) or none. The hotspot's status showed DExtra's count for every
+ * network (seen on the radio 2026-12-23: 58 kept while M17 sent on). */
+uint32_t hs_net_polls(void);
 int hs_net_active(void);                /* a call is being played */
 /* the heard list (any task: a copy) */
 void hs_net_heard(struct hs_heard_list *out);

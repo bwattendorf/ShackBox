@@ -607,6 +607,35 @@ static void password(void)
     format(card_pw, sizeof card_pw, "%s", PASS);
 }
 
+/* Fix 2026-12-23: the hotspot's "keep-alives sent" was DExtra's count for
+ * every network (on the radio: 58 kept on M17 while it went on sending).
+ * hs_net_polls() counts the running network's own: DMR's pings and YSF's
+ * polls go out on their own clock, M17 answers the reflector's PING. */
+static void keepalives(int net, const char *name)
+{
+    uint32_t p0 = hs_net_polls();
+    uint8_t call6[6];
+
+    if (net == HSN_M17) {
+        m17n_call6("W1BAW", call6);
+        for (int k = 0; k < 3; k++) {
+            reply("PING", call6, 6);
+            for (int i = 0; i < 20; i++, now += 10) {
+                radio_pump();
+                server_pump();
+            }
+        }
+    } else {
+        for (int i = 0; i < 3500; i++, now += 10) {     /* 35 s: three 10 s rounds */
+            radio_pump();
+            server_pump();
+        }
+    }
+    printf("%s: keep-alives %lu -> %lu\n", name, (unsigned long)p0, (unsigned long)hs_net_polls());
+    CHECK(linked());
+    CHECK(hs_net_polls() >= p0 + 3);
+}
+
 int main(void)
 {
     static const struct { int net; const char *name; } nets[] = {
@@ -623,6 +652,8 @@ int main(void)
         talk_up(nets[i].net, nets[i].name);
         talk_down(nets[i].net, nets[i].name, 0);
         talk_down(nets[i].net, nets[i].name, 1);
+        if (nets[i].net != HSN_DEXTRA)
+            keepalives(nets[i].net, nets[i].name);
     }
     close(ss);
     close(cs);

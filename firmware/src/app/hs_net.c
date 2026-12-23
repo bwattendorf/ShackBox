@@ -462,6 +462,19 @@ int hs_net_link(const char **why, uint32_t *retry_at)
     return st;
 }
 
+uint32_t hs_net_polls(void)
+{
+    if (!nm)
+        return 0;
+    if (net == HSN_DMR)
+        return nm->hb.pings;
+    if (net == HSN_YSF)
+        return nm->ys.polls;
+    if (net == HSN_M17)
+        return nm->mk.pongs;
+    return 0;
+}
+
 int hs_net_active(void)
 {
     return c.on || c.posting;

@@ -761,7 +761,7 @@ static void hotspot_task(void *arg)
                            ? (lk.retry_at - now + 999) / 1000 : u.retry_ms / 1000;
         }
         lent->work.lost = lent->ds.lost;
-        lent->work.polls = lk.polls;
+        lent->work.polls = cur_net == HSN_DEXTRA ? lk.polls : hs_net_polls();
         lent->work.stack_free = (uint32_t)(uxTaskGetStackHighWaterMark(0) * sizeof(StackType_t));
         if (lent->work.link != was) {
             if (lent->work.link == HS_LINKED) {
