@@ -40,7 +40,8 @@ Status: Fixing (issue #99). Found on the radio 2026-12-23 (beta.1, receive
 only), in the log: at a SETUP NET change while linked the socket closed
 before the old network's unlink went out ("a packet not queued"), so the old
 reflector kept the link until its own time-out. Fixed on master 9c2260a7d
-(hs_net_switch, leave_net; test_nt_net switching).
+(hs_net_switch, leave_net; test_nt_net switching). Extended in eef91cb1b:
+a new HOST, port or reflector on the same network unlinks the old one too.
 
 ### Fix: hotspot keep-alive count
 
