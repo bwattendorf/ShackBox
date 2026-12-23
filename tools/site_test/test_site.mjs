@@ -356,26 +356,35 @@ const releaseFiles = {
   'APP.BIN': enc('IC705SDB' + 'app'.repeat(200)),
   'DSPPROG.BIN': C.concat([Uint8Array.from([0xa5]), new Uint8Array(200)]),
   'WORLD.MAP': C.concat([enc('SBWMAP1\n'), new Uint8Array(64)]),
-  // Open705's FPGA as the site ships it (site/card/; pinned by SHA-256 in card.js)
+  // the FPGAs as the site ships them (site/card/, put there by tools/site_card.py; pinned by
+  // SHA-256 in card.js): ShackBox's fixed2 as FPGATEST.BIN, VA3BPF's original as the spare
   'FPGATEST.BIN': new Uint8Array(fs.readFileSync(path.resolve(HERE, '..', '..', 'site', 'card', 'IC-705', 'FPGATEST.BIN'))),
+  'FPGA/VA3BPF.BIN': new Uint8Array(fs.readFileSync(path.resolve(HERE, '..', '..', 'site', 'card', 'IC-705', 'FPGA', 'VA3BPF.BIN'))),
 };
+ok(sha(releaseFiles['FPGATEST.BIN']) === C.FPGATEST_SHA256, "site/card's FPGATEST.BIN is the pinned one (fixed2)");
+ok(sha(releaseFiles['FPGA/VA3BPF.BIN']) === C.VA3BPF_SHA256, "site/card's FPGA/VA3BPF.BIN is the pinned one (VA3BPF's original)");
+ok(C.FPGATEST_SHA256 === '32ef302512a9a48f152bff6956151a8b2de36223ab05cf54f911d240a879a13a'
+  && C.VA3BPF_SHA256 === '64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65' && C.VA3BPF_SPARE === 'FPGA/VA3BPF.BIN',
+  "the pins: FPGATEST.BIN is ShackBox's fixed2, FPGA/VA3BPF.BIN is VA3BPF's v0.3.0 original");
 const release = { files: releaseFiles, splash: null, hook, version: '0.0.0-test' };
 
 {
   const layout = await C.cardLayout({ release: releaseFiles, datName: '705SDB40.dat', dat: fake.data,
     stockName: '705E140.dat', stock: fake.data });
   ok(JSON.stringify(layout.map(([r]) => r)) === JSON.stringify(['IC-705/BOOT.BIN', 'IC-705/APP.BIN', 'IC-705/DSPPROG.BIN',
-    'IC-705/WORLD.MAP', 'IC-705/FPGATEST.BIN', 'IC-705/705SDB40.dat', 'IC-705/705E140.dat', 'IC-705/SHA256SUMS.txt']),
+    'IC-705/WORLD.MAP', 'IC-705/FPGATEST.BIN', 'IC-705/FPGA/VA3BPF.BIN', 'IC-705/705SDB40.dat', 'IC-705/705E140.dat',
+    'IC-705/SHA256SUMS.txt']),
   'the layout: shackbox-setup\'s files, in its order');
   ok(layout.filter(([r]) => /\.dat$/i.test(r)).every(([r]) => /^IC-705\/[^/]+$/.test(r)),
     'both packages right in IC-705/, none in a folder (stock\'s Firmware Update lists only \\IC-705\\*.dat)');
-  const sums = new TextDecoder().decode(layout[7][1]);
-  ok(sums === layout.slice(0, 7).map(([r, d]) => `${sha(d)}  ${r.slice(7)}\n`).join(''), 'SHA256SUMS.txt: setup\'s format, names inside IC-705');
+  const sums = new TextDecoder().decode(layout[8][1]);
+  ok(sums === layout.slice(0, 8).map(([r, d]) => `${sha(d)}  ${r.slice(7)}\n`).join(''), 'SHA256SUMS.txt: setup\'s format, names inside IC-705');
   const ns = await C.cardLayout({ release: releaseFiles, datName: '705SDB40.dat', dat: fake.data,
     stockName: '705E140.dat', stock: fake.data, noStockCopy: true });
   ok(!ns.some(([r]) => r.endsWith('705E140.dat')), 'noStockCopy: no stock package');
-  ok(!layout.some(([r]) => r === 'IC-705/FPGA.BIN') && sums.includes(`${C.FPGATEST_SHA256}  FPGATEST.BIN\n`),
-    'the layout: no FPGA.BIN (stock\'s is in the radio); FPGATEST.BIN listed in SHA256SUMS.txt');
+  ok(!layout.some(([r]) => r === 'IC-705/FPGA.BIN') && sums.includes(`${C.FPGATEST_SHA256}  FPGATEST.BIN\n`)
+    && sums.includes(`${C.VA3BPF_SHA256}  FPGA/VA3BPF.BIN\n`),
+    'the layout: no FPGA.BIN (stock\'s is in the radio); FPGATEST.BIN and FPGA/VA3BPF.BIN listed in SHA256SUMS.txt');
   await refuses(() => C.cardLayout({ release: { ...releaseFiles, 'FPGA.BIN': enc('x') }, datName: '705SDB40.dat', dat: fake.data,
     stockName: '705E140.dat', stock: fake.data }), "Icom's bitstream", 'the layout: an FPGA.BIN among the files');
 }
@@ -440,6 +449,7 @@ async function put(dir, rel, data) {
   const ic = new MemoryDir('IC-705');
   await C.writeCard(ic, await C.planCard(ic, layout));
   ok(same(ic.read('FPGATEST.BIN'), releaseFiles['FPGATEST.BIN']) && ic.read('FPGA.BIN') === null
+    && same(ic.read('FPGA/VA3BPF.BIN'), releaseFiles['FPGA/VA3BPF.BIN'])
     && same(ic.read('705E140.dat'), fake.data) && !ic.node('IC-705'),
     'a picked IC-705 folder: files go into it, not into IC-705/IC-705');
 
@@ -507,7 +517,8 @@ function site(files) {
   const withSums = { ...files, 'SHA256SUMS.txt': sums(files), 'VERSION.txt': enc('0.0.0-test\n') };
   const r = await C.loadRelease(...site(withSums));
   ok(r.version === '0.0.0-test' && same(r.hook, hook) && r.splash === null &&
-    JSON.stringify(Object.keys(r.files)) === JSON.stringify(C.CARD_FILES), 'loadRelease: card files, hook, version');
+    JSON.stringify(Object.keys(r.files)) === JSON.stringify([...C.CARD_FILES, C.VA3BPF_SPARE]),
+    'loadRelease: card files, the spare, hook, version');
   const e = await refuses(() => C.loadRelease(...site(files)), 'no ShackBox release files yet', 'loadRelease: nothing on the site');
   ok(e && e.noRelease, 'loadRelease: the page is told there is no release');
   const bad = { ...withSums, 'IC-705/APP.BIN': enc('changed') };
@@ -520,6 +531,18 @@ function site(files) {
   const other = { ...files, 'IC-705/FPGATEST.BIN': C.concat([releaseFiles['FPGATEST.BIN'], Uint8Array.of(0)]) };
   await refuses(() => C.loadRelease(...site({ ...other, 'SHA256SUMS.txt': sums(other) })), 'not the Open705 FPGA',
     'loadRelease: an FPGATEST.BIN that is not the pinned one');
+  // VA3BPF's original as FPGATEST.BIN: refused (the radio loads fixed2); the spare: required, only its pin
+  const swapped = { ...files, 'IC-705/FPGATEST.BIN': releaseFiles['FPGA/VA3BPF.BIN'] };
+  await refuses(() => C.loadRelease(...site({ ...swapped, 'SHA256SUMS.txt': sums(swapped) })), 'only as the spare',
+    "loadRelease: VA3BPF's original as FPGATEST.BIN");
+  const nospare = { ...withSums }; delete nospare['IC-705/FPGA/VA3BPF.BIN'];
+  await refuses(() => C.loadRelease(...site(nospare)), 'missing', 'loadRelease: no FPGA/VA3BPF.BIN');
+  for (const [what, d] of [['fixed2', releaseFiles['FPGATEST.BIN']],
+    ['another bitstream', C.concat([releaseFiles['FPGA/VA3BPF.BIN'], Uint8Array.of(0)])]]) {
+    const ws2 = { ...files, 'IC-705/FPGA/VA3BPF.BIN': d };
+    await refuses(() => C.loadRelease(...site({ ...ws2, 'SHA256SUMS.txt': sums(ws2) })), "not VA3BPF's original",
+      `loadRelease: ${what} as the spare FPGA/VA3BPF.BIN`);
+  }
   const bmp = enc('BM' + 'x'.repeat(100));
   const ws = { ...files, 'IC-705/SPLASH.BMP': bmp };
   const r2 = await C.loadRelease(...site({ ...ws, 'SHA256SUMS.txt': sums(ws) }));
@@ -531,7 +554,7 @@ function site(files) {
   const xara = appBytes(20000), clock = appBytes(9000);
   const wa = { ...files, 'IC-705/APPS/XARA.BIN': xara, 'IC-705/APPS/HAMCLOCK.BIN': clock };
   const ra = await C.loadRelease(...site({ ...wa, 'SHA256SUMS.txt': sums(wa) }));
-  ok(JSON.stringify(Object.keys(ra.files)) === JSON.stringify([...C.CARD_FILES, 'APPS/HAMCLOCK.BIN', 'APPS/XARA.BIN'])
+  ok(JSON.stringify(Object.keys(ra.files)) === JSON.stringify([...C.CARD_FILES, C.VA3BPF_SPARE, 'APPS/HAMCLOCK.BIN', 'APPS/XARA.BIN'])
     && same(ra.files['APPS/XARA.BIN'], xara), 'loadRelease: the apps, sorted, after the card files: ' + Object.keys(ra.files));
   const la = await C.cardLayout({ release: ra.files, datName: '705SDB40.dat', dat: fake.data,
     stockName: '705E140.dat', stock: fake.data });
@@ -568,14 +591,17 @@ function site(files) {
 {
   const lines = [];
   const r = await build({ name: '705E140.dat', data: fake.data, release, opts, log: (l) => lines.push(l) });
-  ok(r.files.length === 8 && same(r.dat, applyHook(fake, hook)) && !r.files.some(([n]) => n === 'IC-705/FPGA.BIN')
-    && same(Object.fromEntries(r.files)['IC-705/FPGATEST.BIN'], releaseFiles['FPGATEST.BIN']), 'build: the card\'s files, FPGATEST.BIN and no FPGA.BIN');
+  ok(r.files.length === 9 && same(r.dat, applyHook(fake, hook)) && !r.files.some(([n]) => n === 'IC-705/FPGA.BIN')
+    && same(Object.fromEntries(r.files)['IC-705/FPGATEST.BIN'], releaseFiles['FPGATEST.BIN'])
+    && same(Object.fromEntries(r.files)['IC-705/FPGA/VA3BPF.BIN'], releaseFiles['FPGA/VA3BPF.BIN']),
+    'build: the card\'s files, FPGATEST.BIN, the spare FPGA/VA3BPF.BIN and no FPGA.BIN');
+  ok(lines.some((l) => l.includes("VA3BPF's original FPGA, a spare")), 'build: the spare is said');
   ok(!lines.some((l) => l.includes('FPGA.BIN,') || l.includes('Making FPGA.BIN')) && lines.some((l) => l.includes('SHA-256 as pinned')),
     'build: no FPGA.BIN made; FPGATEST.BIN checked against its pin');
   ok(lines.some((l) => l.includes("four places"))
     && lines.some((l) => l.includes('checked again')), 'build: its lines, like shackbox-setup\'s');
   const r2 = await build({ name: '705E140.dat', data: fake.data, release, splash: ['me.bmp', enc('BMxx')], opts });
-  ok(r2.files.map(([n]) => n).indexOf('IC-705/SPLASH.BMP') === 5, 'build: SPLASH.BMP after the release files, as setup\'s --splash');
+  ok(r2.files.map(([n]) => n).indexOf('IC-705/SPLASH.BMP') === 6, 'build: SPLASH.BMP after the release files, as setup\'s --splash');
   await refuses(() => build({ name: '705E140.dat', data: fake.data, release, opts: { ...opts, known: {} } }),
     'not a package version', 'build: an unknown package stops at step 1');
   const j = fakePackage({ region: 'J', seed: 3 });
@@ -648,7 +674,8 @@ import release, importlib.util
 spec = importlib.util.spec_from_file_location("site_card", os.path.join(sys.argv[1], "..", "tools", "site_card.py"))
 sc = importlib.util.module_from_spec(spec); spec.loader.exec_module(sc)
 print("card files", list(S.CARD_FILES))
-print("pins", S.FPGATEST_SHA256, release.FPGATEST_SHA256, sc.FPGATEST_SHA256)`, FW, tmp, stockMd5, naMd5], { encoding: 'utf8' });
+print("pins", S.FPGATEST_SHA256, release.FPGATEST_SHA256, sc.FPGATEST_SHA256)
+print("spare pins", S.VA3BPF_SHA256, release.VA3BPF_SHA256, sc.VA3BPF_SHA256, S.VA3BPF_SPARE, release.VA3BPF_SPARE)`, FW, tmp, stockMd5, naMd5], { encoding: 'utf8' });
     ok(r.status === 0, 'python: ran ' + r.stderr);
     ok(r.stdout.includes('check_hook_package []'), "python's check_hook_package passes the page's 705SDB40.dat: " + r.stdout.trim());
     ok(r.stdout.includes('make_fpga True 30001010'), "python's make_fpga makes the page's FPGA.BIN");
@@ -664,6 +691,8 @@ print("pins", S.FPGATEST_SHA256, release.FPGATEST_SHA256, sc.FPGATEST_SHA256)`, 
       "the page's card files are shackbox-setup's, with FPGATEST.BIN and no FPGA.BIN: " + cf);
     ok(r.stdout.includes(`pins ${C.FPGATEST_SHA256} ${C.FPGATEST_SHA256} ${C.FPGATEST_SHA256}`),
       'FPGATEST.BIN pinned alike in card.js, shackbox_setup.py, release.py and site_card.py');
+    ok(r.stdout.includes(`spare pins ${C.VA3BPF_SHA256} ${C.VA3BPF_SHA256} ${C.VA3BPF_SHA256} ${C.VA3BPF_SPARE} ${C.VA3BPF_SPARE}`),
+      'FPGA/VA3BPF.BIN pinned alike in card.js, shackbox_setup.py, release.py and site_card.py');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

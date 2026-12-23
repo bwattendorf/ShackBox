@@ -7,11 +7,15 @@
 import { SetupError, sha256hex, equal, HOOK_AT, HOOK_END } from './ic705.js';
 
 export const CARD_FILES = ['BOOT.BIN', 'APP.BIN', 'DSPPROG.BIN', 'WORLD.MAP', 'FPGATEST.BIN'];
-// Open705's FPGA, the radio's default (VA3BPF, MIT): the FPGATEST.BIN of Open705 v0.3.0
-// (commit 5c13e93; the same file in 0.4.0 to 0.6.0). The only one this page puts on a
-// card: a release bringing another is refused until that one is checked on a radio and
-// pinned here.
-export const FPGATEST_SHA256 = '64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65';
+// The FPGA the radio loads, its default: ShackBox's "fixed2" build of VA3BPF's Open705
+// FPGA design (MIT; branch fpga-fixed2). The only one this page puts on a card as
+// FPGATEST.BIN; the same pin as tools/site_card.py, release.py and shackbox_setup.py.
+export const FPGATEST_SHA256 = '32ef302512a9a48f152bff6956151a8b2de36223ab05cf54f911d240a879a13a';
+// A spare on the card for comparison testing, IC-705/FPGA/VA3BPF.BIN: VA3BPF's original,
+// the FPGATEST.BIN of Open705 v0.3.0 (commit 5c13e93; the same file in 0.4.0 to 0.6.0).
+// The radio never loads it from there: to test it, copy it over FPGATEST.BIN.
+export const VA3BPF_SPARE = 'FPGA/VA3BPF.BIN';
+export const VA3BPF_SHA256 = '64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65';
 export const HOOK_FILE = 'tools/hook/hook.bin';
 
 // the user's own files on the card (shackbox_setup.py PRIVATE_NAMES, PRIVATE_DIRS)
@@ -44,7 +48,8 @@ export function readSums(text) {
  * from the installer at /install/; put there by tools/site_card.py) and
  * checked against its SHA256SUMS.txt, as shackbox_setup.release_files does.
  * @get(path) returns the bytes or null.
- * Returns { files: {name: bytes} in CARD_FILES order then the apps
+ * Returns { files: {name: bytes} in CARD_FILES order, then the spare
+ * FPGA/VA3BPF.BIN (VA3BPF's original, required, by its pin), then the apps
  * (APPS/NAME.BIN, sorted, each checked as an app), splash (the release's
  * SPLASH.BMP or null: on the card only if the user asks for it, as with
  * setup's --splash), hook, version }.
@@ -69,9 +74,17 @@ export async function loadRelease(get, getText) {
   };
   const files = {};
   for (const n of CARD_FILES) files[n] = await one('IC-705/' + n);
-  if ((await sha256hex(files['FPGATEST.BIN'])) !== FPGATEST_SHA256) {
+  const fpgaSha = await sha256hex(files['FPGATEST.BIN']);
+  if (fpgaSha !== FPGATEST_SHA256) {
+    const orig = fpgaSha === VA3BPF_SHA256 ? ` (it is VA3BPF's original, which goes on the card only as the spare ${VA3BPF_SPARE})` : '';
     throw new SetupError("IC-705/FPGATEST.BIN in this site's release is not the Open705 FPGA this page ships " +
-      `(SHA-256 ${FPGATEST_SHA256}): refused. Reload the page; if it stays, use the release zip`);
+      `(fixed2, SHA-256 ${FPGATEST_SHA256})${orig}: refused. Reload the page; if it stays, use the release zip`);
+  }
+  // the spare, VA3BPF's original, as shackbox_setup.release_files adds it (after the card files)
+  files[VA3BPF_SPARE] = await one('IC-705/' + VA3BPF_SPARE);
+  if ((await sha256hex(files[VA3BPF_SPARE])) !== VA3BPF_SHA256) {
+    throw new SetupError(`IC-705/${VA3BPF_SPARE} in this site's release is not VA3BPF's original Open705 FPGA ` +
+      `(SHA-256 ${VA3BPF_SHA256}): refused. Reload the page; if it stays, use the release zip`);
   }
   // the release's apps (IC-705/APPS/NAME.BIN, each in SHA256SUMS.txt), sorted, after the
   // card files, as shackbox_setup.release_files adds them
@@ -129,7 +142,7 @@ export function checkSplash(name, data) {
 
 /**
  * [[path on the card, bytes]] as shackbox_setup.run lays them out:
- * the release files (Open705's FPGATEST.BIN among them), <hook package>
+ * the release files (FPGATEST.BIN and the spare FPGA/VA3BPF.BIN among them), <hook package>
  * and <stock package> (unless noStockCopy) right in IC-705/ (stock's
  * Firmware Update lists only IC-705/*.dat, never a folder below), then
  * SHA256SUMS.txt listing them all. No FPGA.BIN: stock's FPGA is in the
