@@ -16,6 +16,13 @@ against the zip's own SHA256SUMS.txt and through `firmware/tools/release.py`'s
 refusals, and writes `SHA256SUMS.txt` and `VERSION.txt` here. Commit them
 with the release.
 
-**Never put an Icom file here** (`705E140.dat`, `FPGA.BIN`, `705SDB40.dat`,
+`IC-705/FPGATEST.BIN` is Open705's FPGA (VA3BPF, MIT; Open705 v0.3.0, commit
+`5c13e93`), the radio's default FPGA. It is pinned by SHA-256
+(`64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65`) in
+`site_card.py` and `site/install/js/card.js`: `site_card.py` takes it from
+`--fpgatest FILE`, else the zip, else keeps the one already here, and refuses
+any other. The page refuses a release whose FPGATEST.BIN is not the pinned one.
+
+**Never put an Icom file here** (`705E140.dat`, Icom's `FPGA.BIN`, `705SDB40.dat`,
 anything made from Icom's firmware): users make those from their own copy, in
 their own browser. `site_card.py` refuses them.

@@ -6,7 +6,12 @@
 // read every file back.
 import { SetupError, sha256hex, equal, HOOK_AT, HOOK_END } from './ic705.js';
 
-export const CARD_FILES = ['BOOT.BIN', 'APP.BIN', 'DSPPROG.BIN', 'WORLD.MAP'];
+export const CARD_FILES = ['BOOT.BIN', 'APP.BIN', 'DSPPROG.BIN', 'WORLD.MAP', 'FPGATEST.BIN'];
+// Open705's FPGA, the radio's default (VA3BPF, MIT): the FPGATEST.BIN of Open705 v0.3.0
+// (commit 5c13e93; the same file in 0.4.0 to 0.6.0). The only one this page puts on a
+// card: a release bringing another is refused until that one is checked on a radio and
+// pinned here.
+export const FPGATEST_SHA256 = '64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65';
 export const HOOK_FILE = 'tools/hook/hook.bin';
 
 // the user's own files on the card (shackbox_setup.py PRIVATE_NAMES, PRIVATE_DIRS)
@@ -64,6 +69,10 @@ export async function loadRelease(get, getText) {
   };
   const files = {};
   for (const n of CARD_FILES) files[n] = await one('IC-705/' + n);
+  if ((await sha256hex(files['FPGATEST.BIN'])) !== FPGATEST_SHA256) {
+    throw new SetupError("IC-705/FPGATEST.BIN in this site's release is not the Open705 FPGA this page ships " +
+      `(SHA-256 ${FPGATEST_SHA256}): refused. Reload the page; if it stays, use the release zip`);
+  }
   // the release's apps (IC-705/APPS/NAME.BIN, each in SHA256SUMS.txt), sorted, after the
   // card files, as shackbox_setup.release_files adds them
   const apps = Object.keys(sums).filter((k) => k.startsWith('IC-705/APPS/')).map((k) => k.slice(12)).sort();
@@ -120,12 +129,16 @@ export function checkSplash(name, data) {
 
 /**
  * [[path on the card, bytes]] as shackbox_setup.run lays them out:
- * the release files, FPGA.BIN, Firmware/<hook package>, Firmware/<stock
- * package> (unless noStockCopy), then SHA256SUMS.txt listing them all.
+ * the release files (Open705's FPGATEST.BIN among them), Firmware/<hook
+ * package>, Firmware/<stock package> (unless noStockCopy), then
+ * SHA256SUMS.txt listing them all. No FPGA.BIN: stock's FPGA is in the
+ * radio's own flash, and the radio loads it from there when it needs it.
  */
-export async function cardLayout({ release, fpga, datName, dat, stockName, stock, noStockCopy = false }) {
+export async function cardLayout({ release, datName, dat, stockName, stock, noStockCopy = false }) {
+  if ('FPGA.BIN' in release) {
+    throw new SetupError("refusing to write IC-705/FPGA.BIN: Icom's bitstream is never put on a card by this page");
+  }
   const files = Object.entries(release).map(([n, d]) => ['IC-705/' + n, d]);
-  files.push(['IC-705/FPGA.BIN', fpga]);
   files.push(['IC-705/Firmware/' + datName, dat]);
   if (!noStockCopy) files.push(['IC-705/Firmware/' + stockName, stock]);
   let sums = '';
@@ -262,13 +275,31 @@ export async function writeCard(root, steps, log = () => {}) {
     }
     log(`wrote ${rel} (${data.length} bytes)`);
   }
+  // every file read back and checked against what was meant and against the card's own
+  // SHA256SUMS.txt (each file must be listed there); one that does not match is deleted,
+  // so the radio never starts a damaged program
+  const sumsStep = steps.find((s) => s.rel === 'IC-705/SHA256SUMS.txt');
+  const sums = sumsStep ? readSums(new TextDecoder().decode(sumsStep.data)) : null;
   const bad = [];
   for (const { rel, data } of steps) {
     const got = await readFile(root, relIn(root, rel));
-    if (got === null || (await sha256hex(got)) !== (await sha256hex(data))) bad.push(rel);
+    const h = got === null ? null : await sha256hex(got);
+    const listed = !sums || rel === 'IC-705/SHA256SUMS.txt' || sums[rel.slice('IC-705/'.length)] === h;
+    if (h === null || h !== (await sha256hex(data)) || !listed) bad.push(rel);
   }
   if (bad.length) {
-    throw new SetupError(`read back differs for ${bad.join(', ')}: the card may be failing or was removed. ` +
-      'Format it, or try another card');
+    const kept = [];
+    for (const rel of bad) {
+      if (isPrivate(rel)) continue;                       // never, but never delete one
+      try {
+        const [dir, leaf] = await lookup(root, relIn(root, rel), false);
+        await dir.removeEntry(leaf);
+      } catch (e) {
+        if (!notFound(e)) kept.push(rel);
+      }
+    }
+    throw new SetupError(`read back differs for ${bad.join(', ')} (or does not match SHA256SUMS.txt): ` +
+      (kept.length ? `could not delete ${kept.join(', ')}: delete it by hand. ` : 'deleted from the card. ') +
+      'The card may be failing or was removed. Format it, or try another card');
   }
 }
