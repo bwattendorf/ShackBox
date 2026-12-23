@@ -430,6 +430,8 @@ export TEST_SRC_transfer := lib/app_image.c app/sha256.c
 # test_web_guard: Host, Origin, the password compare (wifi/web_guard.h)
 TESTS += web_guard
 TESTS += md_net
+# test_dvdir_card: DV GW SETUP's LIST file (app/dvdir_card.c) on a card image
+TESTS += dvdir_card
 export TEST_SRC_web_guard := -Iwifi wifi/web_guard.c
 # test_web_sess: the web page's login sessions (wifi/web_sess.c, included
 # by the test; it needs the cookie parser and secret compare)

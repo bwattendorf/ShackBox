@@ -11,15 +11,23 @@
 #include "dvdir_card.h"
 
 static volatile int want;               /* gui task: the page is open */
+static volatile uint32_t gen;           /* gui task: counts the openings */
 static volatile int state = DVC_IDLE;   /* remote task's */
+static volatile uint32_t done_gen;      /* remote task's: the opening state answers */
 static uint8_t *buf;                    /* heap, DVC_READY only */
 static uint32_t len;
 static int why;
 
 #define BARRIER() __asm__ volatile("" ::: "memory")
 
+/* An opening has its own generation: a close and a reopen before the
+ * remote task's turn (#107) are never answered with the last opening's
+ * buffer, which that turn frees. */
 void dvdir_card_want(int on)
 {
+    BARRIER();
+    if (on == 1 && !want)
+        gen++;
     BARRIER();
     want = on == 1;
 }
@@ -29,6 +37,8 @@ int dvdir_card_state(const uint8_t **data, uint32_t *n, int *w)
     int s = want ? state : DVC_IDLE;
 
     BARRIER();
+    if (s != DVC_LOADING && done_gen != gen)
+        s = DVC_IDLE;                   /* the last opening's: not this one's */
     if (s == DVC_IDLE && want)
         s = DVC_LOADING;
     if (data)
@@ -80,8 +90,11 @@ static void load(void)
 
 void dvdir_card_poll(void)
 {
-    if (!want) {
-        if (state != DVC_IDLE) {        /* the page closed: give the memory back */
+    uint32_t g = gen;
+
+    BARRIER();
+    if (!want || (state != DVC_IDLE && done_gen != g)) {
+        if (state != DVC_IDLE) {        /* the page closed (or opened again since): the memory back */
             BARRIER();
             state = DVC_IDLE;
             if (buf)
@@ -89,10 +102,12 @@ void dvdir_card_poll(void)
             buf = 0;
             len = 0;
         }
-        return;
     }
+    if (!want)
+        return;
     if (state == DVC_IDLE) {
         state = DVC_LOADING;
+        done_gen = g;
         load();
     }
 }
