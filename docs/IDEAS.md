@@ -34,22 +34,6 @@ in CLAUDE.md as well, word for word.
 
 ## Safety & fixes
 
-### Fix: Firmware Update shows no file
-
-Status: Fixing.
-
-- Found on the radio 2026-12-23 (a beta tester's report, then Bruce's
-  card made by shackbox.app's SD maker, retested once): stock's MENU >
-  SET > SD Card > Firmware Update lists no file. The SD maker, the
-  setup tool, build.py and the guides put `705SDB40.dat` and
-  `705E140.dat` in `\IC-705\Firmware\`, but stock lists only the `.dat`
-  files right in `\IC-705\` (Icom's manual: copy the file into the
-  "IC-705" folder). Copying both up into `\IC-705\` made them appear.
-  Fix: every tool and guide puts them in `\IC-705\`; tests
-  (test_shackbox_setup, test_site) fail with the old place; the guides
-  say to format the card in the radio first. Close after a card made
-  the new way shows both files on the radio.
-
 ### Finish the transmit hooks
 
 Status: Planned.
@@ -1622,6 +1606,21 @@ that fails without it.
 shackbox.app: certificate approved 10:12, HTTPS enforced.
 
 ## Done
+
+### Fixed: Firmware Update shows no file
+
+- Found on the radio 2026-12-23 (a beta tester's report, then Bruce's
+  card made by shackbox.app's SD maker, retested once): stock's MENU >
+  SET > SD Card > Firmware Update lists no file. The SD maker, the
+  setup tool, build.py and the guides put `705SDB40.dat` and
+  `705E140.dat` in `\IC-705\Firmware\`, but stock lists only the `.dat`
+  files right in `\IC-705\` (Icom's manual: copy the file into the
+  "IC-705" folder). Copying both up into `\IC-705\` made them appear.
+  Fix: every tool and guide puts them in `\IC-705\`; tests
+  (test_shackbox_setup, test_site) fail with the old place; the guides
+  say to format the card in the radio first. Fixed on master 064d17600; retested on the radio 2026-12-23: a card
+  made by the fixed SD maker (local copy, card formatted in the radio
+  first) shows 705SDB40.dat and 705E140.dat in Firmware Update. Added.
 
 Finished items (on master, retested on the radio where stated), with
 their dates and commits as recorded.

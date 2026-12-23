@@ -888,12 +888,13 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
 ## Ideas list (after transmit is solid)
 
 - Fix (found on the radio 2026-12-23, a beta tester's report, then Bruce's card
-  from the site's SD maker; retested once; [details](docs/IDEAS.md#fix-firmware-update-shows-no-file)):
+  from the site's SD maker; retested once; [details](docs/IDEAS.md#fixed-firmware-update-shows-no-file)):
   stock's SET > SD Card > Firmware Update lists no file, because every
   tool put the .dat files in \IC-705\Firmware\ and stock lists only
   \IC-705\*.dat. Copying them up fixed it. Fixed on master (the site, the
   setup tool, build.py, the guides; test_shackbox_setup and test_site fail
-  with the old place). Radio retest with a card made the new way pending.
+  with the old place). Retested on the radio 2026-12-23: a card from
+  the fixed SD maker lists both files. Added; issue #90 closed.
 
 - Fix (found on the radio 2026-12-22, card-m1224, receive only; retested
   once, same): a scanner AUTO channel on an ANALOG station sticks in
