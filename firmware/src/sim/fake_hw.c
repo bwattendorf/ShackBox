@@ -690,6 +690,11 @@ int tcp_stream_open(const char *host, uint16_t port, int secure, uint32_t utc)
     return 0;
 }
 
+int tcp_stream_checked(void)
+{
+    return 0;                           /* the simulator never opens one */
+}
+
 enum tcp_stream_state tcp_stream_state(int *err)
 {
     if (err)

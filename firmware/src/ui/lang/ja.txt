@@ -2671,6 +2671,7 @@ WX_NO_CLOCK=GPS 時刻なし: 経過時間と警報は待機
 WX_WOULD_FETCH=%s を %s から取得中 ...
 WX_NOTHING_DUE=今は取得するものなし
 WX_FETCHED=%s を取得しました
+WX_FETCHED_UNCHECKED=%s を取得しました（サーバー未確認：証明書はまだありません）
 WX_FETCH_NET=%s: Wi-Fi: %s
 WX_FETCH_FAILED=%s: %s
 WX_DONE_PARSE=応答を読めません

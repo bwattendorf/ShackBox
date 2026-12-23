@@ -18,7 +18,11 @@
  * known root, a date error: the module's clock is set from @utc first,
  * the GPS's time) is closed before a byte is sent and reported as
  * TCPS_NOT_VERIFIED, so a secret (the Winlink API key) never goes over
- * an unchecked link. NOT TRIED ON A RADIO: the module's TLS and its
+ * an unchecked link. The one exception: @secure TCP_STREAM_TLS_UNCHECKED
+ * (the WEATHER page only, Bruce 2026-12-23, until the root certificates
+ * are on the module, issue #108) keeps a link the module made without
+ * the check (SL_ERROR_BSD_ESECSNOVERIFY, no root given) and says so in
+ * tcp_stream_checked(); every other failure is still refused. NOT TRIED ON A RADIO: the module's TLS and its
  * certificate store have not been used yet (docs/WINLINK.md).
  *
  * Nothing here logs the bytes that pass through it. */
@@ -50,7 +54,12 @@ enum tcp_stream_state {
  * it first), a bad argument, or no heap (tcp_stream_state: TCPS_NO_MEM).
  * @utc: Unix seconds for the module's clock before a secure connection,
  * 0 none */
+#define TCP_STREAM_PLAIN 0
+#define TCP_STREAM_TLS 1                /* the server checked, or refused */
+#define TCP_STREAM_TLS_UNCHECKED 2      /* also kept unchecked: no secrets over it */
 int tcp_stream_open(const char *host, uint16_t port, int secure, uint32_t utc);
+/* the open link's server checked: 1; 0 not TLS, or TLS kept unchecked */
+int tcp_stream_checked(void);
 /* where it is; *@err the module's code of a failure (0 none), if @err */
 enum tcp_stream_state tcp_stream_state(int *err);
 /* bytes into the send ring: those taken (0 when full or not open) */

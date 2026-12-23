@@ -77,7 +77,7 @@ static int start(struct wx_fetch *f, void *w, uint32_t ms)
         }
         f->ans_len = size;
     }
-    if (tcp_stream_open(f->host, 443, 1, f->utc)) {
+    if (tcp_stream_open(f->host, 443, TCP_STREAM_TLS_UNCHECKED, f->utc)) {
         f->last_net = tcp_stream_state(0);
         if (f->last_net == TCPS_IDLE || f->last_net == TCPS_OPEN || f->last_net == TCPS_OPENING)
             f->last_net = TCPS_NO_SOCKET;   /* another user has the one connection */
@@ -127,6 +127,7 @@ int wx_fetch_step(struct wx_fetch *f, void *w, uint32_t utc, uint32_t ms, int ma
             return end(f, w, SBX_WX_END_NO_CONNECTION);
         }
         f->last_net = TCPS_OPEN;
+        f->unchecked = !tcp_stream_checked();
         f->st = WXF_SEND;
         f->t0 = ms;
         /* fall through */

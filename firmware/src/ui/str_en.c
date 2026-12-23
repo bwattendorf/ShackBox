@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 2526 strings, 45726 bytes (the same text kept once) */
+/* 2527 strings, 45779 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -2093,6 +2093,7 @@ const char lang_en_pool[] =
     "Fetching %s from %s ..." "\0"
     "Nothing to fetch now" "\0"
     "Fetched %s" "\0"
+    "Fetched %s (server not verified: no certificate yet)" "\0"
     "%s: Wi-Fi: %s" "\0"
     "the answer was not readable" "\0"
     "refused" "\0"
@@ -2325,9 +2326,9 @@ const uint16_t lang_en_at[STR_N] = {
     44533, 44550, 44557, 44569, 44577, 44592, 44606, 44615, 44635, 44655, 44664, 44678,
     44691, 44712, 44725, 44749, 44790, 44813, 44829, 44849, 44870, 44875, 44880, 44886,
     44891, 44947, 44954, 44971, 44995, 12624, 45011, 45021, 45033, 45063, 45108, 45132,
-    45153, 45164, 31929, 45178, 45206, 45214, 45235, 45262, 45272, 45321, 45339, 45349,
-    12624, 45396, 45429, 8157, 45457, 25558, 45502, 45531, 35094, 28902, 12710, 45531,
-    45536, 45559, 45604, 45624, 45666, 45706, 45722,
+    45153, 45164, 45217, 31929, 45231, 45259, 45267, 45288, 45315, 45325, 45374, 45392,
+    45402, 12624, 45449, 45482, 8157, 45510, 25558, 45555, 45584, 35094, 28902, 12710,
+    45584, 45589, 45612, 45657, 45677, 45719, 45759, 45775,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -2644,8 +2645,8 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0xb63e608c, 0xff8d602d, 0x238f610f, 0x17b13b3c, 0xb45498e1, 0xd869d538, 0xc6c0b9e2, 0x4fe43539,
     0xa136ef19, 0x5ea89066, 0xec6f91cf, 0x39cd8d0e, 0xba8aa23e, 0x38f23212, 0x6e6846a0, 0xa02a0fb4,
     0x2389d465, 0x9ebccb57, 0xebf1d6b3, 0x0bd8f589, 0x4c8c82c1, 0x2eb69d9b, 0x648e515d, 0x27a74880,
-    0xd57323a5, 0xf77f9ab3, 0x8a186fdb, 0xd69ba5f4, 0x0c1ff19e, 0xaeeffa9b, 0xe3a630de, 0x4cdb8681,
-    0x40db20fd, 0x63c6647a, 0x4b5ce759, 0x4c279cd8, 0xd787c75e, 0x7cb537da, 0xe8739e22, 0x596867d6,
-    0x9d26d65d, 0x0ca0f66c, 0x2a3bd9fb, 0xf0c0c3c0, 0x3e6a19a8, 0xa0c27e8d, 0x66523963, 0xf2b9405e,
-    0x4889162d, 0xdd6746e1, 0x60326529, 0x90530f2e, 0xd75902d8, 0xfc357ca1,
+    0xf7b27e43, 0xd57323a5, 0xf77f9ab3, 0x8a186fdb, 0xd69ba5f4, 0x0c1ff19e, 0xaeeffa9b, 0xe3a630de,
+    0x4cdb8681, 0x40db20fd, 0x63c6647a, 0x4b5ce759, 0x4c279cd8, 0xd787c75e, 0x7cb537da, 0xe8739e22,
+    0x596867d6, 0x9d26d65d, 0x0ca0f66c, 0x2a3bd9fb, 0xf0c0c3c0, 0x3e6a19a8, 0xa0c27e8d, 0x66523963,
+    0xf2b9405e, 0x4889162d, 0xdd6746e1, 0x60326529, 0x90530f2e, 0xd75902d8, 0xfc357ca1,
 };

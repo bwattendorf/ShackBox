@@ -4,8 +4,10 @@
  * in pieces, follows redirects and paces the fetches; this file only moves
  * the bytes: the planner asked once a step while allowed (the page open,
  * Wi-Fi joined, the GPS's time known), TLS to the library's host on 443
- * (the module checks the server's certificate and name: a connection it
- * could not check is closed before a byte goes, TCPS_NOT_VERIFIED), the
+ * (the module checks the server's certificate and name; until the root
+ * certificates are on the module, issue #108, Bruce 2026-12-23: a link
+ * it made with no root given is kept for the weather only, marked
+ * `unchecked` and shown on the page; nothing secret goes over it), the
  * request written, the answer fed until the library has it all, the end
  * told to the library. One request at a time; nothing logged of the bytes.
  * The answer buffer (sbx_wx_fetch_buf_size, 16 kB) is taken from the heap
@@ -52,6 +54,7 @@ struct wx_fetch {
     uint32_t now_ms;                    /* ms of this step */
     uint8_t piece[WX_FETCH_PIECE];
     int last_res, last_done, last_net;  /* the last finished: its result, SBX_WX_DONE_*, tcp_stream state */
+    int unchecked;                      /* the last link's server NOT checked (no root certificate yet) */
     uint32_t fetched;                   /* answers the library took (SBX_WX_DONE_OK) */
 };
 

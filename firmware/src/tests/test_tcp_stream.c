@@ -270,11 +270,59 @@ static void tls(size_t used0)
     CHECK_EQ(tcp_stream_open("api.example.org", 443, 1, 1797600000u), 0);
     polls(2);
     CHECK_EQ(tcp_stream_state(0), TCPS_OPEN);
+    CHECK_EQ(tcp_stream_checked(), 1);
     CHECK_EQ(tcp_stream_write((const uint8_t *)"POST", 4), 4);
     polls(1);
     CHECK_EQ(sent_n, 4);
     tcp_stream_close();
     polls(1);
+    CHECK_EQ(host_heap_used, used0);
+    CHECK_EQ(tcp_stream_checked(), 0);  /* closed */
+
+    /* Bruce 2026-12-23 (issue #108): the WEATHER page's mode keeps a
+     * link the module made with no root given (-453), marked unchecked */
+    reset();
+    connect_script[0] = SL_ERROR_BSD_EALREADY;
+    connect_script[1] = SL_ERROR_BSD_ESECSNOVERIFY;
+    connect_n = 2;
+    CHECK_EQ(tcp_stream_open("api.example.org", 443, TCP_STREAM_TLS_UNCHECKED, 1797600000u), 0);
+    polls(4);
+    CHECK_EQ(tcp_stream_state(0), TCPS_OPEN);
+    CHECK_EQ(tcp_stream_checked(), 0);
+    CHECK_EQ(last_proto, SL_SEC_SOCKET);
+    CHECK_EQ(set_method, SL_SO_SEC_METHOD_TLSV1_2);
+    CHECK_STR(set_domain, "api.example.org");
+    CHECK_EQ(tcp_stream_write((const uint8_t *)"GET ", 4), 4);
+    polls(1);
+    CHECK_EQ(sent_n, 4);
+    tcp_stream_close();
+    polls(1);
+    CHECK_EQ(host_heap_used, used0);
+    /* ... but nothing else: a known-bad answer is still refused */
+    for (int k = 0; k < 4; k++) {
+        static const int codes[] = { SL_ERROR_BSD_ESECDATEERROR, SL_ERROR_BSD_ESECUNKNOWNROOTCA,
+                                     SL_ERROR_BSD_ESECNOCAFILE, SL_ERROR_BSD_ESECBADCAFILE };
+
+        reset();
+        connect_script[0] = codes[k];
+        connect_n = 1;
+        CHECK_EQ(tcp_stream_open("api.example.org", 443, TCP_STREAM_TLS_UNCHECKED, 0), 0);
+        polls(3);
+        CHECK_EQ(tcp_stream_state(0), TCPS_NOT_VERIFIED);
+        CHECK_EQ(tcp_stream_checked(), 0);
+        CHECK_EQ(sent_n, 0);
+        tcp_stream_close();
+    }
+    /* plain TCP is never "checked"; an unknown mode is refused */
+    reset();
+    CHECK_EQ(tcp_stream_open("cms.example.org", 8772, TCP_STREAM_PLAIN, 0), 0);
+    polls(2);
+    CHECK_EQ(tcp_stream_state(0), TCPS_OPEN);
+    CHECK_EQ(tcp_stream_checked(), 0);
+    tcp_stream_close();
+    polls(1);
+    CHECK_EQ(tcp_stream_open("api.example.org", 443, 3, 0), -1);
+    CHECK_EQ(tcp_stream_open("api.example.org", 443, -1, 0), -1);
     CHECK_EQ(host_heap_used, used0);
 }
 

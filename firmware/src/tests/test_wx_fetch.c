@@ -19,6 +19,7 @@ static struct {
     uint16_t port;
     char host[64];
     enum tcp_stream_state state;
+    int checked;
     uint8_t sent[1024];
     int sent_n, write_room;
     const uint8_t *answer;
@@ -37,6 +38,11 @@ int tcp_stream_open(const char *h, uint16_t p, int sec, uint32_t utc)
     net.state = TCPS_OPENING;
     net.answer_at = 0;
     return 0;
+}
+
+int tcp_stream_checked(void)
+{
+    return net.state == TCPS_OPEN && net.checked;
 }
 
 enum tcp_stream_state tcp_stream_state(int *err)
@@ -239,7 +245,7 @@ static void test_whole_answer(void)
     CHECK_EQ(net.opens, 1);
     CHECK_STR(net.host, "api.weather.gov");
     CHECK_EQ(net.port, 443);
-    CHECK_EQ(net.secure, 1);
+    CHECK_EQ(net.secure, TCP_STREAM_TLS_UNCHECKED);  /* #108: until the roots are on the module */
     CHECK_EQ(net.sent_n, (int)sizeof REQ - 1);          /* the request whole, once */
     CHECK(!memcmp(net.sent, REQ, sizeof REQ - 1));
     CHECK_EQ(lib.fed, sizeof answer);                    /* every byte to the library */
@@ -265,6 +271,30 @@ static void test_whole_answer(void)
     CHECK_EQ(lib.last_how, SBX_WX_END_CLOSED);
     CHECK(lib.fed < sizeof answer);
     CHECK(net.closes >= 1);
+}
+
+/* Bruce 2026-12-23 (issue #108): until the root certificates are on the
+ * Wi-Fi module, the weather asks for TLS that may stay unchecked, and
+ * the fetch remembers whether the server was checked */
+static void test_unchecked_kept(void)
+{
+    fresh();
+    CHECK_EQ(wx_fetch_step(&f, &W, 1766500000u, ms, 1), 0);
+    CHECK_EQ(net.secure, TCP_STREAM_TLS_UNCHECKED);
+    CHECK_EQ(net.port, 443);
+    net.state = TCPS_OPEN;
+    net.checked = 0;
+    ms += 50;
+    wx_fetch_step(&f, &W, 1766500000u, ms, 1);
+    CHECK(net.sent_n > 0);              /* the request went */
+    CHECK_EQ(f.unchecked, 1);
+    /* checked by the module (once it has the roots): not marked */
+    fresh();
+    wx_fetch_step(&f, &W, 1766500000u, ms, 1);
+    net.state = TCPS_OPEN;
+    net.checked = 1;
+    wx_fetch_step(&f, &W, 1766500000u, ms + 50, 1);
+    CHECK_EQ(f.unchecked, 0);
 }
 
 static void test_not_verified(void)
@@ -374,6 +404,7 @@ int main(void)
     test_not_allowed();
     test_whole_answer();
     test_not_verified();
+    test_unchecked_kept();
     test_redirects();
     test_timeouts();
     test_page_closes();

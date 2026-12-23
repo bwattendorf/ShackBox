@@ -38,6 +38,7 @@ static uint32_t applied, t0, dest;
 static char host[TCP_STREAM_HOST_MAX + 1];
 static uint16_t port;
 static int secure;
+static volatile int checked;           /* the open link's server checked */
 static uint32_t utc;
 
 static uint32_t now_ms(void)
@@ -60,7 +61,8 @@ int tcp_stream_open(const char *h, uint16_t p, int sec, uint32_t when)
     struct rings *r;
     int ok = 0;
 
-    if (!h || !h[0] || strlen(h) > TCP_STREAM_HOST_MAX || !p)
+    if (!h || !h[0] || strlen(h) > TCP_STREAM_HOST_MAX || !p || sec < TCP_STREAM_PLAIN ||
+        sec > TCP_STREAM_TLS_UNCHECKED)
         return -1;
     taskENTER_CRITICAL();
     ok = !rings && state != TCPS_OPENING && state != TCPS_OPEN;
@@ -82,6 +84,7 @@ int tcp_stream_open(const char *h, uint16_t p, int sec, uint32_t when)
     req.gen++;
     state = TCPS_OPENING;
     last_err = 0;
+    checked = 0;
     taskEXIT_CRITICAL();
     nwp_wake();
     return 0;
@@ -133,6 +136,11 @@ void tcp_stream_close(void)
     if (r)
         vPortFree(r);
     nwp_wake();
+}
+
+int tcp_stream_checked(void)
+{
+    return state == TCPS_OPEN && checked;
 }
 
 const char *tcp_stream_name(enum tcp_stream_state s)
@@ -315,13 +323,19 @@ int tcp_stream_poll(int have_ip)
             r = sl_Connect(sd, (SlSockAddr_t *)&a, sizeof a);
             if (r == SL_ERROR_BSD_EALREADY) {
                 /* still connecting */
-            } else if (r >= 0 || r == SL_ERROR_BSD_EISCONN) {
+            } else if (r >= 0 || r == SL_ERROR_BSD_EISCONN ||
+                       (secure == TCP_STREAM_TLS_UNCHECKED && r == SL_ERROR_BSD_ESECSNOVERIFY)) {
+                int ok = secure && r != SL_ERROR_BSD_ESECSNOVERIFY;
+
                 phase = P_OPEN;
                 taskENTER_CRITICAL();
-                if (applied == req.gen)
+                if (applied == req.gen) {
                     state = TCPS_OPEN;
+                    checked = ok;
+                }
                 taskEXIT_CRITICAL();
-                LOGI("%s:%u: open%s", host, (unsigned)port, secure ? " (TLS, server checked)" : "");
+                LOGI("%s:%u: open%s", host, (unsigned)port, ok ? " (TLS, server checked)" : secure
+                     ? " (TLS, server NOT checked: no root certificate yet)" : "");
                 moved = 1;
             } else {
                 end(unverified(r) ? TCPS_NOT_VERIFIED : TCPS_REFUSED, r);

@@ -2502,6 +2502,7 @@ enum str_id {
     STR_WX_WOULD_FETCH,
     STR_WX_NOTHING_DUE,
     STR_WX_FETCHED,
+    STR_WX_FETCHED_UNCHECKED,
     STR_WX_FETCH_NET,
     STR_WX_FETCH_FAILED,
     STR_WX_DONE_PARSE,
@@ -5033,6 +5034,7 @@ enum str_id {
 #define STR_WX_WOULD_FETCH_EN "Fetching %s from %s ..."
 #define STR_WX_NOTHING_DUE_EN "Nothing to fetch now"
 #define STR_WX_FETCHED_EN "Fetched %s"
+#define STR_WX_FETCHED_UNCHECKED_EN "Fetched %s (server not verified: no certificate yet)"
 #define STR_WX_FETCH_NET_EN "%s: Wi-Fi: %s"
 #define STR_WX_FETCH_FAILED_EN "%s: %s"
 #define STR_WX_DONE_PARSE_EN "the answer was not readable"
@@ -7564,6 +7566,7 @@ static const char *const lang_key_names[STR_N] = {
     "WX_WOULD_FETCH",
     "WX_NOTHING_DUE",
     "WX_FETCHED",
+    "WX_FETCHED_UNCHECKED",
     "WX_FETCH_NET",
     "WX_FETCH_FAILED",
     "WX_DONE_PARSE",

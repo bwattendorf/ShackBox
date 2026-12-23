@@ -2660,6 +2660,7 @@ WX_NO_CLOCK=No GPS time yet: ages and alerts wait for it
 WX_WOULD_FETCH=Fetching %s from %s ...
 WX_NOTHING_DUE=Nothing to fetch now
 WX_FETCHED=Fetched %s
+WX_FETCHED_UNCHECKED=Fetched %s (server not verified: no certificate yet)
 WX_FETCH_NET=%s: Wi-Fi: %s
 WX_FETCH_FAILED=%s: %s
 WX_DONE_PARSE=the answer was not readable
