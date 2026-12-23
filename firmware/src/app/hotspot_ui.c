@@ -51,6 +51,7 @@ static struct {
     /* SETUP's LIST (dvdir_card.h, dvdir_pick.h): DVDIR.BIN, the heap only while open */
     lv_obj_t *l_panel, *l_title, *l_foot, *l_row[LIST_ROWS], *l_txt[LIST_ROWS];
     int l_open;                         /* the library has the file (sbx_dvdir_open) */
+    int l_refused;                      /* the file was refused: its reason stays shown */
     int l_state;                        /* dvdir_card's, as drawn */
     uint16_t *l_hit;                    /* heap: the entries shown, SBX_DVDIR_MAX_MATCH at most */
     int l_n, l_top, l_sel, l_count;
@@ -334,6 +335,7 @@ static void list_close(void)
     memset(p.l_row, 0, sizeof p.l_row);
     memset(p.l_txt, 0, sizeof p.l_txt);
     p.l_n = p.l_top = p.l_sel = p.l_count = 0;
+    p.l_refused = 0;
 }
 
 /* the entries for the NET and the search into l_hit */
@@ -369,7 +371,7 @@ static void list_draw(void)
     uint32_t n;
     int net = list_net(), why;
 
-    if (!p.l_panel)
+    if (!p.l_panel || p.l_refused)
         return;
     p.l_state = dvdir_card_state(&data, &n, &why);
     if (!p.l_open) {
@@ -435,7 +437,7 @@ static void list_tick(void)
     uint32_t n;
     int why;
 
-    if (!p.l_panel || p.l_open)
+    if (!p.l_panel || p.l_open || p.l_refused)
         return;
     if (dvdir_card_state(&data, &n, &why) == DVC_READY) {
         const char *bad = dvdir_pick_check(data, n);
@@ -449,7 +451,9 @@ static void list_tick(void)
             lv_label_set_text(p.l_foot, t);
             lv_label_set_text(p.l_title, "");
             dvdir_card_want(0);         /* the memory back now */
-            p.l_state = DVC_FAILED;
+            p.l_refused = 1;
+            for (int r = 0; r < LIST_ROWS; r++)
+                lv_obj_add_flag(p.l_row[r], LV_OBJ_FLAG_HIDDEN);
             return;
         }
         p.l_open = 1;
