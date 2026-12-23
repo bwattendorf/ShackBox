@@ -243,7 +243,7 @@ in `\IC-705\SETTINGS.BIN` through `settings_set`/`settings_save`.
 | My call (FT8, WSPR, APRS, BBS, ARDOP, Winlink, KEYER ...) | SET > My Station | 133 `ft8_call` (`:65`) | "" | 64 reads (e.g. `app/aprs_tx.c:204`, `app/wspr_tx.c:136`) |
 | My grid | SET > My Station | 145 `ft8_grid` (`:66`) | "" | 25 reads (`app/wspr_tx.c:139` ...) |
 | DV MY CALL / DMR / P25 / NXDN IDs | SET > DV My Station | 280, 296, 300, 304 (`:131-138`) | none: DV TX refused | `radio_tx_check`, `modes/` |
-| TX band plan region | console `tx region` (`remote/dsp_cmd.c:691`), SET (`app/menu_ui.c:1782`) | 313 `tx_region` (`:158`) | 0, the US plan (1 Japan; a J radio is held to Japan's) | `app/main.c:786` → `tx_guard`; no EU/UK plan (CLAUDE.md Fix) |
+| TX band plan region | console `tx region` (`remote/dsp_cmd.c:700`), SET > Function > TX Band Plan (`app/menu_ui.c:1708`, `:1876`) | 313 `tx_region` (`rtos/settings.h:163`) | 0 (`TXG_SAVED_NONE`), not chosen: the radio's own plan from its destination code (`app/radio_region.c`): the US plan for the recognised US code, the **narrowest** plan (`TXG_REGION_NARROW`: only where the US, UK and EU plans all allow, no 4 m) for an E radio whose code is not recognised, and the narrowest, with transmit held (`TXG_HOLD_WAIT`), until the code is read; a J radio is held to Japan's whatever the byte says. Five plans: `us`, `jp`, `uk`, `eu`, `narrow` (saved 2, 1, 3, 4, 5); a narrower one may be chosen from anywhere, a wider one only over USB with Transmit OFF (`tx_guard_region_may`); the one chosen is saved and used from the next start | `app/main.c:808` `tx_guard_load_region` → `tx_guard` (`drivers/tx_guard.c:139` `region_update`) |
 
 ### 4.2 Voice
 
