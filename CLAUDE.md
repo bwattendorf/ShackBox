@@ -51,6 +51,15 @@ this replaces "the release pins VA3BPF's original" below. fixed2's source
 is published on branch fpga-fixed2. Transmit on the test FPGA stays
 refused until allowed in SET, as before.
 
+**WEATHER TLS FOR NOW (Bruce, 2026-12-23 ~14:00):** "can we set this to
+not be worried about a cert for now and then very soon ... we get the
+certs and add it". The WEATHER page keeps a TLS link the Wi-Fi module made
+without checking the server (17521d905, TCP_STREAM_TLS_UNCHECKED, shown on
+the page); the root certificates on the module come very soon (#108,
+[details](docs/IDEAS.md#root-certificates-on-the-wi-fi-chip)), and the
+write to the module's flash still needs Bruce's OK then. Anything that
+sends a secret (the Winlink API key, lookup passwords) stays strict.
+
 **RELEASE v0.6.0-beta.0 APPROVED (Bruce, 2026-12-22):** Bruce OKs the
 release and accepts the open RELEASE_CHECKLIST items as they stand (the
 SHARC runtime licence question, VA3BPF's non-commercial clause, Japanese

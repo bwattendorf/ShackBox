@@ -37,6 +37,18 @@ in CLAUDE.md as well, word for word.
 
 
 
+
+### Root certificates on the Wi-Fi chip
+
+Bruce, 2026-12-23: for now the WEATHER page accepts a TLS link the Wi-Fi
+module made without checking the server (no root certificate given;
+17521d905), and says so on the page. Very soon (issue #108): ship the
+public roots (ISRG Root X1 for api.weather.gov, Amazon Root CA 1 /
+Starfield G2 for services.swpc.noaa.gov) in APP.BIN with an override in
+\SHACKBOX\CONFIG, write each to the module's own file system once if
+missing or different (Bruce's OK for that write when built), name the
+root per connection, and turn the check back on. Check on the radio that
+the module's trusted catalog takes those roots.
 ### Fix: code review findings
 
 Two read-only reviews of the firmware changes since v0.6.0-beta.0, on
