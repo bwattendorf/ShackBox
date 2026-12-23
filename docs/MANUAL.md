@@ -2081,8 +2081,9 @@ bench (dummy load, 1 %) it matched the original's transmit level on every
 band. Until the other-sideband measurement is done, **transmit on Stock**.
 The original stays on the card as `\IC-705\FPGA\VA3BPF.BIN` for
 comparison ("The FPGA in this release" in
-[Installing and updating](#3-installing-and-updating) says how to switch). Receive on Stock and on VA3BPF's original was checked on the
-radio (2026-12-19).
+[Installing and updating](#3-installing-and-updating) says how to switch). Receive was checked on the radio on Stock and on VA3BPF's original
+(2026-12-19) and on fixed2 (2026-12-20 and 12-22: the UI self-test, FT8
+on 40 m).
 
 ### Wi-Fi on the radio
 
