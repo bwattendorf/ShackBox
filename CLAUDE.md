@@ -1029,6 +1029,12 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   network's terms on bridges and loops are checked and Bruce decides; the
   hotspot's BrandMeister rule (a registered DMR ID as source) still applies.
   Order: AllStar node, FM handheld <-> AllStar, DV handheld <-> AllStar.
+- WIRES-X rooms and nodes (Bruce asked 2026-12-23, issue #92;
+  [details](docs/IDEAS.md#wires-x-rooms-and-nodes)): C4FM works on RF and
+  the hotspot links to YSF reflectors, but WIRES-X itself (rooms, nodes,
+  connect from the screen) is not built. Closed Yaesu system: research its
+  terms first; the open path is a YSF/FCS room picker. No GPL gateway source,
+  no Yaesu artwork. Not built today (bug fixes only).
 - EchoLink (Bruce, 2026-12-23; [details](docs/IDEAS.md#echolink)): talk on
   EchoLink from the radio over Wi-Fi, the same two ways as AllStar (radio
   mic/speaker first, a handheld link node later, bench-locked). RESEARCH

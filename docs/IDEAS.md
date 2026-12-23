@@ -420,6 +420,23 @@ audio codec written from the ETSI specification; DV to EchoLink passes
 through two lossy codecs, so it sounds rougher. Only if the research says
 EchoLink allows it.
 
+### WIRES-X rooms and nodes
+
+Status: Planned, research first (Bruce, 2026-12-23; issue #92).
+
+C4FM (YSF) already receives and transmits on RF (Open705's work), the DG-ID
+is a setting, and the hotspot links to YSF reflectors over Wi-Fi (receive).
+ysf_core.c can make the WIRES-X DTMF room-change frames a YSF gateway reads.
+Missing: WIRES-X itself, Yaesu's network of rooms and nodes, with a room list
+and connect/disconnect from the radio's screen as on a Yaesu radio.
+
+WIRES-X is closed: a node is Yaesu's HRI-200 or a PDN with a node ID Yaesu
+registers. Before any code: is any of it published, and what do Yaesu's terms
+say? The open path is YSF reflectors (and FCS), already started in the
+hotspot: a room picker and connect/disconnect on the radio for those. GPL
+gateways (YSFGateway, MMDVMHost, Pi-Star, WPSD) are never read. No Yaesu
+names, artwork or icons in the UI. Not built today (bug fixes only).
+
 ## Receive-only decoders
 
 ### Scanner mode for public safety listening
