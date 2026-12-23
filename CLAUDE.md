@@ -60,6 +60,20 @@ saved), #103 (weather station list, WEATHER.BIN saved), #107 (review
 findings). Each with a failing-first test; loaded on the radio for the
 bench; merged to master at 10:00 tomorrow.
 
+**TONIGHT'S BENCH, MORE (Bruce, 2026-12-23 ~17:45):** "I want to make
+sure we upgrade the tinysa and calibrate when I get home also i want to
+make sure we do a run of full power tests as well. I only 2 usb ports so
+we'll have to do the ambe chip test in the morning". So tonight: tinySA
+firmware upgrade (the download needs Bruce's OK, model checked first)
+and its level calibration before any reading; full-power runs with Bruce
+at the bench, dummy load and the 50 dB attenuator, the cap raised one
+drive-table point at a time with bench builds (src/Makefile TXCAP=25,
+50, 100; cards C:\open705\card-txcapNN; never in a release), the
+attenuator's real loss measured first. BENCH_TINYSA.md step 8 (ThumbDV)
+moves to tomorrow morning, before the 10:00 merge. Splash (Bruce, same
+time): "the splash screen is not showing up on startup ... fix this for
+the AM build": #110, site cards had no SPLASH.BMP since 12-19.
+
 **SITE CARD FPGA (Bruce, 2026-12-23 ~13:10):** put today's second build
 (master 8e8af6174) on shackbox.app's SD builder once its UI self-test
 passes, with OUR fixed2 FPGA (sha256 32ef3025..., sportpair + txcic +
@@ -957,6 +971,8 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
 
 ## Ideas list (after transmit is solid)
 
+- Fix: start picture missing from site cards (94f31e0e on bench-1223,
+  #110, [details](docs/IDEAS.md#fix-start-picture-missing-from-site-cards)).
 - Fixes found 2026-12-23 testing beta.1 on the radio (receive only), on
   master, radio retest on the 12:00 build pending: start log after a
   restart (b49084e5f, #94, [details](docs/IDEAS.md#fix-start-log-after-a-restart)); BBS page name (ad050008c, #95, [details](docs/IDEAS.md#fix-bbs-web-page-name)); hotspot

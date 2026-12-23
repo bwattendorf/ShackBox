@@ -38,6 +38,18 @@ in CLAUDE.md as well, word for word.
 
 
 
+### Fix: start picture missing from site cards
+
+Found by Bruce on his radio, 2026-12-23 (issue #110): no start picture at
+power-on. The int16.3 site card (1e71f061, 2026-12-19) dropped
+site/card/IC-705/SPLASH.BMP, and tools/site_card.py took a splash only from
+the release zip (make_release --splash), so no card from the SD maker has
+had one since; the firmware skips a missing picture silently. Fixed on
+bench-1223 (94f31e0e): the zip's splash, else card/extras/SPLASH.BMP (the
+Christmas picture), --no-splash for none; test_site_card. Still to do: the
+release zip with --splash, and a radio retest with a site card after the
+merge.
+
 ### Root certificates on the Wi-Fi chip
 
 Bruce, 2026-12-23: for now the WEATHER page accepts a TLS link the Wi-Fi
