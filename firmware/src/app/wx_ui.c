@@ -220,9 +220,9 @@ static void plan(uint32_t now)
                     tcp_stream_name((enum tcp_stream_state)f->last_net));
     else
         lv_snprintf(u.plan_text, sizeof u.plan_text, tr(STR_WX_FETCH_FAILED), wx_res_name(f->last_res),
-                    tr(d == SBX_WX_DONE_PARSE ? STR_WX_DONE_PARSE : d == SBX_WX_DONE_RATE_LIMITED ? STR_WX_DONE_RATE
-                       : d == SBX_WX_DONE_OUTSIDE ? STR_WX_DONE_OUTSIDE : d == SBX_WX_DONE_NO_ANSWER
-                       ? STR_WX_DONE_NO_ANSWER : STR_WX_DONE_REFUSED));
+                    tr_id(d == SBX_WX_DONE_PARSE ? STR_WX_DONE_PARSE : d == SBX_WX_DONE_RATE_LIMITED ? STR_WX_DONE_RATE
+                          : d == SBX_WX_DONE_OUTSIDE ? STR_WX_DONE_OUTSIDE : d == SBX_WX_DONE_NO_ANSWER
+                          ? STR_WX_DONE_NO_ANSWER : STR_WX_DONE_REFUSED));
 }
 
 static void draw(uint32_t now)
