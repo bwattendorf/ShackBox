@@ -30,6 +30,22 @@ uint32_t ft8_slot_next(uint32_t start_ms, int slot_ms);
  * into the slot */
 uint32_t ft8_slot_first(uint32_t w, int late_ms, uint32_t rate);
 
+/* One round or all rounds for the next decode. All rounds while the last
+ * all-rounds decode took two thirds of a slot or less; once one took longer,
+ * one round, until that time scaled by how the one-round time moved since
+ * (the band quieter) fits again. Was: one round only after a slow decode,
+ * so on a busy band (2026-12-23 on the radio, 20 m: all rounds 21.5 s, one
+ * round 2 s) the choice flipped every slot, and each all-rounds decode
+ * outran the 16 s of audio kept: two slots of every four lost. */
+struct ft8_pace {
+    uint32_t full_ms;                   /* the last all-rounds decode; 0 none yet */
+    uint32_t fast_ref;                  /* the first one-round time after it; 0 none */
+    uint32_t fast_last;                 /* the latest one-round time */
+};
+void ft8_pace_reset(struct ft8_pace *p);
+int ft8_pace_fast(const struct ft8_pace *p, int slot_ms);        /* 1: one round */
+void ft8_pace_took(struct ft8_pace *p, int fast, uint32_t ms);
+
 /* the FT8 page's modes (its key under RETURN) */
 enum ft8_mode { FT8_M_FT8, FT8_M_FT4, FT8_M_JT65, FT8_MODES };
 

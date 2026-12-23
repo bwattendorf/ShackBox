@@ -22,9 +22,7 @@
 
 #define RATE       16000                /* the feed (radio_want_audio: 48 kHz / 3) */
 #define RING_N     FT8_RX_RING_N        /* 16 s of it: a slot's decode must take less */
-/* a decode longer than two thirds of a slot (FT8 10 s, FT4 5 s): the next
- * one in one round (finish_fast) */
-#define FAST_MS(slot_ms) ((uint32_t)(slot_ms) * 2 / 3)
+/* one round (finish_fast) or all: ft8_pace (ft8_slot.h) */
 #define HURRY_N    (RATE * 13200 / 1000)  /* a contact on: the slot decoded this far in */
 #define HURRY4_N   (RATE * 5800 / 1000)   /* FT4: 0.5 s + 105 x 48 ms = 5.54 s, the last tone's end */
 /* JT65: decoded 52 s into the minute, contact or not (shackbox_jt65.h:
@@ -251,6 +249,8 @@ static void slot_begin(uint32_t first, uint32_t slot_t, int *ours, uint32_t *end
     taskEXIT_CRITICAL();
 }
 
+static struct ft8_pace pace;            /* one round or all (ft8_slot.h) */
+
 static void ft8_task(void *arg)
 {
     uint32_t first = 0, r = 0, end = 0, slot_t = 0, oli_r = 0;
@@ -311,6 +311,7 @@ static void ft8_task(void *arg)
             }
             held = 1;
             if (m != mode) {            /* the other mode's timings do not count */
+                ft8_pace_reset(&pace);
                 taskENTER_CRITICAL();
                 st.last_n = -1;
                 st.last_ms = 0;
@@ -366,7 +367,7 @@ static void ft8_task(void *arg)
          * its first sample (the audio meanwhile kept in the ring) */
         {
             uint32_t t0 = now_ms(), took, slot_s = slot_t / 1000u;
-            int n, fast = st.last_ms > FAST_MS(slot_ms()) || (contact() && ft8_tx_hurry());
+            int n, fast = ft8_pace_fast(&pace, slot_ms()) || (contact() && ft8_tx_hurry());
 
             set_state(FT8_RX_DECODING);
             /* All rounds took 14 s a slot on the radio at the idle task's
@@ -380,6 +381,8 @@ static void ft8_task(void *arg)
             else
                 n = fast ? sbx_ft8_finish_fast() : sbx_ft8_finish();
             took = now_ms() - t0;
+            if (mode != FT8_M_JT65)     /* JT65 has one way only */
+                ft8_pace_took(&pace, fast, took);
             publish(n, slot_s);
             taskENTER_CRITICAL();
             st.last_n = n;

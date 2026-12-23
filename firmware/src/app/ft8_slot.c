@@ -117,3 +117,33 @@ int ft8_lines_get(const struct ft8_lines *l, uint32_t i, struct ft8_line *out)
     *out = l->line[i % FT8_LINES];
     return 0;
 }
+
+void ft8_pace_reset(struct ft8_pace *p)
+{
+    p->full_ms = p->fast_ref = p->fast_last = 0;
+}
+
+int ft8_pace_fast(const struct ft8_pace *p, int slot_ms)
+{
+    uint32_t lim = (uint32_t)slot_ms * 2 / 3;
+
+    if (!p->full_ms || p->full_ms <= lim)
+        return 0;
+    if (!p->fast_ref)
+        return 1;
+    return (uint64_t)p->full_ms * p->fast_last / p->fast_ref > lim;
+}
+
+void ft8_pace_took(struct ft8_pace *p, int fast, uint32_t ms)
+{
+    if (!ms)
+        ms = 1;
+    if (!fast) {
+        p->full_ms = ms;
+        p->fast_ref = p->fast_last = 0;
+        return;
+    }
+    if (!p->fast_ref)
+        p->fast_ref = ms;
+    p->fast_last = ms;
+}

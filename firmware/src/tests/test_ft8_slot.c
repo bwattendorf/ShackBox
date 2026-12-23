@@ -2,8 +2,63 @@
 #include "host.h"
 #include "../app/ft8_slot.c"
 
+/* Fix 2026-12-23: on a busy band the one-round / all-rounds choice must
+ * settle, not flip every slot. Costs as measured on the radio (20 m):
+ * all rounds 21.5 s, one round 2.0 s. @full and @fast give the cost; the
+ * number of all-rounds decodes in @slots slots is returned. */
+static int full_decodes(uint32_t full, uint32_t fast, int slots)
+{
+    struct ft8_pace p;
+    int n = 0;
+
+    ft8_pace_reset(&p);
+    for (int i = 0; i < slots; i++) {
+        int f = ft8_pace_fast(&p, FT8_SLOT_MS);
+
+        n += !f;
+        ft8_pace_took(&p, f, f ? fast : full);
+    }
+    return n;
+}
+
+static void pace(void)
+{
+    struct ft8_pace p;
+
+    CHECK_EQ(full_decodes(21500, 2000, 16), 1);     /* busy: one try, then one round */
+    CHECK_EQ(full_decodes(12200, 1300, 16), 1);     /* over two thirds: the same */
+    CHECK_EQ(full_decodes(7000, 900, 16), 16);      /* a quiet band: all rounds always */
+    CHECK_EQ(full_decodes(4000, 500, 8), 8);
+    /* FT4's 7.5 s cycle: two thirds is 5 s */
+    ft8_pace_reset(&p);
+    ft8_pace_took(&p, 0, 5200);
+    CHECK_EQ(ft8_pace_fast(&p, FT4_SLOT_MS), 1);
+    ft8_pace_took(&p, 0, 4900);
+    CHECK_EQ(ft8_pace_fast(&p, FT4_SLOT_MS), 0);
+    /* the band quietens: one round 2.0 s, then 0.9 s, so all rounds are
+     * expected at 21.5 x 0.9 / 2.0 = 9.7 s: tried again */
+    ft8_pace_reset(&p);
+    CHECK_EQ(ft8_pace_fast(&p, FT8_SLOT_MS), 0);
+    ft8_pace_took(&p, 0, 21500);
+    CHECK_EQ(ft8_pace_fast(&p, FT8_SLOT_MS), 1);
+    ft8_pace_took(&p, 1, 2000);
+    CHECK_EQ(ft8_pace_fast(&p, FT8_SLOT_MS), 1);
+    ft8_pace_took(&p, 1, 1500);
+    CHECK_EQ(ft8_pace_fast(&p, FT8_SLOT_MS), 1);     /* 16.1 s expected */
+    ft8_pace_took(&p, 1, 900);
+    CHECK_EQ(ft8_pace_fast(&p, FT8_SLOT_MS), 0);
+    /* and busier again: a slow all-rounds decode goes back to one round */
+    ft8_pace_took(&p, 0, 18000);
+    CHECK_EQ(ft8_pace_fast(&p, FT8_SLOT_MS), 1);
+    /* a contact's forced one-round decodes before any all-rounds one */
+    ft8_pace_reset(&p);
+    ft8_pace_took(&p, 1, 2000);
+    CHECK_EQ(ft8_pace_fast(&p, FT8_SLOT_MS), 0);
+}
+
 int main(void)
 {
+    pace();
     struct ft8_lines l = { 0 };
     struct ft8_line x = { .text = "CQ NF3R FN20", .snr_db = -7, .hz = 541 }, y;
 
