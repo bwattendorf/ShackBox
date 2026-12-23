@@ -94,6 +94,10 @@
 #include "ui_cmd.h"
 #include "world_feed.h"
 #include "world_file.h"
+#include "maiden.h"
+#include "heard.h"
+#include "heard_run.h"
+#include "shackbox_heard.h"
 #include "sat_trk.h"
 #include "pota_card.h"
 #include "contest_card.h"
@@ -635,6 +639,41 @@ int sim_command(char *line)
     }
     if (same_text(argv[0], "pos") && argc == 3) {     /* pos 41.714 -72.727 */
         sim_set_position((int32_t)(atof(argv[1]) * 1e6), (int32_t)(atof(argv[2]) * 1e6));
+        return 0;
+    }
+    if (same_text(argv[0], "heard") && argc == 1) {   /* made-up "who heard my call" spots on the CLOCK map */
+        /* receiver call, grid, source; all invented (our own call W1BAW
+         * is allowed in the repo, grids are made up) */
+        static const struct { const char *call, *grid; int src; } r[] = {
+            { "K9XYZ", "EM59", SBX_HEARD_SRC_WSPR_LIVE },   { "G0ABC", "IO91", SBX_HEARD_SRC_PSKREPORTER },
+            { "DL1ABC", "JO62", SBX_HEARD_SRC_PSKREPORTER }, { "JA1ABC", "PM95", SBX_HEARD_SRC_WSPR_LIVE },
+            { "VK3ABC", "QF22", SBX_HEARD_SRC_PSKREPORTER }, { "PY2ABC", "GG66", SBX_HEARD_SRC_WSPR_LIVE },
+        };
+        sbx_heard_spot sp[6];
+        int32_t own_lat, own_lon;
+        int64_t as_of = 1766412000;     /* a fixed "fetched at" so the spots are fresh */
+        int i, n = 0;
+
+        for (i = 0; i < (int)(sizeof r / sizeof r[0]); i++) {
+            int32_t lat, lon;
+
+            if (maiden_pos(r[i].grid, &lat, &lon))
+                continue;
+            memset(&sp[n], 0, sizeof sp[n]);
+            sp[n].lat_e6 = lat;
+            sp[n].lon_e6 = lon;
+            sp[n].time_utc = as_of - (int64_t)i * 60;   /* newest first */
+            sp[n].has_time = 1;
+            sp[n].source = (uint8_t)r[i].src;
+            sp[n].freq_hz = 14074000;
+            snprintf(sp[n].call, sizeof sp[n].call, "%s", r[i].call);
+            snprintf(sp[n].grid, sizeof sp[n].grid, "%s", r[i].grid);
+            n++;
+        }
+        if (maiden_pos("FN42", &own_lat, &own_lon))
+            own_lat = 42000000, own_lon = -71500000;
+        heard_run_feed(sp, n, 1, own_lat, own_lon, as_of);
+        sim_step();
         return 0;
     }
     if (same_text(argv[0], "busy") && argc >= 2) {  /* busy 155100000 ...: the squelch open there only; busy all */

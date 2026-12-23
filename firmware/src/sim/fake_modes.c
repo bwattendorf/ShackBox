@@ -53,6 +53,7 @@
 #include "shackbox_dstar.h"
 #include "shackbox_kmem.h"
 #include "shackbox_pskreport.h"
+#include "shackbox_heard.h"
 #include "shackbox_macro.h"
 #include "shackbox_webptt.h"
 #include "dig_rx.h"
@@ -2305,6 +2306,57 @@ int sbx_psk_rep_stats_in(void *work, sbx_psk_rep_stats_t *out)
     (void)work;
     *out = (sbx_psk_rep_stats_t){ 0 };
     return SBX_PSK_REP_BAD_WORK;
+}
+
+/* ---- "who heard my call" (shackbox_heard.h): the simulator builds no
+ * real query and fetches nothing (heard_run.c's fetch is a stub either
+ * way); the CLOCK map's spots are fed in made up (sim_main.c "heard").
+ * Only the few calls heard_run.c makes are stood in for. */
+uint32_t sbx_heard_max_call(void)
+{
+    return 12;
+}
+
+const char *sbx_heard_wspr_host(void)
+{
+    return "db1.wspr.live";
+}
+
+const char *sbx_heard_psk_host(void)
+{
+    return "retrieve.pskreporter.info";
+}
+
+uint32_t sbx_heard_psk_min_interval_s(void)
+{
+    return 300;
+}
+
+uint32_t sbx_heard_wspr_min_interval_s(void)
+{
+    return 60;
+}
+
+int32_t sbx_heard_wspr_query(const uint8_t *call, uint32_t call_len, uint32_t hours, uint32_t limit, uint8_t *out,
+                             uint32_t out_cap)
+{
+    (void)call, (void)call_len, (void)hours, (void)limit;
+    if (!out || out_cap < 2)
+        return -4;                      /* SBX_HEARD_TOO_SMALL */
+    out[0] = '?';
+    out[1] = 0;
+    return 1;
+}
+
+int32_t sbx_heard_psk_query(const uint8_t *call, uint32_t call_len, uint32_t seconds_back, uint32_t limit,
+                            const uint8_t *appcontact, uint32_t appcontact_len, uint8_t *out, uint32_t out_cap)
+{
+    (void)call, (void)call_len, (void)seconds_back, (void)limit, (void)appcontact, (void)appcontact_len;
+    if (!out || out_cap < 2)
+        return -4;
+    out[0] = '?';
+    out[1] = 0;
+    return 1;
 }
 
 /* ---- text macros (shackbox_macro.h): the simulator lends nothing, so

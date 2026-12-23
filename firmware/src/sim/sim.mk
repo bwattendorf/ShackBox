@@ -23,6 +23,10 @@ SIM_NOT := app/main.c
 # the library's ARDOP memory, by the firmware's linker script (sim/fake_modes.c
 # clears nothing)
 SIM_NOT += app/ardop_mem.c
+# the online update's radio side (app/update.c and friends): the ARM build
+# links them only with UPDATE=1 (src/Makefile), and nothing stands in for
+# their library (sbx_upd_*), so leave them out here as the ARM build does
+SIM_NOT += app/update.c app/upd_sweep.c app/update_cmd.c
 SIM_SRC := $(filter-out $(SIM_NOT),$(wildcard app/*.c)) \
            $(wildcard ui/*.c ui/fonts/*.c) gui/lv_port.c gui/tiles.c \
            lib/lib.c lib/json.c lib/app_image.c lib/handover.c fs/fat.c fs/sd_paths.c tests/host/host.c tests/host/psk_gen.c \

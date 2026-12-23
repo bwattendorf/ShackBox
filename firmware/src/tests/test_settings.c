@@ -485,7 +485,8 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, hsx_xcode), 870); /* DV GW RF > XCODE (hs-transcode, 864 on its branch) */
     CHECK_EQ((int)offsetof(struct settings, pad871), 871);
     CHECK_EQ((int)offsetof(struct settings, rx800_on), 872);  /* SET > Function > 800 MHz RX (rx800.h) */
-    CHECK_EQ((int)sizeof(struct settings), 876);        /* rx800_on 872 + padding 873..875 */
+    CHECK_EQ((int)offsetof(struct settings, heard), 873);     /* SET > Function > Heard Map (heard.h, 864 on its branch) */
+    CHECK_EQ((int)sizeof(struct settings), 876);        /* rx800_on 872, heard 873 + padding 874..875 */
     CHECK_EQ((int)sizeof(struct settings) % 4, 0);
     CHECK(HEADER + sizeof(struct settings) <= sizeof buf);     /* a file still fits settings.c's buffer */
     {
@@ -2026,6 +2027,61 @@ static void test_xcode_byte(void)
     CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
 }
 
+/* SET > Function > Heard Map (byte 873, app/heard.h): ON only as exactly
+ * HEARD_SAVED_ON (0x5A). The heard-fetch branch's own file (868 bytes, its
+ * Heard Map ON as 1 at byte 864) reads it OFF here, its 1 landing on
+ * sharc-rx's de-emphasis (75 us, receive only); a full-size file of 0xFF
+ * is not ON; ON saved and read back with 800 MHz RX (872) untouched;
+ * Transmit untouched. */
+static void test_heard_byte(void)
+{
+    static uint8_t old[sizeof(struct settings)];
+    struct settings s;
+
+    memset(old, 0, sizeof old);
+    old[864] = 1;                       /* heard-fetch: Heard Map ON */
+    old[(int)offsetof(struct settings, wlgw_fam)] = 3;
+    put_version = 3;
+    put_file("SETTINGS.BIN", 2420, old, 868, 1);
+    put_file("SETTINGS.BAK", 0, "", 0, 0);
+    restart();
+    settings_load();
+    CHECK(from >= 0);
+    settings_get(&s);
+    CHECK_EQ(s.wlgw_fam, 3);            /* the file's own, read */
+    CHECK_EQ(s.heard, 0);
+    CHECK(s.heard != 0x5A);
+    CHECK_EQ(s.rx800_on, 0);
+    CHECK_EQ(s.tx_enable, 0);
+    /* a full-size file of 0xFF: its byte as it is, not ON */
+    memset(old, 0xFF, sizeof old);
+    old[344] = 0;
+    put_file("SETTINGS.BIN", 2421, old, (int)sizeof old, 1);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.heard, 0xFF);
+    CHECK(s.heard != 0x5A);
+    CHECK_EQ(s.tx_enable, 0);
+    /* a reset: OFF; ON saved and read back, its neighbours untouched */
+    put_version = 1;
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.heard, 0);
+    s.heard = 0x5A;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.heard, 0x5A);
+    CHECK_EQ(s.rx800_on | s.pad874[0] | s.pad874[1], 0);
+    CHECK_EQ(s.hsx_xcode | s.pad871, 0);
+    CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
+}
+
 /* the data pages' bytes 640..727 (600..687 on cloud/settings-digital,
  * app/dig_cfg.h): every older file, int16's layouts included, whatever it
  * holds, reads them 0, each page's default, and Transmit stays OFF; a full
@@ -2695,6 +2751,7 @@ int main(void)
     make_card();
     test_pskrep_byte();
     test_rx800_byte();
+    test_heard_byte();
     make_card();
     test_xcode_byte();
     make_card();

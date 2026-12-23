@@ -566,7 +566,17 @@ struct settings {
      * turns transmit on, and the US cellular segments stay refused
      * whatever it says. If it moves at a merge, keep 0x5A as ON. */
     uint8_t rx800_on;
-    uint8_t pad873[3];                  /* 873..875: padding, saved as 0 (struct a multiple of 4) */
+    /* 873 SET > Function > Heard Map (app/heard.h, branch heard-fetch):
+     * exactly HEARD_SAVED_ON (0x5A) ON, the receiving stations that
+     * reported our own call, fetched over Wi-Fi from wspr.live and
+     * PSKReporter and drawn on the CLOCK map; anything else OFF, the
+     * default (a new card, a reset, every shorter file, and the
+     * heard-fetch branch's own files, whose Heard Map was 1 at byte 864).
+     * Nothing is fetched without our call, a locator, the Wi-Fi and the
+     * time, whatever it says; nothing transmits. If it moves at a merge,
+     * keep 0x5A as ON. */
+    uint8_t heard;
+    uint8_t pad874[2];                  /* 874..875: padding, saved as 0 (struct a multiple of 4) */
 };
 
 

@@ -102,6 +102,7 @@
 #include "web_ptt.h"
 #include "pskrep.h"
 #include "rx800.h"
+#include "heard.h"
 #include "remote_task.h"
 #define LOG_TAG "menu"
 #include "log.h"
@@ -616,7 +617,7 @@ static enum page menu_page(int m)
 
 /* FUNCTION's rows */
 enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_PTT_LOCK, F_TOT, F_TXPROT, F_REGION, F_RDS, F_FT8_BG, F_SCOPE_ID,
-       F_SSB_SHAPE, F_CW_SHAPE, F_REPLAY, F_CIV_USB, F_CIV_ADDR, F_USB_AUDIO, F_WEB_PTT, F_PSKREP,
+       F_SSB_SHAPE, F_CW_SHAPE, F_REPLAY, F_CIV_USB, F_CIV_ADDR, F_USB_AUDIO, F_WEB_PTT, F_PSKREP, F_HEARD,
 #ifdef SBX_RX800
        F_RX800,                         /* 851..868 MHz receive-only build option (RX800=1, rx800.h) */
 #endif
@@ -1764,6 +1765,10 @@ static int func_row(int i, const char **name, char *t, int size)
         lv_snprintf(t, size, "%s", rx800_on_of(s.rx800_on) ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
         return 0;
 #endif
+    case F_HEARD:                       /* who heard our call, on the CLOCK map over Wi-Fi (heard.h) */
+        *name = tr(STR_MENU_HEARD_MAP);
+        lv_snprintf(t, size, "%s", heard_on_of(s.heard) ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
+        return 0;
     case F_FPGA:                        /* which FPGA at the next start (fpga_choice.h) */
         *name = tr(STR_MENU_FPGA);
         lv_snprintf(t, size, "%s", fpga_choice_name(fpga_choice_decode(s.fpga_choice)));
@@ -1956,6 +1961,13 @@ static void func_open(int i)
             menu_ui_note("800 MHz RX: receive only, 851 MHz up to where an image would reach cellular");
         break;
 #endif
+    case F_HEARD:                       /* the value only: heard_run_poll reads it */
+        s.heard = heard_on_of(s.heard) ? 0 : HEARD_SAVED_ON;
+        settings_set(&s);
+        LOGI("Heard Map %s (SET > Function)", heard_on_of(s.heard) ? "ON" : "OFF");
+        if (heard_on_of(s.heard))
+            menu_ui_note(tr(STR_MENU_HEARD_MAP_NOTE));
+        break;
     case F_FPGA: {                      /* the setting only: used at the next start (main.c) */
         int to = fpga_choice_toggle(&s.fpga_choice);
 
