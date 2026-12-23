@@ -60,7 +60,7 @@ struct hs_status {
                                            the radio 2026-12-23) */
     char host[40];                      /* the host asked for ("" none) */
     uint8_t host_from;                  /* where it came from: refl_list.h enum refl_from */
-    uint8_t refl_read;                  /* REFLECT.CSV read */
+    uint8_t refl_read;                  /* REFLECT.CSV read: refl_list.h REFL_READ_* */
     uint16_t refl_n, refl_bad;          /* its reflectors, its bad lines skipped */
     uint32_t ip;                        /* its address, host order; 0 not known */
     const char *why;                    /* the last failure; "" none */

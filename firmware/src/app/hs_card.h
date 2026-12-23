@@ -29,6 +29,9 @@ const char *hs_card_dmr_pass(void);
  * entries and bad lines into *@entries, *@bad (either may be 0). Read
  * once a run: a list changed on the card is taken at the next start. */
 const char *hs_card_refl(int *entries, int *bad);
+/* 1 once read if REFLECT.CSV is on the card but past REFL_LIST_MAX bytes
+ * (so hs_card_refl gave 0): said as "too big", not "none" (#107) */
+int hs_card_refl_big(void);
 /* 1 once the files are read (or found missing) */
 int hs_card_done(void);
 

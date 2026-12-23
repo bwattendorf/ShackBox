@@ -54,7 +54,9 @@ enum refl_from {
 
 /* where the host came from, for the log and the console, into @out:
  * "from the list (REFLECT.CSV 3 reflectors, 1 bad line skipped)". @list:
- * 0 no list read, else 1 */
+ * REFL_READ_* (0 no list read, 1 read, 2 on the card but past
+ * REFL_LIST_MAX bytes, so not read) */
+enum { REFL_READ_NONE, REFL_READ_OK, REFL_READ_BIG };
 void refl_from_text(int from, int list, int entries, int bad, char *out, int size);
 
 /* The host to link to on network @net: @typed (the HOST or SERVER field

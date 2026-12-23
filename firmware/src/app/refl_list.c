@@ -264,7 +264,9 @@ void refl_from_text(int from, int list, int entries, int bad, char *out, int siz
     static const char *const word[] = { "no host", "typed", "from the list", "the old xreflector.net name" };
     char l[96];                         /* "REFLECT.CSV " + two 10-digit counts + words: 79 */
 
-    if (!list)
+    if (list == REFL_READ_BIG)          /* #107: not "no REFLECT.CSV" when it is there */
+        format(l, sizeof l, REFL_FILE " past %d bytes: not read", REFL_LIST_MAX);
+    else if (!list)
         format(l, sizeof l, "no " REFL_FILE);
     else
         format(l, sizeof l, REFL_FILE " %d reflector%s, %d bad line%s skipped", entries,

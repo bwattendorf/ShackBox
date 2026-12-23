@@ -194,6 +194,11 @@ static void texts(void)
     CHECK_STR(t, "from the list (REFLECT.CSV 2147483647 reflectors, 2147483647 bad lines skipped)");
     refl_from_text(77, 0, 0, 0, t, sizeof t);
     CHECK_STR(t, "? (no REFLECT.CSV)");
+    /* #107: a REFLECT.CSV past REFL_LIST_MAX was reported as no file at all */
+    refl_from_text(REFL_TYPED, REFL_READ_BIG, 0, 0, t, sizeof t);
+    CHECK_STR(t, "typed (REFLECT.CSV past 8192 bytes: not read)");
+    refl_from_text(REFL_NONE, REFL_READ_BIG, 0, 0, t, 80);         /* hotspot.c's room */
+    CHECK_STR(t, "no host (REFLECT.CSV past 8192 bytes: not read)");
     refl_from_text(REFL_LIST, 1, 3, 1, t, 10);       /* cut, NUL-ended */
     CHECK_EQ((int)strlen(t), 9);
 }

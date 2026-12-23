@@ -19,6 +19,7 @@ static char *stations;                  /* heap; 0 none */
 static struct hs_cache *cache;          /* heap; 0 none */
 static char *refl;                      /* REFLECT.CSV's text, heap; 0 none */
 static int refl_n, refl_bad;            /* its entries and bad lines */
+static int refl_big;                    /* 1: on the card but past REFL_LIST_MAX, not read */
 static char dmr_pass[24];              /* HOTSPOT.TXT's DMR_PASSWORD; "" none (settings hsx_pass's size) */
 
 #define BARRIER() __asm__ volatile("" ::: "memory")
@@ -57,21 +58,31 @@ const char *hs_card_refl(int *entries, int *bad)
     return done ? refl : 0;
 }
 
+int hs_card_refl_big(void)
+{
+    return state == HCF_DONE && refl_big;
+}
+
 const char *hs_card_dmr_pass(void)
 {
     return state == HCF_DONE ? dmr_pass : "";
 }
 
-/* @name in \SHACKBOX\CONFIG into a new heap buffer, NUL-ended: it, or 0 */
-static char *load(uint32_t dir, const char *name, uint32_t max)
+/* @name in \SHACKBOX\CONFIG into a new heap buffer, NUL-ended: it, or 0
+ * (*@big, if given, set to 1 when it is there but past @max) */
+static char *load_big(uint32_t dir, const char *name, uint32_t max, int *big)
 {
     uint32_t cluster, size, room;
     char *t;
 
+    if (big)
+        *big = 0;
     if (fat_find_in(dir, name, 0, &cluster, &size))
         return 0;
     if (size > max) {
         LOGW("%s: past %lu bytes: not read", name, (unsigned long)max);
+        if (big)
+            *big = 1;
         return 0;
     }
     room = (size + 511) / 512 * 512;    /* whole sectors are read */
@@ -84,6 +95,11 @@ static char *load(uint32_t dir, const char *name, uint32_t max)
     }
     t[size] = 0;
     return t;
+}
+
+static char *load(uint32_t dir, const char *name, uint32_t max)
+{
+    return load_big(dir, name, max, 0);
 }
 
 void hs_card_poll(void)
@@ -103,9 +119,10 @@ void hs_card_poll(void)
         LOGI("map: %s %s, %s %d calls", STATIONS_FILE, stations ? "read" : "none", LOOKUP_FILE,
              cache ? cache->n : 0);
         /* the reflector host list (refl_list.h): where sdp_move left it */
-        if (!sdp_file_dir(SDF_REFL, &rdir) && (refl = load(rdir, REFL_FILE, REFL_LIST_MAX)) != 0)
+        if (!sdp_file_dir(SDF_REFL, &rdir) && (refl = load_big(rdir, REFL_FILE, REFL_LIST_MAX, &refl_big)) != 0)
             refl_count(refl, &refl_n, &refl_bad);
-        LOGI("%s: %s, %d reflectors, %d bad lines skipped", REFL_FILE, refl ? "read" : "none", refl_n,
+        LOGI("%s: %s, %d reflectors, %d bad lines skipped", REFL_FILE,
+             refl ? "read" : refl_big ? "too big" : "none", refl_n,
              refl_bad);
         if ((text = load(dir, HOTSPOT_FILE, 1024)) != 0) {
             /* never logged; hs_net_configure registers the password it

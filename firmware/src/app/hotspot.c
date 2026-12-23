@@ -558,7 +558,7 @@ static void leave_net(int to, uint32_t now);
 static void host_from(int from, int n, int bad)
 {
     lent->work.host_from = (uint8_t)from;
-    lent->work.refl_read = hs_card_refl(0, 0) != 0;
+    lent->work.refl_read = hs_card_refl(0, 0) ? REFL_READ_OK : hs_card_refl_big() ? REFL_READ_BIG : REFL_READ_NONE;
     lent->work.refl_n = (uint16_t)n;
     lent->work.refl_bad = (uint16_t)bad;
 }
