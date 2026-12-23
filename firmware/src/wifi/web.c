@@ -249,7 +249,7 @@ static uint32_t hc_up_len, hc_up_need;  /* C_UPLOAD: come so far, the whole */
 static int hc_up_kind;
 
 static const char bbs_off_page[] =
-    "<!DOCTYPE html><meta charset=\"utf-8\"><title>Open705 BBS</title>"
+    "<!DOCTYPE html><meta charset=\"utf-8\"><title>ShackBox BBS</title>"
     "<p>BBS not started: open it on the radio (MENU &gt; DIGITAL &gt; BBS).</p>";
 
 /* the receive audio: the radio task writes (web_audio_sample), the Wi-Fi
