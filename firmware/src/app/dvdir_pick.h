@@ -1,0 +1,59 @@
+/* DV GW SETUP's LIST page (hotspot_ui.c, dvdir_card.c): the pure part.
+ * Which directory kinds (shackbox_dvdir.h SBX_DV_*) each NET shows and
+ * which it can link, a directory entry turned into the SETUP fields as the
+ * operator would type them, the file's first check, its credit and age.
+ * Pure (no RTOS, no card, no library call): tests/test_dvdir_pick.c.
+ * Never a password: the directory has none, and nothing here touches
+ * hsx_pass (DMR passwords stay typed). */
+#ifndef DVDIR_PICK_H
+#define DVDIR_PICK_H
+
+#include <stdint.h>
+#include "settings.h"
+#include "shackbox_dvdir.h"
+
+#define DVDIR_FLAG_DVREF 0x01          /* header byte 5, bit 0: DVRef's data (docs/DVDIR_FORMAT.md) */
+
+/* the NET SETUP shows (hsx_net; anything but DMR, YSF, M17 is DExtra):
+ * hs_core.h HSN_DMR, HSN_YSF, HSN_M17 or HSN_DEXTRA */
+int dvdir_pick_net(const struct settings *s);
+
+/* the kinds the LIST shows for @net, as an sbx_dvdir_filter kind mask:
+ * DMR: DMR masters and XLX (XLX greyed: the DMR link logs in to a
+ * Homebrew master only); YSF: YSF; M17: M17; DExtra: XRF */
+uint32_t dvdir_pick_mask(int net);
+
+/* 1 if an entry of @kind (with its @supported byte) can be picked on
+ * @net; 0 shown greyed */
+int dvdir_pick_ok(int net, int kind, int supported);
+
+/* the SETUP fields a pick fills, as text, as the keyboard would take
+ * them. DExtra: refl ("XRF757", hotspot_set_ref) and host
+ * (hotspot_set_host); DMR, YSF, M17: host (HSF_SERVER) and port (HSF_PORT,
+ * "" for the protocol's own). */
+struct dvdir_fill {
+    int dextra;                         /* 1: refl and host; 0: host and port */
+    char refl[8];
+    char host[40];
+    char port[6];
+};
+
+/* @e for @net into @f: 0, or why not (shown; nothing filled) */
+const char *dvdir_pick_fill(int net, const struct sbx_dv_entry *e, struct dvdir_fill *f);
+
+/* DMR, YSF, M17: @f into @s through hs_set_field (SERVER, then PORT), as
+ * typing them does: 0, or why not (and @s unchanged). DExtra: "not here"
+ * (the page calls hotspot_set_ref and hotspot_set_host). */
+const char *dvdir_pick_apply(struct settings *s, const struct dvdir_fill *f);
+
+/* DVDIR.BIN's bytes before the library opens them: 0 if the header reads
+ * (magic, version 1, the count's bytes there), else why not */
+const char *dvdir_pick_check(const uint8_t *data, uint32_t n);
+/* 1 if the header says DVRef's data (show the credit) */
+int dvdir_pick_dvref(const uint8_t *data, uint32_t n);
+
+/* the file's age for the footer: "3 h", "2 d", "40 min"; "?" when either
+ * time is 0 (not known) or it is from the future */
+void dvdir_pick_age(uint32_t built_unix, uint32_t now_unix, char *out, int size);
+
+#endif

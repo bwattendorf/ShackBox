@@ -1,0 +1,223 @@
+/* dvdir_pick.c: the LIST page's pure part. The kinds each NET shows and
+ * links, a directory entry turned into SETUP's fields exactly as typing
+ * them would set them (compared with hs_set_field / dextra_ref /
+ * dextra_host_ok on the same text), refusals that change nothing, the
+ * password never touched, the file's header check, the DVRef credit flag
+ * and the age text. Made-up hosts only (example.net, documentation
+ * addresses). */
+#include "host.h"
+#include "lib.h"
+#include "hs_core.h"
+#include "hs_set.h"
+#include "dextra.h"
+#include "dvdir_pick.h"
+
+static void cpy(char *d, const char *t, unsigned size)
+{
+    unsigned n = (unsigned)strlen(t);
+
+    if (n >= size)
+        n = size - 1;
+    memcpy(d, t, n);
+    d[n] = 0;
+}
+
+static struct sbx_dv_entry entry(int kind, int supported, const char *name, const char *host, int port)
+{
+    struct sbx_dv_entry e;
+
+    memset(&e, 0, sizeof e);
+    e.kind = kind;
+    e.supported = supported;
+    e.port = port;
+    cpy(e.name, name, sizeof e.name);
+    cpy(e.host, host, sizeof e.host);
+    return e;
+}
+
+static void masks(void)
+{
+    CHECK_EQ(dvdir_pick_mask(HSN_DMR), SBX_DV_BIT(SBX_DV_DMR) | SBX_DV_BIT(SBX_DV_XLX));
+    CHECK_EQ(dvdir_pick_mask(HSN_YSF), SBX_DV_BIT(SBX_DV_YSF));
+    CHECK_EQ(dvdir_pick_mask(HSN_M17), SBX_DV_BIT(SBX_DV_M17));
+    CHECK_EQ(dvdir_pick_mask(HSN_DEXTRA), SBX_DV_BIT(SBX_DV_XRF));
+    /* never 0: 0 is "any kind" to sbx_dvdir_filter */
+    CHECK(dvdir_pick_mask(HSN_OFF) != 0);
+    CHECK_EQ(dvdir_pick_mask(HSN_OFF), dvdir_pick_mask(HSN_DEXTRA));
+    CHECK(dvdir_pick_mask(99) != 0);
+    /* what can be picked: the NET's own kind, linkable */
+    CHECK_EQ(dvdir_pick_ok(HSN_DMR, SBX_DV_DMR, 1), 1);
+    CHECK_EQ(dvdir_pick_ok(HSN_DMR, SBX_DV_XLX, 1), 0);       /* shown, greyed */
+    CHECK_EQ(dvdir_pick_ok(HSN_DMR, SBX_DV_DMR, 0), 0);       /* supported 0: greyed */
+    CHECK_EQ(dvdir_pick_ok(HSN_YSF, SBX_DV_YSF, 1), 1);
+    CHECK_EQ(dvdir_pick_ok(HSN_YSF, SBX_DV_M17, 1), 0);
+    CHECK_EQ(dvdir_pick_ok(HSN_M17, SBX_DV_M17, 1), 1);
+    CHECK_EQ(dvdir_pick_ok(HSN_DEXTRA, SBX_DV_XRF, 1), 1);
+    CHECK_EQ(dvdir_pick_ok(HSN_DEXTRA, SBX_DV_REF, 0), 0);
+    CHECK_EQ(dvdir_pick_ok(HSN_DEXTRA, SBX_DV_DCS, 1), 0);
+    CHECK_EQ(dvdir_pick_ok(HSN_DEXTRA, SBX_DV_YSF, 1), 0);
+}
+
+static void nets(void)
+{
+    static struct settings s;
+
+    memset(&s, 0, sizeof s);
+    CHECK_EQ(dvdir_pick_net(&s), HSN_DEXTRA);                 /* 0: DExtra, as hs_set's NET */
+    s.hsx_net = HSN_DMR;
+    CHECK_EQ(dvdir_pick_net(&s), HSN_DMR);
+    s.hsx_net = HSN_YSF;
+    CHECK_EQ(dvdir_pick_net(&s), HSN_YSF);
+    s.hsx_net = HSN_M17;
+    CHECK_EQ(dvdir_pick_net(&s), HSN_M17);
+    s.hsx_net = 77;
+    CHECK_EQ(dvdir_pick_net(&s), HSN_DEXTRA);
+}
+
+/* a pick on @net sets the same bytes as typing @host and @port does */
+static void same_as_typed(int net, const struct sbx_dv_entry *e, const char *host, const char *port)
+{
+    static struct settings picked, typed;
+    struct dvdir_fill f;
+
+    memset(&picked, 0x5A, sizeof picked);
+    memcpy(&typed, &picked, sizeof typed);
+    CHECK(dvdir_pick_fill(net, e, &f) == 0);
+    CHECK_EQ(f.dextra, 0);
+    CHECK_STR(f.host, host);
+    CHECK_STR(f.port, port);
+    CHECK(dvdir_pick_apply(&picked, &f) == 0);
+    CHECK(hs_set_field(&typed, HSF_SERVER, host) == 0);
+    CHECK(hs_set_field(&typed, HSF_PORT, port) == 0);
+    CHECK(!memcmp(&picked, &typed, sizeof picked));
+}
+
+static void fills(void)
+{
+    static struct settings s, before;
+    struct sbx_dv_entry e;
+    struct dvdir_fill f;
+    char r[DEXTRA_REF_LEN + 1];
+
+    e = entry(SBX_DV_YSF, 1, "TEST ROOM", "ysf1.example.net", 42000);
+    same_as_typed(HSN_YSF, &e, "ysf1.example.net", "42000");
+    e = entry(SBX_DV_M17, 1, "M17-XYZ", "m17.example.net", 0);       /* port 0: the protocol's own */
+    same_as_typed(HSN_M17, &e, "m17.example.net", "");
+    e = entry(SBX_DV_DMR, 1, "Example Net East", "192.0.2.20", 62031);
+    same_as_typed(HSN_DMR, &e, "192.0.2.20", "62031");
+
+    /* DExtra: REFL and HOST, as hotspot_set_ref / hotspot_set_host take them */
+    e = entry(SBX_DV_XRF, 1, "xrf757", "xrf757.example.net", 0);
+    CHECK(dvdir_pick_fill(HSN_DEXTRA, &e, &f) == 0);
+    CHECK_EQ(f.dextra, 1);
+    CHECK_STR(f.host, "xrf757.example.net");
+    CHECK_EQ(dextra_ref(f.refl, r), 0);
+    CHECK_STR(r, "XRF757");
+    CHECK_EQ(dextra_host_ok(f.host), 1);
+    memset(&s, 0, sizeof s);
+    CHECK(dvdir_pick_apply(&s, &f) != 0);                        /* not through hs_set */
+
+    /* refused, nothing filled or set */
+    e = entry(SBX_DV_XRF, 1, "REFLECTOR", "x.example.net", 0);     /* not XRF and three digits */
+    CHECK(dvdir_pick_fill(HSN_DEXTRA, &e, &f) != 0);
+    e = entry(SBX_DV_YSF, 1, "LONG", "a-very-long-host-name-past-the-field.example.net", 0);
+    CHECK(dvdir_pick_fill(HSN_YSF, &e, &f) != 0);                 /* SERVER holds 39 */
+    e = entry(SBX_DV_YSF, 1, "BAD", "bad_host.example.net", 0);
+    CHECK(dvdir_pick_fill(HSN_YSF, &e, &f) != 0);
+    e = entry(SBX_DV_YSF, 1, "NONE", "", 0);
+    CHECK(dvdir_pick_fill(HSN_YSF, &e, &f) != 0);
+    e = entry(SBX_DV_YSF, 1, "PORT", "ysf.example.net", 70000);
+    CHECK(dvdir_pick_fill(HSN_YSF, &e, &f) != 0);
+    e = entry(SBX_DV_XLX, 1, "XLX001", "xlx.example.net", 0);
+    CHECK(dvdir_pick_fill(HSN_DMR, &e, &f) != 0);                 /* greyed */
+    e = entry(SBX_DV_REF, 0, "REF001", "ref.example.net", 0);
+    CHECK(dvdir_pick_fill(HSN_DEXTRA, &e, &f) != 0);
+    e = entry(SBX_DV_YSF, 1, "ROOM", "ysf.example.net", 0);
+    CHECK(dvdir_pick_fill(HSN_M17, &e, &f) != 0);                 /* another NET's kind */
+
+    /* a bad fill changes nothing; a good one never the password */
+    memset(&s, 0, sizeof s);
+    cpy(s.hsx_pass, "typedpw", sizeof s.hsx_pass);
+    cpy(s.hsx_opts, "TS2=91", sizeof s.hsx_opts);
+    memcpy(&before, &s, sizeof s);
+    memset(&f, 0, sizeof f);
+    cpy(f.host, "bad host", sizeof f.host);
+    CHECK(dvdir_pick_apply(&s, &f) != 0);
+    CHECK(!memcmp(&s, &before, sizeof s));
+    cpy(f.host, "ok.example.net", sizeof f.host);
+    cpy(f.port, "99999", sizeof f.port);
+    CHECK(dvdir_pick_apply(&s, &f) != 0);
+    CHECK(!memcmp(&s, &before, sizeof s));                       /* the host not set either */
+    e = entry(SBX_DV_DMR, 1, "Net", "dmr.example.net", 62031);
+    CHECK(dvdir_pick_fill(HSN_DMR, &e, &f) == 0);
+    CHECK(dvdir_pick_apply(&s, &f) == 0);
+    CHECK_STR(s.hsx_pass, "typedpw");
+    CHECK_STR(s.hsx_opts, "TS2=91");
+    CHECK_STR(s.hsx_host, "dmr.example.net");
+    CHECK_EQ(s.hsx_port, 62031);
+}
+
+static void put32(uint8_t *b, uint32_t v)
+{
+    b[0] = (uint8_t)v;
+    b[1] = (uint8_t)(v >> 8);
+    b[2] = (uint8_t)(v >> 16);
+    b[3] = (uint8_t)(v >> 24);
+}
+
+static void header(void)
+{
+    static uint8_t b[16 + 2 * 132 + 4];
+
+    memset(b, 0, sizeof b);
+    memcpy(b, "SBDV", 4);
+    b[4] = 1;
+    put32(b + 12, 2);
+    CHECK(dvdir_pick_check(b, sizeof b) == 0);
+    CHECK(dvdir_pick_check(b, sizeof b - 1) != 0);               /* cut short */
+    CHECK(dvdir_pick_check(b, 10) != 0);
+    CHECK(dvdir_pick_check(0, 0) != 0);
+    put32(b + 12, 0x40000000);                                   /* a count past any file */
+    CHECK(dvdir_pick_check(b, sizeof b) != 0);
+    put32(b + 12, 2);
+    b[4] = 2;
+    CHECK(dvdir_pick_check(b, sizeof b) != 0);
+    b[4] = 1;
+    b[0] = 'X';
+    CHECK(dvdir_pick_check(b, sizeof b) != 0);
+    b[0] = 'S';
+    CHECK_EQ(dvdir_pick_dvref(b, sizeof b), 0);
+    b[5] = DVDIR_FLAG_DVREF;
+    CHECK_EQ(dvdir_pick_dvref(b, sizeof b), 1);
+    CHECK_EQ(dvdir_pick_dvref(b, 4), 0);
+    b[0] = 'X';
+    CHECK_EQ(dvdir_pick_dvref(b, sizeof b), 0);                  /* not a DVDIR.BIN */
+}
+
+static void ages(void)
+{
+    char t[16];
+
+    dvdir_pick_age(1800000000u, 1800000000u + 40 * 60, t, sizeof t);
+    CHECK_STR(t, "40 min");
+    dvdir_pick_age(1800000000u, 1800000000u + 3 * 3600 + 59, t, sizeof t);
+    CHECK_STR(t, "3 h");
+    dvdir_pick_age(1800000000u, 1800000000u + 2 * 86400 + 5, t, sizeof t);
+    CHECK_STR(t, "2 d");
+    dvdir_pick_age(0, 1800000000u, t, sizeof t);
+    CHECK_STR(t, "?");
+    dvdir_pick_age(1800000000u, 0, t, sizeof t);
+    CHECK_STR(t, "?");
+    dvdir_pick_age(1800000100u, 1800000000u, t, sizeof t);
+    CHECK_STR(t, "?");
+}
+
+int main(void)
+{
+    masks();
+    nets();
+    fills();
+    header();
+    ages();
+    return check_done("test_dvdir_pick");
+}
