@@ -84,8 +84,8 @@ do not install anything.
     \IC-705\WORLD.MAP                 from IC-705/ in this archive
     \IC-705\FPGATEST.BIN              from IC-705/ in this archive (Open705's FPGA)
     \IC-705\FPGA.BIN                  optional: only if you made it in step 1
-    \IC-705\Firmware\705SDB40.dat     the one you made in step 2
-    \IC-705\Firmware\705E140.dat      Icom's official package, to go back
+    \IC-705\705SDB40.dat              the one you made in step 2
+    \IC-705\705E140.dat               Icom's official package, to go back
 
 4. Install the hook
 -------------------

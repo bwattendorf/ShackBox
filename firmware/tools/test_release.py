@@ -177,7 +177,7 @@ def main():
         fpga = write(root / "x/FPGA.BIN", b"\xff" * 64)
         refused(good + [("FPGA.BIN", fpga, True)], "FPGA.BIN", "Icom's")
         dat = write(root / "x/705SDB40.dat", b"anything")
-        refused(good + [("Firmware/705SDB40.dat", dat, True)], "705SDB40.dat", "Icom's")
+        refused(good + [("705SDB40.dat", dat, True)], "705SDB40.dat", "Icom's")
         for name in ("dsp.image.bin", "bootstrap.bin", "main.application.bin", "IC704_ARM.bin",
                      "IC705_EEPROM.bin", "IC553_DSP_FPGA.bin", "WLAN_FLASH.bin", "aux1.lzss.bin"):
             f = write(root / "x" / name, b"anything")
@@ -218,7 +218,7 @@ def main():
         for n, p in card.items():
             write(bc / n, p.read_bytes())
         write(bc / "FPGA.BIN", b"\xff" * 64)
-        write(bc / "Firmware/705SDB40.dat", release.ICOM_PACKAGE_MAGIC + bytes(64))
+        write(bc / "705SDB40.dat", release.ICOM_PACKAGE_MAGIC + bytes(64))
         out2 = root / "dist2"
         with using(card, tools, docs, readme):
             status, err = run(["--version", "0.4.0", "--card", str(bc), "--out", str(out2)])

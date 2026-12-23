@@ -164,7 +164,7 @@ The result is in `build/card/IC-705/`, to copy to the card's `\IC-705\`:
 | `BOOT.BIN`, `APP.BIN` | the ARM programs |
 | `DSPPROG.BIN` | our SHARC program |
 | `FPGA.BIN` | stock's FPGA, taken from Icom's official package; optional: without it stock's loads from the radio's own flash |
-| `Firmware/705SDB40.dat` | the patched package that installs the hook |
+| `705SDB40.dat` | the patched package that installs the hook |
 
 The last two are made from Icom's official package, only when
 `705E140.dat` is in `firmware/` (see `docs/install.md`).

@@ -144,7 +144,7 @@ function showResults() {
   for (const [rel, d] of state.result.files) {
     const leaf = rel.split('/').pop();
     const tr = document.createElement('tr');
-    const what = rel.includes('/Firmware/') && leaf !== state.result.datName
+    const what = leaf.toLowerCase().endsWith('.dat') && leaf !== state.result.datName
       ? 'your own package, to go back to stock' : WHAT[leaf] || '';
     for (const t of [cardPath(rel), size(d.length), what]) {
       const td = document.createElement('td'); td.textContent = t; tr.appendChild(td);

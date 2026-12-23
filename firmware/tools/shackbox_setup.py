@@ -25,8 +25,10 @@ firmware package (705E140.dat, from Icom's website):
                                                               FPGA by VA3BPF, MIT, pinned)
          \IC-705\APPS\NAME.BIN                                (the release's apps, each checked)
          \IC-705\SPLASH.BMP                                   (only with --splash)
-         \IC-705\Firmware\705SDB40.dat                        (made in step 2)
-         \IC-705\Firmware\705E140.dat                         (your package, to go back)
+         \IC-705\705SDB40.dat                                 (made in step 2)
+         \IC-705\705E140.dat                                  (your package, to go back)
+     (stock's Firmware Update lists only the .dat files right in \IC-705\,
+     not in a folder under it)
          \IC-705\SHA256SUMS.txt
      and makes every folder ShackBox uses where missing (\SHACKBOX\ and
      its folders, \IC-705\APPS, \IC-705\SAT: CARD_FOLDERS below), as the
@@ -725,7 +727,7 @@ it is refused until you allow it at SET > Function > TX on Test FPGA. To
 transmit on stock's FPGA, choose SET > Function > FPGA: Stock and restart.
 
 To go back to stock completely: MENU > SET > SD Card > Firmware Update,
-choose {stock} (it is on the card in \IC-705\Firmware\).
+choose {stock} (it is on the card in \IC-705\).
 """
 
 
@@ -769,10 +771,10 @@ def run(a, ui, tools=None, known=None, runner=run_make_dat, detect=detect_fs, us
     files = [("IC-705/" + n, d) for n, d in release_files(tools, a.splash).items()]
     log("   FPGATEST.BIN: Open705's FPGA (VA3BPF), SHA-256 as pinned; no FPGA.BIN needed (stock's is in "
         "the radio)")
-    files.append(("IC-705/Firmware/" + dat_name, dat))
+    files.append(("IC-705/" + dat_name, dat))   # stock lists only \IC-705\*.dat
     stock_name = info["name"] if info["tested"] else Path(package).name
     if not a.no_stock_copy:
-        files.append(("IC-705/Firmware/" + stock_name, data))
+        files.append(("IC-705/" + stock_name, data))
     sums = "".join("%s  %s\n" % (hashlib.sha256(d).hexdigest(), rel[len("IC-705/"):]) for rel, d in files)
     files.append(("IC-705/SHA256SUMS.txt", sums.encode()))
     steps = plan(root, files)
@@ -819,7 +821,7 @@ def parse_args(argv):
                     help="accept an untested package (705E141.dat 1.41, 705J140.dat 1.40): checked on a "
                          "computer, not yet installed on a radio with ShackBox")
     ap.add_argument("--no-stock-copy", action="store_true",
-                    help="do not copy your package to \\IC-705\\Firmware\\ (it is there to go back to stock)")
+                    help="do not copy your package to \\IC-705\\ (it is there to go back to stock)")
     ap.add_argument("--any-folder", action="store_true",
                     help="write into any folder, not checked as an SD card (copy it to the card yourself)")
     ap.add_argument("--gui", action="store_true", help="use file pickers and dialogs (needs tkinter)")

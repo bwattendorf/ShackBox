@@ -63,8 +63,8 @@ text only, at most 32768 bytes; never its own TRAINER.SET, PROGRESS.BIN,
 SCORES.TXT, nor the rest of SHACKBOX, your files), all checked
 first (the radio's "info" asked), then sent with the programs last
 (BOOT.BIN the very last), then checked again on the radio (each put's
-"ok NAME SIZE", the sizes in "ls"). Not sent, and said: FPGA.BIN and
-Firmware/ (made from your Icom package; they stay on the card),
+"ok NAME SIZE", the sizes in "ls"). Not sent, and said: FPGA.BIN, the
+.dat packages and Firmware/ (made from your Icom package; they stay on the card),
 SHA256SUMS.txt, and your own files (EEPROM backups, settings, WIFI.TXT,
 logs). Any other file: nothing is sent.
 

@@ -163,8 +163,8 @@ SHARC 程序，不是 ShackBox 的：卡上要用 `src/build/dsp/DSPPROG.BIN`。
 \IC-705\APP.BIN
 \IC-705\DSPPROG.BIN
 \IC-705\FPGATEST.BIN              Open705 的 FPGA，默认使用
-\IC-705\Firmware\705SDB40.dat     打过补丁的固件包，放在升级程序找的位置
-\IC-705\Firmware\705E140.dat      官方固件包，用来装回原厂
+\IC-705\705SDB40.dat              打过补丁的固件包，放在升级程序找的位置
+\IC-705\705E140.dat               官方固件包，用来装回原厂
 ```
 
 ## 5. 安装钩子
@@ -419,7 +419,7 @@ Power 1 %）。它只在正常关机时保存设置，所以崩溃或拔电池�
 **最后的办法：彻底回到原厂**
 
 在 Icom 的固件下：MENU > SET > SD Card > Firmware Update，选你自己的 Icom 固件包
-（`705E140.dat` 或 `705E141.dat`；`shackbox-setup` 在 `\IC-705\Firmware\` 放了一份）
+（`705E140.dat` 或 `705E141.dat`；`shackbox-setup` 在 `\IC-705\` 放了一份）
 或更新的官方版本。它会把原厂 bootstrap 写回去，钩子随之消失。ShackBox 从没改过
 你的校准数据和 Icom 的设置。第一次启动时做的 EEPROM 备份（`EEPR705.BIN`、
 `EEPR706.BIN` 及带日期的副本）要妥善保管、不要公开：那是你这台电台自己的校准数据。

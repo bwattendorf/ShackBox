@@ -214,7 +214,7 @@ def main():
             for n, f in card.items():
                 write(bc / n, f.read_bytes())
             write(bc / "FPGA.BIN", b"\xff" * 64)
-            write(bc / "Firmware/705SDB40.dat", release.ICOM_PACKAGE_MAGIC + bytes(64))
+            write(bc / "705SDB40.dat", release.ICOM_PACKAGE_MAGIC + bytes(64))
             status, err = run(["--version", "0.5.0", "--card", str(bc), "--out", str(out2)])
             ok(status == 2 and "FPGA.BIN" in err and "705SDB40.dat" in err and not out2.exists(),
                "--card build/card/IC-705 with FPGA.BIN and the hook package: refused")

@@ -129,8 +129,9 @@ export function checkSplash(name, data) {
 
 /**
  * [[path on the card, bytes]] as shackbox_setup.run lays them out:
- * the release files (Open705's FPGATEST.BIN among them), Firmware/<hook
- * package>, Firmware/<stock package> (unless noStockCopy), then
+ * the release files (Open705's FPGATEST.BIN among them), <hook package>
+ * and <stock package> (unless noStockCopy) right in IC-705/ (stock's
+ * Firmware Update lists only IC-705/*.dat, never a folder below), then
  * SHA256SUMS.txt listing them all. No FPGA.BIN: stock's FPGA is in the
  * radio's own flash, and the radio loads it from there when it needs it.
  */
@@ -139,8 +140,8 @@ export async function cardLayout({ release, datName, dat, stockName, stock, noSt
     throw new SetupError("refusing to write IC-705/FPGA.BIN: Icom's bitstream is never put on a card by this page");
   }
   const files = Object.entries(release).map(([n, d]) => ['IC-705/' + n, d]);
-  files.push(['IC-705/Firmware/' + datName, dat]);
-  if (!noStockCopy) files.push(['IC-705/Firmware/' + stockName, stock]);
+  files.push(['IC-705/' + datName, dat]);
+  if (!noStockCopy) files.push(['IC-705/' + stockName, stock]);
   let sums = '';
   for (const [rel, d] of files) sums += `${await sha256hex(d)}  ${rel.slice('IC-705/'.length)}\n`;
   files.push(['IC-705/SHA256SUMS.txt', new TextEncoder().encode(sums)]);

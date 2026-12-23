@@ -19,7 +19,7 @@ Then builds BOOT.BIN and APP.BIN (src/Makefile) and DSPPROG.BIN, and puts
 them in build/card/IC-705/, ready to copy to the card, with the world
 map page's WORLD.MAP (card/, committed). With an official
 package in firmware/ (705E140.dat, see docs/install.md) it also makes
-FPGA.BIN and the patched package 705SDB40.dat (build/card/IC-705/Firmware/).
+FPGA.BIN and the patched package 705SDB40.dat (build/card/IC-705/, where stock's Firmware Update looks).
 
 Runs on Linux (x86-64 or aarch64) with git, make, gcc with 32-bit
 support, g++, curl or wget and python3; on Debian or Ubuntu:
@@ -223,8 +223,7 @@ def build_linux(args):
     package = find_package()
     if package:
         run(["sh", REPO / "hook" / "build.sh", package.relative_to(REPO)], cwd=REPO, env=env)
-        (CARD / "Firmware").mkdir()
-        shutil.copy2(REPO / "hook" / "705SDB40.dat", CARD / "Firmware")
+        shutil.copy2(REPO / "hook" / "705SDB40.dat", CARD)   # stock lists only \IC-705\*.dat
         with tempfile.TemporaryDirectory() as d:
             run([sys.executable, REPO / "decoder" / "ic705_decode.py", package, Path(d) / "dec"])
             run([sys.executable, REPO / "tools" / "dsp_split.py", Path(d) / "dec" / "dsp.image.bin",

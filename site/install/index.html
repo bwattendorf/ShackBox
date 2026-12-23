@@ -121,8 +121,9 @@
 
 <section id="step3" aria-labelledby="step3-h">
   <h2 id="step3-h"><span class="num">3</span> Put them on the card</h2>
-  <p>You need a microSD card of <strong>32 GB or less, formatted FAT32</strong> (the simplest way:
-  format it in the radio, MENU &gt; SET &gt; SD Card &gt; Format, which erases the card), and a card
+  <p>You need a microSD card of <strong>32 GB or less, formatted FAT32</strong>. Format it
+  <strong>in the radio first</strong>, as Icom says to: MENU &gt; SET &gt; SD Card &gt; Format (this
+  erases the card; it makes the <code>IC-705</code> folder the radio uses). You also need a card
   reader. This page cannot check the card's format or size for you.</p>
   <div id="results" hidden>
     <table id="files">
@@ -159,7 +160,8 @@
     <li>Eject the card safely, and put it in the radio (power off).</li>
     <li>Full battery or a steady DC supply. Then on the radio:
       <strong>MENU &gt; SET &gt; SD Card &gt; Firmware Update</strong>, choose
-      <strong><code>705SDB40.dat</code></strong>, confirm. Do not touch the radio or its power while it
+      <strong><code>705SDB40.dat</code></strong> (this page puts it right in <code>\IC-705\</code>, the
+      only place the radio's list looks), confirm. Do not touch the radio or its power while it
       updates. It restarts into Icom's stock firmware when done; that is expected.</li>
     <li><strong>Power down fully:</strong> switch off, and unplug the USB cable and the DC supply.
       Icom's firmware never fully switches off while either is plugged in, and the restart after the
@@ -177,7 +179,7 @@
   starts Icom's firmware, see INSTALL.md, Troubleshooting.</p>
   <p>To go back to stock completely: MENU &gt; SET &gt; SD Card &gt; Firmware Update, choose your
   own package, <code>705E141.dat</code> or <code>705E140.dat</code> (it is on the card in
-  <code>\IC-705\Firmware\</code>).</p>
+  <code>\IC-705\</code>).</p>
   <h3>Safety</h3>
   <ul>
     <li>Installing the hook (step 2 of the list above) is the one risky moment: if the power fails while the radio

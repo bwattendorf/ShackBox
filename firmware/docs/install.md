@@ -185,8 +185,8 @@ On a FAT32 card:
 \IC-705\APP.BIN
 \IC-705\DSPPROG.BIN
 \IC-705\FPGATEST.BIN              Open705's FPGA, the default
-\IC-705\Firmware\705SDB40.dat     the patched package, where the updater looks
-\IC-705\Firmware\705E140.dat      the official package, to go back
+\IC-705\705SDB40.dat              the patched package, where the updater looks
+\IC-705\705E140.dat               the official package, to go back
 ```
 
 ## 5. Install the hook
@@ -501,7 +501,7 @@ you would rather not publish. Remove serial numbers too. **Never attach `WIFI.TX
 
 Under Icom's firmware: MENU > SET > SD Card > Firmware Update, and choose
 your own Icom package (`705E140.dat` or `705E141.dat`; `shackbox-setup` put
-a copy in `\IC-705\Firmware\`) or a newer official one. It writes the stock
+a copy in `\IC-705\`) or a newer official one. It writes the stock
 bootstrap back and the hook is gone. ShackBox never changed your
 calibration or Icom's settings. Keep the EEPROM backups made at the first
 start (`EEPR705.BIN`, `EEPR706.BIN` and the dated copies) safe and

@@ -29,7 +29,7 @@ an app in APPS/ with an app's name and its header, app block and image CRC right
 FPGATEST.BIN the pinned Open705 bitstream, FPGATEST_SHA256).
 
     --card DIR      take every file in DIR as the card's (e.g. build/card/IC-705);
-                    refused if DIR holds FPGA.BIN or Firmware/*.dat, as build.py's has
+                    refused if DIR holds FPGA.BIN or a .dat, as build.py's has
     --add FILE      one more card file (checked the same way)
     --app FILE      an app (e.g. src/build/apps/XARA.BIN), to IC-705/APPS/ (checked the same way)
     --fpgatest FILE Open705's FPGATEST.BIN, to IC-705/ (refused unless it is the pinned one)

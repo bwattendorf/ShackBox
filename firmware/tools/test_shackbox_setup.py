@@ -345,9 +345,9 @@ def main():
            "a J run without the flag: refused, nothing written")
         status, out, _ = go(args(package=str(jpkg), card=str(jcard), japanese_untested=True), runner_=jrunner)
         jic = jcard / "IC-705"
-        ok(status == 0 and (jic / "Firmware/705J140.dat").read_bytes() == jfake.data
+        ok(status == 0 and (jic / "705J140.dat").read_bytes() == jfake.data
            and not (jic / "FPGA.BIN").exists() and (jic / "FPGATEST.BIN").read_bytes() == FAKE_FPGATEST
-           and S.check_hook_package(jfake.data, (jic / "Firmware/705SDB40.dat").read_bytes(), hook, tools) == [],
+           and S.check_hook_package(jfake.data, (jic / "705SDB40.dat").read_bytes(), hook, tools) == [],
            "a J run with the flag: done, 705J140.dat and 705SDB40.dat on the card (%s) %s" % (status, out[-300:]))
         ok("NOT TESTED" in out and "never been tried" in out and "SHA-256 as pinned" in out,
            "a J run: said to be untested, FPGATEST.BIN hash checked")
@@ -434,9 +434,9 @@ def main():
            "an E 1.41 run without the flag: refused, nothing written")
         status, out, _ = go(args(package=str(epkg), card=str(ecard), untested=True), runner_=erunner)
         eic = ecard / "IC-705"
-        ok(status == 0 and (eic / "Firmware/705E141.dat").read_bytes() == efake.data
+        ok(status == 0 and (eic / "705E141.dat").read_bytes() == efake.data
            and not (eic / "FPGA.BIN").exists() and (eic / "FPGATEST.BIN").read_bytes() == FAKE_FPGATEST
-           and S.check_hook_package(efake.data, (eic / "Firmware/705SDB40.dat").read_bytes(), hook, tools) == [],
+           and S.check_hook_package(efake.data, (eic / "705SDB40.dat").read_bytes(), hook, tools) == [],
            "an E 1.41 run with the flag: done, 705E141.dat and 705SDB40.dat on the card (%s) %s" % (status, out[-300:]))
         ok("705E141.dat, version 1.41 (E): NOT TESTED" in out
            and "checked on a computer, not yet installed on a radio with ShackBox" in out
@@ -532,9 +532,13 @@ def main():
         ok(sorted(os.listdir(root)) == siblings, "a run: nothing written next to the card folder")
         ic = card / "IC-705"
         want = {"BOOT.BIN", "APP.BIN", "DSPPROG.BIN", "WORLD.MAP", "FPGATEST.BIN", "SHA256SUMS.txt",
-                "Firmware", "Firmware/705SDB40.dat", "Firmware/705E140.dat", "APPS", "SAT"}
+                "705SDB40.dat", "705E140.dat", "APPS", "SAT"}
         got = {p.relative_to(ic).as_posix() for p in ic.rglob("*")}
         ok(got == want, "the card's files: %s" % sorted(got ^ want))
+        ok(sorted(p.name for p in ic.glob("*.dat")) == ["705E140.dat", "705SDB40.dat"]
+           and not [p for p in ic.rglob("*.dat") if p.parent != ic],
+           "both packages right in \\IC-705\\, none in a folder (stock's Firmware Update lists only "
+           "\\IC-705\\*.dat: found on the radio 2026-12-23)")
         ok(sorted(os.listdir(card)) == ["IC-705", "SHACKBOX"], "only \\IC-705\\ and \\SHACKBOX\\ at the card's top")
         shack = {p.relative_to(card).as_posix() for p in (card / "SHACKBOX").rglob("*")} | {"SHACKBOX"}
         ok(shack == {f for f in S.CARD_FOLDERS if f.startswith("SHACKBOX")}
@@ -552,8 +556,8 @@ def main():
         ok((ic / "FPGATEST.BIN").read_bytes() == FAKE_FPGATEST, "FPGATEST.BIN, the release's, on the card")
         ok("SET > Function > FPGA: Stock" in out and "TX on Test FPGA" in out,
            "next steps: transmit on Open705's FPGA refused, Stock one choice away")
-        ok((ic / "Firmware/705E140.dat").read_bytes() == fake.data, "the stock package on the card, to go back")
-        ok(S.check_hook_package(fake.data, (ic / "Firmware/705SDB40.dat").read_bytes(), hook, tools) == [],
+        ok((ic / "705E140.dat").read_bytes() == fake.data, "the stock package on the card, to go back")
+        ok(S.check_hook_package(fake.data, (ic / "705SDB40.dat").read_bytes(), hook, tools) == [],
            "705SDB40.dat on the card passes the check")
         for n, blob in files.items():
             ok((ic / n).read_bytes() == blob, "%s on the card" % n)
@@ -619,7 +623,7 @@ def main():
                "private files: not rewritten")
         for rel in private:
             ok(S.is_private(rel), "%s: known as private" % rel)
-        for rel in ("IC-705/APP.BIN", "IC-705/FPGA.BIN", "IC-705/Firmware/705SDB40.dat", "IC-705/SHA256SUMS.txt"):
+        for rel in ("IC-705/APP.BIN", "IC-705/FPGA.BIN", "IC-705/705SDB40.dat", "IC-705/SHA256SUMS.txt"):
             ok(not S.is_private(rel), "%s: not private" % rel)
         try:
             S.plan(card, [("IC-705/WIFI.TXT", b"x")])
@@ -635,8 +639,8 @@ def main():
         status, out, _ = go(args(package=str(pkg), card=str(card2 / "IC-705"), diag=True, no_stock_copy=True,
                                  splash=str(bmp)))
         got = {p.relative_to(card2).as_posix() for p in card2.rglob("*") if p.is_file()}
-        ok(status == 0 and "IC-705/Firmware/705SDB4D.dat" in got and "IC-705/SPLASH.BMP" in got
-           and "IC-705/Firmware/705E140.dat" not in got and not (card2 / "IC-705" / "IC-705").exists(),
+        ok(status == 0 and "IC-705/705SDB4D.dat" in got and "IC-705/SPLASH.BMP" in got
+           and "IC-705/705E140.dat" not in got and not (card2 / "IC-705" / "IC-705").exists(),
            "--diag, --no-stock-copy, --splash, card given as IC-705: %s %s" % (status, sorted(got)))
         notbmp = write(root / "splash.png", b"\x89PNG")
         status, out, _ = go(args(package=str(pkg), card=str(card2), splash=str(notbmp), yes=True))

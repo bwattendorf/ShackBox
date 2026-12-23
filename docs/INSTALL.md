@@ -204,8 +204,8 @@ The card then holds:
 \IC-705\WORLD.MAP                   the world map                (from the release)
 \IC-705\FPGATEST.BIN                Open705's FPGA               (from the release; VA3BPF, MIT)
 \IC-705\SHA256SUMS.txt              checksums of the files above
-\IC-705\Firmware\705SDB40.dat       the hook package             (Icom's + our hook; do not share)
-\IC-705\Firmware\705E140.dat        your own package, to go back to stock
+\IC-705\705SDB40.dat                the hook package             (Icom's + our hook; do not share)
+\IC-705\705E140.dat                 your own package, to go back to stock
 ```
 
 `705SDB40.dat` contains Icom's code: it is for your radio only. Do not
@@ -369,7 +369,7 @@ card reader.
 - **To remove the hook:** with Icom's firmware running, MENU > SET > SD
   Card > Firmware Update, and choose **`705E141.dat`** or
   **`705E140.dat`** (your own copy,
-  which `shackbox-setup` put in `\IC-705\Firmware\`), or any newer official
+  which `shackbox-setup` put in `\IC-705\`), or any newer official
   package from Icom. It writes the stock bootstrap back and the hook is
   gone. Your radio's calibration and stock settings were never changed.
 
@@ -377,6 +377,7 @@ card reader.
 
 | What you see | What to do |
 |---|---|
+| SET > SD Card > Firmware Update shows no file | The `.dat` files must be right in `\IC-705\`, not in a folder below it (older setups and the site put them in `\IC-705\Firmware\`): move `705SDB40.dat` and `705E140.dat` up into `\IC-705\`, or make the card again. The card must be FAT32, best formatted in the radio first. |
 | A short press starts the stock firmware, though the card is in | Stock ran last and was switched off with DC or USB plugged in, the USB cable was plugged in while the radio was off (plug it in after switching on), or the radio restarted by itself (after an update, say). [Power down fully and tap POWER](#power-down-fully-then-power-up-into-shackbox); if stock still starts, the cold start there (battery off for about 30 seconds). |
 | Still only stock after a cold start | Check the card: `\IC-705\BOOT.BIN` at the top level of a FAT32 card (run `shackbox-setup` again; it checks the card and re-reads every file). Then try the **diagnostic hook** (below). || `shackbox-setup` says the card is exFAT or NTFS | Format it FAT32, best in the radio: MENU > SET > SD Card > Format (stock firmware). Cards over 32 GB: use a 32 GB or smaller card. |
 | `shackbox-setup` refuses the package | Use `705E140.dat` or `705E141.dat` straight from Icom's download (not changed). For `705E141.dat` (1.41) add `--untested`: it is accepted as untested, not yet installed on a radio with ShackBox. A damaged download: download it again. Another version: wait for a ShackBox release that lists it. |
@@ -485,7 +486,7 @@ numbers too. **Never attach `WIFI.TXT`, the EEPROM files (`EEPR705.BIN`,
 
 Under Icom's firmware: MENU > SET > SD Card > Firmware Update, and choose
 your own Icom package (`705E140.dat` or `705E141.dat`; `shackbox-setup` put
-a copy in `\IC-705\Firmware\`) or a newer official one. It writes the stock
+a copy in `\IC-705\`) or a newer official one. It writes the stock
 bootstrap back and the hook is gone. ShackBox never changed your
 calibration or Icom's settings. Keep the EEPROM backups made at the first
 start (`EEPR705.BIN`, `EEPR706.BIN` and the dated copies) safe and
@@ -683,8 +684,8 @@ python3 tools/dsp_split.py dec/dsp.image.bin split
 python3 tools/hook/make_dat.py 705E140.dat tools/hook/hook.bin 705SDB40.dat
 ```
 
-Copy `705SDB40.dat` to `\IC-705\Firmware\` and the files from `IC-705`
-(including `FPGATEST.BIN`) to `\IC-705\`. The first two commands are only
+Copy `705SDB40.dat` and the files from `IC-705` (including
+`FPGATEST.BIN`) to `\IC-705\`, not into a folder below it. The first two commands are only
 needed if you want stock's `FPGA.BIN` on the card as well (you do not: the
 radio loads stock's from its own flash); if you run them, copy only
 `split/FPGA.BIN` (the `DSPPROG.BIN` next to it is Icom's own).

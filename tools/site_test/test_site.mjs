@@ -342,7 +342,7 @@ for (const [rel, want] of [
   ['IC-705/WIFI.TXT', true], ['IC-705/RADIO.LOG', true], ['IC-705/N0CALL.ADI', true], ['IC-705/N0CALL.ADIF', true],
   ['IC-705/CALLLOG.BIN', true], ['IC-705/MEMORY.CSV', true], ['IC-705/DMM/0001.CSV', true], ['IC-705/REC/0001.WAV', true],
   ['IC-705\\Logs\\x.txt', true], ['IC-705/BOOT.BIN', false], ['IC-705/APP.BIN', false], ['IC-705/FPGA.BIN', false],
-  ['IC-705/Firmware/705SDB40.dat', false], ['IC-705/Firmware/705E140.dat', false], ['IC-705/SHA256SUMS.txt', false],
+  ['IC-705/705SDB40.dat', false], ['IC-705/705E140.dat', false], ['IC-705/SHA256SUMS.txt', false],
   ['IC-705/SPLASH.BMP', false], ['IC-705/A2612160.BIN', false]]) {
   ok(C.isPrivate(rel) === want, `isPrivate(${rel}) == ${want}`);
 }
@@ -365,8 +365,10 @@ const release = { files: releaseFiles, splash: null, hook, version: '0.0.0-test'
   const layout = await C.cardLayout({ release: releaseFiles, datName: '705SDB40.dat', dat: fake.data,
     stockName: '705E140.dat', stock: fake.data });
   ok(JSON.stringify(layout.map(([r]) => r)) === JSON.stringify(['IC-705/BOOT.BIN', 'IC-705/APP.BIN', 'IC-705/DSPPROG.BIN',
-    'IC-705/WORLD.MAP', 'IC-705/FPGATEST.BIN', 'IC-705/Firmware/705SDB40.dat', 'IC-705/Firmware/705E140.dat', 'IC-705/SHA256SUMS.txt']),
+    'IC-705/WORLD.MAP', 'IC-705/FPGATEST.BIN', 'IC-705/705SDB40.dat', 'IC-705/705E140.dat', 'IC-705/SHA256SUMS.txt']),
   'the layout: shackbox-setup\'s files, in its order');
+  ok(layout.filter(([r]) => /\.dat$/i.test(r)).every(([r]) => /^IC-705\/[^/]+$/.test(r)),
+    'both packages right in IC-705/, none in a folder (stock\'s Firmware Update lists only \\IC-705\\*.dat)');
   const sums = new TextDecoder().decode(layout[7][1]);
   ok(sums === layout.slice(0, 7).map(([r, d]) => `${sha(d)}  ${r.slice(7)}\n`).join(''), 'SHA256SUMS.txt: setup\'s format, names inside IC-705');
   const ns = await C.cardLayout({ release: releaseFiles, datName: '705SDB40.dat', dat: fake.data,
@@ -438,7 +440,7 @@ async function put(dir, rel, data) {
   const ic = new MemoryDir('IC-705');
   await C.writeCard(ic, await C.planCard(ic, layout));
   ok(same(ic.read('FPGATEST.BIN'), releaseFiles['FPGATEST.BIN']) && ic.read('FPGA.BIN') === null
-    && same(ic.read('Firmware/705E140.dat'), fake.data) && !ic.node('IC-705'),
+    && same(ic.read('705E140.dat'), fake.data) && !ic.node('IC-705'),
     'a picked IC-705 folder: files go into it, not into IC-705/IC-705');
 
   // a card that loses a byte: caught on reading back
@@ -579,7 +581,7 @@ function site(files) {
   const j = fakePackage({ region: 'J', seed: 3 });
   const jo = { known, untested: untestedOf(j), mainSize: MAIN, stockMd5: Buffer.from(md5(j.body.subarray(0, P.BOOT))).toString('hex'), japaneseUntested: true };
   const rj = await build({ name: '705J140.dat', data: j.data, release, opts: jo });
-  ok(rj.stockName === '705J140.dat' && rj.files.some(([n]) => n === 'IC-705/Firmware/705J140.dat') && !rj.info.tested,
+  ok(rj.stockName === '705J140.dat' && rj.files.some(([n]) => n === 'IC-705/705J140.dat') && !rj.info.tested,
     'build: a (made-up, with aux) J package with the tick: the user\'s own file name on the card');
 
   // a made-up J laid out as 705J140.dat (no aux parts): only with its SHA-256 on the no-aux list
@@ -602,7 +604,7 @@ function site(files) {
   const elines = [];
   const re = await build({ name: '705E141.dat', data: e41.data, release, opts: { ...eo, untestedOk: true }, log: (l) => elines.push(l) });
   ok(same(re.dat, applyHook(e41, hook)) && re.datName === '705SDB40.dat' && re.stockName === '705E141.dat'
-    && re.files.some(([n]) => n === 'IC-705/Firmware/705E141.dat') && !re.info.tested,
+    && re.files.some(([n]) => n === 'IC-705/705E141.dat') && !re.info.tested,
   'build: a made-up E 1.41 with the tick: 705SDB40.dat and 705E141.dat on the card');
   ok(elines.some((l) => l.includes('705E141.dat, version 1.41 (E): NOT TESTED')
     && l.includes('checked on a computer, not yet installed on a radio with ShackBox'))

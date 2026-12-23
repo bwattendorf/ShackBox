@@ -133,7 +133,7 @@ FreeRTOS 和 LVGL 放在 `src/third_party/`（不进 git）：
 | `BOOT.BIN`、`APP.BIN` | ARM 程序 |
 | `DSPPROG.BIN` | 我们的 SHARC 程序 |
 | `FPGA.BIN` | FPGA，从 Icom 官方固件包里取出 |
-| `Firmware/705SDB40.dat` | 打过补丁的固件包，用来安装钩子 |
+| `705SDB40.dat` | 打过补丁的固件包，用来安装钩子 |
 
 后两个是从 Icom 的官方固件包做出来的，只有把 `705E140.dat` 放进 `firmware/` 才会生成
 （见[安装手册](docs/install.zh.md)）。`python3 build.py --test` 还会跑主机上的测试。

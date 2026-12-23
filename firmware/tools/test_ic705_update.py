@@ -286,7 +286,8 @@ def cards(d):
     # what shackbox-setup and a used card add: never sent
     (c / "FPGA.BIN").write_bytes(b"\x00" * 999)
     (c / "Firmware").mkdir()
-    (c / "Firmware" / "705SDB40.dat").write_bytes(U.ICOM_PACKAGE + bytes(99))
+    (c / "Firmware" / "705SDB40.dat").write_bytes(U.ICOM_PACKAGE + bytes(99))   # older setups' place
+    (c / "705SDB40.dat").write_bytes(U.ICOM_PACKAGE + bytes(99))                # where stock looks
     (c / "SHA256SUMS.txt").write_text("x  BOOT.BIN\n")
     (c / "EEPR705.BIN").write_bytes(bytes(64))
     (c / "SETTINGS.BIN").write_bytes(bytes(64))
@@ -299,7 +300,7 @@ def cards(d):
         ok(all(card.get(n) == files[n.replace("\\", "/")] for n in sent if n in card),
            "--card: each byte for byte")
         ok(order[-2:] == ["APP.BIN", "BOOT.BIN"], "--card: the programs last, BOOT.BIN the very last: %s" % order)
-        ok(all(("not sent: %s" % n) in out for n in ("FPGA.BIN", "Firmware/705SDB40.dat", "SHA256SUMS.txt",
+        ok(all(("not sent: %s" % n) in out for n in ("FPGA.BIN", "Firmware/705SDB40.dat", "705SDB40.dat", "SHA256SUMS.txt",
                                                      "EEPR705.BIN", "SETTINGS.BIN")),
            "--card: what is not sent is said (%r)" % out)
         ok("9 files on the card, checked" in out, "--card: checked after (%r)" % out[-200:])

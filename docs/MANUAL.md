@@ -561,7 +561,7 @@ Icom's firmware, or nothing,
 - **For one session:** switch on holding POWER, or take the card out.
 - **For good:** under Icom's firmware, MENU > SET > SD Card > Firmware
   Update, and choose Icom's own `705E140.dat` (`shackbox-setup` put your
-  copy in `\IC-705\Firmware\`), or any newer official package. It writes
+  copy in `\IC-705\`), or any newer official package. It writes
   the stock bootstrap back and the hook is gone. Your calibration and
   Icom's settings were never changed.
 
@@ -2152,7 +2152,8 @@ made at the first start.
 \IC-705\                 the programs, the settings, what the tools put there
     BOOT.BIN  APP.BIN  DSPPROG.BIN     ShackBox itself
     FPGA.BIN  FPGATEST.BIN             the FPGA designs (stock's, made from your Icom package; Open705's)
-    Firmware\                          the boot hook, 705SDB40.dat, for the stock updater
+    705SDB40.dat  705E140.dat          the boot hook and your package, for stock's Firmware Update
+                                       (it lists only the .dat files right here, not in a folder)
     SETTINGS.BIN  SETTINGS.BAK         your settings, written in turn
     SETBAK.BIN                         SET > SD Card > Save copy
     EEPR705.BIN  EEPR706.BIN           the radio's EEPROM backup   (private)
@@ -2487,7 +2488,7 @@ numbers too. **Never attach `WIFI.TXT`, the EEPROM files (`EEPR705.BIN`,
 
 Under Icom's firmware: MENU > SET > SD Card > Firmware Update, and choose
 your own Icom package (`705E140.dat` or `705E141.dat`; `shackbox-setup` put
-a copy in `\IC-705\Firmware\`) or a newer official one. It writes the stock
+a copy in `\IC-705\`) or a newer official one. It writes the stock
 bootstrap back and the hook is gone. ShackBox never changed your
 calibration or Icom's settings. Keep the EEPROM backups made at the first
 start (`EEPR705.BIN`, `EEPR706.BIN` and the dated copies) safe and

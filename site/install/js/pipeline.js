@@ -45,7 +45,7 @@ export async function build({ name, data, release, splash = null, opts = {}, log
     throw new SetupError("FPGATEST.BIN is not Open705's FPGA this page ships; nothing saved");
   }
   log("   FPGATEST.BIN: Open705's FPGA (VA3BPF), SHA-256 as pinned; no FPGA.BIN needed (stock's is in the radio)");
-  const why = checkHookPackage(data, final['IC-705/Firmware/' + datName], release.hook, { ...opts, origSha256: info.sha256 });
+  const why = checkHookPackage(data, final['IC-705/' + datName], release.hook, { ...opts, origSha256: info.sha256 });
   if (why.length) throw new SetupError('the hook package failed its second check: ' + why.join('; '));
   const sums = readSums(new TextDecoder().decode(final['IC-705/SHA256SUMS.txt']));
   for (const [rel, d] of layout) {
