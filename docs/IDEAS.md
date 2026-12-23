@@ -527,6 +527,17 @@ name, updated over Wi-Fi from a public list whose terms allow it or edited
 by hand; a typed HOST still wins. Host lists from GPL projects are not copied
 without checking their licence. Not built today (bug fixes only).
 
+### DV network directory
+
+Status: In progress (Bruce, 2026-12-23; issue #104). Use DVRef's published
+lists (YSF, and the other DV networks it offers: DMR masters, XLX, M17,
+P25, NXDN, D-STAR reflectors), credited (CC BY 4.0), within its fetch limit
+(about once per list every 6 hours), cached on the card as DVDIR.BIN
+(crates/dvdir). On the radio: a LIST key in DV GW SETUP for the current
+NET, with search; a pick fills SERVER/PORT (or REFL/HOST for DExtra), never
+a password. First the PC tool (tools/dvdir_fetch.py) builds the file; the
+radio's own Wi-Fi refresh comes once its TLS is proven on the radio.
+
 ### WIRES-X rooms and nodes
 
 Status: Planned, research first (Bruce, 2026-12-23; issue #92).

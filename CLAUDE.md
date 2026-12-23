@@ -1065,6 +1065,10 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   with that". So the YSF room picker may use DVRef's list (credit DVRef,
   CC BY 4.0; keep to its fetch limit, about once per list every 6 hours,
   cached on the card). WIRES-X itself is not built (research on #92).
+- DV network directory (Bruce, 2026-12-23: "can you add this to our system
+  and also maybe use dvref for other dv modes as well"; issue #104;
+  [details](docs/IDEAS.md#dv-network-directory)): DVRef's lists for every
+  DV network it offers, DVDIR.BIN on the card, a LIST key in DV GW SETUP.
 - WIRES-X rooms and nodes (Bruce asked 2026-12-23, issue #92;
   [details](docs/IDEAS.md#wires-x-rooms-and-nodes)): C4FM works on RF and
   the hotspot links to YSF reflectors, but WIRES-X itself (rooms, nodes,
