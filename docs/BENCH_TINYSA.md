@@ -1247,8 +1247,10 @@ step: yes".
 ## Step 8: DV codec quality with the AMBE USB chip (no RF)
 
 **Purpose.** Bruce has a hardware AMBE vocoder on USB (Bruce, 2026-12-23;
-model to note in the header facts: e.g. an AMBE-3000 stick or an
-AMBE-2000 dongle, its firmware version and serial speed). It is DVSI's
+a ThumbDV: DVSI's AMBE-3000R behind a USB serial bridge; note its
+product ID and version answers, and the serial speed that works, in the
+header facts: 460800 baud on most units, 230400 on some older ones
+[NOT CONFIRMED for this unit]). It is DVSI's
 own codec, so it is the reference for the quality of ShackBox's DV
 voice: the DV modes' vocoders and the hotspot's transcoder (XCODE). This
 step uses the chip only as a black box on the laptop: no RF, nothing
@@ -1267,10 +1269,18 @@ music or copyrighted audio; Bruce's own voice is fine):
 3. **Interworking.** Chip-encoded frames decoded by ShackBox, and
    ShackBox frames by the chip: both must sound right (a mismatch shows
    as robotic or garbled speech).
-4. **Rates.** Each one the chip supports: D-STAR AMBE (2400/3600 with
-   FEC), AMBE+2 (DMR, YSF DN, NXDN, dPMR: 2450/3600), and IMBE (P25)
-   only if the chip does it (AMBE-3000 does not do IMBE; then P25 is not
-   compared).
+4. **Rates (ThumbDV / AMBE-3000R).** AMBE+2 2450/3600 (DMR, YSF DN,
+   NXDN, dPMR, P25 Phase 2) and D-STAR's AMBE 2400/3600 through the
+   chip's D-STAR-compatible rate words. P25 Phase 1's IMBE is NOT on the
+   AMBE-3000, so P25 Phase 1 is not compared (YSF VW/FR also uses IMBE:
+   not compared).
+
+**Laptop side.** The ThumbDV plugs into the laptop, not the radio; a
+small PC tool (tools/ambe_ref.py, to write before the bench, from DVSI's
+published AMBE-3000R packet format only: start byte, length, type,
+fields) sends speech or frames and saves the answers as WAV/frame files.
+Its rate words come from DVSI's published rate table. No GPL DV code
+(DSD, OP25, MMDVM's) is read for it.
 
 **Results:** a row per mode and direction in the step 7 table (FPGA
 column "n/a"), with the files kept in `C:\open705\bench\2026-12-23\ambe\`
