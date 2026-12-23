@@ -21,8 +21,12 @@ firmware package (705E140.dat, from Icom's website):
      changes differ from your package, and the hook in it is ours;
   3. checks the card (FAT32, size, not your system disk) and lays out:
          \IC-705\BOOT.BIN, APP.BIN, DSPPROG.BIN, WORLD.MAP   (from this release)
-         \IC-705\FPGATEST.BIN                                 (from this release: Open705's
-                                                              FPGA by VA3BPF, MIT, pinned)
+         \IC-705\FPGATEST.BIN                                 (from this release: ShackBox's
+                                                              fixed2 build of VA3BPF's Open705
+                                                              FPGA, MIT, pinned)
+         \IC-705\FPGA\VA3BPF.BIN                              (if the release has it: VA3BPF's
+                                                              original, a spare for comparison
+                                                              testing, pinned)
          \IC-705\APPS\NAME.BIN                                (the release's apps, each checked)
          \IC-705\SPLASH.BMP                                   (only with --splash)
          \IC-705\705SDB40.dat                                 (made in step 2)
@@ -41,8 +45,8 @@ It writes nothing outside the card folder you choose, apart from a private
 temporary folder for make_dat.py's output, which it deletes. 705SDB40.dat
 contains Icom's code: it is for your radio only, do not pass it on.
 
-No FPGA.BIN is made any more: the radio starts on Open705's FPGA
-(FPGATEST.BIN; transmit on it is refused until allowed at SET > Function >
+No FPGA.BIN is made any more: the radio starts on ShackBox's FPGA
+(FPGATEST.BIN, fixed2; transmit on it is refused until allowed at SET > Function >
 TX on Test FPGA), and stock's FPGA, for SET > Function > FPGA: Stock or
 when FPGATEST.BIN does not start, loads from the radio's own flash. An
 FPGA.BIN already on the card is left as it is. Python 3.8 or newer,
@@ -106,10 +110,15 @@ HOOK_PATCHES = ((0x0088, 4), (0x4944, 4), (0x49BC, 8))
 FLASH_IMAGE = 2 * 1024 * 1024            # the DSP/FPGA flash image (tools/dsp_split.py)
 FPGA_PART = ("FPGA.BIN", 0x180000, 0x200000)  # tools/dsp_split.py PARTS
 CARD_FILES = ("BOOT.BIN", "APP.BIN", "DSPPROG.BIN", "WORLD.MAP", "FPGATEST.BIN")
-# Open705's FPGA, the radio's default (VA3BPF, MIT): the FPGATEST.BIN of Open705 v0.3.0
-# (commit 5c13e93; the same file in 0.4.0 to 0.6.0). The only FPGA bitstream setup puts on
-# a card; the same pin as tools/release.py, tools/site_card.py and site/install/js/card.js.
-FPGATEST_SHA256 = "64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65"
+# The FPGA the radio loads, its default: ShackBox's "fixed2" build of VA3BPF's Open705 FPGA
+# design (MIT; branch fpga-fixed2). The only bitstream setup puts on a card as FPGATEST.BIN;
+# the same pin as tools/release.py, tools/site_card.py and site/install/js/card.js.
+FPGATEST_SHA256 = "32ef302512a9a48f152bff6956151a8b2de36223ab05cf54f911d240a879a13a"
+# A spare for comparison testing, \IC-705\FPGA\VA3BPF.BIN, when the release has it: VA3BPF's
+# original, the FPGATEST.BIN of Open705 v0.3.0 (commit 5c13e93; the same file in 0.4.0 to
+# 0.6.0). The radio never loads it from there: to test it, copy it over FPGATEST.BIN.
+VA3BPF_SPARE = "FPGA/VA3BPF.BIN"
+VA3BPF_SHA256 = "64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65"
 MAX_CARD = 32 * 1000 ** 3                # the IC-705 takes microSD/SDHC cards up to 32 GB
 HOOK_DAT = {False: ("hook.bin", "705SDB40.dat"), True: ("hook_diag.bin", "705SDB4D.dat")}
 
@@ -561,9 +570,24 @@ def release_files(tools, splash=None):
             raise SetupError("%s does not match the release's SHA256SUMS.txt: the download or unzip is "
                              "damaged. Download the release again" % n)
         files[n] = data
-    if hashlib.sha256(files["FPGATEST.BIN"]).hexdigest() != FPGATEST_SHA256:
-        raise SetupError("FPGATEST.BIN in this release is not the Open705 FPGA ShackBox ships (SHA-256 %s): "
-                         "refused. Download the release again" % FPGATEST_SHA256)
+    digest = hashlib.sha256(files["FPGATEST.BIN"]).hexdigest()
+    if digest != FPGATEST_SHA256:
+        why = "" if digest != VA3BPF_SHA256 else (" (it is VA3BPF's original, which goes on the card only as "
+                                                  "the spare %s)" % VA3BPF_SPARE)
+        raise SetupError("FPGATEST.BIN in this release is not the Open705 FPGA ShackBox ships (fixed2, SHA-256 "
+                         "%s)%s: refused. Download the release again" % (FPGATEST_SHA256, why))
+    spare = card / VA3BPF_SPARE
+    if spare.is_file() or (sums is not None and "IC-705/" + VA3BPF_SPARE in sums):
+        if not spare.is_file():
+            raise SetupError("%s is missing from this release (%s)" % (VA3BPF_SPARE, spare))
+        data = spare.read_bytes()
+        if sums is not None and sums.get("IC-705/" + VA3BPF_SPARE) != hashlib.sha256(data).hexdigest():
+            raise SetupError("%s does not match the release's SHA256SUMS.txt (or is not in it): the download "
+                             "or unzip is damaged. Download the release again" % VA3BPF_SPARE)
+        if hashlib.sha256(data).hexdigest() != VA3BPF_SHA256:
+            raise SetupError("%s in this release is not VA3BPF's original Open705 FPGA (SHA-256 %s): refused. "
+                             "Download the release again" % (VA3BPF_SPARE, VA3BPF_SHA256))
+        files[VA3BPF_SPARE] = data
     apps = card / APPS_DIR
     names = set(p.name for p in apps.iterdir() if p.is_file()) if apps.is_dir() else set()
     if sums is not None:
@@ -722,9 +746,13 @@ Next steps (INSTALL.md has them in full, with pictures):
 
 After every update by card reader: power down fully and tap POWER again.
 Transmit starts OFF, Max TX Power 1 % (INSTALL.md, step 9, before you
-turn it on). ShackBox starts on Open705's FPGA (FPGATEST.BIN): transmit on
-it is refused until you allow it at SET > Function > TX on Test FPGA. To
-transmit on stock's FPGA, choose SET > Function > FPGA: Stock and restart.
+turn it on). ShackBox starts on its FPGA (FPGATEST.BIN: ShackBox's fixed2
+build of VA3BPF's Open705 FPGA): transmit on it is refused until you allow
+it at SET > Function > TX on Test FPGA. To transmit on stock's FPGA, choose
+SET > Function > FPGA: Stock and restart. To compare with VA3BPF's original
+FPGA (\IC-705\FPGA\VA3BPF.BIN, when on the card), copy it over
+\IC-705\FPGATEST.BIN and restart; copy fixed2 back the same way
+(INSTALL.md).
 
 To go back to stock completely: MENU > SET > SD Card > Firmware Update,
 choose {stock} (it is on the card in \IC-705\).
@@ -769,8 +797,10 @@ def run(a, ui, tools=None, known=None, runner=run_make_dat, detect=detect_fs, us
     for w in check_card(root, a.any_folder, detect, usage):
         log("   warning: " + w)
     files = [("IC-705/" + n, d) for n, d in release_files(tools, a.splash).items()]
-    log("   FPGATEST.BIN: Open705's FPGA (VA3BPF), SHA-256 as pinned; no FPGA.BIN needed (stock's is in "
-        "the radio)")
+    log("   FPGATEST.BIN: ShackBox's fixed2 build of VA3BPF's Open705 FPGA, SHA-256 as pinned; no FPGA.BIN "
+        "needed (stock's is in the radio)")
+    if any(rel == "IC-705/" + VA3BPF_SPARE for rel, _ in files):
+        log("   FPGA\\VA3BPF.BIN: VA3BPF's original FPGA, a spare for comparison testing, SHA-256 as pinned")
     files.append(("IC-705/" + dat_name, dat))   # stock lists only \IC-705\*.dat
     stock_name = info["name"] if info["tested"] else Path(package).name
     if not a.no_stock_copy:

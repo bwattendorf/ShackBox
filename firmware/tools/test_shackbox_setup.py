@@ -139,8 +139,10 @@ def apply_hook(fake, hook, stray=None, body_change=None, header_change=False):
 
 # ------------------------------------------------------------------ the run, with made-up parts
 
-# a made-up Open705 bitstream, pinned for the tests as S.FPGATEST_SHA256 pins VA3BPF's
+# a made-up Open705 bitstream, pinned for the tests as S.FPGATEST_SHA256 pins fixed2's
 FAKE_FPGATEST = b"made-up Open705 bitstream " + bytes(200)
+# a made-up spare, pinned for the tests as S.VA3BPF_SHA256 pins VA3BPF's original
+FAKE_VA3BPF = b"made-up VA3BPF bitstream " + bytes(200)
 
 
 def layout(root, hook=b"\xe1\xa0\x00\x00" * 40):
@@ -208,9 +210,14 @@ def main():
         fake = fake_package(fpga=fpga)
         pkg = write(root / "pkgs/705E140.dat", fake.data)
         saved_pin = S.FPGATEST_SHA256
-        ok(saved_pin == "64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65",
-           "the pin is VA3BPF's Open705 v0.3.0 FPGATEST.BIN")
+        ok(saved_pin == "32ef302512a9a48f152bff6956151a8b2de36223ab05cf54f911d240a879a13a",
+           "the FPGATEST.BIN pin is ShackBox's fixed2 build of VA3BPF's design")
+        saved_spare = getattr(S, "VA3BPF_SHA256", None)
+        ok(saved_spare == "64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65"
+           and getattr(S, "VA3BPF_SPARE", None) == "FPGA/VA3BPF.BIN",
+           "the spare's pin is VA3BPF's Open705 v0.3.0 FPGATEST.BIN, as \\IC-705\\FPGA\\VA3BPF.BIN")
         S.FPGATEST_SHA256 = hashlib.sha256(FAKE_FPGATEST).hexdigest()
+        S.VA3BPF_SHA256 = hashlib.sha256(FAKE_VA3BPF).hexdigest()
         tools, files = layout(root)
         hook = (tools["hook_dir"] / "hook.bin").read_bytes()
         known = {hashlib.sha256(fake.data).hexdigest(): dict(
@@ -727,6 +734,45 @@ def main():
         ok(status == 2 and "not the Open705 FPGA" in out and not any(card3.iterdir()),
            "an FPGATEST.BIN that is not the pinned one: refused, nothing written")
         S.FPGATEST_SHA256 = hashlib.sha256(FAKE_FPGATEST).hexdigest()
+
+        # the spare \IC-705\FPGA\VA3BPF.BIN, VA3BPF's original: copied when the release has it,
+        # only its own pinned bytes; VA3BPF's refused as FPGATEST.BIN, fixed2's refused as the spare
+        def spare_release(name, fpgatest=FAKE_FPGATEST, spare=FAKE_VA3BPF, listed=True, present=True):
+            r2 = root / name
+            shutil.copytree(str(tools["top"]), str(r2))
+            write(r2 / "IC-705" / "FPGATEST.BIN", fpgatest)
+            if present:
+                write(r2 / "IC-705" / "FPGA" / "VA3BPF.BIN", spare)
+            sums = dict(files, **{"FPGATEST.BIN": fpgatest})
+            if listed:
+                sums["FPGA/VA3BPF.BIN"] = spare
+            write(r2 / "SHA256SUMS.txt", "".join("%s  IC-705/%s\n" % (hashlib.sha256(d).hexdigest(), n)
+                                                  for n, d in sums.items()).encode())
+            return dict(tools, card=r2 / "IC-705", sums=r2 / "SHA256SUMS.txt", top=r2)
+        card9 = root / "card9"
+        card9.mkdir()
+        status, out = go_with(spare_release("rel-spare"), args(package=str(pkg), card=str(card9)))
+        ok(status == 0 and (card9 / "IC-705/FPGA/VA3BPF.BIN").is_file()
+           and (card9 / "IC-705/FPGA/VA3BPF.BIN").read_bytes() == FAKE_VA3BPF
+           and (card9 / "IC-705/FPGATEST.BIN").read_bytes() == FAKE_FPGATEST,
+           "a release with the spare: fixed2 as FPGATEST.BIN, VA3BPF's as FPGA\\VA3BPF.BIN (%s %s)"
+           % (status, out[-300:]))
+        sums9 = S.read_sums(card9 / "IC-705/SHA256SUMS.txt") if status == 0 else {}
+        ok(sums9.get("FPGA/VA3BPF.BIN") == hashlib.sha256(FAKE_VA3BPF).hexdigest(),
+           "the spare in the card's SHA256SUMS.txt")
+        ok("VA3BPF's original FPGA, a spare" in out and "copy it over" in out,
+           "the spare is said, and how to switch to it")
+        for i, (what, kw, why) in enumerate((
+                ("VA3BPF's original as FPGATEST.BIN", dict(fpgatest=FAKE_VA3BPF), "spare FPGA/VA3BPF.BIN"),
+                ("fixed2 as the spare", dict(spare=FAKE_FPGATEST), "not VA3BPF's original"),
+                ("another bitstream as the spare", dict(spare=b"another " + bytes(200)), "not VA3BPF's original"),
+                ("the spare not in SHA256SUMS.txt", dict(listed=False), "SHA256SUMS.txt"),
+                ("the spare listed but missing", dict(present=False), "FPGA/VA3BPF.BIN is missing"))):
+            card10 = root / ("card10-%d" % i)
+            card10.mkdir()
+            status, out = go_with(spare_release("rel-spare-bad-%d" % i, **kw), args(package=str(pkg), card=str(card10)))
+            ok(status == 2 and why in out and everything(card10) == [],
+               "%s: refused before the card is touched (%s %r)" % (what, status, out[-300:]))
         # an FPGA.BIN the user already has on the card: left as it is, never deleted
         card8 = root / "card8"
         write(card8 / "IC-705/FPGA.BIN", b"the user's own stock FPGA.BIN")
@@ -768,6 +814,7 @@ def main():
         ok((t["decoder"] / "ic705_decode.py").is_file() and t["make_dat"].is_file(), "find_tools: the repository")
         S.STOCK_BOOTSTRAP_MD5 = saved_md5
         S.FPGATEST_SHA256 = saved_pin
+        S.VA3BPF_SHA256 = saved_spare
 
     print("test_shackbox_setup: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0
