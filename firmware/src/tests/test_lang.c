@@ -482,6 +482,15 @@ static void dr_texts(void)
     lang_forget();
 }
 
+/* #109 A8: the RTTY and SSTV pages' "wrong mode" notes say which modes
+ * send */
+static void send_mode_texts(void)
+{
+    CHECK(has(tr(STR_RTTY_TX_USB_LSB), "USB") && has(tr(STR_RTTY_TX_USB_LSB), "LSB"));
+    CHECK(strlen(tr(STR_RTTY_TX_USB_LSB)) < 96);
+    CHECK_STR(tr(STR_SSTV_TX_USB_ONLY), "SSTV send: USB only");
+}
+
 int main(void)
 {
     table();
@@ -492,5 +501,6 @@ int main(void)
     fuzz();
     builtin();
     dr_texts();
+    send_mode_texts();
     return check_done("test_lang");
 }

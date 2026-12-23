@@ -113,7 +113,7 @@ int sstv_tx_send(int choice, uint32_t hz, int radio_mode)
     if (!tx_guard_enabled())
         return TXG_TX_OFF;              /* the master switch first */
     sstv_tx_poll(0);                    /* the last one over (the page may have been closed) */
-    if (radio_mode != RADIO_USB)
+    if (!sstv_tx_mode_ok(radio_mode))
         return TXG_NO_MODE;
     if (choice < 0 || choice >= SSTV_TX_MODES)
         return TXG_NO_MODE;
@@ -169,6 +169,11 @@ int sstv_tx_on_air(void)
 int sstv_tx_locked(void)
 {
     return gen_tx_locked(GEN_TX_SSTV);
+}
+
+int sstv_tx_mode_ok(int mode)
+{
+    return mode == RADIO_USB;
 }
 
 int sstv_tx_choice(void)

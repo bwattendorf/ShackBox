@@ -1278,6 +1278,7 @@ enum str_id {
     STR_RTTY_TX,
     STR_RTTY_TX_LINE,
     STR_RTTY_TX_LOCKED,
+    STR_RTTY_TX_USB_LSB,
     STR_RTTY_ON,
     STR_RTTY_OFF,
     STR_RTTY_BD_MARK_HZ_SPACE,
@@ -3813,6 +3814,7 @@ enum str_id {
 #define STR_RTTY_TX_EN "TX"
 #define STR_RTTY_TX_LINE_EN "RTTY TX: the line to send (OK sends, 63 at most)"
 #define STR_RTTY_TX_LOCKED_EN "RTTY TX: locked (bench check first)"
+#define STR_RTTY_TX_USB_LSB_EN "RTTY send: pick USB or LSB (MODE): not sent in RTTY mode"
 #define STR_RTTY_ON_EN "ON"
 #define STR_RTTY_OFF_EN "OFF"
 #define STR_RTTY_BD_MARK_HZ_SPACE_EN "%s Bd    mark %d Hz    space %d Hz    %s"
@@ -4724,7 +4726,7 @@ enum str_id {
 #define STR_SSTV_TX_CUT_EN "SSTV TX: cut (SWR, TOT or its time)"
 #define STR_SSTV_TX_LOCKED_EN "SSTV TX: locked (bench check first)"
 #define STR_SSTV_TX_NO_PICTURE_EN "SSTV TX: no picture to send (receive one, or VIEW a saved one)"
-#define STR_SSTV_TX_USB_ONLY_EN "SSTV TX: USB only"
+#define STR_SSTV_TX_USB_ONLY_EN "SSTV send: USB only"
 #define STR_MENU_OLIVIA_EN "OLIVIA"
 #define STR_NAV_DIGI_OLIVIA_EN "OLIVIA"
 #define STR_NAV_DIGI_OLIVIA_RECEIVE_SEND_EN "Olivia receive; send TX-locked"
@@ -6348,6 +6350,7 @@ static const char *const lang_key_names[STR_N] = {
     "RTTY_TX",
     "RTTY_TX_LINE",
     "RTTY_TX_LOCKED",
+    "RTTY_TX_USB_LSB",
     "RTTY_ON",
     "RTTY_OFF",
     "RTTY_BD_MARK_HZ_SPACE",

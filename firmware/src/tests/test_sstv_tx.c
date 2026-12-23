@@ -295,6 +295,25 @@ static void each_mode(void)
     }
 }
 
+/* #109 A8: the page's check (sstv_tx_mode_ok, asked before the
+ * page takes a picture) is the sender's: the radio modes it keys in are
+ * the mode's own (USB), LSB and FM refused with TXG_NO_MODE,
+ * nothing armed or asked */
+static void page_modes(void)
+{
+    for (int m = 0; m < 16; m++)
+        CHECK_EQ(sstv_tx_mode_ok(m), (sstv_mode.modes >> m) & 1);
+    CHECK_EQ(sstv_tx_mode_ok(RADIO_USB), 1);
+    CHECK_EQ(sstv_tx_mode_ok(RADIO_LSB), 0);
+    CHECK_EQ(sstv_tx_mode_ok(RADIO_FM), 0);
+    reset();
+    CHECK_EQ(gen_tx_unlock(GEN_TX_SSTV, 1, 1), 0);
+    tx_guard_operator();
+    CHECK_EQ(sstv_tx_send(0, HZ_20, RADIO_LSB), TXG_NO_MODE);
+    CHECK_EQ(gen_tx_armed(GEN_TX_SSTV), 0);
+    CHECK_EQ(asks, 0);
+}
+
 /* #109 A4: a send the radio cannot make (not ready, out of the band
  * plan) is refused before arming, so the BBS's AUTO and the timed APRS
  * beacon stay armed */
@@ -438,6 +457,7 @@ int main(void)
     colours();
     refusals();
     others_kept();
+    page_modes();
     stopping();
     each_mode();
     return check_done("test_sstv_tx");

@@ -1382,6 +1382,7 @@ RTTY_CLEAR=消去
 RTTY_TX=送信
 RTTY_TX_LINE=RTTY送信: 送信文字 (OKで送信 最大63文字)
 RTTY_TX_LOCKED=RTTY送信: 送信ロック中 (要ベンチ確認)
+RTTY_TX_USB_LSB=RTTY送信: USBかLSBを選択 (MODE): RTTYモードでは送信しません
 RTTY_ON=ON
 RTTY_OFF=OFF
 RTTY_BD_MARK_HZ_SPACE=%s Bd    マーク %d Hz    スペース %d Hz    %s

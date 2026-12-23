@@ -56,6 +56,10 @@ int rtty_tx_send(const char *text, int baud, int mark, int shift, int reverse, u
 void rtty_tx_poll(void);
 int rtty_tx_on_air(void);               /* started, until gen_tx has let go */
 int rtty_tx_locked(void);               /* the bench switch: locked */
+/* 1 if rtty_tx_send keys in radio mode @mode: USB or LSB (AFSK on gen_tx's
+ * FREQ path). The radio's RTTY mode receives only: no FSK keying is built
+ * or checked for it, so the page says "pick USB or LSB" (#109 A8) */
+int rtty_tx_mode_ok(int mode);
 /* the gui task: the page closed, end it (gen_tx lets go at its next poll) */
 void rtty_tx_stop(void);
 

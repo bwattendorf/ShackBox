@@ -8,6 +8,10 @@ dummy load before it goes near an antenna.
 
 ```
  RTTY page: TX -> a line (A-Z 0-9 space / ? , . -, 63 at most) -> OK
+   (the page receives in the radio's RTTY mode too, but TX there says
+   "RTTY send: pick USB or LSB (MODE): not sent in RTTY mode" before a
+   line is typed: rtty_tx_mode_ok, the sender's own rule; #109 A8. FSK
+   keying in RTTY mode is not built)
  app/rtty_tx.c rtty_tx_send (gui task)
    SET > Function > Transmit OFF?            -> refused (TXG_TX_OFF), nothing kept
    not USB or LSB / not HF (< 30 MHz)        -> refused

@@ -129,7 +129,8 @@ static void on_line(lv_event_t *e)
         why = rtty_tx_send(lv_textarea_get_text(r.kbd_ta), baud_i, mark, dig_shift_hz[shift_i], rev,
                            radio.hz, radio.mode);
         if (why != TXG_OK) {
-            menu_ui_note(why == TXG_LOCKED && rtty_tx_locked() ? tr(STR_RTTY_TX_LOCKED) : gen_tx_why_tr(why));
+            menu_ui_note(why == TXG_LOCKED && rtty_tx_locked() ? tr(STR_RTTY_TX_LOCKED)
+                         : why == TXG_NO_MODE ? tr(STR_RTTY_TX_USB_LSB) : gen_tx_why_tr(why));
             return;                     /* the line kept: try again */
         }
     }
@@ -143,6 +144,12 @@ static void on_tx(lv_event_t *e)
 
     (void)e;
     close_line();
+    if (!rtty_tx_mode_ok(radio.mode)) {
+        /* the page receives in RTTY mode too, but sends only in USB or
+           LSB (rtty_tx_mode_ok): said before a line is typed (#109 A8) */
+        menu_ui_note(tr(STR_RTTY_TX_USB_LSB));
+        return;
+    }
     r.kbd_panel = ui_box(r.p.root, 0, r.p.top, LV_HOR_RES, ph);
     ui_panel_style(r.kbd_panel, 0, UI_PANEL, UI_PANEL_HI, UI_EDGE);
     lv_obj_add_flag(r.kbd_panel, LV_OBJ_FLAG_CLICKABLE);    /* touches stop here */

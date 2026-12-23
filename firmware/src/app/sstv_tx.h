@@ -63,6 +63,9 @@ int sstv_tx_poll(int *result);
 void sstv_tx_stop(void);                /* any task: gen_tx ends it at its next poll */
 int sstv_tx_on_air(void);               /* sent and not yet seen over by sstv_tx_poll */
 int sstv_tx_locked(void);
+/* 1 if sstv_tx_send keys in radio mode @mode: USB only (receive works in
+ * LSB and FM too), so the page says "USB only" before picking (#109 A8) */
+int sstv_tx_mode_ok(int mode);
 int sstv_tx_choice(void);               /* the mode the last send used (or the first) */
 
 #endif

@@ -62,7 +62,7 @@ int rtty_tx_send(const char *text, int baud, int mark, int shift, int reverse, u
         return TXG_TX_OFF;              /* the master switch first */
     rtty_tx_poll();                     /* the last line over (the page may have been closed) */
     if (mode != RADIO_USB && mode != RADIO_LSB)
-        return TXG_NO_MODE;
+        return TXG_NO_MODE;             /* = !rtty_tx_mode_ok(mode), the page's check */
     if (hz >= RTTY_TX_HF_TOP)
         return TXG_OUT_OF_BAND;
     n = text ? (int)strlen(text) : 0;
@@ -116,4 +116,9 @@ int rtty_tx_on_air(void)
 int rtty_tx_locked(void)
 {
     return gen_tx_locked(GEN_TX_RTTY);
+}
+
+int rtty_tx_mode_ok(int mode)
+{
+    return mode == RADIO_USB || mode == RADIO_LSB;
 }

@@ -2100,6 +2100,25 @@ def main():
     ok(not re.search(r"\bsbx_sstv_\w+\(", ssend) and "sbx_sstv_tx_start(" in body(ss, "start"),
        "sstv_tx.c: the encoder started by the voc task (the mode's start), not the gui task")
     ok("sstv_rx_unlend()" in body(ss, "stop"), "sstv_tx.c: the picture given back when gen_tx lets go (the mode's stop)")
+    # #109 A8: the pages ask the senders' own mode check before taking a
+    # line or a picture, and the senders refuse by it: page and sender agree
+    ok(re.search(r"if\s*\(!sstv_tx_mode_ok\(radio_mode\)\)\s*return TXG_NO_MODE;", ssend) is not None
+       and re.fullmatch(r"\{\s*return mode == RADIO_USB;\s*\}", body(ss, "sstv_tx_mode_ok")) is not None,
+       "sstv_tx_send(): refuses by sstv_tx_mode_ok, USB only")
+    rt8 = strip_comments((root / "app/rtty_tx.c").read_text())
+    ok(re.search(r"mode != RADIO_USB && mode != RADIO_LSB\)\s*return TXG_NO_MODE;", body(rt8, "rtty_tx_send")) is not None
+       and re.fullmatch(r"\{\s*return mode == RADIO_USB \|\| mode == RADIO_LSB;\s*\}", body(rt8, "rtty_tx_mode_ok")) is not None,
+       "rtty_tx_mode_ok(): the modes rtty_tx_send keys in, USB or LSB (not the radio's RTTY mode)")
+    sui = strip_comments((root / "app/sstv_ui.c").read_text())
+    son = body(sui, "on_send")
+    ok(0 <= son.find("!sstv_tx_mode_ok(radio.mode)") < son.find("v.picking = 1"),
+       "sstv_ui.c on_send(): USB only said before the mode is picked")
+    rui = strip_comments((root / "app/rtty_ui.c").read_text())
+    ron = body(rui, "on_tx")
+    ok(0 <= ron.find("!rtty_tx_mode_ok(radio.mode)") < ron.find("ui_box("),
+       "rtty_ui.c on_tx(): USB or LSB said before the line opens")
+    ok("why == TXG_NO_MODE ? tr(STR_RTTY_TX_USB_LSB)" in body(rui, "on_line"),
+       "rtty_ui.c on_line(): the sender's TXG_NO_MODE said as USB or LSB")
     for p, s2 in files.items():
         rel = p.relative_to(root).as_posix()
         if rel not in ("app/sstv_tx.c", "app/sstv_ui.c") and "sim" not in p.parts:

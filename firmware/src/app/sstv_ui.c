@@ -169,6 +169,10 @@ static void on_send(lv_event_t *e)
             menu_ui_note(tr(STR_SSTV_TX_NO_PICTURE));
             return;
         }
+        if (!sstv_tx_mode_ok(radio.mode)) {     /* receive in LSB/FM, send USB only: said before picking (#109 A8) */
+            menu_ui_note(tr(STR_SSTV_TX_USB_ONLY));
+            return;
+        }
         v.picking = 1;
         v.choice = sstv_tx_choice();
         return;
