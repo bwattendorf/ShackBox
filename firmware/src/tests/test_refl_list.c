@@ -172,10 +172,29 @@ static void picks(void)
     CHECK(!strcmp(refl_net_word(HSN_OFF), ""));
 }
 
+static void texts(void)
+{
+    char t[96];
+
+    refl_from_text(REFL_LIST, 1, 3, 1, t, sizeof t);
+    CHECK_STR(t, "from the list (REFLECT.CSV 3 reflectors, 1 bad line skipped)");
+    refl_from_text(REFL_TYPED, 1, 1, 0, t, sizeof t);
+    CHECK_STR(t, "typed (REFLECT.CSV 1 reflector, 0 bad lines skipped)");
+    refl_from_text(REFL_OLD, 0, 0, 0, t, sizeof t);
+    CHECK_STR(t, "the old xreflector.net name (no REFLECT.CSV)");
+    refl_from_text(REFL_NONE, 0, 0, 0, t, sizeof t);
+    CHECK_STR(t, "no host (no REFLECT.CSV)");
+    refl_from_text(77, 0, 0, 0, t, sizeof t);
+    CHECK_STR(t, "? (no REFLECT.CSV)");
+    refl_from_text(REFL_LIST, 1, 3, 1, t, 10);       /* cut, NUL-ended */
+    CHECK_EQ((int)strlen(t), 9);
+}
+
 int main(void)
 {
     lines();
     lookups();
     picks();
+    texts();
     return check_done("test_refl_list");
 }

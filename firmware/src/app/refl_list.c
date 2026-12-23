@@ -1,6 +1,7 @@
 /* The reflector host list: see refl_list.h */
 #include "lib.h"
 #include "hs_core.h"
+#include "sd_paths.h"
 #include "refl_list.h"
 
 #define FIELDS 4
@@ -256,4 +257,17 @@ const char *refl_net_word(int net)
     case HSN_M17:    return "M17";
     default:         return "";
     }
+}
+
+void refl_from_text(int from, int list, int entries, int bad, char *out, int size)
+{
+    static const char *const word[] = { "no host", "typed", "from the list", "the old xreflector.net name" };
+    char l[48];
+
+    if (!list)
+        format(l, sizeof l, "no " REFL_FILE);
+    else
+        format(l, sizeof l, REFL_FILE " %d reflector%s, %d bad line%s skipped", entries,
+               entries == 1 ? "" : "s", bad, bad == 1 ? "" : "s");
+    format(out, size, "%s (%s)", from >= REFL_NONE && from <= REFL_OLD ? word[from] : "?", l);
 }

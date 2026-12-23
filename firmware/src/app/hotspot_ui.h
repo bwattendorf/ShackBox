@@ -14,7 +14,8 @@
  * LINK starts and ends the link (it needs My Call, SET > My Station);
  * the reflector key opens a keyboard for "XRF" and three digits; MOD
  * steps the module A..Z; HOST a keyboard for a host name or an IPv4
- * address (empty: the reflector's xreflector.net name). Nothing on the
+ * address (empty: the reflector's line in REFLECT.CSV, refl_list.h, else
+ * its old xreflector.net name). Nothing on the
  * page transmits: there is no PTT, no reply, no voice sent. */
 #ifndef HOTSPOT_UI_H
 #define HOTSPOT_UI_H

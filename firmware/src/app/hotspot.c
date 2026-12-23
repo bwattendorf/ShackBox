@@ -46,6 +46,7 @@
 #include "scout_run.h"
 #include "nt.h"
 #include "hs_card.h"
+#include "refl_list.h"
 #include "hs_set.h"
 #include "hs_relay.h"
 #include "hs_air.h"
@@ -553,13 +554,34 @@ static void nt_send(void *arg, const uint8_t *p, int n)
 /* the settings and LINK into the link and the socket */
 static void leave_net(int to, uint32_t now);
 
+/* where the host came from (refl_list.h), for the page's copy */
+static void host_from(int from, int n, int bad)
+{
+    lent->work.host_from = (uint8_t)from;
+    lent->work.refl_read = hs_card_refl(0, 0) != 0;
+    lent->work.refl_n = (uint16_t)n;
+    lent->work.refl_bad = (uint16_t)bad;
+}
+
+/* one line as the socket opens: the host, its port and where it came from */
+static void log_from(const char *host, uint16_t port)
+{
+    char t[80];
+
+    refl_from_text(lent->work.host_from, lent->work.refl_read, lent->work.refl_n, lent->work.refl_bad, t,
+                   sizeof t);
+    LOGI("host %s port %u: %s", host, (unsigned)port, t);
+}
+
 static void configure(uint32_t now)
 {
     struct settings s;
     char call[STATION_CALL_MAX + 1], call8[DEXTRA_CALL_LEN + 1], ref[DEXTRA_REF_LEN + 1];
     char host[DEXTRA_HOST_MAX + 1];
     uint32_t ip = 0;
-    int ok_call, ok_ref, want;
+    int ok_call, ok_ref, want, from, list_n, list_bad;
+    uint16_t lport;
+    const char *list;
     char mod;
 
     settings_get(&s);
@@ -569,12 +591,17 @@ static void configure(uint32_t now)
     ok_call = !station_call(s.ft8_call, call, sizeof call) && !dextra_call8(call, call8);
     ok_ref = !dextra_ref(s.hs_ref, ref);
     mod = s.hs_mod >= 'A' && s.hs_mod <= 'Z' ? (char)s.hs_mod : 'A';
-    if (s.hs_host[0])
-        format(host, sizeof host, "%s", s.hs_host);
-    else if (ok_ref)
+    /* DExtra's host: HOST as typed; else the REFL in the card's list
+       (REFLECT.CSV, refl_list.h); else its old xreflector.net name (none
+       of those resolve now, seen 2026-12-23: kept as the last resort) */
+    list = hs_card_refl(&list_n, &list_bad);
+    from = refl_pick(list, HSN_DEXTRA, s.hs_host, ok_ref ? ref : "", host, sizeof host, &lport);
+    if (from == REFL_NONE && ok_ref) {
         dextra_ref_host(ref, host, sizeof host);
-    else
-        host[0] = 0;
+        from = REFL_OLD;
+    }
+    if (!lport)
+        lport = DEXTRA_PORT;
     if (!dextra_ipv4(host, &ip))
         ip = 0;
     if (hs_net_of(&s) != cur_net && sock_open)
@@ -595,11 +622,16 @@ static void configure(uint32_t now)
         uint32_t at;
 
         s.hsx_host[sizeof s.hsx_host - 1] = 0;
-        format(host, sizeof host, "%s", s.hsx_host);
+        /* SERVER as typed; a bare name ("M17-M17") from the card's list */
+        from = refl_pick(list, cur_net, s.hsx_host, "", host, sizeof host, &lport);
         if (!dextra_ipv4(host, &ip))
             ip = 0;
-        port = s.hsx_port ? s.hsx_port : hs_net_port(cur_net);
+        port = s.hsx_port ? s.hsx_port : lport ? lport : hs_net_port(cur_net);
         want = link_on && ok_call && host[0] && !off_asked;
+        /* a bare name before the list is read: no link to it yet */
+        if (!hs_card_done() && s.hsx_host[0] && !strchr(s.hsx_host, '.'))
+            want = 0;
+        host_from(from, list_n, list_bad);
         if (sock_open && (strcmp(host, open_host) || port != open_port))
             leave_net(cur_net, now);
         dxl_want(&lk, 0, "", mod);
@@ -611,6 +643,8 @@ static void configure(uint32_t now)
         format(lent->work.host, sizeof lent->work.host, "%s", host);
         lent->work.link_on = link_on;
         if (want) {
+            if (!sock_open)
+                log_from(host, port);
             udp_peer_open(ip ? "" : host, ip, port, port, rx_in);
             format(open_host, sizeof open_host, "%s", host);
             open_port = port;
@@ -635,18 +669,25 @@ static void configure(uint32_t now)
         return;
     }
     want = link_on && ok_call && ok_ref && !off_asked;
+    /* the REFL's host from the list: not before the list is read (else
+       the old name would be tried first) */
+    if (!hs_card_done() && !s.hs_host[0])
+        want = 0;
+    host_from(from, list_n, list_bad);
     hs_net_configure(HSN_DEXTRA, &s, "", 0, &net_why);     /* the others let go */
     format(lent->work.ref, sizeof lent->work.ref, "%s", s.hs_ref);
     lent->work.mod = mod;
     format(lent->work.host, sizeof lent->work.host, "%s", host);
     lent->work.link_on = link_on;
-    if (sock_open && (strcmp(host, open_host) || open_port != DEXTRA_PORT))
+    if (sock_open && (strcmp(host, open_host) || open_port != lport))
         leave_net(HSN_DEXTRA, now);
     dxl_want(&lk, want, ok_call ? call8 : "", mod);
     if (want) {
-        udp_peer_open(ip ? "" : host, ip, DEXTRA_PORT, DEXTRA_PORT, rx_in);
+        if (!sock_open)
+            log_from(host, lport);
+        udp_peer_open(ip ? "" : host, ip, lport, lport, rx_in);
         format(open_host, sizeof open_host, "%s", host);
-        open_port = DEXTRA_PORT;
+        open_port = lport;
         sock_open = 1;
         unlink_at = 0;
     } else if (sock_open && lk.state == DXL_OFF) {
@@ -1012,6 +1053,12 @@ int cmd_hotspot(int argc, char **argv)
         say(" (%lu.%lu.%lu.%lu)", (unsigned long)(s.ip >> 24), (unsigned long)(s.ip >> 16 & 255),
             (unsigned long)(s.ip >> 8 & 255), (unsigned long)(s.ip & 255));
     say("\n");
+    {
+        char t[80];
+
+        refl_from_text(s.host_from, s.refl_read, s.refl_n, s.refl_bad, t, sizeof t);
+        say("host: %s\n", t);
+    }
     if (s.why[0])
         say("last failure: %s; again in %lu s\n", s.why, (unsigned long)s.retry_s);
     say("calls %lu, frames played %lu, lost %lu, ignored %lu; keep-alives sent %lu\n",

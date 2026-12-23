@@ -49,7 +49,13 @@ enum refl_from {
     REFL_NONE,                          /* nothing typed, the name not in the list */
     REFL_TYPED,                         /* the host as typed */
     REFL_LIST,                          /* the list's */
+    REFL_OLD,                           /* (the caller's) DExtra's old xreflector.net name */
 };
+
+/* where the host came from, for the log and the console, into @out:
+ * "from the list (REFLECT.CSV 3 reflectors, 1 bad line skipped)". @list:
+ * 0 no list read, else 1 */
+void refl_from_text(int from, int list, int entries, int bad, char *out, int size);
 
 /* The host to link to on network @net: @typed (the HOST or SERVER field
  * as saved) or the list's entry for @name.

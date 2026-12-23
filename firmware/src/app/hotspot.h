@@ -15,8 +15,10 @@
  * radio switching off or restarting (hotspot_off_wait).
  *
  * The reflector ("XRF012"), its module and, optionally, the host to reach
- * it at (a name or an IPv4 address; "" uses "xrf012.xreflector.net") are
- * kept in the settings (hs_ref, hs_mod, hs_host). The link request carries
+ * it at (a name or an IPv4 address; "": the reflector's line in the
+ * card's REFLECT.CSV, refl_list.h, else the old "xrf012.xreflector.net",
+ * which no longer resolves) are kept in the settings (hs_ref, hs_mod,
+ * hs_host). The link request carries
  * our callsign: SET > My Station's (settings ft8_call).
  *
  * One receiver: LINK is refused while Scout runs (MENU > DIGITAL > SCOUT,
@@ -57,6 +59,9 @@ struct hs_status {
                                            Was 7: a YSF room showed cut ("REFLEC", seen on
                                            the radio 2026-12-23) */
     char host[40];                      /* the host asked for ("" none) */
+    uint8_t host_from;                  /* where it came from: refl_list.h enum refl_from */
+    uint8_t refl_read;                  /* REFLECT.CSV read */
+    uint16_t refl_n, refl_bad;          /* its reflectors, its bad lines skipped */
     uint32_t ip;                        /* its address, host order; 0 not known */
     const char *why;                    /* the last failure; "" none */
     uint32_t retry_s;                   /* HS_WAITING, HS_NO_ADDRESS: seconds to the next try */
