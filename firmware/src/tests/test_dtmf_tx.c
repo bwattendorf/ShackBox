@@ -119,6 +119,30 @@ static void tones_table(void)
     CHECK(!dtmf_tx_pair(' ', &r, &c));
 }
 
+/* #109 A4: a send the radio cannot make (not ready, out of the band
+ * plan) is refused before arming, so the BBS's AUTO and the timed APRS
+ * beacon stay armed */
+static void others_kept(void)
+{
+    static const int kinds[] = { GEN_TX_BBS, GEN_TX_TBEACON };
+
+    for (unsigned i = 0; i < 2; i++) {
+        reset();
+        CHECK_EQ(gen_tx_unlock(GEN_TX_DTMF, 1, 1), 0);
+        CHECK_EQ(gen_tx_unlock(kinds[i], 1, 1), 0);
+        tx_guard_operator();
+        CHECK_EQ(gen_tx_arm(kinds[i]), TXG_OK);
+        dsp_from_sd = 0;
+        CHECK_EQ(dtmf_tx_send("123", 100, 0, HZ_2M, RADIO_FM), GEN_TX_NOT_READY);
+        CHECK_EQ(gen_tx_armed(kinds[i]), 1);
+        dsp_from_sd = 1;
+        CHECK_EQ(dtmf_tx_send("123", 100, 0, 150000000u, RADIO_FM), TXG_OUT_OF_BAND);
+        CHECK_EQ(gen_tx_armed(kinds[i]), 1);
+        CHECK_EQ(gen_tx_armed(GEN_TX_DTMF), 0);
+        CHECK_EQ(asks, 0);
+    }
+}
+
 static void refusals(void)
 {
     char long_code[DTMF_TX_CODE + 1];
@@ -404,6 +428,7 @@ int main(void)
 {
     tones_table();
     refusals();
+    others_kept();
     digits();
     ctcss_tone();
     longest();

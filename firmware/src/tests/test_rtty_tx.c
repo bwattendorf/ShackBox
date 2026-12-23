@@ -133,6 +133,30 @@ static void radio_takes(int keys)
     radio_want_tx = -1;
 }
 
+/* #109 A4: a send the radio cannot make (not ready, out of the band
+ * plan) is refused before arming, so the BBS's AUTO and the timed APRS
+ * beacon stay armed */
+static void others_kept(void)
+{
+    static const int kinds[] = { GEN_TX_BBS, GEN_TX_TBEACON };
+
+    for (unsigned i = 0; i < 2; i++) {
+        reset();
+        CHECK_EQ(gen_tx_unlock(GEN_TX_RTTY, 1, 1), 0);
+        CHECK_EQ(gen_tx_unlock(kinds[i], 1, 1), 0);
+        tx_guard_operator();
+        CHECK_EQ(gen_tx_arm(kinds[i]), TXG_OK);
+        dsp_from_sd = 0;
+        CHECK_EQ(rtty_tx_send("CQ", 0, 2125, 170, 0, HZ_14, RADIO_USB), GEN_TX_NOT_READY);
+        CHECK_EQ(gen_tx_armed(kinds[i]), 1);
+        dsp_from_sd = 1;
+        CHECK_EQ(rtty_tx_send("CQ", 0, 2125, 170, 0, 14400000u, RADIO_USB), TXG_OUT_OF_BAND);
+        CHECK_EQ(gen_tx_armed(kinds[i]), 1);
+        CHECK_EQ(gen_tx_armed(GEN_TX_RTTY), 0);
+        CHECK_EQ(asks, 0);
+    }
+}
+
 /* Refused, and why, nothing asked for, kept or armed */
 static void refusals(void)
 {
@@ -429,6 +453,7 @@ int main(void)
     printf("transmitter: shackbox-modes' own (its host build)\n");
 #endif
     refusals();
+    others_kept();
     rules();
     tones(RADIO_USB, 0);
     tones(RADIO_LSB, 0);

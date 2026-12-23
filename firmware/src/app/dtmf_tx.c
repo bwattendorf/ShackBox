@@ -190,6 +190,9 @@ int dtmf_tx_send(const char *code, int speed_ms, int ctcss_dhz, uint32_t hz, int
     for (int i = 0; i < n; i++)
         if (!dtmf_tx_pair(code[i], &rh, &ch))
             return TXG_LOCKED;
+    why = gen_tx_check(&dtmf_mode, hz, radio_mode);   /* the rest of the refusals before arming, which */
+    if (why != TXG_OK)                  /* disarms every other mode (#109 A4) */
+        return why;
     why = gen_tx_arm(GEN_TX_DTMF);
     if (why != TXG_OK)
         return why;

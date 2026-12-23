@@ -119,6 +119,9 @@ int sstv_tx_send(int choice, uint32_t hz, int radio_mode)
         return TXG_NO_MODE;
     if (t.sending || gen_tx_now() || radio_tx.on)
         return GEN_TX_BUSY;             /* arming now would stop another mode's transmission */
+    why = gen_tx_check(&sstv_mode, hz, radio_mode);   /* the rest of the refusals before arming, which */
+    if (why != TXG_OK)                  /* disarms every other mode (#109 A4) */
+        return why;
     why = gen_tx_arm(GEN_TX_SSTV);
     if (why != TXG_OK)
         return why;

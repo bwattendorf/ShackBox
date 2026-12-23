@@ -51,6 +51,9 @@ int play_ahead_ms(void) { return 0; }
 /* the page's picture (sstv_rx.c's, tested in test_sstv_rx.c) */
 static uint8_t pic[SSTV_BMP_BYTES];
 static int have_pic = 1, lends, unlends, lent;
+/* the radio going not ready (the DSP program reloading) while the picture
+   is borrowed: after gen_tx_check said yes, before gen_tx_start */
+static int lend_then_not_ready;
 
 const uint8_t *sstv_rx_lend(void)
 {
@@ -58,6 +61,8 @@ const uint8_t *sstv_rx_lend(void)
         return 0;
     lends++;
     lent = 1;
+    if (lend_then_not_ready)
+        dsp_from_sd = 0;
     return pic;
 }
 
@@ -290,6 +295,30 @@ static void each_mode(void)
     }
 }
 
+/* #109 A4: a send the radio cannot make (not ready, out of the band
+ * plan) is refused before arming, so the BBS's AUTO and the timed APRS
+ * beacon stay armed */
+static void others_kept(void)
+{
+    static const int kinds[] = { GEN_TX_BBS, GEN_TX_TBEACON };
+
+    for (unsigned i = 0; i < 2; i++) {
+        reset();
+        CHECK_EQ(gen_tx_unlock(GEN_TX_SSTV, 1, 1), 0);
+        CHECK_EQ(gen_tx_unlock(kinds[i], 1, 1), 0);
+        tx_guard_operator();
+        CHECK_EQ(gen_tx_arm(kinds[i]), TXG_OK);
+        dsp_from_sd = 0;
+        CHECK_EQ(sstv_tx_send(0, HZ_20, RADIO_USB), GEN_TX_NOT_READY);
+        CHECK_EQ(gen_tx_armed(kinds[i]), 1);
+        dsp_from_sd = 1;
+        CHECK_EQ(sstv_tx_send(0, 14400000u, RADIO_USB), TXG_OUT_OF_BAND);
+        CHECK_EQ(gen_tx_armed(kinds[i]), 1);
+        CHECK_EQ(gen_tx_armed(GEN_TX_SSTV), 0);
+        CHECK_EQ(asks, 0);
+    }
+}
+
 static void refusals(void)
 {
     reset();
@@ -316,17 +345,28 @@ static void refusals(void)
     radio_tx.on = 1;
     CHECK_EQ(sstv_tx_send(0, HZ_20, RADIO_USB), GEN_TX_BUSY);
     radio_tx.on = 0;
-    /* the radio not ready: borrowed, then given back at once */
+    /* the radio not ready: refused before arming (gen_tx_check, #109 A4),
+       so nothing borrowed */
     dsp_from_sd = 0;
     CHECK_EQ(sstv_tx_send(0, HZ_20, RADIO_USB), GEN_TX_NOT_READY);
-    CHECK_EQ(lends, 1);
-    CHECK_EQ(unlends, 1);
+    CHECK_EQ(lends, 0);
+    CHECK_EQ(unlends, 0);
     CHECK_EQ(gen_tx_armed(GEN_TX_SSTV), 0);
     dsp_from_sd = 1;
     /* out of the band plan: the same */
     CHECK_EQ(sstv_tx_send(0, 14400000u, RADIO_USB), TXG_OUT_OF_BAND);
-    CHECK_EQ(lends, 2);
-    CHECK_EQ(unlends, 2);
+    CHECK_EQ(lends, 0);
+    CHECK_EQ(unlends, 0);
+    /* not ready by the start (after the check): borrowed, then given back
+       at once, disarmed */
+    lend_then_not_ready = 1;
+    CHECK_EQ(sstv_tx_send(0, HZ_20, RADIO_USB), GEN_TX_NOT_READY);
+    lend_then_not_ready = 0;
+    dsp_from_sd = 1;
+    CHECK_EQ(lends, 1);
+    CHECK_EQ(unlends, 1);
+    CHECK_EQ(lent, 0);
+    CHECK_EQ(gen_tx_armed(GEN_TX_SSTV), 0);
     /* no touch for longer than gen_tx's press time */
     tx_guard_clock(GEN_TX_PRESS_MS + 1);
     CHECK_EQ(sstv_tx_send(0, HZ_20, RADIO_USB), TXG_NO_OPERATOR);
@@ -397,6 +437,7 @@ int main(void)
 #endif
     colours();
     refusals();
+    others_kept();
     stopping();
     each_mode();
     return check_done("test_sstv_tx");

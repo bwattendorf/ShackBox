@@ -154,6 +154,34 @@ static void nothing_left(void)
     CHECK_EQ(sbx_hell_tx_queued(), 0);
 }
 
+/* #109 A4: a send the radio cannot make (not ready, out of the band
+ * plan, the sound compiled off) is refused before arming, so the BBS's AUTO and the timed APRS
+ * beacon stay armed */
+static void others_kept(void)
+{
+    static const int kinds[] = { GEN_TX_BBS, GEN_TX_TBEACON };
+
+    for (unsigned i = 0; i < 2; i++) {
+        reset();
+        CHECK_EQ(gen_tx_unlock(GEN_TX_FELD, 1, 1), 0);
+        CHECK_EQ(gen_tx_unlock(kinds[i], 1, 1), 0);
+        tx_guard_operator();
+        CHECK_EQ(gen_tx_arm(kinds[i]), TXG_OK);
+        audio_enabled = 1;
+        dsp_from_sd = 0;
+        CHECK_EQ(feld_tx_send("CQ", 980, HZ_20, RADIO_USB), GEN_TX_NOT_READY);
+        CHECK_EQ(gen_tx_armed(kinds[i]), 1);
+        dsp_from_sd = 1;
+        CHECK_EQ(feld_tx_send("CQ", 980, 14400000u, RADIO_USB), TXG_OUT_OF_BAND);
+        CHECK_EQ(gen_tx_armed(kinds[i]), 1);
+        audio_enabled = 0;
+        CHECK_EQ(feld_tx_send("CQ", 980, HZ_20, RADIO_USB), GEN_TX_NO_SOUND);    /* compiled off */
+        CHECK_EQ(gen_tx_armed(kinds[i]), 1);
+        CHECK_EQ(gen_tx_armed(GEN_TX_FELD), 0);
+        CHECK_EQ(asks, 0);
+    }
+}
+
 static void refusals(void)
 {
     char long_line[FELD_TX_TEXT + 1];
@@ -408,6 +436,7 @@ static void stopped(void)
 int main(void)
 {
     refusals();
+    others_kept();
     one_line();
 #ifndef FELD_FAKE_LIB
     longest_line();

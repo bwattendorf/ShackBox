@@ -85,6 +85,9 @@ int hell_tx_send(const char *text, int mode, int tone_hz, uint32_t hz, int radio
         return TXG_LOCKED;
     if (t.sending || gen_tx_now() || radio_tx.on)
         return GEN_TX_BUSY;             /* arming now would stop another mode's transmission */
+    why = gen_tx_check(&hell_mode, hz, radio_mode);   /* the rest of the refusals before arming, which */
+    if (why != TXG_OK)                  /* disarms every other mode (#109 A4) */
+        return why;
     why = gen_tx_arm(GEN_TX_FSKHELL);
     if (why != TXG_OK)
         return why;
