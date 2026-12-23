@@ -1,5 +1,6 @@
 target/
 crates/shackbox-ffi/c/test_host
+crates/shackbox-ffi/c/test_dvdir
 crates/shackbox-ffi/c/test_update
 crates/shackbox-ffi/c/test_weather
 crates/shackbox-ffi/c/test_sota
@@ -84,3 +85,7 @@ crates/shackbox-ffi/c/test_netfinder
 crates/shackbox-ffi/c/test_sntp
 crates/shackbox-ffi/c/test_dxc
 crates/shackbox-ffi/c/test_aprsmsg
+
+# Python bytecode caches
+__pycache__/
+*.pyc

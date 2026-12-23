@@ -164,6 +164,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "dvdir"
+version = "0.1.0"
+dependencies = [
+ "aprs",
+ "libm",
+]
+
+[[package]]
 name = "dxcluster"
 version = "0.1.0"
 
@@ -317,6 +325,10 @@ dependencies = [
 
 [[package]]
 name = "hsnet"
+version = "0.1.0"
+
+[[package]]
+name = "ids"
 version = "0.1.0"
 
 [[package]]
@@ -546,6 +558,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "rotator"
+version = "0.1.0"
+
+[[package]]
 name = "route"
 version = "0.1.0"
 dependencies = [
@@ -602,6 +618,7 @@ dependencies = [
  "detect",
  "dpmr",
  "dstar-dr",
+ "dvdir",
  "dxcluster",
  "emergency",
  "eq",
@@ -613,6 +630,7 @@ dependencies = [
  "hamclock",
  "heardmap",
  "hell",
+ "ids",
  "il2p",
  "jt65",
  "jt9",
@@ -638,6 +656,7 @@ dependencies = [
  "psk",
  "pskreport",
  "repeaters",
+ "rotator",
  "route",
  "rtty",
  "rxgrp",

@@ -1,0 +1,3 @@
+# Made-up XLX list: name;host;default_room  (default_room 4001 = module A)
+950;xlx950.example.org;4001
+021;xlx021.example.org;4002

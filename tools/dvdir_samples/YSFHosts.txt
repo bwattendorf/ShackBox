@@ -1,0 +1,3 @@
+# Made-up YSF list: id;name;description;host;port;default_room
+12345;TEST ROOM;Testland;ysf1.example.org;42000;000
+23456;RV NET;Roadside;ysf2.example.org;42000;000
