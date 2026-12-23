@@ -46,7 +46,8 @@ Fixed on master 9aee6dc1d (hs_net_polls; test_nt_net).
 Status: Fixing (issue #98). Found on the radio 2026-12-23 (beta.1, receive
 only): linked to ysf.openquad.net the page showed "REFLEC". The status kept
 7 bytes; a YSF room names itself in up to 10. Fixed on master bce1defea
-(test_hotspot_json room_name).
+(test_hotspot_json room_name). Also 6adfe39ee: the old room's name
+no longer stays after the host changes or the link drops (test_ysfnet).
 
 ### Fix: start log after a restart
 
