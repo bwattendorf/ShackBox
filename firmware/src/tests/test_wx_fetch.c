@@ -16,6 +16,7 @@
 /* ------------------------------------------------------------ the fake stream */
 static struct {
     int open_ok, opens, closes, secure;
+    int refuse_idle;                    /* refuse this many opens though idle (rings still held) */
     uint16_t port;
     char host[64];
     enum tcp_stream_state state;
@@ -32,6 +33,11 @@ int tcp_stream_open(const char *h, uint16_t p, int sec, uint32_t utc)
     net.opens++;
     if (!net.open_ok)
         return -1;
+    if (net.refuse_idle > 0) {          /* the Wi-Fi task not done with the last link */
+        net.refuse_idle--;
+        net.state = TCPS_IDLE;
+        return -1;
+    }
     snprintf(net.host, sizeof net.host, "%s", h);
     net.port = p;
     net.secure = sec;
@@ -477,9 +483,42 @@ static void test_log_why(void)
     CHECK(!host_text_has("not taken"));
 }
 
+/* #107 (2026-12-23 review): after a redirect the new open can be refused
+ * while the Wi-Fi task still holds the closed link's rings (state idle):
+ * tried again at the next steps, not "no socket" and a 30 s wait; given up
+ * after WX_FETCH_REOPEN_MS */
+static void test_reopen_after_redirect(void)
+{
+    fresh();
+    lib.redirects_left = 1;
+    CHECK_EQ(wx_fetch_step(&f, &W, 1766500000u, ms, 1), 0);    /* the first open */
+    net.refuse_idle = 3;                /* the redirect's opens: refused 3 times */
+    CHECK_EQ(run(400, 1), 1);
+    CHECK_EQ(f.last_done, SBX_WX_DONE_OK);
+    CHECK_EQ(net.opens, 1 + 3 + 1);
+    CHECK_EQ(lib.requests, 2 + 3);      /* the redirect's request asked for again each try */
+    CHECK_EQ(f.wait_ms, 0);
+    /* never let go: given up after a while, as "no socket" */
+    fresh();
+    lib.redirects_left = 1;
+    wx_fetch_step(&f, &W, 1766500000u, ms, 1);
+    net.refuse_idle = 1000000;
+    {
+        uint32_t t0 = ms;
+
+        CHECK_EQ(run(2000, 1), 1);
+        CHECK(ms - t0 >= WX_FETCH_REOPEN_MS);
+        CHECK(ms - t0 < WX_FETCH_REOPEN_MS + 2000);
+    }
+    CHECK_EQ(f.last_net, TCPS_NO_SOCKET);
+    CHECK_EQ(lib.last_how, SBX_WX_END_NO_CONNECTION);
+    CHECK(f.ans == 0);
+}
+
 int main(void)
 {
     test_save_due();
+    test_reopen_after_redirect();
     test_log_why();
     test_not_allowed();
     test_whole_answer();

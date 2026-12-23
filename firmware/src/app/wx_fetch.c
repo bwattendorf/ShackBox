@@ -113,11 +113,24 @@ static int start(struct wx_fetch *f, void *w, uint32_t ms)
     }
     if (tcp_stream_open(f->host, 443, TCP_STREAM_TLS_UNCHECKED, f->utc)) {
         f->last_net = tcp_stream_state(0);
+        /* refused though idle: the Wi-Fi task still holds the last link's
+           rings (just closed for a redirect, #107): again at the next step,
+           a short while, the request kept */
+        if (f->last_net == TCPS_IDLE && f->redirects) {
+            if (!f->reopening)
+                f->reopening = 1, f->reopen_ms = ms;
+            if (ms - f->reopen_ms < WX_FETCH_REOPEN_MS) {
+                f->st = WXF_START;
+                return 0;
+            }
+        }
+        f->reopening = 0;
         if (f->last_net == TCPS_IDLE || f->last_net == TCPS_OPEN || f->last_net == TCPS_OPENING)
             f->last_net = TCPS_NO_SOCKET;   /* another user has the one connection */
         f->st = WXF_IDLE;
         return end(f, w, SBX_WX_END_NO_CONNECTION);
     }
+    f->reopening = 0;
     f->st = WXF_OPENING;
     f->t0 = ms;
     return 0;
@@ -145,7 +158,7 @@ int wx_fetch_step(struct wx_fetch *f, void *w, uint32_t utc, uint32_t ms, int ma
         f->redirects = 0;
         f->last_net = TCPS_IDLE;
         return start(f, w, ms);
-    case WXF_START:                     /* a redirect: the same request again */
+    case WXF_START:                     /* a redirect (or a refused open): the request again */
         return start(f, w, ms);
     case WXF_OPENING:
         s = tcp_stream_state(0);

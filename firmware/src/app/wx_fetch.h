@@ -34,6 +34,7 @@
 #define WX_FETCH_RETRY_MS     30000     /* after a failed request: the first wait before the next */
 #define WX_FETCH_RETRY_MAX_MS 900000    /* doubled each failure up to this (15 min) */
 #define WX_FETCH_SAVE_MS      60000     /* WEATHER.BIN written at most this often */
+#define WX_FETCH_REOPEN_MS    3000      /* a refused open while the last link is let go: tried again this long */
 
 enum wx_fetch_step { WXF_IDLE, WXF_START, WXF_OPENING, WXF_SEND, WXF_RECV };
 
@@ -45,6 +46,8 @@ struct wx_fetch {
     uint8_t req[400];
     int req_n, sent;
     uint32_t got;                       /* answer bytes from this connection (for the log) */
+    uint32_t reopen_ms;                 /* ms: the first refused open of this try */
+    int reopening;                      /* reopen_ms set */
     uint8_t *ans;                       /* the answer buffer while a request runs; 0 none */
     uint32_t ans_len;
     uint32_t t0;                        /* ms: the opening or the last byte */
