@@ -964,6 +964,32 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   /hamclock web page and HAMCLOCK.BIN (cloud/hamclock-app) show the same.
   Receive and Wi-Fi only; nothing transmits for it.
 
+- AllStar Link node (Bruce, 2026-12-23; [details](docs/IDEAS.md#allstar-link-node)):
+  ShackBox as an AllStar node over Wi-Fi. On RF AllStar is plain analog
+  FM; the link is IAX2 (IETF RFC 5456) carrying G.711 mu-law at 8 kHz over
+  UDP. Two ways, in this order: (1) network node: the radio's own mic and
+  speaker talk to any AllStar node or hub over Wi-Fi, nothing keys the radio
+  (like Network Terminal); (2) link node: a handheld on FM simplex <-> 705
+  <-> AllStar, RF transmit only through tx_guard (a TXG_SRC of its own),
+  bench-locked until Bruce's bench check, the hotspot's unattended limits.
+  Asterisk, app_rpt and the AllStarLink (ASL) software are GPL: never read
+  their source; write from RFC 5456, ITU G.711 and AllStarLink's published
+  documents only. Needs the user's own node number and password from
+  AllStarLink (entered on the radio, masked, never logged). Before any code
+  connects to AllStarLink's servers: read their terms for third-party node
+  software and tell Bruce. Library first (IAX2 frames and call states,
+  mu-law, jitter buffer; PC tests), then way 1 on the radio once Wi-Fi is
+  set, way 2 later.
+- EchoLink (Bruce, 2026-12-23; [details](docs/IDEAS.md#echolink)): talk on
+  EchoLink from the radio over Wi-Fi, the same two ways as AllStar (radio
+  mic/speaker first, a handheld link node later, bench-locked). RESEARCH
+  FIRST, no code until Bruce decides: EchoLink is run by Synergenics; check
+  whether its protocol is published anywhere other than GPL programs
+  (SvxLink/Qtel, TheLinkBox and similar are GPL: never read their source),
+  what its terms say about third-party clients, and how it checks the
+  user's licence (the user's own EchoLink account and password, masked,
+  never logged). Report to Bruce before building.
+
 - Hotspot full function (Bruce, 2026-12-21): build the hotspot and
   Terminal mode completely, radio side AND RF transmit (this replaces the
   earlier "RF relay stays receive-only"): handheld <-> 705 on RF, 705 <->

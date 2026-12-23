@@ -363,6 +363,33 @@ Status: In progress.
   mid-over stops within 300 ms, Transmit OFF mid-over, far-end level and
   delay; path B on DExtra, DMR, YSF, M17 with the radio never keying.
 
+### AllStar Link node
+
+Status: Planned (Bruce, 2026-12-23).
+
+ShackBox as an AllStar node over Wi-Fi. AllStar is analog FM on RF; nodes
+are linked over the internet with IAX2 (IETF RFC 5456) carrying G.711
+mu-law audio at 8 kHz over UDP (about 64 kbit/s). First as a network node
+(the 705's own microphone and speaker, nothing keyed, like Network
+Terminal), later as a link node for a handheld on FM simplex (RF transmit
+through tx_guard, bench-locked, the hotspot's unattended limits). Written
+from RFC 5456, ITU G.711 and AllStarLink's published documents only (the
+usual AllStar software is GPL and is not read). Needs the user's own node
+number and password from AllStarLink, entered on the radio, masked and never
+logged; AllStarLink's terms for third-party node software are checked
+before anything connects. Library first (IAX2 frames and call states,
+mu-law, jitter buffer), then the radio. The rules are in CLAUDE.md.
+
+### EchoLink
+
+Status: Planned, research first (Bruce, 2026-12-23).
+
+EchoLink from the radio over Wi-Fi, the same two ways as AllStar. Before any
+code: is EchoLink's protocol published anywhere other than GPL programs
+(never read), what do Synergenics' terms say about third-party clients, and
+how does it check the user's licence (the user's own account, masked, never
+logged). The report goes to Bruce first. The rules are in CLAUDE.md.
+
 ## Receive-only decoders
 
 ### Scanner mode for public safety listening
